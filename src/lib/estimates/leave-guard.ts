@@ -106,7 +106,7 @@ export const INPUT_HELD_MAX_MS = 5_000;
  * with it; the guard then goes by the addresses alone, as before.
  */
 const GUARD_MARK = 'leaveGuardEntryAbove';
-/** The form of the row (`PartFields`' `<form data-part-form>`): a key into a field inside it is the person's typing in the row (#853). */
+/** The form of the row (`PartFields`' `<form data-part-form>`): a key into a field inside it is the person's typing in the row (GitHub issue 853). */
 const ROW_FORM_SELECTOR = '[data-part-form]';
 
 function markOf(state: unknown): string | null {
@@ -612,7 +612,7 @@ export function installLeaveGuard({ env, gate, ask, navigate, rowDirty = () => g
   };
 
   /**
-   * A key into the form of the row, while the guard holds the fields (#853, DL-496 (4)): refused at the document, before the field gets it. `onInputHeld(true)` reaches the fields only when the form has drawn it, a render after
+   * A key into the form of the row, while the guard holds the fields (GitHub issue 853, DL-496 (4)): refused at the document, before the field gets it. `onInputHeld(true)` reaches the fields only when the form has drawn it, a render after
    * the guard asked for `go(-1)`, and a key accepted in that gap would be typed into a row the step is about to leave, with the address not yet the row's and so nothing for a Back to ask about. The refusal is the hold's own state
    * (`held`, the same one the fields are given): it begins in the call that sets the hold and ends in the call that ends it, with no timer of its own. It touches only a field inside `[data-part-form]`, and only while held:
    * with no hold nothing is refused. (A key of an input method's composition cannot be cancelled by the browser; the fields' `readonly` still ends it at the next draw.)
