@@ -43,6 +43,8 @@ The row-data answer is slow (about 8 s) in the reds. The drawer closes at once i
 ## History of the case at [mobile], attempt 1 (CI job logs)
 Since 24 Nov: 29 readings in the logs read (the case was `:499` until renumbered): **1 red** (`master` push `e0153858`, run 45955676822, 27 Nov), 28 passes at 1.5 to 4.8 s. Since `e67ec7ee`: `master` push 3.2 s; #811 runs 46224967081 (1.5 s), 46232024834 (4.3 s), 46234482518 (2.7 s), 46238797572 (2.5 s): pass; #854's run 46237932496: red on both attempts. At [tablet] and [desktop] the case takes 0.2 to 0.5 s (it returns at once). `:423` [mobile] in the same spec was flaky in #845's run 46154368631 (round 11).
 
+**Third occurrence, `master` push `ccea28ba` (#854; CI 46243543297, 29 Nov):** `:510` [mobile], shard 1 (draw 0.86), attempt 1 red at 18.1 s with the same `toBeFocused` error ('inactive', 15 s), green on retry (3.5 s). Occurrences so far: `e0153858` (27 Nov, attempt 1), #854's run 46237932496 (both attempts), `ccea28ba` (attempt 1).
+
 ## Under 4x CPU
 A copy of the spec with `Emulation.setCPUThrottlingRate` 4 on e67ec7ee x2: repeat 0 failed in the spec's `beforeAll` (the 30 s hook timeout at its hydration `waitForFunction`; the case never ran), repeat 1 passed. The 4x run therefore shows only that the spec's set-up is close to its 30 s budget under 4x, nothing about the focus.
 
