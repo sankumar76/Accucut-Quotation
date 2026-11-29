@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
-import { rowNamedByAddress } from '@/lib/estimates/review-tree-edit';
+import { followAddress, rowNamedByAddress, writeRowAddress } from '@/lib/estimates/review-tree-edit';
 
 /**
  * QLT-811-01 (STORY-05.08 AC-4): the island opens the row the address names (a link the leave guard took, Back, Forward), except **while something is typed and not saved**: opening another row unmounts the form that holds
@@ -30,5 +33,68 @@ describe('rowNamedByAddress', () => {
     expect(rowNamedByAddress(null, ITEMS, 'b', false)).toBeNull();
     expect(rowNamedByAddress('9.9', ITEMS, 'b', false)).toBeNull();
     expect(rowNamedByAddress('1.1', [], null, false)).toBeNull();
+  });
+});
+
+/**
+ * QLT-811-01 (the leave warning on the island): the island writes the open row into the address with `history.replaceState` and **no state of its own**. A call that carries Next's own `history.state` (`__NA`) goes straight
+ * to the browser and the router never hears of it (`app-router.js`), so the leave guard, which pushes its entry only when the address is the row the router committed last, never armed on the new row and a Back lost
+ * what was typed without asking. The model of the guard (`leave-guard-writers.test.ts`) walks this writer against the guard; these cases hold the call itself, and that the island has no other way of writing the address.
+ */
+describe('writeRowAddress', () => {
+  it('replaces the entry with the open row in the address, keeps the rest of it, and carries no state', () => {
+    const calls: Array<{ state: unknown; title: string; url: string }> = [];
+    const env = { location: { href: 'http://portal.test/estimates/Q-2026-0001?row=1&tab=x#row-inputs' }, history: { state: { __NA: true }, replaceState: (state: unknown, title: string, url: string) => void calls.push({ state, title, url }) } };
+    writeRowAddress(env, '1.3');
+    expect(calls).toEqual([{ state: null, title: '', url: '/estimates/Q-2026-0001?row=1.3&tab=x#row-inputs' }]);
+  });
+
+  it('is the only way the island writes the address: no direct replaceState in the editor', () => {
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    const editor = readFileSync(`${root}src/components/features/estimate-review-edit/review-tree-editor.tsx`, 'utf8');
+    expect(editor).not.toMatch(/replaceState\(/);
+    expect(editor).toContain('writeRowAddress(window, ');
+  });
+});
+
+/**
+ * QLT-811-01, the repair of the guard (DL-487) and DEF-150 on the island: **only a way the person chose moves the row** (Back or Forward, or the end of a hold when the guard took a link), never while the guard holds the
+ * form's fields (the address passes through the page's own older entry), never while something is typed and not saved, and never for a write nobody asked for (a late `router.refresh()` that puts the address it was
+ * started with over the island's own row).
+ */
+describe('followAddress', () => {
+  const base = { rowParam: '1.1', seenRow: '1.2', held: false, released: false, traversed: false, items: ITEMS, selectedId: 'c', hasUnsaved: false } as const;
+
+  it('opens the row the address names after a Back or a Forward, when nothing is unsaved', () => {
+    expect(followAddress({ ...base, traversed: true })).toEqual({ seen: '1.1', open: 'b' });
+  });
+
+  it('opens the row the address names when a hold ends on it (a link the guard took)', () => {
+    expect(followAddress({ ...base, released: true })).toEqual({ seen: '1.1', open: 'b' });
+  });
+
+  it('does not move the row for an address nobody asked for (a late refresh commit), and has seen it', () => {
+    expect(followAddress(base)).toEqual({ seen: '1.1', open: null });
+  });
+
+  it('does not look at the address while the guard holds the fields, and does not move what it has seen', () => {
+    expect(followAddress({ ...base, held: true, traversed: true })).toEqual({ seen: '1.2', open: null });
+  });
+
+  it('follows the address the guard ends on when the hold is released (the transient one was never seen)', () => {
+    // 1.2 was seen; during the hold the address went to 1.1 (the older entry) and then to 1.3; at the release it is 1.3.
+    const later = { ...base, rowParam: '1.3', items: [...ITEMS, { id: 'd', slNo: '1.3' }] };
+    expect(followAddress({ ...later, held: true })).toEqual({ seen: '1.2', open: null });
+    expect(followAddress({ ...later, released: true })).toEqual({ seen: '1.3', open: 'd' });
+  });
+
+  it('opens nothing when the address returns to the row that was seen, or names the open row', () => {
+    expect(followAddress({ ...base, rowParam: '1.2', traversed: true })).toEqual({ seen: '1.2', open: null });
+    expect(followAddress({ ...base, rowParam: '1.2', seenRow: '1.1', traversed: true })).toEqual({ seen: '1.2', open: null });
+  });
+
+  it('keeps the open row while something is typed and not saved, even after a Back, and has seen the address', () => {
+    expect(followAddress({ ...base, traversed: true, hasUnsaved: true })).toEqual({ seen: '1.1', open: null });
+    expect(followAddress({ ...base, released: true, hasUnsaved: true })).toEqual({ seen: '1.1', open: null });
   });
 });

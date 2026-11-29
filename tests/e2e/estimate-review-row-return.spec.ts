@@ -237,8 +237,12 @@ test.describe('The island follows the address and the leave guard still asks', (
     await openTreePanel(page);
     await reviewButton(page, 'Move', '1.1').focus();
     await page.keyboard.press('Enter');
+    // The guard is armed, so a move that renumbers the open row has it give the page's own history entry the new address: it steps off its entry and the router writes row 1.2 (a read of the page for that row). That is
+    // waited for (an event, no sleep): a key pressed in the few frames between the island's own row change and the guard's hold on the fields would be typed into a form the guard is already stepping away from.
+    const repaired = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes('_rsc=') && response.url().includes('row=1.2'));
     await page.getByRole('menuitem', { name: 'Move down', exact: true }).click();
     await expect(page.locator('#part-form-title')).toHaveText(/^1\.2 ·/);
+    await repaired;
     await typeAndFail(page, 'Typed after the move');
     await backAsksWithTheTextStill(page, /^1\.2 ·/, 'Typed after the move', 'keep');
   });
@@ -251,13 +255,60 @@ test.describe('The island follows the address and the leave guard still asks', (
     await backAsksWithTheTextStill(page, /^1\.2 ·/, 'Typed, then kept', 'keep');
   });
 
-  test('QLT-811-02: with nothing typed, the address moves the island: a new address for row 1.1, then Back shows row 1, then Forward shows row 1.1', async ({ page }, testInfo) => {
+  /** "Keep editing" on the question: the dialog goes, and the open row and what was typed are still there. */
+  async function keepEditing(page: Page, title: RegExp, typed: string): Promise<void> {
+    await expect(leaveDialog(page)).toBeVisible();
+    await leaveDialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(page.locator('#part-form-title')).toHaveText(title);
+    await expect(description(page)).toHaveValue(typed);
+  }
+
+  test('QLT-811-01: another row is pressed with text typed and not saved: the page asks, "Keep editing" keeps the row and the text, "Leave without saving" opens the pressed row', async ({ page }, testInfo) => {
+    await openAndSaveARow(page, testInfo);
+    await failSaves(page);
+    await typeAndFail(page, 'Typed, then another row pressed');
+    await chooseRow(page, '1.2');
+    await keepEditing(page, /^1\.1 ·/, 'Typed, then another row pressed');
+    await chooseRow(page, '1.2');
+    await expect(leaveDialog(page)).toBeVisible();
+    await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(page.locator('#part-form-title')).toHaveText(/^1\.2 ·/);
+    await ready(page);
+    await expect(description(page)).not.toHaveValue('Typed, then another row pressed');
+  });
+
+  test('QLT-811-01: a row is added with text typed and not saved: the page asks first, "Keep editing" keeps the row and the text, "Leave without saving" adds the row and opens it', async ({ page }, testInfo) => {
+    await openAndSaveARow(page, testInfo);
+    await failSaves(page);
+    await typeAndFail(page, 'Typed, then a row added');
+    const addPart = async (): Promise<void> => {
+      await openTreePanel(page);
+      await reviewButton(page, 'Add under', '1').focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: /^(Part|Sub-part)$/ }).click();
+    };
+    await addPart();
+    await keepEditing(page, /^1\.1 ·/, 'Typed, then a row added');
+    await addPart();
+    await expect(leaveDialog(page)).toBeVisible();
+    await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(page.locator('#part-form-title')).toHaveText(/^1\.3 ·/);
+    await ready(page);
+    await expect(description(page)).not.toHaveValue('Typed, then a row added');
+  });
+
+  test('QLT-811-02: with nothing typed, Back and Forward move the island: an address written for row 1.1 moves nothing (it is no choice of the person), then Back shows row 1, then Forward shows row 1.1', async ({ page }, testInfo) => {
     const { code } = await assignedEstimate(page, testInfo, true);
     await page.goto('/estimates/' + code + '?row=1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await ready(page);
     await page.evaluate(() => window.history.pushState(null, '', '?row=1.1#row-inputs'));
-    await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
+    // A write of the address that nobody asked for (what a late refresh does) leaves the row where it is.
+    await expect(page).toHaveURL(/row=1\.1#row-inputs$/);
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     await page.goBack();
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);

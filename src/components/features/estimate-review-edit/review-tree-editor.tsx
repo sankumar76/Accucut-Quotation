@@ -8,8 +8,9 @@ import { TreeLegend } from '@/components/shared/tree-legend';
 import { rowNameOf } from '@/lib/estimates/row-name';
 import { nodeKindLabel } from '@/lib/estimate/node-kinds';
 import { createClearedRefresh } from '@/lib/estimates/cleared-refresh';
-import { addressWithRow, joinRows, removedElsewhere, rowNamedByAddress, type OpenRow } from '@/lib/estimates/review-tree-edit';
+import { followAddress, joinRows, removedElsewhere, writeRowAddress, type OpenRow } from '@/lib/estimates/review-tree-edit';
 import { withoutFilled } from '@/lib/estimates/calculate-missing';
+import { askToLeave } from '@/lib/estimates/leave-registry';
 import type { PartFormSeed } from '@/lib/estimates/part-form-seed';
 import { reviewBlocked, reviewCalculating, reviewSaveGate } from '@/lib/estimates/review-save-gate';
 import type { PartItem } from '@/lib/estimates/tree-client';
@@ -24,7 +25,7 @@ import type { CalculateSummaryProps } from '../estimate-workspace/calculate-summ
 import { ReviewForm } from '../estimate-workspace/review-form';
 import { TreePanel } from '../estimate-workspace/tree-panel';
 import { useLazyComponent } from '../estimate-workspace/use-lazy-component';
-import { usePartsTree } from '../estimate-workspace/use-parts-tree';
+import { usePartsTree, type PartsTreeState } from '../estimate-workspace/use-parts-tree';
 import { ReviewRowLine } from '../estimate-review/review-row-line';
 import { TreeRow } from '../estimate-review/review-tree-row';
 import { ReviewTreeFrame } from '../estimate-review/review-tree';
@@ -43,6 +44,9 @@ import { inputsNotice, removedElsewhereLine, showingInputs, TREE_CALCULATING, TR
  * again **once** (\`createClearedRefresh\`, the rule of the inputs block) and says so once, politely. A refusal (the estimate was approved or ignored elsewhere) draws the page again too, which then shows the read-only tree
  * and its notice. If the open row was removed by someone else the block shows the row the tree now offers and says so once.
  */
+
+/** How long after a `popstate` the address the router draws is taken for the person's Back or Forward. */
+const TRAVERSAL_WINDOW_MS = 1_000;
 
 /** The summary of a refused Recalculate: fetched when a refusal names parts (the same component as SCR-05's Calculate-blocked summary), so none of it is in the first load. */
 const loadSummary = () => import('../estimate-workspace/calculate-summary').then((module) => module.CalculateSummary);
@@ -130,12 +134,38 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   // The address names another row than the island's own write did (a link followed through the leave guard, Back, Forward): the island opens that row, as a press on it would. Its own write is the same row, so it changes nothing.
   // Not while something is typed and not saved (QLT-811-01): opening another row would unmount the form that holds it, so the open row stays and the effect below puts its number back in the address.
   const rowParam = useSearchParams().get('row');
+  // While the leave guard holds the form's fields (a row's write is owed, or it is stepping off its history entry) the address passes through the page's own older entry, which is not a row the person chose: it is not
+  // followed (it would open the row that was there, then the row that was asked for, and unmount the form between). The address the guard ends on is followed when the hold is released (`seenRow` is not moved meanwhile).
+  const held = useSyncExternalStore(reviewSaveGate.subscribeInputHeld, reviewSaveGate.isInputHeld, () => false);
   const [seenRow, setSeenRow] = useState(rowParam);
-  if (rowParam !== seenRow) {
-    setSeenRow(rowParam);
-    const named = rowNamedByAddress(rowParam, items, selectedId, reviewSaveGate.isDirty());
-    if (named !== null) choose(named);
+  // The hold was released in this draw: the address the guard ended on is followed (a link it took, written by the router after the guard's step off).
+  const [wasHeld, setWasHeld] = useState(held);
+  if (held !== wasHeld) setWasHeld(held);
+  // Back or Forward, for a second after the event: the router draws the address it lands on a moment after the `popstate`, which is when it is followed.
+  const [traversed, setTraversed] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onPopState = (): void => {
+      setTraversed(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setTraversed(false), TRAVERSAL_WINDOW_MS);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      clearTimeout(timer);
+    };
+  }, []);
+  // `hasUnsaved`, not `isDirty`: a save in flight is not text that would be lost with the form (the person who gave up what was typed has nothing unsaved, and the row they chose must open).
+  const follow = followAddress({ rowParam, seenRow, held, released: wasHeld && !held, traversed, items, selectedId, hasUnsaved: reviewSaveGate.hasUnsaved() });
+  if (follow.seen !== seenRow) {
+    setSeenRow(follow.seen);
+    if (follow.open !== null) choose(follow.open);
   }
+  // Another row, or a new one, takes the form that shows the open row away, with what was typed into it and is not saved (STORY-05.08 AC-4, AC-5): the person is asked first, as on the Engineer's page. A press on a row's
+  // link is taken by the leave guard itself while something is unsaved (its click listener, before this one); this covers what is not a link: the "+" of a row, "Add main assembly" and the summary of a refused Recalculate.
+  const guarded = (go: () => void): void => (reviewSaveGate.isDirty() ? askToLeave({ proceed: go, cancel: () => undefined, samePage: true }) : go());
+  const guardedTree: PartsTreeState = { ...tree, select: (next) => guarded(() => tree.select(next)), addUnder: (parentId, nodeKind) => guarded(() => tree.addUnder(parentId, nodeKind)) };
   const missingFields = new Set(blocked?.find((part) => part.nodeId === selectedId)?.fields.map((field) => field.fieldId));
   const renderRow = (part: PartItem, kindLabel: string) => (
     <TreeRow node={costOf(part)} kindLabel={kindLabel} state={state} code={code} warned={warnedIds.has(part.id)} selected={part.id === selectedId} missing={missingIds.has(part.id)} onChoose={choose} takesFocus={tree.wantsFocus} />
@@ -157,14 +187,14 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   useEffect(() => {
     if (shownSlNo === null || shownSlNo === written.current) return;
     written.current = shownSlNo;
-    window.history.replaceState(window.history.state, '', addressWithRow(window.location.href, shownSlNo));
+    writeRowAddress(window, shownSlNo);
   }, [shownSlNo]);
 
   // Back from the leave guard's extra entry restores the older `?row=` of the page's own entry while text is typed and not saved: the open row's number goes back into the address, so the dialog the guard asks with has the row and the
   // text on the screen (QLT-811-01). A row opened by the island itself (an add, a move that renumbers, a delete fallback) is written by the effect above; this one only mends what a traversal changed.
   useEffect(() => {
-    if (rowParam === null || shownSlNo === null || rowParam === shownSlNo || !reviewSaveGate.isDirty()) return;
-    window.history.replaceState(window.history.state, '', addressWithRow(window.location.href, shownSlNo));
+    if (rowParam === null || shownSlNo === null || rowParam === shownSlNo || !reviewSaveGate.hasUnsaved()) return;
+    writeRowAddress(window, shownSlNo);
   }, [rowParam, shownSlNo]);
 
   const selectedName = shown === null ? '' : `${shown.slNo} ${rowNameOf(shown.label, nodeKindLabel(shown, items))}`;
@@ -183,7 +213,7 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
             </>
           )
         ) : (
-          <TreePanel tree={tree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends: <TreeLegend /> }} />
+          <TreePanel tree={guardedTree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends: <TreeLegend /> }} />
         )}
         <p role="status" className="sr-only">
           {announcement}
@@ -196,7 +226,7 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
             // The list's code is on its way (or could not be fetched): the sentence is the server's, and it is never missing.
             <Notice tone="danger" title={blockedSummary(blocked.length)} />
           ) : (
-            <Summary parts={blocked} onChoosePart={tree.select} focusRequest={blockedRequest} />
+            <Summary parts={blocked} onChoosePart={guardedTree.select} focusRequest={blockedRequest} />
           )}
           <PartHead partId={shown.id} slNo={shown.slNo} nodes={items} titleId="part-form-title" titleRef={null} />
           {rowLine}

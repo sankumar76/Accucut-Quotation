@@ -36,10 +36,21 @@ describe('the island and the seed', () => {
   it('DL-470 (3), DL-465: a row named by the address (a link the leave guard took, Back) is opened by the island as a press on it would', () => {
     // After a save the leave guard holds the click and navigates with the router, so the row link's own handler never runs: the island follows the address instead.
     expect(ISLAND).toMatch(/const rowParam = useSearchParams\(\)\.get\('row'\)/);
-    expect(ISLAND).toMatch(/if \(rowParam !== seenRow\) \{[\s\S]*?choose\(named\)/);
-    // QLT-811-01: not while something is typed and not saved; the open row's number goes back into the address instead.
-    expect(ISLAND).toMatch(/rowNamedByAddress\(rowParam, items, selectedId, reviewSaveGate\.isDirty\(\)\)/);
-    expect(ISLAND).toMatch(/rowParam === shownSlNo \|\| !reviewSaveGate\.isDirty\(\)\) return;\s+window\.history\.replaceState\(window\.history\.state, '', addressWithRow\(window\.location\.href, shownSlNo\)\)/);
+    expect(ISLAND).toMatch(/followAddress\(\{ rowParam, seenRow, held, released: wasHeld && !held, traversed, items, selectedId, hasUnsaved: reviewSaveGate\.hasUnsaved\(\) \}\)/);
+    expect(ISLAND).toMatch(/if \(follow\.open !== null\) choose\(follow\.open\)/);
+    // Not while the leave guard holds the form's fields: the address passes through the page's own older entry then (the repair of the guard, DL-487).
+    expect(ISLAND).toMatch(/const held = useSyncExternalStore\(reviewSaveGate\.subscribeInputHeld, reviewSaveGate\.isInputHeld/);
+    // Only Back or Forward (a popstate) and the end of a hold move the row; any other change of the address (a late refresh commit) does not.
+    expect(ISLAND).toMatch(/window\.addEventListener\('popstate', onPopState\)/);
+    // QLT-811-01: not while something is typed and not saved; the open row's number goes back into the address instead, written with no state of its own (writeRowAddress).
+    expect(ISLAND).toMatch(/rowParam === shownSlNo \|\| !reviewSaveGate\.hasUnsaved\(\)\) return;\s+writeRowAddress\(window, shownSlNo\)/);
+  });
+
+  it("QLT-811-01: a row added from the tree, or chosen from the summary of a refused Recalculate, asks first while something is typed and not saved, as the Engineer's tree does", () => {
+    expect(ISLAND).toMatch(/const guarded = \(go: \(\) => void\): void => \(reviewSaveGate\.isDirty\(\) \? askToLeave\(\{ proceed: go, cancel: \(\) => undefined, samePage: true \}\) : go\(\)\)/);
+    expect(ISLAND).toMatch(/addUnder: \(parentId, nodeKind\) => guarded\(\(\) => tree\.addUnder\(parentId, nodeKind\)\)/);
+    expect(ISLAND).toContain('<TreePanel tree={guardedTree}');
+    expect(ISLAND).toContain('onChoosePart={guardedTree.select}');
   });
 
   it('SEC-836-03: no mounted form goes from locked to editable (Unlock, Restore): the page swaps element types, so the form mounts again with the new page\'s own seed, and the island\'s form is editable from its mount', () => {

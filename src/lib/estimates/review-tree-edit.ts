@@ -25,6 +25,16 @@ export function addressWithRow(href: string, slNo: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/**
+ * Writes the open row into the address of the page, with no navigation and no new history entry (4.7 (c)). **The state is `null`, never the entry's own `history.state`** (DEF-131 stage 2T, QLT-811-01): Next's patched
+ * `replaceState` hands a call that carries Next's own state (`__NA`) straight to the browser and never tells the router, so `useSearchParams` kept the old row, the leave guard (which pushes its entry only when the
+ * address is the row the router committed last) never armed on the new row, and a Back lost what was typed without asking. A call with no state of its own is recorded as the router's address, with its state added,
+ * and the router then commits the row, which the guard is told of (`committed()`).
+ */
+export function writeRowAddress(env: { readonly location: { readonly href: string }; readonly history: { readonly replaceState: (state: unknown, title: string, url: string) => void } }, slNo: string): void {
+  env.history.replaceState(null, '', addressWithRow(env.location.href, slNo));
+}
+
 /** What the open row was when the person last looked at it: enough to say it is gone. */
 export interface OpenRow {
   readonly id: string;
@@ -44,6 +54,35 @@ export function removedElsewhere(open: OpenRow | null, tree: ReadonlyArray<PartI
  * The row the island opens because the address names it (a link taken through the leave guard, Back, Forward), or null for "stay where it is" (QLT-811-01): the address names no row of the tree, names the open row, or
  * **something is typed and not saved** (`dirty`). Opening another row unmounts the form that holds the text, so a dirty island keeps its row and puts the row's number back in the address instead.
  */
+export interface AddressFollow {
+  readonly rowParam: string | null;
+  /** The address as it was when the island last looked at it (not moved while the guard holds the fields). */
+  readonly seenRow: string | null;
+  /** The leave guard holds the form's fields: a row's write is owed or it is stepping off its history entry. */
+  readonly held: boolean;
+  /** The hold was released in this draw: the address is the one the guard (or the router, for a link the guard took) ended on. */
+  readonly released: boolean;
+  /** The person went Back or Forward (a `popstate`) a moment ago. */
+  readonly traversed: boolean;
+  readonly items: ReadonlyArray<{ readonly id: string; readonly slNo: string }>;
+  readonly selectedId: string | null;
+  /** Something is typed and not saved in the open row (`hasUnsaved`): a save in flight is not that. */
+  readonly hasUnsaved: boolean;
+}
+
+/**
+ * What the island does with the address as it is now: the row it has looked at (`seen`) and the row it opens (`open`, or null for "stay"). **While the guard holds the form's fields the address is not looked at**: it passes
+ * through the page's own older entry (the guard's step off its history entry lands there before the router writes the row's address), which is not a row the person chose, and following it would open the row that was
+ * there, then the row that was asked for, unmounting the form between. What the address is when the hold ends is followed then, because `seen` was not moved.
+ */
+export function followAddress({ rowParam, seenRow, held, released, traversed, items, selectedId, hasUnsaved }: AddressFollow): { readonly seen: string | null; readonly open: string | null } {
+  if (held || rowParam === seenRow) return { seen: seenRow, open: null };
+  // **Only a way the person chose moves the row**: Back or Forward, or the end of a hold (the guard took a link and the router wrote its row). Any other change of the address is a write nobody asked for: a `router.refresh()`
+  // that commits late writes the address it was started with over the island's own row, and following that would open the neighbour that now has the number (DEF-150 on the island). It is seen, and changes no row.
+  if (!released && !traversed) return { seen: rowParam, open: null };
+  return { seen: rowParam, open: rowNamedByAddress(rowParam, items, selectedId, hasUnsaved) };
+}
+
 export function rowNamedByAddress(rowParam: string | null, items: ReadonlyArray<{ readonly id: string; readonly slNo: string }>, selectedId: string | null, dirty: boolean): string | null {
   if (rowParam === null || dirty) return null;
   const named = items.find((item) => item.slNo === rowParam);
