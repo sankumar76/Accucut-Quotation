@@ -31,7 +31,9 @@ const ERROR_TITLE = 'E-mail or password is not correct.';
 const ERROR_BODY = 'Check both and try again.';
 const LOCKED_MESSAGE = 'Too many attempts. Try again in 15 minutes, or ask the Admin to reset your password.';
 const PAGE_GUTTER = 16;
-const COLUMN_WIDTH = 480;
+const COLUMN_WIDTH = 440;
+/** The tolerance of the centring, in px: the two gaps differ by at most this (rounding of the layout). */
+const CENTRE_TOLERANCE = 2;
 const SESSION_COOKIE = '__Secure-next-auth.session-token';
 
 /** The notice of the form. Next.js has a live region of its own with the same role, so the role alone is ambiguous. */
@@ -75,7 +77,7 @@ test.describe('SCR-01 at this width (AC-8)', () => {
       // Full width means the card fills the screen except the 16 px page gutter on each side (UX spec: below 480 px).
       expect((card?.width ?? 0) + 2 * PAGE_GUTTER).toBeGreaterThanOrEqual((viewport?.width ?? 0) - 1);
     } else {
-      // AQP-459 (DEF-102; UX spec SCR-01): from 480 px up the card is a centred column of about 480 px, and does not span the page.
+      // AQP-459 (DEF-102), AQP-510 (DEF-154; UX spec SCR-01, `.auth-card`): from 768 px up the card is a centred column of 440 px at most, and does not span the page.
       const card = await page.locator('[data-slot="card"]').boundingBox();
       const viewport = page.viewportSize();
       expect(card?.width ?? 0).toBeLessThanOrEqual(COLUMN_WIDTH + 1);
@@ -84,6 +86,30 @@ test.describe('SCR-01 at this width (AC-8)', () => {
     }
     // No placeholder in the E-mail field (the label names it).
     await expect(page.getByLabel('E-mail')).not.toHaveAttribute('placeholder', /.+/);
+  });
+
+  test('AQP-510 (DEF-154, SCR-01 \'.auth-main\' and \'.auth-card\'): the form column is 440 px at most, centred across and down the main region between the header and the footer, and full width (less the 16 px gutters) on a phone', async ({ page }, testInfo) => {
+    await openSignIn(page);
+    const main = await page.locator('#main').boundingBox();
+    const column = await page.locator('[data-public-column]').boundingBox();
+    const card = await page.locator('[data-slot="card"]').boundingBox();
+    const viewport = page.viewportSize();
+    expect(main).not.toBeNull();
+    expect(column).not.toBeNull();
+    expect(card).not.toBeNull();
+    if (main === null || column === null || card === null || viewport === null) return;
+    if (testInfo.project.name === 'mobile') {
+      // Below 768 px the column has no maximum: it fills the screen except the gutter on each side.
+      expect(column.width + 2 * PAGE_GUTTER).toBeGreaterThanOrEqual(viewport.width - 1);
+      expect(card.width + 2 * PAGE_GUTTER).toBeGreaterThanOrEqual(viewport.width - 1);
+      return;
+    }
+    expect(column.width).toBeLessThanOrEqual(COLUMN_WIDTH + 1);
+    expect(card.width).toBeLessThanOrEqual(COLUMN_WIDTH + 1);
+    // Across: the same space on both sides of the column in the main region.
+    expect(Math.abs(column.x - main.x - (main.x + main.width - (column.x + column.width)))).toBeLessThanOrEqual(CENTRE_TOLERANCE);
+    // Down: the same space above and below it in the main region (the page is at least as tall as the window, so the main region fills what the header and the footer leave).
+    expect(Math.abs(column.y - main.y - (main.y + main.height - (column.y + column.height)))).toBeLessThanOrEqual(CENTRE_TOLERANCE);
   });
 
   test('AC-8: the fields name the browser\'s helpers (username, current-password), and paste is never blocked', async ({ page }) => {
