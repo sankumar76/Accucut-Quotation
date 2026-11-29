@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { controlIdFor, NEXT_FIELD, PART_FORM_ATTRIBUTE, PART_FORM_TITLE_ID } from '@/components/features/estimate-workspace/field-ids';
-import { cancelPendingTitleFocus, focusFieldWhenPresent, focusFirstField, focusFormTitleWhenPresent, MAX_ATTEMPTS, RETRY_MILLISECONDS } from '@/components/features/estimate-workspace/focus-field';
+import { focusFieldWhenPresent, focusFirstField, MAX_ATTEMPTS, RETRY_MILLISECONDS } from '@/components/features/estimate-workspace/focus-field';
+import { cancelPendingTitleFocus, focusFormTitleWhenPresent } from '@/components/features/estimate-workspace/focus-form-title';
 
 /**
  * AQP-339 AC-5: Enter on a part puts focus on the first field that can be typed into, and when the fields' code arrives after the key press (`PartFields` is fetched after the page is up) it still
