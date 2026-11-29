@@ -26,6 +26,8 @@ Durations ran from 22.9 s to 36.1 s depending on load; the first run after each 
 ## Reds it caused
 #811's PR run **46269122892** (head `077d6403`), attempt 1; #858's PR run **46270895814** (head `2d02930b`). Both runs were still in progress when this was logged; **QA reads their logs when they end** and adds the attempt times here. (At that moment, c3b at [tablet] had passed at 17.5 s on #811's run and at 14.8 s on #858's run, [mobile] 20.0 s on #858's.)
 
+**Attempt 1 of both runs read (QA, 29 Nov, from the job logs of `/attempts/1`):** **#811's run 46269122892 (`077d6403`), shard 4, [desktop]: c3b red on BOTH attempts, 30.1 s then 31.1 s**; the shard also had 2 failed and 1 flaky (`estimate-review-row-return.spec.ts:248` and `leave-guard-history.spec.ts:518`, the `DL-489 u5a, u5b, u4f` group, among them) and was cancelled at 28.9 min; shards 1, 2 and 3 green (c3b [mobile] 20.4 s, [tablet] 22.5 s). **#858's run 46270895814 (`2d02930b`), shard 4, [desktop]: c3b red at attempt 1 (30.4 s), green on retry (28.1 s)**; the shard ran 27.0 min with 1 failed and 5 flaky (`estimate-form-sections` cases), shard 2 [tablet] 4 failed and 3 flaky (`approve-override:314`, `approve:312`, `estimate-review-row-return:29`, `estimate-warning:117`): a slow-runner run; c3b [mobile] 20.0 s, [tablet] 14.8 s. c3b at [mobile] and [tablet] is 14.8 to 22.5 s; the desktop shard (4) is where it sits at the budget.
+
 ## Fix route (lane 1; test-only)
 Split c3b into a serial group (a shared page: the set-up and the first `goto` once, then each history move its own case), **every assertion kept, no time-out raised, no wait or retry added** (DL-404, DL-229). The PR body maps each assertion before and after. Proof as in Status.
 
