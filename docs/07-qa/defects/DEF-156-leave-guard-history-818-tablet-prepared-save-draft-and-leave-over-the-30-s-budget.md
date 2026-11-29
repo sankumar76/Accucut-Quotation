@@ -28,6 +28,10 @@ At [mobile] (shard 1) the case read 16.3 s and at [desktop] (shard 4) 18.1 s in 
 |------|--------------------------------------|--------------------------------------|--------|
 | `d5b2f8fc` (#857; CI 46267065619; all jobs `success`; read late) | 21.4 / 23.1 / 19.6 | 21.8 / 22.8 / 21.3 | all pass attempt 1 |
 | `e92324bc` (#858; CI 46280516015; shard 1 cancelled at the 30-minute cap, DL-505) | **29.5** / 14.6 / 20.4 | 26.1 / 13.6 / 19.1 | all pass attempt 1; both [mobile] cases ran (shard 1, case nos 507 and 508) |
+| `8ef4d5d3` (#866; CI 46285284596; push 6) | 18.7 / 12.0 / 23.1 | 16.7 / 15.4 / 22.0 | all pass attempt 1 |
+| `f9c9fc08` (#861, docs only; CI 46288107604; push 7) | 15.7 / 14.3 / **28.0** | 18.4 / 15.4 / 23.1 | all pass attempt 1; desktop `:818` 2.0 s from the budget |
+| `38656824` (#864; CI 46297531312; push 8) | 23.6 / 21.8 / 25.6 | 23.4 / 19.3 / 24.1 | all pass attempt 1 (shard 1 ran 29.4 min, shard 3 18.2 min) |
+**Three more pushes, no failure (test plan 0.3.189); the case still reads 25.6 to 29.5 s at its slow draws (29.5 s mobile on `e92324bc`, 28.0 s desktop on `f9c9fc08`, 25.6 s desktop on `38656824`). The defect stays OPEN, Sev-3, Test; lane 1's fix is still owed before the freeze on Thu 3 Dec.**
 **DL-505 (4):** mobile `:818` at **29.5 s, 0.5 s from the 30 s limit, is the highest reading on record** (the earlier mobile range in the table above ended at 28.4 s), and confirms the budget reading of DL-502 (3): the case sits at 26 to 30 s on a slow draw (shard 1's draw was 1.12 on this push) and passes only by margin. **No recurrence of the failure, no change to the defect, severity or fix route: it stays OPEN, Sev-3, Test.** Lane 1's fix (DL-502 (3), the split as c3b was) is still owed before the freeze on Thu 3 Dec. These pushes are not the fix's proof, because the fix is not on `master`. The 10-push watch (DL-495) has no trigger on `:818` / `:822` (0 attempt-1 failures on `d5b2f8fc` and `e92324bc`; `e92324bc` is push 5 of 10, DL-506 (A); see the DEF-140 file).
 
 ## Why it is not product

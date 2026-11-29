@@ -22,6 +22,15 @@ CI run **46267065619** (created 13:21Z, 29 Nov 2026; every job `success`; shard 
 | 2 | `d5b2f8fc` (#857) | 46267065619 | `:439` | the failure above; retry 10.0 s. **The second: the watch's written trigger, met as written (DL-506 (B))** |
 On the four pushes after `6bf10f7d` the case read 5.6 to 9.2 s at the three widths (test plan section 7). On `e92324bc` (#858, CI 46280516015, shard 1 cancelled at the cap) it passed attempt 1 at all three widths: mobile 10.4 s, tablet 9.4 s, desktop 10.1 s.
 
+### Readings after the filing (attempt 1, mobile / tablet / desktop, s; test plan 0.3.189)
+| Push | CI run | `:439` |
+|------|--------|--------|
+| `e92324bc` (#858) | 46280516015 | 10.4 / 9.4 / 10.1 |
+| `8ef4d5d3` (#866) | 46285284596 | 7.1 / 14.3 / 7.6 |
+| `f9c9fc08` (#861) | 46288107604 | 6.7 / 8.1 / 10.3 |
+| `38656824` (#864) | 46297531312 | 10.1 / 10.0 / 8.7 |
+Four pushes, 12 readings, all pass attempt 1; no `unrouteAll: Target page ... closed` line in any shard. No recurrence (the defect stays OPEN: the fix, the traced run and the proof of the fix route are not done).
+
 ## Steps to reproduce
 Not on demand; it happens in a slow window and the retry passes. No local run (CLAUDE.md section 9 (5); lane 3 owns the PC's browsers, DL-500 (7)).
 
