@@ -46,6 +46,8 @@
   - The PC hung at about 20:04 and rebooted at 21:19. Nothing was lost: lane 3's logs had finished at 13:19.
   - Lesson: write each step's result to disk as it finishes, and keep a heartbeat monitor live.
 
+**Later on 29 Nov:** merged #854 (first-load trim, ccea28ba, Stage 11b 193,448 B), #855 (GitHub #853 input refusal, 57362a08; Firefox/WebKit green) and #857 (AQP-510 DEF-154 sign-in column 440 px centred, d5b2f8fc). RISK-031 closed again at 2 of 2 (DL-497 note 6; its G8 acceptance line falls away). DEF-153 (AQP-509) graded Sev-3 accessibility, hardening. #811 at 46019d67 approved (round 5), DEF-150 fixed on its head, case C explained (DL-496 notes 12-13), QLT-811-11 Minor (hardening); final head = master d5b2f8fc merged in, then lane 3 Firefox/WebKit and DL-463 re-measure, merge by end Wed 2 Dec. **Demo for Monday:** clean DB on master d5b2f8fc (3 logins, field registry, migration structural rows only; 0 business rows); checks passed in a throwaway pass then restored; backups in accucut-demo-backup incl. demo-before-clean-2026-11-29.dump; mail worker off.
+
 **Lanes now:**
 - **Lane 2:** a new developer resumes **#811** (AQP-488, DEF-131 stage 2T, tree edit) on master e67ec7ee: fix the island guard reds, then the combined review. QA re-grades DEF-150 on its head. DL-480 (5) is due at the end of Tue 1 Dec.
 - **Lane 1:** idle; worktree `aqp-506-lane1` and container `aqp506-db` are kept for now.
