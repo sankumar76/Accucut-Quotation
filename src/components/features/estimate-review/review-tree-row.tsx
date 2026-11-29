@@ -22,7 +22,7 @@ import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, rowCurrenci
  * One row of the review's parts tree: the first line is the link to the row's inputs, the second its count, its own figures, the mark of a warned row and the way to its cost details (AQP-488, DEF-131; UX ruling
  * `lead-admin-edit-inputs-2026-11-27.md` 3.1 and 4.7). **No hook and no `'use client'`**: the server tree of an estimate that cannot be edited (Approved, Quoted, ignored) and the editing island of one that can both draw
  * their rows with this one component, so the two cannot drift. **A press on the link is the page's own navigation in both** (Next's `Link`, `replace` where the page has the leave guard): the guard counts the router's writes
- * of a row (#845, DL-487 to DL-495) and the island follows the address the guard ends on, so a modified click (a new tab) is the browser's. The island hands it `takesFocus` (the row that was just added takes the focus).
+ * of a row (GitHub issue 845, DL-487 to DL-495) and the island follows the address the guard ends on, so a modified click (a new tab) is the browser's. The island hands it `takesFocus` (the row that was just added takes the focus).
  */
 
 function figureOf(state: CostsView['state'], node: CostNode): ReactNode {
