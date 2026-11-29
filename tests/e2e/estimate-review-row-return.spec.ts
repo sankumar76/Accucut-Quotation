@@ -246,7 +246,7 @@ test.describe('The island follows the address and the leave guard still asks', (
   });
 
   test('QLT-811-01: a row is moved so that the open row is renumbered, text is typed, Back asks with that part and its text still on the screen', async ({ page }, testInfo) => {
-    await openAndSaveARow(page, testInfo, true);
+    await openAndSaveARow(page, testInfo);
     await failSaves(page);
     await openTreePanel(page);
     await reviewButton(page, 'Move', '1.1').focus();
