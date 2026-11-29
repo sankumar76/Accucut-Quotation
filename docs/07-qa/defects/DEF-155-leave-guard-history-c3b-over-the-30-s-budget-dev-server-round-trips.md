@@ -1,0 +1,33 @@
+# DEF-155: `leave-guard-history.spec.ts:262` (c3b, QLT-845-21) is over the 30 s test budget on dev-server round trips and times out on every head under load; u5b has a thin margin (Test; Sev-3; Jira AQP-511, GitHub #859)
+
+| Field | Value |
+|-------|-------|
+| Story / AC | AQP-506 (DEF-149, #845), the leave guard; QLT-845-21, the review finding that added c3b: "a row link, then Back and Forward with nothing typed: the page entry shows the row of the link with its form and no question; a Forward made directly from it reaches the guard's own entry" |
+| Severity | **Sev-3 Moderate**: no product fault is shown (the time is in dev-server round trips, none in the guard); it turns PR runs red |
+| Priority | P3; **lane 1 fixes it now** (DL-499 route (b)) because it reddens PR runs |
+| Type | **Test (load / design)**: the case is built over its 30 s budget |
+| Status | **Open, 2026-11-29.** Fix (lane 1): split c3b into a serial group, every assertion kept, no time-out raised (DL-404). Proof: attempt 1 under 25 s at [mobile], [tablet] and [desktop] on the fix PR's run, and on the next `master` push |
+| Jira / GitHub | [AQP-511](https://sankumar76.atlassian.net/browse/AQP-511) / [#859](https://github.com/sankumar76/Accucut-Quotation/issues/859) (labels bug, sev-3, ai-delivery; Jira also aiid-DEF-155, agent-qa-engineer, test, near-budget); Jira "relates to" AQP-506 and AQP-497 (DEF-140). Searched first: JQL on `aiid-DEF-155`, `c3b` and `QLT-845-21`: nothing |
+| Found by / date | lane 1 (the three-head comparison), relayed by the orchestrator, 2026-11-29; logged by qa-engineer. **QA has not re-run the comparison** |
+| Build / commit | `master` `d5b2f8fc` and #811's heads `077d6403` and `46019d67` |
+| Environment | Lane 1's rig: desktop, one worker, x5, the same PC, CPU gated; `next dev` |
+
+## What happens (lane 1's comparison, relayed)
+| Head | Result at [desktop], x5 |
+|------|-------------------------|
+| `077d6403` (#811) | 3 of 5 red at 30 s when the PC was busy; 1 of 5 when it was quiet |
+| `master` `d5b2f8fc` | 3 of 5 red |
+| `46019d67` (#811, before #855) | 1 of 5 red, at 36.1 s |
+Durations ran from 22.9 s to 36.1 s depending on load; the first run after each server start was the slowest. The time goes on dev-server round trips: the set-up 2.6 s, two `goto`s about 6 s, and three history moves at 2.5 to 3.6 s each. **None of it is in the guard.**
+
+## u5b's margin
+`u5b` passed 25 of 25, but at 27 to 31 s under load: the same budget, a thin margin. It is not red, and is watched with c3b's fix.
+
+## Reds it caused
+#811's PR run **46269122892** (head `077d6403`), attempt 1; #858's PR run **46270895814** (head `2d02930b`). Both runs were still in progress when this was logged; **QA reads their logs when they end** and adds the attempt times here. (At that moment, c3b at [tablet] had passed at 17.5 s on #811's run and at 14.8 s on #858's run, [mobile] 20.0 s on #858's.)
+
+## Fix route (lane 1; test-only)
+Split c3b into a serial group (a shared page: the set-up and the first `goto` once, then each history move its own case), **every assertion kept, no time-out raised, no wait or retry added** (DL-404, DL-229). The PR body maps each assertion before and after. Proof as in Status.
+
+## Records
+Jira AQP-511 and GitHub #859 created 2026-11-29 and cross-linked; related AQP-506, AQP-497 (DEF-140, the same load family: near-budget cases under a slow runner). Test plan 0.3.182.
