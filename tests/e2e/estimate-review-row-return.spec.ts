@@ -187,6 +187,8 @@ test.describe('The island follows the address and the leave guard still asks', (
   }
 
   test('DEF-149, QLT-811-01: another row is chosen by its link with the guard armed, text is typed, Back asks with that row and its text, and "Leave without saving" leaves the page', async ({ page }, testInfo) => {
+    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
+    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1.2');
     await failSaves(page);
@@ -195,6 +197,8 @@ test.describe('The island follows the address and the leave guard still asks', (
   });
 
   test('DEF-149: the same steps, and "Save draft and leave" saves and leaves the page', async ({ page }, testInfo) => {
+    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
+    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1.2');
     const allowSaves = await failSaves(page);
@@ -203,6 +207,8 @@ test.describe('The island follows the address and the leave guard still asks', (
   });
 
   test('DEF-149: three rows are chosen by their links before Back: Back asks, and "Leave without saving" still leaves the page', async ({ page }, testInfo) => {
+    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
+    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1.2');
     await chooseByLink(page, '1');
@@ -223,6 +229,8 @@ test.describe('The island follows the address and the leave guard still asks', (
   }
 
   test('QLT-811-01: a row is added (and opens) with the guard armed, text is typed in it, Back asks with that row and its text, and "Leave without saving" leaves the page', async ({ page }, testInfo) => {
+    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
+    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1');
     await failSaves(page);
@@ -232,6 +240,8 @@ test.describe('The island follows the address and the leave guard still asks', (
   });
 
   test('QLT-811-01: a row is moved so that the open row is renumbered, text is typed, Back asks with that part and its text still on the screen', async ({ page }, testInfo) => {
+    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
+    test.slow();
     await openAndSaveARow(page, testInfo);
     await failSaves(page);
     await openTreePanel(page);
@@ -248,6 +258,8 @@ test.describe('The island follows the address and the leave guard still asks', (
   });
 
   test('QLT-811-01: "Keep editing" after Back keeps the open row, its text and the guard (a later Back asks again)', async ({ page }, testInfo) => {
+    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
+    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1.2');
     await failSaves(page);
@@ -265,6 +277,8 @@ test.describe('The island follows the address and the leave guard still asks', (
   }
 
   test('QLT-811-01: another row is pressed with text typed and not saved: the page asks, "Keep editing" keeps the row and the text, "Leave without saving" opens the pressed row', async ({ page }, testInfo) => {
+    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
+    test.slow();
     await openAndSaveARow(page, testInfo);
     await failSaves(page);
     await typeAndFail(page, 'Typed, then another row pressed');

@@ -138,8 +138,9 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(page.getByText('2 rows deleted')).toHaveCount(1);
     await expect(reviewRow(page, '2')).toHaveCount(0);
     await expect(reviewRow(page, '1')).toBeFocused();
-    // The figures were already cleared, so the second change reads the page no more and says nothing more (once per change from current to cleared).
-    expect(pageReads()).toBe(1);
+    // The figures were already cleared, so the second change reads the page no more and says nothing more (once per change from current to cleared). A row chosen by its link is the page's own navigation, which reads the
+    // page for that row (the leave guard counts the router's writes of a row, GitHub issue 845): the one read of the first change and one for each of the two presses above.
+    expect(pageReads()).toBe(3);
     await expect(page.getByRole('status').filter({ hasText: CLEARED_STATUS })).toHaveCount(1);
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
   });
