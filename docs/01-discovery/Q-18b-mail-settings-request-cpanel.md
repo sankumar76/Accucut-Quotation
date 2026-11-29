@@ -5,7 +5,7 @@
 **Needed by:** 28 November 2026 (a Saturday, so Friday 27 November if you can)
 **Reply to:** [Delivery lead name], by e-mail only (not Jira, GitHub or chat)
 
-*This is the version for company mail kept on a cPanel web host. The earlier version for Microsoft 365 is Q-18 (`Q-18-mail-settings-request.md`); it is kept for reference in case the company moves to Microsoft 365 later.*
+*This is the version for company mail kept on a cPanel web host. The earlier version for Microsoft 365 is Q-18 (`Q-18-mail-settings-request.md`); it is kept for reference in case the company moves to Microsoft 365 later. The version for Google Workspace or Gmail is Q-18c (`Q-18c-mail-settings-request-gmail.md`).*
 
 ## Why we are asking
 
