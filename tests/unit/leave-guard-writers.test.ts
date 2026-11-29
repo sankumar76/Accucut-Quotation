@@ -97,6 +97,8 @@ function browser(variant: Variant) {
   const popstate: Array<(event: Event) => void> = [];
   const capture: Array<(event: Event) => void> = [];
   const bubble: Array<(event: Event) => void> = [];
+  // The document's `beforeinput` listeners (DL-496 (4), #853): a key typed into the form reaches them first, and one may cancel it.
+  const beforeInput: Array<(event: Event) => void> = [];
   const timers: Array<{ readonly ms: number; readonly run: () => void }> = [];
   const traversals: number[] = [];
   let queuedNow = variant.queued === true;
@@ -192,11 +194,15 @@ function browser(variant: Variant) {
   };
 
   const doc = {
-    addEventListener: (type: string, listener: (event: Event) => void, useCapture?: boolean) => void (type === 'click' ? (useCapture === true ? capture : bubble).push(listener) : undefined),
+    addEventListener: (type: string, listener: (event: Event) => void, useCapture?: boolean) => {
+      if (type === 'beforeinput') beforeInput.push(listener);
+      else if (type === 'click') (useCapture === true ? capture : bubble).push(listener);
+    },
     removeEventListener: (type: string, listener: (event: Event) => void, useCapture?: boolean) => {
-      const list = useCapture === true ? capture : bubble;
+      const list = type === 'beforeinput' ? beforeInput : useCapture === true ? capture : bubble;
       const at = list.indexOf(listener);
-      if (type === 'click' && at >= 0) list.splice(at, 1);
+      if (type !== 'beforeinput' && type !== 'click') return;
+      if (at >= 0) list.splice(at, 1);
     },
     getElementById: (id: string) => page.elements.get(id) ?? null,
     get activeElement() {
@@ -338,6 +344,14 @@ function browser(variant: Variant) {
       history.go(-1);
     },
     locationCalls: () => [...locationCalls],
+    /** A key on its way into a field: the page's `beforeinput` listeners see it first. Answers whether one of them cancelled it. `inForm` says whether the field is one of the row's form. */
+    keyEvent: (inForm: boolean): boolean => {
+      const event = new Event('beforeinput', { cancelable: true });
+      const field = { closest: (selector: string) => (inForm && selector === '[data-part-form]' ? {} : null) };
+      Object.defineProperty(event, 'target', { value: field });
+      for (const listener of [...beforeInput]) listener(event);
+      return event.defaultPrevented;
+    },
     holding,
     /**
      * The review's editing island opens another row by its own state change (a press with nothing typed, an add, a move that renumbers) and then writes the row into the address with no navigation
@@ -405,7 +419,7 @@ function browser(variant: Variant) {
 }
 
 /** One page with the guard on it: the writers and the person's typing and Back. */
-function setUp(variant: Variant = DEFAULT) {
+function setUp(variant: Variant = DEFAULT, lag = false) {
   setLinks(variant.hash ?? true);
   page.active = null;
   page.elements = new Map([
@@ -417,19 +431,23 @@ function setUp(variant: Variant = DEFAULT) {
   const gate = createSaveGate();
   const asked: LeaveRequest[] = [];
   // DL-488 (iv): while the guard says the form is busy, no field accepts input. DL-488 (iii): the row on screen is dirty only when something is typed in it, not when another part's save is in flight or failed.
-  const state = { inert: false, refused: 0, stuck: false };
+  // `claimed` is what the guard has told the form (`onInputHeld`); `inert` is what the fields are: the same at once, or, with `lag`, only after `paint()` (the form reads the claim a render later, #853).
+  const state = { inert: false, claimed: false, refused: 0, stuck: false };
   const handle = installLeaveGuard({
     env: model.env,
     gate,
     ask: (request) => void asked.push(request),
     navigate: (href, replace) => (replace ? model.router.replace(href) : model.router.push(href)),
     rowDirty: () => model.form.typed,
-    onInputHeld: (held) => void (state.inert = held),
+    onInputHeld: (held) => {
+      state.claimed = held;
+      if (!lag) state.inert = held;
+    },
     // DL-489: no fail-open end of the hold; after the time the form says the row is taking long and offers "Reload the page".
     onHeldTooLong: (tooLong) => void (state.stuck = tooLong),
   });
   model.install(handle);
-  model.holding.now = () => state.inert;
+  model.holding.now = () => state.claimed;
   model.hooks.unmounted = () => gate.mark(PART, 'field-j', false);
   const pageIndex = 1;
   return {
@@ -440,7 +458,7 @@ function setUp(variant: Variant = DEFAULT) {
     pageIndex,
     /** A key pressed in the row on screen: refused, and not accepted and dropped, while the form is busy (the field is read-only then). Answers whether it was accepted. */
     type: (): boolean => {
-      if (state.inert) {
+      if (model.keyEvent(true) || state.inert) {
         state.refused += 1;
         return false;
       }
@@ -449,6 +467,12 @@ function setUp(variant: Variant = DEFAULT) {
       return true;
     },
     inert: () => state.inert,
+    /** What the guard has told the form, whether or not the fields have drawn it yet. */
+    claimed: () => state.claimed,
+    /** The form draws the guard's claim (the render that follows it). */
+    paint: () => void (state.inert = state.claimed),
+    /** Would a key into the row's form be accepted now? Nothing is typed. `inForm: false` is a field elsewhere on the page. */
+    wouldAccept: (inForm = true): boolean => !model.keyEvent(inForm) && (!inForm || !state.inert),
     /** The form says the row is taking a while to open and offers "Reload the page". */
     stuck: () => state.stuck,
     /**
@@ -877,6 +901,38 @@ describe.each(VARIANTS)('DEF-149 (R1), QLT-845-08, QLT-845-19: whatever the page
     expect(walk(variant, WRITERS, core)).toBeGreaterThan(1000);
   }, WALK_TIMEOUT_MS);
 
+  // #853 (DL-496 (4)): whatever the page writes, a key into the row's form is never accepted while the guard has told the form to hold its fields, drawn yet or not; and when it has not, nothing is refused (no timer ends
+  // the refusal: it is the hold's own state). The form draws the claim a render late (`lag`).
+  it('no key is accepted into the form of the row while the guard holds it, drawn or not, and none is refused when it does not', () => {
+    for (const sequence of sequencesOf(WRITERS, 2)) {
+      const s = setUp(variant, true);
+      s.type();
+      s.flush();
+      s.save();
+      const names: string[] = [];
+      const probe = (when: string): void => {
+        const label = `${names.join(', then ')} ${when}`;
+        if (s.claimed()) expect(s.wouldAccept(), `${label}: held, so no key is accepted`).toBe(false);
+        else {
+          s.paint();
+          expect(s.wouldAccept(), `${label}: not held, so a key is accepted`).toBe(true);
+        }
+        expect(s.wouldAccept(false), `${label}: a field outside the form is never refused`).toBe(true);
+      };
+      for (const writer of sequence) {
+        const [name, write] = WRITERS[writer] ?? WRITERS[0] ?? ['', () => undefined];
+        names.push(name);
+        s.flush();
+        s.settle();
+        write(s);
+        probe('before the form draws');
+        s.paint();
+        s.settle();
+        probe('after');
+      }
+    }
+  }, WALK_TIMEOUT_MS);
+
   const all = [...WRITERS, ...MORE_WRITERS];
   const more = sequencesOf(all, 2);
   it.each(MORE_WRITERS)('%s, alone, then the first keystroke: the oracle holds', (_name, write) => {
@@ -1046,6 +1102,41 @@ describe('QLT-845-08, QLT-845-19 (DL-487, DL-488): the cases the end-to-end set 
     s.flush();
     expect(s.type()).toBe(true);
     backOracle(s, 'u3');
+  });
+
+  it('#853 (DL-496 (4)): a key typed after the guard has asked for the step and before the form has drawn the hold is refused, so nothing is typed that the step is about to leave', () => {
+    const s = setUp({ order: 'next-first', timing: 'after-keystroke' }, true);
+    s.type();
+    s.flush();
+    s.save();
+    rowLink(s);
+    // The guard has told the form to hold its fields and asked for `go(-1)`; the form has not drawn it yet: the fields still accept a key.
+    expect(s.claimed()).toBe(true);
+    expect(s.inert()).toBe(false);
+    expect(s.stepsMade()).toContain(-1);
+    // The key is cancelled at the document, before the field gets it: nothing is typed, so the Back that follows has nothing to lose.
+    expect(s.type()).toBe(false);
+    expect(s.form.typed).toBe(false);
+    expect(s.wouldAccept()).toBe(false);
+    // A field elsewhere on the page is not the row's form: it takes its keys.
+    expect(s.wouldAccept(false)).toBe(true);
+    // The form draws the hold, the router's write lands, the hold ends with the writes: the refusal ends with it, and no timer is involved.
+    s.paint();
+    s.flush();
+    s.settle();
+    expect(s.claimed()).toBe(false);
+    s.paint();
+    expect(s.type()).toBe(true);
+    backOracle(s, '#853');
+  });
+
+  it('#853: with no hold, the document refuses nothing, before any step and after the hold has ended', () => {
+    const s = setUp({ order: 'next-first', timing: 'at-once' }, true);
+    expect(s.wouldAccept()).toBe(true);
+    expect(s.type()).toBe(true);
+    s.save();
+    expect(s.wouldAccept()).toBe(true);
+    expect(s.wouldAccept(false)).toBe(true);
   });
 
   it('u4 (the trap): the save of the part that was open is in flight and never answers, the row changes (the island rewrite after an add: a row link would first ask about the unsaved save), the new row is typed in: Back asks, the text stays, and Leave lands on the page before', () => {
