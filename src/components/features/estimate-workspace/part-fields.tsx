@@ -18,10 +18,6 @@ import { formatIst } from '@/lib/time';
 import {
   FAILED_BODY,
   FORM_LOCKED,
-  INPUT_HELD_LINE,
-  INPUT_STUCK_BUTTON,
-  INPUT_STUCK_LINE,
-  INPUT_STUCK_SENTENCE,
   MISSING_CHOICE_MESSAGE,
   MISSING_NUMBER_MESSAGE,
   MISSING_OPTION_MESSAGE,
@@ -49,6 +45,7 @@ import { TREATMENT_MISSING_MESSAGE } from './surface-texts';
 import { SurfaceTreatments } from './surface-treatments';
 import type { Loaded } from './use-form-definition';
 import { TreatmentSeedContext } from './use-treatment-options';
+import { INPUT_HELD_LINE, INPUT_STUCK_BUTTON, INPUT_STUCK_LINE, INPUT_STUCK_SENTENCE } from './input-held-texts';
 import { useInputHeld } from './use-input-held';
 import { usePartValues, type PartTarget, type SavedPart } from './use-part-form';
 import type { OwnMove } from './use-parts-tree';
