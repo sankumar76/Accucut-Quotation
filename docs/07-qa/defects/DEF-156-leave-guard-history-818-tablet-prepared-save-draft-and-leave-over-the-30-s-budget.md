@@ -1,0 +1,30 @@
+# DEF-156: `leave-guard-history.spec.ts:818` [tablet] (the Prepared "Save draft and leave", formerly `:795`, DL-495's watch) failed both attempts at the 30 s budget on a docs-only run; #845's test is over budget under load (Test; Sev-3; Jira AQP-512, GitHub #862)
+
+| Field | Value |
+|-------|-------|
+| Story / AC | AQP-506 (DEF-149, #845), the leave guard; DL-434's Prepared-estimate copies of the three core cases: "'Save draft and leave' saves what was typed and leaves the page, on a Prepared estimate" |
+| Severity | **Sev-3 Moderate** (DL-495: one attempt-1 failure of `:795` on `master` makes it a Sev-3 #845 test defect, for the hardening window) |
+| Priority | P3; hardening window |
+| Type | **Test (load / design)**: a case built close to its 30 s budget; no product fault shown |
+| Status | **Open, 2026-11-29.** Fix route (developer): split the case as c3b was (DEF-155, #860): a serial group, every assertion kept, no time-out raised (DL-404). Proof: attempt 1 under 25 s at [mobile], [tablet] and [desktop] on the fix PR's run and on the next `master` push |
+| Jira / GitHub | [AQP-512](https://sankumar76.atlassian.net/browse/AQP-512) / [#862](https://github.com/sankumar76/Accucut-Quotation/issues/862) (labels bug, sev-3, ai-delivery; Jira also aiid-DEF-156, agent-qa-engineer, test, near-budget); Jira "relates to" AQP-506 and AQP-511 (DEF-155). Searched first: JQL on `aiid-DEF-156`, 'Save draft and leave' and 'DL-434': nothing |
+| Found by / date | CI (a docs-only PR run); logged by qa-engineer, 2026-11-29, on the orchestrator's relay |
+| Build / commit | CI run **46277325166**, head `9bab6c0a` (branch `docs/AQP-1-q18c-gmail`), 0 behind `master` `d5b2f8fc`: the docs-only PR changes no code, so this is `master`'s test and code |
+| Environment | CI, Stage 12 shard 3 of 4, [tablet] 768 x 1024 (`next dev`) |
+
+## What failed
+Shard 3 of run 46277325166 (23.0 min, 639 passed, 1 failed, 1 flaky):
+| Case | Attempt 1 | Retry |
+|------|-----------|-------|
+| `:818` [tablet] (Prepared "Save draft and leave") | ✘ **30.2 s**: `page.waitForResponse: Test timeout of 30000ms exceeded` at `savedAnswer` (line 31), from `saveDraftCase` (line 805) | ✘ **33.0 s**: `apiResponse.json: Response has been disposed` at `expectStoredOnTheWayOut` (line 59), from `saveDraftCase` (line 808) |
+| `:822` [tablet] (the Prepared u5a) | ✘ 30.4 s | ✓ 31.8 s (flaky) |
+At [mobile] (shard 1) the case read 16.3 s and at [desktop] (shard 4) 18.1 s in the same run. The first attempt waited for the answer to the first save and never saw it in 30 s: a slow draw at [tablet] in this shard. The retry got the answer and failed reading it back after the test budget had run out.
+
+## Times of the case (QA's job logs, attempt level, since 24 Nov)
+[tablet] 8.9 to 29.3 s (21 readings before this run, median about 21 s); [mobile] 10.5 to 28.4 s (18); [desktop] 9.8 to 27.7 s (17). On `master`: 29.3 s [tablet] at `e67ec7ee` (the post-merge watch's first push, at shard 3's draw of 1.47), 15.6 s at `ccea28ba`, 18.3 s at `57362a08`. **Designed close to its budget** (a page load, a first save, the refresh wait, the leave and a read-back).
+
+## Why it is not product
+The page answered; the case only waited longer than 30 s for the answer on a slow draw. No guard assertion was reached on attempt 1. If a trace of the retry shows the leave not completing, master reopens the question as a #845 post-merge defect (DL-497's second rule for the sibling `:1004`).
+
+## Records
+Jira AQP-512 and GitHub #862 created 2026-11-29 and cross-linked (AQP-506, AQP-511); test plan 0.3.185; DL-495 (the `:795` trigger).
