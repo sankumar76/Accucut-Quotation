@@ -389,3 +389,41 @@ The mechanism is real: the hold reaches the DOM one render after `go(-1)`, and `
 - Open questions: none
 - Risks raised: QLT-811-11 (a lost row press in the core Lead flow), QLT-811-09 (wrong summary on another estimate)
 - Recommended next agent: developer (lane 2) for -09, -11, -10, -12; QA for DEF-150's re-grade including -11's flow; master for -10, AC-1, `:799` and Stage 11b
+
+## Round 5: combined security and quality, at `46019d67` (2026-11-29): APPROVE WITH COMMENTS
+
+| Field | Value |
+|-------|-------|
+| Reviewer | reviewer-quality (CLAUDE.md §9 item 2) |
+| Review round | 5 |
+| Head | **`46019d67`**: `5d6e153f` (seed adoption, QLT-811-09, no `test.slow()`) plus the merge of master `ccea28ba` (#854). The merge needed no conflict resolution (`git show --cc`). 0 behind `master`. `leave-guard.ts` still differs from master only by the `committed()` line |
+| Rulings read | DL-496 ((4), (6), (7), notes (10), (11), (13)) |
+| PR review | [#811 review 6102195663](https://github.com/sankumar76/Accucut-Quotation/pull/811#pullrequestreview-6102195663) (COMMENT, single-token; no inline comments). **Label `review:quality-changes-requested` replaced by `review:quality-approved`** |
+| **Verdict** | **APPROVE WITH COMMENTS.** Quality findings at Blocker, Critical or Major: none open. QLT-811-09 and -10 fixed; QLT-811-12 fixed; QLT-811-11 open as Minor (Sev-3, DL-496 (10)/(11)); PRF-811-04 open to G8 (DL-478 B, reviewer-performance). **Still owed before the merge, not a quality finding:** DL-496 (7), lane 3's `leave-guard-history` in Firefox 1366 and WebKit 360 on this head |
+
+### Checks run
+| Check | Result |
+|---|---|
+| CI 46243615656 on `46019d67` (run of record) | **success, every job, with 0 failed and 0 flaky in all four shards** (648 / 647 / 658 / 646 passed). Unit 566 files / 12,302 tests and 742 / 18,183 |
+| `leave-guard-history` | 135 of 135 on attempt 1 at three widths; `:799` 16.2 / 20.7 / 19.9 s |
+| `estimate-review-row-return` | 36 of 36 on attempt 1 at three widths; the longest is `:248` at 23.5 s [mobile] |
+| Other review specs | `estimate-review` 31, `estimate-review-tree` 30, `estimate-review-first-paint-move` 13, all on attempt 1 |
+| DL-496 (6) | No `test.slow()` in #811's specs; no #811-relevant case over 25 s |
+| Stage 11b `/estimates/[code]` | 193,994 B, within the 194,000 B ceiling |
+
+### Against round 4
+| ID | Status | Evidence |
+|---|---|---|
+| QLT-811-09 (Major) | **Fixed** | `reviewBlocked.refuse(parts, estimateId)`, `owner()`; shown only for `owner() === estimateId`; cleared on the island's unmount; unit cases, plus a soft-navigation E2E |
+| QLT-811-10 (Major) | **Fixed** | the seven marks removed; Draft estimates, with the move case on Prepared asking Back once; all under 25 s on attempt 1 |
+| QLT-811-11 (Major provisional, now Minor) | **Open, Minor (Sev-3)** | DL-496 (10)/(11): the address always matched the row on screen, the text was kept, and Back asked. Fixes on lane 2's local branch for the hardening window |
+| QLT-811-12 (Minor) | **Fixed** | `seedOpenedBy` and `navigationSeed`: a router-opened row takes the navigation's seed under the form's revision rule; rows the island opens itself are read; E2E 0 part reads per press |
+| AC-1 / DL-470 | **Met** | exactly 1 page read per press and 0 part reads, asserted at each press |
+
+### Hand-off (round 5)
+- Status: COMPLETE
+- Artefacts written/updated: this section (not committed)
+- Jira / GitHub updates: review 6102195663; label swapped to `review:quality-approved`; Jira AQP-488 comment 13725
+- Open questions: none
+- Risks raised: none
+- Recommended next agent: lane 3 (DL-496 (7) on `46019d67`), then the orchestrator (merge under §9); QLT-811-11 to the hardening window
