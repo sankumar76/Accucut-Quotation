@@ -259,28 +259,59 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     await expect(leaveDialog(page)).toHaveCount(0);
   });
 
-  test('c3b (QLT-845-21): a row link, then Back and Forward with nothing typed: the page entry shows the row of the link with its form and no question; a Forward made directly from it reaches the guard\'s old entry, which shows an estimate row of this task, with no question and nothing lost', async ({ page }, testInfo) => {
-    // A Draft estimate does not read itself again after its first save, so there is no settle wait to pay for: the case is two Forwards long, and the desktop shard runs it at about 1.5 times the mobile time (QLT-845-21).
-    // The case keeps its meaning: it needs a guard that is armed and clean, a row link, and the history of the page, none of which depends on the figures being current. The 30 s limit is not touched.
-    const { code } = await assignedEstimate(page, testInfo, false);
-    await armed(page, code, '1.1', false);
-    await chooseRow(page, '1');
-    await expect(page).toHaveURL(/row=1#row-inputs$/);
-    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-    await page.evaluate(() => window.history.back());
-    await expect(page).toHaveURL(/\/queue$/);
-    await page.evaluate(() => window.history.forward());
-    // P, the page's own entry: the row of the link, not the stale row the guard's entry carries.
-    await expect(page).toHaveURL(/row=1#row-inputs$/);
-    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-    await expect(page.locator('form[data-part-form]')).toBeVisible();
-    await expect(leaveDialog(page)).toHaveCount(0);
-    // A Forward made directly from P: the stale entry of the guard that lay ahead (DL-487 (2) (iii)); it is a row of this page, drawn with its form.
-    await page.evaluate(() => window.history.forward());
-    await expect(page).toHaveURL(new RegExp('/estimates/' + code + '\\?row=1\\.1'));
-    await expect(page.locator('#part-form-title')).toContainText('1.1');
-    await expect(page.locator('form[data-part-form]')).toBeVisible();
-    await expect(leaveDialog(page)).toHaveCount(0);
+  /**
+   * c3b (QLT-845-21) is one history walk: a row link, Back, a Forward to the page's own entry, and a second Forward to the guard's old entry. Its set-up (the task, the queue, the estimate, the first save) and its three
+   * waits for a history move took 23 to 36 s on a loaded desktop (DL-498, the three-head comparison: the same on master, on #811 before and after #855), more than the 30 s limit, so it is split at the Forward to
+   * the page's own entry into two cases that share one page, as `estimate-tree-names.spec.ts` shares one: the set-up is a hook with its own limit, and each case is a part of the walk. Every assertion of the one case is
+   * in one of them; the limit is not touched (DL-404, DL-499).
+   */
+  test.describe('c3b (QLT-845-21): a row link, then Back and Forward with nothing typed', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let code = '';
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+      context = await browser.newContext({
+        ...(storageState === undefined ? {} : { storageState }),
+        ...(baseURL === undefined ? {} : { baseURL }),
+        ...(viewport === undefined ? {} : { viewport }),
+        ...(hasTouch === undefined ? {} : { hasTouch }),
+      });
+      page = await context.newPage();
+      // A Draft estimate does not read itself again after its first save, so there is no settle wait to pay for. The case needs a guard that is armed and clean, a row link, and the history of the page, none of which depends on the figures being current.
+      code = (await assignedEstimate(page, testInfo, false)).code;
+      await armed(page, code, '1.1', false);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('c3b (QLT-845-21), first half: a row link, then Back and Forward with nothing typed: the page entry shows the row of the link with its form and no question', async () => {
+      await chooseRow(page, '1');
+      await expect(page).toHaveURL(/row=1#row-inputs$/);
+      await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+      await page.evaluate(() => window.history.back());
+      await expect(page).toHaveURL(/\/queue$/);
+      await page.evaluate(() => window.history.forward());
+      // P, the page's own entry: the row of the link, not the stale row the guard's entry carries.
+      await expect(page).toHaveURL(/row=1#row-inputs$/);
+      await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+      await expect(page.locator('form[data-part-form]')).toBeVisible();
+      await expect(leaveDialog(page)).toHaveCount(0);
+    });
+
+    test('c3b (QLT-845-21), second half: a Forward made directly from the page entry reaches the guard\'s old entry, which shows an estimate row of this task, with no question and nothing lost', async () => {
+      // A Forward made directly from P: the stale entry of the guard that lay ahead (DL-487 (2) (iii)); it is a row of this page, drawn with its form.
+      await page.evaluate(() => window.history.forward());
+      await expect(page).toHaveURL(new RegExp('/estimates/' + code + '\\?row=1\\.1'));
+      await expect(page.locator('#part-form-title')).toContainText('1.1');
+      await expect(page.locator('form[data-part-form]')).toBeVisible();
+      await expect(leaveDialog(page)).toHaveCount(0);
+    });
   });
 });
 

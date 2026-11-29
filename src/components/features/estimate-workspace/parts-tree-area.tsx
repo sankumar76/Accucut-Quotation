@@ -1,7 +1,7 @@
 'use client';
 
 import { GitBranch } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
 import { Icon } from '@/components/shared/icon';
@@ -12,7 +12,6 @@ import { nodeKindLabel } from '@/lib/estimate/node-kinds';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
 import { TREE_HIDE } from './estimate-texts';
-import { cancelPendingTitleFocus, focusFormTitleWhenPresent } from './focus-field';
 import type { PartsTreeDrawerProps } from './parts-tree-drawer';
 import { TreeButtonLabel } from './tree-button-label';
 import { TreePanel } from './tree-panel';
@@ -58,8 +57,6 @@ export function PartsTreeArea({ tree, editable, onOpenPart, missingIds, resize, 
   const drawerButton = useRef<HTMLButtonElement>(null);
   // Enter or a tap on a part in the drawer closes it, and the focus then goes to the form, not back to the "Parts tree" button: to its first field after Enter, to the form's title after a tap (no keyboard for a finger).
   const focusFormOnClose = useRef<{ readonly id: string; readonly byKeyboard: boolean } | null>(null);
-  // The title focus that waits for a form (AQP-509) does not outlive the tree.
-  useEffect(() => cancelPendingTitleFocus, []);
   const first = useFirstOpen<PartsTreeDrawerProps>({ id: 'parts-tree', load: loadDrawer, onOpen: () => setDrawerOpen(true) });
   const open = (id: string, byKeyboard: boolean): void => {
     tree.select(id);
@@ -103,16 +100,17 @@ export function PartsTreeArea({ tree, editable, onOpenPart, missingIds, resize, 
             open={drawerOpen}
             onOpenChange={setDrawerOpen}
             onCloseAutoFocus={(event) => {
-              // Radix has no trigger to return focus to, so the button gets it back here, unless a part was chosen: then the form takes it.
+              // Radix has no trigger to return focus to, so the button gets it back here, unless a part was chosen: then the form takes it (after Enter its first field, here; after a tap its title, which the drawer asks for with the id this returns).
               event.preventDefault();
               const opened = focusFormOnClose.current;
-              if (opened !== null) {
-                focusFormOnClose.current = null;
-                if (opened.byKeyboard) onOpenPart();
-                else focusFormTitleWhenPresent(opened.id);
-              } else {
+              if (opened === null) {
                 drawerButton.current?.focus();
+                return null;
               }
+              focusFormOnClose.current = null;
+              if (!opened.byKeyboard) return opened.id;
+              onOpenPart();
+              return null;
             }}
           >
             {drawerPanel}
