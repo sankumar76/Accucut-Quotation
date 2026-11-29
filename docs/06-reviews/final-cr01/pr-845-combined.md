@@ -664,3 +664,82 @@ Met: cleared on Keep editing, after the leave goes ahead, and on mount and unmou
 - Open questions: none
 - Risks raised: QLT-845-37 (the whole E2E stage could be skipped)
 - Recommended next agent: developer (lane 1), already pushing -37; then reviewer-quality round 13 on that head and its run
+
+## Round 13 (posted 2026-11-28, on 59709088)
+
+| Field | Value |
+|-------|-------|
+| Reviewer | reviewer-quality (the combined security-and-quality review, §9 (2)) |
+| Commits reviewed | `59709088`: the delta `9ff52601..59709088`, `tests/e2e/auth.setup.ts` only (+8 / -7: `ensureE2eUsers()` before the warm-up's sign-in; a doc comment moved back above its test). No `src` change |
+| Rulings read | DL-495 (records-u; (B), (C), (D), (4), note (7)) |
+| PR review | [#845 review 6098940073](https://github.com/sankumar76/Accucut-Quotation/pull/845#pullrequestreview-6098940073) (COMMENT, single-token, `commit_id` 59709088; no inline comments). Label `review:quality-changes-requested` kept, pending only QLT-845-23 |
+| Follow-up | [#852](https://github.com/sankumar76/Accucut-Quotation/issues/852) (`tech-debt`, `ai-delivery`; DL-495 (4)(a)): `:795` Prepared "Save draft and leave" 29.3 s and `:799` Prepared u5a 25.3 s at [desktop] |
+| **Verdict** | **REQUEST CHANGES, held only by QLT-845-23. New: 0 Blocker, 0 Critical, 0 Major, 0 Minor, 0 Info.** Fixed: QLT-845-37. Closed: QLT-845-31 (DL-495 (D); #852). **QLT-845-23 is the only item open at Blocker, Critical or Major** |
+
+### Run of record: CI 46160745002 on 59709088 (DL-495 (4))
+| Term | Result |
+|---|---|
+| Every job green, Stage 11 included, on its own run | **Met.** Stages 1 to 11b passed (12,200 + 18,081 unit tests, no Errors line; Stage 11 integration and coverage passed). E2E shards: 630 / 629 / 639 / 627 passed; 1 flaky (`estimate-form-sections:306` [desktop], outside the diff) |
+| 0 behind `master` | Met (behind 0, ahead 35) |
+| Every named #845 case on attempt 1 at three widths | **Met.** All 135 leave-guard results passed attempt 1, with no retry |
+| The tablet trio | `:165` 16.0 / 14.4 / 10.9 s, `:204` 21.1 / 14.3 / 12.9 s, `:219` 18.8 / 16.6 / 16.2 s (desktop, tablet, mobile) |
+| The Prepared u5a and its tail | `:799` 25.3 / 22.6 / 17.2 s; `:804` 20.5 / 15.3 / 13.3 s |
+| Over 25 s | `:795` 29.3 s and `:799` 25.3 s [desktop], both on attempt 1: #852 |
+| Others | `estimate-cleared:82`, `:153` and `approve-override:230`, `:314`, `approve:312` passed attempt 1 at three widths |
+
+### What is left before `review:quality-approved`
+Only QLT-845-23: lane 3's f3e1a0e9 Firefox set classified (43 of 45 relayed; c2 and the Draft u5a each red once), and the delta rerun on the final head green on attempt 1. That is Firefox 1366 and WebKit 360 ×3 and WebKit 1366 ×1, covering u5b, u5b-plain, "u5b, after the load", the Prepared u5a and its tail, with exactly one fallback line in u5b and u5b-plain and zero elsewhere.
+
+### Hand-off (round 13)
+- Status: COMPLETE
+- Artefacts written/updated: this section (not committed)
+- Jira / GitHub updates: review 6098940073; issue #852; label kept; Jira AQP-506 comment 13698
+- Open questions: none
+- Risks raised: none new
+- Recommended next agent: lane 3 (classify the Firefox reds, then the delta rerun); then reviewer-quality to set `review:quality-approved` if it is green
+
+## Round 14 (posted 2026-11-28, on 59709088): APPROVE WITH COMMENTS
+
+| Field | Value |
+|-------|-------|
+| Reviewer | reviewer-quality (the combined security-and-quality review, §9 (2)) |
+| Head | `59709088`, unchanged since round 13, 0 behind `master`. No code re-reviewed. The run of record is CI 46160745002 (round 13: every job green, every named #845 case on attempt 1 at three widths) |
+| Context | The PC restarted at 21:19. Round 13's review (6098940073) and this record were re-checked afterwards and are intact |
+| Rulings read | DL-491 (5), DL-492, DL-495 notes (9) and (10) |
+| PR review | [#845 review 6101091573](https://github.com/sankumar76/Accucut-Quotation/pull/845#pullrequestreview-6101091573) (COMMENT, single-token; verdict APPROVE WITH COMMENTS in the body). **Label `review:quality-changes-requested` replaced by `review:quality-approved`** |
+| **Verdict** | **APPROVE WITH COMMENTS. Open at Blocker, Critical or Major: none.** QLT-845-23 closed this round |
+
+### QLT-845-23: lane 3's final proof on 59709088
+Source: lane 3's results file `C:\Users\sanku\Documents\ffwk845-results-2026-11-28.md`. The run logs' summary lines were re-read by me. The rig was at `59709088` with no tracked change under `src` or `tests` (`next.config.ts` `turbopack.root` only), running the real `leave-guard-history.spec.ts`.
+
+| Step | Required | Result |
+|---|---|---|
+| Firefox 1366, the whole spec ×3 (DL-495 (9)(a)) | 0 red | 138 passed (135 + 3 set-up), 0 failed, 0 flaky, 38.7 min |
+| Firefox 1366, c2 and Draft u5a ×10 (DL-495 (9)(b)) | 0 red | 23 passed (20 + 3) |
+| WebKit 360 delta ×3 (8 cases) | attempt 1 | 27 passed (24 + 3) |
+| WebKit 1366 delta ×1 | attempt 1 | 11 passed (8 + 3) |
+| WebKit 360, c2 and u6a ×10 | 0 red | 23 passed (20 + 3) |
+| WebKit 360 and 1366, full set (carried from f3e1a0e9) | 0 red | 45 of 45 each |
+| Fallback lines (DL-491 (5), DL-492, DL-495 (10)) | 0 or 1 in the u5b family after the press; 0 elsewhere | 0 in every log |
+| History length (DL-490 (4)) | held | held (relayed) |
+| The f3e1a0e9 Firefox reds (DL-495 (9)(c)) | classified, or stood in for by (b) | no trace kept; **did not recur** in 20 of 20 plus the ×3 spec run; recorded as "did not recur", not "cause found" |
+
+### Follow-up candidates (none holds the merge)
+| Item | Severity | State |
+|---|---|---|
+| QLT-845-03 (stale guard entry after a reload while armed) | Minor | #849 |
+| QLT-845-31 remainder (`:795` 29.3 s, `:799` 25.3 s at [desktop]) | test budget | #852 |
+| QLT-845-33 / DL-491 (a)'s clean half | Minor | QA's `master` check (DL-491 (7)(a)) |
+| QLT-845-04 ("Leave without saving" in a new tab does nothing) | Info | candidate `follow-up` for the ux-expert |
+| QLT-845-36 residual / DL-493 (6) (a fragment navigation if the step's target is the row on screen, or a same-frame repair) | Info | candidate `follow-up`: strip the `#` when the path and query match, after G8 |
+| The PR body's stale u6 bullet | Info | lane 1, text only, before merge |
+| Lane 3's open items (the traced (viii) Save-draft twin, the DL-493 (7)(a) Chromium confirmation, the "Back during a hold" probe) | Info | not merge conditions (DL-495 (6)) |
+| #851 (refresh timer design, AQP-507) | — | already open |
+
+### Hand-off (round 14)
+- Status: COMPLETE
+- Artefacts written/updated: this section (not committed)
+- Jira / GitHub updates: review 6101091573; label swapped to `review:quality-approved`; Jira AQP-506 comment 13703
+- Open questions: none
+- Risks raised: none
+- Recommended next agent: orchestrator (merge under §9 and `MERGE_POLICY` when the required checks are green), and lane 1 to strike the stale u6 bullet; the follow-up candidates go to the hardening window
