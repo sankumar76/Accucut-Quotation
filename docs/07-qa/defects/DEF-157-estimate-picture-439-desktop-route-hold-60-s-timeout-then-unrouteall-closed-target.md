@@ -29,7 +29,8 @@ On the four pushes after `6bf10f7d` the case read 5.6 to 9.2 s at the three widt
 | `8ef4d5d3` (#866) | 46285284596 | 7.1 / 14.3 / 7.6 |
 | `f9c9fc08` (#861) | 46288107604 | 6.7 / 8.1 / 10.3 |
 | `38656824` (#864) | 46297531312 | 10.1 / 10.0 / 8.7 |
-Four pushes, 12 readings, all pass attempt 1; no `unrouteAll: Target page ... closed` line in any shard. No recurrence (the defect stays OPEN: the fix, the traced run and the proof of the fix route are not done).
+| `6da36170` (#860) | 46307538848 | 7.8 / 7.8 / 11.7 |
+Five pushes, 15 readings, all pass attempt 1; no `unrouteAll: Target page ... closed` line in any shard. No recurrence (the defect stays OPEN: the fix, the traced run and the proof of the fix route are not done).
 
 ## Steps to reproduce
 Not on demand; it happens in a slow window and the retry passes. No local run (CLAUDE.md section 9 (5); lane 3 owns the PC's browsers, DL-500 (7)).

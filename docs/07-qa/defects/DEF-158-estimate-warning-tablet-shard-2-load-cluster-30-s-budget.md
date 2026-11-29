@@ -1,0 +1,40 @@
+# DEF-158: `estimate-warning.spec.ts` `:80`, `:117`, `:145`, `:156` and `:181` [tablet] time out at the 30 s budget in shard 2 on slow draws (both attempts on #858's and #863's PR runs); a load cluster beside the approve cases (Test, load; product not excluded; Sev-3; Jira AQP-514, GitHub #869)
+
+| Field | Value |
+|-------|-------|
+| Story / AC | The estimate warning dialog (before a Calculate): `tests/e2e/estimate-warning.spec.ts`, AC-6 "the dialog names the row and offers the two choices" (`:80` "Go back"; `:117` "Calculate anyway" after a changed 409), AC-6 "what happens while Calculate anyway is on its way, and when it fails" (`:145`, `:156`), AC-9 "keyboard, focus and accessibility" (`:181`) |
+| Severity | **Sev-3 Moderate** (DL-511 (C)). The cases pass on a normal draw (22 to 25 s) and fail only when shard 2 is slow; no product fault is shown |
+| Priority | P3; hardening window; blocks no PR on its own (DL-511) |
+| Type | **Test (load); product not excluded** until a reading at a normal draw (a shard draw of 1.10 or less), as DL-511 (4) wrote |
+| Status | **Open, 2026-11-29** (logged on master's DL-511 (C), after search-before-create: no Bug covered these cases) |
+| Jira / GitHub | [AQP-514](https://sankumar76.atlassian.net/browse/AQP-514) / [#869](https://github.com/sankumar76/Accucut-Quotation/issues/869) (labels bug, sev-3, ai-delivery, final-review; Jira also aiid-DEF-158, agent-qa-engineer, test, hardening-window). Relates to DEF-140 (AQP-497), DEF-144 (AQP-501), DEF-036 (`Error: aborted`) and RISK-031. Searched first: JQL on `aiid-DEF-158` and 'estimate-warning' (only closed, unrelated Bugs), and GitHub (#862, #859, #725, #585 and closed ones; none covers these cases) |
+| Found by / date | CI (PR runs 46270895814 and 46307754987); logged by qa-engineer, 2026-11-29 |
+| Build / commit | #858's PR run: head `2d02930b`; #863's PR run: head `fecd77c6`, on `master` with #860 (`6da36170`). Neither PR changes the warning dialog |
+| Environment | GitHub-hosted runner, `Stage 12: E2E (shard 2 of 4)`, Playwright Chromium, project `tablet` (768 x 1024), `next dev` |
+
+## What failed (attempt 1 of each run; draws are the shard's median per-test ratio against `31015cce`, by project, file and title)
+| Run | Shard 2 | Cases |
+|-----|---------|-------|
+| **#858's PR run 46270895814**, head `2d02930b` | draw **1.51** (first 4 min 1.39), 27.1 min | **`:117`, `:145`, `:156`, `:181` failed BOTH attempts**, within about 15 s of each other (14:29:15Z to 14:30:04Z): `:117` `page.waitForResponse` (the Calculate POST) at 30 s; `:145` `locator.click` of "Calculate anyway" at 30 s; `:156` `locator.click` of the row link at 30 s; `:181` `toBeFocused` on "Go back" at 30 s. `:80` passed. The same shard had `approve-override:314`, `approve:312` and `estimate-review-row-return:29` red. 4 `Error: aborted` lines |
+| **#863's PR run 46307754987**, head `fecd77c6` | draw **1.57** (first 4 min 1.48), 27.7 min | **`:80` failed BOTH attempts** (30.3 s and 31.6 s: `toHaveCount(0)` of the alertdialog at `:84`, 'Received: undefined', after "Go back"); **`:117` flaky** (attempt 1 30.3 s at `waitForResponse`, retry 23.6 s); `:145` 23.9 s, `:156` 25.1 s, `:181` 22.3 s passed. The same shard had `approve-override:314` red on both attempts and `approve:312`, `approve:369`, `review-download:69` flaky. 5 `Error: aborted` and 3 `destination stream errored` lines |
+**Where the five cases pass:** 22 to 25 s at a normal draw (the three on #863's run above), so they sit 5 to 8 s under the budget and lose it when the shard runs 1.5 times slower.
+
+**The re-run of shard 2 (R21-863, attempt 2 of run 46307754987, 21:11Z to 21:35Z): `success`, 632 passed, 0 flaky, 22.6 min, draw 1.33 (first 4 minutes 1.22).** All five cases passed attempt 1: `:80` 25.8 s, `:117` 22.3 s, `:145` 22.7 s, `:156` 22.0 s, `:181` 22.3 s (4 `Error: aborted` lines). `:80` at 25.8 s is the closest to the budget.
+
+## Reading (master, DL-511 (4))
+Load: the Calculate POST (and the approve POST in the approve cases) is slow on a loaded runner, which is RISK-031's effect. The server's `Error: aborted` lines are the known consequence of pages closing at a time-out (compare DEF-036). The same shard and the same minutes carry the approve cases (DEF-140, DEF-144). **Product is not excluded** until a reading at a draw of 1.10 or less, because the dialog's own state (`alertdialog` not found, then not closing) is what the cases read.
+
+## Expected / actual
+Expected: each case passes attempt 1 inside 30 s. Actual: on a slow shard 2 the dialog or the POST answer is not there in time, and the case runs to the budget on both attempts.
+
+## Steps to reproduce
+Not on demand; it needs a shard at a draw of about 1.5. No local run (CLAUDE.md section 9 (5); the PC's browsers belong to one lane at a time, DL-500 (7)).
+
+## Fix route (hardening window)
+1. A cause by a local traced run once a lane has the PC (does the warning dialog's POST or its close wait on something the loaded server answers late?).
+2. A test-side fix only if the cause is in the cases' set-up (as DEF-155 and DEF-156 did): shorten or split; no assertion removed.
+3. **No time-out, retry or budget change (DL-404).**
+**Proof:** the cases pass attempt 1 on the fix PR's run and on the next two `master` pushes, and none of the five fails both attempts at a draw of 1.10 or less. **Escalation:** a both-attempt failure of any of the five at a draw of 1.10 or less comes to master the same day.
+
+## Records
+Jira AQP-514 and GitHub #869 created 2026-11-29 and cross-linked; test plan 0.3.193; DL-511 (C), DL-499 (1) (the #858 run), DL-479 (12) (f).
