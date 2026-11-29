@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
@@ -17,6 +17,8 @@ import { control, fieldIdOf, isPhone, nextSave, signInAsNewEngineer, tree } from
  * helpers open it when they must read the tree. Every name is invented.
  */
 
+/** How long the read of a part is held in the AQP-509 case (DEF-153): more than the 2 s the old wait for the title lasted. */
+const SLOW_READ_MS = 5000;
 const row = (page: Page, slNo: string): Locator => tree(page).getByRole('link').filter({ has: page.locator('[data-sl-no]', { hasText: new RegExp(`^${slNo.replaceAll('.', '\\.')}$`) }) });
 /** The name of a row: the text after its number, which is what a person reads (the kind icon's own name is a tooltip and a spoken name, not this text). */
 const nameOf = (page: Page, slNo: string): Locator => row(page, slNo).locator('[data-sl-no] + span');
@@ -535,6 +537,41 @@ test.describe('the parts tree: names, kinds and a toolbar that moves nothing', (
       await expect(row(page, '1.2')).toHaveAttribute('aria-current', 'true');
       await expect(tree(page)).toBeVisible();
       await expect(formFocus).toHaveCount(0);
+    }
+  });
+
+  test('DEF-153 (AQP-509): the read of the row is slow (5 s), and the title of its form takes the focus when the form arrives, with no time after which it lets go; at a width with no drawer nothing takes the focus', async () => {
+    await showTree(page);
+    // The row that is not the open one, so that its press asks for a read.
+    const target = (await row(page, '1.2').getAttribute('aria-current')) === 'true' ? '1.1' : '1.2';
+    let held = false;
+    const slow = async (route: Route): Promise<void> => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      held = true;
+      // The read of the part: 5 s, more than the 2 s the old wait lasted.
+      await new Promise((resolve) => setTimeout(resolve, SLOW_READ_MS));
+      await route.continue().catch(() => undefined);
+    };
+    const isPartRead = (url: URL): boolean => /^\/api\/v1\/estimates\/[^/]+\/nodes\/[^/]+$/.test(url.pathname);
+    await page.route(isPartRead, slow);
+    try {
+      const title = page.locator('form[data-part-form] #part-form-title');
+      await row(page, target).click();
+      if (isPhone(page)) {
+        await expect(tree(page)).toBeHidden();
+        // The form is not there yet while its read is held: the focus has not been taken by anything else, and the title comes when the form does.
+        await expect(title).toContainText(target, { timeout: 15_000 });
+        expect(held).toBe(true);
+        await expect(title).toBeFocused();
+        await expect(page.locator('form[data-part-form] :is(input, textarea, select):focus')).toHaveCount(0);
+      } else {
+        // No drawer: a press only chooses the row, and the focus does not go into the form when it arrives.
+        await expect(row(page, target)).toHaveAttribute('aria-current', 'true');
+        await expect(title).toContainText(target, { timeout: 15_000 });
+        await expect(page.locator('form[data-part-form] :focus')).toHaveCount(0);
+      }
+    } finally {
+      await page.unroute(isPartRead, slow);
     }
   });
 });
