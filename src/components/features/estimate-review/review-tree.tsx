@@ -38,6 +38,8 @@ export interface ReviewTreeProps {
   readonly selectedSlNo?: string | null;
   /** The estimate can be corrected: the panel carries the mark of the editing tree (`data-review-tree-edit`) while the island's code is on its way and takes this tree's place, and the tree holds the room of what the island adds (below). */
   readonly edit?: boolean;
+  /** The page has the leave guard (the review while it is editable): a row link then replaces the page's entry (DEF-149, PF-23). Pages without the guard keep their own behaviour. */
+  readonly guarded?: boolean;
 }
 
 /**
@@ -60,7 +62,7 @@ export function ReviewTreeFrame({ selectedName, letters, state, edit = false, ch
   );
 }
 
-export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false }: ReviewTreeProps) {
+export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false }: ReviewTreeProps) {
   const selected = selectedSlNo === null ? undefined : nodes.find((node) => node.slNo === selectedSlNo);
   const selectedName = selected === undefined ? '' : `${selected.slNo} ${rowNameOf(selected.name, nodeKindLabel(selected, nodes))}`;
   return (
@@ -72,7 +74,7 @@ export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo =
           <PartsTreeList
             label={TREE_TITLE}
             nodes={nodes}
-            renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} state={state} code={code} warned={warned.has(node.id)} selected={node.slNo === selectedSlNo} />}
+            renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} state={state} code={code} warned={warned.has(node.id)} selected={node.slNo === selectedSlNo} guarded={guarded} />}
             // The editing island adds a toolbar line under each row and the foot with "Add main assembly"; this first paint holds their room, with nothing a person can use (inert, hidden from the screen readers), so the island
             // takes the tree's place without moving the page (DL-465, PRF-811-03).
             {...(edit ? { renderToolbar: () => <div inert aria-hidden="true" data-review-tree-reserve="" className={TOOLBAR_RESERVE} /> } : {})}

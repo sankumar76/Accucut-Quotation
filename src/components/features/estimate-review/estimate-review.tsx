@@ -149,7 +149,7 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
   // The two columns of the review as the server draws them: the parts tree (read-only, with the mark of an editable one) and the open row's inputs. For an editable estimate the island takes their place once it is up.
   const columns = (
     <>
-      <ReviewTree code={header.code} state={state} letters={letters} nodes={nodes} warned={warned} selectedSlNo={selected === null ? null : selected.slNo} edit={editTree} />
+      <ReviewTree code={header.code} state={state} letters={letters} nodes={nodes} warned={warned} selectedSlNo={selected === null ? null : selected.slNo} edit={editTree} guarded={editable} />
       {selected === null ? null : (
         // The Engineer's own form, read-only (never editable here: the editable form is the island's), in the same place as the island's.
         <div id="row-inputs" className={cn('min-w-0 scroll-mt-[var(--sticky-top,var(--topbar-h))]', editTree && (pictureHeldOf(seed?.part) ? PICTURE_ZONE_RESERVE_HELD : PICTURE_ZONE_RESERVE))}>

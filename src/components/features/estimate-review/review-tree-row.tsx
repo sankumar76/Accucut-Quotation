@@ -43,6 +43,8 @@ export interface TreeRowProps {
   readonly code: string;
   readonly warned: boolean;
   readonly selected: boolean;
+  /** The page has the leave guard (the review while it is editable): a row link then replaces the page's entry, since the guard counts on its own entry being the only one above the page's (DEF-149, PF-23). Pages without the guard keep their own behaviour. */
+  readonly guarded?: boolean;
   /** The island only: a refused Recalculate named this row (ED-25): the triangle and its words follow the name, as on SCR-05. */
   readonly missing?: boolean;
   /** The island only: a press on the link (a mouse, a finger or Enter) chooses this row without leaving the page. The link keeps its address, so "open in a new tab" still works. */
@@ -51,7 +53,7 @@ export interface TreeRowProps {
   readonly takesFocus?: ((id: string) => boolean) | undefined;
 }
 
-export function TreeRow({ node, kindLabel, state, code, warned, selected, missing = false, onChoose, takesFocus }: TreeRowProps) {
+export function TreeRow({ node, kindLabel, state, code, warned, selected, guarded = false, missing = false, onChoose, takesFocus }: TreeRowProps) {
   // The row's name by the one rule (AQP-446): typed, else the kind's own name, muted, with the words for a screen reader. The "Cost details" link says it in plain words.
   const name = rowNameOf(node.name, kindLabel);
   return (
@@ -59,6 +61,7 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, missin
       {/* The first line is the link to this row's inputs (AQP-488): a soft navigation, so the tiles and the tree do not jump and no code is read again. Its name is the number and the name, "1.4 Top cover". */}
       <Link
         href={inputsHref(code, node.slNo)}
+        replace={guarded}
         scroll={false}
         prefetch={false}
         // The name starts with the kind (the icon's own label) and then says what the text says, word for word, so what is seen is in the name (WCAG 2.5.3, axe label-content-name-mismatch): "Sub-Assembly 1.4 Top cover".
