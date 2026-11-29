@@ -427,3 +427,19 @@ The mechanism is real: the hold reaches the DOM one render after `go(-1)`, and `
 - Open questions: none
 - Risks raised: none
 - Recommended next agent: lane 3 (DL-496 (7) on `46019d67`), then the orchestrator (merge under §9); QLT-811-11 to the hardening window
+
+## Round 6 addendum, at `077d6403` (merge only, 2026-11-29): the round 5 approval stands
+
+| Field | Value |
+|-------|-------|
+| Head | **`077d6403`**: master `d5b2f8fc` (#855, #857) merged into `46019d67`; no lane-2 commit; 0 behind `master` |
+| PR review | [#811 review 6103337976](https://github.com/sankumar76/Accucut-Quotation/pull/811#pullrequestreview-6103337976) (COMMENT, single-token). Label `review:quality-approved` kept |
+| **Verdict** | **APPROVE WITH COMMENTS (unchanged).** The run-of-record question is for master (below) |
+
+- **The guard combines correctly.** `leave-guard.ts` differs from master only by the `committed()` line (`:610`, `:612`). #855's `onBeforeInput` (`:628`, `:642`, `:652`) is unchanged, and the two are independent: a hold kept between queued links also refuses keys at the document.
+- **The one combined hunk** is `leave-guard-writers.test.ts` (#855's `keyEvent` and #811's `island` writer, both kept). #855's walk now covers the island writer, and the unit stage is green.
+- **CI 46269122892, attempt 1:** Stages 1 to 11b green (12,312 + 18,193 unit tests; Stage 11b 193,995 B); shards 1 to 3 green. Shard 4 [desktop] ran in 28.9 min with `leave-guard-history:262` (c3b) and `:518` (u5b) red on both attempts and `estimate-review-row-return:248` flaky, all at the 30 s time-out; the job was cancelled and the gate failed.
+- **Attempt 2 (re-run of shard 4):** 647 passed, 0 failed, 0 flaky, in 18.5 min; c3b 18.5 s, u5b 18.8 s, `:248` 24.2 s, all on attempt 1; the gate passed. A third attempt was in progress when this was written.
+- **Reading:** runner load (the same shard 1.6 times slower, the same cases at about 18 s when it is not), with no code change between attempts. **For master:** whether a re-run attempt can be #811's run of record, given DL-495 (4)'s "no re-run". Otherwise a fresh run on `077d6403`.
+- Unchanged: QLT-811-11 open as Minor; PRF-811-04 open to G8; DL-496 (7) lane 3's Firefox and WebKit run is owed before the merge.
+- Jira / GitHub updates: review 6103337976; label kept; Jira AQP-488 comment 13738
