@@ -420,6 +420,29 @@ test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still o
     await typedBackKeepAndLeave(page, '1');
   });
 
+  test('#853 (DL-496 (4)): while row 1\'s read is held, a key on its way into the form is cancelled at the document (a beforeinput that reaches the field, not only the readonly of the box), and once the write has landed none is', async ({ page }, testInfo) => {
+    const { code } = await assignedEstimate(page, testInfo, false);
+    await openedClean(page, code);
+    // The same cancelable event a typed key, a paste or a drop raises before the field takes the text. It is dispatched at the box, as the browser does, and answers whether anything cancelled it.
+    const cancelled = (): Promise<boolean> =>
+      description(page).evaluate((box) => {
+        const event = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'x' });
+        box.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    expect(await cancelled(), 'nothing is held: nothing is refused').toBe(false);
+    const held = await holdRowRead(page, '1');
+    await chooseRow(page, '1');
+    await held.reached;
+    await expect(description(page)).toHaveAttribute('readonly', '');
+    expect(await cancelled(), 'the guard holds the fields: the key is cancelled at the document').toBe(true);
+    held.release();
+    await expect(page).toHaveURL(/row=1#row-inputs$/);
+    await expect(description(page)).toBeEditable();
+    expect(await cancelled(), 'the write has landed and the hold has ended: nothing is refused, with no timer').toBe(false);
+    await typedBackKeepAndLeave(page, '1');
+  });
+
   test('u4 (the slow-save case, not DL-488\'s trap: a row link waits for every save in flight): the link waits for the save, the row changes when it has landed, typing in the new row is guarded, and nothing is lost', async ({ page }, testInfo) => {
     const { code } = await assignedEstimate(page, testInfo, false);
     await armed(page, code, '1.1', false);
