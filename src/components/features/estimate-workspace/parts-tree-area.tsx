@@ -12,7 +12,6 @@ import { nodeKindLabel } from '@/lib/estimate/node-kinds';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
 import { TREE_HIDE } from './estimate-texts';
-import { focusFormTitleWhenPresent } from './focus-field';
 import type { PartsTreeDrawerProps } from './parts-tree-drawer';
 import { TreeButtonLabel } from './tree-button-label';
 import { TreePanel } from './tree-panel';
@@ -101,16 +100,17 @@ export function PartsTreeArea({ tree, editable, onOpenPart, missingIds, resize, 
             open={drawerOpen}
             onOpenChange={setDrawerOpen}
             onCloseAutoFocus={(event) => {
-              // Radix has no trigger to return focus to, so the button gets it back here, unless a part was chosen: then the form takes it.
+              // Radix has no trigger to return focus to, so the button gets it back here, unless a part was chosen: then the form takes it (after Enter its first field, here; after a tap its title, which the drawer asks for with the id this returns).
               event.preventDefault();
               const opened = focusFormOnClose.current;
-              if (opened !== null) {
-                focusFormOnClose.current = null;
-                if (opened.byKeyboard) onOpenPart();
-                else focusFormTitleWhenPresent(opened.id);
-              } else {
+              if (opened === null) {
                 drawerButton.current?.focus();
+                return null;
               }
+              focusFormOnClose.current = null;
+              if (!opened.byKeyboard) return opened.id;
+              onOpenPart();
+              return null;
             }}
           >
             {drawerPanel}
