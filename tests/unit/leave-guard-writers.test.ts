@@ -372,6 +372,8 @@ function browser(variant: Variant) {
       }
     },
     pendingCommits: () => deferred.length,
+    /** Only the first write that is waiting lands (and the guard may ask the router for the next one meanwhile). */
+    flushFirst: () => void deferred.shift()?.(),
     /** The router drops a navigation that was asked for and never writes it (React drops a transition that another one overtakes, a redirect, a navigation that is abandoned): the first write that was waiting never lands. */
     discardFirstWrite: () => {
       lost.any = true;
@@ -986,6 +988,23 @@ describe('QLT-845-08, QLT-845-19 (DL-487, DL-488): the cases the end-to-end set 
     // The hold is not released first: the page that loads is the answer.
     expect(s.inert()).toBe(true);
     expect(s.form.typed).toBe(false);
+  });
+
+  it('the second of two quick row links is still owed when the first lands: the fields stay held until it has landed too (the island opens the row the hold ends on, so a hold that ended between the two would open the first row for good)', () => {
+    const s = setUp({ order: 'next-first', timing: 'after-keystroke' });
+    rowLink(s);
+    rowLink(s, links.other);
+    expect(s.pendingCommits()).toBe(1);
+    // The first write lands: the guard asks the router for the second, which is on its way.
+    s.flushFirst();
+    expect(s.pendingCommits(), 'the second write is asked for').toBe(1);
+    expect(s.inert(), 'the second write is owed, so the fields are still held').toBe(true);
+    expect(s.type()).toBe(false);
+    s.flush();
+    expect(s.screen.path).toBe(pathSearch(new URL(links.other, PAGE).href));
+    expect(s.inert(), 'the hold ends with the last write').toBe(false);
+    expect(s.type()).toBe(true);
+    expect(s.violations).toEqual([]);
   });
 
   it('u2 (the reviewer\'s case): a clean page, never armed; row 1\'s link, then at once the current row\'s: the guard takes the second link (DL-488 (ii)) and writes it once the first has landed, so Next never discards the first; typing is guarded', () => {

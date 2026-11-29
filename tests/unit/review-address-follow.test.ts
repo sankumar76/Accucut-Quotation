@@ -49,6 +49,13 @@ describe('writeRowAddress', () => {
     expect(calls).toEqual([{ state: null, title: '', url: '/estimates/Q-2026-0001?row=1.3&tab=x#row-inputs' }]);
   });
 
+  it('writes nothing when the address already names the row (a row link took the page there): a write the router takes for the address the page is at would end a navigation it has in flight', () => {
+    const calls: unknown[] = [];
+    const env = { location: { href: 'http://portal.test/estimates/Q-2026-0001?row=1.3#row-inputs' }, history: { replaceState: (...args: unknown[]) => void calls.push(args) } };
+    writeRowAddress(env, '1.3');
+    expect(calls).toEqual([]);
+  });
+
   it('is the only way the island writes the address: no direct replaceState in the editor', () => {
     const root = fileURLToPath(new URL('../../', import.meta.url));
     const editor = readFileSync(`${root}src/components/features/estimate-review-edit/review-tree-editor.tsx`, 'utf8');
@@ -58,43 +65,37 @@ describe('writeRowAddress', () => {
 });
 
 /**
- * QLT-811-01, the repair of the guard (DL-487) and DEF-150 on the island: **only a way the person chose moves the row** (Back or Forward, or the end of a hold when the guard took a link), never while the guard holds the
- * form's fields (the address passes through the page's own older entry), never while something is typed and not saved, and never for a write nobody asked for (a late `router.refresh()` that puts the address it was
- * started with over the island's own row).
+ * QLT-811-01, the repair of the guard (DL-487) and DEF-150 on the island: the island follows the address (Back, Forward, a row link the router wrote) **except** while the guard holds the form's fields (the address passes
+ * through the page's own older entry), while something is typed and not saved, and while the page is being read again (a late `router.refresh()` commits the address it was started with over the island's own row).
  */
 describe('followAddress', () => {
-  const base = { rowParam: '1.1', seenRow: '1.2', held: false, released: false, traversed: false, items: ITEMS, selectedId: 'c', hasUnsaved: false } as const;
+  const base = { rowParam: '1.1', seenRow: '1.2', held: false, refreshing: false, items: ITEMS, selectedId: 'c', hasUnsaved: false } as const;
 
-  it('opens the row the address names after a Back or a Forward, when nothing is unsaved', () => {
-    expect(followAddress({ ...base, traversed: true })).toEqual({ seen: '1.1', open: 'b' });
+  it('opens the row the address names when the fields are free, nothing is unsaved and no refresh is in flight', () => {
+    expect(followAddress(base)).toEqual({ seen: '1.1', open: 'b' });
   });
 
-  it('opens the row the address names when a hold ends on it (a link the guard took)', () => {
-    expect(followAddress({ ...base, released: true })).toEqual({ seen: '1.1', open: 'b' });
-  });
-
-  it('does not move the row for an address nobody asked for (a late refresh commit), and has seen it', () => {
-    expect(followAddress(base)).toEqual({ seen: '1.1', open: null });
+  it('does not move the row for an address that comes with a refresh of the page (a late commit), and has seen it', () => {
+    expect(followAddress({ ...base, refreshing: true })).toEqual({ seen: '1.1', open: null });
   });
 
   it('does not look at the address while the guard holds the fields, and does not move what it has seen', () => {
-    expect(followAddress({ ...base, held: true, traversed: true })).toEqual({ seen: '1.2', open: null });
+    expect(followAddress({ ...base, held: true })).toEqual({ seen: '1.2', open: null });
   });
 
   it('follows the address the guard ends on when the hold is released (the transient one was never seen)', () => {
     // 1.2 was seen; during the hold the address went to 1.1 (the older entry) and then to 1.3; at the release it is 1.3.
     const later = { ...base, rowParam: '1.3', items: [...ITEMS, { id: 'd', slNo: '1.3' }] };
     expect(followAddress({ ...later, held: true })).toEqual({ seen: '1.2', open: null });
-    expect(followAddress({ ...later, released: true })).toEqual({ seen: '1.3', open: 'd' });
+    expect(followAddress(later)).toEqual({ seen: '1.3', open: 'd' });
   });
 
   it('opens nothing when the address returns to the row that was seen, or names the open row', () => {
-    expect(followAddress({ ...base, rowParam: '1.2', traversed: true })).toEqual({ seen: '1.2', open: null });
-    expect(followAddress({ ...base, rowParam: '1.2', seenRow: '1.1', traversed: true })).toEqual({ seen: '1.2', open: null });
+    expect(followAddress({ ...base, rowParam: '1.2' })).toEqual({ seen: '1.2', open: null });
+    expect(followAddress({ ...base, rowParam: '1.2', seenRow: '1.1' })).toEqual({ seen: '1.2', open: null });
   });
 
-  it('keeps the open row while something is typed and not saved, even after a Back, and has seen the address', () => {
-    expect(followAddress({ ...base, traversed: true, hasUnsaved: true })).toEqual({ seen: '1.1', open: null });
-    expect(followAddress({ ...base, released: true, hasUnsaved: true })).toEqual({ seen: '1.1', open: null });
+  it('keeps the open row while something is typed and not saved, and has seen the address', () => {
+    expect(followAddress({ ...base, hasUnsaved: true })).toEqual({ seen: '1.1', open: null });
   });
 });

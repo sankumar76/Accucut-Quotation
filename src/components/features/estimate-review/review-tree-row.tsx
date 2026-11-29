@@ -21,8 +21,8 @@ import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, rowCurrenci
 /**
  * One row of the review's parts tree: the first line is the link to the row's inputs, the second its count, its own figures, the mark of a warned row and the way to its cost details (AQP-488, DEF-131; UX ruling
  * `lead-admin-edit-inputs-2026-11-27.md` 3.1 and 4.7). **No hook and no `'use client'`**: the server tree of an estimate that cannot be edited (Approved, Quoted, ignored) and the editing island of one that can both draw
- * their rows with this one component, so the two cannot drift. The island hands it `onChoose` (a press chooses the row in place, with no navigation) and `takesFocus` (the row that was just added takes the focus); the
- * server tree hands neither, and the link is then a plain soft navigation.
+ * their rows with this one component, so the two cannot drift. **A press on the link is the page's own navigation in both** (Next's `Link`, `replace` where the page has the leave guard): the guard counts the router's writes
+ * of a row (#845, DL-487 to DL-495) and the island follows the address the guard ends on, so a modified click (a new tab) is the browser's. The island hands it `takesFocus` (the row that was just added takes the focus).
  */
 
 function figureOf(state: CostsView['state'], node: CostNode): ReactNode {
@@ -47,13 +47,11 @@ export interface TreeRowProps {
   readonly guarded?: boolean;
   /** The island only: a refused Recalculate named this row (ED-25): the triangle and its words follow the name, as on SCR-05. */
   readonly missing?: boolean;
-  /** The island only: a press on the link (a mouse, a finger or Enter) chooses this row without leaving the page. The link keeps its address, so "open in a new tab" still works. */
-  readonly onChoose?: ((id: string) => void) | undefined;
   /** The island only: true once for the row that was just added, whose link then takes the focus when it is mounted (CR-01 item 3C AC-3). A ref callback, so nothing is read while rendering. */
   readonly takesFocus?: ((id: string) => boolean) | undefined;
 }
 
-export function TreeRow({ node, kindLabel, state, code, warned, selected, guarded = false, missing = false, onChoose, takesFocus }: TreeRowProps) {
+export function TreeRow({ node, kindLabel, state, code, warned, selected, guarded = false, missing = false, takesFocus }: TreeRowProps) {
   // The row's name by the one rule (AQP-446): typed, else the kind's own name, muted, with the words for a screen reader. The "Cost details" link says it in plain words.
   const name = rowNameOf(node.name, kindLabel);
   return (
@@ -67,14 +65,6 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
         // The name starts with the kind (the icon's own label) and then says what the text says, word for word, so what is seen is in the name (WCAG 2.5.3, axe label-content-name-mismatch): "Sub-Assembly 1.4 Top cover".
         aria-label={`${kindLabel} ${node.slNo} ${hasRowName(node.name) ? node.name : `${kindLabel}${NO_DESCRIPTION_YET}`}`}
         {...(selected ? { 'aria-current': 'true' as const } : {})}
-        {...(onChoose === undefined
-          ? {}
-          : {
-              onClick: (event: { preventDefault: () => void }) => {
-                event.preventDefault();
-                onChoose(node.id);
-              },
-            })}
         {...(takesFocus === undefined
           ? {}
           : {

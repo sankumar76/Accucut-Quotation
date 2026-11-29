@@ -37,16 +37,13 @@ import { inputsNotice, removedElsewhereLine, showingInputs, TREE_CALCULATING, TR
  * second copy of any of them) and, beside it, the row's inputs block. Approved, Quoted and ignored estimates keep the read-only server tree (`ReviewTree`); the page chooses between the two by `treeActionsOffered`.
  *
  * **The tree is the server's, held by `usePartsTree`**: it starts from the tree the page read and handed over in the seed (the body `GET /tree` answers, built by the same `treeBody`; DEF-141), so there is no read of it when the island comes up, and it is read again only when a change, a conflict or Try again asks; every change is one request and the tree on screen is what the server answered. **The figures are the page's**, handed in as
- * the rows of the costs view and joined to the tree's rows by ID (`joinRows`): the hook never holds a figure, and a row added a moment ago shows a dash until the page is drawn again. Choosing a row is a state
- * change and a `?row=` written with \`history.replaceState\`, not a navigation, so a reload and a shared link still open the same row.
+ * the rows of the costs view and joined to the tree's rows by ID (`joinRows`): the hook never holds a figure, and a row added a moment ago shows a dash until the page is drawn again. **A row chosen by its link is the page's own navigation** (Next's `Link`, `replace`: the leave guard of #845 counts the router's writes of a row, DL-487 to DL-495), and the island opens the row the address ends on (`followAddress`); a row the island opens itself (an add, a move that renumbers, a delete that falls back) is written into the
+ * address with `writeRowAddress` and no navigation, so a reload and a shared link still open the same row.
  *
  * **What a change to the parts does to the page.** Every add, move and delete raises the estimate's revision and clears the figures on the server. When the figures were current the island asks the page to be drawn
  * again **once** (\`createClearedRefresh\`, the rule of the inputs block) and says so once, politely. A refusal (the estimate was approved or ignored elsewhere) draws the page again too, which then shows the read-only tree
  * and its notice. If the open row was removed by someone else the block shows the row the tree now offers and says so once.
  */
-
-/** How long after a `popstate` the address the router draws is taken for the person's Back or Forward. */
-const TRAVERSAL_WINDOW_MS = 1_000;
 
 /** The summary of a refused Recalculate: fetched when a refusal names parts (the same component as SCR-05's Calculate-blocked summary), so none of it is in the first load. */
 const loadSummary = () => import('../estimate-workspace/calculate-summary').then((module) => module.CalculateSummary);
@@ -74,7 +71,7 @@ export interface ReviewTreeEditorProps {
 
 export function ReviewTreeEditor({ estimateId, code, status, state, letters, nodes, warned, selectedSlNo, selectedRevision, seed, ghost }: ReviewTreeEditorProps) {
   const router = useRouter();
-  const [, startRefresh] = useTransition();
+  const [refreshingOwn, startRefresh] = useTransition();
   const refresh = useCallback((): void => startRefresh(() => router.refresh()), [router]);
   const figuresCurrent = state === 'current';
   const cleared = useRef(createClearedRefresh());
@@ -131,33 +128,18 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
     if (id !== selectedId) setPressedId(id);
     tree.select(id);
   };
-  // The address names another row than the island's own write did (a link followed through the leave guard, Back, Forward): the island opens that row, as a press on it would. Its own write is the same row, so it changes nothing.
+  // The address names another row than the island's own write did (a row link, taken by the router or through the leave guard, Back, Forward): the island opens that row, as a press on it would. Its own write is the same row, so it changes nothing.
   // Not while something is typed and not saved (QLT-811-01): opening another row would unmount the form that holds it, so the open row stays and the effect below puts its number back in the address.
   const rowParam = useSearchParams().get('row');
   // While the leave guard holds the form's fields (a row's write is owed, or it is stepping off its history entry) the address passes through the page's own older entry, which is not a row the person chose: it is not
   // followed (it would open the row that was there, then the row that was asked for, and unmount the form between). The address the guard ends on is followed when the hold is released (`seenRow` is not moved meanwhile).
   const held = useSyncExternalStore(reviewSaveGate.subscribeInputHeld, reviewSaveGate.isInputHeld, () => false);
   const [seenRow, setSeenRow] = useState(rowParam);
-  // The hold was released in this draw: the address the guard ended on is followed (a link it took, written by the router after the guard's step off).
-  const [wasHeld, setWasHeld] = useState(held);
-  if (held !== wasHeld) setWasHeld(held);
-  // Back or Forward, for a second after the event: the router draws the address it lands on a moment after the `popstate`, which is when it is followed.
-  const [traversed, setTraversed] = useState(false);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const onPopState = (): void => {
-      setTraversed(true);
-      clearTimeout(timer);
-      timer = setTimeout(() => setTraversed(false), TRAVERSAL_WINDOW_MS);
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => {
-      window.removeEventListener('popstate', onPopState);
-      clearTimeout(timer);
-    };
-  }, []);
   // `hasUnsaved`, not `isDirty`: a save in flight is not text that would be lost with the form (the person who gave up what was typed has nothing unsaved, and the row they chose must open).
-  const follow = followAddress({ rowParam, seenRow, held, released: wasHeld && !held, traversed, items, selectedId, hasUnsaved: reviewSaveGate.hasUnsaved() });
+  // A page that is being read again (the review's refresh after a save, the island's own) commits the address it was started with, which is not a row the person chose either (DEF-150, QLT-811-01): that commit is drawn
+  // while the refresh still says it is in flight (the flag is cleared by an effect after the draw), so the address it brings is seen and followed by no row.
+  const refreshing = refreshingOwn || reviewSaveGate.isRefreshing();
+  const follow = followAddress({ rowParam, seenRow, held, refreshing, items, selectedId, hasUnsaved: reviewSaveGate.hasUnsaved() });
   if (follow.seen !== seenRow) {
     setSeenRow(follow.seen);
     if (follow.open !== null) choose(follow.open);
@@ -168,7 +150,7 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   const guardedTree: PartsTreeState = { ...tree, select: (next) => guarded(() => tree.select(next)), addUnder: (parentId, nodeKind) => guarded(() => tree.addUnder(parentId, nodeKind)) };
   const missingFields = new Set(blocked?.find((part) => part.nodeId === selectedId)?.fields.map((field) => field.fieldId));
   const renderRow = (part: PartItem, kindLabel: string) => (
-    <TreeRow node={costOf(part)} kindLabel={kindLabel} state={state} code={code} warned={warnedIds.has(part.id)} selected={part.id === selectedId} missing={missingIds.has(part.id)} onChoose={choose} takesFocus={tree.wantsFocus} />
+    <TreeRow node={costOf(part)} kindLabel={kindLabel} state={state} code={code} warned={warnedIds.has(part.id)} selected={part.id === selectedId} guarded missing={missingIds.has(part.id)} takesFocus={tree.wantsFocus} />
   );
   // Until the tree has been read the rows are the page's, as the server drew them (the figures are the first thing the Lead looks for); the buttons come with the tree.
   const reading = tree.nodes === null && !tree.loadFailed;

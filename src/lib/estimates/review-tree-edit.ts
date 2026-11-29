@@ -32,6 +32,9 @@ export function addressWithRow(href: string, slNo: string): string {
  * and the router then commits the row, which the guard is told of (`committed()`).
  */
 export function writeRowAddress(env: { readonly location: { readonly href: string }; readonly history: { readonly replaceState: (state: unknown, title: string, url: string) => void } }, slNo: string): void {
+  // The address already names the row (a row link took the page there): nothing is written. A write that carries no state is handed to the router, and while the router has a navigation of its own in flight (a second link the
+  // leave guard queued behind the first) it would be taken for the address the page is at, and the navigation would never land.
+  if (new URL(env.location.href).searchParams.get('row') === slNo) return;
   env.history.replaceState(null, '', addressWithRow(env.location.href, slNo));
 }
 
@@ -60,10 +63,8 @@ export interface AddressFollow {
   readonly seenRow: string | null;
   /** The leave guard holds the form's fields: a row's write is owed or it is stepping off its history entry. */
   readonly held: boolean;
-  /** The hold was released in this draw: the address is the one the guard (or the router, for a link the guard took) ended on. */
-  readonly released: boolean;
-  /** The person went Back or Forward (a `popstate`) a moment ago. */
-  readonly traversed: boolean;
+  /** A refresh of the page is in flight, or is being drawn: it commits the address it was started with. */
+  readonly refreshing: boolean;
   readonly items: ReadonlyArray<{ readonly id: string; readonly slNo: string }>;
   readonly selectedId: string | null;
   /** Something is typed and not saved in the open row (`hasUnsaved`): a save in flight is not that. */
@@ -75,11 +76,11 @@ export interface AddressFollow {
  * through the page's own older entry (the guard's step off its history entry lands there before the router writes the row's address), which is not a row the person chose, and following it would open the row that was
  * there, then the row that was asked for, unmounting the form between. What the address is when the hold ends is followed then, because `seen` was not moved.
  */
-export function followAddress({ rowParam, seenRow, held, released, traversed, items, selectedId, hasUnsaved }: AddressFollow): { readonly seen: string | null; readonly open: string | null } {
+export function followAddress({ rowParam, seenRow, held, refreshing, items, selectedId, hasUnsaved }: AddressFollow): { readonly seen: string | null; readonly open: string | null } {
   if (held || rowParam === seenRow) return { seen: seenRow, open: null };
-  // **Only a way the person chose moves the row**: Back or Forward, or the end of a hold (the guard took a link and the router wrote its row). Any other change of the address is a write nobody asked for: a `router.refresh()`
-  // that commits late writes the address it was started with over the island's own row, and following that would open the neighbour that now has the number (DEF-150 on the island). It is seen, and changes no row.
-  if (!released && !traversed) return { seen: rowParam, open: null };
+  // An address that arrives with a refresh of the page is not a row the person chose: a `router.refresh()` that commits late writes the address it was started with over the island's own row, and following that would open the
+  // neighbour that now has the number (DEF-150 on the island). It is seen, and changes no row.
+  if (refreshing) return { seen: rowParam, open: null };
   return { seen: rowParam, open: rowNamedByAddress(rowParam, items, selectedId, hasUnsaved) };
 }
 

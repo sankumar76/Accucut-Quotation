@@ -36,12 +36,12 @@ describe('the island and the seed', () => {
   it('DL-470 (3), DL-465: a row named by the address (a link the leave guard took, Back) is opened by the island as a press on it would', () => {
     // After a save the leave guard holds the click and navigates with the router, so the row link's own handler never runs: the island follows the address instead.
     expect(ISLAND).toMatch(/const rowParam = useSearchParams\(\)\.get\('row'\)/);
-    expect(ISLAND).toMatch(/followAddress\(\{ rowParam, seenRow, held, released: wasHeld && !held, traversed, items, selectedId, hasUnsaved: reviewSaveGate\.hasUnsaved\(\) \}\)/);
+    expect(ISLAND).toMatch(/followAddress\(\{ rowParam, seenRow, held, refreshing, items, selectedId, hasUnsaved: reviewSaveGate\.hasUnsaved\(\) \}\)/);
     expect(ISLAND).toMatch(/if \(follow\.open !== null\) choose\(follow\.open\)/);
     // Not while the leave guard holds the form's fields: the address passes through the page's own older entry then (the repair of the guard, DL-487).
     expect(ISLAND).toMatch(/const held = useSyncExternalStore\(reviewSaveGate\.subscribeInputHeld, reviewSaveGate\.isInputHeld/);
-    // Only Back or Forward (a popstate) and the end of a hold move the row; any other change of the address (a late refresh commit) does not.
-    expect(ISLAND).toMatch(/window\.addEventListener\('popstate', onPopState\)/);
+    // A change of the address that comes with a refresh of the page (a late commit) moves no row.
+    expect(ISLAND).toMatch(/const refreshing = refreshingOwn \|\| reviewSaveGate\.isRefreshing\(\)/);
     // QLT-811-01: not while something is typed and not saved; the open row's number goes back into the address instead, written with no state of its own (writeRowAddress).
     expect(ISLAND).toMatch(/rowParam === shownSlNo \|\| !reviewSaveGate\.hasUnsaved\(\)\) return;\s+writeRowAddress\(window, shownSlNo\)/);
   });
