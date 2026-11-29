@@ -23,6 +23,13 @@ At [mobile] (shard 1) the case read 16.3 s and at [desktop] (shard 4) 18.1 s in 
 ## Times of the case (QA's job logs, attempt level, since 24 Nov)
 [tablet] 8.9 to 29.3 s (21 readings before this run, median about 21 s); [mobile] 10.5 to 28.4 s (18); [desktop] 9.8 to 27.7 s (17). On `master`: 29.3 s [tablet] at `e67ec7ee` (the post-merge watch's first push, at shard 3's draw of 1.47), 15.6 s at `ccea28ba`, 18.3 s at `57362a08`. **Designed close to its budget** (a page load, a first save, the refresh wait, the leave and a read-back).
 
+## Readings on `master` pushes since the filing (test plan 0.3.187; CI job logs, attempt 1)
+| Push | `:818` mobile / tablet / desktop (s) | `:822` mobile / tablet / desktop (s) | Result |
+|------|--------------------------------------|--------------------------------------|--------|
+| `d5b2f8fc` (#857; CI 46267065619; all jobs `success`; read late) | 21.4 / 23.1 / 19.6 | 21.8 / 22.8 / 21.3 | all pass attempt 1 |
+| `e92324bc` (#858; CI 46280516015; shard 1 cancelled at the 30-minute cap, DL-505) | **29.5** / 14.6 / 20.4 | 26.1 / 13.6 / 19.1 | all pass attempt 1; both [mobile] cases ran (shard 1, case nos 507 and 508) |
+**DL-505 (4):** mobile `:818` at **29.5 s, 0.5 s from the 30 s limit, is the highest reading on record** (the earlier mobile range in the table above ended at 28.4 s), and confirms the budget reading of DL-502 (3): the case sits at 26 to 30 s on a slow draw (shard 1's draw was 1.12 on this push) and passes only by margin. **No recurrence of the failure, no change to the defect, severity or fix route: it stays OPEN, Sev-3, Test.** Lane 1's fix (DL-502 (3), the split as c3b was) is still owed before the freeze on Thu 3 Dec. These pushes are not the fix's proof, because the fix is not on `master`. The 10-push watch (DL-495) has no trigger on `:818` / `:822` (0 attempt-1 failures on `d5b2f8fc` and `e92324bc`; DL-505 gives `e92324bc` as a window push; numbering question with master, see the DEF-140 file).
+
 ## Why it is not product
 The page answered; the case only waited longer than 30 s for the answer on a slow draw. No guard assertion was reached on attempt 1. If a trace of the retry shows the leave not completing, master reopens the question as a #845 post-merge defect (DL-497's second rule for the sibling `:1004`).
 
