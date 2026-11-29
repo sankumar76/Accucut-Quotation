@@ -71,6 +71,15 @@ export function countPageReads(page: Page): () => number {
   return () => reads;
 }
 
+/** The number of times the form asked the server for a part's values (`GET /api/v1/estimates/<id>/nodes/<part>`), from now on. A row opened by the router's own navigation takes them from that navigation's page (DL-496 (4)). */
+export function countPartReads(page: Page): () => number {
+  let reads = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && /\/api\/v1\/estimates\/[^/]+\/nodes\/[^/?]+$/.test(new URL(request.url()).pathname)) reads += 1;
+  });
+  return () => reads;
+}
+
 export const CLEARED_STATUS = 'The parts changed. Every calculated figure is cleared. Press Recalculate to see them again.';
 
 /**

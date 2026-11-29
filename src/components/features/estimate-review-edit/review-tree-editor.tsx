@@ -8,7 +8,7 @@ import { TreeLegend } from '@/components/shared/tree-legend';
 import { rowNameOf } from '@/lib/estimates/row-name';
 import { nodeKindLabel } from '@/lib/estimate/node-kinds';
 import { createClearedRefresh } from '@/lib/estimates/cleared-refresh';
-import { followAddress, joinRows, removedElsewhere, writeRowAddress, type OpenRow } from '@/lib/estimates/review-tree-edit';
+import { followAddress, joinRows, removedElsewhere, seedOpenedBy, writeRowAddress, type OpenRow } from '@/lib/estimates/review-tree-edit';
 import { withoutFilled } from '@/lib/estimates/calculate-missing';
 import { askToLeave } from '@/lib/estimates/leave-registry';
 import type { PartFormSeed } from '@/lib/estimates/part-form-seed';
@@ -96,7 +96,11 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   }, [refused, refresh]);
   const calculating = useSyncExternalStore(reviewCalculating.subscribe, reviewCalculating.get, () => false);
   // What a refused Recalculate found missing (ED-25): the summary, a triangle on each row named and, in the open row, a message under each blank field. A field that now holds a value comes off the list.
-  const blocked = useSyncExternalStore(reviewBlocked.subscribe, reviewBlocked.get, () => null);
+  // The list of a refusal is the page's: the store outlives it, so it is shown only on the estimate that was refused and is cleared when the island goes (a soft navigation to another estimate shows none, QLT-811-09).
+  const refusedList = useSyncExternalStore(reviewBlocked.subscribe, reviewBlocked.get, () => null);
+  const refusedFor = useSyncExternalStore(reviewBlocked.subscribe, reviewBlocked.owner, () => null);
+  const blocked = refusedFor === estimateId ? refusedList : null;
+  useEffect(() => () => reviewBlocked.clear(), []);
   const blockedRequest = useSyncExternalStore(reviewBlocked.subscribe, reviewBlocked.request, () => 0);
   const summary = useLazyComponent<CalculateSummaryProps>(loadSummary, blocked !== null);
   const Summary = summary.Component;
@@ -120,7 +124,10 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   const [seedKept, setSeedKept] = useState(true);
   if (seedKept && firstSeed !== undefined && shown !== null && shown.id !== firstSeed.partId) setSeedKept(false);
   // ... and only when the tree itself came from the seed (ARC-811-01): a tree the browser refused is read from the server later, and that read moves the revision a save carries under the seed's older values.
-  const formSeed = seedKept && tree.fromSeed ? firstSeed : undefined;
+  // A row opened by the router's own navigation (a row link, Back, Forward) takes the seed that navigation drew the page with, which is the row's data as the server has it now: the form reads nothing (DL-496 (4)). A row the
+  // island opens itself (an add, a move that renumbers) is read. The seed is held in state when the row is opened, so a page drawn again later (a refresh) never feeds a form that is already mounted.
+  const [navigationSeed, setNavigationSeed] = useState<PartFormSeed | undefined>(undefined);
+  const formSeed = seedKept && tree.fromSeed ? firstSeed : seedOpenedBy(navigationSeed, shown?.id ?? '');
   // The row last chosen by a press on the tree: only then does the form take the focus and the tree fold under 1024 px (a row just added or the neighbour after a delete is not a choice, `PartReview.byPress`).
   const [pressedId, setPressedId] = useState<string | null>(null);
   const choose = (id: string): void => {
@@ -142,7 +149,10 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   const follow = followAddress({ rowParam, seenRow, held, refreshing, items, selectedId, hasUnsaved: reviewSaveGate.hasUnsaved() });
   if (follow.seen !== seenRow) {
     setSeenRow(follow.seen);
-    if (follow.open !== null) choose(follow.open);
+    if (follow.open !== null) {
+      choose(follow.open);
+      setNavigationSeed(seedOpenedBy(seed, follow.open));
+    }
   }
   // Another row, or a new one, takes the form that shows the open row away, with what was typed into it and is not saved (STORY-05.08 AC-4, AC-5): the person is asked first, as on the Engineer's page. A press on a row's
   // link is taken by the leave guard itself while something is unsaved (its click listener, before this one); this covers what is not a link: the "+" of a row, "Add main assembly" and the summary of a refused Recalculate.

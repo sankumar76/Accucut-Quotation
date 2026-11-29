@@ -57,6 +57,14 @@ export function removedElsewhere(open: OpenRow | null, tree: ReadonlyArray<PartI
  * The row the island opens because the address names it (a link taken through the leave guard, Back, Forward), or null for "stay where it is" (QLT-811-01): the address names no row of the tree, names the open row, or
  * **something is typed and not saved** (`dirty`). Opening another row unmounts the form that holds the text, so a dirty island keeps its row and puts the row's number back in the address instead.
  */
+/**
+ * The data a row opened by the router's own navigation starts its form from (DL-496 (4)): the page that navigation drew carries the seed of the row its address names, so the form takes it and reads nothing (the revision rule
+ * of the form still applies: a seed whose revision is not the row's is not the start). Another row's seed is none, and a row the island opens itself (an add, a move that renumbers) has none: it is read.
+ */
+export function seedOpenedBy<S extends { readonly partId: string }>(seed: S | undefined, rowId: string): S | undefined {
+  return seed !== undefined && seed.partId === rowId ? seed : undefined;
+}
+
 export interface AddressFollow {
   readonly rowParam: string | null;
   /** The address as it was when the island last looked at it (not moved while the guard holds the fields). */

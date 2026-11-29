@@ -165,12 +165,37 @@ describe('ED-25: a refused Recalculate names the parts and fields, and the islan
   });
 
   it('strikes a field once it holds a value and asks for no focus again', () => {
-    reviewBlocked.refuse([{ nodeId: 'p1', slNo: '2.1', name: null, fields: [{ fieldId: 'f1', label: 'Length' }, { fieldId: 'f2', label: 'Width' }] }]);
+    reviewBlocked.refuse([{ nodeId: 'p1', slNo: '2.1', name: null, fields: [{ fieldId: 'f1', label: 'Length' }, { fieldId: 'f2', label: 'Width' }] }], 'e1');
     const request = reviewBlocked.request();
     reviewBlocked.update(withoutFilled(reviewBlocked.get() ?? [], 'p1', { f1: '4' }));
     expect(reviewBlocked.get()?.[0]?.fields.map((field) => field.fieldId)).toEqual(['f2']);
     expect(reviewBlocked.request()).toBe(request);
     reviewBlocked.update(withoutFilled(reviewBlocked.get() ?? [], 'p1', { f2: '5' }));
+    expect(reviewBlocked.get()).toBeNull();
+  });
+});
+
+describe('QLT-811-09: a refusal belongs to the estimate that was refused', () => {
+  const PARTS = [{ nodeId: 'p1', slNo: '2.1', name: null, fields: [{ fieldId: 'f1', label: 'Length' }] }];
+
+  afterEach(() => {
+    reviewBlocked.clear();
+  });
+
+  it('keeps who it was for, so a page of another estimate (a soft navigation: this module outlives the page) shows none', () => {
+    reviewBlocked.refuse(PARTS, 'estimate-a');
+    expect(reviewBlocked.owner()).toBe('estimate-a');
+    expect(reviewBlocked.get()).toEqual(PARTS);
+    // The island shows the list only when the owner is its own estimate (review-island-seed-wiring.test.ts holds that wiring).
+    expect(reviewBlocked.owner() === 'estimate-b').toBe(false);
+  });
+
+  it('is kept by an update (a field filled in) and forgotten by a clear (the page going)', () => {
+    reviewBlocked.refuse(PARTS, 'estimate-a');
+    reviewBlocked.update(PARTS);
+    expect(reviewBlocked.owner()).toBe('estimate-a');
+    reviewBlocked.clear();
+    expect(reviewBlocked.owner()).toBeNull();
     expect(reviewBlocked.get()).toBeNull();
   });
 });

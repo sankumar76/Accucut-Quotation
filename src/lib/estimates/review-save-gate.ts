@@ -37,6 +37,7 @@ export const reviewCalculating = {
  * fields only, no value and no figure.
  */
 let blocked: ReadonlyArray<BlockedPartView> | null = null;
+let blockedFor: string | null = null;
 let blockedRequest = 0;
 const blockedListeners = new Set<() => void>();
 const tellBlocked = (): void => {
@@ -44,10 +45,13 @@ const tellBlocked = (): void => {
 };
 export const reviewBlocked = {
   get: (): ReadonlyArray<BlockedPartView> | null => blocked,
+  /** The estimate the list is for: this module outlives a page, so a list is shown only on the estimate that was refused (a soft navigation to another one shows none, QLT-811-09). */
+  owner: (): string | null => blockedFor,
   request: (): number => blockedRequest,
   /** A refusal named these parts: they are shown, and the summary takes focus. */
-  refuse(parts: ReadonlyArray<BlockedPartView>): void {
+  refuse(parts: ReadonlyArray<BlockedPartView>, estimateId: string): void {
     blocked = parts;
+    blockedFor = estimateId;
     blockedRequest += 1;
     tellBlocked();
   },
@@ -59,6 +63,7 @@ export const reviewBlocked = {
   clear(): void {
     if (blocked === null) return;
     blocked = null;
+    blockedFor = null;
     tellBlocked();
   },
   subscribe(listener: () => void): () => void {

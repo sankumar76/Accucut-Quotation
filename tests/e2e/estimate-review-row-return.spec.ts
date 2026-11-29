@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 import { assignedEstimate } from './support/assigned-estimate';
 import { isPatchOfInputs } from './support/part-form';
-import { openTreePanel, reviewButton } from './support/review-tree';
+import { countPageReads, countPartReads, openTreePanel, reviewButton } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
 /**
@@ -35,20 +35,30 @@ test.describe('DL-470 (3): a row opened again shows what was saved', () => {
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     await expect(page.locator('#part-form-title')).toContainText('1');
 
-    // Edit row 1 and let it save (leaving the box saves it).
+    // Edit row 1 and let it save (leaving the box saves it). The first save of a Prepared estimate clears its figures and the island reads the page once: that read is waited for, so it is not counted with the presses.
     const first = savedAnswer(page);
+    const drawnAgain = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes('/estimates/' + code) && response.url().includes('_rsc='));
     await description(page).fill(FIRST);
     await description(page).blur();
     expect((await first).status(), 'the first save').toBe(200);
+    await drawnAgain;
 
-    // Open the part under it, then row 1 again.
+    // Open the part under it, then row 1 again. Each press is one read of the page and no read of the part: the row takes the seed of the page its link drew (DL-496 (4)).
+    const pageReads = countPageReads(page);
+    const partReads = countPartReads(page);
     await chooseRow(page, '1.1');
     await expect(page).toHaveURL(/row=1\.1/);
     await expect(page.locator('#part-form-title')).toContainText('1.1');
     await expect(page.locator('form[data-part-form]')).toBeVisible();
+    await expect(description(page)).toBeEnabled();
+    expect(pageReads(), 'one read of the page for the press').toBe(1);
+    expect(partReads(), 'no read of the part after the press').toBe(0);
     await chooseRow(page, '1');
     await expect(page).toHaveURL(/row=1#row-inputs$/);
     await expect(page.locator('form[data-part-form]')).toBeVisible();
+    await expect(description(page)).toBeEnabled();
+    expect(pageReads(), 'one more read of the page for the second press').toBe(2);
+    expect(partReads(), 'no read of the part after the second press').toBe(0);
 
     // The form shows what was saved, not the page's first snapshot.
     await expect(description(page)).toHaveValue(FIRST);
@@ -117,9 +127,9 @@ test.describe('The island follows the address and the leave guard still asks', (
   /**
    * Back is pressed with the guard armed and text typed and not saved: the dialog asks, with the row and the text still on the screen (QLT-811-01); "Keep editing" keeps the guard armed, so a second Back asks again; then
    * the person leaves: "Leave without saving" goes to the page before, and "Save draft and leave" saves and goes there (DEF-149: the guard counted its entries wrongly once the island had rewritten the address). `finish` 'keep'
-   * stays on the page instead.
+   * stays on the page instead; `once` stops after the first "Keep editing".
    */
-  async function backAsksWithTheTextStill(page: Page, title: RegExp, typed: string, finish: 'keep' | 'leave' | 'save', allowSaves: () => void = () => undefined): Promise<void> {
+  async function backAsksWithTheTextStill(page: Page, title: RegExp, typed: string, finish: 'once' | 'keep' | 'leave' | 'save', allowSaves: () => void = () => undefined): Promise<void> {
     await page.evaluate(() => window.history.back());
     await expect(leaveDialog(page)).toBeVisible();
     await expect(page.locator('#part-form-title')).toHaveText(title);
@@ -128,6 +138,8 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(leaveDialog(page)).toHaveCount(0);
     await expect(page.locator('#part-form-title')).toHaveText(title);
     await expect(description(page)).toHaveValue(typed);
+    // `once`: the question, with the row and the text, and "Keep editing"; the second Back and the ways out are the other cases' (the move case already pays for the Prepared estimate's refresh).
+    if (finish === 'once') return;
     // A second Back asks again, with the text still there.
     await page.evaluate(() => window.history.back());
     await expect(leaveDialog(page)).toBeVisible();
@@ -148,11 +160,13 @@ test.describe('The island follows the address and the leave guard still asks', (
   }
 
   /**
-   * A Prepared estimate with a third row (made through the API, with no menu to drive: the menus of the tree are the Engineer's and are covered by their own cases), opened at row 1.1 by its address from the queue,
-   * edited and saved: the guard has armed itself and stays armed. Answers its code.
+   * An estimate with a third row (made through the API, with no menu to drive: the menus of the tree are the Engineer's and are covered by their own cases), opened at row 1.1 by its address from the queue, edited and
+   * saved: the guard has armed itself and stays armed. **A Draft estimate** unless the case is about the Prepared one (`prepared`): a Draft has no Calculate to set up and does not read itself again after its first save, so
+   * the case keeps its meaning (the history, the guard and the typed text do not depend on the figures being current, as in leave-guard-history.spec.ts) and takes about 6 s less (DL-229, DL-404: no `test.slow()`).
+   * Answers its code.
    */
-  async function openAndSaveARow(page: Page, testInfo: TestInfo): Promise<string> {
-    const { code, estimateId } = await assignedEstimate(page, testInfo, true);
+  async function openAndSaveARow(page: Page, testInfo: TestInfo, prepared = false): Promise<string> {
+    const { code, estimateId } = await assignedEstimate(page, testInfo, prepared);
     const headers = { origin: DEVELOPMENT_URL, 'content-type': 'application/json' };
     const tree = (await (await page.request.get(DEVELOPMENT_URL + '/api/v1/estimates/' + estimateId + '/tree')).json()) as { nodes: ReadonlyArray<{ id: string; slNo: string }> };
     const main = tree.nodes.find((node) => node.slNo === '1');
@@ -164,7 +178,7 @@ test.describe('The island follows the address and the leave guard still asks', (
     await ready(page);
     const saved = savedAnswer(page);
     // The first save of a Prepared estimate clears its figures, and the island asks the page to be drawn again once: that answer is waited for (no sleep), so it cannot land under a menu opened next.
-    const drawnAgain = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes('/estimates/' + code) && response.url().includes('_rsc='));
+    const drawnAgain = prepared ? page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes('/estimates/' + code) && response.url().includes('_rsc=')) : Promise.resolve(null);
     await description(page).fill(FIRST);
     await description(page).blur();
     expect((await saved).status(), 'the first save').toBe(200);
@@ -187,8 +201,6 @@ test.describe('The island follows the address and the leave guard still asks', (
   }
 
   test('DEF-149, QLT-811-01: another row is chosen by its link with the guard armed, text is typed, Back asks with that row and its text, and "Leave without saving" leaves the page', async ({ page }, testInfo) => {
-    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
-    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1.2');
     await failSaves(page);
@@ -197,8 +209,6 @@ test.describe('The island follows the address and the leave guard still asks', (
   });
 
   test('DEF-149: the same steps, and "Save draft and leave" saves and leaves the page', async ({ page }, testInfo) => {
-    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
-    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1.2');
     const allowSaves = await failSaves(page);
@@ -207,8 +217,6 @@ test.describe('The island follows the address and the leave guard still asks', (
   });
 
   test('DEF-149: three rows are chosen by their links before Back: Back asks, and "Leave without saving" still leaves the page', async ({ page }, testInfo) => {
-    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
-    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1.2');
     await chooseByLink(page, '1');
@@ -229,8 +237,6 @@ test.describe('The island follows the address and the leave guard still asks', (
   }
 
   test('QLT-811-01: a row is added (and opens) with the guard armed, text is typed in it, Back asks with that row and its text, and "Leave without saving" leaves the page', async ({ page }, testInfo) => {
-    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
-    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1');
     await failSaves(page);
@@ -240,9 +246,7 @@ test.describe('The island follows the address and the leave guard still asks', (
   });
 
   test('QLT-811-01: a row is moved so that the open row is renumbered, text is typed, Back asks with that part and its text still on the screen', async ({ page }, testInfo) => {
-    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
-    test.slow();
-    await openAndSaveARow(page, testInfo);
+    await openAndSaveARow(page, testInfo, true);
     await failSaves(page);
     await openTreePanel(page);
     await reviewButton(page, 'Move', '1.1').focus();
@@ -254,12 +258,10 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(page.locator('#part-form-title')).toHaveText(/^1\.2 ·/);
     await repaired;
     await typeAndFail(page, 'Typed after the move');
-    await backAsksWithTheTextStill(page, /^1\.2 ·/, 'Typed after the move', 'keep');
+    await backAsksWithTheTextStill(page, /^1\.2 ·/, 'Typed after the move', 'once');
   });
 
   test('QLT-811-01: "Keep editing" after Back keeps the open row, its text and the guard (a later Back asks again)', async ({ page }, testInfo) => {
-    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
-    test.slow();
     await openAndSaveARow(page, testInfo);
     await chooseByLink(page, '1.2');
     await failSaves(page);
@@ -277,8 +279,6 @@ test.describe('The island follows the address and the leave guard still asks', (
   }
 
   test('QLT-811-01: another row is pressed with text typed and not saved: the page asks, "Keep editing" keeps the row and the text, "Leave without saving" opens the pressed row', async ({ page }, testInfo) => {
-    // About 25 s on the CI desktop shard against a limit of 30 s: a page load, a save, the row writes of the leave guard and a Back or two (the limit is not widened, AQP-340).
-    test.slow();
     await openAndSaveARow(page, testInfo);
     await failSaves(page);
     await typeAndFail(page, 'Typed, then another row pressed');
@@ -312,6 +312,24 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(page.locator('#part-form-title')).toHaveText(/^1\.3 ·/);
     await ready(page);
     await expect(description(page)).not.toHaveValue('Typed, then a row added');
+  });
+
+  test('QLT-811-09: the list of a refused Recalculate belongs to its estimate: after a soft navigation to another one there is none', async ({ page }, testInfo) => {
+    const refused = await assignedEstimate(page, testInfo, false);
+    const other = await assignedEstimate(page, testInfo, false);
+    const headers = { origin: DEVELOPMENT_URL, 'content-type': 'application/json' };
+    // A part with no inputs makes the Recalculate of the first estimate refuse, naming it.
+    expect((await page.request.post(DEVELOPMENT_URL + '/api/v1/estimates/' + refused.estimateId + '/nodes', { headers, data: { parentId: null, nodeKind: 'MAIN_ASSEMBLY' } })).status(), 'a main assembly with no inputs').toBe(201);
+    await page.goto('/estimates/' + refused.code, { waitUntil: 'domcontentloaded' });
+    await ready(page);
+    await page.locator('#review-calculate').click();
+    const notice = page.getByText(/missing inputs/);
+    await expect(notice.first()).toBeVisible();
+    // A soft navigation: the router's own, with no load of the page between, so the module that holds the list lives on.
+    await page.evaluate('window.next.router.push(' + JSON.stringify('/estimates/' + other.code) + ')');
+    await expect(page).toHaveURL(new RegExp('/estimates/' + other.code));
+    await ready(page);
+    await expect(notice).toHaveCount(0);
   });
 
   test('QLT-811-02: with nothing typed, Back and Forward move the island: an address written for row 1.1 moves nothing (it is no choice of the person), then Back shows row 1, then Forward shows row 1.1', async ({ page }, testInfo) => {

@@ -24,10 +24,13 @@ describe('the island and the seed', () => {
     // The seed is the first row's data as drawn; once any other row is shown it is dropped for good (state, set during the render), so the first row form, mounted again, starts from the server.
     expect(ISLAND).toMatch(/const \[seedKept, setSeedKept\] = useState\(true\)/);
     expect(ISLAND).toMatch(/if \(seedKept && firstSeed !== undefined && shown !== null && shown\.id !== firstSeed\.partId\) setSeedKept\(false\)/);
-    expect(ISLAND).toMatch(/const formSeed = seedKept && tree\.fromSeed \? firstSeed : undefined/);
+    expect(ISLAND).toMatch(/const formSeed = seedKept && tree\.fromSeed \? firstSeed : seedOpenedBy\(navigationSeed, shown\?\.id \?\? ''\)/);
     // ARC-811-01: the form starts from the seed only when the tree came from it.
     expect(ISLAND).not.toContain('formSeedOf');
-    // A page drawn again hands a new seed; the island keeps the first one (state), so a row chosen through the address never feeds the form a snapshot taken at that moment.
+    // DL-496 (4), DL-470 (3) narrowed: a row opened by the router's own navigation takes the seed that navigation drew the page with (held in state when the row is opened), so no second read follows; a row the
+    // island opens itself has none. A page drawn again later (a refresh) never feeds a form that is already mounted.
+    expect(ISLAND).toMatch(/choose\(follow\.open\);\s+setNavigationSeed\(seedOpenedBy\(seed, follow\.open\)\)/);
+    // The island keeps the first seed (state) for the first row.
     expect(ISLAND).toMatch(/const \[firstSeed\] = useState\(seed\)/);
     expect(ISLAND).toMatch(/seed: firstSeed/);
     // The tree hook starts from the page's tree once and reads its seed at mount only (use-parts-tree.ts), so the same rule needs nothing there.
@@ -37,7 +40,7 @@ describe('the island and the seed', () => {
     // After a save the leave guard holds the click and navigates with the router, so the row link's own handler never runs: the island follows the address instead.
     expect(ISLAND).toMatch(/const rowParam = useSearchParams\(\)\.get\('row'\)/);
     expect(ISLAND).toMatch(/followAddress\(\{ rowParam, seenRow, held, refreshing, items, selectedId, hasUnsaved: reviewSaveGate\.hasUnsaved\(\) \}\)/);
-    expect(ISLAND).toMatch(/if \(follow\.open !== null\) choose\(follow\.open\)/);
+    expect(ISLAND).toMatch(/if \(follow\.open !== null\) \{\s+choose\(follow\.open\)/);
     // Not while the leave guard holds the form's fields: the address passes through the page's own older entry then (the repair of the guard, DL-487).
     expect(ISLAND).toMatch(/const held = useSyncExternalStore\(reviewSaveGate\.subscribeInputHeld, reviewSaveGate\.isInputHeld/);
     // A change of the address that comes with a refresh of the page (a late commit) moves no row.
@@ -51,6 +54,11 @@ describe('the island and the seed', () => {
     expect(ISLAND).toMatch(/addUnder: \(parentId, nodeKind\) => guarded\(\(\) => tree\.addUnder\(parentId, nodeKind\)\)/);
     expect(ISLAND).toContain('<TreePanel tree={guardedTree}');
     expect(ISLAND).toContain('onChoosePart={guardedTree.select}');
+  });
+
+  it('QLT-811-09: the list of a refused Recalculate is shown only on the estimate that was refused, and is cleared when the island goes', () => {
+    expect(ISLAND).toMatch(/const blocked = refusedFor === estimateId \? refusedList : null/);
+    expect(ISLAND).toMatch(/useEffect\(\(\) => \(\) => reviewBlocked\.clear\(\), \[\]\)/);
   });
 
   it('SEC-836-03: no mounted form goes from locked to editable (Unlock, Restore): the page swaps element types, so the form mounts again with the new page\'s own seed, and the island\'s form is editable from its mount', () => {

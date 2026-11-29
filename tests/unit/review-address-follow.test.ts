@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { followAddress, rowNamedByAddress, writeRowAddress } from '@/lib/estimates/review-tree-edit';
+import { followAddress, rowNamedByAddress, seedOpenedBy, writeRowAddress } from '@/lib/estimates/review-tree-edit';
 
 /**
  * QLT-811-01 (STORY-05.08 AC-4): the island opens the row the address names (a link the leave guard took, Back, Forward), except **while something is typed and not saved**: opening another row unmounts the form that holds
@@ -97,5 +97,25 @@ describe('followAddress', () => {
 
   it('keeps the open row while something is typed and not saved, and has seen the address', () => {
     expect(followAddress({ ...base, hasUnsaved: true })).toEqual({ seen: '1.1', open: null });
+  });
+});
+
+/**
+ * DL-496 (4): a row opened by the router's own navigation starts its form from the seed that navigation drew the page with (the row's data as the server has it now), so no part is read after a press; the form's own
+ * revision rule (`part-form-seeded-reads.test.ts`) still decides whether the seed is the start. A seed for another row is none, and a row the island opens itself has none and is read.
+ */
+describe('seedOpenedBy', () => {
+  const seed = { partId: 'b', estimateId: 'e' };
+
+  it('is the seed of the page that navigation drew, for the row it names', () => {
+    expect(seedOpenedBy(seed, 'b')).toBe(seed);
+  });
+
+  it('is none for another row: the row is read', () => {
+    expect(seedOpenedBy(seed, 'c')).toBeUndefined();
+  });
+
+  it('is none when the page carried no seed (a read failed): the row is read', () => {
+    expect(seedOpenedBy(undefined, 'b')).toBeUndefined();
   });
 });

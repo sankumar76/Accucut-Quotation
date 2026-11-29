@@ -52,7 +52,7 @@ export async function press(estimateId: string, acknowledged?: number): Promise<
     // A refusal for blank inputs names the parts and fields (ED-25): the island shows them.
     if (outcome.status === 'refused') {
       const parts = blockedPartsFrom(outcome);
-      if (parts !== null && parts.length > 0) reviewBlocked.refuse(parts);
+      if (parts !== null && parts.length > 0) reviewBlocked.refuse(parts, estimateId);
     }
     return outcome;
   } finally {
