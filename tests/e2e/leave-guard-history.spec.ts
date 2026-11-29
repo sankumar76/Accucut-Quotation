@@ -355,10 +355,20 @@ async function holdRowRead(page: Page, row: string): Promise<{ readonly release:
 
 /** Text that cannot be saved is typed in the row on screen, Back asks with the text still there, "Keep editing" keeps the row and the text, and "Leave without saving" lands exactly on the queue. */
 async function typedBackKeepAndLeave(page: Page, row: string, withHash = true): Promise<void> {
+  await typedUnsaved(page);
+  await backKeepAndLeave(page, row, withHash);
+}
+
+/** Text that cannot be saved is typed in the row on screen: the save fails and says so. */
+async function typedUnsaved(page: Page): Promise<void> {
   await failSaves(page);
   await description(page).fill(TYPED);
   await description(page).blur();
   await expect(page.getByRole('alert').filter({ hasText: 'The change was not saved' })).toBeVisible();
+}
+
+/** Back asks with the text still there, "Keep editing" keeps the row and the text, and "Leave without saving" lands exactly on the queue. */
+async function backKeepAndLeave(page: Page, row: string, withHash = true): Promise<void> {
   await page.evaluate(() => window.history.back());
   await expect(leaveDialog(page)).toBeVisible();
   await expect(descriptionBehindDialog(page)).toHaveValue(TYPED);
@@ -514,8 +524,29 @@ test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still o
 });
 
 test.describe('DL-489 u5a, u5b, u4f (QLT-845-25): a row write that is slow, and a failed save before a row change', () => {
-  test('u5a: row 1\'s read held for about 6.5 s: a key every 500 ms is accepted into no box, the notice shows after 5 s; after the release the row is editable within 2.5 s, typing is guarded, Back asks, Keep editing keeps row 1 and the text, Leave lands on the queue', async ({ page }, testInfo) => {
-    await u5aCase(page, testInfo, false, true);
+  test.describe('u5a: row 1\'s read held for about 6.5 s: a key every 500 ms is accepted into no box, the notice shows after 5 s; after the release the row is editable within 2.5 s, typing is guarded, Back asks, Keep editing keeps row 1 and the text, Leave lands on the queue', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let formWidth = 0;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      formWidth = await u5aSetUp(page, (await assignedEstimate(page, testInfo, false)).code);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('the hold of row 1\'s read: no key accepted, the notice, the release: row 1 is editable within 2.5 s and the notice is gone', async () => {
+      await u5aHold(page, formWidth, true);
+    });
+
+    test('after the hold: typing is guarded, Back asks, Keep editing keeps row 1 and the text, Leave lands on the queue', async () => {
+      await typedBackKeepAndLeave(page, '1');
+    });
   });
 
   // DL-492 (after DL-490, QLT-845-29): any unload cancels the held read, and Next then falls back to a hard navigation to the address it was asked for. The button therefore loads that same address, the row being
@@ -546,72 +577,142 @@ test.describe('DL-489 u5a, u5b, u4f (QLT-845-25): a row write that is slow, and 
     testInfo.annotations.push({ type: 'fallback-lines', description: String(fallbacks.length) });
   }
 
-  test('u5b: from a row link (?row=1.1#row-inputs): the hold of row 1\'s read, then "Reload the page" is one full load of the row being opened (the marker is gone, ?row=1, title 1, history unchanged, editable within 2.5 s)', async ({ page }, testInfo) => {
-    const { code } = await assignedEstimate(page, testInfo, false);
-    await reachedByRowLink(page, code);
-    const fallbacks = fallbacksOf(page);
-    const formWidth = (await page.locator('form[data-part-form]').boundingBox())?.width ?? 0;
-    const held = await holdRowRead(page, '1');
-    await chooseRow(page, '1');
-    await held.reached;
-    // The notice comes 5 s after the press; u5a holds a key stream through the hold, so this case only waits for it.
-    await expectTheNotice(page, formWidth);
-    await expectLoadedTheRowBeingOpened(page, held, await historyLength(page), testInfo, fallbacks);
-    held.release();
+  test.describe('u5b: from a row link (?row=1.1#row-inputs): the hold of row 1\'s read, then "Reload the page" is one full load of the row being opened (the marker is gone, ?row=1, title 1, history unchanged, editable within 2.5 s)', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let fallbacks: string[] = [];
+    let formWidth = 0;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      const { code } = await assignedEstimate(page, testInfo, false);
+      await reachedByRowLink(page, code);
+      fallbacks = fallbacksOf(page);
+      formWidth = (await page.locator('form[data-part-form]').boundingBox())?.width ?? 0;
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('the hold of row 1\'s read, the notice, and the button loads the row being opened', async ({}, testInfo) => {
+      const held = await holdRowRead(page, '1');
+      await chooseRow(page, '1');
+      await held.reached;
+      // The notice comes 5 s after the press; u5a holds a key stream through the hold, so this case only waits for it.
+      await expectTheNotice(page, formWidth);
+      await expectLoadedTheRowBeingOpened(page, held, await historyLength(page), testInfo, fallbacks);
+      held.release();
+    });
   });
 
-  test('u5b-plain: from a page opened by its address (?row=1.1, no #): the same hold and the same load of the row being opened', async ({ page }, testInfo) => {
-    const { code } = await assignedEstimate(page, testInfo, false);
-    await openedClean(page, code);
-    const fallbacks = fallbacksOf(page);
-    const formWidth = (await page.locator('form[data-part-form]').boundingBox())?.width ?? 0;
-    const held = await holdRowRead(page, '1');
-    await chooseRow(page, '1');
-    await held.reached;
-    await expectTheNotice(page, formWidth);
-    await expectLoadedTheRowBeingOpened(page, held, await historyLength(page), testInfo, fallbacks);
-    held.release();
+  test.describe('u5b-plain: from a page opened by its address (?row=1.1, no #): the same hold and the same load of the row being opened', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let fallbacks: string[] = [];
+    let formWidth = 0;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      const { code } = await assignedEstimate(page, testInfo, false);
+      await openedClean(page, code);
+      fallbacks = fallbacksOf(page);
+      formWidth = (await page.locator('form[data-part-form]').boundingBox())?.width ?? 0;
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('the hold of row 1\'s read, the notice, and the button loads the row being opened', async ({}, testInfo) => {
+      const held = await holdRowRead(page, '1');
+      await chooseRow(page, '1');
+      await held.reached;
+      await expectTheNotice(page, formWidth);
+      await expectLoadedTheRowBeingOpened(page, held, await historyLength(page), testInfo, fallbacks);
+      held.release();
+    });
   });
 
   // What u5b does after the load, on its own (QLT-845-31: the hold alone is 5 s, so the typing is not run behind it): a page loaded at an address ending `#row-inputs`, as the button leaves it, guards what is typed.
-  test('u5b, after the load: a page loaded at ?row=1#row-inputs guards typing: Back asks, Keep editing keeps row 1 and the text, Leave lands on the queue', async ({ page }, testInfo) => {
-    const { code } = await assignedEstimate(page, testInfo, false);
-    await page.goto('/queue');
-    await page.goto(`/estimates/${code}?row=1#row-inputs`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-    await expect(description(page)).toBeEditable();
-    await typedBackKeepAndLeave(page, '1');
+  test.describe('u5b, after the load: a page loaded at ?row=1#row-inputs guards typing: Back asks, Keep editing keeps row 1 and the text, Leave lands on the queue', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      const { code } = await assignedEstimate(page, testInfo, false);
+      await page.goto('/queue');
+      await page.goto(`/estimates/${code}?row=1#row-inputs`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+      await expect(description(page)).toBeEditable();
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('typing that cannot be saved is typed in row 1', async () => {
+      await typedUnsaved(page);
+    });
+
+    test('Back asks, Keep editing keeps row 1 and the text, Leave lands on the queue', async () => {
+      await backKeepAndLeave(page, '1');
+    });
   });
 
-  test('u5c (the route the reviewer found, probe 6): from a row link, with row 1\'s read held, a script\'s location.replace(location.href) is a fragment navigation: the fields stay read-only, no key of a stream (one per frame, over a second) is accepted, the guard pushes no entry; after the release row 1 is editable within 2.5 s, typing is guarded, and Back asks with the text kept', async ({ page }, testInfo) => {
-    const { code } = await assignedEstimate(page, testInfo, false);
-    await reachedByRowLink(page, code);
-    const held = await holdRowRead(page, '1');
-    await chooseRow(page, '1');
-    await held.reached;
-    await expect(description(page)).toHaveAttribute('readonly', '');
-    const lengthBefore = await historyLength(page);
-    await page.evaluate(() => {
-      Reflect.set(window, '__sameDocument', true);
-      window.location.replace(window.location.href);
+  test.describe('u5c (the route the reviewer found, probe 6): from a row link, with row 1\'s read held, a script\'s location.replace(location.href) is a fragment navigation: the fields stay read-only, no key of a stream (one per frame, over a second) is accepted, the guard pushes no entry; after the release row 1 is editable within 2.5 s, typing is guarded, and Back asks with the text kept', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      await reachedByRowLink(page, (await assignedEstimate(page, testInfo, false)).code);
     });
-    // Nothing loaded: the marker is there. One key per animation frame for a second and a bit.
-    await description(page).focus();
-    const before = await description(page).inputValue();
-    for (let frame = 0; frame < 75; frame += 1) {
-      await page.keyboard.press('Z');
-      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-    }
-    expect(await page.evaluate(() => Reflect.get(window, '__sameDocument')), 'a fragment navigation loads nothing').toBe(true);
-    await expect(description(page)).toHaveAttribute('readonly', '');
-    await expect(description(page)).toHaveValue(before);
-    expect(await historyLength(page), 'the guard pushed no entry').toBe(lengthBefore);
-    held.release();
-    await expect(page).toHaveURL(/row=1#row-inputs$/);
-    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-    await expect(description(page)).toBeEditable({ timeout: 2500 });
-    await expect(description(page)).not.toHaveValue(/Z/);
-    await typedBackKeepAndLeave(page, '1');
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('the read of row 1 is held and a script replaces the address: a fragment navigation, the fields stay read-only, no key is accepted, no entry is pushed; after the release row 1 is editable', async () => {
+      const held = await holdRowRead(page, '1');
+      await chooseRow(page, '1');
+      await held.reached;
+      await expect(description(page)).toHaveAttribute('readonly', '');
+      const lengthBefore = await historyLength(page);
+      await page.evaluate(() => {
+        Reflect.set(window, '__sameDocument', true);
+        window.location.replace(window.location.href);
+      });
+      // Nothing loaded: the marker is there. One key per animation frame for a second and a bit.
+      await description(page).focus();
+      const before = await description(page).inputValue();
+      for (let frame = 0; frame < 75; frame += 1) {
+        await page.keyboard.press('Z');
+        await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      }
+      expect(await page.evaluate(() => Reflect.get(window, '__sameDocument')), 'a fragment navigation loads nothing').toBe(true);
+      await expect(description(page)).toHaveAttribute('readonly', '');
+      await expect(description(page)).toHaveValue(before);
+      expect(await historyLength(page), 'the guard pushed no entry').toBe(lengthBefore);
+      held.release();
+      await expect(page).toHaveURL(/row=1#row-inputs$/);
+      await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+      await expect(description(page)).toBeEditable({ timeout: 2500 });
+      await expect(description(page)).not.toHaveValue(/Z/);
+    });
+
+    test('after the hold: typing is guarded, Back asks, Keep editing keeps row 1 and the text, Leave lands on the queue', async () => {
+      await typedBackKeepAndLeave(page, '1');
+    });
   });
 
   test('u4f: the old row\'s save fails, another row\'s link is pressed, the dialog asks, "Leave without saving" shows the new row; typing there (the save fails) is guarded: Back asks, Keep editing keeps the new row and the text, and Leave lands exactly on the queue', async ({ page }, testInfo) => {
@@ -793,14 +894,9 @@ async function u5aSetUp(page: Page, code: string): Promise<number> {
   return (await page.locator('form[data-part-form]').boundingBox())?.width ?? 0;
 }
 
-async function u5aCase(page: Page, testInfo: TestInfo, prepared: boolean, full: boolean): Promise<void> {
-  const { code } = await assignedEstimate(page, testInfo, prepared);
-  await u5aHold(page, await u5aSetUp(page, code), full);
-}
-
 /**
- * The hold of u5a, from the page the set-up left. `full`: the Draft twin, with the whole tail (type, Back, Keep editing, a second Back, Leave). Not `full`: the Prepared variant, which ends with the hold (the tail is "u5a,
- * after the hold", QLT-845-31).
+ * The hold of u5a, from the page the set-up left. `full`: the Draft twin, which holds a key stream for the whole 6.5 s; not `full`: the Prepared variant, which holds it as long as it takes for the notice to be there at 5 s. The
+ * tail (type, Back, Keep editing, a second Back, Leave) is the next case of the Draft group, and "u5a, after the hold" of the Prepared one (QLT-845-31, AQP-512).
  */
 async function u5aHold(page: Page, formWidth: number, full: boolean): Promise<void> {
   const held = await holdRowRead(page, '1');
@@ -816,11 +912,6 @@ async function u5aHold(page: Page, formWidth: number, full: boolean): Promise<vo
   // No key of the stream reached row 1's box either, and the notice went with the hold (R3).
   await expect(description(page)).not.toHaveValue(/Z/);
   await expect(page.locator('[data-input-held-slow]')).toHaveCount(0);
-  if (full) {
-    await typedBackKeepAndLeave(page, '1');
-    return;
-  }
-  // The Prepared variant ends here: the tail that asks once and leaves is its own case below (QLT-845-31: no more than about 25 s on any shard).
 }
 
 /** Text that cannot be saved is typed in the row on screen, one Back asks with the text still there, and "Leave without saving" lands exactly on the queue. */
