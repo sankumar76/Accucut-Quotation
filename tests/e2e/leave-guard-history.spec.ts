@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Response, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Response, type TestInfo } from '@playwright/test';
 
 import { CLEARED, CLEARED_NOTICE_TITLE, TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
 import { INPUT_HELD_LINE, INPUT_STUCK_BUTTON, INPUT_STUCK_LINE, INPUT_STUCK_SENTENCE } from '../../src/components/features/estimate-workspace/input-held-texts';
@@ -756,11 +756,22 @@ async function u2Case(page: Page, testInfo: TestInfo, prepared: boolean): Promis
   await typedBackKeepAndLeave(page, '1.1');
 }
 
-async function u5aCase(page: Page, testInfo: TestInfo, prepared: boolean, full: boolean): Promise<void> {
-  // `full`: the Draft twin, with the whole tail (type, Back, Keep editing, a second Back, Leave). Not `full`: the Prepared variant, which ends with the hold (the tail is "u5a, after the hold", QLT-845-31).
-  const { code } = await assignedEstimate(page, testInfo, prepared);
+/** The set-up of u5a: a task, row 1.1 opened from the queue with nothing typed. Answers the width of the form (the notice must not widen it). */
+async function u5aSetUp(page: Page, code: string): Promise<number> {
   await openedClean(page, code);
-  const formWidth = (await page.locator('form[data-part-form]').boundingBox())?.width ?? 0;
+  return (await page.locator('form[data-part-form]').boundingBox())?.width ?? 0;
+}
+
+async function u5aCase(page: Page, testInfo: TestInfo, prepared: boolean, full: boolean): Promise<void> {
+  const { code } = await assignedEstimate(page, testInfo, prepared);
+  await u5aHold(page, await u5aSetUp(page, code), full);
+}
+
+/**
+ * The hold of u5a, from the page the set-up left. `full`: the Draft twin, with the whole tail (type, Back, Keep editing, a second Back, Leave). Not `full`: the Prepared variant, which ends with the hold (the tail is "u5a,
+ * after the hold", QLT-845-31).
+ */
+async function u5aHold(page: Page, formWidth: number, full: boolean): Promise<void> {
   const held = await holdRowRead(page, '1');
   await chooseRow(page, '1');
   await held.reached;
@@ -798,9 +809,21 @@ async function saveDraftCase(page: Page, testInfo: TestInfo, prepared: boolean, 
   const { code } = await assignedEstimate(page, testInfo, prepared);
   const allowSaves = await typedInTheSecondRow(page, code, prepared);
   if (twice) await backTwiceAsks(page);
-  else await page.evaluate(() => window.history.back());
-  if (!twice) await expect(leaveDialog(page)).toBeVisible();
-  // The answer of the save is waited for (QLT-845-07), as the other "Save draft and leave" cases do: the listener is made before the saves are let through, and the landing is read after it.
+  else await backAsksOnce(page);
+  await saveDraftAndLeave(page, allowSaves);
+}
+
+/** One Back, and the dialog asks. */
+async function backAsksOnce(page: Page): Promise<void> {
+  await page.evaluate(() => window.history.back());
+  await expect(leaveDialog(page)).toBeVisible();
+}
+
+/**
+ * "Save draft and leave" from the dialog that is up: the saves are let through, the answer of the save is waited for (QLT-845-07), and what it says is read **as soon as it is here**, before the page leaves: its status, and what was
+ * sent. Nothing of the response is read after the page has gone (AQP-512: a response read after a leave, or on a test that has run out of time, is "disposed"). The server is then asked for the part, through the API, which does not need the page.
+ */
+async function saveDraftAndLeave(page: Page, allowSaves: () => void): Promise<void> {
   const row = await rowOnScreen(page);
   const saved = savedAnswer(page);
   allowSaves();
@@ -809,18 +832,78 @@ async function saveDraftCase(page: Page, testInfo: TestInfo, prepared: boolean, 
   await expect(page).toHaveURL(/\/queue$/);
 }
 
+/** A context and a page of the project's own (its signed-in state, address and width) for a serial group of cases that share one page, as `estimate-tree-names.spec.ts` shares one (AQP-512). */
+async function sharedPage(browser: Browser, testInfo: TestInfo): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
+  const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+  const context = await browser.newContext({
+    ...(storageState === undefined ? {} : { storageState }),
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...(viewport === undefined ? {} : { viewport }),
+    ...(hasTouch === undefined ? {} : { hasTouch }),
+  });
+  return { context, page: await context.newPage() };
+}
+
 test.describe('DL-434: the same three core cases on a Prepared estimate (the real shape of DEF-149: a Lead edits a Prepared estimate and its figures clear)', () => {
   test('u2 on a Prepared estimate: the unarmed superseded link, then Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue', async ({ page }, testInfo) => {
     await u2Case(page, testInfo, true);
   });
 
-  // The Prepared variant goes through the first save's read (the settle wait of DL-482 (7)) and asks once, not twice: the Draft variant above asks twice, and the second Back adds nothing to this case.
-  test('"Save draft and leave" saves what was typed and leaves the page, on a Prepared estimate', async ({ page }, testInfo) => {
-    await saveDraftCase(page, testInfo, true, false);
+  /**
+   * The Prepared variant goes through the first save's read (the settle wait of DL-482 (7)) and asks once, not twice: the Draft variant above asks twice, and the second Back adds nothing to this case. It ran 29 to 33 s on a
+   * loaded tablet (AQP-512, DEF-156), so it is a serial group on one page: its set-up is two hooks (each has its own limit), and the Back that asks and the "Save draft and leave" that saves are its two cases. Every
+   * assertion of the one case is in one of them; the limit is not touched. A retry re-runs the group.
+   */
+  test.describe('"Save draft and leave" saves what was typed and leaves the page, on a Prepared estimate', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let code = '';
+    let allowSaves: () => void = () => undefined;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      code = (await assignedEstimate(page, testInfo, true)).code;
+    });
+
+    test.beforeAll(async () => {
+      allowSaves = await typedInTheSecondRow(page, code, true);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('Back asks, with what was typed behind the dialog', async () => {
+      await backAsksOnce(page);
+    });
+
+    test('"Save draft and leave" saves what was typed, on the row on screen, and leaves the page', async () => {
+      await saveDraftAndLeave(page, allowSaves);
+    });
   });
 
-  test('u5a on a Prepared estimate: the hold of row 1\'s read, no key accepted, the notice, the release: row 1 is editable within 2.5 s and the notice is gone', async ({ page }, testInfo) => {
-    await u5aCase(page, testInfo, true, false);
+  // The hold of the Prepared u5a (QLT-845-31), 30.4 s on a loaded tablet in the same run (AQP-512): a serial group on one page, its set-up (a task, row 1.1 opened) in a hook and the hold, the notice and the release in the case.
+  test.describe('u5a on a Prepared estimate: the hold of row 1\'s read, no key accepted, the notice, the release: row 1 is editable within 2.5 s and the notice is gone', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let formWidth = 0;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      formWidth = await u5aSetUp(page, (await assignedEstimate(page, testInfo, true)).code);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('the hold of row 1\'s read: no key accepted, the notice, the release: row 1 is editable within 2.5 s and the notice is gone', async () => {
+      await u5aHold(page, formWidth, false);
+    });
   });
 
   // The tail of the Prepared u5a, on its own (QLT-845-31): the page a hold ends on is `?row=1#row-inputs`; on a Prepared estimate typing there is guarded and Back asks.
