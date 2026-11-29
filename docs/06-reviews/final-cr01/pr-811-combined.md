@@ -341,3 +341,51 @@ A likely reason, which I have not verified: Next.js may not sync a `replaceState
   - (a) The guard's bookkeeping must survive its own `router.replace` of its entry. A marker held in the guard's `history.state` is lost when the router replaces that entry with its own state, so a marker-only count needs care.
   - (b) DL-476 (5) (ii) ("a row chosen in the tree") must choose it **by the row link with the guard armed and the gate clean**, which is the step that makes the second entry.
   - (c) QA could run the no-island steps above on master to settle where the defect comes from. That does not change where it is fixed.
+
+## Round 4: combined security and quality, at `2aa4b4c1` (2026-11-29)
+
+| Field | Value |
+|-------|-------|
+| Reviewer | reviewer-quality (CLAUDE.md §9 item 2) |
+| Review round | 4 |
+| Head | **`2aa4b4c1`**, 0 behind master `e67ec7ee` (which carries #845), ahead 96 |
+| Read | `git diff e67ec7ee 2aa4b4c1` (57 files, +2,752 / -363); the delta since round 3 commit by commit (`a5769a12`, `dc2352fe`, `d97b2e14`, `188415d7`, `37484f6e`, `2aa4b4c1`; merges `0aa7cc65`, `63daa342`); the PR body; DL-404, DL-476, DL-480, DL-484, DL-486 to DL-495 |
+| CI | 46234482518 on `2aa4b4c1`: green (relayed in the PR body; one flaky `leave-guard-history:799` [mobile], one `account.spec:318`). Stage 11b `/estimates/[code]` 194,058 B |
+| PR review | [#811 review 6101869032](https://github.com/sankumar76/Accucut-Quotation/pull/811#pullrequestreview-6101869032) (COMMENT, single-token). Inline: QLT-811-09 `review-save-gate.ts:39` (4730443016), -10 `estimate-review-row-return.spec.ts:191` (4730443018), -11 `review-tree-editor.tsx:141` (4730443020), -12 `review-tree-editor.tsx:90` (4730443025). Label `review:quality-changes-requested` kept |
+| **Verdict** | **REQUEST CHANGES. New: 0 Blocker, 0 Critical, 3 Major (QLT-811-09, -10, -11 provisional), 1 Minor (QLT-811-12), 0 Info.** Fixed: QLT-811-06, QLT-811-08, DEF-149 on the island. Open: PRF-811-04 (to G8, DL-478 B), QLT-811-05, PRF-811-07, -09 (Info) |
+
+### Security and authorisation
+No new or changed write route. `GET /tree` now answers `treeBody(...)` (the same strict `partsTreeSchema`), and `getPartForm` also returns `tree` through `partDetailOf`, behind one `openForRead`. The role and status rules are master's, unchanged: Draft for whoever may open it, Prepared for Lead and Admin, Approved, Quoted and ignored refused with 409, another Engineer 404. The audit is in the write's own transaction (RISK-038), with no input values. NFR-002 is met: the seed's tree carries no figure, the tree is seeded only when `treeActionsOffered`, and the page is Lead/Admin only. Concurrency (revision, fingerprint, row count, `MOVE_ACROSS_PARENTS`) is unchanged and tested.
+
+### The island and the leave guard
+- **`writeRowAddress` with state `null`:** correct. It is the root cause of the data-loss red: Next never records a `replaceState` that carries `__NA`. The same-row skip avoids interfering with a queued navigation. The model plant (24 red with `{ __NA: true }`) proves it red first.
+- **`followAddress`:** correct for `held` and `hasUnsaved`. The `refreshing` branch drops a real choice: QLT-811-11.
+- **Add asks first** (`guardedTree` select and addUnder, the summary): correct. Move and delete need no guard (same part ID; another row only renumbers; the open row's delete is its own confirmed destroy).
+- **`committed()` (`leave-guard.ts:608`, `:610`):** correct. Only the write owed when the address committed can be ended by the redirect rule, so the hold survives between two queued links. The model case is red first.
+- **Typed-text loss on the island:** by reading, only #853's frame, which no person can reach.
+
+### #853: graded Minor (hardening, not a merge condition)
+The mechanism is real: the hold reaches the DOM one render after `go(-1)`, and `tryArm` waits for the router write. But the repair step follows the person's own press of a tree control or a link, with the focus on that control, so a person cannot type into a field within the 50 to 90 ms gap. Only Playwright's programmatic `fill` reached it. Fix for the guard's owner (post-G8): set `readonly` on the form synchronously before `go(-1)`, plus a model case.
+
+### Test adequacy and performance (for master)
+- **`test.slow()` on seven cases:** QLT-811-10, against DL-404 and `playwright.config.ts:69`.
+- **AC-1 at 3 page reads:** an honest change following DL-484's choice (a press is the router's own link). The per-press cost goes to reviewer-performance.
+- **`:799` [mobile]:** by mechanism likely island-caused (a page read, then a part read; QLT-811-12). DL-493's condition (1) is not shown. Master's ruling.
+- **Stage 11b 194,058 B (+58 B):** master's ruling; the PR's share is unchanged (+545 B).
+- **G8-C-PRF811-NFR9:** nothing obviously breaks the load metric. The per-press two-read cost is the interaction to watch.
+
+### Findings
+| ID | Severity | File:line (2aa4b4c1) | Issue | Impact | Suggested fix | Test |
+|----|----------|-----------|-------|--------|---------------|------|
+| QLT-811-09 | Major | `src/lib/estimates/review-save-gate.ts:39` (`reviewBlocked`), cleared only at the next press (`recalculate-client.ts:49`) | Module state survives a soft navigation: estimate A's refused-Recalculate summary (row numbers, part and field names, links to A's node IDs) shows on estimate B | Wrong information on another estimate's page; same person, no cross-user leak. E2E with `goto` cannot see it (the QLT-845-32 pattern) | Scope it by `estimateId`, or clear it in the island's or shell's unmount; the same for `reviewCalculating` | Unit: refusal for A, island for B, no summary. E2E: soft navigation A to B with a marker |
+| QLT-811-10 | Major (test budget; for master) | `tests/e2e/estimate-review-row-return.spec.ts:191` and six more | `test.slow()` triples the 30 s time-out | Against DL-404 and the config's "never widen a timeout"; hides real slowdowns | Draft estimates for the cases that need no current figures, split the tails, warm the chunk in setup; or a master ruling | The seven cases under about 25 s with no `slow()` |
+| QLT-811-11 | Major (provisional; the DEF-150 family) | `src/components/features/estimate-review-edit/review-tree-editor.tsx:141-145` (`refreshing` in `followAddress`) | A row-link commit that lands while the review's refresh is in flight is marked seen and not opened. That is the first edit on a Prepared estimate, then pressing the next row. Pressing the row again does nothing (same URL) | The row the Lead chose does not open; row and address can mismatch. No text lost | Skip only the commit that brings the refresh's own start address, or re-follow when `refreshing` ends | E2E: type, then press another row at once, and the pressed row opens; plus a unit row in `review-address-follow.test.ts` |
+| QLT-811-12 | Minor | `review-tree-editor.tsx:90` (`firstSeed` only) | A page drawn again after a press hands a seed for the shown row that is never used, so each press costs an RSC read plus `GET /nodes/{id}` in sequence | An extra round trip per press; a plausible cause of `:799` [mobile]; feeds NFR-9 | Take a fresh seed when `seed.partId === shown.id` and the revision matches (not DL-470 (3)'s stale snapshot) | Unit: a redrawn page seed for the shown row, no part read; u2 and u5a (Prepared) on the island at three widths |
+
+### Hand-off (round 4)
+- Status: COMPLETE
+- Artefacts written/updated: this section (not committed)
+- Jira / GitHub updates: review 6101869032 with 4 inline comments; label kept; Jira AQP-488 comment 13715
+- Open questions: none
+- Risks raised: QLT-811-11 (a lost row press in the core Lead flow), QLT-811-09 (wrong summary on another estimate)
+- Recommended next agent: developer (lane 2) for -09, -11, -10, -12; QA for DEF-150's re-grade including -11's flow; master for -10, AC-1, `:799` and Stage 11b
