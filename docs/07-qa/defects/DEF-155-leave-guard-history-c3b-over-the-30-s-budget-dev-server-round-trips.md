@@ -31,5 +31,8 @@ Durations ran from 22.9 s to 36.1 s depending on load; the first run after each 
 ## Fix route (lane 1; test-only)
 Split c3b into a serial group (a shared page: the set-up and the first `goto` once, then each history move its own case), **every assertion kept, no time-out raised, no wait or retry added** (DL-404, DL-229). The PR body maps each assertion before and after. Proof as in Status.
 
+## Fix read on #860's run (qa-engineer, 2026-11-29; test plan 0.3.184)
+**#860 (head `47b13276`, test-only), CI run 46275877553: every job `success`.** c3b as a serial group, attempt 1: first half [desktop] **8.2 s**, [mobile] 7.3 s, [tablet] 5.2 s; second half 2.1, 2.0, 0.9 s (before: 22.9 to 36.1 s, 30 s time-outs on 3 of 5 runs). Siblings in the group: c3a 20.7 / 20.2 / 12.3 s; c2 26.3 / 25.2 / 13.4 s (over the 25 s target at [desktop] and [mobile], passing; not this fix). The `beforeAll`'s own duration is not in the list reporter's output. Shards `632 / 631 / 642 / 629 passed`, 1 flaky (`masters-dialog-opener:82` [desktop]); draws 1.05, 1.07, 1.20, 1.05. **Watch: shard 1 took 29 min 8 s as a job against the 30-minute limit (draw 1.05).** **Close when the first `master` push after #860's merge shows the c3b cases passing attempt 1 at three widths.**
+
 ## Records
 Jira AQP-511 and GitHub #859 created 2026-11-29 and cross-linked; related AQP-506, AQP-497 (DEF-140, the same load family: near-budget cases under a slow runner). Test plan 0.3.182.
