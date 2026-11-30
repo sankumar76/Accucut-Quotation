@@ -39,7 +39,7 @@
 
 | Item | Branch | Head | CI | Next step |
 |---|---|---|---|---|
-| #871 split (DL-518) | `fix/AQP-488-row-return-split`, worktree `.claude/worktrees/aqp-871` | local d3e27344, then a master merge | none yet | Lane 2 pushes and opens a draft PR (ai-delivery, tech-debt; links #871 and DEF-159). It merges on a green CI run of record. A lane 3 two-engine pass follows the merge. Owed before the final regression. |
+| #871 split (DL-518) | `fix/AQP-488-row-return-split`, worktree `.claude/worktrees/aqp-871` | pushed d9eec3a1 (d3e27344 + master 037f82b2); no PR yet, body ready in session scratchpad pr871-body.md | none yet | Lane 2 pushes and opens a draft PR (ai-delivery, tech-debt; links #871 and DEF-159). It merges on a green CI run of record. A lane 3 two-engine pass follows the merge. Owed before the final regression. |
 | Open drafts not in this run's lanes | #836 (AQP-441), #801 (docs), #794 (AQP-383) | | | Unchanged |
 | Dependabot #674, #676, #677, #678, #476 and #632 | | | | Human only; do not merge |
 
