@@ -110,11 +110,17 @@ describe('calculateRow refuses what it cannot calculate', () => {
     expect(unknownMaterial.message).toBe(notAnId.message);
   });
 
-  it.each([['1e3'], ['-1'], ['+1'], ['1,000'], ['abc'], [''], [' 1'], ['1.'], ['.5'], ['0x10']])('a typed value of %j is refused', async (text) => {
+  it.each([['1e3'], ['-1'], ['+1'], ['1,000'], ['abc'], [''], [' 1'], ['1.'], ['0x10']])('a typed value of %j is refused', async (text) => {
     const { service, request } = fixture();
     const failure = await thrownRejection(service.calculateRow({ ...request, inputs: { ...request.inputs, [idOf('J')]: text } }));
     expect(failure).toBeInstanceOf(FieldValidationError);
     expect(failure).toMatchObject({ fields: [{ field: idOf('J'), message: expect.any(String) }] });
+  });
+
+  it('AQP-523: a typed value of ".5" is read as 0.5, so the row is the one "0.5" gives (the pattern is not loosened: "1." above is still refused)', async () => {
+    const { service, request } = fixture();
+    const calculate = async (text: string) => storeRowOutputs(await service.calculateRow({ ...request, inputs: { ...request.inputs, [idOf('J')]: text } }));
+    expect(await calculate('.5')).toEqual(await calculate('0.5'));
   });
 
   it('a value for a field that is not a number or flag input (an output, the material rate, text, an unknown ID) is refused', async () => {
