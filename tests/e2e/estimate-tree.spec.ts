@@ -767,11 +767,13 @@ test.describe('AQP-405: the row actions', () => {
     await expect(part(page, '1.1')).toHaveAttribute('aria-current', 'true');
     await expect(part(page, '1.1')).toBeFocused();
 
-    // Under a Sub-Assembly: a Part or a Fastener, and by the keyboard the first item has the focus.
+    // Under a Sub-Assembly: a Sub-Assembly, a Part or a Fastener (CR-02 item 2), and by the keyboard the first item has the focus; the arrow moves on to the Part.
     await rowButton(page, 'Add under', '1.1').focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitem')).toHaveText([/^Part/, /^Fastener/]);
+    await expect(page.getByRole('menuitem')).toHaveText([/^Sub-Assembly/, /^Part/, /^Fastener/]);
     await expect(page.getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: 'Part', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect.poll(() => slNumbers(page)).toEqual(['1', '1.1', '1.1.1']);
     await expect(part(page, '1.1.1')).toBeFocused();

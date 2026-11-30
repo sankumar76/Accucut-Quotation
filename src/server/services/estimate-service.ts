@@ -2,14 +2,14 @@ import type { RoleName } from '../../lib/auth/roles';
 import { ConflictError, FieldValidationError, ForbiddenError, NotFoundError, TreeChangedError, ValidationError } from '../../lib/errors';
 import { canEditInputs } from '../../lib/estimate/can-edit-inputs';
 import { createScopes, type FieldScope } from '../../lib/estimate/assembly-fields';
-import { isAllowedChild, NODE_KIND_NAMES, type NodeKind } from '../../lib/estimate/node-kinds';
+import { isAllowedChild, MAX_TREE_DEPTH, NODE_KIND_NAMES, type NodeKind } from '../../lib/estimate/node-kinds';
 import { createCompletenessReader } from '../../lib/estimate/part-completeness';
 import { partNameOf } from '../../lib/estimate/part-name';
 import type { Completeness, PartView } from '../../lib/estimate/part-view';
 import { decideTransition, isLocked, stateOf, TRANSITION_REFUSALS, type EstimateEvent } from '../../lib/estimate/state-machine';
 import { subtreeFingerprint } from '../../lib/estimate/subtree-fingerprint';
 import type { ConfigDocument } from '../../lib/fields/schema';
-import { buildTree, changedPlacements, childCount, descendantIds, insertNode, moveNode, removeNodes, type PlacedNode } from '../../lib/estimate/tree';
+import { buildTree, changedPlacements, childCount, descendantIds, insertNode, levelOf, moveNode, removeNodes, type PlacedNode } from '../../lib/estimate/tree';
 import { folderUrlOf } from '../../lib/tasks/folder-path';
 import type { EstimateNodeRepository, NodeRecord } from '../repositories/estimate-node-repository';
 import type { CustomerChoice, EstimateRepository } from '../repositories/estimate-repository';
@@ -144,6 +144,10 @@ export interface AddedPart {
   readonly nodeId: string;
   readonly nodes: PartsTree;
 }
+
+/** The `code` of the 422 of an add that would put a row deeper than `MAX_TREE_DEPTH` levels (CR-02 item 2, assumption A2). */
+export const TREE_TOO_DEEP_CODE = 'TREE_TOO_DEEP';
+export const TREE_TOO_DEEP_MESSAGE = `A tree can be at most ${String(MAX_TREE_DEPTH)} levels deep. Add this row under a row higher up.`;
 
 /** The `code` of the 422 of an add whose kind the parent's kind does not allow (`ALLOWED_CHILDREN`), under `nodeKind`. */
 export const NODE_KIND_NOT_ALLOWED_CODE = 'NODE_KIND_NOT_ALLOWED';
@@ -283,6 +287,8 @@ function placeForAdd(records: ReadonlyArray<NodeRecord>, request: AddPartRequest
     const under = parent === null ? 'at the top of the tree' : `under a ${NODE_KIND_NAMES[parent.nodeKind]}`;
     throw new FieldValidationError([{ field: 'nodeKind', message: `A ${NODE_KIND_NAMES[request.nodeKind]} cannot be added ${under}.` }], { code: NODE_KIND_NOT_ALLOWED_CODE });
   }
+  // A new row is one level below its parent (the top level is level 1). Only an add is checked: a move stays under its own parent, so it never changes a row's depth.
+  if (levelOf(placedOf(records), parent?.id ?? null) >= MAX_TREE_DEPTH) throw new ValidationError(TREE_TOO_DEEP_MESSAGE, { code: TREE_TOO_DEEP_CODE });
   return { parentId: parent?.id ?? null, index: childCount(records, parent?.id ?? null) };
 }
 
