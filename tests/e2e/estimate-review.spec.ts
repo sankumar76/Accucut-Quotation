@@ -93,11 +93,13 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(main.getByText('Customer Short Name')).toHaveCount(0);
 
     await expect(tiles(page)).toContainText('Total Unit Production Price');
-    await expect(tiles(page)).toContainText('Price per Tool Cost');
+    // CR-02 item 5: the middle tile is the total Tool Cost (no column of its own); BN stays in the Excel file only.
+    await expect(tiles(page)).toContainText('Tool Cost');
+    await expect(tiles(page)).not.toContainText('Price per Tool Cost');
     await expect(tiles(page)).toContainText('Approved Quote Price');
-    for (const cell of ['File cell BL2', 'File cell BN2', 'File cell BO2']) await expect(tiles(page).getByText(cell)).toHaveCount(1);
+    for (const cell of ['File cell BL2', 'File cell BO2']) await expect(tiles(page).getByText(cell)).toHaveCount(1);
     await expect(tiles(page).getByText('Not set yet', { exact: true })).toHaveCount(1);
-    for (const letter of ['BL', 'BN', 'BO']) await expect(tiles(page).getByText(`Excel column ${letter}`, { exact: true })).toHaveCount(1);
+    for (const letter of ['BL', 'BO']) await expect(tiles(page).getByText(`Excel column ${letter}`, { exact: true })).toHaveCount(1);
     const bl = tiles(page).locator('p').filter({ hasText: RUPEES });
     await expect(bl).toHaveCount(1);
 
