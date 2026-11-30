@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { FieldValidationError, NotFoundError, TreeChangedError } from '@/lib/errors';
-import { ALLOWED_CHILDREN, NODE_KINDS, nodeKindLabel, type NodeKind, type ParentKind } from '@/lib/estimate/node-kinds';
+import { ALLOWED_CHILDREN, MAX_TREE_DEPTH, NODE_KINDS, nodeKindLabel, type NodeKind, type ParentKind } from '@/lib/estimate/node-kinds';
 import { subtreeFingerprint } from '@/lib/estimate/subtree-fingerprint';
-import { createEstimateService, ESTIMATE_NOT_EDITABLE_CODE, MOVE_ACROSS_PARENTS_CODE, NODE_KIND_NOT_ALLOWED_CODE, type EstimateViewer } from '@/server/services/estimate-service';
+import { createEstimateService, ESTIMATE_NOT_EDITABLE_CODE, MOVE_ACROSS_PARENTS_CODE, NODE_KIND_NOT_ALLOWED_CODE, TREE_TOO_DEEP_CODE, TREE_TOO_DEEP_MESSAGE, type EstimateViewer } from '@/server/services/estimate-service';
 
 import { withAuditContext } from '../support/customer-change';
 import { createAuditSink } from '../support/fake-audit-sink';
@@ -113,6 +113,19 @@ describe('AC-3 (14.30): an add names the parent and the kind, and the parent\'s 
     expect(added.nodes.find((node) => node.id === added.nodeId)).toMatchObject({ slNo: '1.1.2', nodeKind: 'SUB_ASSEMBLY' });
     const deeper = await setUpped.service.addPart(arjun, ESTIMATE, { parentId: added.nodeId, nodeKind: 'SUB_ASSEMBLY' });
     expect(deeper.nodes.find((node) => node.id === deeper.nodeId)).toMatchObject({ slNo: '1.1.2.1', nodeKind: 'SUB_ASSEMBLY' });
+  });
+
+  it('refuses a row below the deepest level with 422 TREE_TOO_DEEP and writes nothing, and allows the row at that level (CR-02 item 2, A2)', async () => {
+    const setUpped = setUp([estimate()], []);
+    let parent = (await setUpped.service.addPart(arjun, ESTIMATE, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+    // Level 1 is the Main Assembly; levels 2 to MAX_TREE_DEPTH are nested Sub-Assemblies.
+    for (let level = 2; level <= MAX_TREE_DEPTH; level += 1) parent = (await setUpped.service.addPart(arjun, ESTIMATE, { parentId: parent, nodeKind: 'SUB_ASSEMBLY' })).nodeId;
+    const before = setUpped.world.nodes.length;
+    const revision = setUpped.revision();
+    const refused = await refusal(setUpped.service.addPart(arjun, ESTIMATE, { parentId: parent, nodeKind: 'PART' }));
+    expect(refused).toMatchObject({ code: TREE_TOO_DEEP_CODE, httpStatus: 422, message: TREE_TOO_DEEP_MESSAGE });
+    expect(setUpped.world.nodes).toHaveLength(before);
+    expect(setUpped.revision()).toBe(revision);
   });
 
   it('says what cannot go where, in words a person can read, under nodeKind', async () => {

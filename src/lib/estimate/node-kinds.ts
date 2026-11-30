@@ -25,6 +25,13 @@ export const ALLOWED_CHILDREN: Readonly<Record<ParentKind, ReadonlyArray<NodeKin
   FASTENER: Object.freeze<NodeKind[]>([]),
 });
 
+/**
+ * The deepest a tree may grow when a row is **added** (CR-02 item 2, AQP-517; assumption A2): 10 levels, a Main Assembly being level 1. Depth was unlimited, but a Sub-Assembly may now hold Sub-Assemblies, and the Sl. No of a deep row is
+ * kept in records that bound its length (60 characters in the audit trail, 100 in a calculation). At 10 levels an Sl. No is at most 49 characters even with the 2,000 parts an estimate may hold. Only a new add is refused: a legacy tree that
+ * is deeper stays as it is, and a move never changes a row's depth (it stays under its own parent).
+ */
+export const MAX_TREE_DEPTH = 10;
+
 /** The name of each stored kind, as it is shown (the PART's name depends on its siblings: `nodeKindLabel`). */
 export const NODE_KIND_NAMES: Readonly<Record<NodeKind, string>> = Object.freeze({
   MAIN_ASSEMBLY: 'Main Assembly',
