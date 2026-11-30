@@ -393,3 +393,4 @@ The E2E shards were still running at check time, and the merge waits for them as
 | 6 | Stage 11b | Pending on run 46470889173; I'll report it. The change touches no `/estimates/[code]` code. |
 
 **QLT-23 · Minor.** Every estimate built since CR-02 has a Main Assembly root, so the "no assembly, no read" guard rarely skips, and each cost-details view now also runs `findReviewFigures`. That reads every row's outputs plus product values, warnings and the creator. It is the same query SCR-06 already runs per view, so it is acceptable for the demo. *Follow-up:* a narrow repository read of the `node_id`s whose `outputs` is `'{}'::jsonb` for the calculation.
+- **#884 Stage 11b** (run 46470889173): success. Unit 12,390 and integration 18,271 passed. `/estimates/[code]` is **193,942 B**, unchanged from master and under 194,000 B.
