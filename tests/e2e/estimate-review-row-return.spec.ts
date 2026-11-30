@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
 import { assignedEstimate } from './support/assigned-estimate';
 import { isPatchOfInputs } from './support/part-form';
@@ -27,6 +27,18 @@ async function chooseRow(page: Page, row: string): Promise<void> {
 }
 /** A write of the row's inputs: the answer to the form's save of a value. */
 const savedAnswer = (page: Page) => page.waitForResponse((response) => response.request().method() !== 'GET' && /\/api\/v1\/estimates\/[^/]+\/nodes\/[^/]+(\/inputs)?$/.test(new URL(response.url()).pathname));
+
+/** A context and a page of the project's own (its signed-in state, address and width) for a serial group of cases that share one page, as `leave-guard-history.spec.ts` and `approve-override.spec.ts` do (AQP-488, GitHub issue 871). */
+async function sharedPage(browser: Browser, testInfo: TestInfo): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
+  const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+  const context = await browser.newContext({
+    ...(storageState === undefined ? {} : { storageState }),
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...(viewport === undefined ? {} : { viewport }),
+    ...(hasTouch === undefined ? {} : { hasTouch }),
+  });
+  return { context, page: await context.newPage() };
+}
 
 test.describe('DL-470 (3): a row opened again shows what was saved', () => {
   test('edit row 1 and save, open row 1.1, open row 1 again: the saved text is shown, and a further save is not refused', async ({ page }, testInfo) => {
@@ -130,6 +142,14 @@ test.describe('The island follows the address and the leave guard still asks', (
    * stays on the page instead; `once` stops after the first "Keep editing".
    */
   async function backAsksWithTheTextStill(page: Page, title: RegExp, typed: string, finish: 'once' | 'keep' | 'leave' | 'save', allowSaves: () => void = () => undefined): Promise<void> {
+    await firstBackAsks(page, title, typed);
+    // `once`: the question, with the row and the text, and "Keep editing"; the second Back and the ways out are the other cases' (the move case already pays for the Prepared estimate's refresh).
+    if (finish === 'once') return;
+    await secondBackAsks(page, typed, finish, allowSaves);
+  }
+
+  /** The first half of the above: Back asks with the row and the text still on the screen, and "Keep editing" keeps both (the guard stays armed). */
+  async function firstBackAsks(page: Page, title: RegExp, typed: string): Promise<void> {
     await page.evaluate(() => window.history.back());
     await expect(leaveDialog(page)).toBeVisible();
     await expect(page.locator('#part-form-title')).toHaveText(title);
@@ -138,9 +158,10 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(leaveDialog(page)).toHaveCount(0);
     await expect(page.locator('#part-form-title')).toHaveText(title);
     await expect(description(page)).toHaveValue(typed);
-    // `once`: the question, with the row and the text, and "Keep editing"; the second Back and the ways out are the other cases' (the move case already pays for the Prepared estimate's refresh).
-    if (finish === 'once') return;
-    // A second Back asks again, with the text still there.
+  }
+
+  /** The second half: a second Back asks again with the text still there, then the way out (`keep` stays, `save` saves and leaves, `leave` leaves without saving). */
+  async function secondBackAsks(page: Page, typed: string, finish: 'keep' | 'leave' | 'save', allowSaves: () => void = () => undefined): Promise<void> {
     await page.evaluate(() => window.history.back());
     await expect(leaveDialog(page)).toBeVisible();
     await expect(descriptionBehindDialog(page)).toHaveValue(typed);
@@ -216,14 +237,40 @@ test.describe('The island follows the address and the leave guard still asks', (
     await backAsksWithTheTextStill(page, /^1\.2 ·/, 'Typed and saved on the way out', 'save', allowSaves);
   });
 
-  test('DEF-149: three rows are chosen by their links before Back: Back asks, and "Leave without saving" still leaves the page', async ({ page }, testInfo) => {
-    await openAndSaveARow(page, testInfo);
-    await chooseByLink(page, '1.2');
-    await chooseByLink(page, '1');
-    await chooseByLink(page, '1.2');
-    await failSaves(page);
-    await typeAndFail(page, 'Typed after three choices');
-    await backAsksWithTheTextStill(page, /^1\.2 ·/, 'Typed after three choices', 'leave');
+  /**
+   * The case of three rows chosen by their links was flaky on a loaded runner (GitHub issue 871, DL-518): a serial group on one page, the set-up (a task, row 1.1 saved) in a hook and the three steps as three cases, in the original order. Every
+   * assertion of the one case is in one of them, "Leave without saving" landing on the queue is the last; the limit is not touched. A retry re-runs the group.
+   */
+  test.describe('DEF-149: three rows are chosen by their links before Back: Back asks, and "Leave without saving" still leaves the page', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      await openAndSaveARow(page, testInfo);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('three rows are chosen by their links with the guard armed, and text is typed that is not saved', async () => {
+      await chooseByLink(page, '1.2');
+      await chooseByLink(page, '1');
+      await chooseByLink(page, '1.2');
+      await failSaves(page);
+      await typeAndFail(page, 'Typed after three choices');
+    });
+
+    test('Back asks with that row and its text still on the screen, and "Keep editing" keeps them', async () => {
+      await firstBackAsks(page, /^1\.2 ·/, 'Typed after three choices');
+    });
+
+    test('a second Back asks again, and "Leave without saving" still leaves the page', async () => {
+      await secondBackAsks(page, 'Typed after three choices', 'leave');
+    });
   });
 
   /** A part under row 1 by the "+" of the row (a menu: the Part item reads Sub-part once the row holds a part); the new row opens. */
@@ -236,13 +283,42 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(page.locator('form[data-part-form]')).toBeVisible();
   }
 
-  test('QLT-811-01: a row is added (and opens) with the guard armed, text is typed in it, Back asks with that row and its text, and "Leave without saving" leaves the page', async ({ page }, testInfo) => {
-    await openAndSaveARow(page, testInfo);
-    await chooseByLink(page, '1');
-    await failSaves(page);
-    await addUnderRowOne(page, '1.3');
-    await typeAndFail(page, 'Typed in the new row');
-    await backAsksWithTheTextStill(page, /^1\.3 ·/, 'Typed in the new row', 'leave');
+  /**
+   * The case of a row added with the guard armed took 32 s and failed twice on a loaded mobile runner (GitHub issue 871, DL-518): a serial group on one page, the set-up (a task, row 1.1 saved, row 1 chosen, the saves failing) in two hooks (each
+   * has its own limit) and the three steps as three cases, in the original order. Every assertion of the one case is in one of them, "Leave without saving" landing on the queue is the last; the limit is not touched. A retry re-runs the group.
+   */
+  test.describe('QLT-811-01: a row is added (and opens) with the guard armed, text is typed in it, Back asks with that row and its text, and "Leave without saving" leaves the page', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      await openAndSaveARow(page, testInfo);
+    });
+
+    test.beforeAll(async () => {
+      await chooseByLink(page, '1');
+      await failSaves(page);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('a row is added (and opens) with the guard armed, and text is typed in it that is not saved', async () => {
+      await addUnderRowOne(page, '1.3');
+      await typeAndFail(page, 'Typed in the new row');
+    });
+
+    test('Back asks with that row and its text still on the screen, and "Keep editing" keeps them', async () => {
+      await firstBackAsks(page, /^1\.3 ·/, 'Typed in the new row');
+    });
+
+    test('a second Back asks again, and "Leave without saving" leaves the page', async () => {
+      await secondBackAsks(page, 'Typed in the new row', 'leave');
+    });
   });
 
   test('QLT-811-01: a row is moved so that the open row is renumbered, text is typed, Back asks with that part and its text still on the screen', async ({ page }, testInfo) => {
