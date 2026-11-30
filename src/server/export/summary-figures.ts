@@ -76,7 +76,9 @@ export function summaryFiguresOf({ document, rows, footer, approval }: SummaryFi
   const lines = rows.map((row) => {
     const text = row.cells[slNo];
     if (typeof text !== 'string' || text === '') throw new Error('A row of the file has no Sl. No.');
-    return { slNo: text, count: requiredDecimal(row.cells[count]), bg: decimalOf(row.cells[unitPrice]), toolCost: requiredDecimal(row.cells[letters.toolCost]) };
+    // A row with no figures of its own (an assembly of a calculation made under CR-02 item 1, written blank outside its eight fields) has an empty price and an empty Tool Cost: "no figure", as the price already was.
+    // The count is an input of every kind and a footer total is always a number, so an empty one of those is still a fault in the model.
+    return { slNo: text, count: requiredDecimal(row.cells[count]), bg: decimalOf(row.cells[unitPrice]), toolCost: decimalOf(row.cells[letters.toolCost]) };
   });
 
   // The BG column added up exactly, and the lines as they are shown (each rounded to two decimals first): SCR-10 says when the two differ by a few hundredths (UX-02).

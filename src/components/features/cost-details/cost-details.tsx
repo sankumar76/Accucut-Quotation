@@ -198,7 +198,7 @@ export function CostDetails({ view, code, calculatedAt, tree }: CostDetailsProps
         body
       ) : (
         <div className={TREE_COLUMN_LAYOUT}>
-          <CostTree code={code} nodes={tree} openSlNo={view.row.slNo} />
+          <CostTree code={code} nodes={tree} openSlNo={view.row.slNo} {...(view.rowsWithoutDetails === undefined ? {} : { withoutDetails: view.rowsWithoutDetails })} />
           {body}
         </div>
       )}
