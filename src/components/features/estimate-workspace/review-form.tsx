@@ -98,8 +98,15 @@ export function ReviewForm({ review, editable, ...props }: ReviewFormProps) {
         {...props}
         editable={canEdit}
         gate={reviewSaveGate}
-        onChanged={refresh}
-        onNamed={named}
+        // What the page asks of the form (the review's editing island: the tree takes the part's new revision and its new name) comes first, then the page is drawn again; a rename is read from the server once its save has landed (DL-491 (b)).
+        onChanged={() => {
+          props.onChanged?.();
+          refresh();
+        }}
+        onNamed={(id, label) => {
+          props.onNamed?.(id, label);
+          named();
+        }}
         onServerIgnored={() => refuse('ignored')}
         review={{ ...review, notice, onWrote: wrote, onLocked: () => refuse('locked') }}
       />

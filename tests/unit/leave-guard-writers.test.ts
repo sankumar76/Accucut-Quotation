@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fragmentLinkOf, INPUT_HELD_MAX_MS, installLeaveGuard, STEP_GRACE_MS, type FragmentTarget, type LeaveEnv, type LeaveGuardHandle } from '@/lib/estimates/leave-guard';
 import type { LeaveRequest } from '@/lib/estimates/leave-registry';
 import { proceedAfterRefresh } from '@/lib/estimates/leave-after-refresh';
+import { writeRowAddress } from '@/lib/estimates/review-tree-edit';
 import { createSaveGate } from '@/lib/estimates/save-gate';
 
 /**
@@ -226,10 +227,13 @@ function browser(variant: Variant) {
     },
     replaceState: (state: unknown, _title: string, url: string) => {
       entries[index] = new URL(url, entries[index]).href;
-      states[index] = state;
-      // Next's patched `replaceState` hands the address to the router, which commits it when it changes the path or the query.
-      if (pathSearch(entries[index] ?? PAGE) !== screen.path) {
-        draw(false);
+      // Next's patched `replaceState` (`app-router.js`) hands a call that carries Next's own state (`__NA`) straight to the browser and never tells the router; a call with no state of its own is recorded as the router's
+      // address (Next copies its state into the entry), and the router commits it when it changes the path or the query. The model does not assume the second for the first (DEF-131 stage 2T, QLT-811-01).
+      const carriesNextState = typeof state === 'object' && state !== null && '__NA' in state;
+      states[index] = carriesNextState || state !== null ? state : { __NA: true };
+      if (!carriesNextState) {
+        // The router draws the row of the address when it is not the one on screen (the island's own row already is), and its effect tells the guard whenever the path or the query changed.
+        if (pathSearch(entries[index] ?? PAGE) !== screen.path) draw(false);
         signal();
       }
     },
@@ -349,6 +353,16 @@ function browser(variant: Variant) {
       return event.defaultPrevented;
     },
     holding,
+    /**
+     * The review's editing island opens another row by its own state change (a press with nothing typed, an add, a move that renumbers) and then writes the row into the address with no navigation
+     * (`writeRowAddress`, the island's own writer). The row on screen is the island's, whatever the router has committed.
+     */
+    island: (slNo: string): void => {
+      screen.path = pathSearch(new URL(`?row=${slNo}`, entries[index]).href);
+      form.typed = false;
+      hooks.unmounted();
+      writeRowAddress(win as unknown as { location: { href: string }; history: { replaceState: (state: unknown, title: string, url: string) => void } }, slNo);
+    },
     /** The traversals asked for so far (`history.go`). */
     stepsMade: () => [...stepsMade],
     history,
@@ -372,6 +386,8 @@ function browser(variant: Variant) {
       }
     },
     pendingCommits: () => deferred.length,
+    /** Only the first write that is waiting lands (and the guard may ask the router for the next one meanwhile). */
+    flushFirst: () => void deferred.shift()?.(),
     /** The router drops a navigation that was asked for and never writes it (React drops a transition that another one overtakes, a redirect, a navigation that is abandoned): the first write that was waiting never lands. */
     discardFirstWrite: () => {
       lost.any = true;
@@ -490,8 +506,8 @@ type Setup = ReturnType<typeof setUp>;
 const WRITERS: ReadonlyArray<readonly [string, (s: Setup) => void]> = [
   // The Lead's row link: a Next link with `replace`; the guard takes it when it is armed (it steps off its entry and then replaces the page's own), and otherwise the page's handler replaces.
   ['a row link', (s) => s.click(links.row, (event) => (event.preventDefault(), s.router.replace(links.row)))],
-  // The island's rewrite of `?row=` after an add.
-  ['the island rewrite', (s) => s.history.replaceState(s.history.state, '', '?row=1.3')],
+  // The island opens another row on its own and writes `?row=` into the address (an add, a move that renumbers, a press with nothing typed): its writer, not a copy of it.
+  ['the island opens another row and writes its address', (s) => s.island('1.3')],
   // The skip link and the rates-changed link: plain anchors, no handler.
   ['a link to a place on the page with no handler of its own', (s) => s.click('#main')],
   // The section strip, the form's link in the tree and the calculate summary prevent the default and do their own scrolling.
@@ -1028,6 +1044,23 @@ describe('QLT-845-08, QLT-845-19 (DL-487, DL-488): the cases the end-to-end set 
     // The hold is not released first: the page that loads is the answer.
     expect(s.inert()).toBe(true);
     expect(s.form.typed).toBe(false);
+  });
+
+  it('the second of two quick row links is still owed when the first lands: the fields stay held until it has landed too (the island opens the row the hold ends on, so a hold that ended between the two would open the first row for good)', () => {
+    const s = setUp({ order: 'next-first', timing: 'after-keystroke' });
+    rowLink(s);
+    rowLink(s, links.other);
+    expect(s.pendingCommits()).toBe(1);
+    // The first write lands: the guard asks the router for the second, which is on its way.
+    s.flushFirst();
+    expect(s.pendingCommits(), 'the second write is asked for').toBe(1);
+    expect(s.inert(), 'the second write is owed, so the fields are still held').toBe(true);
+    expect(s.type()).toBe(false);
+    s.flush();
+    expect(s.screen.path).toBe(pathSearch(new URL(links.other, PAGE).href));
+    expect(s.inert(), 'the hold ends with the last write').toBe(false);
+    expect(s.type()).toBe(true);
+    expect(s.violations).toEqual([]);
   });
 
   it('u2 (the reviewer\'s case): a clean page, never armed; row 1\'s link, then at once the current row\'s: the guard takes the second link (DL-488 (ii)) and writes it once the first has landed, so Next never discards the first; typing is guarded', () => {

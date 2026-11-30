@@ -605,8 +605,11 @@ export function installLeaveGuard({ env, gate, ask, navigate, rowDirty = () => g
     const at = pathSearchOf(win.location.href);
     const ownLanding = justLanded;
     justLanded = null;
+    // The write that was owed when this address was committed: only that one can be ended by it. `settleInFlight` may ask the router for the link that was queued behind it, and that second write is owed (its hold is
+    // not over): it is not "another address committed" for the redirect rule below (the review's island opens the row the hold ends on, so a hold released between the two writes would open the first row for good).
+    const owed = inFlightMarker;
     settleInFlight();
-    if (inFlight !== null && at !== ownLanding && !traversedDuringHold) settled();
+    if (inFlight !== null && inFlightMarker === owed && at !== ownLanding && !traversedDuringHold) settled();
     ensureAddressed();
     tryArm();
   };

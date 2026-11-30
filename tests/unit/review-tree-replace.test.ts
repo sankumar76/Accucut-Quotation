@@ -55,6 +55,7 @@ describe('PF-23 (d): the row links replace only on a guarded page', () => {
     const text = source('src/components/features/estimate-review/estimate-review.tsx');
     expect(text).toMatch(/const editable = canEditInputs\(/);
     expect(text).toContain('guarded={editable}');
-    expect(source('src/components/features/estimate-review/review-tree.tsx')).toContain('replace={guarded}');
+    expect(source('src/components/features/estimate-review/review-tree.tsx')).toContain('guarded={guarded}');
+    expect(source('src/components/features/estimate-review/review-tree-row.tsx')).toContain('replace={guarded}');
   });
 });

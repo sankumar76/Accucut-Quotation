@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, readApproval, readEstimateState, useFreshAddress, useFreshAddress as setFreshAddress } from './support/auth';
@@ -62,16 +62,43 @@ const submitOf = (page: Page) => dialogOf(page).getByRole('button', { name: /^(A
  * does has the Engineer's Calculate sent without loading a page, so it opens one page (DEF-050).
  */
 async function openedAsLead(page: Page, testInfo: Parameters<typeof signInAsLead>[1], throughTheApi = false) {
+  const { owner, code } = await calculatedByTheEngineer(page, testInfo, throughTheApi);
+  await leadOpens(page, testInfo, code);
+  return { owner, code };
+}
+
+/** The first half of `openedAsLead`: an Engineer of the test's own with an estimate, calculated through the portal. */
+async function calculatedByTheEngineer(page: Page, testInfo: Parameters<typeof signInAsLead>[1], throughTheApi = false) {
   const { owner, code } = await engineerWithEstimate(testInfo);
   if (throughTheApi) await calculateWithoutThePage(page, owner);
   else await calculateAsEngineer(page, owner, code);
+  return { owner, code };
+}
+
+/** The second half of `openedAsLead`: the Lead signs in and opens the estimate, with the figures current and Approve and lock on. */
+async function leadOpens(page: Page, testInfo: Parameters<typeof signInAsLead>[1], code: string): Promise<void> {
   await signInAsLead(page, testInfo);
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
   await expect(approveButton(page)).toBeEnabled();
   await waitUntilHydrated(page, APPROVE_BUTTON_ID);
-  return { owner, code };
+}
+
+/**
+ * A context and a page of the test's own, for a serial group of cases that share one page (AQP-497, DEF-140; as `leave-guard-history.spec.ts` and `estimate-tree-names.spec.ts` do): no stored sign-in and a client address
+ * of its own, as every case of this file has.
+ */
+async function groupPage(browser: Browser, testInfo: TestInfo): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
+  const { baseURL, viewport, hasTouch } = testInfo.project.use;
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...(viewport === undefined ? {} : { viewport }),
+    ...(hasTouch === undefined ? {} : { hasTouch }),
+  });
+  await setFreshAddress(context);
+  return { context, page: await context.newPage() };
 }
 
 /** The calculated total as the BL tile shows it ("₹ 12,629.99"), and the same without the sign and the grouping ("12629.99"): what the field starts as. */
@@ -227,56 +254,85 @@ test.describe('AC-3, AC-7: an override with a reason', () => {
 });
 
 test.describe('AC-4: a reason of 501 characters, or with a hidden character', () => {
-  test('is refused under its field in the browser, with nothing sent and what was typed kept; the server refuses it too; 500 characters go through', async ({ page }, testInfo) => {
-    const { owner } = await openedAsLead(page, testInfo);
-    const shown = await totalAsShown(page);
-    const lower = moved(plain(shown), -HALF_RUPEE);
+  /**
+   * Its set-up (an Engineer, the estimate, the Engineer's Calculate, the Lead, the page, the dialog) and its three steps took 25 s and more on a loaded runner (DEF-140, DL-512): a serial group on one page, the set-up in two hooks (each has its own
+   * limit) and the three steps as three cases, in the original order. Every assertion is in one of them. A retry re-runs the group.
+   */
+  test.describe('is refused under its field in the browser, with nothing sent and what was typed kept; the server refuses it too; 500 characters go through', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let code = '';
+    let owner: Awaited<ReturnType<typeof calculatedByTheEngineer>>['owner'];
+    let lower = '';
     let sent = 0;
-    await page.route(APPROVE_ROUTE, async (route) => {
-      sent += 1;
-      await route.continue();
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await groupPage(browser, testInfo));
+      ({ owner, code } = await calculatedByTheEngineer(page, testInfo));
     });
-    await openDialog(page);
-    await priceField(page).fill(lower);
 
-    // 501 characters: the spec's sentence under the field, focus on it, the text kept, nothing sent.
-    await reasonField(page).fill('x'.repeat(ONE_OVER));
-    await submitOf(page).click();
-    await expect(dialogOf(page).getByText(TOO_LONG_MESSAGE)).toBeVisible();
-    await expect(reasonField(page)).toHaveAttribute('aria-invalid', 'true');
-    await expect(reasonField(page)).toBeFocused();
-    await expect(reasonField(page)).toHaveValue('x'.repeat(ONE_OVER));
-    await expect(priceField(page)).toHaveValue(lower);
-    expect(sent).toBe(0);
-
-    // A hidden character (a zero-width joiner, DL-219): refused the same way, with the shared sentence.
-    await reasonField(page).fill(`Round${ZERO_WIDTH_JOINER}ed`);
-    await submitOf(page).click();
-    await expect(dialogOf(page).getByText(HIDDEN_CHARACTER_MESSAGE)).toBeVisible();
-    await expect(reasonField(page)).toBeFocused();
-    expect(sent).toBe(0);
-    expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
-
-    // The server refuses the same text itself, whatever the browser does: a 422 under `reason`, and nothing is written.
-    const refused = await page.evaluate(async (id) => {
-      const costs = (await (await fetch(`/api/v1/estimates/${id}/costs`)).json()) as { calculationId: string };
-      const answer = await fetch(`/api/v1/estimates/${id}/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ calculationId: costs.calculationId, price: '1.00', reason: 'x'.repeat(501) }),
+    test.beforeAll(async ({}, testInfo) => {
+      await leadOpens(page, testInfo, code);
+      const shown = await totalAsShown(page);
+      lower = moved(plain(shown), -HALF_RUPEE);
+      await page.route(APPROVE_ROUTE, async (route) => {
+        sent += 1;
+        await route.continue();
       });
-      return { status: answer.status, body: (await answer.json()) as { errors?: Array<{ field: string; message: string }> } };
-    }, owner.id);
-    expect(refused.status).toBe(422);
-    expect(refused.body.errors).toEqual([{ field: 'reason', message: TOO_LONG_MESSAGE }]);
-    expect(await readApproval(owner.id)).toBeNull();
+      await openDialog(page);
+      await priceField(page).fill(lower);
+    });
 
-    // 500 characters is the limit and is kept.
-    await reasonField(page).fill('x'.repeat(MAX_REASON));
-    const response = await approveAndWait(page, owner.id);
-    expect(response.status()).toBe(200);
-    await expect(dialogOf(page)).toHaveCount(0);
-    expect(await readApproval(owner.id)).toMatchObject({ approvedPrice: lower, isOverride: true, overrideReason: 'x'.repeat(MAX_REASON), entryReason: 'x'.repeat(MAX_REASON) });
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('a reason of 501 characters, and one with a hidden character, are refused under the field in the browser, with nothing sent and what was typed kept', async () => {
+      // 501 characters: the spec's sentence under the field, focus on it, the text kept, nothing sent.
+      await reasonField(page).fill('x'.repeat(ONE_OVER));
+      await submitOf(page).click();
+      await expect(dialogOf(page).getByText(TOO_LONG_MESSAGE)).toBeVisible();
+      await expect(reasonField(page)).toHaveAttribute('aria-invalid', 'true');
+      await expect(reasonField(page)).toBeFocused();
+      await expect(reasonField(page)).toHaveValue('x'.repeat(ONE_OVER));
+      await expect(priceField(page)).toHaveValue(lower);
+      expect(sent).toBe(0);
+
+      // A hidden character (a zero-width joiner, DL-219): refused the same way, with the shared sentence.
+      await reasonField(page).fill(`Round${ZERO_WIDTH_JOINER}ed`);
+      await submitOf(page).click();
+      await expect(dialogOf(page).getByText(HIDDEN_CHARACTER_MESSAGE)).toBeVisible();
+      await expect(reasonField(page)).toBeFocused();
+      expect(sent).toBe(0);
+      expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
+    });
+
+    test('the server refuses the same text itself, whatever the browser does: a 422 under reason, and nothing is written', async () => {
+      // The server refuses the same text itself, whatever the browser does: a 422 under `reason`, and nothing is written.
+      const refused = await page.evaluate(async (id) => {
+        const costs = (await (await fetch(`/api/v1/estimates/${id}/costs`)).json()) as { calculationId: string };
+        const answer = await fetch(`/api/v1/estimates/${id}/approve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ calculationId: costs.calculationId, price: '1.00', reason: 'x'.repeat(501) }),
+        });
+        return { status: answer.status, body: (await answer.json()) as { errors?: Array<{ field: string; message: string }> } };
+      }, owner.id);
+      expect(refused.status).toBe(422);
+      expect(refused.body.errors).toEqual([{ field: 'reason', message: TOO_LONG_MESSAGE }]);
+      expect(await readApproval(owner.id)).toBeNull();
+    });
+
+    test('500 characters is the limit and is kept', async () => {
+      // 500 characters is the limit and is kept.
+      await reasonField(page).fill('x'.repeat(MAX_REASON));
+      const response = await approveAndWait(page, owner.id);
+      expect(response.status()).toBe(200);
+      await expect(dialogOf(page)).toHaveCount(0);
+      expect(await readApproval(owner.id)).toMatchObject({ approvedPrice: lower, isOverride: true, overrideReason: 'x'.repeat(MAX_REASON), entryReason: 'x'.repeat(MAX_REASON) });
+    });
   });
 });
 
@@ -311,23 +367,51 @@ test.describe('AC-5: a price equal to the calculated total is not an override', 
 });
 
 test.describe('AC-6, AC-8: the price itself', () => {
-  test('text is refused with the spec\'s sentence and no reason field; a price of 0 is accepted as an override', async ({ page }, testInfo) => {
-    const { owner } = await openedAsLead(page, testInfo);
-    const shown = await totalAsShown(page);
-    await openDialog(page);
-    await priceField(page).fill('abc');
-    await submitOf(page).click();
-    await expect(dialogOf(page).getByText(PRICE_MESSAGE)).toBeVisible();
-    await expect(reasonField(page)).toHaveCount(0);
-    expect(await readApproval(owner.id)).toBeNull();
+  /**
+   * Its set-up and its two steps (the text, the price of 0) took 26 to 31 s on a loaded desktop (DEF-140, DL-512): a serial group on one page, the set-up in two hooks and the two steps as two cases, in the original order. Every
+   * assertion is in one of them. A retry re-runs the group.
+   */
+  test.describe('text is refused with the spec\'s sentence and no reason field; a price of 0 is accepted as an override', () => {
+    test.describe.configure({ mode: 'serial' });
 
-    await priceField(page).fill('0');
-    await expect(dialogOf(page)).toContainText(`This price is ${shown} lower than the calculated total.`);
-    const response = await approveAndWait(page, owner.id);
-    expect(response.status()).toBe(200);
-    await expect(dialogOf(page)).toHaveCount(0);
-    await expect(tiles(page)).toContainText('₹ 0.00');
-    await expect(tiles(page)).toContainText(`${shown} lower than the calculated total (${shown}).`);
-    expect(await readApproval(owner.id)).toMatchObject({ approvedPrice: '0.00', isOverride: true, overrideReason: null });
+    let context: BrowserContext;
+    let page: Page;
+    let code = '';
+    let owner: Awaited<ReturnType<typeof calculatedByTheEngineer>>['owner'];
+    let shown = '';
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await groupPage(browser, testInfo));
+      ({ owner, code } = await calculatedByTheEngineer(page, testInfo));
+    });
+
+    test.beforeAll(async ({}, testInfo) => {
+      await leadOpens(page, testInfo, code);
+      shown = await totalAsShown(page);
+      await openDialog(page);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('text is refused with the spec\'s sentence and no reason field, and nothing is approved', async () => {
+      await priceField(page).fill('abc');
+      await submitOf(page).click();
+      await expect(dialogOf(page).getByText(PRICE_MESSAGE)).toBeVisible();
+      await expect(reasonField(page)).toHaveCount(0);
+      expect(await readApproval(owner.id)).toBeNull();
+    });
+
+    test('a price of 0 is accepted as an override', async () => {
+      await priceField(page).fill('0');
+      await expect(dialogOf(page)).toContainText(`This price is ${shown} lower than the calculated total.`);
+      const response = await approveAndWait(page, owner.id);
+      expect(response.status()).toBe(200);
+      await expect(dialogOf(page)).toHaveCount(0);
+      await expect(tiles(page)).toContainText('₹ 0.00');
+      await expect(tiles(page)).toContainText(`${shown} lower than the calculated total (${shown}).`);
+      expect(await readApproval(owner.id)).toMatchObject({ approvedPrice: '0.00', isOverride: true, overrideReason: null });
+    });
   });
 });
