@@ -12,7 +12,7 @@ import {
   shortNameProblem,
   canonicalShortName,
 } from '../../../lib/masters/customers';
-import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, NAME_TOO_LONG_MESSAGE } from '../../../lib/masters/master-rules';
+import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, NAME_TOO_LONG_MESSAGE, withLeadingZero } from '../../../lib/masters/master-rules';
 
 /**
  * The contract of the Customer routes (STORY-02.02, architecture section 6 "Customers" and "Reset customer"). Every body, path parameter and answer is
@@ -61,7 +61,7 @@ const address = contactField(addressProblem);
 /** A rate to set (AC-2): the Process Master item and the value as decimal text, never a JSON number (coding standards section 10). */
 const rateChange = z.strictObject({
   processItemId: z.uuid('Not a rate ID.').transform((id) => id.toLowerCase()),
-  value: z.string({ error: DECIMAL_TEXT_MESSAGE }).trim().regex(DECIMAL_TEXT_PATTERN, DECIMAL_TEXT_MESSAGE),
+  value: z.string({ error: DECIMAL_TEXT_MESSAGE }).trim().transform(withLeadingZero).pipe(z.string().regex(DECIMAL_TEXT_PATTERN, DECIMAL_TEXT_MESSAGE)),
 });
 
 /** At most as many rates as there are Process Master items could ever be sent; 200 is far above that and keeps a body small. */
