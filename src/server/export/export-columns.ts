@@ -9,8 +9,11 @@ import type { ExportColumn, ExportModel } from './export-model';
  * Nothing about a column is written here by hand (coding standards section 10).
  */
 
-/** The name of the one sheet of the workbook. */
+/** The name of the sheet of values, the first tab of the workbook. */
 export const SHEET_NAME = 'Quotation';
+
+/** The name of the second tab, whose calculated cells are formulas (AQP-518, CR-02 item 3). */
+export const FORMULA_SHEET_NAME = 'With formulas';
 
 export function exportColumnsOf(document: ConfigDocument): ExportColumn[] {
   return [...document.fields]
