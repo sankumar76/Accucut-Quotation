@@ -70,8 +70,11 @@ afterAll(async () => {
   await db.close();
 });
 
-/** Arjun's estimate in this status (not ignored), with one Main Assembly, whose ID is returned. */
-async function setUp(status: 'DRAFT' | 'PREPARED' | 'APPROVED' | 'QUOTED' = 'DRAFT'): Promise<string> {
+/**
+ * Arjun's estimate in this status (not ignored), with one row, whose ID is returned: a Part by default, since the tests of the save type values into it and a Main Assembly keeps eight fields (CR-02 item 1); the tests of the
+ * tree ask for the real Main Assembly, so the rows they add under it are the kinds the tree allows.
+ */
+async function setUp(status: 'DRAFT' | 'PREPARED' | 'APPROVED' | 'QUOTED' = 'DRAFT', kind: 'PART' | 'MAIN_ASSEMBLY' = 'PART'): Promise<string> {
   taskCounter += 1;
   CODE = `Q-2026-${String(9300 + taskCounter)}`;
   const task = await db.owner.query<{ id: string }>(
@@ -79,7 +82,7 @@ async function setUp(status: 'DRAFT' | 'PREPARED' | 'APPROVED' | 'QUOTED' = 'DRA
     [CODE, arjunId, leadId, PATH],
   );
   estimateId = defined((await db.owner.query<{ id: string }>("INSERT INTO estimates (task_id, status, quoted_at, quoted_by) VALUES ($1::uuid, $2::estimate_status, CASE WHEN $2 = 'QUOTED' THEN now() END, CASE WHEN $2 = 'QUOTED' THEN $3::uuid END) RETURNING id::text AS id", [defined(task.rows[0]).id, status, leadId])).rows[0]).id;
-  const made = await db.owner.query<{ id: string }>("INSERT INTO estimate_nodes (estimate_id, parent_id, sort_index, node_kind) VALUES ($1::uuid, NULL, 0, 'MAIN_ASSEMBLY') RETURNING id::text AS id", [estimateId]);
+  const made = await db.owner.query<{ id: string }>("INSERT INTO estimate_nodes (estimate_id, parent_id, sort_index, node_kind) VALUES ($1::uuid, NULL, 0, $2::estimate_node_kind) RETURNING id::text AS id", [estimateId, kind]);
   return defined(made.rows[0]).id;
 }
 
@@ -255,7 +258,7 @@ describe('ED-14: a Lead\'s or an Admin\'s change of the Part Model picture write
 
 describe('ED-14: a Lead\'s or an Admin\'s write to the tree writes one entry', () => {
   it('add: one entry with the new row and its parent; an Engineer\'s add writes none', async () => {
-    const root = await setUp();
+    const root = await setUp('DRAFT', 'MAIN_ASSEMBLY');
     const service = build(auditFor(db));
     await service.addPart(lead(), estimateId, { parentId: root, nodeKind: 'SUB_ASSEMBLY' }, context(lead()));
     await service.addPart(admin(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' }, context(admin()));
@@ -348,7 +351,7 @@ describe('ED-14: a Lead\'s or an Admin\'s write to the tree writes one entry', (
   });
 
   it('a tree write that cannot be audited rolls back with its entry, and a service without the trail refuses a Lead\'s write', async () => {
-    const root = await setUp();
+    const root = await setUp('DRAFT', 'MAIN_ASSEMBLY');
     const failing: AuditService = { ...auditFor(db), recordMany: () => Promise.reject(new Error('invented audit failure')) };
     await expect(build(failing).addPart(lead(), estimateId, { parentId: root, nodeKind: 'SUB_ASSEMBLY' }, context(lead()))).rejects.toThrow('invented audit failure');
     expect((await db.owner.query('SELECT 1 FROM estimate_nodes WHERE estimate_id = $1::uuid', [estimateId])).rowCount).toBe(1);
@@ -357,7 +360,7 @@ describe('ED-14: a Lead\'s or an Admin\'s write to the tree writes one entry', (
   });
 
   it('an approved estimate refuses a Lead\'s tree write (409) with no entry', async () => {
-    const root = await setUp('APPROVED');
+    const root = await setUp('APPROVED', 'MAIN_ASSEMBLY');
     await expect(build(auditFor(db)).addPart(lead(), estimateId, { parentId: root, nodeKind: 'SUB_ASSEMBLY' }, context(lead()))).rejects.toBeInstanceOf(ConflictError);
     expect(await entries()).toEqual([]);
   });

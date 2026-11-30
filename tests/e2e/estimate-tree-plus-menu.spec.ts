@@ -57,7 +57,8 @@ async function expectInLineUnder(page: Page, slNo: string): Promise<void> {
 }
 
 async function openTheTree(page: Page, testInfo: Parameters<typeof openForm>[1]): Promise<void> {
-  await openForm(page, testInfo);
+  // The real Main Assembly: the menu of the "+" is the subject (CR-02 item 1: the other specs open a Part).
+  await openForm(page, testInfo, { root: 'MAIN_ASSEMBLY' });
   // The page's scripts are live, so a click is not lost (DEF-011): on a phone the Parts tree button, from 768 px the first part of the tree.
   if (isPhone(page)) await waitUntilHydrated(page, 'button[data-early-intent="parts-tree"]', 'onClick');
   else await waitUntilHydrated(page, 'nav[aria-label="Parts tree"] a[data-part-id]', 'onClick');

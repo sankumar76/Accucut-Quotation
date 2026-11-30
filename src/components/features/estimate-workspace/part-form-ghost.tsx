@@ -29,6 +29,8 @@ import { Notice } from '@/components/shared/notice';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { isAssemblyBody } from '@/lib/estimate/assembly-kind';
+import { formOfAssembly } from '@/lib/estimates/assembly-form';
 import { parseForm, parsePartInputs, type FormField, type FormSection, type FormView } from '@/lib/estimates/form-client';
 import { decodeTreatment, isOtherTreatment } from '@/lib/estimate/treatment-value';
 import { sectionProgress, sectionWeight, shownSections } from '@/lib/estimates/form-shown';
@@ -194,9 +196,11 @@ export function PartFormGhost({ form, texts = {}, notice, head, silent = false, 
  * stand in (DEF-145, PF-5.2: a field the definition hides for the part's saved values is not drawn; without a part's values, the defaults). A server-side helper: the page calls it, the shell never does.
  */
 export function ghostOf({ form, part, notice, head, editable }: { readonly form: unknown; readonly part?: unknown; readonly notice?: string | undefined; readonly head: 'lead' | 'engineer'; readonly editable: boolean }): ReactNode {
-  const view = parseForm(form);
-  if (view === null) return undefined;
+  const parsed = parseForm(form);
+  if (parsed === null) return undefined;
   const saved = part === undefined ? null : parsePartInputs(part);
+  // The part body names the kind: the ghost of a Main Assembly or a Sub-Assembly is cut to its eight fields, as its form is (CR-02 item 1).
+  const view = isAssemblyBody(part) ? formOfAssembly(parsed) : parsed;
   return <PartFormGhost form={view} texts={saved === null ? undefined : saved.inputs} notice={notice} head={head} editable={editable} held={pictureHeldIn(saved)} />;
 }
 

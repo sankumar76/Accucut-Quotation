@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Decimal } from '@/lib/decimal';
+import { scopeByNodeId } from '@/lib/estimate/assembly-fields';
 import { toInternalForm } from '@/lib/formula';
 import { referenceContext } from '@/lib/fields/registry';
 import type { ConfigDocument } from '@/lib/fields/schema';
@@ -431,5 +432,25 @@ describe('AQP-518: the formula tab of a whole calculation', () => {
     expect(sheet.sheetName).toBe('With formulas');
     expect(sheet.rows).toHaveLength(3);
     expect(sheet.rows.map((row) => defined(row['AK']).formula)).toEqual(['IFERROR(M2 * I2 - O2 * 25, "")', 'IFERROR(M3 * I3 - O3 * 25, "")', 'IFERROR(M4 * I4 - O4 * 25, "")']);
+  });
+
+  it('CR-02 item 1 (QLT-21): an Assembly row recorded without figures is blank outside its eight fields on both tabs, and an Assembly row of an older calculation is as it was on both', () => {
+    const record = storedRowOf();
+    const scopeOf = scopeByNodeId(seedConfig, [
+      { id: NODE(1), nodeKind: 'MAIN_ASSEMBLY' },
+      { id: NODE(2), nodeKind: 'MAIN_ASSEMBLY' },
+    ]);
+    const rows: StoredExportRow[] = [
+      { nodeId: NODE(1), parentId: null, sortIndex: 0, slNo: '1', inputs: record.inputs, imageId: null, outputs: {} },
+      { nodeId: NODE(2), parentId: null, sortIndex: 1, slNo: '2', inputs: record.inputs, imageId: null, outputs: record.outputs },
+    ];
+    const valueRows = exportRowsOf({ document: seedConfig, rows, materials: record.snapshot.materials, pictureIndexOf: () => undefined, scopeOf });
+    const sheet = formulaSheetOf(seedConfig, { rows, materials: record.snapshot.materials, rates: record.snapshot.rates, exchangeRates: record.snapshot.exchangeRates }, valueRows);
+    // The new record: the values tab is empty outside the eight, and the formula tab has no formula for the row.
+    for (const letter of ['J', 'T', 'V', 'AK', 'BG']) expect(valueRows[0]?.cells[letter], letter).toBeNull();
+    expect(sheet.rows[0]).toEqual({});
+    // The older record: the same cells and formulas as a row of any other kind.
+    for (const letter of ['J', 'V']) expect(valueRows[1]?.cells[letter], letter).not.toBeNull();
+    expect(defined(sheet.rows[1]?.['AK']).formula).toContain('M3');
   });
 });

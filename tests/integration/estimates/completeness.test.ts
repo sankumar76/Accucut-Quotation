@@ -17,6 +17,7 @@ import { completePartInputs, fieldIdOf } from '../../support/complete-part';
 import { defined } from '../../support/defined';
 import { smallPng } from '../../support/pictures';
 import { seedConfig } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.11 AC-2, AC-3 (FR-057; FR-055) against real PostgreSQL in a throwaway database: the tree, the save of a part's inputs and a picture change answer the **same word** for the same part, by the
@@ -69,7 +70,7 @@ async function setUpParts(parts: number): Promise<string[]> {
   );
   estimateId = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
   const ids: string[] = [];
-  for (let index = 0; index < parts; index += 1) ids.push((await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
+  for (let index = 0; index < parts; index += 1) ids.push(await makePart(db.owner, (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId));
   return ids;
 }
 

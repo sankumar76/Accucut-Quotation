@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 
 import { ConflictError, NotFoundError, PayloadTooLargeError, UnsupportedMediaTypeError } from '../../lib/errors';
-import { createCompletenessReader, type CompletenessReader } from '../../lib/estimate/part-completeness';
+import { createScopes } from '../../lib/estimate/assembly-fields';
+import { createCompletenessReader } from '../../lib/estimate/part-completeness';
 import type { Completeness } from '../../lib/estimate/part-view';
 import type { ConfigDocument } from '../../lib/fields/schema';
 import { checkPicture, PICTURE_TOO_LARGE_CODE, sanitiseFileName } from '../../lib/images/picture-rules';
@@ -79,14 +80,22 @@ function refusal(check: { readonly status: 413 | 415; readonly code: string; rea
   return check.status === 413 ? new PayloadTooLargeError(check.message, { code: PICTURE_TOO_LARGE_CODE }) : new UnsupportedMediaTypeError(check.message, { code: check.code });
 }
 
+/** How complete a part is by the rule of Calculate, for the fields its kind keeps (CR-02 item 1). */
+type PartCompleteness = (part: NodeRecord) => Completeness;
+
 export function createImageService({ nodes, images, transactions, currentConfiguration, lockForChange, bumpInputsRevision, mayOpen, traces }: ImageServiceDependencies): ImageService {
-  const unchanged = (part: NodeRecord, picture: PictureRecord | null, completenessOf: CompletenessReader): PartPicture => ({ id: part.id, revision: part.revision, completeness: completenessOf(part.inputs), picture });
+  const unchanged = (part: NodeRecord, picture: PictureRecord | null, completenessOf: PartCompleteness): PartPicture => ({ id: part.id, revision: part.revision, completeness: completenessOf(part), picture });
 
   /** The rule for the registry as it is now, read before the transaction opens (a version never changes), so it holds no connection and no lock while it is read. */
-  const completenessReader = async (): Promise<CompletenessReader> => createCompletenessReader(await currentConfiguration());
+  const completenessReader = async (): Promise<PartCompleteness> => {
+    const document = await currentConfiguration();
+    const read = createCompletenessReader(document);
+    const scopes = createScopes(document);
+    return (part) => read(part.inputs, scopes.scopeOf(part));
+  };
 
   /** Points the part at `picture` (or none) as it was read, raises both revisions in this transaction, and answers the part as it is now. */
-  async function point(estimateId: string, part: NodeRecord, picture: PictureRecord | null, completenessOf: CompletenessReader, tx: Transaction): Promise<PartPicture> {
+  async function point(estimateId: string, part: NodeRecord, picture: PictureRecord | null, completenessOf: PartCompleteness, tx: Transaction): Promise<PartPicture> {
     // The write is conditional on the revision that was read, so a writer that skipped the estimate's lock is a 409 here and not a lost update (as the form's save).
     const saved = await nodes.setImage(estimateId, part.id, part.revision, picture?.id ?? null, tx);
     if (saved === null) throw new ConflictError(PART_CHANGED_MESSAGE, { code: PART_CHANGED_CODE });

@@ -12,6 +12,7 @@ import { defined } from '../../support/defined';
 import { createHoldingRunner, createServiceHoldingBeforeCommit } from '../../support/hold-before-commit';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
 import { clearMaterials } from '../../support/system-rows';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.03 T9 (review SQR-11 of AQP-302, AQP-306 AC-5) against real PostgreSQL in a throwaway database: the **real** `saveInputs` of the estimate service and the
@@ -72,7 +73,7 @@ async function setUpPart(): Promise<void> {
     [engineerId, leadId, PATH],
   );
   estimateId = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
-  nodeId = (await serviceOver(db.transactions).addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+  nodeId = await makePart(db.owner, (await serviceOver(db.transactions).addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
 }
 
 const material = (name: string) =>

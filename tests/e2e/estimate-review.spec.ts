@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Locator, type Pag
 
 import { defined } from '../support/defined';
 
-import { createDisposableUser, E2E_ADMIN, readEstimateState, useFreshAddress } from './support/auth';
+import { createDisposableUser, E2E_ADMIN, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
 import { controlIdFor } from '../../src/components/features/estimate-workspace/field-ids';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
@@ -332,6 +332,8 @@ test.describe('AC-6: not calculated', () => {
       await signInAs(page, owner);
       const added = await page.request.post(`/api/v1/estimates/${owner.id}/nodes`, { headers: { origin: DEVELOPMENT_URL }, data: { parentId: null, nodeKind: 'MAIN_ASSEMBLY' } });
       expect(added.status(), 'the Engineer adds a second row').toBe(201);
+      // The Lead types into this row below, and a Main Assembly keeps eight fields: the row is a Part (`makeCanaryRootAPart` in `support/auth.ts` says why).
+      await makeNodeAPart(defined(((await added.json()) as { nodeId: string | null }).nodeId));
       await openAsLead(page, testInfo, code);
     });
 

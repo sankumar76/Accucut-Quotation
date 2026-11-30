@@ -69,6 +69,8 @@ const formFieldSchema = z.strictObject({
   /** When the registry hides the field (Fasteners Qty and Cost): the field it watches and the values that hide it. Field IDs and the words "None" and blank: never a figure. */
   visibleWhen: z.strictObject({ fieldId: z.uuid(), values: z.array(z.string()).readonly() }).nullable(),
   rule: ruleSchema,
+  /** Set on the eight fields a Main Assembly and a Sub-Assembly keep (CR-02 item 1); a flag, never a figure. Absent on every other field. */
+  assembly: z.literal(true).optional(),
 });
 
 const formSectionSchema = z.strictObject({

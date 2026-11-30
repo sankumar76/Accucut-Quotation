@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { CARD_GRID, FORM_ROOT, HEAD_LINES, STATUS_LINE } from '@/components/shared/form-layout';
 import { Notice } from '@/components/shared/notice';
 import { Button } from '@/components/ui/button';
+import { formOfAssembly } from '@/lib/estimates/assembly-form';
 import type { FormField, FormView, MaterialChoice } from '@/lib/estimates/form-client';
 import type { PartFormSeed } from '@/lib/estimates/part-form-seed';
 import type { PartItem } from '@/lib/estimates/tree-client';
+import { isAssemblyKind } from '@/lib/estimate/assembly-kind';
 import { QTY_PER_ASSY_HINT } from '@/lib/estimate/quantity-hint';
 import { isSectionComplete, sectionProgress, sectionWeight, shownSections, sumProgress, textOf } from '@/lib/estimates/form-values';
 import { PERSISTENT_MENU_MIN_WIDTH } from '@/lib/design-tokens';
@@ -129,7 +131,10 @@ function moveOnEnter(event: KeyboardEvent<HTMLFormElement>, title: HTMLElement |
  * its number of fields, one to a row on a phone; the form is held to one card's least width, so a reserved region beside it takes a column with no redesign, UD-4), and every field from the server's definition. It is used under a key of the part's ID.
  * Each value is the person's until the field is left, and then the part's values are saved on their own (`usePartValues`).
  */
-export function PartFields({ estimateId, part, editable, nodes, form, materials, lastSavedAt, onSaved, onChanged, ownMove, onNamed, onServerIgnored, onWrote, onReadMaterialsAgain, missing = NONE_MISSING, gate, review, seed }: PartFieldsProps) {
+export function PartFields({ estimateId, part, editable, nodes, form: definition, materials, lastSavedAt, onSaved, onChanged, ownMove, onNamed, onServerIgnored, onWrote, onReadMaterialsAgain, missing = NONE_MISSING, gate, review, seed }: PartFieldsProps) {
+  // A Main Assembly or a Sub-Assembly keeps eight fields (CR-02 item 1): its form is the definition cut to them. The kind is the tree's, by the part's ID.
+  const assembly = isAssemblyKind(nodes?.find((node) => node.id === part.id)?.nodeKind);
+  const form = useMemo(() => (assembly ? formOfAssembly(definition) : definition), [assembly, definition]);
   const allFields = form.sections.flatMap((section) => section.fields);
   const [ownGate] = useState(createSaveGate);
   // The leave guard holds the fields while a row write or a repair step is in flight (DL-488 (iv)): read-only in the frame it says so, the shaded look and the polite line only after 300 ms.

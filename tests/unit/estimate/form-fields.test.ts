@@ -296,8 +296,8 @@ describe('AC-3, AC-8: nothing that carries a rate, a cost or a formula', () => {
     const text = JSON.stringify(sections);
     expect(Object.keys(sections[0] ?? {}).sort()).toEqual(['columnRange', 'fields', 'id', 'name', 'number', 'shortName']);
     for (const field of offered) {
-      // `nameKey` is on Description and Part No. only (AQP-447, tested above).
-      expect(Object.keys(field).filter((key) => key !== 'nameKey').sort()).toEqual(['defaultValue', 'editable', 'hint', 'id', 'kind', 'label', 'letter', 'required', 'rule', 'unit', 'visibleWhen']);
+      // `nameKey` is on Description and Part No. only (AQP-447, tested above); `assembly` is on the eight fields an Assembly keeps (CR-02 item 1), a flag and no figure.
+      expect(Object.keys(field).filter((key) => key !== 'nameKey' && key !== 'assembly').sort()).toEqual(['defaultValue', 'editable', 'hint', 'id', 'kind', 'label', 'letter', 'required', 'rule', 'unit', 'visibleWhen']);
     }
     // The word "cost" is in the four labels of inputs an Engineer types (FR-008), and nowhere else; no formula, no price, no rate.
     expect(withoutTypedCostLabels(text)).not.toMatch(/\{\{|formula|price|cost|rate/i);

@@ -6,6 +6,7 @@ import { exportFileName } from '../../lib/export/file-name';
 import { figureState, readFiguresWhenCurrent, type FigureState } from '../../lib/estimate/figure-state';
 import { NOT_CALCULATED_REFUSAL, OUT_OF_DATE_REFUSAL, refusalMessage, type RefusalWords } from '../../lib/export/refusal-words';
 import { partNameOf, typedText } from '../../lib/estimate/part-name';
+import { scopeByNodeId, type FieldScope } from '../../lib/estimate/assembly-fields';
 import { buildTree } from '../../lib/estimate/tree';
 import { fieldLetter, findSystemField } from '../../lib/fields/registry';
 import type { ConfigDocument } from '../../lib/fields/schema';
@@ -182,8 +183,14 @@ export function createExportService({ header, nodes, calculations, approvals, do
   const figuresOf = (state: FigureState, calculationId: string, tx: Transaction) => readFiguresWhenCurrent(state, () => calculations.findExportFigures(calculationId, tx));
 
   /** The node rows with row 2's cells, and the footer: the one place the two methods build what the file holds, so the summary can say nothing the file does not. */
-  function cellsOf(document: ConfigDocument, figures: ExportFigures, approval: SummaryApproval | null, pictureIndexOf: (imageId: string) => number | undefined): { rows: ExportRow[]; footer: ExportFooter } {
-    const rows = withProductCells(document, exportRowsOf({ document, rows: figures.rows, materials: figures.materials, pictureIndexOf }), productFiguresOf(figures, approval));
+  function cellsOf(
+    document: ConfigDocument,
+    figures: ExportFigures,
+    approval: SummaryApproval | null,
+    pictureIndexOf: (imageId: string) => number | undefined,
+    scopeOf: (nodeId: string) => FieldScope,
+  ): { rows: ExportRow[]; footer: ExportFooter } {
+    const rows = withProductCells(document, exportRowsOf({ document, rows: figures.rows, materials: figures.materials, pictureIndexOf, scopeOf }), productFiguresOf(figures, approval));
     return { rows, footer: footerOf(document, rows.length, figures.productValues.toolCostTotal) };
   }
 
@@ -220,7 +227,7 @@ export function createExportService({ header, nodes, calculations, approvals, do
       const embeddable = new Set(types.filter((type) => isEmbeddableMime(type.mime)).map((type) => type.id));
       const columns = columnsOf(document);
       const count = findSystemField(document, 'quantity');
-      const shown = figures === null ? null : cellsOf(document, figures, approval, () => undefined);
+      const shown = figures === null ? null : cellsOf(document, figures, approval, () => undefined, scopeByNodeId(document, records));
       return exportSummarySchema.parse({
         fileName,
         partCount: records.length,
@@ -242,7 +249,7 @@ export function createExportService({ header, nodes, calculations, approvals, do
       const fileName = await nameOf(estimateId);
       // The state and what it lets out, read in one snapshot (AC-4): the file is refused, or made, from the state of the very figures it holds, never from the summary the page was drawn from. The rows and the
       // product's figures are read only while the state is current; BO2 is the latest approval (through `findLatestApproval`, which answers none once its price was removed).
-      const { calculation, figures, approval } = await transactions.run(async (tx) => {
+      const { calculation, figures, approval, records } = await transactions.run(async (tx) => {
         const basis = await calculations.findFigureBasis(estimateId, tx);
         if (basis === null) throw new NotFoundError();
         if (basis.ignoredAt !== null) throw ignoredRefusal();
@@ -253,7 +260,7 @@ export function createExportService({ header, nodes, calculations, approvals, do
         if (found === null) throw new Error('A current state has a calculation.');
         const rows = await figuresOf(state, found.id, tx);
         if (rows === null) throw new Error('The calculation linked to the estimate could not be read.');
-        return { calculation: found, figures: rows, approval: await approvals.findLatestApproval(estimateId, tx) };
+        return { calculation: found, figures: rows, approval: await approvals.findLatestApproval(estimateId, tx), records: await nodes.listNodes(estimateId, tx) };
       }, SNAPSHOT);
       // The version the calculation was made with, so the letters and columns are the ones its stored figures are keyed by (a version never changes: read outside the snapshot).
       const version = await configuration.byId(calculation.configVersionId);
@@ -264,7 +271,7 @@ export function createExportService({ header, nodes, calculations, approvals, do
       try {
         const pictures = await readPictures((ids) => images.readMany(estimateId, ids), figures.rows.flatMap((row) => (row.imageId === null ? [] : [row.imageId])));
         const imageField = version.document.fields.find((field) => field.kind === 'input' && field.dataType === 'image');
-        const { rows, footer } = cellsOf(version.document, figures, approval, pictures.indexOf);
+        const { rows, footer } = cellsOf(version.document, figures, approval, pictures.indexOf, scopeByNodeId(version.document, records));
         const model: ExportModel = {
           sheetName: SHEET_NAME,
           columns: exportColumnsOf(version.document),
