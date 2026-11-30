@@ -119,7 +119,7 @@ describe('AQP-449: the header and the hints of the other items (MENU-1)', () => 
 
   it('gives the Sub-Assembly and the Fastener their hints', () => {
     const texts = menu(MAIN_ASSEMBLY_MENU).items.map((item) => textOf(item.props['children'] as ReactNode));
-    expect(texts[0]).toBe('Sub-AssemblyA group of parts and fasteners');
+    expect(texts[0]).toBe('Sub-AssemblyA group of sub-assemblies, parts and fasteners');
     expect(texts[2]).toBe('FastenerA bought-out item, same inputs as a part');
   });
 });
