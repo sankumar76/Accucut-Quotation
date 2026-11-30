@@ -12,6 +12,7 @@ import { fieldLetter, findSystemField } from '../../lib/fields/registry';
 import type { ConfigDocument } from '../../lib/fields/schema';
 import type { Clock } from '../../lib/time';
 import { exportColumnsOf, SHEET_NAME } from '../export/export-columns';
+import { formulaSheetOf } from '../export/formula-cells';
 import { XLSX_MIME, type ExportFooter, type ExportModel, type ExportRow } from '../export/export-model';
 import { isEmbeddableMime, readPictures } from '../export/image-batches';
 import { approvedPriceOf, footerOf, withProductCells, type ProductFigures } from '../export/product-cells';
@@ -61,6 +62,11 @@ import type { EstimateViewer } from './estimate-service';
  * price it carries in BO2, the person), **in a short write transaction after the file was built and before its bytes are returned**. If the record cannot be written the answer is the fault and no file is sent, so a file is never given
  * without its record; a download that was refused (a 403, a 404, a 409) or whose build failed records nothing. "Recorded" means the server handed the file over: a browser that drops the answer still counts, because the server cannot
  * know. The summary carries the marker of the log (`download`, for SCR-10), read in the same snapshot as the figures; it is for the Lead and the Admin alone, as the whole service is.
+ *
+ * **Two tabs (AQP-518, CR-02 item 3)**: the file holds the sheet of values first, unchanged, and a second tab with the same layout whose calculated cells are live Excel formulas over the same row's cells (`formula-cells.ts`),
+ * each showing the stored figure until Excel recalculates it. The numbers the formulas need (the customer's rates, the exchange rates and the material's numbers) are read in the same snapshot as the rows, from the
+ * calculation's own master snapshot, and are written into the formulas as numbers. Nothing about who may call changes: the same route, the same manifest row and the same refusal of an Engineer before any read; the
+ * file is for the Lead and the Admin alone and the formulas reveal nothing the values tab does not already hold, beyond the rates and material numbers, which are Lead and Admin data (NFR-002).
  *
  * **Bounded** (review QS-01, GitHub issue 440): a place is taken (`ExportBuilder.admit`, counted from the number of rows, before any picture is read) and given back in a `finally`; the pictures are then
  * read 50 at a time (`image-batches.ts`) and the model is built and sent to the thread. The file is built from the plain `ExportModel` by the place's `build`, which the composition makes a
@@ -271,6 +277,7 @@ export function createExportService({ header, nodes, calculations, approvals, do
           columns: exportColumnsOf(version.document),
           rows,
           footer,
+          formulaSheet: formulaSheetOf(version.document, figures, rows),
           ...(pictures.pictures.length > 0 && imageField !== undefined ? { pictures: pictures.pictures, pictureColumn: fieldLetter(imageField) } : {}),
         };
         bytes = await place.build(model);

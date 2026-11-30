@@ -76,10 +76,10 @@ test.describe('AC-1, AC-2, AC-6: the notice, the mark and the clean file', () =>
     await expect(page.getByRole('heading', { name: 'What the file holds' })).toBeVisible();
     await expect(page.getByRole('listitem').filter({ hasText: /^No warning cell$/ })).toBeVisible();
 
-    // AC-2 (A-24): the one workbook of the test. The row shows H 0 and BG 0, there is one sheet, and no cell and no name holds a word of the warning.
+    // AC-2 (A-24): the one workbook of the test. The row shows H 0 and BG 0, there are the two sheets (values and formulas), and no cell and no name holds a word of the warning.
     const [download] = await withExportTurn(() => Promise.all([page.waitForEvent('download'), downloadButton(page).click()]));
     const workbook = await loadWorkbook(new Uint8Array(await readFile(await download.path())));
-    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Quotation']);
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Quotation', 'With formulas']);
     const sheet = workbook.worksheets[0];
     expect(sheet?.getCell('H2').value).toBe(0);
     expect(sheet?.getCell('BG2').value).toBe(0);

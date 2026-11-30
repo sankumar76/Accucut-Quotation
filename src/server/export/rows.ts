@@ -84,10 +84,18 @@ function inputCell(field: Extract<FieldDefinition, { kind: 'input' }>, stored: s
   }
 }
 
-export function exportRowsOf({ document, rows, materials, pictureIndexOf, scopeOf }: NodeRowsInput): ExportRow[] {
+/**
+ * The stored rows in the order of the file: depth first, siblings in order (the order of the Sl. No). The one place that decides it, so the values tab and the formula tab (`formula-cells.ts`) list the same row in the same
+ * place. A node that cannot be reached from the top is a fault in the record, never a part left out of the file without a word.
+ */
+export function inTreeOrder(rows: ReadonlyArray<StoredExportRow>): StoredExportRow[] {
   const entries = buildTree(rows.map((row) => ({ id: row.nodeId, parentId: row.parentId, sortIndex: row.sortIndex, row })));
-  // A node that cannot be reached from the top is a fault in the record, never a part left out of the file without a word.
   if (entries.length !== rows.length) throw new Error('The calculation holds a part that cannot be reached from the top of its tree.');
+  return entries.map(({ node }) => node.row);
+}
+
+export function exportRowsOf({ document, rows, materials, pictureIndexOf, scopeOf }: NodeRowsInput): ExportRow[] {
+  const ordered = inTreeOrder(rows);
 
   const fields = [...document.fields].sort((a, b) => a.position - b.position).map((field) => ({ field, letter: fieldLetter(field) }));
   const materialField = findFieldByKey(document, MATERIAL_IN_DRAWING_KEY);
@@ -128,8 +136,7 @@ export function exportRowsOf({ document, rows, materials, pictureIndexOf, scopeO
     }
   }
 
-  return entries.map(({ node }): ExportRow => {
-    const { row } = node;
+  return ordered.map((row): ExportRow => {
     const cells: Record<string, ExportCell> = {};
     // Only a row **recorded under the rule** is blanked: it has no figures at all (`calculation-service` stores a row that keeps a list of fields with no outputs, and every other row has some). A row of a calculation made before
     // CR-02 item 1 keeps all it was stored with, so a file of an older or an approved calculation is as it was and its rows still add up to its totals (A1b).
