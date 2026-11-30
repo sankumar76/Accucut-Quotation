@@ -187,7 +187,7 @@ test.describe('AC-3, AC-6, AC-7: a good removal', () => {
     const notice = noticeOf(page);
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(`by ${admin.name}.`);
-    await expect(notice).toContainText(/The approved price was removed on \d{2} \w{3} \d{4}, \d{2}:\d{2} IST by /);
+    await expect(notice).toContainText(/The approved price was removed on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST by /);
     await expect(notice).toContainText('The audit log keeps it.');
     await expect(notice).toContainText('Approve again, after a Recalculate, to set a price.');
     await expect(notice).toBeFocused();
