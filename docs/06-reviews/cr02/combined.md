@@ -17,8 +17,8 @@ Finding IDs run across all PRs (QLT-01, QLT-02, ...), so an ID is unique in this
 |----|-------|------|---------------|---------|---------|----------|-------|-------|------|
 | #873 | AQP-517 | 2: a sub-assembly may hold sub-assemblies | 3a1a0e63 → re-review fdf4ea9a | APPROVE WITH COMMENTS (no merge hold); round 2: QLT-01 fixed, QLT-02 resolved (DL-521) | 0 | 0 | 0 open (2 closed) | 2 | 1 |
 | #876 | AQP-519 | 4: dates dd/mm/yyyy | 5d91a6aa + 85ae816c | APPROVE WITH COMMENTS (no merge hold) | 0 | 0 | 0 | 2 | 1 |
-| #878 | AQP-518 | 3: Excel two tabs | 91be3b77 | APPROVE WITH COMMENTS (no merge hold) | 0 | 0 | 1 | 1 | 2 |
-| #879 | AQP-516 | 1: assemblies keep eight fields | 8c7a0835 | **REQUEST CHANGES** (merge held by QLT-15 and QLT-20) | 1 | 1 | 1 | 2 | 1 |
+| #878 | AQP-518 | 3: Excel two tabs | 91be3b77 → re-review c502c2c7 | APPROVE WITH COMMENTS (no merge hold); round 2: QLT-12 fixed | 0 | 0 | 0 open (1 fixed) | 1 | 2 |
+| #879 | AQP-516 | 1: assemblies keep eight fields | 8c7a0835 → 81bd9f70 → cf5fbaa3 | Round 1: REQUEST CHANGES (QLT-15, QLT-20). **Round 2: APPROVE WITH COMMENTS** (no merge hold) | 0 open (1 fixed) | 0 open (1 fixed) | 0 open (QLT-16, QLT-21 fixed) | 1 | 2 |
 | #874 | AQP-520 | 5: Tool Cost tile | e4bfdfc6 → re-review 8c07502f | Round 1: REQUEST CHANGES (QLT-06). **Round 2: APPROVE WITH COMMENTS** (no merge hold) | 0 open (1 fixed) | 0 | 0 | 0 open (1 fixed) | 1 |
 
 ---
@@ -259,3 +259,121 @@ GitHub: review 6112385716, label `review:quality-approved`.
 **Closes the QLT-08 watch point (#874):** on recalculation, an Assembly's Tool Cost (out of scope) is read as 0, so it no longer counts toward `toolCostTotal`.
 
 **Addendum (CI run 46425699113).** **QLT-20 · Blocker (broken tests).** Stage 11 failed (3 of 18,215), so **Stage 11b did not run**. The cause is the `makePart` fixture: `tests/integration/estimates/form.test.ts:82` turns the root into a Part, then `:285` adds a `PART` under it (422 "A Part cannot be added under a Part"). In `tests/integration/estimates/input-audit.test.ts:260-262` and `:353-355`, a `SUB_ASSEMBLY` is added under a root made a Part (422), so `toThrow('invented audit failure')` gets the kind refusal instead. **Fix:** keep a real Main Assembly root in these tree tests, or add a `FASTENER`. Do not loosen the assertion. GitHub: addendum review posted. Counts are now Blocker 1 · Critical 1 · Major 1 · Minor 2 · Info 1.
+
+### PR #878 — re-review, round 2 (head c502c2c7 = fix 7bea1d5e + master 78d900de; CI run 46441559630)
+**Verdict: APPROVE WITH COMMENTS.** Blocker 0 · Critical 0 · Major 0 open · Minor 1 · Info 2. Nothing holds the merge.
+
+**Delta reviewed:** 3 test files (7bea1d5e). The `src/` diff is identical to the reviewed 91be3b77 (patch-id), and the rest is the master merge.
+
+| Prior finding | Status | Note |
+|---|---|---|
+| QLT-12 · Major | **Fixed** | The positive control asserts that `sheet2.xml` is read, and that the canary material's gravity and scrap rate (`737.37`, `717.37`), held only by tab 2's formulas, are in tab 2, absent from tab 1, and found by `scanResponses`. `workbookPart` splits on `workbookText`'s own `<!-- name -->` markers and has a unit check. |
+| QLT-13 · Minor | Open | The perf test does not build the formula tab yet (hardening window). |
+| QLT-14 · Info | Open | Excel's double precision at an `IF` boundary, and the rate card in tab 2 (customer list). |
+
+**Item 1 interaction:** once #879 is on `master` with its Excel fix (QLT-15), an Assembly row has no figures, so `cellsOf` leaves it as the values tab has it, and the blanks carry over. I'll check both tabs after the two are merged.
+
+**Stage 11b:** run 46441559630, reported when the job ends. It should be neutral, since the change is server-only.
+- **#878 Stage 11b** (run 46441559630, head c502c2c7): success. Integration 18,243 passed. `/estimates/[code]` is **193,934 B**, at or under 194,000 B, as expected for a server-only change.
+
+### PR #879 — re-review, round 2 (head cf5fbaa3; fixes 1026cd5b and cf5fbaa3; CI run 46443771170)
+
+**QLT-21 · Major**, raised on the intermediate head 81bd9f70 (`src/server/export/rows.ts:108`): the first fix blanked Assembly cells for **every** calculation, which changed the files of older and approved estimates while their stored BL and BO still counted those rows. It was fixed in cf5fbaa3 (option (a)).
+
+**Verdict: APPROVE WITH COMMENTS.** Blocker 0 · Critical 0 · Major 0 open · Minor 1 · Info 2. Nothing holds the merge.
+
+| Prior finding | Status | Note |
+|---|---|---|
+| QLT-15 · Critical | **Fixed** | `exportRowsOf` takes `scopeOf(nodeId)` and returns `null` for a field outside the row's scope, after the product-cell check and before every other branch. An Assembly row is empty in I, in every other input (no 0, no default) and in every output, while Part rows are byte-identical with or without the scope (`rows.test.ts`). The kinds are read in the export's own snapshot (`nodes.listNodes` in the same repeatable-read transaction) and turned into scopes by `scopeByNodeId`, so the writer still names no kind. |
+| QLT-16 · Major | **Fixed** | Rows with a `keep` list are filtered out before `calculateProductTotals` (`run()`), keyed on `keep`, not on the kind. The new unit test makes BG `1 / Length` in an Admin version, and BL with an Assembly equals the Part's alone, not null. |
+| QLT-20 · Blocker | **Fixed** | `input-audit` builds a real Main Assembly root (`setUp(status, 'MAIN_ASSEMBLY')`) for its tree tests, and `form.test` adds a `FASTENER` under the Part. `toThrow('invented audit failure')` and the other assertions are unchanged. |
+| QLT-17 · Minor | **Rebuttal accepted** | The part shown and `nodes` come from the same loaded tree, the server refuses out-of-scope saves anyway, and the fix would cost first-load bytes against 65 B of headroom. |
+| QLT-18 · Minor | Open | The real-shape E2E goes to the hardening window. |
+| QLT-19 · Info | Open, as stated | An older calculation keeps its Assembly figures in the file and the review until it is recalculated (A1b). |
+| QLT-21 · Major (raised on 81bd9f70) | **Fixed** in cf5fbaa3 | The marker is the record itself: only a row stored with **no outputs** (a row with a `keep` list, the only kind `calculation-service` stores as `{}`; `storeRowOutputs` writes every output key of the plan, nulls included, for any other row) is blanked in the file and given no figures in the review. Older and approved records are written and shown as before, so their rows still add up to BL and BO. `rows.test.ts` covers an old-record Assembly (unchanged), a new-record one (blank) and a Part (unchanged), and `review-assembly-row.test.ts` covers the row line and the tree row, old against new. |
+
+**The changed export-service assertion:** `expect(listNodes).not.toHaveBeenCalled()` was removed. The test's purpose (the picture comes from the calculation's row, never a newer one on the node) is still asserted by `readMany` never being asked for the node's picture. The node read gives only `id` and `nodeKind` to `scopeByNodeId`, and every cell still comes from `figures.rows`. **Acceptable, not weakened in purpose.**
+
+**A1's eight fields:**
+- **Form:** the E2E checks Sl No (A, value `1`), Part No. (B), Part Model (C, the picture group), Description (D), Material in Drawing (E), Material Considered (F, derived), Treatment / Color (G) and QTY per Assy (H). Five are typed, which is why the count is "0 of 5".
+- **Tree:** the row's name (Description, else Part No.), its kind and its Qty / Assy count, with no figure.
+- **Excel:** A, B, D, E, F, G and H are written (the unit test asserts A, D, E, F and H, and F holds the Material Considered words), and C's picture is anchored as for any row.
+
+**The review view and NFR-002: still holds.** `estimate-review-service` now gives `figures: null` when a record has no outputs (kind-blind), and the row line and tree row hide the price and Cost details only for an Assembly with `figures === null`. The costs view is Lead/Admin only, so an older Assembly shows to the Lead and the Admin the figures it showed before, and nothing new reaches any role. **QLT-22 · Info:** in the cleared and not-calculated states every `figures` is null, so an **older** Assembly row then shows its count without the word "Cleared" or the Cost details link, as a new one does. This is cosmetic, and the figures come back after Recalculate (by which time the record is new-rule anyway).
+
+**Stage 11b (run 46443771170): pass.** Integration passed in full (18,223 tests), so QLT-20 is confirmed by CI. `/estimates/[code]` is **193,942 B** gzip, under the 194,000 B ceiling with **58 B** left (+8 B over master). The E2E shards were still running at review time, and the merge waits for them as usual.
+
+**After #878 merges:** the formula tab's `cellsOf` returns early for a row with no figure (every Assembly row from this PR on) and copies the values tab's cells, which are now blank outside the eight. I'll confirm on the merged `master`. **With QLT-21 fixed:** a new-rule Assembly row has no figures, so `cellsOf` returns early and copies the blank values row. An older Assembly record keeps its full inputs and figures in the values tab, so formulas over its own cells give its own stored figures. Both tabs stay consistent. I will confirm on the merged `master`.
+
+GitHub: review 6114579507, "Fixed" or "Rebuttal accepted" replies on QLT-15, QLT-16 and QLT-17, label now `review:quality-approved`.
+- **#878 merged** as 1509f45b. #879 is taking master (conflicts expected in `src/server/export`). The post-merge formula-tab check is due on #879's next head.
+
+### PR #879 — post-merge formula-tab check (head dc3c0222 = cf5fbaa3 + master 1509f45b; CI run 46452871600)
+**Verdict unchanged: APPROVE WITH COMMENTS.** Blocker 0 · Critical 0 · Major 0. All seven points of the formula-tab check pass.
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Conflict resolution in `src/server/export` | Pass. Only `rows.ts` conflicted, on `exportRowsOf`'s signature. Both sides were kept: #878's shared `inTreeOrder` and #879's `scopeOf`, with the merged row loop carrying the no-outputs marker. `export-service` passes the scoped `rows` to `formulaSheetOf`. |
+| 2 | New-record Assembly (outputs `{}`) | Pass. It is blank outside the eight on the values tab. On the formula tab, `cellsOf` returns `{}` at `formula-cells.ts:266`, before `materialOf` (`:268`), so the row has no formula and copies the blank cells. |
+| 3 | Old-record Assembly | Pass. It is unchanged on both tabs: its values and its own-row formulas (AK reads `M3`). |
+| 4 | Part rows | Pass. Scope `null`, so identical to master (`rows.test.ts` asserts equality with and without the scope). |
+| 5 | New unit test | Pass. `formula-cells.test.ts` covers new against old Assembly on both tabs. |
+| 6 | Nothing dropped | Pass. #879's changed `src` lines against master are line-for-line identical before (78d900de) and after (1509f45b) the merge. `formula-cells.ts`, `build-workbook.ts` and `export-model.ts` are identical to master. |
+| 7 | Stage 11b (run 46452871600) | Pass. Unit 12,384 and integration 18,265 all passed. `/estimates/[code]` is **193,942 B**, under the 194,000 B ceiling (58 B of headroom). |
+
+The E2E shards were still running at check time, and the merge waits for them as usual.
+- **#879 delta 24bb115a** (test-only; CI 46459182069): two E2E specs (`estimate-first-load:44`, `estimate-review` AC-6 row 2) now open a Part via `makeCanaryRootAPart` and the new `makeNodeAPart`. No `expect` line was changed or removed. The same accepted test-shape compromise applies. The verdict is unchanged.
+
+---
+
+## Final summary (2026-11-30): all CR-02 PRs merged, master = ea14f694
+
+| PR | Story | Item | Merged as | Final verdict | Rounds |
+|----|-------|------|-----------|---------------|--------|
+| #873 | AQP-517 | 2: a sub-assembly may hold sub-assemblies, with a depth cap of 10 | 7c27e81d | APPROVE WITH COMMENTS | 2 |
+| #874 | AQP-520 | 5: Tool Cost tile | 1787e3ac | APPROVE WITH COMMENTS | 2 |
+| #876 | AQP-519 | 4: dates dd/mm/yyyy | 78d900de | APPROVE WITH COMMENTS | 1 (+ test-only delta) |
+| #878 | AQP-518 | 3: Excel with two tabs (option A) | 1509f45b | APPROVE WITH COMMENTS | 2 |
+| #879 | AQP-516 | 1: assemblies keep eight fields | ea14f694 | APPROVE WITH COMMENTS | 3 (+ post-merge check, test-only delta) |
+
+**Findings raised: 22 (QLT-01 to QLT-22).** No Blocker, Critical or Major finding is open.
+- **Blocker:** 2 raised, 2 fixed (QLT-06, QLT-20).
+- **Critical:** 1 raised, 1 fixed (QLT-15).
+- **Major:** 5 raised, all closed. QLT-01, QLT-12, QLT-16 and QLT-21 were fixed. QLT-02 was resolved by decision (DL-521).
+- **Minor:** 8 raised. QLT-07 was fixed and QLT-17's rebuttal was accepted, so 6 stay open.
+- **Info:** 6 raised, all open as notes.
+
+**NFR-002 across CR-02:** no cost or price figure reaches an Engineer through any payload, view, export or log.
+- The Engineer view is unchanged by item 5.
+- Item 1's review nulls are Lead/Admin only.
+- Both Excel tabs stay Lead/Admin only (route, manifest and Engineer refusal unchanged).
+- The cost-confidentiality scan's positive control now proves it reads tab 2 (QLT-12).
+
+**First load of `/estimates/[code]`:** under the 194,000 B ceiling (DL-468) at every merge. The last reading is 193,942 B on #879's merge head, run 46452871600, which leaves **58 B of headroom**. This is a risk for any further first-load change.
+
+### Open Minor and Info findings by destination
+
+| ID | Sev | PR | Finding | Destination | Owner |
+|----|-----|----|---------|-------------|-------|
+| QLT-03 | Minor | #873 | `parts-tree-list.tsx:54-58`: the comment "Four levels are what the kinds allow" is stale, and rows below level 5 are not indented. Should levels 6 to 10 get another visual cue? | Hardening window | developer; ux-expert for the cue |
+| QLT-04 | Minor | #873 | The Sub-Assembly "+" menu hint "A group of parts and fasteners" omits sub-assemblies (`add-node-menu-panel.tsx:19`, lazy code, not in the first load) | Hardening window | developer |
+| QLT-09 | Minor | #876 | `time-ist.test.ts:11`: the test title still says "short month" | Hardening window | developer |
+| QLT-10 | Minor | #876 | `deploy/windows/README.md:48` step 7 says dates are printed "in the Excel file", but only the file name carries a date (dd-mm-yyyy) | Hardening window (docs) | developer or docs owner |
+| QLT-13 | Minor | #878 | The ADR-017 figures for the formula tab come from an uncommitted scratch test. Add the formula tab to the on-demand export perf test | Hardening window | developer |
+| QLT-18 | Minor | #879 | No E2E covers the real shape (a Main Assembly with eight fields above a Part) through Calculate, the Lead review and the canary scan. The form, Calculate and canary specs run on a top-level Part, a legacy shape (the accepted test-shape compromise) | Hardening window (final regression) | qa-engineer, developer |
+| QLT-05 | Info | #873 | `firstAllowedChild('SUB_ASSEMBLY')` now returns `SUB_ASSEMBLY` (no caller). Docs still carry the old nesting table: SPEC 6.1, architecture 4.12 e, ADR-020 K1 | Hardening window (docs) | solution-architect, docs owner |
+| QLT-08 | Info | #874 | The SCR-06 mock-up and ux-spec still say "Price per Tool Cost". The watch point (an assembly's hidden Tool Cost) was closed by #879, which reads it as 0 on recalculation | Hardening window (docs) | ux-expert |
+| QLT-22 | Info | #879 | In the cleared and not-calculated states, an older-record Assembly row shows its count without "Cleared" or the Cost details link. Cosmetic | Hardening window (optional) | developer |
+| QLT-11 | Info | #876 | The export file name's date uses hyphens (06-11-2026), because Windows forbids `/`. The screens and e-mails use 06/11/2026 | Customer list | delivery lead |
+| QLT-14 | Info | #878 | (a) After an Excel recalculation, a formula exactly on an `IF` boundary may take the other branch (double precision against the 34-digit calculation). (b) The "With formulas" tab carries the customer's process rates, FX and material numbers as constants, so anyone the file is forwarded to sees the rate card (as decided in A3) | Customer list | delivery lead |
+| QLT-19 | Info | #879 | A1b: an estimate calculated before item 1 keeps its Assembly figures in the review, the cost details and the Excel file until it is recalculated. An approved estimate keeps them for good | Customer list | delivery lead |
+
+**Also for the customer list (decisions already recorded):**
+- **A2, as reworded by DL-521:** Qty / Assy is the whole-order count, and nothing multiplies down the chain.
+- **A2b:** nesting is capped at 10 levels, with a clear error.
+- **A4b, DL-520 (9):** the region-format install step covers the native date pickers.
+- **A5 and A5b:** the Tool Cost tile shows the total, and Excel BN is unchanged.
+- **A3, option A:** tab names "Quotation" and "With formulas", and rates are written as values.
+- **A1:** Part Model is the picture field, and Material Considered is derived.
+
+**Docs follow-ups (from the PRs, for their owners):** SPEC 6.1 / 7, architecture 4.6 and 4.12 e, ADR-020 K1, and ux-spec SCR-05/06/10, to cover nesting, the second tab, the Tool Cost tile and the eight assembly fields. Also the `tests/perf/load/seed-estimates.ts` typing step, which Main Assembly rows now refuse.
