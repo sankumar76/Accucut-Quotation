@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -51,6 +51,18 @@ const tiles = (page: Page) => page.getByRole('region', { name: 'Totals' });
 const treePanel = (page: Page) => page.locator('details').filter({ has: page.locator('summary', { hasText: /^Parts tree/ }) });
 const buildPanel = (page: Page) => page.locator('details').filter({ has: page.locator('summary', { hasText: /^How the total is built/ }) });
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 1_000) <= PHONE_MAX;
+
+/** A context and a page of the project's own (its signed-in state, address and width) for a serial group of cases that share one page, as `leave-guard-history.spec.ts` and `estimate-review-row-return.spec.ts` do (AQP-488, GitHub issue 871). */
+async function sharedPage(browser: Browser, testInfo: TestInfo): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
+  const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+  const context = await browser.newContext({
+    ...(storageState === undefined ? {} : { storageState }),
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...(viewport === undefined ? {} : { viewport }),
+    ...(hasTouch === undefined ? {} : { hasTouch }),
+  });
+  return { context, page: await context.newPage() };
+}
 
 /**
  * AQP-465 (DEF-108; ux-expert ruling 2026-11-28) and AQP-488 (DEF-131 Stage 1; ruling 2026-11-27 section 3.8): "How the total is built" is above the two columns at every width, under the tiles, which stay full width. The
@@ -295,73 +307,98 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
 });
 
 test.describe('AC-6: not calculated', () => {
-  test('shows the notice as a status, "Not calculated", dashes, Calculate as the primary button, and Approve and Download off with their reasons', async ({ page }, testInfo) => {
-    const { owner, code } = await engineerWithEstimate(testInfo);
-    // A second row (AQP-488; not a person, so the ledger of persons stays as it was): the Engineer adds a main assembly with the request the "+" sends, before the Lead opens the page.
-    await signInAs(page, owner);
-    const added = await page.request.post(`/api/v1/estimates/${owner.id}/nodes`, { headers: { origin: DEVELOPMENT_URL }, data: { parentId: null, nodeKind: 'MAIN_ASSEMBLY' } });
-    expect(added.status(), 'the Engineer adds a second row').toBe(201);
-    await openAsLead(page, testInfo, code);
+  /**
+   * The case took 25 s and more and failed both attempts on a loaded runner (GitHub issue 871, DL-518): a serial group on one page, the set-up (the Engineer's estimate and second row, the Lead's page) in a hook and the three steps (the notice and the
+   * buttons; choosing the second row; the refused value and the Ignored estimate) as three cases, in the original order. Every assertion of the one case is in one of them; the limit is not touched. A retry re-runs the group.
+   */
+  test.describe('shows the notice as a status, "Not calculated", dashes, Calculate as the primary button, and Approve and Download off with their reasons', () => {
+    test.describe.configure({ mode: 'serial' });
 
-    const notice = page.getByRole('status').filter({ hasText: 'The Engineer has not calculated this estimate yet.' });
-    await expect(notice).toBeVisible();
-    // AC-10 (STORY-06.04; ux-spec v0.29 "SCR-06 interim and final words"): exactly two sentences, the second naming the button, which now works. The third sentence of 0.28 is gone.
-    await expect(notice).toHaveText('The Engineer has not calculated this estimate yet. Press Calculate to see costs.');
-    await expect(tiles(page)).toContainText('Not calculated');
-    await expect(page.getByText('How the total is built')).toHaveCount(0);
-    await expect(page.getByText('Calculating from this screen is not available yet.')).toHaveCount(0);
-    await expect(page.locator('#review-calculate')).toHaveText('Calculate');
-    await expect(page.locator('#review-calculate')).toBeEnabled();
-    for (const [button, label] of [['review-approve', 'Approve and lock'], ['review-download', 'Download .xlsx']] as const) {
-      const control = page.locator(`#${button}`);
-      await expect(control).toHaveText(label);
-      await expect(control).toBeDisabled();
-      const reasonId = await control.getAttribute('aria-describedby');
-      expect(reasonId, button).not.toBeNull();
-      await expect(page.locator(`#${reasonId ?? 'missing'}`)).toBeVisible();
-    }
-    await expect(page.locator('#review-approve-reason')).toHaveText('Calculate first. Approving is available once the figures have been calculated.');
-    await expect(page.locator('#review-download-reason')).toHaveText('Calculate or Recalculate first. There is no file until a calculation is current.');
+    let context: BrowserContext;
+    let page: Page;
+    let owner: Awaited<ReturnType<typeof engineerWithEstimate>>['owner'];
+    let code = '';
 
-    // AQP-488 (DEF-131 Stage 1; ruling 2026-11-27, RO-2, RO-15, RO-16, RO-17): choosing the second row. The first is open to begin with; the link goes to ?row=2#row-inputs, `aria-current` moves, the focus is on the form's
-    // title, the choice is said once, below 1024 px the tree folds, and the page is as clean for axe as before. The state is "not calculated", so the row line has a dash and the count.
-    const inputs = page.locator('#row-inputs');
-    await expect(inputs.locator('form[data-part-form]')).toBeVisible();
-    await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=1#row-inputs$/);
-    await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: — · count /);
-    await expect(inputs.getByRole('status').filter({ hasText: 'Showing the inputs of' })).toHaveCount(0);
-    await treePanel(page).locator('a[href$="?row=2#row-inputs"]').click();
-    // A Draft is editable, so the row is chosen in place (the island writes `?row=` with no navigation and no hash); the link keeps its address all the same.
-    await expect(page).toHaveURL(/\?row=2(#row-inputs)?$/);
-    await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=2#row-inputs$/);
-    await expect(inputs.locator('#part-form-title')).toContainText('2');
-    await expect(page.locator('#part-form-title')).toBeFocused();
-    await expect(inputs.getByRole('status').filter({ hasText: /^Showing the inputs of 2 [^.]*\.$/ })).toHaveCount(1);
-    // A Draft can be corrected by a Lead, so the line does not say "Read-only" (DEF-131 stage 2).
-    await expect(inputs.getByRole('status').filter({ hasText: 'Read-only' })).toHaveCount(0);
-    if ((page.viewportSize()?.width ?? 0) < 1024) await expect(treePanel(page)).not.toHaveAttribute('open', '');
-    else await expect(treePanel(page)).toHaveAttribute('open', '');
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-    await expectNoAxeViolations(page);
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      ({ owner, code } = await engineerWithEstimate(testInfo));
+      // A second row (AQP-488; not a person, so the ledger of persons stays as it was): the Engineer adds a main assembly with the request the "+" sends, before the Lead opens the page.
+      await signInAs(page, owner);
+      const added = await page.request.post(`/api/v1/estimates/${owner.id}/nodes`, { headers: { origin: DEVELOPMENT_URL }, data: { parentId: null, nodeKind: 'MAIN_ASSEMBLY' } });
+      expect(added.status(), 'the Engineer adds a second row').toBe(201);
+      await openAsLead(page, testInfo, code);
+    });
 
-    // ED-17 (DEF-131 stage 2): a value the rule refuses is told under its field in the Engineer's words (the icon, the text, `aria-invalid`, `aria-describedby`), what was typed stays, and axe still finds nothing.
-    const length = control(page, 'J');
-    await expect(length).toBeEnabled();
-    await length.fill('-5');
-    await length.blur();
-    await expect(length).toHaveAttribute('aria-invalid', 'true');
-    await expect(inputs.getByText('Enter 0 or more, with up to 2 decimals.')).toBeVisible();
-    await expect(length).toHaveValue('-5');
-    await expectNoAxeViolations(page);
+    test.afterAll(async () => {
+      await context.close();
+    });
 
-    // ED-12: the estimate is ignored in another window while this page is open. The next save is refused with the 409, the block turns read-only in the words of the Ignored layer, and what was typed stays on screen.
-    await length.fill('12.5');
-    expect(await ignoreThroughTheApi(page, owner.id, 'Not taken forward, an invented reason.')).toBe(200);
-    await length.blur();
-    await expect(inputs).toContainText('Read-only while this RFQ is ignored. Restore it to change an input or the parts tree.');
-    // The box shows what was typed, formatted as the form does when a field is left.
-    await expect(length).toHaveValue(/^12.5(0)?$/);
-    await expect(length).toHaveAttribute('aria-readonly', 'true');
+    test('shows the notice as a status, "Not calculated", dashes, Calculate as the primary button, and Approve and Download off with their reasons', async () => {
+      const notice = page.getByRole('status').filter({ hasText: 'The Engineer has not calculated this estimate yet.' });
+      await expect(notice).toBeVisible();
+      // AC-10 (STORY-06.04; ux-spec v0.29 "SCR-06 interim and final words"): exactly two sentences, the second naming the button, which now works. The third sentence of 0.28 is gone.
+      await expect(notice).toHaveText('The Engineer has not calculated this estimate yet. Press Calculate to see costs.');
+      await expect(tiles(page)).toContainText('Not calculated');
+      await expect(page.getByText('How the total is built')).toHaveCount(0);
+      await expect(page.getByText('Calculating from this screen is not available yet.')).toHaveCount(0);
+      await expect(page.locator('#review-calculate')).toHaveText('Calculate');
+      await expect(page.locator('#review-calculate')).toBeEnabled();
+      for (const [button, label] of [['review-approve', 'Approve and lock'], ['review-download', 'Download .xlsx']] as const) {
+        const control = page.locator(`#${button}`);
+        await expect(control).toHaveText(label);
+        await expect(control).toBeDisabled();
+        const reasonId = await control.getAttribute('aria-describedby');
+        expect(reasonId, button).not.toBeNull();
+        await expect(page.locator(`#${reasonId ?? 'missing'}`)).toBeVisible();
+      }
+      await expect(page.locator('#review-approve-reason')).toHaveText('Calculate first. Approving is available once the figures have been calculated.');
+      await expect(page.locator('#review-download-reason')).toHaveText('Calculate or Recalculate first. There is no file until a calculation is current.');
+    });
+
+    test('choosing the second row moves the choice, the focus, the status line and the fold, and the page is as clean for axe as before', async () => {
+      const inputs = page.locator('#row-inputs');
+      // AQP-488 (DEF-131 Stage 1; ruling 2026-11-27, RO-2, RO-15, RO-16, RO-17): choosing the second row. The first is open to begin with; the link goes to ?row=2#row-inputs, `aria-current` moves, the focus is on the form's
+      // title, the choice is said once, below 1024 px the tree folds, and the page is as clean for axe as before. The state is "not calculated", so the row line has a dash and the count.
+      await expect(inputs.locator('form[data-part-form]')).toBeVisible();
+      await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=1#row-inputs$/);
+      await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: — · count /);
+      await expect(inputs.getByRole('status').filter({ hasText: 'Showing the inputs of' })).toHaveCount(0);
+      await treePanel(page).locator('a[href$="?row=2#row-inputs"]').click();
+      // A Draft is editable, so the row is chosen in place (the island writes `?row=` with no navigation and no hash); the link keeps its address all the same.
+      await expect(page).toHaveURL(/\?row=2(#row-inputs)?$/);
+      await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=2#row-inputs$/);
+      await expect(inputs.locator('#part-form-title')).toContainText('2');
+      await expect(page.locator('#part-form-title')).toBeFocused();
+      await expect(inputs.getByRole('status').filter({ hasText: /^Showing the inputs of 2 [^.]*\.$/ })).toHaveCount(1);
+      // A Draft can be corrected by a Lead, so the line does not say "Read-only" (DEF-131 stage 2).
+      await expect(inputs.getByRole('status').filter({ hasText: 'Read-only' })).toHaveCount(0);
+      if ((page.viewportSize()?.width ?? 0) < 1024) await expect(treePanel(page)).not.toHaveAttribute('open', '');
+      else await expect(treePanel(page)).toHaveAttribute('open', '');
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+      await expectNoAxeViolations(page);
+    });
+
+    test('a value the rule refuses is told under its field, and an estimate ignored in another window makes the block read-only with what was typed kept', async () => {
+      const inputs = page.locator('#row-inputs');
+      // ED-17 (DEF-131 stage 2): a value the rule refuses is told under its field in the Engineer's words (the icon, the text, `aria-invalid`, `aria-describedby`), what was typed stays, and axe still finds nothing.
+      const length = control(page, 'J');
+      await expect(length).toBeEnabled();
+      await length.fill('-5');
+      await length.blur();
+      await expect(length).toHaveAttribute('aria-invalid', 'true');
+      await expect(inputs.getByText('Enter 0 or more, with up to 2 decimals.')).toBeVisible();
+      await expect(length).toHaveValue('-5');
+      await expectNoAxeViolations(page);
+
+      // ED-12: the estimate is ignored in another window while this page is open. The next save is refused with the 409, the block turns read-only in the words of the Ignored layer, and what was typed stays on screen.
+      await length.fill('12.5');
+      expect(await ignoreThroughTheApi(page, owner.id, 'Not taken forward, an invented reason.')).toBe(200);
+      await length.blur();
+      await expect(inputs).toContainText('Read-only while this RFQ is ignored. Restore it to change an input or the parts tree.');
+      // The box shows what was typed, formatted as the form does when a field is left.
+      await expect(length).toHaveValue(/^12.5(0)?$/);
+      await expect(length).toHaveAttribute('aria-readonly', 'true');
+    });
   });
 });
 

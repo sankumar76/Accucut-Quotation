@@ -321,20 +321,48 @@ test.describe('The island follows the address and the leave guard still asks', (
     });
   });
 
-  test('QLT-811-01: a row is moved so that the open row is renumbered, text is typed, Back asks with that part and its text still on the screen', async ({ page }, testInfo) => {
-    await openAndSaveARow(page, testInfo);
-    await failSaves(page);
-    await openTreePanel(page);
-    await reviewButton(page, 'Move', '1.1').focus();
-    await page.keyboard.press('Enter');
-    // The guard is armed, so a move that renumbers the open row has it give the page's own history entry the new address: it steps off its entry and the router writes row 1.2 (a read of the page for that row). That is
-    // waited for (an event, no sleep): a key pressed in the few frames between the island's own row change and the guard's hold on the fields would be typed into a form the guard is already stepping away from.
-    const repaired = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes('_rsc=') && response.url().includes('row=1.2'));
-    await page.getByRole('menuitem', { name: 'Move down', exact: true }).click();
-    await expect(page.locator('#part-form-title')).toHaveText(/^1\.2 ·/);
-    await repaired;
-    await typeAndFail(page, 'Typed after the move');
-    await backAsksWithTheTextStill(page, /^1\.2 ·/, 'Typed after the move', 'once');
+  /**
+   * The case of a row moved so that the open row is renumbered failed both attempts on a loaded runner (GitHub issue 871, DL-518): a serial group on one page, the set-up (a task, row 1.1 saved, the saves failing) in two hooks (each has its
+   * own limit) and the three steps as three cases, in the original order. Every assertion of the one case is in one of them; the limit is not touched. A retry re-runs the group.
+   */
+  test.describe('QLT-811-01: a row is moved so that the open row is renumbered, text is typed, Back asks with that part and its text still on the screen', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      await openAndSaveARow(page, testInfo);
+    });
+
+    test.beforeAll(async () => {
+      await failSaves(page);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('the open row is moved down and renumbered 1.2, and the page is read for that row', async () => {
+      await openTreePanel(page);
+      await reviewButton(page, 'Move', '1.1').focus();
+      await page.keyboard.press('Enter');
+      // The guard is armed, so a move that renumbers the open row has it give the page's own history entry the new address: it steps off its entry and the router writes row 1.2 (a read of the page for that row). That is
+      // waited for (an event, no sleep): a key pressed in the few frames between the island's own row change and the guard's hold on the fields would be typed into a form the guard is already stepping away from.
+      const repaired = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().includes('_rsc=') && response.url().includes('row=1.2'));
+      await page.getByRole('menuitem', { name: 'Move down', exact: true }).click();
+      await expect(page.locator('#part-form-title')).toHaveText(/^1\.2 ·/);
+      await repaired;
+    });
+
+    test('text is typed in the renumbered row and not saved', async () => {
+      await typeAndFail(page, 'Typed after the move');
+    });
+
+    test('Back asks with that part and its text still on the screen, and "Keep editing" keeps them', async () => {
+      await firstBackAsks(page, /^1\.2 ·/, 'Typed after the move');
+    });
   });
 
   test('QLT-811-01: "Keep editing" after Back keeps the open row, its text and the guard (a later Back asks again)', async ({ page }, testInfo) => {
