@@ -31,14 +31,27 @@ export interface CostTreeNode {
 /** The address of SCR-07 for a row: the task code and the row's Sl. No. */
 const costDetailsHref = (code: string, slNo: string): string => `/estimates/${encodeURIComponent(code)}/costs/${encodeURIComponent(slNo)}`;
 
-function TreeRow({ node, kindLabel, code, openSlNo }: { readonly node: CostTreeNode; readonly kindLabel: string; readonly code: string; readonly openSlNo: string }) {
+function TreeRow({
+  node,
+  kindLabel,
+  code,
+  openSlNo,
+  linked,
+}: {
+  readonly node: CostTreeNode;
+  readonly kindLabel: string;
+  readonly code: string;
+  readonly openSlNo: string;
+  /** False for a row that has no cost details (an assembly recorded under CR-02 item 1): it is in the tree, as its name and kind, and is not a way to a page that does not exist. */
+  readonly linked: boolean;
+}) {
   const open = node.slNo === openSlNo;
-  return (
-    <a
-      href={costDetailsHref(code, node.slNo)}
-      {...(open ? { 'aria-current': 'page' as const } : {})}
-      className={cn('flex min-h-(--control-h) w-full items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline hover:bg-surface fine-wide:min-h-0 aria-[current=page]:bg-surface aria-[current=page]:font-semibold aria-[current=page]:shadow-[inset_4px_0_0_var(--primary)]')}
-    >
+  const className = cn(
+    'flex min-h-(--control-h) w-full items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline fine-wide:min-h-0 aria-[current=page]:bg-surface aria-[current=page]:font-semibold aria-[current=page]:shadow-[inset_4px_0_0_var(--primary)]',
+    linked && 'hover:bg-surface',
+  );
+  const content = (
+    <>
       <NodeKindIcon kind={node.nodeKind} label={kindLabel} />
       <span data-sl-no="" className={TREE_ROW_NUMBER}>
         {node.slNo}
@@ -46,6 +59,12 @@ function TreeRow({ node, kindLabel, code, openSlNo }: { readonly node: CostTreeN
       <span className={cn('min-w-0 flex-1', BREAK_LONG_NAMES)}>
         <RowName label={node.label} kindLabel={kindLabel} />
       </span>
+    </>
+  );
+  if (!linked) return <span className={className}>{content}</span>;
+  return (
+    <a href={costDetailsHref(code, node.slNo)} {...(open ? { 'aria-current': 'page' as const } : {})} className={className}>
+      {content}
     </a>
   );
 }
@@ -56,9 +75,11 @@ export interface CostTreeProps {
   readonly nodes: ReadonlyArray<CostTreeNode>;
   /** The Sl. No of the row whose cost details are open. */
   readonly openSlNo: string;
+  /** The Sl. No of the rows that have no cost details (the answer's `rowsWithoutDetails`): drawn without a link. */
+  readonly withoutDetails?: ReadonlyArray<string>;
 }
 
-export function CostTree({ code, nodes, openSlNo }: CostTreeProps) {
+export function CostTree({ code, nodes, openSlNo, withoutDetails = [] }: CostTreeProps) {
   const open = nodes.find((node) => node.slNo === openSlNo);
   const openName = open === undefined ? '' : `${open.slNo} ${rowNameOf(open.label, nodeKindLabel(open, nodes))}`;
   return (
@@ -70,7 +91,7 @@ export function CostTree({ code, nodes, openSlNo }: CostTreeProps) {
         {openName === '' ? null : <span className="ml-s-2 min-w-0 font-normal text-ink-2 min-[1024px]:hidden">{`· ${openName}`}</span>}
       </summary>
       <div className="px-s-4 pb-s-4">
-        <PartsTreeList label={COST_TREE_TITLE} nodes={nodes} renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} code={code} openSlNo={openSlNo} />} />
+        <PartsTreeList label={COST_TREE_TITLE} nodes={nodes} renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} code={code} openSlNo={openSlNo} linked={!withoutDetails.includes(node.slNo)} />} />
       </div>
     </details>
   );
