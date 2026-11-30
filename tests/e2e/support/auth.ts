@@ -337,6 +337,31 @@ export async function makeCanaryEstimateCalculable(ownerId: string, materialId: 
 }
 
 /**
+ * The real shape of an estimate (CR-02 item 1, AQP-516, QLT-18): the canary estimate's root **stays a Main Assembly**, and a Part is put under it. Both rows hold every input Calculate needs and the
+ * planted Restricted price and unknown key of `fillCanaryPart`: the Part uses them, and the assembly keeps them as stored data that its eight fields never show (as an older estimate's assembly does). The customer is
+ * chosen. Answers the Part's ID (the root's is the owner's, as everywhere). Only the scan's own person has such an estimate. Throwaway database only (guarded above); to be run once for a person.
+ */
+export async function makeCanaryRealShape(ownerId: string, materialId: string, customerId: string): Promise<string> {
+  const client = await connectToTestDatabase();
+  try {
+    const { rows } = await client.query<{ snapshot: unknown }>('SELECT snapshot FROM config_versions ORDER BY number DESC LIMIT 1');
+    const snapshot = registryShape.parse(rows[0]?.snapshot) as unknown as ConfigDocument;
+    const inputs = JSON.stringify({ ...completePartInputsFor(snapshot, materialId), [canaryRateFieldId(snapshot)]: CANARY_PLANTED_RATE, [CANARY_UNKNOWN_KEY]: 'x' });
+    await client.query('UPDATE estimate_nodes SET inputs = $2::jsonb WHERE id = $1::uuid', [ownerId, inputs]);
+    const part = await client.query<{ id: string }>(
+      "INSERT INTO estimate_nodes (estimate_id, parent_id, sort_index, node_kind, inputs) VALUES ($1::uuid, $1::uuid, 0, 'PART', $2::jsonb) RETURNING id::text AS id",
+      [ownerId, inputs],
+    );
+    const id = part.rows[0]?.id;
+    if (id === undefined) throw new Error('The part under the assembly was not made.');
+    await client.query('UPDATE estimates SET customer_id = $2::uuid WHERE id = $1::uuid', [ownerId, customerId]);
+    return id;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
  * Gives every part of an estimate made **through the API** (a task assigned to the set-up Engineer: no person is made) every input Calculate needs, as `makeCanaryEstimateCalculable` does for the canary part (DEF-145). Repeatable.
  * Throwaway database only (guarded above).
  */
