@@ -23,8 +23,8 @@ export interface ReviewRowLineProps {
  */
 export function ReviewRowLine({ code, node, state, letters, warned }: ReviewRowLineProps) {
   const count = node.count === null ? NO_FIGURE : formatCount(node.count);
-  // A Main Assembly and a Sub-Assembly have a count and no figure, and no cost details (CR-02 item 1).
-  if (isAssemblyKind(node.nodeKind)) {
+  // A Main Assembly and a Sub-Assembly recorded without figures have a count and no figure, and no cost details (CR-02 item 1); an older record keeps its figures (A1b).
+  if (isAssemblyKind(node.nodeKind) && node.figures === null) {
     return (
       <p data-row-line="" className="flex flex-wrap items-baseline gap-x-s-2 gap-y-s-1 text-label text-ink-2 tabular-nums">
         <span>{rowLineCount(count)}</span>

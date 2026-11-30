@@ -55,8 +55,8 @@ export interface TreeRowProps {
 export function TreeRow({ node, kindLabel, state, code, warned, selected, guarded = false, missing = false, takesFocus }: TreeRowProps) {
   // The row's name by the one rule (AQP-446): typed, else the kind's own name, muted, with the words for a screen reader. The "Cost details" link says it in plain words.
   const name = rowNameOf(node.name, kindLabel);
-  // A Main Assembly and a Sub-Assembly have a count and no figure (CR-02 item 1): no price, no currencies and no cost details.
-  const figured = !isAssemblyKind(node.nodeKind);
+  // A Main Assembly and a Sub-Assembly recorded without figures have a count and no figure (CR-02 item 1): no price, no currencies and no cost details. An older record keeps its figures (A1b).
+  const figured = !(isAssemblyKind(node.nodeKind) && node.figures === null);
   return (
     <div className="flex min-h-(--control-h) flex-col justify-center gap-s-1 py-s-1 pr-s-2 pl-s-1">
       {/* The first line is the link to this row's inputs (AQP-488): a soft navigation, so the tiles and the tree do not jump and no code is read again. Its name is the number and the name, "1.4 Top cover". */}

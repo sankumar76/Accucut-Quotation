@@ -154,14 +154,25 @@ describe('CR-02 item 1 (QLT-15): a row that keeps eight fields is empty outside 
   ]);
   // The record of a row as an older calculation made it: every input typed, every figure there.
   const full: Partial<StoredExportRow> = { inputs: { [id('J')]: '12', [id('V')]: '3', [id('Z')]: '1', [id('S')]: 'M6 bolt', [id('AJ')]: 'A remark' }, outputs: { [id('BG')]: '100.5', [id('AQ')]: '7' } };
+  // The record of an Assembly under the rule: its eight fields and no figure.
+  const recorded: Partial<StoredExportRow> = { outputs: {} };
 
   it('writes an empty cell, not a 0 and not a default, for the columns the Assembly does not keep, and its own as before', () => {
-    const [main] = exportRowsOf({ document: seedConfig, rows: [row(1, null, 0, '1', full)], materials: [STEEL], pictureIndexOf: () => undefined, scopeOf: scopes });
+    const [main] = exportRowsOf({ document: seedConfig, rows: [row(1, null, 0, '1', recorded)], materials: [STEEL], pictureIndexOf: () => undefined, scopeOf: scopes });
     const cells = main?.cells ?? {};
     // Length, Fasteners Qty and Cost, Weld, a treatment flag, Fasteners (default "None"), Remarks, Material Rate / Kg, Blank Weight, a treatment cost and the row's prices.
     for (const letter of ['J', 'T', 'U', 'V', 'Z', 'AA', 'S', 'AJ', 'I', 'M', 'AQ', 'BG', 'BJ', 'BK']) expect(cells[letter], letter).toBeNull();
     // Sl. No, Description, Material in Drawing, Material Considered and QTY per Assy.
     expect([cells['A'], cells['D'], cells['E'], cells['F'], cells['H']]).toEqual(['1', 'Part 1', STEEL.materialInDrawing, 'Invented grade', 2]);
+  });
+
+  it('leaves the Assembly row of an older calculation exactly as it was (A1b, QLT-21): its figures and its 0s stay, so the rows of an approved file still add up to its totals', () => {
+    const input = { document: seedConfig, rows: [row(1, null, 0, '1', full)], materials: [STEEL], pictureIndexOf: () => undefined };
+    const plain = exportRowsOf(input);
+    expect(exportRowsOf({ ...input, scopeOf: scopes })).toEqual(plain);
+    expect(plain[0]?.cells['J']).toBe(12);
+    expect(plain[0]?.cells['BG']).toBe(100.5);
+    expect(plain[0]?.cells['T']).toBe(0);
   });
 
   it('leaves a Part row exactly as it was: with no scope, and with the scope of a Part, the cells are the same, and a 0 is still a 0', () => {

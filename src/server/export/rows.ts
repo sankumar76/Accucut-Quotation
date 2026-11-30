@@ -52,8 +52,8 @@ export interface NodeRowsInput {
   /** The place in the model's list of pictures of this stored picture, or `undefined` when it is not embedded (a kind the workbook cannot hold, or a picture that is not there). */
   readonly pictureIndexOf: (imageId: string) => number | undefined;
   /**
-   * The fields a row may show, by the row's node ID (CR-02 item 1, `assembly-fields.ts`): a cell outside it is **empty**, whatever the record holds (an Assembly keeps eight fields, and an older record may hold more). Absent, or `null` for a
-   * node, is every field. The writer takes the scope and names no kind.
+   * The fields a row may show, by the row's node ID (CR-02 item 1, `assembly-fields.ts`): a cell outside it is **empty** (an Assembly keeps eight fields). Absent, or `null` for a node, is every field. It applies only to a row recorded
+   * without figures, the mark of a calculation made under the rule: an older record is written as it was. The writer takes the scope and names no kind.
    */
   readonly scopeOf?: ((nodeId: string) => FieldScope) | undefined;
 }
@@ -131,7 +131,9 @@ export function exportRowsOf({ document, rows, materials, pictureIndexOf, scopeO
   return entries.map(({ node }): ExportRow => {
     const { row } = node;
     const cells: Record<string, ExportCell> = {};
-    const scope = scopeOf?.(row.nodeId) ?? null;
+    // Only a row **recorded under the rule** is blanked: it has no figures at all (`calculation-service` stores a row that keeps a list of fields with no outputs, and every other row has some). A row of a calculation made before
+    // CR-02 item 1 keeps all it was stored with, so a file of an older or an approved calculation is as it was and its rows still add up to its totals (A1b).
+    const scope = Object.keys(row.outputs).length === 0 ? (scopeOf?.(row.nodeId) ?? null) : null;
     for (const { field, letter } of fields) cells[letter] = cellOf(field, row, scope);
     const picture = row.imageId === null ? undefined : pictureIndexOf(row.imageId);
     return { cells, picture: picture ?? null };
