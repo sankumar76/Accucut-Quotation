@@ -169,13 +169,13 @@ describe('AC-3: the rows', () => {
 
 describe('AC-6: deadlines in IST', () => {
   it('shows 23:30 IST on the day it is set for, though that is 18:00 UTC', () => {
-    expect(list('LEAD', [row({ deadlineAt: '2026-11-09T18:00:00.000Z' })])).toContain('09 Nov 2026, 23:30 IST');
+    expect(list('LEAD', [row({ deadlineAt: '2026-11-09T18:00:00.000Z' })])).toContain('09/11/2026, 23:30 IST');
   });
 
   it('shows 03:00 IST on its day, which is the evening before in UTC', () => {
     const html = list('ENGINEER', [row({ deadlineAt: '2026-11-08T21:30:00.000Z' })]);
-    expect(html).toContain('09 Nov 2026, 03:00 IST');
-    expect(html).not.toContain('08 Nov 2026');
+    expect(html).toContain('09/11/2026, 03:00 IST');
+    expect(html).not.toContain('08/11/2026');
   });
 });
 

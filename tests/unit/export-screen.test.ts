@@ -197,7 +197,7 @@ describe('AC-9: the checklist "What the file holds"', () => {
     );
     for (const text of [
       '₹ 12,600.00',
-      '₹ 12,600.00, approved on 05 Nov 2026, 11:20 IST.',
+      '₹ 12,600.00, approved on 05/11/2026, 11:20 IST.',
       '₹ 29.99 lower than the calculated total.',
       'The price ₹ 12,600.00 was set against the calculated total ₹ 12,629.99.',
       'Reason given: Rounded down for the customer quote',
@@ -215,7 +215,7 @@ describe('AC-9: the checklist "What the file holds"', () => {
         approval: { price: '12600.00', approvedAt: '2026-11-05T05:50:00.000Z', earlier: true, calculatedTotal: '12600.00', difference: null, reason: null },
       }),
     );
-    expect(html).toContain('₹ 12,600.00, approved earlier on 05 Nov 2026, 11:20 IST. It stays until a new approval replaces it.');
+    expect(html).toContain('₹ 12,600.00, approved earlier on 05/11/2026, 11:20 IST. It stays until a new approval replaces it.');
     // At the calculated total there is no difference and no reason to show.
     expect(html).not.toContain('than the calculated total');
     expect(html).not.toContain('Reason given');
@@ -285,7 +285,7 @@ describe('STORY-07.06 AC-1: the notice above the tables', () => {
   it('is a status region with the title, who went ahead, when (IST) and the rows, and says the zeros may be meant and approving is not stopped', () => {
     const html = render(warned());
     expect(html).toMatch(/role="status"(?:(?!<\/div>).)*Quantity warning on this calculation\./s);
-    expect(html).toContain('Invented Engineer went ahead on 05 Nov 2026, 10:50 IST with 0 in QTY per Assy on 2 rows: 1.1 Support arm and 2.');
+    expect(html).toContain('Invented Engineer went ahead on 05/11/2026, 10:50 IST with 0 in QTY per Assy on 2 rows: 1.1 Support arm and 2.');
     expect(html).toContain('Each of these rows costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.');
   });
 
@@ -320,7 +320,7 @@ describe('STORY-07.06 AC-1: the notice above the tables', () => {
 
   it('names a single row in the singular', () => {
     const html = render(summary({ state: 'current', figures: figures(), warning: { madeBy: 'Invented Lead', at: WARNING.at, rows: [{ slNo: '1.1', label: 'Support arm' }] } }));
-    expect(html).toContain('Invented Lead went ahead on 05 Nov 2026, 10:50 IST with 0 in QTY per Assy on 1 row: 1.1 Support arm.');
+    expect(html).toContain('Invented Lead went ahead on 05/11/2026, 10:50 IST with 0 in QTY per Assy on 1 row: 1.1 Support arm.');
     expect(html).toContain('This row costs 0 in this estimate.');
     expect(html.match(/data-quantity-tag=""/g)).toHaveLength(1);
   });

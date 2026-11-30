@@ -21,7 +21,7 @@ import { PageHead } from '@/components/shared/page-head';
 const VIEW: WorkspaceHeaderView = {
   code: 'Q-2026-0318',
   status: 'DRAFT',
-  deadlineLabel: '06 Nov 2026, 17:00 IST',
+  deadlineLabel: '06/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-0318',
   folderUrl: 'file:///invented-server/invented-share/RFQ-0318',
   title: 'Control cabinet CC-40',
@@ -79,15 +79,15 @@ describe('the head of SCR-05 (DEF-095)', () => {
 
   it('has the title and the sentence of the form as its subtitle, and the due pill at the right', () => {
     expect(text(head)).toContain('Control cabinet CC-40 · Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
-    expect(text(head)).toContain('Due 06 Nov 2026, 17:00 IST');
-    expect(head.indexOf('Every field is needed')).toBeLessThan(head.indexOf('Due 06 Nov'));
+    expect(text(head)).toContain('Due 06/11/2026, 17:00 IST');
+    expect(head.indexOf('Every field is needed')).toBeLessThan(head.indexOf('Due 06/11'));
   });
 
   it('draws the cards it is handed under the head, and keeps the customer and the folder cards as the page hands them (DEF-096 is another change)', () => {
     const withCards = renderToStaticMarkup(createElement(WorkspaceHeader, { view: VIEW, cards: createElement(TaskCards, { view: VIEW }) }));
     expect(withCards).toContain('data-task-row="customer"');
     expect(withCards).toContain('Task folder');
-    expect(withCards.indexOf('Due 06 Nov')).toBeLessThan(withCards.indexOf('data-task-row="customer"'));
+    expect(withCards.indexOf('Due 06/11')).toBeLessThan(withCards.indexOf('data-task-row="customer"'));
     // The head alone draws no card: the cards are the server's element.
     expect(html).not.toContain('data-task-row');
   });
@@ -118,7 +118,7 @@ describe('the head of SCR-06 (DEF-110)', () => {
   });
 
   it('has the due pill, Open folder (a link to the folder) and Copy path at the right', () => {
-    expect(text(head)).toContain('Due 06 Nov 2026, 17:00 IST');
+    expect(text(head)).toContain('Due 06/11/2026, 17:00 IST');
     expect(head).toMatch(/<a[^>]*href="file:\/\/\/invented-server\/invented-share\/RFQ-0318"[^>]*>[\s\S]*?Open folder<\/a>/);
     expect(text(head)).toContain('Copy path');
   });

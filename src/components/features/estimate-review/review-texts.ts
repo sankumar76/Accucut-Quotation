@@ -9,11 +9,10 @@ import type { EstimateStatus } from '@/lib/estimate/state-machine';
 /** What the customer's name field says on an estimate that has none (made before CR-01 item 6): the Change customer action sits beside it. */
 export const REVIEW_NO_CUSTOMER = 'Not set';
 
-/** The three tiles: the plain name, and the letter tag and file cell beside it. */
+/** The three tiles: the plain name, and the letter tag and file cell beside it (CR-02 item 5: the middle tile is the total Tool Cost, which has no column of its own). */
 export const TILES_LABEL = 'Totals';
 export const BL_NAME = 'Total Unit Production Price';
-export const BN_NAME = 'Price per Tool Cost';
-export const BN_HINT = (totalLetter: string): string => `${totalLetter} divided by the total Tool Cost`;
+export const TOOL_COST_NAME = 'Tool Cost';
 export const BO_NAME = 'Approved Quote Price';
 export const fileCell = (letter: string): string => `File cell ${letter}2`;
 
@@ -23,10 +22,9 @@ export const CLEARED = 'Cleared';
 export const APPROVED_NOT_SET = 'Not set yet';
 export const APPROVED_NOT_SET_HINT = 'You set it when you approve.';
 export const APPROVED_NOT_SET_CLEARED_HINT = 'You set it when you approve, after Recalculate.';
-export const BN_CLEARED_HINT = 'Cleared with the total.';
+export const TOOL_COST_CLEARED_HINT = 'Cleared with the total.';
 /** The line under BL while the figures are cleared (ux-spec v0.29, "BL tile line when cleared", final words from STORY-06.04). */
 export const BL_CLEARED_HINT = 'An input changed, so every calculated figure is cleared. Press Recalculate to see them again.';
-export const noToolCost = (letter: string): string => `No Tool Cost entered on any part, so there is nothing to divide by. File cell ${letter}2 is left empty.`;
 
 /**
  * The notices of the two states without a figure (SCR-06 "Not calculated" and "Total cleared"); both are live regions (`role="status"`). The words are the final ones of ux-spec v0.29 "SCR-06 interim and final words"
@@ -112,7 +110,7 @@ export const quotedNoticeBody = (customerName: string | null): string =>
 export const approvedNoticeTitle = (time: string, name: string): string => `Approved and locked on ${time} by ${name}.`;
 export const APPROVED_NOTICE_TITLE_PLAIN = 'Approved and locked.';
 export const APPROVED_NOTICE_BODY = 'Locked. Values stay as approved even if rates change later. Only the Admin can cancel an approval.';
-/** The line under BO once approved: "Approved by Kiran Bose, 05 Nov 2026, 11:20 IST." (the tile adds "File cell BO2." itself). */
+/** The line under BO once approved: "Approved by Kiran Bose, 05/11/2026, 11:20 IST." (the tile adds "File cell BO2." itself). */
 export const approvedByLine = (name: string, time: string): string => `Approved by ${name}, ${time}.`;
 /**
  * The two lines BO adds for a price that differs from the calculated total (STORY-06.07 AC-3; UX spec SCR-06 "Content"): "₹ 29.99 lower than the calculated total (₹ 12,629.99)." and then "Reason given: …", or
