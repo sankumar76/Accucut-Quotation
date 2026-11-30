@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CalculateBlockedError, ConflictError, ForbiddenError, NotFoundError } from '@/lib/errors';
 import { assemblyFieldIds } from '@/lib/estimate/assembly-fields';
+import type { ConfigDocument } from '@/lib/fields/schema';
 import { CalculateAckRequiredError } from '@/lib/estimate/calculate-ack-required-error';
 import { CALCULATE_MESSAGE } from '@/lib/estimate/calculate-words';
 import { createTransactionHandle, type Transaction } from '@/server/repositories/transaction';
@@ -63,7 +64,8 @@ const partNode = (id: string, parentId: string | null, sortIndex: number, inputs
   inputs: { ...inputs, [fieldIdOf('material-in-drawing')]: INVENTED_MATERIAL_ID },
 });
 
-function fixture(options: { status?: FakeEstimate['status']; customer?: boolean; nodes?: FakeNode[]; engineerId?: string; masterScale?: number; auditService?: AuditService } = {}): Fixture {
+function fixture(options: { status?: FakeEstimate['status']; customer?: boolean; nodes?: FakeNode[]; engineerId?: string; masterScale?: number; auditService?: AuditService; document?: ConfigDocument } = {}): Fixture {
+  const document = options.document ?? seedConfig;
   const masters = createFakeMasterRepository(seedRecords());
   const scale = options.masterScale ?? 1;
   const rates = Object.fromEntries(SEED_PROCESS_ITEMS.map((item) => [item.id, String(Number(defined(TYPED_RATES[item.name], item.name)) * scale)]));
@@ -111,8 +113,8 @@ function fixture(options: { status?: FakeEstimate['status']; customer?: boolean;
     images: estimates.imageRepository,
     transactions: runner,
     materials: masters,
-    currentConfiguration: () => Promise.resolve(seedConfig),
-    configurationById: () => Promise.resolve(seedConfig),
+    currentConfiguration: () => Promise.resolve(document),
+    configurationById: () => Promise.resolve(document),
   });
   const configurationReads: Array<Transaction | undefined> = [];
   const audit = createAuditSink();
@@ -120,7 +122,7 @@ function fixture(options: { status?: FakeEstimate['status']; customer?: boolean;
     masters,
     currentConfiguration: (tx) => {
       configurationReads.push(tx);
-      return Promise.resolve({ id: CONFIG_VERSION_ID, document: seedConfig });
+      return Promise.resolve({ id: CONFIG_VERSION_ID, document });
     },
     storage: { calculations: world.repository, estimates: world.estimates, transactions: runner },
     workflow: { nodes: estimates.nodeRepository, transition: estimateService.transition, audit: options.auditService ?? audit.service },
@@ -236,6 +238,19 @@ describe('AC-2: a complete estimate is calculated, stored and prepared in one tr
       await clean.service.calculate(ENGINEER, ESTIMATE_ID);
       expect(defined(withStale.world.calculations[0]).productValues).toEqual(defined(clean.world.calculations[0]).productValues);
       expect(defined(defined(withStale.world.calculations[0]).rows[0]).inputs[fieldIdOf('length')]).toBeUndefined();
+    });
+
+    it('leaves the Assembly out of the totals (QLT-16): with a unit price that divides by Length, the Assembly has no price, and BL is still the sum over the Part', async () => {
+      const lengthId = fieldIdOf('length');
+      // An Admin's version in which the unit price (BG) is 1 / Length: a row read from zeros has no price (a division by zero).
+      const dividing: ConfigDocument = { ...seedConfig, fields: seedConfig.fields.map((field) => (field.kind === 'output' && field.systemRole === 'unit-price' ? { ...field, formula: `1 / {{f:${lengthId}}}` } : field)) };
+      const withAssembly = fixture({ document: dividing, nodes: [assembly(PART_ONE, eightFields()), partNode(PART_TWO, PART_ONE, 0)] });
+      await withAssembly.service.calculate(ENGINEER, ESTIMATE_ID);
+      const alone = fixture({ document: dividing, nodes: [partNode(PART_TWO, null, 0)] });
+      await alone.service.calculate(ENGINEER, ESTIMATE_ID);
+      const total = defined(alone.world.calculations[0]).productValues.totalPrice;
+      expect(total).not.toBeNull();
+      expect(defined(withAssembly.world.calculations[0]).productValues.totalPrice).toBe(total);
     });
 
     it('does not need the fields it does not keep: an Assembly with its eight and nothing else calculates, and the same row as a Part is blocked', async () => {

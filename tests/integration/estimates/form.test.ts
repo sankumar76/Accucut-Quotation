@@ -282,7 +282,8 @@ describe('AC-8, SQR-01 (b), SQR-09: what the form and the part send, and the del
 
   it('a delete confirmed for a part as it was is refused once a sub-part was typed into, and nothing is deleted', async () => {
     const parent = await setUpPart();
-    const child = (await service.addPart(arjun, estimateId, { parentId: parent, nodeKind: 'PART' })).nodeId;
+    // A Fastener: the row under a Part (a Part cannot hold a Part), and it takes a typed Length like any row that is not an Assembly.
+    const child = (await service.addPart(arjun, estimateId, { parentId: parent, nodeKind: 'FASTENER' })).nodeId;
     const { rows } = await db.owner.query<{ id: string; parent_id: string | null; sort_index: number; revision: number }>(
       'SELECT id::text AS id, parent_id::text AS parent_id, sort_index, revision FROM estimate_nodes WHERE estimate_id = $1::uuid',
       [estimateId],

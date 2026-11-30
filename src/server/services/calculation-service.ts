@@ -64,6 +64,11 @@ export interface EstimateRowRequest {
   readonly materialId: string;
   /** The typed numbers and flags by field ID, as plain decimal text. One that is absent counts as 0 (see `row-calculator.ts`). */
   readonly inputs: Readonly<Record<string, string>>;
+  /**
+   * The fields this row's record keeps (CR-02 item 1, `assembly-fields.ts`), by field ID; absent keeps them all. A row with a list is calculated as any other, from its typed values with every other field read as 0, and is then stored
+   * with the inputs on the list and **no outputs**. It is also **left out of the product's totals**: what it would add is not a figure of its own, and an Admin's formula over a field it does not keep could make BL null.
+   */
+  readonly keep?: ReadonlyArray<string> | undefined;
 }
 
 /** What one row's calculation needs from the caller: whose rates, which material, and what was typed. */
@@ -98,11 +103,6 @@ export interface CalculationNodeRequest extends EstimateRowRequest {
    * Considered (F) are not given here: the service writes them from the Material Master row it reads, so no caller can store words that differ from it.
    */
   readonly texts: Readonly<Record<string, string>>;
-  /**
-   * The fields this row's record keeps (CR-02 item 1, `assembly-fields.ts`), by field ID; absent keeps them all. A row with a list is calculated as any other, from its typed values with every other field read as 0,
-   * and is then stored with the inputs on the list and **no outputs**: its figures are not kept, so no screen and no file can show one.
-   */
-  readonly keep?: ReadonlyArray<string> | undefined;
 }
 
 export interface StoreCalculationRequest {
@@ -317,7 +317,9 @@ export function createCalculationService(dependencies: CalculationServiceDepende
       if (material === undefined) throw new NotFoundError(NOT_FOUND_MESSAGE);
       return { inputs, outputs: calculateRowOutputs({ document, plan, inputs, rates: values.rates, material, exchange: values.exchange }) };
     });
-    return { values, calculated, totals: calculateProductTotals({ document, plan, rows: calculated }) };
+    // A row that keeps a list of fields (an Assembly) adds nothing: the totals are the sum over the other rows only (CR-02 item 1, QLT-16).
+    const counted = calculated.filter((_, index) => request.rows[index]?.keep === undefined);
+    return { values, calculated, totals: calculateProductTotals({ document, plan, rows: counted }) };
   }
 
   async function calculate(request: EstimateCalculationRequest, prefixOf: (index: number) => string): Promise<EstimateCalculation> {

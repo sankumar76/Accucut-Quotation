@@ -1,3 +1,4 @@
+import { inScope, type FieldScope } from '../../lib/estimate/assembly-fields';
 import { buildTree } from '../../lib/estimate/tree';
 import { fieldLetter, findFieldByKey } from '../../lib/fields/registry';
 import type { FieldDefinition } from '../../lib/fields/field-schema';
@@ -50,6 +51,11 @@ export interface NodeRowsInput {
   readonly materials: ReadonlyArray<StoredMaterial>;
   /** The place in the model's list of pictures of this stored picture, or `undefined` when it is not embedded (a kind the workbook cannot hold, or a picture that is not there). */
   readonly pictureIndexOf: (imageId: string) => number | undefined;
+  /**
+   * The fields a row may show, by the row's node ID (CR-02 item 1, `assembly-fields.ts`): a cell outside it is **empty**, whatever the record holds (an Assembly keeps eight fields, and an older record may hold more). Absent, or `null` for a
+   * node, is every field. The writer takes the scope and names no kind.
+   */
+  readonly scopeOf?: ((nodeId: string) => FieldScope) | undefined;
 }
 
 const DECIMAL_TEXT = /^-?\d+(\.\d+)?$/;
@@ -78,7 +84,7 @@ function inputCell(field: Extract<FieldDefinition, { kind: 'input' }>, stored: s
   }
 }
 
-export function exportRowsOf({ document, rows, materials, pictureIndexOf }: NodeRowsInput): ExportRow[] {
+export function exportRowsOf({ document, rows, materials, pictureIndexOf, scopeOf }: NodeRowsInput): ExportRow[] {
   const entries = buildTree(rows.map((row) => ({ id: row.nodeId, parentId: row.parentId, sortIndex: row.sortIndex, row })));
   // A node that cannot be reached from the top is a fault in the record, never a part left out of the file without a word.
   if (entries.length !== rows.length) throw new Error('The calculation holds a part that cannot be reached from the top of its tree.');
@@ -95,9 +101,11 @@ export function exportRowsOf({ document, rows, materials, pictureIndexOf }: Node
     return found;
   }
 
-  function cellOf(field: FieldDefinition, row: StoredExportRow): ExportCell {
+  function cellOf(field: FieldDefinition, row: StoredExportRow, scope: FieldScope): ExportCell {
     // Row 2 and the footer carry the product's own figures (STORY-07.03).
     if (field.rowScope === 'product') return null;
+    // A field the row does not keep is an empty cell, not a 0 and not a default (CR-02 item 1).
+    if (!inScope(scope, field.id)) return null;
     if (field.systemRole === 'sl-no') return row.slNo;
     switch (field.kind) {
       case 'output': {
@@ -123,7 +131,8 @@ export function exportRowsOf({ document, rows, materials, pictureIndexOf }: Node
   return entries.map(({ node }): ExportRow => {
     const { row } = node;
     const cells: Record<string, ExportCell> = {};
-    for (const { field, letter } of fields) cells[letter] = cellOf(field, row);
+    const scope = scopeOf?.(row.nodeId) ?? null;
+    for (const { field, letter } of fields) cells[letter] = cellOf(field, row, scope);
     const picture = row.imageId === null ? undefined : pictureIndexOf(row.imageId);
     return { cells, picture: picture ?? null };
   });

@@ -37,5 +37,12 @@ export function createScopes(document: ConfigDocument): { readonly scopeOf: (row
   return { scopeOf: ({ nodeKind }) => (isAssemblyKind(nodeKind) ? assembly : null) };
 }
 
+/** The scope of each row by its ID, for a caller that holds rows and not their kinds (the export): worked out once for a registry version; an ID that is not in the list may use every field. */
+export function scopeByNodeId(document: ConfigDocument, rows: ReadonlyArray<{ readonly id: string; readonly nodeKind: NodeKind }>): (nodeId: string) => FieldScope {
+  const { scopeOf } = createScopes(document);
+  const byId = new Map(rows.map((row) => [row.id, scopeOf(row)] as const));
+  return (nodeId) => byId.get(nodeId) ?? null;
+}
+
 /** Is this field in the scope? `null` is every field. */
 export const inScope = (scope: FieldScope, fieldId: string): boolean => scope === null || scope.has(fieldId);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { scopeByNodeId } from '@/lib/estimate/assembly-fields';
 import { exportRowsOf, type StoredExportRow, type StoredMaterial } from '@/server/export/rows';
 
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
@@ -143,6 +144,33 @@ describe('the picture of a row', () => {
   it('leaves the picture column an empty cell: the picture is embedded over it, never written as a value', () => {
     const [only] = build([row(1, null, 0, '1', { imageId: 'image-a' })], [STEEL], () => 0);
     expect(only?.cells['C']).toBeNull();
+  });
+});
+
+describe('CR-02 item 1 (QLT-15): a row that keeps eight fields is empty outside them', () => {
+  const scopes = scopeByNodeId(seedConfig, [
+    { id: NODE(1), nodeKind: 'MAIN_ASSEMBLY' },
+    { id: NODE(2), nodeKind: 'PART' },
+  ]);
+  // The record of a row as an older calculation made it: every input typed, every figure there.
+  const full: Partial<StoredExportRow> = { inputs: { [id('J')]: '12', [id('V')]: '3', [id('Z')]: '1', [id('S')]: 'M6 bolt', [id('AJ')]: 'A remark' }, outputs: { [id('BG')]: '100.5', [id('AQ')]: '7' } };
+
+  it('writes an empty cell, not a 0 and not a default, for the columns the Assembly does not keep, and its own as before', () => {
+    const [main] = exportRowsOf({ document: seedConfig, rows: [row(1, null, 0, '1', full)], materials: [STEEL], pictureIndexOf: () => undefined, scopeOf: scopes });
+    const cells = main?.cells ?? {};
+    // Length, Fasteners Qty and Cost, Weld, a treatment flag, Fasteners (default "None"), Remarks, Material Rate / Kg, Blank Weight, a treatment cost and the row's prices.
+    for (const letter of ['J', 'T', 'U', 'V', 'Z', 'AA', 'S', 'AJ', 'I', 'M', 'AQ', 'BG', 'BJ', 'BK']) expect(cells[letter], letter).toBeNull();
+    // Sl. No, Description, Material in Drawing, Material Considered and QTY per Assy.
+    expect([cells['A'], cells['D'], cells['E'], cells['F'], cells['H']]).toEqual(['1', 'Part 1', STEEL.materialInDrawing, 'Invented grade', 2]);
+  });
+
+  it('leaves a Part row exactly as it was: with no scope, and with the scope of a Part, the cells are the same, and a 0 is still a 0', () => {
+    const input = { document: seedConfig, rows: [row(2, null, 0, '1', full)], materials: [STEEL], pictureIndexOf: () => undefined };
+    const plain = exportRowsOf(input);
+    expect(exportRowsOf({ ...input, scopeOf: scopes })).toEqual(plain);
+    expect(plain[0]?.cells['J']).toBe(12);
+    expect(plain[0]?.cells['T']).toBe(0);
+    expect(plain[0]?.cells['I']).toBe(82.5);
   });
 });
 

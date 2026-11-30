@@ -427,6 +427,10 @@ test.describe('CR-02 item 1 (AQP-516): a Main Assembly shows only its eight fiel
     await openForm(page, testInfo, { root: 'MAIN_ASSEMBLY' });
     await expect(partForm(page).locator('[data-part-eyebrow]')).toHaveText('Main Assembly · level 1');
     for (const letter of ['B', 'D', 'E', 'G', 'H']) await expect(control(page, letter), `column ${letter}`).toBeVisible();
+    // The other three of the eight are shown and not typed, so they are not in the count: the Sl. No (A) and Material Considered (F) follow the tree and the material, and Part Model (C) is the picture.
+    await expect(control(page, 'A')).toHaveValue('1');
+    await expect(control(page, 'F')).toBeVisible();
+    await expect(partForm(page).getByRole('group', { name: 'Part Model' })).toBeVisible();
     // Length, Width, Thickness, Part Weight, Cutting, Bend, Fasteners, Weld, Drilling and Remarks: every other input is gone from the form.
     for (const letter of ['J', 'K', 'L', 'N', 'P', 'R', 'S', 'V', 'W', 'AJ']) await expect(control(page, letter), `column ${letter}`).toHaveCount(0);
     await expect(progressLine(page)).toContainText(/0 of 5 inputs complete/);

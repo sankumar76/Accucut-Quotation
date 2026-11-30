@@ -438,10 +438,9 @@ describe('getFile: the pictures (AC-4, AC-5)', () => {
     expect(model.rows.map((entry) => entry.picture)).toEqual([1, null, 0]);
   });
 
-  it('takes the picture a row recorded, never a newer one: the ID comes from the calculation\'s row, and the node table is not asked for it', async () => {
-    const { service, listNodes, readMany } = world({}, [node('x', null, 0, {}, IMAGE_WEBP)]);
+  it('takes the picture a row recorded, never a newer one: the ID comes from the calculation\'s row, and the node table is read for the kind of each part only (CR-02 item 1), never for a picture', async () => {
+    const { service, readMany } = world({}, [node('x', null, 0, {}, IMAGE_WEBP)]);
     await service.getFile(LEAD, ESTIMATE_ID);
-    expect(listNodes).not.toHaveBeenCalled();
     expect(readMany.mock.calls.flatMap(([, ids]) => ids)).not.toContain(IMAGE_WEBP);
   });
 
