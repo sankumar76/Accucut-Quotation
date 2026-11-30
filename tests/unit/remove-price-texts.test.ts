@@ -41,7 +41,7 @@ describe('the dialog (AC-2)', () => {
 
 describe('the notice (AC-3)', () => {
   it("is the spec's sentence: who, when (IST), that the audit log keeps it, and how a price comes back", () => {
-    expect(priceRemovedNoticeTitle('05 Nov 2026, 12:20 IST', 'Meera Iyer')).toBe('The approved price was removed on 05 Nov 2026, 12:20 IST by Meera Iyer.');
+    expect(priceRemovedNoticeTitle('05/11/2026, 12:20 IST', 'Meera Iyer')).toBe('The approved price was removed on 05/11/2026, 12:20 IST by Meera Iyer.');
     expect(PRICE_REMOVED_AUDIT_KEEPS).toBe('The audit log keeps it.');
     expect(PRICE_REMOVED_APPROVE_AGAIN).toBe('Approve again, after a Recalculate, to set a price.');
   });

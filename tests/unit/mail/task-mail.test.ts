@@ -74,7 +74,7 @@ describe('AC-1: one row for the Engineer, the assigner copied, keyed by task and
     expect(message?.bodyHtml).toContain('Q-2026-0042');
     expect(message?.bodyText).toContain('Q-2026-0042');
     expect(message?.bodyText).toContain('Assigned by: Invented Boss');
-    expect(message?.bodyText).toContain('06 Nov 2026, 23:30 IST');
+    expect(message?.bodyText).toContain('06/11/2026, 23:30 IST');
   });
 
   it('builds the link to the task from the origin: a full address to the estimate by code', async () => {

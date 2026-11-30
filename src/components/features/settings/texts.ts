@@ -92,7 +92,7 @@ const MAIL_PROBLEM: Readonly<Record<SendFailureCode, string>> = {
 
 export const mailProblemText = (code: SendFailureCode): string => MAIL_PROBLEM[code];
 
-/** "2 e-mails could not be sent in the last 7 days. Last failure: 19 Nov 2026, 14:00 IST. Last problem: The mail server could not be reached. Ask Accucut IT." */
+/** "2 e-mails could not be sent in the last 7 days. Last failure: 19/11/2026, 14:00 IST. Last problem: The mail server could not be reached. Ask Accucut IT." */
 export function mailFailedBody(failures: { readonly count: number; readonly lastCode: SendFailureCode; readonly lastAt: Date }): string {
   const { count, lastCode, lastAt } = failures;
   const counted = `${count} ${count === 1 ? 'e-mail' : 'e-mails'}`;
@@ -102,7 +102,7 @@ export function mailFailedBody(failures: { readonly count: number; readonly last
 export const ERROR_TITLE = 'We could not load the settings';
 export const ERROR_RETRY = 'Try again';
 
-/** "Sunday 01 Nov 2026, 02:00 IST. Finished without errors." (UX spec SCR-15). */
+/** "Sunday 01/11/2026, 02:00 IST. Finished without errors." (UX spec SCR-15). */
 export function lastGoodText(finishedAt: Date): string {
   return `${formatIstWithWeekday(finishedAt)}. Finished without errors.`;
 }

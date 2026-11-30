@@ -116,7 +116,7 @@ test.describe('saving a change (AC-3, AC-5)', () => {
     await page.getByLabel('Deadline time').fill('12:00');
     await page.getByLabel('Deadline time').press('Enter');
 
-    const notice = page.getByRole('status').filter({ hasText: `Task ${task.code} is now with ${to.name}, due 01 Jan 2100, 12:00 IST.` });
+    const notice = page.getByRole('status').filter({ hasText: `Task ${task.code} is now with ${to.name}, due 01/01/2100, 12:00 IST.` });
     await expect(notice).toBeVisible();
     await expect(notice.locator('xpath=..')).toBeFocused();
     await page.keyboard.press('Tab');

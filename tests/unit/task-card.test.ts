@@ -14,7 +14,7 @@ import type { WorkspaceHeaderView } from '@/components/features/estimate-workspa
 const VIEW: WorkspaceHeaderView = {
   code: 'Q-2026-0318',
   status: 'DRAFT',
-  deadlineLabel: '06 Nov 2026, 17:00 IST',
+  deadlineLabel: '06/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-0318',
   folderUrl: 'file:///invented-server/invented-share/RFQ-0318',
   title: 'Control cabinet CC-40',

@@ -54,8 +54,8 @@ describe('the page of SCR-15', () => {
     harness.signInAs('ADMIN');
     const html = renderToStaticMarkup(await SettingsPage());
     expect(html).toContain('Last good backup');
-    // The harness clock is 2026-11-05 09:00 UTC and the good backup finished two days before: Tuesday 03 Nov 2026, 14:30 IST.
-    expect(html).toContain('Tuesday 03 Nov 2026, 14:30 IST. Finished without errors.');
+    // The harness clock is 2026-11-05 09:00 UTC and the good backup finished two days before: Tuesday 03/11/2026, 14:30 IST.
+    expect(html).toContain('Tuesday 03/11/2026, 14:30 IST. Finished without errors.');
     expect(html).toContain('62 % free. Read 1 hour ago.');
     expect(html).not.toContain('Backup late');
     expect(html).not.toContain('Disk nearly full');

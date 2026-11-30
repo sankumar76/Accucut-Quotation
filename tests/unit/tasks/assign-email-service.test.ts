@@ -92,7 +92,7 @@ describe('AC-1: assigning with alerts ON writes one row for the Engineer, the as
     expect(queued[0]).toMatchObject({ event: 'task-assigned', idempotencyKey: `task-assigned:${assigned.id}:1`, toUserId: ARJUN.id, ccUserIds: [LEAD.id] });
     expect(queued[0]?.bodyText).toContain(assigned.code);
     expect(queued[0]?.bodyText).toContain('Assigned by: Invented Lead');
-    expect(queued[0]?.bodyText).toContain('12 Nov 2026, 17:00 IST');
+    expect(queued[0]?.bodyText).toContain('12/11/2026, 17:00 IST');
     expect(queued[0]?.bodyText).toContain(`https://portal.example.com/estimates/${assigned.code}`);
   });
 
@@ -192,12 +192,12 @@ describe('AC-7: a reassign to another Engineer sends the same message with the n
     expect(queued[0]?.bodyText).toContain('Q-2026-0001');
     expect(queued[0]?.bodyText).toContain('Title: Hopper cover');
     expect(queued[0]?.bodyText).toContain('Notes: Invented notes.');
-    expect(queued[0]?.bodyText).toContain('12 Nov 2026, 17:00 IST');
+    expect(queued[0]?.bodyText).toContain('12/11/2026, 17:00 IST');
   });
 
   it('shows the new deadline when the Engineer and the deadline change together', async () => {
     await service.reassignTask(by(LEAD), taskId, { engineerId: MEERA.id, deadlineAt: '2026-11-13T18:00:00.000Z' });
-    expect(queued[0]?.bodyText).toContain('13 Nov 2026, 23:30 IST');
+    expect(queued[0]?.bodyText).toContain('13/11/2026, 23:30 IST');
   });
 
   it('a deadline-only change sends no assignment e-mail', async () => {

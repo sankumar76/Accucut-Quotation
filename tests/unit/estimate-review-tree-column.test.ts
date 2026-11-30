@@ -25,7 +25,7 @@ const CE1 = defined(QUANTITY_CASES.find((candidate) => candidate.id === 'CE-1'))
 const HEADER: WorkspaceHeaderView = {
   code: 'Q-2026-0318',
   status: 'PREPARED',
-  deadlineLabel: '12 Nov 2026, 17:00 IST',
+  deadlineLabel: '12/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-0318',
   folderUrl: null,
   title: 'Invented cabinet',
@@ -43,7 +43,7 @@ async function review(options: Parameters<typeof createReviewWorld>[0] = { rows:
       estimateId: REVIEW_ESTIMATE_ID,
       customer: { id: 'c1', name: 'Invented Customer', shortName: 'INV' },
       costs,
-      calculatedAt: costs.calculatedAt === null ? null : '05 Nov 2026, 10:42 IST',
+      calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST',
       viewerRole: 'LEAD',
       download: { kind: 'none' },
       quoted: null,

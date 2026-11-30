@@ -594,8 +594,8 @@ describe('STORY-04.07 AC-4 (SCR-16 "Task change"): the reassign event keeps the 
 
   it('says the two times in IST for a new deadline, as the spec gives them', () => {
     expect(event.describeStored({ engineer: ARJUN, deadlineAt: FIRST }, { engineer: ARJUN, deadlineAt: SECOND })).toEqual({
-      before: '03 Nov 2026, 17:00 IST',
-      after: '04 Nov 2026, 12:00 IST',
+      before: '03/11/2026, 17:00 IST',
+      after: '04/11/2026, 12:00 IST',
     });
   });
 
@@ -605,13 +605,13 @@ describe('STORY-04.07 AC-4 (SCR-16 "Task change"): the reassign event keeps the 
 
   it('says both for a change of both, the Engineer and then the deadline on each side', () => {
     expect(event.describeStored({ engineer: ARJUN, deadlineAt: FIRST }, { engineer: MEERA, deadlineAt: SECOND })).toEqual({
-      before: 'Arjun Rao, 03 Nov 2026, 17:00 IST',
-      after: 'Meera Nair, 04 Nov 2026, 12:00 IST',
+      before: 'Arjun Rao, 03/11/2026, 17:00 IST',
+      after: 'Meera Nair, 04/11/2026, 12:00 IST',
     });
   });
 
   it('writes a 23:30 IST deadline as 23:30 on that IST day, not as the next UTC day', () => {
-    expect(event.describeStored({ engineer: ARJUN, deadlineAt: FIRST }, { engineer: ARJUN, deadlineAt: '2026-11-09T18:00:00.000Z' })?.after).toBe('09 Nov 2026, 23:30 IST');
+    expect(event.describeStored({ engineer: ARJUN, deadlineAt: FIRST }, { engineer: ARJUN, deadlineAt: '2026-11-09T18:00:00.000Z' })?.after).toBe('09/11/2026, 23:30 IST');
   });
 
   it.each([

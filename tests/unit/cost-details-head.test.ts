@@ -21,7 +21,7 @@ async function viewOf(options: CostWorldOptions = {}): Promise<NodeCostsView> {
   return createCostWorld(options).service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
 }
 
-const render = (view: NodeCostsView): string => renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: view.details === null ? null : '05 Nov 2026, 10:42 IST' }));
+const render = (view: NodeCostsView): string => renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: view.details === null ? null : '05/11/2026, 10:42 IST' }));
 const text = (html: string): string =>
   html
     .replace(/<svg[\s\S]*?<\/svg>/g, '')

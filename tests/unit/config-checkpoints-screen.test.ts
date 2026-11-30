@@ -45,7 +45,7 @@ describe('AC-3: the table', () => {
   it('shows each row with its name, version number, time in IST and person', () => {
     const html = render();
     expect(html).toContain('Invented Before Insert');
-    expect(html).toContain('01 Nov 2026, 17:00 IST');
+    expect(html).toContain('01/11/2026, 17:00 IST');
     expect(html).toContain('Invented Admin');
   });
 

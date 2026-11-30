@@ -30,7 +30,7 @@ const LEAD = { id: '00000000-0000-4000-8000-0000000001ed', role: 'LEAD' } as con
 const HEADER: WorkspaceHeaderView = {
   code: 'Q-2026-0318',
   status: 'PREPARED',
-  deadlineLabel: '12 Nov 2026, 17:00 IST',
+  deadlineLabel: '12/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-0318',
   folderUrl: null,
   title: 'Invented cabinet',
@@ -56,7 +56,7 @@ const render = (
   ignored: { at: string; byName: string; remarks: string } | null = null,
 ): string =>
   renderToStaticMarkup(
-    createElement(EstimateReview, { header, estimateId: REVIEW_ESTIMATE_ID, customer, costs, calculatedAt: costs.calculatedAt === null ? null : '05 Nov 2026, 10:42 IST', viewerRole, download, quoted, ignored, engineerName: 'Invented Engineer', deadlinePassed: false }),
+    createElement(EstimateReview, { header, estimateId: REVIEW_ESTIMATE_ID, customer, costs, calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST', viewerRole, download, quoted, ignored, engineerName: 'Invented Engineer', deadlinePassed: false }),
   );
 
 const countOf = (html: string, text: string): number => html.split(text).length - 1;
@@ -205,7 +205,7 @@ describe('AC-3: "How the total is built"', () => {
   });
 
   it('the line "Calculated … · configuration version …" is in the bar', async () => {
-    expect(render(await current())).toContain('Calculated 05 Nov 2026, 10:42 IST · configuration version 9');
+    expect(render(await current())).toContain('Calculated 05/11/2026, 10:42 IST · configuration version 9');
   });
 });
 
@@ -241,7 +241,7 @@ describe('AC-6: not calculated', () => {
     expect(html).toContain('Calculate first. Approving is available once the figures have been calculated.');
     expect(html).toContain('Calculate or Recalculate first. There is no file until a calculation is current.');
     expect(html).not.toContain('Calculating from this screen is not available yet.');
-    expect(html).not.toContain('Calculated 05 Nov');
+    expect(html).not.toContain('Calculated 05/11');
   });
 });
 
@@ -334,12 +334,12 @@ describe('STORY-06.06 AC-5: the approved state', () => {
 
   it('the notice names the approver and the time, BO shows the price, and Unlock replaces Approve and lock', async () => {
     const html = render(await current({ approval: { price: '12600.00', approverName: 'Invented Kiran' } }), undefined, APPROVED_HEADER);
-    expect(html).toContain('Approved and locked on 05 Nov 2026, 11:20 IST by Invented Kiran.');
+    expect(html).toContain('Approved and locked on 05/11/2026, 11:20 IST by Invented Kiran.');
     expect(html).toContain('Locked. Values stay as approved even if rates change later.');
     expect(html).toContain('Only the Admin can cancel an approval.');
     expect(html).toContain('id="review-approved-notice"');
     expect(html).toContain('₹ 12,600.00');
-    expect(html).toContain('Approved by Invented Kiran, 05 Nov 2026, 11:20 IST.');
+    expect(html).toContain('Approved by Invented Kiran, 05/11/2026, 11:20 IST.');
     expect(countOf(html, 'File cell BO2')).toBe(1);
     expect(countOf(html, 'Not set yet')).toBe(0);
     expect(html).not.toContain('id="review-approve"');
@@ -372,7 +372,7 @@ describe('STORY-06.07 AC-3 (UX spec SCR-06 "Content"): BO shows the difference f
   it('a lower price with a reason: "₹ 29.99 lower than the calculated total (₹ 12,629.99)." and "Reason given: …", under the approver line', async () => {
     const html = render(await current({ approval: { ...LOWER, reason: REASON } }), undefined, APPROVED_HEADER);
     expect(html).toContain('₹ 12,600.00');
-    expect(html).toContain('Approved by Invented Kiran, 05 Nov 2026, 11:20 IST.');
+    expect(html).toContain('Approved by Invented Kiran, 05/11/2026, 11:20 IST.');
     expect(html).toContain('₹ 29.99 lower than the calculated total (₹ 12,629.99).');
     expect(html).toContain(`Reason given: ${REASON}`);
     expect(html).not.toContain('No reason given.');
@@ -485,7 +485,7 @@ describe('STORY-06.08 AC-3, AC-12 (UX spec SCR-06 "Draft after unlock" and "Unlo
     const html = render(await current({ approval: { price: '12600.00', approverName: 'Invented Meera', unlock: UNLOCK } }), undefined, DRAFT_HEADER);
     expect(html).toContain('id="review-unlocked-notice"');
     expect(html).toContain('tabindex="-1"');
-    expect(html).toContain('Unlocked on 05 Nov 2026, 12:05 IST by Invented Kiran.');
+    expect(html).toContain('Unlocked on 05/11/2026, 12:05 IST by Invented Kiran.');
     expect(html).toContain('Reason: The customer changed the quantity.');
     expect(html).toContain('The figures below are still the ones from the approval. As soon as you change an input every calculated figure is cleared. Recalculate to bring them up to date.');
     expect(html).toContain('The price approved earlier stays until a new approval replaces it.');
@@ -495,7 +495,7 @@ describe('STORY-06.08 AC-3, AC-12 (UX spec SCR-06 "Draft after unlock" and "Unlo
 
   it('Unlocked and changed: the same notice with the sentence that an input has changed, and BL is cleared', async () => {
     const html = render(await current({ inputsRevision: 4, approval: { price: '12600.00', unlock: UNLOCK } }), undefined, DRAFT_HEADER);
-    expect(html).toContain('Unlocked on 05 Nov 2026, 12:05 IST by Invented Kiran.');
+    expect(html).toContain('Unlocked on 05/11/2026, 12:05 IST by Invented Kiran.');
     expect(html).toContain('An input has changed since, so every calculated figure is cleared. Recalculate to bring them up to date.');
     expect(html).not.toContain('The figures below are still the ones from the approval.');
     expect(html).toContain('An input changed, so every calculated figure is cleared.');
@@ -513,7 +513,7 @@ describe('STORY-06.08 AC-3, AC-12 (UX spec SCR-06 "Draft after unlock" and "Unlo
     const html = render(await current({ approval: { price: '12600.00', approverName: 'Invented Meera', unlock: UNLOCK } }), undefined, DRAFT_HEADER);
     expect(html).toContain('₹ 12,600.00');
     expect(countOf(html, 'Approved earlier')).toBe(1);
-    expect(html).toContain('Approved by Invented Meera, 05 Nov 2026, 11:20 IST.');
+    expect(html).toContain('Approved by Invented Meera, 05/11/2026, 11:20 IST.');
     expect(html).toContain('It stays until a new approval replaces it.');
     expect(countOf(html, 'File cell BO2')).toBe(1);
     expect(html).not.toContain('Not set yet');
@@ -610,7 +610,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
     const html = render(await current({ approval: { ...STANDING, cancel: CANCEL } }), undefined, DRAFT_HEADER, 'ADMIN');
     expect(html).toContain('id="review-cancelled-notice"');
     expect(html).toContain('tabindex="-1"');
-    expect(html).toContain('Approval cancelled on 05 Nov 2026, 13:05 IST by Invented Meera.');
+    expect(html).toContain('Approval cancelled on 05/11/2026, 13:05 IST by Invented Meera.');
     expect(html).toContain('Reason: The wrong customer was priced.');
     expect(html).toContain('The estimate is a Draft and the task is back in Invented Priya&#x27;s Open queue.');
     expect(html).toContain('The price stays on screen, marked &quot;Approval cancelled&quot;, and is not in the Excel file.');
@@ -626,7 +626,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
     const html = render(await current({ approval: { ...STANDING, cancel: CANCEL } }), undefined, DRAFT_HEADER, 'ADMIN');
     // Once in the tile and once in the notice's sentence about the price (with its quotes) and its title: count the label alone, in bold.
     expect(countOf(html, '<strong class="block text-ink">Approval cancelled</strong>')).toBe(1);
-    expect(html).toContain('Approved by Invented Kiran, 05 Nov 2026, 11:20 IST.');
+    expect(html).toContain('Approved by Invented Kiran, 05/11/2026, 11:20 IST.');
     expect(countOf(html, 'File cell BO2')).toBe(1);
     expect(html).not.toContain('Approved earlier');
     expect(html).not.toContain('It stays until a new approval replaces it.');
@@ -634,7 +634,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
 
   it('AC-6: a Lead sees the same, with no button and "Only the Admin can remove it."', async () => {
     const html = render(await current({ approval: { ...STANDING, cancel: CANCEL } }), undefined, DRAFT_HEADER, 'LEAD');
-    expect(html).toContain('Approval cancelled on 05 Nov 2026, 13:05 IST by Invented Meera.');
+    expect(html).toContain('Approval cancelled on 05/11/2026, 13:05 IST by Invented Meera.');
     expect(html).toContain('Only the Admin can remove it.');
     expect(html).not.toContain('id="review-cancel"');
     expect(html).not.toContain('Only the Admin can cancel an approval.');
@@ -654,7 +654,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
 
   it('a Prepared estimate whose approval was cancelled from Approved (and then recalculated) says nothing that is no longer true about its status or its queue', async () => {
     const html = render(await current({ approval: { ...STANDING, cancel: CANCEL } }), undefined, HEADER, 'ADMIN');
-    expect(html).toContain('Approval cancelled on 05 Nov 2026, 13:05 IST by Invented Meera.');
+    expect(html).toContain('Approval cancelled on 05/11/2026, 13:05 IST by Invented Meera.');
     expect(html).not.toContain('The estimate is a Draft');
     expect(html).not.toContain('Open queue');
   });
@@ -670,7 +670,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
   it('the cancelled price stays whatever the state of the figures: cleared figures change nothing about BO or the notice', async () => {
     const html = render(await current({ inputsRevision: 4, approval: { ...STANDING, cancel: CANCEL } }), undefined, DRAFT_HEADER, 'ADMIN');
     expect(html).toContain('₹ 12,600.00');
-    expect(html).toContain('Approval cancelled on 05 Nov 2026, 13:05 IST by Invented Meera.');
+    expect(html).toContain('Approval cancelled on 05/11/2026, 13:05 IST by Invented Meera.');
   });
 });
 
@@ -720,7 +720,7 @@ describe('STORY-06.13 AC-1, AC-3, AC-6 (UX spec SCR-06 "Approval cancelled (Admi
       const html = render(await current({ priceRemoved: REMOVED }), undefined, DRAFT_HEADER, role);
       expect(html).toContain('id="review-price-removed-notice"');
       expect(html).toContain('tabindex="-1"');
-      expect(html).toContain('The approved price was removed on 05 Nov 2026, 12:20 IST by Invented Meera.');
+      expect(html).toContain('The approved price was removed on 05/11/2026, 12:20 IST by Invented Meera.');
       expect(html).toContain('The audit log keeps it.');
       expect(html).toContain('Approve again, after a Recalculate, to set a price.');
       expect(html).toContain('Not set yet');
@@ -742,7 +742,7 @@ describe('STORY-06.13 AC-1, AC-3, AC-6 (UX spec SCR-06 "Approval cancelled (Admi
 
   it('AC-3: the removed state is the same whatever the state of the figures (cleared figures change nothing)', async () => {
     const html = render(await current({ inputsRevision: 4, priceRemoved: REMOVED }), undefined, DRAFT_HEADER, 'ADMIN');
-    expect(html).toContain('The approved price was removed on 05 Nov 2026, 12:20 IST by Invented Meera.');
+    expect(html).toContain('The approved price was removed on 05/11/2026, 12:20 IST by Invented Meera.');
     expect(html).toContain('Not set yet');
   });
 });
@@ -750,7 +750,7 @@ describe('STORY-06.13 AC-1, AC-3, AC-6 (UX spec SCR-06 "Approval cancelled (Admi
 describe('STORY-06.10 AC-3, AC-4: the quantity warning on the calculation in view', () => {
   // CE-1 has a 0 on its item (Sl. No 1): the one warned row. The words are the UX spec's (v0.30, SCR-06 "Warning on this calculation").
   const WARNED = [{ code: 'QTY_ZERO', nodeId: nodeIdOfRow(CE1.rows, '1'), slNo: '1', label: 'Invented frame' }];
-  const NOTICE_WHEN = 'Invented Lead went ahead on 05 Nov 2026, 10:42 IST with 0 in QTY per Assy on 1 row: 1 Invented frame.';
+  const NOTICE_WHEN = 'Invented Lead went ahead on 05/11/2026, 10:42 IST with 0 in QTY per Assy on 1 row: 1 Invented frame.';
   const NOTICE_MEANING = 'This row costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.';
   const notice = (html: string): string => defined(/<div[^>]*role="status"[^>]*>(?:(?!<\/div><\/div>)[\s\S])*?Quantity warning on this calculation\.[\s\S]*?<\/div><\/div>/.exec(html))[0];
 
@@ -765,7 +765,7 @@ describe('STORY-06.10 AC-3, AC-4: the quantity warning on the calculation in vie
 
   it('names a Lead who recalculated with that calculation\'s own time (the Lead\'s name comes from the view; the time is the calculation\'s)', async () => {
     const html = render(await current({ warnings: WARNED, madeBy: 'Invented Meera' }));
-    expect(html).toContain('Invented Meera went ahead on 05 Nov 2026, 10:42 IST');
+    expect(html).toContain('Invented Meera went ahead on 05/11/2026, 10:42 IST');
     expect(html).not.toContain('Invented Lead went ahead');
   });
 
@@ -941,7 +941,7 @@ describe('CR-01 item 7C, AC-1, AC-4, AC-5, AC-6 (AQP-400; UX spec SCR-06 "Mark a
   it('AC-5, AC-6: a quoted estimate shows the Quoted notice with who and when, in place of the Approved notice; it stays locked, Unlock is still offered, and the way to the file stays', async () => {
     const html = render(await current({ approval: STANDING }), undefined, QUOTED_HEADER, 'LEAD', { kind: 'none' }, MARKER);
     expect(html).toContain('id="review-quoted-notice"');
-    expect(html).toContain('Quoted on 23 Nov 2026, 10:00 IST by Invented Kiran.');
+    expect(html).toContain('Quoted on 23/11/2026, 10:00 IST by Invented Kiran.');
     expect(html).toContain('The quote was sent to Invented Customer. This is the last status; the estimate stays locked at the approved figures.');
     expect(html).not.toContain('id="review-approved-notice"');
     expect(html).not.toContain('id="review-approve"');
@@ -991,6 +991,6 @@ describe('STORY-CR01.7E AC-5: the download marker in the header', () => {
     expect(countOf(render(costs, undefined, undefined, 'LEAD', { kind: 'downloaded', count: 2, last: LAST }), 'Downloaded 2×')).toBe(1);
     const amber = render(costs, undefined, undefined, 'ADMIN', { kind: 'changed', count: 2, last: LAST });
     expect(countOf(amber, 'Changed since download')).toBe(1);
-    expect(amber).toContain('Last downloaded by Invented Lead, 23 Nov 2026, 10:00 IST');
+    expect(amber).toContain('Last downloaded by Invented Lead, 23/11/2026, 10:00 IST');
   });
 });

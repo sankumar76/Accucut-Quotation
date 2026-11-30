@@ -91,7 +91,7 @@ describe('AC-1: the Engineer opens their task with no customer', () => {
     const html = await open(CODE);
     expect(html).toContain(CODE);
     expect(html).toContain('Draft');
-    expect(html).toContain('Due 01 Jan 2099, 10:00 IST');
+    expect(html).toContain('Due 01/01/2099, 10:00 IST');
     expect(html).toContain('\\\\invented-server\\invented-share\\RFQ-canary');
     expect(html).toContain('href="file:////invented-server/invented-share/RFQ-canary"');
     expect(html).toContain('Copy path');
@@ -528,7 +528,7 @@ describe('STORY-06.02: the Lead\'s and the Admin\'s review of the estimate', () 
     estimate().currentCalculationId = '00000000-0000-4000-8000-0000000ca1c7';
     const current = await open(CODE);
     expect(current).toContain('₹ 12,34,567.89');
-    expect(current).toContain('Calculated 05 Nov 2026, 10:42 IST · configuration version 1');
+    expect(current).toContain('Calculated 05/11/2026, 10:42 IST · configuration version 1');
     estimate().inputsRevision = 1;
     const cleared = await open(CODE);
     expect(cleared).toContain('The total is cleared because an input changed.');

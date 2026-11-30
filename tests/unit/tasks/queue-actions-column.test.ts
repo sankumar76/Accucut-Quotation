@@ -118,7 +118,7 @@ describe('the three columns that dropped out are lines of the cells, visible tex
   it('the deadline wraps at its spaces and the overdue line sits under it', () => {
     const table = tableOf(list('LEAD', [row()], LATE));
     const deadline = cellsOfFirstRow(table)[2] ?? '';
-    expect(deadline).toContain('12 Nov 2026, 17:00 IST');
+    expect(deadline).toContain('12/11/2026, 17:00 IST');
     expect(deadline).not.toContain('whitespace-nowrap');
     expect(deadline).toContain('data-overdue-marker');
   });

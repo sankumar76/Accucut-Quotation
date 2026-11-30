@@ -250,7 +250,7 @@ describe('AC-4: one audit entry for one save, in the same transaction', () => {
     expect(written).toHaveLength(1);
     const entry = defined(written[0]);
     expect(entry).toMatchObject({ actor_id: adminId, before: { deadlineAt: DEADLINE }, after: { deadlineAt: LATER } });
-    expect(AUDIT_EVENTS['task.reassigned'].describeStored(entry.before, entry.after)).toEqual({ before: '12 Nov 2026, 17:00 IST', after: '13 Nov 2026, 23:30 IST' });
+    expect(AUDIT_EVENTS['task.reassigned'].describeStored(entry.before, entry.after)).toEqual({ before: '12/11/2026, 17:00 IST', after: '13/11/2026, 23:30 IST' });
   });
 
   it('a change of both is one entry, reading both', async () => {
@@ -259,8 +259,8 @@ describe('AC-4: one audit entry for one save, in the same transaction', () => {
     expect(written).toHaveLength(1);
     const entry = defined(written[0]);
     expect(AUDIT_EVENTS['task.reassigned'].describeStored(entry.before, entry.after)).toEqual({
-      before: 'Invented Reassign Arjun, 12 Nov 2026, 17:00 IST',
-      after: 'Invented Reassign Priya, 13 Nov 2026, 23:30 IST',
+      before: 'Invented Reassign Arjun, 12/11/2026, 17:00 IST',
+      after: 'Invented Reassign Priya, 13/11/2026, 23:30 IST',
     });
   });
 

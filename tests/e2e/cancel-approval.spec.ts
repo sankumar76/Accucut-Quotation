@@ -165,7 +165,7 @@ test.describe('AC-3, AC-6, AC-7: a good cancel', () => {
     const notice = noticeOf(page);
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(`by ${admin.name}.`);
-    await expect(notice).toContainText(/Approval cancelled on \d{2} \w{3} \d{4}, \d{2}:\d{2} IST by /);
+    await expect(notice).toContainText(/Approval cancelled on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST by /);
     await expect(notice).toContainText(`Reason: ${REASON}`);
     await expect(notice).toContainText(`The estimate is a Draft and the task is back in ${owner.name}'s Open queue.`);
     await expect(notice).toContainText('The price stays on screen, marked "Approval cancelled", and is not in the Excel file.');

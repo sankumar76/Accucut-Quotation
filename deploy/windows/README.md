@@ -45,6 +45,10 @@ Standard, one disk of about 100 GB.
    ends with **Done**, open the address you gave and sign in as the first Admin. You will be asked to choose a new password.
    If it stops at the backup with "Windows refused the logon of AccucutBackup", the portal is running and only the backup needs a setting: see
    "Backups" below.
+7. **First use, on each user's PC (not the server): set the region format.** Set each user PC's region format to **English (India)** or **English (UK)**
+   (Windows Settings > Time & language > Language & region > Regional format), so that the browser's date pickers show dd/mm/yyyy. The portal prints every
+   date it writes itself (screens, e-mails, the Excel file) as dd/mm/yyyy whatever the PC's setting, but the date boxes on the Task queue, Assign and Audit
+   filters are the browser's own, and a browser follows the PC's region format (an English (US) setting shows mm/dd/yyyy there).
 
 For an install with no one at the keyboard, copy `values.example.txt`, fill it in, and run
 `.\install.ps1 -ZipPath <zip> -Sha256 <hash> -ValuesFile <your copy> -NonInteractive`. **Delete your copy afterwards**: it holds the first password.

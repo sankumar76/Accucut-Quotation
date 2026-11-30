@@ -35,7 +35,7 @@ describe('AC-2: the words of the message, in HTML and in plain text', () => {
       'Invented Boss',
       PATH,
       FOLDER_URL,
-      '06 Nov 2026, 17:00 IST',
+      '06/11/2026, 17:00 IST',
       'Open the task',
       'https://portal.example.com/estimates/Q-2026-0042',
     ]) {
@@ -98,12 +98,12 @@ describe('AC-2: what a person typed is text, never markup', () => {
 describe('AC-8 (NFR-015): the deadline is the IST time, not the UTC date', () => {
   it('reads 23:30 IST on that date for 18:00 UTC', () => {
     const { html, text } = renderTaskAssigned(dto({ deadlineAt: new Date('2026-11-06T18:00:00.000Z') }));
-    expect(text).toContain('06 Nov 2026, 23:30 IST');
-    expect(html).toContain('06 Nov 2026, 23:30 IST');
+    expect(text).toContain('06/11/2026, 23:30 IST');
+    expect(html).toContain('06/11/2026, 23:30 IST');
   });
 
   it('reads the next IST day for 20:00 UTC', () => {
-    expect(renderTaskAssigned(dto({ deadlineAt: new Date('2026-11-06T20:00:00.000Z') })).text).toContain('07 Nov 2026, 01:30 IST');
+    expect(renderTaskAssigned(dto({ deadlineAt: new Date('2026-11-06T20:00:00.000Z') })).text).toContain('07/11/2026, 01:30 IST');
   });
 });
 
