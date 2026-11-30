@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from '@/components/ui/textarea';
 import { CALCULATION_CHANGED_CODE, CALCULATION_CHANGED_MESSAGE, TOTALS_OUT_OF_DATE_CODE } from '@/lib/estimate/approval-words';
 import { isPrice, PRICE_MESSAGE, prefillPrice, priceDifference, validateReason } from '@/lib/estimate/approve-price';
+import { withLeadingZero } from '@/lib/masters/master-rules';
 import { approveWarningLine } from '@/lib/estimate/lead-warning-copy';
 import { RATES_CHANGED_TITLE } from '@/lib/estimate/rates-changed-copy';
 import { approveEstimate, canReadFigures } from '@/lib/estimates/approve-client';
@@ -111,7 +112,7 @@ function useApproval(props: ApproveDialogProps, inFlightRef: RefObject<boolean>)
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>(EDITING);
   // The price differs from the calculated total at rupees and paise: the warning and the reason field show. Only a way to show them; the server decides, from the total it reads itself, whether it is an override.
-  const difference = isPrice(price) ? priceDifference(price, calculatedTotal) : null;
+  const difference = isPrice(price) ? priceDifference(withLeadingZero(price.trim()), calculatedTotal) : null;
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -132,7 +133,7 @@ function useApproval(props: ApproveDialogProps, inFlightRef: RefObject<boolean>)
     setPriceError(null);
     setReasonError(null);
     setPhase({ kind: 'saving' });
-    const outcome = await approveEstimate(estimateId, { calculationId, price: price.trim(), ...(keptReason === null ? {} : { reason: keptReason }) });
+    const outcome = await approveEstimate(estimateId, { calculationId, price: withLeadingZero(price.trim()), ...(keptReason === null ? {} : { reason: keptReason }) });
     inFlightRef.current = false;
     if (outcome.status === 'ok') return onApproved();
     if (outcome.status === 'refused') {

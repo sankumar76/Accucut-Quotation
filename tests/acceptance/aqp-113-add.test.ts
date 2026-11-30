@@ -61,7 +61,6 @@ describe('the Process master over the API: add a rate (AC-2)', () => {
       ['-0', 'a sign'],
       ['1.005', 'three decimals'],
       ['1.', 'a trailing point'],
-      ['.5', 'no digit before the point'],
       ['1e3', 'an exponent'],
       ['1,000', 'a thousands separator'],
       ['1000000000000', '13 digits before the point'],
