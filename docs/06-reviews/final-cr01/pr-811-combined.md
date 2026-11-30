@@ -443,3 +443,75 @@ The mechanism is real: the hold reaches the DOM one render after `go(-1)`, and `
 - **Reading:** runner load (the same shard 1.6 times slower, the same cases at about 18 s when it is not), with no code change between attempts. **For master:** whether a re-run attempt can be #811's run of record, given DL-495 (4)'s "no re-run". Otherwise a fresh run on `077d6403`.
 - Unchanged: QLT-811-11 open as Minor; PRF-811-04 open to G8; DL-496 (7) lane 3's Firefox and WebKit run is owed before the merge.
 - Jira / GitHub updates: review 6103337976; label kept; Jira AQP-488 comment 13738
+
+## Round 7: combined security and quality, at `21cf08cd` (2026-11-30): APPROVE WITH COMMENTS
+
+| Field | Value |
+|-------|-------|
+| Reviewer | reviewer-quality (CLAUDE.md §9 item 2; the combined security-and-quality reviewer with the performance lens, DL-469 (c)) |
+| Review round | 7 (the delta round of DL-513 (3) (2), from `077d6403`) |
+| Head | **`21cf08cd`**, 0 behind `master` `d1128d99`, ahead 102. The delta is `2208484b` (the move case on Draft, DL-500), plus the merges `d3849d21` (master `38656824`: #858, #861, #864, #866) and `21cf08cd` (master `d1128d99`: #860, #863) |
+| Read | `git diff 077d6403 21cf08cd` (12 files, +466 / -109); `git show --cc` and `git merge-tree --write-tree` of both merges; `git diff 2aa4b4c1 21cf08cd -- src` (for QA's DEF-150 question); the PR body; DL-496, DL-498, DL-500, DL-503, DL-507, DL-510, DL-513; the job logs of run 46326287291 (`gh run view --log`). Code read only: no local build and no browser, because lane 3 holds the PC |
+| CI | Run of record **46326287291** on `21cf08cd`: every job `success` on attempt 1. Shards passed 651 / 651 / 662 / 650 (22.2, 26.7, 18.8 and 20.6 min), with no `flaky` or `failed` line and no `retry #1` in any shard log. Stage 11b `/estimates/[code]` is **193,906 B** (job log: "limit 200,000, headroom 6,094"; DL-468's 194,000 B is met) |
+| PR review | [#811 review 6105685907](https://github.com/sankumar76/Accucut-Quotation/pull/811#pullrequestreview-6105685907) (COMMENT, single-token, posted through `gh api` because the MCP review create returned 403). Inline: QLT-811-13 `estimate-review.spec.ts:121-124` (4733962128), QLT-811-14 `review-tree-edit.ts:56-59` (4733962130). Label `review:quality-approved` kept |
+| **Verdict** | **APPROVE WITH COMMENTS. New: 0 Blocker, 0 Critical, 0 Major, 1 Minor (QLT-811-13), 1 Info (QLT-811-14).** Carried open: QLT-811-11 (Minor, Sev-3, hardening window, DL-496 (11)) and PRF-811-04 (to G8, DL-478 B). **Open at Blocker, Critical or Major: none.** Nothing in this round holds the squash |
+
+### Scope (i): the merge resolutions since `077d6403`
+| Merge | What it brought | Resolution | Where it meets #811's island, seed and review form |
+|---|---|---|---|
+| `d3849d21` (`2208484b` + `38656824`) | #858 (DEF-153: the title focus has no time cap), #864 (DL-503 trim (b): the title focus moved to `focus-form-title.ts`), #861 (docs), #866 (`ci.yml` E2E job limit 30 to 40 min, DL-504) | **A clean auto-merge.** `git merge-tree --write-tree 2208484b 38656824` gives `4e74f296`, which equals the committed tree. `git show --cc` is empty | **They do not meet.** The island draws `TreePanel` directly (`review-tree-editor.tsx:26`, `:208`), never `PartsTreeArea` or its drawer. `focus-form-title.ts` is imported only by `parts-tree-drawer.tsx:8`, which only `parts-tree-area.tsx:40` loads, on the Engineer's page (`estimate-workspace.tsx:187`). That matches master's import-graph check in DL-510 (1). The island's lazy `CalculateSummary` uses `focusFieldWhenPresent` (`focus-field.ts:23`), which is unchanged. The review form, the seed and the leave guard are untouched by both PRs |
+| `21cf08cd` (`d3849d21` + `d1128d99`) | #860 (DL-499: c3b as two cases on one page), #863 (DEF-156: the Prepared "Save draft and leave" and u5a as serial groups sharing one page) | **A clean auto-merge.** `git merge-tree --write-tree` gives `2985fe97`, which equals the committed tree. `git show --cc` is empty | **Test-only**, in `leave-guard-history.spec.ts`, a file #811 does not change (`git diff d1128d99 21cf08cd --stat`). These are the guard cases that exercise the island on a Prepared estimate (the DL-434 describe). The refactor is mechanical: `u5aCase` became `u5aSetUp` plus `u5aHold`, `saveDraftCase` became `backAsksOnce` plus `saveDraftAndLeave`, and c3b's body was split at the Forward to the page entry. Every removed assertion reappears unchanged, u5a's 2.5 s bound is untouched, and no time-out or `slow()` is added (DL-404, DL-499). `sharedPage` passes on the project's `storageState`, `baseURL`, `viewport` and `hasTouch`, which is every context option the three projects set (`playwright.config.ts:88`, `:95`, `:101`). The `leave-guard-history` spec passed whole on attempt 1 at three widths in the run of record |
+| #855 (already in `077d6403`) | The guard refuses keys at the document | Round 6 | Unchanged: `onBeforeInput` (`leave-guard.ts:628-631`, `:642`, `:652`) refuses only while `held`, and only for targets inside `[data-part-form]` (`:110`) |
+
+### Scope (ii): DL-496's conditions as built
+| Condition | Result | Evidence at `21cf08cd` |
+|---|---|---|
+| (2) AC-1 asserts the reads' make-up exactly | **Met for the read counts.** The part-read leg cannot fail: **QLT-811-13 (Minor)** | `estimate-review.spec.ts:118` (1 read for the change), `:123` (2: one router read for the first press), `:139` (3: one for the second press), `:149` (still 3, so no duplicate read). The part-read leg (`:124`, `:140`) presses row 2, which is already open, and is read as soon as the `_rsc` request starts. The discriminating proof is `estimate-review-row-return.spec.ts:32`: `:54`, `:55`, `:60` and `:61` press two rows that really change and assert 1 page read and 0 part reads each, after `toBeEnabled()`. The PR body (§ "DL-496 and the combined review") says as much |
+| (4) A router navigation's seed is adopted | **Met** | `seedOpenedBy` (`review-tree-edit.ts:64-66`) is set only on a router-followed open (`review-tree-editor.tsx:152-155`), held in state (`:129`), and joined to the first-seed rule (`:130`). The form's revision rule applies at mount (`use-part-form.ts:101-104`: estimate, part and revision must all match). The seed is taken only at mount (`useState` at `:102`), so a refreshed page never feeds a mounted form. Unit cases: a seed for the row (`review-address-follow.test.ts:110`), another row (`:114`), no seed (`:118`), a revision mismatch (`part-form-seeded-reads.test.ts:152`), another part (`:202`), and the wiring (`review-island-seed-wiring.test.ts:23`, `:32`). An island-opened row is read: `followAddress` returns `open: null` for the island's own writes, so `navigationSeed` is not set for them. A stale `navigationSeed` for a row opened again by the island is refused by the revision rule whenever the row was saved since |
+| (6) The `test.slow()` terms | **Met** | `git diff d1128d99 21cf08cd -- tests` adds no `test.slow`. `git grep` finds none in `estimate-review*.spec.ts` or `leave-guard-history.spec.ts`. No case was split or marked in this delta other than master's own splits (#860, #863) |
+
+### Scope (iii): DL-500 (2)'s naming in the PR body
+**Met.** Under "The head 2208484b", the PR body names the cases that cover the Prepared refresh-and-guard path: the DL-470 case `:32` (Prepared, with both counters), `leave-guard-history`'s DL-434 Prepared describe (u2 and u5a), and DL-491's u6a to u6c. It also states **the SPEC §14.35 gap**: no case moves a row as a Lead on a Prepared estimate and then asserts the cleared figures. AC-1 asserts the clearing only for an add and a delete. That gap is **for QA's final regression**, not a #811 condition (DL-500 (2)).
+
+### Scope (iv): the NFR-002 seed shapes and the single `treeBody()`
+**Met, unchanged since round 5.** There is one `treeBody` (`src/server/views/part-form-bodies.ts:34-36`), used by both `GET /tree` (`src/app/api/v1/estimates/[id]/tree/route.ts:16`) and the page seed (`src/app/(portal)/estimates/[code]/part-form-seed.ts:58`). It parses through `partsTreeSchema` and `treePartSchema`, both `z.strictObject` with no figure field (`src/server/views/schemas/tree.ts:73`, `:76`). The part body uses the strict `nodeDetailSchema` (`:93`). The tree goes into the seed only when `treeActionsOffered` (`review-page.tsx:88`), and `review-page` is imported only on the `LEAD`/`ADMIN` branch of `page.tsx:75-78`, so the Engineer's branch never loads it. No `src` file on these paths changed in the delta.
+
+### Performance lens
+- **First load:** 193,906 B, which is -89 B against `077d6403`'s 193,995 B. #864 moved the title focus out of the route's first load, and #811's own share is unchanged (no island `src` changed). DL-468 and DL-507 are met.
+- **Per press:** 1 router read and 0 part reads (`:32`). The delta adds no read and no listener on the island. The DL-463 action-delay and TBT reading is DL-513 (3) (4), on the PC after lane 3's set. It is not part of this round.
+- **#864's `MutationObserver`** (`focus-form-title.ts:46-57`) watches the whole document with no time cap, but only on the Engineer's phone drawer, and it ends on any `focusin`, on any open menu or dialog, or on unmount. It is not on #811's path.
+- **Case durations** (run of record, desktop / tablet / mobile): `:219` 20.6 / **26.8** / 21.2 s, `:239` 19.0 / **26.7** / 20.3 s, `:248` 18.5 / **25.8** / 20.6 s, `:32` 14.9 / 23.5 / 13.1 s. All passed attempt 1. The three over 25 s at tablet are in **`tech-debt` [#871](https://github.com/sankumar76/Accucut-Quotation/issues/871)** (searched first: #852 is #845's two cases, and nothing existed for these). That issue is DL-495 (5), not a merge condition.
+
+### QA's DEF-150 question: did the island's first-save refresh path change from `2aa4b4c1` to `21cf08cd`?
+**No.** The refresh path, and its effect on the open "+" and move menus, is unchanged:
+- **These files are byte-identical** between the two heads (`git diff --quiet`): `src/lib/estimates/cleared-refresh.ts`, `src/components/features/estimate-workspace/use-parts-tree.ts`, `tree-panel.tsx` (the row toolbar and its menus), `review-form.tsx`, `use-part-form.ts`, and `src/components/features/estimate-review/review-tree-row.tsx`.
+- **`followAddress`'s `refreshing` branch** (`review-tree-edit.ts:91`) and `rowNamedByAddress` (`:95-99`) are unchanged. The only addition to that file is `seedOpenedBy` (`:60-66`).
+- **In the island** (`review-tree-editor.tsx`), only three places changed. `:99-103` is QLT-811-09's owner check, the blocked list, which is not on the refresh path. `:129-130` and `:152-155` are the seed adoption. They run only when `follow.open !== null`, which `followAddress` never returns while `refreshing` (`:148-149`). The `wrote` → `refresh()` path (`:82-86`) and `refreshing` (`:148`) are unchanged.
+- **`leave-guard.ts`**: #855's `onBeforeInput` (`:110`, `:623-631`, `:642`, `:652`) refuses keys only while `held`, and only for targets inside `[data-part-form]`. It does not touch the tree's menus or the refresh.
+- Also in the range, but off the island: #854's sign-in and frame files and `globals.css` `--column-w`, and `part-fields.tsx`, whose only change is an import of texts moved to `input-held-texts.ts`.
+
+### Against round 6
+| ID | Status | Evidence |
+|---|---|---|
+| QLT-811-11 (Minor, Sev-3) | **Open**, hardening window (DL-496 (11)) | Not in this head (PR body: local branch `wip/aqp-488-q11-fixes`) |
+| PRF-811-04 | **Open to G8** (DL-478 B) | DL-513 (3) (4)'s reading is owed, and is not a pass condition |
+| Round 6's run-of-record question | **Closed by DL-498 to DL-513** | DL-513 (A) accepted 46326287291 |
+
+### Findings
+| ID | Severity | File:line (21cf08cd) | Issue | Impact | Suggested fix | Test |
+|----|----------|-----------|-------|--------|---------------|------|
+| QLT-811-13 | Minor | `tests/e2e/estimate-review.spec.ts:121-124`, `:138-140` | The "0 part reads after a press" leg of AC-1 cannot fail. Both presses are on row 2, which is already open (the add opened it at `:111`, and the refused delete keeps it), so `followAddress` opens no row and no part read could follow, with or without seed adoption. Also, `partReads()` is read once `expect.poll(pageReads)` has counted the `_rsc` **request**, before its answer is drawn | The read counts stand and are exact. The part-read guarantee depends on `estimate-review-row-return.spec.ts:32` alone, and if that case were split or moved, a reintroduced `GET /nodes/{id}` per press (the `:799` [mobile] cause, DL-496 (C)) would pass AC-1 | After the add, press row 1, a row that is not open. Wait for `#part-form-title` to show `1` and the form to be enabled, then assert `partReads()` is 0. Then go back to row 2 for the delete steps, with the counts adjusted. Hardening window | The same AC-1 case, made red by replacing `seedOpenedBy(seed, follow.open)` at `review-tree-editor.tsx:154` with `undefined` |
+| QLT-811-14 | Info (standards; cross-reference to reviewer-standards) | `src/lib/estimates/review-tree-edit.ts:56-59` | `rowNamedByAddress`'s doc block sits stacked directly above `seedOpenedBy`'s block (`:60-63`), so `rowNamedByAddress` (`:95`) reads as undocumented | Readability only | Move `:56-59` to just above `:95` | n/a |
+
+### Issues for other roles
+- **master:** DL-513 (3), "Not owed before the squash", lists **QLT-811-09 (Major)** as fixed before G8. Round 5 recorded QLT-811-09 as **Fixed** on `46019d67` (`reviewBlocked.owner()` and the unmount clear, `review-tree-editor.tsx:99-103`; `review-island-seed-wiring.test.ts:59`), and it is in this head. The list may mean QLT-811-11 alone. A wording check is worth making for the G8 record.
+- **developer (lane 2):** the PR body's "Owed on this head" line still says "the round 5 review of the delta" and "reviewer-performance's DL-463 … re-measure". Since DL-513, these are round 7 (this round) and DL-513 (3) (4)'s reading, so the line can be refreshed at the squash.
+- **QA:** the SPEC §14.35 gap (a Lead's move on a Prepared estimate, with the cleared figures and Recalculate) is for the final regression (DL-500 (2)). DEF-150's path is unchanged (above).
+
+### Hand-off (round 7)
+- Status: COMPLETE
+- Artefacts written/updated: this section (not committed; the orchestrator commits)
+- Jira / GitHub updates: review 6105685907 with 2 inline comments (4733962128, 4733962130); label `review:quality-approved` kept; `tech-debt` #871; Jira AQP-488 comment 13755
+- Open questions: none
+- Risks raised: none
+- Recommended next agent: lane 3 (DL-513 (3) (1), Firefox 1366 and WebKit 360), then the DL-463 reading (3) (4), then the orchestrator's squash checks (3) (6); QA for DEF-150's re-grade (path unchanged); developer for QLT-811-13 and -11 in the hardening window
