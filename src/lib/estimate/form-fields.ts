@@ -128,8 +128,6 @@ export interface FormSectionView {
   readonly shortName: string;
   /** The column tag of the section, from the letters of the fields shown here, so it names what the card holds (`E, F, J–L, N`). */
   readonly columnRange: string;
-  /** The column tag of the section as an Assembly's form draws it, from its own fields only; set only when it differs from `columnRange` (CR-02 item 1). */
-  readonly assemblyRange?: string;
   readonly fields: ReadonlyArray<FormFieldView>;
 }
 
@@ -191,15 +189,12 @@ function viewOf(document: ConfigDocument, field: FieldDefinition): FormFieldView
 
 function sectionOf(document: ConfigDocument, section: SectionDefinition): FormSectionView {
   const inOrder = fieldsInFormOrder(document, section);
-  const columnRange = sectionColumnRange(document, section, (field) => isOnForm(document, field));
-  const assemblyRange = sectionColumnRange(document, section, (field) => isOnForm(document, field) && isAssemblyField(field));
   return {
     id: section.id,
     number: section.number,
     name: section.name,
     shortName: section.shortName,
-    columnRange,
-    ...(assemblyRange === columnRange || assemblyRange === '' ? {} : { assemblyRange }),
+    columnRange: sectionColumnRange(document, section, (field) => isOnForm(document, field)),
     fields: inOrder.filter((field) => isOnForm(document, field)).map((field) => viewOf(document, field)),
   };
 }

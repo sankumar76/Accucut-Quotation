@@ -12,6 +12,7 @@ import { Notice } from '@/components/shared/notice';
 import { inputsNotice } from '@/components/features/estimate-review/review-texts';
 import { SURFACE_LABEL, SURFACE_NONE_SELECTED } from '@/components/features/estimate-workspace/surface-texts';
 import { QTY_PER_ASSY_HINT } from '@/lib/estimate/quantity-hint';
+import { formOfAssembly } from '@/lib/estimates/assembly-form';
 import { parseForm, parsePartInputs } from '@/lib/estimates/form-client';
 import { sectionProgress, shownSections } from '@/lib/estimates/form-shown';
 
@@ -369,7 +370,9 @@ describe('AC-6 (NFR-002): no rate, cost or formula on the Engineer\'s page', () 
           return counts.total === 0 ? [] : [`${String(counts.complete)} of ${String(counts.total)}`];
         }),
         // The review look drops every hint but the quantity's (reviewField): a hint of the Engineer's form in the Lead's ghost is a violation.
-        ...form.sections.flatMap((section) => [section.name, section.columnRange, ...(section.assemblyRange === undefined ? [] : [section.assemblyRange]), sectionLinkText(section.number, section.shortName)]),
+        // The ghost of a Main Assembly draws the cards of its eight fields, with their own column tags (CR-02 item 1).
+        ...formOfAssembly(form).sections.map((section) => section.columnRange),
+        ...form.sections.flatMap((section) => [section.name, section.columnRange, sectionLinkText(section.number, section.shortName)]),
       ];
       return { ghost, allowed };
     }

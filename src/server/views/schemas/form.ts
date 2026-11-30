@@ -79,8 +79,6 @@ const formSectionSchema = z.strictObject({
   name: z.string().min(1),
   shortName: z.string().min(1),
   columnRange: z.string().min(1),
-  /** The column tag of the section as an Assembly's form draws it (CR-02 item 1); absent when it is the same as `columnRange`. */
-  assemblyRange: z.string().min(1).optional(),
   fields: z.array(formFieldSchema).readonly(),
 });
 

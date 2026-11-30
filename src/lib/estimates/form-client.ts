@@ -52,8 +52,6 @@ export interface FormSection {
   readonly name: string;
   readonly shortName: string;
   readonly columnRange: string;
-  /** The column tag of the section as an Assembly's form draws it; absent when it is the same. */
-  readonly assemblyRange?: string;
   readonly fields: ReadonlyArray<FormField>;
 }
 
@@ -140,10 +138,10 @@ function toField(value: unknown): FormField | null {
 
 function toSection(value: unknown): FormSection | null {
   if (!isRecord(value) || !Array.isArray(value['fields'])) return null;
-  const { id, number, name, shortName, columnRange, assemblyRange } = value;
+  const { id, number, name, shortName, columnRange } = value;
   const fields = value['fields'].map(toField);
   if (!isNonEmptyText(id) || typeof number !== 'number' || !isNonEmptyText(name) || !isNonEmptyText(shortName) || !isNonEmptyText(columnRange)) return null;
-  return fields.every((field) => field !== null) ? { id, number, name, shortName, columnRange, ...(isNonEmptyText(assemblyRange) ? { assemblyRange } : {}), fields } : null;
+  return fields.every((field) => field !== null) ? { id, number, name, shortName, columnRange, fields } : null;
 }
 
 function toForm(body: unknown): FormView | null {

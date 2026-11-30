@@ -54,18 +54,18 @@ describe('the form of an Assembly', () => {
   const sections = buildFormSections(document);
   const form: FormView = { sections: sections.map((section) => ({ ...section, fields: [...section.fields] })), lastSavedAt: null };
 
-  it('marks exactly the eight fields, and the card tag of the card that holds some of them', () => {
+  it('marks exactly the eight fields', () => {
     expect(sections.flatMap((section) => section.fields).filter((field) => field.assembly === true).map((field) => field.id).sort()).toEqual([...assemblyFieldIds(document)].sort());
-    const material = sections.find((section) => section.fields.some((field) => field.id === fieldIdOf('material-in-drawing')));
-    expect(material?.assemblyRange).toBe('E, F');
-    expect(material?.columnRange).not.toBe('E, F');
   });
 
   it('is the definition cut to the eight: no other field, no card with none, and the tag of the fields that stay', () => {
     const assembly = formOfAssembly(form);
     expect(assembly.sections.flatMap((section) => section.fields).map((field) => field.id).sort()).toEqual([...assemblyFieldIds(document)].sort());
     expect(assembly.sections.length).toBeLessThan(form.sections.length);
-    expect(assembly.sections.map((section) => section.columnRange)).toContain('E, F');
+    // The tag of the card that holds Material in Drawing and Material Considered names those two columns only; the card of the whole form names more.
+    const material = (view: FormView) => view.sections.find((section) => section.fields.some((field) => field.id === fieldIdOf('material-in-drawing')));
+    expect(material(assembly)?.columnRange).toBe('E, F');
+    expect(material(form)?.columnRange).not.toBe('E, F');
   });
 });
 
