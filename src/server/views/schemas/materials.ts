@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { DECIMAL_TEXT_PATTERN } from '../../../lib/masters/master-rules';
+import { DECIMAL_TEXT_PATTERN, withLeadingZero } from '../../../lib/masters/master-rules';
 import {
   CONSIDERED_REQUIRED_MESSAGE,
   MATERIAL_NAME_REQUIRED_MESSAGE,
@@ -36,13 +36,13 @@ const materialConsidered = z
   .max(MATERIAL_TEXT_MAX_LENGTH, MATERIAL_NAME_TOO_LONG_MESSAGE);
 
 /** Decimal text, never a JSON number: a price is not a floating-point value (coding standards section 10). Up to two decimals, 0 or more. */
-const nonNegativeNumber = z.string({ error: NUMBER_MESSAGE }).trim().regex(DECIMAL_TEXT_PATTERN, NUMBER_MESSAGE);
+const nonNegativeNumber = z.string({ error: NUMBER_MESSAGE }).trim().transform(withLeadingZero).pipe(z.string().regex(DECIMAL_TEXT_PATTERN, NUMBER_MESSAGE));
 
 /** Decimal text above 0, up to two decimals: the one check of the screen (`specificGravityProblem`), so 0, a negative and a bad shape each get their words. */
 const specificGravity = z.string({ error: SPECIFIC_GRAVITY_FORMAT_MESSAGE }).superRefine((value, context) => {
   const problem = specificGravityProblem(value);
   if (problem !== null) context.addIssue({ code: 'custom', message: problem });
-});
+}).transform((value) => withLeadingZero(value.trim()));
 
 /** A row of SCR-13: the material and its numbers, as decimal text with at least two decimals. */
 export const materialSchema = z.strictObject({
