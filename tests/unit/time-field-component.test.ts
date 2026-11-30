@@ -120,4 +120,11 @@ describe('what the form hands the field', () => {
   it('is 44 px high (the control height) on a phone and a tablet, as the other fields are', () => {
     expect(draw()).toContain('h-(--control-h)');
   });
+
+  it('draws its outline as an inset ring, not a border, so the boxes inside are the full control height (a border took 2 px and they measured 42 px)', () => {
+    const group = /<div role="group"[^>]*class="([^"]*)"/.exec(draw())?.[1] ?? '';
+    expect(group).toContain('ring-inset');
+    expect(group.split(' ')).not.toContain('border');
+    expect(boxes(draw())[0]).toContain('h-full');
+  });
 });

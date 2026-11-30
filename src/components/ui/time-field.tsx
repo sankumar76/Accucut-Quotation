@@ -173,9 +173,10 @@ export function TimeField({ id, name, label, value, onChange, required = false, 
       aria-label={label}
       data-slot="time-field"
       className={cn(
-        'flex h-(--control-h) w-full min-w-0 items-center justify-center gap-s-1 rounded-md border border-border-strong bg-surface px-s-2 text-body text-ink hover:border-ink-2 compact-fine:h-(--compact-field-h)',
-        'has-[[aria-invalid=true]]:border-2 has-[[aria-invalid=true]]:border-danger has-[[aria-invalid=true]]:bg-danger-soft',
-        'has-disabled:border-border has-disabled:bg-surface-2',
+        // The outline is an inset ring, not a border: a border takes 2 px of the height and the boxes inside would measure 42 px, under the 44 px of every control (NFR-017); a ring takes none.
+        'flex h-(--control-h) w-full min-w-0 items-center justify-center gap-s-1 rounded-md bg-surface px-s-2 text-body text-ink ring-1 ring-border-strong ring-inset hover:ring-ink-2 compact-fine:h-(--compact-field-h)',
+        'has-[[aria-invalid=true]]:bg-danger-soft has-[[aria-invalid=true]]:ring-2 has-[[aria-invalid=true]]:ring-danger',
+        'has-disabled:bg-surface-2 has-disabled:ring-border',
         className,
       )}
     >
