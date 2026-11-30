@@ -12,7 +12,7 @@ export const CHANGED_SINCE_DOWNLOAD = 'Changed since download';
 /** "Downloaded 3×": the number of files handed over so far. */
 export const downloadedLabel = (count: number): string => `Downloaded ${String(count)}×`;
 
-/** Who downloaded last and when: "Last downloaded by Invented Lead, 23 Nov 2026, 10:00 IST". */
+/** Who downloaded last and when: "Last downloaded by Invented Lead, 23/11/2026, 10:00 IST". */
 export const lastDownloadLine = (byName: string, at: string): string => `Last downloaded by ${byName}, ${at}`;
 
 /** The one sentence under an amber chip that says why it is amber (the words and the icon say it, never the colour alone). */

@@ -21,7 +21,7 @@ async function viewOf(options: CostWorldOptions = {}): Promise<NodeCostsView> {
 }
 
 const render = (view: NodeCostsView): string =>
-  renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: view.details === null ? null : '05 Nov 2026, 10:42 IST' }));
+  renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: view.details === null ? null : '05/11/2026, 10:42 IST' }));
 
 /** The page without the paths of its icons, whose numbers (`d="M12 1.5 ..."`) are not figures. */
 const withoutIcons = (html: string): string => html.replace(/<svg[\s\S]*?<\/svg>/g, '');
@@ -90,7 +90,7 @@ describe('AC-2: the working and the sentence about rounding', () => {
   it('a percent rate is as typed (12%), and the calculation and its configuration version are named', async () => {
     const html = render(await viewOf());
     expect(html).toContain('BD = 377.7390 × 12% = 45.33');
-    expect(textOf(html)).toContain('Calculated 05 Nov 2026, 10:42 IST · configuration version 9');
+    expect(textOf(html)).toContain('Calculated 05/11/2026, 10:42 IST · configuration version 9');
   });
 
   it('a stage whose lines as shown do not add to its total says so with the numbers', async () => {

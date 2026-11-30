@@ -27,7 +27,7 @@ test.beforeEach(async ({ context }) => {
 const NOTICE_TITLE = 'Quantity warning on this calculation.';
 const NOTICE_MEANING = 'This row costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.';
 const NO_WARNING_IN_FILE = 'The file holds no warning: it keeps the rows as they are, with H 0 and BG 0.';
-const WENT_AHEAD = /went ahead on \d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} IST with 0 in QTY per Assy on 1 row: 1 Invented text\./;
+const WENT_AHEAD = /went ahead on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST with 0 in QTY per Assy on 1 row: 1 Invented text\./;
 
 const notice = (page: Page) => page.getByRole('status').filter({ hasText: NOTICE_TITLE });
 const rowsRegion = (page: Page) => page.getByRole('region', { name: 'The rows in the file' });
@@ -76,10 +76,10 @@ test.describe('AC-1, AC-2, AC-6: the notice, the mark and the clean file', () =>
     await expect(page.getByRole('heading', { name: 'What the file holds' })).toBeVisible();
     await expect(page.getByRole('listitem').filter({ hasText: /^No warning cell$/ })).toBeVisible();
 
-    // AC-2 (A-24): the one workbook of the test. The row shows H 0 and BG 0, there is one sheet, and no cell and no name holds a word of the warning.
+    // AC-2 (A-24): the one workbook of the test. The row shows H 0 and BG 0, there are the two sheets (values and formulas), and no cell and no name holds a word of the warning.
     const [download] = await withExportTurn(() => Promise.all([page.waitForEvent('download'), downloadButton(page).click()]));
     const workbook = await loadWorkbook(new Uint8Array(await readFile(await download.path())));
-    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Quotation']);
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Quotation', 'With formulas']);
     const sheet = workbook.worksheets[0];
     expect(sheet?.getCell('H2').value).toBe(0);
     expect(sheet?.getCell('BG2').value).toBe(0);

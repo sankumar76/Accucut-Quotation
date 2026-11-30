@@ -79,7 +79,7 @@ async function openFormWithEveryTreatmentStored(page: Page, testInfo: TestInfo):
   await setCanaryCustomer(owner.id, defined(CUSTOMER_CANARIES[0]).id);
   const client = await connectToTestDatabase();
   try {
-    await client.query('UPDATE estimate_nodes SET inputs = inputs || $2::jsonb WHERE id = $1::uuid', [owner.id, JSON.stringify(EVERY_TREATMENT_STORED)]);
+    await client.query("UPDATE estimate_nodes SET inputs = inputs || $2::jsonb, node_kind = 'PART' WHERE id = $1::uuid", [owner.id, JSON.stringify(EVERY_TREATMENT_STORED)]);
   } finally {
     await client.end();
   }

@@ -153,19 +153,34 @@ export interface LinkedCalculation {
 
 /**
  * What the Excel export is built from (STORY-07.02; architecture section 4.6): every node of one calculation, with its typed values, its stored figures and its picture, and the words and price of
- * each material in the calculation's own snapshot, and the product's figures (BL, BN and the total Tool Cost: STORY-07.03). Nothing else of the snapshot (no customer, no rate, no exchange rate) is read.
+ * each material in the calculation's own snapshot, and the product's figures (BL, BN and the total Tool Cost: STORY-07.03). From AQP-518 (CR-02 item 3) it also holds the **numbers the formula tab writes into
+ * its formulas**: the customer's rates (by ID, name and value), the two exchange rates and the three numbers of each material, exactly as the calculation read them. The customer's name is still not read. They are
+ * cost figures (ADR-008): this read is the Lead's and the Admin's alone, as the whole export is, and they reach the file only as numbers inside the formulas of its second tab.
  */
 export interface ExportFigures {
   readonly rows: ReadonlyArray<CalculationRowRecord>;
   /** The stored figures of the product, as the review shows them: the file's BL2, BN2 and footer are these, so they equal SCR-06's to the paisa. */
   readonly productValues: ProductValues;
-  readonly materials: ReadonlyArray<{ readonly materialInDrawing: string; readonly pricePerKg: string }>;
+  readonly materials: ReadonlyArray<{ readonly materialInDrawing: string; readonly pricePerKg: string; readonly specificGravity: string; readonly scrapRate: string }>;
+  /** The selected customer's rates as the calculation used them (the formula tab writes each rate a formula reads as a number). */
+  readonly rates: MasterSnapshot['rates'];
+  /** The two exchange rates as the calculation used them; `null` is a rate the Admin had never saved. */
+  readonly exchangeRates: MasterSnapshot['exchangeRates'];
   /**
    * The warnings the person acknowledged for this calculation (STORY-07.06; architecture section 4.3 "What the Lead sees"), as text, and the name now of the person who pressed Calculate or Recalculate: with the
    * time, the acknowledgement. They are for SCR-10's notice and **never reach the file** (A-24): the cells are made of `rows`, `materials` and `productValues` alone.
    */
   readonly warnings: ReadonlyArray<StoredWarning>;
   readonly madeByName: string;
+}
+
+/** What the Excel file reads of the calculation's master snapshot: the materials' numbers, the rates and the exchange rates, and nothing of the customer. */
+function mastersOfExport(snapshot: MasterSnapshot): Pick<ExportFigures, 'materials' | 'rates' | 'exchangeRates'> {
+  return {
+    materials: snapshot.materials.map(({ materialInDrawing, pricePerKg, specificGravity, scrapRate }) => ({ materialInDrawing, pricePerKg, specificGravity, scrapRate })),
+    rates: snapshot.rates,
+    exchangeRates: snapshot.exchangeRates,
+  };
 }
 
 export interface CalculationRepository {
@@ -195,8 +210,8 @@ export interface CalculationRepository {
    */
   findRowWorking(calculationId: string, nodeId: string): Promise<RowWorkingRecord | null>;
   /**
-   * The nodes of one calculation and its materials' words and prices, for the Excel file (STORY-07.02): the rows in a fixed order, and from the master snapshot only `materials` (selected as one column, the
-   * rest of it dropped before it leaves). Null for an unknown calculation or an ID that is not a UUID. **The caller reads it only while the state is `current`** (`readFiguresWhenCurrent` of `figure-state.ts`).
+   * The nodes of one calculation and its materials' words and prices, for the Excel file (STORY-07.02): the rows in a fixed order, and from the master snapshot the `materials`, the `rates` and the `exchangeRates` (selected as one column,
+   * the customer dropped before it leaves; AQP-518). Null for an unknown calculation or an ID that is not a UUID. **The caller reads it only while the state is `current`** (`readFiguresWhenCurrent` of `figure-state.ts`).
    * Pass `tx` to read in the caller's transaction (STORY-07.04: the export reads the state and these rows in one repeatable-read snapshot).
    */
   findExportFigures(calculationId: string, tx?: Transaction): Promise<ExportFigures | null>;
@@ -386,7 +401,7 @@ export function createCalculationRepository(db: PrismaClient): CalculationReposi
             imageId: row.imageId,
             outputs: storedValuesSchema.parse(row.outputs),
           })),
-          materials: masterSnapshotSchema.parse(found.masterSnapshot).materials.map(({ materialInDrawing, pricePerKg }) => ({ materialInDrawing, pricePerKg })),
+          ...mastersOfExport(masterSnapshotSchema.parse(found.masterSnapshot)),
         };
       }),
 

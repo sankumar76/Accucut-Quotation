@@ -14,6 +14,7 @@ import { openAuthDatabase, type AuthDatabase } from '../../support/auth-database
 import { defined } from '../../support/defined';
 import { pngOfSize, smallPng } from '../../support/pictures';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.08 AC-2, AC-3, AC-6, AC-7 against real PostgreSQL in a throwaway database: the revision matrix of every writer of an input. For each one, a real change raises `inputs_revision` by exactly one in
@@ -78,8 +79,8 @@ async function setUpEstimate(): Promise<World> {
   );
   const estimate = await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id]);
   const estimateId = defined(estimate.rows[0]).id;
-  const first = (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
-  const second = (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+  const first = await makePart(db.owner, (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
+  const second = await makePart(db.owner, (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
   return { estimateId, first, second };
 }
 

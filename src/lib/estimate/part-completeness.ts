@@ -1,5 +1,6 @@
 import type { ConfigDocument } from '../fields/schema';
 
+import { inScope, type FieldScope } from './assembly-fields';
 import { createPartReader } from './calculate-check';
 import type { Completeness } from './part-view';
 
@@ -13,10 +14,12 @@ import type { Completeness } from './part-view';
  *   - `EMPTY`: not complete, and no field that a person types or chooses holds a value. A default that is shown but not stored is nothing typed (Fasteners "None").
  *   - `PARTIAL`: the rest. A part that holds only 0 values is `PARTIAL` (0 is a value).
  *
+ * A row may take a **scope** (CR-02 item 1, `assembly-fields.ts`): the fields it may use. A field outside it is not needed and not counted, so an Assembly is `COMPLETE` on its eight fields. This file takes the scope and names no kind.
+ *
  * It is read against the **current** configuration, the form the Engineer sees, as Calculate does (assumption A-2); nothing here depends on a rate, a material row or a calculation, and nothing
  * but the word leaves it (NFR-002).
  */
-export type CompletenessReader = (inputs: Readonly<Record<string, unknown>>) => Completeness;
+export type CompletenessReader = (inputs: Readonly<Record<string, unknown>>, scope?: FieldScope) => Completeness;
 
 const holdsValue = (stored: unknown): boolean => stored !== undefined && stored !== null && stored !== '';
 
@@ -26,9 +29,9 @@ const holdsValue = (stored: unknown): boolean => stored !== undefined && stored 
  */
 export function createCompletenessReader(document: ConfigDocument): CompletenessReader {
   const reader = createPartReader(document);
-  return (inputs) => {
-    const { missing, material } = reader.read(inputs);
+  return (inputs, scope = null) => {
+    const { missing, material } = reader.read(inputs, scope);
     if (missing.length === 0 && material !== null) return 'COMPLETE';
-    return reader.fieldIds.some((fieldId) => holdsValue(inputs[fieldId])) ? 'PARTIAL' : 'EMPTY';
+    return reader.fieldIds.some((fieldId) => inScope(scope, fieldId) && holdsValue(inputs[fieldId])) ? 'PARTIAL' : 'EMPTY';
   };
 }

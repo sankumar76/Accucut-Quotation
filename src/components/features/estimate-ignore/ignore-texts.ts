@@ -57,7 +57,7 @@ export interface RestoreFacts {
   readonly status: UnderlyingStatus;
   /** The Engineer whose queue it returns to, by name. */
   readonly engineerName: string;
-  /** The deadline written in IST, "02 Nov 2026, 17:00 IST". */
+  /** The deadline written in IST, "02/11/2026, 17:00 IST". */
   readonly deadlineLabel: string;
   /** The deadline has passed at the moment the page was drawn. */
   readonly deadlinePassed: boolean;

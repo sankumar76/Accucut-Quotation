@@ -12,6 +12,7 @@ import { Notice } from '@/components/shared/notice';
 import { inputsNotice } from '@/components/features/estimate-review/review-texts';
 import { SURFACE_LABEL, SURFACE_NONE_SELECTED } from '@/components/features/estimate-workspace/surface-texts';
 import { QTY_PER_ASSY_HINT } from '@/lib/estimate/quantity-hint';
+import { formOfAssembly } from '@/lib/estimates/assembly-form';
 import { parseForm, parsePartInputs } from '@/lib/estimates/form-client';
 import { sectionProgress, shownSections } from '@/lib/estimates/form-shown';
 
@@ -91,7 +92,7 @@ describe('AC-1: the Engineer opens their task with no customer', () => {
     const html = await open(CODE);
     expect(html).toContain(CODE);
     expect(html).toContain('Draft');
-    expect(html).toContain('Due 01 Jan 2099, 10:00 IST');
+    expect(html).toContain('Due 01/01/2099, 10:00 IST');
     expect(html).toContain('\\\\invented-server\\invented-share\\RFQ-canary');
     expect(html).toContain('href="file:////invented-server/invented-share/RFQ-canary"');
     expect(html).toContain('Copy path');
@@ -369,6 +370,8 @@ describe('AC-6 (NFR-002): no rate, cost or formula on the Engineer\'s page', () 
           return counts.total === 0 ? [] : [`${String(counts.complete)} of ${String(counts.total)}`];
         }),
         // The review look drops every hint but the quantity's (reviewField): a hint of the Engineer's form in the Lead's ghost is a violation.
+        // The ghost of a Main Assembly draws the cards of its eight fields, with their own column tags (CR-02 item 1).
+        ...formOfAssembly(form).sections.map((section) => section.columnRange),
         ...form.sections.flatMap((section) => [section.name, section.columnRange, sectionLinkText(section.number, section.shortName)]),
       ];
       return { ghost, allowed };
@@ -528,7 +531,7 @@ describe('STORY-06.02: the Lead\'s and the Admin\'s review of the estimate', () 
     estimate().currentCalculationId = '00000000-0000-4000-8000-0000000ca1c7';
     const current = await open(CODE);
     expect(current).toContain('₹ 12,34,567.89');
-    expect(current).toContain('Calculated 05 Nov 2026, 10:42 IST · configuration version 1');
+    expect(current).toContain('Calculated 05/11/2026, 10:42 IST · configuration version 1');
     estimate().inputsRevision = 1;
     const cleared = await open(CODE);
     expect(cleared).toContain('The total is cleared because an input changed.');
