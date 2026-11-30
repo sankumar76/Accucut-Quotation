@@ -1,6 +1,6 @@
 import type { RoleName } from '../auth/roles';
 import { canEditInputs } from '../estimate/can-edit-inputs';
-import { ALLOWED_CHILDREN, type NodeKind } from '../estimate/node-kinds';
+import { ALLOWED_CHILDREN, MAX_TREE_DEPTH, type NodeKind } from '../estimate/node-kinds';
 import type { EstimateState } from '../estimate/state-machine';
 
 /**
@@ -20,9 +20,12 @@ export function treeActionsOffered(state: EstimateState, role: RoleName): boolea
 /** What the "+" of a row does: nothing (a Fastener holds nothing), adds the one kind allowed at once, or opens a menu of the allowed kinds. */
 export type AddAction = { readonly kind: 'none' } | { readonly kind: 'direct'; readonly nodeKind: NodeKind } | { readonly kind: 'menu'; readonly nodeKinds: ReadonlyArray<NodeKind> };
 
-/** The "+" of a row of this kind, from the one table the server also reads (`ALLOWED_CHILDREN`): the menu offers exactly what the server accepts. */
-export function addActionOf(parent: NodeKind): AddAction {
-  const allowed = ALLOWED_CHILDREN[parent];
+/**
+ * The "+" of a row of this kind, from the one table the server also reads (`ALLOWED_CHILDREN`): the menu offers exactly what the server accepts. `level` is the row's own level (1 at the top, `MAX_TREE_DEPTH` the deepest): a row at the
+ * deepest level has no "+", as the server refuses an add below it (`TREE_TOO_DEEP`).
+ */
+export function addActionOf(parent: NodeKind, level = 1): AddAction {
+  const allowed = level >= MAX_TREE_DEPTH ? [] : ALLOWED_CHILDREN[parent];
   const [only] = allowed;
   if (only === undefined) return { kind: 'none' };
   return allowed.length === 1 ? { kind: 'direct', nodeKind: only } : { kind: 'menu', nodeKinds: allowed };

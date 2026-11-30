@@ -57,7 +57,7 @@ const HIDDEN_UNTIL_NEEDED =
  * It is drawn only where the person may change the inputs (`treeActionsOffered`); the server asks again.
  */
 export function RowActions({ part, kindLabel, onAdd, onDelete, upTo, downTo, onMoveTo, busy = false, describedBy, showing = false, holdsPart = false }: RowActionsProps) {
-  const add = addActionOf(part.nodeKind);
+  const add = addActionOf(part.nodeKind, part.slNo.split('.').length);
   const name = rowNameOf(part.label, kindLabel);
   const remove = deleteRowLabel(part.slNo, name);
   const why = busy && describedBy !== undefined ? { 'aria-describedby': describedBy } : {};
