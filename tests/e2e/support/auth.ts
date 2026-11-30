@@ -281,10 +281,15 @@ export async function setCanaryCustomer(ownerId: string, customerId: string): Pr
  * `estimate-form-sections.spec.ts` opens a real Main Assembly to show its eight fields. Throwaway database only (guarded above).
  */
 export async function makeCanaryRootAPart(ownerId: string): Promise<void> {
+  await makeNodeAPart(ownerId);
+}
+
+/** The same for any row, by its ID (a second row a spec adds through the API, which can only add a Main Assembly at the top, and then types into). */
+export async function makeNodeAPart(nodeId: string): Promise<void> {
   const client = await connectToTestDatabase();
   try {
-    const result = await client.query("UPDATE estimate_nodes SET node_kind = 'PART' WHERE id = $1::uuid", [ownerId]);
-    if (result.rowCount !== 1) throw new Error('The canary part was not found: set it up first.');
+    const result = await client.query("UPDATE estimate_nodes SET node_kind = 'PART' WHERE id = $1::uuid", [nodeId]);
+    if (result.rowCount !== 1) throw new Error('The part was not found: set it up first.');
   } finally {
     await client.end();
   }
