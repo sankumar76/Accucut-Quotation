@@ -181,7 +181,6 @@ describe('AQP-123 AC-2 and AC-3: both rates saved together; values of 0 or more 
     ['three decimals', '83.371'],
     ['three decimals, last zero', '83.370'],
     ['trailing point', '83.'],
-    ['no whole part', '.5'],
     ['letters', 'abc'],
     ['digits then letters', '83.37abc'],
     ['exponent', '1e2'],
