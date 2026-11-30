@@ -38,7 +38,7 @@ describe('treeActionsOffered (AC-6): exactly when the person can edit the inputs
 describe('addActionOf (AC-1, AC-2, 14.30): what the "+" of a row does', () => {
   it('opens a menu of exactly the allowed kinds under a Main Assembly and a Sub-Assembly, in the table\'s order', () => {
     expect(addActionOf('MAIN_ASSEMBLY')).toEqual({ kind: 'menu', nodeKinds: ['SUB_ASSEMBLY', 'PART', 'FASTENER'] });
-    expect(addActionOf('SUB_ASSEMBLY')).toEqual({ kind: 'menu', nodeKinds: ['PART', 'FASTENER'] });
+    expect(addActionOf('SUB_ASSEMBLY')).toEqual({ kind: 'menu', nodeKinds: ['SUB_ASSEMBLY', 'PART', 'FASTENER'] });
   });
 
   it('adds the Fastener at once, with no menu, under a Part or a Sub-part', () => {

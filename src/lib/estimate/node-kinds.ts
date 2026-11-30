@@ -14,13 +14,13 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 export type ParentKind = NodeKind | 'TOP';
 
 /**
- * Which kinds a new row may have under each kind of parent (SPEC 6.1, tests 14.30). One table, one source. Only **new** adds are checked against it: a legacy tree that is deeper
+ * Which kinds a new row may have under each kind of parent (SPEC 6.1, tests 14.30; CR-02 item 2, AQP-517: a Sub-Assembly may also hold Sub-Assemblies, to any depth). One table, one source. Only **new** adds are checked against it: a legacy tree that is deeper
  * than this allows stays as it is (AC-6), and a move within one parent never changes a tree's shape.
  */
 export const ALLOWED_CHILDREN: Readonly<Record<ParentKind, ReadonlyArray<NodeKind>>> = Object.freeze({
   TOP: Object.freeze<NodeKind[]>(['MAIN_ASSEMBLY']),
   MAIN_ASSEMBLY: Object.freeze<NodeKind[]>(['SUB_ASSEMBLY', 'PART', 'FASTENER']),
-  SUB_ASSEMBLY: Object.freeze<NodeKind[]>(['PART', 'FASTENER']),
+  SUB_ASSEMBLY: Object.freeze<NodeKind[]>(['SUB_ASSEMBLY', 'PART', 'FASTENER']),
   PART: Object.freeze<NodeKind[]>(['FASTENER']),
   FASTENER: Object.freeze<NodeKind[]>([]),
 });

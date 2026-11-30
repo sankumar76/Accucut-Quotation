@@ -11,7 +11,7 @@ import { ALLOWED_CHILDREN, firstAllowedChild, isAllowedChild, NODE_KIND_NAMES, N
 const RULE: Readonly<Record<NodeKind | 'TOP', ReadonlyArray<NodeKind>>> = {
   TOP: ['MAIN_ASSEMBLY'],
   MAIN_ASSEMBLY: ['SUB_ASSEMBLY', 'PART', 'FASTENER'],
-  SUB_ASSEMBLY: ['PART', 'FASTENER'],
+  SUB_ASSEMBLY: ['SUB_ASSEMBLY', 'PART', 'FASTENER'],
   PART: ['FASTENER'],
   FASTENER: [],
 };
@@ -32,6 +32,14 @@ describe('ALLOWED_CHILDREN (AC-2, 14.30)', () => {
     },
   );
 
+  it('lets a Sub-Assembly hold a Sub-Assembly, which may hold one again, while a Part or a Fastener still may not (CR-02 item 2, AQP-517)', () => {
+    const chain: NodeKind[] = ['MAIN_ASSEMBLY', 'SUB_ASSEMBLY', 'SUB_ASSEMBLY', 'SUB_ASSEMBLY', 'SUB_ASSEMBLY'];
+    for (let level = 1; level < chain.length; level += 1) expect(isAllowedChild(chain[level - 1] as NodeKind, chain[level] as NodeKind)).toBe(true);
+    expect(isAllowedChild('PART', 'SUB_ASSEMBLY')).toBe(false);
+    expect(isAllowedChild('FASTENER', 'SUB_ASSEMBLY')).toBe(false);
+    expect(isAllowedChild(null, 'SUB_ASSEMBLY')).toBe(false);
+  });
+
   it('is frozen, so no caller can change the rule at run time', () => {
     expect(Object.isFrozen(ALLOWED_CHILDREN)).toBe(true);
     for (const children of Object.values(ALLOWED_CHILDREN)) expect(Object.isFrozen(children)).toBe(true);
@@ -41,7 +49,7 @@ describe('ALLOWED_CHILDREN (AC-2, 14.30)', () => {
 describe('firstAllowedChild (AC-8, the interim "Add sub-part")', () => {
   it('is the first kind the table allows, and null for a Fastener', () => {
     expect(firstAllowedChild('MAIN_ASSEMBLY')).toBe('SUB_ASSEMBLY');
-    expect(firstAllowedChild('SUB_ASSEMBLY')).toBe('PART');
+    expect(firstAllowedChild('SUB_ASSEMBLY')).toBe('SUB_ASSEMBLY');
     expect(firstAllowedChild('PART')).toBe('FASTENER');
     expect(firstAllowedChild('FASTENER')).toBeNull();
   });

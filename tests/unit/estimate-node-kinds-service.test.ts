@@ -106,6 +106,15 @@ describe('AC-3 (14.30): an add names the parent and the kind, and the parent\'s 
     expect(top.nodes.find((node) => node.id === top.nodeId)?.slNo).toBe('2');
   });
 
+  it('adds a Sub-Assembly under a Sub-Assembly, last under it, and numbers it one level deeper (CR-02 item 2, AQP-517)', async () => {
+    const setUpped = setUp([estimate()], KINDED);
+    const added = await setUpped.service.addPart(arjun, ESTIMATE, { parentId: id(2), nodeKind: 'SUB_ASSEMBLY' });
+    expect(setUpped.world.nodes.find((node) => node.id === added.nodeId)).toMatchObject({ nodeKind: 'SUB_ASSEMBLY', parentId: id(2), sortIndex: 1 });
+    expect(added.nodes.find((node) => node.id === added.nodeId)).toMatchObject({ slNo: '1.1.2', nodeKind: 'SUB_ASSEMBLY' });
+    const deeper = await setUpped.service.addPart(arjun, ESTIMATE, { parentId: added.nodeId, nodeKind: 'SUB_ASSEMBLY' });
+    expect(deeper.nodes.find((node) => node.id === deeper.nodeId)).toMatchObject({ slNo: '1.1.2.1', nodeKind: 'SUB_ASSEMBLY' });
+  });
+
   it('says what cannot go where, in words a person can read, under nodeKind', async () => {
     const setUpped = setUp([estimate()], KINDED);
     const toTop = await refusal(setUpped.service.addPart(arjun, ESTIMATE, { parentId: null, nodeKind: 'PART' }));

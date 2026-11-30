@@ -41,7 +41,7 @@ function textOf(node: ReactNode): string {
   return '';
 }
 
-const SUB_ASSEMBLY_MENU: ReadonlyArray<NodeKind> = ['PART', 'FASTENER'];
+const SUB_ASSEMBLY_MENU: ReadonlyArray<NodeKind> = ['SUB_ASSEMBLY', 'PART', 'FASTENER'];
 const MAIN_ASSEMBLY_MENU: ReadonlyArray<NodeKind> = ['SUB_ASSEMBLY', 'PART', 'FASTENER'];
 
 function menu(nodeKinds: ReadonlyArray<NodeKind>, extra: Props = {}) {
@@ -88,13 +88,13 @@ describe('AQP-449: the Part item of the "+" menu names what the person will get'
     expect(onChoose).toHaveBeenCalledWith('PART');
   });
 
-  it('keeps the order: Sub-Assembly, Part or Sub-part, Fastener (Main Assembly); Part or Sub-part, Fastener (Sub-Assembly)', () => {
+  it('keeps the order: Sub-Assembly, Part or Sub-part, Fastener (Main Assembly and, since CR-02 item 2, Sub-Assembly too)', () => {
     expect(names(menu(MAIN_ASSEMBLY_MENU, { holdsPart: true }).items)).toEqual(['Sub-Assembly', 'Sub-part', 'Fastener']);
-    expect(names(menu(SUB_ASSEMBLY_MENU, { holdsPart: false }).items)).toEqual(['Part', 'Fastener']);
+    expect(names(menu(SUB_ASSEMBLY_MENU, { holdsPart: false }).items)).toEqual(['Sub-Assembly', 'Part', 'Fastener']);
   });
 
   it('reads "Part" when the prop is absent', () => {
-    expect(names(menu(SUB_ASSEMBLY_MENU).items)).toEqual(['Part', 'Fastener']);
+    expect(names(menu(SUB_ASSEMBLY_MENU).items)).toEqual(['Sub-Assembly', 'Part', 'Fastener']);
   });
 
   it('describes each item by its hint, so the name stays the plain word and the hint is read as the description', () => {
