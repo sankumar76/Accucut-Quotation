@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { CUSTOMER_DELETED_CODE, MATERIAL_DELETED_CODE } from '@/lib/estimate/calculate-words';
 import { checkUnlockReason } from '@/lib/estimate/unlock-words';
-import { readUnlockPreview, unlockEstimate, type UnlockPreviewView } from '@/lib/estimates/unlock-client';
+import { readUnlockPreview, sendBackEstimate, unlockEstimate, type UnlockPreviewView } from '@/lib/estimates/unlock-client';
 
 import { UNLOCK_BLOCKED_ALERT_ID, UNLOCK_REASON_FIELD_ID } from './unlock-ids';
 import {
@@ -19,6 +19,13 @@ import {
   previewNotice,
   REASON_HINT,
   REASON_LABEL,
+  SEND_BACK_INTRO,
+  SEND_BACK_KEEP_LABEL,
+  SEND_BACK_LABEL,
+  SEND_BACK_REASON_LABEL,
+  SEND_BACK_UNCONFIRMED,
+  sendBackTitle,
+  SENDING_BACK_LABEL,
   UNLOCK_LABEL,
   UNLOCK_UNCONFIRMED,
   UNLOCKING_LABEL,
@@ -49,6 +56,8 @@ export interface UnlockDialogProps {
   /** The page is out of date, or no usable answer came: read the estimate again so the page tells the truth. The dialog stays open with its sentence. */
   readonly onStale: () => void;
   readonly onCloseAutoFocus: (event: Event) => void;
+  /** CR-02 AQP-521: the dialog is the one of "Send back to Engineer" (a Prepared estimate), which has no preview and no deleted-master check. The same props otherwise; `onUnlocked` is then "sent back". */
+  readonly sendBack?: boolean | undefined;
 }
 
 type Preview =
@@ -211,13 +220,85 @@ function UnlockFormHost({ inFlightRef, ...props }: UnlockDialogProps & { readonl
   return <UnlockForm props={props} unlocking={unlocking} engineerName={unlocking.preview.kind === 'ready' ? unlocking.preview.view.engineerName : null} />;
 }
 
+/**
+ * "Send back to Engineer" (CR-02 AQP-521, DL-523): the reason (the rule of an unlock's) and two buttons, in the unlock's dialog code so the page's first load holds no second dialog. The server judges everything (the role, the
+ * status, the reason); this shows its answer. Focus starts on the safe choice, and the dialog cannot be dismissed while the request is under way.
+ */
+function SendBackFormHost({ inFlightRef, ...props }: UnlockDialogProps & { readonly inFlightRef: RefObject<boolean> }) {
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>(EDITING);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const saving = phase.kind === 'saving';
+  useEffect(() => {
+    if (reasonError !== null) field.current?.focus();
+  }, [reasonError]);
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (inFlightRef.current) return;
+    const checked = checkUnlockReason(reason);
+    if (!checked.ok) return setReasonError(checked.message);
+    inFlightRef.current = true;
+    setReasonError(null);
+    setPhase({ kind: 'saving' });
+    const outcome = await sendBackEstimate(props.estimateId, checked.reason);
+    inFlightRef.current = false;
+    if (outcome.status === 'ok') return props.onUnlocked();
+    if (outcome.status === 'refused') {
+      if (outcome.fields['reason'] !== undefined) {
+        setReasonError(outcome.fields['reason']);
+        return setPhase(EDITING);
+      }
+      setPhase({ kind: 'refused', message: outcome.title });
+      return props.onStale();
+    }
+    setPhase({ kind: 'unconfirmed' });
+    return props.onStale();
+  }
+
+  return (
+    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
+      <AlertDialogHeader>
+        <AlertDialogTitle>{sendBackTitle(props.code)}</AlertDialogTitle>
+        <AlertDialogDescription>{SEND_BACK_INTRO}</AlertDialogDescription>
+      </AlertDialogHeader>
+      {phase.kind === 'refused' ? <Notice tone="danger">{phase.message}</Notice> : null}
+      {phase.kind === 'unconfirmed' ? <Notice tone="danger">{SEND_BACK_UNCONFIRMED}</Notice> : null}
+      <FormField id={UNLOCK_REASON_FIELD_ID} label={SEND_BACK_REASON_LABEL} hint={REASON_HINT} {...(reasonError === null ? {} : { error: reasonError })}>
+        {(control) => (
+          <Textarea
+            {...control}
+            ref={field}
+            name="reason"
+            required
+            autoComplete="off"
+            disabled={saving}
+            value={reason}
+            onChange={(event) => {
+              setReason(event.target.value);
+              setReasonError(null);
+            }}
+          />
+        )}
+      </FormField>
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={saving}>{SEND_BACK_KEEP_LABEL}</AlertDialogCancel>
+        <Button type="submit" loading={saving}>
+          {saving ? SENDING_BACK_LABEL : SEND_BACK_LABEL}
+        </Button>
+      </AlertDialogFooter>
+    </form>
+  );
+}
+
 export function UnlockDialog(props: UnlockDialogProps) {
   const inFlightRef = useRef(false);
   return (
     // Escape and the way out do nothing while a request is under way (the unlock cannot be recalled).
     <AlertDialog open={props.open} onOpenChange={(next) => (next || !inFlightRef.current ? props.onOpenChange(next) : undefined)}>
       <AlertDialogContent onCloseAutoFocus={props.onCloseAutoFocus}>
-        <UnlockFormHost {...props} inFlightRef={inFlightRef} />
+        {props.sendBack === true ? <SendBackFormHost {...props} inFlightRef={inFlightRef} /> : <UnlockFormHost {...props} inFlightRef={inFlightRef} />}
       </AlertDialogContent>
     </AlertDialog>
   );

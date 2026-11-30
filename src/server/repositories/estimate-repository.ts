@@ -210,6 +210,8 @@ export interface EstimateQuoting {
   readonly setIgnored: EstimateRepository['setIgnored'];
   readonly clearIgnored: EstimateRepository['clearIgnored'];
   readonly findIgnoreMarker: EstimateRepository['findIgnoreMarker'];
+  /** Send back to Engineer (CR-02 AQP-521): the figures are cleared by raising the inputs revision, in the same transaction as the move to Draft. */
+  readonly bumpInputsRevision: EstimateRepository['bumpInputsRevision'];
 }
 
 /**
