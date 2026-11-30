@@ -26,7 +26,7 @@ const NODES: ReadonlyArray<CostTreeNode> = [
 
 async function html(tree: ReadonlyArray<CostTreeNode> | undefined): Promise<string> {
   const view: NodeCostsView = await createCostWorld({}).service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
-  return renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: '05 Nov 2026, 10:42 IST', ...(tree === undefined ? {} : { tree }) }));
+  return renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: '05/11/2026, 10:42 IST', ...(tree === undefined ? {} : { tree }) }));
 }
 
 describe('AQP-452: the parts tree column of SCR-07', () => {

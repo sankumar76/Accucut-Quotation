@@ -126,7 +126,7 @@ test.describe('the tab and its form (AC-1, AC-5, AC-7)', () => {
     await expect(page.getByRole('tabpanel', { name: 'Exchange rates' })).toBeVisible();
     await expect(page.getByLabel(LABEL_USD)).toHaveValue('81.37');
     await expect(page.getByLabel(LABEL_EUR)).toHaveValue('88.37');
-    await expect(page.getByText('Last updated by Invented Admin, 02 Nov 2026, 15:10 IST.')).toBeVisible();
+    await expect(page.getByText('Last updated by Invented Admin, 02/11/2026, 15:10 IST.')).toBeVisible();
     await expect(page.getByText('Converts prices to US dollars. The rate (BH) feeds Unit Production Price (USD), BJ.')).toBeVisible();
     await expect(page.getByText('Converts prices to euros. The rate (BI) feeds Unit Production Price (EUR), BK.')).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);

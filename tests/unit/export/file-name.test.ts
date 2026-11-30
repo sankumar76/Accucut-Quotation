@@ -10,7 +10,7 @@ import { istDayMonthYearOf, istIsoDateOf } from '@/lib/time';
  */
 
 const TASK_CODE = 'Q-2026-0001';
-/** 21 Nov 2026, 12:00 UTC: 17:30 IST the same day. */
+/** 21/11/2026, 12:00 UTC: 17:30 IST the same day. */
 const NOON_UTC = new Date('2026-11-21T12:00:00.000Z');
 const DATE = '21-11-2026';
 

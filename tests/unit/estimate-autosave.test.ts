@@ -225,11 +225,11 @@ describe('the gate carries the two facts a tick reads (AC-7, AC-8)', () => {
 });
 
 describe('AC-4, AC-5: the one status line says when it was saved, that it saves on its own, and, once, that it could not', () => {
-  const LAST_SAVED = 'Last saved 20 Nov 2026, 10:41 IST';
+  const LAST_SAVED = 'Last saved 20/11/2026, 10:41 IST';
   const FAILED_AT = new Date('2026-11-20T05:12:00.000Z');
 
   it('gains "Auto-save every 30 s." and keeps the time of the last save', () => {
-    expect(saveStatusText(LAST_SAVED, true, null)).toBe('Last saved 20 Nov 2026, 10:41 IST. Auto-save every 30 s.');
+    expect(saveStatusText(LAST_SAVED, true, null)).toBe('Last saved 20/11/2026, 10:41 IST. Auto-save every 30 s.');
   });
 
   it('says the same under "Nothing saved yet"', () => {
@@ -242,7 +242,7 @@ describe('AC-4, AC-5: the one status line says when it was saved, that it saves 
   });
 
   it('adds the failure sentence with the time of the failure, in IST', () => {
-    expect(saveStatusText(LAST_SAVED, true, FAILED_AT)).toBe('Last saved 20 Nov 2026, 10:41 IST. Auto-save every 30 s. Auto-save could not save at 10:42 IST. What you typed is kept. Press Save draft to try again.');
+    expect(saveStatusText(LAST_SAVED, true, FAILED_AT)).toBe('Last saved 20/11/2026, 10:41 IST. Auto-save every 30 s. Auto-save could not save at 10:42 IST. What you typed is kept. Press Save draft to try again.');
   });
 });
 

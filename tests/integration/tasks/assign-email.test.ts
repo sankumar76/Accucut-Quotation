@@ -160,7 +160,7 @@ describe('AC-1, AC-2: an assignment with alerts ON writes one row in its own tra
       expect(body).toContain('Invented Mail Lead');
       expect(body).toContain(PATH);
       expect(body).toContain('file:////invented-server/invented-share/RFQ-123');
-      expect(body).toContain('12 Nov 2026, 17:00 IST');
+      expect(body).toContain('12/11/2026, 17:00 IST');
       expect(body).toContain(`https://portal.example.com/estimates/${assigned.code}`);
     }
     expect(mail?.text).not.toMatch(/<[a-z]/i);
@@ -170,8 +170,8 @@ describe('AC-1, AC-2: an assignment with alerts ON writes one row in its own tra
     const assigned = await service.assignTask(leadId, input({ deadline: '2026-11-12T23:30' }));
     await runOutboxSend(sendDependencies);
     const [mail] = await messagesFor(assigned.code);
-    expect(mail?.text).toContain('12 Nov 2026, 23:30 IST');
-    expect(mail?.html).toContain('12 Nov 2026, 23:30 IST');
+    expect(mail?.text).toContain('12/11/2026, 23:30 IST');
+    expect(mail?.html).toContain('12/11/2026, 23:30 IST');
   });
 
   it('a hostile title and notes are text: the HTML holds them escaped, the plain text as typed', async () => {
@@ -297,7 +297,7 @@ describe('AC-7: a reassign through the real reassignTask', () => {
     expect(second).toMatchObject({ event: 'task-assigned', to_user_id: meeraId, cc_user_ids: [otherLeadId] });
     expect(second.body_text).toContain('Assigned by: Invented Mail Other Lead');
     expect(second.body_text).toContain('Title: Hopper cover');
-    expect(second.body_text).toContain('13 Nov 2026, 23:30 IST');
+    expect(second.body_text).toContain('13/11/2026, 23:30 IST');
 
     // The first Engineer's row was still unsent: it is withdrawn (DEF-055), so only the new Engineer is told.
     expect(await runOutboxSend(sendDependencies)).toMatchObject({ claimed: 1, sent: 1, skipped: 1 });

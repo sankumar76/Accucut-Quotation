@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined
 const header = (status: EstimateStatus): WorkspaceHeaderView => ({
   code: 'Q-2026-0318',
   status,
-  deadlineLabel: '12 Nov 2026, 17:00 IST',
+  deadlineLabel: '12/11/2026, 17:00 IST',
   folderPath: '\\invented-server\invented-share\RFQ-0318',
   folderUrl: null,
   title: 'Invented cabinet',

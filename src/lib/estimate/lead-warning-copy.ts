@@ -38,7 +38,7 @@ export function warnedRowsList(rows: ReadonlyArray<WarnedRowText>): string {
   return named.length < 2 ? last : `${named.slice(0, -1).join(', ')} and ${last}`;
 }
 
-/** The sentence under the notice's title: who went ahead, when, and on which rows. `time` is `formatIst`'s ("05 Nov 2026, 10:42 IST"). */
+/** The sentence under the notice's title: who went ahead, when, and on which rows. `time` is `formatIst`'s ("05/11/2026, 10:42 IST"). */
 export const quantityWarningWhen = (name: string, time: string, rows: ReadonlyArray<WarnedRowText>): string =>
   `${name} went ahead on ${time} with 0 in QTY per Assy on ${rows.length} ${rowsWord(rows.length)}: ${warnedRowsList(rows)}.`;
 

@@ -112,7 +112,7 @@ export const quotedNoticeBody = (customerName: string | null): string =>
 export const approvedNoticeTitle = (time: string, name: string): string => `Approved and locked on ${time} by ${name}.`;
 export const APPROVED_NOTICE_TITLE_PLAIN = 'Approved and locked.';
 export const APPROVED_NOTICE_BODY = 'Locked. Values stay as approved even if rates change later. Only the Admin can cancel an approval.';
-/** The line under BO once approved: "Approved by Kiran Bose, 05 Nov 2026, 11:20 IST." (the tile adds "File cell BO2." itself). */
+/** The line under BO once approved: "Approved by Kiran Bose, 05/11/2026, 11:20 IST." (the tile adds "File cell BO2." itself). */
 export const approvedByLine = (name: string, time: string): string => `Approved by ${name}, ${time}.`;
 /**
  * The two lines BO adds for a price that differs from the calculated total (STORY-06.07 AC-3; UX spec SCR-06 "Content"): "₹ 29.99 lower than the calculated total (₹ 12,629.99)." and then "Reason given: …", or

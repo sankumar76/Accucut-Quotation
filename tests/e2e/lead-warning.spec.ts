@@ -29,7 +29,7 @@ const CHANGED = 'The list changed. Something changed after you pressed Calculate
 const NOTICE_TITLE = 'Quantity warning on this calculation.';
 const NOTICE_MEANING = 'This row costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.';
 const APPROVE_LINE = 'This calculation has a quantity warning. 1 Invented text costs 0 in this estimate. Approving is not stopped, and there is no box to tick.';
-const WENT_AHEAD = /went ahead on \d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} IST with 0 in QTY per Assy on 1 row: 1 Invented text\./;
+const WENT_AHEAD = /went ahead on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST with 0 in QTY per Assy on 1 row: 1 Invented text\./;
 
 const recalculateButton = (page: Page) => page.locator('#review-calculate');
 const dialog = (page: Page) => page.getByRole('alertdialog');
