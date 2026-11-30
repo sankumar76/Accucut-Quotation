@@ -5,7 +5,7 @@ import { exportModelSchema, type ExportModel } from '@/server/export/export-mode
 
 import { defined } from '../../support/defined';
 import { pngOfDimensions } from '../../support/pictures';
-import { loadWorkbook, readXlsxParts } from '../../support/xlsx-parts';
+import { loadWorkbook, readXlsxParts, workbookPart, workbookText } from '../../support/xlsx-parts';
 
 /**
  * The second tab of the file (AQP-518, CR-02 item 3): the same layout as the first, with the calculated cells as live formulas that show the stored figure until Excel recalculates them. The file is built in process and
@@ -86,6 +86,14 @@ describe('the workbook with a tab of formulas', () => {
   it('refuses a formula whose figure is not a finite number rather than writing a corrupt file', async () => {
     const broken: ExportModel = { ...MODEL, formulaSheet: { sheetName: 'With formulas', rows: [{ C: { formula: 'A2 * B2', result: Infinity } }, {}] } };
     await expect(buildWorkbook(broken)).rejects.toThrow(RangeError);
+  });
+
+  it('lets a scan tell the tabs apart: a number written only into a formula is in the inflated text of the second tab and of no other part (the cost-confidentiality control reads both)', async () => {
+    const withConstant: ExportModel = { ...MODEL, formulaSheet: { sheetName: 'With formulas', rows: [{ C: { formula: 'A2 * B2 * 737.37', result: 10 } }, {}] } };
+    const text = workbookText(await buildWorkbook(withConstant));
+    expect(workbookPart(text, 'xl/worksheets/sheet2.xml')).toContain('737.37');
+    expect(workbookPart(text, 'xl/worksheets/sheet1.xml')).not.toContain('737.37');
+    expect(workbookPart(text, 'xl/worksheets/sheet3.xml')).toBeNull();
   });
 
   it('is a file of one tab when the model has no formula tab', async () => {
