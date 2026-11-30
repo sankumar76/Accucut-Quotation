@@ -54,7 +54,7 @@ test.describe('AC-1, AC-5: the button on SCR-06 is on while the figures are curr
     await openReview(page, testInfo, 'LEAD');
 
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-    const barBox = await page.getByRole('group', { name: 'Actions' }).boundingBox();
+    const barBox = await page.getByRole('group', { name: 'Actions', exact: true }).boundingBox();
     const linkBox = await reviewDownload(page).boundingBox();
     expect(barBox).not.toBeNull();
     expect(linkBox).not.toBeNull();
