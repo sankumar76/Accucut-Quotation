@@ -18,11 +18,12 @@ L.NODES.forEach((n) => {
 });
 [L.BL, L.BN, L.TOOL, L.APPROVED, L.BL - L.APPROVED, L.FX.usd, L.FX.eur, 80.9].forEach(add);
 Object.values(L.RATES).forEach(add); Object.values(L.MAT).forEach((m) => { add(m.price); add(m.sg); add(m.scrap); });
-const n14 = L.get('1.4'); add(n14.o.BD + n14.o.BE + n14.o.BF); add(+L.fmt(n14.o.BD) + +L.fmt(n14.o.BE) + +L.fmt(n14.o.BF));
+/* the rows SCR-07 works through (CR-02: the Part 1.4.1, and the Fastener 2.2 in state "Material Not applicable"; an assembly has no cost details): stage 5 adds three lines, as shown and unrounded */
+['1.4.1', '2.2'].forEach((no) => { const r = L.get(no); add(r.o.BD + r.o.BE + r.o.BF); add(+L.fmt(r.o.BD) + +L.fmt(r.o.BE) + +L.fmt(r.o.BF)); });
 add(L.NODES.reduce((s, x) => s + L.shown(x.bg), 0));
 /* invented figures of another estimate on SCR-16 (a second approval, with no reason given), and copy examples */
 ['4,812.40', '4,750.00'].forEach((x) => A.add(x));
-const STATIC = new Set(['0.11', '1.10', '0.52', '0.00']);   // "11 means 11% and is used as 0.11"; "1.10 stays 1.10"; zero rows in the wording preview
+const STATIC = new Set(['0.11', '1.10', '0.52', '0.00', '0.16']);   // "11 means 11% and is used as 0.11"; "1.10 stays 1.10"; zero rows in the wording preview; "Version 0.16" in a review note of SCR-16
 
 const pages = ['SCR-06.html', 'SCR-07.html', 'SCR-10.html', 'SCR-08.html', 'SCR-09.html', 'SCR-16.html', 'SCR-03.html', 'SCR-03-engineer.html', 'SCR-05.html'];
 let bad = 0;
@@ -40,7 +41,11 @@ eq(L.NODES.reduce((s, x) => s + x.bg, 0), L.BL, 'BL = sum of every row BG (the S
 eq(0 * 2 + 1 * 6 + 1 * 24, 30, 'constructed example: frame row 0 + pipe row 6 + lid row 24 = 30');
 eq(L.get('1.1.1').n.H, 16, 'count of 1.1.1 = 16 (2 assemblies, 2 base frames in each, 4 gussets on each frame)');
 eq(L.BL / L.TOOL, L.BN, 'BN = BL / total Tool Cost');
-eq(L.BL - L.APPROVED, 51.5326, 'override difference = calculated total less approved price (51.53; CR-01 added two Fastener rows)');
+eq(L.BL - L.APPROVED, 71.0793, 'override difference = calculated total less approved price (71.08; CR-02 took the cost of the assembly rows out of the total)');
+/* CR-02 item 1: a Main Assembly and a Sub-Assembly have no figure of their own and add nothing to BL or to the total Tool Cost */
+eq(L.NODES.filter((x) => x.assy).reduce((s, x) => s + x.bg + x.n.BM, 0), 0, 'the assembly rows (1, 1.1, 1.4, 1.4.2, 2) hold 0 in BG and 0 in Tool Cost');
+eq(L.TOOL, L.NODES.filter((x) => !x.assy).reduce((s, x) => s + x.n.BM, 0), 'total Tool Cost = the Tool Cost entries of the parts only (the Tool Cost tile of SCR-06)');
+eq(L.NODES.filter((x) => x.assy).length, 5, 'five assembly rows in the sample, one of them a Sub-Assembly inside a Sub-Assembly (1.4.2)');
 /* the working lines on SCR-07 are checked inside s2.cjs: the build throws if one does not reproduce its result within 0.005 */
 console.log(bad ? ('PROBLEMS: ' + bad) : 'figures agree');
 process.exit(bad ? 1 : 0);

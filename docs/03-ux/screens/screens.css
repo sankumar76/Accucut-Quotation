@@ -597,7 +597,7 @@ html[data-state="cleared"] .tree-fig .fig-clr, html[data-state="unlockedcleared"
 .dl-chip.is-done { border-color: var(--success-line); background: var(--success-soft); color: var(--success-ink); }
 .dl-chip.is-stale { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 
-/* CR-01 parts tree, in the manner of a CAD feature tree (customer sample, 17 Nov 2026): an arrow opens or closes a branch,
+/* CR-01 parts tree, in the manner of a CAD feature tree (customer sample, 17/11/2026): an arrow opens or closes a branch,
    an icon shows the kind (its name is a tooltip), thin guide lines show the levels. No text labels on the rows. */
 .kind-ic { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-sm); }
 .kind-ic .ic { stroke-width: 1.75; }

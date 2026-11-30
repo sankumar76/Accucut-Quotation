@@ -76,7 +76,7 @@ function scr00() {
    <section class="card split-main" aria-labelledby="ds-badge"><div class="card-head"><span class="section-no">07</span><h2 id="ds-badge" class="t-sub">Status badges and notices</h2></div>
     <div class="card-body stack">
      <div class="row">${['Draft', 'Prepared', 'Approved', 'Quoted', 'Ignored'].map((s) => L.STATUS[s]()).join('')}${badge('warn', 'Overdue by 2 d 4 h', 'clock')}</div>
-     <div class="row"><span class="t-label t-muted">Download marker (not a status):</span>${L.dlChip(null)}${L.dlChip({ n: 2, by: 'Kiran Bose', at: '05 Nov, 11:30' })}${L.dlChip({ n: 1, by: 'Kiran Bose', at: '05 Nov, 11:30', stale: true })}</div>
+     <div class="row"><span class="t-label t-muted">Download marker (not a status):</span>${L.dlChip(null)}${L.dlChip({ n: 2, by: 'Kiran Bose', at: '05/11/2026, 11:30' })}${L.dlChip({ n: 1, by: 'Kiran Bose', at: '05/11/2026, 11:30', stale: true })}</div>
      <div class="row">${badge('danger', 'Missing data', 'alert')}${badge('brand', 'Release 2', 'star')}</div>
      ${notice('info', 'info', 'Neutral information. Graphite on grey.')}
      ${notice('success', 'checkc', 'Saved at 10:42 IST.', 'status')}
@@ -191,7 +191,7 @@ function cardsFor(list, role) {
 function queueBody(role) {
   const eng = role === 'engineer';
   const open = L.TASKS.filter((t) => (eng ? t.eng === 'Priya Nair' || true : true));
-  const engList = eng ? [L.TASKS[2], L.TASKS[4], { id: 'Q-2026-0316', title: 'Cable duct clips', subj: 'Duct clip range', eng: 'Priya Nair', cust: 'Ridgeline Pumps', by: 'Sunita Pillai', due: '04 Nov 2026, 09:00', over: '2 h', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-030' }].sort((a, b) => (a.over ? -1 : 1)) : open;
+  const engList = eng ? [L.TASKS[2], L.TASKS[4], { id: 'Q-2026-0316', title: 'Cable duct clips', subj: 'Duct clip range', eng: 'Priya Nair', cust: 'Ridgeline Pumps', by: 'Sunita Pillai', due: '04/11/2026, 09:00', over: '2 h', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-030' }].sort((a, b) => (a.over ? -1 : 1)) : open;
   const overdue = engList.filter((t) => t.over);
   const closed = eng ? L.CLOSED.filter((t) => t.eng === 'Priya Nair') : L.CLOSED;
   const ignored = eng ? L.IGNORED.map((t) => ({ ...t, eng: 'Priya Nair' })) : L.IGNORED;
