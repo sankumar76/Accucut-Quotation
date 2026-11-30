@@ -8,13 +8,58 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
 | Last updated       | 2026-11-29 by orchestrator (#845 merged as e67ec7ee); master's DL-396 to DL-495 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Daily update (2026-11-29, night, orchestrator)
+
+> This section wins over everything below for anything it names. Rulings DL-505 to DL-516 are in the decision log.
+
+**#811 MERGED** (AQP-488, DEF-131 stage 2T, the Lead and Admin tree edit): squash of b2ccaeb1 → **master ff7837d5**, via `gh pr merge --squash --match-head-commit` (DL-361).
+- **Run of record:** CI 46336314952. Every job was green on attempt 1 with 0 flaky. Stage 11b `/estimates/[code]` 193,906 B (ceiling 194,000, DL-507).
+- **Review:** round 7 APPROVE WITH COMMENTS (review 6105685907), with 0 Blocker, 0 Critical and 0 Major. New findings: QLT-811-13 (Minor) and QLT-811-14 (Info). tech-debt #871 is open for the island cases over 25 s.
+- **DEF-150:** stays Sev-3 (QA, DL-513 (2)(d)).
+- **Lane 3 on 21cf08cd:** Firefox 1366 60/60 and WebKit 360 59/60. The one red, `:219`, passed 4/4 against master's 3/3 in DL-514's comparison, so it joins DEF-156.
+- **DL-463 reading (DL-515):** met. The 53-row first press is +29 ms, named as G8-C-PRF811-PRESS53. Lane 2 owns a post-G8 profile. TBT is indicative only, and PRF-811-04 stays open to G8.
+- **Owed:** QA verifies Row E (the ED checks) and records the push.
+
+**Other merges since the day's first update:**
+
+| PR | Master commit | Change |
+|---|---|---|
+| #866 | 8ef4d5d3 | E2E job limit 40 min until G8 (DL-504; revert is #865) |
+| #861 | f9c9fc08 | Q-18c Gmail mail-settings request |
+| #864 | 38656824 | AQP-509 title focus off the first load; Stage 11b 193,358 B |
+| #860 | 6da36170 | c3b split (DL-509) |
+| #863 | d1128d99 | DEF-156 Prepared serial groups; shard-2 re-run under R21-863 (DL-511) |
+| #870 | 3bc0b36f | DEF-140 approve-override :230/:314 split (DL-512) |
+
+**Rulings:**
+- **RISK-031:** open at 9 and 0 of 2 (DL-505, DL-508, DL-512). Pushes 6, 8 and 9 were not clean. The G8 acceptance line stays.
+- **The estimate-cleared pair:** fired on push 8. The #864 A/B read as load, and #864 is cleared (DL-508 to DL-510).
+- **New defects:**
+  - DEF-157 (AQP-513, #867), estimate-picture:439.
+  - DEF-158 (AQP-514, #869), the estimate-warning tablet load cluster.
+- **DEF-156:** now also covers the u5 cases and `:219`.
+- **R21:** extended to the final regression's run of record, on narrow terms (DL-512 (3)).
+
+**PC rule (delivery lead's coordinator, 29 Nov night; CLAUDE.md §9.5):** free RAM fell to 7 GB. A cold `next dev` start takes about 15 GB, and the customer demo runs on this PC on Mon 30 Nov. So, from now on:
+- No local browser or dev-server runs tonight.
+- At most one heavy local process at a time after that. Heavy checks run in CI.
+- accucut-demo-db and the demo copy are not touched.
+- The idle watcher is not restarted.
+- Lane 3's rig is stopped (0 processes; free RAM 15.8 GB at 21:12).
+
+**Lanes now:**
+- **Lane 1:** merging master into #868 (DEF-156 u5 splits). It merges on its CI run of record (DL-516). The two-engine pass follows after the demo, before the final regression.
+- **Lane 2:** idle. It owns the post-G8 profile of G8-C-PRF811-PRESS53.
+- **Lane 3:** stopped. #868's pass runs after the demo, one heavy process at a time.
+- **QA:** reading master pushes 10 and 11 (3bc0b36f and ff7837d5), DEF-156 `:219`, and the Row E plan.
 
 ## Daily update (2026-11-29, orchestrator)
 
