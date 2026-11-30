@@ -377,3 +377,19 @@ The E2E shards were still running at check time, and the merge waits for them as
 - **A1:** Part Model is the picture field, and Material Considered is derived.
 
 **Docs follow-ups (from the PRs, for their owners):** SPEC 6.1 / 7, architecture 4.6 and 4.12 e, ADR-020 K1, and ux-spec SCR-05/06/10, to cover nesting, the second tab, the Tool Cost tile and the eight assembly fields. Also the `tests/perf/load/seed-estimates.ts` typing step, which Main Assembly rows now refuse.
+
+---
+
+## PR #884 — AQP-516 — CC2-01: cost details of a new-record assembly (critical review, §9.2)
+
+**Commit reviewed:** 0144ad8f (CI run 46470889173). **Verdict: APPROVE WITH COMMENTS.** Blocker 0 · Critical 0 · Major 0 · Minor 1. Label `review:quality-approved`.
+| # | Check | Result |
+|---|---|---|
+| 1 | NFR-002 | **Pass.** `costsOf`'s role switch still refuses an Engineer (`ForbiddenError`) before any read, and the route and page guards are untouched. No figure is added. |
+| 2 | The new key | **Pass.** `rowsWithoutDetails` is an array of Sl No strings (`z.string().min(1)`), places only. It is in a Lead/Admin answer only, read through `readFiguresWhenCurrent` only while the state is `current`, and only when the estimate has an assembly. The strict schema still refuses any other key (the key-list test is exact). |
+| 3 | Old against new | **Pass.** A row recorded with `outputs` `{}` (new rule) is `NotFoundError`, both by ID and by Sl No, before any working is built. An older-record assembly has outputs and keeps its six stages (tested). In the `none` and `out-of-date` states the service returns `details: null` before the check, as for any row. The tree draws the named rows as a `<span>` with no link. |
+| 4 | The extra read | **Acceptable** (QLT-23). |
+| 5 | Tests | **Not weakened.** The removed lines are fixture and helper refactors (the read log gains `figures`, and `html` takes a view) and the exact schema key list, which now includes the new key. The new cases cover the 404 by ID, by Sl No and for Admin, the old record, no read without an assembly, no read when not current, and the unlinked tree row. |
+| 6 | Stage 11b | Pending on run 46470889173; I'll report it. The change touches no `/estimates/[code]` code. |
+
+**QLT-23 · Minor.** Every estimate built since CR-02 has a Main Assembly root, so the "no assembly, no read" guard rarely skips, and each cost-details view now also runs `findReviewFigures`. That reads every row's outputs plus product values, warnings and the creator. It is the same query SCR-06 already runs per view, so it is acceptable for the demo. *Follow-up:* a narrow repository read of the `node_id`s whose `outputs` is `'{}'::jsonb` for the calculation.
