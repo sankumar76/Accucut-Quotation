@@ -86,7 +86,12 @@ describe('AC-1: the tiles', () => {
     expect(html).toContain('₹ 5.00');
     expect(html).not.toContain('Price per Tool Cost');
     expect(html).not.toContain('File cell BN2');
-    expect(html).not.toContain('Excel column </span>BN');
+    // The column tags of the tiles section are exactly two, BL and BO: the Tool Cost tile has none.
+    const start = html.indexOf('aria-label="Totals"');
+    const tilesHtml = html.slice(start, html.indexOf('</section>', start));
+    expect(countOf(tilesHtml, 'Excel column </span>')).toBe(2);
+    expect(tilesHtml).toContain('Excel column </span>BL');
+    expect(tilesHtml).toContain('Excel column </span>BO');
   });
 
   it('CR-02 item 5: Tool Cost shows 0.00 when no Tool Cost was entered on any part (a total of nothing is a zero, not a dash)', async () => {
