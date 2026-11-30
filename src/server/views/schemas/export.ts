@@ -36,7 +36,7 @@ const cellAddress = z.string().regex(/^[A-Z]{1,10}[0-9]+$/);
 /** The figures of SCR-10, as the file holds them (STORY-07.03 AC-8): decimal text, `null` where the file's cell is empty. */
 export const exportFiguresSchema = z.strictObject({
   /** Each row of the file in tree order: H, its own BG and its own Tool Cost (BM), as written in the cells. No row has a total of the rows below it. */
-  rows: z.array(z.strictObject({ slNo: z.string().min(1), count: decimalText, bg: decimalText.nullable(), toolCost: decimalText })),
+  rows: z.array(z.strictObject({ slNo: z.string().min(1), count: decimalText, bg: decimalText.nullable(), toolCost: decimalText.nullable() })),
   /** BL2, BN2 and BO2 (once, in row 2) and the total Tool Cost (the footer): `null` is an empty cell. */
   totals: z.strictObject({ bl: decimalText.nullable(), bn: decimalText.nullable(), bo: decimalText.nullable(), toolCostTotal: decimalText }),
   /** The columns SCR-10 names beside the rows: the count (H), the row's own price (BG) and the Tool Cost (BM), from the registry. */
