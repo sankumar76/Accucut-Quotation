@@ -24,8 +24,9 @@ const NODES: ReadonlyArray<CostTreeNode> = [
   node('n3', 'n2', '1.1.1', 'Invented Plate', 'PART'),
 ];
 
-async function html(tree: ReadonlyArray<CostTreeNode> | undefined): Promise<string> {
-  const view: NodeCostsView = await createCostWorld({}).service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
+async function html(tree: ReadonlyArray<CostTreeNode> | undefined, rowsWithoutDetails?: ReadonlyArray<string>): Promise<string> {
+  const found: NodeCostsView = await createCostWorld({}).service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
+  const view: NodeCostsView = rowsWithoutDetails === undefined ? found : { ...found, rowsWithoutDetails };
   return renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: '05/11/2026, 10:42 IST', ...(tree === undefined ? {} : { tree }) }));
 }
 
@@ -47,6 +48,16 @@ describe('AQP-452: the parts tree column of SCR-07', () => {
     // The row of the test world is Sl. No 1.
     expect(page).toMatch(/<a[^>]*href="\/estimates\/Q-2026-0320\/costs\/1"[^>]*aria-current="page"/);
     expect(page.match(/aria-current="page"/g)?.length).toBe(2);
+  });
+
+  it('CC2-01: a row the answer names as having no cost details is its number, name and kind and no link; every other row keeps its link', async () => {
+    const page = await html(NODES, ['1.1']);
+    expect(page).not.toContain(`href="/estimates/${CODE}/costs/1.1"`);
+    expect(page).toContain(`href="/estimates/${CODE}/costs/1"`);
+    expect(page).toContain(`href="/estimates/${CODE}/costs/1.1.1"`);
+    // Still in the tree, with its name and the icon of its kind, so the tree holds every row.
+    expect(page).toContain('Invented Frame');
+    expect(page).toContain('data-node-kind="SUB_ASSEMBLY"');
   });
 
   it('names each row by its number and its name, with the icon of its kind', async () => {
