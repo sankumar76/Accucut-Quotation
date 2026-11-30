@@ -13,6 +13,7 @@ import { EXCHANGE_RATE_CANARIES } from '../support/exchange-rate-canary';
 import { MATERIAL_CANARIES } from '../support/material-master-canary';
 import { defined } from '../support/defined';
 import { cacheControlProblems, describeFinding, fixedForbiddenProblem, isBuiltFile, maskRequestId, scanResponses } from '../support/scanner';
+import { workbookPart } from '../support/xlsx-parts';
 
 import {
   changePrivateMaterial,
@@ -640,6 +641,16 @@ test('AC-6 (positive control, STORY-07.02, review QS-07 of AQP-331): a Lead down
   expect(file.headers['content-disposition']).toMatch(/^attachment; filename="[A-Za-z0-9._-]+\.xlsx"; filename\*=UTF-8''/);
   // The recorded body is the inflated text of the workbook's parts: the sheet is in it, so the scan read the file and not an empty body.
   expect(file.body ?? '', 'the workbook was inflated and read').toContain('xl/worksheets/sheet1.xml');
+  // AQP-518: the file has a second tab of formulas, and the control reads it: its part is in the inflated text, and the two numbers of the material that only its formulas hold (the gravity and the scrap rate,
+  // written into the formulas as numbers) are found inside that part, are not in the first, and are found by the scan itself. A scan that read only the first tab would pass the Engineer's refusal for the wrong reason.
+  const tabOne = workbookPart(file.body ?? '', 'xl/worksheets/sheet1.xml');
+  const tabTwo = workbookPart(file.body ?? '', 'xl/worksheets/sheet2.xml');
+  expect(tabTwo, 'the tab of formulas was inflated and read').not.toBeNull();
+  for (const [constant, reason] of [[defined(MATERIAL_CANARIES[0]).specificGravity, 'the material gravity'], [defined(MATERIAL_CANARIES[0]).scrapRate, 'the material scrap rate']] as const) {
+    expect(tabTwo, `${reason} is written into a formula of the second tab`).toContain(constant);
+    expect(tabOne, `${reason} is in no cell of the first tab`).not.toContain(constant);
+    expect(scanResponses([file], [{ text: constant, reason }]).length, `the scan finds ${reason} in the file`).toBeGreaterThan(0);
+  }
   await recorder.settled();
   expect(recorder.unreadable, 'responses the scan could not read').toEqual([]);
   // A cell holds a figure as the number a spreadsheet stores (a double), so a stored figure of more digits than that is in the file as its shortest round-trip form: that form is looked for too.

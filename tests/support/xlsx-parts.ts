@@ -68,3 +68,13 @@ export function workbookText(bytes: Uint8Array): string {
     .join('\n');
 }
 
+
+/** One part of `workbookText`'s text, by its name inside the zip (`xl/worksheets/sheet2.xml`), or `null` when the workbook has no such part. */
+export function workbookPart(text: string, name: string): string | null {
+  const marker = `<!-- ${name} -->\n`;
+  const start = text.indexOf(marker);
+  if (start < 0) return null;
+  const from = start + marker.length;
+  const next = text.indexOf('\n<!-- ', from);
+  return next < 0 ? text.slice(from) : text.slice(from, next);
+}
