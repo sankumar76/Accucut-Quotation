@@ -9,6 +9,7 @@ import { RowName } from '@/components/shared/row-name';
 import { TOUCH_LINK } from '@/components/shared/touch-link';
 import { TREE_ROW_NUMBER } from '@/components/shared/tree-row-number';
 import { cn } from '@/lib/cn';
+import { isAssemblyKind } from '@/lib/estimate/assembly-kind';
 import { hasRowName, NO_DESCRIPTION_YET, rowNameOf } from '@/lib/estimates/row-name';
 import { formatCount, formatFigure, NO_FIGURE } from '@/lib/money';
 import type { CostNode, CostsView } from '@/server/views/schemas/costs';
@@ -54,6 +55,8 @@ export interface TreeRowProps {
 export function TreeRow({ node, kindLabel, state, code, warned, selected, guarded = false, missing = false, takesFocus }: TreeRowProps) {
   // The row's name by the one rule (AQP-446): typed, else the kind's own name, muted, with the words for a screen reader. The "Cost details" link says it in plain words.
   const name = rowNameOf(node.name, kindLabel);
+  // A Main Assembly and a Sub-Assembly have a count and no figure (CR-02 item 1): no price, no currencies and no cost details.
+  const figured = !isAssemblyKind(node.nodeKind);
   return (
     <div className="flex min-h-(--control-h) flex-col justify-center gap-s-1 py-s-1 pr-s-2 pl-s-1">
       {/* The first line is the link to this row's inputs (AQP-488): a soft navigation, so the tiles and the tree do not jump and no code is read again. Its name is the number and the name, "1.4 Top cover". */}
@@ -97,13 +100,15 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
           <span className="sr-only">{`${COUNT_HIDDEN_LABEL}: `}</span>
           {node.count === null ? NO_FIGURE : `${formatCount(node.count)} ${COUNT_UNIT}`}
         </span>
-        <span className="text-body font-semibold text-ink tabular-nums">{figureOf(state, node)}</span>
-        {state === 'current' && node.figures !== null ? <span className="text-ink-3 tabular-nums">{rowCurrencies(formatFigure(node.figures.unitPriceUsd), formatFigure(node.figures.unitPriceEur))}</span> : null}
+        {figured ? <span className="text-body font-semibold text-ink tabular-nums">{figureOf(state, node)}</span> : null}
+        {figured && state === 'current' && node.figures !== null ? <span className="text-ink-3 tabular-nums">{rowCurrencies(formatFigure(node.figures.unitPriceUsd), formatFigure(node.figures.unitPriceEur))}</span> : null}
         {warned ? <QuantityTag /> : null}
-        <a href={costDetailsHref(code, node.slNo)} className={cn(TOUCH_LINK, 'font-semibold text-primary-ink underline underline-offset-2')}>
-          {COST_DETAILS_LINK}
-          <span className="sr-only">{` for ${node.slNo} ${name}`}</span>
-        </a>
+        {figured ? (
+          <a href={costDetailsHref(code, node.slNo)} className={cn(TOUCH_LINK, 'font-semibold text-primary-ink underline underline-offset-2')}>
+            {COST_DETAILS_LINK}
+            <span className="sr-only">{` for ${node.slNo} ${name}`}</span>
+          </a>
+        ) : null}
       </div>
     </div>
   );

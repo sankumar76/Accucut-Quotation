@@ -15,6 +15,7 @@ import { insertPersonAsOwner } from '../../support/audit-database';
 import { openAuthDatabase, type AuthDatabase } from '../../support/auth-database';
 import { defined } from '../../support/defined';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.03 T7 (AC-3, AC-4, AC-7, AC-8) against real PostgreSQL in a throwaway database: the estimate service over the real repositories. What only the database can
@@ -78,7 +79,7 @@ async function setUpPart(): Promise<string> {
     [arjunId, leadId, PATH],
   );
   estimateId = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
-  return (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+  return makePart(db.owner, (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
 }
 
 interface Row {

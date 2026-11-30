@@ -130,7 +130,8 @@ describe('AC-1, AC-2, AC-3, AC-8: GET /estimates/{id}/form', () => {
     expect(fields.find((field) => field.letter === 'G')).toMatchObject({ id: seedFieldAt('G').id, label: 'Treatment / Color', required: true, editable: true, rule: { type: 'treatment', maxLength: 100 } });
     const flags = defined(body.sections[6]).fields;
     expect(flags.map((field) => [field.letter, field.rule.type, field.required])).toEqual(['Z', 'AA', 'AB', 'AC', 'AD', 'AE', 'AF', 'AG'].map((letter) => [letter, 'flag', false]));
-    expect(body.sections.map((section) => Object.keys(section).sort())).toEqual(body.sections.map(() => ['columnRange', 'fields', 'id', 'name', 'number', 'shortName']));
+    // `assemblyRange` is the column tag of a card as an Assembly's form draws it (CR-02 item 1), set only where it differs.
+    expect(body.sections.map((section) => Object.keys(section).filter((key) => key !== 'assemblyRange').sort())).toEqual(body.sections.map(() => ['columnRange', 'fields', 'id', 'name', 'number', 'shortName']));
   });
 
   it('AC-2, AC-3, AC-4: carries the rupee add-on and the hint of the cost-typed inputs, the default and hint of Fasteners, and the hint of Remarks', async () => {

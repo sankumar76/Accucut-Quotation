@@ -24,6 +24,7 @@ const TOLERATED_KEYS: ReadonlySet<string> = new Set(['description', 'part-no']);
 /** The files that pass a key held in a variable, and where its values come from. Any other file must name its key as a constant or a quoted key. */
 const VARIABLE_KEY_FILES: Readonly<Record<string, string>> = {
   'src/lib/estimate/calculate-check.ts': 'loops over PART_NAME_KEYS, the two tolerated keys',
+  'src/lib/estimate/assembly-fields.ts': 'loops over ASSEMBLY_FIELD_KEYS and tolerates a key the version lacks: the field is then simply not in the set',
   'src/lib/estimate/part-name.ts': 'loops over PART_NAME_KEYS, the two tolerated keys',
   'src/lib/estimate/quantity-warnings.ts': 'loops over PART_NAME_KEYS, the two tolerated keys',
   'src/server/services/exchange-rate-service.ts': 'COLUMN_KEYS, whose values are constants of types.ts that are in the protected list (asserted below)',

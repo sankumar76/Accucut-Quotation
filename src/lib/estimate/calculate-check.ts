@@ -2,6 +2,7 @@ import { findFieldByKey } from '../fields/registry';
 import type { ConfigDocument } from '../fields/schema';
 import { MATERIAL_IN_DRAWING_KEY } from '../fields/types';
 
+import { inScope, type FieldScope } from './assembly-fields';
 import { buildFormSections, type FormFieldView, type FormRule } from './form-fields';
 import { hiddenFieldIds, HIDDEN_NUMBER } from './hidden-inputs';
 import { PART_NAME_KEYS } from './part-name-keys';
@@ -17,6 +18,8 @@ import { validateNumberInput, validateTextInput } from './validation';
  *     Treatment / Color (G) is on the form since STORY-05.06, so a part is blocked until a treatment, "Not applicable" or "Other" with words is chosen; the eight surface treatments are never needed (none chosen is 0).
  *   - **Hidden** is a field the registry's `visibleWhen` hides for this part (Fasteners Qty and Cost while Fasteners is "None" or blank). It is not needed, and the calculation reads it as 0
  *     whatever is stored under it (a value typed before the rule hid it is not used). The rule is `isFieldShown`, the one copy.
+ *   - **A scope** (CR-02 item 1, `assembly-fields.ts`) is the set of fields a row may use; an Assembly's is its eight. A field outside it is hidden for the row: not needed, read as 0 by the calculation (a flag as 0), its words left out. The check
+ *     takes a scope and names no kind. No scope is every field.
  *   - **A value is read through its field's rule, and so is a default.** A stored value that is not text, or that the rule refuses (a blank, a negative number, a text too long), is blank; a field
  *     with a default (Fasteners: "None") takes it while nothing is stored, **after** the default has been read by the same rule: a default is data of the registry and is not trusted as valid
  *     (review SQR-03 of STORY-05.04). Zero is a value.
@@ -31,6 +34,8 @@ export interface PartToCheck {
   readonly id: string;
   readonly slNo: string;
   readonly inputs: Readonly<Record<string, unknown>>;
+  /** The fields this part may use; absent is every field (CR-02 item 1). */
+  readonly scope?: FieldScope;
 }
 
 /** A needed field that shows no value. */
@@ -117,10 +122,12 @@ function nameOf(document: ConfigDocument, read: ReadonlyArray<FieldValue>): stri
 }
 
 /** Every field of the form, as one part holds it, and the IDs of the registry's inputs that the registry hides for it (`visibleWhen`, through `isFieldShown`, the one copy of the rule). */
-function readPart(inputs: Readonly<Record<string, unknown>>, document: ConfigDocument, fields: ReadonlyArray<TypedField>) {
+function readPart(inputs: Readonly<Record<string, unknown>>, document: ConfigDocument, fields: ReadonlyArray<TypedField>, scope: FieldScope) {
   const read: FieldValue[] = fields.map((field) => ({ field, value: readField(field, inputs[field.id]) }));
   const watched = new Map(read.map(({ field, value }) => [field.id, value]));
-  const hidden = hiddenFieldIds(document, (fieldId) => watched.get(fieldId) ?? undefined);
+  const hidden = new Set(hiddenFieldIds(document, (fieldId) => watched.get(fieldId) ?? undefined));
+  // A field outside the row's scope is hidden for it, as a field the registry hides is (CR-02 item 1).
+  for (const { field } of read) if (!inScope(scope, field.id)) hidden.add(field.id);
   return { read, hidden };
 }
 
@@ -142,8 +149,8 @@ export function createPartReader(document: ConfigDocument) {
   return {
     /** The ID of every field of the form that a person types or chooses. */
     fieldIds: fields.map((field) => field.id),
-    read(inputs: Readonly<Record<string, unknown>>): PartReading {
-      const { read, hidden } = readPart(inputs, document, fields);
+    read(inputs: Readonly<Record<string, unknown>>, scope: FieldScope = null): PartReading {
+      const { read, hidden } = readPart(inputs, document, fields, scope);
       const missing = read.filter(({ field, value }) => field.required && !hidden.has(field.id) && value === null).map(({ field }) => ({ fieldId: field.id, label: field.label }));
       const materialField = read.find(({ field }) => field.id === materialId);
       const material = materialField?.value ?? null;
@@ -159,13 +166,14 @@ export function createPartReader(document: ConfigDocument) {
 
 /** The typed numbers: a shown one as read, a hidden one as 0, and the flags, which are read as numbers (an absent one is its default, 0). */
 function numbersOf(part: PartToCheck, document: ConfigDocument, read: ReadonlyArray<FieldValue>, hidden: ReadonlySet<string>): Record<string, string> {
+  const scope = part.scope ?? null;
   const numbers: Record<string, string> = {};
   for (const { field, value } of read.filter(({ field: candidate }) => candidate.rule.type === 'number')) {
     const used = hidden.has(field.id) ? HIDDEN_NUMBER : value;
     if (used !== null) numbers[field.id] = used;
   }
   for (const flag of flagInputs(document)) {
-    const stored = part.inputs[flag.id];
+    const stored = inScope(scope, flag.id) ? part.inputs[flag.id] : undefined;
     const check = validateNumberInput(typeof stored === 'string' && stored.trim() !== '' ? stored : (flag.defaultValue ?? ''));
     if (check.ok && check.value !== null) numbers[flag.id] = check.value;
   }
@@ -173,9 +181,9 @@ function numbersOf(part: PartToCheck, document: ConfigDocument, read: ReadonlyAr
 }
 
 /** The typed words, the option a choice holds, and the words of Treatment / Color (G) as the part holds them (the row's name for a listed entry and for "Not applicable", the typed words for "Other"). */
-function textsOf(read: ReadonlyArray<FieldValue>): Record<string, string> {
+function textsOf(read: ReadonlyArray<FieldValue>, scope: FieldScope): Record<string, string> {
   const texts: Record<string, string> = {};
-  for (const { field, value } of read.filter(({ field: candidate }) => candidate.rule.type === 'text' || candidate.rule.type === 'treatment' || candidate.rule.type === 'choice')) {
+  for (const { field, value } of read.filter(({ field: candidate }) => inScope(scope, candidate.id) && (candidate.rule.type === 'text' || candidate.rule.type === 'treatment' || candidate.rule.type === 'choice'))) {
     if (value !== null) texts[field.id] = value;
   }
   return texts;
@@ -191,11 +199,11 @@ export function validateForCalculate(parts: ReadonlyArray<PartToCheck>, document
   const blocked: BlockedPart[] = [];
   const checked: CheckedPart[] = [];
   for (const part of parts) {
-    const { read, hidden, missing, material } = reader.read(part.inputs);
+    const { read, hidden, missing, material } = reader.read(part.inputs, part.scope ?? null);
     if (missing.length > 0 || material === null) {
       blocked.push({ nodeId: part.id, slNo: part.slNo, name: nameOf(document, read), fields: missing });
     } else {
-      checked.push({ id: part.id, slNo: part.slNo, materialId: material, numbers: numbersOf(part, document, read, hidden), texts: textsOf(read) });
+      checked.push({ id: part.id, slNo: part.slNo, materialId: material, numbers: numbersOf(part, document, read, hidden), texts: textsOf(read, part.scope ?? null) });
     }
   }
   return blocked.length > 0 ? { ok: false, parts: blocked } : { ok: true, parts: checked };

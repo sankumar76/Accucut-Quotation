@@ -2,6 +2,7 @@ import { assertNever } from '../../lib/assert-never';
 import { ForbiddenError, NotFoundError } from '../../lib/errors';
 import { partNameOf, typedText } from '../../lib/estimate/part-name';
 import { figureState, readFiguresWhenCurrent } from '../../lib/estimate/figure-state';
+import { isAssemblyKind } from '../../lib/estimate/assembly-kind';
 import { buildTree } from '../../lib/estimate/tree';
 import { fieldLetter, findFieldByKey, findSystemField } from '../../lib/fields/registry';
 import type { FieldDefinition } from '../../lib/fields/field-schema';
@@ -124,9 +125,9 @@ function nodesOf(records: ReadonlyArray<NodeRecord>, document: ConfigDocument, c
       nodeKind: node.nodeKind,
       name: partNameOf(document, node.inputs),
       count: count !== null && DECIMAL_TEXT.test(count) ? count : null,
-      // A row's own figures and nothing summed over the rows below it (architecture section 4.3).
+      // A row's own figures and nothing summed over the rows below it (architecture section 4.3). A Main Assembly and a Sub-Assembly have none (CR-02 item 1), whatever an older calculation stored for them.
       figures:
-        figures === null || outputs === undefined
+        figures === null || outputs === undefined || isAssemblyKind(node.nodeKind)
           ? null
           : { unitPrice: figureOf(outputs, columns.unitPrice), unitPriceUsd: figureOf(outputs, columns.unitPriceUsd), unitPriceEur: figureOf(outputs, columns.unitPriceEur) },
     };

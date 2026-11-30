@@ -58,7 +58,8 @@ const estimate = (overrides: Partial<FakeEstimate> = {}): FakeEstimate => ({
   ...overrides,
 });
 
-const node = (id: string, overrides: Partial<FakeNode> = {}): FakeNode => ({ id, estimateId: ESTIMATE, parentId: null, sortIndex: 0, revision: 1, inputs: {}, ...overrides });
+// A Part, whatever sits under it: the tests of the form's save type values into the row, and a Main Assembly keeps eight fields only (CR-02 item 1).
+const node = (id: string, overrides: Partial<FakeNode> = {}): FakeNode => ({ id, estimateId: ESTIMATE, parentId: null, sortIndex: 0, nodeKind: 'PART', revision: 1, inputs: {}, ...overrides });
 
 const arjun: EstimateViewer = { id: ARJUN, role: 'ENGINEER' };
 const priya: EstimateViewer = { id: PRIYA, role: 'ENGINEER' };

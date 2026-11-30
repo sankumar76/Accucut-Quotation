@@ -79,7 +79,7 @@ async function setUp(status: 'DRAFT' | 'PREPARED' | 'APPROVED' | 'QUOTED' = 'DRA
     [CODE, arjunId, leadId, PATH],
   );
   estimateId = defined((await db.owner.query<{ id: string }>("INSERT INTO estimates (task_id, status, quoted_at, quoted_by) VALUES ($1::uuid, $2::estimate_status, CASE WHEN $2 = 'QUOTED' THEN now() END, CASE WHEN $2 = 'QUOTED' THEN $3::uuid END) RETURNING id::text AS id", [defined(task.rows[0]).id, status, leadId])).rows[0]).id;
-  const made = await db.owner.query<{ id: string }>("INSERT INTO estimate_nodes (estimate_id, parent_id, sort_index, node_kind) VALUES ($1::uuid, NULL, 0, 'MAIN_ASSEMBLY') RETURNING id::text AS id", [estimateId]);
+  const made = await db.owner.query<{ id: string }>("INSERT INTO estimate_nodes (estimate_id, parent_id, sort_index, node_kind) VALUES ($1::uuid, NULL, 0, 'PART') RETURNING id::text AS id", [estimateId]);
   return defined(made.rows[0]).id;
 }
 

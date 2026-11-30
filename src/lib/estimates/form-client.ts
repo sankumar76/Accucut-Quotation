@@ -42,6 +42,8 @@ export interface FormField {
   /** The field this one watches and the values that hide it (Fasteners Qty and Cost, STORY-05.05), or null for a field that always shows. Read by `isShownByRule`. */
   readonly visibleWhen: ShownRule | null;
   readonly rule: FormRule;
+  /** Set on the eight fields an Assembly keeps (CR-02 item 1): the form of a Main Assembly or a Sub-Assembly draws these and no other. */
+  readonly assembly?: true;
 }
 
 export interface FormSection {
@@ -50,6 +52,8 @@ export interface FormSection {
   readonly name: string;
   readonly shortName: string;
   readonly columnRange: string;
+  /** The column tag of the section as an Assembly's form draws it; absent when it is the same. */
+  readonly assemblyRange?: string;
   readonly fields: ReadonlyArray<FormField>;
 }
 
@@ -131,15 +135,15 @@ function toField(value: unknown): FormField | null {
   if (typeof required !== 'boolean' || typeof editable !== 'boolean') return null;
   const nameKey = value['nameKey'];
   if (nameKey !== undefined && !(typeof nameKey === 'string' && isPartNameKey(nameKey))) return null;
-  return { id, letter, label, kind, unit, hint, defaultValue, required, editable, ...(nameKey === undefined ? {} : { nameKey }), visibleWhen, rule };
+  return { id, letter, label, kind, unit, hint, defaultValue, required, editable, ...(nameKey === undefined ? {} : { nameKey }), visibleWhen, rule, ...(value['assembly'] === true ? { assembly: true as const } : {}) };
 }
 
 function toSection(value: unknown): FormSection | null {
   if (!isRecord(value) || !Array.isArray(value['fields'])) return null;
-  const { id, number, name, shortName, columnRange } = value;
+  const { id, number, name, shortName, columnRange, assemblyRange } = value;
   const fields = value['fields'].map(toField);
   if (!isNonEmptyText(id) || typeof number !== 'number' || !isNonEmptyText(name) || !isNonEmptyText(shortName) || !isNonEmptyText(columnRange)) return null;
-  return fields.every((field) => field !== null) ? { id, number, name, shortName, columnRange, fields } : null;
+  return fields.every((field) => field !== null) ? { id, number, name, shortName, columnRange, ...(isNonEmptyText(assemblyRange) ? { assemblyRange } : {}), fields } : null;
 }
 
 function toForm(body: unknown): FormView | null {

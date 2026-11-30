@@ -369,7 +369,7 @@ describe('AC-6 (NFR-002): no rate, cost or formula on the Engineer\'s page', () 
           return counts.total === 0 ? [] : [`${String(counts.complete)} of ${String(counts.total)}`];
         }),
         // The review look drops every hint but the quantity's (reviewField): a hint of the Engineer's form in the Lead's ghost is a violation.
-        ...form.sections.flatMap((section) => [section.name, section.columnRange, sectionLinkText(section.number, section.shortName)]),
+        ...form.sections.flatMap((section) => [section.name, section.columnRange, ...(section.assemblyRange === undefined ? [] : [section.assemblyRange]), sectionLinkText(section.number, section.shortName)]),
       ];
       return { ghost, allowed };
     }

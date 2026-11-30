@@ -6,6 +6,7 @@ import type { ShownRule } from '../fields/visible-when';
 import { MATERIAL_CONSIDERED_KEY, MATERIAL_IN_DRAWING_KEY } from '../fields/types';
 import { RUPEE } from '../masters/master-rules';
 
+import { ASSEMBLY_FIELD_KEYS } from './assembly-fields';
 import { isPartNameKey, type PartNameKey } from './part-name-keys';
 import { QTY_PER_ASSY_HINT } from './quantity-hint';
 import { MAX_LONG_TEXT_LENGTH, MAX_OTHER_TREATMENT_LENGTH, MAX_PART_TEXT_LENGTH } from './text-limits';
@@ -116,6 +117,8 @@ export interface FormFieldView {
    */
   readonly visibleWhen: ShownRule | null;
   readonly rule: FormRule;
+  /** Set on the eight fields a Main Assembly and a Sub-Assembly keep (CR-02 item 1, `assembly-fields.ts`): the form of an Assembly draws these and no other. Absent on every other field. */
+  readonly assembly?: true;
 }
 
 export interface FormSectionView {
@@ -125,6 +128,8 @@ export interface FormSectionView {
   readonly shortName: string;
   /** The column tag of the section, from the letters of the fields shown here, so it names what the card holds (`E, F, J–L, N`). */
   readonly columnRange: string;
+  /** The column tag of the section as an Assembly's form draws it, from its own fields only; set only when it differs from `columnRange` (CR-02 item 1). */
+  readonly assemblyRange?: string;
   readonly fields: ReadonlyArray<FormFieldView>;
 }
 
@@ -161,6 +166,8 @@ function ruleOf(document: ConfigDocument, field: FieldDefinition): FormRule {
   return textRuleOf(field.multiline === true);
 }
 
+const isAssemblyField = (field: FieldDefinition): boolean => ASSEMBLY_FIELD_KEYS.includes(field.key);
+
 function viewOf(document: ConfigDocument, field: FieldDefinition): FormFieldView {
   const rule = ruleOf(document, field);
   const presentation = FORM_PRESENTATION.get(field.key);
@@ -176,6 +183,7 @@ function viewOf(document: ConfigDocument, field: FieldDefinition): FormFieldView
     // A derived field is shown and never typed; a picture is changed by its own routes, so no save of values may name it either.
     editable: rule.type !== 'derived' && rule.type !== 'picture',
     ...(isPartNameKey(field.key) ? { nameKey: field.key } : {}),
+    ...(isAssemblyField(field) ? { assembly: true as const } : {}),
     visibleWhen: field.kind === 'input' && field.visibleWhen !== null ? { fieldId: field.visibleWhen.fieldId, values: [...field.visibleWhen.values] } : null,
     rule,
   };
@@ -183,12 +191,15 @@ function viewOf(document: ConfigDocument, field: FieldDefinition): FormFieldView
 
 function sectionOf(document: ConfigDocument, section: SectionDefinition): FormSectionView {
   const inOrder = fieldsInFormOrder(document, section);
+  const columnRange = sectionColumnRange(document, section, (field) => isOnForm(document, field));
+  const assemblyRange = sectionColumnRange(document, section, (field) => isOnForm(document, field) && isAssemblyField(field));
   return {
     id: section.id,
     number: section.number,
     name: section.name,
     shortName: section.shortName,
-    columnRange: sectionColumnRange(document, section, (field) => isOnForm(document, field)),
+    columnRange,
+    ...(assemblyRange === columnRange || assemblyRange === '' ? {} : { assemblyRange }),
     fields: inOrder.filter((field) => isOnForm(document, field)).map((field) => viewOf(document, field)),
   };
 }

@@ -1,10 +1,11 @@
 import type { RoleName } from '../../lib/auth/roles';
 import { ConflictError, FieldValidationError, ForbiddenError, NotFoundError, TreeChangedError, ValidationError } from '../../lib/errors';
 import { canEditInputs } from '../../lib/estimate/can-edit-inputs';
+import { createScopes, type FieldScope } from '../../lib/estimate/assembly-fields';
 import { isAllowedChild, NODE_KIND_NAMES, type NodeKind } from '../../lib/estimate/node-kinds';
-import { createCompletenessReader, type CompletenessReader } from '../../lib/estimate/part-completeness';
+import { createCompletenessReader } from '../../lib/estimate/part-completeness';
 import { partNameOf } from '../../lib/estimate/part-name';
-import type { PartView } from '../../lib/estimate/part-view';
+import type { Completeness, PartView } from '../../lib/estimate/part-view';
 import { decideTransition, isLocked, stateOf, TRANSITION_REFUSALS, type EstimateEvent } from '../../lib/estimate/state-machine';
 import { subtreeFingerprint } from '../../lib/estimate/subtree-fingerprint';
 import type { ConfigDocument } from '../../lib/fields/schema';
@@ -250,14 +251,17 @@ const mayOpen = (viewer: EstimateViewer, engineerId: string): boolean => viewer.
 interface ViewReaders {
   /** The registry this estimate's form is built from, read here with the rest so that no write reads it on a second connection while it holds the estimate's lock (the audit entry of a Lead's tree write names rows by it). */
   readonly document: ConfigDocument;
-  readonly completenessOf: CompletenessReader;
+  /** How complete a part is by the rule of Calculate, for the fields its kind keeps (CR-02 item 1: an Assembly keeps eight). */
+  readonly completenessOf: (node: NodeRecord) => Completeness;
+  /** The fields of the estimate's own registry that this part's kind keeps (`null`: all). */
+  readonly scopeOf: (node: NodeRecord) => FieldScope;
   /** The part's name: its Description, else its Part No., else an empty text (`partNameOf`, the reader SCR-06 and SCR-07 use). An input typed by the person, never a figure (AQP-446, DEF-089). */
   readonly nameOf: (inputs: Readonly<Record<string, unknown>>) => string;
 }
 
 /** The parts in reading order, each with its Sl. No read from the layout, its name and how complete it is by the rule of Calculate (`readers`, built once for the answer: no query per part). */
 function viewsOf(records: ReadonlyArray<NodeRecord>, readers: ViewReaders): PartView[] {
-  return buildTree(records).map(({ node, slNo }) => ({ id: node.id, parentId: node.parentId, slNo, label: readers.nameOf(node.inputs), nodeKind: node.nodeKind, completeness: readers.completenessOf(node.inputs), revision: node.revision }));
+  return buildTree(records).map(({ node, slNo }) => ({ id: node.id, parentId: node.parentId, slNo, label: readers.nameOf(node.inputs), nodeKind: node.nodeKind, completeness: readers.completenessOf(node), revision: node.revision }));
 }
 
 /** The part with this ID in a list read from the estimate (never a part of another estimate), or a 404. An ID is compared in lower case, as the database writes it. */
@@ -356,7 +360,10 @@ export function createEstimateService({ estimates, audit, nodes, images, transac
    */
   const viewReaders = async (estimateId: string): Promise<ViewReaders> => {
     const [current, document] = await Promise.all([currentConfiguration(), configurationFor(estimateId)]);
-    return { document, completenessOf: createCompletenessReader(current), nameOf: (typed) => partNameOf(document, typed) };
+    const completeness = createCompletenessReader(current);
+    const currentScopes = createScopes(current);
+    const ownScopes = createScopes(document);
+    return { document, completenessOf: (node) => completeness(node.inputs, currentScopes.scopeOf(node)), scopeOf: (node) => ownScopes.scopeOf(node), nameOf: (typed) => partNameOf(document, typed) };
   };
 
   /**
@@ -367,7 +374,7 @@ export function createEstimateService({ estimates, audit, nodes, images, transac
     const record = partIn(records, nodeId);
     const view = tree.find((candidate) => candidate.id === record.id);
     if (view === undefined) throw new NotFoundError();
-    return { ...view, inputs: inputs.visibleInputsOf(readers.document, record.inputs), picture: await pictures.pictureOf(estimateId, record.imageId) };
+    return { ...view, inputs: inputs.visibleInputsOf(readers.document, record.inputs, readers.scopeOf(record)), picture: await pictures.pictureOf(estimateId, record.imageId) };
   }
 
   // The trail of a Lead's or an Admin's writes to inputs, pictures and the tree (DEF-131 stage 2): written in each write's own transaction, so the write fails when the entry cannot be written.

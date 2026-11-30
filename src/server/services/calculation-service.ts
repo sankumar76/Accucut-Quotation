@@ -11,6 +11,7 @@ import {
   NO_PARTS_MESSAGE,
 } from '../../lib/estimate/calculate-words';
 import { CalculateAckRequiredError } from '../../lib/estimate/calculate-ack-required-error';
+import { createScopes } from '../../lib/estimate/assembly-fields';
 import { calculateProductTotals, type ProductTotals } from '../../lib/estimate/product-totals';
 import { quantityFieldIdOf, quantityWarnings, type QuantityWarning } from '../../lib/estimate/quantity-warnings';
 import { QTY_ZERO_CODE } from '../../lib/estimate/warning-copy';
@@ -97,6 +98,11 @@ export interface CalculationNodeRequest extends EstimateRowRequest {
    * Considered (F) are not given here: the service writes them from the Material Master row it reads, so no caller can store words that differ from it.
    */
   readonly texts: Readonly<Record<string, string>>;
+  /**
+   * The fields this row's record keeps (CR-02 item 1, `assembly-fields.ts`), by field ID; absent keeps them all. A row with a list is calculated as any other, from its typed values with every other field read as 0,
+   * and is then stored with the inputs on the list and **no outputs**: its figures are not kept, so no screen and no file can show one.
+   */
+  readonly keep?: ReadonlyArray<string> | undefined;
 }
 
 export interface StoreCalculationRequest {
@@ -243,6 +249,7 @@ const STORE_REQUEST = z.strictObject({
       materialId: z.string(),
       inputs: z.record(z.string(), z.string()),
       texts: z.record(z.string(), z.string().max(MAX_TEXT_LENGTH)),
+      keep: z.array(z.string()).optional(),
     }),
   ),
   warnings: z.array(z.strictObject({ code: z.literal(QTY_ZERO_CODE), nodeId: z.uuid(), slNo: z.string().regex(/\S/).max(MAX_SL_NO_LENGTH), label: z.string().max(MAX_TEXT_LENGTH) })).optional(),
@@ -288,7 +295,9 @@ function storedInputs(document: ConfigDocument, node: CalculationNodeRequest, ma
   const consideredField = findFieldByKey(document, MATERIAL_CONSIDERED_KEY);
   if (materialField !== undefined) resolved[materialField.id] = material.materialInDrawing;
   if (consideredField !== undefined) resolved[consideredField.id] = material.materialConsidered;
-  return { ...node.inputs, ...node.texts, ...resolved };
+  const stored = { ...node.inputs, ...node.texts, ...resolved };
+  const kept = node.keep;
+  return kept === undefined ? stored : Object.fromEntries(Object.entries(stored).filter(([fieldId]) => kept.includes(fieldId)));
 }
 
 export function createCalculationService(dependencies: CalculationServiceDependencies): CalculationService {
@@ -348,7 +357,7 @@ export function createCalculationService(dependencies: CalculationServiceDepende
         slNo: node.slNo,
         inputs: storedInputs(configuration.document, node, material),
         imageId: node.imageId,
-        outputs: storeRowOutputs(outputs),
+        outputs: node.keep === undefined ? storeRowOutputs(outputs) : {},
       };
     });
 
@@ -383,15 +392,17 @@ export function createCalculationService(dependencies: CalculationServiceDepende
     if (records.length === 0) throw new ConflictError(NO_PARTS_MESSAGE, { code: NO_PARTS_CODE });
     const entries = buildTree(records);
     if (entries.length !== records.length) throw new Error('A part of the estimate cannot be reached from the top of its tree.');
+    const scopes = createScopes(document);
     const check = validateForCalculate(
-      entries.map(({ node, slNo }) => ({ id: node.id, slNo, inputs: node.inputs })),
+      entries.map(({ node, slNo }) => ({ id: node.id, slNo, inputs: node.inputs, scope: scopes.scopeOf(node) })),
       document,
     );
     if (!check.ok) throw new CalculateBlockedError(check.parts);
     return entries.map(({ node }, index): CalculationNodeRequest => {
       const part: CheckedPart | undefined = check.parts[index];
       if (part === undefined) throw new Error('The check of the parts returned fewer parts than it was given.');
-      return { nodeId: part.id, parentId: node.parentId, sortIndex: node.sortIndex, slNo: part.slNo, imageId: node.imageId, materialId: part.materialId, inputs: part.numbers, texts: part.texts };
+      const scope = scopes.scopeOf(node);
+      return { nodeId: part.id, parentId: node.parentId, sortIndex: node.sortIndex, slNo: part.slNo, imageId: node.imageId, materialId: part.materialId, inputs: part.numbers, texts: part.texts, ...(scope === null ? {} : { keep: [...scope] }) };
     });
   }
 

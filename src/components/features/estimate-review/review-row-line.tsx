@@ -1,6 +1,7 @@
 import { QuantityTag } from '@/components/shared/quantity-tag';
 import { TOUCH_LINK } from '@/components/shared/touch-link';
 import { cn } from '@/lib/cn';
+import { isAssemblyKind } from '@/lib/estimate/assembly-kind';
 import { formatCount, formatFigure, formatRupees, NO_FIGURE } from '@/lib/money';
 import type { CostNode, CostsView } from '@/server/views/schemas/costs';
 
@@ -22,6 +23,15 @@ export interface ReviewRowLineProps {
  */
 export function ReviewRowLine({ code, node, state, letters, warned }: ReviewRowLineProps) {
   const count = node.count === null ? NO_FIGURE : formatCount(node.count);
+  // A Main Assembly and a Sub-Assembly have a count and no figure, and no cost details (CR-02 item 1).
+  if (isAssemblyKind(node.nodeKind)) {
+    return (
+      <p data-row-line="" className="flex flex-wrap items-baseline gap-x-s-2 gap-y-s-1 text-label text-ink-2 tabular-nums">
+        <span>{rowLineCount(count)}</span>
+        {warned ? <QuantityTag /> : null}
+      </p>
+    );
+  }
   const figure =
     state === 'current' && node.figures !== null
       ? rowLineFigures(formatRupees(node.figures.unitPrice), letters.unitPrice, formatFigure(node.figures.unitPriceUsd), formatFigure(node.figures.unitPriceEur))
