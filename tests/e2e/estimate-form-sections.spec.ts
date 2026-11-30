@@ -422,6 +422,17 @@ test.describe('AC-8: the screen at 360, 768 and 1366 px', () => {
 
 const progressLine = (page: Page) => partForm(page).locator('[data-part-progress]');
 
+test.describe('CR-02 item 1 (AQP-516): a Main Assembly shows only its eight fields', () => {
+  test('the form of a real Main Assembly has Part No., Description, Material in Drawing, Treatment / Color and QTY per Assy and none of the other inputs, and counts five', async ({ page }, testInfo) => {
+    await openForm(page, testInfo, { root: 'MAIN_ASSEMBLY' });
+    await expect(partForm(page).locator('[data-part-eyebrow]')).toHaveText('Main Assembly · level 1');
+    for (const letter of ['B', 'D', 'E', 'G', 'H']) await expect(control(page, letter), `column ${letter}`).toBeVisible();
+    // Length, Width, Thickness, Part Weight, Cutting, Bend, Fasteners, Weld, Drilling and Remarks: every other input is gone from the form.
+    for (const letter of ['J', 'K', 'L', 'N', 'P', 'R', 'S', 'V', 'W', 'AJ']) await expect(control(page, letter), `column ${letter}`).toHaveCount(0);
+    await expect(progressLine(page)).toContainText(/0 of 5 inputs complete/);
+  });
+});
+
 test.describe('STORY-05.11 AC-1, AC-4, AC-7, AC-8: the completion line, the tree icon and the polite status', () => {
   test('AC-1, AC-8: "n of m inputs complete" for the part, with a named progress bar that follows what is typed; Fasteners shows and hides its two fields in the count', async ({ page }, testInfo) => {
     await openForm(page, testInfo);
@@ -430,8 +441,8 @@ test.describe('STORY-05.11 AC-1, AC-4, AC-7, AC-8: the completion line, the tree
     const bar = partForm(page).getByRole('progressbar', { name: 'Inputs complete for part 1' });
     await expect(bar).toBeVisible();
     // DEF-097: the head is the eyebrow (what the row is and where it sits), the number and name, and a short dark bar of 160 px with its words beside it, not a full-width red bar.
-    await expect(partForm(page).locator('[data-part-eyebrow]')).toHaveText('Main Assembly · level 1');
-    await expect(partForm(page).getByRole('heading', { level: 3 }).first()).toHaveText('1 · Main Assembly, no description yet');
+    await expect(partForm(page).locator('[data-part-eyebrow]')).toHaveText('Part · level 1');
+    await expect(partForm(page).getByRole('heading', { level: 3 }).first()).toHaveText('1 · Part, no description yet');
     expect((await bar.boundingBox())?.width).toBeCloseTo(160, 0);
     await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveCSS('background-color', 'rgb(23, 24, 28)');
     await expect(bar).toHaveAttribute('aria-valuenow', '1');

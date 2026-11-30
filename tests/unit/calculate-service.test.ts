@@ -56,6 +56,8 @@ const partNode = (id: string, parentId: string | null, sortIndex: number, inputs
   estimateId: ESTIMATE_ID,
   parentId,
   sortIndex,
+  // A Part, whatever sits under it: these rows hold every input, and an Assembly keeps eight (CR-02 item 1).
+  nodeKind: 'PART',
   revision: 1,
   inputs: { ...inputs, [fieldIdOf('material-in-drawing')]: INVENTED_MATERIAL_ID },
 });
