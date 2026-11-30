@@ -80,19 +80,25 @@ describe('AC-1: the tiles', () => {
     expect(countOf(html, 'File cell BL2')).toBe(1);
   });
 
-  it('BN with its figure when a Tool Cost was entered, and its file cell once', async () => {
+  it('CR-02 item 5: the middle tile is Tool Cost, the total of the Tool Cost column, and "Price per Tool Cost" and its column BN are not on the page', async () => {
     const html = render(await current({ toolCostTotal: '5', pricePerToolCost: '6' }));
-    expect(html).toContain('Price per Tool Cost');
-    expect(html).toContain('>6.00<');
-    expect(html).toContain('BL divided by the total Tool Cost');
-    expect(countOf(html, 'File cell BN2')).toBe(1);
+    expect(html).toContain('>Tool Cost<');
+    expect(html).toContain('₹ 5.00');
+    expect(html).not.toContain('Price per Tool Cost');
+    expect(html).not.toContain('File cell BN2');
+    // The column tags of the tiles section are exactly two, BL and BO: the Tool Cost tile has none.
+    const start = html.indexOf('aria-label="Totals"');
+    const tilesHtml = html.slice(start, html.indexOf('</section>', start));
+    expect(countOf(tilesHtml, 'Excel column </span>')).toBe(2);
+    expect(tilesHtml).toContain('Excel column </span>BL');
+    expect(tilesHtml).toContain('Excel column </span>BO');
   });
 
-  it('BN is a dash with the sentence when no Tool Cost was entered, and the file cell is named once, in the sentence', async () => {
+  it('CR-02 item 5: Tool Cost shows 0.00 when no Tool Cost was entered on any part (a total of nothing is a zero, not a dash)', async () => {
     const html = render(await current({ toolCostTotal: '0', pricePerToolCost: null }));
-    expect(html).toContain('No Tool Cost entered on any part, so there is nothing to divide by. File cell BN2 is left empty.');
-    expect(html).toContain('>—<');
-    expect(countOf(html, 'File cell BN2')).toBe(1);
+    expect(html).toContain('>Tool Cost<');
+    expect(html).toContain('₹ 0.00');
+    expect(html).not.toContain('nothing to divide by');
   });
 
   it('BO is "Not set yet" before an approval, once, with its file cell once', async () => {

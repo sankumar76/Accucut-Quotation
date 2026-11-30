@@ -48,6 +48,9 @@ async function openAsLead(page: Page, testInfo: TestInfo, code: string, role: 'L
 }
 
 const tiles = (page: Page) => page.getByRole('region', { name: 'Totals' });
+/** CR-02 item 5: the first two tiles each hold one rupee figure: the Total Unit Production Price (BL) and the total Tool Cost. */
+const totalTile = (page: Page) => tiles(page).locator('[data-slot="card"]').filter({ hasText: 'Total Unit Production Price' });
+const toolCostTile = (page: Page) => tiles(page).locator('[data-slot="card"]').filter({ hasText: 'Tool Cost' });
 const treePanel = (page: Page) => page.locator('details').filter({ has: page.locator('summary', { hasText: /^Parts tree/ }) });
 const buildPanel = (page: Page) => page.locator('details').filter({ has: page.locator('summary', { hasText: /^How the total is built/ }) });
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 1_000) <= PHONE_MAX;
@@ -87,7 +90,7 @@ async function expectColumns(page: Page): Promise<void> {
 }
 
 test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
-  test('AC-1: the tiles show BL in rupees, BN and BO, each with its letter tag and its file cell once', async ({ page }, testInfo) => {
+  test('AC-1: the tiles show BL in rupees, the total Tool Cost in rupees and BO, BL and BO each with a letter tag and a file cell once', async ({ page }, testInfo) => {
     const { owner, code } = await engineerWithEstimate(testInfo);
     await calculateWithoutThePage(page, owner);
     await openAsLead(page, testInfo, code);
@@ -105,13 +108,16 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(main.getByText('Customer Short Name')).toHaveCount(0);
 
     await expect(tiles(page)).toContainText('Total Unit Production Price');
-    await expect(tiles(page)).toContainText('Price per Tool Cost');
+    // CR-02 item 5: the middle tile is the total Tool Cost (no column of its own); BN stays in the Excel file only.
+    await expect(tiles(page)).toContainText('Tool Cost');
+    await expect(tiles(page)).not.toContainText('Price per Tool Cost');
     await expect(tiles(page)).toContainText('Approved Quote Price');
-    for (const cell of ['File cell BL2', 'File cell BN2', 'File cell BO2']) await expect(tiles(page).getByText(cell)).toHaveCount(1);
+    for (const cell of ['File cell BL2', 'File cell BO2']) await expect(tiles(page).getByText(cell)).toHaveCount(1);
     await expect(tiles(page).getByText('Not set yet', { exact: true })).toHaveCount(1);
-    for (const letter of ['BL', 'BN', 'BO']) await expect(tiles(page).getByText(`Excel column ${letter}`, { exact: true })).toHaveCount(1);
-    const bl = tiles(page).locator('p').filter({ hasText: RUPEES });
-    await expect(bl).toHaveCount(1);
+    for (const letter of ['BL', 'BO']) await expect(tiles(page).getByText(`Excel column ${letter}`, { exact: true })).toHaveCount(1);
+    await expect(totalTile(page).locator('p').filter({ hasText: RUPEES })).toHaveCount(1);
+    await expect(toolCostTile(page).locator('p').filter({ hasText: RUPEES })).toHaveCount(1);
+    await expect(tiles(page).getByText(RUPEES)).toHaveCount(2);
 
     // DEF-131 stage 2T (ruling 2026-11-27 4.7; ED-18, ED-21, ED-23, ED-24, ED-30, ED-33): a Lead changes the parts of a Prepared estimate. The tree has its controls once the island has read it and no resize handle; "Add main assembly"
     // adds a row last, opens it, gives its link the focus and says so; every figure is cleared, the page is read once and the change is said once; deleting it asks first, with the safe choice focused and no password; the
