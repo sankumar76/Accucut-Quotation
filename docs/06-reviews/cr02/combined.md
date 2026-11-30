@@ -394,3 +394,87 @@ The E2E shards were still running at check time, and the merge waits for them as
 
 **QLT-23 · Minor.** Every estimate built since CR-02 has a Main Assembly root, so the "no assembly, no read" guard rarely skips, and each cost-details view now also runs `findReviewFigures`. That reads every row's outputs plus product values, warnings and the creator. It is the same query SCR-06 already runs per view, so it is acceptable for the demo. *Follow-up:* a narrow repository read of the `node_id`s whose `outputs` is `'{}'::jsonb` for the calculation.
 - **#884 Stage 11b** (run 46470889173): success. Unit 12,390 and integration 18,271 passed. `/estimates/[code]` is **193,942 B**, unchanged from master and under 194,000 B.
+
+---
+
+## PR #887 — reviewed at 147e1082
+
+**Verdict: APPROVE WITH COMMENTS.** Blocker 0 · Critical 0 · Major 0 · Minor 1 · Info 1. Nothing holds the merge.
+
+| DL-525 check | Result |
+|---|---|
+| (1) Conversion edges | **Pass.** `formatTime24` is `hour % 12 + (PM ? 12 : 0)`, and `parseTime24` inverts it. 12 AM gives `00`, 12 PM `12`, 11:59 PM `23:59` and 1 PM `13`; 12:59 AM gives `00:59`. These are pinned both ways in `time-field.test.ts`. |
+| (2) Empty or half-typed never sends | **Pass.** The value is `''` unless the hour is 1 to 12 **and** the minutes are two digits from 00 to 59. Only the hours, only the minutes, a lone `0` hour or a single minute digit all give `''`, and the form's required rule then refuses it. A single minute digit becomes `0n` only when the box is left (`settleSegments`). Enter while a single digit is still in the box gives `''`, the required error, and never a guessed time (QLT-25). The parent's value is followed only when it differs from what the boxes make, so a half-typed field is never reset by its own `''`. |
+| (3) Spinbutton basics | **Pass.** Each box is `role="spinbutton"` named "Deadline time, hours/minutes/AM or PM" inside a `group` named by the label. The label's `for` lands on the hours box. `aria-valuenow/min/max/valuetext` are set, with no `valuenow` and the text "Empty" while a box is empty. The keyboard covers Up/Down (step and wrap), Left/Right, Tab, Backspace/Delete, digits with auto-advance, and A/P. The focus ring is the global `:focus-visible` (`globals.css:338`, not suppressed on the boxes). Each box is 44 x 44 px at phone and tablet widths, and 36 px only under `compact-fine` (the DEF-081 rule). The number pad shows on phones (`inputMode="numeric"`). `aria-describedby` and `aria-invalid` are on every box. |
+| E2E specs | **Pass.** `assign-task` and `reassign-task` type through `fillDeadlineTime`, as a person does, and read the 24-hour value from the hidden input (`expectDeadlineTime`). Every assertion is kept: the description check targets the hours box, and the Enter press now comes from the AM/PM box. None was removed. |
+| NFR-002 and security | Not involved. The server's own parse of `deadlineTime` is unchanged. |
+| Stage 11b | Pending on run 46476450415. The field is on `/assign` and reassign only, not `/estimates/[code]`. I'll report it. |
+
+**QLT-24 · Minor.** Home, End, PageUp and PageDown are not handled. They are optional in the APG spinbutton pattern. *Follow-up:* Home and End to the box's min and max.
+**QLT-25 · Info.** Enter while one minute digit is still in the box gives the "required" error rather than `0n`. That is safe and matches (2); the error tells the person what to do.
+
+---
+
+## PR #889 — reviewed at d6590db5
+
+**Verdict: APPROVE.** Blocker 0 · Critical 0 · Major 0 · Minor 0. Nothing holds the merge.
+
+| Check | Result |
+|---|---|
+| Correctness | **Pass.** `summaryFiguresOf` reads BM through `decimalOf` (an empty cell is `null`), as it already did for BG. The count and the footer's `toolCostTotal` stay `requiredDecimal`. That is correct: Qty / Assy is one of an assembly's eight fields, so H is always written, and the footer is always a number. The only consumer of `rows[].toolCost` is the page (`estimate-export.tsx:215`, `formatFigure(row.toolCost)`), which shows a dash for `null`. The reconciliation sums BG only and is unchanged. Older records still have a BM and are unchanged. The root cause matches the fix: #879 made the assembly row's BM empty, and `requiredDecimal` threw. |
+| NFR-002 | **Pass.** No route, guard or answer key changed. The schema only makes an existing figure nullable. An Engineer still gets 403 on both `getSummary` and `getFile` (integration test). |
+| Tests | **Not weakened.** No line was removed. The unit tests cover the assembly's `null` price and Tool Cost, the Part's figures, the strict schema, and the still-required count and footer. The integration test (Main Assembly with a Part, calculated) reconciles the summary's BL, BN and Tool Cost total with the file's BL2, BN2 and footer, checks both tabs (`BG2` empty, `BG3` a number), and checks that `reconciliation.matches`. |
+| Stage 11b | Pending on run 46477227449. The change is server-only. |
+
+---
+
+## PR #888 — reviewed at e641a886
+
+**Verdict: APPROVE WITH COMMENTS.** Blocker 0 · Critical 0 · Major 0 · Minor 0 · Info 1. Nothing holds the merge.
+
+| Check | Result |
+|---|---|
+| (1) The server normalises before validating, on every path | **Pass.** `approveBodySchema.price`, the customer rate `value`, the materials' `nonNegativeNumber` (price, scrap rate) and `specificGravity` (through `specificGravityProblem`, then the same transform), exchange rates `usd`/`eur`, and the process `defaultValue`, which `propagation.newDefault` reuses (`process-items.ts:83`). The 409 check also goes through `normaliseDecimalText`, which now gives the zero. The estimate's number inputs go through `validateNumberInput` (`estimate-inputs.ts:170`). `calculation-service.parseInputs` tests and parses `withLeadingZero(text)`. Every pattern is unchanged; the transform runs before the `regex`. |
+| (2) Malformed input still refused | **Pass.** `withLeadingZero` rewrites only a leading `.` (`/^\./`). So `.` becomes `0.`, `..5` becomes `0..5` and `.5.` becomes `0.5.`, and all are refused. `-.5`, `+.5` and `. 5` are untouched and refused. |
+| (3) Rounding and precision | **Unchanged.** `.5` is exactly `0.5`, and `normaliseDecimalText` stores `0.50`, the same as for a typed `0.5`. The approve price keeps `PRICE_PATTERN`'s 2-decimal limit, and `priceDifference` gets the same `0.5`. No `toTwoPlaces` or `Decimal` call changed. |
+| (4) `5.` the same on both sides | **Pass.** It is not rewritten, so `DECIMAL_TEXT_PATTERN` and `PRICE_PATTERN` refuse it on the client and the server alike. The kept test entries (`5.`, `1.`, `7.`, `12600.`) prove it. |
+| (a) The removed `.5` entries | **Intended and nothing else loosened.** Exactly one `.5` was removed from each of 11 refusal lists in 10 files, and every other malformed value is kept. The calculation suite adds a positive case (`.5` gives the same row as `0.5`), and `leading-dot-decimals.test.ts` covers both sides. |
+| (b) Stage 11b | Pending: run 46476505449 was cancelled to give #889 the runners, and the re-run gives the figure. A breach would be a merge stop. `master-rules.ts` is not new to the client graph: `lib/estimate/validation.ts` already imported `DECIMAL_TEXT_PATTERN` and `normaliseDecimalText` from it, so the new import adds one small function, not a module. |
+
+**QLT-26 · Info.** `approveBodySchema.price` has no `.trim()` before the transform, unlike the master schemas, so `" .5"` sent raw by a non-UI client is refused. The dialog trims before sending, and the schema refused `" 0.5"` before this PR too, so the behaviour is unchanged and consistent.
+- **#889 Stage 11b** (run 46477227449): success. Unit 12,393 and integration 18,277 passed. `/estimates/[code]` is **193,942 B**, unchanged and under 194,000 B. **#887 and #888:** their runs 46476450415 and 46476505449 were cancelled for #889, and their Stage 11b comes from the re-runs.
+
+### Prep for AQP-521 (Send back to Engineer), from `master` 9f5083bc
+- **"Cleared" is a rule on reading** (`lib/estimate/figure-state.ts`): `current` only while `estimates.inputs_revision` equals the linked calculation's. Every figure read goes through `figureState` and `readFiguresWhenCurrent`: the review (`estimate-review-service.ts:160-164`), the cost details (`cost-details-service.ts:84, 110-116`), the export summary and file (`export-service.ts:141, 183`), the approval (`approval-service.ts:120`) and config-edit (`config-edit-service.ts:187-190`). The only cache in `src` is the session read (`auth/session.ts:51`). The queue's schemas carry no figure. So raising `inputs_revision` in the same transaction makes every one of these `out-of-date`, as long as no reader of a figure bypasses `figureState`; to be re-checked on the PR's head.
+- **Unlock, for comparison** (`unlock-service.ts`): it writes the status (to DRAFT), the unlock and the audit entry. It does **not** raise `inputs_revision`, so the approved calculation stays `current` until the Engineer changes an input. NFR-002 for the Engineer is enforced by role (the import rule on Restricted modules, and the Lead/Admin-only routes), not by the figure state.
+- **Design note (not a finding), confirmed by the orchestrator against the delivery lead's AQP-521 spec:** Send back clears the figures ("as with any move to Draft"), while Unlock deliberately keeps the approved calculation `current`. The difference is intended. Still to check on the PR: the bump and the status write are in one transaction, and no figure reader bypasses `figureState`.
+- **Stage 11b re-runs on master 9f5083bc:** #888 (1b2fd49b, run 46484242122) passed: unit 12,417 and integration 18,298, and `/estimates/[code]` is **193,941 B** (−1 B). #887 (27aab4e4, run 46484236873) passed: unit 12,499 and integration 18,383, and `/estimates/[code]` is **193,942 B** (unchanged). Both are under the 194,000 B ceiling.
+- **#887 delta cc391c10** (44 px fix, CI 46491011991): only `time-field.tsx` (border → `ring-1 ring-inset`) plus one unit assertion. The E2E threshold is unchanged, and the rest is the #888 merge. Focus stays visible (global 3 px outline). **QLT-27 · Minor:** the box-shadow ring is not painted in forced-colors mode, so the group outline is lost there; add `forced-colors:outline` (hardening window). The verdict is unchanged.
+
+---
+
+## PR #890 — AQP-521 — Send back to Engineer (reviewed at 8d959d6f)
+
+**Verdict: APPROVE WITH COMMENTS.** Blocker 0 · Critical 0 · Major 0 · Minor 0 · Info 1. Nothing holds the merge.
+
+| DL-523 point | Result | Evidence |
+|---|---|---|
+| 1. Server-side role check, Lead/Admin only | **Pass** | The route-manifest row is `ADMIN_AND_LEAD`, so `withRoute` refuses an Engineer 403 before the ID is looked at, and a signed-out caller 401. The service calls `assertMayMarkQuoted` (a Lead/Admin allow-list, closed by `assertNever`) before anything is read. The state machine has `RETURN: ['LEAD', 'ADMIN']`. Tested: an Engineer is `ForbiddenError` on their own estimate and on one that does not exist, with nothing written. |
+| 2. Reason rules as Unlock | **Pass** | The body is `unlockBodySchema`, and the service judges the reason with `checkUnlockReason`, the same function Unlock uses (1 to 500 code points, the shared text rule), before any read. The audit `reasonText` caps 500 code points. Tested by the same reason table as Unlock. |
+| 3. Figures cleared in the same transaction | **Pass** | `estimates.bumpInputsRevision(estimate.id, tx)` runs right after `workflow.transition(..., 'RETURN', tx)`, inside the one `transactions.run`, under `lockEstimate`. `applyTransition` writes the status with a conditional `setStatus(from → to)` on the same `tx`. Every figure reader on `master` (the review, the cost details, the export summary and file, the approval and config-edit) reads through `figureState`/`readFiguresWhenCurrent`, and this PR adds no reader. No figure is cached (the only `cache()` is the session read), so after a send-back no figure is `current` anywhere until a new calculation. Tested: the revision rises by one. |
+| 4. Audit entry in the same transaction | **Pass** | `workflow.audit.record(tx, 'estimate.returned', ...)` is on the same `tx`. The entry's schemas are strict: PREPARED before, and DRAFT with the reason after, with no key for a figure. Tested: a failing entry rolls everything back, leaving the estimate PREPARED with its revision unchanged. |
+| 5. Step-up as Unlock | **Pass** | There is no step-up on Unlock or Approve (`unlock/route.ts`, `approve/route.ts`), and none on send-back. This matches architecture 4.12 a, "A L, no step-up". |
+| 6. A send-back racing an approval | **Pass** | Approval (`approval-service.ts:158`), Unlock and send-back all take `lockEstimate` first, and the machine decides under it. So the second of two writers sees the first's status and gets the machine's 409. Tested both ways (an approval first gives `ESTIMATE_APPROVED_IS_LOCKED`; a send-back first gives the approval `ESTIMATE_NOT_PREPARED`) and for two send-backs (one entry, one bump). |
+
+**Also checked:**
+- **NFR-002.** The answer is `sendBackAnswerSchema` (`{ status: 'DRAFT' }`, strict), with no figure and no ID. The route is in the cost scan's Engineer-refused list (`route-calls`, `spec-access`). The Engineer then owns a Draft whose figures are `out-of-date`, and the Engineer's views stay import-barred from every Restricted module, so nothing changes for the Engineer.
+- **RETURN refused elsewhere.** It is refused from DRAFT (`NOT_PREPARED`), APPROVED and QUOTED (`APPROVED_IS_LOCKED`) and on an ignored estimate (`ESTIMATE_IGNORED`, checked before the machine). It is added to `ignored-estimate-refusals.test.ts`. The machine table is updated exactly: 11 events, 264 combinations, 15 allowed, 21 refused.
+- **The queue.** `isTaskOpen` is `!ignored && !isLocked(status)`, so a Draft is in the Engineer's Open queue again with no separate write.
+- **Tests.** Nothing was weakened. The removed lines are the event and count totals, each replaced by an exact new value, and the `WIRED_TASK` and route lists gain the new entries.
+- **Design note (intended, DL-523 spec):** unlike Unlock, which keeps the approved calculation `current`, Send back clears the figures "as with any move to Draft".
+
+**QLT-28 · Info.** `sendBack` uses `assertMayMarkQuoted` as its role guard. The behaviour is right (Lead/Admin), but the name reads oddly here; consider `assertLeadOrAdmin` on a later touch.
+
+**Stage 11b:** pending on run 46491620880; the button sits on `/estimates/[code]`, where only 58 B of headroom remain. I will report it.
+- **#890 addendum (CI run 46491620880):** **QLT-29 · Blocker.** Stage 11 failed (1 of 18,344), so 11b did not run. `audit-database.test.ts` needs a real-database scenario for every wired event, and `estimate.returned` has none (map at `:222-225`). Fix: an integration test of the send-back, then add it to the map. The verdict is now REQUEST CHANGES, and the label is `review:quality-changes-requested`.
+- **#890 re-review (1c391db6, CI 46533701313):** QLT-29 is fixed (a real-database `send-back.test.ts`, mapped in `audit-database`, with the event still wired). Stage 11 is green (integration 18,461), and Stage 11b `/estimates/[code]` is **193,940 B**. The verdict is APPROVE WITH COMMENTS (0 Blocker / Critical / Major), and the label is `review:quality-approved`.
