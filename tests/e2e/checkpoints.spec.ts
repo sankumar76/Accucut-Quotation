@@ -99,7 +99,7 @@ test.describe('the Admin', () => {
     await openCheckpoints(page);
     await expect(page.getByRole('heading', { name: 'Current configuration' })).toBeVisible();
     await expect(page.getByRole('term').filter({ hasText: 'Version' })).toBeVisible();
-    await expect(page.getByText('02 Nov 2026, 11:30 IST by Meera Iyer')).toBeVisible();
+    await expect(page.getByText('02/11/2026, 11:30 IST by Meera Iyer')).toBeVisible();
     await expect(page.getByText('3 estimates')).toBeVisible();
 
     // Newest first; the row that names version 9 has the tag "Current" and no Revert, the others have a Revert named for the checkpoint.

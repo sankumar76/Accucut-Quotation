@@ -27,7 +27,7 @@ test.beforeEach(async ({ context }) => {
 const NOTICE_TITLE = 'Quantity warning on this calculation.';
 const NOTICE_MEANING = 'This row costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.';
 const NO_WARNING_IN_FILE = 'The file holds no warning: it keeps the rows as they are, with H 0 and BG 0.';
-const WENT_AHEAD = /went ahead on \d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} IST with 0 in QTY per Assy on 1 row: 1 Invented text\./;
+const WENT_AHEAD = /went ahead on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST with 0 in QTY per Assy on 1 row: 1 Invented text\./;
 
 const notice = (page: Page) => page.getByRole('status').filter({ hasText: NOTICE_TITLE });
 const rowsRegion = (page: Page) => page.getByRole('region', { name: 'The rows in the file' });

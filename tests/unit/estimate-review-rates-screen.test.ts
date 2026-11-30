@@ -24,12 +24,12 @@ import { QUANTITY_CASES } from './quantity/quantity-cases';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }), usePathname: () => '/estimates/Q-2026-0318' }));
 
 const LEAD = { id: '00000000-0000-4000-8000-0000000001ed', role: 'LEAD' } as const;
-const AT = '05 Nov 2026, 10:42 IST';
+const AT = '05/11/2026, 10:42 IST';
 
 const headerOf = (status: EstimateStatus): WorkspaceHeaderView => ({
   code: 'Q-2026-0318',
   status,
-  deadlineLabel: '12 Nov 2026, 17:00 IST',
+  deadlineLabel: '12/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-0318',
   folderUrl: null,
   title: 'Invented cabinet',

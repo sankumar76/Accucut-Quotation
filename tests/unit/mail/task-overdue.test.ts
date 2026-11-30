@@ -32,7 +32,7 @@ describe('AC-7: the words of the message, in HTML and in plain text', () => {
     const { subject, html, text } = renderTaskOverdue(dto());
     expect(subject).toBe('Task overdue: Q-2026-0042');
     const lines = [
-      'This task is now overdue. It was due on 06 Nov 2026, 17:00 IST.',
+      'This task is now overdue. It was due on 06/11/2026, 17:00 IST.',
       'Q-2026-0042',
       'Hopper cover',
       'Invented Boss',
@@ -66,8 +66,8 @@ describe('AC-7: the words of the message, in HTML and in plain text', () => {
   it('reads a 23:30 IST deadline as 23:30 IST on the same day, though it is 18:00 UTC', () => {
     const deadlineAt = new Date('2026-11-06T18:00:00.000Z');
     const { html, text } = renderTaskOverdue(dto({ deadlineAt, now: new Date(deadlineAt.getTime() + 60_000) }));
-    expect(text).toContain('It was due on 06 Nov 2026, 23:30 IST.');
-    expect(html).toContain('It was due on 06 Nov 2026, 23:30 IST.');
+    expect(text).toContain('It was due on 06/11/2026, 23:30 IST.');
+    expect(html).toContain('It was due on 06/11/2026, 23:30 IST.');
   });
 
   it('leaves the title line out when the task has none, and the folder link out when the path has none, with the advice for a blocked link only when there is a link', () => {

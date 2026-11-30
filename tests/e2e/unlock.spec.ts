@@ -164,7 +164,7 @@ test.describe('AC-2, AC-3, AC-7, AC-11: a good unlock', () => {
       const notice = noticeOf(page);
       await expect(notice).toBeVisible();
       await expect(notice).toContainText(`by ${lead.name}.`);
-      await expect(notice).toContainText(/Unlocked on \d{2} \w{3} \d{4}, \d{2}:\d{2} IST by /);
+      await expect(notice).toContainText(/Unlocked on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST by /);
       await expect(notice).toContainText(`Reason: ${REASON}`);
       await expect(notice).toContainText(FIGURES_CURRENT);
       await expect(notice).toContainText(PRICE_STAYS);

@@ -34,7 +34,7 @@ import { TRANSITION_REFUSALS } from '@/lib/estimate/state-machine';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }), usePathname: () => '/estimates/Q-2026-0318' }));
 
 const IGNORED = { at: '2026-11-05T06:35:00.000Z', byName: 'Kiran Bose', remarks: 'Not taken forward.\nThe customer chose another supplier.' };
-const FACTS = { status: 'APPROVED', engineerName: 'Priya Nair', deadlineLabel: '02 Nov 2026, 17:00 IST', deadlinePassed: true } as const;
+const FACTS = { status: 'APPROVED', engineerName: 'Priya Nair', deadlineLabel: '02/11/2026, 17:00 IST', deadlinePassed: true } as const;
 
 describe('the codes the browser spells are the state machine\'s', () => {
   it('holds the three codes equal to the ones the refusals table writes', () => {
@@ -76,15 +76,15 @@ describe('the words of the dialogs (12944 sections 2 and 3)', () => {
       true,
       [
         'It goes back to Prepared, the status it had when it was ignored, and returns to Priya Nair\'s Open queue. Nothing in the estimate changes.',
-        'Its deadline, 02 Nov 2026, 17:00 IST, has passed, so it will also show as Overdue.',
+        'Its deadline, 02/11/2026, 17:00 IST, has passed, so it will also show as Overdue.',
       ],
     ],
-    ['DRAFT', true, ['It goes back to Draft, the status it had when it was ignored, and returns to Priya Nair\'s Open queue. Nothing in the estimate changes.', 'Its deadline, 02 Nov 2026, 17:00 IST, has passed, so it will also show as Overdue.']],
+    ['DRAFT', true, ['It goes back to Draft, the status it had when it was ignored, and returns to Priya Nair\'s Open queue. Nothing in the estimate changes.', 'Its deadline, 02/11/2026, 17:00 IST, has passed, so it will also show as Overdue.']],
     ['APPROVED', false, ['It goes back to Approved, the status it had when it was ignored, and returns to the Closed tab. Nothing in the estimate changes.']],
     // An Approved task is closed, so it is never overdue: the Overdue sentence is not said, even past the deadline.
     ['APPROVED', true, ['It goes back to Approved, the status it had when it was ignored, and returns to the Closed tab. Nothing in the estimate changes.']],
   ] as const)('the Restore text for %s (deadline passed: %s)', (status, deadlinePassed, lines) => {
-    expect(restoreLines({ status, engineerName: 'Priya Nair', deadlineLabel: '02 Nov 2026, 17:00 IST', deadlinePassed })).toEqual(lines);
+    expect(restoreLines({ status, engineerName: 'Priya Nair', deadlineLabel: '02/11/2026, 17:00 IST', deadlinePassed })).toEqual(lines);
   });
 
   it('the polite statuses, exact, and by the status the estimate came back as', () => {
@@ -104,11 +104,11 @@ describe('the Lead\'s and the Admin\'s notice on SCR-06 (12944 section 2)', () =
   it('is a status with who, when in IST, and the remarks with their line breaks kept', () => {
     const markup = html();
     expect(markup).toContain('role="status"');
-    expect(markup).toContain('Ignored on 05 Nov 2026, 12:05 IST by Kiran Bose.');
+    expect(markup).toContain('Ignored on 05/11/2026, 12:05 IST by Kiran Bose.');
     expect(markup).toContain('Remarks: ');
     expect(markup).toContain('whitespace-pre-wrap');
     expect(markup).toContain('Not taken forward.\nThe customer chose another supplier.');
-    expect(ignoredNoticeTitle('05 Nov 2026, 12:05 IST', 'Kiran Bose')).toBe('Ignored on 05 Nov 2026, 12:05 IST by Kiran Bose.');
+    expect(ignoredNoticeTitle('05/11/2026, 12:05 IST', 'Kiran Bose')).toBe('Ignored on 05/11/2026, 12:05 IST by Kiran Bose.');
   });
 
   it.each([
@@ -146,8 +146,8 @@ describe('the Engineer\'s notice on SCR-05 (12944 section 4)', () => {
 
   it('has its own words, not the notice of SCR-06: who, when and the remarks, then what the Engineer can and cannot do', () => {
     expect(markup).toContain('role="status"');
-    expect(markup).toContain('This task was ignored on 05 Nov 2026, 12:05 IST by Kiran Bose.');
-    expect(engineerNoticeTitle('05 Nov 2026, 12:05 IST', 'Kiran Bose')).toBe('This task was ignored on 05 Nov 2026, 12:05 IST by Kiran Bose.');
+    expect(markup).toContain('This task was ignored on 05/11/2026, 12:05 IST by Kiran Bose.');
+    expect(engineerNoticeTitle('05/11/2026, 12:05 IST', 'Kiran Bose')).toBe('This task was ignored on 05/11/2026, 12:05 IST by Kiran Bose.');
     expect(markup).toContain('You can read everything here, but nothing can be changed. A Lead or Admin can restore it, and it then comes back to your tasks with the status it had.');
     expect(markup).toContain('Not taken forward.\nThe customer chose another supplier.');
   });

@@ -11,13 +11,13 @@ describe('AC-2, AC-3: parseIstDateTime turns the date and time a person typed (I
   it('reads 23:30 IST as 18:00 UTC the same day, and shows 23:30 on the right IST date again (NFR-015)', () => {
     const parsed = parseIstDateTime('2026-11-09', '23:30');
     expect(parsed?.toISOString()).toBe('2026-11-09T18:00:00.000Z');
-    expect(formatIst(parsed ?? new Date(0))).toBe('09 Nov 2026, 23:30 IST');
+    expect(formatIst(parsed ?? new Date(0))).toBe('09/11/2026, 23:30 IST');
   });
 
   it('reads 03:00 IST as 21:30 UTC the evening before, and still shows the IST date that was typed (NFR-015)', () => {
     const parsed = parseIstDateTime('2026-11-09', '03:00');
     expect(parsed?.toISOString()).toBe('2026-11-08T21:30:00.000Z');
-    expect(formatIst(parsed ?? new Date(0))).toBe('09 Nov 2026, 03:00 IST');
+    expect(formatIst(parsed ?? new Date(0))).toBe('09/11/2026, 03:00 IST');
   });
 
   it('reads midnight as the start of the IST day and 23:59 as its last minute', () => {

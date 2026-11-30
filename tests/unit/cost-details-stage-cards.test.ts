@@ -18,7 +18,7 @@ const LEAD = { id: '00000000-0000-4000-8000-0000000001ed', role: 'LEAD' } as con
 
 async function page(): Promise<string> {
   const view: NodeCostsView = await createCostWorld({}).service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
-  return renderToStaticMarkup(createElement(CostDetails, { view, code: 'Q-2026-0320', calculatedAt: '05 Nov 2026, 10:42 IST' }));
+  return renderToStaticMarkup(createElement(CostDetails, { view, code: 'Q-2026-0320', calculatedAt: '05/11/2026, 10:42 IST' }));
 }
 
 /** The markup of one stage's card, from its opening tag to the next card or the end. */

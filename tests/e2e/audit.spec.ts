@@ -21,7 +21,7 @@ import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 test.use({ storageState: ADMIN_STATE });
 
 const FIRST_PASSWORD = 'invented-first-password-1';
-const IST_TIME = /\d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} IST/;
+const IST_TIME = /\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST/;
 /** UX spec SCR-16, written out. */
 const EMPTY_TITLE = 'No entries match';
 const EMPTY_TEXT = 'Try a wider date range or another event type.';

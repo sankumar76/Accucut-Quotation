@@ -46,7 +46,7 @@ const CE1 = QUANTITY_CASES.find((candidate) => candidate.id === 'CE-1');
 const HEADER = (status: EstimateStatus): WorkspaceHeaderView => ({
   code: 'Q-2026-0318',
   status,
-  deadlineLabel: '12 Nov 2026, 17:00 IST',
+  deadlineLabel: '12/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-0318',
   folderUrl: null,
   title: 'Invented cabinet',
@@ -71,7 +71,7 @@ async function render(status: EstimateStatus, role: 'LEAD' | 'ADMIN', ignored: b
     estimateId: REVIEW_ESTIMATE_ID,
     customer: { id: 'c1', name: 'Invented Customer', shortName: 'INV' },
     costs,
-    calculatedAt: costs.calculatedAt === null ? null : '05 Nov 2026, 10:42 IST',
+    calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST',
     viewerRole: role,
     download: { kind: 'none' },
     quoted: status === 'QUOTED' ? { at: '2026-11-05T10:42:00.000Z', byName: 'Invented Lead' } : null,
