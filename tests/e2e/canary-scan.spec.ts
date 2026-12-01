@@ -28,6 +28,7 @@ import {
   fillCanaryPart,
   insertPrivateMaterial,
   makeCanaryEstimateCalculable,
+  makeCanaryRealShape,
   readCalculatedValues,
   readEstimateState,
   readExchangeRatesFromDatabase,
@@ -774,6 +775,109 @@ test('AC-6 (STORY-06.02): the Lead\'s review page and `/costs` show the figures 
   const found = scanResponses(recorder.responses, await figuresOfTheRecord(id));
   expect(found.some((finding) => finding.label.includes('(page, Lead review)')), 'a figure of the record is on the Lead\'s review page').toBe(true);
   expect(found.some((finding) => finding.label.includes('(API, Lead)')), 'a figure of the record is in the Lead\'s `/costs` answer').toBe(true);
+  expect(cacheControlProblems(recorder.responses, isExempt)).toEqual([]);
+  await expectCanaryRatesStillStored();
+});
+
+/**
+ * AQP-516 (CR-02 item 1), QLT-18: the estimates of the cases above have a top-level **Part** (the test-shape compromise of `makeCanaryRootAPart`: a Main Assembly keeps eight fields and is not calculated from). The real shape is a
+ * Main Assembly with a Part under it, so this journey runs on it: the Part is filled, the Engineer presses Calculate, and the Engineer's side and the Lead's side are read. The root holds every input as stored data (an older
+ * estimate's assembly does) and the Part's figures are the record's.
+ */
+// The node answer holds `inputs` as a list of `{ fieldId, value }` entries (`partInputsSchema`), one for each value stored in the row's scope.
+const NODE_VIEW = z.object({ inputs: z.array(z.object({ fieldId: z.string(), value: z.string() })) }).passthrough();
+const COSTS_VIEW = z
+  .object({ state: z.string(), nodes: z.array(z.object({ id: z.string(), slNo: z.string(), nodeKind: z.string(), figures: z.unknown().nullable() }).passthrough()) })
+  .passthrough();
+/** What an assembly row keeps: the eight fields of A1 (Sl No is not an input, so at most seven stored values; eight is the bound the review set). */
+const ASSEMBLY_FIELDS = 8;
+
+test('AC-6 (QLT-18, AQP-516): a real Main Assembly with a Part under it, calculated: the Engineer is sent the assembly\'s own fields and no figure, and the Part\'s node and the costs of both are refused', async ({ page, context }, testInfo) => {
+  const { forbidden, engineer } = await prepare(testInfo);
+  const partId = await makeCanaryRealShape(engineer.id, defined(MATERIAL_CANARIES[0]).id, defined(CUSTOMER_CANARIES[0]).id);
+  const code = canaryTaskCodeFor(engineer.id);
+  const recorder = new ScanRecorder();
+  await recorder.attach(context);
+  await useFreshAddress(context);
+  await signIn(page, recorder, engineer);
+
+  const pressed = await pressCalculate(page, recorder, engineer.id, code);
+  expect(await readEstimateState(engineer.id)).toEqual({ status: 'PREPARED', calculations: 1 });
+
+  // The tree holds the assembly and its Part, and both rows are read as the Engineer reads them.
+  const tree = await callInBrowser(recorder, page, 'GET tree (API, real shape)', `/api/v1/estimates/${engineer.id}/tree`);
+  expect(tree.status).toBe(200);
+  expect(z.object({ nodes: z.array(z.object({ id: z.string() }).passthrough()) }).parse(JSON.parse(tree.body ?? '{}')).nodes.map((node) => node.id).sort()).toEqual([engineer.id, partId].sort());
+  const assembly = await callInBrowser(recorder, page, 'GET assembly node (API, real shape)', `/api/v1/estimates/${engineer.id}/nodes/${engineer.id}`);
+  const part = await callInBrowser(recorder, page, 'GET part node (API, real shape)', `/api/v1/estimates/${engineer.id}/nodes/${partId}`);
+  expect(assembly.status).toBe(200);
+  expect(part.status).toBe(200);
+  const assemblyInputs = NODE_VIEW.parse(JSON.parse(assembly.body ?? '{}')).inputs;
+  const partInputs = NODE_VIEW.parse(JSON.parse(part.body ?? '{}')).inputs;
+  // The assembly is sent its own fields and no more, though it stores every input; the Part is sent the whole form.
+  expect(assemblyInputs.length, 'the assembly is sent at most its eight fields').toBeLessThanOrEqual(ASSEMBLY_FIELDS);
+  expect(assemblyInputs.length, 'and fewer values than the Part').toBeLessThan(partInputs.length);
+  for (const path of [`/api/v1/estimates/${engineer.id}/form`, `/api/v1/tasks/${engineer.id}`]) {
+    expect((await callInBrowser(recorder, page, `GET ${path} (API, real shape)`, path)).status, path).toBe(200);
+  }
+  // The figures stay with the Lead and the Admin: the estimate's costs and the cost details of the assembly and of the Part are the fixed 403 for the Engineer.
+  for (const path of [`/api/v1/estimates/${engineer.id}/costs`, `/api/v1/estimates/${engineer.id}/nodes/${engineer.id}/costs`, `/api/v1/estimates/${engineer.id}/nodes/${partId}/costs`]) {
+    const refused = await callInBrowser(recorder, page, `GET ${path} (API, real shape)`, path);
+    expect(refused.status, path).toBe(403);
+    expect(fixedForbiddenProblem(refused), path).toBeNull();
+  }
+  const after = await recorder.recordNavigation(`GET /estimates/${code} (page, real shape, after Calculate)`, await page.goto(`/estimates/${code}`));
+  expect(after.status).toBe(200);
+  await page.waitForLoadState('networkidle');
+  await recorder.settled();
+
+  expect(recorder.unreadable, 'responses the scan could not read').toEqual([]);
+  expect(sentences(recorder, forbidden)).toEqual([]);
+  // No figure of the record (the Part's) is in anything the Engineer was sent from the press on, and the assembly has none of its own to send.
+  const watched = await figuresOfTheRecord(engineer.id);
+  expect(scanResponses(recorder.responses.slice(pressed.mark), watched).map(describeFinding)).toEqual([]);
+  expect(cacheControlProblems(recorder.responses, isExempt)).toEqual([]);
+  await expectCanaryRatesStillStored();
+});
+
+test('AC-6 (QLT-18, AQP-516): a real Main Assembly with a Part under it, calculated: the Lead\'s costs give the Part its figures and the assembly none, and the review shows the Part\'s figures', async ({ page, context }, testInfo) => {
+  await useFreshAddress(context);
+  const { forbidden, engineer } = await prepare(testInfo);
+  const partId = await makeCanaryRealShape(engineer.id, defined(MATERIAL_CANARIES[0]).id, defined(CUSTOMER_CANARIES[0]).id);
+  const code = canaryTaskCodeFor(engineer.id);
+  await page.goto('/sign-in');
+  await signInThroughThePage(page, engineer.email, E2E_PASSWORD);
+  await expect(page).toHaveURL(/\/queue$/);
+  await page.goto(`/estimates/${code}`);
+  expect(await page.evaluate(async (id) => (await fetch(`/api/v1/estimates/${id}/calculate`, { method: 'POST' })).status, engineer.id)).toBe(200);
+  await context.clearCookies();
+  const lead = await createDisposableUser('scan', testInfo, 'LEAD');
+  const recorder = new ScanRecorder();
+  await recorder.attach(context);
+  await signIn(page, recorder, lead);
+
+  const costs = await callInBrowser(recorder, page, `GET /api/v1/estimates/${engineer.id}/costs (API, Lead, real shape)`, `/api/v1/estimates/${engineer.id}/costs`);
+  expect(costs.status).toBe(200);
+  const view = COSTS_VIEW.parse(JSON.parse(costs.body ?? '{}'));
+  expect(view.state).toBe('current');
+  const assemblyRow = defined(view.nodes.find((node) => node.id === engineer.id));
+  const partRow = defined(view.nodes.find((node) => node.id === partId));
+  expect([assemblyRow.nodeKind, assemblyRow.slNo]).toEqual(['MAIN_ASSEMBLY', '1']);
+  expect([partRow.nodeKind, partRow.slNo]).toEqual(['PART', '1.1']);
+  // The assembly row has no figures (a Main Assembly keeps eight fields and is not calculated from); the Part has its own.
+  expect(assemblyRow.figures, 'the assembly row has no figures').toBeNull();
+  expect(partRow.figures, 'the Part row has figures').not.toBeNull();
+  const review = await recorder.recordNavigation(`GET /estimates/${code} (page, Lead review, real shape)`, await page.goto(`/estimates/${code}`));
+  expect(review.status).toBe(200);
+  expect(review.body ?? '').toContain('Total Unit Production Price');
+  await page.waitForLoadState('networkidle');
+  await recorder.settled();
+
+  expect(recorder.unreadable, 'responses the scan could not read').toEqual([]);
+  expect(sentences(recorder, forbidden)).toEqual([]);
+  const found = scanResponses(recorder.responses, await figuresOfTheRecord(engineer.id));
+  expect(found.some((finding) => finding.label.includes('(page, Lead review, real shape)')), 'a figure of the record is on the Lead\'s review page').toBe(true);
+  expect(found.some((finding) => finding.label.includes('(API, Lead, real shape)')), 'a figure of the record is in the Lead\'s costs answer').toBe(true);
   expect(cacheControlProblems(recorder.responses, isExempt)).toEqual([]);
   await expectCanaryRatesStillStored();
 });
