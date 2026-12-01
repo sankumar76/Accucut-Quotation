@@ -825,7 +825,7 @@ function Invoke-AccucutLockedUpdate {
         [ValidateRange(10, 1800)][int]$HealthTimeoutSeconds = 180
     )
 
-    $deployLock = Enter-AccucutDeployLock
+    $deployLock = Enter-AccucutDeployLock -Path (Get-AccucutPaths -Root $Root).DeployLock
     try {
         Invoke-AccucutUpdate -ZipPath $ZipPath -Sha256 $Sha256 -Root $Root -OldRelease $OldRelease -NoBackup:$NoBackup -HealthTimeoutSeconds $HealthTimeoutSeconds
     }

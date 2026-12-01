@@ -490,8 +490,8 @@ Describe 'Invoke-AccucutLockedUpdate: the update runs under the deploy lock (DEF
 
     BeforeEach {
         $script:Trace.Clear()
-        $script:LockName = New-TestDeployLockName
-        Mock Enter-AccucutDeployLock { $script:Trace.Add('lock'); & $script:RealEnter -Name $script:LockName }
+        $script:LockPath = New-TestDeployLockPath
+        Mock Enter-AccucutDeployLock { $script:Trace.Add('lock'); $script:AskedLockPath = $Path; & $script:RealEnter -Path $script:LockPath }
         Mock Exit-AccucutDeployLock { $script:Trace.Add('unlock'); & $script:RealExit -Lock $Lock }
         # Everything that would change something.
         Mock Invoke-AccucutReleaseBackup { $script:Trace.Add('backup'); return $true }
@@ -505,18 +505,19 @@ Describe 'Invoke-AccucutLockedUpdate: the update runs under the deploy lock (DEF
         Mock Invoke-AccucutUpdate { $script:Trace.Add('update:' + $Root + '|' + $OldRelease + '|' + $HealthTimeoutSeconds + '|' + $NoBackup.IsPresent) }
         Invoke-AccucutLockedUpdate -ZipPath 'C:\z\new.zip' -Root 'C:\Accucut' -OldRelease 'C:\Accucut\releases\old1' -NoBackup -HealthTimeoutSeconds 60
         ($script:Trace -join ',') | Should -Be 'lock,update:C:\Accucut|C:\Accucut\releases\old1|60|True,unlock'
-        Test-DeployLockFree -Name $script:LockName | Should -BeTrue
+        $script:AskedLockPath | Should -Be 'C:\Accucut\deploy.lock'
+        Test-DeployLockFree -Path $script:LockPath | Should -BeTrue
     }
 
     It 'lets the lock go when the update fails, and the error still reaches the caller' {
         Mock Invoke-AccucutUpdate { $script:Trace.Add('update'); throw 'the update failed on purpose' }
         { Invoke-AccucutLockedUpdate -ZipPath 'C:\z\new.zip' -Root 'C:\Accucut' -OldRelease 'C:\Accucut\releases\old1' } | Should -Throw '*the update failed on purpose*'
         ($script:Trace -join ',') | Should -Be 'lock,update,unlock'
-        Test-DeployLockFree -Name $script:LockName | Should -BeTrue
+        Test-DeployLockFree -Path $script:LockPath | Should -BeTrue
     }
 
     It 'stops with nothing changed when an install, update or restore holds the lock: no backup, unpack, stop, migration or switch, and the holder keeps the lock' {
-        $holder = Start-TestHeldDeployLock -Name $script:LockName
+        $holder = Start-TestHeldDeployLock -Path $script:LockPath
         try {
             { Invoke-AccucutLockedUpdate -ZipPath 'C:\z\new.zip' -Root 'C:\nowhere' -OldRelease 'C:\nowhere\releases\old1' } | Should -Throw '*Another install, update or restore is running*Nothing was changed*'
             ($script:Trace -join ',') | Should -Be 'lock'
@@ -525,7 +526,7 @@ Describe 'Invoke-AccucutLockedUpdate: the update runs under the deploy lock (DEF
             Should -Invoke Expand-AccucutTrustedPackage -Times 0 -Exactly
             Should -Invoke Invoke-AccucutMigration -Times 0 -Exactly
             Should -Invoke Set-AccucutCurrentRelease -Times 0 -Exactly
-            Test-DeployLockFree -Name $script:LockName | Should -BeFalse
+            Test-DeployLockFree -Path $script:LockPath | Should -BeFalse
         }
         finally { Stop-TestHeldDeployLock -Holder $holder }
     }

@@ -49,9 +49,6 @@ $script:DevelopmentOnlyNames = @('DB_OWNER_PASSWORD', 'DB_APP_PASSWORD')
 # The prefix that marks a template value that must be replaced (src/lib/env.ts, PLACEHOLDER_PREFIX).
 $script:PlaceholderPrefix = 'CHANGE_ME'
 
-# The one named lock that install, update and restore take (DEF-163). A named mutex in the Global namespace, so it holds across sessions.
-$script:AccucutDeployLockName = 'Global\AccucutDeploy'
-
 # The open log files of this process, by full path (see Write-AccucutLog). Filled while the process runs; nothing is opened when the module is loaded.
 $script:OpenLogWriters = @{}
 
@@ -79,6 +76,7 @@ function Get-AccucutPaths {
         BackupSettings = Join-Path $config 'backup-settings.json'
         RestorePgpass  = Join-Path $config 'restore.pgpass'
         RestoreLog     = Join-Path (Join-Path $Root 'logs') 'restore.log'
+        DeployLock     = Join-Path $Root 'deploy.lock'
     }
 }
 
@@ -145,38 +143,45 @@ function Test-AccucutAdministrator {
 
 function Enter-AccucutDeployLock {
     <#
-    Takes the lock that keeps install, update and restore from running at the same time (migration-transactions-note.md section 4). It does not wait:
-    if another run holds it, this throws and the caller stops with nothing changed. Returns the lock, which the caller gives to Exit-AccucutDeployLock in a
-    finally block. Windows frees the lock by itself when the holding process ends, so a killed run never blocks the next one. (A local account that creates
-    the same name first can only make this refuse; it never lets two runs overlap.)
+    Takes the lock that keeps install, update and restore from running at the same time (migration-transactions-note.md section 4): a file in the install root,
+    <Root>\deploy.lock (Get-AccucutPaths .DeployLock), opened for as long as the run lasts with no sharing at all and DeleteOnClose. The root is closed to everyone but
+    Administrators and SYSTEM, so no one else can create, open or hold the file. It does not wait: if another run holds it, this throws and the caller stops with nothing
+    changed. Returns the open stream, which the caller gives to Exit-AccucutDeployLock in a finally block. There is no stale lock: Windows closes the handle of a killed run
+    and the file goes with it; after a power cut the file may stay, but nothing holds it open, so the next run simply opens it.
+    The file is created with its own entries (Administrators, SYSTEM and the account that runs this, which is an administrator) and does not inherit the root's, which give
+    the two service accounts and the backup account read access: with it, one of them could hold the file open between runs and make every run refuse.
     #>
     [CmdletBinding()]
-    param([string]$Name = $script:AccucutDeployLockName)
+    param([Parameter(Mandatory)][string]$Path)
 
-    $lock = [System.Threading.Mutex]::new($false, $Name)
-    $acquired = $false
+    if ([System.IO.File]::Exists($Path) -and (([System.IO.File]::GetAttributes($Path) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+        throw "The deploy lock '$Path' is a link. Refusing to use it. Nothing was changed."
+    }
+    $security = [System.Security.AccessControl.FileSecurity]::new()
+    $security.SetAccessRuleProtection($true, $false)
+    $holders = @('S-1-5-32-544', 'S-1-5-18', [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+    foreach ($sid in $holders) {
+        $security.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new([System.Security.Principal.SecurityIdentifier]::new($sid), [System.Security.AccessControl.FileSystemRights]::FullControl, [System.Security.AccessControl.AccessControlType]::Allow))
+    }
     try {
-        try { $acquired = $lock.WaitOne(0) }
-        catch [System.Threading.AbandonedMutexException] {
-            # The previous holder ended without letting go (a killed process) while another process still had the lock open. The lock is ours now.
-            $acquired = $true
-            Write-Warning 'The previous install, update or restore did not finish: it ended while it held the lock. If it was an update, read "If an update stopped during the migrations" in deploy\windows\README.md before you go on.'
-        }
+        return [System.IO.FileStream]::new($Path, [System.IO.FileMode]::OpenOrCreate, [System.Security.AccessControl.FileSystemRights]'ReadData, WriteData, Delete', [System.IO.FileShare]::None, 1, [System.IO.FileOptions]::DeleteOnClose, $security)
     }
-    finally {
-        if (-not $acquired) { $lock.Dispose() }
+    catch [System.IO.IOException] {
+        # 0x80070020, ERROR_SHARING_VIOLATION: another run has the file open.
+        if ($_.Exception.HResult -eq -2147024864) { throw 'Another install, update or restore is running. Wait for it to finish. Nothing was changed.' }
+        throw "The deploy lock '$Path' could not be opened: $($_.Exception.Message). Nothing was changed."
     }
-    if (-not $acquired) { throw 'Another install, update or restore is running. Wait for it to finish. Nothing was changed.' }
-    return $lock
+    catch {
+        throw "The deploy lock '$Path' could not be opened: $($_.Exception.Message). Nothing was changed."
+    }
 }
 
 function Exit-AccucutDeployLock {
-    <# Lets go of the lock that Enter-AccucutDeployLock returned. Must run in the same session that took it (it does: the caller's finally block). #>
+    <# Lets go of the lock that Enter-AccucutDeployLock returned: closing the stream deletes the file. Safe to call twice. #>
     [CmdletBinding()]
     param([Parameter(Mandatory)]$Lock)
 
-    try { $Lock.ReleaseMutex() }
-    finally { $Lock.Dispose() }
+    $Lock.Dispose()
 }
 
 #endregion

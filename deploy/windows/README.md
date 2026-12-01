@@ -377,9 +377,11 @@ $u = [Uri]$line.Substring($line.IndexOf('=') + 1).Trim([char]39, [char]34)
 It must say the server's own PostgreSQL (normally host `127.0.0.1`, port `5432`, database `accucut`). If it names anything else, stop and call your IT person. Do not
 print `$line` or `$u` themselves: they hold the password.
 
-- **One at a time (DEF-163).** Install, update and restore take one lock between them, named `GlobalAccucutDeploy`, right after the module is loaded and before any
-  backup or change. If one of the three is already running, a second one stops at once with "Another install, update or restore is running. Wait for it to finish.
-  Nothing was changed." Windows frees the lock by itself when a run ends or is killed, so a closed window never leaves it stuck.
+- **One at a time (DEF-163).** Install, update and restore take one lock between them: the file `C:\Accucut\deploy.lock`, held open for as long as the run lasts, right after the
+  module is loaded and before any backup or change. If one of the three is already running, a second one stops at once with "Another install, update or restore is
+  running. Wait for it to finish. Nothing was changed." The file sits in the install folder, which only Administrators and SYSTEM can write, so no one else can hold it.
+  Windows closes it when a run ends or is killed, and the file goes with it, so a closed window never leaves the lock stuck. After a power cut the empty file may be
+  left behind; nothing holds it open, so the next run simply takes it.
 - **No backup, no update.** The release backup runs first (`backup.ps1 -Reason release`, through the same trust checks); if it fails, nothing has been
   changed and the update stops. If you accept that nothing can be restored if it goes wrong, add `-NoBackup`; it says so in the log.
 - **If the migrations fail**, the junction is not moved and the previous release starts again.
@@ -749,7 +751,7 @@ use `Import-AccucutTrustedModule` and `Invoke-AccucutTrustedScript` from the tru
 | Secrets, logs and child programs | `New-AccucutSecret`, `Register-AccucutSecret`, `Hide-AccucutSecrets`, `Write-AccucutLog`, `ConvertTo-AccucutArgumentString`, `Invoke-AccucutNative` (a secret goes in `-Environment` or `-StdIn`, never in the arguments) |
 | Settings | `Read-AccucutValuesFile`, `Read-AccucutEnvTemplate`, `Read-AccucutEnvFile`, `Format-AccucutEnvValue`, `Split-AccucutEnvValues`, `Set-AccucutFileAcl`, `Write-AccucutSecureFile`, `Expand-AccucutTemplate` |
 | Releases | `Get-AccucutCurrentRelease`, `Set-AccucutCurrentRelease`, `Remove-AccucutOldReleases`, `Remove-AccucutDirectory`, `Copy-AccucutTree`, `Remove-AccucutOldLogs` |
-| The deploy lock (DEF-163) | `Enter-AccucutDeployLock` (takes `GlobalAccucutDeploy` without waiting, or stops with "Another install, update or restore is running"), `Exit-AccucutDeployLock` (in a `finally` block) |
+| The deploy lock (DEF-163) | `Enter-AccucutDeployLock -Path` (opens `<Root>\deploy.lock` with no sharing, without waiting, or stops with "Another install, update or restore is running"), `Exit-AccucutDeployLock` (closes it, which deletes the file; in a `finally` block) |
 | Services and health | `Get-AccucutServiceNames`, `Get-AccucutPostgresServiceName`, `Initialize-AccucutServiceFiles`, `Set-AccucutServiceIdentity`, `Assert-AccucutServiceIdentity`, `Start-AccucutServices`, `Stop-AccucutServices`, `Get-AccucutHttpStatus`, `Wait-AccucutHealth`, `Invoke-AccucutMigration` |
 | The backup account and task (the install) | `Register-AccucutBackupTask` (the local user and the weekly task; the password is made in memory and never leaves it), `Remove-AccucutBackupAccount`, `Wait-AccucutBackupTask`, `Test-AccucutLogonTypeFailure`, `Get-AccucutBackupAccountSid`, `New-AccucutComplexPassword`, `Grant-AccucutBackupRootAccess`, `New-AccucutBackupFolder`, `Write-AccucutBackupConfig` (`backup.pgpass`, `backup-settings.json`), `Read-AccucutBackupSettings` |
 | The backup (`backup.ps1`, `clear-copies.ps1`) | `Invoke-AccucutBackup`, `Invoke-AccucutBackupPipe` (`pg_dump` to `age` to a file, both exit codes checked), `Test-AccucutBackupRoom` (the 20 % rule), `Get-AccucutBackupCopy`, `Get-AccucutBackupKeepSet` (the newest 4), `Get-AccucutBackupPruneCandidate`, `Invoke-AccucutBackupPrune`, `Remove-AccucutBackupCopy` (the only delete of a copy), `Clear-AccucutCopies` (the guided clear), `Add-AccucutJobRun` (INSERT only, values quoted by psql), `Get-AccucutDatabaseInfo`, `Get-AccucutVolumeSpace`, `Format-AccucutSize` |

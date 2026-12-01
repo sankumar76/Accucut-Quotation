@@ -599,9 +599,9 @@ function Invoke-AccucutRestoreScript {
 
     # The deploy lock (DEF-163), taken right after the module is loaded and before anything is asked or changed, and let go in a finally block. If an install
     # or update is running, this stops with nothing changed.
-    $deployLock = Enter-AccucutDeployLock
+    $paths = Get-AccucutPaths -Root $root
+    $deployLock = Enter-AccucutDeployLock -Path $paths.DeployLock
     try {
-        $paths = Get-AccucutPaths -Root $root
         Assert-AccucutAdminGroupEmpty
         $backupSid = Get-AccucutBackupAccountSid
         foreach ($file in $paths.BackupSettings, $paths.RestorePgpass, $paths.StateFile) { Assert-AccucutTrustedPath -Path $file -Root $root -ProtectedRoot }

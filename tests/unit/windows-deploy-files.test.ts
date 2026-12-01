@@ -296,7 +296,8 @@ describe('the scripts (AC-1, AC-5)', () => {
       'Assert-AccucutTrustedPath -Path $release -Root $Root -ProtectedRoot',
       'Assert-AccucutTrustedNoLinks -Path $release',
       'Import-AccucutTrustedModule -Root $Root -Release $release',
-      'Invoke-AccucutInstall -Root $Root -Release $release @InstallParameter',
+      'Enter-AccucutDeployLock -Path (Get-AccucutPaths -Root $Root).DeployLock',
+      'Invoke-AccucutInstall -Root $Root -Release $release -DeployLock $deployLock @InstallParameter',
     ];
     let position = -1;
     for (const marker of order) {
@@ -598,9 +599,14 @@ describe('the scripts (AC-1, AC-5)', () => {
 
   it('install, update and restore take the one deploy lock after the module is loaded and before they change anything, and let it go in a finally block; the trust block does not know it (DEF-163)', () => {
     const ops = code('deploy/windows/AccucutOps.psm1');
-    expect(ops).toContain("$script:AccucutDeployLockName = 'Global\\AccucutDeploy'");
+    // The lock is a file in the install root, <Root>\deploy.lock, opened with no sharing and deleted on close; there is no named mutex (a local account could create one first).
+    expect(functionBody(ops, 'Get-AccucutPaths')).toContain("DeployLock     = Join-Path $Root 'deploy.lock'");
+    expect(ops).not.toMatch(/Mutex|Global\\AccucutDeploy/);
     const enter = functionBody(ops, 'Enter-AccucutDeployLock');
-    expect(enter).toContain('WaitOne(0)');
+    expect(enter).toContain('[System.IO.FileShare]::None');
+    expect(enter).toContain('[System.IO.FileOptions]::DeleteOnClose');
+    expect(enter).toContain('-2147024864');
+    expect(enter).not.toContain('FileShare]::Delete');
     expect(enter).toContain('Another install, update or restore is running. Wait for it to finish. Nothing was changed.');
     expect(ops).toMatch(/Export-ModuleMember[\s\S]*'Enter-AccucutDeployLock'[\s\S]*'Exit-AccucutDeployLock'/);
 
@@ -618,7 +624,7 @@ describe('the scripts (AC-1, AC-5)', () => {
       {
         file: 'deploy/windows/restore.ps1',
         name: 'Invoke-AccucutRestoreScript',
-        order: ['Import-AccucutTrustedModule -Root $root -Release $release', 'Enter-AccucutDeployLock', 'try {', 'Get-AccucutPaths -Root $root', 'Invoke-AccucutRestore -Paths', 'finally {', 'Exit-AccucutDeployLock'],
+        order: ['Import-AccucutTrustedModule -Root $root -Release $release', 'Get-AccucutPaths -Root $root', 'Enter-AccucutDeployLock -Path $paths.DeployLock', 'try {', 'Invoke-AccucutRestore -Paths', 'finally {', 'Exit-AccucutDeployLock'],
       },
     ];
     for (const { file, name, order } of callers) {
@@ -631,7 +637,7 @@ describe('the scripts (AC-1, AC-5)', () => {
       }
       const block = read(file).match(/# >>> ACCUCUT TRUST BLOCK v1\n[\s\S]*?# <<< ACCUCUT TRUST BLOCK v1/)?.[0] ?? '';
       expect(block, file + ' has no trust block to check').not.toBe('');
-      expect(block, file + ': the lock stays outside the byte-identical trust block').not.toMatch(/DeployLock|Mutex/);
+      expect(block, file + ': the lock stays outside the byte-identical trust block').not.toMatch(/DeployLock|Mutex|deploy\.lock/);
     }
     // The update's script body runs the locked wrapper, never the update itself.
     const update = code('deploy/windows/update.ps1');
