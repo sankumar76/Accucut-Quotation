@@ -1,0 +1,29 @@
+# DEF-161: two intermittent axe findings on attempt 1: `color-contrast` on `.bg-danger` inside an alertdialog (`estimate-tree-names:425` [mobile]) and `document-title` on `html` (`estimate-review-tree:161`, ED-37 [tablet]); provisional Sev-3, product not excluded (a11y; Jira AQP-525, GitHub #891)
+
+| Field | Value |
+|-------|-------|
+| Story / AC | AQP-488 / #811 (Row E-T, ED-37: axe at three widths with the toolbar in view, the '+' menu open, the delete dialog open and a conflict notice showing; NFR-017 / the UX spec's accessibility rules); AQP-521 (Send back to Engineer, #890) for finding 1's push |
+| Severity | **Sev-3 Moderate, provisional.** Two single occurrences, each passing on retry. An accessibility finding that axe reports is a defect candidate until a reading shows the state never happens for a person |
+| Priority | P3; hardening window; **a real defect (below AA) is fixed before G8** (master, relayed) |
+| Type | **Undetermined; product not excluded.** Either a real intermittent state (a contrast below AA while a dialog fades in, or a page with no title between navigations) or a test that scans at the wrong moment |
+| Status | **Open, 2026-12-01 (filed on master's DL-525 note (7), relayed by the orchestrator, after search-before-create)** |
+| Jira / GitHub | [AQP-525](https://sankumar76.atlassian.net/browse/AQP-525) / [#891](https://github.com/sankumar76/Accucut-Quotation/issues/891) (labels bug, sev-3, ai-delivery, final-review; Jira also aiid-DEF-161, agent-qa-engineer, hardening-window, product-not-ruled-out, a11y). Relates to AQP-488 (#811), AQP-521 (#890) and DEF-160 (AQP-522). Searched first: JQL on `aiid-DEF-161`, 'color-contrast' and 'document-title' (only closed, unrelated Bugs), and a GitHub search: nothing |
+| Found by / date | CI (two `master` pushes); read by qa-engineer, 2026-11-30 and 2026-12-01 |
+| Environment | GitHub-hosted runner, Playwright Chromium, `next dev` (shard and project per finding below) |
+
+## Finding 1: `color-contrast` on `.bg-danger` inside `[role="alertdialog"]`
+`master` push `e8e579f6` (#890, CI **46538874231**), shard 1 [mobile] (draw 0.88): `tests/e2e/estimate-tree-names.spec.ts:425` ("the parts tree: names, kinds and a toolbar that moves nothing > TS-9, TS-10, TS-16: axe at the normal scroll position with a ...") **failed attempt 1 at 11.2 s**: `axe on [role="alertdialog"]`, one violation, `color-contrast`, node `.bg-danger` (`neighbours`: `.bg-danger`); the **retry passed (14.3 s)**. The same case passed at [desktop] (15.6 s) on that push and at [mobile] on the pushes before it.
+
+## Finding 2: `document-title` on `html`
+`master` push `ea14f694` (#879, CI **46465639814**), shard 2 [tablet] (draw 1.57): `tests/e2e/estimate-review-tree.spec.ts:161` (ED-37, "the parts tree on SCR-06, one check each > ED-37: axe finds nothing serious with the delete dialog open") **failed attempt 1 at 12.6 s**: one `serious` violation, `document-title`, node `html` (`expectNoAxeViolations`, `support/design-system.ts:108`); the **retry passed (16.0 s)**.
+
+## What is not known
+QA has not diagnosed either. Readings (hypotheses, not findings): finding 1 may be axe reading the danger button's colours while the dialog fades in (the contrast of a partly transparent surface); finding 2 may be a moment between two navigations in which the document has no title yet. Neither can be ruled in or out from the log (CI keeps no trace).
+
+## Route (master, relayed)
+1. **The ux-expert computes the token contrast for every dialog state** (the danger button on its surface, the fade-in, the hover and focus states, at the three widths). **If any state is below AA, it is a real defect, fixed before G8.** Otherwise it is a test fix: scan after the animation, or with reduced motion.
+2. **Page title:** check that every route sets its title server-side (a route with no server-side title shows none until a client update).
+3. A recurrence of either finding on `master` is read against this Bug (a second occurrence is a Sev-3 Test or Product Bug under the DL-294 line, as the case may be). No time-out, retry or rule change (DL-404); no axe rule disabled.
+
+## Records
+Jira AQP-525 and GitHub #891 created 2026-12-01 and cross-linked; test plan 0.3.203. CI logs read: runs 46538874231 and 46465639814.
