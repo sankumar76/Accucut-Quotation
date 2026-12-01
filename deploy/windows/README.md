@@ -47,7 +47,7 @@ Standard, one disk of about 100 GB.
    "Backups" below.
 7. **First use, on each user's PC (not the server): set the region format.** Set each user PC's region format to **English (India)** or **English (UK)**
    (Windows Settings > Time & language > Language & region > Regional format), so that the browser's date pickers show dd/mm/yyyy. The portal prints every
-   date it writes itself (screens, e-mails, the Excel file) as dd/mm/yyyy whatever the PC's setting, but the date boxes on the Task queue, Assign and Audit
+   date it writes itself (screens and e-mails) as dd/mm/yyyy whatever the PC's setting (the Excel file's name carries its date as dd-mm-yyyy, and the workbook holds no date), but the date boxes on the Task queue, Assign and Audit
    filters are the browser's own, and a browser follows the PC's region format (an English (US) setting shows mm/dd/yyyy there).
 
 For an install with no one at the keyboard, copy `values.example.txt`, fill it in, and run

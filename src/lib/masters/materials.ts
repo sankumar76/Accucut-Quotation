@@ -1,4 +1,4 @@
-import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, MASTER_NAME_MAX_LENGTH, NAME_TOO_LONG_MESSAGE, normaliseDecimalText } from './master-rules';
+import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, MASTER_NAME_MAX_LENGTH, NAME_TOO_LONG_MESSAGE, normaliseDecimalText, withLeadingZero } from './master-rules';
 
 /**
  * What the Materials tab of SCR-13 (STORY-02.03; SPEC section 4.3, architecture sections 5.1 and 6) and its routes share: the limits,
@@ -70,7 +70,7 @@ export function materialTextProblem(value: string, required: string): string | n
 
 /** The message for a price or a Material-Scrap-Rate, or null: digits, then up to two decimals, 0 or more. */
 export function materialNumberProblem(value: string): string | null {
-  return DECIMAL_TEXT_PATTERN.test(value.trim()) ? null : NUMBER_MESSAGE;
+  return DECIMAL_TEXT_PATTERN.test(withLeadingZero(value.trim())) ? null : NUMBER_MESSAGE;
 }
 
 /**
@@ -79,7 +79,7 @@ export function materialNumberProblem(value: string): string | null {
  * a text that is no number in the allowed shape says what the shape is.
  */
 export function specificGravityProblem(value: string): string | null {
-  const text = value.trim();
+  const text = withLeadingZero(value.trim());
   if (DECIMAL_TEXT_PATTERN.test(text)) return NONZERO_DIGIT.test(text) ? null : SPECIFIC_GRAVITY_ABOVE_ZERO_MESSAGE;
   if (LOOSE_NUMBER.test(text) && (text.startsWith('-') || !NONZERO_DIGIT.test(text))) return SPECIFIC_GRAVITY_ABOVE_ZERO_MESSAGE;
   return SPECIFIC_GRAVITY_FORMAT_MESSAGE;

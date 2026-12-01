@@ -8,7 +8,7 @@ import { formatIst, isIsoDate, startOfIstDay, startOfNextIstDay } from '@/lib/ti
  */
 
 describe('AC-6: formatIst writes a time the way the audit screen shows it', () => {
-  it('writes day, short month, year, 24-hour time and IST', () => {
+  it('writes day, two-digit month, year, 24-hour time and IST', () => {
     expect(formatIst(new Date('2026-11-06T11:30:00.000Z'))).toBe('06/11/2026, 17:00 IST');
   });
 

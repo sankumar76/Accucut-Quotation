@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isAssemblyKind } from '../../../src/lib/estimate/assembly-kind';
+import type { NodeKind } from '../../../src/lib/estimate/node-kinds';
 import { buildTree500 } from '../../support/builders/tree500';
 import { completePartInputs } from '../../support/complete-part';
 
@@ -32,7 +34,15 @@ const tree = z.object({ nodes: z.array(z.object({ id: z.string().min(1), revisio
 export interface PartRef {
   readonly id: string;
   readonly revision: number;
+  /** The row's kind: a Main Assembly and a Sub-Assembly keep eight fields only, and a value typed into one of the others is refused (CR-02 item 1). */
+  readonly kind: NodeKind;
 }
+
+/**
+ * The rows a value can be typed into: a Part and a Fastener. An assembly row takes a picture, a name and a count (its eight fields) and refuses everything else, so the load's typing, its saves and its cost-details reads
+ * go to the Parts under the assemblies (AQP-518, CR-02 item 1; the tree has a Part under every assembly).
+ */
+export const writableParts = (parts: ReadonlyArray<PartRef>): ReadonlyArray<PartRef> => parts.filter((part) => !isAssemblyKind(part.kind));
 
 export interface OwnPasswordUser {
   readonly session: Session;
@@ -82,32 +92,34 @@ async function assign(admin: Session, engineerId: string, customerId: string, ti
   return parse('assigning a task', reply, assigned);
 }
 
-async function addParts(admin: Session, estimateId: string, parts: number): Promise<ReadonlyArray<string>> {
+async function addParts(admin: Session, estimateId: string, parts: number): Promise<ReadonlyArray<{ readonly id: string; readonly kind: NodeKind }>> {
   const calls = addCallsFor(buildTree500().nodes.slice(0, parts));
-  const ids: string[] = [];
+  const placed: Array<{ readonly id: string; readonly kind: NodeKind }> = [];
   for (const step of calls) {
-    const json = step.kind === 'item' ? { parentId: null, nodeKind: 'MAIN_ASSEMBLY' } : { parentId: ids[step.parentIndex], nodeKind: step.nodeKind };
+    const kind: NodeKind = step.kind === 'item' ? 'MAIN_ASSEMBLY' : step.nodeKind;
+    const json = step.kind === 'item' ? { parentId: null, nodeKind: kind } : { parentId: placed[step.parentIndex]?.id, nodeKind: kind };
     const reply = await mustCall(admin, 'adding a part', 'POST', `/api/v1/estimates/${estimateId}/nodes`, CREATED, { json });
-    ids.push(parse('adding a part', reply, added).nodeId);
+    placed.push({ id: parse('adding a part', reply, added).nodeId, kind });
   }
-  return ids;
+  return placed;
 }
 
-async function partRefs(admin: Session, estimateId: string, ids: ReadonlyArray<string>): Promise<ReadonlyArray<PartRef>> {
+async function partRefs(admin: Session, estimateId: string, made: ReadonlyArray<{ readonly id: string; readonly kind: NodeKind }>): Promise<ReadonlyArray<PartRef>> {
   const reply = await mustCall(admin, 'reading the tree', 'GET', `/api/v1/estimates/${estimateId}/tree`, OK);
   const revisions = new Map(parse('reading the tree', reply, tree).nodes.map((node) => [node.id, node.revision]));
-  return ids.map((id) => ({ id, revision: revisions.get(id) ?? 1 }));
+  return made.map(({ id, kind }) => ({ id, kind, revision: revisions.get(id) ?? 1 }));
 }
 
 async function makeEstimate(admin: Session, engineerId: string, customerId: string, config: LoadConfig, title: string): Promise<{ readonly estimateId: string; readonly parts: ReadonlyArray<PartRef> }> {
   const task = await assign(admin, engineerId, customerId, title, deadlineText(new Date()));
-  const ids = await addParts(admin, task.estimate.id, config.parts);
-  return { estimateId: task.estimate.id, parts: await partRefs(admin, task.estimate.id, ids) };
+  const made = await addParts(admin, task.estimate.id, config.parts);
+  return { estimateId: task.estimate.id, parts: await partRefs(admin, task.estimate.id, made) };
 }
 
 async function completeParts(admin: Session, estimateId: string, parts: ReadonlyArray<PartRef>, materialId: string): Promise<void> {
   const values = wireValues(completePartInputs(undefined, materialId));
-  await mapLimit(parts, INPUT_CONCURRENCY, async (part) => {
+  // Only the rows that take a value: an assembly row refuses one (CR-02 item 1), and the Parts under it are typed in full.
+  await mapLimit(writableParts(parts), INPUT_CONCURRENCY, async (part) => {
     await mustCall(admin, 'typing into a part', 'PATCH', `/api/v1/estimates/${estimateId}/nodes/${part.id}/inputs`, OK, { json: { revision: part.revision, values } });
   });
 }

@@ -2,7 +2,7 @@ import { performance } from 'node:perf_hooks';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { SHEET_NAME } from '@/server/export/export-columns';
+import { FORMULA_SHEET_NAME, SHEET_NAME } from '@/server/export/export-columns';
 import { createThreadBuilder } from '@/server/export/thread-runner';
 
 import { openExportPerfWorld, type ExportPerfWorld } from '../support/export-perf-world';
@@ -60,7 +60,13 @@ describe('@perf NFR-010: the export of 500 nodes with 500 pictures of 199 KB is 
       sizes.push(file.bytes.byteLength / MEGABYTE);
       // Whole: no smaller than the pictures it holds. The first is read back (the read-back is outside the time and the memory above).
       expect(file.bytes.byteLength).toBeGreaterThan(PARTS * PICTURE_BYTES * 0.9);
-      if (run === 0) expect((await loadWorkbook(file.bytes)).getWorksheet(SHEET_NAME)?.getImages()).toHaveLength(PARTS);
+      if (run === 0) {
+        // Both tabs are in the file, with every picture on each (the tab of formulas, AQP-518, is part of what is timed: the real service builds it, QLT-13).
+        const workbook = await loadWorkbook(file.bytes);
+        expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([SHEET_NAME, FORMULA_SHEET_NAME]);
+        expect(workbook.getWorksheet(SHEET_NAME)?.getImages()).toHaveLength(PARTS);
+        expect(workbook.getWorksheet(FORMULA_SHEET_NAME)?.getImages()).toHaveLength(PARTS);
+      }
     }
     const summary = summarise(seconds);
     const each = seconds.map((ms, run) => `run ${String(run + 1)}: ${(ms / 1000).toFixed(1)} s, file ${(sizes[run] ?? 0).toFixed(1)} MB, process +${(increases[run] ?? 0).toFixed(0)} MB over the start of run 1 (peak ${(peaks[run] ?? 0).toFixed(0)} MB resident)`);

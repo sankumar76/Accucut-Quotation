@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { Decimal } from '../../lib/decimal';
+import { withLeadingZero } from '../../lib/masters/master-rules';
 import { CalculateBlockedError, ConflictError, FieldValidationError, NotFoundError, type FieldProblem } from '../../lib/errors';
 import {
   CALCULATE_MESSAGE,
@@ -218,8 +219,8 @@ function parseInputs(document: ConfigDocument, inputs: Readonly<Record<string, s
   const parsed = new Map<string, Decimal>();
   for (const [fieldId, text] of Object.entries(inputs)) {
     if (!takesTypedNumber(document, fieldId)) problems.push({ field: `${prefix}${fieldId}`, message: NOT_A_NUMBER_FIELD_MESSAGE });
-    else if (!TYPED_NUMBER_PATTERN.test(text)) problems.push({ field: `${prefix}${fieldId}`, message: NOT_A_NUMBER_MESSAGE });
-    else parsed.set(fieldId, new Decimal(text));
+    else if (!TYPED_NUMBER_PATTERN.test(withLeadingZero(text))) problems.push({ field: `${prefix}${fieldId}`, message: NOT_A_NUMBER_MESSAGE });
+    else parsed.set(fieldId, new Decimal(withLeadingZero(text)));
   }
   if (problems.length > 0) throw new FieldValidationError(problems);
   return parsed;
