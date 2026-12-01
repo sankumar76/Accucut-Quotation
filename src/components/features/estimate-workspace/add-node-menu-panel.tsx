@@ -16,7 +16,7 @@ import { AddNodeTrigger } from './add-node-trigger';
 const SUB_PART = 'Sub-part';
 /** The hint of the kinds that have one besides the Part: no row allows a Main Assembly under it, so that one is never offered. */
 const HINTS: Readonly<Partial<Record<NodeKind, string>>> = {
-  SUB_ASSEMBLY: 'A group of parts and fasteners',
+  SUB_ASSEMBLY: 'A group of sub-assemblies, parts and fasteners',
   FASTENER: 'A bought-out item, same inputs as a part',
 };
 const FIRST_PART_HINT = 'The first part under this row. A second one is called "Sub-part"';
