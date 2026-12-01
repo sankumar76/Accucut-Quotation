@@ -784,7 +784,8 @@ test('AC-6 (STORY-06.02): the Lead\'s review page and `/costs` show the figures 
  * Main Assembly with a Part under it, so this journey runs on it: the Part is filled, the Engineer presses Calculate, and the Engineer's side and the Lead's side are read. The root holds every input as stored data (an older
  * estimate's assembly does) and the Part's figures are the record's.
  */
-const NODE_VIEW = z.object({ inputs: z.record(z.string(), z.unknown()) }).passthrough();
+// The node answer holds `inputs` as a list of `{ fieldId, value }` entries (`partInputsSchema`), one for each value stored in the row's scope.
+const NODE_VIEW = z.object({ inputs: z.array(z.object({ fieldId: z.string(), value: z.string() })) }).passthrough();
 const COSTS_VIEW = z
   .object({ state: z.string(), nodes: z.array(z.object({ id: z.string(), slNo: z.string(), nodeKind: z.string(), figures: z.unknown().nullable() }).passthrough()) })
   .passthrough();
@@ -811,8 +812,8 @@ test('AC-6 (QLT-18, AQP-516): a real Main Assembly with a Part under it, calcula
   const part = await callInBrowser(recorder, page, 'GET part node (API, real shape)', `/api/v1/estimates/${engineer.id}/nodes/${partId}`);
   expect(assembly.status).toBe(200);
   expect(part.status).toBe(200);
-  const assemblyInputs = Object.keys(NODE_VIEW.parse(JSON.parse(assembly.body ?? '{}')).inputs);
-  const partInputs = Object.keys(NODE_VIEW.parse(JSON.parse(part.body ?? '{}')).inputs);
+  const assemblyInputs = NODE_VIEW.parse(JSON.parse(assembly.body ?? '{}')).inputs;
+  const partInputs = NODE_VIEW.parse(JSON.parse(part.body ?? '{}')).inputs;
   // The assembly is sent its own fields and no more, though it stores every input; the Part is sent the whole form.
   expect(assemblyInputs.length, 'the assembly is sent at most its eight fields').toBeLessThanOrEqual(ASSEMBLY_FIELDS);
   expect(assemblyInputs.length, 'and fewer values than the Part').toBeLessThan(partInputs.length);
