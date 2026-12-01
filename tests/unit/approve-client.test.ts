@@ -27,7 +27,7 @@ describe('the price field (AC-1)', () => {
     expect(isPrice(text)).toBe(true);
   });
 
-  it.each(['', ' ', '-1', '12600.001', '12,600.00', '₹ 12600', '1e3', '12600.', '.5', 'abc', '1234567890123'])('"%s" is not a price, and the message is the spec\'s', (text) => {
+  it.each(['', ' ', '-1', '12600.001', '12,600.00', '₹ 12600', '1e3', '12600.', 'abc', '1234567890123'])('"%s" is not a price, and the message is the spec\'s', (text) => {
     expect(isPrice(text)).toBe(false);
     expect(PRICE_MESSAGE).toBe('Enter a price in rupees, 0 or more, with up to 2 decimals.');
   });

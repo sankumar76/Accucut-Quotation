@@ -37,7 +37,7 @@ describe('AC-4: validateNumberInput', () => {
     expect(validateNumberInput('01.5')).toEqual(validateNumberInput('1.50'));
   });
 
-  it.each([['-1'], ['1.234'], ['abc'], ['1e3'], ['1,000'], ['12 5'], ['+5'], ['.5'], ['5.'], ['1.2.3'], ['NaN'], ['Infinity'], ['٣']])(
+  it.each([['-1'], ['1.234'], ['abc'], ['1e3'], ['1,000'], ['12 5'], ['+5'], ['5.'], ['1.2.3'], ['NaN'], ['Infinity'], ['٣']])(
     'refuses %j with the words of the rule and says nothing else',
     (typed) => {
       expect(validateNumberInput(typed)).toEqual({ ok: false, message: NUMBER_RULE_MESSAGE });

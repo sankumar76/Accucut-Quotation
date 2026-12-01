@@ -19,6 +19,9 @@ export const unlockAnswerSchema = z.strictObject({
 });
 export type UnlockAnswer = z.infer<typeof unlockAnswerSchema>;
 
+/** The whole answer of a good send-back to the Engineer (CR-02 AQP-521): the new status and nothing else, so no figure has a key to sit in. The body is the unlock's: `{ reason }`. */
+export const sendBackAnswerSchema = z.strictObject({ status: z.literal('DRAFT') });
+
 const count = z.number().int().min(0);
 const versionNumber = z.number().int().positive();
 

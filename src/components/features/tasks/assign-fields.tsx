@@ -5,6 +5,7 @@ import { ReadOnlyField } from '@/components/shared/read-only-field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
+import { TimeField } from '@/components/ui/time-field';
 import type { AssignErrors, CustomerOption, EngineerOption } from '@/lib/tasks/assign';
 
 import { ASSIGN_FIELD_IDS, ASSIGN_SHORT_NAME_ID, ASSIGN_TIME_ADDON_ID, ASSIGN_TIME_ID, type AssignFormValues, type AssignValueKey } from './assign-form-model';
@@ -127,17 +128,17 @@ export function DeadlineFields({ values, errors, onChange }: SharedFieldsProps) 
       <FormField id={ASSIGN_TIME_ID} label={FIELD_LABELS.deadlineTime} hint={TIME_HINT}>
         {(control) => (
           <div className="flex items-stretch">
-            <Input
+            <TimeField
               {...control}
               // "IST" is read with the field, then the hint ("India Standard Time (UTC+5:30)."): both are its description.
               aria-describedby={[ASSIGN_TIME_ADDON_ID, control['aria-describedby']].filter((part) => part !== undefined).join(' ')}
               aria-invalid={error === undefined ? undefined : true}
               name="deadlineTime"
-              type="time"
+              label={FIELD_LABELS.deadlineTime}
               required
               className="rounded-r-none"
               value={values.deadlineTime}
-              onChange={(event: ChangeEvent<HTMLInputElement>) => onChange('deadlineTime', event.target.value)}
+              onChange={(time) => onChange('deadlineTime', time)}
             />
             <span id={ASSIGN_TIME_ADDON_ID} className="flex items-center rounded-r-md border border-l-0 border-border-strong bg-surface-2 px-s-3 text-body font-semibold text-ink-2">
               {IST_ADDON}

@@ -28,7 +28,7 @@ describe('the answer, and exactly what it may hold', () => {
   });
 
   it('holds these keys and no others, at every level', () => {
-    expect(Object.keys(nodeCostsSchema.shape).sort()).toEqual(['details', 'row', 'state']);
+    expect(Object.keys(nodeCostsSchema.shape).sort()).toEqual(['details', 'row', 'rowsWithoutDetails', 'state']);
     expect(Object.keys(nodeCostsSchema.shape.row.shape).sort()).toEqual(['kindLabel', 'name', 'nodeId', 'slNo']);
     const detailsShape = nodeCostsSchema.shape.details.unwrap().shape;
     expect(Object.keys(detailsShape).sort()).toEqual(['calculatedAt', 'configurationNumber', 'count', 'hiddenLineCount', 'letters', 'notApplicable', 'stages']);

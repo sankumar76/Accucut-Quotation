@@ -86,6 +86,10 @@ export const UNLOCK_LABEL = 'Unlock';
 /** The line under the button when the dialog's code did not arrive (the shared first-open failure line, as the approval window's; assumption of STORY-06.08). */
 export const UNLOCK_FIRST_OPEN_FAILED = 'The unlock window did not open. Check your connection and try again.';
 
+/** Send back to Engineer (CR-02 AQP-521, DL-523): beside Approve on a Prepared estimate; it opens a dialog fetched on the first press, the unlock's code with the send-back's words. */
+export const SEND_BACK_LABEL = 'Send back to Engineer';
+export const SEND_BACK_FIRST_OPEN_FAILED = 'The send back window did not open. Check your connection and try again.';
+
 /**
  * Mark as quoted (CR-01 item 7C, AQP-400; UX spec SCR-06 "Mark as quoted" and "Quoted"). The primary button of a Lead and an Admin beside Unlock on an approved estimate opens the dialog of `estimate-quote` (fetched on the
  * first press); once marked, the Quoted notice replaces the Approved one: who and when (IST), to whom the quote was sent, and that this is the last status. There is no wording for an undo: the way back is Unlock (A-CR01-3).
