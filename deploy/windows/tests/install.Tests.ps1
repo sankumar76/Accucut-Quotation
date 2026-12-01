@@ -162,6 +162,9 @@ Describe 'the second half starts only from the verified release folder (ADR-015 
     BeforeAll {
         # The real function, taken before any test mocks it.
         $script:RealPresent = (Get-Command -Name Test-AccucutInstallPresent -CommandType Function).ScriptBlock
+        . (Join-Path $PSScriptRoot 'DeployLock.TestSupport.ps1')
+        $script:RealEnter = (Get-Command -Name Enter-AccucutDeployLock -CommandType Function).ScriptBlock
+        $script:RealExit = (Get-Command -Name Exit-AccucutDeployLock -CommandType Function).ScriptBlock
     }
 
     BeforeEach {
@@ -174,13 +177,36 @@ Describe 'the second half starts only from the verified release folder (ADR-015 
         Mock Import-AccucutTrustedModule { $script:Trace.Add('import') }
         Mock Invoke-AccucutInstall { $script:Trace.Add('install') }
         Mock Remove-AccucutTrustedTree { $script:Trace.Add('remove') }
+        # The deploy lock (DEF-163) is the real one, on a name of this test.
+        $script:LockName = New-TestDeployLockName
+        Mock Enter-AccucutDeployLock { $script:Trace.Add('lock'); & $script:RealEnter -Name $script:LockName }
+        Mock Exit-AccucutDeployLock { $script:Trace.Add('unlock'); & $script:RealExit -Lock $Lock }
     }
 
-    It 'checks where it is, the root shape, that no install is there yet, the release folder and its links, then loads the module, then installs: in that order' {
+    It 'checks where it is, the root shape, that no install is there yet, the release folder and its links, then loads the module, takes the deploy lock, then installs, then lets the lock go: in that order' {
         Invoke-AccucutInstallSecondHalf -Root 'C:\Accucut' -VerifiedRelease 'C:\Accucut\releases\t1' -ScriptPath 'C:\Accucut\releases\t1\install.ps1' -InstallParameter @{ Port = 3002 }
-        ($script:Trace -join ',') | Should -Be 'shape,present?,path:C:\Accucut\releases\t1,nolinks,import,install'
+        ($script:Trace -join ',') | Should -Be 'shape,present?,path:C:\Accucut\releases\t1,nolinks,import,lock,install,unlock'
         Should -Invoke Import-AccucutTrustedModule -Times 1 -Exactly -ParameterFilter { $Root -eq 'C:\Accucut' -and $Release -eq 'C:\Accucut\releases\t1' }
         Should -Invoke Invoke-AccucutInstall -Times 1 -Exactly -ParameterFilter { $Release -eq 'C:\Accucut\releases\t1' -and $Root -eq 'C:\Accucut' -and $Port -eq 3002 }
+    }
+
+    It 'stops with nothing changed when an update or restore holds the deploy lock (DEF-163): the install is not started and the holder keeps the lock' {
+        $holder = Start-TestHeldDeployLock -Name $script:LockName
+        try {
+            { Invoke-AccucutInstallSecondHalf -Root 'C:\Accucut' -VerifiedRelease 'C:\Accucut\releases\t1' -ScriptPath 'C:\Accucut\releases\t1\install.ps1' -InstallParameter @{} } | Should -Throw '*Another install, update or restore is running*Nothing was changed*'
+            ($script:Trace -join ',') | Should -Be 'shape,present?,path:C:\Accucut\releases\t1,nolinks,import,lock'
+            Should -Invoke Invoke-AccucutInstall -Times 0 -Exactly
+            Should -Invoke Remove-AccucutTrustedTree -Times 0 -Exactly
+            Test-DeployLockFree -Name $script:LockName | Should -BeFalse
+        }
+        finally { Stop-TestHeldDeployLock -Holder $holder }
+    }
+
+    It 'lets the deploy lock go when the install fails, and the error still reaches the caller (DEF-163)' {
+        Mock Invoke-AccucutInstall { $script:Trace.Add('install'); throw 'the install failed on purpose' }
+        { Invoke-AccucutInstallSecondHalf -Root 'C:\Accucut' -VerifiedRelease 'C:\Accucut\releases\t1' -ScriptPath 'C:\Accucut\releases\t1\install.ps1' -InstallParameter @{} } | Should -Throw '*the install failed on purpose*'
+        ($script:Trace -join ',') | Should -Be 'shape,present?,path:C:\Accucut\releases\t1,nolinks,import,lock,install,unlock'
+        Test-DeployLockFree -Name $script:LockName | Should -BeTrue
     }
 
     It 'run by hand on an existing install (review SQR-05) refuses before anything is loaded, created or removed, and never removes that install' {

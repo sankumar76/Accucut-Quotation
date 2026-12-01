@@ -597,22 +597,30 @@ function Invoke-AccucutRestoreScript {
     Import-AccucutTrustedModule -Root $root -Release $release
     $script:AccucutModuleLoaded = $true
 
-    $paths = Get-AccucutPaths -Root $root
-    Assert-AccucutAdminGroupEmpty
-    $backupSid = Get-AccucutBackupAccountSid
-    foreach ($file in $paths.BackupSettings, $paths.RestorePgpass, $paths.StateFile) { Assert-AccucutTrustedPath -Path $file -Root $root -ProtectedRoot }
-    Assert-AccucutRestorePassFileTrusted -Path $paths.RestorePgpass -GroupSid (Get-AccucutAdminGroupSid)
-    $settings = Read-AccucutBackupSettings -Path $paths.BackupSettings
-    $state = Read-AccucutInstallState -Path $paths.StateFile
-    Assert-AccucutBackupFolderTrusted -Root $root -Directory $paths.Backups -BackupSid $backupSid -EndpointSid (Get-AccucutAdminGroupSid)
-    $program = @{
-        Age       = Resolve-AccucutTrustedExecutable -Path ([System.IO.Path]::Combine($release, 'bin\age.exe'))
-        PgDump    = Resolve-AccucutTrustedExecutable -Path ([System.IO.Path]::Combine($settings.PgBinDirectory, 'pg_dump.exe'))
-        PgRestore = Resolve-AccucutTrustedExecutable -Path ([System.IO.Path]::Combine($settings.PgBinDirectory, 'pg_restore.exe'))
-        Psql      = Resolve-AccucutTrustedExecutable -Path ([System.IO.Path]::Combine($settings.PgBinDirectory, 'psql.exe'))
-        Node      = Resolve-AccucutTrustedExecutable -Path $state.NodeExe
+    # The deploy lock (DEF-163), taken right after the module is loaded and before anything is asked or changed, and let go in a finally block. If an install
+    # or update is running, this stops with nothing changed.
+    $deployLock = Enter-AccucutDeployLock
+    try {
+        $paths = Get-AccucutPaths -Root $root
+        Assert-AccucutAdminGroupEmpty
+        $backupSid = Get-AccucutBackupAccountSid
+        foreach ($file in $paths.BackupSettings, $paths.RestorePgpass, $paths.StateFile) { Assert-AccucutTrustedPath -Path $file -Root $root -ProtectedRoot }
+        Assert-AccucutRestorePassFileTrusted -Path $paths.RestorePgpass -GroupSid (Get-AccucutAdminGroupSid)
+        $settings = Read-AccucutBackupSettings -Path $paths.BackupSettings
+        $state = Read-AccucutInstallState -Path $paths.StateFile
+        Assert-AccucutBackupFolderTrusted -Root $root -Directory $paths.Backups -BackupSid $backupSid -EndpointSid (Get-AccucutAdminGroupSid)
+        $program = @{
+            Age       = Resolve-AccucutTrustedExecutable -Path ([System.IO.Path]::Combine($release, 'bin\age.exe'))
+            PgDump    = Resolve-AccucutTrustedExecutable -Path ([System.IO.Path]::Combine($settings.PgBinDirectory, 'pg_dump.exe'))
+            PgRestore = Resolve-AccucutTrustedExecutable -Path ([System.IO.Path]::Combine($settings.PgBinDirectory, 'pg_restore.exe'))
+            Psql      = Resolve-AccucutTrustedExecutable -Path ([System.IO.Path]::Combine($settings.PgBinDirectory, 'psql.exe'))
+            Node      = Resolve-AccucutTrustedExecutable -Path $state.NodeExe
+        }
+        return (Invoke-AccucutRestore -Paths $paths -Settings $settings -Program $program -ReleaseDirectory $release -HealthUrl "http://127.0.0.1:$($state.Port)/api/health")
     }
-    return (Invoke-AccucutRestore -Paths $paths -Settings $settings -Program $program -ReleaseDirectory $release -HealthUrl "http://127.0.0.1:$($state.Port)/api/health")
+    finally {
+        Exit-AccucutDeployLock -Lock $deployLock
+    }
 }
 
 if ($MyInvocation.InvocationName -ne '.') {

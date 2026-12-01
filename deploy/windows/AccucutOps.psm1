@@ -49,6 +49,9 @@ $script:DevelopmentOnlyNames = @('DB_OWNER_PASSWORD', 'DB_APP_PASSWORD')
 # The prefix that marks a template value that must be replaced (src/lib/env.ts, PLACEHOLDER_PREFIX).
 $script:PlaceholderPrefix = 'CHANGE_ME'
 
+# The one named lock that install, update and restore take (DEF-163). A named mutex in the Global namespace, so it holds across sessions.
+$script:AccucutDeployLockName = 'Global\AccucutDeploy'
+
 # The open log files of this process, by full path (see Write-AccucutLog). Filled while the process runs; nothing is opened when the module is loaded.
 $script:OpenLogWriters = @{}
 
@@ -134,6 +137,46 @@ function Test-AccucutAdministrator {
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
     return $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+#endregion
+
+#region Deploy lock (DEF-163)
+
+function Enter-AccucutDeployLock {
+    <#
+    Takes the lock that keeps install, update and restore from running at the same time (migration-transactions-note.md section 4). It does not wait:
+    if another run holds it, this throws and the caller stops with nothing changed. Returns the lock, which the caller gives to Exit-AccucutDeployLock in a
+    finally block. Windows frees the lock by itself when the holding process ends, so a killed run never blocks the next one. (A local account that creates
+    the same name first can only make this refuse; it never lets two runs overlap.)
+    #>
+    [CmdletBinding()]
+    param([string]$Name = $script:AccucutDeployLockName)
+
+    $lock = [System.Threading.Mutex]::new($false, $Name)
+    $acquired = $false
+    try {
+        try { $acquired = $lock.WaitOne(0) }
+        catch [System.Threading.AbandonedMutexException] {
+            # The previous holder ended without letting go (a killed process) while another process still had the lock open. The lock is ours now.
+            $acquired = $true
+            Write-Warning 'The previous install, update or restore did not finish: it ended while it held the lock. If it was an update, read "If an update stopped during the migrations" in deploy\windows\README.md before you go on.'
+        }
+    }
+    finally {
+        if (-not $acquired) { $lock.Dispose() }
+    }
+    if (-not $acquired) { throw 'Another install, update or restore is running. Wait for it to finish. Nothing was changed.' }
+    return $lock
+}
+
+function Exit-AccucutDeployLock {
+    <# Lets go of the lock that Enter-AccucutDeployLock returned. Must run in the same session that took it (it does: the caller's finally block). #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)]$Lock)
+
+    try { $Lock.ReleaseMutex() }
+    finally { $Lock.Dispose() }
 }
 
 #endregion
@@ -3424,7 +3467,7 @@ function Write-AccucutRestoreConfig {
 #endregion
 
 Export-ModuleMember -Function @(
-    'Get-AccucutPaths',
+    'Get-AccucutPaths', 'Enter-AccucutDeployLock', 'Exit-AccucutDeployLock',
     'Get-AccucutFileSha256', 'Read-AccucutSha256File', 'Read-AccucutReleaseInfo', 'Test-AccucutAdministrator',
     'ConvertTo-AccucutVersion', 'Test-AccucutNodeVersion', 'Test-AccucutPostgresVersion',
     'Read-AccucutHostInput', 'Read-AccucutSecretInput',

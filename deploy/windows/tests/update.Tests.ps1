@@ -479,3 +479,73 @@ Describe 'the update warns when AccucutBackup lost the batch-logon right, and st
         { Write-AccucutBatchRightWarning } | Should -Not -Throw
     }
 }
+
+Describe 'Invoke-AccucutLockedUpdate: the update runs under the deploy lock (DEF-163)' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'DeployLock.TestSupport.ps1')
+        # The real functions, taken before any test mocks them.
+        $script:RealEnter = (Get-Command -Name Enter-AccucutDeployLock -CommandType Function).ScriptBlock
+        $script:RealExit = (Get-Command -Name Exit-AccucutDeployLock -CommandType Function).ScriptBlock
+    }
+
+    BeforeEach {
+        $script:Trace.Clear()
+        $script:LockName = New-TestDeployLockName
+        Mock Enter-AccucutDeployLock { $script:Trace.Add('lock'); & $script:RealEnter -Name $script:LockName }
+        Mock Exit-AccucutDeployLock { $script:Trace.Add('unlock'); & $script:RealExit -Lock $Lock }
+        # Everything that would change something.
+        Mock Invoke-AccucutReleaseBackup { $script:Trace.Add('backup'); return $true }
+        Mock Stop-AccucutServices { $script:Trace.Add('stop') }
+        Mock Expand-AccucutTrustedPackage { $script:Trace.Add('expand') }
+        Mock Invoke-AccucutMigration { $script:Trace.Add('migrate') }
+        Mock Set-AccucutCurrentRelease { $script:Trace.Add('switch') }
+    }
+
+    It 'takes the lock first, runs the update, and lets the lock go: lock, update, unlock' {
+        Mock Invoke-AccucutUpdate { $script:Trace.Add('update:' + $Root + '|' + $OldRelease + '|' + $HealthTimeoutSeconds + '|' + $NoBackup.IsPresent) }
+        Invoke-AccucutLockedUpdate -ZipPath 'C:\z\new.zip' -Root 'C:\Accucut' -OldRelease 'C:\Accucut\releases\old1' -NoBackup -HealthTimeoutSeconds 60
+        ($script:Trace -join ',') | Should -Be 'lock,update:C:\Accucut|C:\Accucut\releases\old1|60|True,unlock'
+        Test-DeployLockFree -Name $script:LockName | Should -BeTrue
+    }
+
+    It 'lets the lock go when the update fails, and the error still reaches the caller' {
+        Mock Invoke-AccucutUpdate { $script:Trace.Add('update'); throw 'the update failed on purpose' }
+        { Invoke-AccucutLockedUpdate -ZipPath 'C:\z\new.zip' -Root 'C:\Accucut' -OldRelease 'C:\Accucut\releases\old1' } | Should -Throw '*the update failed on purpose*'
+        ($script:Trace -join ',') | Should -Be 'lock,update,unlock'
+        Test-DeployLockFree -Name $script:LockName | Should -BeTrue
+    }
+
+    It 'stops with nothing changed when an install, update or restore holds the lock: no backup, unpack, stop, migration or switch, and the holder keeps the lock' {
+        $holder = Start-TestHeldDeployLock -Name $script:LockName
+        try {
+            { Invoke-AccucutLockedUpdate -ZipPath 'C:\z\new.zip' -Root 'C:\nowhere' -OldRelease 'C:\nowhere\releases\old1' } | Should -Throw '*Another install, update or restore is running*Nothing was changed*'
+            ($script:Trace -join ',') | Should -Be 'lock'
+            Should -Invoke Invoke-AccucutReleaseBackup -Times 0 -Exactly
+            Should -Invoke Stop-AccucutServices -Times 0 -Exactly
+            Should -Invoke Expand-AccucutTrustedPackage -Times 0 -Exactly
+            Should -Invoke Invoke-AccucutMigration -Times 0 -Exactly
+            Should -Invoke Set-AccucutCurrentRelease -Times 0 -Exactly
+            Test-DeployLockFree -Name $script:LockName | Should -BeFalse
+        }
+        finally { Stop-TestHeldDeployLock -Holder $holder }
+    }
+
+    It 'is what the script runs: the script body calls Invoke-AccucutLockedUpdate, which takes the lock before Invoke-AccucutUpdate and lets it go in a finally block' {
+        $text = Get-Content -LiteralPath (Join-Path $script:WindowsDirectory 'update.ps1') -Raw
+        $main = $text.Substring($text.IndexOf('if ($MyInvocation.InvocationName -ne'))
+        $main | Should -Match 'Invoke-AccucutLockedUpdate'
+        $main | Should -Not -Match 'Invoke-AccucutUpdate\b'
+        $function = [regex]::Match($text, '(?s)function Invoke-AccucutLockedUpdate \{.*?\r?\n\}\r?\n').Value
+        $function | Should -Not -BeNullOrEmpty
+        $function.IndexOf('Enter-AccucutDeployLock') | Should -BeGreaterThan 0
+        $function.IndexOf('Invoke-AccucutUpdate -ZipPath') | Should -BeGreaterThan $function.IndexOf('Enter-AccucutDeployLock')
+        $function.IndexOf('Exit-AccucutDeployLock') | Should -BeGreaterThan $function.IndexOf('finally')
+    }
+
+    It 'keeps the lock outside the byte-identical trust block: the block does not mention it' {
+        $text = Get-Content -LiteralPath (Join-Path $script:WindowsDirectory 'update.ps1') -Raw
+        $block = [regex]::Match($text, '(?s)# >>> ACCUCUT TRUST BLOCK v1.*# <<< ACCUCUT TRUST BLOCK v1').Value
+        $block | Should -Not -BeNullOrEmpty
+        $block | Should -Not -Match 'DeployLock|Mutex'
+    }
+}

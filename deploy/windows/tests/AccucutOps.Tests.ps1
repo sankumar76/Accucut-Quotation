@@ -1164,3 +1164,61 @@ Describe 'the LSA calls are made in memory, from advapi32 only, and never with m
         $deny.Count | Should -BeGreaterOrEqual 0
     }
 }
+
+Describe 'the deploy lock: install, update and restore never run at the same time (DEF-163)' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'DeployLock.TestSupport.ps1')
+    }
+
+    BeforeEach {
+        $script:LockName = New-TestDeployLockName
+    }
+
+    It 'is the one named mutex Global\AccucutDeploy, in the Global namespace so that it holds across sessions' {
+        $text = Get-Content -LiteralPath (Join-Path $script:WindowsDirectory 'AccucutOps.psm1') -Raw
+        $text | Should -Match ([regex]::Escape('$script:AccucutDeployLockName = ''Global\AccucutDeploy'''))
+        (Get-Command -Name Enter-AccucutDeployLock).Parameters['Name'].ParameterType | Should -Be ([string])
+    }
+
+    It 'is exported with its counterpart, Exit-AccucutDeployLock' {
+        (Get-Module -Name AccucutOps).ExportedFunctions.Keys | Should -Contain 'Enter-AccucutDeployLock'
+        (Get-Module -Name AccucutOps).ExportedFunctions.Keys | Should -Contain 'Exit-AccucutDeployLock'
+    }
+
+    It 'takes the lock when it is free, holds it until Exit-AccucutDeployLock, and then another run can take it' {
+        $lock = Enter-AccucutDeployLock -Name $script:LockName
+        try { Test-DeployLockFree -Name $script:LockName | Should -BeFalse }
+        finally { Exit-AccucutDeployLock -Lock $lock }
+        Test-DeployLockFree -Name $script:LockName | Should -BeTrue
+    }
+
+    It 'does not wait: while another run holds it, it stops at once with "Nothing was changed", and the holder keeps the lock' {
+        $holder = Start-TestHeldDeployLock -Name $script:LockName
+        try {
+            $started = [datetime]::UtcNow
+            { Enter-AccucutDeployLock -Name $script:LockName } | Should -Throw '*Another install, update or restore is running. Wait for it to finish. Nothing was changed.'
+            ([datetime]::UtcNow - $started).TotalSeconds | Should -BeLessThan 10
+            Test-DeployLockFree -Name $script:LockName | Should -BeFalse
+        }
+        finally { Stop-TestHeldDeployLock -Holder $holder }
+        Test-DeployLockFree -Name $script:LockName | Should -BeTrue
+    }
+
+    It 'takes over a lock whose holder was killed while another process still had it open, and warns that the previous run did not finish' {
+        # A handle that owns nothing keeps the named object alive after the child has died; without one, Windows would simply destroy it.
+        $keeper = [System.Threading.Mutex]::new($false, $script:LockName)
+        try {
+            $command = '$m = [System.Threading.Mutex]::new($false, ''' + $script:LockName + '''); [void]$m.WaitOne(0); exit 0'
+            $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+            $child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded) -Wait -PassThru -WindowStyle Hidden
+            $child.ExitCode | Should -Be 0
+            $lock = Enter-AccucutDeployLock -Name $script:LockName -WarningVariable warned -WarningAction SilentlyContinue
+            try {
+                $warned | Should -Not -BeNullOrEmpty
+                ($warned -join ' ') | Should -BeLike '*previous install, update or restore did not finish*If an update stopped during the migrations*'
+            }
+            finally { Exit-AccucutDeployLock -Lock $lock }
+        }
+        finally { $keeper.Dispose() }
+    }
+}

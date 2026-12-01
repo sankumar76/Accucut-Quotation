@@ -1172,7 +1172,15 @@ function Invoke-AccucutInstallSecondHalf {
     Assert-AccucutTrustedPath -Path $release -Root $Root -ProtectedRoot
     Assert-AccucutTrustedNoLinks -Path $release
     Import-AccucutTrustedModule -Root $Root -Release $release
-    Invoke-AccucutInstall -Root $Root -Release $release @InstallParameter
+    # The deploy lock (DEF-163), taken right after the module is loaded and before the install changes anything, and let go in a finally block. If an update or
+    # restore is running, this stops with nothing changed. (The first half does not take it: it runs this half as a child process, which would then be refused.)
+    $deployLock = Enter-AccucutDeployLock
+    try {
+        Invoke-AccucutInstall -Root $Root -Release $release @InstallParameter
+    }
+    finally {
+        Exit-AccucutDeployLock -Lock $deployLock
+    }
 }
 
 function Get-AccucutInstallChildArgument {
