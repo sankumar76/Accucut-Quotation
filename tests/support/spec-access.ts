@@ -82,6 +82,8 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   'GET /api/v1/estimates/[id]/unlock-preview': ['ADMIN', 'LEAD'],
   'POST /api/v1/estimates/[id]/unlock': ['ADMIN', 'LEAD'],
   // CR-01 item 7C (SCR-06's Mark as quoted; architecture section 4.12 c: A L): an Engineer is refused with the fixed 403 before the ID is looked at (NFR-002, CR-33).
+  // CR-02 AQP-521 (Send back to Engineer): the same two roles; an Engineer is refused with the fixed 403 before the ID is looked at.
+  'POST /api/v1/estimates/[id]/send-back': ['ADMIN', 'LEAD'],
   'POST /api/v1/estimates/[id]/quoted': ['ADMIN', 'LEAD'],
   // CR-01 item 7D (SCR-06's Ignore and Restore; architecture section 4.12 c: A L): an Engineer is refused with the fixed 403 before the ID is looked at (NFR-002, CR-33).
   'POST /api/v1/estimates/[id]/ignore': ['ADMIN', 'LEAD'],
