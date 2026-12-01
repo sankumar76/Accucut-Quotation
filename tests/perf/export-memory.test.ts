@@ -7,10 +7,11 @@ import { performance } from 'node:perf_hooks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { bundleExportWorker } from '../../scripts/lib/export-worker-bundle';
-import { exportColumnsOf, SHEET_NAME } from '@/server/export/export-columns';
+import { exportColumnsOf, FORMULA_SHEET_NAME, SHEET_NAME } from '@/server/export/export-columns';
 import type { ExportModel, ExportPicture } from '@/server/export/export-model';
 import { createThreadBuilder, type ExportBuilder } from '@/server/export/thread-runner';
 
+import { defined } from '../support/defined';
 import { pngOfDimensions } from '../support/pictures';
 import { seedConfig } from '../support/seed-config';
 import { loadWorkbook } from '../support/xlsx-parts';
@@ -30,6 +31,8 @@ const PICTURE_BYTES = 199 * 1024;
 const SAMPLE_MS = 25;
 /** A reference for the host, not a measured fact: the sizing section of the architecture gave the app 1.5 GB. */
 const HOST_BUDGET_MB = 1536;
+/** The calculated cells of a part's row that the second tab writes as formulas: the seed registry translates 29 of its columns (AQP-518). */
+const FORMULA_CELLS_PER_ROW = 29;
 
 function pictureOf(index: number): ExportPicture {
   const bytes = new Uint8Array(pngOfDimensions(800 + (index % 200), 600, PICTURE_BYTES));
@@ -44,8 +47,30 @@ function modelOf(parts: number, pictures: number): ExportModel {
     cells: Object.fromEntries(columns.map((column, place) => [column.letter, column.numFmt === '@' ? `Part ${String(index + 1)} ${String(place)}` : (index + 1) * 1.123456789 + place])),
     picture: index < pictures ? index : null,
   }));
-  return { sheetName: SHEET_NAME, columns, rows, pictures: Array.from({ length: pictures }, (_, index) => pictureOf(index)), pictureColumn: 'C' };
+  // The second tab (AQP-518, QLT-13): the same rows and pictures, and 29 formula cells in each row, as the real export writes them. The formulas here are of the same size and shape as the registry's (a function
+  // around two or three cell references and a number); their figures are the row's own cells, so the file holds what a real one holds (a formula and its cached result in each of those cells).
+  const formulaColumns = columns.filter((column) => column.numFmt !== '@').slice(-FORMULA_CELLS_PER_ROW);
+  const reference = columns[0]?.letter ?? 'A';
+  const formulaRows = rows.map((row, index) =>
+    Object.fromEntries(
+      formulaColumns.map((column) => {
+        const own = row.cells[column.letter];
+        return [column.letter, { formula: `IFERROR(${reference}${String(index + 2)} * 1.5 + ${column.letter}${String(index + 2)}, "")`, result: typeof own === 'number' ? own : null }];
+      }),
+    ),
+  );
+  return {
+    sheetName: SHEET_NAME,
+    columns,
+    rows,
+    pictures: Array.from({ length: pictures }, (_, index) => pictureOf(index)),
+    pictureColumn: 'C',
+    formulaSheet: { sheetName: FORMULA_SHEET_NAME, rows: formulaRows },
+  };
 }
+
+/** The letter of the first column that the second tab writes a formula in (the same choice as `modelOf`). */
+const firstFormulaLetter = (): string => defined(exportColumnsOf(seedConfig).filter((column) => column.numFmt !== '@').slice(-FORMULA_CELLS_PER_ROW)[0]).letter;
 
 interface Measure {
   readonly seconds: number;
@@ -116,9 +141,16 @@ describe('the export with pictures, built by the real thread', () => {
     // Read one back to be sure the file is whole (the measure above discards the bytes).
     const place = builder.admit(500);
     try {
-      const sheet = (await loadWorkbook(await place.build(modelOf(500, 500)))).getWorksheet(SHEET_NAME);
+      const workbook = await loadWorkbook(await place.build(modelOf(500, 500)));
+      const sheet = workbook.getWorksheet(SHEET_NAME);
       expect(sheet?.getImages()).toHaveLength(500);
       expect(sheet?.actualRowCount).toBe(501);
+      // The second tab is built too (QLT-13): the same 500 pictures and rows, with a formula in the cells it writes as formulas.
+      expect(workbook.worksheets.map((each) => each.name)).toEqual([SHEET_NAME, FORMULA_SHEET_NAME]);
+      const formulas = workbook.getWorksheet(FORMULA_SHEET_NAME);
+      expect(formulas?.getImages()).toHaveLength(500);
+      expect(formulas?.actualRowCount).toBe(501);
+      expect(formulas?.getCell(`${firstFormulaLetter()}2`).value).toMatchObject({ formula: expect.stringContaining('IFERROR(') as unknown });
     } finally {
       place.release();
     }
