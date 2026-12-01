@@ -12,9 +12,9 @@
 ## 1. Project set-up
 
 1. Create a new Railway project and pick one region for everything (ADR-021 PI-6, same region). Add **PostgreSQL** from Railway's database templates. Use version 17 if you get a choice (PI-4).
-2. Add the app service from GitHub `sankumar76/Accucut-Quotation`, pinned to **`<SHA>`: the first `master` commit that contains #895 (the cross-spawn security fix). The orchestrator fills in the exact SHA.** Railway's dashboard deploys a branch, not a chosen commit, so use one of these:
-   - **Exact pin (recommended):** make a fresh clone and run `git checkout <SHA>`. Then run `railway link` and `railway up` from that folder. Railway builds exactly that tree, and later pushes to `master` never redeploy it.
-   - **GitHub source:** connect branch `master`, then turn **automatic deployments off** at once (service Settings). Check that the deployment shows `<SHA>`. If `master` has already moved on, use the exact pin.
+2. Add the app service from GitHub `sankumar76/Accucut-Quotation`, pinned to **`58a81e5ca1ee93569fb67ffaa1fa47d80955447c`** (short `58a81e5c`): the first `master` commit that contains #895, the cross-spawn security fix. Railway's dashboard deploys a branch, not a chosen commit, so use one of these:
+   - **Exact pin (recommended):** make a fresh clone and run `git checkout 58a81e5c`. Then run `railway link` and `railway up` from that folder. Railway builds exactly that tree, and later pushes to `master` never redeploy it.
+   - **GitHub source:** connect branch `master`, then turn **automatic deployments off** at once (service Settings). Check that the deployment shows `58a81e5c`. If `master` has already moved on, use the exact pin.
 3. In the app service, go to Settings › Networking › **Generate Domain**. You get `https://<domain>`, which you need for `APP_ORIGIN`. Leave the **health check path empty**: see section 6.
 
 ## 2. Database roles (`deploy/db/create-roles.psql`)
@@ -30,12 +30,12 @@ Generate two passwords in hex, for example with `openssl rand -hex 24` in Git Ba
 | `DB_BACKUP_PASSWORD` | **Leave unset.** `accucut_backup` is then NOLOGIN (`:18-19, 33-38`). The preview takes no backups |
 
 **Way A: Railway's side.** Run `railway ssh` and choose the **Postgres** service. In that shell:
-`cat > /tmp/roles.psql`, then paste the file as it is at `<SHA>` and press Ctrl-D.
+`cat > /tmp/roles.psql`, then paste the file as it is at `58a81e5c` and press Ctrl-D.
 Then run `read -rs DB_OWNER_PASSWORD; read -rs DB_APP_PASSWORD; export DB_OWNER_PASSWORD DB_APP_PASSWORD`.
 The container already holds the `PG*` connection variables and `POSTGRES_DB`, so next run `psql -v ON_ERROR_STOP=1 -f /tmp/roles.psql`.
 Finish with `rm /tmp/roles.psql; unset DB_OWNER_PASSWORD DB_APP_PASSWORD`. Railway's web Data tab cannot run `\getenv`, so do not use it for this.
 
-**Way B: your PC** (Git Bash, PostgreSQL client 15 or later). Take the host and port from the Postgres service's `DATABASE_PUBLIC_URL`. Then run `export PGHOST=<host> PGPORT=<port> PGUSER=postgres PGDATABASE=railway POSTGRES_DB=railway`, followed by `read -rs PGPASSWORD; read -rs DB_OWNER_PASSWORD; read -rs DB_APP_PASSWORD; export PGPASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD`. Then run `psql -v ON_ERROR_STOP=1 -f deploy/db/create-roles.psql` from the clone at `<SHA>`. **Afterwards, remove the Postgres service's public TCP proxy.** The app uses only the private host.
+**Way B: your PC** (Git Bash, PostgreSQL client 15 or later). Take the host and port from the Postgres service's `DATABASE_PUBLIC_URL`. Then run `export PGHOST=<host> PGPORT=<port> PGUSER=postgres PGDATABASE=railway POSTGRES_DB=railway`, followed by `read -rs PGPASSWORD; read -rs DB_OWNER_PASSWORD; read -rs DB_APP_PASSWORD; export PGPASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD`. Then run `psql -v ON_ERROR_STOP=1 -f deploy/db/create-roles.psql` from the clone at `58a81e5c`. **Afterwards, remove the Postgres service's public TCP proxy.** The app uses only the private host.
 
 Check with `\du`: you should see `accucut_owner`, `accucut_app` and `accucut_backup` (cannot log in).
 
