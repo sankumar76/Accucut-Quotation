@@ -1,6 +1,7 @@
 import { assertNever } from '../../lib/assert-never';
 import { ConflictError, FieldValidationError, ForbiddenError, NotFoundError } from '../../lib/errors';
 import { checkIgnoreRemarks } from '../../lib/estimate/ignore-words';
+import { checkUnlockReason } from '../../lib/estimate/unlock-words';
 import { decideTransition, stateOf, TRANSITION_REFUSALS, type EstimateStatus } from '../../lib/estimate/state-machine';
 import type { EstimateQuoting } from '../repositories/estimate-repository';
 import type { TransactionRunner } from '../repositories/transaction';
@@ -54,6 +55,13 @@ export interface EstimateStatusService {
   ignore(viewer: EstimateViewer, estimateId: string, request: IgnoreRequest): Promise<IgnoreResult>;
   /** Clears the layer (AQP-401 AC-4, AC-5): 403 for an Engineer before anything is read, 404, 409 `ESTIMATE_NOT_IGNORED`. The status comes back as it was. One audit entry in the same transaction. */
   restore(viewer: EstimateViewer, estimateId: string, request: RestoreRequest): Promise<RestoreResult>;
+  /**
+   * Sends a PREPARED estimate back to the Engineer (CR-02 AQP-521; DL-523): it goes to DRAFT, the task is in the Engineer's Open queue again (a Draft is open: the queue follows the status), and the figures are cleared. Throws, in this
+   * order: `ForbiddenError` (an Engineer, before anything is read), `FieldValidationError` under `reason` (the reason of an unlock: 1 to 500 code points, the shared text rule), `NotFoundError`, `ConflictError` with
+   * `ESTIMATE_IGNORED` and then with the state machine's code (`ESTIMATE_NOT_PREPARED` from a Draft, `ESTIMATE_APPROVED_IS_LOCKED` from an Approved or a Quoted estimate). Every refusal writes nothing. Passing all of them it writes
+   * the status, the cleared figures and the audit entry together, or none; two presses (or a press and an approval) queue on the row lock and the second is the machine's 409, so only one wins.
+   */
+  sendBack(viewer: EstimateViewer, estimateId: string, request: SendBackRequest): Promise<SendBackResult>;
 }
 
 export interface EstimateStatusDependencies {
@@ -78,6 +86,17 @@ export interface RestoreRequest {
 export interface IgnoreResult {
   readonly status: Exclude<EstimateStatus, 'QUOTED'>;
   readonly ignored: { readonly at: string; readonly byName: string; readonly remarks: string };
+}
+
+/** What `POST /api/v1/estimates/{id}/send-back` carries once the route has built it: the Lead's reason as typed (judged here, by the rule of the reason of an unlock) and who sent it back, for the audit entry. */
+export interface SendBackRequest {
+  readonly reason: string;
+  readonly audit: AuditContext;
+}
+
+/** What a send-back answers (NFR-002): the new status and nothing else. No figure, no master value, no ID. */
+export interface SendBackResult {
+  readonly status: 'DRAFT';
 }
 
 /** What Restore answers: the status the estimate has again, which is the one it had when it was ignored. */
@@ -129,6 +148,31 @@ export function createEstimateStatusService({ estimates, transactions, workflow 
           after: { status: moved.to },
         });
         return { status: 'QUOTED', quoted: { at: marker.at.toISOString(), byName: marker.byName } };
+      });
+    },
+
+    async sendBack(viewer, estimateId, request) {
+      assertMayMarkQuoted(viewer);
+      // The reason is judged before anything is read, by the one function the dialog calls and the unlock uses (the shared text rule, DL-219): a 422 under `reason` and never a 500.
+      const checked = checkUnlockReason(request.reason);
+      if (!checked.ok) throw new FieldValidationError([{ field: 'reason', message: checked.message }]);
+      return await transactions.run(async (tx) => {
+        const estimate = await estimates.lockEstimate(estimateId, tx);
+        if (estimate === null) throw new NotFoundError();
+        if (stateOf(estimate).ignored) throw new ConflictError(TRANSITION_REFUSALS.IGNORED.message, { code: TRANSITION_REFUSALS.IGNORED.code });
+        // The machine decides under the row lock, the one an approval and an unlock take: whichever of a send-back and an approval comes second finds the other's status and is its 409, so only one wins.
+        const moved = await workflow.transition(viewer, estimate.id, 'RETURN', tx);
+        if (moved.from !== 'PREPARED' || moved.to !== 'DRAFT') throw new Error('Sending back must take a PREPARED estimate to DRAFT.');
+        // The figures are cleared in the same transaction: the inputs revision rises, so the calculation is out of date and no figure is read until it is calculated again (the rule of reading, `figure-state.ts`).
+        await estimates.bumpInputsRevision(estimate.id, tx);
+        await workflow.audit.record(tx, {
+          event: 'estimate.returned',
+          ...request.audit,
+          object: { id: estimate.id, label: estimate.taskCode },
+          before: { status: 'PREPARED' },
+          after: { status: 'DRAFT', reason: checked.reason },
+        });
+        return { status: 'DRAFT' };
       });
     },
 

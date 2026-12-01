@@ -37,6 +37,7 @@ beforeAll(async () => {
         reads += 1;
         return db.calculations.findRowWorking(calculationId, nodeId);
       },
+      findReviewFigures: (calculationId) => db.calculations.findReviewFigures(calculationId),
     },
     nodes: db.nodes,
     configuration: { current: () => getCurrentVersion(configurations, cache), byId: (id) => getVersionById(configurations, id, cache) },

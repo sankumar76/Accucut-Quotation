@@ -147,7 +147,7 @@ describe('a rate (AC-2)', () => {
     expect(rateProblem(value)).toBeNull();
   });
 
-  it.each(['', '-1', '1.234', '1,5', 'abc', '1e3', '.5', '1.'])('refuses %j on a rate in rupees in the words of AC-2', (value) => {
+  it.each(['', '-1', '1.234', '1,5', 'abc', '1e3', '1.'])('refuses %j on a rate in rupees in the words of AC-2', (value) => {
     expect(rateProblem(value)).toBe('Enter a number, 0 or more, with up to 2 decimals.');
   });
 

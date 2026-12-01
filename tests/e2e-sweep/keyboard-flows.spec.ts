@@ -160,7 +160,7 @@ test.describe('AC-4: five flows by keyboard alone', () => {
     const approve = page.locator('#review-approve');
     await expect(approve).toBeEnabled();
     await waitUntilHydrated(page, '#review-approve');
-    const actions = page.getByRole('group', { name: 'Actions' });
+    const actions = page.getByRole('group', { name: 'Actions', exact: true });
 
     // The cost details of the first row: Tab to its link, Enter.
     const details = page.getByRole('link', { name: /^View cost details/ }).first();

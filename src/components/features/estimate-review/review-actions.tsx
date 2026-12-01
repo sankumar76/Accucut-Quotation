@@ -17,7 +17,7 @@ import type { DownloadChipData } from '@/lib/export/download-marker-view';
 import { formatRupees } from '@/lib/money';
 import type { CostsView } from '@/server/views/schemas/costs';
 
-import { REVIEW_APPROVE_ID, REVIEW_CALCULATE_ID, REVIEW_CANCEL_ID, REVIEW_DOWNLOAD_ID, REVIEW_IGNORE_ID, REVIEW_MARK_QUOTED_ID, REVIEW_REMOVE_PRICE_ID, REVIEW_UNLOCK_ID } from './review-ids';
+import { REVIEW_APPROVE_ID, REVIEW_CALCULATE_ID, REVIEW_CANCEL_ID, REVIEW_DOWNLOAD_ID, REVIEW_IGNORE_ID, REVIEW_MARK_QUOTED_ID, REVIEW_REMOVE_PRICE_ID, REVIEW_SEND_BACK_ID, REVIEW_UNLOCK_ID } from './review-ids';
 import {
   ACTIONS_LABEL,
   APPROVE_CLEARED_REASON,
@@ -41,6 +41,8 @@ import {
   RECALCULATE_LABEL,
   REMOVE_PRICE_FIRST_OPEN_FAILED,
   REMOVE_PRICE_LABEL,
+  SEND_BACK_FIRST_OPEN_FAILED,
+  SEND_BACK_LABEL,
   UNLOCK_FIRST_OPEN_FAILED,
   UNLOCK_LABEL,
 } from './review-texts';
@@ -280,6 +282,12 @@ export function ReviewActions({ estimateId, code, state, status, calculated, app
             <ApproveControl estimateId={estimateId} code={code} state={state} status={status} approve={approve} />
           )}
         </div>
+        {status === 'PREPARED' ? (
+          // CR-02 AQP-521: a Prepared estimate can go back to the Engineer (the bar is not drawn while the estimate is ignored). The dialog is the unlock's, fetched on the first press.
+          <div className="flex flex-col gap-s-1">
+            <UnlockButton id={REVIEW_SEND_BACK_ID} label={SEND_BACK_LABEL} failedLine={SEND_BACK_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} sendBack />
+          </div>
+        ) : null}
         {quote === null ? null : (
           <MarkQuotedButton
             id={REVIEW_MARK_QUOTED_ID}

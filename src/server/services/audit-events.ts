@@ -756,6 +756,18 @@ export const AUDIT_EVENTS = {
     describe: (before, after) => ({ before: `Ignored. Remarks: ${before.remarks}`, after: describeStatus(after.status) }),
   }),
 
+  // ---- Wired in CR-02 AQP-521: a Prepared estimate sent back to the Engineer ---------------------------------------------------
+  // One entry, in the send-back's own transaction (under the estimate's row lock): the status before (PREPARED, the only status the machine returns from), the status after (DRAFT) and the Lead's reason, which is the
+  // reason of an unlock by the same rule (1 to 500 code points). Who sent it back and when are the entry's own columns. A refusal writes no entry. No figure has a key to sit in (NFR-002).
+  'estimate.returned': defineEvent({
+    objectType: 'estimate',
+    category: 'task_change',
+    status: 'wired',
+    before: z.strictObject({ status: z.literal('PREPARED') }),
+    after: z.strictObject({ status: z.literal('DRAFT'), reason: reasonText }),
+    describe: (_before, after) => ({ before: 'Prepared', after: `Sent back to the Engineer. Reason: ${after.reason}` }),
+  }),
+
   // ---- Wired in STORY-04.07: a task given to another Engineer, a new deadline, or both ----------------------------------------------
   // One entry for one save (decision D-g), in the change's own transaction under the task's and the estimate's row locks: the Engineer (ID and name) and the deadline before and after. The actor is the Lead or
   // the Admin who saved; the object is the task code. A save that changed nothing writes no entry.

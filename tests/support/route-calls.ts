@@ -250,6 +250,10 @@ function estimateCall(method: HttpMethod, path: string, context: CallContext): V
       return { id, status: 409 };
     case 'POST /api/v1/estimates/[id]/unlock':
       return { id, body: { reason: 'Invented reason for the canary estimate.' }, status: 409 };
+    // CR-02 AQP-521: the canary estimate is never PREPARED (Calculate is refused for it at every state a test leaves it in), so a good reason is refused 409 by the state machine ("not prepared") for the two roles that may call it
+    // and writes nothing (no status move, no cleared figure, no audit entry). The refusal holds a fixed sentence and no figure, so the scan reads it. The rest of the order is `send-back-route.test.ts`'s.
+    case 'POST /api/v1/estimates/[id]/send-back':
+      return { id, body: { reason: 'Invented reason for the canary estimate.' }, status: 409 };
     // CR-01 item 7C: the canary estimate is never APPROVED (a Draft or a Prepared estimate at every state a test leaves it in), so a press is refused 409 by the state machine ("not approved") for the two roles that may
     // call it, writes nothing (no status move, no marker, no audit entry) and repeats. The refusal holds a fixed sentence and no figure, so the scan reads it. The rest of the order is `mark-quoted-route.test.ts`'s,
     // and the row lock and the CHECKs are `tests/integration/estimates/mark-quoted.test.ts`.

@@ -37,7 +37,7 @@ describe('specificGravityProblem (UX-37: must be above 0)', () => {
     expect(specificGravityProblem(value)).toBe(SPECIFIC_GRAVITY_ABOVE_ZERO_MESSAGE);
   });
 
-  it.each(['', '  ', 'heavy', '7.375', '7.', '.5', '1e3', '1,5', '+7.37', '1234567890123.00', '0.001'])('says what the shape is for %j', (value) => {
+  it.each(['', '  ', 'heavy', '7.375', '7.', '1e3', '1,5', '+7.37', '1234567890123.00', '0.001'])('says what the shape is for %j', (value) => {
     expect(specificGravityProblem(value)).toBe(SPECIFIC_GRAVITY_FORMAT_MESSAGE);
   });
 

@@ -35,9 +35,16 @@ function toPreview(body: unknown): UnlockPreviewView | null {
 /** `true` when the answer says the estimate is DRAFT; `null` for anything else (a failure, never a crash). */
 const toUnlocked = (body: unknown): true | null => (isRecord(body) && body['status'] === 'DRAFT' ? true : null);
 
+const sendBackPath = (estimateId: string): string => `/api/v1/estimates/${encodeURIComponent(estimateId)}/send-back`;
+
 /** `GET /api/v1/estimates/{id}/unlock-preview`. */
 export function readUnlockPreview(estimateId: string, doFetch: Fetch = fetch): Promise<Outcome<UnlockPreviewView>> {
   return sendJson(doFetch, previewPath(estimateId), { method: 'GET', headers: ACCEPT_JSON }, toPreview);
+}
+
+/** `POST /api/v1/estimates/{id}/send-back` (CR-02 AQP-521): a Prepared estimate goes back to the Engineer with the Lead's reason. The answer is the Draft status, as an unlock's is. */
+export function sendBackEstimate(estimateId: string, reason: string, doFetch: Fetch = fetch): Promise<Outcome<true>> {
+  return sendJson(doFetch, sendBackPath(estimateId), { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ reason }) }, toUnlocked);
 }
 
 /** `POST /api/v1/estimates/{id}/unlock`. */
