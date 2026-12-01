@@ -1,0 +1,119 @@
+# Railway preview: one-page guide (temporary)
+
+| Field | Value |
+|-------|-------|
+| Version | 0.1 (2026-12-01) |
+| Owner | solution-architect. **The delivery lead does every click in their own Railway account. Agents deploy nothing** |
+| Status | A temporary preview for showing the portal. **It is not Hosting release H1**: H1's sign-off condition (ADR-021 entry criterion) is unchanged, and this guide does not move G8. Nothing here is a `web-host` target (ADR-021). It is today's code run as is |
+| Code read | `master` 22f92ce0. File:line references below are at that commit |
+
+**Placeholders only.** The repository is public. Write no password, secret, real rate, customer name or real address into this file, Jira, GitHub or chat. `<owner-password>`, `<app-password>`, `<auth-secret>` and `<domain>` stand for values that you create and keep to yourself.
+
+## 1. Project set-up
+
+1. Create a new Railway project and pick one region for everything (ADR-021 PI-6, same region). Add **PostgreSQL** from Railway's database templates. Use version 17 if you get a choice (PI-4).
+2. Add the app service from GitHub `sankumar76/Accucut-Quotation`, pinned to **`58a81e5ca1ee93569fb67ffaa1fa47d80955447c`** (short `58a81e5c`): the first `master` commit that contains #895, the cross-spawn security fix. Railway's dashboard deploys a branch, not a chosen commit, so use one of these:
+   - **Exact pin (recommended):** make a fresh clone and run `git checkout 58a81e5c`. Then run `railway link` and `railway up` from that folder. Railway builds exactly that tree, and later pushes to `master` never redeploy it.
+   - **GitHub source:** connect branch `master`, then turn **automatic deployments off** at once (service Settings). Check that the deployment shows `58a81e5c`. If `master` has already moved on, use the exact pin.
+3. In the app service, go to Settings › Networking › **Generate Domain**. You get `https://<domain>`, which you need for `APP_ORIGIN`. Leave the **health check path empty**: see section 6.
+
+## 2. Database roles (`deploy/db/create-roles.psql`)
+
+Generate two passwords in hex, for example with `openssl rand -hex 24` in Git Bash: `<owner-password>` and `<app-password>`. Hex needs no escaping in a URL. The script reads everything through psql's `\getenv` (`create-roles.psql:22-28`), so no password goes on a command line. It needs psql 15 or later, run as a superuser. Railway's default `postgres` user is the superuser: confirm this with `\du` if you are unsure.
+
+| Variable (psql session only, never on the app service) | Value |
+|---|---|
+| `DB_OWNER_PASSWORD` | `<owner-password>` |
+| `DB_APP_PASSWORD` | `<app-password>` |
+| `POSTGRES_DB` | the database name: `railway` unless Railway shows another (`PGDATABASE`) |
+| `DB_OWNER_CREATEDB` | **Leave unset.** That is the production setting. `on` is only for `prisma migrate dev` (`:20-21, 27-28, 40-42`) |
+| `DB_BACKUP_PASSWORD` | **Leave unset.** `accucut_backup` is then NOLOGIN (`:18-19, 33-38`). The preview takes no backups |
+
+**Way A: Railway's side.** Run `railway ssh` and choose the **Postgres** service. In that shell:
+`cat > /tmp/roles.psql`, then paste the file as it is at `58a81e5c` and press Ctrl-D.
+Then run `read -rs DB_OWNER_PASSWORD; read -rs DB_APP_PASSWORD; export DB_OWNER_PASSWORD DB_APP_PASSWORD`.
+The container already holds the `PG*` connection variables and `POSTGRES_DB`, so next run `psql -v ON_ERROR_STOP=1 -f /tmp/roles.psql`.
+Finish with `rm /tmp/roles.psql; unset DB_OWNER_PASSWORD DB_APP_PASSWORD`. Railway's web Data tab cannot run `\getenv`, so do not use it for this.
+
+**Way B: your PC** (Git Bash, PostgreSQL client 15 or later). Take the host and port from the Postgres service's `DATABASE_PUBLIC_URL`. Then run `export PGHOST=<host> PGPORT=<port> PGUSER=postgres PGDATABASE=railway POSTGRES_DB=railway`, followed by `read -rs PGPASSWORD; read -rs DB_OWNER_PASSWORD; read -rs DB_APP_PASSWORD; export PGPASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD`. Then run `psql -v ON_ERROR_STOP=1 -f deploy/db/create-roles.psql` from the clone at `58a81e5c`. **Afterwards, remove the Postgres service's public TCP proxy.** The app uses only the private host.
+
+Check with `\du`: you should see `accucut_owner`, `accucut_app` and `accucut_backup` (cannot log in).
+
+## 3. App service variables (names and what to put; mark the secret ones as sealed)
+
+| Variable | What to put | Evidence |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://accucut_app:<app-password>@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/${{Postgres.PGDATABASE}}`: the **app** role on the internal host | `src/lib/env.ts:105`; `src/server/composition.ts:101` |
+| `MIGRATE_DATABASE_URL` | The same, with `accucut_owner:<owner-password>`: the **owner** role, used only by the pre-deploy step. This departs from ADR-021 SEC-4, which keeps it out of the host, and is **accepted for this throwaway preview only** | `prisma.config.ts:20`; `env.ts:138`; `scripts/ensure-seed-version.ts:23` |
+| `AUTH_SECRET` | `<auth-secret>`, at least 32 characters (`openssl rand -hex 32`). Make a new one: never reuse another set-up's | `env.ts:51, 106`; `composition.ts:121, 201` |
+| `APP_ORIGIN` | `https://<domain>` exactly: no trailing slash and no path. Sign-in and the same-origin check depend on it | `env.ts:70-77, 107`; `composition.ts:548-549`; `src/server/http/with-route.ts:214`; `src/proxy.ts:49` |
+| `FEATURE_EMAIL` | `off` | `env.ts:116`; `composition.ts:178` |
+| `SMTP_AUTH_MODE`, `SMTP_HOST`, `SMTP_PORT` | `none`, `localhost`, `25`. **They are required even with e-mail off**: without them the server exits at start. They are never used while `FEATURE_EMAIL=off`. A Settings "test e-mail" simply fails | `env.ts:81-85, 103-110`; `src/instrumentation.ts:19-26`; the same values as `scripts/next-server.ts:43-45` |
+| `EXPORT_TIMEOUT_SECONDS` | `240` (allowed 120 to 300). This stays under Railway's 5-minute cut-off for a request that sends no data | `env.ts:119-129`; `instrumentation.ts:21`; `composition.ts:526` |
+| `NODE_ENV` | `production`. It gives Secure cookies and the start-up export-bundle check | `instrumentation.ts:32`; `composition.ts:203, 554`; `src/server/auth/options.ts:142` |
+| `NEXT_TELEMETRY_DISABLED` | `1` (optional, as CI does) | `scripts/next-server.ts:40` |
+| `RAILPACK_NODE_VERSION` | `22` (section 4) | `package.json:7`; `.github/workflows/ci.yml:49` |
+| `RAILPACK_INSTALL_CMD` | `npx --yes npm@11.17.0 ci --include=dev` (section 4) | `.npmrc:7`; `ci.yml:50, 128-130` |
+
+**Do not set:**
+- `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD`. Section 5 handles them.
+- `LOG_DIRECTORY`, `PG_DATA_VOLUME` and `BACKUP_VOLUME`. Only the worker reads them (`src/worker/main.ts:72, 77`).
+- `KEEP_ALIVE_TIMEOUT`. Only the standalone `server.js` reads it, so use the start flag instead.
+- `DEPLOY_TARGET` and `CLIENT_ADDRESS_SOURCE`. They exist only in the H1 design; no code reads them.
+- `PORT`. Railway sets it.
+
+The template `.env.example` could not be read by this agent (deny rule). `env.ts:17-33` says it lists exactly the names above.
+
+## 4. Commands and builder
+
+| Setting | Command |
+|---|---|
+| Install | Set by `RAILPACK_INSTALL_CMD` (above) |
+| Build | `npm run build`. This runs `prisma generate && next build && tsx scripts/build-export-worker.ts` (`package.json:11`) and makes `.next/export-worker.mjs` |
+| Pre-deploy | `sh -c 'npx prisma migrate deploy && node --conditions=react-server --import tsx scripts/ensure-seed-version.ts'`. These are the same two steps as CI (`ci.yml:279, 286`). It runs as the owner role, and if it fails the deploy stops |
+| Start | `npx next start -p $PORT --keepAliveTimeout 65000`. The flag keeps Node's idle connection longer than Railway's 60 s, which avoids stray 502s. `next start` listens on 0.0.0.0 and also reads `PORT` itself, so if the log shows `$PORT` was not expanded, drop `-p $PORT`. There is no `start` script in `package.json:9-21`, so Railway cannot guess this command |
+
+**Builder: use Railpack** (Railway's current builder). The Node 22 and npm 11.17 pins do **not** carry over by themselves:
+- **Node version.** `engines.node` is `>=22.12.0` (`package.json:7`), which has no upper bound. Railpack reads `RAILPACK_NODE_VERSION` before `engines`, so `22` keeps it on the major version CI tests (`ci.yml:49`).
+- **npm version.** Node 22 comes with npm 10. npm 10 ignores `strict-allow-scripts` (`.npmrc:7`, which needs npm 11.17), so every package's install script would run unchecked. `npx --yes npm@11.17.0 ci` uses the version CI uses.
+- **Dev dependencies.** `--include=dev` is needed because `NODE_ENV=production` would otherwise drop devDependencies. The build, the pre-deploy step and `bootstrap-admin` need `prisma` and `tsx` (`package.json:57, 59`). Do not set `RAILPACK_PRUNE_DEPS`.
+- **If the service shows Nixpacks instead:** set `NIXPACKS_NODE_VERSION=22`, and put the same install command in the build command, before `npm run build`.
+
+## 5. First Admin
+
+1. After the first deploy succeeds, run `railway ssh` into the **app** service. In that shell, run `export ADMIN_EMAIL=<admin-email>`, then `read -rs ADMIN_INITIAL_PASSWORD; export ADMIN_INITIAL_PASSWORD`, then `npx tsx scripts/bootstrap-admin.ts`.
+   - The command uses `DATABASE_URL`, the app role (`scripts/bootstrap-admin.ts:35-37`; `env.ts:150-153`).
+   - The password rule is 10 to 128 characters, with a number and a symbol, and it must not be the e-mail address.
+2. Run `unset ADMIN_INITIAL_PASSWORD` and close the shell. **If you put `ADMIN_INITIAL_PASSWORD` in the service Variables instead, delete it straight after.** The Admin must choose a new password at the first sign-in.
+
+## 6. Smoke check
+
+1. **Sign in from a phone** on mobile data at `https://<domain>/sign-in`. Change the Admin password.
+2. **One Excel download.** In the deploy log, there should be no `EXPORT_THREAD_MISSING` line (`instrumentation.ts:32-43`). In `railway ssh`, `ls .next/export-worker.mjs` should show the file. The server looks for it under the folder it was started in (`src/server/export/thread-runner.ts:51-53`; `composition.ts:526`), which `next start` from the repository root satisfies. Make an estimate with **invented** data and press Download.
+3. **Client address.** From your PC, run `curl -sSI -H "X-Forwarded-For: 203.0.113.7" https://<domain>/api/health`. Then repeat from a second network, for example the phone's hotspot.
+   - **Pass:** `x-client-address-seen` is that network's own public address each time. It is not `203.0.113.7`, not `none`, and the two networks give different addresses.
+   - **The status will be 503 `unavailable`.** This is expected: no worker runs on the preview, so there is no heartbeat (`src/app/api/health/route.ts:8-9, 28-31`). That is also why the health check path must stay empty.
+   - **If it shows a Railway or CDN address instead:** the sign-in throttle keys on the **last** `X-Forwarded-For` entry (`src/server/auth/client-address.ts:22-28`; used at `options.ts:172` and `with-public-route.ts:95`). Every visitor would then share one address counter. 30 failed sign-ins in 15 minutes from anyone would lock **everyone** out for 15 minutes (`src/server/services/auth-service.ts:29-34`; `src/lib/auth/change-password.ts:18`). The 5-failure limit per account still works.
+   - **There is no setting to fix this today.** No trusted-proxy setting exists: `CLIENT_ADDRESS_SOURCE` is H1 fix 2 (hosting-h1-dual-target.md section 6). Railway documents `X-Real-IP` as its client header, but the code does not read it. Keep the testers few, or stop the preview. Do not change code for it.
+
+## 7. Warnings
+
+- **The URL is public.** Anyone who has it reaches the sign-in page. Share it only with the testers.
+- **Use invented data only.** No real rates, customer names, addresses or drawings. The portal holds Restricted cost data (NFR-002), and this preview has no backups, no worker and no H1 security review.
+- **E-mail is off.** Forgotten passwords are reset by the Admin on the Users screen.
+- **Delete the Railway project when H1 is live**, or sooner if the preview is no longer needed. Deleting removes the database too.
+- **Cost:** about $5 to $20 a month on the Hobby plan (app plus Postgres). Check usage in the Railway dashboard.
+
+## 8. Code blockers
+
+**None stop the preview** when sections 3 and 4 are followed. What was checked:
+
+| Item | Finding | Evidence |
+|---|---|---|
+| Client address behind Railway's edge | **Conditional.** It works if Railway's last `X-Forwarded-For` entry is the client, and fails as described in section 6 if not. There is no setting to fix it; the fix is H1 fix 2 | `client-address.ts:22-28` |
+| Mail settings required with e-mail off | A trap, not a blocker. Set the three `SMTP_*` lines | `env.ts:103-110` |
+| No `start` script; open-ended `engines`; npm 11.17 allow-list | Settings, not code (section 4) | `package.json:7, 9-21`; `.npmrc:7` |
+| Export worker path | Relative to the folder the server starts in. This is fine with `next start` from the repository root. It would break with `node .next/standalone/server.js`, because the bundle is not copied there, so do not start that way | `thread-runner.ts:51-53`; `scripts/lib/export-worker-bundle.ts:17` |
+| Windows-only assumptions | None in the run path. The worker's Windows jobs are off when their variables are unset. A Windows path appears only in an error message | `worker/main.ts:72, 77`; `thread-runner.ts:64` |
+| File-system writes and hard-coded host | None found at run time. Logs go to stdout. The origin comes from `APP_ORIGIN` | `src/lib/logger.ts:75-85`; `env.ts:107` |
+| Health check and worker | `/api/health` is 503 with no worker. Not a blocker: leave Railway's health check unset | `route.ts:28-31` |
