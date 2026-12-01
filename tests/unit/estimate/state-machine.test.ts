@@ -27,7 +27,7 @@ const state = (status: EstimateStatus, ignored = false): EstimateState => ({ sta
 
 /** The events that act on the status itself; IGNORE and RESTORE act on the layer over it and are tested in their own table. */
 type StatusEvent = Exclude<EstimateEvent, 'IGNORE' | 'RESTORE'>;
-const STATUS_EVENTS: ReadonlyArray<StatusEvent> = ['CALCULATE', 'RECALCULATE', 'EDIT', 'APPROVE', 'UNLOCK', 'CANCEL', 'EXPORT', 'MARK_QUOTED'];
+const STATUS_EVENTS: ReadonlyArray<StatusEvent> = ['CALCULATE', 'RECALCULATE', 'EDIT', 'APPROVE', 'UNLOCK', 'RETURN', 'CANCEL', 'EXPORT', 'MARK_QUOTED'];
 
 /** Where an allowed pair leads, and for which roles. A pair that is not in this table is refused for every role. */
 const ALLOWED: ReadonlyArray<{ status: EstimateStatus; event: StatusEvent; to: EstimateStatus; roles: ReadonlyArray<RoleName> }> = [
@@ -36,6 +36,8 @@ const ALLOWED: ReadonlyArray<{ status: EstimateStatus; event: StatusEvent; to: E
   { status: 'PREPARED', event: 'EDIT', to: 'PREPARED', roles: ['LEAD', 'ADMIN'] },
   { status: 'PREPARED', event: 'RECALCULATE', to: 'PREPARED', roles: ['LEAD', 'ADMIN'] },
   { status: 'PREPARED', event: 'APPROVE', to: 'APPROVED', roles: ['LEAD', 'ADMIN'] },
+  // CR-02 AQP-521 (Send back to Engineer): a Prepared estimate goes back to Draft, for a Lead or an Admin. No other status allows it.
+  { status: 'PREPARED', event: 'RETURN', to: 'DRAFT', roles: ['LEAD', 'ADMIN'] },
   { status: 'APPROVED', event: 'UNLOCK', to: 'DRAFT', roles: ['LEAD', 'ADMIN'] },
   { status: 'APPROVED', event: 'CANCEL', to: 'DRAFT', roles: ['ADMIN'] },
   { status: 'APPROVED', event: 'EXPORT', to: 'APPROVED', roles: ['LEAD', 'ADMIN'] },
@@ -55,6 +57,9 @@ const ALLOWED: ReadonlyArray<{ status: EstimateStatus; event: StatusEvent; to: E
 const REFUSED: ReadonlyArray<{ status: EstimateStatus; event: StatusEvent; reason: RefusalReason }> = [
   { status: 'DRAFT', event: 'EDIT', reason: 'NOT_PREPARED' },
   { status: 'DRAFT', event: 'APPROVE', reason: 'NOT_PREPARED' },
+  { status: 'DRAFT', event: 'RETURN', reason: 'NOT_PREPARED' },
+  { status: 'APPROVED', event: 'RETURN', reason: 'APPROVED_IS_LOCKED' },
+  { status: 'QUOTED', event: 'RETURN', reason: 'APPROVED_IS_LOCKED' },
   { status: 'DRAFT', event: 'UNLOCK', reason: 'NOT_APPROVED' },
   { status: 'DRAFT', event: 'EXPORT', reason: 'NOT_APPROVED' },
   { status: 'DRAFT', event: 'MARK_QUOTED', reason: 'NOT_APPROVED' },
@@ -81,6 +86,7 @@ const EVENT_ROLES: Readonly<Record<EstimateEvent, ReadonlyArray<RoleName>>> = {
   EDIT: ['LEAD', 'ADMIN'],
   APPROVE: ['LEAD', 'ADMIN'],
   UNLOCK: ['LEAD', 'ADMIN'],
+  RETURN: ['LEAD', 'ADMIN'],
   CANCEL: ['ADMIN'],
   EXPORT: ['LEAD', 'ADMIN'],
   MARK_QUOTED: ['LEAD', 'ADMIN'],
@@ -93,12 +99,12 @@ const stateRefusal = (reason: RefusalReason): TransitionDecision => ({ allowed: 
 const allowed = (from: EstimateStatus, to: EstimateStatus, ignored = false): TransitionDecision => ({ allowed: true, from, to, ignored });
 
 describe('AC-1 (STORY-06.01): every (status, event) pair of a not-ignored estimate is decided', () => {
-  it('the table covers all 32 status events on the 4 statuses exactly once: 14 allowed and 18 refused', () => {
+  it('the table covers all 36 status events on the 4 statuses exactly once: 15 allowed and 21 refused', () => {
     const pairs = [...ALLOWED, ...REFUSED].map((row) => `${row.status}/${row.event}`);
     expect(new Set(pairs).size).toBe(pairs.length);
     expect(pairs).toHaveLength(ESTIMATE_STATUSES.length * STATUS_EVENTS.length);
-    expect(ALLOWED).toHaveLength(14);
-    expect(REFUSED).toHaveLength(18);
+    expect(ALLOWED).toHaveLength(15);
+    expect(REFUSED).toHaveLength(21);
   });
 
   it.each(ALLOWED)('$status + $event leads to $to for $roles, and for no other role', ({ status, event, to, roles }) => {
@@ -177,10 +183,10 @@ describe('AQP-399 AC-2: the whole table, every (status, ignored, event, role) co
 
   const combinations = ESTIMATE_STATUSES.flatMap((status) => [false, true].flatMap((ignored) => ESTIMATE_EVENTS.flatMap((event) => ROLES.map((role) => [status, ignored, event, role] as const))));
 
-  it('has 4 statuses, 2 layer values, 10 events and 3 roles: 240 combinations', () => {
+  it('has 4 statuses, 2 layer values, 11 events and 3 roles: 264 combinations', () => {
     expect(ESTIMATE_STATUSES).toEqual(['DRAFT', 'PREPARED', 'APPROVED', 'QUOTED']);
-    expect(ESTIMATE_EVENTS).toEqual(['CALCULATE', 'RECALCULATE', 'EDIT', 'APPROVE', 'UNLOCK', 'CANCEL', 'EXPORT', 'MARK_QUOTED', 'IGNORE', 'RESTORE']);
-    expect(combinations).toHaveLength(240);
+    expect(ESTIMATE_EVENTS).toEqual(['CALCULATE', 'RECALCULATE', 'EDIT', 'APPROVE', 'UNLOCK', 'RETURN', 'CANCEL', 'EXPORT', 'MARK_QUOTED', 'IGNORE', 'RESTORE']);
+    expect(combinations).toHaveLength(264);
   });
 
   it('decides every combination as the table says', () => {

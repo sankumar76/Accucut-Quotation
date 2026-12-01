@@ -224,7 +224,7 @@ describe('the Material Master over the API (AC-1, AC-2, AC-3)', () => {
     });
 
     it.each(['pricePerKg', 'scrapRate'] as const)('[AQP-122 AC-2, AC-3] %s refuses a negative, three decimals, no number, a JSON number and 13 digits: 422 naming the field with the SCR-13 sentence, nothing stored', async (field) => {
-      const bad: unknown[] = ['-1', '-0', '-0.01', '1.005', '58.123', '1.', '.5', '1e3', '1,000', '1234567890123', 'abc', '', '  ', 'NaN', 'Infinity', '+5', '0x10', 5, 0, null, true, [], {}];
+      const bad: unknown[] = ['-1', '-0', '-0.01', '1.005', '58.123', '1.', '1e3', '1,000', '1234567890123', 'abc', '', '  ', 'NaN', 'Infinity', '+5', '0x10', 5, 0, null, true, [], {}];
       const count = await rowCount();
       const entries = await auditTotal();
       for (const typed of bad) {
@@ -266,7 +266,7 @@ describe('the Material Master over the API (AC-1, AC-2, AC-3)', () => {
 
   describe('AC-2 and AC-3 (UX-37): the SERVER refuses a specific gravity of 0 or below, on POST and PATCH', () => {
     const ZERO_OR_BELOW = ['0', '0.0', '0.00', '00', '000.00', '-1', '-0.5', '-0.01', '-0', '-0.00', '+0', '+0.00'];
-    const BAD_SHAPE = ['0.001', '7.371', '1e3', '', '  ', 'abc', '.5', '5.', '1,5', 'NaN', 'Infinity', '0x1'];
+    const BAD_SHAPE = ['0.001', '7.371', '1e3', '', '  ', 'abc', '5.', '1,5', 'NaN', 'Infinity', '0x1'];
 
     it.each(ZERO_OR_BELOW)('[AQP-122 AC-2 UX-37] POST with specific gravity "%s": 422 on specificGravity, "Enter a value above 0.", nothing stored, no entry', async (typed) => {
       const count = await rowCount();

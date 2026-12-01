@@ -33,9 +33,11 @@ export interface UnlockButtonProps {
   readonly estimateId: string;
   /** The task's code, for the dialog's title. */
   readonly code: string;
+  /** CR-02 AQP-521: this is the "Send back to Engineer" button of a Prepared estimate; the dialog (fetched on the first press, as the unlock's) is told so. */
+  readonly sendBack?: boolean;
 }
 
-export function UnlockButton({ id, label, failedLine, estimateId, code }: UnlockButtonProps) {
+export function UnlockButton({ id, label, failedLine, estimateId, code, sendBack }: UnlockButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [, startRefresh] = useTransition();
@@ -75,6 +77,7 @@ export function UnlockButton({ id, label, failedLine, estimateId, code }: Unlock
           onOpenChange={setOpen}
           estimateId={estimateId}
           code={code}
+          sendBack={sendBack}
           onUnlocked={() => {
             focusAfter.current = UNLOCKED_NOTICE_ID;
             setOpen(false);

@@ -163,7 +163,8 @@ test.describe('AC-9: loading', () => {
     const answered = page.waitForResponse((response) => response.url().endsWith(`/api/v1/estimates/${owner.id}/recalculate`));
     await button(page).click();
     await expect(button(page)).toHaveAttribute('aria-busy', 'true');
-    await expect(page.getByText('Calculating. This takes a moment.')).toBeVisible();
+    // The line is the button's own, in the Actions group (the parts tree says the same words in its own live region, `#parts-tree-changing`, DEF-160): scoped to the group, the line meant here is the one found.
+    await expect(page.locator('#review-actions').getByText('Calculating. This takes a moment.')).toBeVisible();
     await expect(tiles(page).locator('[data-slot="skeleton"]')).toHaveCount(3);
     for (const skeleton of await tiles(page).locator('[data-slot="skeleton"]').all()) await expect(skeleton).toBeVisible();
     expect((await answered).status()).toBe(200);
