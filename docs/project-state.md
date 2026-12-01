@@ -8,13 +8,62 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
 | Last updated       | 2026-11-29 by orchestrator (#845 merged as e67ec7ee); master's DL-396 to DL-495 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)
+
+> This section wins over everything below for anything it names. Rulings DL-523 to DL-525 (with notes) are in the decision log.
+
+**Demo rebuild SHA: master = 22f92ce0** (sent to the coordinator at 23:48 ET). The customer demo is on Tue 1 Dec. No app-code merges until the coordinator replies "REBUILT". "DEMO HOLD" stops all heavy local work.
+
+**Merged after CR-02.** Each landed on a green run of record; every product PR also passed a quick review with 0 Blocker, 0 Critical and 0 Major:
+
+| PR | What | Jira | Commit |
+|---|---|---|---|
+| #884 | CC2-01: the Cost-details page crashed on a new-record assembly; it now answers 404 and the tree shows the row unlinked | AQP-516 | 588d0274 |
+| #889 | Demo finding: the export page crashed because the summary read the blank BM of a new-record assembly; a blank cell now means "no figure" (the download itself was never broken) | AQP-516 | 9f5083bc |
+| #888 | ".5" is accepted as 0.5 on client and server; "5." is still refused | AQP-523, DL-525 | dd72fcad |
+| #887 | Own deadline time field: AM/PM defaults to AM, 44 px controls | AQP-524, DL-525 | ebaca009 |
+| #890 | Send back to Engineer: PREPARED to DRAFT, with a reason, figures cleared and an audit entry; the six DL-523 points pass, and QLT-29 added a real-database audit scenario | AQP-521, DL-523 | e8e579f6 |
+| #886 | DEF-160 test half: the locator is scoped to the Actions group (R21-886 shard re-run) | AQP-522 | 410da6ff |
+| #877 | The "Actions" locators use exact names (review-download, keyboard-flows sweep) | — | 6c0917d1 |
+| #880 | README step 7 wording and a test title (QLT-09, QLT-10) | AQP-519 | c40ce860 |
+| #881 | The perf tests build the formula tab; the load script seeds Parts (QLT-13) | AQP-518 | 8b3f52fb |
+| #885 | Indent rows deeper than level 5; the Sub-Assembly "+" hint (QLT-03, QLT-04) | AQP-517 | 22f92ce0 |
+
+**Held:** #882 (QLT-18, the real-shape canary scan). The fix is pushed as 82093a7a and is in CI. It merges after "REBUILT".
+
+**Defects:**
+- DEF-159 closed (budget, fixed by #875).
+- DEF-160: the test half is fixed; the a11y half is open.
+- DEF-161 filed (AQP-525): the contrast half is a test-timing issue (the ux-expert computed AA passes); the titles half is open.
+- DEF-088 reopened.
+- DEF-156: only `:219` is open.
+- RISK-031 is at 0 or 1 of 2, scored 12.
+
+**Records:**
+- PRD 0.68 has FR-117 to FR-122.
+- Catalogue 1.15 has BR-070 to BR-075.
+- ux-spec 0.36 has the mock-ups aligned to CR-02.
+- Release plan 0.59 has the rehearsal checklist with the mail check (DL-522).
+- The CR-02 consistency check is in docs/05-backlog.
+
+**Known-issues list:** sent to the coordinator at about 03:30 UTC on 1 Dec. The dates at risk:
+- the freeze (~3 Dec): the `:219` split and the permanent versions of AQP-521, AQP-523 and AQP-524;
+- the RISK-031 close-out;
+- the rehearsal (#801 is overdue, plus DEF-087 and the mail check);
+- G8 (the DEF-131 ED sign-off, §14.35, and the customer confirming A1 to A5b);
+- first-load headroom of about 59 B.
+
+**PC queue (lane 3), paused until after the demo:**
+- step 3: #875's two-engine pass;
+- step 4: the `estimate-cleared:82` cause step.
 
 ## Daily update (2026-11-30, CR-02 built and merged, orchestrator)
 
