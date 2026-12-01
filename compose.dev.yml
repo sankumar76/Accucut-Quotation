@@ -14,7 +14,7 @@
 # Pinned by version AND digest, and the same pin as the `verify` job of .github/workflows/ci.yml: change both together, in a reviewed change (DL-238).
 services:
   db:
-    image: postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     environment:
       # The image's bootstrap superuser, reachable on the private port only. The application never
