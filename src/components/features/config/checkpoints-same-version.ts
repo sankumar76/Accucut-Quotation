@@ -1,5 +1,3 @@
-import type { CheckpointRow, CurrentVersion } from '@/lib/config/checkpoints-client';
-
 import type { ReadStatus } from '../masters/use-read-again';
 
 /**
@@ -7,6 +5,9 @@ import type { ReadStatus } from '../masters/use-read-again';
  * checkpoint of an unchanged version names the same version. The notice shows only when the read is settled (`ready`: not loading, not error, even with the rows of an earlier read still on screen), both the rows and
  * the current version are here, and at least one listed row names the current version. It names the FIRST such row in list order: the list is newest first, so that is the newest, and it is not sorted again. The seed
  * checkpoint counts. It decides nothing about saving: Save stays enabled and the request is the same.
+ *
+ * The inputs are typed by the two fields it reads, not by the Configuration client's types, so this file imports nothing from the Configuration feature (the NFR-002 importer list in
+ * `tests/security/config-fields-confidentiality.test.ts` stays as it is). The screen's `CheckpointRow` and `CurrentVersion` fit them.
  */
 
 export interface SameVersion {
@@ -20,8 +21,8 @@ export function sameVersionCheckpoint({
   current,
 }: {
   readonly status: ReadStatus;
-  readonly rows: ReadonlyArray<CheckpointRow> | null;
-  readonly current: CurrentVersion | null;
+  readonly rows: ReadonlyArray<{ readonly name: string; readonly versionNumber: number }> | null;
+  readonly current: { readonly number: number } | null;
 }): SameVersion | null {
   if (status !== 'ready' || rows === null || current === null) return null;
   const first = rows.find((row) => row.versionNumber === current.number);
