@@ -162,6 +162,10 @@ Describe 'the second half starts only from the verified release folder (ADR-015 
     BeforeAll {
         # The real function, taken before any test mocks it.
         $script:RealPresent = (Get-Command -Name Test-AccucutInstallPresent -CommandType Function).ScriptBlock
+        $script:RealAssertTrustedPath = (Get-Command -Name Assert-AccucutTrustedPath -CommandType Function).ScriptBlock
+        . (Join-Path $PSScriptRoot 'DeployLock.TestSupport.ps1')
+        $script:RealEnter = (Get-Command -Name Enter-AccucutDeployLock -CommandType Function).ScriptBlock
+        $script:RealExit = (Get-Command -Name Exit-AccucutDeployLock -CommandType Function).ScriptBlock
     }
 
     BeforeEach {
@@ -174,13 +178,38 @@ Describe 'the second half starts only from the verified release folder (ADR-015 
         Mock Import-AccucutTrustedModule { $script:Trace.Add('import') }
         Mock Invoke-AccucutInstall { $script:Trace.Add('install') }
         Mock Remove-AccucutTrustedTree { $script:Trace.Add('remove') }
+        # The deploy lock (DEF-163) is the real one, on a name of this test.
+        $script:LockPath = New-TestDeployLockPath
+        Mock Enter-AccucutDeployLock { $script:Trace.Add('lock'); $script:AskedLockPath = $Path; & $script:RealEnter -Path $script:LockPath }
+        Mock Exit-AccucutDeployLock { $script:Trace.Add('unlock'); & $script:RealExit -Lock $Lock }
     }
 
-    It 'checks where it is, the root shape, that no install is there yet, the release folder and its links, then loads the module, then installs: in that order' {
+    It 'checks where it is, the root shape, that no install is there yet, the release folder and its links, then loads the module, takes the deploy lock, then installs, then lets the lock go: in that order' {
         Invoke-AccucutInstallSecondHalf -Root 'C:\Accucut' -VerifiedRelease 'C:\Accucut\releases\t1' -ScriptPath 'C:\Accucut\releases\t1\install.ps1' -InstallParameter @{ Port = 3002 }
-        ($script:Trace -join ',') | Should -Be 'shape,present?,path:C:\Accucut\releases\t1,nolinks,import,install'
+        ($script:Trace -join ',') | Should -Be 'shape,present?,path:C:\Accucut\releases\t1,nolinks,import,lock,install,unlock'
+        $script:AskedLockPath | Should -Be 'C:\Accucut\deploy.lock'
+        Should -Invoke Invoke-AccucutInstall -Times 1 -Exactly -ParameterFilter { $null -ne $DeployLock }
         Should -Invoke Import-AccucutTrustedModule -Times 1 -Exactly -ParameterFilter { $Root -eq 'C:\Accucut' -and $Release -eq 'C:\Accucut\releases\t1' }
         Should -Invoke Invoke-AccucutInstall -Times 1 -Exactly -ParameterFilter { $Release -eq 'C:\Accucut\releases\t1' -and $Root -eq 'C:\Accucut' -and $Port -eq 3002 }
+    }
+
+    It 'stops with nothing changed when an update or restore holds the deploy lock (DEF-163): the install is not started and the holder keeps the lock' {
+        $holder = Start-TestHeldDeployLock -Path $script:LockPath
+        try {
+            { Invoke-AccucutInstallSecondHalf -Root 'C:\Accucut' -VerifiedRelease 'C:\Accucut\releases\t1' -ScriptPath 'C:\Accucut\releases\t1\install.ps1' -InstallParameter @{} } | Should -Throw '*Another install, update or restore is running*Nothing was changed*'
+            ($script:Trace -join ',') | Should -Be 'shape,present?,path:C:\Accucut\releases\t1,nolinks,import,lock'
+            Should -Invoke Invoke-AccucutInstall -Times 0 -Exactly
+            Should -Invoke Remove-AccucutTrustedTree -Times 0 -Exactly
+            Test-DeployLockFree -Path $script:LockPath | Should -BeFalse
+        }
+        finally { Stop-TestHeldDeployLock -Holder $holder }
+    }
+
+    It 'lets the deploy lock go when the install fails, and the error still reaches the caller (DEF-163)' {
+        Mock Invoke-AccucutInstall { $script:Trace.Add('install'); throw 'the install failed on purpose' }
+        { Invoke-AccucutInstallSecondHalf -Root 'C:\Accucut' -VerifiedRelease 'C:\Accucut\releases\t1' -ScriptPath 'C:\Accucut\releases\t1\install.ps1' -InstallParameter @{} } | Should -Throw '*the install failed on purpose*'
+        ($script:Trace -join ',') | Should -Be 'shape,present?,path:C:\Accucut\releases\t1,nolinks,import,lock,install,unlock'
+        Test-DeployLockFree -Path $script:LockPath | Should -BeTrue
     }
 
     It 'run by hand on an existing install (review SQR-05) refuses before anything is loaded, created or removed, and never removes that install' {
@@ -247,6 +276,20 @@ Describe 'the second half starts only from the verified release folder (ADR-015 
         Mock Assert-AccucutTrustedNoLinks { throw "'C:\Accucut\releases\t1\app' is a link." }
         { Invoke-AccucutInstallSecondHalf -Root 'C:\Accucut' -VerifiedRelease 'C:\Accucut\releases\t1' -ScriptPath 'C:\Accucut\releases\t1\install.ps1' -InstallParameter @{} } | Should -Throw '*is a link*'
         Should -Invoke Import-AccucutTrustedModule -Times 0 -Exactly
+    }
+
+    It 'refuses a foreign-owned install root (a folder that someone else made first and could hold the lock file in) before the module is loaded and before the lock is taken (DEF-163)' {
+        # The real trust check, on invented descriptors: every folder is Administrators', except the root, which belongs to an ordinary account.
+        Mock Assert-AccucutTrustedPath { & $script:RealAssertTrustedPath -Path $Path -Root $Root -ProtectedRoot:$ProtectedRoot }
+        Mock Get-AccucutTrustSecurity {
+            $owner = 'S-1-5-32-544'
+            if ($Path -eq 'C:\Accucut') { $owner = 'S-1-5-21-1-2-3-1001' }
+            return [pscustomobject]@{ Path = $Path; Owner = $owner; Protected = $true; Reparse = $false; IsDirectory = $true; Aces = @() }
+        }
+        { Invoke-AccucutInstallSecondHalf -Root 'C:\Accucut' -VerifiedRelease 'C:\Accucut\releases\t1' -ScriptPath 'C:\Accucut\releases\t1\install.ps1' -InstallParameter @{} } | Should -Throw '*is owned by S-1-5-21-1-2-3-1001*'
+        Should -Invoke Import-AccucutTrustedModule -Times 0 -Exactly
+        Should -Invoke Enter-AccucutDeployLock -Times 0 -Exactly
+        Should -Invoke Invoke-AccucutInstall -Times 0 -Exactly
     }
 
     It 'stops when it is not run as an administrator, before anything is checked' {
@@ -747,6 +790,18 @@ Describe 'the weekly backup in the install (STORY-10.05, ADR-015 Amendment 3)' {
         Should -Invoke Invoke-AccucutPsql -Times 1 -Exactly -ParameterFilter { $Command -eq 'DROP ROLE IF EXISTS accucut_restore; DROP ROLE IF EXISTS accucut_backup; DROP ROLE IF EXISTS accucut_app; DROP ROLE IF EXISTS accucut_owner;' }
         Should -Invoke Remove-AccucutTrustedTree -Times 1 -Exactly
         Should -Invoke Invoke-AccucutNative -Times 0 -Exactly -ParameterFilter { $ArgumentList -contains 'install' }
+    }
+
+    It 'lets the deploy lock go before it removes the install folder, because the lock file is inside that folder and is open with no sharing (DEF-163)' {
+        $folders = New-BackupInstallFolder -Name 'backup-lock-order' -Tag 't-lockorder'
+        Mock Read-AccucutReleaseInfo { [pscustomobject]@{ tag = 't-lockorder' } }
+        $script:Trace.Clear()
+        Mock Write-AccucutBackupConfig { throw 'the disk is full' }
+        Mock Exit-AccucutDeployLock { $script:Trace.Add('unlock') }
+        $values = Write-FakeValuesFile -Name 'backup-lock-order-values.txt'
+        { Invoke-AccucutInstall -ValuesFile $values -NonInteractive -Root $folders.Root -Release $folders.Release -NodeExe 'C:\fake\node.exe' -DeployLock 'a lock' } | Should -Throw '*the disk is full*'
+        (@($script:Trace | Where-Object { $_ -eq 'unlock' -or $_ -eq 'remove-root' }) -join ',') | Should -Be 'unlock,remove-root'
+        Should -Invoke Exit-AccucutDeployLock -Times 1 -Exactly -ParameterFilter { $Lock -eq 'a lock' }
     }
 
     It 'does not remove an account that it did not make (the registration itself failed, for example because AccucutBackup already exists)' {

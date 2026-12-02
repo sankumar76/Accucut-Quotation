@@ -812,10 +812,32 @@ function Invoke-AccucutUpdate {
     Write-AccucutLog -Message "Updated to $newTag (previous: $oldTag). Health check answered 200; the sign-in page answered $signIn. Removed older releases: $(@($removed).Count)." -LogFile $logFile
 }
 
+function Invoke-AccucutLockedUpdate {
+    # The update under the deploy lock (DEF-163). The lock is taken first, before the backup or any other change: if an install, update or restore is already
+    # running, this stops with nothing changed. It is let go in a finally block, so an error never leaves it held. A killed run frees it by dying.
+    [CmdletBinding()]
+    param(
+        [string]$ZipPath,
+        [string]$Sha256,
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$OldRelease,
+        [switch]$NoBackup,
+        [ValidateRange(10, 1800)][int]$HealthTimeoutSeconds = 180
+    )
+
+    $deployLock = Enter-AccucutDeployLock -Path (Get-AccucutPaths -Root $Root).DeployLock
+    try {
+        Invoke-AccucutUpdate -ZipPath $ZipPath -Sha256 $Sha256 -Root $Root -OldRelease $OldRelease -NoBackup:$NoBackup -HealthTimeoutSeconds $HealthTimeoutSeconds
+    }
+    finally {
+        Exit-AccucutDeployLock -Lock $deployLock
+    }
+}
+
 if ($MyInvocation.InvocationName -ne '.') {
     try {
         $oldRelease = Import-AccucutUpdateEnvironment -Root $Root -ScriptPath $PSCommandPath
-        Invoke-AccucutUpdate -ZipPath $ZipPath -Sha256 $Sha256 -Root $Root -OldRelease $oldRelease -NoBackup:$NoBackup -HealthTimeoutSeconds $HealthTimeoutSeconds
+        Invoke-AccucutLockedUpdate -ZipPath $ZipPath -Sha256 $Sha256 -Root $Root -OldRelease $oldRelease -NoBackup:$NoBackup -HealthTimeoutSeconds $HealthTimeoutSeconds
         exit 0
     }
     catch {

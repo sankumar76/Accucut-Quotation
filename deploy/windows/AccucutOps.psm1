@@ -76,6 +76,7 @@ function Get-AccucutPaths {
         BackupSettings = Join-Path $config 'backup-settings.json'
         RestorePgpass  = Join-Path $config 'restore.pgpass'
         RestoreLog     = Join-Path (Join-Path $Root 'logs') 'restore.log'
+        DeployLock     = Join-Path $Root 'deploy.lock'
     }
 }
 
@@ -134,6 +135,58 @@ function Test-AccucutAdministrator {
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
     return $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+#endregion
+
+#region Deploy lock (DEF-163)
+
+function Enter-AccucutDeployLock {
+    <#
+    Takes the lock that keeps install, update and restore from running at the same time (migration-transactions-note.md section 4): a file in the install root,
+    <Root>\deploy.lock (Get-AccucutPaths .DeployLock), opened for as long as the run lasts with no sharing at all and DeleteOnClose. It does not wait: if another run
+    holds it, this throws and the caller stops with nothing changed. Returns the open stream, which the caller gives to Exit-AccucutDeployLock in a finally block.
+    Who can open the file: the file is created with its own, protected access list, Administrators and SYSTEM only, and never inherits the root's. The root gives the two
+    service accounts and the backup account read access that new files would inherit, and with it one of them could hold the file open between runs and make every
+    run refuse. (An elevated administrator matches Administrators, so no entry for the running account is needed.)
+    The handle is inheritable ('None, Inheritable'): every program a run starts with Process.Start and UseShellExecute false (node, the schema engine, pg_dump, age, the
+    backup script) keeps the lock until it exits, so closing the window or killing PowerShell does not free the lock while a migration is still running. The services
+    are started through the service manager and do not inherit it. There is no stale lock: Windows closes the handles of a killed run and the file goes with it; after a
+    power cut the file may stay, but nothing holds it open, so the next run simply opens it.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    if ([System.IO.File]::Exists($Path) -or [System.IO.Directory]::Exists($Path)) {
+        $attributes = [System.IO.File]::GetAttributes($Path)
+        if (($attributes -band ([System.IO.FileAttributes]::ReparsePoint -bor [System.IO.FileAttributes]::Directory)) -ne 0) {
+            throw "The deploy lock '$Path' is a link or a folder, not a file. Refusing to use it. Nothing was changed."
+        }
+    }
+    $security = [System.Security.AccessControl.FileSecurity]::new()
+    $security.SetAccessRuleProtection($true, $false)
+    foreach ($sid in @('S-1-5-32-544', 'S-1-5-18')) {
+        $security.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new([System.Security.Principal.SecurityIdentifier]::new($sid), [System.Security.AccessControl.FileSystemRights]::FullControl, [System.Security.AccessControl.AccessControlType]::Allow))
+    }
+    try {
+        return [System.IO.FileStream]::new($Path, [System.IO.FileMode]::OpenOrCreate, [System.Security.AccessControl.FileSystemRights]'ReadData, WriteData, Delete', [System.IO.FileShare]'None, Inheritable', 1, [System.IO.FileOptions]::DeleteOnClose, $security)
+    }
+    catch [System.IO.IOException] {
+        # 0x80070020, ERROR_SHARING_VIOLATION: another run has the file open.
+        if ($_.Exception.HResult -eq -2147024864) { throw 'Another install, update or restore is running. Wait for it to finish. Nothing was changed.' }
+        throw "The deploy lock '$Path' could not be opened: $($_.Exception.Message). Nothing was changed."
+    }
+    catch {
+        throw "The deploy lock '$Path' could not be opened: $($_.Exception.Message). Nothing was changed."
+    }
+}
+
+function Exit-AccucutDeployLock {
+    <# Lets go of the lock that Enter-AccucutDeployLock returned: closing the stream deletes the file. Safe to call twice. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)]$Lock)
+
+    $Lock.Dispose()
 }
 
 #endregion
@@ -3424,7 +3477,7 @@ function Write-AccucutRestoreConfig {
 #endregion
 
 Export-ModuleMember -Function @(
-    'Get-AccucutPaths',
+    'Get-AccucutPaths', 'Enter-AccucutDeployLock', 'Exit-AccucutDeployLock',
     'Get-AccucutFileSha256', 'Read-AccucutSha256File', 'Read-AccucutReleaseInfo', 'Test-AccucutAdministrator',
     'ConvertTo-AccucutVersion', 'Test-AccucutNodeVersion', 'Test-AccucutPostgresVersion',
     'Read-AccucutHostInput', 'Read-AccucutSecretInput',
