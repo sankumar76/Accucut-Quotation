@@ -8,13 +8,58 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
 | Last updated       | 2026-11-29 by orchestrator (#845 merged as e67ec7ee); master's DL-396 to DL-495 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)
+
+> This section wins over everything below for anything it names. It was written because the delivery lead reboots the PC. **Nothing merges until RESUME, even if green.**
+
+**State at the pause.**
+- No agent is running. The heavy lock is free, and no agent container or dev server is running.
+- `accucut-demo-db` and the demo copy (port 3200, server and worker) are left as they are.
+- Every worktree is clean, and every branch is pushed.
+- `master` = **620037ac** (#903).
+
+**Open PRs. Merge order after RESUME: #904 and #905 (independent), then #907 (with or after #905).** Each merge puts the others behind (strict protection), so `gh pr update-branch` each one, wait for a fresh green run, then squash with `--match-head-commit`.
+
+| PR | Branch | Head (pushed) | CI at pause | Next step |
+|---|---|---|---|---|
+| #904 AQP-528 SCR-21 same-version notice (DL-528) | `feat/AQP-528-checkpoint-same-version-notice` | 090a3dbf98e54860dfe1b5fd6c39fb2a2d5d17ee, pushed | Stages 1 to 11b green; E2E shards 3 and 4 green, 1 and 2 pending (run 46800365923) | When fully green: check the files are the 5 in DL-528 C2, then squash. Earlier red: the confidentiality guard went 51 to 52; fixed in 814a19bf (no allow-list edit). |
+| #905 SCR-10 Excel styling spec, docs only (DL-529 C4) | `docs/AQP-1-excel-style-spec` | b1fafbf6c143871c932e4244aa3d984193f4dda9, pushed | **All green, CLEAN** at 22:26 | Squash on RESUME (docs-auto), if still 0 behind; otherwise update and re-run. |
+| #907 AQP-529 Excel brand styling, code (DL-529) | `feat/AQP-1-excel-brand-style` | 661c4b4c747c01d8aeb8f3fad7fc9e11f2fd3312 (the orchestrator's update-branch on top of 1c0c7426), pushed | Stages 1 to 11b green; E2E 4 shards pending | When fully green, and #905 is merged or merging: squash. C5 is met (DL-529 note (5)); the PR body carries the figures and "both perf files PASSED". Files: C2 list, 5 files. |
+
+**Deadline: DL-529 C6 and DL-528 C6.** #904, #905 and #907 must be squashed by the **end of Wed 2 Dec (PC clock)**. If one misses, it waits until after G8, with no date moved. Neither is a G8 condition.
+
+**After #907 merges:** the coordinator asks the delivery lead to open one real download in **Excel desktop** (DL-529 C5). A repair prompt, or a changed value, format or formula, is Sev-2, and the remedy is an immediate revert PR. QA repeats the check in the final regression.
+
+**Merged today (1 Dec):**
+- #895 (cross-spawn, 58a81e5c)
+- #882 (QLT-18, a6464f2b)
+- #897 (Railway guide, e4d7e6dd)
+- #901 (DEF-163 / AQP-527, be8d37f1; replaced #900 after the Gitleaks false positive, with the old branch deleted by the delivery lead)
+- #899 (migration-transactions note, ce4a6f57)
+- #903 (README P3009 step 0, 620037ac; closes #902)
+
+AQP-527 is Done.
+
+**Waiting for the delivery lead (none blocks G8):** CR-03 open questions **OQ-PM-20 to OQ-PM-29** (OQ-PM-24 closed). They are in PRD 0.69 section 12 and were sent to the coordinator. CR-03 is DL-527: after G8, sized at 43 to 64 h (`docs/04-architecture/cr03-checkpoint-master-data-sizing.md`).
+
+**Follow-ups logged, not in this window:**
+- GitHub **#906**: an expired (never-sent) alert is dropped silently, with no Admin notice; for the PM and BA, after G8.
+- DL-529 C7: a PM note on FR-066 and NFR-027, and a BA line in SPEC section 10, before G8.
+
+**Rehearsal (Fri 4 Dec):** test plan 0.3.210, section 14.9 rows P3a, P4b and P4c (deploy lock, foreign-owned root, interrupted update), plus the AQP-355 mail check (DL-522).
+
+**Standing rules:**
+- No agent touches the Railway project or the fork `sanprojects76/Accucut-Quotation`, or the demo copy.
+- One heavy local process at a time (`heavy.lock`). Never run without your own lock, and never remove another's.
+- Every push gets a local Gitleaks scan of the branch range first (binary in the scratchpad `gl/`).
 
 ## Daily update (2026-12-01, early, orchestrator)
 
