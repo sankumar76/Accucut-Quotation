@@ -1412,4 +1412,26 @@ describe('no stray carriage return in the deploy texts (STORY-10.11, SQR-05)', (
     expect(readme).not.toContain('and the endpoint group with');
     expect(readme).not.toContain('-AdminAccount');
   });
+
+  it('AQP-527 QLT-13: README P3009 step 0 finds the migration by command line (Win32_Process), not by the path of a node that is not the installed one, and keeps the advisory-lock query', () => {
+    const readme = read('deploy/windows/README.md');
+    const start = readme.indexOf('**First, make sure nothing of the update is still running.**');
+    const end = readme.indexOf('**Nothing is lost.**');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const step0 = readme.slice(start, end);
+    expect(step0).toContain('Get-CimInstance Win32_Process');
+    expect(step0).toContain('$_.CommandLine -like');
+    expect(step0).toContain("'*\\releases\\*\\migrate\\*'");
+    expect(step0).toContain('schema-engine-windows.exe');
+    expect(step0).toContain('install-state.json');
+    // The old check (Get-Process filtered on the program's path) never matched the installed node.
+    expect(step0).not.toContain('Get-Process');
+    expect(step0).not.toContain('$_.Path');
+    // Read-only: nothing that stops or changes a process.
+    expect(step0).not.toMatch(/Stop-Process|Remove-Item|taskkill/i);
+    // The advisory-lock query stays.
+    expect(step0).toContain('pg_locks');
+    expect(step0).toContain('72707369');
+  });
 });
