@@ -10,7 +10,7 @@ import { createMigratedScratchDatabase, type ScratchDatabase } from '../../suppo
  * CR-01 item 6 (AQP-390, architecture section 4.11 a): the migration `20261122110000_task_subject_title_required` against real PostgreSQL, over a database that already holds tasks and estimates.
  * The scratch database has every migration applied, so the test first runs the **rollback note written in the migration's own header** (read from the file, not copied), which gives back the
  * schema as it was: `title` optional and no `subject`. It then plants the tasks an existing install could hold (no title, an empty title, a title of spaces, a normal one, one of 120 characters,
- * one of emoji) with their estimates (one with a customer, one without), and runs the migration file again, as `prisma migrate deploy` does. Every name is invented.
+ * one of emoji) with their estimates (one with a customer, one without), and runs the migration file again, as `prisma migrate deploy` does, except that the file goes in one message here (Prisma 7.4 and later sends each statement on its own: DEF-163). Every name is invented.
  */
 
 const MIGRATION_SQL = fileURLToPath(new URL('../../../prisma/migrations/20261122110000_task_subject_title_required/migration.sql', import.meta.url));
@@ -52,7 +52,7 @@ afterAll(async () => {
 });
 
 describe('the migration file', () => {
-  it('runs as one transaction: it holds no BEGIN;, COMMIT; or ROLLBACK; statement of its own, so Prisma wraps it and a failure undoes the whole file', () => {
+  it('holds no BEGIN;, COMMIT; or ROLLBACK; statement of its own; it is not atomic under `prisma migrate deploy`, which commits each statement on its own (DEF-163)', () => {
     expect(migration).not.toMatch(/^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
   });
 

@@ -377,6 +377,13 @@ $u = [Uri]$line.Substring($line.IndexOf('=') + 1).Trim([char]39, [char]34)
 It must say the server's own PostgreSQL (normally host `127.0.0.1`, port `5432`, database `accucut`). If it names anything else, stop and call your IT person. Do not
 print `$line` or `$u` themselves: they hold the password.
 
+- **One at a time (DEF-163).** Install, update and restore take one lock between them: the file `C:\Accucut\deploy.lock`, held open for as long as the run lasts, right after the
+  module is loaded and before any backup or change. If one of the three is already running, a second one stops at once with "Another install, update or restore is
+  running. Wait for it to finish. Nothing was changed." The file is made with its own access list (Administrators and SYSTEM only, never inherited from the install folder), so
+  the service accounts that can read the install folder cannot open it, and no one else can hold it. The programs that a run starts (node, the schema engine) keep the lock until
+  they exit, so closing the window does not free it while a migration is still running. Windows closes it when the last of them ends or is killed, and the file goes with it, so
+  a closed window never leaves the lock stuck. After a power cut the empty file may be
+  left behind; nothing holds it open, so the next run simply takes it.
 - **No backup, no update.** The release backup runs first (`backup.ps1 -Reason release`, through the same trust checks); if it fails, nothing has been
   changed and the update stops. If you accept that nothing can be restored if it goes wrong, add `-NoBackup`; it says so in the log.
 - **If the migrations fail**, the junction is not moved and the previous release starts again.
@@ -391,6 +398,81 @@ print `$line` or `$u` themselves: they hold the password.
   database that has applied some of the CR-01 migrations and must go back to a release without them. Its server steps have not been rehearsed: rehearse them first.
 - **Never run `prisma migrate deploy` by hand on the server.** `install.ps1` and `update.ps1` are the only ways the server's database is migrated. If a
   developer ever has to run Prisma by hand somewhere else (a copy, a test machine), the rule in "Migrating by hand" below applies.
+
+### If an update stopped during the migrations (P3009)
+
+**When this applies.** The update stopped with an error from the migrations, or its window was closed, or the server restarted or lost power while it ran, or the next
+update stops with `P3009` (Prisma's "failed migrations" refusal). Do **not** run another update yet.
+
+**What happened.** Prisma sends each statement of a migration file to PostgreSQL on its own, and PostgreSQL saves each one at once (DEF-163). It does not run a file as
+one transaction. A file that stops partway (an error, a closed window, a power cut) leaves the statements before the stop in the database, and Prisma marks the file
+as failed and refuses every later update until that is cleared. Every migration added from DEF-163 on starts with `BEGIN;` and ends with `COMMIT;`, so a file that
+stops leaves nothing behind (a test enforces it). The 31 older files are not wrapped; that matters only for a database that is partway through one of them.
+Because of the wrap, Prisma's own error for a wrapped file is "current transaction is aborted, commands ignored until end of transaction block", not the real cause (a test
+pins this text). To see the real cause, run that `migration.sql` with `psql -v ON_ERROR_STOP=1 -f migration.sql` against a **copy** of the database, never the live one.
+
+**First, make sure nothing of the update is still running.** Closing the window does not stop `node` or the schema engine, and a statement that PostgreSQL has already been sent
+runs on. (They keep the deploy lock until they exit, so a new install, update or restore is refused meanwhile.) In Windows PowerShell as administrator this must print nothing:
+`Get-Process node, schema-engine-windows -ErrorAction SilentlyContinue | Where-Object { $_.Path -like 'C:\Accucut\releases\*' }`. In `psql` (the command is under Way B) this must
+return no row: `SELECT pid, state, now() - query_start AS running FROM pg_stat_activity WHERE pid IN (SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND objid = 72707369);`
+(72707369 is the number of Prisma's migration lock). If either shows something, wait a few minutes and ask again. Only then start the services or do anything below.
+
+**Nothing is lost.** The release backup was taken before anything was changed, and migrations only add. If the update stopped on an error, the previous release was
+started again and the portal runs. If the window was closed or the server restarted, the portal may be stopped: once the check above is clean, start the `AccucutWorker` and
+`AccucutApp` services (Services, Start); the previous release runs, because the `current` junction moves only after the migrations have finished.
+
+**Choose one way.**
+
+- **Way A, the simple one: restore the release backup.** Follow "Restore a backup" below, with the release backup that this update took. The database comes back as it
+  was before the update started, with the migration not applied at all. What was entered between the backup and the moment the services were stopped (a few minutes)
+  is lost. Use this way whenever you are unsure, and **always** when the file changed rows (an `UPDATE` or a backfill) or added an enum value.
+- **Way B, repair by hand (the IT person; the Windows form of the Railway steps).** Run every SQL step as the **owner** role with `psql`. It asks for the password
+  of `accucut_owner` (the one in `C:\Accucut\config\migrate.env`, which only Administrators can open; nothing is echoed as you type it). It is never put on a command line.
+
+  ```powershell
+  & 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -h 127.0.0.1 -p 5432 -U accucut_owner -d accucut
+  ```
+
+  Use the host, port and database that the three lines under "check where the migrations will go" printed, and the folder of your PostgreSQL 17 `bin`.
+
+  1. **Which migration.** `SELECT migration_name, started_at, logs FROM "_prisma_migrations" WHERE finished_at IS NULL AND rolled_back_at IS NULL;` returns `<name>`.
+     If `logs` is empty, the update was killed and did not fail on an error.
+  2. **What it left.** Open `C:\Accucut\releases\<new tag>\migrate\prisma\migrations\<name>\migration.sql` (`<new tag>` is the tag of the zip you ran:
+     the newest `C:\Accucut\logs\update-*.log` says "updating <old tag> -> <new tag>", and `release.json` in that folder holds the same `tag`. After a failed update there are two
+     folders besides the one `current` points to, so never pick it by elimination) and check each object it creates:
+     - constraints: `SELECT conname FROM pg_constraint WHERE conrelid = '"<table>"'::regclass ORDER BY conname;`
+     - columns: `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '<table>';`
+     - tables and indexes: `SELECT to_regclass('"<table>"');`
+  3. **Undo only what exists**, in reverse file order, in one transaction:
+     `BEGIN; ALTER TABLE "<table>" DROP CONSTRAINT IF EXISTS "<constraint>"; ALTER TABLE "<table>" DROP COLUMN IF EXISTS "<column>"; COMMIT;`. The header of the
+     file lists its rollback statements. If the file changed rows or added an enum value, stop and use Way A: on a real database those rows are real data.
+  4. **Mark it rolled back.** In Windows PowerShell as administrator, in the **new** release's `migrate` folder. This reads the owner's connection string from
+     `migrate.env` into this window only; it prints nothing secret:
+
+     ```powershell
+     $state = Get-Content -LiteralPath C:\Accucut\config\install-state.json -Raw | ConvertFrom-Json
+     $migrate = 'C:\Accucut\releases\<new tag>\migrate'
+     $line = (Select-String -LiteralPath C:\Accucut\config\migrate.env -Pattern '^MIGRATE_DATABASE_URL=').Line
+     $env:MIGRATE_DATABASE_URL = $line.Substring($line.IndexOf('=') + 1).Trim([char]39, [char]34)
+     $env:PRISMA_SCHEMA_ENGINE_BINARY = "$migrate\node_modules\@prisma\engines\schema-engine-windows.exe"
+     $env:CHECKPOINT_DISABLE = '1'
+     $env:PRISMA_HIDE_UPDATE_MESSAGE = '1'
+     cd $migrate
+     & $state.nodeExe .\node_modules\prisma\build\index.js migrate resolve --rolled-back <name> --config .\prisma.config.mjs
+     & $state.nodeExe .\node_modules\prisma\build\index.js migrate status --config .\prisma.config.mjs
+     Remove-Item Env:MIGRATE_DATABASE_URL, Env:PRISMA_SCHEMA_ENGINE_BINARY, Env:CHECKPOINT_DISABLE, Env:PRISMA_HIDE_UPDATE_MESSAGE
+     Remove-Variable line
+     ```
+
+     (`$line` holds the whole connection string with its password, so it is removed too; the two extra variables are what the update itself sets, so that Prisma makes no
+     update check from the server.)
+
+     Use `migrate resolve --rolled-back`, not a hand `UPDATE` of `_prisma_migrations`: Prisma sets `rolled_back_at` only on the unfinished row, and refuses a
+     migration that finished. **Never use `--applied`** unless every object of the file exists exactly as written: otherwise foreign keys, CHECK constraints,
+     triggers or REVOKEs are silently missing (that is how an access or audit rule is lost).
+  5. **Check.** `migrate status` (the last line above) lists `<name>` as not yet applied and reports no failed migration.
+  6. **Update again, with a corrected release.** Whatever made the migration fail is in that release, so the same zip fails the same way. Keep the newest
+     `C:\Accucut\logs\update-*.log` and give it to the developer with the migration name.
 
 ### Migrating by hand (developers, copies and the rehearsal machine only)
 
@@ -684,6 +766,7 @@ use `Import-AccucutTrustedModule` and `Invoke-AccucutTrustedScript` from the tru
 | Secrets, logs and child programs | `New-AccucutSecret`, `Register-AccucutSecret`, `Hide-AccucutSecrets`, `Write-AccucutLog`, `ConvertTo-AccucutArgumentString`, `Invoke-AccucutNative` (a secret goes in `-Environment` or `-StdIn`, never in the arguments) |
 | Settings | `Read-AccucutValuesFile`, `Read-AccucutEnvTemplate`, `Read-AccucutEnvFile`, `Format-AccucutEnvValue`, `Split-AccucutEnvValues`, `Set-AccucutFileAcl`, `Write-AccucutSecureFile`, `Expand-AccucutTemplate` |
 | Releases | `Get-AccucutCurrentRelease`, `Set-AccucutCurrentRelease`, `Remove-AccucutOldReleases`, `Remove-AccucutDirectory`, `Copy-AccucutTree`, `Remove-AccucutOldLogs` |
+| The deploy lock (DEF-163) | `Enter-AccucutDeployLock -Path` (opens `<Root>\deploy.lock` with no sharing, without waiting, or stops with "Another install, update or restore is running"), `Exit-AccucutDeployLock` (closes it, which deletes the file; in a `finally` block) |
 | Services and health | `Get-AccucutServiceNames`, `Get-AccucutPostgresServiceName`, `Initialize-AccucutServiceFiles`, `Set-AccucutServiceIdentity`, `Assert-AccucutServiceIdentity`, `Start-AccucutServices`, `Stop-AccucutServices`, `Get-AccucutHttpStatus`, `Wait-AccucutHealth`, `Invoke-AccucutMigration` |
 | The backup account and task (the install) | `Register-AccucutBackupTask` (the local user and the weekly task; the password is made in memory and never leaves it), `Remove-AccucutBackupAccount`, `Wait-AccucutBackupTask`, `Test-AccucutLogonTypeFailure`, `Get-AccucutBackupAccountSid`, `New-AccucutComplexPassword`, `Grant-AccucutBackupRootAccess`, `New-AccucutBackupFolder`, `Write-AccucutBackupConfig` (`backup.pgpass`, `backup-settings.json`), `Read-AccucutBackupSettings` |
 | The backup (`backup.ps1`, `clear-copies.ps1`) | `Invoke-AccucutBackup`, `Invoke-AccucutBackupPipe` (`pg_dump` to `age` to a file, both exit codes checked), `Test-AccucutBackupRoom` (the 20 % rule), `Get-AccucutBackupCopy`, `Get-AccucutBackupKeepSet` (the newest 4), `Get-AccucutBackupPruneCandidate`, `Invoke-AccucutBackupPrune`, `Remove-AccucutBackupCopy` (the only delete of a copy), `Clear-AccucutCopies` (the guided clear), `Add-AccucutJobRun` (INSERT only, values quoted by psql), `Get-AccucutDatabaseInfo`, `Get-AccucutVolumeSpace`, `Format-AccucutSize` |

@@ -185,8 +185,19 @@ Describe 'restore.ps1 runs only from the installed release (ADR-015 Amendment 3,
 }
 
 Describe 'the checks of restore.ps1 come before the module, the questions and the restore (AC-1; ADR-015 Amendment 2)' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'DeployLock.TestSupport.ps1')
+        # The real functions, taken before any test mocks them.
+        $script:RealEnter = (Get-Command -Name Enter-AccucutDeployLock -CommandType Function).ScriptBlock
+        $script:RealExit = (Get-Command -Name Exit-AccucutDeployLock -CommandType Function).ScriptBlock
+    }
+
     BeforeEach {
         $script:Trace = [System.Collections.Generic.List[string]]::new()
+        # The deploy lock (DEF-163) is the real one, on a name of this test.
+        $script:LockPath = New-TestDeployLockPath
+        Mock Enter-AccucutDeployLock { $script:Trace.Add('lock'); $script:AskedLockPath = $Path; & $script:RealEnter -Path $script:LockPath }
+        Mock Exit-AccucutDeployLock { $script:Trace.Add('unlock'); & $script:RealExit -Lock $Lock }
         $script:Settings = [pscustomobject]@{ AgeRecipient = ('age1' + ('q' * 58)); PgHost = '127.0.0.1'; PgPort = 5432; Database = 'accucut'; PgBinDirectory = 'C:\Program Files\PostgreSQL\17\bin' }
         Mock Assert-AccucutTrustedRootShape { $script:Trace.Add("shape:$Root") }
         Mock Get-AccucutTrustedCurrent { $script:Trace.Add('current'); return 'C:\Accucut\releases\t1' }
@@ -206,16 +217,36 @@ Describe 'the checks of restore.ps1 come before the module, the questions and th
     It 'checks the root, the release and the script, loads the module, then checks the settings files, the state, the backups folder (the Admin group may write there too) and every program, and only then asks the Admin anything' {
         Invoke-AccucutRestoreScript -ScriptPath 'C:\Accucut\current\restore.ps1'
         $expected = @(
-            'shape:C:\Accucut', 'current', 'path:C:\Accucut\releases\t1', 'path:C:\Accucut\releases\t1\restore.ps1', 'import', 'group-empty', 'sid',
+            'shape:C:\Accucut', 'current', 'path:C:\Accucut\releases\t1', 'path:C:\Accucut\releases\t1\restore.ps1', 'import', 'lock', 'group-empty', 'sid',
             'path:C:\Accucut\config\backup-settings.json', 'path:C:\Accucut\config\restore.pgpass', 'path:C:\Accucut\config\install-state.json',
             'group', "pgpass:C:\Accucut\config\restore.pgpass|$($script:EndpointSid)",
             'settings:C:\Accucut\config\backup-settings.json', 'state:C:\Accucut\config\install-state.json', 'group',
             "folder:C:\Accucut\backups|$($script:BackupSid)|$($script:EndpointSid)",
             'program:C:\Accucut\releases\t1\bin\age.exe', 'program:C:\Program Files\PostgreSQL\17\bin\pg_dump.exe', 'program:C:\Program Files\PostgreSQL\17\bin\pg_restore.exe',
             'program:C:\Program Files\PostgreSQL\17\bin\psql.exe', 'program:C:\Program Files\nodejs\node.exe',
-            'restore:http://127.0.0.1:3000/api/health|C:\Program Files\nodejs\node.exe|C:\Program Files\PostgreSQL\17\bin\pg_restore.exe'
+            'restore:http://127.0.0.1:3000/api/health|C:\Program Files\nodejs\node.exe|C:\Program Files\PostgreSQL\17\bin\pg_restore.exe', 'unlock'
         )
         (@($script:Trace) -join "`n") | Should -Be ($expected -join "`n")
+        $script:AskedLockPath | Should -Be 'C:\Accucut\deploy.lock'
+    }
+
+    It 'stops with nothing changed when an install or update holds the deploy lock (DEF-163): nothing is read, asked or restored, and the holder keeps the lock' {
+        $holder = Start-TestHeldDeployLock -Path $script:LockPath
+        try {
+            { Invoke-AccucutRestoreScript -ScriptPath 'C:\Accucut\current\restore.ps1' } | Should -Throw '*Another install, update or restore is running*Nothing was changed*'
+            (@($script:Trace) -join '|') | Should -Be 'shape:C:\Accucut|current|path:C:\Accucut\releases\t1|path:C:\Accucut\releases\t1\restore.ps1|import|lock'
+            Should -Invoke Invoke-AccucutRestore -Times 0 -Exactly
+            Should -Invoke Assert-AccucutAdminGroupEmpty -Times 0 -Exactly
+            Test-DeployLockFree -Path $script:LockPath | Should -BeFalse
+        }
+        finally { Stop-TestHeldDeployLock -Holder $holder }
+    }
+
+    It 'lets the deploy lock go when the restore fails, and the error still reaches the caller (DEF-163)' {
+        Mock Invoke-AccucutRestore { throw 'the restore failed on purpose' }
+        { Invoke-AccucutRestoreScript -ScriptPath 'C:\Accucut\current\restore.ps1' } | Should -Throw '*the restore failed on purpose*'
+        @($script:Trace)[-1] | Should -Be 'unlock'
+        Test-DeployLockFree -Path $script:LockPath | Should -BeTrue
     }
 
     It 'stops before the module, the questions and the restore, naming the reason, when a check fails: <Case>' -ForEach @(

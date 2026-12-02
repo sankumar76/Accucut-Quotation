@@ -1164,3 +1164,160 @@ Describe 'the LSA calls are made in memory, from advapi32 only, and never with m
         $deny.Count | Should -BeGreaterOrEqual 0
     }
 }
+
+Describe 'the deploy lock: install, update and restore never run at the same time (DEF-163)' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'DeployLock.TestSupport.ps1')
+        $script:RunsAsAdmin = (New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+    }
+
+    BeforeEach {
+        $script:LockPath = New-TestDeployLockPath
+    }
+
+    AfterEach {
+        # Never leave a file behind, whatever a test did.
+        if (Test-Path -LiteralPath $script:LockPath) { Remove-Item -LiteralPath $script:LockPath -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'is the file deploy.lock in the install root, and the module holds no named mutex any more' {
+        (Get-AccucutPaths -Root 'C:\Accucut').DeployLock | Should -Be 'C:\Accucut\deploy.lock'
+        (Get-AccucutPaths -Root 'C:\Portal\').DeployLock | Should -Be 'C:\Portal\deploy.lock'
+        $text = Get-Content -LiteralPath (Join-Path $script:WindowsDirectory 'AccucutOps.psm1') -Raw
+        $text | Should -Not -Match 'Mutex'
+        $text | Should -Not -Match ([regex]::Escape('Global\AccucutDeploy'))
+        (Get-Module -Name AccucutOps).ExportedFunctions.Keys | Should -Contain 'Enter-AccucutDeployLock'
+        (Get-Module -Name AccucutOps).ExportedFunctions.Keys | Should -Contain 'Exit-AccucutDeployLock'
+    }
+
+    It 'takes the lock when it is free, holds it until Exit-AccucutDeployLock, and the file is gone afterwards' {
+        $lock = Enter-AccucutDeployLock -Path $script:LockPath
+        try {
+            Test-Path -LiteralPath $script:LockPath | Should -BeTrue
+            Test-DeployLockFree -Path $script:LockPath | Should -BeFalse
+        }
+        finally { Exit-AccucutDeployLock -Lock $lock }
+        Test-Path -LiteralPath $script:LockPath | Should -BeFalse
+        Test-DeployLockFree -Path $script:LockPath | Should -BeTrue
+    }
+
+    It 'does not wait: while another run holds the file open with no sharing, it stops at once with "Nothing was changed", and the holder keeps the lock' {
+        $holder = Start-TestHeldDeployLock -Path $script:LockPath
+        try {
+            $started = [datetime]::UtcNow
+            { Enter-AccucutDeployLock -Path $script:LockPath } | Should -Throw 'Another install, update or restore is running. Wait for it to finish. Nothing was changed.'
+            ([datetime]::UtcNow - $started).TotalSeconds | Should -BeLessThan 10
+            Test-DeployLockFree -Path $script:LockPath | Should -BeFalse
+        }
+        finally { Stop-TestHeldDeployLock -Holder $holder }
+        Test-DeployLockFree -Path $script:LockPath | Should -BeTrue
+    }
+
+    It 'takes a leftover file that nothing holds open (it stays after a power cut): there is no stale lock' {
+        [System.IO.File]::WriteAllText($script:LockPath, '')
+        $lock = Enter-AccucutDeployLock -Path $script:LockPath
+        Exit-AccucutDeployLock -Lock $lock
+        Test-Path -LiteralPath $script:LockPath | Should -BeFalse
+    }
+
+    It 'is safe to let go of twice (the install lets go itself before it removes its folder, and its finally block does it again)' {
+        $lock = Enter-AccucutDeployLock -Path $script:LockPath
+        Exit-AccucutDeployLock -Lock $lock
+        { Exit-AccucutDeployLock -Lock $lock } | Should -Not -Throw
+    }
+
+    It 'stops with a message that names the file, and "Nothing was changed", when the file cannot be opened for another reason (its folder does not exist)' {
+        $missing = Join-Path (Join-Path $TestDrive 'no-such-folder') 'deploy.lock'
+        { Enter-AccucutDeployLock -Path $missing } | Should -Throw "*The deploy lock '$missing' could not be opened*Nothing was changed.*"
+    }
+
+    It 'frees the lock when the holding process is killed: nothing is left to clean up, and the file is gone' {
+        $ready = Join-Path $TestDrive ('ready-' + [guid]::NewGuid().ToString('N'))
+        $module = Join-Path $script:WindowsDirectory 'AccucutOps.psm1'
+        $command = "Import-Module -Name '$module' -DisableNameChecking; `$lock = Enter-AccucutDeployLock -Path '$($script:LockPath)'; Set-Content -LiteralPath '$ready' -Value 'held'; Start-Sleep -Seconds 120"
+        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+        $child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded) -PassThru -WindowStyle Hidden
+        try {
+            $deadline = [datetime]::UtcNow.AddSeconds(60)
+            while (-not (Test-Path -LiteralPath $ready) -and [datetime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
+            Test-Path -LiteralPath $ready | Should -BeTrue -Because 'the child process must have taken the lock'
+            # An elevated run gets the sharing violation. A run that is not elevated is not in the file's access list and is refused earlier, with the other message.
+            if ($script:RunsAsAdmin) { { Enter-AccucutDeployLock -Path $script:LockPath } | Should -Throw '*Another install, update or restore is running*' }
+            else { { Enter-AccucutDeployLock -Path $script:LockPath } | Should -Throw '*Nothing was changed*' }
+        }
+        finally {
+            Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue
+            [void]$child.WaitForExit(30000)
+        }
+        Test-DeployLockFree -Path $script:LockPath | Should -BeTrue
+        Test-Path -LiteralPath $script:LockPath | Should -BeFalse
+    }
+
+    It 'keeps the lock while a program that the run started is still running, even after the run itself is killed (QLT-02: node and the schema engine outlive a closed window)' {
+        $ready = Join-Path $TestDrive ('ready-' + [guid]::NewGuid().ToString('N'))
+        $module = Join-Path $script:WindowsDirectory 'AccucutOps.psm1'
+        # The child takes the lock, starts a grandchild the way every script and Invoke-AccucutNative do (Process.Start, UseShellExecute false), and tells its process id.
+        $template = @'
+Import-Module -Name '__MODULE__' -DisableNameChecking
+$lock = Enter-AccucutDeployLock -Path '__LOCK__'
+$info = [System.Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'powershell.exe'), '-NoProfile -NonInteractive -Command Start-Sleep -Seconds 120')
+$info.UseShellExecute = $false
+$info.CreateNoWindow = $true
+$grandchild = [System.Diagnostics.Process]::Start($info)
+Set-Content -LiteralPath '__READY__' -Value $grandchild.Id
+Start-Sleep -Seconds 120
+'@
+        $command = $template.Replace('__MODULE__', $module).Replace('__LOCK__', $script:LockPath).Replace('__READY__', $ready)
+        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+        $child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded) -PassThru -WindowStyle Hidden
+        $grandchildId = 0
+        try {
+            $deadline = [datetime]::UtcNow.AddSeconds(60)
+            while (-not (Test-Path -LiteralPath $ready) -and [datetime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
+            Test-Path -LiteralPath $ready | Should -BeTrue -Because 'the child process must have taken the lock and started the grandchild'
+            $grandchildId = [int](Get-Content -LiteralPath $ready -Raw).Trim()
+            Stop-Process -Id $child.Id -Force
+            [void]$child.WaitForExit(30000)
+            # The run is dead, the grandchild is not: the lock is still held and the file is still there.
+            (Get-Process -Id $grandchildId -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
+            Test-DeployLockFree -Path $script:LockPath | Should -BeFalse
+            Test-Path -LiteralPath $script:LockPath | Should -BeTrue
+        }
+        finally {
+            Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue
+            if ($grandchildId -gt 0) {
+                $grandchild = Get-Process -Id $grandchildId -ErrorAction SilentlyContinue
+                if ($null -ne $grandchild) { Stop-Process -Id $grandchildId -Force -ErrorAction SilentlyContinue; [void]$grandchild.WaitForExit(30000) }
+            }
+        }
+        # The last program is gone: now the lock is free and the file is gone.
+        Test-DeployLockFree -Path $script:LockPath | Should -BeTrue
+        Test-Path -LiteralPath $script:LockPath | Should -BeFalse
+    }
+
+    It 'makes the file with its own entries, Administrators and SYSTEM only, none inherited, so that no service account can hold it open between runs' {
+        $lock = Enter-AccucutDeployLock -Path $script:LockPath
+        try {
+            $security = [System.IO.File]::GetAccessControl($script:LockPath, [System.Security.AccessControl.AccessControlSections]::Access)
+            $security.AreAccessRulesProtected | Should -BeTrue
+            $rules = @($security.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+            (@($rules | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique) -join ',') | Should -Be ((@('S-1-5-32-544', 'S-1-5-18') | Sort-Object) -join ',')
+            @($rules | Where-Object { $_.IsInherited }).Count | Should -Be 0
+            @($rules | Where-Object { $_.AccessControlType -ne 'Allow' }).Count | Should -Be 0
+        }
+        finally { Exit-AccucutDeployLock -Lock $lock }
+    }
+
+    It 'refuses a lock file that is a link (needs the right to make a symbolic link, so it is skipped without it)' {
+        $target = Join-Path $TestDrive ('target-' + [guid]::NewGuid().ToString('N'))
+        [System.IO.File]::WriteAllText($target, 'x')
+        try { New-Item -ItemType SymbolicLink -Path $script:LockPath -Target $target -ErrorAction Stop | Out-Null }
+        catch { Set-ItResult -Skipped -Because 'this account may not make a symbolic link'; return }
+        { Enter-AccucutDeployLock -Path $script:LockPath } | Should -Throw '*is a link or a folder*Nothing was changed*'
+    }
+
+    It 'refuses a folder that has the name of the lock file, with the same message' {
+        New-Item -ItemType Directory -Path $script:LockPath | Out-Null
+        { Enter-AccucutDeployLock -Path $script:LockPath } | Should -Throw '*is a link or a folder*Nothing was changed*'
+    }
+}
