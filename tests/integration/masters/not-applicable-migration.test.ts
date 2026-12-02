@@ -13,7 +13,7 @@ import { OTHER_TREATMENT_ID } from '../../support/treatment-canary';
  * applied, so the test first runs the **rollback note written in the migration's own header** (the statements are read from the file, not copied), which gives
  * back the schema as it was before: no trigger, the old CHECK. It then makes the data an existing install could hold (an Admin's own entries, one of them
  * named "Not applicable" in a letter case the unique index treats as the same name, and one row already at a fixed ID) and runs the migration file again,
- * as `prisma migrate deploy` would. Names are invented.
+ * as `prisma migrate deploy` would, except that the file goes in one message here (Prisma 7.4 and later sends each statement on its own: DEF-163). Names are invented.
  */
 
 const MIGRATION_SQL = fileURLToPath(new URL('../../../prisma/migrations/20261114140000_not_applicable_entries/migration.sql', import.meta.url));

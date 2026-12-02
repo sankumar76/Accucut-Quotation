@@ -296,7 +296,8 @@ describe('the scripts (AC-1, AC-5)', () => {
       'Assert-AccucutTrustedPath -Path $release -Root $Root -ProtectedRoot',
       'Assert-AccucutTrustedNoLinks -Path $release',
       'Import-AccucutTrustedModule -Root $Root -Release $release',
-      'Invoke-AccucutInstall -Root $Root -Release $release @InstallParameter',
+      'Enter-AccucutDeployLock -Path (Get-AccucutPaths -Root $Root).DeployLock',
+      'Invoke-AccucutInstall -Root $Root -Release $release -DeployLock $deployLock @InstallParameter',
     ];
     let position = -1;
     for (const marker of order) {
@@ -565,7 +566,7 @@ describe('the scripts (AC-1, AC-5)', () => {
       position = found;
     }
     expect((update.match(/Import-AccucutTrustedModule -Root/g) ?? []).length).toBe(1);
-    expect(update.indexOf('$oldRelease = Import-AccucutUpdateEnvironment')).toBeLessThan(update.indexOf('Invoke-AccucutUpdate -ZipPath $ZipPath'));
+    expect(update.indexOf('$oldRelease = Import-AccucutUpdateEnvironment')).toBeLessThan(update.indexOf('Invoke-AccucutLockedUpdate -ZipPath $ZipPath'));
     expect(update).toContain("if ($MyInvocation.InvocationName -ne '.') {");
 
     const body = functionBody(update, 'Invoke-AccucutUpdate');
@@ -594,6 +595,57 @@ describe('the scripts (AC-1, AC-5)', () => {
     // The new release's scripts are never run by an update; the backup script is the running release's own, through the checked wrapper.
     expect(update).not.toMatch(/Invoke-AccucutTrustedScript -Root \$Root -Path \$target/);
     expect(functionBody(update, 'Invoke-AccucutReleaseBackup')).toContain('Invoke-AccucutTrustedScript -Root $Root -Path $script');
+  });
+
+  it('install, update and restore take the one deploy lock after the module is loaded and before they change anything, and let it go in a finally block; the trust block does not know it (DEF-163)', () => {
+    const ops = code('deploy/windows/AccucutOps.psm1');
+    // The lock is a file in the install root, <Root>\deploy.lock, opened with no sharing and deleted on close; there is no named mutex (a local account could create one first).
+    expect(functionBody(ops, 'Get-AccucutPaths')).toContain("DeployLock     = Join-Path $Root 'deploy.lock'");
+    expect(ops).not.toMatch(/Mutex|Global\\AccucutDeploy/);
+    const enter = functionBody(ops, 'Enter-AccucutDeployLock');
+    // No sharing, but inheritable: node and the schema engine keep the lock until they exit, even if PowerShell is killed. Own protected entries: Administrators and SYSTEM only.
+    expect(enter).toContain("[System.IO.FileShare]'None, Inheritable'");
+    expect(enter).toContain("@('S-1-5-32-544', 'S-1-5-18')");
+    expect(enter).not.toContain('GetCurrent()');
+    expect(enter).toContain('SetAccessRuleProtection($true, $false)');
+    expect(enter).toContain('[System.IO.FileOptions]::DeleteOnClose');
+    expect(enter).toContain('-2147024864');
+    expect(enter).not.toContain('FileShare]::Delete');
+    expect(enter).toContain('Another install, update or restore is running. Wait for it to finish. Nothing was changed.');
+    expect(ops).toMatch(/Export-ModuleMember[\s\S]*'Enter-AccucutDeployLock'[\s\S]*'Exit-AccucutDeployLock'/);
+
+    const callers = [
+      {
+        file: 'deploy/windows/install.ps1',
+        name: 'Invoke-AccucutInstallSecondHalf',
+        order: ['Import-AccucutTrustedModule -Root $Root -Release $release', 'Enter-AccucutDeployLock', 'try {', 'Invoke-AccucutInstall -Root $Root', 'finally {', 'Exit-AccucutDeployLock'],
+      },
+      {
+        file: 'deploy/windows/update.ps1',
+        name: 'Invoke-AccucutLockedUpdate',
+        order: ['Enter-AccucutDeployLock', 'try {', 'Invoke-AccucutUpdate -ZipPath', 'finally {', 'Exit-AccucutDeployLock'],
+      },
+      {
+        file: 'deploy/windows/restore.ps1',
+        name: 'Invoke-AccucutRestoreScript',
+        order: ['Import-AccucutTrustedModule -Root $root -Release $release', 'Get-AccucutPaths -Root $root', 'Enter-AccucutDeployLock -Path $paths.DeployLock', 'try {', 'Invoke-AccucutRestore -Paths', 'finally {', 'Exit-AccucutDeployLock'],
+      },
+    ];
+    for (const { file, name, order } of callers) {
+      const body = functionBody(code(file), name);
+      let place = -1;
+      for (const marker of order) {
+        const found = body.indexOf(marker, place + 1);
+        expect(found, file + ': ' + marker + ' is missing or out of order').toBeGreaterThan(place);
+        place = found;
+      }
+      const block = read(file).match(/# >>> ACCUCUT TRUST BLOCK v1\n[\s\S]*?# <<< ACCUCUT TRUST BLOCK v1/)?.[0] ?? '';
+      expect(block, file + ' has no trust block to check').not.toBe('');
+      expect(block, file + ': the lock stays outside the byte-identical trust block').not.toMatch(/DeployLock|Mutex|deploy\.lock/);
+    }
+    // The update's script body runs the locked wrapper, never the update itself.
+    const update = code('deploy/windows/update.ps1');
+    expect(update.slice(update.indexOf("if ($MyInvocation.InvocationName -ne '.')"))).not.toMatch(/Invoke-AccucutUpdate\b/);
   });
 });
 
