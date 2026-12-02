@@ -8,13 +8,52 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
 | Last updated       | 2026-11-29 by orchestrator (#845 merged as e67ec7ee); master's DL-396 to DL-495 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Daily update (2026-12-02, resumed after pause 13, orchestrator)
+
+> This section wins over everything below for anything it names.
+
+**Merged today, all fully green and before the DL-528 / DL-529 C6 deadline:**
+- #904 AQP-528, the SCR-21 same-version notice: `master` 48b4dc0d. AQP-528 is Done.
+- #905, the SCR-10 Excel styling spec (docs): 611e22a7.
+- #907 AQP-529, the Excel brand styling: **371cf89e**. AQP-529 is Done. The files are the C2 list, only the two allowed assertions changed, and C5 perf is met (DL-529 note (5)).
+
+**Open now:** no open agent PRs. Dependabot PRs stay with the delivery lead.
+
+**Waiting:**
+- **DL-529 C5:** the delivery lead opens one real download from a build at 371cf89e or later in Excel desktop. A repair prompt, or a changed value, format or formula, is Sev-2, and the remedy is an immediate revert PR. QA repeats this in the final regression.
+- The Railway preview is still on e4d7e6dd. Only the delivery lead touches it.
+
+**Recorded today:**
+- **DL-530**, the CR-03 answers OQ-PM-20 to OQ-PM-29.
+- **DL-531**, two more answers:
+  - A-CR3-1 is closed: the Treatment / Color list is in a checkpoint.
+  - The CR-03 release installs as soon as it is ready, before the R1 sign-off. That was not the recommendation.
+- **PRD 0.71** and **release plan 0.62**.
+- **Risks:** RISK-042 is 6 (new trigger). RISK-043 is new, at 12, for a sign-off on a portal whose checkpoint meaning has changed. RISK-036 is restated at 12: H1 fix 2 is now required.
+- **DL-531 conditions, all after G8:**
+
+  | # | Owner | Change |
+  |---|---|---|
+  | C1 | product-manager | CR-03 release notes |
+  | C2 | QA | customer acceptance step |
+  | C3 | solution-architect | add-only migration, R1-over-CR-03 test and the way back, before CR-03 merges |
+  | C4 | QA and product-manager | R1 acceptance pack and KG-9 line, always included |
+  | C5 | **orchestrator** | **after G8, ask the delivery lead whether the sign-off that opens H1 includes the CR-03 step** |
+
+**Railway preview check** (the delivery lead allowed it; the coordinator ran GET /api/health only):
+- The client address there is the edge proxy's and it rotates, so the per-address sign-in limit is weak there. This was added to H1 issue #660 as a comment.
+- The worker is not running on the preview (/api/health returns 503). This is new issue #908. Linked follow-up: #906 (expired alerts dropped silently).
+- R1 is not affected. No URL or IP address went into any record.
+
+**Demo:** no local PC demo. The customer tests on the Railway preview, so no DEMO HOLD is coming. The preview takes **made-up data only**, and the delivery lead has been told.
 
 ## Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)
 
