@@ -107,7 +107,7 @@ describe('AC-1, AC-2, AC-6: the file and the summary of a real estimate, for a L
         expect(column.width, field.key).toBe(field.width);
         const cell = sheet.getCell(1, field.position);
         expect(cell.value, field.key).toBe(field.label);
-        expect(cell.alignment, field.key).toEqual({ horizontal: 'center', vertical: 'middle' });
+        expect(cell.alignment, field.key).toEqual({ horizontal: 'center', vertical: 'middle', wrapText: true });
       }
     }
   });
