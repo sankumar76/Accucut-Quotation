@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Version | 0.1 (2026-12-01) |
+| Version | 0.2 (2026-12-01; 0.2 adds "One deploy at a time" in section 4 and section 9, recovery from a failed pre-deploy, after DEF-163 / AQP-527 / #898) |
 | Owner | solution-architect. **The delivery lead does every click in their own Railway account. Agents deploy nothing** |
 | Status | A temporary preview for showing the portal. **It is not Hosting release H1**: H1's sign-off condition (ADR-021 entry criterion) is unchanged, and this guide does not move G8. Nothing here is a `web-host` target (ADR-021). It is today's code run as is |
 | Code read | `master` 22f92ce0. File:line references below are at that commit |
@@ -73,6 +73,11 @@ The template `.env.example` could not be read by this agent (deny rule). `env.ts
 | Pre-deploy | `sh -c 'npx prisma migrate deploy && node --conditions=react-server --import tsx scripts/ensure-seed-version.ts'`. These are the same two steps as CI (`ci.yml:279, 286`). It runs as the owner role, and if it fails the deploy stops |
 | Start | `npx next start -p $PORT --keepAliveTimeout 65000`. The flag keeps Node's idle connection longer than Railway's 60 s, which avoids stray 502s. `next start` listens on 0.0.0.0 and also reads `PORT` itself, so if the log shows `$PORT` was not expanded, drop `-p $PORT`. There is no `start` script in `package.json:9-21`, so Railway cannot guess this command |
 
+**One deploy at a time (DEF-163).** Prisma 7.10.1 commits each statement of a migration file on its own. A pre-deploy step that is stopped partway therefore leaves the file half applied ([migration-transactions-note.md](migration-transactions-note.md) section 1). Railway's docs do not say what happens to a running pre-deploy step when a newer deploy starts. On 2026-12-01 one was cut off that way.
+- Keep automatic deployments **off**, and run `railway up` (or press Redeploy) **once**. Each `railway up` is a new deploy.
+- Before you start a deploy, open the service's Deployments list. If any deployment is Initializing, Building or Deploying, **wait for it to finish**. Abort it only while it is still Initializing or Building, before the pre-deploy step starts (Railway: Abort "cancels the selected initializing or building deployment").
+- Watch the pre-deploy log to its last line before you do anything else on the service. If it failed, go to section 9 and do **not** redeploy first.
+
 **Builder: use Railpack** (Railway's current builder). The Node 22 and npm 11.17 pins do **not** carry over by themselves:
 - **Node version.** `engines.node` is `>=22.12.0` (`package.json:7`), which has no upper bound. Railpack reads `RAILPACK_NODE_VERSION` before `engines`, so `22` keeps it on the major version CI tests (`ci.yml:49`).
 - **npm version.** Node 22 comes with npm 10. npm 10 ignores `strict-allow-scripts` (`.npmrc:7`, which needs npm 11.17), so every package's install script would run unchecked. `npx --yes npm@11.17.0 ci` uses the version CI uses.
@@ -117,3 +122,16 @@ The template `.env.example` could not be read by this agent (deny rule). `env.ts
 | Windows-only assumptions | None in the run path. The worker's Windows jobs are off when their variables are unset. A Windows path appears only in an error message | `worker/main.ts:72, 77`; `thread-runner.ts:64` |
 | File-system writes and hard-coded host | None found at run time. Logs go to stdout. The origin comes from `APP_ORIGIN` | `src/lib/logger.ts:75-85`; `env.ts:107` |
 | Health check and worker | `/api/health` is 503 with no worker. Not a blocker: leave Railway's health check unset | `route.ts:28-31` |
+
+## 9. If the pre-deploy step failed or was cut off (P3009)
+
+You see this when the log says `P3009`, or when a migration row has `finished_at` empty. Run every SQL step as the **owner** role, with psql as in section 2 (Way A or B, with `PGUSER=accucut_owner`). Prisma commands run in `railway ssh` on the **app** service, which holds `MIGRATE_DATABASE_URL`. Start no deploy until step 6.
+1. **Which migration.** `SELECT migration_name, started_at, logs FROM "_prisma_migrations" WHERE finished_at IS NULL AND rolled_back_at IS NULL;` returns `<name>`. If `logs` is empty, the step was killed and did not fail on an error.
+2. **What it left.** Open `prisma/migrations/<name>/migration.sql` at the deployed commit, and check each object it creates:
+   - constraints: `SELECT conname FROM pg_constraint WHERE conrelid = '"<table>"'::regclass ORDER BY conname;`
+   - columns: `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '<table>';`
+   - tables and indexes: `SELECT to_regclass('"<table>"');`
+3. **Undo only what exists**, in reverse file order, in one transaction: `BEGIN; ALTER TABLE "<table>" DROP CONSTRAINT IF EXISTS "<constraint>"; ALTER TABLE "<table>" DROP COLUMN IF EXISTS "<column>"; COMMIT;`. The file's header rollback note lists the statements. If the file **changed rows** (an `UPDATE` or a backfill), or added an enum value (that cannot be dropped, but it does no harm), stop. On the preview, deleting and recreating the Postgres service (then section 2) is the quickest clean start: it holds invented data only.
+4. **Mark it rolled back:** `npx prisma migrate resolve --rolled-back <name>`. Use this, not a hand `UPDATE` of `_prisma_migrations`. Prisma sets `rolled_back_at` only on the unfinished row, and refuses a migration that finished. **Never use `--applied`** unless every object of the file exists exactly as written: otherwise FKs or CHECKs are silently missing.
+5. **Check:** `npx prisma migrate status` lists `<name>` as not yet applied, and reports no failed migration.
+6. **Redeploy once** (section 4, "One deploy at a time"), and watch the pre-deploy log to its last line.
