@@ -412,8 +412,20 @@ Because of the wrap, Prisma's own error for a wrapped file is "current transacti
 pins this text). To see the real cause, run that `migration.sql` with `psql -v ON_ERROR_STOP=1 -f migration.sql` against a **copy** of the database, never the live one.
 
 **First, make sure nothing of the update is still running.** Closing the window does not stop `node` or the schema engine, and a statement that PostgreSQL has already been sent
-runs on. (They keep the deploy lock until they exit, so a new install, update or restore is refused meanwhile.) In Windows PowerShell as administrator this must print nothing:
-`Get-Process node, schema-engine-windows -ErrorAction SilentlyContinue | Where-Object { $_.Path -like 'C:\Accucut\releases\*' }`. In `psql` (the command is under Way B) this must
+runs on. (They keep the deploy lock until they exit, so a new install, update or restore is refused meanwhile.) Do not look for the program by its path: the migration runs
+on the **installed** Node.js (the `nodeExe` in `C:\Accucut\config\install-state.json`, for example under `C:\Program Files\nodejs`), not on a copy in the `releases` folder,
+so a check of `Path` would find nothing and pass wrongly. What names the update is the **command line**: the Prisma program and the schema engine both run from
+`C:\Accucut\releases\<tag>\migrate\`. In Windows PowerShell as administrator (without it Windows hides other accounts' command lines and the check proves nothing)
+this must print nothing:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name = 'node.exe' OR Name = 'schema-engine-windows.exe'" |
+    Where-Object { $_.CommandLine -like '*\releases\*\migrate\*' -or $_.ExecutablePath -like '*\releases\*\migrate\*' } |
+    Select-Object ProcessId, Name, CreationDate, CommandLine
+```
+
+It only reads. A row is a migration that is still running (its `CommandLine` shows `prisma\build\index.js migrate deploy`, or the schema engine, or `ensure-seed-version.mjs`); the portal's own
+`node` (`server.js`) and the worker (`main.mjs`) have no `migrate` folder in their command line and do not match. In `psql` (the command is under Way B) this must
 return no row: `SELECT pid, state, now() - query_start AS running FROM pg_stat_activity WHERE pid IN (SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND objid = 72707369);`
 (72707369 is the number of Prisma's migration lock). If either shows something, wait a few minutes and ask again. Only then start the services or do anything below.
 
