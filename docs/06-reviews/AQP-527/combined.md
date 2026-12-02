@@ -85,6 +85,49 @@ Two problems:
 
 n/a (round 1).
 
+---
+
+## Re-review (round 2): PR #901, `fix/AQP-527-migration-transactions-v2` @ `f2f5366c` (2026-12-02)
+
+PR #900 was closed and its branch deleted by the delivery lead, so commit `92c2a649` is no longer on any branch. PR #901 is one commit on `e4d7e6dd`. I reviewed the diff from `6059d90d` to `f2f5366c` (7 files).
+
+**Verdict round 2: APPROVE WITH COMMENTS** (Blocker 0 · Critical 0 · Major 0 · Minor 1 · Info 4 open: QLT-10, QLT-12, QLT-14, QLT-15). Nothing blocks the merge under CLAUDE.md section 9 (2). The Windows package run is green too.
+
+### Checks (read only)
+
+| Check | Source | Result |
+|-------|--------|--------|
+| CI "Stages 1 to 11b" | run 46782576647, job 143124267241 | **success**. Stage 2 Gitleaks passed. Lint, type-check, unit (576 files, 12620 tests), dependency audit, licences, build, the migrations and drift check, integration (755 files, 18523 tests) and both coverage gates all passed. The log shows `migration-transactions.test.ts` (59), `prisma-deploy-transaction.test.ts` (2, including the 25P02 assertion) and `windows-deploy-files.test.ts` (73) passing |
+| Windows package (Pester, real install) | run 46782576642 | success. Pester 639 passed, 0 failed, 0 skipped (elevated runner). This includes every deploy-lock case: the killed child, the grandchild still holding the lock after the run is killed, the ACL limited to Administrators and SYSTEM, the symbolic-link refusal (it ran, not skipped), the folder refusal, and the install, update and restore order cases. The real install, the update to -u2 and `ci/assert-install.ps1` passed (no lock file left in the root) |
+| Frozen hashes | recomputed SHA-256 (CRLF→LF) of all 31 files, compared with the 31 `FROZEN_HASHES` entries | identical |
+| `prisma/migrations` | `git diff --stat origin/master...HEAD -- prisma/` | empty |
+| Trust block | SHA-256 of the block in update, install, restore, backup and clear-copies | all 5 = `70bcd910…c710f9`, the same as master |
+
+### Previous findings
+
+| ID | Prior | Status | Note |
+|----|-------|--------|------|
+| QLT-01 | Blocker | **Fixed** | Names (`FROZEN_NAMES`, 31) and hashes (`FROZEN_HASHES`, keyed by 14-digit timestamp) are now separate. A new test requires the hash keys to equal the names' timestamps exactly, so the 31 timestamps must be unique and every name has exactly one hash. "Never edited" is still enforced for all 31, and "nothing deleted or renamed" still holds. Stage 2 is green |
+| QLT-02 | Major | **Fixed** | The handle is now `'None, Inheritable'`. Every program started during a locked run is started with `Process.Start` and `UseShellExecute = $false` (.NET Framework then calls `CreateProcess` with `bInheritHandles = TRUE`): `Invoke-AccucutNative` (node, sc.exe, winsw `install`, `cmd /c rd`), the backup pipe (pg_dump, age), the restore pipe, `cmd rd` in the scripts, and the trusted child `powershell.exe` (release backup). Services start through `Start-Service` (the service manager) and the first backup through `Start-ScheduledTask` (Task Scheduler), so neither inherits. There is no `Start-Process`, browser or other long-lived child. The new Pester case (child holds the lock, grandchild started with `UseShellExecute=false`, child killed, lock still held until the grandchild exits) proves the mechanism. **Node → schema engine:** libuv also starts children with handle inheritance on, but this is not tested. Accepted as a rehearsal item, because node itself keeps the lock while it lives, Prisma's advisory lock still serialises migrations, and the README's new step 0 checks the advisory lock |
+| QLT-03 | Minor | Fixed | README 382 now gives the right reason (the file's own access list) |
+| QLT-04 | Minor | Fixed | Administrators and SYSTEM only. The static test asserts no `GetCurrent()`, and the Pester case checks the exact entries, that none is inherited and that none is a deny entry |
+| QLT-05 | Minor | Fixed, with a gap (QLT-13) | Step 0 added. Starting the services and Way B now come after it |
+| QLT-06 | Minor | Fixed | The tag is taken from the log line "updating <old> -> <new>" (exists: `update.ps1:766`) and from `release.json`. The README warns against picking by elimination |
+| QLT-07 | Minor | Fixed | `CHECKPOINT_DISABLE` and `PRISMA_HIDE_UPDATE_MESSAGE` are set and removed, and so is `Remove-Variable line` |
+| QLT-08 | Minor | Fixed | Both variables are reset per test. The drop runs in `try` and the folder removal in `finally`. `scratch()` and `projectDirectory()` give a clear set-up error |
+| QLT-09 | Minor | Fixed | T2 pins "current transaction is aborted, commands ignored until end of transaction block" and asserts that `probe_missing` is absent. It passed in CI. The README states the same text |
+| QLT-10 | Info | Not fixed, accepted | `PREPARE TRANSACTION` and a committing `DO`/`CALL` in a marked file: unlikely in a migration |
+| QLT-11 | Info | Fixed | A folder, or a link of either kind, named `deploy.lock` is refused with "is a link or a folder" (Pester case for a folder) |
+| QLT-12 | Info | Not fixed, accepted | backup and clear-copies take no lock. Follow-up after G8 |
+
+### New findings (round 2)
+
+| ID | Severity | File:line | Issue | Why | Fix |
+|----|----------|-----------|-------|-----|-----|
+| QLT-13 | Minor | `deploy/windows/README.md` (step 0, "First, make sure nothing of the update is still running") | `Get-Process node, schema-engine-windows \| Where-Object { $_.Path -like 'C:\Accucut\releases\*' }` never finds the migration's **node**. `Invoke-AccucutMigration` runs the installed node from `install-state.json` (`update.ps1:772-775`, normally `C:\Program Files\nodejs\node.exe`), so its `Path` is not under `releases`. Only the schema-engine part of the check works. | An orphaned node from a closed window (which still holds the deploy lock) is missed by the process check. The psql advisory-lock check and the engine check still catch a migration that is actually running, so this is a gap in a backstop only. | Match on the command line: `Get-CimInstance Win32_Process -Filter "Name = 'node.exe' OR Name = 'schema-engine-windows.exe'" \| Where-Object { $_.CommandLine -like '*\Accucut\releases\*' }` must print nothing. Can go in this PR or the hardening window |
+| QLT-14 | Info | `deploy/windows/tests/DeployLock.TestSupport.ps1:34-37`, `AccucutOps.Tests.ps1` (killed-child case) | `Test-DeployLockFree` now counts `UnauthorizedAccessException` as "held". On a non-elevated local run, the "held" assertions and the killed-child refusal are satisfied by access denied rather than a sharing violation. | On the elevated CI runner the assertions are the real ones, so this affects local runs only. | None needed. Optionally say in the helper that only an elevated run tests the sharing violation |
+| QLT-15 | Info | `AccucutOps.psm1` `Enter-AccucutDeployLock` (comment) | Design constraint now in force: any program started while the lock is held, and that outlives the run, would keep the lock for as long as it lives. Today there is none, and the comment says services go through the service manager. | A future `Start-Process` of a long-lived helper (a browser, a tail window) during a locked run would freeze every later deploy. | Optional: a static test asserting no `Start-Process` in install, update, restore or the module |
+
 ## Issues for other roles
 
 - **solution-architect** (docs PR #899): the note's T4 row says the root lets no one else create or open the file. That premise is wrong after install (QLT-03). The note should record the developer's protected-ACL deviation as the design.
