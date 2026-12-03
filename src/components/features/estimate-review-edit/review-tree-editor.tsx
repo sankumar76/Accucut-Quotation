@@ -26,6 +26,7 @@ import { ReviewForm } from '../estimate-workspace/review-form';
 import { TreePanel } from '../estimate-workspace/tree-panel';
 import { useLazyComponent } from '../estimate-workspace/use-lazy-component';
 import { usePartsTree, type PartsTreeState } from '../estimate-workspace/use-parts-tree';
+import { REVIEW_CALCULATE_ID } from '../estimate-review/review-ids';
 import { ReviewRowLine } from '../estimate-review/review-row-line';
 import { TreeRow } from '../estimate-review/review-tree-row';
 import { ReviewTreeFrame } from '../estimate-review/review-tree';
@@ -241,6 +242,7 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
               notice: inputsNotice(status, false, state),
               showing: showingInputs(shown.slNo, rowNameOf(shown.label, nodeKindLabel(shown, items)), true),
               figuresCurrent,
+              calculateId: REVIEW_CALCULATE_ID,
               byPress: shown.id === pressedId,
             }}
           />
