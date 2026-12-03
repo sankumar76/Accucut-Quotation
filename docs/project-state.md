@@ -27,9 +27,9 @@
 
 **Open now:** no open agent PRs. Dependabot PRs stay with the delivery lead.
 
-**Waiting:**
-- **DL-529 C5:** the delivery lead opens one real download from a build at 371cf89e or later in Excel desktop. A repair prompt, or a changed value, format or formula, is Sev-2, and the remedy is an immediate revert PR. QA repeats this in the final regression.
-- The Railway preview is still on e4d7e6dd. Only the delivery lead touches it.
+**DL-529 C5 PASSED (2 Dec).** The delivery lead opened a real download in Excel desktop and replied "Excel OK": no repair prompt, and the checklist was met. No revert is needed (DL-529 note (6)). QA still repeats the check in the final regression. Any styling change the customer asks for after the delivery lead's review is a new item, not a defect.
+- **Local demo copy:** rebuilt by the coordinator from `master` 371cf89e in the main session, with data kept, a backup taken, no migrations, all three build steps OK, and the heavy lock released.
+- **Railway preview:** still on e4d7e6dd. Only the delivery lead touches it.
 
 **Recorded today:**
 - **DL-530**, the CR-03 answers OQ-PM-20 to OQ-PM-29.
