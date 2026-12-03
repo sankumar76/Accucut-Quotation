@@ -47,6 +47,7 @@ const P = {
   arrowup: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   arrowdown: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   arrowright: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  arrowlr: '<path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/>',
   send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
@@ -402,8 +403,9 @@ function selectField({ id, label, col, options, value, hint = '', error = '', wi
   const desc = [hid, eid].filter(Boolean).join(' ');
   return `<div class="field${wide ? ' field-wide' : ''}"><label class="field-label" for="${id}">${label}${tag}</label><select class="select${error ? ' is-error' : ''}" id="${id}" name="${id}"${required ? ' required' : ''}${desc ? ` aria-describedby="${desc}"` : ''}${error ? ' aria-invalid="true"' : ''}>${options.map((o) => `<option${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>${hint ? `<span class="field-hint" id="${hid}">${hint}</span>` : ''}${error ? `<span class="field-error" id="${eid}">${icon('alertc', 14)}<span>${error}</span></span>` : ''}</div>`;
 }
+/* The four status words are the build's (STORY-05.11 AC-4; DEF-081 item 14): the row speaks them and the legend at the foot of the tree writes them. */
 function stIcon(st) {
-  const m = { done: ['checkc', 'st-done', 'Complete'], part: ['half', 'st-part', 'In progress'], todo: ['circle', 'st-todo', 'Not started'], miss: ['alert', 'st-miss', 'Missing data'] };
+  const m = { done: ['checkc', 'st-done', 'All inputs entered'], part: ['half', 'st-part', 'Some inputs entered'], todo: ['circle', 'st-todo', 'No inputs yet'], miss: ['alert', 'st-miss', 'Missing inputs'] };
   const x = m[st];
   return `<span class="st ${x[1]}" role="img" aria-label="${x[2]}">${icon(x[0], 18)}</span>`;
 }
