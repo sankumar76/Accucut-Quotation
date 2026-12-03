@@ -449,7 +449,7 @@ test.describe('The island follows the address and the leave guard still asks', (
   const TICK_MS = 30_000;
 
   /**
-   * ED-4 (DEF-131 Row E, #918 item 1), as the Lead: a number is typed and its box is not left; the tick saves it (200) while the box keeps focus and its text is not rewritten ("12.5", not "12.50"); a value the rule
+   * ED-4 (DEF-131 Row E, #918 item 1), as the Lead: a number is typed and its box is not left; the tick saves it (200) while the box keeps focus and its text is not rewritten ("7.5", not "7.50"); a value the rule
    * cannot read ("1.234") is not sent by the tick and says nothing until the box is left. On a Prepared estimate the first save takes its figures to cleared, and the page reads itself again once (the tree's line says so).
    */
   async function tickOnTheLeadsPage(page: Page, testInfo: TestInfo, prepared: boolean): Promise<void> {
@@ -465,14 +465,15 @@ test.describe('The island follows the address and the leave guard still asks', (
     const length = control(page, 'J');
     await expect(length).toBeEnabled();
 
-    await length.fill('12.5');
+    // 7.5 and not 12.5: a Prepared estimate's part already holds 12.50 (the set-up's invented number), and a value equal after normalisation is not a change, so the tick would rightly send nothing (ED-4 of the ruling).
+    await length.fill('7.5');
     const saved = nextSave(page, 'J');
     await page.clock.fastForward(TICK_MS);
     expect(await saved, 'the tick saves what was typed').toBe(200);
     expect(saves).toBe(1);
     if (prepared) await expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
     await expect(length).toBeFocused();
-    await expect(length).toHaveValue('12.5');
+    await expect(length).toHaveValue('7.5');
     await expect(partForm(page).getByRole('alert')).toHaveCount(0);
 
     // A value the rule refuses is still being typed: nothing is sent and nothing is said; the message comes when the box is left.
