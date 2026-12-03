@@ -1,7 +1,9 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
+import { TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
+
 import { assignedEstimate } from './support/assigned-estimate';
-import { isPatchOfInputs } from './support/part-form';
+import { control, isPatchOfInputs, nextSave, NUMBER_RULE, partForm } from './support/part-form';
 import { countPageReads, countPartReads, openTreePanel, reviewButton } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
@@ -12,6 +14,11 @@ import { DEVELOPMENT_URL } from './support/servers';
  * save that goes through.
  *
  * The estimate is made through the API by the set-up Lead for the set-up Engineer (**no person is made**, DL-422) and is Prepared (a Lead may correct the inputs of a Prepared estimate).
+ *
+ * DEF-131 Row E, GitHub 918 items 1 and 2 (QA's final regression of 3 Dec 2026): the two data-path checks that had no case on the Lead's page. **ED-4**, the 30-second save: a typed value is saved by the tick while the
+ * box keeps focus, and a value the rule refuses is not sent (a Draft and a Prepared estimate; the tick is Playwright's clock, as in `estimate-autosave.spec.ts`). **ED-9**, the refused-value variant: "-5" typed, its box
+ * left, another row pressed: the page asks "Leave without saving?", nothing was sent, "Keep editing" keeps the row, the text and the message, and "Leave without saving" opens the pressed row without it. Both are
+ * made the same way as the cases above (no person).
  */
 
 const FIRST = 'Invented description, first save';
@@ -395,6 +402,97 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(page.locator('#part-form-title')).toHaveText(/^1\.2 ·/);
     await ready(page);
     await expect(description(page)).not.toHaveValue('Typed, then another row pressed');
+  });
+
+  test('ED-9 (DEF-131 Row E, #918 item 2): "-5" typed in a number box and its box left, another row pressed: the page asks "Leave without saving?" with nothing sent; "Keep editing" keeps the row, the text and the message; "Leave without saving" opens the pressed row, and the value was never saved', async ({ page }, testInfo) => {
+    const { code } = await assignedEstimate(page, testInfo, false);
+    let saves = 0;
+    page.on('request', (request) => {
+      if (isPatchOfInputs(request.url(), request.method())) saves += 1;
+    });
+    await page.goto('/estimates/' + code + '?row=1.1', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
+    await ready(page);
+    // The rule refuses it when the box is left: the words, `aria-invalid`, and the text stays. Nothing is sent, and the form still counts it as typed and not saved, so it guards the way out.
+    const length = control(page, 'J');
+    await expect(length).toBeEnabled();
+    await length.fill('-5');
+    await length.blur();
+    await expect(length).toHaveAttribute('aria-invalid', 'true');
+    await expect(partForm(page).getByText(NUMBER_RULE)).toBeVisible();
+
+    await chooseRow(page, '1');
+    await expect(leaveDialog(page)).toBeVisible();
+    await leaveDialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
+    await expect(length).toHaveValue('-5');
+    await expect(length).toHaveAttribute('aria-invalid', 'true');
+    await expect(partForm(page).getByText(NUMBER_RULE)).toBeVisible();
+
+    await chooseRow(page, '1');
+    await expect(leaveDialog(page)).toBeVisible();
+    await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+    await expect(page.locator('form[data-part-form]')).toBeVisible();
+
+    // The value was not saved: row 1.1 opened again shows the box as the server holds it, and no save was sent at any step.
+    await chooseRow(page, '1.1');
+    await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
+    await ready(page);
+    await expect(control(page, 'J')).toHaveValue('');
+    expect(saves, 'no save of the refused value was sent').toBe(0);
+  });
+
+  /** The 30-second save is driven by Playwright's clock, installed before the page opens so the page's one timer is a fake one: no case waits 30 real seconds (the Engineer's own case is `estimate-autosave.spec.ts`, AQP-344). */
+  const TICK_MS = 30_000;
+
+  /**
+   * ED-4 (DEF-131 Row E, #918 item 1), as the Lead: a number is typed and its box is not left; the tick saves it (200) while the box keeps focus and its text is not rewritten ("12.5", not "12.50"); a value the rule
+   * cannot read ("1.234") is not sent by the tick and says nothing until the box is left. On a Prepared estimate the first save takes its figures to cleared, and the page reads itself again once (the tree's line says so).
+   */
+  async function tickOnTheLeadsPage(page: Page, testInfo: TestInfo, prepared: boolean): Promise<void> {
+    const { code } = await assignedEstimate(page, testInfo, prepared);
+    let saves = 0;
+    page.on('request', (request) => {
+      if (isPatchOfInputs(request.url(), request.method())) saves += 1;
+    });
+    await page.clock.install();
+    await page.goto('/estimates/' + code + '?row=1.1', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
+    await ready(page);
+    const length = control(page, 'J');
+    await expect(length).toBeEnabled();
+
+    await length.fill('12.5');
+    const saved = nextSave(page, 'J');
+    await page.clock.fastForward(TICK_MS);
+    expect(await saved, 'the tick saves what was typed').toBe(200);
+    expect(saves).toBe(1);
+    if (prepared) await expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+    await expect(length).toBeFocused();
+    await expect(length).toHaveValue('12.5');
+    await expect(partForm(page).getByRole('alert')).toHaveCount(0);
+
+    // A value the rule refuses is still being typed: nothing is sent and nothing is said; the message comes when the box is left.
+    await length.fill('1.234');
+    await page.clock.fastForward(TICK_MS);
+    await page.waitForTimeout(300);
+    expect(saves, 'the tick sent no refused value').toBe(1);
+    await expect(partForm(page).getByText(NUMBER_RULE)).toHaveCount(0);
+    await expect(length).toBeFocused();
+    await length.blur();
+    await expect(partForm(page).getByText(NUMBER_RULE)).toBeVisible();
+    expect(saves).toBe(1);
+  }
+
+  test('ED-4 (DEF-131 Row E, #918 item 1): on a Draft estimate the 30-second tick saves what the Lead typed and keeps focus; a value the rule refuses is not sent', async ({ page }, testInfo) => {
+    await tickOnTheLeadsPage(page, testInfo, false);
+  });
+
+  test('ED-4 (DEF-131 Row E, #918 item 1): on a Prepared estimate the 30-second tick saves what the Lead typed, the figures are cleared once, and a value the rule refuses is not sent', async ({ page }, testInfo) => {
+    await tickOnTheLeadsPage(page, testInfo, true);
   });
 
   test('QLT-811-01: a row is added with text typed and not saved: the page asks first, "Keep editing" keeps the row and the text, "Leave without saving" adds the row and opens it', async ({ page }, testInfo) => {
