@@ -6,7 +6,7 @@
 | Build / commit | `master` **e2483eb6** (after #910, AQP-530). `origin/master` was still e2483eb6 when this report was closed (10:45 PC clock, Thu 3 Dec 2026) |
 | Environment | GitHub-hosted runners (CI, Windows package, Nightly) read with `gh`. **No browser, build, test, Docker or database was run on the PC**; the only local work was reading files in the read-only `final-review` worktree and a small arithmetic script (contrast ratios). No heavy lock was taken |
 | Date | 2026-12-03 |
-| Test plan | `docs/07-qa/test-plan.md` 0.3.214 (sections 7.1, 14.9; 0.3.213 at the run, 0.3.214 only corrects the rehearsal mail steps and DEF-166's expected result) |
+| Test plan | `docs/07-qa/test-plan.md` 0.3.215 (sections 7, 7.1, 14.9; 0.3.213 at the run, 0.3.214 only corrects the rehearsal mail steps and DEF-166's expected result, 0.3.215 adds DEF-168) |
 | **Recommendation** | **REJECT for now, in the sense of the QA rule (an open Sev-1 or Sev-2 exists).** Nothing in the automated regression is red on the product. The blocking list is: **DEF-165** (Sev-2, Nightly harness, fix open as #912), **DEF-131** (Sev-2, Row E verification), **DEF-087** and **DEF-163** (Sev-2, fix merged, rehearsal rows pending) and **DEF-152** (Sev-1, fix merged, real-iPhone step pending). Everything that is blocking can be closed by Sat 5 Dec; sections 8 and 11 give the list. The G8 recommendation stays master's |
 
 ## 1. Summary
@@ -14,6 +14,8 @@
 The head is green on every required check. The master push run **47135508456** passed Stages 1 to 11b and all four E2E shards at three widths, with **0 failed and 0 flaky** in 2,677 E2E results (66 skipped, 19 / 19 / 8 / 20 per shard; QA did not re-explain them, the earlier readings call them width-specific); the Windows package run **47135508200** passed (Pester 639 of 639, the restore case R3 five times in five). The **Nightly I dispatched on the head (47136314214)** passed "Sweep, keyboard flows and browsers" (165 of 165, Chromium, Firefox and WebKit) and is red on exactly the three jobs that were already known: "Capacity and latency" and "Lighthouse reference run" (DEF-165, G8-C-CI aside) and "CI feedback time" (G8-C-CI). **Nothing new failed.**
 
 New this run: two defects, **DEF-166** (Sev-3, documentation: G8-C-UX05 is not delivered) and **DEF-167** (Sev-3, Product: Enter on the last field of the Lead's input block does not reach Recalculate, DEF-131 check ED-6). One diagnosis: the DEF-165 capacity failure is read to a harness cause (section 4.1). One finding for others: the rehearsal's e-mail-off checks and the AQP-355 mail check must run in a set order (section 10, issue 2).
+
+**Added later on 3 Dec (DL-535, master's ruling on PR #915, AQP-521):** one more defect, **DEF-168** (Jira AQP-534, GitHub #923; Sev-3 PROVISIONAL, Product, keyboard focus): after a good Send back, and after the 409 redraw, focus falls to the page, because the focus target exists only after an unlock; plus the edge in which an approved, unlocked, prepared-again and then sent-back estimate shows the old unlock notice (code read, not run). Whether it becomes a provisional Sev-2 (SC 2.4.3) waits on one browser reading, section 13. It is not marked for a fix before G8 unless that reading fires the trigger.
 
 Items that need a person or a machine QA does not have are listed as **"pending, delivery lead / rehearsal"** with step-by-step checklists in Appendix A. Nothing was waived and no waiver is proposed except as marked in section 8.
 
@@ -196,7 +198,7 @@ ED-15 falls away (architect A-2).
 |----------|-------|-------------------------|--------|
 | Sev-1 | 2 | **1** (DEF-152) | 1 (DEF-148) |
 | Sev-2 | 28 | **4** (DEF-087, DEF-131, DEF-163, DEF-165) | 24 |
-| Sev-3 | 113 | **23** (DEF-110 and DEF-113 were closed in Jira on 3 Dec; DEF-167 and DEF-166 are new today) | 90 |
+| Sev-3 | 114 | **24** (DEF-110 and DEF-113 were closed in Jira on 3 Dec; DEF-167, DEF-166 and **DEF-168** are new today) | 90 |
 | Sev-4 | 23 | 18 | 5 |
 
 ### Open Sev-1 and Sev-2 (each must be fixed before G8; nothing is waived without the delivery lead's word)
@@ -212,7 +214,7 @@ ED-15 falls away (architect A-2).
 **No new Sev-1 or Sev-2 was found.** Sev-1 or Sev-2 on the product that would block a customer: none.
 
 ### Open Sev-3 and Sev-4, for master's written acceptance (D7 list; none blocks)
-Sev-3 Test, accepted or on the watch: DEF-036, 043, 052, 057, 068, 074, 085, 088, 128, 140, 142 (Environment), 144, 147, 155, 156, 157, 158, 160, 161, 162, 150 (product not ruled out). Sev-3 conformance: **DEF-166** (new). Sev-3 Product: **DEF-167** (new, ED-6). Sev-4 conformance and layout: DEF-019, 100, 105, 106, 107, 111, 114, 115, 116, 117, 119, 120, 123, 124, 135, 136 (G8-C-SCR07FIG), 137, 138.
+Sev-3 Test, accepted or on the watch: DEF-036, 043, 052, 057, 068, 074, 085, 088, 128, 140, 142 (Environment), 144, 147, 155, 156, 157, 158, 160, 161, 162, 150 (product not ruled out). Sev-3 conformance: **DEF-166** (new). Sev-3 Product: **DEF-167** (new, ED-6) and **DEF-168** (new, provisional: focus after Send back and the old unlock notice; DL-535 (4): accepted by master in writing for G8 if the section 13 reading does not fire the SC 2.4.3 trigger, fixed in the first update after G8). Sev-4 conformance and layout: DEF-019, 100, 105, 106, 107, 111, 114, 115, 116, 117, 119, 120, 123, 124, 135, 136 (G8-C-SCR07FIG), 137, 138.
 
 ### Records reconciled on 3 Dec (file, Jira and GitHub; evidence is in each file's Status line)
 Done today, with evidence in each file's Status line:
@@ -246,6 +248,7 @@ Done today, with evidence in each file's Status line:
 4. **solution-architect / product-manager:** P4c and P8 are written from the architect's patches 0.71f and 0.72; the README P3009 section is on `master` and has not been read by a non-developer (that is P4c's read-through).
 5. **product-manager:** the release notes carry KG-2, KG-6, DEF-053 (closed, so the "known test limitation" line can go), the A-35 line (G8-C-R018) and the 59 B first-load note.
 6. **developer (test lane):** DEF-167 (a one-line change plus an ED-6 case) and #918 (ED-4 and ED-9 cases). **master:** the ED-1 code name (`ESTIMATE_NOT_EDITABLE` against the ruling's `ESTIMATE_APPROVED_IS_LOCKED`) is a Sev-4 wording difference by QA's reading, section 6.4. **delivery lead:** the permission denial that stopped G8-C-DEF150-PROD (section 7): allow the run, or waive the check in writing.
+7. **ux-expert, then developer (after G8, DL-535 (4), (5)):** name the focus target after a send-back and rule on the old unlock notice (DEF-168 Parts A and B, together with QLT-G-03); write the SCR-06 Send back entry (button, dialog, states, focus after; DL-523's permanent version has the E2E part only); then the developer fixes both paths and adds the focus assertion, the Quoted case and the Part B edge case to `estimate-send-back.spec.ts`. **orchestrator:** hand the section 13 probe to a developer.
 
 ## 11. What is still pending, and who
 
@@ -258,6 +261,7 @@ Done today, with evidence in each file's Status line:
 | G8-C-DEF150-PROD (production build, 360 px and 1366 px): set up and built, Playwright run denied by the permission system | the delivery lead decides: allow QA to run it (about 10 minutes more, spec ready in `qa-u2`), or waive it in writing | before G8 |
 | DEF-165 fix, then a green Nightly on `master` | developer, QA reads | before G8 |
 | DEF-166 (G8-C-UX05) | ux-expert, orchestrator, master | before G8 |
+| **DEF-168 first-Tab reading** (section 13): CI probe at three widths (recommended), or Appendix A10 by hand | orchestrator hands the probe to a developer; QA reads the log | before G8; the same day if the trigger fires |
 | Release notes read for G8-C-R018 and KG lines | QA after the product-manager | at G8 |
 | Reconciliation of file, Jira and GitHub (section 8) | QA | next records pass |
 | Any merge after this head restarts the affected areas of this regression (the Nightly sweep and the push run at least) | orchestrator | rule |
@@ -266,11 +270,68 @@ Done today, with evidence in each file's Status line:
 
 **REJECT as it stands (open Sev-1 and four open Sev-2); ACCEPT after the five are closed.** The product regresses green on e2483eb6. The remaining work is a fix to a test harness (DEF-165), QA reading (DEF-131), and three checks that need a person or the install machine (rehearsal, the iPhone, the touch-drag). No waiver is asked for.
 
+## 13. DEF-168: the first-Tab reading (DL-535 (4); pending, needs a browser)
+
+**What is open.** After a good send-back, and after the 409 redraw, where does the first Tab press land at 360, 768 and 1366 px in Chromium? DL-535 (4): if it restarts at the top of the page (the skip link `a[href="#main"]` or the top bar) instead of the action bar or the control after it, that fails WCAG 2.2 SC 2.4.3 (Focus Order, Level A), DEF-168 becomes a provisional Sev-2 the same day and goes to master, and (a Sev-2 cannot be waived by master) to the delivery lead with the two options in DL-535 (4): a fix under F1 with the 194,000 B check, or written acceptance. If it lands in the action bar or on the control after it, DEF-168 stays Sev-3 and master accepts it for G8.
+
+**Hypothesis, not a result.** Chromium keeps a sequential-focus starting point where a removed focused element was, so the first Tab is likely to land on the control that follows the removed Send back button. Nobody has read it, and QA has not run it (no local Playwright: a run was denied earlier and is not retried).
+
+**Recommendation: (b), a probe case in CI, handed by the orchestrator to a developer; (a), Appendix A10, only as the fall-back.** Why: the probe reads all three widths and both paths (the good send-back and the 409 redraw) in about 25 minutes of CI with no demand on the delivery lead, whose Friday and Saturday are the rehearsal, the iPhone and the touch-drag; it reads the real Chromium input path, which is the reading master asked for; it is repeatable on the fix; and its lines become the permanent focus assertion after G8. It is the method test plan 0.2.4 already set for probes that cannot run on the QA PC: a **throwaway draft pull request** that adds the probe to a branch from the head. It changes no `src/`, package or workflow file, so it is in master's no-repeat class (DL-535 (2), F3), and **it is not merged**: the PR is closed after the log is read and the source is kept as `.txt` in `docs/07-qa/def168-evidence/`.
+
+**The probe** (`tests/e2e/def168-focus-probe.spec.ts`, on a branch from `origin/master`; it uses the helpers `preparedEstimate`, `approveThroughTheApi` and `readEstimateState` that `estimate-send-back.spec.ts` imports, and copies that spec's small local helpers `openedPrepared`, `openDialog`, `dialogOf`, `reasonOf`, `submitOf`, `badgeOf` and `REASON`, because the spec does not export them). Two tests; each runs at the three widths of the project:
+
+```ts
+const reading = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    return {
+      tag: el?.tagName ?? 'none',
+      id: el?.id ?? '',
+      text: (el?.textContent ?? '').trim().slice(0, 40),
+      inMain: el?.closest('main#main') != null,
+      isSkipLink: el?.matches('a[href="#main"]') ?? false,
+    };
+  });
+
+async function readFirstTab(page: Page, label: string) {
+  const active = await reading(page); // what has focus now (BODY means focus was lost)
+  await page.keyboard.press('Tab');
+  const firstTab = await reading(page); // where the first Tab landed
+  console.log(`DEF-168 READING ${label} width=${page.viewportSize()?.width} active=${JSON.stringify(active)} firstTab=${JSON.stringify(firstTab)}`);
+  return { active, firstTab };
+}
+
+// Test 1, after a good send-back:
+//   const { code, owner } = await openedPrepared(page, testInfo);
+//   const dialog = await openDialog(page, code);
+//   await reasonOf(dialog).fill(REASON); await submitOf(dialog).click();
+//   await expect(dialog).toHaveCount(0);
+//   await expect(badgeOf(page)).toContainText('Draft');
+//   await expect(page.locator('#review-calculate')).toHaveText('Recalculate'); // the page is redrawn
+//   expect(await readEstimateState(owner.id)).toEqual({ status: 'DRAFT', calculations: 1 });
+//   const { firstTab } = await readFirstTab(page, 'good-send-back');
+//   THE TRIGGER ASSERTIONS (SC 2.4.3; red means the first Tab restarted at the top):
+//   expect(firstTab.isSkipLink, 'the first Tab landed on the skip link').toBe(false);
+//   expect(firstTab.inMain, 'the first Tab landed outside main (top bar, or the document)').toBe(true);
+//
+// Test 2, after the 409 redraw (the setup of 'an estimate approved in another window while the dialog was open'):
+//   openedPrepared -> openDialog -> expect(await approveThroughTheApi(page, owner.id)).toBe(200)
+//   -> fill REASON -> submit -> await expect(page.locator('#review-approved-notice')).toBeVisible();
+//   const { firstTab } = await readFirstTab(page, '409-redraw');
+//   the same two trigger assertions.
+```
+
+**How QA reads it.** The shard log carries one `DEF-168 READING` line per test per width (six lines). Green means the trigger did not fire, whatever `active` says; QA records `active` as the Part A fact (expected `BODY`, id empty, for both paths). Red on the two trigger assertions means the first Tab landed on the skip link or outside `main`: the trigger has fired (a landing on `BODY` after the Tab means Tab left the page, which QA also reads as fired and says so). Red on anything else (setup, time-out) is a probe defect, not a reading, and is retried once.
+
+**Not asserted in the probe** (it would fail today by design, Part A): `active.id !== ''`. That is the permanent post-G8 assertion and goes into `estimate-send-back.spec.ts` with the fix, with the Quoted case and the Part B edge case.
+
+**Fall-back (a):** if the probe cannot be run before G8, Appendix A10 reads the same thing by hand on the delivery lead's own Chrome or Edge, with invented data.
+
 ## Hand-off
 - Status: COMPLETE (the browser, device and install items are listed as pending, not skipped)
-- Artefacts written/updated: `docs/07-qa/g8-regression-summary.md`; `docs/07-qa/defects/DEF-167-enter-in-the-last-field-of-the-leads-input-block-does-not-reach-recalculate.md` (new); 25 defect files reconciled (Status lines); `docs/07-qa/defects/DEF-166-g8-c-ux05-scr05-mock-up-and-ux-spec-still-describe-the-old-parts-tree.md` (new); `docs/07-qa/defects/DEF-165-nightly-capacity-and-lighthouse-jobs-red-since-1-dec.md` (update section); `docs/07-qa/test-plan.md` 0.3.213. Nothing committed.
-- Jira / GitHub updates: Jira AQP-532 (DEF-166) and AQP-533 (DEF-167) created; Jira comments on AQP-531 (DEF-165) and AQP-1; GitHub issues #914 (DEF-166), #917 (DEF-167) and #918 (test follow-up for ED-4, ED-9, ED-32) created; GitHub comment on #911; AQP-466 and AQP-469 moved to Done; GitHub #761, #764, #745 and #117 closed with evidence; Nightly 47136314214 dispatched on `master`
-- Open questions: none new (issue 2 of section 10 asks master which mail record wins)
+- Artefacts written/updated: `docs/07-qa/g8-regression-summary.md`; `docs/07-qa/defects/DEF-167-enter-in-the-last-field-of-the-leads-input-block-does-not-reach-recalculate.md` (new); 25 defect files reconciled (Status lines); `docs/07-qa/defects/DEF-166-g8-c-ux05-scr05-mock-up-and-ux-spec-still-describe-the-old-parts-tree.md` (new); `docs/07-qa/defects/DEF-165-nightly-capacity-and-lighthouse-jobs-red-since-1-dec.md` (update section); `docs/07-qa/test-plan.md` 0.3.213. Nothing committed. Added after DL-535: `docs/07-qa/defects/DEF-168-after-send-back-focus-is-lost-and-an-old-unlock-notice-can-reappear.md` (new), section 13, Appendix A10, `test-plan.md` 0.3.215. Nothing committed.
+- Jira / GitHub updates: Jira AQP-532 (DEF-166) and AQP-533 (DEF-167) created; Jira comments on AQP-531 (DEF-165) and AQP-1; GitHub issues #914 (DEF-166), #917 (DEF-167) and #918 (test follow-up for ED-4, ED-9, ED-32) created; GitHub comment on #911; AQP-466 and AQP-469 moved to Done; GitHub #761, #764, #745 and #117 closed with evidence; Nightly 47136314214 dispatched on `master` Added after DL-535: Jira AQP-534 (DEF-168, Bug, Medium, linked to AQP-521 as Relates) and GitHub #923 created and cross-linked.
+- Open questions: none new (issue 2 of section 10 asks master which mail record wins). Added after DL-535: the section 13 reading (probe or Appendix A10) decides whether DEF-168 stays Sev-3
 - Risks raised: none new; RISK-031 triggers did not fire; RISK-023 unchanged
 - Recommended next agent: developer (lane 3) for #912 and the seeder; ux-expert for DEF-166; orchestrator to put Appendix A to the delivery lead
 
@@ -335,3 +396,10 @@ Steps E1 and E2 are in test plan 7.1 D (row G8-C-DEF152-IOS). Use Safari on the 
 Signed in as the Test Lead, on the estimate from A1, a Prepared one, at 1366 px with a mouse. **Pass if:** (1) with the pointer outside the tree no row toolbar (move, plus, minus) is in view, not even on the open row; (2) pointing at a row shows that row's toolbar and no other, and moving the pointer slowly down five rows shows one toolbar at a time, with no row moving up or down as it appears; (3) Tab to a row shows its toolbar; (4) on the tablet with a finger the selected row shows its toolbar. **Fail if** a toolbar floats over a neighbouring row's name, rows shift when a toolbar appears, or two toolbars show at once. Add DEF-114, 135, 136, 137 and 138 to the A1 look: stage tiles numbered and not squeezed, the Part column showing the kind ("Main Assembly: ..."), the Lead's drop-down for Treatment / Color looking read-only (shaded, not white with a chevron).
 
 - **Order matters** (ruled in DL-534 (5); it confirms QA's suggestion, section 10, issue 2): P5, P8 and P9 run **before** any mail value is entered and while e-mail has never been on; MAIL-1 to MAIL-3 run with e-mail still off; the switch to `FEATURE_EMAIL=on` comes only for MAIL-4, with its time written in the record. So G8-C-MAILOFF (e) is read before e-mail was ever on, and "e-mail was on" applies to MAIL-4 only.
+
+### A10. DEF-168: where does the first Tab land after Send back? (fall-back to section 13; "pending, delivery lead, only if the CI probe is not run")
+Use a Test Lead and a Prepared estimate with no approval (for example the one from A1 or A9, before it is approved; invented names only). Do it at 360, 768 and 1366 px (the browser's responsive mode is enough), one width at a time, with a fresh Prepared estimate each time (an estimate can be sent back only once while it is Prepared):
+1. Open the estimate. Press **Send back to Engineer**, type "Test reason", press **Send back** in the dialog. Wait until the page shows the Draft.
+2. **Do not click anything. Press Tab once.** Say in plain words where the highlight is: on the "Skip to main content" link or the top bar, or in the row of action buttons (Recalculate, Download and so on), or nowhere you can see.
+3. **Pass:** the highlight is in the action buttons, on the control after where Send back was. **Fail (tell QA at once, it changes the grade):** the highlight is on "Skip to main content" or on the top bar, as if the page had just been opened.
+4. The other path, once, at any width: open a new Prepared estimate in two windows. In window 1 press Send back and type a reason, but do not send. In window 2 press **Approve and lock**. In window 1 press Send back in the dialog. You see the "approved and locked" sentence and the page redrawn as Approved. Press Tab once and say where the highlight is, the same way.
