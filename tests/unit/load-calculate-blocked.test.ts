@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { assemblyFieldIds, createScopes } from '../../src/lib/estimate/assembly-fields';
+import { isAssemblyKind } from '../../src/lib/estimate/assembly-kind';
+import { validateForCalculate, type PartToCheck } from '../../src/lib/estimate/calculate-check';
+import type { NodeKind } from '../../src/lib/estimate/node-kinds';
 import { blockedNodesOf, describeBlockedNodes, UnexpectedReply, type Reply, type Session } from '../perf/load/client';
-import { pressCalculate, type PartRef } from '../perf/load/seed-estimates';
+import { addCallsFor, wireValues } from '../perf/load/plan';
+import { pressCalculate, valuesForKind, type PartRef } from '../perf/load/seed-estimates';
+import { buildTree500 } from '../support/builders/tree500';
+import { completePartInputs, fieldIdOf } from '../support/complete-part';
+import { seedConfig } from '../support/seed-config';
 
 /**
  * DEF-165 (AQP-531): when the load run's Calculate is refused with 422 `CALCULATE_BLOCKED`, the failure line names the blocking nodes and fields so the cause can be read from the job log, which is public (NFR-002).
@@ -132,5 +140,50 @@ describe('DEF-165: pressing Calculate', () => {
     stub(500, '{"detail":"secret-value-123"}');
     const failure = await pressCalculate(session(), ESTIMATE, parts).catch((error: unknown) => error);
     expect((failure as Error).message).toBe('pressing Calculate answered HTTP 500, expected 200');
+  });
+});
+
+describe('DEF-165: the load seed types every assembly with the fields Calculate needs from it', () => {
+  const REQUIRED_OF_AN_ASSEMBLY = ['part-no', 'description', 'material-in-drawing', 'treatment-color', 'qty-per-assy'].map((key) => fieldIdOf(key));
+  const complete = completePartInputs();
+  const wire = wireValues(complete);
+  /** The kinds the load run gives the 500 rows of estimate A (`addParts` in seed-estimates.ts), in the order it adds them. */
+  const kinds: ReadonlyArray<NodeKind> = addCallsFor(buildTree500().nodes).map((step) => (step.kind === 'item' ? 'MAIN_ASSEMBLY' : step.nodeKind));
+  const { scopeOf } = createScopes(seedConfig);
+  /** The rows as Calculate reads them: the stored inputs are the typed values, cut to the kind as the load run cuts them. */
+  const rowsTypedAs = (typed: (kind: NodeKind) => ReadonlyArray<string>): ReadonlyArray<PartToCheck> =>
+    kinds.map((kind, index) => ({
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      slNo: String(index + 1),
+      inputs: Object.fromEntries(typed(kind).map((fieldId) => [fieldId, complete[fieldId]])),
+      scope: scopeOf({ nodeKind: kind }),
+    }));
+
+  it('has assemblies in the shape it builds, so the checks below are not empty', () => {
+    expect(kinds.filter((kind) => isAssemblyKind(kind)).length).toBeGreaterThan(0);
+    expect(kinds.filter((kind) => !isAssemblyKind(kind)).length).toBeGreaterThan(0);
+  });
+
+  it('types an assembly with its five required fields and nothing outside its eight, and a Part and a Fastener with everything', () => {
+    const kept = assemblyFieldIds(seedConfig);
+    for (const kind of ['MAIN_ASSEMBLY', 'SUB_ASSEMBLY'] as const) {
+      const ids = Object.keys(valuesForKind(kind, wire));
+      for (const fieldId of REQUIRED_OF_AN_ASSEMBLY) expect(ids, fieldId).toContain(fieldId);
+      for (const fieldId of ids) expect(kept.has(fieldId), fieldId).toBe(true);
+    }
+    for (const kind of ['PART', 'FASTENER'] as const) expect(valuesForKind(kind, wire)).toEqual(wire);
+  });
+
+  it('leaves no row of the 500 for Calculate to block: the check Calculate runs passes on the rows as the load run types them', () => {
+    const check = validateForCalculate(rowsTypedAs((kind) => Object.keys(valuesForKind(kind, wire))), seedConfig);
+    expect(check.ok ? [] : check.parts.map((part) => `${part.slNo}: ${part.fields.map((field) => field.fieldId).join(', ')}`)).toEqual([]);
+  });
+
+  it('would block every assembly, on exactly those five fields, if the assemblies were left untyped as they were (the check has teeth)', () => {
+    const check = validateForCalculate(rowsTypedAs((kind) => (isAssemblyKind(kind) ? [] : Object.keys(wire))), seedConfig);
+    expect(check.ok).toBe(false);
+    if (check.ok) return;
+    expect(check.parts).toHaveLength(kinds.filter((kind) => isAssemblyKind(kind)).length);
+    for (const part of check.parts) expect(part.fields.map((field) => field.fieldId).sort()).toEqual([...REQUIRED_OF_AN_ASSEMBLY].sort());
   });
 });

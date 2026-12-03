@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
+import { assemblyFieldIds } from '../../../src/lib/estimate/assembly-fields';
 import { isAssemblyKind } from '../../../src/lib/estimate/assembly-kind';
 import { CALCULATE_BLOCKED_CODE } from '../../../src/lib/estimate/calculate-words';
 import type { NodeKind } from '../../../src/lib/estimate/node-kinds';
+import type { ConfigDocument } from '../../../src/lib/fields/schema';
 import { buildTree500 } from '../../support/builders/tree500';
 import { completePartInputs } from '../../support/complete-part';
+import { seedConfig } from '../../support/seed-config';
 
 import { blockedNodesOf, call, describeBlockedNodes, jsonOf, mustCall, openSession, problemCodeOf, UnexpectedReply, type Reply, type Session } from './client';
 import type { LoadConfig } from './config';
@@ -41,8 +44,8 @@ export interface PartRef {
 }
 
 /**
- * The rows a value can be typed into: a Part and a Fastener. An assembly row takes a picture, a name and a count (its eight fields) and refuses everything else, so the load's typing, its saves and its cost-details reads
- * go to the Parts under the assemblies (AQP-518, CR-02 item 1; the tree has a Part under every assembly).
+ * The rows a value can be typed into: a Part and a Fastener. An assembly row takes a picture, a name and a count (its eight fields) and refuses everything else, so the load's saves and its cost-details reads
+ * go to the Parts under the assemblies (AQP-518, CR-02 item 1; the tree has a Part under every assembly). The first typing of estimate A does type the assemblies, with their eight fields only (`valuesForKind`).
  */
 export const writableParts = (parts: ReadonlyArray<PartRef>): ReadonlyArray<PartRef> => parts.filter((part) => !isAssemblyKind(part.kind));
 
@@ -118,11 +121,21 @@ async function makeEstimate(admin: Session, engineerId: string, customerId: stri
   return { estimateId: task.estimate.id, parts: await partRefs(admin, task.estimate.id, made) };
 }
 
+/**
+ * What a row of this kind is typed with (DEF-165). A Part and a Fastener take every value of a complete part. An assembly takes only the eight fields it keeps and refuses any other (CR-02 item 1), but Calculate
+ * still needs its required ones (Part No., Description, Material in Drawing, Treatment / Color, QTY per Assy), so it is typed with those: the same invented values, cut to its scope. `tests/unit/load-calculate-blocked.test.ts`
+ * holds this to the check Calculate itself runs, so a rule that blocks an assembly cannot do it unseen again.
+ */
+export function valuesForKind(kind: NodeKind, values: Readonly<Record<string, string>>, document: ConfigDocument = seedConfig): Record<string, string> {
+  if (!isAssemblyKind(kind)) return { ...values };
+  const kept = assemblyFieldIds(document);
+  return Object.fromEntries(Object.entries(values).filter(([fieldId]) => kept.has(fieldId)));
+}
+
 async function completeParts(admin: Session, estimateId: string, parts: ReadonlyArray<PartRef>, materialId: string): Promise<void> {
   const values = wireValues(completePartInputs(undefined, materialId));
-  // Only the rows that take a value: an assembly row refuses one (CR-02 item 1), and the Parts under it are typed in full.
-  await mapLimit(writableParts(parts), INPUT_CONCURRENCY, async (part) => {
-    await mustCall(admin, 'typing into a part', 'PATCH', `/api/v1/estimates/${estimateId}/nodes/${part.id}/inputs`, OK, { json: { revision: part.revision, values } });
+  await mapLimit(parts, INPUT_CONCURRENCY, async (part) => {
+    await mustCall(admin, 'typing into a part', 'PATCH', `/api/v1/estimates/${estimateId}/nodes/${part.id}/inputs`, OK, { json: { revision: part.revision, values: valuesForKind(part.kind, values) } });
   });
 }
 
