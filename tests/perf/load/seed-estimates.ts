@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
 import { isAssemblyKind } from '../../../src/lib/estimate/assembly-kind';
+import { CALCULATE_BLOCKED_CODE } from '../../../src/lib/estimate/calculate-words';
 import type { NodeKind } from '../../../src/lib/estimate/node-kinds';
 import { buildTree500 } from '../../support/builders/tree500';
 import { completePartInputs } from '../../support/complete-part';
 
-import { call, jsonOf, mustCall, openSession, type Reply, type Session } from './client';
+import { blockedNodesOf, call, describeBlockedNodes, jsonOf, mustCall, openSession, problemCodeOf, UnexpectedReply, type Reply, type Session } from './client';
 import type { LoadConfig } from './config';
 import { FOLDER_PATH, acceptedPicture, addCallsFor, deadlineText, engineerEmail, mapLimit, runMark, taskTitle, wireValues } from './plan';
 import type { MasterData } from './seed-masters';
@@ -23,6 +24,7 @@ import type { MasterData } from './seed-masters';
 const CREATED = 201;
 const OK = 200;
 const NO_CONTENT = 204;
+const UNPROCESSABLE = 422;
 const SEED_CONCURRENCY = 6;
 const INPUT_CONCURRENCY = 4;
 
@@ -133,6 +135,19 @@ async function addPictures(admin: Session, estimateId: string, parts: ReadonlyAr
   });
 }
 
+/**
+ * The Engineer's Calculate. It demands 200, as `mustCall` does. When the answer is 422 `CALCULATE_BLOCKED` (a part has a missing input), the failure also names the blocking nodes and fields by ID, with each row's kind from the
+ * run's own record (DEF-165): the job log is public, so IDs, Sl. Nos and kinds only, and no name, label or value. The run passes and fails exactly as before.
+ */
+export async function pressCalculate(session: Session, estimateId: string, parts: ReadonlyArray<PartRef>): Promise<void> {
+  const reply = await call(session, 'POST', `/api/v1/estimates/${estimateId}/calculate`);
+  if (reply.status === OK) return;
+  const code = problemCodeOf(reply);
+  const blocked = reply.status === UNPROCESSABLE && code === CALCULATE_BLOCKED_CODE ? blockedNodesOf(reply) : undefined;
+  const detail = blocked === undefined ? undefined : describeBlockedNodes(blocked, new Map(parts.map((part) => [part.id, part.kind])));
+  throw new UnexpectedReply('pressing Calculate', reply.status, OK, code, detail);
+}
+
 /** Seeds the queue and the two estimates. The Admin's session is the one that sets everything up; the Engineer's presses Calculate. */
 export async function seedEstimates(admin: Session, config: LoadConfig, masters: MasterData): Promise<EstimateWorld> {
   const engineer = await makeEngineer(admin, config, runMark(new Date()));
@@ -149,6 +164,6 @@ export async function seedEstimates(admin: Session, config: LoadConfig, masters:
   await completeParts(admin, a.estimateId, a.parts, masters.firstMaterialId);
   await addPictures(admin, a.estimateId, a.parts, config.exportPictures);
   // Typing into a part raises its revision, so A's parts are read again by the load: only the ids are used by the cost reads, and the saves go to B.
-  await mustCall(engineer.user.session, 'pressing Calculate', 'POST', `/api/v1/estimates/${a.estimateId}/calculate`, OK);
+  await pressCalculate(engineer.user.session, a.estimateId, a.parts);
   return { engineer: engineer.user, estimateA: a.estimateId, partsA: a.parts, saveTargets: saves.map((save) => ({ estimateId: save.estimateId, parts: save.parts })) };
 }

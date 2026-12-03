@@ -37,7 +37,7 @@ const KEY_SCREENS = [
   { path: '/assign', role: 'ADMIN' },
   { path: '/masters/customers', role: 'ADMIN' },
   { path: '/estimates/Q-2099-0001', role: 'ENGINEER' },
-  { path: '/estimates/Q-2099-0002/costs/1', role: 'ADMIN' },
+  { path: '/estimates/Q-2099-0002/costs/1.1.1', role: 'ADMIN' },
 ];
 
 /** Measured and reported, not asserted. */

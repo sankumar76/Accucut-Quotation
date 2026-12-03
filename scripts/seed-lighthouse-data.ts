@@ -37,6 +37,7 @@ import {
   WORKSPACE_CODE,
   leadEmail,
   queueEngineerEmail,
+  seededNodeKind,
 } from './lib/lighthouse-data';
 import { MeasurementUserError, assertThrowawayDatabase } from './lib/measurement-user';
 import { calculateOverHttp, signInOverHttp } from './lib/portal-calculate';
@@ -129,7 +130,7 @@ async function seedTree500Estimate(
       const parentId = node.parentIndex === null ? null : (ids[node.parentIndex] ?? null);
       ids.push(id);
       // The kind a migrated tree of this shape would have (the backfill rule of CR-01 3A): depth 1 a Main Assembly, depth 2 with a child a Sub-Assembly, every other node a Part. The fixture is six levels deep, which the add rule no longer allows, so it is written here, as a legacy tree.
-      const kind = node.depth === 1 ? 'MAIN_ASSEMBLY' : node.depth === 2 && parents.has(node.index) ? 'SUB_ASSEMBLY' : 'PART';
+      const kind = seededNodeKind(node.depth, parents.has(node.index));
       await tx.$executeRaw`INSERT INTO estimate_nodes (id, estimate_id, parent_id, sort_index, node_kind, inputs)
         VALUES (${id}::uuid, ${estimateId}::uuid, ${parentId}::uuid, ${sortIndex}::int, ${kind}::estimate_node_kind, ${JSON.stringify({ ...base, ...typed })}::jsonb)`;
     }
