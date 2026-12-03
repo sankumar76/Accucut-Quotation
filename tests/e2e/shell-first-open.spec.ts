@@ -204,7 +204,7 @@ test.describe('a tap before the page is interactive (AC-10, DEF-013)', () => {
   test('Enter on the account trigger is kept, and focus goes to the first enabled item', async ({ page }) => {
     const gate = new ScriptGate();
     await gate.install(page);
-    await paintWithScriptsHeld(page, gate, '/');
+    await paintWithScriptsHeld(page, gate, '/about');
     const trigger = page.locator('button[aria-label^="Account menu"]');
     await trigger.focus();
     await page.keyboard.press('Enter');
@@ -217,7 +217,7 @@ test.describe('a tap before the page is interactive (AC-10, DEF-013)', () => {
   test('Space on the account trigger is kept', async ({ page }) => {
     const gate = new ScriptGate();
     await gate.install(page);
-    await paintWithScriptsHeld(page, gate, '/');
+    await paintWithScriptsHeld(page, gate, '/about');
     const trigger = page.locator('button[aria-label^="Account menu"]');
     await trigger.focus();
     await page.keyboard.press('Space');

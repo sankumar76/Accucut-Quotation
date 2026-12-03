@@ -39,7 +39,6 @@ export interface SweepRow {
 }
 
 export const SWEEP_ROWS: ReadonlyArray<SweepRow> = [
-  { route: '/', screen: 'Home', roles: ['ADMIN', 'LEAD', 'ENGINEER'], primary: [], noPrimaryActionBecause: 'the home page is a placeholder that holds a heading and, outside production, a link to the design system' },
   { route: '/queue', variant: 'lead', screen: 'SCR-03 Task queue', roles: ['ADMIN', 'LEAD'], primary: [{ kind: 'link', name: 'Assign task', inMain: true }] },
   { route: '/queue', variant: 'engineer', screen: 'SCR-03 Task queue', roles: ['ENGINEER'], primary: [], noPrimaryActionBecause: 'an Engineer opens a task from the list; the page has no button of its own' },
   { route: '/assign', screen: 'SCR-04 Assign task', roles: ['ADMIN', 'LEAD'], primary: [{ kind: 'button', name: 'Assign task' }] },
@@ -85,6 +84,7 @@ export interface ExemptPage {
 }
 
 export const EXEMPT_PAGES: ReadonlyArray<ExemptPage> = [
+  { route: '/', because: 'a redirect only (AQP-530): it sends every role to /queue, which the sweep walks as SCR-03 for each role' },
   { route: '/sign-in', because: 'a public page, covered by tests/e2e/sign-in.spec.ts at three widths with axe, and walked as a journey in every engine by browsers.spec.ts' },
   { route: '/forgot-password', because: 'a public page, covered by tests/e2e/password-reset.spec.ts at three widths with axe' },
   { route: '/reset-password', because: 'a public page that needs a reset link from an e-mail; covered by tests/e2e/password-reset.spec.ts at three widths with axe' },

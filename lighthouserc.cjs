@@ -9,7 +9,7 @@
  *   slow4g  the same settings on a slow mobile network, with no assertions: report only.
  *
  * KEY_SCREENS holds the five key screens, each with the role it is for (G8-C-NFR9). Pages in REPORTED_PAGES are measured and reported,
- * never asserted; the shell page "/" is the first (AC-9 baseline). Every page loads signed in as its role, through the puppeteer script.
+ * never asserted; the About page is the shell baseline (AC-9; it was "/" until AQP-530 made that address a redirect). Every page loads signed in as its role, through the puppeteer script.
  *
  * The browser is the Chromium that Playwright installs (`npx playwright install chromium`), so it changes only when
  * Playwright is upgraded. LHCI_BASE_URL is where the production server listens. Nothing is uploaded to a public server:
@@ -41,7 +41,7 @@ const KEY_SCREENS = [
 ];
 
 /** Measured and reported, not asserted. */
-const REPORTED_PAGES = [{ path: '/', role: 'ADMIN' }];
+const REPORTED_PAGES = [{ path: '/about', role: 'ADMIN' }];
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

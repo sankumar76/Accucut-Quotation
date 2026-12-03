@@ -27,7 +27,7 @@ import { PRODUCTION_URL } from './support/servers';
 /**
  * STORY-10.13 (AQP-188), what loads and when: the account menu and the menu drawer load on their first open and nothing else
  * about them changes (AC-3 to AC-7). Run on the production build (`next start`), because the chunks are the build's own, at
- * 360x800, 768x1024 and 1366x768, on `/` and `/queue` (`/design-system` is not in a production build). The slow and failed first
+ * 360x800, 768x1024 and 1366x768, on `/about` and `/queue` ("/" is no page of its own since AQP-530, so `/about` is the light page) (`/design-system` is not in a production build). The slow and failed first
  * open (AC-8) and the early tap (AC-10) are in `shell-first-open.spec.ts`.
  */
 
@@ -191,8 +191,8 @@ test.describe('the drawer (below 1024 px)', () => {
     await expect(button).toBeFocused();
 
     await button.click();
-    await drawer.getByRole('link', { name: 'Home' }).click();
-    await expect(page).toHaveURL(`${PRODUCTION_URL}/`);
+    await drawer.getByRole('link', { name: 'About' }).click();
+    await expect(page).toHaveURL(`${PRODUCTION_URL}/about`);
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 

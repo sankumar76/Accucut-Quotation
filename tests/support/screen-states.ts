@@ -246,7 +246,7 @@ export const DATA_SCREENS: ReadonlyArray<DataScreen> = [
 ];
 
 export const EXEMPT_PAGES: ReadonlyArray<ExemptPage> = [
-  { page: '/', reason: 'Home: a placeholder that reads nothing and saves nothing.' },
+  { page: '/', reason: 'Home: a redirect to the landing page (AQP-530); it shows nothing, reads nothing and saves nothing.' },
   { page: '/about', reason: 'About: static text, nothing is read or saved.' },
   { page: '/design-system', reason: 'Review page for the shared parts; a production build answers not found.' },
   { page: '/sign-in', reason: 'Sign-in: a public form with its own states (STORY-01.01); no data is read.' },
