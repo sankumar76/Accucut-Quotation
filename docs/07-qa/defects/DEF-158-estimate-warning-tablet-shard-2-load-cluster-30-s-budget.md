@@ -1,12 +1,12 @@
-# DEF-158: `estimate-warning.spec.ts` `:80`, `:117`, `:145`, `:156` and `:181` [tablet] time out at the 30 s budget in shard 2 on slow draws (both attempts on #858's and #863's PR runs); a load cluster beside the approve cases (Test, load; product not excluded; Sev-3; Jira AQP-514, GitHub #869)
+# DEF-158: `estimate-warning.spec.ts` `:80`, `:99`, `:117`, `:145`, `:156` and `:181` [tablet] time out at the 30 s budget in shard 2 on slow draws (both attempts on #858's, #863's and #801's PR runs); a load cluster beside the approve cases (Test, load; product not excluded; Sev-3; Jira AQP-514, GitHub #869)
 
 | Field | Value |
 |-------|-------|
-| Story / AC | The estimate warning dialog (before a Calculate): `tests/e2e/estimate-warning.spec.ts`, AC-6 "the dialog names the row and offers the two choices" (`:80` "Go back"; `:117` "Calculate anyway" after a changed 409), AC-6 "what happens while Calculate anyway is on its way, and when it fails" (`:145`, `:156`), AC-9 "keyboard, focus and accessibility" (`:181`) |
+| Story / AC | The estimate warning dialog (before a Calculate): `tests/e2e/estimate-warning.spec.ts`, AC-6 "the dialog names the row and offers the two choices" (`:80` "Go back"; `:99` "Calculate anyway" answers exactly {status, message} and turns the page to "Prepared"; `:117` "Calculate anyway" after a changed 409), AC-6 "what happens while Calculate anyway is on its way, and when it fails" (`:145`, `:156`), AC-9 "keyboard, focus and accessibility" (`:181`) |
 | Severity | **Sev-3 Moderate** (DL-511 (C)). The cases pass on a normal draw (22 to 25 s) and fail only when shard 2 is slow; no product fault is shown |
 | Priority | P3; hardening window; blocks no PR on its own (DL-511) |
 | Type | **Test (load); product not excluded** until a reading at a normal draw (a shard draw of 1.10 or less), as DL-511 (4) wrote |
-| Status | **Open, 2026-11-29** (logged on master's DL-511 (C), after search-before-create: no Bug covered these cases) |
+| Status | **Open, 2026-11-29** (logged on master's DL-511 (C), after search-before-create: no Bug covered these cases). **2026-12-03 (DL-536 (9) (a)): `:99` [tablet] joins the case list; #801's run 47138888363 is an occurrence at a draw of 1.58; Sev-3 stays (the escalation needs a draw of 1.10 or less); see "Update 2026-12-03" below** |
 | Jira / GitHub | [AQP-514](https://sankumar76.atlassian.net/browse/AQP-514) / [#869](https://github.com/sankumar76/Accucut-Quotation/issues/869) (labels bug, sev-3, ai-delivery, final-review; Jira also aiid-DEF-158, agent-qa-engineer, test, hardening-window). Relates to DEF-140 (AQP-497), DEF-144 (AQP-501), DEF-036 (`Error: aborted`) and RISK-031. Searched first: JQL on `aiid-DEF-158` and 'estimate-warning' (only closed, unrelated Bugs), and GitHub (#862, #859, #725, #585 and closed ones; none covers these cases) |
 | Found by / date | CI (PR runs 46270895814 and 46307754987); logged by qa-engineer, 2026-11-29 |
 | Build / commit | #858's PR run: head `2d02930b`; #863's PR run: head `fecd77c6`, on `master` with #860 (`6da36170`). Neither PR changes the warning dialog |
@@ -38,3 +38,13 @@ Not on demand; it needs a shard at a draw of about 1.5. No local run (CLAUDE.md 
 
 ## Records
 Jira AQP-514 and GitHub #869 created 2026-11-29 and cross-linked; test plan 0.3.193; DL-511 (C), DL-499 (1) (the #858 run), DL-479 (12) (f).
+
+## Update 2026-12-03, #801's run 47138888363 (qa-engineer; DL-536 (9) (a); test plan 0.3.216; records only, from DL-536, which master read from the job logs; QA read no log in this step)
+**`:99` [tablet] joins the case list** (a new member; same describe and same helper lines). Its title is 'AC-6: "Calculate anyway" answers exactly {status, message} and turns the page to "Prepared" with the one message'.
+| Run | Shard 2 | Cases |
+|-----|---------|-------|
+| **#801's PR run 47138888363** (G-MD-1; head `f6bed87d`, 1 commit behind `master`; attempt 1 started 15:28Z; two files only: `deploy/windows/README.md` and `tests/unit/windows-readme-first-use.test.ts`) | `4 failed, 4 flaky, 19 skipped, 659 passed (32.3 m)`, 667 tests (job 144368584924); draw **1.58** (median per-test ratio against `e2483eb6`'s push shard 2, job 144356380512, 19.5 min; 626 matched tests; q25 1.38, q75 1.83; first 4 minutes 1.53): 1.58 times `master`'s shard 2, slow from the start | **`:99`, `:117` and `:145` [tablet] failed BOTH attempts**, each at 30.3 to 31.8 s, at the shared set-up lines `:44` (part form visible), `:45` (control E enabled) and `:52` (`waitForResponse` on Calculate). **`:181` flaky** (retry 24.1 s) |
+- **Escalation not met:** a both-attempt failure at a draw of 1.10 or less comes to master the same day; this one is at 1.58. **DEF-158 stays Sev-3, type Test (load), product not excluded; no new DEF** (master, DL-536 (9) (a)).
+- **No re-run** of shard 2 (DL-536 (II)): R21 does not fit (the reds are three `estimate-warning` cases and `estimate-tree.spec.ts:915`, and `approve:312` failed before the approve), and the head is behind `master`. The updated head's full run is the run of record. The same run's new signature `estimate-tree.spec.ts:915` [tablet] is W-915 in the test plan, not this defect.
+- **Other flaky on the run, recorded as occurrences with the draw:** `unlock.spec.ts:204` [mobile] (DEF-141's profile), `approve.spec.ts:312` [tablet] (`#review-approve` at `:223`, before the approve: not the stall signature; DEF-144's watch), `estimate-treatments.spec.ts:91` [tablet] (retry 30.5 s). Also `approve.spec.ts:312` [desktop] on #912's run 47142050291, shard 3 (attempt 1 a 30 s time-out at `:341`, passed on retry; the third PR-run occurrence of the day, DEF-144's watch).
+- **Server lines, no DEF:** 6 "The destination stream errored while writing data.", 2 `uncaughtException: Error: aborted` and 1 `Error: aborted`: the same count as the green `master` push shard 2 of `e2483eb6` (6, 2, 1); the server kept serving (DL-232, DEF-036).

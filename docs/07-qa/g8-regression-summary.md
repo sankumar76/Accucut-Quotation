@@ -6,7 +6,7 @@
 | Build / commit | `master` **e2483eb6** (after #910, AQP-530). `origin/master` was still e2483eb6 when this report was closed (10:45 PC clock, Thu 3 Dec 2026) |
 | Environment | GitHub-hosted runners (CI, Windows package, Nightly) read with `gh`. **No browser, build, test, Docker or database was run on the PC**; the only local work was reading files in the read-only `final-review` worktree and a small arithmetic script (contrast ratios). No heavy lock was taken |
 | Date | 2026-12-03 |
-| Test plan | `docs/07-qa/test-plan.md` 0.3.215 (sections 7, 7.1, 14.9; 0.3.213 at the run, 0.3.214 only corrects the rehearsal mail steps and DEF-166's expected result, 0.3.215 adds DEF-168) |
+| Test plan | `docs/07-qa/test-plan.md` 0.3.215 (sections 7, 7.1, 14.9; 0.3.213 at the run, 0.3.214 only corrects the rehearsal mail steps and DEF-166's expected result, 0.3.215 adds DEF-168, 0.3.216 records DL-536: DEF-150 closed, DEF-158 `:99`, W-915, DEF-165's readings on #912's Nightly) |
 | **Recommendation** | **REJECT for now, in the sense of the QA rule (an open Sev-1 or Sev-2 exists).** Nothing in the automated regression is red on the product. The blocking list is: **DEF-165** (Sev-2, Nightly harness, fix open as #912), **DEF-131** (Sev-2, Row E verification), **DEF-087** and **DEF-163** (Sev-2, fix merged, rehearsal rows pending) and **DEF-152** (Sev-1, fix merged, real-iPhone step pending). Everything that is blocking can be closed by Sat 5 Dec; sections 8 and 11 give the list. The G8 recommendation stays master's |
 
 ## 1. Summary
@@ -16,6 +16,8 @@ The head is green on every required check. The master push run **47135508456** p
 New this run: two defects, **DEF-166** (Sev-3, documentation: G8-C-UX05 is not delivered) and **DEF-167** (Sev-3, Product: Enter on the last field of the Lead's input block does not reach Recalculate, DEF-131 check ED-6). One diagnosis: the DEF-165 capacity failure is read to a harness cause (section 4.1). One finding for others: the rehearsal's e-mail-off checks and the AQP-355 mail check must run in a set order (section 10, issue 2).
 
 **Added later on 3 Dec (DL-535, master's ruling on PR #915, AQP-521):** one more defect, **DEF-168** (Jira AQP-534, GitHub #923; Sev-3 PROVISIONAL, Product, keyboard focus): after a good Send back, and after the 409 redraw, focus falls to the page, because the focus target exists only after an unlock; plus the edge in which an approved, unlocked, prepared-again and then sent-back estimate shows the old unlock notice (code read, not run). Whether it becomes a provisional Sev-2 (SC 2.4.3) waits on one browser reading, section 13. It is not marked for a fix before G8 unless that reading fires the trigger.
+
+**Added later on 3 Dec (DL-536, master's rulings on #912, #801 and #921; records only, nothing run):** (1) **G8-C-DEF150-PROD is MET** (CI run 47147279653, PR #921, production build, six cases at 360 and 1366 px, all attempt 1) and **DEF-150 is CLOSED** (section 7). (2) **DEF-165 stays Sev-2 provisional** (type Test, product excluded for the 422): #912's Nightly run 47142050060 has both jobs green with figures (section 4.2), but the defect closes only on a green `master` Nightly after #912 squashes. (3) **New watch W-915** (`estimate-tree.spec.ts:915` [tablet]) and **DEF-158 gains `:99`** (section 3.4). No new Sev-1 or Sev-2.
 
 Items that need a person or a machine QA does not have are listed as **"pending, delivery lead / rehearsal"** with step-by-step checklists in Appendix A. Nothing was waived and no waiver is proposed except as marked in section 8.
 
@@ -72,9 +74,11 @@ Pester **639 passed, 0 failed, 0 skipped**. The restore case R3 "one migration B
 
 | Item | Standing rule | This run |
 |------|---------------|----------|
-| DEF-165 (Nightly Capacity and Lighthouse) | open Sev-2; harness PR #912 in progress | unchanged; cause read (section 4.1) |
+| DEF-165 (Nightly Capacity and Lighthouse) | open Sev-2 provisional (type Test); harness PR #912 | unchanged on `master`; #912's PR-head Nightly 47142050060 has both jobs green (section 4.2); closes on a green `master` Nightly after the squash |
 | G8-C-CI (Nightly "CI feedback time") | accepted by the delivery lead at sign-off | red as expected |
 | DEF-053 (G8-C-DEF053) | closed 27 Nov, DL-444 | `users.spec` 34 of 34 on attempt 1; no occurrence |
+| DEF-158 (`estimate-warning` tablet, shard 2) | Sev-3 Test (load); escalation needs a draw of 1.10 or less | **`:99` joins the case list (3 Dec, DL-536).** Not on this run. #801's run 47138888363 (draw 1.58): `:99`, `:117`, `:145` failed both attempts, `:181` flaky; Sev-3 stays |
+| **W-915** (`estimate-tree.spec.ts:915` [tablet]) | watch, every run until G8, this regression's frozen head included; a further failure = a DEF the same day; at a draw of 1.10 or less, on a `master` push or in the final regression = a provisional Sev-2, never re-run | Not on this run (e2483eb6 push 47135508456: no failure). One occurrence: #801's run 47138888363, both attempts, 17.7 s and 19.1 s, a 15 s `expect` miss for the Delete confirmation (normal about 4 s) |
 | DEF-162 (watch) | provisional Sev-3 | no occurrence in the review specs on this push (the `estimate-review.spec:93` family passed at three widths, attempt 1) |
 
 ## 4. Results by area and acceptance criterion
@@ -108,6 +112,21 @@ Pester **639 passed, 0 failed, 0 skipped**. The restore case R3 "one migration B
 ### 4.1 DEF-165: cause read
 
 Both red jobs are the same as on 1 and 2 Dec. #912's own Nightly run shows the Lighthouse job **green** and the capacity job still red, now printing `72 nodes blocked; by kind: SUB_ASSEMBLY 44, MAIN_ASSEMBLY 28; by field: five fields x72`. Reading the code (nothing run): since CR-02 an assembly keeps eight fields, and Calculate still needs the required ones among them (`calculate-check.ts`, scope from `assembly-fields.ts`); the load seeder writes values only to `writableParts`, which skips **every** assembly (`!isAssemblyKind`). The 72 assemblies keep empty required fields and Calculate answers 422. That is a harness fault (type Test) and the product's check works as designed; the product exclusion stays "reasoned, not proved" until the job is green. Comment posted on AQP-531 and GitHub #911; the DEF-165 file has an update section.
+
+### 4.2 DEF-165: readings on #912's Nightly (DL-536; a PR-head run, not the `master` reading)
+
+Run **47142050060** (PR #912, head `bf44b6d7` on `e2483eb6`, attempt 1; its `src` is the frozen head's): "Capacity and latency" and "Lighthouse reference run" both `success`. Figures are the orchestrator's brief and DL-536's (master read the logs); QA read no log in this step. p95 ms, limit 500:
+
+| Reading | 25 users | 25 users, export running |
+|---|---|---|
+| Queue | 28 | 217 |
+| Parts tree | 83 | 437 (87 % of the line) |
+| Part form | 24 | 69 |
+| Cost details | 60 | 251 |
+| Part save | 42 | not reported |
+| Customers list / one customer (NFR-011) | 95 / 155 | n/a |
+
+Export p50 2,587 and p95 2,897 over 11 runs (reported only). Lighthouse `costs/1.1.1` LCP / TBT: Wi-Fi 384 / 86, Slow 4G 1,182 / 137. **DEF-165 is not closed by this**: AC-A asks for a green `master` Nightly and AC-E for QA's record of it; the orchestrator dispatches the Nightly after #912 squashes and sends QA the run ID. Margin note: the tree during an export (437 ms) is 87 % of its line; a judged line over its limit on the `master` Nightly is a new defect (DL-276 (4)).
 
 ## 5. The final-regression list (docs/project-state.md, records-u)
 
@@ -172,15 +191,15 @@ ED-15 falls away (architect A-2).
 | G8-C-ADMFB | **Met** (section 4). The restore with events under the account is part of P6 |
 | G8-C-R018 | Open for the release notes: QA reads the known-gap line (the Admin holds full Windows administrator rights, A-35 not met) at the end of the run. **Not yet read:** the release notes are the product-manager's and not in this run |
 | G8-C-SCR07FIG | Delivery lead's written acceptance at G8; QA keeps the line in DEF-136 |
-| G8-C-NFR9 (and G8-C-PRF811-NFR9, G8-C-831 readings) | **Not measurable at the head: DEF-165.** G8-C-PRF811-NFR9 is reviewer-performance's reading. If DEF-165 is not fixed by G8, the NFR-009 reading rests on 30 Nov's Nightly (037f82b2) and on the reviewer's own session |
-| G8-C-NFR10 (a) met (DL-407); (b) | open: rehearsal P10 on the delivery PC; the capacity job gives no figure (DEF-165) |
+| G8-C-NFR9 (and G8-C-PRF811-NFR9, G8-C-831 readings) | **Met in substance (DL-536 (6)); formal close waits for the `master` Nightly.** #912's PR-head Nightly 47142050060 (head `bf44b6d7`): the five key screens are inside LCP 2 s and TBT 200 ms on the Wi-Fi profile (cost screen `costs/1.1.1` LCP 384 / TBT 86; Slow 4G, report only, 1,182 / 137). QA confirms the figures against the `master` Nightly's Lighthouse log (DEF-165 AC-E). G8-C-PRF811-NFR9 is reviewer-performance's own reading and is not touched |
+| G8-C-NFR10 (a) met (DL-407); (b) | (a) is untouched by the Nightly readings. **(b) still open:** rehearsal P10 on the delivery PC (`npm run test:perf` AC-1 and AC-2, #590's limits). The Nightly's CI-runner export line (p95 2,897 ms, 500 parts, 50 pictures) is report only and closes neither (b) nor PRF-F-04 |
 | G8-C-DEF087 | CI half met on five pushes and now on this head (R3 five of five); **open: rehearsal P6 and P13** |
 | G8-C-DEF085 | accepted by the delivery lead (DL-395); this run: the part form was found in time at every width (72 cases, longest 22.5 s); no miss |
 | G8-C-DEF084 | closed 25 Nov; 27 cases on this run, longest 20.2 s |
 | G8-C-DEF053 | closed 27 Nov; no occurrence |
 | G8-C-DEF069 | met 23 Nov (DL-335); `cost-details` passes |
 | G8-C-DEF145CLS | DEF-145 closed 28 Nov (DL-473); reviewer-performance's CLS readings are theirs |
-| G8-C-DEF150-PROD | **NOT RUN. Open.** QA set it up on 3 Dec at the delivery lead's agent's request: the PC's heavy lock taken (and released), `qa-u2` moved to e2483eb6, a throwaway PostgreSQL container on port 3731 (now removed by name), migrations and configuration version 1 applied, the production build made (`next build`, exit 0, export worker built). **The permission system then denied the Playwright run** (`npx playwright test` against the production server), twice in the same form, and QA did not work around it. Nothing was lost: the scratch spec `tests/e2e-qa/def150-prod.spec.ts` (150, 170 and 190 ms after the first save, at 360 and 1366 px) and `playwright.qa150prod.config.ts` are in `qa-u2`, untracked, ready to run on a word from the delivery lead or on a different permission. **Fallback: the delivery lead waives it in writing, or A1's checklist covers the 360 and 1366 px look on the rehearsal install (it cannot time a 150 to 190 ms click).** A red would reopen DEF-150 (b) |
+| G8-C-DEF150-PROD | **MET (DL-536 (10)); DEF-150 CLOSED.** CI run **47147279653** (PR #921, head `e3f2b211` on `e2483eb6`, attempt 1; production build, `next start`, throwaway database): **six cases, 360 px (12.5 to 13.3 s) and 1366 px (15.1 to 15.3 s), at 150, 170 and 190 ms, all passed attempt 1, retries 0.** The press landed 156 to 201 ms after the save answer; every 8 s watch showed `?row=1#row-inputs`, the row 1 form and the typed text; Keep editing kept the row and the text; `history.length` 3 before and after. **Not evidenced:** whether the refresh landed under the press. #921 is evidence only (draft, `do-not-merge`, unmerged). QA's earlier set-up (the permission denial of the same day) is superseded and its scratch files in `qa-u2` are no longer needed |
 | G8-C-DEF152-IOS | **Pending, delivery lead** (A7). The steps were sent to the coordinator in plain text today |
 | G8-C-FR064 | (a) view and (b) audit are on `master` with proofs; (c) edit is Row E, open above |
 | G8-C-MAILOFF | (d) met; (e) rehearsal P5, P9; (h) the emergency command: P8; see section 10, issue 2 |
@@ -198,7 +217,7 @@ ED-15 falls away (architect A-2).
 |----------|-------|-------------------------|--------|
 | Sev-1 | 2 | **1** (DEF-152) | 1 (DEF-148) |
 | Sev-2 | 28 | **4** (DEF-087, DEF-131, DEF-163, DEF-165) | 24 |
-| Sev-3 | 114 | **24** (DEF-110 and DEF-113 were closed in Jira on 3 Dec; DEF-167, DEF-166 and **DEF-168** are new today) | 90 |
+| Sev-3 | 114 | **23** (DEF-110 and DEF-113 were closed in Jira on 3 Dec; DEF-167, DEF-166 and **DEF-168** are new today; **DEF-150 closed on DL-536**) | 91 |
 | Sev-4 | 23 | 18 | 5 |
 
 ### Open Sev-1 and Sev-2 (each must be fixed before G8; nothing is waived without the delivery lead's word)
@@ -206,7 +225,7 @@ ED-15 falls away (architect A-2).
 | ID | Sev | One line | Route to close | Waiver candidate? |
 |----|-----|----------|----------------|-------------------|
 | **DEF-152** (AQP-508, #848) | Sev-1 | Leave guard dropped typed text after a row link: **fixed on `master` by #845 (e67ec7ee), proved in CI at three widths** (c1, c2, c3 cases); stays open until the real iPhone/iPad steps pass | A7, by Sat 5 Dec | No: a data-loss class check; the delivery lead chose to run it themselves |
-| **DEF-165** (AQP-531, #911) | Sev-2 | Nightly capacity and Lighthouse jobs red since 1 Dec: no NFR-009/010/011 reading; cause is the load seeder skipping assembly rows after CR-02 (section 4.1) | #912 plus a seeder fix, then a green Nightly on `master` | Only with the delivery lead's word; not recommended: G8-C-NFR9 and (b) have no other automated reading |
+| **DEF-165** (AQP-531, #911) | Sev-2 provisional | Nightly capacity and Lighthouse jobs red since 1 Dec: no NFR-009/010/011 reading at the `master` head; cause is the load seeder skipping assembly rows after CR-02 (section 4.1); **type Test, product excluded for the 422 (DL-536 (5))**; #912's PR-head Nightly 47142050060 is green with figures (section 4.2) | #912 merged (after an update to `master`), then a green Nightly on `master` (AC-A, AC-E); the orchestrator sends the run ID | Only with the delivery lead's word; not recommended: G8-C-NFR9 and (b) have no other automated reading |
 | **DEF-131** (AQP-488) | Sev-2 | Lead and Admin edit of the Engineer's inputs and the parts tree: Row V verified, Row E 33 of 36 checks mapped, ED-6 fails by code (DEF-167, Sev-3), ED-4 and ED-9 (refused value) mapped but not proved, by-hand checks not done | #918 items 1 and 2 green, DEF-167 fixed or accepted, by-hand A1 and A9 | The by-hand half only (section 6.4) |
 | **DEF-087** (AQP-443) | Sev-2 | Windows restore swap "permission denied to terminate process": fix #730 merged; CI proof met | rehearsal P6 (twice) and P13 | No |
 | **DEF-163** (AQP-527, #898) | Sev-2 | Interrupted `migrate deploy` left a half-applied file: guards, README P3009 section and deploy lock merged; CI proof met | rehearsal P3a, P4b, P4c | No |
@@ -214,7 +233,7 @@ ED-15 falls away (architect A-2).
 **No new Sev-1 or Sev-2 was found.** Sev-1 or Sev-2 on the product that would block a customer: none.
 
 ### Open Sev-3 and Sev-4, for master's written acceptance (D7 list; none blocks)
-Sev-3 Test, accepted or on the watch: DEF-036, 043, 052, 057, 068, 074, 085, 088, 128, 140, 142 (Environment), 144, 147, 155, 156, 157, 158, 160, 161, 162, 150 (product not ruled out). Sev-3 conformance: **DEF-166** (new). Sev-3 Product: **DEF-167** (new, ED-6) and **DEF-168** (new, provisional: focus after Send back and the old unlock notice; DL-535 (4): accepted by master in writing for G8 if the section 13 reading does not fire the SC 2.4.3 trigger, fixed in the first update after G8). Sev-4 conformance and layout: DEF-019, 100, 105, 106, 107, 111, 114, 115, 116, 117, 119, 120, 123, 124, 135, 136 (G8-C-SCR07FIG), 137, 138.
+Sev-3 Test, accepted or on the watch: DEF-036, 043, 052, 057, 068, 074, 085, 088, 128, 140, 142 (Environment), 144, 147, 155, 156, 157, 158, 160, 161, 162 (DEF-150 closed 3 Dec, DL-536 (10); DEF-158 gains `:99`; W-915 is a watch, not a defect). Sev-3 conformance: **DEF-166** (new). Sev-3 Product: **DEF-167** (new, ED-6) and **DEF-168** (new, provisional: focus after Send back and the old unlock notice; DL-535 (4): accepted by master in writing for G8 if the section 13 reading does not fire the SC 2.4.3 trigger, fixed in the first update after G8). Sev-4 conformance and layout: DEF-019, 100, 105, 106, 107, 111, 114, 115, 116, 117, 119, 120, 123, 124, 135, 136 (G8-C-SCR07FIG), 137, 138.
 
 ### Records reconciled on 3 Dec (file, Jira and GitHub; evidence is in each file's Status line)
 Done today, with evidence in each file's Status line:
@@ -258,8 +277,8 @@ Done today, with evidence in each file's Status line:
 | Rehearsal: P1 to P13, P3a, P4b, P4c, P8 (AQP-428 AC-13, elevated and non-elevated), P5 and P9, P10 (G8-C-NFR10 (b)), AQP-355 mail check (MAIL-1 to 4), Excel desktop re-check on the P4a download | delivery lead at the PC, QA writes the record | Fri 4 Dec from about 09:30, fall-back Sat 5 Dec |
 | Parts-tree hand reading, tint look, AQP-426 touch-drag, DEF-164 look | delivery lead (A1, A2, A3, A6) | at the rehearsal, tablet separately |
 | DEF-131 Row E: ED-6 fix (DEF-167), the two test cases of #918 (ED-4, ED-9), by-hand steps A1 and A9 | developer, QA, delivery lead | before G8 |
-| G8-C-DEF150-PROD (production build, 360 px and 1366 px): set up and built, Playwright run denied by the permission system | the delivery lead decides: allow QA to run it (about 10 minutes more, spec ready in `qa-u2`), or waive it in writing | before G8 |
-| DEF-165 fix, then a green Nightly on `master` | developer, QA reads | before G8 |
+| ~~G8-C-DEF150-PROD~~ **done 3 Dec**: MET on CI run 47147279653 (DL-536 (10)); DEF-150 closed in the file; Jira AQP-507 and GitHub #846 to be closed | QA (trackers) | next tracker step |
+| DEF-165: squash #912 (after the update to `master`), dispatch the Nightly on `master`, send QA the run ID; QA records the figures with run ID and head (AC-A, AC-E) | orchestrator, QA | right after the squash; T5 does not fire if green by the end of Sat 5 Dec |
 | DEF-166 (G8-C-UX05) | ux-expert, orchestrator, master | before G8 |
 | **DEF-168 first-Tab reading** (section 13): CI probe at three widths (recommended), or Appendix A10 by hand | orchestrator hands the probe to a developer; QA reads the log | before G8; the same day if the trigger fires |
 | Release notes read for G8-C-R018 and KG lines | QA after the product-manager | at G8 |
