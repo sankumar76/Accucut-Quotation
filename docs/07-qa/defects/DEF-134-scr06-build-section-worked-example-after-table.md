@@ -6,7 +6,7 @@
 | Severity | **Sev-4 Low, proposed by QA (the ux-expert's word: Minor); master grades.** |
 | Priority | P4 (Jira Low; labels `sev-4`, `final-review`, `conformance`) |
 | Type | **Product** (conformance deviation from the mock-up) |
-| Status | **Open (new), 2026-11-27.** Owner lane: to be set by master or the orchestrator. |
+| Status | **Fixed on `master` (reconciled 2026-12-03, qa-engineer): #820 (`ffd02f7d`, AQP-491, review polish); Jira AQP-491 Done. No hand verification on record. The file said Open.** Earlier: **Open (new), 2026-11-27.** Owner lane: to be set by master or the orchestrator. |
 | Jira / GitHub | [AQP-491](https://sankumar76.atlassian.net/browse/AQP-491) / [#809](https://github.com/sankumar76/Accucut-Quotation/issues/809) (labels bug, sev-4, ai-delivery, final-review, conformance; Jira also aiid-DEF-134, agent-qa-engineer). Relates to DEF-112, DEF-135, AQP-1. Searched first: JQL on `aiid-DEF-134` and 'worked example': nothing. |
 | Found by / date | The ux-expert's hands-on re-check pass 1 (`docs/03-ux/rulings/hands-on-recheck-1-2026-11-27.md`, records-u 9e4d6272); logged by qa-engineer, 2026-11-27 |
 | Build / commit | Production build of `master` `c30b349f`, a throwaway database with invented estimates, scripted Playwright at 360, 768 and 1366 px (the ux-expert's pass; QA did not run it) |

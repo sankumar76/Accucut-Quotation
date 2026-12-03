@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P2 |
 | Type | Product (design level: the UX spec values, not the code) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #56 (`89769974`, AQP-183, with DEF-008); Jira AQP-185 Done. The file said New.** Earlier: New |
 | Found by / date | delivery lead at the AQP-183 G7 phone check, 2026-11-04; analysed by qa-engineer |
 | Build / commit | `a13f194` (PR #56), served by `next dev -H 0.0.0.0` from `C:\Users\sanku\Documents\Accucut-AQP-183-phone` |
 | Environment | iPhone 17 Pro Max, iOS 27.0.1, Chrome 155, office Wi-Fi |

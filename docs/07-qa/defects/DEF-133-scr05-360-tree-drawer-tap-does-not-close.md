@@ -6,7 +6,7 @@
 | Severity | **Sev-3 Moderate, proposed by QA (the ux-expert's word: Major); master grades.** |
 | Priority | P3 (Jira Medium; labels `sev-3`, `final-review`, `conformance`). The orchestrator's last start for these fixes is the end of Mon 30 Nov. |
 | Type | **Product** (conformance deviation of the running build from the ruling) |
-| Status | **Open (new), 2026-11-27.** Owner lane: to be set by master or the orchestrator. |
+| Status | **Fixed on `master` (reconciled 2026-12-03, qa-engineer): #812 (`e0153858`, AQP-490, a press on a row in the phone drawer closes the drawer and shows the form); Jira AQP-490 Done; recorded in the ux-expert's `hands-on-recheck-2-2026-11-28.md`. The file said Open.** Earlier: **Open (new), 2026-11-27.** Owner lane: to be set by master or the orchestrator. |
 | Jira / GitHub | [AQP-490](https://sankumar76.atlassian.net/browse/AQP-490) / [#808](https://github.com/sankumar76/Accucut-Quotation/issues/808) (labels bug, sev-3, ai-delivery, final-review, conformance; Jira also aiid-DEF-133, agent-qa-engineer). Relates to DEF-101, DEF-129, AQP-1. Searched first: JQL on `aiid-DEF-133` and 'drawer': nothing. |
 | Found by / date | The ux-expert's hands-on re-check pass 1 (`docs/03-ux/rulings/hands-on-recheck-1-2026-11-27.md`, records-u 9e4d6272); logged by qa-engineer, 2026-11-27 |
 | Build / commit | Production build of `master` `c30b349f`, a throwaway database with invented estimates, scripted Playwright at 360, 768 and 1366 px (the ux-expert's pass; QA did not run it) |

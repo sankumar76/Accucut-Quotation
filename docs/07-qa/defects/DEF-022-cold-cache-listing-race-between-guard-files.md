@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Test (flaky guard; residual of QLT-04, pre-existing at base `3695f90`) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #220 (`b3403e3e`, AQP-236, each Playwright listing gets its own cache folder; G7 recorded in #246); Jira AQP-236 Done. The file said New.** Earlier: New |
 | Jira / GitHub | [AQP-236](https://sankumar76.atlassian.net/browse/AQP-236) / [#129](https://github.com/sankumar76/Accucut-Quotation/issues/129) |
 | Found by / date | qa-engineer, 2026-11-09 |
 | Build / commit | `0147c3e` on `feat/AQP-227-three-shards` (PR #124) |

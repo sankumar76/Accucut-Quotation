@@ -6,7 +6,7 @@
 | Severity | **Sev-3, type Product, for tracking (master, DL-410 (B), DL-412 (2) (a)).** DL-409 had graded it a Product defect; DL-410 found the build matches FR-043 and ADR-020 and regraded it a change; **the delivery lead then decided it (DL-412), so it is tracked as a change decided by the delivery lead** and closes on the fix and its proof. (Proposed at filing by the orchestrator: Sev-3.) |
 | Priority | P3 (Jira Medium) (labels `sev-3`, `final-review`) |
 | Type | **Product** (a change decided by the delivery lead; **as designed** before the decision, DL-410 (B)). |
-| Status | **Open, decided (DL-412), 2026-11-26.** Fix in lane 3 (merges first). Not yet built or proved. |
+| Status | **Fixed on `master` (reconciled 2026-12-03, qa-engineer): #742 (`6085f71e`, AQP-449); Jira AQP-449 Done; the ux-expert verified it present in `hands-on-recheck-1-2026-11-27.md` and `conformance-check-2026-11-28.md`; the "+" menu cases pass on every push, last on `e2483eb6`. The file said Open.** Earlier: **Open, decided (DL-412), 2026-11-26.** Fix in lane 3 (merges first). Not yet built or proved. |
 | Jira / GitHub | [AQP-449](https://sankumar76.atlassian.net/browse/AQP-449) / [#740](https://github.com/sankumar76/Accucut-Quotation/issues/740) (labels bug, sev-3, ai-delivery, final-review; Jira also aiid-DEF-092, agent-qa-engineer). Relates to AQP-1 and the stories above. Searched first: JQL on `aiid-DEF-092` and the title words, and a GitHub search: nothing. |
 | Found by / date | The delivery lead, in the demo at master e3dc5b0b (26 Nov 2026), relayed by the orchestrator; read and logged by qa-engineer, 2026-11-26 |
 | Build / commit | `master` `e3dc5b0b` (code read with `git show origin/master:<path>`; no browser run by QA) |

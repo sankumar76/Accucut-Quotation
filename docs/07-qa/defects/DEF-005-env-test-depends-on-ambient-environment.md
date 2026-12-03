@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Test (the test depends on the ambient environment) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #51 (`83eb6de9`, AQP-168, `0b617f2c` isolates `env.test.ts`); Jira AQP-180 Done. The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-03 |
 | Build / commit | `f903d48` on `feat/AQP-28-tokens-and-shell`; the test file is unchanged on the merged head `a4b94a0` |
 | Environment | Windows 11, Node v24.19.0, PostgreSQL 17 from `compose.dev.yml` (throwaway project) |

@@ -7,7 +7,7 @@
 | Severity | Sev-3 Moderate (master, DL-100, AQP-199 comment 10986) |
 | Priority | P3 |
 | Type | Environment |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #92 (`93d3b8fd`, AQP-206, bound and cache Playwright system packages); Jira AQP-206 Done. The file said New.** Earlier: New |
 | Found by / date | developer (AQP-199 comment 10985); recorded by qa-engineer, 2026-11-05 |
 | Build / commit | Unchanged code; CI run 42061753504, attempt 3 |
 | Environment | GitHub-hosted `ubuntu-24.04` runner, required job `Stages 1 to 11`, stage 12 (E2E) |

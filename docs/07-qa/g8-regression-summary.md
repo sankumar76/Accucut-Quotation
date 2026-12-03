@@ -13,7 +13,7 @@
 
 The head is green on every required check. The master push run **47135508456** passed Stages 1 to 11b and all four E2E shards at three widths, with **0 failed and 0 flaky** in 2,677 E2E results (66 skipped, 19 / 19 / 8 / 20 per shard; QA did not re-explain them, the earlier readings call them width-specific); the Windows package run **47135508200** passed (Pester 639 of 639, the restore case R3 five times in five). The **Nightly I dispatched on the head (47136314214)** passed "Sweep, keyboard flows and browsers" (165 of 165, Chromium, Firefox and WebKit) and is red on exactly the three jobs that were already known: "Capacity and latency" and "Lighthouse reference run" (DEF-165, G8-C-CI aside) and "CI feedback time" (G8-C-CI). **Nothing new failed.**
 
-New this run: one defect, **DEF-166** (Sev-3, documentation: G8-C-UX05 is not delivered). One diagnosis: the DEF-165 capacity failure is read to a harness cause (section 4.1). One finding for others: the rehearsal's e-mail-off checks and the AQP-355 mail check must run in a set order (section 10, issue 2).
+New this run: two defects, **DEF-166** (Sev-3, documentation: G8-C-UX05 is not delivered) and **DEF-167** (Sev-3, Product: Enter on the last field of the Lead's input block does not reach Recalculate, DEF-131 check ED-6). One diagnosis: the DEF-165 capacity failure is read to a harness cause (section 4.1). One finding for others: the rehearsal's e-mail-off checks and the AQP-355 mail check must run in a set order (section 10, issue 2).
 
 Items that need a person or a machine QA does not have are listed as **"pending, delivery lead / rehearsal"** with step-by-step checklists in Appendix A. Nothing was waived and no waiver is proposed except as marked in section 8.
 
@@ -93,7 +93,7 @@ Pester **639 passed, 0 failed, 0 skipped**. The restore case R3 "one migration B
 | **DEF-148** revision follows held values | `part-form-revision-conflict.spec.ts` 6 of 6 and the unit cases | **Pass** (regression guard) |
 | **AQP-426 / FR-112** tree width | `estimate-tree-width.spec.ts`: 11 desktop cases, 1 each at tablet and mobile (the rest skip by width); axe at 240 and 400 px, the 44 px finger hit area, the Tree width button and its three choices, storage rules, the DEF-085 "form first" cases; all attempt 1 | **Pass in CI; touch-drag by a real finger pending** (A3) |
 | **DEF-131 Row V** (view) | `RO-1` to `RO-18` named in E2E except RO-7 and RO-13 (read by title, section 6.4); DEF-139 (the View inputs link) is Done in Jira | **Pass in CI**; RO-7, RO-8 with a seeded picture and RO-14 with a screen reader stay QA's by-hand items |
-| **DEF-131 Row E** (edit) | 26 ED checks are named in E2E and unit tests and passed; ED-14, ED-16 and ED-29 are covered by `input-audit.test.ts` (one entry per save, picture and tree write, 500-row cost); the rest in section 6.4 | **Partly verified. Open (Sev-2)** |
+| **DEF-131 Row E** (edit) | 26 ED checks named in E2E and unit tests passed; ED-13, 14, 16 and 29 by title in `input-audit.test.ts`; ED-5, 10 and 11 mapped; ED-9 mapped with one labelled gap; ED-4 mapped by shared component only; **ED-6 fails by code (DEF-167)**; ED-32 by hand (section 6.4) | **Partly verified. Open (Sev-2)** |
 | **DEF-163** half-applied migration | `prisma-deploy-transaction.test.ts` (2 tests) passed; README section "If an update stopped during the migrations (P3009)" is on `master`; architecture 0.72 records the header errata (the 31 applied files are not edited); deploy lock | **CI half verified. Rehearsal rows P3a, P4b, P4c pending** |
 | **DEF-087** restore swap | Stage 13: R3 five of five; Pester 639 of 639 | **CI half verified (fifth push in a row). Rehearsal restore (P6, P13) pending** |
 | **G8-C-ADMFB** (full-administrator path) | `git ls-tree` of the head: no `jea` folder, no AC-8 kit, no `Jea.Tests.ps1`; `AccucutAdminRunAs` appears only as the absence guard (`assert-install.ps1`) and one README troubleshooting row; no `-AdminAccount` anywhere in `deploy/windows`; the README restore and clear chapters say "Run as administrator" and name no shortcut; Stage 13 green | **Pass** (reading plus Stage 13) |
@@ -116,7 +116,7 @@ Both red jobs are the same as on 1 and 2 Dec. #912's own Nightly run shows the L
 | 3 | AQP-426 touch-drag on the workshop tablet | CI pass (above); the finger is the point | **Pending, delivery lead** (A3) |
 | 4 | AQP-428 AC-13 rehearsal incl. one non-elevated window | cannot run in CI; test plan 14.9 row P8; Stage 13 green | **Pending, rehearsal Fri 4 Dec** (A4) |
 | 5 | CR-01 UX mock-up update (G8-C-UX05) | **Not delivered**: section 6.3, DEF-166 | **Open (Sev-3)** |
-| 6 | DEF-131 Row E | section 6.4 | **Open (Sev-2)** |
+| 6 | DEF-131 Row E | section 6.4: 33 of 36 checks mapped, ED-6 fails (DEF-167), two data-path checks mapped but not proved (#918), by-hand set open | **Open (Sev-2)** |
 | 7 | Excel desktop re-check (DL-529 C5) | Excel is installed on this PC, but a real download needs the running portal (heavy, and no browser by rule); the delivery lead passed it on 2 Dec | **Pending, rehearsal P4a** (A5) |
 | 8 | DEF-164 AC-A to AC-J | section 4 | **Pass** (A6 is a two-minute look) |
 | 9 | Rehearsal rows P3a, P4b, P4c | cannot run in CI | **Pending, rehearsal** (A8) |
@@ -145,10 +145,23 @@ Searches of `ux-spec.md` 0.38 (records-u), of `SCR-05.html` and `SCR-02.html`, o
 ### 6.4 DEF-131 Row E (edit): where the verification stands
 - **Named and passing on this run (CI, attempt 1 at three widths where the case runs at all three):** ED-1, 2, 3, 7, 8, 12, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 33, 34, 35, 36, 37 (26 checks). `estimate-review-tree.spec.ts` ran 10 cases per width and `estimate-review.spec.ts` 12 or 13.
 - **By title, in integration tests that carry "ED-14":** ED-14 (one audit entry per Lead or Admin save), **ED-16** (picture add, replace, remove: one entry each, no bytes, no file name), **ED-29** (add, move, delete: one entry, a subtree delete one entry, 100-row cap), **ED-13** (an Engineer's own save, add and delete write none; Approved and Quoted refuse). Read as proofs by title only; QA has not read their bodies.
-- **Not mapped to a case by ID or by title** (QA's keyword search found only candidates): ED-4 (30-second autosave tick on the Lead's island), ED-5 and ED-6 (validation words, Enter order; candidate `estimate-review.spec.ts` "a value the rule refuses is told under its field"), ED-9, ED-10, ED-11 (choose another row, rename after refresh, Lead's edit of a Prepared estimate leaves it Prepared; candidates in `estimate-review.spec.ts` and `cancel.test.ts`), ED-32 (toolbar visibility by pointer, which needs a real pointer). ED-15 falls away (architect A-2).
+- **The seven checks that no test names by ID, now read against the code and the tests (QA, 3 Dec, reading only; the cases named passed attempt 1 at three widths on this run):**
+
+| Check | Reading | Map |
+|-------|---------|-----|
+| **ED-4** 30 s autosave on the Lead's island | Code: `review-form.tsx:95` mounts the same `Autosave` as the Engineer's form, with the review's `SaveGate`. Tests: the tick is proved only for the Engineer (`estimate-autosave.spec.ts` AC-1 to AC-5, passed: 28.3 s desktop, 32.5 s mobile; unit `estimate-autosave*.test.ts`). **No case drives it on the Lead's page** | **Gap (test only)**: follow-up #918 item 1. Mapped by shared component, not proved. Data path: the tick must not save a refused value, which the Engineer's cases do show |
+| **ED-5** validation words | `estimate-review.spec.ts:389` types "-5" on the Lead's page: the words "Enter 0 or more, with up to 2 decimals.", `aria-invalid`, the text kept, axe clean (passed at three widths). The other rules (1.234, abc, 100 characters, the hidden-character message) live in the shared `part-fields` and are proved on the Engineer's page by `estimate-form.spec.ts:341` (AC-4, passed) | **Mapped** (shared component; one rule on the Lead's page) |
+| **ED-6** Enter order, the last field to Recalculate | The Enter-to-next-field half is the shared `moveOnEnter` (Engineer's `estimate-form.spec.ts` AC-6, passed). **The last-field half fails by code: `focusCalculate()` looks for `#calculate-button`, the review's button is `#review-calculate`** | **DEF-167 (Sev-3, Product), AQP-533, #917** |
+| **ED-9** a conflict with the Engineer's save; choosing another row commits a typed value; an invalid value asks "Leave without saving?" | The conflict half is ED-8 (named, passed). The commit half: `estimate-review-row-return.spec.ts:44` and the DEF-149 cases (a row link with a typed value, passed). The "asks" half: `leave-guard-history.spec.ts` u4f (a failed save, then another row's link: the dialog asks), passed. **No case types a refused value ("-5") and then presses a row link** | **Mapped, with one labelled gap** (the refused-value variant): #918 item 2. A data path, so QA does not call it verified until that case is green |
+| **ED-10** Description renames the row after the refresh | `leave-guard-history.spec.ts` u6d ("a row renamed: the page reads itself again, so the figures are cleared and the new name shows") and u6b (the rename's refresh held in flight), on a Prepared estimate for u6d; passed at three widths | **Mapped** |
+| **ED-11** a Lead's edit leaves a Prepared estimate Prepared; Approve enabled after Recalculate; an approved price and earlier audit untouched | `input-audit.test.ts` "an Admin on a Prepared estimate: one entry as ADMIN, the status stays Prepared" (and the Lead's Draft case); `estimate-review.spec.ts:169` asserts `PREPARED` with one calculation after the Lead's tree changes; `approve.spec.ts` Recalculate keeps Prepared and Approve follows; `input-audit.test.ts:160-175`: an Approved or Quoted estimate refuses the save, no write, no entry | **Mapped** |
+| **ED-32** toolbar visibility by pointer | The Lead's tree reuses the Engineer's row toolbar; the visibility rule is proved for the Engineer (`estimate-tree.spec.ts` TS cases, passed). **No case on SCR-06**, and the rule is pointer behaviour | **By hand (Appendix A9)**, and #918 item 3 |
+
+ED-15 falls away (architect A-2).
 - **Known gap from #811's PR (C of the 30 Nov plan):** no case moves a row as a Lead on a Prepared estimate and then asserts the cleared figures (SPEC 14.35); `estimate-review.spec` AC-1 asserts the clearing for an add and a delete.
+- **ED-1, the code name on an Approved or Quoted estimate (the architect's note, relayed 3 Dec).** The ruling says 409 `ESTIMATE_APPROVED_IS_LOCKED`; the input writes answer **409 `ESTIMATE_NOT_EDITABLE`** ("This estimate can no longer be changed.", `estimate-service.ts:159-160` and `:184`, shared by every input write since STORY-05.01 assumption A-2). The integration tests (`input-audit.test.ts:160-175`) assert only the 409 and "no write, no entry, revision unchanged". **QA's judgement: a wording difference, not a defect, and the ruling's name is not binding.** Reasons: (1) behaviour is as ED-1 and the fit criterion need (refused, nothing changed, 409, no audit entry); (2) the name is older than DEF-131 and six existing integration files assert it (`approve`, `guard`, `image`, `quoted-ignored`, `reorder`, `tree`); (3) the client treats both codes the same (`use-part-form.ts:36-37`, `LOCKED_CODES`), so the block turns read-only and the typed text stays (ED-12, passed); (4) neither code is named in the architecture or the ux-spec. `ESTIMATE_APPROVED_IS_LOCKED` is what the Recalculate and Send-back routes answer, and an API consumer reading both would see two names for one state. **Sev-4 observation, for master (no DEF opened):** the words do not say "Unlock first" for an Approved estimate, which the ruling's wording suggested; if master wants the ruling's name or words, it is a small change to `assertEditable` plus the six test files. QA would then re-verify ED-1 and ED-12.
 - **By hand** (QA's step D of 30 Nov): ED-32, ED-33, ED-34, ED-35 (keyboard-only add, move, delete with a screen reader) and ED-37 with the menu, the dialog and a conflict notice open. Not done.
-- **QA position:** Row E is verified for 29 of 36 checks by title and name. The Bug stays **open, Sev-2** until the seven unmapped checks are read (about two hours of reading, no browser) and the by-hand checks (A1 steps plus the keyboard walk) are done. **Waiver candidate, only with the delivery lead's word:** the by-hand half (ED-32 to ED-35, ED-37), because Row E has been in use on the demo since 30 Nov and the CI cases for axe and widths pass; QA does not recommend waiving the unmapped ED-4, ED-9 to ED-11 (data paths).
+- **QA position (updated 3 Dec, after reading the seven):** **33 of 36 checks are mapped to a passing case** (the 29 above plus ED-5, ED-10, ED-11 and ED-9 with a labelled gap). **One fails by code (ED-6, DEF-167, Sev-3).** **Two are mapped but not proved** (ED-4 on the Lead's island; ED-9's refused-value variant: both data paths, test follow-up #918, strict: not "verified" until a case is green). ED-32 and the by-hand set (ED-32 to ED-35, ED-37) remain by hand (A1, A9). The Bug stays **open, Sev-2**, and now closes on: #918 items 1 and 2 green on a `master` push, DEF-167 fixed (or Sev-3 listed with master's acceptance), and the by-hand steps passed. **Waiver candidate, only with the delivery lead's word:** the by-hand half (ED-32 to ED-35, ED-37), because Row E has been in use on the demo since 30 Nov and the CI cases for axe and widths pass; QA does not recommend waiving ED-4 or ED-9 (data paths): the test cases are small.
 
 ## 7. G8 conditions that name QA
 
@@ -165,7 +178,7 @@ Searches of `ux-spec.md` 0.38 (records-u), of `SCR-05.html` and `SCR-02.html`, o
 | G8-C-DEF053 | closed 27 Nov; no occurrence |
 | G8-C-DEF069 | met 23 Nov (DL-335); `cost-details` passes |
 | G8-C-DEF145CLS | DEF-145 closed 28 Nov (DL-473); reviewer-performance's CLS readings are theirs |
-| G8-C-DEF150-PROD | **Open: needs a production build, 360 px and 1366 px (test plan 7.1 D).** QA can run it in one session with its own lock on the PC (about 45 minutes), or it is waived by the delivery lead. Not run, because of the rule |
+| G8-C-DEF150-PROD | **NOT RUN. Open.** QA set it up on 3 Dec at the delivery lead's agent's request: the PC's heavy lock taken (and released), `qa-u2` moved to e2483eb6, a throwaway PostgreSQL container on port 3731 (now removed by name), migrations and configuration version 1 applied, the production build made (`next build`, exit 0, export worker built). **The permission system then denied the Playwright run** (`npx playwright test` against the production server), twice in the same form, and QA did not work around it. Nothing was lost: the scratch spec `tests/e2e-qa/def150-prod.spec.ts` (150, 170 and 190 ms after the first save, at 360 and 1366 px) and `playwright.qa150prod.config.ts` are in `qa-u2`, untracked, ready to run on a word from the delivery lead or on a different permission. **Fallback: the delivery lead waives it in writing, or A1's checklist covers the 360 and 1366 px look on the rehearsal install (it cannot time a 150 to 190 ms click).** A red would reopen DEF-150 (b) |
 | G8-C-DEF152-IOS | **Pending, delivery lead** (A7). The steps were sent to the coordinator in plain text today |
 | G8-C-FR064 | (a) view and (b) audit are on `master` with proofs; (c) edit is Row E, open above |
 | G8-C-MAILOFF | (d) met; (e) rehearsal P5, P9; (h) the emergency command: P8; see section 10, issue 2 |
@@ -177,13 +190,13 @@ Searches of `ux-spec.md` 0.38 (records-u), of `SCR-05.html` and `SCR-02.html`, o
 
 ## 8. Defects
 
-**Counts.** From Jira (system of record), labels `agent-qa-engineer`: Sev-1 2 in all (1 closed: DEF-148; 1 open: DEF-152), Sev-2 28 in all (**3 open in Jira: DEF-087, DEF-131, DEF-165**), Sev-3 112 in all (24 open), Sev-4 23 in all (18 open). QA's own reading adds: **DEF-163 (Sev-2) is Done in Jira but not verified (rehearsal rows pending)**, and DEF-152 stays open on purpose until the device check.
+**Counts.** From Jira (system of record), labels `agent-qa-engineer`: Sev-1 2 in all (1 closed: DEF-148; 1 open: DEF-152), Sev-2 28 in all (**3 open in Jira: DEF-087, DEF-131, DEF-165**), Sev-3 113 in all (23 open after today's reconciliation and the two new ones), Sev-4 23 in all (18 open). QA's own reading adds: **DEF-163 (Sev-2) is Done in Jira but not verified (rehearsal rows pending)**, and DEF-152 stays open on purpose until the device check.
 
 | Severity | Filed | Open now (QA's reading) | Closed |
 |----------|-------|-------------------------|--------|
 | Sev-1 | 2 | **1** (DEF-152) | 1 (DEF-148) |
 | Sev-2 | 28 | **4** (DEF-087, DEF-131, DEF-163, DEF-165) | 24 |
-| Sev-3 | 112 | 24 in Jira, **22** by QA's files (DEF-110 and DEF-113 are closed in the files and still "To Do" in Jira); 1 new today (DEF-166) | 88 or 90 |
+| Sev-3 | 113 | **23** (DEF-110 and DEF-113 were closed in Jira on 3 Dec; DEF-167 and DEF-166 are new today) | 90 |
 | Sev-4 | 23 | 18 | 5 |
 
 ### Open Sev-1 and Sev-2 (each must be fixed before G8; nothing is waived without the delivery lead's word)
@@ -192,21 +205,21 @@ Searches of `ux-spec.md` 0.38 (records-u), of `SCR-05.html` and `SCR-02.html`, o
 |----|-----|----------|----------------|-------------------|
 | **DEF-152** (AQP-508, #848) | Sev-1 | Leave guard dropped typed text after a row link: **fixed on `master` by #845 (e67ec7ee), proved in CI at three widths** (c1, c2, c3 cases); stays open until the real iPhone/iPad steps pass | A7, by Sat 5 Dec | No: a data-loss class check; the delivery lead chose to run it themselves |
 | **DEF-165** (AQP-531, #911) | Sev-2 | Nightly capacity and Lighthouse jobs red since 1 Dec: no NFR-009/010/011 reading; cause is the load seeder skipping assembly rows after CR-02 (section 4.1) | #912 plus a seeder fix, then a green Nightly on `master` | Only with the delivery lead's word; not recommended: G8-C-NFR9 and (b) have no other automated reading |
-| **DEF-131** (AQP-488) | Sev-2 | Lead and Admin edit of the Engineer's inputs and the parts tree: Row V verified, Row E 29 of 36 checks mapped, 7 unmapped, by-hand checks not done | QA reading (about 2 h) and by-hand A1 plus keyboard walk | The by-hand half only (section 6.4) |
+| **DEF-131** (AQP-488) | Sev-2 | Lead and Admin edit of the Engineer's inputs and the parts tree: Row V verified, Row E 33 of 36 checks mapped, ED-6 fails by code (DEF-167, Sev-3), ED-4 and ED-9 (refused value) mapped but not proved, by-hand checks not done | #918 items 1 and 2 green, DEF-167 fixed or accepted, by-hand A1 and A9 | The by-hand half only (section 6.4) |
 | **DEF-087** (AQP-443) | Sev-2 | Windows restore swap "permission denied to terminate process": fix #730 merged; CI proof met | rehearsal P6 (twice) and P13 | No |
 | **DEF-163** (AQP-527, #898) | Sev-2 | Interrupted `migrate deploy` left a half-applied file: guards, README P3009 section and deploy lock merged; CI proof met | rehearsal P3a, P4b, P4c | No |
 
 **No new Sev-1 or Sev-2 was found.** Sev-1 or Sev-2 on the product that would block a customer: none.
 
 ### Open Sev-3 and Sev-4, for master's written acceptance (D7 list; none blocks)
-Sev-3 Test, accepted or on the watch: DEF-036, 043, 052, 057, 068, 074, 085, 088, 128, 140, 142 (Environment), 144, 147, 155, 156, 157, 158, 160, 161, 162, 150 (product not ruled out). Sev-3 conformance: **DEF-166** (new). Sev-4 conformance and layout: DEF-019, 100, 105, 106, 107, 111, 114, 115, 116, 117, 119, 120, 123, 124, 135, 136 (G8-C-SCR07FIG), 137, 138.
+Sev-3 Test, accepted or on the watch: DEF-036, 043, 052, 057, 068, 074, 085, 088, 128, 140, 142 (Environment), 144, 147, 155, 156, 157, 158, 160, 161, 162, 150 (product not ruled out). Sev-3 conformance: **DEF-166** (new). Sev-3 Product: **DEF-167** (new, ED-6). Sev-4 conformance and layout: DEF-019, 100, 105, 106, 107, 111, 114, 115, 116, 117, 119, 120, 123, 124, 135, 136 (G8-C-SCR07FIG), 137, 138.
 
-### Records to reconcile (QA housekeeping, not done today)
-- Jira "To Do" but closed in the QA files: **AQP-466 (DEF-110), AQP-469 (DEF-113)**.
-- File "Open" but Jira Done: DEF-092, 096, 118, 121, 122, 125, 133, 134, 139.
-- Early defect files with stale "New" status: DEF-004 to DEF-012, 015 to 019, 022 (old Sev-3; most are closed in Jira).
-- DEF-163's file still says "New".
-These are QA's to fix in the next records pass; none changes a count above.
+### Records reconciled on 3 Dec (file, Jira and GitHub; evidence is in each file's Status line)
+Done today, with evidence in each file's Status line:
+- **Jira side fixed:** AQP-466 (DEF-110) and AQP-469 (DEF-113) moved to Done; GitHub #761, #764 and #745 (DEF-095) closed; all three were verified and closed by QA on 27 Nov (fixed by #789) and the trackers had stayed open. GitHub #117 (DEF-018) closed (fixed by #704).
+- **File side fixed (25 files):** DEF-004 to DEF-012, 014 to 018, 022 (Jira Done, merge commits named in each file); DEF-092, 096, 118, 121, 122, 125, 133, 134, 139 (Jira Done, merged PRs #742, #813, 864ecb0f, #819, 3c561ce1, #786, #812, #820, #818; hand verification on record for 092, 096 and 133 only); DEF-163 (fix merged, CI half met, rehearsal half open, kept open). **QA's records say "fixed" for the nine without a claim that QA hand-verified them.**
+- **Left open on purpose:** DEF-152 (device check), DEF-087 and DEF-163 (rehearsal), DEF-114, 135, 136, 137, 138 (#820 says it polished them; QA has not verified, so they stay open at Sev-4; add them to A1's hand reading), DEF-156 (u5 cases closed, the rest of the family stays open).
+- Not touched: the Sev-4 conformance DEFs that are open in both places.
 
 ## 9. Known limitations, with their decisions
 
@@ -232,7 +245,7 @@ These are QA's to fix in the next records pass; none changes a count above.
 3. **developer (lane 3, #912):** also fill each assembly's required fields in the load seeder (section 4.1).
 4. **solution-architect / product-manager:** P4c and P8 are written from the architect's patches 0.71f and 0.72; the README P3009 section is on `master` and has not been read by a non-developer (that is P4c's read-through).
 5. **product-manager:** the release notes carry KG-2, KG-6, DEF-053 (closed, so the "known test limitation" line can go), the A-35 line (G8-C-R018) and the 59 B first-load note.
-6. **orchestrator:** the stale-Jira rows in section 8; a Jira "Done" on AQP-466 and AQP-469 once QA confirms (QA has the closing note of 27 Nov).
+6. **developer (test lane):** DEF-167 (a one-line change plus an ED-6 case) and #918 (ED-4 and ED-9 cases). **master:** the ED-1 code name (`ESTIMATE_NOT_EDITABLE` against the ruling's `ESTIMATE_APPROVED_IS_LOCKED`) is a Sev-4 wording difference by QA's reading, section 6.4. **delivery lead:** the permission denial that stopped G8-C-DEF150-PROD (section 7): allow the run, or waive the check in writing.
 
 ## 11. What is still pending, and who
 
@@ -241,8 +254,8 @@ These are QA's to fix in the next records pass; none changes a count above.
 | DEF-152 real iPhone or iPad steps E1, E2, c1, c3 | delivery lead (A7) | by Sat 5 Dec |
 | Rehearsal: P1 to P13, P3a, P4b, P4c, P8 (AQP-428 AC-13, elevated and non-elevated), P5 and P9, P10 (G8-C-NFR10 (b)), AQP-355 mail check (MAIL-1 to 4), Excel desktop re-check on the P4a download | delivery lead at the PC, QA writes the record | Fri 4 Dec from about 09:30, fall-back Sat 5 Dec |
 | Parts-tree hand reading, tint look, AQP-426 touch-drag, DEF-164 look | delivery lead (A1, A2, A3, A6) | at the rehearsal, tablet separately |
-| DEF-131 Row E: seven unmapped ED checks (QA reads), by-hand checks | QA, delivery lead | before G8 |
-| G8-C-DEF150-PROD (production build, 360 px and 1366 px) | QA with its own lock, or delivery lead waives | before G8 |
+| DEF-131 Row E: ED-6 fix (DEF-167), the two test cases of #918 (ED-4, ED-9), by-hand steps A1 and A9 | developer, QA, delivery lead | before G8 |
+| G8-C-DEF150-PROD (production build, 360 px and 1366 px): set up and built, Playwright run denied by the permission system | the delivery lead decides: allow QA to run it (about 10 minutes more, spec ready in `qa-u2`), or waive it in writing | before G8 |
 | DEF-165 fix, then a green Nightly on `master` | developer, QA reads | before G8 |
 | DEF-166 (G8-C-UX05) | ux-expert, orchestrator, master | before G8 |
 | Release notes read for G8-C-R018 and KG lines | QA after the product-manager | at G8 |
@@ -255,8 +268,8 @@ These are QA's to fix in the next records pass; none changes a count above.
 
 ## Hand-off
 - Status: COMPLETE (the browser, device and install items are listed as pending, not skipped)
-- Artefacts written/updated: `docs/07-qa/g8-regression-summary.md`; `docs/07-qa/defects/DEF-166-g8-c-ux05-scr05-mock-up-and-ux-spec-still-describe-the-old-parts-tree.md` (new); `docs/07-qa/defects/DEF-165-nightly-capacity-and-lighthouse-jobs-red-since-1-dec.md` (update section); `docs/07-qa/test-plan.md` 0.3.213. Nothing committed.
-- Jira / GitHub updates: Jira AQP-532 (DEF-166) created; Jira comment on AQP-531 (DEF-165); GitHub issue #914 (DEF-166) created; GitHub comment on #911; Nightly 47136314214 dispatched on `master`
+- Artefacts written/updated: `docs/07-qa/g8-regression-summary.md`; `docs/07-qa/defects/DEF-167-enter-in-the-last-field-of-the-leads-input-block-does-not-reach-recalculate.md` (new); 25 defect files reconciled (Status lines); `docs/07-qa/defects/DEF-166-g8-c-ux05-scr05-mock-up-and-ux-spec-still-describe-the-old-parts-tree.md` (new); `docs/07-qa/defects/DEF-165-nightly-capacity-and-lighthouse-jobs-red-since-1-dec.md` (update section); `docs/07-qa/test-plan.md` 0.3.213. Nothing committed.
+- Jira / GitHub updates: Jira AQP-532 (DEF-166) and AQP-533 (DEF-167) created; Jira comments on AQP-531 (DEF-165) and AQP-1; GitHub issues #914 (DEF-166), #917 (DEF-167) and #918 (test follow-up for ED-4, ED-9, ED-32) created; GitHub comment on #911; AQP-466 and AQP-469 moved to Done; GitHub #761, #764, #745 and #117 closed with evidence; Nightly 47136314214 dispatched on `master`
 - Open questions: none new (issue 2 of section 10 asks master which mail record wins)
 - Risks raised: none new; RISK-031 triggers did not fire; RISK-023 unchanged
 - Recommended next agent: developer (lane 3) for #912 and the seeder; ux-expert for DEF-166; orchestrator to put Appendix A to the delivery lead
@@ -314,4 +327,7 @@ Steps E1 and E2 are in test plan 7.1 D (row G8-C-DEF152-IOS). Use Safari on the 
 - **P4b** the deploy lock: (a) a standard user and the `AccucutApp` service account get "access denied" opening `C:\Accucut\deploy.lock`; (b) an administrator's `update.ps1` runs normally; (c) while an update runs, a second install, update or restore must stop with "Another install, update or restore is running. Wait for it to finish. Nothing was changed." and change nothing.
 - **P4c** the interrupted update and the README "P3009" section: read it from the README alone (is every command there, are the placeholders clearly placeholders, could a non-developer follow it?), then run `update.ps1` once more from the same package and check `deploy.lock` is gone afterwards.
 - **AQP-355 mail check** (release plan "Install rehearsal checklist", MAIL-1 to MAIL-4): the Admin types the real mail settings and password in Settings (never written into any record), sends **one** test message to the test mailbox and checks it is in the inbox and not in junk. Record date, mode, port, and inbox or junk only.
+### A9. Row toolbar on the Lead's tree (DEF-131 ED-32; "pending, delivery lead / rehearsal")
+Signed in as the Test Lead, on the estimate from A1, a Prepared one, at 1366 px with a mouse. **Pass if:** (1) with the pointer outside the tree no row toolbar (move, plus, minus) is in view, not even on the open row; (2) pointing at a row shows that row's toolbar and no other, and moving the pointer slowly down five rows shows one toolbar at a time, with no row moving up or down as it appears; (3) Tab to a row shows its toolbar; (4) on the tablet with a finger the selected row shows its toolbar. **Fail if** a toolbar floats over a neighbouring row's name, rows shift when a toolbar appears, or two toolbars show at once. Add DEF-114, 135, 136, 137 and 138 to the A1 look: stage tiles numbered and not squeezed, the Part column showing the kind ("Main Assembly: ..."), the Lead's drop-down for Treatment / Color looking read-only (shaded, not white with a chevron).
+
 - **Order matters** (QA suggestion, see section 10, issue 2): run P5 and P9 (e-mail off) **before** MAIL-1, and write down that e-mail was switched on for the mail check, so G8-C-MAILOFF (e) is not read from a machine that has e-mail on.

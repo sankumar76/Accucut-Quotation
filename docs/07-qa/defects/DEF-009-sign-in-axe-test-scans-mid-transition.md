@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Test (flaky; test plan section 7) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #65 (`9d924a15`, AQP-184, axe scans wait for transitions); Jira AQP-184 Done. The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-04 |
 | Build / commit | `b69a50a` on `feat/AQP-38-sign-in` (PR #62) |
 | Environment | CI stage 12 (Chromium, mobile project); reproduced locally on the production build |

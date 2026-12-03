@@ -6,7 +6,7 @@
 | Severity | **Sev-3, graded by master 2026-11-26 (DL-414 (2), DL-416 (4)).** QA proposed Sev-3 (the ux-expert's word: Major). |
 | Priority | P3 (Jira Medium) (labels `sev-3`, `final-review`, `conformance`) |
 | Type | **Product** (conformance deviation of the running build from the SCR mock-up) |
-| Status | **Open (new), 2026-11-26 (qa-engineer, from the ux-expert's batch 2).** **Graded by master 2026-11-26 (DL-414, DL-416): Sev-3; lane 3.** Open. |
+| Status | **Fixed on `master` (reconciled 2026-12-03, qa-engineer): `864ecb0f` (AQP-473, SCR-17 header buttons, badges, section names); Jira AQP-473 Done. No hand verification on record; the SCR-17 E2E and axe cases pass on every push. The file said Open.** Earlier: **Open (new), 2026-11-26 (qa-engineer, from the ux-expert's batch 2).** **Graded by master 2026-11-26 (DL-414, DL-416): Sev-3; lane 3.** Open. |
 | Jira / GitHub | [AQP-473](https://sankumar76.atlassian.net/browse/AQP-473) / [#769](https://github.com/sankumar76/Accucut-Quotation/issues/769) (labels bug, sev-3, ai-delivery, final-review, conformance; Jira also aiid-DEF-118, agent-qa-engineer). Relates to AQP-1 and the first owning story. Searched first: no earlier Bug for this deviation. |
 | Found by / date | The ux-expert (DL-411 conformance check), batch 2, 26 Nov 2026; logged by qa-engineer, 2026-11-26 |
 | Build / commit | production build of `master` `e3dc5b0b`, invented data (the ux-expert's file `qa-batch-2.md`); QA did not run it |

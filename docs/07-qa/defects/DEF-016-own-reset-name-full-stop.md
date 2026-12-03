@@ -7,7 +7,7 @@
 | Severity | Sev-4 Minor |
 | Priority | P4 |
 | Type | Product (wording) + Test (the check is too loose) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): Jira AQP-215 is Done; the merge commit of #87 (`a141de65`, STORY-01.04) names the defect. QA did not re-read the accessible name. The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-06 (AQP-65 G7) |
 | Build / commit | `3e2a695` (PR #87) |
 | Environment | Development server of a scratch copy, Chromium (Playwright 1.64.1), invented users |
