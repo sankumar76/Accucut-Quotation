@@ -146,3 +146,23 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 | G8-C-UX05 | Open (team) | The CR-01 UX session's SCR-05 and ux-spec edits for the DEF-081 items. They are uncommitted in the main checkout (`docs/AQP-1-cr01-customer-ux`) and may merge as docs-only (F4). Master reads the merged docs at G8. |
 
 **Also at G8, not delivery-lead questions:** DEF-140 and DEF-144 (Sev-3 Test, load). They close on their re-read, or master accepts them in writing (DL-479). The rest are DEF-131 Row E (QA), DEF-162 (watch), DEF-164's AC-A to AC-J (QA, on #910), the DL-312 Minor list, PRF-F-03 (#574, Minor with a watch), the risk-register review (RISK-034, RISK-035, RISK-036 and RISK-043 post-G8), and DL-529 C7 (the PM and BA notes before G8).
+
+---
+
+## Part 4. Answers so far (3 Dec), and the mail ruling
+
+Recorded in **DL-533** (decisions 1 to 3, the DEF-165 call) and **DL-534** (the mail ruling). Each answer was checked in the main-session log.
+
+| # | Answer | What happens now | Owner, due |
+|---|---|---|---|
+| **1** | (a) QLT-14's forwarding point: **the customer accepts it** and will delete the "With formulas" tab before forwarding the file (the delivery lead's own words; the customer's were not seen). (b) **Option A:** the plain list "Please confirm by Sat 5 Dec" (15 items) goes to the customer. | Two gaps, outside the list and the acceptance: QLT-14's second part (an exact IF boundary can differ in the last digit after an Excel recalculation) and A1b's Calculate rule (an assembly's kept fields must be filled before Calculate; DEF-165's product question). The product-manager writes two more plain lines, and the delivery lead sends them. "All fine" confirms every item sent. A "change it" is ruled by master the same day: an F1 fix if the build misreads the 30 Nov request, otherwise a change after G8. No reply: the items stay the build's basis, named at G8 beside RISK-040. | Product-manager (two lines, now); delivery lead (send, relay reply); reply by **Sat 5 Dec** |
+| **2** | **Option A:** the delivery lead runs the steps in Safari on a real iPhone or iPad, on the Railway preview, by Sat 5 Dec. | `e4d7e6dd` contains `e67ec7ee` and has no leave-guard change against `e2483eb6`, so the result stands for the frozen head. The condition is E1 and E2. c1 and c3 were sent too: they are extra evidence, and a FAIL in any step is graded by QA (typed text lost is Sev-1). Record the device, iOS and Safari versions, date, head, and pass or fail per step. | Delivery lead (run); QA (read, close DEF-152 on a pass); **Sat 5 Dec** |
+| **3** | **Option A**, per PR. | #892 and #893 are **closed** (15:42Z, comments cite DL-532). #894, #674, #676, #677 and #632 stay unmerged until the first update after G8; #476 closes when #632 merges. | Orchestrator, after G8 |
+| 4 | Not asked yet (when the reading arrives). | Unchanged. DEF-165's harness PR is **#912** (DL-532 called it #911, which is the issue). The coordinator chose the harness fix, and master concurs (DL-533 (5)). | Coordinator |
+| 5 | Not asked yet (at sign-off). | KG-2 in the list above now depends on DL-534 (4). | Master's G8 recommendation |
+
+**The mail rule (DL-534), not a delivery-lead question.** The delivery lead chose on 30 Nov: "If it works, e-mail is on at go-live." So DL-522 wins over DL-378 if the rehearsal check passes, and DL-378 becomes the fall-back.
+- **Rehearsal check fails or cannot run:** e-mail is **off** at go-live (the installer's default), KG-2 applies, and G8-C-MAILOFF (a), (b), (f) and (g) apply as written.
+- **Rehearsal check passes:** e-mail is **on** at go-live, but `FEATURE_EMAIL=on` is set on the go-live server only after one Send test e-mail **from that server** reaches the inbox (DL-371 (5)). If that send fails, e-mail stays off and KG-2 applies, with no new decision. On a pass, the README's row 6 is restated (solution-architect, README only, after the result), KG-2 is withdrawn, and AQP-355 closes.
+- **Order at the rehearsal:** first P5, P8 and P9 on the default install. Then MAIL-1 to MAIL-3 with `FEATURE_EMAIL` still off (the test button works either way). Then switch on for MAIL-4's assignment e-mail and reset by e-mail, writing down the time of the switch.
+- **Fix before Fri 4 Dec:** the SMTP values go in `C:\Accucut\config\.env`, not "in Settings". The test e-mail goes only to the signed-in Admin's own address, so the rehearsal Admin's address is the customer's test mailbox. It is typed at the PC only and never recorded.
