@@ -5,6 +5,7 @@ import {
   DEFAULT_ROLES,
   NOT_FOUND_PROBE_PATH,
   NOT_FOUND_ROW,
+  REDIRECT_ONLY_PAGES,
   buildTargets,
   pageRoutesFromAppPaths,
   pageRoutesFromManifest,
@@ -159,6 +160,15 @@ describe('buildTargets (AC-2)', () => {
     const targets = buildTargets(source, {}, hidden);
     expect(targets.find((target) => target.route === '/design-system')).toMatchObject({ kind: 'hidden', path: '/design-system' });
     expect(targets.find((target) => target.route === '/queue')).toMatchObject({ kind: 'page', path: '/queue' });
+  });
+
+  it('AQP-530: "/" is the one redirect-only page, expected to redirect to the landing page and not measured; every other page stays a page', () => {
+    expect(REDIRECT_ONLY_PAGES).toEqual({ '/': '/queue' });
+    const targets = buildTargets(source, {}, hidden);
+    expect(targets.find((target) => target.route === '/')).toMatchObject({ kind: 'redirect', path: '/', redirectTo: '/queue' });
+    expect(targets.filter((target) => target.kind === 'redirect').map((target) => target.route)).toEqual(['/']);
+    expect(targets.find((target) => target.route === '/queue')).toMatchObject({ kind: 'page' });
+    expect(buildTargets(source, {}, hidden, {}).find((target) => target.route === '/')).toMatchObject({ kind: 'page' });
   });
 
   it('fails a dynamic route that has no record made from invented data', () => {

@@ -42,7 +42,8 @@ const STATIC_FILES = { 'chunks/shell.js': small, 'chunks/queue.js': 'console.log
 const NOT_FOUND = pageNaming('shell.js');
 
 const healthyPages = (): Record<string, StubPage> => ({
-  '/': { signedIn: { status: 200, html: pageNaming('shell.js') } },
+  // AQP-530: "/" serves no page of its own: a signed-in person is redirected to the landing page.
+  '/': { signedIn: { status: 307, location: '/queue' } },
   '/about': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   '/account': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   '/queue': { signedIn: { status: 200, html: pageNaming('shell.js', 'queue.js') } },
@@ -132,6 +133,7 @@ describe('the check against a stub portal and a fixture build', () => {
       ['/users', true],
       ['not-found', true],
     ]);
+    expect(byRoute(healthy, '/')).toMatchObject({ kind: 'redirect', ok: true, note: 'redirects to /queue as required (it serves no page of its own); not measured' });
     expect(byRoute(healthy, '/queue')).toMatchObject({ viewer: 'ADMIN', files: 2, limit: LIMIT });
     expect(byRoute(healthy, '/sign-in')).toMatchObject({ viewer: 'anonymous', files: 1 });
     expect(byRoute(healthy, 'not-found')).toMatchObject({ viewer: 'ADMIN', files: 1 });
@@ -147,13 +149,14 @@ describe('the check against a stub portal and a fixture build', () => {
 
   it('negative control: a limit lowered below a route fails that route and says so, though the page is unchanged', () => {
     expect(byRoute(loweredLimit, '/queue')).toMatchObject({ ok: false, limit: 100 });
-    expect(byRoute(loweredLimit, '/')).toMatchObject({ ok: true, limit: LIMIT });
+    expect(byRoute(loweredLimit, '/about')).toMatchObject({ ok: true, limit: LIMIT });
   });
 
   it('fails a route that answers 500, names it, and still reports every other route', () => {
     expect(byRoute(serverError, '/queue')).toMatchObject({ ok: false, note: 'ADMIN got HTTP 500, not HTTP 200' });
     expect(serverError.rows).toHaveLength(13);
     expect(byRoute(serverError, '/')?.ok).toBe(true);
+    expect(byRoute(serverError, '/about')?.ok).toBe(true);
   });
 
   it('passes the not-found row on 404 and fails it on 200', () => {
