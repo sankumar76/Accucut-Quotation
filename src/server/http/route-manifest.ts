@@ -113,15 +113,9 @@ const ROWS: ReadonlyArray<RouteRow> = [
     screen: 'SCR-03',
     nav: { group: 'Work', label: 'Task queue', order: 10, icon: 'list-checks', labelFor: { ENGINEER: 'My tasks' } },
   },
-  {
-    path: '/',
-    kind: 'page',
-    methods: ['GET'],
-    roles: ALL_ROLES,
-    status: 'implemented',
-    stage: 'R1',
-    nav: { group: 'Work', label: 'Home', order: 90, icon: 'house' },
-  },
+  // AQP-530 (DEF-164): "/" is not a page of its own. It checks the person, then redirects to their landing page (`HOME_PATH`). The row stays because `authorizePage('/')` needs it,
+  // and it carries no `nav`: the menu's first item (Task queue, My tasks) is the landing page, so a "Home" item would be a second link to the same page (ux-spec section 4).
+  { path: '/', kind: 'page', methods: ['GET'], roles: ALL_ROLES, status: 'implemented', stage: 'R1' },
   {
     path: '/design-system',
     kind: 'page',

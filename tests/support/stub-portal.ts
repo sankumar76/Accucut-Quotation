@@ -33,7 +33,7 @@ export interface StubPage {
   /** What a signed-out visitor gets. Default: a redirect to the sign-in page. */
   readonly anonymous?: { readonly status: number; readonly html?: string; readonly location?: string };
   /** What a signed-in visitor gets. */
-  readonly signedIn: { readonly status: number; readonly html?: string };
+  readonly signedIn: { readonly status: number; readonly html?: string; readonly location?: string };
 }
 
 export function pageNaming(...chunks: string[]): string {
@@ -126,7 +126,8 @@ export async function startStubPortal(pages: Readonly<Record<string, StubPage>>,
         response.end(anonymous.html ?? '');
         return;
       }
-      response.writeHead(page?.signedIn.status ?? 404);
+      const answer = page?.signedIn;
+      response.writeHead(answer?.status ?? 404, answer?.location === undefined ? {} : { location: answer.location });
       response.end(page?.signedIn.html ?? notFoundHtml);
     })();
   });

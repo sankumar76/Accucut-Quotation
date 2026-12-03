@@ -125,7 +125,8 @@ test.describe('AC-3 and AC-6: from "Session ended" back to the page that was ask
     await page.keyboard.type(E2E_PASSWORD);
     await page.keyboard.press('Enter');
 
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Accucut RFQ Portal' })).toBeVisible();
+    // "/" redirects to the landing page (AQP-530): the disposable person is an Engineer.
+    await expect(page).toHaveURL(/\/queue$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'My tasks' })).toBeVisible();
   });
 });

@@ -107,7 +107,7 @@ describe('the Slow 4G profile (report only)', () => {
 });
 
 describe('the pages and the assertions', () => {
-  it('lists the five key screens (G8-C-NFR9), each asserted, and reports "/" without an assertion', () => {
+  it('lists the five key screens (G8-C-NFR9), each asserted, and reports "/about" without an assertion', () => {
     const loaded = load({ LHCI_BASE_URL: 'http://localhost:3999/' });
     expect(loaded.KEY_SCREENS.map((screen) => screen.path)).toEqual([
       '/queue',
@@ -116,11 +116,11 @@ describe('the pages and the assertions', () => {
       '/estimates/Q-2099-0001',
       '/estimates/Q-2099-0002/costs/1',
     ]);
-    expect(loaded.REPORTED_PAGES).toEqual([{ path: '/', role: 'ADMIN' }]);
+    expect(loaded.REPORTED_PAGES).toEqual([{ path: '/about', role: 'ADMIN' }]);
     expect(loaded.ci.collect.url).toEqual([...loaded.KEY_SCREENS, ...loaded.REPORTED_PAGES].map((screen) => `http://localhost:3999${screen.path}`));
     expect(loaded.ci.assert?.assertMatrix).toHaveLength(5);
     const patterns = (loaded.ci.assert?.assertMatrix ?? []).map((entry) => new RegExp(entry.matchingUrlPattern));
-    expect(patterns.some((pattern) => pattern.test('http://localhost:3999/'))).toBe(false);
+    expect(patterns.some((pattern) => pattern.test('http://localhost:3999/about'))).toBe(false);
     for (const screen of loaded.KEY_SCREENS) expect(patterns.some((pattern) => pattern.test(`http://localhost:3999${screen.path}`)), screen.path).toBe(true);
   });
 

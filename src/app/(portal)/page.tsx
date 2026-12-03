@@ -1,34 +1,17 @@
-import Link from 'next/link';
+import { redirect } from 'next/navigation';
 
-import { PageHeader } from '@/components/shared/page-header';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { COMPANY_AND_PRODUCT_NAME, PRODUCT_NAME_IN_A_SENTENCE } from '@/lib/product-name';
-import { isDesignSystemAvailable } from '@/lib/design-system-gate';
+import { HOME_PATH } from '@/lib/auth/return-path';
+import { PRODUCT_NAME_IN_A_SENTENCE } from '@/lib/product-name';
 import { pageMetadata } from '@/lib/page-metadata';
 import { authorizePage } from '@/server/http/page-access';
 
+// Never shown: this page answers with a redirect. It keeps its own metadata because every page of the app must have it (tests/unit/metadata-coverage.test.ts).
 export const metadata = pageMetadata('Home', `Accucut Lasers ${PRODUCT_NAME_IN_A_SENTENCE}: assign, prepare, review and approve estimates.`);
 
-// Placeholder home page (signed-in only). People land on /queue after sign-in; this page goes when the role-specific homes
-// arrive. It checks the person itself and does not rely on the portal layout (STD-09).
-export default async function HomePage() {
+// The bare address "/" is not a page of its own (AQP-530): a signed-in person is sent to their landing page, `/queue` for every role ("My tasks"
+// for an Engineer, "Task queue" for a Lead or an Admin; the titles come from `queueTitleFor`). The check of the person comes first, so a signed-out
+// visitor still goes to sign-in with this address kept, and a person who must set a new password goes to the account page (STD-09).
+export default async function HomePage(): Promise<never> {
   await authorizePage('/');
-  return (
-    <>
-      <PageHeader title={COMPANY_AND_PRODUCT_NAME}description="The portal is being built one screen at a time." />
-      {isDesignSystemAvailable() ? (
-        <Card>
-          <CardContent className="flex flex-wrap items-center gap-s-4">
-            <p className="w-full min-w-0 text-ink-2 md:w-auto md:flex-1">
-              The design system page shows the colours, type, buttons and states every screen is built from.
-            </p>
-            <Button asChild>
-              <Link href="/design-system">Open the design system</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
-    </>
-  );
+  redirect(HOME_PATH);
 }

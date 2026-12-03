@@ -65,6 +65,13 @@ function expectedStatus(kind: RouteKind): number {
   return kind === 'page' ? OK : NOT_FOUND;
 }
 
+/** A redirect-only page (`REDIRECT_ONLY_PAGES`): every viewer must be redirected to `redirectTo`, and any other answer is wrong. */
+function wrongRedirects(redirectTo: string | undefined, answers: ReadonlyArray<readonly [Viewer, Observation]>): string[] {
+  return answers
+    .filter(([, observation]) => !REDIRECTS.has(observation.status) || observation.location === undefined || pathOnly(observation.location) !== redirectTo)
+    .map(([viewer, observation]) => `${viewer.name} got ${describeAnswer(observation)}, not a redirect to ${redirectTo ?? '(none given)'}`);
+}
+
 function describeAnswer(observation: Observation): string {
   if (!REDIRECTS.has(observation.status)) return `HTTP ${observation.status}`;
   const target = observation.location === undefined ? '' : ` to ${pathOnly(observation.location)}`;
@@ -117,6 +124,11 @@ export async function checkTarget(target: RouteTarget, fetchPage: PageFetcher, o
     return failure(target, `the request did not complete: ${error instanceof Error ? error.message : 'unknown error'}`);
   }
   if (answers.length === 0) return failure(target, 'the route needs sign-in and no role is allowed on it');
+  if (target.kind === 'redirect') {
+    const wrongRedirect = wrongRedirects(target.redirectTo, answers);
+    if (wrongRedirect.length > 0) return failure(target, wrongRedirect.join('; '));
+    return { route: target.route, kind: target.kind, ok: true, note: `redirects to ${target.redirectTo ?? ''} as required (it serves no page of its own); not measured` };
+  }
   const wrong = wrongAnswers(target.kind, answers);
   if (wrong.length > 0) return failure(target, wrong.join('; '));
   if (target.kind === 'hidden') return { route: target.route, kind: target.kind, ok: true, note: 'answers 404 as required (hidden in production); not measured' };
