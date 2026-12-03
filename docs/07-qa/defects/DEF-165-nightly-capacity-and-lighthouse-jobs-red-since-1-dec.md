@@ -66,3 +66,10 @@ First red night of the whole Nightly streak: **15 Nov** (first run 43691700905: 
 | Fixed | developer | | |
 | Regression test added | developer | | |
 | Verified | qa-engineer | | |
+
+## Update 2026-12-03, final regression (qa-engineer; test plan 0.3.213)
+- **Nightly 47136314214** (dispatched on `master` `e2483eb6`, after #910): both jobs red again with the same two signatures. #910 changed neither.
+- **#912's Nightly PR run 47137303223** (head `b697d14e`): "Lighthouse reference run" is **green** (the Part-row address fixes that half). "Capacity and latency" is still red, and #912's new log lines name the blocked rows: `72 nodes blocked; by kind: SUB_ASSEMBLY 44, MAIN_ASSEMBLY 28; by field: five fields x72`.
+- **Reading, from the code only (nothing was run):** an assembly keeps eight fields (CR-02), and Calculate still needs the required ones among them (`src/lib/estimate/calculate-check.ts`, scope from `assembly-fields.ts`). The load seeder `tests/perf/load/seed-estimates.ts` writes values only to `writableParts`, which skips every assembly (`!isAssemblyKind`). The 72 assembly rows therefore keep their in-scope required fields empty and Calculate answers 422. That is a harness fault (type Test). The product's check works as designed. The product exclusion is reasoned from the code and is proved only when the capacity job is green on a fix.
+- **Still open, Sev-2 provisional.** Closes when both jobs are green on a `master` Nightly and QA has read one NFR-009, NFR-010 and NFR-011 figure set at a head that holds #910. Suggested fix: the seeder fills each assembly's own required fields (Part Model, Material in Drawing, Material Considered, Treatment / Color, Qty / Assy), then re-run the Nightly on #912.
+- **Waiver candidate?** Only with the delivery lead's word, and not recommended: the figures are the only NFR-009/010/011 reading at the head. If waived, G8-C-NFR9 and G8-C-NFR10 (b) would rest on the rehearsal-machine readings (P10) and the last green Nightly of 30 Nov (`46394393193`, `037f82b2`) alone.
