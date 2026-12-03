@@ -31,6 +31,7 @@ vi.mock('@/server/composition', async () => {
     getEstimateReviewService: () => shared.estimateReviewService,
     getDownloadMarkerService: () => shared.downloadMarkerService,
     getCostDetailsService: () => shared.costDetailsService,
+    getMastersService: () => shared.mastersService,
   };
 });
 
@@ -86,7 +87,7 @@ describe('AC-1, AC-7: a Lead and an Admin open the row', () => {
     expect(html.match(/<details[^>]*data-stage/g)).toHaveLength(6);
     expect(html).toContain('AK = (M * I) - (O * Material-Scrap-Rate)');
     expect(html).toContain('AK = (0.3140 × 60) - (0.1140 × 25) = 15.99');
-    expect(html).toContain('Calculated 05 Nov 2026, 10:42 IST · configuration version 1');
+    expect(html).toContain('Calculated 05/11/2026, 10:42 IST · configuration version 1');
     expect(html).toContain(`href="/estimates/${CODE}"`);
   });
 

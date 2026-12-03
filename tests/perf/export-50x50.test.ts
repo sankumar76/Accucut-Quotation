@@ -2,7 +2,7 @@ import { performance } from 'node:perf_hooks';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { SHEET_NAME } from '@/server/export/export-columns';
+import { FORMULA_SHEET_NAME, SHEET_NAME } from '@/server/export/export-columns';
 import { createThreadBuilder } from '@/server/export/thread-runner';
 
 import { openExportPerfWorld, type ExportPerfWorld } from '../support/export-perf-world';
@@ -50,9 +50,11 @@ describe('@perf NFR-010: the export of 50 nodes with 50 pictures of 199 KB takes
       samples.push(performance.now() - started);
       if (run === 0) {
         fileBytes = file.bytes.byteLength;
-        // The file is whole: every picture is in it, in the sheet of the worksheet's own layout.
-        const sheet = (await loadWorkbook(file.bytes)).getWorksheet(SHEET_NAME);
-        expect(sheet?.getImages()).toHaveLength(PARTS);
+        // The file is whole: every picture is in it, in the sheet of the worksheet's own layout, and the tab of formulas (AQP-518, part of what is timed, QLT-13) holds them too.
+        const workbook = await loadWorkbook(file.bytes);
+        expect(workbook.worksheets.map((each) => each.name)).toEqual([SHEET_NAME, FORMULA_SHEET_NAME]);
+        expect(workbook.getWorksheet(SHEET_NAME)?.getImages()).toHaveLength(PARTS);
+        expect(workbook.getWorksheet(FORMULA_SHEET_NAME)?.getImages()).toHaveLength(PARTS);
       }
       // 50 pictures that do not compress: the file cannot be smaller than they are (the pictures are stored as they are in the package).
       expect(file.bytes.byteLength).toBeGreaterThan(PARTS * PICTURE_BYTES * 0.9);

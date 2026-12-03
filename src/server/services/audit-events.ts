@@ -273,7 +273,7 @@ const describeWarnedRow = (row: z.output<typeof warnedRow>): string => (row.labe
 const assignmentState = z.strictObject({ engineer: z.strictObject({ id: z.string().min(1), name: z.string().min(1) }), deadlineAt: z.iso.datetime() });
 
 /**
- * "Arjun Rao to Meera Nair" for an Engineer and "03 Nov 2026, 17:00 IST to 04 Nov 2026, 12:00 IST" for a deadline (SCR-16, AC-4), split at the arrow of "Before to after". A change of both gives both on each side,
+ * "Arjun Rao to Meera Nair" for an Engineer and "03/11/2026, 17:00 IST to 04/11/2026, 12:00 IST" for a deadline (SCR-16, AC-4), split at the arrow of "Before to after". A change of both gives both on each side,
  * the Engineer first: one entry for one save (decision D-g). An entry whose two sides are equal (a save that changed nothing writes none) shows both, so the words are never empty.
  */
 function describeReassigned(before: z.output<typeof assignmentState>, after: z.output<typeof assignmentState>): AuditChangeText {
@@ -754,6 +754,18 @@ export const AUDIT_EVENTS = {
     before: ignoredRemarksState,
     after: ignoredStatusState,
     describe: (before, after) => ({ before: `Ignored. Remarks: ${before.remarks}`, after: describeStatus(after.status) }),
+  }),
+
+  // ---- Wired in CR-02 AQP-521: a Prepared estimate sent back to the Engineer ---------------------------------------------------
+  // One entry, in the send-back's own transaction (under the estimate's row lock): the status before (PREPARED, the only status the machine returns from), the status after (DRAFT) and the Lead's reason, which is the
+  // reason of an unlock by the same rule (1 to 500 code points). Who sent it back and when are the entry's own columns. A refusal writes no entry. No figure has a key to sit in (NFR-002).
+  'estimate.returned': defineEvent({
+    objectType: 'estimate',
+    category: 'task_change',
+    status: 'wired',
+    before: z.strictObject({ status: z.literal('PREPARED') }),
+    after: z.strictObject({ status: z.literal('DRAFT'), reason: reasonText }),
+    describe: (_before, after) => ({ before: 'Prepared', after: `Sent back to the Engineer. Reason: ${after.reason}` }),
   }),
 
   // ---- Wired in STORY-04.07: a task given to another Engineer, a new deadline, or both ----------------------------------------------

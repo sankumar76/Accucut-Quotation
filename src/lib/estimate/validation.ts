@@ -1,4 +1,4 @@
-import { DECIMAL_TEXT_PATTERN, normaliseDecimalText } from '../masters/master-rules';
+import { DECIMAL_TEXT_PATTERN, normaliseDecimalText, withLeadingZero } from '../masters/master-rules';
 
 import { MAX_LONG_TEXT_LENGTH, MAX_PART_TEXT_LENGTH } from './text-limits';
 
@@ -48,7 +48,7 @@ const LINE_FEED = /\n/g;
 
 /** One typed number: blank clears, a valid one is stored normalised, anything else is refused with the words of the rule. */
 export function validateNumberInput(typed: string): InputCheck {
-  const text = typed.trim();
+  const text = withLeadingZero(typed.trim());
   if (text === '') return { ok: true, value: null };
   if (DECIMAL_TEXT_PATTERN.test(text)) return { ok: true, value: normaliseDecimalText(text) };
   // A number that has the right shape but too many digits is told so, not that its decimals are wrong (review SQR-11).

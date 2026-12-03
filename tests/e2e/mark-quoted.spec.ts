@@ -126,7 +126,7 @@ test.describe('AC-2, AC-5, AC-7: a good mark', () => {
     const notice = noticeOf(page);
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(`by ${lead.name}.`);
-    await expect(notice).toContainText(/Quoted on \d{2} \w{3} \d{4}, \d{2}:\d{2} IST by /);
+    await expect(notice).toContainText(/Quoted on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST by /);
     await expect(notice).toContainText('This is the last status; the estimate stays locked at the approved figures.');
     await expect(notice).toBeFocused();
     await expect(badgeOf(page)).toHaveAttribute('data-status', 'QUOTED');

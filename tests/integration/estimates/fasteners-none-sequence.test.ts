@@ -11,6 +11,7 @@ import { insertPersonAsOwner } from '../../support/audit-database';
 import { openAuthDatabase, type AuthDatabase } from '../../support/auth-database';
 import { defined } from '../../support/defined';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * DEF-038 (AQP-341) against real PostgreSQL: the journey of `estimate-fasteners.spec.ts:113` (Fasteners "M6 bolt", a Qty, a Cost, then "None") as the part form sends it, one save at a time with the
@@ -67,7 +68,7 @@ async function setUpPart(): Promise<string> {
     [arjunId, leadId, PATH],
   );
   estimateId = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
-  return (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+  return makePart(db.owner, (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
 }
 
 async function stored(nodeId: string): Promise<Record<string, unknown>> {
@@ -145,5 +146,5 @@ async function setUpAnotherPart(index: number): Promise<{ estimate: string; node
     [`Q-2026-${String(3000 + index)}`, arjunId, leadId, PATH],
   );
   const estimate = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
-  return { estimate, node: (await service.addPart(arjun, estimate, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId };
+  return { estimate, node: await makePart(db.owner, (await service.addPart(arjun, estimate, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId) };
 }

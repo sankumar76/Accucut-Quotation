@@ -33,7 +33,7 @@ describe('AC-1: a current calculation gives the six stages of the row asked for,
     const world = createCostWorld();
     const costs = await world.service.getNodeCosts(viewer, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
     expect(costs.state).toBe('current');
-    expect(costs.row).toEqual({ nodeId: COST_FIRST_NODE_ID, slNo: '1', name: 'Invented Bracket', kindLabel: 'Main Assembly' });
+    expect(costs.row).toEqual({ nodeId: COST_FIRST_NODE_ID, slNo: '1', name: 'Invented Bracket', kindLabel: 'Sub-part' });
     expect(costs.details).toMatchObject({
       calculatedAt: COST_CALCULATED_AT.toISOString(),
       // The version the calculation was made with (9), not the one in force now (10).
@@ -55,7 +55,7 @@ describe('AC-1: a current calculation gives the six stages of the row asked for,
   it('reads only the row asked for: the second part is its own row, named by its Part No., and the first part\'s working is not read for it', async () => {
     const world = createCostWorld();
     const costs = await world.service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_SECOND_NODE_ID);
-    expect(costs.row).toEqual({ nodeId: COST_SECOND_NODE_ID, slNo: '2', name: 'INV-0002', kindLabel: 'Main Assembly' });
+    expect(costs.row).toEqual({ nodeId: COST_SECOND_NODE_ID, slNo: '2', name: 'INV-0002', kindLabel: 'Sub-part' });
     expect(world.reads.working.calls).toEqual([[expect.any(String), COST_SECOND_NODE_ID]]);
   });
 
@@ -120,7 +120,7 @@ describe('AC-7 (FR-100): figures only while current; nothing calculated is even 
   it('NONE: no calculation is linked. The answer is the row and the state, the working is never read, and the name comes from the version in force now', async () => {
     const world = createCostWorld({ calculated: false });
     const costs = await world.service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
-    expect(costs).toEqual({ state: 'none', row: { nodeId: COST_FIRST_NODE_ID, slNo: '1', name: 'Invented Bracket', kindLabel: 'Main Assembly' }, details: null });
+    expect(costs).toEqual({ state: 'none', row: { nodeId: COST_FIRST_NODE_ID, slNo: '1', name: 'Invented Bracket', kindLabel: 'Sub-part' }, details: null });
     expect(world.reads.working.calls).toEqual([]);
     expect(world.reads.currentVersion.calls).toHaveLength(1);
     expect(world.reads.versionById.calls).toEqual([]);
@@ -129,7 +129,7 @@ describe('AC-7 (FR-100): figures only while current; nothing calculated is even 
   it('OUT OF DATE: an input changed since. The working of the record is not read and not in the answer in any form, and the row header stays', async () => {
     const world = createCostWorld({ inputsRevision: COST_CALCULATION_REVISION + 1 });
     const costs = await world.service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
-    expect(costs).toEqual({ state: 'out-of-date', row: { nodeId: COST_FIRST_NODE_ID, slNo: '1', name: 'Invented Bracket', kindLabel: 'Main Assembly' }, details: null });
+    expect(costs).toEqual({ state: 'out-of-date', row: { nodeId: COST_FIRST_NODE_ID, slNo: '1', name: 'Invented Bracket', kindLabel: 'Sub-part' }, details: null });
     expect(world.reads.working.calls).toEqual([]);
     const text = JSON.stringify(costs);
     for (const leaked of ['451.39', '15.99', 'Material-Scrap-Rate', 'Cutting-Rate', '0.3140', 'stages', 'formula']) expect(text, leaked).not.toContain(leaked);
@@ -211,6 +211,73 @@ describe('AC-8: an Engineer is refused before anything is read, and a part of an
     await expect(service.getNodeCosts(ENGINEER, COST_ESTIMATE_ID, COST_FIRST_NODE_ID)).rejects.toMatchObject({ httpStatus: 403, code: 'FORBIDDEN' });
   });
 });
+
+/**
+ * CC2-01 (CR-02 item 1, AQP-516): an assembly row of a calculation made under the new rule is recorded with **no outputs** (it is not calculated from), so it has no cost details. Asking for them used to run the working over
+ * nothing and throw `WorkingMismatchError`, which no page caught: an error page for a Lead or an Admin who opened it. It is the 404 of a row that has no cost details, and the answer for any other row names the rows
+ * that have none (so the tree does not link them). An assembly of an older record keeps its working and its link, as it was.
+ */
+const NEW_ASSEMBLY_ID = '00000000-0000-4000-8000-0000000a5501';
+const OLD_ASSEMBLY_ID = '00000000-0000-4000-8000-0000000a5502';
+
+function withAssemblies(): ReturnType<typeof createCostWorld> {
+  const world = createCostWorld();
+  const part = defined(world.rows.get(COST_FIRST_NODE_ID));
+  world.nodes.push(
+    { id: NEW_ASSEMBLY_ID, parentId: null, sortIndex: 2, nodeKind: 'MAIN_ASSEMBLY', revision: 1, imageId: null, inputs: {} },
+    { id: OLD_ASSEMBLY_ID, parentId: null, sortIndex: 3, nodeKind: 'MAIN_ASSEMBLY', revision: 1, imageId: null, inputs: {} },
+  );
+  // The new rule stores no outputs for an assembly; an older record stored the row's figures as it did for any row.
+  world.rows.set(NEW_ASSEMBLY_ID, { masterSnapshot: part.masterSnapshot, inputs: part.inputs, outputs: {} });
+  world.rows.set(OLD_ASSEMBLY_ID, part);
+  return world;
+}
+
+describe('CC2-01: an assembly recorded with no outputs has no cost details', () => {
+  it('is the 404 of a row with no cost details, by ID and by Sl. No, and not a working over nothing', async () => {
+    const world = withAssemblies();
+    await expect(world.service.getNodeCosts(LEAD, COST_ESTIMATE_ID, NEW_ASSEMBLY_ID)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(world.service.getNodeCostsBySlNo(LEAD, COST_ESTIMATE_ID, '3')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(world.service.getNodeCosts(ADMIN, COST_ESTIMATE_ID, NEW_ASSEMBLY_ID)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('keeps the assembly of an older record exactly as it was: its six stages', async () => {
+    const costs = await withAssemblies().service.getNodeCosts(LEAD, COST_ESTIMATE_ID, OLD_ASSEMBLY_ID);
+    expect(costs.state).toBe('current');
+    expect(costs.row.slNo).toBe('4');
+    expect(costs.details?.stages.map((stage) => stage.number)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('names the rows with no cost details in the answer for any other row, so the tree does not link them, and not the older assembly', async () => {
+    const costs = await withAssemblies().service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
+    expect(costs.rowsWithoutDetails).toEqual(['3']);
+    expect(nodeCostsSchema.safeParse(costs).success).toBe(true);
+  });
+
+  it('adds nothing and reads nothing more for an estimate with no assembly, and the answer has no such key', async () => {
+    const world = createCostWorld();
+    const costs = await world.service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
+    expect(costs).not.toHaveProperty('rowsWithoutDetails');
+    expect(world.reads.figures.calls).toEqual([]);
+  });
+
+  it('reads no figure of the calculation while it is not current (cleared or none): the state alone', async () => {
+    for (const options of [{ inputsRevision: COST_CALCULATION_REVISION + 1 }, { calculated: false }]) {
+      const world = withAssemblies2(options);
+      const costs = await world.service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
+      expect(costs.details).toBeNull();
+      expect(costs).not.toHaveProperty('rowsWithoutDetails');
+      expect(world.reads.figures.calls).toEqual([]);
+      expect(world.reads.working.calls).toEqual([]);
+    }
+  });
+});
+
+function withAssemblies2(options: Parameters<typeof createCostWorld>[0]): ReturnType<typeof createCostWorld> {
+  const world = createCostWorld(options);
+  world.nodes.push({ id: NEW_ASSEMBLY_ID, parentId: null, sortIndex: 2, nodeKind: 'MAIN_ASSEMBLY', revision: 1, imageId: null, inputs: {} });
+  return world;
+}
 
 describe('a configuration version without the field of the count is a fault in the data, said in plain words', () => {
   it('names the field it needs', async () => {

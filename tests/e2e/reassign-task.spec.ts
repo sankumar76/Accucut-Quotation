@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_PASSWORD, signInWithoutThePage, useFreshAddress } from './support/auth';
+import { deadlineHours, expectDeadlineTime, fillDeadlineTime } from './support/deadline-time';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { seedQueueTask, setEstimateStatus, type SeededQueueTask } from './support/queue';
 import { DEVELOPMENT_URL } from './support/servers';
@@ -73,8 +74,8 @@ test.describe('the screen (AC-2, AC-10)', () => {
     // The Engineer is the current one, and the deadline is the stored one as the IST date and time.
     await expect(page.getByLabel('Engineer')).toHaveValue(from.id);
     await expect(page.getByLabel('Deadline date')).toHaveValue('2099-12-31');
-    await expect(page.getByLabel('Deadline time')).toHaveValue('10:00');
-    await expect(page.getByLabel('Deadline time')).toHaveAccessibleDescription(/IST.*India Standard Time \(UTC\+5:30\)/);
+    await expectDeadlineTime(page, '10:00');
+    await expect(deadlineHours(page)).toHaveAccessibleDescription(/IST.*India Standard Time \(UTC\+5:30\)/);
     // Folder, Title and Notes are shown as text with the word "Locked", and are not controls.
     await expect(page.getByRole('main').getByText('Locked', { exact: true })).toHaveCount(3);
     await expect(page.getByLabel('Network folder path')).toHaveCount(0);
@@ -87,7 +88,7 @@ test.describe('the screen (AC-2, AC-10)', () => {
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Assign task' })).toHaveCount(0);
 
-    for (const control of [page.getByLabel('Engineer'), page.getByLabel('Deadline date'), page.getByLabel('Deadline time')]) {
+    for (const control of [page.getByLabel('Engineer'), page.getByLabel('Deadline date'), deadlineHours(page)]) {
       expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
     }
     for (const box of [await page.getByRole('button', { name: 'Save changes' }).boundingBox(), await page.getByRole('main').getByRole('link', { name: 'Cancel' }).boundingBox()]) {
@@ -113,10 +114,10 @@ test.describe('saving a change (AC-3, AC-5)', () => {
 
     await page.getByLabel('Engineer').selectOption({ label: to.name });
     await page.getByLabel('Deadline date').fill('2100-01-01');
-    await page.getByLabel('Deadline time').fill('12:00');
-    await page.getByLabel('Deadline time').press('Enter');
+    await fillDeadlineTime(page, '12:00');
+    await page.keyboard.press('Enter');
 
-    const notice = page.getByRole('status').filter({ hasText: `Task ${task.code} is now with ${to.name}, due 01 Jan 2100, 12:00 IST.` });
+    const notice = page.getByRole('status').filter({ hasText: `Task ${task.code} is now with ${to.name}, due 01/01/2100, 12:00 IST.` });
     await expect(notice).toBeVisible();
     await expect(notice.locator('xpath=..')).toBeFocused();
     await page.keyboard.press('Tab');

@@ -53,7 +53,7 @@ describe('the default value (AC-2: a number of 0 or more with up to 2 decimals)'
     expect(defaultValueProblem(text)).toBeNull();
   });
 
-  it.each(['', ' ', '-1', '-0', '+1', '1.234', '1.', '.5', '1,000.00', '1e3', '0x1', 'abc', '1 2', '1000000000000.00', '٣'])('refuses %j with the sentence of SCR-11', (text) => {
+  it.each(['', ' ', '-1', '-0', '+1', '1.234', '1.', '1,000.00', '1e3', '0x1', 'abc', '1 2', '1000000000000.00', '٣'])('refuses %j with the sentence of SCR-11', (text) => {
     expect(defaultValueProblem(text)).toBe(DECIMAL_TEXT_MESSAGE);
     expect(DECIMAL_TEXT_MESSAGE).toBe('Enter a number, 0 or more, with up to 2 decimals.');
   });

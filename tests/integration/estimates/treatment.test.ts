@@ -14,6 +14,7 @@ import { insertPersonAsOwner } from '../../support/audit-database';
 import { openAuthDatabase, type AuthDatabase } from '../../support/auth-database';
 import { defined } from '../../support/defined';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.06 AC-1, AC-4 (architecture section 5.1 "A treatment on an estimate, and deleting one", QLT-09) against real PostgreSQL in a throwaway database: Treatment / Color is stored in the part's
@@ -80,7 +81,7 @@ async function setUpPart(): Promise<string> {
     [arjunId, leadId, PATH],
   );
   estimateId = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
-  return (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+  return makePart(db.owner, (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
 }
 
 async function stored(nodeId: string): Promise<{ readonly inputs: Record<string, unknown>; readonly revision: number }> {

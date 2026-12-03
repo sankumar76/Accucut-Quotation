@@ -1,16 +1,20 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
 import { TREE_CLOSE, TREE_TITLE } from './estimate-texts';
+import { cancelPendingTitleFocus, focusFormTitleWhenPresent } from './focus-form-title';
 
 export interface PartsTreeDrawerProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /** Radix has no trigger to return focus to: the "Parts tree" button takes it back, or the part form does after Enter on a part (`PartsTreeArea`). */
-  readonly onCloseAutoFocus: (event: Event) => void;
+  /**
+   * Radix has no trigger to return focus to: the "Parts tree" button takes it back, or the part form does after Enter on a part (`PartsTreeArea`). Answers the id of the part whose form title is to take the focus once its form is on
+   * the page (a tap on a row), or null. The drawer asks for it here, in its own module, so the code that waits for the form is not in the first load (DL-503).
+   */
+  readonly onCloseAutoFocus: (event: Event) => string | null;
   /** The tree panel: it is made by `PartsTreeArea`, which keeps what the tree holds, so closing the drawer loses nothing. */
   readonly children: ReactNode;
 }
@@ -21,9 +25,15 @@ export interface PartsTreeDrawerProps {
  * `SheetTrigger`: the button is a plain button in the first load and owns `open`, like the menu button of the page frame (`menu-drawer.tsx`).
  */
 export function PartsTreeDrawer({ open, onOpenChange, onCloseAutoFocus, children }: PartsTreeDrawerProps) {
+  // The title focus that waits for a form (AQP-509) does not outlive the tree: the drawer stays mounted with it.
+  useEffect(() => cancelPendingTitleFocus, []);
+  const closeAutoFocus = (event: Event): void => {
+    const part = onCloseAutoFocus(event);
+    if (part !== null) focusFormTitleWhenPresent(part);
+  };
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent title={TREE_TITLE} closeLabel={TREE_CLOSE} className="overflow-y-auto bg-surface p-s-4 pt-s-7 text-ink" onCloseAutoFocus={onCloseAutoFocus}>
+      <SheetContent title={TREE_TITLE} closeLabel={TREE_CLOSE} className="overflow-y-auto bg-surface p-s-4 pt-s-7 text-ink" onCloseAutoFocus={closeAutoFocus}>
         {children}
       </SheetContent>
     </Sheet>

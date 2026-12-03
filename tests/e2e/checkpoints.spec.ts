@@ -99,7 +99,7 @@ test.describe('the Admin', () => {
     await openCheckpoints(page);
     await expect(page.getByRole('heading', { name: 'Current configuration' })).toBeVisible();
     await expect(page.getByRole('term').filter({ hasText: 'Version' })).toBeVisible();
-    await expect(page.getByText('02 Nov 2026, 11:30 IST by Meera Iyer')).toBeVisible();
+    await expect(page.getByText('02/11/2026, 11:30 IST by Meera Iyer')).toBeVisible();
     await expect(page.getByText('3 estimates')).toBeVisible();
 
     // Newest first; the row that names version 9 has the tag "Current" and no Revert, the others have a Revert named for the checkpoint.
@@ -117,6 +117,39 @@ test.describe('the Admin', () => {
     else await expect(page.getByRole('list', { name: 'Saved checkpoints' })).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
+  });
+
+  test('AQP-528 (DL-528): the current version is already saved: the notice names the newest checkpoint on it, the help line is shown, Save stays enabled and sends its request, and a 100-character name with no break wraps; no sideways scroll, axe 0', async ({ page }) => {
+    // The name has no space or hyphen to break at (RISK-028, NFR-016); it is the first row, so it is the checkpoint on version 9 that the notice names.
+    const longName = 'Q'.repeat(100);
+    const rows = [{ ...ROWS[0], name: longName }, ROWS[1], ROWS[2]];
+    await answerReads(page, { list: { status: 200, body: { checkpoints: rows } } });
+    const { sent } = await answerSave(page, [{ status: 201, body: { ...ROWS[1], name: 'Another checkpoint' } }]);
+    await openCheckpoints(page);
+
+    const notice = page.getByRole('status').filter({ hasText: 'have not changed since checkpoint' });
+    await expect(notice).toHaveText(`The fields and formulas have not changed since checkpoint "${longName}" (version 9). A new checkpoint will name version 9 too.`);
+    await expect(page.getByText('A new version is made only when a formula is changed, a field is added or deleted, or you revert. Master data, such as process rates, materials and exchange rates, is not part of a checkpoint, so a revert does not change it.')).toBeVisible();
+    await expect(page.getByLabel('Save as a checkpoint')).toHaveAttribute('aria-describedby', 'checkpoint-name-hint checkpoint-name-help');
+    // Polite and not blocking: not an alert, nothing to press, and Save is enabled.
+    await expect(page.getByRole('alert').filter({ hasText: 'have not changed' })).toHaveCount(0);
+    await expect(notice.getByRole('button')).toHaveCount(0);
+    const save = page.getByRole('button', { name: 'Save checkpoint' });
+    await expect(save).toBeEnabled();
+
+    // The name wraps inside the notice (which is no wider than the card) and the page does not scroll sideways.
+    const box = await notice.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box).not.toBeNull();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport?.width ?? 0);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+
+    // Save sends the request it always sent; the notice does not ask for anything first.
+    await page.getByLabel('Save as a checkpoint').fill('Another checkpoint');
+    await save.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Checkpoint "Another checkpoint" saved.' })).toBeVisible();
+    expect(sent).toEqual([{ name: 'Another checkpoint' }]);
   });
 
   test('AC-2, AC-10: Name missing says "Enter a name for this checkpoint." under the field, puts focus on it and sends nothing', async ({ page }) => {

@@ -24,10 +24,12 @@ test.beforeEach(async ({ context }) => {
 const CHANGED_COUNT = '7';
 const RECALCULATE_ROUTE = '**/api/v1/estimates/*/recalculate';
 const SLOW_MILLISECONDS = 800;
-const FIGURE = /^[\d,]+\.\d{2}$/;
 const RUPEES = /^₹ [\d,]+\.\d{2}$/;
 
 const tiles = (page: Page) => page.getByRole('region', { name: 'Totals' });
+/** CR-02 item 5: a current estimate prints two rupee figures in the tiles, the Total Unit Production Price (BL) and the total Tool Cost; a cleared one prints none. */
+const CURRENT_RUPEE_FIGURES = 2;
+const toolCostTile = (page: Page) => tiles(page).locator('[data-slot="card"]').filter({ hasText: 'Tool Cost' });
 const button = (page: Page) => page.locator('#review-calculate');
 const clearedNotice = (page: Page) => page.getByRole('status').filter({ hasText: 'The total is cleared because an input changed.' });
 
@@ -90,7 +92,7 @@ test.describe('AC-3: Recalculate from the screen', () => {
 
     await expect(button(page)).toHaveCount(0);
     await expect(clearedNotice(page)).toHaveCount(0);
-    await expect(tiles(page).getByText(RUPEES)).toHaveCount(1);
+    await expect(tiles(page).getByText(RUPEES)).toHaveCount(CURRENT_RUPEE_FIGURES);
     await expect(page.getByText(/^Calculated .+ · configuration version \d+$/)).toBeVisible();
     await expect(page.getByText('How the total is built').first()).toBeVisible();
     // Focus goes to the line that says when the figures were calculated, not to the top of the page.
@@ -112,8 +114,8 @@ test.describe('AC-3: Recalculate from the screen', () => {
     await button(page).click();
     expect((await answered).status()).toBe(200);
 
-    await expect(tiles(page).getByText(RUPEES)).toHaveCount(1);
-    await expect(tiles(page).getByText(FIGURE).first()).toBeVisible();
+    await expect(tiles(page).getByText(RUPEES)).toHaveCount(CURRENT_RUPEE_FIGURES);
+    await expect(toolCostTile(page).getByText(RUPEES)).toBeVisible();
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
   });
 
@@ -161,12 +163,13 @@ test.describe('AC-9: loading', () => {
     const answered = page.waitForResponse((response) => response.url().endsWith(`/api/v1/estimates/${owner.id}/recalculate`));
     await button(page).click();
     await expect(button(page)).toHaveAttribute('aria-busy', 'true');
-    await expect(page.getByText('Calculating. This takes a moment.')).toBeVisible();
+    // The line is the button's own, in the Actions group (the parts tree says the same words in its own live region, `#parts-tree-changing`, DEF-160): scoped to the group, the line meant here is the one found.
+    await expect(page.locator('#review-actions').getByText('Calculating. This takes a moment.')).toBeVisible();
     await expect(tiles(page).locator('[data-slot="skeleton"]')).toHaveCount(3);
     for (const skeleton of await tiles(page).locator('[data-slot="skeleton"]').all()) await expect(skeleton).toBeVisible();
     expect((await answered).status()).toBe(200);
 
-    await expect(tiles(page).getByText(RUPEES)).toHaveCount(1);
+    await expect(tiles(page).getByText(RUPEES)).toHaveCount(CURRENT_RUPEE_FIGURES);
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
   });
 });

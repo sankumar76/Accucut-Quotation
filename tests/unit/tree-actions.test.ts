@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RoleName } from '@/lib/auth/roles';
 import { canEditInputs } from '@/lib/estimate/can-edit-inputs';
-import { ALLOWED_CHILDREN, NODE_KINDS, type NodeKind } from '@/lib/estimate/node-kinds';
+import { ALLOWED_CHILDREN, MAX_TREE_DEPTH, NODE_KINDS, type NodeKind } from '@/lib/estimate/node-kinds';
 import { ESTIMATE_STATUSES, type EstimateStatus } from '@/lib/estimate/state-machine';
 import { ADD_MAIN_ASSEMBLY, actionsLabel, addActionOf, addFastenerLabel, addUnderLabel, deleteRowLabel, moveRowLabel, treeActionsOffered } from '@/lib/estimates/tree-actions';
 
@@ -38,11 +38,16 @@ describe('treeActionsOffered (AC-6): exactly when the person can edit the inputs
 describe('addActionOf (AC-1, AC-2, 14.30): what the "+" of a row does', () => {
   it('opens a menu of exactly the allowed kinds under a Main Assembly and a Sub-Assembly, in the table\'s order', () => {
     expect(addActionOf('MAIN_ASSEMBLY')).toEqual({ kind: 'menu', nodeKinds: ['SUB_ASSEMBLY', 'PART', 'FASTENER'] });
-    expect(addActionOf('SUB_ASSEMBLY')).toEqual({ kind: 'menu', nodeKinds: ['PART', 'FASTENER'] });
+    expect(addActionOf('SUB_ASSEMBLY')).toEqual({ kind: 'menu', nodeKinds: ['SUB_ASSEMBLY', 'PART', 'FASTENER'] });
   });
 
   it('adds the Fastener at once, with no menu, under a Part or a Sub-part', () => {
     expect(addActionOf('PART')).toEqual({ kind: 'direct', nodeKind: 'FASTENER' });
+  });
+
+  it('has no "+" on a row at the deepest level, whatever its kind (CR-02 item 2)', () => {
+    expect(addActionOf('SUB_ASSEMBLY', MAX_TREE_DEPTH - 1)).toEqual({ kind: 'menu', nodeKinds: ['SUB_ASSEMBLY', 'PART', 'FASTENER'] });
+    for (const kind of NODE_KINDS) expect(addActionOf(kind, MAX_TREE_DEPTH)).toEqual({ kind: 'none' });
   });
 
   it('has no "+" on a Fastener', () => {

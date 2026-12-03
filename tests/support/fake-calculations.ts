@@ -105,7 +105,9 @@ export function createFakeCalculationWorld(estimateWorld: FakeEstimateWorld): Fa
           : {
               productValues: found.productValues,
               rows: found.rows,
-              materials: found.masterSnapshot.materials.map(({ materialInDrawing, pricePerKg }) => ({ materialInDrawing, pricePerKg })),
+              materials: found.masterSnapshot.materials.map(({ materialInDrawing, pricePerKg, specificGravity, scrapRate }) => ({ materialInDrawing, pricePerKg, specificGravity, scrapRate })),
+              rates: found.masterSnapshot.rates,
+              exchangeRates: found.masterSnapshot.exchangeRates,
               warnings: found.warnings.map((warning) => warning as StoredWarning),
               madeByName: FAKE_MADE_BY_NAME,
             },

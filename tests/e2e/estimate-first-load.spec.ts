@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 
-import { ensureCanaryCustomers, ensureCanaryMaterials, useFreshAddress } from './support/auth';
+import { ensureCanaryCustomers, ensureCanaryMaterials, makeCanaryRootAPart, useFreshAddress } from './support/auth';
 import { waitUntilHydrated, widthOf } from './support/design-system';
 import { ScriptGate, SLOW_OPEN_WAIT_MILLISECONDS, SLOW_REQUEST_MILLISECONDS } from './support/lazy-load';
 import { isPhone, openForm, partForm, signInAsNewEngineer, waitForForm } from './support/part-form';
@@ -44,6 +44,8 @@ test.describe('AC-4: the part form fetches its fields', () => {
     await ensureCanaryCustomers();
     await ensureCanaryMaterials();
     const owner = await signInAsNewEngineer(page, testInfo);
+    // The row types a Length once the fields arrive: a Part (`makeCanaryRootAPart` says why).
+    await makeCanaryRootAPart(owner.id);
     const refuse = (route: Route) => route.abort('failed');
     await page.route('**/api/v1/estimates/*/form', refuse);
     await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`);

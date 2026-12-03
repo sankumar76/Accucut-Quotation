@@ -9,11 +9,10 @@ import type { EstimateStatus } from '@/lib/estimate/state-machine';
 /** What the customer's name field says on an estimate that has none (made before CR-01 item 6): the Change customer action sits beside it. */
 export const REVIEW_NO_CUSTOMER = 'Not set';
 
-/** The three tiles: the plain name, and the letter tag and file cell beside it. */
+/** The three tiles: the plain name, and the letter tag and file cell beside it (CR-02 item 5: the middle tile is the total Tool Cost, which has no column of its own). */
 export const TILES_LABEL = 'Totals';
 export const BL_NAME = 'Total Unit Production Price';
-export const BN_NAME = 'Price per Tool Cost';
-export const BN_HINT = (totalLetter: string): string => `${totalLetter} divided by the total Tool Cost`;
+export const TOOL_COST_NAME = 'Tool Cost';
 export const BO_NAME = 'Approved Quote Price';
 export const fileCell = (letter: string): string => `File cell ${letter}2`;
 
@@ -23,10 +22,9 @@ export const CLEARED = 'Cleared';
 export const APPROVED_NOT_SET = 'Not set yet';
 export const APPROVED_NOT_SET_HINT = 'You set it when you approve.';
 export const APPROVED_NOT_SET_CLEARED_HINT = 'You set it when you approve, after Recalculate.';
-export const BN_CLEARED_HINT = 'Cleared with the total.';
+export const TOOL_COST_CLEARED_HINT = 'Cleared with the total.';
 /** The line under BL while the figures are cleared (ux-spec v0.29, "BL tile line when cleared", final words from STORY-06.04). */
 export const BL_CLEARED_HINT = 'An input changed, so every calculated figure is cleared. Press Recalculate to see them again.';
-export const noToolCost = (letter: string): string => `No Tool Cost entered on any part, so there is nothing to divide by. File cell ${letter}2 is left empty.`;
 
 /**
  * The notices of the two states without a figure (SCR-06 "Not calculated" and "Total cleared"); both are live regions (`role="status"`). The words are the final ones of ux-spec v0.29 "SCR-06 interim and final words"
@@ -88,6 +86,10 @@ export const UNLOCK_LABEL = 'Unlock';
 /** The line under the button when the dialog's code did not arrive (the shared first-open failure line, as the approval window's; assumption of STORY-06.08). */
 export const UNLOCK_FIRST_OPEN_FAILED = 'The unlock window did not open. Check your connection and try again.';
 
+/** Send back to Engineer (CR-02 AQP-521, DL-523): beside Approve on a Prepared estimate; it opens a dialog fetched on the first press, the unlock's code with the send-back's words. */
+export const SEND_BACK_LABEL = 'Send back to Engineer';
+export const SEND_BACK_FIRST_OPEN_FAILED = 'The send back window did not open. Check your connection and try again.';
+
 /**
  * Mark as quoted (CR-01 item 7C, AQP-400; UX spec SCR-06 "Mark as quoted" and "Quoted"). The primary button of a Lead and an Admin beside Unlock on an approved estimate opens the dialog of `estimate-quote` (fetched on the
  * first press); once marked, the Quoted notice replaces the Approved one: who and when (IST), to whom the quote was sent, and that this is the last status. There is no wording for an undo: the way back is Unlock (A-CR01-3).
@@ -112,7 +114,7 @@ export const quotedNoticeBody = (customerName: string | null): string =>
 export const approvedNoticeTitle = (time: string, name: string): string => `Approved and locked on ${time} by ${name}.`;
 export const APPROVED_NOTICE_TITLE_PLAIN = 'Approved and locked.';
 export const APPROVED_NOTICE_BODY = 'Locked. Values stay as approved even if rates change later. Only the Admin can cancel an approval.';
-/** The line under BO once approved: "Approved by Kiran Bose, 05 Nov 2026, 11:20 IST." (the tile adds "File cell BO2." itself). */
+/** The line under BO once approved: "Approved by Kiran Bose, 05/11/2026, 11:20 IST." (the tile adds "File cell BO2." itself). */
 export const approvedByLine = (name: string, time: string): string => `Approved by ${name}, ${time}.`;
 /**
  * The two lines BO adds for a price that differs from the calculated total (STORY-06.07 AC-3; UX spec SCR-06 "Content"): "₹ 29.99 lower than the calculated total (₹ 12,629.99)." and then "Reason given: …", or
@@ -177,22 +179,36 @@ export const DOWNLOAD_NOT_CALCULATED_REASON ='Calculate or Recalculate first. Th
 export const calculatedLine = (at: string, configurationNumber: number): string => `Calculated ${at} · configuration version ${configurationNumber}`;
 
 /**
- * The block of one row's inputs under the tiles (AQP-488, DEF-131 Stage 1; UX ruling `lead-admin-edit-inputs-2026-11-27.md` 3.5). The words of its one notice by the estimate's status, the Ignored layer first (it wins
- * over the status everywhere on this page), and the row line (3.3). Stage 2 replaces the first two and extends the last three (4.2).
+ * The block of one row's inputs under the tiles (AQP-488, DEF-131; UX ruling `lead-admin-edit-inputs-2026-11-27.md` 3.5 for the read-only words, 4.2 for the edit words). The words of its one notice by the estimate's
+ * status and the state of its figures, the Ignored layer first (it wins over the status everywhere on this page). A Draft or a Prepared estimate that is not ignored can be corrected by a Lead or an Admin
+ * (`canEditInputs`), so its notice says so; Approved, Quoted and ignored ones are read-only and say what to do to change an input.
  */
-export const INPUTS_NOTICE_DRAFT = 'Read-only. These are the values saved for this part. The Engineer may still be changing them: reload the page to see the latest.';
-export const INPUTS_NOTICE_PREPARED = 'Read-only. These are the values saved for this part.';
-export const INPUTS_NOTICE_APPROVED = 'Read-only while approved. These are the values the price was approved with.';
-export const INPUTS_NOTICE_QUOTED = 'Read-only while quoted. These are the values the price was approved with.';
-export const INPUTS_NOTICE_IGNORED = 'Read-only while this RFQ is ignored.';
-export const inputsNotice = (status: EstimateStatus, ignored: boolean): string => {
+export const INPUTS_NOTICE_EDIT = 'You can correct inputs.';
+export const INPUTS_NOTICE_EDIT_CURRENT = ' Any change clears every calculated figure; press Recalculate to see them again.';
+export const INPUTS_NOTICE_EDIT_CLEARED = ' Every calculated figure is already cleared; press Recalculate when you have finished.';
+/** A Draft may still be worked on by its Engineer. */
+export const INPUTS_NOTICE_EDIT_DRAFT = ' The Engineer can change this estimate too.';
+export const INPUTS_NOTICE_APPROVED = 'Read-only while approved. Unlock the estimate to change an input or the parts tree.';
+export const INPUTS_NOTICE_QUOTED = 'Read-only while quoted. Unlock the estimate to change an input or the parts tree.';
+export const INPUTS_NOTICE_IGNORED = 'Read-only while this RFQ is ignored. Restore it to change an input or the parts tree.';
+/** The state of the figures the notice depends on: the costs view's own (`current`, `out-of-date` for cleared, `none` for never calculated). */
+export type InputsFigures = 'current' | 'out-of-date' | 'none';
+export const inputsNotice = (status: EstimateStatus, ignored: boolean, figures: InputsFigures): string => {
   if (ignored) return INPUTS_NOTICE_IGNORED;
-  if (status === 'DRAFT') return INPUTS_NOTICE_DRAFT;
-  if (status === 'PREPARED') return INPUTS_NOTICE_PREPARED;
-  return status === 'QUOTED' ? INPUTS_NOTICE_QUOTED : INPUTS_NOTICE_APPROVED;
+  if (status === 'QUOTED') return INPUTS_NOTICE_QUOTED;
+  if (status === 'APPROVED') return INPUTS_NOTICE_APPROVED;
+  const state = figures === 'current' ? INPUTS_NOTICE_EDIT_CURRENT : figures === 'out-of-date' ? INPUTS_NOTICE_EDIT_CLEARED : '';
+  return `${INPUTS_NOTICE_EDIT}${state}${status === 'DRAFT' ? INPUTS_NOTICE_EDIT_DRAFT : ''}`;
 };
-/** Said once, politely, after a row is chosen (RO-2). */
-export const showingInputs = (slNo: string, name: string): string => `Showing the inputs of ${slNo} ${name}. Read-only.`;
+/** Said once, politely, after a row is chosen (RO-2); an editable block does not say "Read-only". */
+export const showingInputs = (slNo: string, name: string, editable = false): string => `Showing the inputs of ${slNo} ${name}.${editable ? '' : ' Read-only.'}`;
+/**
+ * The words of the parts tree the Lead and the Admin edit (DEF-131 stage 2T; UX ruling `lead-admin-edit-inputs-2026-11-27.md` 4.7 (d)): the one polite status once the figures go from current to cleared by a change to the
+ * parts; the reason the tree's buttons wait while Recalculate runs; and what is said when the open row was removed by someone else and the block shows another row.
+ */
+export const TREE_CLEARED_STATUS = 'The parts changed. Every calculated figure is cleared. Press Recalculate to see them again.';
+export const TREE_CALCULATING = 'Calculating. This takes a moment.';
+export const removedElsewhereLine = (slNo: string, shownSlNo: string): string => `${slNo} was removed by someone else. Showing ${shownSlNo}.`;
 /** The row line under the form's title (3.3): the row's own figure and its count, the only Lead-only output beside the inputs. */
 export const ROW_LINE_PREFIX = 'This row:';
 export const rowLineFigures = (price: string, priceLetter: string, usd: string, eur: string): string => `${price} (${priceLetter}) · $ ${usd} · € ${eur}`;

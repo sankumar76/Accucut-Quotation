@@ -6,6 +6,7 @@ import type { ShownRule } from '../fields/visible-when';
 import { MATERIAL_CONSIDERED_KEY, MATERIAL_IN_DRAWING_KEY } from '../fields/types';
 import { RUPEE } from '../masters/master-rules';
 
+import { ASSEMBLY_FIELD_KEYS } from './assembly-fields';
 import { isPartNameKey, type PartNameKey } from './part-name-keys';
 import { QTY_PER_ASSY_HINT } from './quantity-hint';
 import { MAX_LONG_TEXT_LENGTH, MAX_OTHER_TREATMENT_LENGTH, MAX_PART_TEXT_LENGTH } from './text-limits';
@@ -54,7 +55,19 @@ export const PICTURE_HINT = 'PNG, JPG, GIF or WebP, under 200 KB.';
 const FORM_PRESENTATION: ReadonlyMap<string, { readonly unit?: string; readonly hint?: string }> = new Map([
   ['part-model', { hint: PICTURE_HINT }],
   ['fasteners', { hint: FASTENERS_HINT }],
-  ['fasteners-cost', { unit: RUPEE, hint: COST_INPUT_HINT }],
+  // The units of the other number inputs (AQP-482, DEF-125; DL-420): the same list as the seed's, for an install whose stored version holds none (NFR-026). A unit never changes a value or a rule.
+  ['qty-per-assy', { unit: 'nos' }],
+  ['length', { unit: 'mm' }],
+  ['width', { unit: 'mm' }],
+  ['thickness', { unit: 'mm' }],
+  ['cutting-length', { unit: 'mm' }],
+  ['bend-count', { unit: 'nos' }],
+  ['fasteners-qty', { unit: 'nos' }],
+  ['weld', { unit: 'nos' }],
+  ['drilling', { unit: 'holes' }],
+  ['tapping', { unit: 'holes' }],
+  ['csk', { unit: 'holes' }],
+  ['fasteners-cost', { unit: `${RUPEE} / pc`, hint: COST_INPUT_HINT }],
   ['machining-cost', { unit: RUPEE, hint: COST_INPUT_HINT }],
   ['plating-cost', { unit: RUPEE, hint: COST_INPUT_HINT }],
   ['tool-cost', { unit: RUPEE, hint: COST_INPUT_HINT }],
@@ -104,6 +117,8 @@ export interface FormFieldView {
    */
   readonly visibleWhen: ShownRule | null;
   readonly rule: FormRule;
+  /** Set on the eight fields a Main Assembly and a Sub-Assembly keep (CR-02 item 1, `assembly-fields.ts`): the form of an Assembly draws these and no other. Absent on every other field. */
+  readonly assembly?: true;
 }
 
 export interface FormSectionView {
@@ -149,6 +164,8 @@ function ruleOf(document: ConfigDocument, field: FieldDefinition): FormRule {
   return textRuleOf(field.multiline === true);
 }
 
+const isAssemblyField = (field: FieldDefinition): boolean => ASSEMBLY_FIELD_KEYS.includes(field.key);
+
 function viewOf(document: ConfigDocument, field: FieldDefinition): FormFieldView {
   const rule = ruleOf(document, field);
   const presentation = FORM_PRESENTATION.get(field.key);
@@ -164,6 +181,7 @@ function viewOf(document: ConfigDocument, field: FieldDefinition): FormFieldView
     // A derived field is shown and never typed; a picture is changed by its own routes, so no save of values may name it either.
     editable: rule.type !== 'derived' && rule.type !== 'picture',
     ...(isPartNameKey(field.key) ? { nameKey: field.key } : {}),
+    ...(isAssemblyField(field) ? { assembly: true as const } : {}),
     visibleWhen: field.kind === 'input' && field.visibleWhen !== null ? { fieldId: field.visibleWhen.fieldId, values: [...field.visibleWhen.values] } : null,
     rule,
   };

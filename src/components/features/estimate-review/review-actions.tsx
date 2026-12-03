@@ -17,7 +17,7 @@ import type { DownloadChipData } from '@/lib/export/download-marker-view';
 import { formatRupees } from '@/lib/money';
 import type { CostsView } from '@/server/views/schemas/costs';
 
-import { REVIEW_APPROVE_ID, REVIEW_CALCULATE_ID, REVIEW_CANCEL_ID, REVIEW_DOWNLOAD_ID, REVIEW_IGNORE_ID, REVIEW_MARK_QUOTED_ID, REVIEW_REMOVE_PRICE_ID, REVIEW_UNLOCK_ID } from './review-ids';
+import { REVIEW_APPROVE_ID, REVIEW_CALCULATE_ID, REVIEW_CANCEL_ID, REVIEW_DOWNLOAD_ID, REVIEW_IGNORE_ID, REVIEW_MARK_QUOTED_ID, REVIEW_REMOVE_PRICE_ID, REVIEW_SEND_BACK_ID, REVIEW_UNLOCK_ID } from './review-ids';
 import {
   ACTIONS_LABEL,
   APPROVE_CLEARED_REASON,
@@ -41,6 +41,8 @@ import {
   RECALCULATE_LABEL,
   REMOVE_PRICE_FIRST_OPEN_FAILED,
   REMOVE_PRICE_LABEL,
+  SEND_BACK_FIRST_OPEN_FAILED,
+  SEND_BACK_LABEL,
   UNLOCK_FIRST_OPEN_FAILED,
   UNLOCK_LABEL,
 } from './review-texts';
@@ -66,6 +68,10 @@ const CANCEL_REASON_ID = 'review-cancel-reason';
 export interface ApproveOffer {
   readonly calculationId: string;
   readonly calculatedTotal: string;
+  /** The Excel letter of the calculated total (BL), for the dialog's row "Calculated total (BL)". */
+  readonly totalLetter: string;
+  /** The estimate's customer, for the dialog's row "Customer"; `null` for an estimate made before it had one. */
+  readonly customerName: string | null;
   readonly approvedLetter: string;
   /** The rows of the calculation's quantity warning, for the one line of the approval dialog (STORY-06.10 AC-5); empty when it has none. Approving is not stopped either way. */
   readonly warningRows: ReadonlyArray<{ readonly slNo: string; readonly label: string }>;
@@ -142,12 +148,18 @@ const Reason = ({ id, text }: ReasonProps) => (
  * Whether Approve and lock is on, and with what: a PREPARED estimate whose figures are `current`, with the calculation they come from and its total. This is the button's own convenience and mirrors the
  * server's guard (`assertApprovable`), which stays the authority: a button that is on for an estimate the server would refuse only earns the refusal's sentence.
  */
-export function approveOffer(status: EstimateStatus, costs: Pick<CostsView, 'state' | 'calculationId' | 'totals' | 'letters' | 'warning' | 'ratesChanged'>): ApproveOffer | null {
+export function approveOffer(
+  status: EstimateStatus,
+  costs: Pick<CostsView, 'state' | 'calculationId' | 'totals' | 'letters' | 'warning' | 'ratesChanged'>,
+  customerName: string | null,
+): ApproveOffer | null {
   const total = costs.totals?.totalPrice ?? null;
   if (status !== 'PREPARED' || costs.state !== 'current' || costs.calculationId === null || total === null) return null;
   return {
     calculationId: costs.calculationId,
     calculatedTotal: total,
+    totalLetter: costs.letters.totalPrice,
+    customerName,
     approvedLetter: costs.letters.approvedPrice,
     warningRows: costs.warning?.rows ?? [],
     ratesLine: costs.ratesChanged === null ? null : approveRatesLine(costs.ratesChanged),
@@ -192,7 +204,7 @@ function approveReason(state: CostsView['state'], status: EstimateStatus): strin
   return APPROVE_CLEARED_REASON;
 }
 
-function ApproveControl({ estimateId, state, status, approve }: Pick<ReviewActionsProps, 'estimateId' | 'state' | 'status' | 'approve'>) {
+function ApproveControl({ estimateId, code, state, status, approve }: Pick<ReviewActionsProps, 'estimateId' | 'code' | 'state' | 'status' | 'approve'>) {
   if (approve !== null) {
     return (
       <ApproveButton
@@ -200,8 +212,11 @@ function ApproveControl({ estimateId, state, status, approve }: Pick<ReviewActio
         label={APPROVE_LABEL}
         failedLine={APPROVE_FIRST_OPEN_FAILED}
         estimateId={estimateId}
+        code={code}
         calculationId={approve.calculationId}
         calculatedTotal={approve.calculatedTotal}
+        totalLetter={approve.totalLetter}
+        customerName={approve.customerName}
         approvedLetter={approve.approvedLetter}
         warningRows={approve.warningRows}
         ratesLine={approve.ratesLine}
@@ -264,9 +279,15 @@ export function ReviewActions({ estimateId, code, state, status, calculated, app
           {isLocked(status) ? (
             <UnlockButton id={REVIEW_UNLOCK_ID} label={UNLOCK_LABEL} failedLine={UNLOCK_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} />
           ) : (
-            <ApproveControl estimateId={estimateId} state={state} status={status} approve={approve} />
+            <ApproveControl estimateId={estimateId} code={code} state={state} status={status} approve={approve} />
           )}
         </div>
+        {status === 'PREPARED' ? (
+          // CR-02 AQP-521: a Prepared estimate can go back to the Engineer (the bar is not drawn while the estimate is ignored). The dialog is the unlock's, fetched on the first press.
+          <div className="flex flex-col gap-s-1">
+            <UnlockButton id={REVIEW_SEND_BACK_ID} label={SEND_BACK_LABEL} failedLine={SEND_BACK_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} sendBack />
+          </div>
+        ) : null}
         {quote === null ? null : (
           <MarkQuotedButton
             id={REVIEW_MARK_QUOTED_ID}

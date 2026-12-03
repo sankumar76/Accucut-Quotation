@@ -1,4 +1,4 @@
-import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, MASTER_NAME_MAX_LENGTH, NAME_TOO_LONG_MESSAGE, normaliseDecimalText } from './master-rules';
+import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, MASTER_NAME_MAX_LENGTH, NAME_TOO_LONG_MESSAGE, normaliseDecimalText, withLeadingZero } from './master-rules';
 
 /**
  * What the Customers screens (SCR-12) and their routes share (STORY-02.02; SPEC section 4.2, architecture sections 5.1 and 6): the limits, the
@@ -205,7 +205,7 @@ export interface CustomerRate {
 
 /** The message for a typed rate, or null: a number of 0 or more with up to 2 decimals, for every rate, a percent rate included (AC-2 as amended, SPEC D-24). */
 export function rateProblem(value: string): string | null {
-  return DECIMAL_TEXT_PATTERN.test(value.trim()) ? null : DECIMAL_TEXT_MESSAGE;
+  return DECIMAL_TEXT_PATTERN.test(withLeadingZero(value.trim())) ? null : DECIMAL_TEXT_MESSAGE;
 }
 
 /** A typed rate as the stored text: no leading zeros and two decimals, so "0.5" and "00.50" are one value. Must satisfy `rateProblem` first. */

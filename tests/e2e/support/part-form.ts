@@ -7,7 +7,7 @@ import { MATERIAL_CANARIES } from '../../support/material-master-canary';
 import { FIELD_ID_NAMESPACE, seedId } from '../../../prisma/seed/config/seed-sections-and-stages';
 import { columnLetterToIndex } from '../../../src/lib/columns';
 
-import { createDisposableUser, E2E_PASSWORD, ensureCanaryCustomers, ensureCanaryMaterials, setCanaryCustomer, signInWithoutThePage, type E2eUser } from './auth';
+import { createDisposableUser, E2E_PASSWORD, ensureCanaryCustomers, ensureCanaryMaterials, makeCanaryRootAPart, setCanaryCustomer, signInWithoutThePage, type E2eUser } from './auth';
 import { expectNoAxeViolations, widthOf } from './design-system';
 
 /**
@@ -93,9 +93,10 @@ export async function leastFieldHeight(page: Page): Promise<number> {
   return (await widthOf(page)) >= 1024 && (await page.evaluate(() => window.matchMedia('(pointer: fine)').matches)) ? 36 : 44;
 }
 
-export async function waitForForm(page: Page): Promise<void> {
+export async function waitForForm(page: Page, root: 'PART' | 'MAIN_ASSEMBLY' = 'PART'): Promise<void> {
   await expect(partForm(page)).toBeVisible();
-  await expect(control(page, 'J')).toBeEnabled();
+  // A Main Assembly has no Length (CR-02 item 1): its form is ready when its own Description is.
+  await expect(control(page, root === 'PART' ? 'J' : 'D')).toBeEnabled();
   // The materials come with the form: the list is enabled once they are here.
   await expect(control(page, 'E')).toBeEnabled();
 }
@@ -106,15 +107,18 @@ export async function waitForForm(page: Page): Promise<void> {
  * `fromTheQueue` is for a test whose subject is the history (Back from the estimate must land on the queue, as it does for a person who signed in on the page): the workspace is then
  * reached from the queue page, the one page load the other tests save.
  */
-export async function openForm(page: Page, testInfo: TestInfo, options: { readonly fromTheQueue?: boolean } = {}): Promise<E2eUser & { readonly id: string }> {
+export async function openForm(page: Page, testInfo: TestInfo, options: { readonly fromTheQueue?: boolean; readonly root?: 'PART' | 'MAIN_ASSEMBLY' } = {}): Promise<E2eUser & { readonly id: string }> {
   await ensureCanaryCustomers();
   await ensureCanaryMaterials();
   const owner = await signInAsNewEngineer(page, testInfo);
   if (options.fromTheQueue === true) await page.goto('/queue');
   // The customer is set in the database before the page is opened, as a task is assigned with one (CR-01 item 6): the Engineer cannot choose it. Changing it is the Lead's, `estimate-customer.spec.ts`.
   await setCanaryCustomer(owner.id, ALPHA_CUSTOMER_ID);
+  // The row is a Part unless the spec is about the Main Assembly itself (`makeCanaryRootAPart` says why).
+  const root = options.root ?? 'PART';
+  if (root === 'PART') await makeCanaryRootAPart(owner.id);
   await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`);
-  await waitForForm(page);
+  await waitForForm(page, root);
   return owner;
 }
 

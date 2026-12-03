@@ -1,5 +1,6 @@
 import { expect, type BrowserContext, type Page, type Response as PlaywrightResponse, type Route } from '@playwright/test';
 
+import { HOME_PATH } from '../../../src/lib/auth/return-path';
 import { XLSX_MIME } from '../../../src/server/export/export-model';
 import { allowsRole, ROUTE_MANIFEST, type HttpMethod, type RouteRow } from '../../../src/server/http/route-manifest';
 import { recipeProblem, validCallFor, validPageAddress } from '../../support/route-calls';
@@ -343,6 +344,9 @@ export interface EngineerScan {
   readonly durationMs: number;
 }
 
+/** A page that only redirects, and the address the scan must end on: "/" sends every role to its landing page (AQP-530). */
+const REDIRECT_ONLY_PAGES: Readonly<Record<string, string>> = { '/': HOME_PATH };
+
 /** Opens every page the manifest lists for an Engineer, as a person does and as a client navigation fetches it. Returns their addresses. */
 async function openEngineerPages(page: Page, recorder: ScanRecorder, owner: { readonly id: string }): Promise<string[]> {
   const addresses: string[] = [];
@@ -353,7 +357,7 @@ async function openEngineerPages(page: Page, recorder: ScanRecorder, owner: { re
     const hidden = row.hiddenInProduction === true;
     expect(document.status, `${address} ${hidden ? 'is a review page, absent from the production build' : 'must answer 200'}`).toBe(hidden ? 404 : 200);
     // A session lost on the way would land on the sign-in page and answer 200 there: the final address must be the one asked for.
-    if (!hidden) expect(pathOf(document.url), `${address} was redirected`).toBe(address);
+    if (!hidden) expect(pathOf(document.url), `${address} was redirected`).toBe(REDIRECT_ONLY_PAGES[address] ?? address);
     const payload = await callInBrowser(recorder, page, `GET ${address} (RSC)`, address, { method: 'GET', headers: { RSC: '1' } });
     // An RSC request for a page that is not found is answered 200 with a not-found payload, so a hidden page is held to "no server error".
     if (hidden) expect(payload.status, `${address} as an RSC request`).toBeLessThan(500);

@@ -5,7 +5,7 @@ import { PERSISTENT_MENU_MIN_WIDTH } from '../../src/lib/design-tokens';
 import {
   DRAWER_TAB_PRESSES,
   FOCUS_SCAN_PRESSES,
-  HOME,
+  LANDING,
   isDesktopProject,
   PAGE,
   openDrawer,
@@ -88,9 +88,9 @@ test.describe('persistent side menu (1024 px and wider)', () => {
 
   test('QLT-02: choosing a page in the side menu moves focus to that page\'s title', async ({ page }) => {
     await page.goto(PAGE);
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click();
-    await expect(page).toHaveURL(HOME);
-    await expect(page.getByRole('heading', { level: 1, name: 'Accucut RFQ Portal' })).toBeFocused();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Task queue' }).click();
+    await expect(page).toHaveURL(LANDING);
+    await expect(page.getByRole('heading', { level: 1, name: 'Task queue' })).toBeFocused();
   });
 });
 
@@ -155,10 +155,10 @@ test.describe('menu drawer (below 1024 px)', () => {
   test('QLT-02: choosing a page in the drawer moves focus to that page\'s title, not back to the menu button', async ({ page }) => {
     await page.goto(PAGE);
     const drawer = await openDrawer(page);
-    await drawer.getByRole('link', { name: 'Home' }).click();
-    await expect(page).toHaveURL(HOME);
+    await drawer.getByRole('link', { name: 'Task queue' }).click();
+    await expect(page).toHaveURL(LANDING);
     await expect(drawer).toBeHidden();
-    await expect(page.getByRole('heading', { level: 1, name: 'Accucut RFQ Portal' })).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1, name: 'Task queue' })).toBeFocused();
   });
 
   test('QLT-01: the menu button in the top bar has a visible border', async ({ page }) => {

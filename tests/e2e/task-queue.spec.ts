@@ -85,8 +85,8 @@ test.describe('an Engineer', () => {
     await expect(page.getByText(NOTE)).toBeVisible();
     // Earliest deadline first: the overdue task, then 23:30 IST, then 03:00 IST the next day. The overdue task is in Open as well.
     await expect.poll(() => visibleCodes(page)).toEqual([own.overdue.code, own.lateNight.code, own.earlyMorning.code]);
-    await expect(page.locator('[data-task-code]:visible', { hasText: own.lateNight.code })).toContainText('05 Mar 2030, 23:30 IST');
-    await expect(page.locator('[data-task-code]:visible', { hasText: own.earlyMorning.code })).toContainText('06 Mar 2030, 03:00 IST');
+    await expect(page.locator('[data-task-code]:visible', { hasText: own.lateNight.code })).toContainText('05/03/2030, 23:30 IST');
+    await expect(page.locator('[data-task-code]:visible', { hasText: own.earlyMorning.code })).toContainText('06/03/2030, 03:00 IST');
     await expect(page.getByText('E2E belongs to someone else')).toHaveCount(0);
 
     await tab(page, 'Closed').click();

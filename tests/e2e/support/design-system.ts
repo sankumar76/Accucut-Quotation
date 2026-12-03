@@ -7,7 +7,8 @@ import { expect, test, type CDPSession, type Locator, type Page } from '@playwri
  */
 
 export const PAGE = '/design-system';
-export const HOME = '/';
+/** Where a person lands: "/" redirects here (AQP-530), and the first item of the menu leads here. */
+export const LANDING = '/queue';
 export const TABLET_MIN_WIDTH = 768;
 export const TOUCH_TARGET = 44;
 export const ROW_TARGET = 36;

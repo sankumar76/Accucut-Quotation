@@ -1,4 +1,4 @@
-*If the company mail is kept on a cPanel web host, use the version in Q-18b (`Q-18b-mail-settings-request-cpanel.md`) instead. This Microsoft 365 version is kept for reference.*
+*If the company mail is kept on a cPanel web host, use the version in Q-18b (`Q-18b-mail-settings-request-cpanel.md`) instead. If it is on Google Workspace or Gmail, use Q-18c (`Q-18c-mail-settings-request-gmail.md`). This Microsoft 365 version is kept for reference.*
 
 # Request to Accucut IT: mail settings for the Quotation Portal
 

@@ -107,7 +107,7 @@ describe('AC-7 (NFR-002, NFR-015): the message', () => {
     expect(mail?.inlineContentIds).toContain(LOGO_CONTENT_ID);
     for (const body of [mail?.html ?? '', mail?.text ?? '']) {
       for (const words of [
-        'This task is now overdue. It was due on 06 Nov 2026, 23:30 IST.',
+        'This task is now overdue. It was due on 06/11/2026, 23:30 IST.',
         task.code,
         'Hopper cover',
         'Invented lead',

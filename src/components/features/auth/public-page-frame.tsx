@@ -23,14 +23,16 @@ export function PublicPageFrame({ title, description, children }: PublicPageFram
       <header className="border-b border-border bg-surface p-s-4 md:px-s-5">
         <BrandLockup />
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto flex w-full max-w-120 flex-1 flex-col gap-s-5 px-s-4 py-s-5 outline-none md:py-s-7">
-        <div className="flex flex-col gap-s-2">
-          <h1 tabIndex={-1} className="text-heading font-semibold tracking-tight text-ink">
-            {title}
-          </h1>
-          <p className="text-ink-2">{description}</p>
+      <main id="main" tabIndex={-1} className="flex w-full flex-1 items-center justify-center px-s-4 py-s-6 outline-none">
+        <div data-public-column="" className="flex w-full flex-col gap-s-5 md:max-w-[var(--column-w)]">
+          <div className="flex flex-col gap-s-2">
+            <h1 tabIndex={-1} className="text-heading font-semibold tracking-tight text-ink">
+              {title}
+            </h1>
+            <p className="text-ink-2">{description}</p>
+          </div>
+          {children}
         </div>
-        {children}
       </main>
       <footer className="p-s-4 text-center text-label text-ink-2">© Accucut Lasers Pvt Ltd. All rights reserved.</footer>
     </div>

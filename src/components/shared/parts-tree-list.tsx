@@ -52,8 +52,8 @@ export interface PartsTreeListProps<T extends PartsTreeItem> {
 export const branchToggleLabel = (open: boolean, slNo: string): string => `${open ? 'Close' : 'Open'} branch ${slNo}`;
 
 /**
- * The branches of a row at this level or deeper are not indented any more, so a deep legacy tree (one that has more levels than the kinds allow) never grows wider than its panel (no sideways scroll at 360 px). Four
- * levels are what the kinds allow, and the guide lines of the levels below them are drawn.
+ * The branches of a row at this level or deeper are not indented any more, so a deep tree never grows wider than its panel (no sideways scroll at 360 px). A Sub-Assembly may hold Sub-Assemblies, so a tree is normally
+ * deeper than this (down to `MAX_TREE_DEPTH` levels, CR-02 item 2): from this level down the depth shows by the Sl. No and by the guide lines, which are drawn for every level, and not by an indent.
  */
 const LAST_INDENTED_LEVEL = 5;
 

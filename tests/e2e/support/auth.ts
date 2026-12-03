@@ -275,6 +275,27 @@ export async function setCanaryCustomer(ownerId: string, customerId: string): Pr
 }
 
 /**
+ * **Test-shape compromise (CR-02 item 1, AQP-516).** Makes the one row of the canary estimate a Part. The set-up inserts it as a Main Assembly (the one kind the tree allows at the top), but a Main Assembly keeps only eight fields
+ * and hides every other input and output, and the specs of the part form, of Calculate and of the Lead's figures type into and read exactly those. So they open a row of the kind that has them: the same row, the same ID, the same
+ * recipe of the scan, with its kind set in the database (a legacy tree's kind was, too). The specs of the tree (`estimate-tree`, `estimate-tree-names`, `estimate-tree-plus-menu`) keep the real Main Assembly, and
+ * `estimate-form-sections.spec.ts` opens a real Main Assembly to show its eight fields. Throwaway database only (guarded above).
+ */
+export async function makeCanaryRootAPart(ownerId: string): Promise<void> {
+  await makeNodeAPart(ownerId);
+}
+
+/** The same for any row, by its ID (a second row a spec adds through the API, which can only add a Main Assembly at the top, and then types into). */
+export async function makeNodeAPart(nodeId: string): Promise<void> {
+  const client = await connectToTestDatabase();
+  try {
+    const result = await client.query("UPDATE estimate_nodes SET node_kind = 'PART' WHERE id = $1::uuid", [nodeId]);
+    if (result.rowCount !== 1) throw new Error('The part was not found: set it up first.');
+  } finally {
+    await client.end();
+  }
+}
+
+/**
  * Sets the subject of the task of the canary estimate of a person made by `createDisposableUser('scan', ...)` (CR-01 items 6 and 9, AQP-391: the subject is part of the Excel file name), and returns the
  * short name of the customer chosen on the estimate, which is the other part of that name. The task has the ID of its owner (`estimate-recipe.ts`). The subject is not an input of the calculation, so
  * the state of the estimate does not change. Throwaway database only (guarded by `connectToTestDatabase`).
@@ -307,8 +328,49 @@ export async function makeCanaryEstimateCalculable(ownerId: string, materialId: 
     const { rows } = await client.query<{ snapshot: unknown }>('SELECT snapshot FROM config_versions ORDER BY number DESC LIMIT 1');
     const snapshot = registryShape.parse(rows[0]?.snapshot) as unknown as ConfigDocument;
     const inputs = { ...completePartInputsFor(snapshot, materialId), [canaryRateFieldId(snapshot)]: CANARY_PLANTED_RATE, [CANARY_UNKNOWN_KEY]: 'x' };
-    await client.query('UPDATE estimate_nodes SET inputs = $2::jsonb WHERE id = $1::uuid', [ownerId, JSON.stringify(inputs)]);
+    // A Part, as `makeCanaryRootAPart` says: the row holds every input Calculate needs, which a Main Assembly does not keep (CR-02 item 1).
+    await client.query("UPDATE estimate_nodes SET inputs = $2::jsonb, node_kind = 'PART' WHERE id = $1::uuid", [ownerId, JSON.stringify(inputs)]);
     await client.query('UPDATE estimates SET customer_id = $2::uuid WHERE id = $1::uuid', [ownerId, customerId]);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * The real shape of an estimate (CR-02 item 1, AQP-516, QLT-18): the canary estimate's root **stays a Main Assembly**, and a Part is put under it. Both rows hold every input Calculate needs and the
+ * planted Restricted price and unknown key of `fillCanaryPart`: the Part uses them, and the assembly keeps them as stored data that its eight fields never show (as an older estimate's assembly does). The customer is
+ * chosen. Answers the Part's ID (the root's is the owner's, as everywhere). Only the scan's own person has such an estimate. Throwaway database only (guarded above); to be run once for a person.
+ */
+export async function makeCanaryRealShape(ownerId: string, materialId: string, customerId: string): Promise<string> {
+  const client = await connectToTestDatabase();
+  try {
+    const { rows } = await client.query<{ snapshot: unknown }>('SELECT snapshot FROM config_versions ORDER BY number DESC LIMIT 1');
+    const snapshot = registryShape.parse(rows[0]?.snapshot) as unknown as ConfigDocument;
+    const inputs = JSON.stringify({ ...completePartInputsFor(snapshot, materialId), [canaryRateFieldId(snapshot)]: CANARY_PLANTED_RATE, [CANARY_UNKNOWN_KEY]: 'x' });
+    await client.query('UPDATE estimate_nodes SET inputs = $2::jsonb WHERE id = $1::uuid', [ownerId, inputs]);
+    const part = await client.query<{ id: string }>(
+      "INSERT INTO estimate_nodes (estimate_id, parent_id, sort_index, node_kind, inputs) VALUES ($1::uuid, $1::uuid, 0, 'PART', $2::jsonb) RETURNING id::text AS id",
+      [ownerId, inputs],
+    );
+    const id = part.rows[0]?.id;
+    if (id === undefined) throw new Error('The part under the assembly was not made.');
+    await client.query('UPDATE estimates SET customer_id = $2::uuid WHERE id = $1::uuid', [ownerId, customerId]);
+    return id;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Gives every part of an estimate made **through the API** (a task assigned to the set-up Engineer: no person is made) every input Calculate needs, as `makeCanaryEstimateCalculable` does for the canary part (DEF-145). Repeatable.
+ * Throwaway database only (guarded above).
+ */
+export async function makeEstimateCalculable(estimateId: string, materialId: string): Promise<void> {
+  const client = await connectToTestDatabase();
+  try {
+    const { rows } = await client.query<{ snapshot: unknown }>('SELECT snapshot FROM config_versions ORDER BY number DESC LIMIT 1');
+    const snapshot = registryShape.parse(rows[0]?.snapshot) as unknown as ConfigDocument;
+    await client.query('UPDATE estimate_nodes SET inputs = $2::jsonb WHERE estimate_id = $1::uuid', [estimateId, JSON.stringify(completePartInputsFor(snapshot, materialId))]);
   } finally {
     await client.end();
   }

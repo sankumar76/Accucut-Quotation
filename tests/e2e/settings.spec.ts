@@ -39,7 +39,7 @@ test.describe('the Admin', () => {
 
     // The last good backup is the 9-day-old weekly row, written the way the spec writes it: a weekday, a date and a time in IST.
     await expect(main.getByText('Last good backup', { exact: true })).toBeVisible();
-    await expect(main.getByText(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} IST\. Finished without errors\.$/)).toBeVisible();
+    await expect(main.getByText(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST\. Finished without errors\.$/)).toBeVisible();
 
     const late = notice(page, 'Backup late');
     await expect(late).toContainText(LATE_SENTENCE);

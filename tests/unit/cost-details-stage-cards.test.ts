@@ -18,7 +18,7 @@ const LEAD = { id: '00000000-0000-4000-8000-0000000001ed', role: 'LEAD' } as con
 
 async function page(): Promise<string> {
   const view: NodeCostsView = await createCostWorld({}).service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
-  return renderToStaticMarkup(createElement(CostDetails, { view, code: 'Q-2026-0320', calculatedAt: '05 Nov 2026, 10:42 IST' }));
+  return renderToStaticMarkup(createElement(CostDetails, { view, code: 'Q-2026-0320', calculatedAt: '05/11/2026, 10:42 IST' }));
 }
 
 /** The markup of one stage's card, from its opening tag to the next card or the end. */
@@ -37,6 +37,13 @@ describe('AQP-475: the stage is a numbered collapsible card', () => {
     expect(summary.indexOf('2 · Material Cost')).toBeGreaterThan(summary.indexOf('data-stage-number'));
     expect(summary.indexOf('15.99')).toBeGreaterThan(summary.indexOf('2 · Material Cost'));
     expect(summary.indexOf('<svg')).toBeGreaterThan(summary.indexOf('15.99'));
+  });
+
+  it('gives the number tile a size the stylesheet has: 28 px as in the mock-up, never `size-8`, which the replaced spacing scale does not generate (AQP-491, DEF-114 reopened)', async () => {
+    const card = stageOf(await page(), 2);
+    const tile = card.match(/<span[^>]*data-stage-number[^>]*>/)?.[0] ?? '';
+    expect(tile).toContain('size-[28px]');
+    expect(tile).not.toMatch(/(^|[\s"])size-8([\s"]|$)/);
   });
 
   it('shows no "Stage total:" words on screen, only the figure at the right, and keeps the words for a screen reader', async () => {

@@ -29,7 +29,7 @@ const CE1 = defined(QUANTITY_CASES.find((candidate) => candidate.id === 'CE-1'))
 const HEADER: WorkspaceHeaderView = {
   code: 'Q-2026-0318',
   status: 'PREPARED',
-  deadlineLabel: '12 Nov 2026, 17:00 IST',
+  deadlineLabel: '12/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-0318',
   folderUrl: null,
   title: 'Invented cabinet',
@@ -52,7 +52,7 @@ const render = (costs: CostsView, over: Partial<EstimateReviewProps> = {}): stri
       estimateId: REVIEW_ESTIMATE_ID,
       customer: { id: 'c1', name: 'Invented Customer', shortName: 'INV' },
       costs,
-      calculatedAt: costs.calculatedAt === null ? null : '05 Nov 2026, 10:42 IST',
+      calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST',
       viewerRole: 'LEAD',
       download: { kind: 'none' },
       quoted: null,
@@ -118,20 +118,19 @@ describe('RO-1, RO-2: the tree rows are links to the row\'s inputs', () => {
   });
 });
 
-describe('RO-9: the notice of the block', () => {
+describe('RO-9: the notice of the block (the words of stage 2, the edit tests are review-edit-wiring.test.ts)', () => {
   it.each([
-    ['DRAFT', false, 'Read-only. These are the values saved for this part. The Engineer may still be changing them: reload the page to see the latest.'],
-    ['PREPARED', false, 'Read-only. These are the values saved for this part.'],
-    ['APPROVED', false, 'Read-only while approved. These are the values the price was approved with.'],
-    ['QUOTED', false, 'Read-only while quoted. These are the values the price was approved with.'],
-    ['DRAFT', true, 'Read-only while this RFQ is ignored.'],
-    ['APPROVED', true, 'Read-only while this RFQ is ignored.'],
+    ['APPROVED', false, 'Read-only while approved. Unlock the estimate to change an input or the parts tree.'],
+    ['QUOTED', false, 'Read-only while quoted. Unlock the estimate to change an input or the parts tree.'],
+    ['DRAFT', true, 'Read-only while this RFQ is ignored. Restore it to change an input or the parts tree.'],
+    ['APPROVED', true, 'Read-only while this RFQ is ignored. Restore it to change an input or the parts tree.'],
   ] as const)('%s (ignored %s)', (status, ignored, words) => {
-    expect(inputsNotice(status, ignored)).toBe(words);
+    expect(inputsNotice(status, ignored, 'current')).toBe(words);
   });
 
-  it('says what a choice shows, for the status line', () => {
+  it('says what a choice shows, for the status line: read-only while it is, and without the word while it can be corrected', () => {
     expect(showingInputs('1.4', 'Top cover')).toBe('Showing the inputs of 1.4 Top cover. Read-only.');
+    expect(showingInputs('1.4', 'Top cover', true)).toBe('Showing the inputs of 1.4 Top cover.');
   });
 });
 

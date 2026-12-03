@@ -113,15 +113,9 @@ const ROWS: ReadonlyArray<RouteRow> = [
     screen: 'SCR-03',
     nav: { group: 'Work', label: 'Task queue', order: 10, icon: 'list-checks', labelFor: { ENGINEER: 'My tasks' } },
   },
-  {
-    path: '/',
-    kind: 'page',
-    methods: ['GET'],
-    roles: ALL_ROLES,
-    status: 'implemented',
-    stage: 'R1',
-    nav: { group: 'Work', label: 'Home', order: 90, icon: 'house' },
-  },
+  // AQP-530 (DEF-164): "/" is not a page of its own. It checks the person, then redirects to their landing page (`HOME_PATH`). The row stays because `authorizePage('/')` needs it,
+  // and it carries no `nav`: the menu's first item (Task queue, My tasks) is the landing page, so a "Home" item would be a second link to the same page (ux-spec section 4).
+  { path: '/', kind: 'page', methods: ['GET'], roles: ALL_ROLES, status: 'implemented', stage: 'R1' },
   {
     path: '/design-system',
     kind: 'page',
@@ -315,6 +309,9 @@ const ROWS: ReadonlyArray<RouteRow> = [
   // is refused 403 before the ID is looked at. The preview answers two version numbers and counts, the unlock a status and a time; neither is in any Engineer's list, so the cost scan calls both as routes an Engineer is refused (NFR-002).
   { path: '/api/v1/estimates/[id]/unlock-preview', kind: 'api', methods: ['GET'], roles: ADMIN_AND_LEAD, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/estimates/[id]/unlock', kind: 'api', methods: ['POST'], roles: ADMIN_AND_LEAD, status: 'implemented', stage: 'R1' },
+  // CR-02 AQP-521 (SCR-06's Send back to Engineer; DL-523): a Lead or an Admin sends a PREPARED estimate back to the Engineer with a reason. Only the Lead and the Admin are listed, so an Engineer is refused 403 before the ID is
+  // looked at. The answer is the status DRAFT and nothing else, so no figure and no ID leave and the cost scan calls it as a route an Engineer is refused (NFR-002). No step-up, as Unlock has none.
+  { path: '/api/v1/estimates/[id]/send-back', kind: 'api', methods: ['POST'], roles: ADMIN_AND_LEAD, status: 'implemented', stage: 'R1' },
   // CR-01 item 7C (AQP-400; SCR-06's Mark as quoted; architecture section 4.12 c: A L, no step-up): a Lead or an Admin marks an APPROVED estimate as quoted once the quote has gone to the customer. Only the Lead and the Admin
   // are listed, so an Engineer is refused 403 before the ID is looked at. The answer is the status QUOTED and the marker (a time and a name), so no figure and no ID leave and the cost scan calls it as a route an Engineer is
   // refused (NFR-002). There is no route that un-marks a quote: the only way back is Unlock (A-CR01-3).

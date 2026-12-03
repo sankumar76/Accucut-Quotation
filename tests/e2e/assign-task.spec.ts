@@ -6,6 +6,7 @@ import { shortNameOf } from '../support/customer-short-name';
 import { defined } from '../support/defined';
 
 import { E2E_ENGINEER, ensureCanaryCustomers } from './support/auth';
+import { deadlineHours, fillDeadlineTime } from './support/deadline-time';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
 
@@ -52,7 +53,7 @@ async function fillValid(page: Page, folderPath: string): Promise<void> {
   await page.getByLabel('Customer Name').selectOption({ label: CUSTOMER.name });
   await page.getByLabel('Network folder path').fill(folderPath);
   await page.getByLabel('Deadline date').fill(FUTURE_DATE);
-  await page.getByLabel('Deadline time').fill(FUTURE_TIME);
+  await fillDeadlineTime(page, FUTURE_TIME);
   await page.getByLabel('Title').fill('E2E hopper cover');
   await page.getByLabel('Subject (project name)').fill('E2E feed hopper');
   await page.getByLabel('Notes').fill('E2E notes for the Engineer.');
@@ -72,7 +73,7 @@ test.describe('the screen (AC-7)', () => {
       page.getByLabel('Customer Name'),
       page.getByLabel('Network folder path'),
       page.getByLabel('Deadline date'),
-      page.getByLabel('Deadline time'),
+      deadlineHours(page),
       page.getByLabel('Title'),
       page.getByLabel('Subject (project name)'),
     ]) {
@@ -85,7 +86,7 @@ test.describe('the screen (AC-7)', () => {
 
     // "IST" is visible beside the time and is part of its description, with the hint.
     await expect(page.getByText('IST', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Deadline time')).toHaveAccessibleDescription(/IST.*India Standard Time \(UTC\+5:30\)/);
+    await expect(deadlineHours(page)).toHaveAccessibleDescription(/IST.*India Standard Time \(UTC\+5:30\)/);
 
     const form = await page.getByRole('form', { name: 'Assign task' }).boundingBox();
     const side = await page.getByRole('heading', { name: 'What happens next' }).boundingBox();
@@ -256,7 +257,7 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     await page.getByLabel('Subject (project name)').fill('E2E feed hopper');
     await page.getByLabel('Network folder path').fill('C:\\not\\a\\network\\path');
     await page.getByLabel('Deadline date').fill('2020-01-01');
-    await page.getByLabel('Deadline time').fill('09:00');
+    await fillDeadlineTime(page, '09:00');
     await page.getByLabel('Title').fill('T'.repeat(121));
     await page.getByLabel('Notes').fill('N'.repeat(1_001));
     await page.getByRole('button', { name: 'Assign task' }).click();
@@ -278,7 +279,7 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     await page.getByLabel('Title').fill('E2E hopper cover');
     await page.getByLabel('Subject (project name)').fill('E2E feed hopper');
     await page.getByLabel('Deadline date').fill(FUTURE_DATE);
-    await page.getByLabel('Deadline time').fill(FUTURE_TIME);
+    await fillDeadlineTime(page, FUTURE_TIME);
     await page.getByRole('button', { name: 'Assign task' }).click();
     await expect(page.getByRole('alert').filter({ hasText: '1 thing needs fixing before this task can be assigned.' })).toBeVisible();
     await page.getByLabel('Network folder path').fill('\\\\e2e-server\\e2e-share');

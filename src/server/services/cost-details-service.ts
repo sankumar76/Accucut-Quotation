@@ -1,7 +1,8 @@
 import { assertNever } from '../../lib/assert-never';
 import { ForbiddenError, NotFoundError } from '../../lib/errors';
+import { isAssemblyKind } from '../../lib/estimate/assembly-kind';
 import { buildCostWorking } from '../../lib/estimate/cost-working';
-import { figureState, readFiguresWhenCurrent } from '../../lib/estimate/figure-state';
+import { figureState, readFiguresWhenCurrent, type FigureState } from '../../lib/estimate/figure-state';
 import { nodeKindLabel } from '../../lib/estimate/node-kinds';
 import { partNameOf } from '../../lib/estimate/part-name';
 import { buildTree } from '../../lib/estimate/tree';
@@ -43,7 +44,7 @@ export interface CostDetailsService {
 }
 
 export interface CostDetailsDependencies {
-  readonly calculations: Pick<CalculationRepository, 'findFigureBasis' | 'findRowWorking'>;
+  readonly calculations: Pick<CalculationRepository, 'findFigureBasis' | 'findRowWorking' | 'findReviewFigures'>;
   readonly nodes: Pick<EstimateNodeRepository, 'listNodes'>;
   readonly configuration: {
     /** The version in force now, used while no calculation exists (the name of a part is read through it). */
@@ -74,6 +75,20 @@ export function createCostDetailsService({ calculations, nodes, configuration, p
     return { node: entry.node, slNo: entry.slNo };
   }
 
+  /**
+   * The Sl. No of the rows with no cost details (CC2-01): the rows of the calculation recorded with no outputs. Only an assembly can be one, so nothing is read for an estimate with none, and nothing is read unless the
+   * state is `current` (`readFiguresWhenCurrent`).
+   */
+  async function rowsWithoutDetails(state: FigureState, calculationId: string, records: ReadonlyArray<NodeRecord>): Promise<string[]> {
+    if (!records.some((record) => isAssemblyKind(record.nodeKind))) return [];
+    const figures = await readFiguresWhenCurrent(state, () => calculations.findReviewFigures(calculationId));
+    if (figures === null) return [];
+    const empty = new Set(figures.rows.filter((row) => Object.keys(row.outputs).length === 0).map((row) => row.nodeId));
+    return buildTree(records)
+      .filter(({ node }) => empty.has(node.id))
+      .map(({ slNo }) => slNo);
+  }
+
   async function costsOf(viewer: EstimateViewer, estimateId: string, asked: PartAsked): Promise<NodeCostsView> {
     // Before any read, and by name: only the Lead and the Admin are let through, an Engineer is refused whatever the IDs are (CR-33, NFR-002), and a role added one day fails to compile here
     // (`assertNever`) and is refused at run time until someone decides. The route and the page refuse first; this is the second guard.
@@ -101,6 +116,10 @@ export function createCostDetailsService({ calculations, nodes, configuration, p
     const stored = await readFiguresWhenCurrent(state, () => calculations.findRowWorking(calculation.id, node.id));
     // A calculation that is current but holds no row for a part of the estimate is a fault in the data: say nothing rather than a half-true working.
     if (stored === null) throw new Error('The calculation linked to the estimate holds no row for one of its parts.');
+    // A row recorded with no outputs (an assembly of a calculation made under CR-02 item 1: it is not calculated from) has no working to show, and the working over nothing is a fault. It is the 404 of a row
+    // with no cost details (CC2-01); an assembly of an older record has outputs and is worked as it was.
+    if (Object.keys(stored.outputs).length === 0) throw new NotFoundError();
+    const withoutDetails = await rowsWithoutDetails(state, calculation.id, records);
 
     const { document } = version;
     const working = buildCostWorking({ document, plan: plans.get(version.id, document.fields), inputs: stored.inputs, outputs: stored.outputs, snapshot: stored.masterSnapshot });
@@ -109,6 +128,7 @@ export function createCostDetailsService({ calculations, nodes, configuration, p
     return nodeCostsSchema.parse({
       state,
       row,
+      ...(withoutDetails.length > 0 ? { rowsWithoutDetails: withoutDetails } : {}),
       details: {
         calculatedAt: calculation.createdAt.toISOString(),
         configurationNumber: version.number,

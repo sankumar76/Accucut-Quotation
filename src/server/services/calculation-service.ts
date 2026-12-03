@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { Decimal } from '../../lib/decimal';
+import { withLeadingZero } from '../../lib/masters/master-rules';
 import { CalculateBlockedError, ConflictError, FieldValidationError, NotFoundError, type FieldProblem } from '../../lib/errors';
 import {
   CALCULATE_MESSAGE,
@@ -11,6 +12,7 @@ import {
   NO_PARTS_MESSAGE,
 } from '../../lib/estimate/calculate-words';
 import { CalculateAckRequiredError } from '../../lib/estimate/calculate-ack-required-error';
+import { createScopes } from '../../lib/estimate/assembly-fields';
 import { calculateProductTotals, type ProductTotals } from '../../lib/estimate/product-totals';
 import { quantityFieldIdOf, quantityWarnings, type QuantityWarning } from '../../lib/estimate/quantity-warnings';
 import { QTY_ZERO_CODE } from '../../lib/estimate/warning-copy';
@@ -63,6 +65,11 @@ export interface EstimateRowRequest {
   readonly materialId: string;
   /** The typed numbers and flags by field ID, as plain decimal text. One that is absent counts as 0 (see `row-calculator.ts`). */
   readonly inputs: Readonly<Record<string, string>>;
+  /**
+   * The fields this row's record keeps (CR-02 item 1, `assembly-fields.ts`), by field ID; absent keeps them all. A row with a list is calculated as any other, from its typed values with every other field read as 0, and is then stored
+   * with the inputs on the list and **no outputs**. It is also **left out of the product's totals**: what it would add is not a figure of its own, and an Admin's formula over a field it does not keep could make BL null.
+   */
+  readonly keep?: ReadonlyArray<string> | undefined;
 }
 
 /** What one row's calculation needs from the caller: whose rates, which material, and what was typed. */
@@ -212,8 +219,8 @@ function parseInputs(document: ConfigDocument, inputs: Readonly<Record<string, s
   const parsed = new Map<string, Decimal>();
   for (const [fieldId, text] of Object.entries(inputs)) {
     if (!takesTypedNumber(document, fieldId)) problems.push({ field: `${prefix}${fieldId}`, message: NOT_A_NUMBER_FIELD_MESSAGE });
-    else if (!TYPED_NUMBER_PATTERN.test(text)) problems.push({ field: `${prefix}${fieldId}`, message: NOT_A_NUMBER_MESSAGE });
-    else parsed.set(fieldId, new Decimal(text));
+    else if (!TYPED_NUMBER_PATTERN.test(withLeadingZero(text))) problems.push({ field: `${prefix}${fieldId}`, message: NOT_A_NUMBER_MESSAGE });
+    else parsed.set(fieldId, new Decimal(withLeadingZero(text)));
   }
   if (problems.length > 0) throw new FieldValidationError(problems);
   return parsed;
@@ -243,6 +250,7 @@ const STORE_REQUEST = z.strictObject({
       materialId: z.string(),
       inputs: z.record(z.string(), z.string()),
       texts: z.record(z.string(), z.string().max(MAX_TEXT_LENGTH)),
+      keep: z.array(z.string()).optional(),
     }),
   ),
   warnings: z.array(z.strictObject({ code: z.literal(QTY_ZERO_CODE), nodeId: z.uuid(), slNo: z.string().regex(/\S/).max(MAX_SL_NO_LENGTH), label: z.string().max(MAX_TEXT_LENGTH) })).optional(),
@@ -288,7 +296,9 @@ function storedInputs(document: ConfigDocument, node: CalculationNodeRequest, ma
   const consideredField = findFieldByKey(document, MATERIAL_CONSIDERED_KEY);
   if (materialField !== undefined) resolved[materialField.id] = material.materialInDrawing;
   if (consideredField !== undefined) resolved[consideredField.id] = material.materialConsidered;
-  return { ...node.inputs, ...node.texts, ...resolved };
+  const stored = { ...node.inputs, ...node.texts, ...resolved };
+  const kept = node.keep;
+  return kept === undefined ? stored : Object.fromEntries(Object.entries(stored).filter(([fieldId]) => kept.includes(fieldId)));
 }
 
 export function createCalculationService(dependencies: CalculationServiceDependencies): CalculationService {
@@ -308,7 +318,9 @@ export function createCalculationService(dependencies: CalculationServiceDepende
       if (material === undefined) throw new NotFoundError(NOT_FOUND_MESSAGE);
       return { inputs, outputs: calculateRowOutputs({ document, plan, inputs, rates: values.rates, material, exchange: values.exchange }) };
     });
-    return { values, calculated, totals: calculateProductTotals({ document, plan, rows: calculated }) };
+    // A row that keeps a list of fields (an Assembly) adds nothing: the totals are the sum over the other rows only (CR-02 item 1, QLT-16).
+    const counted = calculated.filter((_, index) => request.rows[index]?.keep === undefined);
+    return { values, calculated, totals: calculateProductTotals({ document, plan, rows: counted }) };
   }
 
   async function calculate(request: EstimateCalculationRequest, prefixOf: (index: number) => string): Promise<EstimateCalculation> {
@@ -348,7 +360,7 @@ export function createCalculationService(dependencies: CalculationServiceDepende
         slNo: node.slNo,
         inputs: storedInputs(configuration.document, node, material),
         imageId: node.imageId,
-        outputs: storeRowOutputs(outputs),
+        outputs: node.keep === undefined ? storeRowOutputs(outputs) : {},
       };
     });
 
@@ -383,15 +395,17 @@ export function createCalculationService(dependencies: CalculationServiceDepende
     if (records.length === 0) throw new ConflictError(NO_PARTS_MESSAGE, { code: NO_PARTS_CODE });
     const entries = buildTree(records);
     if (entries.length !== records.length) throw new Error('A part of the estimate cannot be reached from the top of its tree.');
+    const scopes = createScopes(document);
     const check = validateForCalculate(
-      entries.map(({ node, slNo }) => ({ id: node.id, slNo, inputs: node.inputs })),
+      entries.map(({ node, slNo }) => ({ id: node.id, slNo, inputs: node.inputs, scope: scopes.scopeOf(node) })),
       document,
     );
     if (!check.ok) throw new CalculateBlockedError(check.parts);
     return entries.map(({ node }, index): CalculationNodeRequest => {
       const part: CheckedPart | undefined = check.parts[index];
       if (part === undefined) throw new Error('The check of the parts returned fewer parts than it was given.');
-      return { nodeId: part.id, parentId: node.parentId, sortIndex: node.sortIndex, slNo: part.slNo, imageId: node.imageId, materialId: part.materialId, inputs: part.numbers, texts: part.texts };
+      const scope = scopes.scopeOf(node);
+      return { nodeId: part.id, parentId: node.parentId, sortIndex: node.sortIndex, slNo: part.slNo, imageId: node.imageId, materialId: part.materialId, inputs: part.numbers, texts: part.texts, ...(scope === null ? {} : { keep: [...scope] }) };
     });
   }
 

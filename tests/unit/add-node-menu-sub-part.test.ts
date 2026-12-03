@@ -41,7 +41,7 @@ function textOf(node: ReactNode): string {
   return '';
 }
 
-const SUB_ASSEMBLY_MENU: ReadonlyArray<NodeKind> = ['PART', 'FASTENER'];
+const SUB_ASSEMBLY_MENU: ReadonlyArray<NodeKind> = ['SUB_ASSEMBLY', 'PART', 'FASTENER'];
 const MAIN_ASSEMBLY_MENU: ReadonlyArray<NodeKind> = ['SUB_ASSEMBLY', 'PART', 'FASTENER'];
 
 function menu(nodeKinds: ReadonlyArray<NodeKind>, extra: Props = {}) {
@@ -88,13 +88,13 @@ describe('AQP-449: the Part item of the "+" menu names what the person will get'
     expect(onChoose).toHaveBeenCalledWith('PART');
   });
 
-  it('keeps the order: Sub-Assembly, Part or Sub-part, Fastener (Main Assembly); Part or Sub-part, Fastener (Sub-Assembly)', () => {
+  it('keeps the order: Sub-Assembly, Part or Sub-part, Fastener (Main Assembly and, since CR-02 item 2, Sub-Assembly too)', () => {
     expect(names(menu(MAIN_ASSEMBLY_MENU, { holdsPart: true }).items)).toEqual(['Sub-Assembly', 'Sub-part', 'Fastener']);
-    expect(names(menu(SUB_ASSEMBLY_MENU, { holdsPart: false }).items)).toEqual(['Part', 'Fastener']);
+    expect(names(menu(SUB_ASSEMBLY_MENU, { holdsPart: false }).items)).toEqual(['Sub-Assembly', 'Part', 'Fastener']);
   });
 
   it('reads "Part" when the prop is absent', () => {
-    expect(names(menu(SUB_ASSEMBLY_MENU).items)).toEqual(['Part', 'Fastener']);
+    expect(names(menu(SUB_ASSEMBLY_MENU).items)).toEqual(['Sub-Assembly', 'Part', 'Fastener']);
   });
 
   it('describes each item by its hint, so the name stays the plain word and the hint is read as the description', () => {
@@ -119,7 +119,7 @@ describe('AQP-449: the header and the hints of the other items (MENU-1)', () => 
 
   it('gives the Sub-Assembly and the Fastener their hints', () => {
     const texts = menu(MAIN_ASSEMBLY_MENU).items.map((item) => textOf(item.props['children'] as ReactNode));
-    expect(texts[0]).toBe('Sub-AssemblyA group of parts and fasteners');
+    expect(texts[0]).toBe('Sub-AssemblyA group of sub-assemblies, parts and fasteners');
     expect(texts[2]).toBe('FastenerA bought-out item, same inputs as a part');
   });
 });

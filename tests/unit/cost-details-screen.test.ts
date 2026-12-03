@@ -21,7 +21,7 @@ async function viewOf(options: CostWorldOptions = {}): Promise<NodeCostsView> {
 }
 
 const render = (view: NodeCostsView): string =>
-  renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: view.details === null ? null : '05 Nov 2026, 10:42 IST' }));
+  renderToStaticMarkup(createElement(CostDetails, { view, code: CODE, calculatedAt: view.details === null ? null : '05/11/2026, 10:42 IST' }));
 
 /** The page without the paths of its icons, whose numbers (`d="M12 1.5 ..."`) are not figures. */
 const withoutIcons = (html: string): string => html.replace(/<svg[\s\S]*?<\/svg>/g, '');
@@ -90,7 +90,7 @@ describe('AC-2: the working and the sentence about rounding', () => {
   it('a percent rate is as typed (12%), and the calculation and its configuration version are named', async () => {
     const html = render(await viewOf());
     expect(html).toContain('BD = 377.7390 × 12% = 45.33');
-    expect(textOf(html)).toContain('Calculated 05 Nov 2026, 10:42 IST · configuration version 9');
+    expect(textOf(html)).toContain('Calculated 05/11/2026, 10:42 IST · configuration version 9');
   });
 
   it('a stage whose lines as shown do not add to its total says so with the numbers', async () => {
@@ -201,9 +201,10 @@ describe('AC-9 (without a browser): formulas are text, `details` and `summary` a
     expect(html).toContain('<summary');
   });
 
-  it('the stages sit in a column below 1280 px and beside the row box from 1280 px, and the lines wrap at any width', async () => {
+  it('the box and the stages are one column at every width, the box above the stages (AQP-491, DEF-136 part 2a; ruling scr07-layout, L7-3: the stages are not beside the box), and the lines wrap at any width', async () => {
     const html = render(await viewOf());
-    expect(html).toContain('xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]');
+    expect(html).not.toContain('xl:grid-cols-');
+    expect(html.indexOf('This row, on screen and in the Excel row')).toBeLessThan(html.indexOf('data-stage="1"'));
     expect(html).toContain('[overflow-wrap:anywhere]');
   });
 

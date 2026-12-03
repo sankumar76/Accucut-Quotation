@@ -16,7 +16,7 @@ import { FORM_INTRO } from './estimate-texts';
 export interface WorkspaceHeaderView {
   readonly code: string;
   readonly status: EstimateStatus;
-  /** The deadline written in IST, for example "12 Nov 2026, 17:00 IST". */
+  /** The deadline written in IST, for example "12/11/2026, 17:00 IST". */
   readonly deadlineLabel: string;
   readonly folderPath: string;
   /** The `file:` link the server built; null for a path it would not link. */

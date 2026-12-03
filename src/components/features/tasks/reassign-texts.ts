@@ -48,7 +48,7 @@ export function reassignSummaryTitle(count: number): string {
   return count === 1 ? '1 thing needs fixing before this change can be saved.' : `${count} things need fixing before this change can be saved.`;
 }
 
-/** "Task Q-2026-0324 is now with Meera Nair, due 04 Nov 2026, 12:00 IST." (the success notice, a polite status). */
+/** "Task Q-2026-0324 is now with Meera Nair, due 04/11/2026, 12:00 IST." (the success notice, a polite status). */
 export function reassignedTitle(code: string, engineerName: string, deadlineAt: Date): string {
   return `Task ${code} is now with ${engineerName}, due ${formatIst(deadlineAt)}.`;
 }

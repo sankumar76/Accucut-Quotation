@@ -16,13 +16,13 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 describe('renderMail', () => {
   const content = {
     heading: 'A new task',
-    paragraphs: ['You have a new task.', 'Deadline: 20 Nov 2026, 17:00 IST'],
+    paragraphs: ['You have a new task.', 'Deadline: 20/11/2026, 17:00 IST'],
     action: { label: 'Open the task', url: 'https://portal.example.com/tasks/abc' },
   };
 
   it('gives an HTML body and a plain-text twin with the same words', () => {
     const { html, text } = renderMail(content);
-    for (const words of ['A new task', 'You have a new task.', 'Deadline: 20 Nov 2026, 17:00 IST', 'Open the task', 'https://portal.example.com/tasks/abc', PORTAL_NAME]) {
+    for (const words of ['A new task', 'You have a new task.', 'Deadline: 20/11/2026, 17:00 IST', 'Open the task', 'https://portal.example.com/tasks/abc', PORTAL_NAME]) {
       expect(html, `html: ${words}`).toContain(words);
       expect(text, `text: ${words}`).toContain(words);
     }

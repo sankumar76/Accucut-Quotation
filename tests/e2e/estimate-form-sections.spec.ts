@@ -149,8 +149,15 @@ test.describe('AC-2, AC-3, AC-4, AC-5: typing into the new fields', () => {
   test('AC-2: the cost-typed inputs have the rupee add-on and the hint "Enter 0 if there is none."; what is typed is shown back as typed, with two decimals, and survives a reload', async ({ page }, testInfo) => {
     await openForm(page, testInfo);
     for (const letter of COST_LETTERS) {
-      await expect(control(page, letter), letter).toHaveAccessibleDescription(COST_HINT);
+      // AQP-482 (DEF-125; DL-420): the unit add-on is the end of the field's description, not a part of its name.
+      await expect(control(page, letter), letter).toHaveAccessibleDescription(`${COST_HINT} ₹`);
+      await expect(control(page, letter), letter).toHaveAccessibleName(/^[^₹]*$/);
       await expect(control(page, letter).locator('xpath=following-sibling::span'), letter).toHaveText('₹');
+    }
+    // AQP-482 (DEF-125; the delivery lead's list of units, DL-420): every other number input has its add-on beside it, read as the end of its description and not as its name (T and U show with Fasteners, below).
+    for (const [letter, unit] of [['H', 'nos'], ['J', 'mm'], ['K', 'mm'], ['L', 'mm'], ['N', 'kg'], ['P', 'sec'], ['Q', 'mm'], ['R', 'nos'], ['V', 'nos'], ['W', 'holes'], ['X', 'holes'], ['Y', 'holes']] as const) {
+      await expect(control(page, letter).locator('xpath=following-sibling::span'), letter).toHaveText(unit);
+      await expect(control(page, letter), letter).toHaveAccessibleDescription(new RegExp(unit + '$'));
     }
     const saved = nextSave(page, 'BM');
     await control(page, 'BM').fill('4321.5');
@@ -172,7 +179,12 @@ test.describe('AC-2, AC-3, AC-4, AC-5: typing into the new fields', () => {
     await control(page, 'S').fill('M6 bolt');
     await expect(control(page, 'T')).toBeVisible();
     await expect(control(page, 'U')).toBeVisible();
-    await expect(control(page, 'T').locator('xpath=following-sibling::span')).toHaveCount(0);
+    // T is a count: "nos" beside it, as its description (AQP-482).
+    await expect(control(page, 'T').locator('xpath=following-sibling::span')).toHaveText('nos');
+    await expect(control(page, 'T')).toHaveAccessibleDescription('nos');
+    // U is the cost of one piece.
+    await expect(control(page, 'U').locator('xpath=following-sibling::span')).toHaveText('₹ / pc');
+    await expect(control(page, 'U')).toHaveAccessibleDescription(`${COST_HINT} ₹ / pc`);
     await control(page, 'S').fill('None');
     await control(page, 'S').blur();
 
@@ -410,6 +422,21 @@ test.describe('AC-8: the screen at 360, 768 and 1366 px', () => {
 
 const progressLine = (page: Page) => partForm(page).locator('[data-part-progress]');
 
+test.describe('CR-02 item 1 (AQP-516): a Main Assembly shows only its eight fields', () => {
+  test('the form of a real Main Assembly has Part No., Description, Material in Drawing, Treatment / Color and QTY per Assy and none of the other inputs, and counts five', async ({ page }, testInfo) => {
+    await openForm(page, testInfo, { root: 'MAIN_ASSEMBLY' });
+    await expect(partForm(page).locator('[data-part-eyebrow]')).toHaveText('Main Assembly · level 1');
+    for (const letter of ['B', 'D', 'E', 'G', 'H']) await expect(control(page, letter), `column ${letter}`).toBeVisible();
+    // The other three of the eight are shown and not typed, so they are not in the count: the Sl. No (A) and Material Considered (F) follow the tree and the material, and Part Model (C) is the picture.
+    await expect(control(page, 'A')).toHaveValue('1');
+    await expect(control(page, 'F')).toBeVisible();
+    await expect(partForm(page).getByRole('group', { name: 'Part Model' })).toBeVisible();
+    // Length, Width, Thickness, Part Weight, Cutting, Bend, Fasteners, Weld, Drilling and Remarks: every other input is gone from the form.
+    for (const letter of ['J', 'K', 'L', 'N', 'P', 'R', 'S', 'V', 'W', 'AJ']) await expect(control(page, letter), `column ${letter}`).toHaveCount(0);
+    await expect(progressLine(page)).toContainText(/0 of 5 inputs complete/);
+  });
+});
+
 test.describe('STORY-05.11 AC-1, AC-4, AC-7, AC-8: the completion line, the tree icon and the polite status', () => {
   test('AC-1, AC-8: "n of m inputs complete" for the part, with a named progress bar that follows what is typed; Fasteners shows and hides its two fields in the count', async ({ page }, testInfo) => {
     await openForm(page, testInfo);
@@ -418,8 +445,8 @@ test.describe('STORY-05.11 AC-1, AC-4, AC-7, AC-8: the completion line, the tree
     const bar = partForm(page).getByRole('progressbar', { name: 'Inputs complete for part 1' });
     await expect(bar).toBeVisible();
     // DEF-097: the head is the eyebrow (what the row is and where it sits), the number and name, and a short dark bar of 160 px with its words beside it, not a full-width red bar.
-    await expect(partForm(page).locator('[data-part-eyebrow]')).toHaveText('Main Assembly · level 1');
-    await expect(partForm(page).getByRole('heading', { level: 3 }).first()).toHaveText('1 · Main Assembly, no description yet');
+    await expect(partForm(page).locator('[data-part-eyebrow]')).toHaveText('Part · level 1');
+    await expect(partForm(page).getByRole('heading', { level: 3 }).first()).toHaveText('1 · Part, no description yet');
     expect((await bar.boundingBox())?.width).toBeCloseTo(160, 0);
     await expect(bar.locator('[data-slot="progress-indicator"]')).toHaveCSS('background-color', 'rgb(23, 24, 28)');
     await expect(bar).toHaveAttribute('aria-valuenow', '1');

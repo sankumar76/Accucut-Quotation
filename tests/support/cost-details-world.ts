@@ -49,7 +49,7 @@ export interface CostWorld {
   readonly service: CostDetailsService;
   readonly dependencies: CostDetailsDependencies;
   readonly nodes: NodeRecord[];
-  readonly reads: { readonly basis: ReadLog; readonly working: ReadLog; readonly nodes: ReadLog; readonly currentVersion: ReadLog; readonly versionById: ReadLog };
+  readonly reads: { readonly basis: ReadLog; readonly working: ReadLog; readonly nodes: ReadLog; readonly currentVersion: ReadLog; readonly versionById: ReadLog; readonly figures: ReadLog };
   /** The stored rows by node ID, which a test may change before it asks. */
   readonly rows: Map<string, RowWorkingRecord>;
 }
@@ -57,8 +57,8 @@ export interface CostWorld {
 export function createCostWorld(options: CostWorldOptions = {}): CostWorld {
   const calculated = options.calculated ?? true;
   const nodes: NodeRecord[] = [
-    { id: COST_FIRST_NODE_ID, parentId: null, sortIndex: 0, nodeKind: 'MAIN_ASSEMBLY', revision: 1, imageId: null, inputs: { [defined(findFieldByKey(seedConfig, 'description')).id]: 'Invented Bracket', [seedFieldAt('H').id]: '3' } },
-    { id: COST_SECOND_NODE_ID, parentId: null, sortIndex: 1, nodeKind: 'MAIN_ASSEMBLY', revision: 1, imageId: null, inputs: { [defined(findFieldByKey(seedConfig, 'part-no')).id]: 'INV-0002' } },
+    { id: COST_FIRST_NODE_ID, parentId: null, sortIndex: 0, nodeKind: 'PART', revision: 1, imageId: null, inputs: { [defined(findFieldByKey(seedConfig, 'description')).id]: 'Invented Bracket', [seedFieldAt('H').id]: '3' } },
+    { id: COST_SECOND_NODE_ID, parentId: null, sortIndex: 1, nodeKind: 'PART', revision: 1, imageId: null, inputs: { [defined(findFieldByKey(seedConfig, 'part-no')).id]: 'INV-0002' } },
   ];
   const rows = new Map<string, RowWorkingRecord>();
   for (const [nodeId, stored] of [
@@ -74,8 +74,8 @@ export function createCostWorld(options: CostWorldOptions = {}): CostWorld {
     ignoredAt: null,
     calculation: calculated ? { id: CALCULATION_ID, inputsRevision: COST_CALCULATION_REVISION, configVersionId: VERSION_ID, createdAt: COST_CALCULATED_AT } : null,
   };
-  const reads = { basis: readLog(), working: readLog(), nodes: readLog(), currentVersion: readLog(), versionById: readLog() };
-  const calculations: Pick<CalculationRepository, 'findFigureBasis' | 'findRowWorking'> = {
+  const reads = { basis: readLog(), working: readLog(), nodes: readLog(), currentVersion: readLog(), versionById: readLog(), figures: readLog() };
+  const calculations: Pick<CalculationRepository, 'findFigureBasis' | 'findRowWorking' | 'findReviewFigures'> = {
     findFigureBasis: (id) => {
       reads.basis.record(id);
       return Promise.resolve(id === COST_ESTIMATE_ID ? basis : null);
@@ -83,6 +83,17 @@ export function createCostWorld(options: CostWorldOptions = {}): CostWorld {
     findRowWorking: (calculationId, nodeId) => {
       reads.working.record(calculationId, nodeId);
       return Promise.resolve(calculationId === CALCULATION_ID ? (rows.get(nodeId) ?? null) : null);
+    },
+    // The outputs of every row of the calculation, as the review reads them (the page asks which rows have none).
+    findReviewFigures: (calculationId) => {
+      reads.figures.record(calculationId);
+      if (calculationId !== CALCULATION_ID) return Promise.resolve(null);
+      return Promise.resolve({
+        productValues: { totalPrice: null, pricePerToolCost: null, toolCostTotal: null },
+        rows: [...rows].map(([nodeId, record]) => ({ nodeId, outputs: record.outputs })),
+        warnings: [],
+        madeByName: 'Invented Lead',
+      });
     },
   };
   const dependencies: CostDetailsDependencies = {

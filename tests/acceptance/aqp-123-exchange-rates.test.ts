@@ -82,12 +82,11 @@ const entries = async (): Promise<Entry[]> =>
     )
   ).rows;
 
-/** The IST date and time of an instant, worked out by hand (UTC + 5 h 30 min) in the form "09 Nov 2026, 23:59". */
+/** The IST date and time of an instant, worked out by hand (UTC + 5 h 30 min) in the form "09/11/2026, 23:59". */
 function istByHand(instant: Date): string {
   const shifted = new Date(instant.getTime() + (5 * 60 + 30) * 60_000);
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const two = (n: number): string => String(n).padStart(2, '0');
-  return `${two(shifted.getUTCDate())} ${months[shifted.getUTCMonth()]} ${shifted.getUTCFullYear()}, ${two(shifted.getUTCHours())}:${two(shifted.getUTCMinutes())}`;
+  return `${two(shifted.getUTCDate())}/${two(shifted.getUTCMonth() + 1)}/${shifted.getUTCFullYear()}, ${two(shifted.getUTCHours())}:${two(shifted.getUTCMinutes())}`;
 }
 
 let now = new Date('2026-11-10T06:00:00.000Z');
@@ -139,9 +138,9 @@ describe('AQP-123 AC-1: the tab shows the stored values, or "not set yet", with 
   });
 
   it.each([
-    ['23:59:59 IST is still 9 Nov', '2026-11-09T18:29:59.000Z', '09 Nov 2026, 23:59'],
-    ['00:00:00 IST is 10 Nov', '2026-11-09T18:30:00.000Z', '10 Nov 2026, 00:00'],
-    ['a year end', '2026-12-31T20:00:00.000Z', '01 Jan 2027, 01:30'],
+    ['23:59:59 IST is still 9 Nov', '2026-11-09T18:29:59.000Z', '09/11/2026, 23:59'],
+    ['00:00:00 IST is 10 Nov', '2026-11-09T18:30:00.000Z', '10/11/2026, 00:00'],
+    ['a year end', '2026-12-31T20:00:00.000Z', '01/01/2027, 01:30'],
   ])('[AQP-123 AC-1] the stamp is stored in UTC and is one IST time across midnight: %s', async (_name, utc, expected) => {
     world.service = db.buildMastersService({ clock: { now: () => new Date(utc) } });
     await putRates({ usd: '81.37', eur: '88.37' });
@@ -182,7 +181,6 @@ describe('AQP-123 AC-2 and AC-3: both rates saved together; values of 0 or more 
     ['three decimals', '83.371'],
     ['three decimals, last zero', '83.370'],
     ['trailing point', '83.'],
-    ['no whole part', '.5'],
     ['letters', 'abc'],
     ['digits then letters', '83.37abc'],
     ['exponent', '1e2'],

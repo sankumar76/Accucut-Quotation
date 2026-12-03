@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 const read = (relative: string): string => readFileSync(fileURLToPath(new URL(`../../${relative}`, import.meta.url)), 'utf8');
 
 // The menu entries are built in `portal-frame-props.tsx` since AQP-188 (AC-9: one function builds the frame's props); the layout calls it.
-const CALL_SITES = ['src/app/(portal)/design-system/page.tsx', 'src/app/(portal)/portal-frame-props.tsx', 'src/app/(portal)/page.tsx'];
+const CALL_SITES = ['src/app/(portal)/design-system/page.tsx', 'src/app/(portal)/portal-frame-props.tsx', 'src/app/api/v1/me/route.ts'];
 
 describe('design system route, AC-7', () => {
   it('AC-7: the page answers not found when the gate says it is unavailable', () => {
@@ -21,7 +21,7 @@ describe('design system route, AC-7', () => {
     expect(page).toMatch(/if\s*\(\s*!\s*isDesignSystemAvailable\(\)\s*\)\s*notFound\(\)/);
   });
 
-  it('AC-7: the page, the menu and the home page all ask the same gate, with no argument of their own', () => {
+  it('AC-7: the page, the menu and the API route of the menu (`/api/v1/me`) all ask the same gate (the home page asked it too, for a card that went with the placeholder, AQP-530), with no argument of their own', () => {
     for (const site of CALL_SITES) {
       const source = read(site);
       expect(source, site).toMatch(/isDesignSystemAvailable\(\)/);

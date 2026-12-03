@@ -37,10 +37,13 @@ function treeState(nodes: ReadonlyArray<PartItem> | null): PartsTreeState {
   return {
     nodes,
     loadFailed: false,
+    fromSeed: false,
     selected: nodes?.[0] ?? null,
+    selectedId: null,
     busy: false,
     waiting: false,
     movedFocus: null,
+    ownMove: null,
     problem: null,
     announcement: '',
     announce: noop,
@@ -232,7 +235,7 @@ describe('item 14: the legends', () => {
 describe('item 10: in the workspace the tree card sits beside the form card, not inside it', () => {
   const html = renderToStaticMarkup(
     createElement(EstimateWorkspace, {
-      header: { code: 'Q-2026-0318', status: 'DRAFT', deadlineLabel: '12 Nov 2026, 17:00 IST', folderPath: '\\invented-server\invented-share\RFQ-0318', folderUrl: null, title: 'Invented cabinet', subject: 'Invented subject', customer: null, notes: null, assignedByName: 'Invented Lead' },
+      header: { code: 'Q-2026-0318', status: 'DRAFT', deadlineLabel: '12/11/2026, 17:00 IST', folderPath: '\\invented-server\invented-share\RFQ-0318', folderUrl: null, title: 'Invented cabinet', subject: 'Invented subject', customer: null, notes: null, assignedByName: 'Invented Lead' },
       estimateId: '00000000-0000-4000-8000-000000000001',
       userId: 'invented-user',
     }),

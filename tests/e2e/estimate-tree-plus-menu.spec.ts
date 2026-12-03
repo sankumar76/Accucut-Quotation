@@ -28,6 +28,11 @@ const row = (page: Page, slNo: string): Locator =>
 /** The "+" of a row that opens a menu: its name starts with "Add under" and the row's number. In view on the open row, so the row is chosen first, as a person does. */
 async function openMenuOf(page: Page, slNo: string): Promise<void> {
   await row(page, slNo).click();
+  // A press on a row in the phone drawer opens it and shuts the drawer (AQP-490, DEF-133): the drawer is opened again, and the row, still the open one, shows its toolbar.
+  if (isPhone(page)) {
+    await expect(tree(page)).toBeHidden();
+    await showTree(page);
+  }
   await tree(page).getByRole('button', { name: new RegExp(`^Add under ${slNo.replaceAll('.', '\\.')} `) }).click();
   await expect(page.getByRole('menu')).toBeVisible();
 }
@@ -52,7 +57,8 @@ async function expectInLineUnder(page: Page, slNo: string): Promise<void> {
 }
 
 async function openTheTree(page: Page, testInfo: Parameters<typeof openForm>[1]): Promise<void> {
-  await openForm(page, testInfo);
+  // The real Main Assembly: the menu of the "+" is the subject (CR-02 item 1: the other specs open a Part).
+  await openForm(page, testInfo, { root: 'MAIN_ASSEMBLY' });
   // The page's scripts are live, so a click is not lost (DEF-011): on a phone the Parts tree button, from 768 px the first part of the tree.
   if (isPhone(page)) await waitUntilHydrated(page, 'button[data-early-intent="parts-tree"]', 'onClick');
   else await waitUntilHydrated(page, 'nav[aria-label="Parts tree"] a[data-part-id]', 'onClick');

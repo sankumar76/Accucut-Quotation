@@ -36,5 +36,5 @@ export const RATES_SAVED_NOT_SHOWN_BODY = 'The exchange rates were saved, but we
 /** Save pressed with the values the screen shows as stored: nothing is sent and nothing is written. The screen speaks for itself, not for the server. */
 export const RATES_NOTHING_TO_SAVE_NOTICE: PageNotice = { tone: 'info', text: 'You have not changed either rate, so there is nothing to save.' };
 
-/** "Last updated by Meera Iyer, 02 Nov 2026, 15:10 IST." The time arrives already in IST, from `formatIst` (AC-1). */
+/** "Last updated by Meera Iyer, 02/11/2026, 15:10 IST." The time arrives already in IST, from `formatIst` (AC-1). */
 export const lastUpdatedLine = (name: string, whenInIst: string): string => `Last updated by ${name}, ${whenInIst}.`;

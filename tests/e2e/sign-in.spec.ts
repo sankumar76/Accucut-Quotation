@@ -31,6 +31,9 @@ const ERROR_TITLE = 'E-mail or password is not correct.';
 const ERROR_BODY = 'Check both and try again.';
 const LOCKED_MESSAGE = 'Too many attempts. Try again in 15 minutes, or ask the Admin to reset your password.';
 const PAGE_GUTTER = 16;
+const COLUMN_WIDTH = 440;
+/** The tolerance of the centring, in px: the two gaps differ by at most this (rounding of the layout). */
+const CENTRE_TOLERANCE = 2;
 const SESSION_COOKIE = '__Secure-next-auth.session-token';
 
 /** The notice of the form. Next.js has a live region of its own with the same role, so the role alone is ambiguous. */
@@ -73,7 +76,40 @@ test.describe('SCR-01 at this width (AC-8)', () => {
       const viewport = page.viewportSize();
       // Full width means the card fills the screen except the 16 px page gutter on each side (UX spec: below 480 px).
       expect((card?.width ?? 0) + 2 * PAGE_GUTTER).toBeGreaterThanOrEqual((viewport?.width ?? 0) - 1);
+    } else {
+      // AQP-459 (DEF-102), AQP-510 (DEF-154; UX spec SCR-01, `.auth-card`): from 768 px up the card is a centred column of 440 px at most, and does not span the page.
+      const card = await page.locator('[data-slot="card"]').boundingBox();
+      const viewport = page.viewportSize();
+      expect(card?.width ?? 0).toBeLessThanOrEqual(COLUMN_WIDTH + 1);
+      expect(card?.width ?? 0).toBeGreaterThanOrEqual(COLUMN_WIDTH - 1);
+      expect(Math.abs((card?.x ?? 0) + (card?.width ?? 0) / 2 - (viewport?.width ?? 0) / 2)).toBeLessThanOrEqual(1);
     }
+    // No placeholder in the E-mail field (the label names it).
+    await expect(page.getByLabel('E-mail')).not.toHaveAttribute('placeholder', /.+/);
+  });
+
+  test('AQP-510 (DEF-154, SCR-01 \'.auth-main\' and \'.auth-card\'): the form column is 440 px at most, centred across and down the main region between the header and the footer, and full width (less the 16 px gutters) on a phone', async ({ page }, testInfo) => {
+    await openSignIn(page);
+    const main = await page.locator('#main').boundingBox();
+    const column = await page.locator('[data-public-column]').boundingBox();
+    const card = await page.locator('[data-slot="card"]').boundingBox();
+    const viewport = page.viewportSize();
+    expect(main).not.toBeNull();
+    expect(column).not.toBeNull();
+    expect(card).not.toBeNull();
+    if (main === null || column === null || card === null || viewport === null) return;
+    if (testInfo.project.name === 'mobile') {
+      // Below 768 px the column has no maximum: it fills the screen except the gutter on each side.
+      expect(column.width + 2 * PAGE_GUTTER).toBeGreaterThanOrEqual(viewport.width - 1);
+      expect(card.width + 2 * PAGE_GUTTER).toBeGreaterThanOrEqual(viewport.width - 1);
+      return;
+    }
+    expect(column.width).toBeLessThanOrEqual(COLUMN_WIDTH + 1);
+    expect(card.width).toBeLessThanOrEqual(COLUMN_WIDTH + 1);
+    // Across: the same space on both sides of the column in the main region.
+    expect(Math.abs(column.x - main.x - (main.x + main.width - (column.x + column.width)))).toBeLessThanOrEqual(CENTRE_TOLERANCE);
+    // Down: the same space above and below it in the main region (the page is at least as tall as the window, so the main region fills what the header and the footer leave).
+    expect(Math.abs(column.y - main.y - (main.y + main.height - (column.y + column.height)))).toBeLessThanOrEqual(CENTRE_TOLERANCE);
   });
 
   test('AC-8: the fields name the browser\'s helpers (username, current-password), and paste is never blocked', async ({ page }) => {
@@ -90,7 +126,7 @@ test.describe('SCR-01 at this width (AC-8)', () => {
     }
   });
 
-  test('AC-8: show and hide is a toggle button: aria-pressed changes, so does its name, and so does the field', async ({ page }) => {
+  test('AC-8: show and hide is a toggle button: aria-pressed changes, so does its name, and so does the field', async ({ page }, testInfo) => {
     await openSignIn(page);
     const password = page.getByLabel('Password', { exact: true });
     const toggle = page.getByRole('button', { name: 'Show password' });
@@ -101,6 +137,30 @@ test.describe('SCR-01 at this width (AC-8)', () => {
     await expect(shown).toHaveAttribute('aria-pressed', 'true');
     await expect(password).toHaveAttribute('type', 'text');
     await shown.click();
+    await expect(page.getByRole('button', { name: 'Show password' })).toHaveAttribute('aria-pressed', 'false');
+
+    // The button is inside the field, at its right edge (the ux-expert, 2026-11-26; AQP-459 follow-up), and a submit hides the password again (DL-419 (E)).
+    const [field, button] = await Promise.all([password.boundingBox(), page.getByRole('button', { name: 'Show password' }).boundingBox()]);
+    if (field === null || button === null) throw new Error('a box is missing');
+    expect(button.x).toBeGreaterThanOrEqual(field.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(field.x + field.width + 1);
+    expect(button.y).toBeGreaterThanOrEqual(field.y - 1);
+    expect(button.y + button.height).toBeLessThanOrEqual(field.y + field.height + 1);
+    await page.getByLabel('E-mail').fill(unknownEmail(testInfo));
+    await password.fill('an-invented-wrong-password');
+    await page.getByRole('button', { name: 'Show password' }).click();
+    await expect(password).toHaveAttribute('type', 'text');
+    // A page that is left (and may be frozen into the back/forward cache) holds a hidden password: the reset is committed in the same task as the event, before anything else can run (SEC-787-01).
+    const typeAfterPagehide = await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      return document.querySelector('#password')?.getAttribute('type');
+    });
+    expect(typeAfterPagehide).toBe('password');
+    await page.getByRole('button', { name: 'Show password' }).click();
+    await expect(password).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(noticeOf(page)).toContainText(ERROR_TITLE);
+    await expect(password).toHaveAttribute('type', 'password');
     await expect(page.getByRole('button', { name: 'Show password' })).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -238,8 +298,8 @@ test.describe('AC-4: sign-out', { tag: '@one-width' }, () => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/sign-in\?callbackUrl=%2F$/);
     await signInThroughThePage(page, E2E_ENGINEER.email, E2E_PASSWORD);
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Accucut RFQ Portal' })).toBeVisible();
+    // "/" redirects to the landing page (AQP-530): the Engineer ends on "My tasks".
+    await expectOnQueue(page, 'My tasks');
   });
 });
 
