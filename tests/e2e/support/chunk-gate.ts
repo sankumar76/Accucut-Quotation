@@ -26,6 +26,13 @@ export type ChunkPlan = { readonly kind: 'hold' } | { readonly kind: 'fail'; rea
 export class ChunkGate {
   /** How many times the page asked for the marked script. */
   attempts = 0;
+  /** How many requests for the marked script have been refused so far. */
+  failures = 0;
+  /**
+   * How many requests for the marked script were made AFTER an earlier one had been refused, that is, how often the page asked again once it knew the first try had failed. The requests of one mount that are made
+   * together (React Strict Mode runs a mount's effect twice on the development server, so a first try is two requests) do not count: none of them is made after the other has failed.
+   */
+  askedAgain = 0;
   /** How many scripts of the page were looked at, so a matcher that finds nothing can be told from a page that loaded nothing. */
   scriptsSeen = 0;
   private readonly waiting: Array<() => void> = [];
@@ -38,6 +45,7 @@ export class ChunkGate {
 
   async install(page: Page): Promise<void> {
     await page.route(SCRIPT_URL, async (route) => {
+      const failuresWhenAsked = this.failures;
       let response;
       let text;
       try {
@@ -54,8 +62,10 @@ export class ChunkGate {
         return;
       }
       this.attempts += 1;
+      if (failuresWhenAsked > 0) this.askedAgain += 1;
       if (this.plan.kind === 'fail' && this.attempts <= this.plan.times) {
         await route.abort('failed').catch(() => undefined);
+        this.failures += 1;
         return;
       }
       if (this.plan.kind === 'hold' && !this.released) await new Promise<void>((resolve) => this.waiting.push(resolve));
