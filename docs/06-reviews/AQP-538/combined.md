@@ -3,11 +3,70 @@
 | Field | Value |
 |-------|-------|
 | Reviewer | reviewer-quality (combined security-and-quality review, §9 (2): sign-in is a critical area, DL-547 (b)) |
-| Review round | 1 |
+| Review round | 2 (delta `c3885ea5..96dd67dd`); round 1 is kept below |
 | Base…branch | `master...fix/AQP-538-session-ended-tab` (PR #937, Refs #932) |
-| Commit reviewed | `c3885ea5` (merge of `master` `904011e9` into the branch; 0 behind) |
+| Commit reviewed | Round 2: `96dd67dd` (0 behind `master` `904011e9`). Round 1: `c3885ea5` |
 | Date | 2026-12-04 |
-| **Verdict** | **REQUEST CHANGES** on `c3885ea5` (1 Critical: the fix does not work in the browser). The security design is sound, so on a new head this becomes APPROVE WITH COMMENTS if QLT-01 is fixed, the run of record is green, and the re-read of the delta finds nothing new. |
+| **Verdict (round 2)** | **REQUEST CHANGES** on `96dd67dd`: 2 Major. The security points all pass, and QLT-01 and QLT-02 are fixed. QLT-07: +4,681 B of first-load JavaScript on every portal route. QLT-08: an E2E expectation that contradicts the unchanged return-path rule, which turned the run red. |
+
+# Round 2 — `96dd67dd` (delta only)
+
+## Summary (round 2)
+**The gate now works, and it is safe.** It is a client component (`session-ended-gate.tsx`) that wraps the card.
+
+- **How it decides.** It reads the marker with `useSyncExternalStore`: the server snapshot shows the card, and the client snapshot reads `sessionStorage`. It then goes by `window.location.replace` only to an address that passes the new allow-list `isSignInAddress`.
+- **Fresh tab.** Next mounts the `__next_error__` shell with `createRoot` (CSR without hydration, `node_modules/next/dist/client/app-index.js:277`), so the first client render already uses the client snapshot. A fresh tab renders `null`, so no card is painted and nothing can be acted on, and there is no hydration to mismatch.
+- **Signed-in tab.** It shows the card, as before.
+- **Blocked storage.** `tabWasSignedIn` returns `true`, so the card shows (fail-open, no loop).
+- **CSP.** The gate's inline script and its hash are gone. No `SESSION_ENDED_GATE` or `data-sign-in` is left in `src` or `tests`. `script-src` is pinned to nonce, `strict-dynamic`, the early-tap hash and the marker hash, with no `unsafe-inline`.
+
+The run of record 47349617019 **failed on one new case** (QLT-08). The product is right there; the test is wrong. Separately, Stage 11b shows the client gate cost +4,681 B on 19 routes (QLT-07).
+
+| Severity (open after round 2) | Count |
+|----------|-------|
+| Blocker | 0 |
+| Critical | 0 |
+| Major | 2 (QLT-07, QLT-08) |
+| Minor | 1 (QLT-03, part open) |
+| Info | 3 (QLT-05, QLT-06, QLT-09) |
+
+## Prior findings, re-checked
+| ID | Round 1 | Round 2 status | Evidence |
+|----|---------|----------------|----------|
+| QLT-01 | Critical | **Fixed** | On attempt 1, `:67` (`expired-token`), `:67` (`old-sign-in`) and the new `:106` pass at [mobile], [tablet] and [desktop]. A fresh tab reaches plain sign-in with `callbackUrl` kept, and the signed-in tab keeps the notice. |
+| QLT-02 | Minor | **Fixed** | `tab-session.ts`: `^\/sign-in(?:\?[!-\[\]-~]*)?$`, which is the exact path plus printable ASCII without space, backslash or DEL. It is unit-tested with tab, LF, CR, NUL and DEL in four positions, plus `/sign-inx`, `/sign-in/x`, `#`, `//`, `/\` and `javascript:`. My probe: every accepted value (for example `/sign-in?//evil`, `/sign-in?x@evil.test`) resolves to `https://<portal>/sign-in?…`, and U+2028, `é`, `\` and tab are refused. |
+| QLT-03 | Minor | **Part fixed** | The count is now "Seven tests … (21 entries)", which is correct (`:45`, `:67` ×2, `:77`, `:106`, `:120`, `:166`). But the next line still says "The second test also asks the real server …", which now means `:120`, the 6th test. Drop the ordinal. |
+| QLT-04 | Info | **Resolved** | In CSR a fresh tab renders `null` (see the summary), so the card never paints. |
+| QLT-05 | Info | Unchanged | The marker is still not cleared on sign-out. Optional after G8. |
+| QLT-06 | Info | Unchanged | `tab-session-scripts.ts` now holds only the marker script. There is still no `server-only` guard; it is constants only. |
+
+## New findings (round 2)
+| ID | Severity | File:line | Rule / NFR / AC | Issue | Impact | Suggested fix |
+|----|----------|-----------|-----------------|-------|--------|---------------|
+| QLT-07 | **Major** | `src/components/features/system-pages/session-ended-gate.tsx:1`; `src/app/unauthorized.tsx:31` | DL-547 (3) "prefer a design that adds no first-load bytes"; PRF-01 (the system-page card keeps client code out of the shell); NFR-009; DL-541; RISK-020 | Stage 11b on run 47349617019, compared with the `master` push run 47337464294: **+4,681 B gzip on 19 portal routes** (sign-in +4,223, forgot-password +283). Round 1 (`c3885ea5`) read 194,035 B on `/estimates/[code]`, so the cause is this delta. The `'use client'` gate referenced by the root `unauthorized.tsx` lands in JavaScript every page loads. 4.7 KB is far more than the gate and `tab-session.ts`, so something else is pulled in with it. | `/estimates/[code]` **198,716 B**: over DL-541's 194,100 B and RISK-020's 198,000 B trigger. `/queue` **198,932 B**: over 198,000 B. Every user pays it on every page for a screen almost nobody sees. | The developer should find the cause by comparing the root layout entry's client chunks between `c3885ea5` and `96dd67dd`. Then keep the gate out of the shared chunk: load it on demand (`next/dynamic` or the project's `useLazyComponent`), or slim its imports. Proof: Stage 11b `/estimates/[code]` and `/queue` back at their `master` figures (+ at most a few bytes). The orchestrator has sent this to the developer. |
+| QLT-08 | **Major** | `tests/e2e/session-ended.spec.ts:95` | Test correctness; `return-path.ts` `signInPathFor` (out of scope, unchanged) | The second tab asks for `/queue` and the test expects `/sign-in?callbackUrl=%2Fqueue`. But `signInPathFor` drops the return address when it is the home page (`target === HOME_PATH ? SIGN_IN_PATH : …`, and `HOME_PATH = '/queue'`). The CI log shows the gate did its job: `navigated to "http://localhost:3101/sign-in"`. | `:77` ✘ at all three widths on attempt and retry, so the run of record is red. The product behaviour is correct; the assertion is wrong. | Line 95: expect `/\/sign-in$/`. Or keep the `callbackUrl` check by opening a non-home page in the second tab (for example `/masters/materials`, as `:67` does). Do not change `signInPathFor`: it is on DL-547's out-of-scope list. |
+| QLT-09 | Info | `tests/unit/tab-session.test.ts` "the gate around the card" | Test adequacy | The gate's leave or stay decision is tested at function level (`tabWasSignedIn`, `isSignInAddress`), but the component itself only by source-text checks. Its behaviour is proven by E2E (`:67`, `:106`). The composition `signedIn === false && isSignInAddress(...)` is trivial. | Low. | Optional: a jsdom render test of the gate (marker, no marker, blocked storage, a hostile path), if the project has a DOM test setup. |
+
+**Correction to round 1, check 4:** "No JS: the card is unchanged" was wrong. For an `unauthorized()` interrupt, Next serves the empty `__next_error__` shell, so without JavaScript SCR-26 is a blank page. That is the same on `master`, so this is not a regression.
+
+## Run of record (round 2): run 47349617019, `pull_request`, attempt 1, head `96dd67dd`. **FAILED (void).**
+| Job | Result |
+|-----|--------|
+| Stages 1 to 11b | success. Vitest 586 / 12,793 and 765 / 18,697, versus base 585 / 12,754 and 764 / 18,658: +1 file and +39 tests (`tab-session.test.ts` 39 ✓, `security-headers.test.ts` 44 ✓). Stage 11b: see QLT-07. |
+| E2E shard 1 | success: 683 passed, 1 flaky (`estimate-tree-names.spec.ts:425` [mobile], TS-9 axe). |
+| E2E shard 2 [mobile] | failure: 681 passed, `:77` ✘ (line 95, attempt and retry), 1 flaky (`estimate-review-tree.spec.ts:161` [tablet], ED-37 axe). |
+| E2E shard 3 [tablet] | failure: 690 passed, `:77` ✘, 3 flaky (`leave-guard-history.spec.ts:165`, `:204` and `:219` [tablet]). |
+| E2E shard 4 [desktop] | failure: 681 passed, `:77` ✘. |
+| New instances (12 = 4 cases × 3 widths) | `:67` ×2 and `:106`: 9 / 9 ✓ on attempt 1. `:77`: 3 / 3 ✘ (QLT-08). Existing `:45`, `:120` and `:166` ✓ at three widths. |
+| Totals vs base | 2,735 passed + 5 flaky + 3 failed = 2,743 = 2,731 (base) + 12 new. Skipped 19 / 19 / 8 / 20 (base 19 / 19 / 20 / 8 by shard; the same set). None of the 5 flaky cases touch the session code; QA names them against the watches (DL-233). |
+
+## Hand-off notes (round 2)
+- Not mergeable on `96dd67dd`: the run is red (T2), and there are 2 Majors (T5). The label stays `review:quality-changes-requested`.
+- Next head: I will re-read only the delta. The checks are QLT-07 (Stage 11b `/estimates/[code]` and `/queue` back to base, by hand), QLT-08 (`:77` green at three widths on attempt 1) and QLT-03 (the ordinal). The security points must stay as round 2 found them.
+
+---
+
+# Round 1 — `c3885ea5`
 
 ## Summary
 The design meets DL-547 (3) on paper, and its security posture is sound.
