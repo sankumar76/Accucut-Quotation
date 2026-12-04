@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ReviewColumnFirstPaint } from '@/components/features/estimate-review/review-column-first-paint';
 import { ReviewTreeLocked } from '@/components/features/estimate-review-edit/review-tree-locked';
 import { ReviewTreeColumn } from '@/components/features/estimate-review-edit/review-tree-column';
 import type { TreeWidth } from '@/components/features/estimate-workspace/use-tree-width';
@@ -112,5 +113,26 @@ describe('the inputs block is never inside the column (the added check of DL-548
       expect(before.match(/<div/g)?.length).toBe(before.match(/<\/div>/g)?.length);
     }
     expect(html.slice(0, 120)).toContain('class="contents"');
+  });
+});
+
+describe('the first paint holds the room of what the column draws (DL-465: nothing below moves when its code arrives)', () => {
+  const firstPaint = (): string => renderToStaticMarkup(createElement(ReviewColumnFirstPaint, null, createElement('details', { 'data-review-tree': '' }, 'THE TREE')));
+
+  it('has the room of the "Parts tree" button above the tree below 1024 px, inert, invisible and without a name, an id or a role', () => {
+    const html = firstPaint();
+    expect(html).toMatch(/<div inert="" aria-hidden="true" data-tree-button-reserve="" class="invisible h-\(--control-h\) min-\[1024px\]:hidden"><\/div>/);
+    expect(html).not.toMatch(/data-tree-button-reserve[^>]*\b(id|role|tabindex)=/);
+    expect(html).toContain('gap-s-3');
+  });
+
+  it('keeps the tree out of the page below 768 px (it is a drawer there) and makes its box as tall as the row from 1024 px, so the panel can stick', () => {
+    const html = firstPaint();
+    expect(html).toMatch(/<div class="[^"]*\bmax-\[767px\]:hidden\b[^"]*\bmin-\[1024px\]:flex-1\b[^"]*"><details/);
+    expect(html).toMatch(/^<div class="[^"]*\bmin-\[1024px\]:self-stretch\b/);
+  });
+
+  it('is not the editing tree\'s reserve: the Approved page still reserves nothing of that kind (PF-21f)', () => {
+    expect(firstPaint()).not.toContain('data-review-tree-reserve');
   });
 });

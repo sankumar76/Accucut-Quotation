@@ -36,6 +36,7 @@ import { RatesChangedNotice } from './rates-changed-notice';
 import { approveOffer, cancelOffer, ignoreOffer, quoteOffer, removeOffer, ReviewActions } from './review-actions';
 import { REVIEW_CALCULATE_ID, REVIEW_RESTORE_ID } from './review-ids';
 import { ReviewRowLine } from './review-row-line';
+import { ReviewColumnFirstPaint } from './review-column-first-paint';
 import { ReviewHead } from './review-head';
 import { ReviewTree } from './review-tree';
 import { selectedRow } from './selected-row';
@@ -153,7 +154,7 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
   const notice = inputsNotice(header.status, isIgnored, state);
   const ghost = seed === undefined ? undefined : ghostOf({ form: seed.form, part: seed.part, notice, head: 'lead', editable });
   // The two columns of the review as the server draws them: the parts tree (read-only, with the mark of an editable one) and the open row's inputs. For an editable estimate the island takes their place once it is up.
-  const treeColumn = <ReviewTree code={header.code} state={state} letters={letters} nodes={nodes} warned={warned} selectedSlNo={selected === null ? null : selected.slNo} edit={editTree} guarded={editable} completeness={completeness} />;
+  const treeColumn = <ReviewColumnFirstPaint><ReviewTree code={header.code} state={state} letters={letters} nodes={nodes} warned={warned} selectedSlNo={selected === null ? null : selected.slNo} edit={editTree} guarded={editable} completeness={completeness} /></ReviewColumnFirstPaint>;
   const inputsColumn =
     selected === null ? null : (
         // The Engineer's own form, read-only (never editable here: the editable form is the island's), in the same place as the island's.
