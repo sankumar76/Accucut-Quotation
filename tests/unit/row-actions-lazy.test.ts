@@ -101,8 +101,16 @@ describe('the buttons are reached by import() only (AQP-540, NFR-009, ADR-016)',
   });
 
   it('is imported by no module of src with a plain import, so it is in no route\'s first load and no menu or handle of the toolbar is either', () => {
-    const importers = Object.entries(sources).flatMap(([path, source]) => staticImportsOf(path, source).filter((item) => /row-actions-body$/.test(item.specifier)).map(() => path));
+    // A scan of the texts, as `estimate-review-architecture.test.ts` does for its folders (parsing every file of src took 10 s on a runner): a plain `import ... from` or `export ... from` of the body, which `import type` and `import()` are not.
+    const plain = /^(?:import|export) (?!type\b)[^;]*from '[^']*row-actions-body'/m;
+    const importers = Object.entries(sources)
+      .filter(([, text]) => plain.test(text))
+      .map(([path]) => path);
     expect(importers).toEqual([]);
+    // Control: the scan finds a plain import, and passes over a type import and an import().
+    expect(plain.test("import { RowActionsBody } from './row-actions-body';")).toBe(true);
+    expect(plain.test("import type { RowActionsBodyProps } from './row-actions-body';")).toBe(false);
+    expect(plain.test("const load = () => import('./row-actions-body');")).toBe(false);
     expect(Object.keys(sources)).toContain(BODY);
   });
 
