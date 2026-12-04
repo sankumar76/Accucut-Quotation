@@ -171,3 +171,22 @@ The cases that fail with "isFolderPath is not a function" prove nothing. **Recom
 - Run 47366352905 is **void** (QLT-07). A new head needs a new run of record, Stage 11b read again by hand, and my re-read of the new delta (the scroll-margin fix only).
 - On the next run, check: the 5 new `assign-folder-forms` cases and the 9 updated `assign-task` cases pass on attempt 1 at [mobile], [tablet] and [desktop]; the E2E total is the base push plus 15 new instances; `unlock.spec.ts:206` [mobile] (DL-550) is read against its watch.
 - Bytes: +26 B on `/estimates/[code]` and +19 B on `/queue` against `18121a2f`. A scroll margin should add a few bytes of CSS at most.
+
+## Round 2 addendum: the `tests/e2e/support/auth.ts` change (asked by master, DL-553)
+- **What changed:** 14 added lines and 0 changed. One new exported helper, `setCanaryFolderPath(ownerId, folderPath)` (`auth.ts:324-332` at `b713fd8d`). No existing function, constant or import in the file is touched.
+- **What it does:** it opens a connection through `connectToTestDatabase()` (`auth.ts:81`). That function runs the same `assertSafeDatabaseTarget` guard as every test run, so it cannot write to a live database. The helper then runs one parameterised `UPDATE tasks SET folder_path = $2 WHERE id = $1::uuid` on the canary task of a disposable `scan` user (the task's ID is the owner's ID, `estimate-recipe.ts`). It throws unless exactly one row changed, and it closes the connection in `finally`.
+- **Why it is needed:** the assign form cannot place a no-link folder on an existing canary estimate, and the SCR-05 and SCR-06 cases of `assign-folder-forms.spec.ts` (`:105`, `:121`) need one. It follows the same pattern as its neighbours `setCanaryCustomer` (`:267`) and `setCanarySubject` (`:303`).
+- **Blast radius:** used only by `assign-folder-forms.spec.ts:107` and `:124` (`git grep setCanaryFolderPath b713fd8d -- tests`). It writes only the per-test disposable user's own task, so no other spec or shared fixture is affected. It is test support, not product code, and the values are invented (`D:\E2E\RFQ-canary`, `https://e2e.example.test/rfq/canary`).
+- **Reading:** within DL-547 T4 as test support for the DEF-173 cases. No finding. The PR body should say the same in one line, as master asks.
+
+## QLT-07 under DL-553 (pending the next head)
+Master's DL-553 rules QLT-07 a scan-position artefact: the flagged control is not the focused one, the focused control is clear of every `[data-sticky-bar]`, and the same scan at the top of the page is clean. It also rules the shared `error-summary.tsx` change NOT approved. QLT-07 closes when the next head has, in `assign-task.spec.ts:227` after `:247` and before the scan:
+1. a geometry assertion that the focused Deadline control is fully outside every visible sticky bar;
+2. then `window.scrollTo(0, 0)`;
+3. then the unchanged `expectNoAxeViolations`.
+
+It also needs red-first proof by a throwaway plant (`scroll-padding-top: 0`) that turns the geometry assertion red, and my re-read of that delta. On the re-read I will check:
+- the assertion covers every visible `[data-sticky-bar]` with the full rectangle, not a single edge;
+- the helper and the axe rules are unchanged;
+- no other test changes;
+- the plant is reverted.
