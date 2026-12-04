@@ -245,6 +245,17 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     await expect(page.getByLabel('Folder path or link')).toBeFocused();
     await summary.getByRole('link', { name: DEADLINE_MESSAGE }).click();
     await expect(page.getByLabel('Deadline date')).toBeFocused();
+    // The user's rule (WCAG 2.4.11 Focus Not Obscured), read where the focus is: the focused control lies wholly outside every sticky bar, top and bottom. The scan below then starts from the top of the
+    // page, so what it finds does not depend on where the summary link left the scroll (DEF-173, QLT-07: the Engineer select, which is not the focused control, sat half under the top bar at 768 px).
+    const underBars = await page.getByLabel('Deadline date').evaluate((control) => {
+      const box = control.getBoundingClientRect();
+      return [...document.querySelectorAll('[data-sticky-bar]')]
+        .map((bar) => ({ place: bar.getAttribute('data-sticky-bar'), rect: bar.getBoundingClientRect() }))
+        .filter(({ rect }) => rect.height > 0 && box.top < rect.bottom && box.bottom > rect.top && box.left < rect.right && box.right > rect.left)
+        .map(({ place, rect }) => `the ${place} sticky bar (${Math.round(rect.top)} to ${Math.round(rect.bottom)} px) covers the focused Deadline date (${Math.round(box.top)} to ${Math.round(box.bottom)} px)`);
+    });
+    expect(underBars, 'the focused control lies clear of every sticky bar').toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0));
     expect(sent).toBe(0);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
