@@ -41,6 +41,8 @@ export const COUNT_HIDDEN_LABEL = 'Count for the whole order';
 export const COUNT_UNIT = 'nos';
 export const TREE_CLEARED_LINE = 'Every calculated figure is cleared because an input changed. Press Recalculate to see them again.';
 export const TREE_EMPTY = 'No parts yet.';
+/** Under the figure sentence at the foot of the tree card while nothing is calculated (ux-spec 0.41, "Figure sentence: ruled", DEF-174). */
+export const TREE_NOT_CALCULATED_LINE = 'No figures yet. They appear after Calculate.';
 /** The link on each row to SCR-07 (STORY-06.03): its words, with the row named for a screen reader beside it. */
 export const COST_DETAILS_LINK = 'View cost details';
 export const treeLegend = (unitPriceLetter: string, countName: string): string =>
