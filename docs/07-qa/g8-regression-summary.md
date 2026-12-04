@@ -6,8 +6,8 @@
 | Build / commit | `master` **e2483eb6** (after #910, AQP-530). `origin/master` was still e2483eb6 when this report was closed (10:45 PC clock, Thu 3 Dec 2026) |
 | Environment | GitHub-hosted runners (CI, Windows package, Nightly) read with `gh`. **No browser, build, test, Docker or database was run on the PC**; the only local work was reading files in the read-only `final-review` worktree and a small arithmetic script (contrast ratios). No heavy lock was taken |
 | Date | 2026-12-03 |
-| Test plan | `docs/07-qa/test-plan.md` 0.3.215 (sections 7, 7.1, 14.9; 0.3.213 at the run, 0.3.214 only corrects the rehearsal mail steps and DEF-166's expected result, 0.3.215 adds DEF-168, 0.3.216 records DL-536: DEF-150 closed, DEF-158 `:99`, W-915, DEF-165's readings on #912's Nightly, 0.3.217 records DL-537: DEF-168 Sev-2, DEF-169 split out) |
-| **Recommendation** | **REJECT for now, in the sense of the QA rule (an open Sev-1 or Sev-2 exists).** Nothing in the automated regression is red on the product. The blocking list is: **DEF-165** (Sev-2, Nightly harness, fix open as #912), **DEF-131** (Sev-2, Row E verification), **DEF-168** (Sev-2 since DL-537, Product, focus after Send back: fixed before G8 unless the delivery lead accepts it in writing; section 13), **DEF-087** and **DEF-163** (Sev-2, fix merged, rehearsal rows pending) and **DEF-152** (Sev-1, fix merged, real-iPhone step pending). Everything that is blocking can be closed by Sat 5 Dec; sections 8 and 11 give the list. The G8 recommendation stays master's |
+| Test plan | `docs/07-qa/test-plan.md` 0.3.215 (sections 7, 7.1, 14.9; 0.3.213 at the run, 0.3.214 only corrects the rehearsal mail steps and DEF-166's expected result, 0.3.215 adds DEF-168, 0.3.216 records DL-536: DEF-150 closed, DEF-158 `:99`, W-915, DEF-165's readings on #912's Nightly, 0.3.217 records DL-537: DEF-168 Sev-2, DEF-169 split out, 0.3.218 records the `master` Nightly 47246088132: DEF-165 closed, G8-C-NFR9 met) |
+| **Recommendation** | **REJECT for now, in the sense of the QA rule (an open Sev-1 or Sev-2 exists).** Nothing in the automated regression is red on the product. The blocking list is (**DEF-165 is closed** on the `master` Nightly 47246088132, section 4.3): **DEF-131** (Sev-2, Row E verification), **DEF-168** (Sev-2 since DL-537, Product, focus after Send back: fixed before G8 unless the delivery lead accepts it in writing; section 13), **DEF-087** and **DEF-163** (Sev-2, fix merged, rehearsal rows pending) and **DEF-152** (Sev-1, fix merged, real-iPhone step pending). Everything that is blocking can be closed by Sat 5 Dec; sections 8 and 11 give the list. The G8 recommendation stays master's |
 
 ## 1. Summary
 
@@ -20,6 +20,8 @@ New this run: two defects, **DEF-166** (Sev-3, documentation: G8-C-UX05 is not d
 **Added later on 3 Dec (DL-537, master's grading of DEF-168 on the probe reading; records only, nothing run on the PC):** the section 13 reading was taken in CI (run 47154484839, PR #924, head `6554bbfe`, nine readings, section 13). **DEF-168 is now Sev-2 Major, P2 (Jira AQP-534 priority High, GitHub #923 label `sev-2`).** On the 409 redraw the first Tab lands on the skip link at 360, 768 and 1366 px and on each retry: WCAG 2.2 SC 2.4.3, Level A. On the good send-back the first Tab lands on `Ignore RFQ` inside `main`: Sev-3 confirmed. Master cannot waive a Sev-2: it is fixed before G8 unless the delivery lead accepts it in writing; master recommends the fix. **The delivery lead chose the fix: fix before G8, PR #926 (DL-538, on DL-537's terms; note (11): the unlocked notice stays fifth in the focus order)**. **The old-unlock-notice edge (Part B) is split into DEF-169** (Jira AQP-535, GitHub #925; Sev-3 provisional, Product; fixed after G8 with QLT-G-03; accepted by master in writing for G8). Probe PR #924 is closed unmerged (branch kept) and its source is kept in `docs/07-qa/def168-evidence/`. **One more open Sev-2 (five now).**
 
 **Added later on 3 Dec (DL-536, master's rulings on #912, #801 and #921; records only, nothing run):** (1) **G8-C-DEF150-PROD is MET** (CI run 47147279653, PR #921, production build, six cases at 360 and 1366 px, all attempt 1) and **DEF-150 is CLOSED** (section 7). (2) **DEF-165 stays Sev-2 provisional** (type Test, product excluded for the 422): #912's Nightly run 47142050060 has both jobs green with figures (section 4.2), but the defect closes only on a green `master` Nightly after #912 squashes. (3) **New watch W-915** (`estimate-tree.spec.ts:915` [tablet]) and **DEF-158 gains `:99`** (section 3.4). No new Sev-1 or Sev-2.
+
+**Added on 4 Dec (UTC; the evening of 3 Dec), the `master` Nightly 47246088132 (head `8b7edb73`, after #912; read from the job logs with `gh`, nothing run):** Capacity and latency and Lighthouse are both `success` with figures (section 4.3). **DEF-165 is CLOSED** and **G8-C-NFR9 is formally MET.** Open Sev-2 is now **four** (DEF-087, DEF-131, DEF-163, DEF-168) and Sev-1 one (DEF-152).
 
 Items that need a person or a machine QA does not have are listed as **"pending, delivery lead / rehearsal"** with step-by-step checklists in Appendix A. Nothing was waived and no waiver is proposed except as marked in section 8.
 
@@ -76,7 +78,7 @@ Pester **639 passed, 0 failed, 0 skipped**. The restore case R3 "one migration B
 
 | Item | Standing rule | This run |
 |------|---------------|----------|
-| DEF-165 (Nightly Capacity and Lighthouse) | open Sev-2 provisional (type Test); harness PR #912 | unchanged on `master`; #912's PR-head Nightly 47142050060 has both jobs green (section 4.2); closes on a green `master` Nightly after the squash |
+| DEF-165 (Nightly Capacity and Lighthouse) | **CLOSED 4 Dec UTC** (was Sev-2 provisional, type Test) | red on this run (e2483eb6); green on the `master` Nightly 47246088132 at `8b7edb73` after #912 (section 4.3) |
 | G8-C-CI (Nightly "CI feedback time") | accepted by the delivery lead at sign-off | red as expected |
 | DEF-053 (G8-C-DEF053) | closed 27 Nov, DL-444 | `users.spec` 34 of 34 on attempt 1; no occurrence |
 | DEF-158 (`estimate-warning` tablet, shard 2) | Sev-3 Test (load); escalation needs a draw of 1.10 or less | **`:99` joins the case list (3 Dec, DL-536).** Not on this run. #801's run 47138888363 (draw 1.58): `:99`, `:117`, `:145` failed both attempts, `:181` flaky; Sev-3 stays |
@@ -108,7 +110,7 @@ Pester **639 passed, 0 failed, 0 skipped**. The restore case R3 "one migration B
 | **NFR-002** Engineer sees no cost | canary scan, role matrix, identical-keys, `estimate-review-architecture` in Stage 11; the Sweep's no-access spec 14 of 14; Stage 11b | **Pass** |
 | **NFR-016, NFR-018, NFR-019** | Sweep 165 of 165 including keyboard flows and Firefox and WebKit | **Pass** (no real phone: the one real-device check is A7) |
 | **Export, Excel styling (DL-529)** | `build-workbook` unit tests (8 files), `layout.test.ts`, E2E review-download and export 81 cases at 3 widths, Sweep export journey; `/estimates/[code]/export` budget 170,096 B | **Pass in CI. Excel desktop re-check pending** (A5) |
-| **NFR-009 Lighthouse, NFR-010, NFR-011** | no Nightly reading at the head | **Not measured: DEF-165** |
+| **NFR-009 Lighthouse, NFR-010, NFR-011** | no Nightly reading at e2483eb6 | **Not measured at e2483eb6 (DEF-165); measured and passing on the `master` Nightly 47246088132 at `8b7edb73` (section 4.3)** |
 | **G8-C-MAILOFF (d)** | the 13 e-mail-off suites | **Pass** |
 
 ### 4.1 DEF-165: cause read
@@ -128,7 +130,22 @@ Run **47142050060** (PR #912, head `bf44b6d7` on `e2483eb6`, attempt 1; its `src
 | Part save | 42 | not reported |
 | Customers list / one customer (NFR-011) | 95 / 155 | n/a |
 
-Export p50 2,587 and p95 2,897 over 11 runs (reported only). Lighthouse `costs/1.1.1` LCP / TBT: Wi-Fi 384 / 86, Slow 4G 1,182 / 137. **DEF-165 is not closed by this**: AC-A asks for a green `master` Nightly and AC-E for QA's record of it; the orchestrator dispatches the Nightly after #912 squashes and sends QA the run ID. Margin note: the tree during an export (437 ms) is 87 % of its line; a judged line over its limit on the `master` Nightly is a new defect (DL-276 (4)).
+Export p50 2,587 and p95 2,897 over 11 runs (reported only). Lighthouse `costs/1.1.1` LCP / TBT: Wi-Fi 384 / 86, Slow 4G 1,182 / 137. **DEF-165 was not closed by this (it closed on the `master` Nightly, section 4.3)**: AC-A asks for a green `master` Nightly and AC-E for QA's record of it; the orchestrator dispatches the Nightly after #912 squashes and sends QA the run ID. Margin note: the tree during an export (437 ms) is 87 % of its line; a judged line over its limit on the `master` Nightly is a new defect (DL-276 (4)).
+
+### 4.3 DEF-165 closed: the `master` Nightly 47246088132 (`8b7edb73`; read from the job logs with `gh`)
+
+`workflow_dispatch` on `master` 8b7edb73 (`e2483eb6` plus #915 and #912; no file under `src/`, `prisma/`, `deploy/` or the packages), created 2026-12-04T01:44:59Z. Capacity and latency `success`, Lighthouse reference run `success`, Sweep `success`, Warm cache `success`, CI feedback time `failure` (G8-C-CI, accepted). Runner Intel Xeon 6975P-C x 4, 15.3 GB (the PR-head run of 4.2 ran on an AMD EPYC 7763, so the two sets are not paired). p95 ms, limit 500, errors 0:
+
+| Reading | 25 users | 25 users, export running |
+|---|---|---|
+| Queue | 9 | 131 |
+| Parts tree | 41 | 226 |
+| Part form | 7 | 23 |
+| Cost details | 35 | 167 |
+| Part save | 13 | n/a |
+| Customers list / one customer (NFR-011) | 59 / 114 | n/a |
+
+Export (reported): 17 builds of 500 parts in 34 s, p50 1,640, p95 1,769 ms. Lighthouse Wi-Fi median LCP / TBT ms: `/queue` 314 / 3, `/assign` 294 / 0, customers 290 / 69, `Q-2099-0001` 193 / 48, `costs/1.1.1` 374 / 79, `/about` 192 / 0 (Slow 4G, report only: 959 / 1, 954 / 0, 1,100 / 78, 632 / 37, 1,164 / 72, 631 / 0); benchmarkIndex 2,901 (11.8 % from B0, comparable). **DEF-165 AC-A to AC-E met; DEF-165 CLOSED. G8-C-NFR9 formally MET.**
 
 ## 5. The final-regression list (docs/project-state.md, records-u)
 
@@ -193,7 +210,7 @@ ED-15 falls away (architect A-2).
 | G8-C-ADMFB | **Met** (section 4). The restore with events under the account is part of P6 |
 | G8-C-R018 | Open for the release notes: QA reads the known-gap line (the Admin holds full Windows administrator rights, A-35 not met) at the end of the run. **Not yet read:** the release notes are the product-manager's and not in this run |
 | G8-C-SCR07FIG | Delivery lead's written acceptance at G8; QA keeps the line in DEF-136 |
-| G8-C-NFR9 (and G8-C-PRF811-NFR9, G8-C-831 readings) | **Met in substance (DL-536 (6)); formal close waits for the `master` Nightly.** #912's PR-head Nightly 47142050060 (head `bf44b6d7`): the five key screens are inside LCP 2 s and TBT 200 ms on the Wi-Fi profile (cost screen `costs/1.1.1` LCP 384 / TBT 86; Slow 4G, report only, 1,182 / 137). QA confirms the figures against the `master` Nightly's Lighthouse log (DEF-165 AC-E). G8-C-PRF811-NFR9 is reviewer-performance's own reading and is not touched |
+| G8-C-NFR9 (and G8-C-PRF811-NFR9, G8-C-831 readings) | **MET (DL-536 (6)), formally, on the `master` Nightly 47246088132 at `8b7edb73` (section 4.3).** The five key screens are inside LCP 2 s and TBT 200 ms on the Wi-Fi profile (LCP 193 to 374 ms, TBT 0 to 79 ms; cost view `costs/1.1.1` 374 / 79; Slow 4G, report only, 1,164 / 72). Reviewer-performance records the figures in its final report and re-grades #574 on them. G8-C-PRF811-NFR9 is reviewer-performance's own reading and is not touched |
 | G8-C-NFR10 (a) met (DL-407); (b) | (a) is untouched by the Nightly readings. **(b) still open:** rehearsal P10 on the delivery PC (`npm run test:perf` AC-1 and AC-2, #590's limits). The Nightly's CI-runner export line (p95 2,897 ms, 500 parts, 50 pictures) is report only and closes neither (b) nor PRF-F-04 |
 | G8-C-DEF087 | CI half met on five pushes and now on this head (R3 five of five); **open: rehearsal P6 and P13** |
 | G8-C-DEF085 | accepted by the delivery lead (DL-395); this run: the part form was found in time at every width (72 cases, longest 22.5 s); no miss |
@@ -213,12 +230,12 @@ ED-15 falls away (architect A-2).
 
 ## 8. Defects
 
-**Counts.** From Jira (system of record), labels `agent-qa-engineer`: Sev-1 2 in all (1 closed: DEF-148; 1 open: DEF-152), Sev-2 28 in all at that read (**3 open in Jira: DEF-087, DEF-131, DEF-165**), Sev-3 113 in all (23 open after today's reconciliation and the two new ones). **After DL-537: DEF-168 is Sev-2 (AQP-534, High), so Sev-2 is 29 in all and 4 open in Jira; DEF-169 (AQP-535) is a new Sev-3**, Sev-4 23 in all (18 open). QA's own reading adds: **DEF-163 (Sev-2) is Done in Jira but not verified (rehearsal rows pending)**, and DEF-152 stays open on purpose until the device check.
+**Counts.** From Jira (system of record), labels `agent-qa-engineer`: Sev-1 2 in all (1 closed: DEF-148; 1 open: DEF-152), Sev-2 28 in all at that read (**3 open in Jira at that read: DEF-087, DEF-131, DEF-165; DEF-165 closed on 4 Dec UTC, AQP-531 Done**), Sev-3 113 in all (23 open after today's reconciliation and the two new ones). **After DL-537: DEF-168 is Sev-2 (AQP-534, High), so Sev-2 is 29 in all and 4 open in Jira (3 after AQP-531 is Done); DEF-169 (AQP-535) is a new Sev-3**, Sev-4 23 in all (18 open). QA's own reading adds: **DEF-163 (Sev-2) is Done in Jira but not verified (rehearsal rows pending)**, and DEF-152 stays open on purpose until the device check.
 
 | Severity | Filed | Open now (QA's reading) | Closed |
 |----------|-------|-------------------------|--------|
 | Sev-1 | 2 | **1** (DEF-152) | 1 (DEF-148) |
-| Sev-2 | 29 | **5** (DEF-087, DEF-131, DEF-163, DEF-165, **DEF-168**) | 24 |
+| Sev-2 | 29 | **4** (DEF-087, DEF-131, DEF-163, **DEF-168**; DEF-165 closed 4 Dec UTC) | 25 |
 | Sev-3 | 114 | **23** (DEF-110 and DEF-113 were closed in Jira on 3 Dec; DEF-167 and DEF-166 are new today; **DEF-168 moved to Sev-2 on DL-537 and DEF-169, split from it, is Sev-3 provisional**; **DEF-150 closed on DL-536**) | 91 |
 | Sev-4 | 23 | 18 | 5 |
 
@@ -227,7 +244,7 @@ ED-15 falls away (architect A-2).
 | ID | Sev | One line | Route to close | Waiver candidate? |
 |----|-----|----------|----------------|-------------------|
 | **DEF-152** (AQP-508, #848) | Sev-1 | Leave guard dropped typed text after a row link: **fixed on `master` by #845 (e67ec7ee), proved in CI at three widths** (c1, c2, c3 cases); stays open until the real iPhone/iPad steps pass | A7, by Sat 5 Dec | No: a data-loss class check; the delivery lead chose to run it themselves |
-| **DEF-165** (AQP-531, #911) | Sev-2 provisional | Nightly capacity and Lighthouse jobs red since 1 Dec: no NFR-009/010/011 reading at the `master` head; cause is the load seeder skipping assembly rows after CR-02 (section 4.1); **type Test, product excluded for the 422 (DL-536 (5))**; #912's PR-head Nightly 47142050060 is green with figures (section 4.2) | #912 merged (after an update to `master`), then a green Nightly on `master` (AC-A, AC-E); the orchestrator sends the run ID | Only with the delivery lead's word; not recommended: G8-C-NFR9 and (b) have no other automated reading |
+| ~~DEF-165~~ (AQP-531, #911) | Sev-2 | **CLOSED 4 Dec UTC** on the `master` Nightly 47246088132 (`8b7edb73`), section 4.3 | none | n/a |
 | **DEF-131** (AQP-488) | Sev-2 | Lead and Admin edit of the Engineer's inputs and the parts tree: Row V verified, Row E 33 of 36 checks mapped, ED-6 fails by code (DEF-167, Sev-3), ED-4 and ED-9 (refused value) mapped but not proved, by-hand checks not done | #918 items 1 and 2 green, DEF-167 fixed or accepted, by-hand A1 and A9 | The by-hand half only (section 6.4) |
 | **DEF-087** (AQP-443) | Sev-2 | Windows restore swap "permission denied to terminate process": fix #730 merged; CI proof met | rehearsal P6 (twice) and P13 | No |
 | **DEF-163** (AQP-527, #898) | Sev-2 | Interrupted `migrate deploy` left a half-applied file: guards, README P3009 section and deploy lock merged; CI proof met | rehearsal P3a, P4b, P4c | No |
@@ -281,7 +298,7 @@ Done today, with evidence in each file's Status line:
 | Parts-tree hand reading, tint look, AQP-426 touch-drag, DEF-164 look | delivery lead (A1, A2, A3, A6) | at the rehearsal, tablet separately |
 | DEF-131 Row E: ED-6 fix (DEF-167), the two test cases of #918 (ED-4, ED-9), by-hand steps A1 and A9 | developer, QA, delivery lead | before G8 |
 | ~~G8-C-DEF150-PROD~~ **done 3 Dec**: MET on CI run 47147279653 (DL-536 (10)); DEF-150 closed in the file; Jira AQP-507 and GitHub #846 to be closed | QA (trackers) | next tracker step |
-| DEF-165: squash #912 (after the update to `master`), dispatch the Nightly on `master`, send QA the run ID; QA records the figures with run ID and head (AC-A, AC-E) | orchestrator, QA | right after the squash; T5 does not fire if green by the end of Sat 5 Dec |
+| ~~DEF-165~~ **done 4 Dec UTC**: #912 squashed, `master` Nightly 47246088132 green with figures, recorded (AC-A, AC-E); Jira AQP-531 and GitHub #911 closed | QA | done |
 | DEF-166 (G8-C-UX05) | ux-expert, orchestrator, master | before G8 |
 | ~~**DEF-168 first-Tab reading** (section 13)~~ **DONE 3 Dec: read in CI, nine readings, the trigger fired on the 409 path (Sev-2, DL-537)** | CI run 47154484839, read by QA and master | done |
 | **DEF-168 fix (DL-538: the delivery lead chose to fix before G8; PR #926):** failing-first E2E cases, the fix, combined review, master's ruling, squash; QA re-reads SCR-06 on the first `master` push and verifies DEF-168 | delivery lead; orchestrator; ux-expert; developer; master; QA | before G8 (about Mon 7 Dec if fixed) |
@@ -291,7 +308,7 @@ Done today, with evidence in each file's Status line:
 
 ## 12. Recommendation
 
-**REJECT as it stands (open Sev-1 and five open Sev-2, DEF-168 added by DL-537); ACCEPT after the six are closed (DEF-168 by the fix, PR #926, chosen by the delivery lead in DL-538).** The product regresses green on e2483eb6. The remaining work is a fix to a test harness (DEF-165), QA reading (DEF-131), and three checks that need a person or the install machine (rehearsal, the iPhone, the touch-drag). No waiver is asked for; the delivery lead chose to fix DEF-168 before G8 (DL-538, PR #926) and did not accept it.
+**REJECT as it stands (open Sev-1 and four open Sev-2: DEF-087, DEF-131, DEF-163, DEF-168; DEF-165 closed 4 Dec UTC); ACCEPT after the five are closed (DEF-168 by the fix, PR #926, chosen by the delivery lead in DL-538).** The product regresses green on e2483eb6. The test-harness fix (DEF-165) is done and closed on the `master` Nightly. The remaining work is QA reading (DEF-131), and three checks that need a person or the install machine (rehearsal, the iPhone, the touch-drag). No waiver is asked for; the delivery lead chose to fix DEF-168 before G8 (DL-538, PR #926) and did not accept it.
 
 ## 13. DEF-168: the first-Tab reading (DL-535 (4); READ in CI on 3 Dec, graded by DL-537)
 

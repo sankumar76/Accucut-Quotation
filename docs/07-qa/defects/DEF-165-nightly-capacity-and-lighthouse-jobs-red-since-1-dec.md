@@ -6,7 +6,7 @@
 | Severity | **Sev-2 Major, provisional** (QA's grade). Reasons: (1) these two jobs are the only measurement of NFR-009, NFR-010 and NFR-011 at the `master` head, and the final regression and the G8 recommendation need a reading there (GitHub #573 and #485 were closed on exactly these jobs); (2) they have been red two nights running and neither is a required check (branch protection requires only "Stages 1 to 11"), so nothing signals it; (3) CLAUDE.md section 9 item 3 fixes every Sev-2 in the hardening window. **Not Sev-1:** no data, cost (NFR-002), security or customer-facing effect is shown. **Not Sev-3:** a missing NFR measurement at the release head is a G8 evidence gap, not a cosmetic or one-off test fault. Re-grade to Sev-3 if the 422 is shown to be a harness-only fault and both jobs are green again before the final regression |
 | Priority | **P2.** Target: **final regression / hardening window, before G8.** The Lighthouse half is a one-line, trivial change that is ours |
 | Type | **Test** (the nightly harness: the key-screen address and the load run's data). **Product excluded for the 422 (DL-536 (5), 3 Dec):** the same product code answers Calculate 200 once the seed types the assemblies' required fields (DL-533 (5) concurred on the cause). The question "should a blank assembly block Calculate?" stays where DL-533 (2) (b) (ii) and (5) put it. Earlier: product not excluded until the blocking fields were read |
-| Status | **Open, Sev-2 PROVISIONAL (2026-12-03, DL-536 (5), test plan 0.3.216): neither closed nor re-graded.** #912's PR-head Nightly (run 47142050060, head `bf44b6d7`) has both jobs green with figures (below), but AC-A asks for a green **`master`** Nightly and AC-E for QA's record of it. **Closes when #912 is squashed, the orchestrator has dispatched the Nightly on `master` (or the next scheduled night runs), both jobs are green with figures, and QA has recorded them with the run ID and head.** QA is to be sent the run ID. If either job is red on that run, master re-reads it the same day. Earlier: New (filed 2026-12-03; QA read CI logs with `gh` only, ran no test and no build) |
+| Status | **CLOSED 2026-12-04 UTC (the evening of 3 Dec; test plan 0.3.218): the Nightly on `master` (run 47246088132, `workflow_dispatch`, head `8b7edb73`, after #912's squash) has "Capacity and latency" and "Lighthouse reference run" both `success` with figures, and QA has recorded them with run ID and head (AC-A, AC-E; see "Closed on the `master` Nightly" at the end). Jira AQP-531 and GitHub #911 closed.** Earlier: **Open, Sev-2 PROVISIONAL (2026-12-03, DL-536 (5), test plan 0.3.216): neither closed nor re-graded.** #912's PR-head Nightly (run 47142050060, head `bf44b6d7`) has both jobs green with figures (below), but AC-A asks for a green **`master`** Nightly and AC-E for QA's record of it. **Closes when #912 is squashed, the orchestrator has dispatched the Nightly on `master` (or the next scheduled night runs), both jobs are green with figures, and QA has recorded them with the run ID and head.** QA is to be sent the run ID. If either job is red on that run, master re-reads it the same day. Earlier: New (filed 2026-12-03; QA read CI logs with `gh` only, ran no test and no build) |
 | Jira / GitHub | [AQP-531](https://sankumar76.atlassian.net/browse/AQP-531) / [#911](https://github.com/sankumar76/Accucut-Quotation/issues/911) (GitHub labels bug, sev-2, ai-delivery, ci; Jira labels ai-delivery, aiid-DEF-165, agent-qa-engineer, hardening-window, bug, sev-2, ci, test, final-review; Jira priority High; linked "relates to" AQP-1) |
 | Found by / date | qa-engineer, 2026-12-03, on the orchestrator's request to find out whether the red Nightly was tracked |
 | Build / commit | Nightly 46702545544 on `master` e4d7e6dd (1 Dec) and 46987713808 on `master` 371cf89e (2 Dec). Last green for both jobs: 46394393193 on 037f82b2 (30 Nov) |
@@ -63,9 +63,9 @@ First red night of the whole Nightly streak: **15 Nov** (first run 43691700905: 
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
-| Fixed | developer | | |
-| Regression test added | developer | | |
-| Verified | qa-engineer | | |
+| Fixed | developer | 2026-12-03 | #912 (squash `8b7edb73`: Lighthouse Part-row address `costs/1.1.1`, the seeder types the assemblies' required fields, the 422 log names the blocked rows) |
+| Regression test added | developer | 2026-12-03 | `tests/unit/lighthouse-data.test.ts`, `tests/unit/lighthouserc.test.ts`, `tests/unit/load-calculate-blocked.test.ts` (#912) |
+| Verified | qa-engineer | 2026-12-04 UTC | Nightly 47246088132 on `master` 8b7edb73: both jobs `success`, figures recorded below |
 
 ## Update 2026-12-03, final regression (qa-engineer; test plan 0.3.213)
 - **Nightly 47136314214** (dispatched on `master` `e2483eb6`, after #910): both jobs red again with the same two signatures. #910 changed neither.
@@ -93,3 +93,34 @@ First red night of the whole Nightly streak: **15 Nov** (first run 43691700905: 
 - **Margin note, not a finding (DL-536 (4)):** the tree read during an export is 437 ms (396 ms on 30 Nov). If the `master` Nightly reads any judged line over its limit, it is a new defect (DL-276 (4)) and comes to master the same day.
 - **What this changes:** AC-B (the fifth key screen is a Part row) and AC-C (Calculate answers 200) are met on the PR-head run; AC-D (nothing loosened) is master's reading of the diff (no workflow, job, step, threshold, `continue-on-error`, `if:` or required check changed). **AC-A and AC-E wait for the `master` Nightly.** Regrade: none; Sev-2 provisional stays (its open item is the Sev-2 reason itself, a reading at the `master` head).
 - **G8 conditions (DL-536 (6)):** G8-C-NFR9 is met in substance (all five key screens inside LCP 2 s and TBT 200 ms, Wi-Fi) and closes formally when QA confirms the figures against the `master` Nightly's Lighthouse log. G8-C-NFR10 (a) was met on DL-407 and is untouched; **G8-C-NFR10 (b) is still owed** (rehearsal P10); PRF-F-04 (#575) and G8-C-PRF811-NFR9 stay open. T5 is read on the `master` Nightly and does not fire if it is green by the end of Sat 5 Dec. PRF-G-01 closes at #912's squash (master, DL-536 (4)); QA records the figures above with the run ID and head.
+
+## Closed on the `master` Nightly (qa-engineer; test plan 0.3.218; read from the job logs with `gh`, read only, nothing run by QA)
+**Run 47246088132** (`workflow_dispatch`, created 2026-12-04T01:44:59Z, on `master` **8b7edb73**, "AQP-531: DEF-165 Nightly harness ... (#912)"). `master` 8b7edb73 is `e2483eb6` plus #915 (test-only, `df8e94d9`) plus #912 (the eight harness files); `git compare e2483eb6...8b7edb73` shows no file under `src/`, `prisma/`, `deploy/` or the package files, so the product is the frozen head's. Jobs: **Capacity and latency (NFR-010, NFR-011) `success` (job 144749632723); Lighthouse reference run `success` (job 144749632721); Sweep, keyboard flows and browsers `success`; Warm the Playwright cache `success`; CI feedback time `failure`** (the accepted, non-required G8-C-CI job, DL-286). Runner: Intel Xeon 6975P-C x 4, 15.3 GB, Node v22.23.5 (not the AMD EPYC 7763 of the PR-head run 47142050060, so the two sets of figures are not paired).
+
+**NFR-010 and NFR-011 (load, capacity and volume run), p95 ms, limit 500 ms, errors 0 on every line:**
+| Line | 25 users | 25 users, a 500-part export running (AC-4) |
+|---|---|---|
+| Queue | 9 | 131 |
+| Parts tree | 41 | 226 (max 313) |
+| Part form | 7 | 23 |
+| Cost details | 35 | 167 |
+| Part save | 13 | not part of AC-4 |
+| Costs (review, extra, reported) | 96 | not part of AC-4 |
+| Customers list (NFR-011, limit 500) | 59 | n/a |
+| One customer, page (NFR-011, limit 500) | 114 | n/a |
+
+All judged lines `pass`. Export (reported): 17 builds of 500 parts (50 with a picture of 199 KB) in 34 s, p50 1,640 ms, p95 1,769 ms. 50 users (reported, not judged): queue 14, tree 49, part form 9, cost details 46, part save 22, costs review 114. Saturation, no think time (reported): customers list p95 150, one customer 282; 150 requests a second at 25 users. Own-password change, 20 in series: p95 88 ms (reported against 1,000 ms; the CI runner is not the production host, OQ-3).
+
+**NFR-009 (Lighthouse, five key screens plus `/about`), median of 5, LCP / TBT ms:**
+| Page | Wi-Fi (pass or fail; LCP 2,000 / TBT 200) | Slow 4G (report only) |
+|---|---|---|
+| `/queue` | 314 / 3 | 959 / 1 |
+| `/assign` | 294 / 0 | 954 / 0 |
+| `/masters/customers` | 290 / 69 | 1,100 / 78 |
+| `/estimates/Q-2099-0001` | 193 / 48 | 632 / 37 |
+| `/estimates/Q-2099-0002/costs/1.1.1` | 374 / 79 | 1,164 / 72 |
+| `/about` | 192 / 0 | 631 / 0 |
+Median benchmarkIndex 2,901 (11.8 % from B0 2,595, comparable; Slow 4G run 2,905, 11.9 %). Chromium 158.0.0.0.
+
+**Acceptance checks:** AC-A met (both jobs green on `master`, each printing its readings). AC-B met (the fifth key screen is `costs/1.1.1`, a Part row, and Lighthouse ran it). AC-C met (Calculate answered 200; the load run completed all phases). AC-D met as read from #912's diff by master (DL-536 (1)); QA did not re-read the diff. AC-E met: these figures are recorded here and in the regression summary with run ID and head.
+**Result:** DEF-165 CLOSED. **Margin:** the tree during an export is p95 226 ms here (437 ms on the PR-head run, 396 ms on 30 Nov): the runners differ, so the margin note of DL-536 (4) stands as a note, not a trend.
