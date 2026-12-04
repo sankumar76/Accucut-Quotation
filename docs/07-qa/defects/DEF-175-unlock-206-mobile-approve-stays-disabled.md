@@ -1,14 +1,14 @@
-# DEF-175: `unlock.spec.ts:206` [mobile] fails on attempt 1: `#review-approve` stays disabled through the 15 s wait at `:225` after Recalculate, then the 30 s test time-out; passes on retry (watch W-939; Test, product not excluded)
+# DEF-175: `unlock.spec.ts:206` [mobile] fails on attempt 1: `#review-approve` stays disabled through the 15 s wait at `:225` after Recalculate, then the 30 s test time-out; passes on retry (watch W-939; Test, Sev-3, DL-552)
 
 > Logged 2026-12-04 by qa-engineer on master's DL-550 ("log the Test Bug NOW": W-939's trigger fired as DL-549 (4) wrote it). Read only: nothing was run or re-run, no local browser (DL-233). The cause step is reported in the section below; the `master` push reading of run 47360647937 is added as an update when that run completes.
 
 | Field | Value |
 |-------|-------|
 | Story / AC | The Lead's review page, STORY-06.08 (Unlock) AC-2, AC-3, AC-7, AC-11: the case "an input changed after the unlock clears every figure but not BO; a Recalculate brings the estimate back to Prepared with Approve on" |
-| Severity | **Sev-3 Moderate, provisional** (DL-550; graded on the test plan: a test that fails on attempt 1 and passes on retry, on a slow shard, on a case with no product symptom seen; Sev-2 if a product cause is found) |
+| Severity | **Sev-3 Moderate, confirmed on the scale by QA (DL-552, 4 Dec; it was provisional under DL-550).** Not a G8 blocker |
 | Priority | P3 |
-| Type | **Test, undetermined: product not excluded** (DL-550). Load on slow shard 2 is the leading reading; a product effect on the Lead's review page is not excluded |
-| Status | **New (4 Dec 2026).** Cause step reported in part (below); the `master` push reading follows. **Hold (DL-550 (4)):** no DEF-174 slice PR (#935, #941, #942, #938) squashes on a run of record where `:206` fails on attempt 1 at any width |
+| Type | **Test** (DL-552: a duration tail on slow shards; product not excluded only as server load on a slow runner) |
+| Status | **Open, on the watch (W-939) with a pre-agreed remedy and triggers; no change now (DL-552).** The DL-550 (4) hold on DEF-174 slice squashes is LIFTED (residual: a slice whose run of record fails `:206` on attempt 1 on a normal-speed shard comes to master before its squash); DL-551's merge freeze is unchanged |
 | Found by / date | CI, read by qa-engineer, 2026-12-04 (first seen by master on #939's run of record 47352322773, DL-549 (4); second on #942's run 47360165492, DL-550 (1)) |
 | Build / commit | Occurrence 1: PR run 47352322773 (`pull_request`, #939, head `04705655`). Occurrence 2: PR run 47360165492 (`pull_request`, #942, DEF-174 slice 3a, head `7f39024f`; the merge ref held `904011e9`, not #939) |
 | Environment | GitHub-hosted runner, shard 2 of 4 (the slow shard: 28.5 min and 29.0 min against 20.2 and 20.8 min on `master` pushes), [mobile] project, 360 px |
@@ -42,6 +42,12 @@ On attempt 1 `#review-approve` stayed `disabled` (`aria-describedby="review-appr
 - **(d) The case's own duration on passing runs:** [mobile] 19.9 s and 19.0 s on normal shard 2 (20.2 and 20.8 min), 22.7 s on the retry on slow shard 2; [tablet] 13.1 to 17.3 s; [desktop] 11.9 to 24.6 s (24.6 s on a slow shard 4, 27.6 min). The case uses about two thirds of its 30 s budget at [mobile] on a normal shard, and its last step waits 15 s after setup; on a slow shard, setup alone can take half the budget, which leaves the Recalculate answer less than the 15 s the `expect` names.
 - **Reading so far:** the same signature as DEF-144's `approve.spec.ts:312` and DEF-140 on a slow shard (a long case at [mobile], then the budget), but a product effect on the Lead's review page is not excluded because the case's last step is the one a slower page would break. QA will not call it load until the `master` readings are in.
 
+## Master's ruling and the watch triggers (DL-552, 4 Dec; QA confirmed the Sev-3 on the scale)
+- **Type Test, Sev-3 Moderate confirmed; not a G8 blocker.** Scale (test plan section 6): Sev-3 fits, because no product symptom was seen (no price, data or cost effect, no AC failing in the product), the retry passed both times, and both failures ended at the 30 s test budget on slow shard 2 (28.5 and 29.0 min against about 20 min for the other shards of the same runs) while the 15 s `expect` at `:225` was still waiting. Sev-2 does not fit (nothing shows an AC or WCAG AA failure on the page); Sev-4 does not fit (a first-attempt failure on a gating watch costs a CI retry and a read each time). The only product angle left is server load on a slow runner; an after-G8 profile (the Recalculate request time against the test's start) tells the server's share from the runner's.
+- **No budget change now.** **Pre-agreed remedy:** `test.slow()` on `unlock.spec.ts:206` only (as `estimate-tree.spec.ts:484` has), in its own tests-only PR under F1, no other wait, retry or time-out change; proof: `:206` on attempt 1 at three widths on the run of record and on the next two `master` pushes. **It fires on ANY of:** (a) an attempt-1 failure on a `master` push; (b) an attempt-1 failure on a normal-speed shard (within 1.1x of the same run's other shards); (c) three passing readings of 25 s or more (the DL-267 line); (d) two more PR-run failures before G8. **A failure ended by anything other than the 30 s budget cutting off the `:225` wait** (for example the 15 s `expect`, or a different line) is not covered by the remedy and goes to master the same day.
+- **DEF-174 hold lifted (DL-552 (3)).** Residual: a slice whose run of record fails `:206` on attempt 1 on a normal-speed shard (trigger (b)) comes to master before its squash. DL-551's merge freeze is unchanged.
+- **Watch log (QA reads (a) to (c) on every run; (d) counts PR runs):** `master` pushes: 47337464294 19.9 s, 47330019337 19.0 s, 47360647937 20.6 s, all [mobile] attempt 1, none failed. PR failures so far: 47352322773 and 47360165492 (both on slow shard 2, before this ruling; (d) counts "two more" from DL-552). Readings of 25 s or more: none passing at [mobile] (22.7 s on a slow shard's retry).
+
 ## Suspected Area (optional)
 `tests/e2e/unlock.spec.ts:206` (setup length at `:206` to `:224`, the 15 s `expect` at `:225` against the 30 s test budget); the Recalculate path on the review page (`recalculate-button.tsx`, the first-press `import()`, the refresh). If the readings show load only: master rules the Bug's lane (DL-550 (4)); if a product cause shows in a slice, that slice fixes it before its squash (DL-466).
 
@@ -50,6 +56,6 @@ On attempt 1 `#review-approve` stayed `disabled` (`aria-describedby="review-appr
 |------|----|------|---------------------|
 | Logged on W-939's trigger, cause step reported in part | qa-engineer | 2026-12-04 | DL-550; this record |
 | `master` push readings added (47360647937 and later) | qa-engineer | | update to this record |
-| Cause decided (load or product) and lane ruled | master | | DL-550 (4) |
-| Fixed | developer | | |
+| Cause decided (load, Test) and lane ruled; hold lifted; remedy and triggers pre-agreed | master | 2026-12-04 | DL-552 |
+| Fixed (only if a trigger fires: `test.slow()` on `unlock.spec.ts:206`, own tests-only PR) | developer | | |
 | Verified | qa-engineer | | |
