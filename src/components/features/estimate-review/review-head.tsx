@@ -102,7 +102,7 @@ export function ReviewHead({ view, engineerName, noCustomerText, customerAction,
                 </a>
               </Button>
             )}
-            <FolderPath path={view.folderPath} url={view.folderUrl ?? ''} copyOnly />
+            <FolderPath path={view.folderPath} url={view.folderUrl} copyOnly />
           </div>
         }
       />
