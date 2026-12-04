@@ -30,7 +30,12 @@ export const slNumbersOf = (page: Page): Promise<string[]> => reviewTree(page).l
  */
 export async function openTreePanel(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 1_366;
-  if (width < 1024 && !(await reviewTree(page).isVisible())) await page.getByRole('button', { name: /^Parts tree/ }).click();
+  if (width < 768 && !(await reviewTree(page).isVisible())) await page.getByRole('button', { name: /^Parts tree/ }).click();
+  if (width >= 768 && width < 1024) {
+    // The tablet's button keeps its state as the person left it (LT-6): it is pressed only when the panel is closed.
+    const button = page.locator('button[aria-controls="parts-tree-panel"]');
+    if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  }
   if (width < 1024) await expect(reviewTree(page)).toBeVisible();
   const panel = page.locator('details[data-review-tree]');
   if ((await panel.count()) > 0 && !(await panel.evaluate((element) => (element as HTMLDetailsElement).open))) await panel.locator('summary').click();

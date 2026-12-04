@@ -7,6 +7,7 @@ import { assignedEstimate } from './support/assigned-estimate';
 import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
+import { openTreePanel } from './support/review-tree';
 
 /**
  * DEF-149 (AQP-506; DL-476): **the leave guard keeps count of its own history entry across a link to another row of the same page.** On the Lead's review (the guarded editable form of #806) the guard puts one extra
@@ -63,10 +64,9 @@ async function expectStoredOnTheWayOut(page: Page, answer: Response, row: string
   expect(Object.values(held), 'the typed text is stored').toContain(TYPED);
 }
 
-/** Below 1024 px the tree is a foldable panel: it is opened before a row is chosen. */
+/** Below 1024 px the tree is the Engineer's panel (768 px) or drawer (360 px, DEF-174 slice 3b): it is opened before a row is chosen. */
 async function chooseRow(page: Page, row: string): Promise<void> {
-  const open = await treePanel(page).evaluate((panel) => (panel as HTMLDetailsElement).open);
-  if (!open) await treePanel(page).locator('summary').click();
+  await openTreePanel(page);
   await rowLink(page, row).click();
 }
 
@@ -841,6 +841,7 @@ test.describe('DL-491 u6a, u6b, u6c (QLT-845-23): the review\'s refresh of the p
     await expect(totals).toContainText(CLEARED);
     await expect(page.getByText(CLEARED_NOTICE_TITLE)).toBeVisible();
     expect(await totals.innerText(), 'the tiles no longer show the old figures').not.toBe(figuresBefore);
+    await openTreePanel(page);
     await expect(treePanel(page)).toContainText(RENAMED);
   });
 
@@ -1267,8 +1268,7 @@ test.describe('PF-23, PF-24 (ux ruling, section 11): the behaviour of the links'
     await page.goto('/estimates/' + code + '?row=1.1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     const here = page.url();
-    const open = await treePanel(page).evaluate((panel) => (panel as HTMLDetailsElement).open);
-    if (!open) await treePanel(page).locator('summary').click();
+    await openTreePanel(page);
     const opened = context.waitForEvent('page');
     await rowLink(page, '1').click({ modifiers: ['Control'] });
     const tab = await opened;
