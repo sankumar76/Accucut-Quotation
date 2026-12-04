@@ -71,7 +71,7 @@ export interface PageCspOptions {
 }
 
 export function pageContentSecurityPolicy({ nonce, development }: PageCspOptions): string {
-  const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", EARLY_INTENT_SCRIPT_SOURCE, ...(development ? ["'unsafe-eval'"] : [])];
+  const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", EARLY_INTENT_SCRIPT_SOURCE, TAB_SIGNED_IN_MARK_SCRIPT_SOURCE, SESSION_ENDED_GATE_SCRIPT_SOURCE, ...(development ? ["'unsafe-eval'"] : [])];
   const styleSources = development ? ["'self'", "'unsafe-inline'"] : ["'self'", `'nonce-${nonce}'`];
   // The development server talks to the browser over a web socket (hot reload); 'self' covers it in current browsers, `ws:` for the rest.
   const connectSources = development ? ["'self'", 'ws:', 'wss:'] : ["'self'"];
