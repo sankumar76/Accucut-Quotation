@@ -58,7 +58,7 @@ export function UnlockButton({ id, label, failedLine, estimateId, code, sendBack
   // The button leaves the page with the page being drawn again, taking the dialog and focus with it: hand focus to the place the person is going to.
   useEffect(
     () => () => {
-      if (leaving.current) (sendBack === true ? sendBackFocusTarget() : document.getElementById(UNLOCKED_NOTICE_ID))?.focus();
+      if (leaving.current) ((sendBack === true ? null : document.getElementById(UNLOCKED_NOTICE_ID)) ?? sendBackFocusTarget())?.focus();
     },
     [sendBack],
   );
