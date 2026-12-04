@@ -523,6 +523,8 @@ test.describe('AC-1, AC-2: adding, moving and renumbering', () => {
     await page.reload();
     await showTree(page);
     await expect.poll(() => slNumbers(page)).toEqual(['1', '1.1', '1.2', '2']);
+    // QLT-02 (AQP-540, DL-557): this walk goes past the handle, to the "+" and its menu, which exist only once the toolbar's buttons have arrived after the reload, so it starts from the real handle (`data-move-handle` is on it and not on its stand-in). The walks that only reach the handle have no such wait: they test the early window.
+    await expect(handleOf(page, '1')).toHaveAttribute('data-move-handle', '');
 
     // AQP-448 TB-5: an add by the keyboard (the "+" of row 1, Enter on the first item) opens the new row, and a toolbar is in view exactly on the rows that hold the focus ring, wherever the add's own rule puts the
     // focus (on a finger also the open row).
@@ -715,6 +717,8 @@ test.describe('AC-3: delete asks first and names the count', () => {
 type RuleFocus = 'link' | 'handle' | 'menu';
 function ruleP(page: Page): { readonly keyboardOnRow1: (focus: RuleFocus) => Promise<void>; readonly settled: () => Promise<void> } {
   const keyboardOnRow1 = async (focus: RuleFocus): Promise<void> => {
+    // QLT-02 (AQP-540, DL-557): the 'menu' walk presses Enter on the handle, which opens its menu only once the toolbar's buttons have arrived, so it starts from the real handle. 'link' and 'handle' only reach it.
+    if (focus === 'menu') await expect(handleOf(page, '1')).toHaveAttribute('data-move-handle', '');
     await tree(page).getByRole('button', { name: 'Close branch 1' }).focus();
     await page.keyboard.press('Tab');
     await expect(part(page, '1')).toBeFocused();
@@ -1360,23 +1364,36 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
     await page.unroute(SCRIPT);
   });
 
-  // QLT-01 of the review of #948: every row has a stand-in, and the buttons of all the rows arrive in one commit, so the focus held by any row but the last must still reach that row's own handle. The tree has three rows;
-  // the first row's stand-in has the focus when the buttons are released.
-  test('the focus on the stand-in of the first of three rows is on that row\'s real handle when the buttons arrive', async ({ page }, testInfo) => {
+  // QLT-01 of the review of #948 and DL-557 (c): every row has a stand-in, and the buttons of all the rows arrive in one commit, so the focus held by a row that is not the last must reach that row's own handle. A tree of three
+  // rows (1, 1.1 and 1.2), the middle one holds the focus: a row before it and a row after it both lose their stand-in in the same commit.
+  test('three rows: Tab and Shift+Tab reach the stand-in of the middle row, pressing it does nothing, and the focus is on the same row\'s real handle when the buttons arrive', async ({ page }, testInfo) => {
     const { asked, release } = await holdHandleChunk(page);
     try {
       await openTreeWithTwoSubParts(page, testInfo);
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
       await expect(page.locator('[data-move-handle]')).toHaveCount(0);
-      await part(page, '1').focus();
+      // Tab from a row's link lands on that row's stand-in.
+      await part(page, '1.1').focus();
       await page.keyboard.press('Tab');
-      await expect(handleOf(page, '1')).toBeFocused();
+      await expect(handleOf(page, '1.1')).toBeFocused();
+      // Shift+Tab from the next control (the next row's link) lands on it too.
+      await part(page, '1.2').focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(handleOf(page, '1.1')).toBeFocused();
+      // Pressing it before the buttons have arrived does nothing: no menu, no move, the rows are where they were, and it keeps the focus.
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Space');
+      await expect(page.getByRole('menuitem')).toHaveCount(0);
+      expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
+      await expect(handleOf(page, '1.1')).toBeFocused();
     } finally {
       release();
     }
+    // The buttons arrive: the focus is on the real handle of the SAME row (1.1), not of the last row, and no row has moved.
     await expect(page.locator('[data-move-handle]')).toHaveCount(3);
-    await expect(handleOf(page, '1')).toHaveAttribute('data-move-handle', '');
-    await expect(handleOf(page, '1')).toBeFocused();
+    await expect(handleOf(page, '1.1')).toHaveAttribute('data-move-handle', '');
+    await expect(handleOf(page, '1.1')).toBeFocused();
+    expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
     await page.unroute(SCRIPT);
   });
 });
