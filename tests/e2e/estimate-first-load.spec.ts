@@ -160,6 +160,8 @@ test.describe('AC-2, AC-3: the phone drawer fetches its code on the first press'
     const tree = drawer(page).getByRole('navigation', { name: 'Parts tree' });
     await expect(tree.getByRole('link')).toHaveCount(1);
     await expect(tree.getByRole('link').first()).toHaveAttribute('aria-current', 'true');
+    // AQP-540: the row's toolbar buttons are their own chunk, asked for once the row has mounted, as part of this first open. Their arrival (the move handle is the first of them) is what "the first open is over" now includes; `waitForLoadState('networkidle')` below returns at once, as the page reached it long ago, so it does not wait for them.
+    await expect(tree.locator('[data-move-handle]')).toBeAttached();
     await page.keyboard.press('Escape');
     await expect(drawer(page)).toHaveCount(0);
     await page.waitForLoadState('networkidle');
@@ -168,6 +170,7 @@ test.describe('AC-2, AC-3: the phone drawer fetches its code on the first press'
     await drawerButton(page).click();
     await expect(drawer(page)).toBeVisible();
     await expect(tree.getByRole('link').first()).toHaveAttribute('aria-current', 'true');
-    expect(gate.urls.length, 'no script was requested for the second press').toBe(requested);
+    // The scripts the second press asked for, if any, are in the message.
+    expect(gate.urls.length, `no script was requested for the second press: ${gate.urls.slice(requested).join(' ')}`).toBe(requested);
   });
 });
