@@ -10,6 +10,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { nodeKindLabel } from '@/lib/estimate/node-kinds';
 import { ADD_MAIN_ASSEMBLY } from '@/lib/estimates/tree-actions';
+import type { Completeness } from '@/lib/estimates/tree-client';
 import { rowNameOf } from '@/lib/estimates/row-name';
 import type { CostsView } from '@/server/views/schemas/costs';
 
@@ -40,6 +41,8 @@ export interface ReviewTreeProps {
   readonly edit?: boolean;
   /** The page has the leave guard (the review while it is editable): a row link then replaces the page's entry (DEF-149, PF-23). Pages without the guard keep their own behaviour. */
   readonly guarded?: boolean;
+  /** STUB for the red-first run (DEF-174 slice 1): accepted and not used yet. */
+  readonly completeness?: Readonly<Record<string, Completeness>> | undefined;
 }
 
 /**

@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn';
 import { isAssemblyKind } from '@/lib/estimate/assembly-kind';
 import { hasRowName, NO_DESCRIPTION_YET, rowNameOf } from '@/lib/estimates/row-name';
 import { formatCount, formatFigure, NO_FIGURE } from '@/lib/money';
+import type { Completeness } from '@/lib/estimates/tree-client';
 import type { CostNode, CostsView } from '@/server/views/schemas/costs';
 
 import { MISSING_ICON, MISSING_INK } from '../estimate-workspace/completeness-look';
@@ -48,6 +49,8 @@ export interface TreeRowProps {
   readonly guarded?: boolean;
   /** The island only: a refused Recalculate named this row (ED-25): the triangle and its words follow the name, as on SCR-05. */
   readonly missing?: boolean;
+  /** STUB for the red-first run (DEF-174 slice 1): accepted and not used yet. */
+  readonly completeness?: Completeness | undefined;
   /** The island only: true once for the row that was just added, whose link then takes the focus when it is mounted (CR-01 item 3C AC-3). A ref callback, so nothing is read while rendering. */
   readonly takesFocus?: ((id: string) => boolean) | undefined;
 }

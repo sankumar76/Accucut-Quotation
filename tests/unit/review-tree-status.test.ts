@@ -41,7 +41,7 @@ describe('a row of the review\'s tree shows its status', () => {
       expect(html).toContain(`aria-label="Part 1.1.1 Name 1.1.1, ${WORDS[completeness]}"`);
       expect(html.indexOf('Name 1.1.1</span>')).toBeLessThan(html.indexOf('data-completeness='));
       // The second line (count, figure, cost details) is the review's own and is not touched.
-      expect(html).toContain('Cost details');
+      expect(html).toContain('View cost details');
     });
   }
 
