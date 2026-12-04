@@ -4,7 +4,7 @@ import { APPROVED_NOTICE_ID } from '@/components/features/estimate-approve/appro
 import { IGNORED_NOTICE_ID } from '@/components/features/estimate-ignore/ignore-ids';
 import { QUOTED_NOTICE_ID } from '@/components/features/estimate-quote/mark-quoted-ids';
 import { sendBackFocusTarget } from '@/components/features/estimate-unlock/unlock-button';
-import { CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID } from '@/components/features/estimate-unlock/unlock-ids';
+import { CLEARED_NOTICE_ID, SEND_BACK_NOTICE_IDS, UNLOCKED_NOTICE_ID } from '@/components/features/estimate-unlock/unlock-ids';
 
 /**
  * DEF-168 (AQP-534, WCAG 2.2 SC 2.4.3): where keyboard focus goes when the Send back button leaves the page, whatever the redraw drew. The rule is the ux-expert's: the FIRST element that exists, in this order:
@@ -28,6 +28,10 @@ function drawn(ids: readonly string[], heading: object | null = HEADING): void {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the ids of the notices', () => {
+  it('holds the literals of the lookup equal to the constants of the folders that own them, in the order of the rule', () => {
+    expect(SEND_BACK_NOTICE_IDS).toEqual([IGNORED_NOTICE_ID, QUOTED_NOTICE_ID, APPROVED_NOTICE_ID, CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID]);
+  });
+
   it('names the new notice of cleared figures, and the five of the rule are five different places', () => {
     expect(CLEARED_NOTICE_ID).toBe('review-cleared-notice');
     expect(new Set([IGNORED_NOTICE_ID, QUOTED_NOTICE_ID, APPROVED_NOTICE_ID, CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID]).size).toBe(5);

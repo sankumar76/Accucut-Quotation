@@ -211,9 +211,8 @@ describe('AC-5: no review code reaches the Engineer', () => {
     expect(button).not.toMatch(/^import (?!type).*approve-(dialog|texts|summary)/m);
     expect(button).not.toMatch(/approve-client/);
     expect(dialog).toMatch(/@\/lib\/estimates\/approve-client/);
-    // The Unlock button imports the one id of the Approved notice (approve-ids.ts, constants only), so that focus can go there after a send-back is refused because the estimate was approved meanwhile (DEF-168).
     const importers = ALL.filter((file) => !file.path.startsWith(APPROVE_FOLDER) && /estimate-approve\//.test(file.text)).map((file) => file.path);
-    expect(importers).toEqual(['src/components/features/estimate-review/estimate-review.tsx', 'src/components/features/estimate-review/review-actions.tsx', 'src/components/features/estimate-unlock/unlock-button.tsx']);
+    expect(importers).toEqual(['src/components/features/estimate-review/estimate-review.tsx', 'src/components/features/estimate-review/review-actions.tsx']);
   });
 
   it('STORY-06.08 ADR-016: the Unlock button and its dialog are the only client files of their folder, are imported by the review alone, import no figure, schema, service or repository, and the dialog is fetched on the first press', () => {
@@ -255,9 +254,8 @@ describe('AC-5: no review code reaches the Engineer', () => {
     expect(button).not.toMatch(/^import (?!type).*mark-quoted-(dialog|texts)/m);
     expect(button).not.toMatch(/mark-quoted-client/);
     expect(dialog).toMatch(/@\/lib\/estimates\/mark-quoted-client/);
-    // The Unlock button imports the one id of the Quoted notice (mark-quoted-ids.ts, constants only) for the focus after a send-back (DEF-168).
     const importers = ALL.filter((file) => !file.path.startsWith(QUOTE_FOLDER) && /estimate-quote\//.test(file.text)).map((file) => file.path);
-    expect(importers).toEqual(['src/components/features/estimate-review/estimate-review.tsx', 'src/components/features/estimate-review/review-actions.tsx', 'src/components/features/estimate-unlock/unlock-button.tsx']);
+    expect(importers).toEqual(['src/components/features/estimate-review/estimate-review.tsx', 'src/components/features/estimate-review/review-actions.tsx']);
   });
 
   it('CR-01 item 7D ADR-016: the Ignore and Restore buttons, their dialogs and the Engineer\'s alert are the only client files of their folder, import no figure, schema, service or repository, the dialogs and the alert are fetched on demand, and the Engineer\'s notice is a server component with no script', () => {
@@ -315,8 +313,6 @@ describe('AC-5: no review code reaches the Engineer', () => {
         'src/app/(portal)/estimates/[code]/page.tsx',
         'src/components/features/estimate-review/estimate-review.tsx',
         'src/components/features/estimate-review/review-actions.tsx',
-        // The Unlock button imports the one id of the Ignored notice (ignore-ids.ts, constants only) for the focus after a send-back (DEF-168).
-        'src/components/features/estimate-unlock/unlock-button.tsx',
         'src/components/features/estimate-workspace/estimate-workspace.tsx',
         'src/components/features/estimate-workspace/use-calculate.ts',
         'src/components/features/estimate-workspace/picture-refusal.ts',

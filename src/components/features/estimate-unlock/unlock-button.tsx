@@ -3,16 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
-import { APPROVED_NOTICE_ID } from '@/components/features/estimate-approve/approve-ids';
-import { IGNORED_NOTICE_ID } from '@/components/features/estimate-ignore/ignore-ids';
-import { QUOTED_NOTICE_ID } from '@/components/features/estimate-quote/mark-quoted-ids';
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
 import { useFirstOpen } from '@/components/shared/use-first-open';
 import { Button } from '@/components/ui/button';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
 import type { UnlockDialogProps } from './unlock-dialog';
-import { CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID } from './unlock-ids';
+import { SEND_BACK_NOTICE_IDS, UNLOCKED_NOTICE_ID } from './unlock-ids';
 
 /**
  * The Unlock button of an approved estimate on SCR-06 (STORY-06.08 AC-1; UX spec SCR-06 "Approved" and SCR-09): a script as small as it can be (NFR-009, ADR-016: `/estimates/[code]` has a budget, and this page is
@@ -28,9 +25,6 @@ import { CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID } from './unlock-ids';
 const loadDialog = () => import('./unlock-dialog').then((module) => module.UnlockDialog);
 
 const FAILURE_ID = 'review-unlock-first-open-failure';
-
-/** The notices a send-back can leave on the redrawn page, in the order the ux-expert gave (DEF-168): what is true now comes first. */
-const SEND_BACK_NOTICE_IDS = [IGNORED_NOTICE_ID, QUOTED_NOTICE_ID, APPROVED_NOTICE_ID, CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID];
 
 /** Where focus goes when the Send back button leaves the page (WCAG 2.4.3): the first of the notices that is drawn, else the page heading. Never the button, which the redraw takes away. */
 export function sendBackFocusTarget(): HTMLElement | null {
