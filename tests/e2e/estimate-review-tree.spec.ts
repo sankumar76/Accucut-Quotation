@@ -8,7 +8,7 @@ import { E2E_ENGINEER, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control, fieldIdOf, nextSave } from './support/part-form';
-import { addMainAssemblyButton, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow } from './support/review-tree';
+import { addMainAssemblyButton, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow, reviewTree } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
 /**
@@ -249,6 +249,62 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     // it (target-size). That is the page being scrolled, not a fault of the row (slice 3a made the card a few dozen px taller and showed it).
     await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page);
+  });
+
+  // DEF-174 (AQP-540) slice 3a, "Even rows" (ux-spec 0.41, SCR-06 "Parts tree on SCR-06", LT-2): the Lead's rows are as even as the Engineer's. Measured in the browser at the project's width: every row is the same height whether it has a figure or
+  // not (an assembly has none, a Part has the dash), the second line starts at the left edge of the name and has no margin above it, it is one line of the same height in every row, the status icon is on the first line, and a figure is
+  // right-aligned under the status icon in tabular numerals, its right edge the same in every row (the decimals line up).
+  test('DEF-174: even rows: the same height with or without a figure, the second line under the name with no margin above, the status icon on the first line, the figure right-aligned in tabular numerals', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 2);
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    const rows = reviewTree(page).locator('[data-review-row]');
+    await expect(rows).toHaveCount(3);
+    const geometry = await rows.evaluateAll((elements) =>
+      elements.map((row) => {
+        const box = (selector: string) => {
+          const found = row.querySelector(selector);
+          if (found === null) return null;
+          const rect = found.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height };
+        };
+        const figure = row.querySelector('[data-tree-figure]');
+        const rect = row.getBoundingClientRect();
+        return {
+          row: { height: rect.height },
+          link: box('a'),
+          name: box('[data-row-name]'),
+          line: box('[data-tree-fig]'),
+          icon: box('svg[data-completeness]'),
+          figure: box('[data-tree-figure]'),
+          tabular: figure === null ? null : getComputedStyle(figure).fontVariantNumeric,
+        };
+      }),
+    );
+    expect(geometry).toHaveLength(3);
+    const heights = geometry.map((entry) => entry.row.height);
+    expect(Math.max(...heights) - Math.min(...heights), `row heights ${heights.join(', ')} px: an assembly without a figure is as high as a Part with one`).toBeLessThanOrEqual(1);
+    const lineHeights = geometry.map((entry) => defined(entry.line).height);
+    expect(Math.max(...lineHeights) - Math.min(...lineHeights), `second line heights ${lineHeights.join(', ')} px`).toBeLessThanOrEqual(1);
+    expect(Math.min(...lineHeights), 'the second line is a line of label text').toBeGreaterThanOrEqual(16);
+    for (const entry of geometry) {
+      const [link, name, line, icon] = [defined(entry.link), defined(entry.name), defined(entry.line), defined(entry.icon)];
+      expect(Math.abs(line.left - name.left), 'the second line starts at the left edge of the name').toBeLessThanOrEqual(1);
+      expect(Math.abs(line.top - link.bottom), 'no margin between the first line and the second').toBeLessThanOrEqual(1);
+      expect(icon.top, 'the status icon is on the first line').toBeGreaterThanOrEqual(link.top - 1);
+      expect(icon.bottom, 'the status icon is on the first line').toBeLessThanOrEqual(link.bottom + 1);
+    }
+    const figured = geometry.filter((entry) => entry.figure !== null);
+    expect(figured.length, 'the two Parts have the dash where a figure goes').toBe(2);
+    for (const entry of figured) {
+      expect(Math.abs(defined(entry.figure).right - defined(entry.icon).right), 'the figure ends where the status icon ends').toBeLessThanOrEqual(2);
+      expect(entry.tabular, 'tabular numerals').toContain('tabular-nums');
+    }
+    const rights = figured.map((entry) => defined(entry.figure).right);
+    expect(Math.max(...rights) - Math.min(...rights), 'the figures end at the same place in every row').toBeLessThanOrEqual(1);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 
   // AQP-496 (DEF-138, DL-446; master's check of the read-only drop-downs, which was a step of the Lead's AC-1 case while that block was read-only: for a Lead it is editable now, so it runs on a block that still is read-only, an ignored estimate).
