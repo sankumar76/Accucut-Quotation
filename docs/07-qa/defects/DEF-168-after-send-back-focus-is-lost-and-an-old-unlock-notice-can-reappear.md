@@ -1,67 +1,76 @@
-# DEF-168: After a good Send back (and after the 409 redraw) keyboard focus is lost, because the focus target `#review-unlocked-notice` exists only after an unlock; and, in one edge, the page then shows the OLD unlock notice (Jira AQP-534, GitHub #923)
+# DEF-168: After a Send back (a good one, and the 409 redraw) keyboard focus is lost, because the focus target `#review-unlocked-notice` exists only after an unlock; on the 409 redraw the first Tab restarts at the skip link (WCAG 2.2 SC 2.4.3, Level A) (Jira AQP-534, GitHub #923)
+
+> The file name still says "an old unlock notice can reappear": that was Part B, which **moved to [DEF-169](DEF-169-after-send-back-the-old-unlock-notice-reappears-on-an-approved-unlocked-prepared-again-estimate.md) (Jira AQP-535, GitHub #925) on master's DL-537 (9) and (10)**. The file name is kept so that the links in Jira, GitHub and the decision log still resolve. DEF-168 is now Part A only and can close on the focus fix.
 
 | Field | Value |
 |-------|-------|
-| Story / AC | AQP-521 "Send back to Engineer" (CR-02, DL-523; fixes #913 / QLT-G-01 via #915). **No AC names focus** (AQP-521's description and DL-523 (3) have no focus clause; the ux-spec has no Send back entry yet), so this is a conformance defect against the project-wide rule in ux-spec section 8 (Accessibility, Focus): "Dialogs: focus in, trapped, returned", and against the component's own stated promise ("so it is not lost", `unlock-button.tsx` header). Raised by master in **DL-535 (4) and (5)** |
-| Severity | **Sev-3 Moderate, PROVISIONAL** (both parts). Part A: nothing is lost and every action stays reachable by Tab, axe passes at three widths, no WCAG 2.2 AA failure is shown yet. **Becomes a provisional Sev-2 the same day if the first Tab press after a good send-back restarts at the top of the page (skip link or top bar): WCAG 2.2 SC 2.4.3 Focus Order, Level A (DL-535 (4) trigger).** Then it goes to master and, because master cannot waive a Sev-2, to the delivery lead. Part B: wrong statement of who did what, no price or data effect (test plan section 6, Sev-3: "wrong wording or state that does not mislead about a price") |
-| Priority | P3. Hardening window label kept for the records; **master's DL-535 (4): not marked for a fix before G8 (F6) unless the trigger fires**, accepted in writing for G8, fixed in the first update after G8 |
-| Type | **Product** (keyboard focus; Part B: wrong state shown). Part B also needs a ux-expert ruling (see Suspected Area) |
-| Status | **New** (filed 2026-12-03; QA read the code at `master` df8e94d9 only, nothing was run. The browser reading that decides the grade is **pending**: see "Pending reading" below and `g8-regression-summary.md` section 13) |
-| Jira / GitHub | Jira AQP-534 / GitHub #923. Labels: Jira `ai-delivery`, `aiid-DEF-168`, `agent-qa-engineer`, `hardening-window`, `bug`, `sev-3`, `final-review`, `product`; GitHub `bug`, `sev-3`, `ai-delivery`, `final-review`. Relates to AQP-521, #913, #915; QLT-G-03 (the "sent back" notice, product-manager and ux-expert, after G8) |
-| Found by / date | Master (DL-535 (4), (5), code read); graded and filed by qa-engineer, 2026-12-03 |
-| Build / commit | `master` df8e94d9 (`unlock-button.tsx`, `unlocked-notice.tsx`, `estimate-review.tsx` are unchanged since the frozen head e2483eb6; #915 added tests only) |
-| Environment | Code reading with `git show origin/master:<path>`. No browser, build or test was run |
+| Story / AC | AQP-521 "Send back to Engineer" (CR-02, DL-523; fixes #913 / QLT-G-01 via #915). **No AC names focus** (AQP-521's description and DL-523 (3) have no focus clause; the ux-spec has no Send back entry yet), so this is a conformance defect against the project-wide rule in ux-spec section 8 (Accessibility, Focus): "Dialogs: focus in, trapped, returned", against WCAG 2.2 SC 2.4.3 Focus Order (Level A) on the 409 path, and against the component's own stated promise ("so it is not lost", `unlock-button.tsx` header). Raised by master in **DL-535 (4)**; graded by master in **DL-537** |
+| Severity | **Sev-2 Major, CONFIRMED (DL-537 (3), (10)). DEF-168 as a whole is Sev-2.** **The 409 redraw path is Sev-2:** the first Tab after the redraw lands on the "Skip to main content" link (`isSkipLink` true, `inMain` false) at 360, 768 and 1366 px, and again on each retry: WCAG 2.2 SC 2.4.3 Focus Order, Level A, which is inside the AA bar of test plan section 6 ("a WCAG 2.2 AA violation on a delivered screen"). **The good send-back path is Sev-3, CONFIRMED:** the trigger did not fire there (the first Tab lands on `BUTTON#review-ignore` "Ignore RFQ", inside `main`); focus is still lost (`active` is `BODY`), which breaks ux-spec section 8 ("returned") but shows no WCAG failure. The good path is marked "fix before G8" under F6 only because it shares the fix's lines (DL-537 (A)). **The DL-535 (4) trigger covers both paths** ("after a good send-back and after the 409 redraw"); the earlier text of this line, which stated it for the good send-back only, was wrong and is corrected here |
+| Priority | **P2.** Master cannot waive a Sev-2 (CLAUDE.md section 9 (3), DL-535 (4), DL-537 (B)): it is **fixed before G8 unless the delivery lead accepts it in writing**. Master recommends the fix. The question to the delivery lead is the orchestrator's (DL-537 (8) and (10)); **QA has no answer on record** |
+| Type | **Product** (keyboard focus) |
+| Status | **Open, Sev-2 confirmed (3 Dec 2026).** Browser reading done (CI probe, run 47154484839, head `6554bbfe`, nine readings below). Waiting for the delivery lead's choice: fix before G8 (the ux-expert names the target, then a developer works test-first, then the combined review, then the squash), or written acceptance (listed at G8 as an open Sev-2 accepted by the delivery lead, DL-537 (8)) |
+| Jira / GitHub | Jira AQP-534 (priority **High**, label `sev-2`) / GitHub #923 (label `sev-2`). Jira labels: `ai-delivery`, `aiid-DEF-168`, `agent-qa-engineer`, `hardening-window`, `bug`, `sev-2`, `final-review`, `product`; GitHub `bug`, `sev-2`, `ai-delivery`, `final-review`. Relates to AQP-521, #913, #915; **DEF-169 (AQP-535, #925)**; probe PR #924 (closed unmerged) |
+| Found by / date | Master (DL-535 (4), (5), code read); graded and filed by qa-engineer, 2026-12-03; re-graded on the probe reading by master's DL-537, 2026-12-03 |
+| Build / commit | Filed against `master` df8e94d9. The probe ran on head `6554bbfe` of PR #924, merge base `df8e94d9`; `git diff e2483eb6 origin/master` over `src`, `prisma`, `package.json` and `next.config.*` is empty (DL-537 (1)), so the probe read the frozen product. `unlock-button.tsx` is unchanged since the frozen head e2483eb6 |
+| Environment | CI, GitHub-hosted runner, Chromium, Playwright at the project's three widths (360x800 mobile, 768x1024 tablet, 1366x768 desktop). QA ran nothing on the PC |
 
 ## Part A: focus is lost after a send-back
 
 ### Steps to Reproduce
 1. Read `src/components/features/estimate-unlock/unlock-button.tsx` lines 81 to 95. `onUnlocked` and `onStale` both set `focusAfter.current = UNLOCKED_NOTICE_ID` (`'review-unlocked-notice'`, `unlock-ids.ts:7`). `onCloseAutoFocus` focuses `focusAfter.current`, else the button. The unmount cleanup (lines 49 to 54) focuses `focusAfter.current` if it differs from the button's id.
 2. Read `src/components/features/estimate-review/unlocked-notice.tsx` lines 32 to 34 and `estimate-review.tsx` line 230: the element with that id is drawn only when `unlock !== null && isDraft`, and `unlock` is the latest approval's unlock. An estimate that was **never approved** (the ordinary send-back case: Prepared, never approved) has no approval, so the element does not exist.
-3. By hand, to confirm (needs a browser, not run): sign in as a Lead, open a Prepared estimate that was never approved, press Send back, type a reason, press Send back in the dialog. Then run `document.activeElement` in the console and press Tab once.
+3. **Good send-back:** sign in as a Lead, open a Prepared estimate that was never approved, press Send back, type a reason, press Send back in the dialog. Run `document.activeElement` in the console and press Tab once.
+4. **409 redraw:** as 3, but approve the estimate in another window (or through the API) while the Send back dialog is open, then press Send back in the dialog. The answer is 409, the page is redrawn as Approved. Read `document.activeElement` and press Tab once. (`onStale` is also the "no answer came" path, so a concurrent approval is not the only way to reach it: DL-537 (2).)
 
 ### Expected Result
-Focus returns to a place on the redrawn page that the person can carry on from (ux-spec section 8: "returned"), as it does after an unlock, where it goes to the notice.
+Focus returns to a defined place on the redrawn page that the person can carry on from (ux-spec section 8: "returned"; WCAG 2.2 SC 2.4.3: the next Tab continues from there, inside the page, and not from the top of the document).
 
-### Actual Result
-(By reading.) The dialog closes and `onCloseAutoFocus` finds no `#review-unlocked-notice`, so it focuses the Send back button. The redraw then removes that button (a Draft has no Send back); the cleanup again finds no target. Focus falls to the document (`document.activeElement` is `body`). The same happens after the 409 redraw as Approved (`onStale` sets the same target; an estimate never unlocked has no such element). Nothing is lost, every action is still reachable by Tab, axe passes at three widths (DL-535 (4)).
+### Actual Result (read in CI, nine readings)
+Focus is lost on both paths at all three widths: `document.activeElement` is `BODY` with an empty id. The first Tab then lands:
+- **Good send-back:** on `BUTTON#review-ignore` "Ignore RFQ" (the control after the removed Send back button), `inMain` true, `isSkipLink` false. Sev-3, no WCAG failure shown.
+- **409 redraw:** on `A` "Skip to main content" (the skip link), `inMain` false, `isSkipLink` true, on the first attempt and again on each retry. **SC 2.4.3, Sev-2.**
+
+Nothing is lost, every action stays reachable by Tab, axe passes at three widths, and mouse and touch use are not affected (DL-537 (3) weighs this in the recommendation, not in the grade).
+
+**Why the two paths differ (master's code read, DL-537 (2): an inference, not a reading).** On a Prepared estimate the Send back wrapper is followed by Mark quoted (absent here) and then `IgnoreButton` (`review-actions.tsx` lines 285 to 302). On the good path `onCloseAutoFocus` (`unlock-button.tsx:91-95`) leaves focus on the Send back button before the redraw removes it, and Chromium's sequential starting point stays at that place, so the next Tab reaches the control after it. On the 409 path `onStale` (`unlock-button.tsx:86-90`) keeps the dialog open and refreshes the page; the redraw as Approved removes the Send back wrapper together with the open dialog that held focus, neither `#review-unlocked-notice` nor the button exists any more, and the sequential start falls back to the top of the document.
+
+### The nine `DEF-168 READING` lines (CI run 47154484839, `pull_request`, PR #924, head `6554bbfe`, conclusion failure as designed)
+Source: the cleaned run log, lines 9122 to 12614, one line per test per width, in log order. `active` is `{tag: BODY, id: ""}` in all nine (its `name` and `text` hold a script nonce from the document body and are not recorded here). `firstTab` is where the first Tab press landed.
+
+| # | Log line | Time (UTC, 2026-12-03) | Shard | Width | Path | `firstTab` | `inMain` | `isSkipLink` | Trigger |
+|---|----------|------------------------|-------|-------|------|------------|----------|--------------|---------|
+| 1 | 9122 | 17:03:00.004 | 3 | 1366 | good send-back | `BUTTON#review-ignore` "Ignore RFQ" | true | false | not fired |
+| 2 | 9124 | 17:03:04.738 | 3 | 1366 | 409 redraw | `A` "Skip to main content" | false | true | **fired** |
+| 3 | 9139 | 17:03:21.095 | 3 | 1366 | 409 redraw, retry | `A` "Skip to main content" | false | true | **fired** |
+| 4 | 10800 | 16:59:03.852 | 2 | 768 | 409 redraw | `A` "Skip to main content" | false | true | **fired** |
+| 5 | 10801 | 16:59:04.028 | 2 | 768 | good send-back | `BUTTON#review-ignore` "Ignore RFQ" | true | false | not fired |
+| 6 | 10810 | 16:59:22.799 | 2 | 768 | 409 redraw, retry | `A` "Skip to main content" | false | true | **fired** |
+| 7 | 12602 | 16:53:40.516 | 1 | 360 | good send-back | `BUTTON#review-ignore` "Ignore RFQ" | true | false | not fired |
+| 8 | 12604 | 16:53:44.726 | 1 | 360 | 409 redraw | `A` "Skip to main content" | false | true | **fired** |
+| 9 | 12614 | 16:54:04.729 | 1 | 360 | 409 redraw, retry | `A` "Skip to main content" | false | true | **fired** |
+
+Reading the run (DL-537 (1)): Stages 1 to 11b success (unit 12,715 and 18,619 passed). E2E shard 4: 673 passed. Shards 1, 2 and 3 each show `1 failed`, and in each the one failure is `def168-focus-probe.spec.ts:149` "after the 409 redraw" ([mobile], [tablet], [desktop]). Passed 674 + 673 + 684 + 673 = 2,704 = 2,701 (the base, DL-535 (1)) + the 3 good-path probe cases. No flaky line. The red is the probe's intended red: the two trigger assertions (`isSkipLink` false, `inMain` true) were set in advance in `g8-regression-summary.md` section 13, which says red on them is a reading and not a probe defect.
+
+The probe source is kept in `docs/07-qa/def168-evidence/def168-focus-probe.spec.ts.txt`, as `.txt`, so that it is not run. Draft PR #924 ("PROBE, do not merge") was closed unmerged on 2026-12-03; its branch `probe/AQP-534-def168-focus` is kept.
 
 ### Evidence
-The line references above. A search of `tests/` finds no focus assertion after a send-back: `tests/e2e/estimate-send-back.spec.ts` "a good send-back" (lines 169 to 209) reads the badge, tiles, Recalculate, Approve, the stored status and the audit entry, and the Escape case (line 129) reads focus only on the cancel path.
-
-### Pending reading (decides Sev-3 or Sev-2)
-Where does the **first Tab** land after a good send-back and after the 409 redraw, at 360, 768 and 1366 px in Chromium? **If it lands on the skip link or the top bar: SC 2.4.3, provisional Sev-2, to master the same day.** If it lands in the action bar or on the control after it: stays Sev-3. QA's expectation, **stated as a hypothesis and not as a result**: Chromium keeps a "sequential focus navigation starting point" where a removed focused element was, so the first Tab is likely to land on the control that follows the removed button. Nobody has read it. The way to read it is `g8-regression-summary.md` section 13: a probe case for CI (recommended), with the exact assertion.
-
-## Part B: the edge "approved, unlocked, prepared again, SENT BACK" shows the old unlock notice (code read, not run)
-
-### Steps to Reproduce (by reading)
-1. `approval-repository.ts` `findLatestApproval` (lines 10 to 57) returns the estimate's **latest approval row, whatever the status**, with its `unlock` columns. An unlock only sets the three columns on that row (`markUnlocked`, `unlock-service.ts:150`); nothing clears them later, and the page says "The price approved earlier stays until a new approval replaces it" (`review-texts.ts:143`). A new approval row is written only by Approve.
-2. `estimate-review-service.ts` lines 198 to 201 carry that `unlock` into the costs view; `estimate-review.tsx` line 230 passes `unlock={costs.approval === null || costs.approval.cancel !== null ? null : costs.approval.unlock}` and `isDraft={header.status === 'DRAFT'}` to `UnlockedNotice`.
-3. `UnlockedNotice` returns null only if `unlock === null || !isDraft` (`unlocked-notice.tsx:33`). Its own header says it is hidden once the estimate is Prepared again ("the sentence about the queue stops being true once the estimate is Prepared again").
-4. `sendBack` (`estimate-status-service.ts` `sendBack`) moves PREPARED to DRAFT, bumps the inputs revision and writes an audit entry. It does **not** touch the approval row.
-5. So the sequence Approve, Unlock (Draft; notice shown, correct), the estimate is prepared again (Prepared; notice hidden), then Send back (Draft) gives: `unlock !== null`, `cancel === null`, `isDraft` true, **the old notice is drawn again**.
-
-### Expected Result
-After a send-back the Lead sees a statement about the send-back (QLT-G-03 may add one), or at least not a statement that the estimate was unlocked just now.
-
-### Actual Result
-(By reading, master's reading confirmed.) The page shows the title "Unlocked on `<the old unlock's date, IST>` by `<the old unlocker>`." with the line "Reason: `<the old unlock's reason>`" (when the reason is not null), the figures-cleared sentence, the price-stays sentence and "The task is back in `<Engineer>`'s Open queue." The send-back's own reason is shown nowhere (it is in the audit entry only). **Focus is not lost in this case:** the element `#review-unlocked-notice` exists on the redraw, so the cleanup in `unlock-button.tsx:49-54` focuses it. The Lead is therefore taken to a notice about a different event, (drawn as a `status` region). The estimate is correctly a Draft with its figures cleared, so nothing is wrong with the data. It ends when the estimate is approved again (a new approval row has no unlock).
-
-### Grade
-Sev-3, provisional. It states who did what and when wrongly, with no price effect and no data effect. The component's design ("a Draft after an unlock") did not consider a send-back, so the choice (hide the notice after a send-back, or replace it with a "sent back" notice) is a **ux-expert** decision, taken together with QLT-G-03. If the ux-expert rules the old notice intended, QA lowers this part to Sev-4. If the ruling splits the two parts, Part B moves to its own DEF.
-
-### Evidence
-The line references above. No test covers it: `estimate-review-screen.test.ts` (lines 486, 547, 554, 622, 650) covers the notice on a Draft after an unlock and its absence in other states, and `estimate-send-back.spec.ts` sends back only an estimate that was never approved.
+The line references above; CI run 47154484839 and the nine readings; no focus assertion exists in `tests/` today: `tests/e2e/estimate-send-back.spec.ts` "a good send-back" (lines 169 to 209) reads the badge, tiles, Recalculate, Approve, the stored status and the audit entry, and the Escape case (line 129) reads focus only on the cancel path.
 
 ## Suspected Area
-- Part A: `unlock-button.tsx` `focusAfter` (a target that exists on the redrawn page for a send-back and for the 409 redraw: ux-expert names it first, DL-535 (4): the redrawn page's notice or `h1`, decided together with QLT-G-03's notice).
-- Part B: `estimate-review.tsx` line 230 / `unlocked-notice.tsx` (condition), or a Sent back notice (QLT-G-03). Note `src/` changes on `/estimates/[code]` cost bytes (193,941 B against the 194,000 B ceiling, 59 B of headroom, DL-535) and a regression repeat while the freeze holds.
-- Tests: add to `estimate-send-back.spec.ts` the focus assertion after the good send-back and the 409 redraw, the **Quoted case** (the button is absent on Quoted; DL-535 (3) residual), and a case for the edge of Part B (needs an approved, unlocked, prepared-again, sent-back estimate; `approveThroughTheApi` and an API unlock make it cheap).
+- `src/components/features/estimate-unlock/unlock-button.tsx` lines 46 to 54 (the unmount cleanup) and 81 to 95 (`onUnlocked`, `onStale`, `onCloseAutoFocus`): the focus target. DL-537 (4) fix scope (if the delivery lead chooses the fix): after a good send-back, focus goes to a defined target on the redrawn Draft page; after the 409 or stale redraw, to a defined target on the redrawn page in whatever state it is drawn; the unlock path keeps `#review-unlocked-notice` unchanged; **the send-back target is never `#review-unlocked-notice`**. The ux-expert names the target(s) first and records them in the SCR-06 Send back entry of the ux-spec. At most one more file (the one that draws the target, if it needs an `id` or `tabIndex={-1}`). Not in scope: the request, the routes and services, the step-up, the `router.refresh()` calls, the Quoted case (the DL-535 (3) residual stays after G8), any wait, retry or time-out. Stage 11b's 194,000 B ceiling on `/estimates/[code]` is not raised (193,941 B, 59 B of headroom); if the fix does not fit, it stops and comes to master the same day (RISK-020, ARCH-R11).
+- Tests (DL-537 (6)): the probe's assertions become permanent cases in `tests/e2e/estimate-send-back.spec.ts`, in "a good send-back" and in the Approve-first race case, at three widths: (a) after the redraw `document.activeElement` is the named target, checked by id (not BODY); (b) the first Tab lands inside `main#main` and not on `a[href="#main"]`. The developer shows (a) and (b) red on the current head, then green with the fix. Existing assertions stay unchanged; no `retries`, budget, wait or time-out change (DL-404).
+- Review: one combined security-and-quality review before the squash (CLAUDE.md section 9 (2); DL-537 (5)), because `unlock-button.tsx` drives both Unlock and Send back.
+- Regression (DL-537 (7), F3): the final regression is not repeated in full; the fix's PR run of record and the first `master` push after the squash are the two full E2E runs; QA re-reads on that push only the SCR-06 review-action rows (Send back, Unlock, the Approve-first race, the axe scans on SCR-06) and verifies DEF-168 there. The install rehearsal is not repeated.
+- **Part B (the old unlock notice) is not in this defect: see DEF-169.**
 
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
-| Browser reading of the first Tab (decides Sev-3 or Sev-2) | CI probe (developer) or delivery lead | | `g8-regression-summary.md` section 13 |
-| ux-expert names the focus target and rules on the notice (Part B, QLT-G-03) | ux-expert | | |
-| Fixed | developer | | after G8 unless the trigger fires |
-| Regression test added (focus, Quoted, the edge) | developer | | |
-| Verified (QA reads the first green `master` push) | qa-engineer | | |
+| Browser reading of the first Tab at 360, 768 and 1366 px, both paths | CI probe (PR #924, closed unmerged) | 2026-12-03 | run 47154484839, head `6554bbfe`; nine readings above; source in `docs/07-qa/def168-evidence/` |
+| Graded: Sev-2 confirmed (409 path), Sev-3 confirmed (good path), P2 | master | 2026-12-03 | DL-537 |
+| Delivery lead chooses: fix before G8, or written acceptance for G8 | delivery lead (question asked by the orchestrator) | | answer pending; master records it as a DL |
+| ux-expert names the focus target(s) in the SCR-06 Send back entry of the ux-spec | ux-expert | | |
+| Tests first: (a) and (b) red on the current head, then green | developer | | `estimate-send-back.spec.ts` |
+| Fixed | developer | | |
+| Combined security-and-quality review | reviewer(s), master | | |
+| Verified (QA reads the first green `master` push after the squash: SCR-06 rows and DEF-168) | qa-engineer | | |
