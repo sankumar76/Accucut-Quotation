@@ -35,9 +35,6 @@ export function sendBackFocusTarget(): HTMLElement | null {
   return document.querySelector<HTMLElement>('h1');
 }
 
-/** The place focus goes to when the button leaves: after an unlock, its notice; after a send-back, `sendBackFocusTarget`. */
-const focusTargetOf = (sendBack: boolean | undefined): HTMLElement | null => (sendBack === true ? sendBackFocusTarget() : document.getElementById(UNLOCKED_NOTICE_ID));
-
 export interface UnlockButtonProps {
   readonly id: string;
   readonly label: string;
@@ -55,14 +52,13 @@ export function UnlockButton({ id, label, failedLine, estimateId, code, sendBack
   const [open, setOpen] = useState(false);
   const [, startRefresh] = useTransition();
   const first = useFirstOpen<UnlockDialogProps>({ id, load: loadDialog, onOpen: () => setOpen(true) });
-  // The press is over: the page is being drawn again, so focus goes to the place the person is going to (`leaving`), once the button is gone or the press worked (`done`). Otherwise it goes back to the button.
+  // The press is over and the page is being drawn again (`leaving`): when the button goes with it, focus goes to the place the person is going to.
   const leaving = useRef(false);
-  const done = useRef(false);
 
   // The button leaves the page with the page being drawn again, taking the dialog and focus with it: hand focus to the place the person is going to.
   useEffect(
     () => () => {
-      if (leaving.current) focusTargetOf(sendBack)?.focus();
+      if (leaving.current) (sendBack === true ? sendBackFocusTarget() : document.getElementById(UNLOCKED_NOTICE_ID))?.focus();
     },
     [sendBack],
   );
@@ -94,7 +90,6 @@ export function UnlockButton({ id, label, failedLine, estimateId, code, sendBack
           sendBack={sendBack}
           onUnlocked={() => {
             leaving.current = true;
-            done.current = true;
             setOpen(false);
             refresh();
           }}
@@ -104,10 +99,9 @@ export function UnlockButton({ id, label, failedLine, estimateId, code, sendBack
             refresh();
           }}
           onCloseAutoFocus={(event) => {
-            // Radix has no trigger to return focus to, so it is placed here: where the person is going, or back on the button. A send-back that is still Prepared (the answer was lost) keeps its button, and Keep it prepared and Escape go back to it.
+            // Radix has no trigger to return focus to, so it is placed here: back on the button while it is there (Keep it prepared, Escape, or the page not yet drawn again). Once the button has gone with the redraw, its cleanup above has placed focus.
             event.preventDefault();
-            const button = document.getElementById(id);
-            (((sendBack !== true || done.current || button === null) && leaving.current ? focusTargetOf(sendBack) : null) ?? button)?.focus();
+            document.getElementById(id)?.focus();
           }}
         />
       )}
