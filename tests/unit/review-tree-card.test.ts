@@ -122,6 +122,19 @@ describe('LT-7: the form block is a group named "Parts and inputs"', () => {
     expect(html).toContain('the form');
   });
 
+  it('is a card from 768 to 1023 px as SCR-05 draws its form area (`Card`: radius, border, surface, shadow, the card\'s padding) and has none of it on a phone or from 1024 px', () => {
+    const tag = html.slice(0, html.indexOf('>') + 1);
+    for (const token of ['md:max-lg:rounded-lg', 'md:max-lg:border', 'md:max-lg:border-border', 'md:max-lg:bg-surface', 'md:max-lg:shadow-card', 'md:max-lg:p-s-5']) expect(tag, token).toContain(token);
+    // Nothing unconditional: the card look is only inside the 768 to 1023 px range.
+    expect(tag).not.toMatch(/(^|\s)(border|rounded-lg|shadow-card|bg-surface|p-s-5)(\s|")/);
+  });
+
+  it('LT-7 and the picture box: with the card the Lead\'s form is laid out as the Engineer\'s, so the picture box follows the hint again (146, 130, 114 px) and the "unframed" flag is gone', () => {
+    for (const file of ['src/components/features/estimate-workspace/part-fields.tsx', 'src/components/features/estimate-workspace/picture-slot.tsx', 'src/components/features/estimate-workspace/part-form-ghost.tsx']) {
+      expect(read(file), file).not.toContain('unframed');
+    }
+  });
+
   it('is what both the server page and the island draw, so a first paint and the island are the same block', () => {
     expect(read('src/components/features/estimate-review/estimate-review.tsx')).toContain('<ReviewInputsGroup');
     expect(read('src/components/features/estimate-review-edit/review-tree-editor.tsx')).toContain('<ReviewInputsGroup');

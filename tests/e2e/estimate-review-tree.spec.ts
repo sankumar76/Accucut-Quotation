@@ -296,6 +296,13 @@ test.describe('the parts tree on SCR-06, one check each', () => {
       expect(icon.top, 'the status icon is on the first line').toBeGreaterThanOrEqual(link.top - 1);
       expect(icon.bottom, 'the status icon is on the first line').toBeLessThanOrEqual(link.bottom + 1);
     }
+    // QLT-02: on the white card the open row has a fill of its own (the Engineer's --surface-2) and is not the card's colour.
+    const fills = await page.locator('[data-review-tree]').evaluate((card) => {
+      const open = card.querySelector('a[aria-current="true"]');
+      return { open: open === null ? null : getComputedStyle(open).backgroundColor, card: getComputedStyle(card).backgroundColor };
+    });
+    expect(fills.open, 'the open row is there').not.toBeNull();
+    expect(fills.open, 'the open row has a fill of its own').not.toBe(fills.card);
     const figured = geometry.filter((entry) => entry.figure !== null);
     expect(figured.length, 'the two Parts have the dash where a figure goes').toBe(2);
     for (const entry of figured) {
@@ -329,6 +336,34 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await page.keyboard.press('Escape');
     await expect(trigger).toContainText('1 selected: Primer');
     await expectNoAxeViolations(page);
+  });
+
+  // DEF-174 (AQP-540) slice 3a, LT-7 (ux-spec 0.41): the form block is the group "Parts and inputs" and is drawn as SCR-05 draws its form area: a card (border, radius, shadow, the card's padding) from 768 to 1023 px, and plain on a phone and from
+  // 1024 px. With the card the Lead's block is laid out as the Engineer's form is, so the picture's box is the Engineer's too: 146 px below 768 px, 130 px from 768 px, 114 px from 1024 px (read from the control, as `estimate-picture.spec.ts` does).
+  test('DEF-174: the form block is a card from 768 to 1023 px and plain below and above, and its picture box is the Engineer\'s', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+
+    const width = page.viewportSize()?.width ?? 0;
+    const framed = width >= 768 && width < 1024;
+    const group = page.getByRole('group', { name: 'Parts and inputs' });
+    await expect(group).toHaveAttribute('id', 'row-inputs');
+    const look = await group.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { border: Number.parseFloat(style.borderTopWidth), padding: Number.parseFloat(style.paddingTop), radius: Number.parseFloat(style.borderTopLeftRadius), shadow: style.boxShadow };
+    });
+    expect(look.border > 0, `the group's border is ${String(look.border)} px at ${String(width)} px`).toBe(framed);
+    expect(look.padding > 0, `the group's padding is ${String(look.padding)} px at ${String(width)} px`).toBe(framed);
+    expect(look.radius > 0, `the group's radius is ${String(look.radius)} px at ${String(width)} px`).toBe(framed);
+    expect(look.shadow !== 'none', `the group's shadow is ${look.shadow} at ${String(width)} px`).toBe(framed);
+
+    const box = page.locator('#row-inputs [data-picture-zone][role="group"]');
+    await expect(box).toBeVisible();
+    const expected = width < 768 ? 146 : width < 1024 ? 130 : 114;
+    const height = defined(await box.boundingBox()).height;
+    expect(Math.abs(height - expected), `the picture box is ${String(height)} px at ${String(width)} px, the Engineer's is ${String(expected)}`).toBeLessThanOrEqual(3);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 
   // AQP-496 (DEF-138, DL-446; master's check of the read-only drop-downs, which was a step of the Lead's AC-1 case while that block was read-only: for a Lead it is editable now, so it runs on a block that still is read-only, an ignored estimate).

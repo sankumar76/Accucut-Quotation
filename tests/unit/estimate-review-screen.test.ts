@@ -167,7 +167,7 @@ describe('AC-2: every row shows its own BG with its count beside it, and a paren
   it('the tree folds away as a panel that is open: no script is needed for the drawer', async () => {
     const html = render(await current());
     // The summary also carries the open row under 1024 px ("Parts tree · 1 Name", AQP-488), a span that is hidden from 1024 px.
-    expect(html).toMatch(/<details[^>]*open=""[^>]*>\s*<summary[^>]*>Parts tree(?:<span[^>]*>[^<]*<\/span>)*<\/summary>/);
+    expect(html).toMatch(/<details[^>]*open=""[^>]*>\s*<summary[^>]*>Parts tree(?:<span[^>]*>· [^<]*<\/span>)?<span[^>]*>\d+ rows?<\/span><\/summary>/);
     expect(html).not.toContain('<script');
   });
 });
