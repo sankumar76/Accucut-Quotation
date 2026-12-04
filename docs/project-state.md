@@ -8,13 +8,87 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
 | Last updated       | 2026-11-29 by orchestrator (#845 merged as e67ec7ee); master's DL-396 to DL-495 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names.
+
+**State at the pause:**
+- No agent is running.
+- heavy.lock is free.
+- The only container is accucut-demo-db, left untouched.
+- Every worktree is clean and pushed.
+- `master` = **c06a4496** (after #801).
+- CI runs already in progress were left to finish by themselves.
+
+**Merged today, 3 Dec** (all under the DL-532 freeze rules):
+| PR | What | master after |
+|---|---|---|
+| #910 | DEF-164 "/" redirect | e2483eb6 |
+| #915 | send-back tests, QLT-G-01 | df8e94d9 |
+| #912 | DEF-165 harness | 8b7edb73 |
+| #916 | architecture v0.73, STD-G-05 | c4d01dd6 |
+| #801 | G-MD-1 install-guide row | c06a4496 |
+
+Also #899 (docs), #903, #904 (SCR-21), #905 and #907 (Excel styling), and #901 (DEF-163).
+
+**Open PRs, with the next step for each:**
+| PR | Branch / head | State at pause | Next step on RESUME |
+|---|---|---|---|
+| **#922** (AQP-533, DEF-167 plus DEF-131 ED-4/ED-9 cases) | fix/AQP-533-lead-enter-calculate, **ff0caa5b** | Master ruled GO (**DL-539**). Updated to c06a4496; Stages 1 to 11b green, E2E pending | Check DL-539 U1 to U5: attempt 1 fully green; E2E = master push + 12; both Vitest totals = master push + 8; Stage 11b `/estimates/[code]` at or under 194,000 B. Then squash with `--match-head-commit`. QA then does the scoped re-read on the first green master push; DEF-167 closes there. **Squash before #926.** |
+| **#919** (AQP-532: G8-C-UX05 / DEF-166 mock-ups, ux-spec 0.39, the SCR-02 wording, the Send back entry, the DEF-168 focus rule) | docs/AQP-532-scr05-mockup, **7d4725eb** | Docs only; 3 of 4 E2E shards green | Squash on green (docs-auto, F4). If it's behind, update and re-run. QA then repeats the DEF-166 searches on the merged master and closes DEF-166. |
+| **#926** (AQP-534, DEF-168 focus fix; **draft**) | fix/AQP-534-send-back-focus, **8df306fb** | Failing-first proof done (run 47247416489: the 4 new cases red at three widths). The fix run 47259439567 is **RED in Stages 1 to 11b**: `tests/security/quoted-restricted.test.ts` AC-8 counts 3 importers of `mark-quoted-ids`, expected 2, because unlock-button.tsx now imports it. No Stage 11b figure yet. | Resume the developer with **option (b)**: loosen NO security guard. Keep the five notice ids as literals in `unlock-ids.ts`, with a unit test holding them equal to the originals (the existing ACTIONS_BAR_ID pattern). Revert the importer-list edits in `estimate-review-architecture.test.ts`, except the estimate-review.tsx entry the fix needs. Run `tests/security` locally too. Then: (1) after #922 squashes, update with master; (2) CI green, and read the Stage 11b `/estimates/[code]` bytes by hand against **194,000 B** (the script prints 200,000; DL-468 is binding); (3) the §9 (2) combined review, which checks DL-537 note (11): row 5 is reached only when rows 1 to 4 are absent, and in the Part B case the cleared notice wins; (4) master's ruling; (5) squash. The delivery lead chose **fix before G8** (DL-538). |
+
+**Open defects that gate G8:**
+| Defect | Severity | Closes on |
+|---|---|---|
+| DEF-152 | Sev-1 | the delivery lead's iPhone/iPad steps E1, E2, c1 and c3 by Sat 5 Dec (DL-533) |
+| DEF-087 | Sev-2 | the rehearsal restore, P6 and P13 |
+| DEF-163 | Sev-2 | rehearsal rows P3a, P4b and P4c |
+| DEF-131 | Sev-2 | ED-4, ED-6 and ED-9 on #922's master push, plus **ED-32 by hand** (Appendix A9) |
+| DEF-168 | Sev-2 | #926 |
+
+**Closed today:** DEF-150 (G8-C-DEF150-PROD met via #921, which stays an evidence-only draft), DEF-164, DEF-165 (on master Nightly 47246088132; G8-C-NFR9 met) and QLT-G-01.
+
+**Fixed after G8, not gating:** DEF-166 (closes with #919), DEF-169, #906, #908, #920 (the architect agreed "invalidate on issue"), QLT-G-03, and CR-03.
+
+**Rehearsal, Fri 4 Dec.** Test plan 0.3.218, section 14.9, plus checklist Appendix A, covers:
+- rows P3a, P4b, P4c, P6, P8, P9 and P9a (mail per DL-534), P10 and P13;
+- the export reading for G8-C-NFR10 (b) and PRF-F-04 (#575);
+- the Excel desktop re-check.
+
+The rehearsal Admin uses the customer's **test mailbox**, typed at the PC only and never recorded.
+
+**Waiting on the delivery lead:**
+- the iPhone steps (DEF-152), by Sat 5 Dec;
+- the hand checks in Appendix A: A1 parts tree, A2 contrast, A3 touch-drag, A9 ED-32, A10 only if needed;
+- the customer's reply to the 17-item "Please confirm by Sat 5 Dec" list (OQ-PM-19; master rules on any correction);
+- G8 decisions 4 and 5 in `docs/00-governance/g8-readiness-decisions.md`:
+  - 4: the PRF-811 / NFR-9 review-page speed reading. Ask it when the reading arrives.
+  - 5: written acceptance of the known limits at sign-off.
+- Note: master's DL-536 says G8-C-DEF150-PROD was met by the CI route, which was the coordinator's call; the delivery lead may overrule it.
+
+**G8:** recommendation about Mon 7 Dec (range 6 to 9). It may slip up to a day for DEF-168 (DL-538).
+
+**First steps on RESUME:**
+1. Check heavy.lock and the worktrees.
+2. Read #922's run. If it meets U1 to U5, squash it.
+3. Merge #919 on green.
+4. Resume the #926 developer with option (b), then work through its steps.
+5. Start QA's scoped re-read after #922 and the DEF-166 searches after #919.
+
+**Standing rules:**
+- No agent touches the Railway project, the sanprojects76 fork or the demo copy.
+- No local Playwright runs; the permission system denied them, and CI is the route.
+- One heavy process at a time: take your own lock and remove only your own.
+- Use the gh CLI for GitHub writes; the MCP token can't write issues.
 
 ## Daily update (2026-12-02, resumed after pause 13, orchestrator)
 
