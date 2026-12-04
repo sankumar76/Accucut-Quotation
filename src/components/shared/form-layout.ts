@@ -39,6 +39,8 @@ export const HINT_TEXT = 'text-label text-ink-3';
 export const FORM_ROOT = 'is-compact flex min-w-0 flex-1 flex-col gap-s-4';
 export const HEAD_LINES = 'flex flex-col gap-s-1';
 export const STATUS_LINE = 'text-label text-ink-3';
+/** The intro line of the Lead's editable form (DEF-174, ux-spec LT-8), under the Inputs notice: the form and its loading ghost draw it with this string. */
+export const INTRO_LINE = 'text-body text-ink-2';
 export const PROGRESS_ROW = 'flex min-w-0 flex-wrap items-center gap-x-s-3 gap-y-s-1';
 export const PROGRESS_BAR_WIDTH = 'w-[10rem] shrink-0';
 export const CARD_GRID = 'flex flex-wrap gap-s-3';
@@ -60,11 +62,10 @@ export const PICTURE_ZONE_HEIGHT_HELD = 'h-[132px] md:h-[116px]';
 
 /**
  * The least height the read-only form's picture box takes while the page is one a Lead or an Admin can correct (PF-19, DL-465): the read-only box is the thumbnail alone (74 px), the island's editable box is
- * `PICTURE_ZONE_HEIGHT_UNHINTED` (`_HELD` when a picture is held), and the swap must not move the page. Set on the block that holds the form (`#row-inputs`), so no prop reaches the form's code and nothing is added to the first load.
- * Written out here because Tailwind reads class names as written; `picture-zone-reserve.test.ts` derives each from the height above, so they cannot drift.
+ * `PICTURE_ZONE_HEIGHT` (the Engineer's form, hint included, whether or not a picture is held, DEF-174), and the swap must not move the page. Set on the block that holds the form (`#row-inputs`), so no prop reaches the form's
+ * code and nothing is added to the first load. Written out here because Tailwind reads class names as written; `picture-zone-reserve.test.ts` derives it from the height above, so they cannot drift.
  */
-export const PICTURE_ZONE_RESERVE = '[&_[data-picture-zone]]:min-h-[146px] md:[&_[data-picture-zone]]:min-h-[114px]';
-export const PICTURE_ZONE_RESERVE_HELD = '[&_[data-picture-zone]]:min-h-[132px] md:[&_[data-picture-zone]]:min-h-[116px]';
+export const PICTURE_ZONE_RESERVE = '[&_[data-picture-zone]]:min-h-[146px] md:[&_[data-picture-zone]]:min-h-[130px] lg:[&_[data-picture-zone]]:min-h-[114px]';
 
 /**
  * The picture's box when the page cannot change it (Approved, Quoted, Ignored; PF-17): the control then draws only the thumbnail, 48 px, in a box with 12 px of padding and a 1 px border on each side, at every width. Written from

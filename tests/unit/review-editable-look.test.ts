@@ -104,10 +104,9 @@ describe('LT-8: an editable estimate gives the Lead the Engineer\'s form', () =>
     expect(html.indexOf(NOTICE)).toBeLessThan(html.indexOf(FORM_INTRO));
   });
 
-  it('shows every field hint, the picture\'s too, and the quantity one as before', () => {
+  it('shows every field hint, and the quantity one as before (the picture\'s hint is drawn by its own control, which the browser fetches: the E2E case reads it)', () => {
     expect(html).toContain('Enter the length in millimetres.');
     expect(html).toContain('Anything the Lead should know.');
-    expect(html).toContain('Paste a picture.');
     expect(html).toContain(QTY_PER_ASSY_HINT);
   });
 

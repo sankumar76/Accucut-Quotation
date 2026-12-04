@@ -11,6 +11,7 @@ import {
   FORM_ROOT,
   HEAD_LINES,
   HINT_TEXT,
+  INTRO_LINE,
   PICTURE_ZONE_HEIGHT,
   PICTURE_ZONE_HEIGHT_HELD,
   PICTURE_ZONE_HEIGHT_READONLY,
@@ -35,7 +36,7 @@ import { parseForm, parsePartInputs, type FormField, type FormSection, type Form
 import { decodeTreatment, isOtherTreatment } from '@/lib/estimate/treatment-value';
 import { sectionProgress, sectionWeight, shownSections } from '@/lib/estimates/form-shown';
 
-import { FORM_LOADING, sectionLinkText } from './estimate-texts';
+import { FORM_INTRO, FORM_LOADING, sectionLinkText } from './estimate-texts';
 import { reviewField } from './review-look';
 import { TreatmentChips } from './surface-chips';
 import { SURFACE_HINT } from './surface-texts';
@@ -95,7 +96,7 @@ function ghostControl(field: FormField, texts: Readonly<Record<string, string>>,
 }
 
 function GhostField({ field: own, review, texts, editable, held }: { readonly field: FormField; readonly review: boolean; readonly texts: Readonly<Record<string, string>>; readonly editable: boolean; readonly held: boolean }) {
-  // The review's form shows a field as `reviewField` says (no hint but the quantity's, `review-look.ts`), so its ghost does: the same lines, the same height.
+  // The review's read-only form shows a field as `reviewField` says (no hint but the quantity's, `review-look.ts`), so its ghost does: the same lines, the same height. An editable one is the Engineer's form (DEF-174).
   const field = review ? reviewField(own) : own;
   const { control, marker } = ghostControl(field, texts, editable, held);
   return (
@@ -172,6 +173,8 @@ export function PartFormGhost({ form, texts = {}, notice, head, silent = false, 
           <Grey className="h-s-4 w-1/3" />
         </div>
         {notice === undefined ? null : <Notice tone="info">{notice}</Notice>}
+        {/* The Lead's editing look has the intro line under the notice, as the form has (DEF-174, ux-spec LT-8); the Engineer's is in the page head. */}
+        {head === 'lead' && editable ? <p className={INTRO_LINE}>{FORM_INTRO}</p> : null}
         <div className={STRIP_BOX}>
           <ul className={STRIP_LIST}>
             {sections.map((section) => (
@@ -183,7 +186,7 @@ export function PartFormGhost({ form, texts = {}, notice, head, silent = false, 
         </div>
         <div data-ghost-grid="" className={CARD_GRID}>
           {sections.map((section) => (
-            <GhostCard key={section.id} section={section} review={head === 'lead'} texts={texts} editable={editable} held={held} head={head} />
+            <GhostCard key={section.id} section={section} review={head === 'lead' && !editable} texts={texts} editable={editable} held={held} head={head} />
           ))}
         </div>
       </div>
@@ -207,9 +210,4 @@ export function ghostOf({ form, part, notice, head, editable }: { readonly form:
 /** The part's read holds a picture (`picture` is the server's answer, null or absent when there is none; PF-19). */
 function pictureHeldIn(saved: { readonly picture: unknown } | null): boolean {
   return saved !== null && saved.picture !== null && saved.picture !== undefined;
-}
-
-/** The same for the part body the page holds (the seed's part): the page reserves the picture box of the form's first paint by it. */
-export function pictureHeldOf(part: unknown): boolean {
-  return part !== undefined && pictureHeldIn(parsePartInputs(part));
 }

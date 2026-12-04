@@ -13,7 +13,10 @@ export interface PartReview {
   readonly showing: string;
   /** The id of the page's Calculate or Recalculate button, which Enter on the last field moves focus to (ED-6, DEF-167). The page writes it (the review's own id); the Engineer's form has no review look and uses the bar's. */
   readonly calculateId: string;
-  /** STUB for the red-first run (DEF-174 slice 2): accepted and not used yet. */
+  /**
+   * The page can change the part (a Draft or a Prepared estimate that is not ignored, DEF-174, ux-spec LT-8), though this form cannot save yet: the form that is drawn before the editing island takes its place. It then draws the
+   * editing look (the intro, the hints, the treatments' list, no "Not entered"), as the island will, so the swap moves nothing. The island's own form has `editable` and needs no flag. Absent for a read-only page.
+   */
   readonly editableLook?: boolean;
   /** The figures are current as the page was drawn (DEF-131 stage 2): a save that changes an input then clears them, and the island asks the page to be drawn again, once. */
   readonly figuresCurrent: boolean;
