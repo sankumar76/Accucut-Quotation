@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { TAB_SIGNED_IN_KEY, TAB_SIGNED_IN_VALUE } from '../../src/lib/auth/tab-session';
 
-import { createDisposableUser, E2E_PASSWORD, useFreshAddress } from './support/auth';
+import { createDisposableUser, E2E_PASSWORD, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { addEndedSession } from './support/ended-session';
 import { PRODUCTION_URL } from './support/servers';
@@ -12,7 +12,7 @@ import { PRODUCTION_URL } from './support/servers';
  * 1366x768, against the PRODUCTION build (`next start`) and a real database. A session of the age that matters is made by writing
  * the cookie with the servers' own invented secret (`support/ended-session.ts`); nothing here waits 12 hours.
  *
- * Three tests, each at all three widths (nine entries), and none of them tagged for one width or limited to the desktop project: the layout
+ * Seven tests, each at all three widths (21 entries), and none of them tagged for one width or limited to the desktop project: the layout
  * checks (no sideways scroll, 44 px, axe) are what AC-6 asks per width, and the journey is one test that goes through both screens
  * with the keyboard alone. The second test also asks the real server for data with an ended session and checks the 401 `SESSION_ENDED`
  * answer (proxy header, session state, route, response), which no unit test runs end to end. The other server rules (the 12-hour
@@ -99,6 +99,20 @@ test.describe('DEF-172: "Your session ended" is shown only in the tab whose sess
 
     // The tab that was signed in keeps its page.
     await expect(page.getByRole('heading', { level: 1, name: SESSION_ENDED_TITLE })).toBeVisible();
+  });
+});
+
+test.describe('DEF-172: a tab that opened a portal page is the tab whose session ended, whatever way it got there', () => {
+  test('a tab that was never at the sign-in form, only at a signed-in page, shows it when its session ends', async ({ page, context }, testInfo) => {
+    const person = await createDisposableUser('expiry', testInfo);
+    await signInWithoutThePage(page, person.email, E2E_PASSWORD);
+    await page.goto('/queue');
+    await expect(page.getByRole('heading', { level: 1, name: 'My tasks' })).toBeVisible();
+
+    await addEndedSession(context, 'expired-token', person.id);
+    await page.goto('/queue');
+    await expect(page.getByRole('heading', { level: 1, name: SESSION_ENDED_TITLE })).toBeVisible();
+    await expect(page.locator('main [role="alert"]')).toHaveText(SESSION_ENDED_TEXT);
   });
 });
 
