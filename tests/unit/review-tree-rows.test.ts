@@ -63,11 +63,11 @@ describe('every row has the second line', () => {
     }
   });
 
-  it('is as high for the assembly as for the Part: the same line, and on a touch layout the same least height as the cost-details link has (44 px)', () => {
+  it('is as high for the assembly as for the Part: the same line, on a touch layout the same least height as the cost-details link has (44 px) and with a mouse from 1024 px 24 px (WCAG 2.5.8: the standalone link is a target of at least 24 px)', () => {
     for (const html of [row({ node: PART }), row({ node: ASSEMBLY })]) {
       const line = secondLine(html).slice(0, secondLine(html).indexOf('>'));
       expect(line).toContain('min-h-(--control-h)');
-      expect(line).toContain('fine-wide:min-h-0');
+      expect(line).toContain('fine-wide:min-h-[24px]');
     }
   });
 

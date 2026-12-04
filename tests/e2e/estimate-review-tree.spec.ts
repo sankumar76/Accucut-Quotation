@@ -288,7 +288,9 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     expect(Math.max(...heights) - Math.min(...heights), `row heights ${heights.join(', ')} px: an assembly without a figure is as high as a Part with one`).toBeLessThanOrEqual(1);
     const lineHeights = geometry.map((entry) => defined(entry.line).height);
     expect(Math.max(...lineHeights) - Math.min(...lineHeights), `second line heights ${lineHeights.join(', ')} px`).toBeLessThanOrEqual(1);
-    expect(Math.min(...lineHeights), 'the second line is a line of label text').toBeGreaterThanOrEqual(16);
+    // ux-expert (DL-554 follow-up): at least 44 px on a touch layout (below 1024 px or a coarse pointer), at least 24 px with a mouse from 1024 px (a standalone link under 24 px fails WCAG 2.5.8), the same in every row.
+    const mouseWide = await page.evaluate(() => window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches);
+    expect(Math.min(...lineHeights), mouseWide ? 'a mouse from 1024 px: the second line is at least 24 px high' : 'a touch layout: the second line is at least 44 px high').toBeGreaterThanOrEqual(mouseWide ? 24 : 44);
     for (const entry of geometry) {
       const [link, name, line, icon] = [defined(entry.link), defined(entry.name), defined(entry.line), defined(entry.icon)];
       expect(Math.abs(line.left - name.left), 'the second line starts at the left edge of the name').toBeLessThanOrEqual(1);
@@ -364,6 +366,53 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const height = defined(await box.boundingBox()).height;
     expect(Math.abs(height - expected), `the picture box is ${String(height)} px at ${String(width)} px, the Engineer's is ${String(expected)}`).toBeLessThanOrEqual(3);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  // DEF-174 (AQP-540) slice 3a guard: the ENGINEER's parts tree on SCR-05 is unchanged (ux-spec 0.41: "one tree, two readers", the Engineer's tree is the reference). The first line of its rows moved to the component the Lead's rows share; this
+  // measures the Engineer's own rows at the project's width and holds the numbers of the design that was there before: a row is as high as a control (44 px on a touch layout, 36 px with a mouse from 1024 px), the tile starts 4 px in from the
+  // link's left edge, the number 8 px after the tile, the name 8 px after the number, the status icon ends 8 px before the link's right edge and is centred in the link. It passes on master as well as after the change.
+  test('DEF-174: the Engineer\'s parts tree keeps its geometry: row height, tile, number, name and status icon in the same places', async ({ page, browser }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 2);
+    const { viewport, hasTouch } = testInfo.project.use;
+    const engineerWindow = await browser.newContext({ baseURL: DEVELOPMENT_URL, ...(viewport === undefined || viewport === null ? {} : { viewport }), ...(hasTouch === undefined ? {} : { hasTouch }) });
+    try {
+      await useFreshAddress(engineerWindow);
+      const engineerPage = await engineerWindow.newPage();
+      await signInWithoutThePage(engineerPage, E2E_ENGINEER.email, E2E_PASSWORD);
+      const response = await engineerPage.goto(`/estimates/${code}`);
+      expect(response?.status()).toBe(200);
+      if ((engineerPage.viewportSize()?.width ?? 1_000) <= 767) await engineerPage.getByRole('button', { name: /^Parts tree/ }).click();
+      const links = reviewTree(engineerPage).getByRole('link');
+      await expect(links).toHaveCount(3);
+      await expect(links.first().locator('svg[data-completeness]')).toBeVisible();
+      const fineWide = await engineerPage.evaluate(() => window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches);
+      const geometry = await links.evaluateAll((elements) =>
+        elements.map((link) => {
+          const rect = (element: Element | null) => {
+            if (element === null) return null;
+            const box = element.getBoundingClientRect();
+            return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, height: box.height };
+          };
+          return { link: rect(link), tile: rect(link.children[0] ?? null), number: rect(link.querySelector('[data-sl-no]')), name: rect(link.children[2] ?? null), icon: rect(link.querySelector('svg[data-completeness]')) };
+        }),
+      );
+      expect(geometry).toHaveLength(3);
+      for (const entry of geometry) {
+        const [link, tile, number, name, icon] = [defined(entry.link), defined(entry.tile), defined(entry.number), defined(entry.name), defined(entry.icon)];
+        expect(link.height, `a row is as high as a control (${fineWide ? '36' : '44'} px)`).toBeGreaterThanOrEqual(fineWide ? 35.5 : 43.5);
+        expect(link.height, 'a row is not taller than a control plus its own padding').toBeLessThanOrEqual(fineWide ? 40 : 52);
+        expect(Math.abs(tile.left - link.left - 4), 'the tile starts 4 px in').toBeLessThanOrEqual(1);
+        expect(Math.abs(number.left - tile.right - 8), 'the number is 8 px after the tile').toBeLessThanOrEqual(1);
+        expect(Math.abs(name.left - number.right - 8), 'the name is 8 px after the number').toBeLessThanOrEqual(1);
+        expect(Math.abs(link.right - icon.right - 8), 'the status icon ends 8 px before the link\'s right edge').toBeLessThanOrEqual(1);
+        expect(Math.abs((icon.top + icon.bottom) / 2 - (link.top + link.bottom) / 2), 'the status icon is centred in the row').toBeLessThanOrEqual(1);
+      }
+      const heights = geometry.map((entry) => defined(entry.link).height);
+      expect(Math.max(...heights) - Math.min(...heights), 'every row is as high as the others').toBeLessThanOrEqual(1);
+    } finally {
+      await engineerWindow.close();
+    }
   });
 
   // AQP-496 (DEF-138, DL-446; master's check of the read-only drop-downs, which was a step of the Lead's AC-1 case while that block was read-only: for a Lead it is editable now, so it runs on a block that still is read-only, an ignored estimate).
