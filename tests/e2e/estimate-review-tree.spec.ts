@@ -245,6 +245,9 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expect(row).toHaveAccessibleName(/, Some inputs entered$/);
     await expect(row.locator('svg[data-completeness]')).toHaveAttribute('aria-hidden', 'true');
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // axe is read from the top of the page: typing into the field scrolled it, and below 1024 px the tree is stacked above the form, so a tree row can be left partly under the sticky top bar, whose buttons then overlap
+    // it (target-size). That is the page being scrolled, not a fault of the row (slice 3a made the card a few dozen px taller and showed it).
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page);
   });
 
