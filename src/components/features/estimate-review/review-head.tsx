@@ -3,7 +3,6 @@ import 'server-only';
 import { FolderOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { NO_LINK_NOTE } from '@/components/features/estimate-workspace/task-cards-texts';
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { DuePill } from '@/components/shared/due-pill';
 import { FolderPath } from '@/components/shared/folder-path';
@@ -103,8 +102,7 @@ export function ReviewHead({ view, engineerName, noCustomerText, customerAction,
                 </a>
               </Button>
             )}
-            <FolderPath path={view.folderPath} url={view.folderUrl} copyOnly />
-            {view.folderUrl === null ? <span className="min-w-0 text-label text-ink-2">{NO_LINK_NOTE}</span> : null}
+            <FolderPath path={view.folderPath} url={view.folderUrl ?? ''} copyOnly />
           </div>
         }
       />

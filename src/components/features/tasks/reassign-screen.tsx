@@ -95,7 +95,7 @@ function LockedFields({ task }: { readonly task: ReassignTaskData }) {
   return (
     <>
       <LockedField label={FOLDER_LOCKED_LABEL}>
-        <FolderPath path={task.folderPath} url={task.folderUrl} />
+        {task.folderUrl === null ? <span className="font-mono">{task.folderPath}</span> : <FolderPath path={task.folderPath} url={task.folderUrl} />}
       </LockedField>
       <LockedField label={TITLE_LOCKED_LABEL}>{task.title ?? <span className="text-ink-2">{NONE_WRITTEN}</span>}</LockedField>
       <LockedField label={NOTES_LOCKED_LABEL}>{task.notes ?? <span className="text-ink-2">{NONE_WRITTEN}</span>}</LockedField>

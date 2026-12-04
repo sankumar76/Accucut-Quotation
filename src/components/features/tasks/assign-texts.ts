@@ -6,7 +6,7 @@ import { SUBJECT_MAX_LENGTH, TITLE_MAX_LENGTH, type AssignFieldName } from '@/li
  */
 
 export const ASSIGN_TITLE = 'Assign task';
-export const ASSIGN_META_DESCRIPTION = 'Assign an estimation task to an Engineer with a folder path or link and a deadline.';
+export const ASSIGN_META_DESCRIPTION = 'Assign an estimation task to an Engineer with a folder path and a deadline.';
 export const ASSIGN_DESCRIPTION = "Creates an empty estimate and puts the task in the Engineer's Open queue.";
 
 export const BREADCRUMB_LABEL = 'Breadcrumb';
@@ -15,7 +15,7 @@ export const QUEUE_LINK_LABEL = 'Task queue';
 export const FIELD_LABELS: Readonly<Record<AssignFieldName | 'deadlineTime', string>> = {
   engineerId: 'Engineer',
   customerId: 'Customer Name',
-  folderPath: 'Folder path or link',
+  folderPath: 'Network folder path',
   deadline: 'Deadline date',
   deadlineTime: 'Deadline time',
   title: 'Title',
@@ -32,7 +32,7 @@ export const NO_CUSTOMERS_HINT = 'There is no customer to choose. Ask the Admin 
 
 export const ENGINEER_PLACEHOLDER = 'Choose an Engineer';
 export const NO_ENGINEERS_HINT = 'There is no active Engineer to assign to. Ask the Admin to add one.';
-export const FOLDER_PATH_HINT = 'The folder with the drawings and requirements. For example \\\\server\\share\\RFQ-123, D:\\RFQ-123 or https://example.test/RFQ-123.';
+export const FOLDER_PATH_HINT = 'The folder with the drawings and requirements, for example \\\\server\\share\\RFQ-123.';
 export const IST_ADDON = 'IST';
 export const TIME_HINT = 'India Standard Time (UTC+5:30).';
 export const TITLE_HINT = `Up to ${TITLE_MAX_LENGTH} characters. Shown in the queue next to the task ID.`;
@@ -73,9 +73,8 @@ export const NEXT_STEPS: ReadonlyArray<string> = [
   "It appears in the Engineer's Open queue, sorted by deadline.",
   'The Engineer enters the part data. They see the customer and the subject, but cannot change them.',
 ];
-export const FOLDER_HELP_LABEL = 'How the folder is shown';
-export const FOLDER_HELP_BODY =
-  'A network path is shown as a link with a Copy path button. A drive path or a web address is shown as plain text with a Copy path button. Browsers often block links to network folders; the button always works. A drive path such as D:\\RFQ-123 opens only on a computer that has that drive.';
+export const FOLDER_HELP_LABEL = 'How the folder link works';
+export const FOLDER_HELP_BODY = 'Everyone sees the path as a link plus a Copy path button. Browsers often block links to network folders; the button always works.';
 
 /** The title of the load-error page of SCR-04 (STORY-10.07 AC-4): the Engineers, or the task being changed, could not be read. */
 export const ASSIGN_LOAD_ERROR_TITLE = 'We could not load the assign form';

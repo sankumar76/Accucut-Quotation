@@ -20,7 +20,7 @@ import {
  * Every name is invented.
  */
 
-const DESCRIPTION = 'Assign an estimation task to an Engineer with a folder path or link and a deadline.';
+const DESCRIPTION = 'Assign an estimation task to an Engineer with a folder path and a deadline.';
 
 /** The tags of a good page, as Next.js renders them for a page that uses the helper under the root layout. */
 function goodHtml(overrides: { readonly extra?: string; readonly title?: string; readonly robots?: string } = {}): string {

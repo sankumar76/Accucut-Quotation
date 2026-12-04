@@ -16,9 +16,9 @@ export interface TaskOverdueMessage {
   readonly title: string | null;
   /** The Lead or the Admin who assigned the task (BR-042). */
   readonly assignerName: string;
-  /** The folder as text: a UNC path, a drive path or a web address (DEF-173). */
+  /** The UNC path, as text. */
   readonly folderPath: string;
-  /** The `file:` link the queue builds (`folderUrlOf`) for a UNC path, or null for any other folder, which is text only. */
+  /** The `file:` link the queue builds (`folderUrlOf`), or null for a stored path the portal would not have accepted. */
   readonly folderUrl: string | null;
   readonly deadlineAt: Date;
   /** The instant the message is judged at (the scan's clock): "Overdue by" is the time from the deadline to here. */
@@ -38,8 +38,6 @@ export const OPEN_THE_TASK = 'Open the task';
 
 /** Said once in the message, as the page says it beside the folder: a mail program often refuses a `file:` link, and the path always works. */
 const BLOCKED_LINK_ADVICE = 'If the link does not open (mail programs often block links to network folders), copy the path and paste it into File Explorer.';
-/** Under a folder that has no link (a drive path or a web address): what to do with the text (DEF-173). */
-const COPY_ADVICE = 'Copy it and paste it into File Explorer or your browser.';
 
 export function renderTaskOverdue(message: TaskOverdueMessage): RenderedTaskOverdue {
   const { code, title, assignerName, folderPath, folderUrl, deadlineAt, now, taskLink } = message;
@@ -52,7 +50,6 @@ export function renderTaskOverdue(message: TaskOverdueMessage): RenderedTaskOver
 
   const folderLines = [`Folder: ${folderPath}`];
   if (folderUrl !== null) folderLines.push(`Folder link: ${folderUrl}`, BLOCKED_LINK_ADVICE);
-  else folderLines.push(COPY_ADVICE);
 
   const { html, text } = renderMail({
     heading: TASK_OVERDUE_HEADING,

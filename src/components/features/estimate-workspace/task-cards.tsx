@@ -48,7 +48,7 @@ export function TaskCards({ view, noCustomerText = NO_CUSTOMER_SET_MESSAGE }: { 
         {view.folderUrl === null ? (
           <>
             <span className={cn('min-w-0 font-mono text-body text-ink', BREAK_LONG_NAMES)}>{view.folderPath}</span>
-            <FolderPath path={view.folderPath} url={null} copyOnly />
+            <FolderPath path={view.folderPath} url="" copyOnly />
             <span className="min-w-0 flex-[1_1_16rem] text-label text-ink-2">{NO_LINK_NOTE}</span>
           </>
         ) : (

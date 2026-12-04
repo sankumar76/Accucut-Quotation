@@ -14,7 +14,7 @@ import { ignoredMarkerSchema } from './estimates';
  * session's, never the body's). `POST /api/v1/tasks` and the assign context are for a Lead or an Admin: an Engineer never reaches them (BR-004, NFR-001);
  * `GET /api/v1/tasks` (the queue, STORY-04.02) is for every role, and answers an Engineer with their own tasks only.
  *
- * The body only bounds the size of each text. What is *wrong* with a value (a folder that is not a UNC path, a drive path or a web address, a deadline that is not later than now, a title
+ * The body only bounds the size of each text. What is *wrong* with a value (a path that is not a UNC path, a deadline that is not later than now, a title
  * that is too long) is the task service's to say, with the words of the UX spec under the field it names (`lib/tasks/assign.ts`), so a form gets the same
  * messages from the server as from its own check. A field that is left out is read as empty, and the service names it.
  */
@@ -62,8 +62,7 @@ export const assignedTaskSchema = z.strictObject({
   code: z.string().regex(/^Q-\d{4}-\d{4,}$/),
   engineer: engineerSchema,
   folderPath: z.string().min(1),
-  /** The `file:` link of a UNC path; null for a drive path or a web address, which are shown as text (DEF-173). */
-  folderUrl: z.string().startsWith('file:///').nullable(),
+  folderUrl: z.string().startsWith('file:///'),
   /** An ISO 8601 instant in UTC; the screen shows it in IST. */
   deadlineAt: z.iso.datetime(),
   title: z.string().min(1),

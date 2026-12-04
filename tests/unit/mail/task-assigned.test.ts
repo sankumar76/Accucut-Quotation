@@ -59,20 +59,6 @@ describe('AC-2: the words of the message, in HTML and in plain text', () => {
     expect(text).not.toMatch(/copy the path/i);
   });
 
-  it.each(['D:\\Projects\\RFQ 123', 'https://example.test/sites/rfq?a=1&b=2', '<img src=x onerror=alert(1)>', 'javascript:alert("x")', '=HYPERLINK("https://example.test")'])(
-    'DEF-173: shows the folder "%s" as escaped plain text in the HTML and as it is in the text, with no link made from it',
-    (folderPath) => {
-      const { html, text } = renderTaskAssigned(dto({ folderPath, folderUrl: null }));
-      expect(text).toContain(`Folder: ${folderPath}`);
-      expect(html).toContain(`Folder: ${folderPath.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')}`);
-      expect(html).not.toContain('<img src=x');
-      expect(text).toContain('Copy it and paste it into File Explorer or your browser.');
-      expect(html).toContain('Copy it and paste it into File Explorer or your browser.');
-      expect(text).not.toContain('If the link does not open');
-      expect(html.match(/href="[^"]*"/g)).toEqual(['href="https://portal.example.com/estimates/Q-2026-0042"']);
-    },
-  );
-
   it('leaves out the title and the notes when none were given', () => {
     const { text } = renderTaskAssigned(dto({ title: null, notes: null }));
     expect(text).not.toMatch(/Title:/);

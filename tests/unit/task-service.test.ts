@@ -136,7 +136,7 @@ describe('AC-3: what is refused, with the words of the spec, and nothing stored'
       customerId: 'Choose a customer.',
       title: 'Enter a title.',
       subject: 'Enter the subject.',
-      folderPath: 'Enter the folder path or link. Use a network path, a drive path or a web address.',
+      folderPath: 'Enter the network folder path. It starts with two backslashes, like \\\\server\\share\\RFQ-123.',
       deadline: 'Choose a deadline later than now.',
     });
     expect(world.tasks).toHaveLength(0);
@@ -208,26 +208,9 @@ describe('AC-4, AC-6: the link is built on the server, and text is kept as typed
     expect([assigned.title, assigned.notes]).toEqual(['<script>alert(1)</script>', '<img src=x onerror=alert(1)>']);
   });
 
-  it('refuses a javascript:, data: or vbscript: address and a path with script text in it: there is no link to make', async () => {
-    for (const folderPath of ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'vbscript:msgbox(1)', '\\\\server\\share\\<script>', 'C:\\rfq\\<script>']) {
-      expect(Object.keys(await fieldsOf(service.assignTask(LEAD_ID, input({ folderPath })))), folderPath).toEqual(['folderPath']);
-    }
-    expect(world.tasks).toHaveLength(0);
-  });
-
-  it('DEF-173: names a hidden character and a password in a web address with their own messages, on the server too', async () => {
-    expect(await fieldsOf(service.assignTask(LEAD_ID, input({ folderPath: 'C:\\rfq\nfolder' })))).toEqual({ folderPath: 'The folder path or link has a hidden character. Type it again instead of pasting it.' });
-    expect(await fieldsOf(service.assignTask(LEAD_ID, input({ folderPath: 'https://user:secret@example.test/rfq' })))).toEqual({
-      folderPath: 'Remove the user name and password from the link. The folder is shown to everyone on the task and sent in e-mails.',
-    });
-    expect(world.tasks).toHaveLength(0);
-  });
-
-  it.each(['C:\\Projects\\RFQ-123', 'Z:\\Shared\\RFQ-123\\', 'https://example.test/sites/rfq/RFQ-123'])('DEF-173: keeps %s as typed, with no file link (it is shown as text)', async (folderPath) => {
-    const assigned = await service.assignTask(LEAD_ID, input({ folderPath }));
-    expect(assigned.folderPath).toBe(folderPath);
-    expect(assigned.folderUrl).toBeNull();
-    expect(world.tasks.map((task) => task.folderPath)).toEqual([folderPath]);
+  it('refuses a javascript: address and a path with script text in it: there is no link to make', async () => {
+    expect(Object.keys(await fieldsOf(service.assignTask(LEAD_ID, input({ folderPath: 'javascript:alert(1)' }))))).toEqual(['folderPath']);
+    expect(Object.keys(await fieldsOf(service.assignTask(LEAD_ID, input({ folderPath: '\\\\server\\share\\<script>' }))))).toEqual(['folderPath']);
   });
 });
 

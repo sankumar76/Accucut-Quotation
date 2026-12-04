@@ -46,14 +46,7 @@ describe('without a task: the form of assigning, unchanged', () => {
   it('shows "Assign task" with its folder, title and notes fields, and none of the edit mode', async () => {
     const html = await open({});
     expect(html).toContain('Assign task');
-    expect(html).toContain('Folder path or link');
-    expect(html).not.toContain('Network folder path');
-    expect(html).toContain('The folder with the drawings and requirements. For example \\\\server\\share\\RFQ-123, D:\\RFQ-123 or https://example.test/RFQ-123.');
-    expect(html).toContain('How the folder is shown');
-    expect(html).toContain(
-      'A network path is shown as a link with a Copy path button. A drive path or a web address is shown as plain text with a Copy path button. Browsers often block links to network folders; the button always works. A drive path such as D:\\RFQ-123 opens only on a computer that has that drive.',
-    );
-    expect(html).not.toContain('Everyone sees the path as a link');
+    expect(html).toContain('Network folder path');
     expect(html).not.toContain('Locked');
     expect(html).not.toContain('Save changes');
   });

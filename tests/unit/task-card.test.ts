@@ -51,9 +51,6 @@ describe('AQP-453: one compact card of three rows', () => {
     expect(html).not.toContain('file:///');
     expect(text(html)).toContain('\\\\invented-server\\invented-share\\RFQ-0318');
     expect(html).toContain('Copy path');
-    expect(text(html)).toContain('This is not a link. Choose Copy path, then paste it into File Explorer or your browser.');
-    expect(text(html)).not.toContain('Your browser may block links');
-    expect(text(html)).not.toContain('Select it and copy it yourself.');
   });
 
   it('row 2: the customer with its short name, the subject, and the lock line', () => {

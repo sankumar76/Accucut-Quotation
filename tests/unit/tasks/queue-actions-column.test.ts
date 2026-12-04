@@ -108,12 +108,11 @@ describe('the three columns that dropped out are lines of the cells, visible tex
     }
   });
 
-  it('says "Customer: Not chosen yet" for a task with no customer, and shows a path that has no link as plain text with Copy path (DEF-173)', () => {
+  it('says "Customer: Not chosen yet" for a task with no customer, and shows a stored path that has no link as plain text, with no Copy path', () => {
     const table = tableOf(list('LEAD', [row({ customerName: null, folderUrl: null })]));
     expect(table).toMatch(/Customer: (<!-- -->)?<span[^>]*>Not chosen yet<\/span>/);
     expect(table).toContain('\\\\invented-server\\invented-share\\RFQ-1');
-    expect(table).not.toContain('href="file:');
-    expect(table).toContain('Copy path</button>');
+    expect(table).not.toContain('Copy path</button>');
   });
 
   it('the deadline wraps at its spaces and the overdue line sits under it', () => {

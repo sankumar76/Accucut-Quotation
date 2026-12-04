@@ -67,9 +67,9 @@ const CHIP_WRAPS = '[&_[data-slot=badge]]:h-auto [&_[data-slot=badge]]:min-h-s-5
 /** The page address of a task: its code, in the workspace's path (SCR-05). */
 const taskHref = (code: string): string => `/estimates/${encodeURIComponent(code)}`;
 
-/** The folder as a link and Copy path (a UNC path), or as plain text and Copy path (a drive path, a web address, any stored path that has no link). */
+/** The folder as a link and Copy path, or the path as plain text for a stored path that has no link. */
 function Folder({ task }: { readonly task: QueueRowData }) {
-  return <FolderPath path={task.folderPath} url={task.folderUrl} showNote={false} />;
+  return task.folderUrl === null ? <span className={cn('font-mono', BREAK_LONG_NAMES)}>{task.folderPath}</span> : <FolderPath path={task.folderPath} url={task.folderUrl} showNote={false} />;
 }
 
 function TaskCell({ task }: { readonly task: QueueRowData }) {
@@ -308,7 +308,7 @@ function TaskCards({ role, tasks, asOf, markers }: QueueListProps) {
 export function QueueList({ role, tasks, asOf, markers }: QueueListProps) {
   return (
     <>
-      {tasks.some((task) => task.folderUrl !== null) ? <p className="px-s-4 pt-s-4 text-label text-ink-2">{FOLDER_LINK_NOTE}</p> : null}
+      <p className="px-s-4 pt-s-4 text-label text-ink-2">{FOLDER_LINK_NOTE}</p>
       <div className="hidden md:block">
         <TaskTable role={role} tasks={tasks} asOf={asOf} markers={markers} />
       </div>
