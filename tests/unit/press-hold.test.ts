@@ -1,4 +1,5 @@
-import type { ReactElement } from 'react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { attachPressHold, CLICK_WAIT_MS, createPressHold, createSettleGuard, HOLD_ATTRIBUTE, HOLD_CEILING_MS, ROW_OPEN_SETTLE_MS, ROW_OPEN_SETTLE_PX } from '@/components/features/estimate-workspace/press-hold';
@@ -332,11 +333,12 @@ describe('rule P2: the second press of a double click on a name (acceptance chec
 
 describe('the toolbar of a row reads the hold', () => {
   const part: PartItem = { id: 'p-1', parentId: null, slNo: '1', label: 'Frame', nodeKind: 'MAIN_ASSEMBLY', completeness: 'EMPTY', revision: 1 };
-  const group = (showing: boolean): ReactElement<{ className: string }> =>
-    RowActions({ part, kindLabel: 'Part', onAdd: vi.fn(), onDelete: vi.fn(), upTo: null, downTo: null, onMoveTo: vi.fn(), showing }) as ReactElement<{ className: string }>;
+  // The group is the one `data-row-actions` element, with its buttons or without them (AQP-540: they are fetched after the page is up); its classes are the same either way.
+  const group = (showing: boolean): string =>
+    renderToStaticMarkup(createElement(RowActions, { part, kindLabel: 'Part', onAdd: vi.fn(), onDelete: vi.fn(), upTo: null, downTo: null, onMoveTo: vi.fn(), showing })).match(/<div data-row-actions="" [^>]*class="([^"]*)"/)?.[1] ?? '';
 
   it('is in view while it carries data-hold, besides the hovered row, the open row on a touch screen, visible focus and an open menu, and is clipped otherwise', () => {
-    const classes = group(false).props.className.split(' ');
+    const classes = group(false).split(' ');
     expect(classes).toContain('sr-only');
     expect(classes).toContain(`${HOLD_ATTRIBUTE}:not-sr-only`);
     expect(classes).toContain('touch:group-has-[[aria-current=true]]/row:not-sr-only');
@@ -344,6 +346,6 @@ describe('the toolbar of a row reads the hold', () => {
   });
 
   it('stays in view while its delete confirmation is open', () => {
-    expect(group(true).props.className).toBe('not-sr-only');
+    expect(group(true)).toBe('not-sr-only');
   });
 });
