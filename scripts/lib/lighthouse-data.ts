@@ -20,6 +20,21 @@ export const QUEUE_CODE_PREFIX = 'Q-2098-';
 export const WORKSPACE_CODE = 'Q-2099-0001';
 export const COST_CODE = 'Q-2099-0002';
 
+/**
+ * The Sl. No of the row of that estimate that the cost-details key screen opens (DEF-165). It must be a Part: an assembly row of a calculation is recorded with no outputs, so its cost-details page is a 404 by design
+ * (CR-02 item 1, CC2-01). Row `1` is the Main Assembly of the seed, so the screen opens `1.1.1`: the first six nodes of `tree500` are one chain whatever the seed, so it is the third level of the first item, a Part.
+ * `tests/unit/lighthouse-data.test.ts` checks that the seed makes this row a Part.
+ */
+export const COST_ROW = '1.1.1';
+
+export type SeededNodeKind = 'MAIN_ASSEMBLY' | 'SUB_ASSEMBLY' | 'PART';
+
+/**
+ * The kind a migrated tree of this shape has (the backfill rule of CR-01 3A): depth 1 a Main Assembly, depth 2 with a child a Sub-Assembly, every other node a Part. The seed writes this kind for each node, and the
+ * test reads the same rule to find the Parts.
+ */
+export const seededNodeKind = (depth: number, hasChildren: boolean): SeededNodeKind => (depth === 1 ? 'MAIN_ASSEMBLY' : depth === 2 && hasChildren ? 'SUB_ASSEMBLY' : 'PART');
+
 /** Every number and rate that the seed writes follows the `n.37` pattern of `prisma/seed/placeholders`, so an invented value stands out from a real one. */
 export const INVENTED_RATE = '12.37';
 export const INVENTED_EXCHANGE_RATES: ReadonlyArray<{ readonly currency: 'USD' | 'EUR'; readonly inrValue: string }> = [
