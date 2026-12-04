@@ -3,11 +3,11 @@
 | Field | Value |
 |-------|-------|
 | Reviewer | reviewer-quality (combined security-and-quality review, §9 (2): input handling and a new migration are critical areas; DL-547 T5) |
-| Review round | 1 |
+| Review round | 1, then 2 (round 2 is at the end of this file) |
 | Base…branch | `master...fix/AQP-539-network-folder-paths` (PR #940, GitHub #933) |
-| Commit reviewed | `b2687306` (merge base `904011e9`, the `master` tip; 0 behind) |
+| Commit reviewed | round 1: `b2687306` (merge base `904011e9`); round 2: `b713fd8d` (merge base `18121a2f`, 0 behind) |
 | Date | 2026-12-04 |
-| **Verdict** | **REQUEST CHANGES** |
+| **Verdict** | round 1: **REQUEST CHANGES**; round 2: **REQUEST CHANGES**. The code now resolves QLT-01 to QLT-06, but the run of record is red (QLT-07). |
 
 ## Summary
 The security core is sound. One shared rule (`isFolderPath`) decides what is kept, in the form (`use-assign-form.ts:63`) and on the server (`task-service.ts:300`), through `checkAssign`. Assign is the only write path: the reassign body has no folder key (`schemas/tasks.ts`, `reassignTaskBodySchema`, strict) and no repository updates `folder_path`. Only a UNC path ever becomes an `href`, and that `href` is still built on the server by `folderUrlOf` from a constant `file:////` and encoded segments. Every other form is React text or text escaped by the mail layout. `javascript:`, `data:`, `vbscript:` and every other scheme are refused, and so are control, format (bidi, zero-width) and separator characters. The Excel export does not hold the folder, and a guard test holds that.
@@ -112,3 +112,62 @@ The cases that fail with "isFolderPath is not a function" prove nothing. **Recom
 - QLT-05 needs only a PR-body edit now. Its header line can ride with the push.
 - Under DL-547 T5, a Major is fixed before the squash unless the delivery lead waives it.
 - Re-review needed on the new head (T5): verify QLT-01 to QLT-04 and read the new diff only.
+
+---
+
+# Round 2: head `b713fd8d` (2026-12-04)
+
+| Field | Value |
+|-------|-------|
+| Delta read | `git diff b2687306 9d7a2924` (the fix commit, 25 files). `1ef5528c` reverts red proof 2, and its tree equals `9d7a2924` (`git diff 9d7a2924 1ef5528c` is empty). The merge `b713fd8d` brings in `master` `18121a2f` (#939) only: the files it changes are exactly `904011e9..18121a2f`, and none of them is a folder, task, mail or queue file. |
+| **Verdict** | **REQUEST CHANGES**. All six round-1 findings are fixed in the code, with no weakening. The run of record `47366352905` is red on `assign-task.spec.ts:227` [tablet], an axe `target-size` failure (QLT-07, Blocker). |
+
+| Severity | Open after round 2 |
+|----------|-------|
+| Blocker | 1 (QLT-07) |
+| Critical | 0 |
+| Major | 0 |
+| Minor | 0 |
+| Info | 3 carried (QLT-I1 to QLT-I3, listed in the PR body as after-G8) and 2 new (QLT-I6, QLT-I7) |
+
+## Round-1 findings, re-read
+| ID | Status | Evidence |
+|----|--------|----------|
+| QLT-01 | **Fixed, not weakened** | `assign-task.spec.ts`:<br>• `PATH_MESSAGE` is now the new text, a full-string link-name match as before.<br>• The label `Network folder path` is now `Folder path or link` throughout (a rename).<br>• `:253` now types `javascript:alert(1)`, which is still refused. The test still counts "4 things", still expects the same 4 messages and still checks that the typed value is kept. It is stronger than before, because the refused value is now the hostile one.<br>• `:323` checks for `'Enter the folder path or link.'`, the same prefix check as before.<br>• The UNC link test `:188` is unchanged: it still asserts the `file:////` `href` and the blocked-link note.<br>• `reassign-task.spec.ts:81` is the label rename only.<br>No `retries`, `timeout`, wait or skip was added. |
+| QLT-02 | **Fixed** (words as in docs PR #943, ux-spec 0.42) | Label "Folder path or link" (assign and reassign). Hint "…For example `\\server\share\RFQ-123`, `D:\RFQ-123` or `https://example.test/RFQ-123`." Four folder messages, one at a time in the order form, too long, hidden character, user name or password (`assign.ts:65-69`; `folderPathProblem`). Help label "How the folder is shown", and a help body that is true for every form. `NO_LINK_NOTE` "This is not a link. Choose Copy path, then paste it into File Explorer or your browser." appears on the no-link task card and, new here, on the SCR-06 head, only when `folderUrl === null`. Mail: "Copy it and paste it into File Explorer or your browser." appears only without a link. The queue's blocked-link note appears only when some row has a link (QLT-I5 done too). Unit tests pin every string, including the negatives ("Everyone sees the path as a link", "Select it and copy it yourself."). |
+| QLT-03 | **Fixed** | `CHECK ("folder_path" ~ '[^ ]' AND "folder_path" !~ '[\x01-\x1f\x7f]')`, with no POSIX class. The test asserts that no `[:class:]` appears in any statement. It plants rows under the restored old CHECK (trailing `\`, spaces, umlauts, an IPv4 address with a `$` share, 500 characters, U+0085 and U+2028), applies the file in one message, and asserts that the rows are unchanged and the CHECK is swapped. Run 47366352905: `task-folder-path-migration.test.ts` 6 ✓ on real PostgreSQL. The CHECK accepts U+0085 (the code refuses it) and refuses `\x01`, `\x1f` and `\x7f` (tested). The header claim is now true and proven. |
+| QLT-04 | **Fixed** | New `tests/e2e/assign-folder-forms.spec.ts` with 5 cases: a drive path, and then a URL, are assigned, and the notice shows text and Copy path with 0 links. `javascript:` and a credential URL are refused with their own messages, and nothing is sent. The SCR-05 Engineer card shows text, the note and 0 links, without the blocked-link note. The SCR-06 Lead head shows the note and has no Open folder. Red-first in CI: run 47360024027 (head `8b6b302b`), 14 failed at each of [mobile], [tablet] and [desktop] (5 new, 9 updated); see QLT-I6. On the run of record, all 5 pass on attempt 1 at [tablet] and [desktop]; [mobile] is in shard 1, still running at the time of writing. |
+| QLT-05 | **Fixed** | Header: "Rollback (DL-547): rolling back the release is a restore of the pre-update backup… no path has to be rewritten… optional". The PR body has the same text in its "Rollback" section, and the test asserts the phrase. The solution-architect's README decision is listed as a follow-up in the body, which is acceptable as a records item. |
+| QLT-06 | **Fixed** | `hasCredentials` checks for an `@` in the authority (up to the first `/`, `\`, `?` or `#`). Refused, with its own message, at the server too: `user:secret@`, `user@`, `:secret@`, and the `ftp` and `smb` forms. Kept: an `@` in the path, query or fragment, or in a drive path. |
+
+## New code read (round 2)
+| Check | Result | Evidence |
+|---|---|---|
+| `folderPathProblem` order cannot be bypassed | PASS | The form is judged on the text with hidden characters removed, but the original is still checked for them before `null` is returned. So stripping can change which message shows, never whether a value is kept. `java\tscript:` gets the form message. Hidden characters are still refused in every form, and the order test covers all five cases. |
+| Length is now judged after the form | PASS | `shapeSegmentsOf` has no length test. The length is in code points, as the database counts it. `folderUrlOf` still refuses a UNC path over 500 UTF-16 units (no link; QLT-I1 stays Info). |
+| No new `href` source | PASS | The only `href` sites are the same three, all fed by `folderUrlOf`. The new SCR-06 note is plain text. |
+| Mail | PASS | `COPY_ADVICE` is a constant. The tests pin the `href` list and the escaping. |
+| E2E helper `setCanaryFolderPath` | PASS | A direct `UPDATE` on the throwaway database only (`connectToTestDatabase` guard), used to plant a no-link folder on a canary task. Invented values. |
+| Fixtures / NFR-002 | PASS | `e2e.example.test`, `192.0.2.10` (TEST-NET-1), `Invented …`. No cost data. |
+
+## Run of record `47366352905` (head `b713fd8d`, `pull_request`, attempt 1)
+| Item | Result |
+|---|---|
+| Stages 1 to 11b | ✓. Vitest: unit 588 files and 12,912 tests; full suite 768 files and 18,822 tests, all passed (+2 files and +40 tests against round 1, the added cases). |
+| **Stage 11b (read by hand)** | `/estimates/[code]` gzip **192,698 B**, against master `18121a2f`'s 192,672 B: **+26 B**, 1,402 B under 194,100 B (after the #939 trim). `/queue` gzip **194,270 B**, against master's 194,251 B: **+19 B**. |
+| E2E shard 2 | **✘ 1 failed** (683 passed, 19 skipped): `assign-task.spec.ts:227` [tablet] failed on attempt 1 and on its retry. **QLT-07.** |
+| E2E shards 3 and 4 | ✓: 695 passed and 8 skipped; 683 passed and 20 skipped. 0 flaky. |
+| E2E shard 1 ([mobile]; includes `unlock.spec.ts:206`, the DL-550 watch) | Still running when this round was recorded. It is not read here: the run is void anyway (QLT-07). |
+| Base `master` push `18121a2f` (run 47360647937) for comparison | 2,725 passed, 5 flaky ([mobile] `estimate-tree:484`; [desktop] `estimate-form-sections:525`, `estimate-form:263`, `:294`, `:308`), and 1 failed ([tablet] `estimate-tree:484`). `assign-task:227` passed at all 3 widths there. |
+
+## Findings (round 2)
+| ID | Severity | File:line | Rule / AC | Issue | Impact | Suggested fix | Test that catches it |
+|----|----------|-----------|-----------|-------|--------|---------------|----------------------|
+| QLT-07 | **Blocker** | `tests/e2e/assign-task.spec.ts:227-251` (the axe scan at `:250`); cause in the SCR-04 layout | DL-547 T2; NFR accessibility (axe at three widths); WCAG 2.5.8 and 2.4.11 | axe `target-size` (serious) on `#assign-engineer`, whose neighbours are top-bar targets (`a[aria-label="Overdue tasks: 6"]`, `.px-0`, …). It failed on both attempts at [tablet] and passed at [desktop]. It did not occur on `master`'s push. A refused submit focuses the first field. The new label, hint and messages changed the form's height, so at 768×1024 the Engineer select now ends partly under the sticky top bar. This is a real defect: a focused field is partly hidden. | The run of record is red, so T2 is not met. At tablet width, keyboard and screen-reader users land on a field that is partly obscured. | A **code** fix, as the orchestrator has asked: a scroll margin on the form's focus targets (for example `scroll-margin-top` equal to the top bar's height on the assign form's fields, or `scroll-padding-top` on the page's scroll container), so focus always lands clear of the bar. Keep it narrow: state any file outside the DL-547 list to master first (T4). **Not acceptable:** excluding `target-size`, changing `expectNoAxeViolations`, or scrolling in the test. | `assign-task.spec.ts:227` at [tablet] (and its peers at [mobile] and [desktop]) on the next run of record. A unit or class test that the field wrapper carries the scroll margin is a cheap extra guard. |
+| QLT-I6 | Info | red run 47360024027 | DL-547 T1 | The red is genuine, and it is at all three widths. But 11 of the 14 per width failed at a **precondition**, not at the behaviour assertion. 9 failed at `getByLabel('Folder path or link')` (the label is renamed on master's code), and the 2 SCR-05/SCR-06 cases failed in `setCanaryFolderPath`, because master's `ck_tasks_folder_path_is_unc` refuses `D:\…`. Only `:63`, `:227` and `:301` failed on their own assertions. The "0 links / Copy path / no note" assertions are proven red at **unit** level (round 1, CHECK 7), not in E2E. | — | Master may accept this as T1: each case fails on master because of what this PR changes (the ux-spec words, the database refusal). Note it in the ruling. | — |
+| QLT-I7 | Info | `src/components/features/estimate-review/review-head.tsx:6` | Architecture feature boundaries | `estimate-review` now imports `NO_LINK_NOTE` from `estimate-workspace/task-cards-texts` (both `server-only`). The architecture tests pass, but the folder words would sit better in `src/components/shared/folder-path-texts.ts`. | Coupling only. No bytes: server-only. | After G8: move the folder texts to the shared file. | — |
+
+## Hand-off notes for master's merge ruling (round 2)
+- Run 47366352905 is **void** (QLT-07). A new head needs a new run of record, Stage 11b read again by hand, and my re-read of the new delta (the scroll-margin fix only).
+- On the next run, check: the 5 new `assign-folder-forms` cases and the 9 updated `assign-task` cases pass on attempt 1 at [mobile], [tablet] and [desktop]; the E2E total is the base push plus 15 new instances; `unlock.spec.ts:206` [mobile] (DL-550) is read against its watch.
+- Bytes: +26 B on `/estimates/[code]` and +19 B on `/queue` against `18121a2f`. A scroll margin should add a few bytes of CSS at most.
