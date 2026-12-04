@@ -190,3 +190,42 @@ It also needs red-first proof by a throwaway plant (`scroll-padding-top: 0`) tha
 - the helper and the axe rules are unchanged;
 - no other test changes;
 - the plant is reverted.
+
+---
+
+# Round 3: QLT-07 under DL-553 (test change `dd28fb50`, plant `7c5bcc85`)
+
+| Field | Value |
+|-------|-------|
+| Delta read | `dd28fb50`: `assign-task.spec.ts` +11, nothing else. `7c5bcc85` (the PLANT): `src/app/globals.css` +9. |
+| Status | **The test change is APPROVED and the red proof is ACCEPTED.** QLT-07 closes on the run of record of the reverted head (the green, still to come). |
+
+## The test change (`dd28fb50`, `assign-task.spec.ts:248-258`)
+| Check | Result | Evidence |
+|---|---|---|
+| Placed as DL-553 says | PASS | After `await expect(page.getByLabel('Deadline date')).toBeFocused()` (`:247`): the geometry assertion, then `window.scrollTo(0, 0)`, then `expectNoAxeViolations(page)`, which is unchanged. `sent` and `horizontalOverflow` simply move after the scroll and are unchanged. |
+| Full rectangle, every visible bar | PASS | `getBoundingClientRect()` of the focused control against every `[data-sticky-bar]` with `height > 0`, as a strict intersection on all four edges (touching is allowed). It covers the top and bottom bars the product marks (`header.tsx:21`, `section-strip.tsx:41`, `calculate-bar.tsx:41`), the same selector `use-sticky-offsets.ts` measures. The failure message names the bar and both spans. |
+| Not vacuous | PASS | The plant run turned it red at three widths (below). |
+| Scroll is synchronous | PASS | There is no `scroll-behavior: smooth` in `src` (only `auto !important` under reduced motion), so `scrollTo(0, 0)` completes before the scan. |
+| Nothing loosened | PASS | `expectNoAxeViolations`, the axe rules, `retries`, `timeout` and waits are unchanged. No other test changed. |
+
+## The plant (`7c5bcc85`): is it a valid red-first proof?
+**Yes.** DL-553 says "such as", and this plant produces exactly the condition the assertion exists to catch: a product sticky bar (the real `header[data-sticky-bar="top"]`) covering the focused control on the real page, at every width.
+- It is scoped to the Assign page (`html:has(form[aria-label="Assign task"])`; the form carries `aria-label={ASSIGN_TITLE}`, `assign-screen.tsx:140`).
+- `pointer-events: none` keeps the summary-link clicks working, so the test reaches the assertion instead of failing earlier.
+- The developer's reason for not using `scroll-padding-top: 0` holds. Focus scrolls only as needed, so with the Deadline already on screen that change would not be sure to redden the assertion, and a plant that may not fail proves nothing.
+- The plant's coordinates are not real layout: the 100vh bar also inflates the measured `--sticky-top`. That is irrelevant, because only detection is being proven.
+
+## Red run `47372605724` (head `7c5bcc85`, attempt 1)
+| Item | Result |
+|---|---|
+| `assign-task.spec.ts:227` | **✘ at [mobile], [tablet] and [desktop], on attempt 1 and its retry, at the new assertion** ("the focused control lies clear of every sticky bar"): "the top sticky bar (0 to 800 px) covers the focused Deadline date (786 to 830 px)" [mobile]; "(0 to 1024 px) … (989 to 1033 px)" [tablet]; "(0 to 768 px) … (754 to 798 px)" [desktop]. |
+| Plant side effects (expected) | `assign-task.spec.ts:63` and `:171` ✘ at 3 widths: axe `color-contrast` under the near-transparent full-page bar. They disappear with the revert. |
+| Not plant-related (the CSS is scoped to the Assign page) | [desktop] `aqp-65-qa.spec.ts:72` (Users page, `waitForLoadState('networkidle')` timeout, both attempts) and [tablet] `estimate-cleared.spec.ts:84` (failed). Flaky: [mobile] `unlock.spec.ts:206` (DL-550 watch), [tablet] `estimate-cleared.spec.ts:155` (DEF-144 watch), [tablet] `estimate-review.spec.ts:433`. **QA should read these against their watches. If any recurs on the run of record, it goes to master (no re-run, DL-233).** |
+| Stages 1 to 11b | ✓ |
+
+## To close QLT-07 (the run of record of the reverted head)
+- `src/app/globals.css` is identical to `master` (today, `git diff origin/master origin/fix/… -- src/app/globals.css` shows the 9 plant lines, as expected before the revert).
+- `assign-task.spec.ts:227` ✓ on attempt 1 at [mobile], [tablet] and [desktop], together with the 5 new `assign-folder-forms` cases and the 9 updated `assign-task` cases.
+- `unlock.spec.ts:206` [mobile] read against DL-550. Stage 11b read by hand again after the master merge (TB-5).
+- My re-read of the revert and of the merge delta only.
