@@ -1,9 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
-import { readEstimateState, saveCanaryQuantity, useFreshAddress } from './support/auth';
+import { readEstimateState, saveCanaryQuantity, useFreshAddress, useFreshAddress as setFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
-import { APPROVED_PRICE, approvedEstimate, readUnlock, unlockThroughTheApi } from './support/approved-estimate';
+import { APPROVED_PRICE, approvedEstimate, cancelThroughTheApi, readUnlock, signInAsTheAdmin, unlockThroughTheApi } from './support/approved-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
+import { DEVELOPMENT_URL } from './support/servers';
+import { ignoreThroughTheApi } from './support/sent-back';
 
 /**
  * STORY-06.08 (AC-1 to AC-5, AC-7, AC-9 to AC-12; FR-063, NFR-002, NFR-016 to NFR-018): Unlock, SCR-09 and SCR-06 after it, for a Lead at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an
@@ -268,5 +270,64 @@ test.describe('AC-5: an estimate unlocked in another window while the dialog was
     await expect(notice).not.toContainText('Done in this window.');
     await expect(dialog).toHaveCount(0);
     expect(await readUnlock(owner.id)).toEqual({ approvedPrice: APPROVED_PRICE, unlockedBy: lead.id, reason: 'Done in another window.', entries: 1 });
+  });
+});
+
+/**
+ * DEF-170 (AQP-536; WCAG 2.2 SC 2.4.3 Focus Order): when the Unlock press is refused because the estimate changed in another window (the approval was cancelled, or the estimate was ignored), the page is drawn again
+ * without the Unlock button and without the notice of an unlock. Focus must then go to the place that says what is true now (the Ignored notice, or the page heading when there is none), not to the body, and the
+ * first Tab press must not restart at the top of the page: it lands inside `main` and not on the "Skip to main content" link.
+ */
+async function expectFirstTabInsideMain(page: Page): Promise<void> {
+  await page.keyboard.press('Tab');
+  const where = await page.evaluate(() => {
+    const active = document.activeElement;
+    return { skipLink: active?.matches('a[href="#main"]') ?? false, inMain: active?.closest('main#main') != null };
+  });
+  expect(where).toEqual({ skipLink: false, inMain: true });
+}
+
+/** The Admin cancels the estimate's approval in a browser context of its own (another window), so the Lead's page and its open dialog stay as they are. The context is closed afterwards. */
+async function cancelledBeside(browser: Browser, ownerId: string): Promise<void> {
+  const context = await browser.newContext({ baseURL: DEVELOPMENT_URL, storageState: { cookies: [], origins: [] } });
+  try {
+    await setFreshAddress(context);
+    const beside = await context.newPage();
+    await signInAsTheAdmin(beside);
+    expect(await cancelThroughTheApi(beside, ownerId, 'Cancelled in another window.'), "the Admin's cancel").toBe(200);
+  } finally {
+    await context.close();
+  }
+}
+
+test.describe('DEF-170: where focus goes when the Unlock press is refused and the page is drawn again', () => {
+  test('an approval cancelled in another window: the press is the 409, focus goes to the page heading and not the body, and the first Tab goes on inside main', async ({ page, browser }, testInfo) => {
+    const { code, owner } = await openedApproved(page, testInfo);
+    const dialog = await openDialog(page, code);
+    await cancelledBeside(browser, owner.id);
+    await reasonOf(dialog).fill(REASON);
+    await submitOf(dialog).click();
+
+    // The page is drawn again as a Draft with its approval cancelled: the Unlock button and its dialog are gone, and no notice of an unlock is drawn, so the heading is where focus goes.
+    await expect(dialog).toHaveCount(0);
+    await expect(unlockButton(page)).toHaveCount(0);
+    await expect(noticeOf(page)).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await expectFirstTabInsideMain(page);
+  });
+
+  test('an estimate ignored in another window: the press is the 409, focus goes to the Ignored notice and not the body, and the first Tab goes on inside main', async ({ page }, testInfo) => {
+    const { code, owner } = await openedApproved(page, testInfo);
+    const dialog = await openDialog(page, code);
+    expect(await ignoreThroughTheApi(page, owner.id)).toBe(200);
+    await reasonOf(dialog).fill(REASON);
+    await submitOf(dialog).click();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(unlockButton(page)).toHaveCount(0);
+    const ignored = page.locator('#review-ignored-notice');
+    await expect(ignored).toBeFocused();
+    await expect(ignored).toHaveAttribute('tabindex', '-1');
+    await expectFirstTabInsideMain(page);
   });
 });
