@@ -5,7 +5,7 @@ import { defined } from '../support/defined';
 import { createDisposableUser, E2E_ADMIN, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
 import { controlIdFor } from '../../src/components/features/estimate-workspace/field-ids';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
-import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
+import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control } from './support/part-form';
 import { addMainAssemblyButton, chooseRow, CLEARED_STATUS, countPageReads, countPartReads, expectTreeControls, readTreeThrough, reviewButton, reviewRow, slNumbersOf } from './support/review-tree';
@@ -387,6 +387,8 @@ test.describe('AC-6: not calculated', () => {
       if ((page.viewportSize()?.width ?? 0) < 1024) await expect(treePanel(page)).not.toHaveAttribute('open', '');
       else await expect(treePanel(page)).toHaveAttribute('open', '');
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+      // DL-553: the form's title holds the focus at this scan, so it must lie clear of every sticky bar before the page is read.
+      await expectFocusedClearOfStickyBars(page);
       await expectNoAxeViolations(page);
     });
 
