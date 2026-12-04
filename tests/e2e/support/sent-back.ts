@@ -44,6 +44,11 @@ export async function approveThroughTheApi(page: Page, estimateId: string): Prom
   return (await page.request.post(`/api/v1/estimates/${estimateId}/approve`, { headers: JSON_HEADERS, data: { calculationId, price: APPROVED_PRICE } })).status();
 }
 
+/** The signed-in Lead's Ignore through the API, as another window would send it. Returns the status of the answer. */
+export async function ignoreThroughTheApi(page: Page, estimateId: string): Promise<number> {
+  return (await page.request.post(`/api/v1/estimates/${estimateId}/ignore`, { headers: JSON_HEADERS, data: { remarks: 'Set aside in another window.' } })).status();
+}
+
 export interface StoredReturn {
   /** How many audit entries `estimate.returned` the estimate has. */
   readonly entries: number;
