@@ -30,7 +30,7 @@ The fix does what the ux-expert's spec and DL-537 (4), (11) ask. When the Send b
 | New cases at 3 widths | run log, `DEF-168` lines | `:228`, `:291`, `:305` and `:318` ✓ on the first try at [mobile], [tablet] and [desktop]. The lost-answer case `:330` (now ending with Keep it prepared → button focused) ✓ at all 3 widths. Every `unlock` / `send-back` line is ✓ (92), and none is ✘. |
 | Flaky (5, all [desktop]) | run log | See QLT-05: none can be caused by this PR. |
 | Unit | run log | Test files 585 / 764 vs base 584 / 763 (+1 each: `send-back-focus.test.ts`, 8 tests ✓). `estimate-review-architecture.test.ts` 26 ✓. `tests/security/quoted-restricted.test.ts` 22 ✓, with no file under `tests/security/` in the diff. |
-| Stage 11b | run log | `/estimates/[code] gzip 194,031`. That is 31 B over DL-467's 194,000 B ceiling and inside the delivery lead's DL-540 (A) ceiling of 194,100 B until G8 (master is recording it). The script's own "limit 200,000" is not the ruled ceiling. |
+| Stage 11b | run log | `/estimates/[code] gzip 194,031`. That is 31 B over DL-468's 194,000 B ceiling and inside the delivery lead's DL-541 ceiling of 194,100 B until G8 (master is recording it). The script's own "limit 200,000" is not the ruled ceiling. |
 
 ## Behaviour checks (CHECK 1)
 | Check | Result | Evidence |
@@ -77,6 +77,6 @@ The unit tests cover the order, each row, the `h1` fallback, null, cleared over 
 | QLT-05 | Info | run 47276000706, shards 3 and 4 | DL-233 / DL-540 (5) | 5 flaky, all [desktop], each green on retry. **(a)** `approve.spec.ts:312` timed out at 30 s on line 343, the Engineer's-view assertion. That is after its own focus-on-Approved-notice step passed. It is on the DEF-144 near-budget watch and was already a base flaky on `master` (DL-539 (1)). The Approve flow never sets `leaving`, so the Send back button's unmount cleanup on approval does nothing, exactly as on `master`. **(b)** `estimate-form-sections.spec.ts:525` and `estimate-form.spec.ts:263`, `:294` and `:308` all failed at once (tests 5 to 8, about 18 s each, at the start of shard 4) on `waitForForm`: `form[data-part-form]` not found in 15 s. That is a cold-start symptom on the Engineer's form, which loads no review or unlock code (architecture AC-5). | Not caused by this PR. QA names them against the watches. | — |
 
 ## Hand-off notes for master's merge ruling
-- Bytes: 194,031 B relies on the DL-540 (A) answer (194,100 B until G8). The merge ruling should cite the DL that master records for it.
+- Bytes: 194,031 B relies on the DL-541 answer (194,100 B until G8). The merge ruling should cite the DL that master records for it.
 - The PR is still a **draft**. Mark it ready before the squash.
 - The spec sentence (ux-spec SCR-06 Send back entry) is still the ux-expert's docs PR (DL-538 (5) (c)). It is not part of this code PR.
