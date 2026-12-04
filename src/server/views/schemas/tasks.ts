@@ -62,8 +62,7 @@ export const assignedTaskSchema = z.strictObject({
   code: z.string().regex(/^Q-\d{4}-\d{4,}$/),
   engineer: engineerSchema,
   folderPath: z.string().min(1),
-  /** The `file:` link of a UNC path; null for a drive path or a web address, which are shown as text (DEF-173). */
-  folderUrl: z.string().startsWith('file:///').nullable(),
+  folderUrl: z.string().startsWith('file:///'),
   /** An ISO 8601 instant in UTC; the screen shows it in IST. */
   deadlineAt: z.iso.datetime(),
   title: z.string().min(1),

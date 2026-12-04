@@ -1,6 +1,6 @@
 import { parseIstDateTime } from '../time';
 
-import { FOLDER_PATH_MAX_LENGTH, isFolderPath } from './folder-path';
+import { FOLDER_PATH_MAX_LENGTH, isUncPath } from './folder-path';
 
 /**
  * The rules of "Assign task" (STORY-04.01 AC-3; UX spec SCR-04 "Form fields"; CR-01 item 6, AQP-390), written once and used twice: the form (`src/components/features/tasks`) runs
@@ -62,7 +62,7 @@ export const NOTES_MAX_LENGTH = 1_000;
 
 export const ENGINEER_MESSAGE = 'Choose an Engineer.';
 export const CUSTOMER_MESSAGE = 'Choose a customer.';
-export const FOLDER_PATH_MESSAGE = 'Enter the folder path or link. It can be a network path like \\\\server\\share\\RFQ-123, a drive path like D:\\RFQ-123, or a web address like https://example.test/RFQ-123.';
+export const FOLDER_PATH_MESSAGE = 'Enter the network folder path. It starts with two backslashes, like \\\\server\\share\\RFQ-123.';
 export const FOLDER_PATH_TOO_LONG_MESSAGE = `Keep the network folder path under ${FOLDER_PATH_MAX_LENGTH} characters.`;
 export const DEADLINE_MESSAGE = 'Choose a deadline later than now.';
 export const TITLE_REQUIRED_MESSAGE = 'Enter a title.';
@@ -90,7 +90,7 @@ export function joinDeadline(date: string, time: string): string {
 
 function pathProblem(path: string): string | undefined {
   if (lengthOf(path) > FOLDER_PATH_MAX_LENGTH) return FOLDER_PATH_TOO_LONG_MESSAGE;
-  return isFolderPath(path) ? undefined : FOLDER_PATH_MESSAGE;
+  return isUncPath(path) ? undefined : FOLDER_PATH_MESSAGE;
 }
 
 /** The message under the title, or `undefined`: required, and at most `TITLE_MAX_LENGTH` characters. */

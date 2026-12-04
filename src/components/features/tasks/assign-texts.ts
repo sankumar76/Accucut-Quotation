@@ -32,7 +32,7 @@ export const NO_CUSTOMERS_HINT = 'There is no customer to choose. Ask the Admin 
 
 export const ENGINEER_PLACEHOLDER = 'Choose an Engineer';
 export const NO_ENGINEERS_HINT = 'There is no active Engineer to assign to. Ask the Admin to add one.';
-export const FOLDER_PATH_HINT = 'The folder with the drawings and requirements: a network path like \\\\server\\share\\RFQ-123, a drive path like D:\\RFQ-123, or a web address.';
+export const FOLDER_PATH_HINT = 'The folder with the drawings and requirements, for example \\\\server\\share\\RFQ-123.';
 export const IST_ADDON = 'IST';
 export const TIME_HINT = 'India Standard Time (UTC+5:30).';
 export const TITLE_HINT = `Up to ${TITLE_MAX_LENGTH} characters. Shown in the queue next to the task ID.`;
