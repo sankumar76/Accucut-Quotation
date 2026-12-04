@@ -1,0 +1,160 @@
+'use client';
+
+import { GitBranch } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+
+import { FirstOpenFailure } from '@/components/shared/first-open-failure';
+import { Icon } from '@/components/shared/icon';
+import { useFirstOpen } from '@/components/shared/use-first-open';
+import { useViewport } from '@/components/shared/use-viewport';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
+import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
+
+import { TREE_HIDE } from './estimate-texts';
+import type { PartsTreeDrawerProps } from './parts-tree-drawer';
+import { LazyTreeResizeHandle, LazyTreeWidthMenu } from './tree-resize-slots';
+import { TREE_COLUMN_ID, useMounted, type TreeWidth } from './use-tree-width';
+
+export interface TreeColumnProps {
+  /** The words of the button that shows the tree on a phone and on a tablet while the panel is closed: `TreeButtonLabel`, which names the open part. */
+  readonly label: ReactNode;
+  /** The tree's live region: the width controls say a reset there. */
+  readonly announce: (text: string) => void;
+  /** Chooses a part, called by `open` before the drawer closes. Absent where the rows choose themselves (the review's rows are links). */
+  readonly select?: (id: string) => void;
+  /** Enter on a part: its form takes the focus. On a phone the drawer closes first, and the focus goes to the form when it has. */
+  readonly onOpenPart: () => void;
+  /** The width of the column and what changes it (AQP-426): from 1024 px, in the browser, the column has its resize handle and the head its "Tree width" button. */
+  readonly resize: TreeWidth;
+  /** True once the part form has shown (or there is no part to show it for): only then are the handle's and the menu's code fetched, so it never competes with the form's. Their places are kept meanwhile. */
+  readonly controlsReady: boolean;
+  /** The panel beside or above the form, with the "Tree width" button for its head from 1024 px (`undefined` below). `open` is what a press on a part calls. */
+  readonly renderPanel: (column: { readonly headAction: ReactNode | undefined; readonly open: (id: string, byKeyboard: boolean) => void }) => ReactNode;
+  /** The panel in the phone drawer, which is a surface of its own: `open` closes the drawer and hands the focus on. */
+  readonly renderDrawerPanel: (column: { readonly open: (id: string, byKeyboard: boolean) => void }) => ReactNode;
+  /** Classes for the column from 1024 px, where the page lays it out (the Engineer's flex row, the review's grid). */
+  readonly desktopClassName?: string;
+  /** Classes for the box that holds the panel (the review's panel is sticky, so the box must be as tall as the column). */
+  readonly panelClassName?: string;
+}
+
+const DRAWER_FAILURE_ID = 'parts-tree-first-open-failure';
+const DRAWER_FAILURE_MESSAGE = 'The parts tree did not open. Check your connection and try again.';
+
+/** The drawer's code: a bare `import()` behind a type-only import above, so a failed request can be tried again and none of it is in the first load (AQP-188, NFR-009, ADR-016 E1). */
+const loadDrawer = () => import('./parts-tree-drawer').then((module) => module.PartsTreeDrawer);
+
+/** The part a press in the drawer chose, kept until the drawer has closed and the focus is placed. A closure, not a ref, so the `open` handed to the panels is not a function that reads a ref during the render. */
+function createCloseFocus(): { readonly set: (next: { readonly id: string; readonly byKeyboard: boolean }) => void; readonly take: () => { readonly id: string; readonly byKeyboard: boolean } | null } {
+  let opened: { readonly id: string; readonly byKeyboard: boolean } | null = null;
+  return {
+    set: (next) => {
+      opened = next;
+    },
+    take: () => {
+      const taken = opened;
+      opened = null;
+      return taken;
+    },
+  };
+}
+
+/**
+ * The parts tree where it belongs at each width (STORY-05.02 AC-9; UX spec SCR-05 "Responsive"), for the Engineer's workspace and the Lead's and the Admin's review (DEF-174 slice 3b): from 1024 px a persistent panel
+ * beside the form; from 768 px a collapsible panel that the "Parts tree" button shows and hides; below 768 px that button opens the tree as a left drawer (`PartsTreeDrawer`) with a scrim and a focus trap. The tree is one
+ * component in one place at a time, so its ids and roles are never in the page twice. What the tree holds survives the panel closing, because the tree's state lives in the page that renders this, not in the drawer.
+ *
+ * The drawer is not in the first load (AQP-188, ADR-016 E1): its code is fetched on the first press of the button, through the loader every overlay uses (`useFirstOpen`), and stays mounted afterwards. The button is
+ * plain and owns `open`; a press before the page was interactive is kept (`data-early-intent`). Nothing of the drawer is requested at 768 px or wider. This file holds no figure and takes none (NFR-002): the panels are elements.
+ */
+export function TreeColumn({ label, announce, select, onOpenPart, resize, controlsReady, renderPanel, renderDrawerPanel, desktopClassName = 'lg:w-(--tree-w) lg:shrink-0', panelClassName }: TreeColumnProps) {
+  const viewport = useViewport();
+  // The handle and the button are drawn from 1024 px and only once the page is in the browser: the server assumes `desktop`, and a separator it drew would be announced at the wrong size on a phone (UX-AC-15.11).
+  const resizable = useMounted() && viewport === 'desktop';
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerButton = useRef<HTMLButtonElement>(null);
+  // Enter or a tap on a part in the drawer closes it, and the focus then goes to the form, not back to the "Parts tree" button: to its first field after Enter, to the form's title after a tap (no keyboard for a finger).
+  const [closeFocus] = useState(createCloseFocus);
+  const first = useFirstOpen<PartsTreeDrawerProps>({ id: 'parts-tree', load: loadDrawer, onOpen: () => setDrawerOpen(true) });
+  const open = (id: string, byKeyboard: boolean): void => {
+    select?.(id);
+    if (viewport === 'phone') {
+      closeFocus.set({ id, byKeyboard });
+      setDrawerOpen(false);
+    } else {
+      onOpenPart();
+    }
+  };
+  // The button's place is held from the first paint at 1024 px and wider (the server draws the desktop shape): a box, then the button in it once the form has shown (DL-391 (1)).
+  const headAction = viewport === 'desktop' ? <LazyTreeWidthMenu resize={resize} announce={announce} ready={resizable && controlsReady} /> : undefined;
+
+  if (viewport === 'phone') {
+    const Drawer = first.Overlay;
+    return (
+      <>
+        <div className="relative">
+          <Button
+            ref={drawerButton}
+            variant="secondary"
+            className="w-full justify-start"
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            aria-busy={first.pending || undefined}
+            aria-describedby={first.failed ? DRAWER_FAILURE_ID : undefined}
+            {...{ [EARLY_INTENT_ATTRIBUTE]: 'parts-tree' }}
+            onClick={(event) => first.activate(event.detail === 0)}
+          >
+            {label}
+          </Button>
+          {first.failed ? <FirstOpenFailure id={DRAWER_FAILURE_ID} message={DRAWER_FAILURE_MESSAGE} align="left" /> : null}
+        </div>
+        {Drawer === null ? null : (
+          <Drawer
+            open={drawerOpen}
+            onOpenChange={setDrawerOpen}
+            onCloseAutoFocus={(event) => {
+              // Radix has no trigger to return focus to, so the button gets it back here, unless a part was chosen: then the form takes it (after Enter its first field, here; after a tap its title, which the drawer asks for with the id this returns).
+              event.preventDefault();
+              const opened = closeFocus.take();
+              if (opened === null) {
+                drawerButton.current?.focus();
+                return null;
+              }
+              if (!opened.byKeyboard) return opened.id;
+              onOpenPart();
+              return null;
+            }}
+          >
+            {renderDrawerPanel({ open })}
+          </Drawer>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div id={TREE_COLUMN_ID} className={cn('relative flex min-w-0 flex-col gap-s-3', desktopClassName)}>
+      {viewport === 'tablet' ? (
+        <Button variant="secondary" className="justify-start" aria-expanded={panelOpen} aria-controls="parts-tree-panel" onClick={() => setPanelOpen((current) => !current)}>
+          {panelOpen ? (
+            <>
+              <Icon icon={GitBranch} />
+              {TREE_HIDE}
+            </>
+          ) : (
+            label
+          )}
+        </Button>
+      ) : null}
+      {viewport === 'desktop' || panelOpen ? (
+        <div id="parts-tree-panel" className={cn('min-w-0', panelClassName)}>
+          {renderPanel({ headAction, open })}
+        </div>
+      ) : null}
+      {/* Outside the panel and after it, so the handle is next in the tab order after the tree's last control, and is not inside anything that scrolls or clips (UX-AC-15.2). */}
+      {resizable ? <LazyTreeResizeHandle resize={resize} announce={announce} ready={controlsReady} /> : null}
+    </div>
+  );
+}

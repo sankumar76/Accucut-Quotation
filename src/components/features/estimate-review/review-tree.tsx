@@ -40,18 +40,21 @@ export interface ReviewTreeProps {
   readonly edit?: boolean;
   /** The page has the leave guard (the review while it is editable): a row link then replaces the page's entry (DEF-149, PF-23). Pages without the guard keep their own behaviour. */
   readonly guarded?: boolean;
+  /** The "Tree width" button's place in the head from 1024 px (DEF-174 slice 3b): given by the column that holds the tree, absent where it has none. */
+  readonly headAction?: ReactNode;
 }
 
 /**
  * The panel and the lines above the tree, drawn the same way by the read-only tree and by the editing island (`review-tree-editor.tsx`; no hook here): the title, the name of the open row under 1024 px, the legend of the
  * figures and, while the figures are cleared, the line that says so. `edit` marks the island's panel (the page and the tests tell the two apart by it).
  */
-export function ReviewTreeFrame({ selectedName, letters, state, edit = false, children }: { readonly selectedName: string; readonly letters: CostsView['letters']; readonly state: CostsView['state']; readonly edit?: boolean; readonly children: ReactNode }) {
+export function ReviewTreeFrame({ selectedName, letters, state, edit = false, headAction, children }: { readonly selectedName: string; readonly letters: CostsView['letters']; readonly state: CostsView['state']; readonly edit?: boolean; readonly headAction?: ReactNode; readonly children: ReactNode }) {
   return (
     <details open data-review-tree="" {...(edit ? { 'data-review-tree-edit': '' } : {})} className={TREE_COLUMN_PANEL}>
       <summary className={TREE_COLUMN_SUMMARY}>{TREE_TITLE}
         {/* Under 1024 px the panel folds after a row is chosen, and its summary says which row is open, so the way back to the tree is one press (AQP-488). */}
         {selectedName === '' ? null : <span className="ml-s-2 min-w-0 font-normal text-ink-2 min-[1024px]:hidden">{`· ${selectedName}`}</span>}
+        {headAction === undefined ? null : <span className="pointer-events-auto ml-auto">{headAction}</span>}
       </summary>
       <div className="flex flex-col gap-s-3 px-s-4 pb-s-4">
         <p className="text-label text-ink-2">{treeLegend(letters.unitPrice, COUNT_FIELD_NAME)}</p>
@@ -62,11 +65,11 @@ export function ReviewTreeFrame({ selectedName, letters, state, edit = false, ch
   );
 }
 
-export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false }: ReviewTreeProps) {
+export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false, headAction }: ReviewTreeProps) {
   const selected = selectedSlNo === null ? undefined : nodes.find((node) => node.slNo === selectedSlNo);
   const selectedName = selected === undefined ? '' : `${selected.slNo} ${rowNameOf(selected.name, nodeKindLabel(selected, nodes))}`;
   return (
-    <ReviewTreeFrame selectedName={selectedName} letters={letters} state={state} edit={edit}>
+    <ReviewTreeFrame selectedName={selectedName} letters={letters} state={state} edit={edit} {...(headAction === undefined ? {} : { headAction })}>
       {nodes.length === 0 ? (
         <p className="text-body text-ink-2">{TREE_EMPTY}</p>
       ) : (

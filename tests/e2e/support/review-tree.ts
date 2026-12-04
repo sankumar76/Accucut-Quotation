@@ -24,10 +24,16 @@ export const reviewButton = (page: Page, words: string, slNo: string): Locator =
 export const addMainAssemblyButton = (page: Page): Locator => page.getByRole('button', { name: 'Add main assembly' });
 export const slNumbersOf = (page: Page): Promise<string[]> => reviewTree(page).locator('[data-sl-no]').allTextContents();
 
-/** Below 1024 px the tree is the foldable panel and it folds after a row is chosen: opens it again when it is closed. */
+/**
+ * The tree where the width puts it (DEF-174 slice 3b, UX spec 0.41 LT-6): below 768 px the "Parts tree" button opens it as a drawer, from 768 to 1023 px the same button shows and hides the panel, from 1024 px it is always there. Opens it when it
+ * is closed. Where the frame is still the foldable `details` (until slice 3a replaces it) the fold is opened as well.
+ */
 export async function openTreePanel(page: Page): Promise<void> {
+  const width = page.viewportSize()?.width ?? 1_366;
+  if (width < 1024 && !(await reviewTree(page).isVisible())) await page.getByRole('button', { name: /^Parts tree/ }).click();
+  if (width < 1024) await expect(reviewTree(page)).toBeVisible();
   const panel = page.locator('details[data-review-tree]');
-  if (!(await panel.evaluate((element) => (element as HTMLDetailsElement).open))) await panel.locator('summary').click();
+  if ((await panel.count()) > 0 && !(await panel.evaluate((element) => (element as HTMLDetailsElement).open))) await panel.locator('summary').click();
 }
 
 /**
@@ -36,17 +42,22 @@ export async function openTreePanel(page: Page): Promise<void> {
  */
 export async function chooseRow(page: Page, slNo: string): Promise<void> {
   await openTreePanel(page);
-  const folds = (page.viewportSize()?.width ?? 0) < 1024 && (await reviewRow(page, slNo).getAttribute('aria-current')) !== 'true';
+  const width = page.viewportSize()?.width ?? 0;
+  const folds = width >= 768 && width < 1024 && (await reviewRow(page, slNo).getAttribute('aria-current')) !== 'true' && (await page.locator('details[data-review-tree]').count()) > 0;
   await reviewRow(page, slNo).click();
-  if (folds) {
+  // A press on a row in the phone drawer closes it, and the open row's title takes the focus (LT-6): the drawer is opened again for what the case does next.
+  if (width < 768) {
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await openTreePanel(page);
+  } else if (folds) {
     await expect(page.locator('details[data-review-tree]')).not.toHaveAttribute('open', '');
     await openTreePanel(page);
   }
 }
 
 /**
- * ED-18, ED-33: once the island has read the tree, every row has the move handle and "-" (and "+" unless it is a Fastener) in its toolbar slot, "Add main assembly" is in the foot, and there is no resize handle and no
- * "Tree width" button. The toolbar is clipped when not in view, but always in the page and the tab order.
+ * ED-18, ED-33: once the island has read the tree, every row has the move handle and "-" (and "+" unless it is a Fastener) in its toolbar slot and "Add main assembly" is in the foot. The resize handle and the "Tree width" button
+ * are the Engineer's own from 1024 px (LT-6, `estimate-review-tree-area.spec.ts`). The toolbar is clipped when not in view, but always in the page and the tab order.
  */
 export async function expectTreeControls(page: Page): Promise<void> {
   await expect(addMainAssemblyButton(page)).toBeVisible();
@@ -58,8 +69,6 @@ export async function expectTreeControls(page: Page): Promise<void> {
     await expect(slot.getByRole('button', { name: /^Move / })).toHaveCount(1);
     await expect(slot.getByRole('button', { name: /^Delete / })).toHaveCount(1);
   }
-  await expect(page.getByRole('button', { name: /Tree width/ })).toHaveCount(0);
-  await expect(page.getByRole('separator')).toHaveCount(0);
 }
 
 /** The number of times the page was asked for again by the router (`?_rsc=`), from now on. */

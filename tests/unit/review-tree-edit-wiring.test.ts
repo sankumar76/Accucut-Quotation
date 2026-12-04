@@ -55,6 +55,7 @@ async function render(status: EstimateStatus, role: RoleName, ignored: boolean):
     costs,
     calculatedAt: '05/11/2026, 10:42 IST',
     viewerRole: role,
+    userId: '00000000-0000-4000-8000-0000000001ed',
     download: { kind: 'none' },
     quoted: status === 'QUOTED' ? { at: '2026-11-05T10:42:00.000Z', byName: 'Invented Lead' } : null,
     ignored: ignored ? { at: '2026-11-05T10:42:00.000Z', byName: 'Invented Lead', remarks: 'Invented remarks.' } : null,

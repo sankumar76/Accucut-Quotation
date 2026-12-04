@@ -45,6 +45,7 @@ async function review(options: Parameters<typeof createReviewWorld>[0] = { rows:
       costs,
       calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST',
       viewerRole: 'LEAD',
+      userId: '00000000-0000-4000-8000-0000000001ed',
       download: { kind: 'none' },
       quoted: null,
       ignored: null,
