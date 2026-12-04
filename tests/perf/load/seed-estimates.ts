@@ -1,11 +1,15 @@
 import { z } from 'zod';
 
+import { assemblyFieldIds } from '../../../src/lib/estimate/assembly-fields';
 import { isAssemblyKind } from '../../../src/lib/estimate/assembly-kind';
+import { CALCULATE_BLOCKED_CODE } from '../../../src/lib/estimate/calculate-words';
 import type { NodeKind } from '../../../src/lib/estimate/node-kinds';
+import type { ConfigDocument } from '../../../src/lib/fields/schema';
 import { buildTree500 } from '../../support/builders/tree500';
 import { completePartInputs } from '../../support/complete-part';
+import { seedConfig } from '../../support/seed-config';
 
-import { call, jsonOf, mustCall, openSession, type Reply, type Session } from './client';
+import { blockedNodesOf, call, describeBlockedNodes, jsonOf, mustCall, openSession, problemCodeOf, UnexpectedReply, type Reply, type Session } from './client';
 import type { LoadConfig } from './config';
 import { FOLDER_PATH, acceptedPicture, addCallsFor, deadlineText, engineerEmail, mapLimit, runMark, taskTitle, wireValues } from './plan';
 import type { MasterData } from './seed-masters';
@@ -23,6 +27,7 @@ import type { MasterData } from './seed-masters';
 const CREATED = 201;
 const OK = 200;
 const NO_CONTENT = 204;
+const UNPROCESSABLE = 422;
 const SEED_CONCURRENCY = 6;
 const INPUT_CONCURRENCY = 4;
 
@@ -39,8 +44,8 @@ export interface PartRef {
 }
 
 /**
- * The rows a value can be typed into: a Part and a Fastener. An assembly row takes a picture, a name and a count (its eight fields) and refuses everything else, so the load's typing, its saves and its cost-details reads
- * go to the Parts under the assemblies (AQP-518, CR-02 item 1; the tree has a Part under every assembly).
+ * The rows a value can be typed into: a Part and a Fastener. An assembly row takes a picture, a name and a count (its eight fields) and refuses everything else, so the load's saves and its cost-details reads
+ * go to the Parts under the assemblies (AQP-518, CR-02 item 1; the tree has a Part under every assembly). The first typing of estimate A does type the assemblies, with their eight fields only (`valuesForKind`).
  */
 export const writableParts = (parts: ReadonlyArray<PartRef>): ReadonlyArray<PartRef> => parts.filter((part) => !isAssemblyKind(part.kind));
 
@@ -116,11 +121,21 @@ async function makeEstimate(admin: Session, engineerId: string, customerId: stri
   return { estimateId: task.estimate.id, parts: await partRefs(admin, task.estimate.id, made) };
 }
 
+/**
+ * What a row of this kind is typed with (DEF-165). A Part and a Fastener take every value of a complete part. An assembly takes only the eight fields it keeps and refuses any other (CR-02 item 1), but Calculate
+ * still needs its required ones (Part No., Description, Material in Drawing, Treatment / Color, QTY per Assy), so it is typed with those: the same invented values, cut to its scope. `tests/unit/load-calculate-blocked.test.ts`
+ * holds this to the check Calculate itself runs, so a rule that blocks an assembly cannot do it unseen again.
+ */
+export function valuesForKind(kind: NodeKind, values: Readonly<Record<string, string>>, document: ConfigDocument = seedConfig): Record<string, string> {
+  if (!isAssemblyKind(kind)) return { ...values };
+  const kept = assemblyFieldIds(document);
+  return Object.fromEntries(Object.entries(values).filter(([fieldId]) => kept.has(fieldId)));
+}
+
 async function completeParts(admin: Session, estimateId: string, parts: ReadonlyArray<PartRef>, materialId: string): Promise<void> {
   const values = wireValues(completePartInputs(undefined, materialId));
-  // Only the rows that take a value: an assembly row refuses one (CR-02 item 1), and the Parts under it are typed in full.
-  await mapLimit(writableParts(parts), INPUT_CONCURRENCY, async (part) => {
-    await mustCall(admin, 'typing into a part', 'PATCH', `/api/v1/estimates/${estimateId}/nodes/${part.id}/inputs`, OK, { json: { revision: part.revision, values } });
+  await mapLimit(parts, INPUT_CONCURRENCY, async (part) => {
+    await mustCall(admin, 'typing into a part', 'PATCH', `/api/v1/estimates/${estimateId}/nodes/${part.id}/inputs`, OK, { json: { revision: part.revision, values: valuesForKind(part.kind, values) } });
   });
 }
 
@@ -131,6 +146,19 @@ async function addPictures(admin: Session, estimateId: string, parts: ReadonlyAr
     form.set('file', new Blob([acceptedPicture(index)], { type: 'image/png' }), `part-${index + 1}.png`);
     await mustCall(admin, `adding picture ${index + 1}`, 'PUT', `/api/v1/estimates/${estimateId}/nodes/${part.id}/image`, OK, { form });
   });
+}
+
+/**
+ * The Engineer's Calculate. It demands 200, as `mustCall` does. When the answer is 422 `CALCULATE_BLOCKED` (a part has a missing input), the failure also names the blocking nodes and fields by ID, with each row's kind from the
+ * run's own record (DEF-165): the job log is public, so IDs, Sl. Nos and kinds only, and no name, label or value. The run passes and fails exactly as before.
+ */
+export async function pressCalculate(session: Session, estimateId: string, parts: ReadonlyArray<PartRef>): Promise<void> {
+  const reply = await call(session, 'POST', `/api/v1/estimates/${estimateId}/calculate`);
+  if (reply.status === OK) return;
+  const code = problemCodeOf(reply);
+  const blocked = reply.status === UNPROCESSABLE && code === CALCULATE_BLOCKED_CODE ? blockedNodesOf(reply) : undefined;
+  const detail = blocked === undefined ? undefined : describeBlockedNodes(blocked, new Map(parts.map((part) => [part.id, part.kind])));
+  throw new UnexpectedReply('pressing Calculate', reply.status, OK, code, detail);
 }
 
 /** Seeds the queue and the two estimates. The Admin's session is the one that sets everything up; the Engineer's presses Calculate. */
@@ -149,6 +177,6 @@ export async function seedEstimates(admin: Session, config: LoadConfig, masters:
   await completeParts(admin, a.estimateId, a.parts, masters.firstMaterialId);
   await addPictures(admin, a.estimateId, a.parts, config.exportPictures);
   // Typing into a part raises its revision, so A's parts are read again by the load: only the ids are used by the cost reads, and the saves go to B.
-  await mustCall(engineer.user.session, 'pressing Calculate', 'POST', `/api/v1/estimates/${a.estimateId}/calculate`, OK);
+  await pressCalculate(engineer.user.session, a.estimateId, a.parts);
   return { engineer: engineer.user, estimateA: a.estimateId, partsA: a.parts, saveTargets: saves.map((save) => ({ estimateId: save.estimateId, parts: save.parts })) };
 }
