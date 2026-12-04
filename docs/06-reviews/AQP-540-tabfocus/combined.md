@@ -61,3 +61,46 @@ Option B puts a stand-in for the move handle into the toolbar's own box until th
 - **Not mergeable as is:** QLT-01 is Critical (a DL-551 fix behaviour unmet for every real tree). QLT-02 is Major (the `:484` merge term is still exposed to the race).
 - The QLT-01 fix is a few lines (a per-row `useRef`, with no byte cost to speak of), plus extending `:1311` to 2+ rows. QLT-02 is a test precondition that needs master's word. Both fit inside the 04:30Z Sat 5 Dec time-box if started now.
 - Stage 11b and the E2E of run 47379514593 still have to be read when the run completes.
+
+---
+
+# Round 2 — head `06bb15dd` (DL-557), run 47387807636
+
+| Field | Value |
+|-------|-------|
+| Commits reviewed | `75cc5cd5` (tests only, the DL-557 red proof) and `06bb15dd` (the QLT-01 fix, a row-top check, the first-load wait) on `d2bdaed0`; base `18121a2f` |
+| Red proof | run 47381482844 (`75cc5cd5`): the three-row case `estimate-tree.spec.ts:1369` failed at [mobile], [tablet] and [desktop] on both attempts, at `toBeFocused` on 1.1's real handle after the release. Adequate: it fails by the mechanism. |
+| Run of record candidate | run 47387807636 (`pull_request`, `06bb15dd`, attempt 1): **red**. "Stages 1 to 11b" failed at the unit tests, so **Stage 11b never ran**. E2E shards 1, 2 and 4 failed, shard 3 green. |
+| **Verdict** | **REQUEST CHANGES** (two Blockers, both small, plus one Major that needs master's word) |
+
+| Severity | Count (round 2) |
+|----------|-----------------|
+| Blocker | 2 (QLT-08, QLT-09) |
+| Critical | 0 (QLT-01 fixed) |
+| Major | 1 (QLT-10; QLT-02 fixed as ruled) |
+| Minor | 0 (QLT-03 removed by the fix) |
+| Info | 1 new (QLT-11) |
+
+## Prior findings
+| ID | Status | Evidence |
+|----|--------|----------|
+| QLT-01 Critical | **Fixed** | `row-actions.tsx:73-81`: `const standInHeld = useRef(false)` per row, passed to `HandleStandIn` as `held`. Its layout-effect cleanup writes `held.current = activeElement is this stand-in`, and the row's layout effect (deps `[Body]`) reads and clears it. The module-level `standInHadFocus` is gone, and the unit guard pins `arrived` as the module's only `let`. The child cleanup (mutation phase) runs before the parent's layout effect (layout phase), so there is no cross-row overwrite and no stale flag. The three-row case (middle row focused) passed at 3 widths in this run. |
+| QLT-02 Major | **Fixed as ruled (DL-557 (a), (b))** | `:527` and ruleP `:721` (`'menu'` only) wait for `toHaveAttribute('data-move-handle', '')`. There is no timeout, retry or `test.slow` change. The PR body names both walks. `:484` passed at all 3 widths in this run. |
+| QLT-03 Minor | **Removed** | No module flag remains. |
+| DL-557 (c) | **Met** | The three-row case: rows seeded in the database before `goto`; Tab from 1.1's link and Shift+Tab from 1.2's link land on 1.1's stand-in; Enter and Space give no menu item and leave the order unchanged; on release, 1.1's real handle has focus. Row tops relative to the tree are equal before and after (pixel check added in `06bb15dd`). |
+
+## The `estimate-first-load.spec.ts:166-169` change (master asked: changed or weakened?)
+**Changed, not weakened.** Before, the case required "the request count rose after the hover". That raced, because the pointer could meet the handle as it was drawn (42 before and after, run 47381482844). Now it requires that the drag code's own chunk (`url.includes('tree-reorder')`) has been requested, whenever that happened in the first open, before the drawer closes. The step's job is to account the drag code to the first open, and it still does: it is now tied to the right file rather than to any script. The strict check, "the second press requests no script" (`:177`), is unchanged. The name match is valid on the server this spec uses: `next dev`, where the chunk is `…/src_components_features_estimate-workspace_tree-reorder_ts_….js` (seen in this run's log). If the spec ever moves to the production build, the match would fail loudly (the poll times out), not pass silently. What the hover itself triggers (`preloadReorder`) is covered by the AQP-406 and move-handle tests, not this one. It passed on attempt 1 at [mobile] in this run.
+
+## New findings
+| ID | Severity | File:line | Issue | Impact | Fix |
+|----|----------|-----------|-------|--------|-----|
+| QLT-08 | **Blocker** | `tests/e2e/estimate-tree.spec.ts` `holdHandleChunk` (route handler) and the two QLT-02 cases' `page.unroute(SCRIPT)` | After release, the real handle takes focus, and its `onFocus` preloads the drag chunk (`tree-reorder`). That request goes through the still-installed route, which calls `route.fetch()`. The test then ends while the fetch is in flight, giving `Error: route.fetch: Test ended` (each time with `GET …tree-reorder_ts_….js`). Playwright counts these as "errors not part of any test": 1 in shard 1, 2 in shard 2, 2 in shard 4, so **those shards exit 1 even where every test passed** (shard 1: 681 passed, 0 failed, 0 flaky, exit 1). | The run of record cannot be green. | End both cases with `await page.unrouteAll({ behavior: 'ignoreErrors' })` (the pattern `estimate-review-first-paint-move.spec.ts` uses in its `afterEach`) in place of `page.unroute(SCRIPT)`, or `try { … route.fetch … } catch { /* page closed */ }` inside the handler. Either way the hold is unchanged. |
+| QLT-09 | **Blocker** | `src/components/features/estimate-workspace/row-actions.tsx:73` (a comment) | The new comment contains "#948", which `tests/unit/tokens.test.ts` AC-1 ("finds 0 hex colours in src outside globals.css") reads as the hex colour `#948`. 1 unit test failed, so "Stages 1 to 11b" stopped before Stage 11b. | No CI-measured bytes, and the unit stage is red. | Write "PR 948" (or "the review of the stand-in fix") in the comment. Then read Stage 11b on the next run (≤ 193,500 B). |
+| QLT-10 | **Major** | `tests/e2e/estimate-tree.spec.ts:52-58` (`handleOf`, `moveFromMenu`), `:1296-1299` (AQP-406 AC-9); `tests/e2e/estimate-review-tree.spec.ts:64-71` (ED-22) | The stand-in has the handle's name **by design** (DL-551), so every by-name handle locator now resolves to it **at once**. Before, the same locator auto-waited for the real handle. Any test that **presses** the handle right after a fresh load presses a button that does nothing, and its menu never comes. In this run: ED-22 [desktop] (`reviewButton(page, 'Move', '1.2').focus()` and Enter just after `openedByTheLead`, so "Move up" is never found) and AC-9 [tablet] (`moveFromMenu` just after `openTreeWithTwoSubParts`; `menuitem 'Move up'` click hits the 30 s test timeout). Both **flaky** (green on retry). `:1213` and `:919`, flaky in the red run, fit the same pattern. DL-557 (b) limited the precondition to `:484` and ruleP `'menu'`; these walks also go past the handle after a fresh load. | Flakes that this PR builds in, on the run of record and on every later `master` push (DL-233). The product behaviour is as DL-551 accepts: an early press does nothing. | Test only, and needs master's word because it widens DL-557 (b). Make the **press** helpers target the real handle: `handleOf = rowButton(page, 'Move', slNo).and(page.locator('[data-move-handle]'))` (Playwright then auto-waits for the arrival, as it did before the stand-in). Keep a by-name locator (for example `moveNamed`) for the early-window focus checks (`:1336`, `:1369`, ruleP `'link'`/`'handle'`, `:530-532`). Do the same for `reviewButton(page, 'Move', …)` in `estimate-review-tree.spec.ts`. That is a locator made more exact, not a wait or time-out loosened. Then grep every `handleOf(…).click()`, `.press(…)` and "focus then Enter" on a handle for its distance from a fresh load. |
+| QLT-11 | Info | CI logs | The `route.fetch` call logs print the test session's CSRF token (the session token is masked). It is a throwaway CI test session, not a secret of any environment. | None. | Optional: the QLT-08 fix removes these logs. |
+
+## Hand-off notes for master
+- **Not mergeable on this run:** QLT-08 and QLT-09 make it red by construction. Both are one-line or few-line test and comment fixes. QLT-10 needs master's word to widen DL-557 (b) to the press helpers, or the run of record will very likely show the same flakes.
+- Stage 11b must be read from the next run (none was produced here).
+- The product change itself (the stand-in plus the per-row ref) is now correct on every DL-551 behaviour.
