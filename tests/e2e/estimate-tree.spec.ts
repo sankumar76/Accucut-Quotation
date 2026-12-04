@@ -1301,3 +1301,51 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
     await expect(page.getByText('Part renumbered to 1.1')).toHaveCount(1);
   });
 });
+
+/**
+ * QLT-02 (AQP-540, DL-551): Tab reaches a row's handle whether or not the toolbar's buttons have arrived. The buttons are their own chunk (`row-actions-body`, fetched once the row has mounted), so a Tab pressed
+ * soon after a page loads can come before it. The chunk is held back here (a route that answers it only when the test says so, installed before the page is opened; in development its file name carries the module's
+ * name), so the early window is the one under test and not a matter of timing: a Tab from the row's link lands on the row's handle (a stand-in with the handle's name), a Shift+Tab from the foot of the tree lands on it
+ * too, and when the chunk is released the focus is on the real handle, with the order of the buttons as before.
+ */
+test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
+  test('Tab from the row and Shift+Tab from the foot reach the handle while the buttons are held back, and the focus is on the real handle when they arrive', async ({ page }, testInfo) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let asked = false;
+    await page.route(/row-actions-body/, async (route) => {
+      asked = true;
+      await held;
+      await route.continue();
+    });
+    try {
+      await openTree(page, testInfo);
+      await expect.poll(() => asked, 'the toolbar body was asked for and is held').toBe(true);
+      // The real handle carries `data-move-handle`; none is on the page while the chunk is held.
+      await expect(page.locator('[data-move-handle]')).toHaveCount(0);
+
+      await part(page, '1').focus();
+      await page.keyboard.press('Tab');
+      await expect(handleOf(page, '1')).toBeFocused();
+
+      await page.getByRole('button', { name: 'Add main assembly' }).focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(handleOf(page, '1')).toBeFocused();
+      // Pressing it early does nothing: no menu, no request, the handle is where it was.
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menuitem')).toHaveCount(0);
+      await expect(handleOf(page, '1')).toBeFocused();
+    } finally {
+      release();
+    }
+
+    // The buttons arrive: the real handle has the focus, and Tab goes on to the "+".
+    await expect(page.locator('[data-move-handle]')).toHaveCount(1);
+    await expect(page.locator('[data-move-handle]')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(rowButton(page, 'Add under', '1')).toBeFocused();
+    await page.unroute(/row-actions-body/);
+  });
+});
