@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+import { TAB_SIGNED_IN_KEY, TAB_SIGNED_IN_VALUE } from '../../src/lib/auth/tab-session';
 
 import { createDisposableUser, E2E_PASSWORD, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
@@ -31,8 +33,17 @@ test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
 
+/**
+ * Makes this tab one that has been signed in, as the portal does while a person works in it (DEF-172: the marker is in the tab's own
+ * `sessionStorage`). The tests of AC-3 that show SCR-26 need the tab whose session ended; a tab opened afterwards has no marker.
+ */
+async function asTheTabThatWasSignedIn(page: Page): Promise<void> {
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key ?? '', value ?? ''), [TAB_SIGNED_IN_KEY, TAB_SIGNED_IN_VALUE]);
+}
+
 test.describe('AC-3 and AC-6: SCR-26 "Session ended"', () => {
-  test('a page request after the session ended shows it: no sideways scroll, a 44 px action, axe clean, announced, focus on the heading', async ({ page, context }) => {
+  test('a page request in the tab whose session ended shows it: no sideways scroll, a 44 px action, axe clean, announced, focus on the heading', async ({ page, context }) => {
+    await asTheTabThatWasSignedIn(page);
     await addEndedSession(context, 'expired-token');
     const response = await page.goto('/masters/materials');
     expect(response?.status()).toBe(401);
@@ -48,6 +59,46 @@ test.describe('AC-3 and AC-6: SCR-26 "Session ended"', () => {
     expect(action?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
     expect(action?.width ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('DEF-172: "Your session ended" is shown only in the tab whose session ended', () => {
+  for (const kind of ['expired-token', 'old-sign-in'] as const) {
+    test(`a new tab or browser with a cookie of an ended session (${kind}) gets the plain sign-in screen, with the page it asked for kept`, async ({ page, context }) => {
+      await addEndedSession(context, kind);
+      await page.goto('/masters/materials');
+      await expect(page).toHaveURL(//sign-in?callbackUrl=%2Fmasters%2Fmaterials$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+      await expect(page.locator('[data-slot="alert"]')).toHaveCount(0);
+      await expect(page.getByText('Your session ended')).toHaveCount(0);
+    });
+  }
+
+  test('the tab that was signed in shows it; a tab opened next to it, which shares the cookie, gets the plain sign-in screen', async ({ page, context }, testInfo) => {
+    const person = await createDisposableUser('expiry', testInfo);
+    await page.goto('/sign-in');
+    await waitUntilHydrated(page, 'form[aria-label="Sign in"]', 'onSubmit');
+    await page.getByLabel('E-mail').fill(person.email);
+    await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(//queue$/);
+
+    // Twelve hours later: the same cookie is still in the browser, the token in it is dead. The 12 hours themselves are not touched.
+    await addEndedSession(context, 'expired-token', person.id);
+
+    await page.goto('/queue');
+    await expect(page.getByRole('heading', { level: 1, name: SESSION_ENDED_TITLE })).toBeVisible();
+    await expect(page.locator('main [role="alert"]')).toHaveText(SESSION_ENDED_TEXT);
+
+    const another = await context.newPage();
+    await another.goto('/queue');
+    await expect(another).toHaveURL(//sign-in?callbackUrl=%2Fqueue$/);
+    await expect(another.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await expect(another.locator('[data-slot="alert"]')).toHaveCount(0);
+    await expect(another.getByText('Your session ended')).toHaveCount(0);
+
+    // The tab that was signed in keeps its page.
+    await expect(page.getByRole('heading', { level: 1, name: SESSION_ENDED_TITLE })).toBeVisible();
   });
 });
 
@@ -101,6 +152,7 @@ test.describe('AC-3 and AC-6: from "Session ended" back to the page that was ask
   test('the action leads to SCR-01, and signing in again returns to the requested address', async ({ page, context }, testInfo) => {
     const person = await createDisposableUser('expiry', testInfo);
     // The token can still be read and says the person signed in 13 hours ago: the portal's own 12-hour check refuses it.
+    await asTheTabThatWasSignedIn(page);
     await addEndedSession(context, 'old-sign-in', person.id);
 
     await page.goto('/');
