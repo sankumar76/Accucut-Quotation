@@ -7,7 +7,7 @@ import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SessionEndedGate } from '@/components/features/system-pages/session-ended-gate';
+import { SessionEndedGate } from '@/components/shared/focus-main-heading';
 import { isSignInAddress, markTabSignedIn, TAB_SIGNED_IN_KEY, tabWasSignedIn, type TabStorage } from '@/lib/auth/tab-session';
 import { TAB_SIGNED_IN_MARK_SCRIPT } from '@/lib/auth/tab-session-scripts';
 import { pageContentSecurityPolicy, TAB_SIGNED_IN_MARK_SCRIPT_SOURCE } from '@/lib/security/csp';
@@ -175,20 +175,21 @@ describe('DEF-172: the gate around the "Session ended" card', () => {
   });
 
   it('asks the browser by useSyncExternalStore, and goes only by location.replace to a path of this portal', () => {
-    const source = readFileSync(join(process.cwd(), 'src/components/features/system-pages/session-ended-gate.tsx'), 'utf8');
+    const source = readFileSync(join(process.cwd(), 'src/components/shared/focus-main-heading.tsx'), 'utf8');
     expect(source).toContain('useSyncExternalStore');
     expect(source).toContain('window.location.replace(signInPath)');
     expect(source).toContain('isSignInAddress(signInPath)');
   });
 
-  it('app/unauthorized.tsx puts the card inside the gate, with the address of the plain sign-in screen that the card\x27s own action leads to', async () => {
+  it('the "Session ended" card sits inside the gate (held by SystemPageCard, in the module of FocusMainHeading: no second client module, PRF-01), with the address of the plain sign-in screen that the card\x27s own action leads to', async () => {
     mocks.returnPath = '/masters/materials?q=steel';
     const element = await Unauthorized();
     const html = renderToStaticMarkup(element);
     expect(html).toContain('Your session ended');
     expect(html).toContain('href="/sign-in?callbackUrl=%2Fmasters%2Fmaterials%3Fq%3Dsteel"');
     expect(html).toContain('role="alert"');
-    expect(readFileSync(join(process.cwd(), 'src/app/unauthorized.tsx'), 'utf8')).toContain('<SessionEndedGate signInPath={signIn}>');
+    expect(readFileSync(join(process.cwd(), 'src/app/unauthorized.tsx'), 'utf8')).toContain('<SystemPageCard kind="session-ended" signInPath={signIn}');
+    expect(readFileSync(join(process.cwd(), 'src/components/features/system-pages/system-page.tsx'), 'utf8')).toContain('<SessionEndedGate signInPath={signInPath}>{card}</SessionEndedGate>');
   });
 
   it.each(['https://evil.example/x', '//evil.example/x', '/\\evil.example'])('an address that is not a page of this portal (%j) is dropped before it reaches the gate', async (recorded) => {

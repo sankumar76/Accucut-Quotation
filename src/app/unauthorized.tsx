@@ -1,6 +1,5 @@
 import { headers } from 'next/headers';
 
-import { SessionEndedGate } from '@/components/features/system-pages/session-ended-gate';
 import { SignInAgainAction } from '@/components/features/system-pages/sign-in-again-action';
 import { SystemPageCard } from '@/components/features/system-pages/system-page';
 import { SystemPageFrame } from '@/components/features/system-pages/system-page-frame';
@@ -17,7 +16,7 @@ export const metadata = pageMetadata('Session ended', 'Your session ended. Sign 
  * recorded, and it goes through `signInPathFor`, so anything else is dropped.
  *
  * Only the tab whose session ended shows it (DEF-172). The cookie is shared by every tab and outlives the 12 hours, so a new tab or browser reaches this
- * page too; the gate around the card sends a tab that was never signed in (no marker in its own `sessionStorage`, `tab-session.ts`) to the plain sign-in
+ * page too; the card (`SystemPageCard`, which holds the gate so that no client module of its own is imported here, PRF-01) sends a tab that was never signed in (no marker in its own `sessionStorage`, `tab-session.ts`) to the plain sign-in
  * screen, at the same address this card's action leads to. Storage that cannot be read leaves the card, as it always was.
  *
  * Heading focus: the notice is announced by its role, and focus moves to the heading once the page is interactive (the card does it,
@@ -28,9 +27,7 @@ export default async function Unauthorized() {
   const signIn = signInPathFor(asked);
   return (
     <SystemPageFrame>
-      <SessionEndedGate signInPath={signIn}>
-        <SystemPageCard kind="session-ended" action={<SignInAgainAction href={signIn} />} />
-      </SessionEndedGate>
+      <SystemPageCard kind="session-ended" signInPath={signIn} action={<SignInAgainAction href={signIn} />} />
     </SystemPageFrame>
   );
 }

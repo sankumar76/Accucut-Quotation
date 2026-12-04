@@ -14,7 +14,7 @@ import { PRODUCTION_URL } from './support/servers';
  *
  * Seven tests, each at all three widths (21 entries), and none of them tagged for one width or limited to the desktop project: the layout
  * checks (no sideways scroll, 44 px, axe) are what AC-6 asks per width, and the journey is one test that goes through both screens
- * with the keyboard alone. The second test also asks the real server for data with an ended session and checks the 401 `SESSION_ENDED`
+ * with the keyboard alone. The test of SCR-01 also asks the real server for data with an ended session and checks the 401 `SESSION_ENDED`
  * answer (proxy header, session state, route, response), which no unit test runs end to end. The other server rules (the 12-hour
  * boundary, activity not extending it, deactivation and role change) are in `tests/unit/auth-session.test.ts` and
  * `tests/integration/auth/session-expiry.test.ts`.
@@ -90,9 +90,10 @@ test.describe('DEF-172: "Your session ended" is shown only in the tab whose sess
     await expect(page.getByRole('heading', { level: 1, name: SESSION_ENDED_TITLE })).toBeVisible();
     await expect(page.locator('main [role="alert"]')).toHaveText(SESSION_ENDED_TEXT);
 
+    // A page that is not the person's home page, so the address the gate goes to carries it (the home page, /queue, is left out of the address by `signInPathFor`).
     const another = await context.newPage();
-    await another.goto('/queue');
-    await expect(another).toHaveURL(/\/sign-in\?callbackUrl=%2Fqueue$/);
+    await another.goto('/account');
+    await expect(another).toHaveURL(/\/sign-in\?callbackUrl=%2Faccount$/);
     await expect(another.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     await expect(another.locator('[data-slot="alert"]')).toHaveCount(0);
     await expect(another.getByText('Your session ended')).toHaveCount(0);
