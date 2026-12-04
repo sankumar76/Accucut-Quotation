@@ -39,6 +39,8 @@ export const HINT_TEXT = 'text-label text-ink-3';
 export const FORM_ROOT = 'is-compact flex min-w-0 flex-1 flex-col gap-s-4';
 export const HEAD_LINES = 'flex flex-col gap-s-1';
 export const STATUS_LINE = 'text-label text-ink-3';
+/** The intro line of the Lead's editable form (DEF-174, ux-spec LT-8), under the Inputs notice: the form and its loading ghost draw it with this string. */
+export const INTRO_LINE = 'text-body text-ink-2';
 export const PROGRESS_ROW = 'flex min-w-0 flex-wrap items-center gap-x-s-3 gap-y-s-1';
 export const PROGRESS_BAR_WIDTH = 'w-[10rem] shrink-0';
 export const CARD_GRID = 'flex flex-wrap gap-s-3';

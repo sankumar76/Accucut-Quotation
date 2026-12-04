@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { engineerGhost } from '@/app/(portal)/estimates/[code]/engineer-ghost';
-import { FORM_LOADING, FORM_LOCKED, sectionLinkText } from '@/components/features/estimate-workspace/estimate-texts';
+import { FORM_INTRO, FORM_LOADING, FORM_LOCKED, sectionLinkText } from '@/components/features/estimate-workspace/estimate-texts';
 import { SURFACE_HINT } from '@/components/features/estimate-workspace/surface-texts';
 import * as layout from '@/components/shared/form-layout';
 import { Notice } from '@/components/shared/notice';
@@ -365,12 +365,16 @@ describe('AC-6 (NFR-002): no rate, cost or formula on the Engineer\'s page', () 
         SURFACE_LABEL,
         SURFACE_NONE_SELECTED,
         QTY_PER_ASSY_HINT,
+        // A Draft estimate is editable for the Lead, so its ghost is the Engineer's form without its values (DEF-174, ux-spec LT-8): the intro line, the treatments' hint and every hint of the definition.
+        FORM_INTRO,
+        SURFACE_HINT,
+        ...form.sections.flatMap((section) => section.fields.flatMap((field) => (field.hint === null ? [] : [field.hint]))),
         inputsNotice('DRAFT', false, 'none'),
         ...shownSections(form.sections, texts).flatMap((section) => {
           const counts = sectionProgress(section, texts, {});
           return counts.total === 0 ? [] : [`${String(counts.complete)} of ${String(counts.total)}`];
         }),
-        // The review look drops every hint but the quantity's (reviewField): a hint of the Engineer's form in the Lead's ghost is a violation.
+        // A read-only estimate's review look drops every hint but the quantity's (reviewField); this Draft is editable, so its hints are the form definition's own (above), and any other word is a violation.
         // The ghost of a Main Assembly draws the cards of its eight fields, with their own column tags (CR-02 item 1).
         ...formOfAssembly(form).sections.map((section) => section.columnRange),
         ...form.sections.flatMap((section) => [section.name, section.columnRange, sectionLinkText(section.number, section.shortName)]),
@@ -378,7 +382,7 @@ describe('AC-6 (NFR-002): no rate, cost or formula on the Engineer\'s page', () 
       return { ghost, allowed };
     }
 
-    it('SEC-833-04: the Lead ghost, from the Lead seed bodies, passes the same strict scan (the review look: no hint but the quantity one; the treatments as "None selected")', async () => {
+    it('SEC-833-04: the Lead ghost, from the Lead seed bodies, passes the same strict scan (a Draft is editable for the Lead: the form of the Engineer without its values, with the intro line and the hints)', async () => {
       const { ghost, allowed } = await theLeadGhost();
       expect(strictViolations(ghost, allowed, classTokensOfTheCode(true), NOTICE_ALLOWANCE)).toEqual([]);
     });
