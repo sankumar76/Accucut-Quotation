@@ -1,6 +1,7 @@
 import { isAppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import type { PartFormSeed } from '@/lib/estimates/part-form-seed';
+import { parseTreeAnswer, type Completeness } from '@/lib/estimates/tree-client';
 import type { MastersService } from '@/server/services/masters-service';
 import type { EstimateService, EstimateViewer } from '@/server/services/estimate-service';
 import { formBody, materialOptionsBody, nodeBody, treatmentOptionsBody, treeBody } from '@/server/views/part-form-bodies';
@@ -60,6 +61,15 @@ export async function readPartFormBodies(services: SeedServices, viewer: Estimat
     logFault('form definition and part', error);
     return null;
   }
+}
+
+/**
+ * Each row's status by its ID, from the tree answer the page already read for the seed (DEF-174; STORY-05.11 AC-4): how much of the part's inputs is filled, which `GET .../tree` gives the Engineer too. It is an input fact,
+ * never a figure, and it is **joined to the costs view's rows by ID and never added to them** (NFR-002). `undefined` when the answer is missing or is not the tree's shape: the review then draws no icon, never a guess.
+ */
+export function completenessOf(tree: unknown): Readonly<Record<string, Completeness>> | undefined {
+  const answer = parseTreeAnswer(tree);
+  return answer === null ? undefined : Object.fromEntries(answer.nodes.map((node) => [node.id, node.completeness]));
 }
 
 /** The seed for the row the review shows, or `undefined` (the form reads from the server) when any answer is missing. */
