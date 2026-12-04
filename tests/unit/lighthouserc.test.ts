@@ -114,7 +114,7 @@ describe('the pages and the assertions', () => {
       '/assign',
       '/masters/customers',
       '/estimates/Q-2099-0001',
-      '/estimates/Q-2099-0002/costs/1',
+      '/estimates/Q-2099-0002/costs/1.1.1',
     ]);
     expect(loaded.REPORTED_PAGES).toEqual([{ path: '/about', role: 'ADMIN' }]);
     expect(loaded.ci.collect.url).toEqual([...loaded.KEY_SCREENS, ...loaded.REPORTED_PAGES].map((screen) => `http://localhost:3999${screen.path}`));
