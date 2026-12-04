@@ -4,7 +4,7 @@ import { approvedEstimate } from './support/approved-estimate';
 import { readEstimateState, useFreshAddress } from './support/auth';
 import { engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
-import { approveThroughTheApi, preparedEstimate, readReturn, sendBackThroughTheApi } from './support/sent-back';
+import { approveThroughTheApi, ignoreThroughTheApi, preparedEstimate, readReturn, sendBackThroughTheApi } from './support/sent-back';
 
 /**
  * CR-02 AQP-521 (Send back to Engineer; DL-523, FR-064; QLT-G-01 of the end review before G8; NFR-002, NFR-016 to NFR-018): the button, its dialog and what the page shows after, for a Lead at `/estimates/<code>`, at
@@ -46,6 +46,23 @@ const submitOf = (dialog: Locator) => dialog.getByRole('button', { name: /^(Send
 const keepPreparedOf = (dialog: Locator) => dialog.getByRole('button', { name: 'Keep it prepared' });
 const badgeOf = (page: Page) => page.locator('[data-slot="status-badge"]').first();
 const clearedNotice = (page: Page) => page.getByRole('status').filter({ hasText: CLEARED_TITLE });
+
+/**
+ * DEF-168 (AQP-534; WCAG 2.2 SC 2.4.3 Focus Order): the first Tab press after the page is drawn again must go on from the notice that has focus, so it is not the body, not the "Skip to main content" link, and
+ * it follows the notice in the document.
+ */
+async function expectTabGoesOnFrom(page: Page, notice: Locator): Promise<void> {
+  await page.keyboard.press('Tab');
+  const where = await notice.evaluate((element) => {
+    const active = document.activeElement;
+    return {
+      body: active === null || active === document.body,
+      skipLink: active?.matches('a[href="#main"]') ?? false,
+      follows: active !== null && (element.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    };
+  });
+  expect(where).toEqual({ body: false, skipLink: false, follows: true });
+}
 
 /** A Prepared estimate (calculated by its Engineer through the API), opened as the Lead of the test, with the Send back button on and its script live. */
 async function openedPrepared(page: Page, testInfo: Parameters<typeof preparedEstimate>[1]) {
@@ -208,6 +225,23 @@ test.describe('a good send-back', () => {
     expect(await readReturn(owner.id)).toEqual({ entries: 1, by: lead.id, before: { status: 'PREPARED' }, after: { status: 'DRAFT', reason: REASON } });
   });
 
+  test('DEF-168: focus goes to the notice that says the total is cleared, not to the body, and the first Tab goes on from it', async ({ page }, testInfo) => {
+    const { code } = await openedPrepared(page, testInfo);
+    const dialog = await openDialog(page, code);
+    await reasonOf(dialog).fill(REASON);
+    await submitOf(dialog).click();
+    await expect(sendBackButton(page)).toHaveCount(0);
+    await expect(badgeOf(page)).toContainText('Draft');
+
+    const cleared = page.locator('#review-cleared-notice');
+    await expect(cleared).toBeFocused();
+    await expect(cleared).toHaveAttribute('tabindex', '-1');
+    await expect(cleared).toContainText(CLEARED_TITLE);
+    await expect(cleared.getByRole('status')).toHaveCount(1);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+    await expectTabGoesOnFrom(page, cleared);
+  });
+
   test('the Engineer then finds the estimate a Draft that can be calculated again, in the Open queue, and sees no figure', async ({ page }, testInfo) => {
     const { code, owner } = await preparedEstimate(page, testInfo);
     // The Lead's send-back is made through the API, so the 30 s of this test are spent on the Engineer's side.
@@ -254,6 +288,45 @@ test.describe('a refusal and a lost answer', () => {
     expect((await readReturn(owner.id)).entries).toBe(0);
   });
 
+  test('DEF-168: after the 409 for an estimate approved in another window, focus is on the Approved notice and the first Tab goes on from it', async ({ page }, testInfo) => {
+    const { code, owner } = await openedPrepared(page, testInfo);
+    const dialog = await openDialog(page, code);
+    expect(await approveThroughTheApi(page, owner.id)).toBe(200);
+    await reasonOf(dialog).fill(REASON);
+    await submitOf(dialog).click();
+    await expect(sendBackButton(page)).toHaveCount(0);
+
+    const approved = page.locator('#review-approved-notice');
+    await expect(approved).toBeFocused();
+    await expect(approved).toHaveAttribute('tabindex', '-1');
+    await expectTabGoesOnFrom(page, approved);
+  });
+
+  test('DEF-168: after the 409 for an estimate ignored in another window, focus is on the Ignored notice', async ({ page }, testInfo) => {
+    const { code, owner } = await openedPrepared(page, testInfo);
+    const dialog = await openDialog(page, code);
+    expect(await ignoreThroughTheApi(page, owner.id)).toBe(200);
+    await reasonOf(dialog).fill(REASON);
+    await submitOf(dialog).click();
+    await expect(sendBackButton(page)).toHaveCount(0);
+
+    const ignored = page.locator('#review-ignored-notice');
+    await expect(ignored).toBeFocused();
+    await expect(ignored).toHaveAttribute('tabindex', '-1');
+  });
+
+  test('DEF-168: after the 409 for an estimate sent back in another window (not prepared), focus is on the notice that says the total is cleared', async ({ page }, testInfo) => {
+    const { code, owner } = await openedPrepared(page, testInfo);
+    const dialog = await openDialog(page, code);
+    expect(await sendBackThroughTheApi(page, owner.id, REASON)).toBe(200);
+    await reasonOf(dialog).fill(REASON);
+    await submitOf(dialog).click();
+    await expect(sendBackButton(page)).toHaveCount(0);
+
+    await expect(page.locator('#review-cleared-notice')).toBeFocused();
+    expect((await readReturn(owner.id)).entries).toBe(1);
+  });
+
   test('an answer that never comes says it could not confirm, keeps the dialog and the reason, and leaves the estimate Prepared', async ({ page }, testInfo) => {
     const { code, owner } = await openedPrepared(page, testInfo);
     await page.route(SEND_BACK_ROUTE, async (route) => {
@@ -271,5 +344,10 @@ test.describe('a refusal and a lost answer', () => {
     await expect(badgeOf(page)).toContainText('Prepared');
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
     expect((await readReturn(owner.id)).entries).toBe(0);
+
+    // DEF-168: the estimate is still Prepared and the button still there, so "Keep it prepared" gives focus back to it, and not to a notice or the heading.
+    await keepPreparedOf(dialog).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(sendBackButton(page)).toBeFocused();
   });
 });

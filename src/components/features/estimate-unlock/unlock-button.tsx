@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
 import type { UnlockDialogProps } from './unlock-dialog';
-import { UNLOCKED_NOTICE_ID } from './unlock-ids';
+import { SEND_BACK_NOTICE_IDS, UNLOCKED_NOTICE_ID } from './unlock-ids';
 
 /**
  * The Unlock button of an approved estimate on SCR-06 (STORY-06.08 AC-1; UX spec SCR-06 "Approved" and SCR-09): a script as small as it can be (NFR-009, ADR-016: `/estimates/[code]` has a budget, and this page is
@@ -17,13 +17,23 @@ import { UNLOCKED_NOTICE_ID } from './unlock-ids';
  * the type of its props is imported as a type only. A press before the page was interactive is kept (`data-early-intent`).
  *
  * Nothing is decided here. After a good unlock, and after an answer that left the page out of date or was lost, the page is drawn again by the server (`router.refresh()`), so the Draft state reaches the screen
- * the way it always does. When the button leaves the page with the unlock, focus goes to the notice of the unlocked estimate, so it is not lost.
+ * the way it always does. When the button leaves the page with the unlock, focus goes to the notice of the unlocked estimate, so it is not lost. After a send-back, or a refusal of one, it goes to the notice that says what
+ * is true now (`sendBackFocusTarget`, DEF-168).
  */
 
 /** Fetched on the first press only (NFR-009). A fetch that fails is shown as the first-open failure line, and the next press tries again. */
 const loadDialog = () => import('./unlock-dialog').then((module) => module.UnlockDialog);
 
 const FAILURE_ID = 'review-unlock-first-open-failure';
+
+/** Where focus goes when the Send back button leaves the page (WCAG 2.4.3): the first of the notices that is drawn, else the page heading. Never the button, which the redraw takes away. */
+export function sendBackFocusTarget(): HTMLElement | null {
+  for (const id of SEND_BACK_NOTICE_IDS) {
+    const notice = document.getElementById(id);
+    if (notice !== null) return notice;
+  }
+  return document.querySelector<HTMLElement>('h1');
+}
 
 export interface UnlockButtonProps {
   readonly id: string;
@@ -42,15 +52,15 @@ export function UnlockButton({ id, label, failedLine, estimateId, code, sendBack
   const [open, setOpen] = useState(false);
   const [, startRefresh] = useTransition();
   const first = useFirstOpen<UnlockDialogProps>({ id, load: loadDialog, onOpen: () => setOpen(true) });
-  // Where focus goes when the dialog is gone: the notice of the unlocked estimate after an unlock, the button otherwise.
-  const focusAfter = useRef<string>(id);
+  // The press is over and the page is being drawn again (`leaving`): when the button goes with it, focus goes to the place the person is going to.
+  const leaving = useRef(false);
 
-  // The button leaves the page with the page being drawn again (an unlock), taking the dialog and focus with it: hand focus to the place the person is going to.
+  // The button leaves the page with the page being drawn again, taking the dialog and focus with it: hand focus to the place the person is going to.
   useEffect(
     () => () => {
-      if (focusAfter.current !== id) document.getElementById(focusAfter.current)?.focus();
+      if (leaving.current) (sendBack === true ? sendBackFocusTarget() : document.getElementById(UNLOCKED_NOTICE_ID))?.focus();
     },
-    [id],
+    [sendBack],
   );
 
   const refresh = (): void => startRefresh(() => router.refresh());
@@ -79,19 +89,19 @@ export function UnlockButton({ id, label, failedLine, estimateId, code, sendBack
           code={code}
           sendBack={sendBack}
           onUnlocked={() => {
-            focusAfter.current = UNLOCKED_NOTICE_ID;
+            leaving.current = true;
             setOpen(false);
             refresh();
           }}
           onStale={() => {
             // The page is out of date, or no answer came and the unlock may have gone through: it is drawn again, and if it did the button goes and focus goes to the notice. The dialog stays open with its sentence until then.
-            focusAfter.current = UNLOCKED_NOTICE_ID;
+            leaving.current = true;
             refresh();
           }}
           onCloseAutoFocus={(event) => {
-            // Radix has no trigger to return focus to, so it is placed here: where the person is going, or back on the button.
+            // Radix has no trigger to return focus to, so it is placed here: back on the button while it is there (Keep it prepared, Escape, or the page not yet drawn again). Once the button has gone with the redraw, its cleanup above has placed focus.
             event.preventDefault();
-            (document.getElementById(focusAfter.current) ?? document.getElementById(id))?.focus();
+            document.getElementById(id)?.focus();
           }}
         />
       )}

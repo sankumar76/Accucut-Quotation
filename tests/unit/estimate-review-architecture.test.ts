@@ -233,7 +233,8 @@ describe('AC-5: no review code reaches the Engineer', () => {
     expect(button).not.toMatch(/unlock-client/);
     expect(dialog).toMatch(/@\/lib\/estimates\/unlock-client/);
     const importers = ALL.filter((file) => !file.path.startsWith(UNLOCK_FOLDER) && /estimate-unlock\//.test(file.text)).map((file) => file.path);
-    expect(importers).toEqual(['src/components/features/estimate-review/review-actions.tsx', 'src/components/features/estimate-review/unlocked-notice.tsx']);
+    // The review imports the one id of the cleared notice (unlock-ids.ts, constants only), which the focus after a send-back goes to (DEF-168).
+    expect(importers).toEqual(['src/components/features/estimate-review/estimate-review.tsx', 'src/components/features/estimate-review/review-actions.tsx', 'src/components/features/estimate-review/unlocked-notice.tsx']);
   });
 
   it('CR-01 item 7C ADR-016: the Mark as quoted button and its dialog are the only client files of their folder, are imported by the review alone, import no figure, schema, service or repository, and the dialog is fetched on the first press', () => {
