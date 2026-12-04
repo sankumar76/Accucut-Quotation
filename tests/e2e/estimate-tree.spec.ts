@@ -1304,8 +1304,7 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
 
 /**
  * QLT-02 (AQP-540, DL-551): Tab reaches a row's handle whether or not the toolbar's buttons have arrived. The buttons are their own chunk (`row-actions-body`, fetched once the row has mounted), so a Tab pressed
- * soon after a page loads can come before it. The chunk is held back here (a route that answers it only when the test says so, installed before the page is opened; in development its file name carries the module's
- * name), so the early window is the one under test and not a matter of timing: a Tab from the row's link lands on the row's handle (a stand-in with the handle's name), a Shift+Tab from the foot of the tree lands on it
+ * soon after a page loads can come before it. The chunk is held back here: a route on every script of the page, installed before the page is opened, reads each answer and holds the one whose code defines the real handle (`"data-move-handle":`, which only the handle's own module has; the file's name says nothing, the bundler names chunks as it likes) until the test says so, so the early window is the one under test and not a matter of timing: a Tab from the row's link lands on the row's handle (a stand-in with the handle's name), a Shift+Tab from the foot of the tree lands on it
  * too, and when the chunk is released the focus is on the real handle, with the order of the buttons as before.
  */
 test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
@@ -1315,10 +1314,15 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
       release = resolve;
     });
     let asked = false;
-    await page.route(/row-actions-body/, async (route) => {
-      asked = true;
-      await held;
-      await route.continue();
+    const SCRIPT = /\/_next\/static\/.*\.js(\?.*)?$/;
+    const HANDLE_PROP = /"data-move-handle"\s*:/;
+    await page.route(SCRIPT, async (route) => {
+      const response = await route.fetch();
+      if (HANDLE_PROP.test(await response.text())) {
+        asked = true;
+        await held;
+      }
+      await route.fulfill({ response });
     });
     try {
       await openTree(page, testInfo);
@@ -1346,6 +1350,6 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
     await expect(page.locator('[data-move-handle]')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(rowButton(page, 'Add under', '1')).toBeFocused();
-    await page.unroute(/row-actions-body/);
+    await page.unroute(SCRIPT);
   });
 });
