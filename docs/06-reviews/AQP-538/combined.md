@@ -3,10 +3,81 @@
 | Field | Value |
 |-------|-------|
 | Reviewer | reviewer-quality (combined security-and-quality review, §9 (2): sign-in is a critical area, DL-547 (b)) |
-| Review round | 2 (delta `c3885ea5..96dd67dd`); round 1 is kept below |
+| Review round | 3 (delta `96dd67dd..c1e018cf`); rounds 2 and 1 are kept below |
 | Base…branch | `master...fix/AQP-538-session-ended-tab` (PR #937, Refs #932) |
-| Commit reviewed | Round 2: `96dd67dd` (0 behind `master` `904011e9`). Round 1: `c3885ea5` |
+| Commit reviewed | Round 3: `c1e018cf` (0 behind `904011e9`; it will be updated onto `18121a2f`, which holds #939). Round 2: `96dd67dd`. Round 1: `c3885ea5` |
 | Date | 2026-12-04 |
+| **Verdict (round 3)** | **APPROVE WITH COMMENTS**: 0 Blocker, Critical or Major open. All of the PR's new E2E instances (12 of 12) pass on attempt 1 at three widths. The verdict holds for the run of record after the update onto `18121a2f`, on these conditions: that run is green on attempt 1, the 12 new instances pass at three widths, every route rises by 600 B or less, and `/estimates/[code]` is at or below 194,100 B (DL-549, read by master). |
+
+# Round 3 — `c1e018cf` (delta only)
+
+## Summary (round 3)
+The gate moved into the existing client module `focus-main-heading.tsx`, and the card holds it. `SystemPageCard` wraps itself only when `kind === 'session-ended'` and a `signInPath` is given. The error boundary passes none, so it never gets a gate. The writer `markTabSignedIn` moved to `tab-session-mark.ts`, which only the sign-in form imports. `tab-session.ts` keeps only what SCR-26 reads.
+
+The gate's logic is unchanged from round 2: the same `useSyncExternalStore` snapshot, the same allow-list, fail-open, and `location.replace`. The CSP is unchanged from round 2. The session, the cookie, the Auth.js options, `return-path.ts`, the API 401 path and `proxy.ts` are still untouched. QLT-07, QLT-08, QLT-03 and QLT-09 are closed.
+
+| Severity (open after round 3) | Count |
+|----------|-------|
+| Blocker | 0 |
+| Critical | 0 |
+| Major | 0 |
+| Minor | 0 |
+| Info | 4 (QLT-05, QLT-06, QLT-10, QLT-11) |
+
+## Prior findings, re-checked
+| ID | Round 2 | Round 3 status | Evidence |
+|----|---------|----------------|----------|
+| QLT-07 | Major | **Resolved** | Stage 11b on run 47358410131, compared with the `master` push run 47337464294: **+518 B on 18 portal routes** (sign-in +494, forgot-password +487, reset-password +475). `/estimates/[code]` 194,553 B and `/queue` 194,769 B on this pre-#939 base. The largest rise, 518 B, is within DL-549's 600 B. The developer measured +522 B locally. The size claim is judged below. |
+| QLT-08 | Major | **Fixed** | Line 95 now opens `/account` and expects `callbackUrl=%2Faccount`. `signInPathFor` is untouched. `:77` passes at [mobile], [tablet] and [desktop] on attempt 1. |
+| QLT-03 | Minor | **Fixed** | Line 17 now reads "The test of SCR-01 also asks …". |
+| QLT-09 | Info | **Fixed** | New `tests/unit/session-ended-gate.test.ts` (8 tests). With the hooks stood in for, it checks: a marked tab shows the card and goes nowhere; the server and first-render snapshot (`null`) shows the card; a fresh tab renders `null` and calls `replace` once with the given address; 5 hostile addresses (absolute, `//`, `/queue`, `/sign-in\t`, `/\t/…`) show the card and do not navigate. |
+| QLT-05, QLT-06 | Info | Unchanged | Optional after G8. |
+
+## The developer's claim: the gate "must sit in the shell" (DL-549)
+**My verdict: the claim holds in substance for every design inside DL-547 (3).**
+1. **Why the code lands on every page.** The "Session ended" page is the root `unauthorized.tsx`. The client modules that a root boundary renders are part of the root entry, so every route loads them. The runs show it:
+   - Round 2, a separate client module: +4,681 B everywhere. The developer's reading is that a new chunk group repeated the icon and link code.
+   - Round 3, the same code inside the one existing module: +518 B.
+   The gate must decide in the first client render (before the card paints) for a fresh tab never to see the card. So its code has to be present when the boundary renders, which means in that module.
+2. **Lazy-loading the decision (`import()` or `useLazyComponent`) was considered and is not recommended.** Only the reading part could move out (`tabWasSignedIn` and the regex). The shell would keep the wrapper component, a "not decided yet" state, an error fallback that shows the card, and the import stub. That is the same order of bytes as what moves, so I estimate the net saving **below 200 B**. I have not measured it: no builds, as briefed. In exchange it costs an extra request on SCR-26, a blank frame for the signed-in tab until the chunk arrives, and a new failure path on a sign-in screen.
+3. **One design outside DL-547's scope would save almost all of the 518 B.** The server would always redirect an ended session to `/sign-in`, and the sign-in page, which already has a "Session ended" state (SCR-01, AC-4), would show the notice only for a marked tab. But that replaces SCR-26 itself: the 401 page at the address asked for, its "Sign in again" action, and AC-3 and AC-6 with the `:45` and `:167` tests. That is a requirement change, not one this PR may make (DL-547 (3) lets existing auth tests change only where they encode the old message choice). **I record it so master can judge whether it counts under DL-549. I do not treat it as a design the developer failed to adopt.**
+4. **Trims within the current design** (the hooks, the regex) would be a few tens of bytes. I found none at 200 B.
+
+## New findings (round 3)
+| ID | Severity | File:line | Rule / NFR / AC | Issue | Impact | Suggested fix |
+|----|----------|-----------|-----------------|-------|--------|---------------|
+| QLT-10 | Info | commits `b126c325`, `c1e018cf` | coding-standards §9; CLAUDE.md §7.3 | The two commits are titled `wip: …`. | None if the squash message is written to convention (T6 and T7, the orchestrator's). Cross-reference: reviewer-standards. | The squash message follows `fix(auth): … [AQP-538]` with "Refs #932" and no closing keyword. |
+| QLT-11 | Info | run 47358410131, shard 3 | DL-233; DEF-140; test plan near-budget watches | `estimate-calculate.spec.ts:139` [desktop] failed on attempt and retry: the 30 s test time-out hit at `page.waitForResponse(isCalculate)` (line 83, from 146). It passed at [mobile] and [tablet] on this run, and at all widths on base and round 2. It has run close to the 30 s budget before: DEF-140 records `estimate-calculate:139` [desktop] flaky at 30.2 s on `master` push `6da36170` (CI 46307538848, a slow shard-3 draw), and the test plan records [tablet] at 29.2 s. The last 7 `master` pushes were green, so it is rare, but it is not new. **Could the gate affect hydration or the click on the estimate page? No.**
+- At import, `focus-main-heading.tsx` only declares: two React hook imports, `tab-session.ts` (two string constants and one regex literal), a no-op `subscribe` and two function components. It does not touch `sessionStorage`, register a listener, set a global or add an effect.
+- `SessionEndedGate` renders only inside `SystemPageCard` with `kind === 'session-ended'` and a `signInPath`, which never happens on `/estimates/[code]`. So none of its hooks run there, and `#calculate-button`'s handler and the calculate POST are untouched.
+- The only effect on that page is 518 B more of the shared chunk to fetch and parse, which is microseconds against a 30 s budget.
+- The failure is after `waitUntilHydrated` succeeded, and the click did not produce the POST within the remaining test time, on both attempts. That matches the slow-shard pattern in DEF-140, not a change in the page. | This run is not green, but it is not the run of record either: #937 updates onto `18121a2f` and takes a new one. | QA names it against the watch. If it fails again on the run of record, it goes to master under T2 (no re-run, DL-233). |
+
+## Run read (round 3): run 47358410131, `pull_request`, attempt 1, head `c1e018cf`: not green (QLT-11), and not the run of record
+| Job | Result |
+|-----|--------|
+| Stages 1 to 11b | success. Vitest 587 / 12,801 and 766 / 18,705, versus base 585 / 12,754 and 764 / 18,658: +2 files and +47 tests (`tab-session.test.ts` 39, `session-ended-gate.test.ts` 8). Stage 11b: see QLT-07 above. |
+| E2E shard 1 | success: 684 passed, 0 flaky. |
+| E2E shard 2 [mobile] | success: 683 passed, 0 flaky. All 7 `session-ended` cases ✓. |
+| E2E shard 3 [tablet] | failure: 693 passed, 1 failed (`estimate-calculate:139` [desktop], QLT-11), 0 flaky. All 7 `session-ended` cases ✓. |
+| E2E shard 4 [desktop] | success: 682 passed, 0 flaky. All 7 `session-ended` cases ✓. |
+| New instances | `:67` ×2, `:77` and `:107`: **12 / 12 ✓ on attempt 1** (no retry line for `session-ended`). The existing `:45`, `:121` and `:167` ✓ at three widths. |
+| Totals vs base | 2,742 passed + 1 failed + 0 flaky = 2,743 = 2,731 + 12. Skipped 19 / 19 / 8 / 20 (the same set as base). |
+
+## Hand-off notes (round 3)
+- Label: `review:quality-approved` (replaces `review:quality-changes-requested`).
+- On the run of record after the update onto `18121a2f`:
+  - master reads by hand: every route rises by 600 B or less, and `/estimates/[code]` is at or below 194,100 B (DL-549);
+  - the 12 new instances pass on attempt 1 at three widths;
+  - QA names any flaky case, and `estimate-calculate:139` is watched (QLT-11).
+- If the update brings any change to #937's own files, I re-read that change.
+
+---
+
+# Round 2 — `96dd67dd`
+
+| Field | Value |
+|-------|-------|
 | **Verdict (round 2)** | **REQUEST CHANGES** on `96dd67dd`: 2 Major. The security points all pass, and QLT-01 and QLT-02 are fixed. QLT-07: +4,681 B of first-load JavaScript on every portal route. QLT-08: an E2E expectation that contradicts the unchanged return-path rule, which turned the run red. |
 
 # Round 2 — `96dd67dd` (delta only)
