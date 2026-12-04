@@ -66,6 +66,9 @@ describe('AC-2: the words of the message, in HTML and in plain text', () => {
       expect(text).toContain(`Folder: ${folderPath}`);
       expect(html).toContain(`Folder: ${folderPath.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')}`);
       expect(html).not.toContain('<img src=x');
+      expect(text).toContain('Copy it and paste it into File Explorer or your browser.');
+      expect(html).toContain('Copy it and paste it into File Explorer or your browser.');
+      expect(text).not.toContain('If the link does not open');
       expect(html.match(/href="[^"]*"/g)).toEqual(['href="https://portal.example.com/estimates/Q-2026-0042"']);
     },
   );

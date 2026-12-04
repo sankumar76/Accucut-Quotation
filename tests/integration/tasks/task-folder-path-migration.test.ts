@@ -7,8 +7,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedScratchDatabase, type ScratchDatabase } from '../../support/scratch-database';
 
 /**
- * DEF-173 (AQP-539): the migration `20261204100000_task_folder_path_free_text` against real PostgreSQL. The UNC-only CHECK is gone, a not-blank and no-control-character CHECK takes its place, the
- * 500-character limit stays, and the rollback note in the file's own header is run from the file (not copied) to show it works once the rows allow it. Every name and path is invented.
+ * DEF-173 (AQP-539): the migration `20261204100000_task_folder_path_free_text` against real PostgreSQL. The UNC-only CHECK is gone, a CHECK that names its characters (no locale class) takes its place,
+ * the 500-character limit stays, and the file is applied **over rows that were written under the old CHECK**, the way an update of an installed database does (the rows an install could hold include a C1
+ * character and U+2028, which the old rule allowed). The optional rollback statements in the header are run from the file (not copied). Every name and path is invented.
+ *
+ * The tests run in order and share one database: the first two read the state after all migrations; the third puts the old CHECK back and the fourth applies the file again over what the old CHECK let in.
  */
 
 const MIGRATION = readFileSync(fileURLToPath(new URL('../../../prisma/migrations/20261204100000_task_folder_path_free_text/migration.sql', import.meta.url)), 'utf8');
@@ -16,6 +19,8 @@ const MIGRATION = readFileSync(fileURLToPath(new URL('../../../prisma/migrations
 const ROLLBACK = MIGRATION.split(/\r?\n/)
   .filter((line) => /^--   ALTER .*;$/.test(line))
   .map((line) => line.slice('--   '.length));
+const CODE_LINES = MIGRATION.split(/\r?\n/).filter((line) => !line.startsWith('--') && line.trim() !== '');
+const UNC_ONLY = String.raw`folder_path !~ '^\\\\[^\\]+\\[^\\]+'`;
 
 let scratch: ScratchDatabase;
 let owner: Client;
@@ -33,6 +38,10 @@ const constraintNames = async (): Promise<string[]> => {
   const { rows } = await owner.query<{ conname: string }>(`SELECT conname FROM pg_constraint WHERE conrelid = 'tasks'::regclass AND contype = 'c' ORDER BY conname`);
   return rows.map((row) => row.conname);
 };
+const storedPaths = async (): Promise<string[]> => {
+  const { rows } = await owner.query<{ folder_path: string }>('SELECT folder_path FROM tasks ORDER BY code');
+  return rows.map((row) => row.folder_path);
+};
 
 beforeAll(async () => {
   scratch = await createMigratedScratchDatabase();
@@ -49,12 +58,13 @@ afterAll(async () => {
 
 describe('the migration file', () => {
   it('wraps itself in one transaction: BEGIN; as its first statement and COMMIT; as its last (DEF-163)', () => {
-    const statements = MIGRATION.split(/\r?\n/).filter((line) => !line.startsWith('--') && line.trim() !== '');
-    expect(statements[0]).toBe('BEGIN;');
-    expect(statements.at(-1)).toBe('COMMIT;');
+    expect(CODE_LINES[0]).toBe('BEGIN;');
+    expect(CODE_LINES.at(-1)).toBe('COMMIT;');
   });
 
-  it('has a rollback note of two statements in its header', () => {
+  it('names its characters and uses no locale class in a statement, and says that the rollback is a restore of the backup', () => {
+    expect(CODE_LINES.join('\n')).not.toMatch(/\[:[a-z]+:\]/);
+    expect(MIGRATION).toMatch(/restore of the pre-update backup/);
     expect(ROLLBACK).toHaveLength(2);
   });
 });
@@ -66,25 +76,57 @@ describe('the constraints it leaves', () => {
     expect(names).toEqual(expect.arrayContaining(['ck_tasks_folder_path_text', 'ck_tasks_folder_path_length']));
   });
 
-  it('keeps a UNC path, a drive path and a web address as text, and refuses a blank one and one with a control character', async () => {
-    for (const path of ['\\\\server\\share\\RFQ-1', 'C:\\Projects\\RFQ-1', 'Z:\\Shared', 'https://example.test/rfq']) await insertTask(path);
-    for (const path of ['', ' \t ', 'C:\\a\nb', 'C:\\a\rb', 'C:\\a\tb']) await expect(insertTask(path), JSON.stringify(path)).rejects.toMatchObject({ constraint: 'ck_tasks_folder_path_text' });
+  it('keeps a UNC path, a drive path and a web address as text, refuses a blank one and one with a C0 control character or DEL, and is looser than the code (a C1 character is the code\'s to refuse)', async () => {
+    for (const path of ['\\\\server\\share\\RFQ-1', 'C:\\Projects\\RFQ-1', 'Z:\\Shared', 'https://example.test/rfq', 'C:\\a\u0085b']) await insertTask(path);
+    for (const path of ['', '   ', ' \t ', 'C:\\a\nb', 'C:\\a\rb', 'C:\\a\tb', 'C:\\a\u0001b', 'C:\\a\u001Fb', 'C:\\a\u007Fb']) {
+      await expect(insertTask(path), JSON.stringify(path)).rejects.toMatchObject({ constraint: 'ck_tasks_folder_path_text' });
+    }
     await expect(insertTask(`C:\\${'a'.repeat(500)}`)).rejects.toMatchObject({ constraint: 'ck_tasks_folder_path_length' });
   });
 });
 
-describe('the rollback note', () => {
-  it('cannot be applied while a task has a drive path or a web address, and works once every path is a UNC path', async () => {
+describe('the optional rollback statements of the header', () => {
+  it('cannot put the old CHECK back while a task has a path that is not a UNC path, and can once none has', async () => {
     await owner.query('BEGIN');
     try {
       await expect(owner.query(ROLLBACK.join(' '))).rejects.toMatchObject({ constraint: 'ck_tasks_folder_path_is_unc' });
     } finally {
       await owner.query('ROLLBACK');
     }
-    await owner.query("UPDATE tasks SET folder_path = '\\\\server\\share\\corrected' WHERE folder_path !~ '^\\\\\\\\[^\\\\]+\\\\[^\\\\]+'");
+    expect((await storedPaths()).length).toBeGreaterThan(0);
+    await owner.query(`DELETE FROM tasks WHERE ${UNC_ONLY}`);
     for (const statement of ROLLBACK) await owner.query(statement);
     expect(await constraintNames()).toContain('ck_tasks_folder_path_is_unc');
     expect(await constraintNames()).not.toContain('ck_tasks_folder_path_text');
     await expect(insertTask('C:\\Projects\\RFQ-2')).rejects.toMatchObject({ constraint: 'ck_tasks_folder_path_is_unc' });
+  });
+});
+
+describe('the file applied over rows written under the old CHECK (the update of an installed database)', () => {
+  const OLD_ROWS: ReadonlyArray<string> = [
+    '\\\\server\\share',
+    '\\\\server\\share\\folder\\',
+    '\\\\file-server.example.test\\rfq\\2026\\RFQ 123 (new)\\',
+    '\\\\server\\share\\Zeichnung für Gehäuse',
+    '\\\\192.0.2.10\\drawings$\\RFQ-9',
+    '\\\\server\\share\\with a C1 character \u0085 in it',
+    '\\\\server\\share\\with a line separator \u2028 in it',
+    `\\\\server\\share\\${'a'.repeat(500 - '\\\\server\\share\\'.length)}`,
+  ];
+
+  it('succeeds in one message, leaves every row as it was, and then keeps the new CHECK', async () => {
+    await owner.query('DELETE FROM tasks');
+    for (const path of OLD_ROWS) await insertTask(path);
+    const before = await storedPaths();
+    expect(before).toHaveLength(OLD_ROWS.length);
+
+    await owner.query(MIGRATION);
+
+    expect(await storedPaths()).toEqual(before);
+    const names = await constraintNames();
+    expect(names).toContain('ck_tasks_folder_path_text');
+    expect(names).not.toContain('ck_tasks_folder_path_is_unc');
+    await insertTask('D:\\Projects\\RFQ-3');
+    await expect(insertTask('D:\\a\nb')).rejects.toMatchObject({ constraint: 'ck_tasks_folder_path_text' });
   });
 });

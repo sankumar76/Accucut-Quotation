@@ -308,7 +308,7 @@ function TaskCards({ role, tasks, asOf, markers }: QueueListProps) {
 export function QueueList({ role, tasks, asOf, markers }: QueueListProps) {
   return (
     <>
-      <p className="px-s-4 pt-s-4 text-label text-ink-2">{FOLDER_LINK_NOTE}</p>
+      {tasks.some((task) => task.folderUrl !== null) ? <p className="px-s-4 pt-s-4 text-label text-ink-2">{FOLDER_LINK_NOTE}</p> : null}
       <div className="hidden md:block">
         <TaskTable role={role} tasks={tasks} asOf={asOf} markers={markers} />
       </div>

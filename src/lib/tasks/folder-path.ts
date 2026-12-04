@@ -22,6 +22,9 @@ const ILLEGAL_CHARACTERS = '<>:"/|?*';
 
 /** A line break, a tab, any other control character, a hidden format character (a zero-width space, a bidi override) or a line or paragraph separator: the path is one line of visible text. */
 const HIDDEN_OR_CONTROL = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const HIDDEN_OR_CONTROL_EVERYWHERE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+/** Where the host of an address ends: the first slash, backslash, question mark or hash after `://`. What is before it is the authority, which holds a user name and password when it has an `@`. */
+const AUTHORITY_END = /[/\\?#]/;
 /** A drive letter, its colon and a separator: `C:\`, `D:/`. A mapped drive looks the same as a local one. */
 const DRIVE_PREFIX = /^[A-Za-z]:[\\/]/;
 const DRIVE_PREFIX_LENGTH = 3;
@@ -41,9 +44,9 @@ function hasIllegalCharacter(text: string): boolean {
   return false;
 }
 
-/** The server, the share and the folders below it, as a UNC path names them, or `null` when the text is not a UNC path. A trailing backslash is allowed. */
-function segmentsOf(path: string): ReadonlyArray<string> | null {
-  if (!path.startsWith(UNC_PREFIX) || path.length > FOLDER_PATH_MAX_LENGTH) return null;
+/** The server, the share and the folders below it, as a UNC path names them, or `null` when the text is not shaped like a UNC path (whatever its length). A trailing backslash is allowed. */
+function shapeSegmentsOf(path: string): ReadonlyArray<string> | null {
+  if (!path.startsWith(UNC_PREFIX)) return null;
   const rest = path.slice(UNC_PREFIX.length);
   if (hasIllegalCharacter(rest)) return null;
   const parts = rest.split(SEPARATOR);
@@ -51,6 +54,11 @@ function segmentsOf(path: string): ReadonlyArray<string> | null {
   const segments = parts.at(-1) === '' ? parts.slice(0, -1) : parts;
   const isWellFormed = segments.length >= 2 && segments.every((segment) => segment.trim() !== '');
   return isWellFormed ? segments : null;
+}
+
+/** The segments of a UNC path that the portal may make a link of: shaped as a UNC path, and no longer than the limit. */
+function segmentsOf(path: string): ReadonlyArray<string> | null {
+  return path.length > FOLDER_PATH_MAX_LENGTH ? null : shapeSegmentsOf(path);
 }
 
 /** Is this text a UNC path: two backslashes, a server, a share, and optionally folders, with no character Windows refuses? */
@@ -80,13 +88,35 @@ function isWebAddress(path: string): boolean {
   }
 }
 
+/** Does this web address carry a user name or a password (`https://user:secret@host/...`)? Any `@` in the authority says so; an `@` in the path or the query does not. */
+function hasCredentials(path: string): boolean {
+  const afterScheme = path.slice(path.indexOf('://') + 3);
+  const end = afterScheme.search(AUTHORITY_END);
+  return (end === -1 ? afterScheme : afterScheme.slice(0, end)).includes('@');
+}
+
+/** Why a typed folder is not kept: it is not a UNC path, a drive path or a web address (`form`), it is too long (`length`), it holds a hidden or control character (`hidden`), or its address carries a user name or a password (`credentials`). */
+export type FolderPathProblem = 'form' | 'length' | 'hidden' | 'credentials';
+
 /**
- * Is this text a folder the portal keeps: a UNC path, a drive path or a web address, one line of visible text, at most `FOLDER_PATH_MAX_LENGTH` characters (as the database counts
- * them). The portal stores it and shows it as text; it never opens it.
+ * What is wrong with a folder, or `null` when the portal keeps it. **The order is the one the screen and the server both use, so only one message shows:** the form first (judged without
+ * the hidden characters, so one pasted into a good path is named as a hidden character and not as a bad form), then the length (in characters as the database counts them, a letter outside
+ * the basic plane being one), then a hidden or control character (a line break, a tab, a zero-width space, a bidi override), then a user name or password in a web address. The portal stores
+ * what is kept as text and shows it as text; it never opens it.
  */
+export function folderPathProblem(path: string): FolderPathProblem | null {
+  const visible = path.replace(HIDDEN_OR_CONTROL_EVERYWHERE, '');
+  const isFolder = shapeSegmentsOf(visible) !== null || isDrivePath(visible) || isWebAddress(visible);
+  if (!isFolder) return 'form';
+  if (Array.from(path).length > FOLDER_PATH_MAX_LENGTH) return 'length';
+  if (HIDDEN_OR_CONTROL.test(path)) return 'hidden';
+  if (SCHEME_PREFIX.test(visible) && hasCredentials(visible)) return 'credentials';
+  return null;
+}
+
+/** Is this text a folder the portal keeps (`folderPathProblem` finds nothing wrong)? */
 export function isFolderPath(path: string): boolean {
-  if (Array.from(path).length > FOLDER_PATH_MAX_LENGTH || HIDDEN_OR_CONTROL.test(path)) return false;
-  return isUncPath(path) || isDrivePath(path) || isWebAddress(path);
+  return folderPathProblem(path) === null;
 }
 
 /**

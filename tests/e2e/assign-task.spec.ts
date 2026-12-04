@@ -28,7 +28,7 @@ const TITLE_MESSAGE = 'Enter a title.';
 const SUBJECT_MESSAGE = 'Enter the subject.';
 const FUTURE_DATE = '2099-12-31';
 const FUTURE_TIME = '10:00';
-const PATH_MESSAGE = 'Enter the network folder path. It starts with two backslashes, like \\\\server\\share\\RFQ-123.';
+const PATH_MESSAGE = 'Enter the folder path or link. Use a network path, a drive path or a web address.';
 const DEADLINE_MESSAGE = 'Choose a deadline later than now.';
 const ENGINEER_MESSAGE = 'Choose an Engineer.';
 const LINK_NOTE = 'Your browser may block links to network folders. If nothing opens, choose Copy path and paste it into File Explorer.';
@@ -51,7 +51,7 @@ async function openAssign(page: Page): Promise<void> {
 async function fillValid(page: Page, folderPath: string): Promise<void> {
   await page.getByLabel('Engineer').selectOption({ label: E2E_ENGINEER.name });
   await page.getByLabel('Customer Name').selectOption({ label: CUSTOMER.name });
-  await page.getByLabel('Network folder path').fill(folderPath);
+  await page.getByLabel('Folder path or link').fill(folderPath);
   await page.getByLabel('Deadline date').fill(FUTURE_DATE);
   await fillDeadlineTime(page, FUTURE_TIME);
   await page.getByLabel('Title').fill('E2E hopper cover');
@@ -65,13 +65,13 @@ test.describe('the screen (AC-7)', () => {
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
 
-    for (const label of ['Engineer', 'Customer Name', 'Customer Short Name', 'Network folder path', 'Deadline date', 'Deadline time', 'Title', 'Subject (project name)', 'Notes']) {
+    for (const label of ['Engineer', 'Customer Name', 'Customer Short Name', 'Folder path or link', 'Deadline date', 'Deadline time', 'Title', 'Subject (project name)', 'Notes']) {
       await expect(page.getByLabel(label).first()).toBeVisible();
     }
     for (const control of [
       page.getByLabel('Engineer'),
       page.getByLabel('Customer Name'),
-      page.getByLabel('Network folder path'),
+      page.getByLabel('Folder path or link'),
       page.getByLabel('Deadline date'),
       deadlineHours(page),
       page.getByLabel('Title'),
@@ -190,14 +190,14 @@ test.describe('assigning a task (AC-1, AC-4)', () => {
     const folderPath = pathFor(testInfo);
     await openAssign(page);
     await fillValid(page, folderPath);
-    await page.getByLabel('Network folder path').press('Enter');
+    await page.getByLabel('Folder path or link').press('Enter');
 
     const notice = page.getByRole('status').filter({ hasText: `assigned to ${E2E_ENGINEER.name}.` });
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(/Task Q-\d{4}-\d{4,} assigned to /);
     await expect(notice.locator('xpath=..')).toBeFocused();
     // The form is empty again, so a second press cannot make a second task.
-    await expect(page.getByLabel('Network folder path')).toHaveValue('');
+    await expect(page.getByLabel('Folder path or link')).toHaveValue('');
 
     const link = notice.getByRole('link', { name: folderPath });
     await expect(link).toHaveAttribute('href', /^file:\/\/\/\//);
@@ -242,7 +242,7 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     await expect(page.getByLabel('Engineer')).toBeFocused();
 
     await summary.getByRole('link', { name: PATH_MESSAGE }).click();
-    await expect(page.getByLabel('Network folder path')).toBeFocused();
+    await expect(page.getByLabel('Folder path or link')).toBeFocused();
     await summary.getByRole('link', { name: DEADLINE_MESSAGE }).click();
     await expect(page.getByLabel('Deadline date')).toBeFocused();
     expect(sent).toBe(0);
@@ -250,12 +250,12 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('AC-3: a path that is not a UNC path, a deadline in the past and a long title and notes are refused with the spec’s words, and what was typed is kept', async ({ page }) => {
+  test('AC-3: a folder that is not a path or a link (DEF-173: a drive path is one now), a deadline in the past and a long title and notes are refused with the spec’s words, and what was typed is kept', async ({ page }) => {
     await openAssign(page);
     await page.getByLabel('Engineer').selectOption({ label: E2E_ENGINEER.name });
     await page.getByLabel('Customer Name').selectOption({ label: CUSTOMER.name });
     await page.getByLabel('Subject (project name)').fill('E2E feed hopper');
-    await page.getByLabel('Network folder path').fill('C:\\not\\a\\network\\path');
+    await page.getByLabel('Folder path or link').fill('javascript:alert(1)');
     await page.getByLabel('Deadline date').fill('2020-01-01');
     await fillDeadlineTime(page, '09:00');
     await page.getByLabel('Title').fill('T'.repeat(121));
@@ -267,7 +267,7 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     for (const message of [PATH_MESSAGE, DEADLINE_MESSAGE, 'Keep the title under 120 characters.', 'Keep the notes under 1,000 characters.']) {
       await expect(summary.getByRole('link', { name: message })).toBeVisible();
     }
-    await expect(page.getByLabel('Network folder path')).toHaveValue('C:\\not\\a\\network\\path');
+    await expect(page.getByLabel('Folder path or link')).toHaveValue('javascript:alert(1)');
     await expect(page.getByLabel('Title')).toHaveValue('T'.repeat(121));
     await expect(page.getByLabel('Engineer')).toHaveValue(/.+/);
   });
@@ -282,7 +282,7 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     await fillDeadlineTime(page, FUTURE_TIME);
     await page.getByRole('button', { name: 'Assign task' }).click();
     await expect(page.getByRole('alert').filter({ hasText: '1 thing needs fixing before this task can be assigned.' })).toBeVisible();
-    await page.getByLabel('Network folder path').fill('\\\\e2e-server\\e2e-share');
+    await page.getByLabel('Folder path or link').fill('\\\\e2e-server\\e2e-share');
     await expect(page.getByRole('alert').filter({ hasText: 'needs fixing' })).toHaveCount(0);
   });
 
@@ -293,7 +293,7 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     await fillValid(page, folderPath);
     await page.getByRole('button', { name: 'Assign task' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'We could not assign the task.' })).toBeVisible();
-    await expect(page.getByLabel('Network folder path')).toHaveValue(folderPath);
+    await expect(page.getByLabel('Folder path or link')).toHaveValue(folderPath);
   });
 });
 
@@ -320,7 +320,7 @@ test.describe('the routes (AC-3, AC-5, AC-6)', () => {
       data: { engineerId: '00000000-0000-4000-8000-00000000dead', customerId: CUSTOMER.id, folderPath: 'javascript:alert(1)', deadline: `${FUTURE_DATE}T${FUTURE_TIME}`, title: 'E2E title', subject: 'E2E subject' },
     });
     expect(scriptPath.status()).toBe(422);
-    expect(JSON.stringify(await scriptPath.json())).toContain('Enter the network folder path.');
+    expect(JSON.stringify(await scriptPath.json())).toContain('Enter the folder path or link.');
 
     const options = z
       // The one boolean of the settings a Lead may see (STORY-09.03 AC-6), and nothing else of them: no sender, no address.

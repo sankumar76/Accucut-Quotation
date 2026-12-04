@@ -85,6 +85,22 @@ describe('the places the folder is drawn, for a path that has no link', () => {
     expect(html).not.toContain('Open folder');
     expect(html).not.toMatch(/href="(?!\/)[^"]*"/);
     expect(html).toContain('Copy path');
+    expect(text(html)).toContain('This is not a link. Choose Copy path, then paste it into File Explorer or your browser.');
+  });
+
+  it('the head of SCR-06 keeps Open folder and has no "not a link" note for a UNC path that has a link', () => {
+    const html = renderToStaticMarkup(
+      createElement(ReviewHead, {
+        view: { ...VIEW, folderPath: '\\\\server\\share\\RFQ-1', folderUrl: 'file:////server/share/RFQ-1', status: 'PREPARED' },
+        engineerName: 'Priya Nair',
+        noCustomerText: 'Not set',
+        notice: null,
+        customerAction: null,
+        downloadMarker: null,
+      }),
+    );
+    expect(html).toContain('Open folder');
+    expect(html).not.toContain('This is not a link');
   });
 
   it.each(TEXTS)('the locked folder of SCR-04 (reassign) shows "%s" as text with Copy path', (folderPath) => {

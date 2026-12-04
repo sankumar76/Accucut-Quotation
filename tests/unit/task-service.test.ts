@@ -136,7 +136,7 @@ describe('AC-3: what is refused, with the words of the spec, and nothing stored'
       customerId: 'Choose a customer.',
       title: 'Enter a title.',
       subject: 'Enter the subject.',
-      folderPath: 'Enter the folder path or link. It can be a network path like \\\\server\\share\\RFQ-123, a drive path like D:\\RFQ-123, or a web address like https://example.test/RFQ-123.',
+      folderPath: 'Enter the folder path or link. Use a network path, a drive path or a web address.',
       deadline: 'Choose a deadline later than now.',
     });
     expect(world.tasks).toHaveLength(0);
@@ -212,6 +212,14 @@ describe('AC-4, AC-6: the link is built on the server, and text is kept as typed
     for (const folderPath of ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'vbscript:msgbox(1)', '\\\\server\\share\\<script>', 'C:\\rfq\\<script>']) {
       expect(Object.keys(await fieldsOf(service.assignTask(LEAD_ID, input({ folderPath })))), folderPath).toEqual(['folderPath']);
     }
+    expect(world.tasks).toHaveLength(0);
+  });
+
+  it('DEF-173: names a hidden character and a password in a web address with their own messages, on the server too', async () => {
+    expect(await fieldsOf(service.assignTask(LEAD_ID, input({ folderPath: 'C:\\rfq\nfolder' })))).toEqual({ folderPath: 'The folder path or link has a hidden character. Type it again instead of pasting it.' });
+    expect(await fieldsOf(service.assignTask(LEAD_ID, input({ folderPath: 'https://user:secret@example.test/rfq' })))).toEqual({
+      folderPath: 'Remove the user name and password from the link. The folder is shown to everyone on the task and sent in e-mails.',
+    });
     expect(world.tasks).toHaveLength(0);
   });
 
