@@ -129,7 +129,11 @@ describe('the editing island draws the same status', () => {
   });
 
   it('draws the Row status legend beside the legend of the row kinds, in the reading state and in the panel', () => {
-    expect(source.match(/<StatusLegend \/>/g)).toHaveLength(2);
+    // One element (a smaller script), used in the reading state's foot and handed to the panel.
+    expect(source.match(/<StatusLegend \/>/g)).toHaveLength(1);
+    expect(source).toMatch(/<TreeLegend \/>\s*<StatusLegend \/>/);
+    expect(source).toContain('{legends}');
+    expect(source).toMatch(/review=\{\{ renderRow, legends \}\}/);
     expect(source).not.toMatch(/legends: <TreeLegend \/>/);
   });
 

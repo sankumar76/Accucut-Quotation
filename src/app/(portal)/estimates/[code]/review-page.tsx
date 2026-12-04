@@ -14,7 +14,7 @@ import type { EstimateViewer } from '@/server/services/estimate-service';
 
 import type { PartFormSeed } from '@/lib/estimates/part-form-seed';
 
-import { readListBodies, readPartFormBodies, seedOf } from './part-form-seed';
+import { completenessOf, readListBodies, readPartFormBodies, seedOf } from './part-form-seed';
 
 /**
  * SCR-06 for a Lead or an Admin (STORY-06.02): reads the figures of the estimate through the estimate review service, which lets a figure out only while its state is `current`, and draws the
@@ -85,7 +85,10 @@ export async function renderReview({ viewer, estimateId, header, customer, quote
   const services = { estimates: getEstimateService(), masters: getMastersService() };
   const [costs, download, lists] = await Promise.all([getEstimateReviewService().getCosts(viewer, estimateId), markerOf(viewer, estimateId), readListBodies(services)]);
   const selected = selectedRow(costs.nodes, row);
-  const seed = selected === null ? undefined : seedOf(estimateId, selected.id, lists, lists === null ? null : await readPartFormBodies(services, viewer, estimateId, selected.id), treeActionsOffered({ status: header.status, ignored: ignored !== null }, viewer.role));
+  const bodies = selected === null || lists === null ? null : await readPartFormBodies(services, viewer, estimateId, selected.id);
+  const seed = selected === null ? undefined : seedOf(estimateId, selected.id, lists, bodies, treeActionsOffered({ status: header.status, ignored: ignored !== null }, viewer.role));
+  // Each row's status for the tree's icons (DEF-174): from the tree that call already answered, so there is no extra read; kept apart from the costs view's rows and joined to them by ID (NFR-002).
+  const completeness = completenessOf(bodies?.tree);
   // The revision a save is sent with is the one in the part's own answer, which the page has just read for the seed: no second service call. Only when there is no seed (a read failed) is it read on its own (`revisionOf`).
   const selectedRevision = selected !== null && canEditInputs({ status: header.status, ignored: ignored !== null }, viewer.role) ? (revisionOfSeed(seed) ?? (await revisionOf(viewer, estimateId, selected.id))) : undefined;
   return (
@@ -103,6 +106,7 @@ export async function renderReview({ viewer, estimateId, header, customer, quote
       deadlinePassed={deadlinePassed}
       row={row}
       seed={seed}
+      completeness={completeness}
       selectedRevision={selectedRevision}
     />
   );

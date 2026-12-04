@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
-import { Icon } from '@/components/shared/icon';
 import { NodeKindIcon } from '@/components/shared/node-kind-icon';
 import { QuantityTag } from '@/components/shared/quantity-tag';
 import { RowName } from '@/components/shared/row-name';
@@ -15,7 +14,8 @@ import { formatCount, formatFigure, NO_FIGURE } from '@/lib/money';
 import type { Completeness } from '@/lib/estimates/tree-client';
 import type { CostNode, CostsView } from '@/server/views/schemas/costs';
 
-import { MISSING_ICON, MISSING_INK } from '../estimate-workspace/completeness-look';
+import { COMPLETENESS_TEXT } from '../estimate-workspace/completeness-look';
+import { CompletenessMark } from '../estimate-workspace/completeness-mark';
 import { TREE_MISSING_INPUTS } from '../estimate-workspace/estimate-texts';
 
 import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, rowCurrencies } from './review-texts';
@@ -49,17 +49,22 @@ export interface TreeRowProps {
   readonly guarded?: boolean;
   /** The island only: a refused Recalculate named this row (ED-25): the triangle and its words follow the name, as on SCR-05. */
   readonly missing?: boolean;
-  /** STUB for the red-first run (DEF-174 slice 1): accepted and not used yet. */
+  /**
+   * How much of the part's inputs is filled (DEF-174; STORY-05.11 AC-4): the Engineer's status icon follows the name and the link's own name ends with the words. An input fact joined by ID, never a figure (NFR-002). `undefined`
+   * when the page does not know it (its read failed, or the island has not read the tree yet): no icon is drawn, never a guess.
+   */
   readonly completeness?: Completeness | undefined;
   /** The island only: true once for the row that was just added, whose link then takes the focus when it is mounted (CR-01 item 3C AC-3). A ref callback, so nothing is read while rendering. */
   readonly takesFocus?: ((id: string) => boolean) | undefined;
 }
 
-export function TreeRow({ node, kindLabel, state, code, warned, selected, guarded = false, missing = false, takesFocus }: TreeRowProps) {
+export function TreeRow({ node, kindLabel, state, code, warned, selected, guarded = false, missing = false, completeness, takesFocus }: TreeRowProps) {
   // The row's name by the one rule (AQP-446): typed, else the kind's own name, muted, with the words for a screen reader. The "Cost details" link says it in plain words.
   const name = rowNameOf(node.name, kindLabel);
   // A Main Assembly and a Sub-Assembly recorded without figures have a count and no figure (CR-02 item 1): no price, no currencies and no cost details. An older record keeps its figures (A1b).
   const figured = !(isAssemblyKind(node.nodeKind) && node.figures === null);
+  // The link has a name of its own (below), which hides the words inside it from a screen reader, so the status and the "missing" mark are said at its end, in the Engineer's words.
+  const statusWords = `${completeness === undefined ? '' : `, ${COMPLETENESS_TEXT[completeness]}`}${missing ? `, ${TREE_MISSING_INPUTS}` : ''}`;
   return (
     <div className="flex min-h-(--control-h) flex-col justify-center gap-s-1 py-s-1 pr-s-2 pl-s-1">
       {/* The first line is the link to this row's inputs (AQP-488): a soft navigation, so the tiles and the tree do not jump and no code is read again. Its name is the number and the name, "1.4 Top cover". */}
@@ -69,7 +74,7 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
         scroll={false}
         prefetch={false}
         // The name starts with the kind (the icon's own label) and then says what the text says, word for word, so what is seen is in the name (WCAG 2.5.3, axe label-content-name-mismatch): "Sub-Assembly 1.4 Top cover".
-        aria-label={`${kindLabel} ${node.slNo} ${hasRowName(node.name) ? node.name : `${kindLabel}${NO_DESCRIPTION_YET}`}`}
+        aria-label={`${kindLabel} ${node.slNo} ${hasRowName(node.name) ? node.name : `${kindLabel}${NO_DESCRIPTION_YET}`}${statusWords}`}
         {...(selected ? { 'aria-current': 'true' as const } : {})}
         {...(takesFocus === undefined
           ? {}
@@ -90,12 +95,7 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
         <span className={cn('min-w-0 flex-1', BREAK_LONG_NAMES)}>
           <RowName label={node.name} kindLabel={kindLabel} />
         </span>
-        {missing ? (
-          <>
-            <Icon icon={MISSING_ICON} size="small" className={cn('shrink-0', MISSING_INK)} />
-            <span className="sr-only">{TREE_MISSING_INPUTS}</span>
-          </>
-        ) : null}
+        <CompletenessMark completeness={completeness} missing={missing} />
       </Link>
       {/* The second line: the row's own figures (a Lead's and an Admin's screen only), its count, the mark of a warned row and the way to its cost details. */}
       <div className="flex flex-wrap items-baseline gap-x-s-3 gap-y-s-1 text-label text-ink-2">

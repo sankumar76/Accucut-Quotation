@@ -14,6 +14,8 @@ import type { Completeness } from '@/lib/estimates/tree-client';
 import { rowNameOf } from '@/lib/estimates/row-name';
 import type { CostsView } from '@/server/views/schemas/costs';
 
+import { StatusLegend } from '../estimate-workspace/status-legend';
+
 import { TreeRow } from './review-tree-row';
 import { COUNT_FIELD_NAME, TREE_CLEARED_LINE, TREE_EMPTY, TREE_TITLE, treeLegend } from './review-texts';
 
@@ -41,7 +43,7 @@ export interface ReviewTreeProps {
   readonly edit?: boolean;
   /** The page has the leave guard (the review while it is editable): a row link then replaces the page's entry (DEF-149, PF-23). Pages without the guard keep their own behaviour. */
   readonly guarded?: boolean;
-  /** STUB for the red-first run (DEF-174 slice 1): accepted and not used yet. */
+  /** Each row's status by its ID (DEF-174; STORY-05.11 AC-4): how much of the part's inputs is filled, an input fact the page read with the part form (never a figure, NFR-002). Absent when that read failed: no icon is drawn, never a guess. */
   readonly completeness?: Readonly<Record<string, Completeness>> | undefined;
 }
 
@@ -65,7 +67,7 @@ export function ReviewTreeFrame({ selectedName, letters, state, edit = false, ch
   );
 }
 
-export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false }: ReviewTreeProps) {
+export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false, completeness }: ReviewTreeProps) {
   const selected = selectedSlNo === null ? undefined : nodes.find((node) => node.slNo === selectedSlNo);
   const selectedName = selected === undefined ? '' : `${selected.slNo} ${rowNameOf(selected.name, nodeKindLabel(selected, nodes))}`;
   return (
@@ -77,7 +79,9 @@ export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo =
           <PartsTreeList
             label={TREE_TITLE}
             nodes={nodes}
-            renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} state={state} code={code} warned={warned.has(node.id)} selected={node.slNo === selectedSlNo} guarded={guarded} />}
+            renderRow={(node, kindLabel) => (
+              <TreeRow node={node} kindLabel={kindLabel} state={state} code={code} warned={warned.has(node.id)} selected={node.slNo === selectedSlNo} guarded={guarded} completeness={completeness?.[node.id]} />
+            )}
             // The editing island adds a toolbar line under each row and the foot with "Add main assembly"; this first paint holds their room, with nothing a person can use (inert, hidden from the screen readers), so the island
             // takes the tree's place without moving the page (DL-465, PRF-811-03).
             {...(edit ? { renderToolbar: () => <div inert aria-hidden="true" data-review-tree-reserve="" className={TOOLBAR_RESERVE} /> } : {})}
@@ -92,9 +96,13 @@ export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo =
                 </span>
               </div>
               <TreeLegend />
+              <StatusLegend />
             </div>
           ) : (
-            <TreeLegend />
+            <>
+              <TreeLegend />
+              <StatusLegend />
+            </>
           )}
         </>
       )}
