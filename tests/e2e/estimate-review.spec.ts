@@ -193,7 +193,10 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(form).toHaveAccessibleName(/^1/);
     await expect(inputs).toContainText('You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.');
     await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ ([\d,]+\.\d{2}|—) · € ([\d,]+\.\d{2}|—) · count [\d,.]+ nos/);
-    await expect(inputs).not.toContainText('Every field is needed to Calculate');
+    // DEF-174 slice 2 (ux-spec 0.41 LT-8): while the estimate is editable the block is the Engineer's form: the intro line is there, an empty box does not say "Not entered", and the surface treatments are the list button.
+    await expect(inputs).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
+    await expect(inputs.getByText('Not entered')).toHaveCount(0);
+    await expect(inputs.getByRole('button', { name: /^Surface treatments/ })).toBeVisible();
     // The Engineer's Save draft and Calculate are not on this form: the page's own Recalculate is the one way to calculate.
     await expect(inputs.getByRole('button', { name: /^(Save draft|Calculate)$/ })).toHaveCount(0);
     // RO-3 (QLT-800-04): each value the part holds is the value shown, compared by field ID: the part is read as the Lead through the same route the form uses, and every box (a number, a text) shows what it holds. A number is

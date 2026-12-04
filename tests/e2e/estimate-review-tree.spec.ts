@@ -7,7 +7,7 @@ import { deleteGuardOf } from '../../src/lib/estimates/tree-moves';
 import { E2E_ENGINEER, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
-import { control, fieldIdOf } from './support/part-form';
+import { control, fieldIdOf, nextSave } from './support/part-form';
 import { addMainAssemblyButton, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
@@ -215,6 +215,30 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expect(page.getByText('This part was changed somewhere else.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Keep what I typed' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use the newer values' })).toBeVisible();
+  });
+
+  // DEF-174 (AQP-540) slice 2 (ux-spec 0.41 LT-8): the Lead's editable block is the Engineer's form, so a surface treatment can be chosen, is saved on its own as the Engineer's is, and shows as chosen.
+  test('DEF-174: a Lead chooses a surface treatment in the Engineer\'s list, it is saved, and the intro line and the list\'s hint are there', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+
+    const inputs = page.locator('#row-inputs');
+    await expect(inputs).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
+    await expect(inputs).toContainText('Choose every treatment this part needs. Choose none if it needs none.');
+    await expect(inputs.getByText('Not entered')).toHaveCount(0);
+
+    const trigger = inputs.getByRole('button', { name: /^Surface treatments/ });
+    await expect(trigger).toContainText('None selected');
+    await trigger.click();
+    const list = page.getByRole('dialog', { name: 'Surface treatments' });
+    await expect(list).toBeVisible();
+    const saved = nextSave(page, 'AA');
+    await list.getByRole('checkbox', { name: /Primer$/ }).click();
+    expect(await saved).toBe(200);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toContainText('1 selected: Primer');
+    await expectNoAxeViolations(page);
   });
 
   // AQP-496 (DEF-138, DL-446; master's check of the read-only drop-downs, which was a step of the Lead's AC-1 case while that block was read-only: for a Lead it is editable now, so it runs on a block that still is read-only, an ignored estimate).

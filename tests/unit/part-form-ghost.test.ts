@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { engineerGhost } from '@/app/(portal)/estimates/[code]/engineer-ghost';
-import { FORM_LOADING, FORM_LOCKED } from '@/components/features/estimate-workspace/estimate-texts';
+import { FORM_INTRO, FORM_LOADING, FORM_LOCKED } from '@/components/features/estimate-workspace/estimate-texts';
+import { SURFACE_HINT } from '@/components/features/estimate-workspace/surface-texts';
 import { PartForm } from '@/components/features/estimate-workspace/part-form';
 import { ghostOf, PartFormGhost } from '@/components/features/estimate-workspace/part-form-ghost';
 import * as layout from '@/components/shared/form-layout';
@@ -103,9 +104,29 @@ describe('PartFormGhost (DEF-145)', () => {
     expect(html).toContain('skeleton-shimmer');
   });
 
-  it('PF-2: the Lead ghost draws a field as the review look shows it (no hint but the quantity one), so its height is the form height; the Engineer ghost keeps the hints', () => {
-    expect(drawn({ head: 'lead' })).not.toContain('A hint that is real words');
+  it('PF-2: the Lead ghost of a read-only estimate draws a field as the review look shows it (no hint but the quantity one), so its height is the form height; the Engineer ghost keeps the hints', () => {
+    expect(drawn({ head: 'lead', editable: false })).not.toContain('A hint that is real words');
     expect(drawn({ head: 'engineer' })).toContain('A hint that is real words');
+  });
+
+  it('DEF-174 (ux-spec LT-8): the Lead ghost of an editable estimate is the Engineer\'s form without its values: the hints, the intro line, and the treatments as the list button with its hint (not chips)', () => {
+    const editable = drawn({ head: 'lead', editable: true });
+    expect(editable).toContain('A hint that is real words');
+    expect(editable).toContain(FORM_INTRO);
+    expect(editable).toContain(SURFACE_HINT);
+    const locked = drawn({ head: 'lead', editable: false });
+    expect(locked).not.toContain(FORM_INTRO);
+    expect(locked).not.toContain(SURFACE_HINT);
+  });
+
+  it('DEF-174: the intro line is drawn after the notice and before the strip, as in the form', () => {
+    const html = drawn({ head: 'lead', editable: true, notice: 'You can correct inputs.' });
+    expect(html.indexOf('You can correct inputs.')).toBeLessThan(html.indexOf(FORM_INTRO));
+    expect(html.indexOf(FORM_INTRO)).toBeLessThan(html.indexOf('data-ghost-grid'));
+  });
+
+  it('DEF-174: the Engineer\'s ghost has no intro line of its own (the Engineer\'s page head carries it)', () => {
+    expect(drawn({ head: 'engineer' })).not.toContain(FORM_INTRO);
   });
 
   it('PF-9.1: one busy status region with one hidden line, and the drawn blocks inert and hidden from assistive technology', () => {

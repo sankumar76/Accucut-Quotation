@@ -13,6 +13,8 @@ export interface PartReview {
   readonly showing: string;
   /** The id of the page's Calculate or Recalculate button, which Enter on the last field moves focus to (ED-6, DEF-167). The page writes it (the review's own id); the Engineer's form has no review look and uses the bar's. */
   readonly calculateId: string;
+  /** STUB for the red-first run (DEF-174 slice 2): accepted and not used yet. */
+  readonly editableLook?: boolean;
   /** The figures are current as the page was drawn (DEF-131 stage 2): a save that changes an input then clears them, and the island asks the page to be drawn again, once. */
   readonly figuresCurrent: boolean;
   /**
