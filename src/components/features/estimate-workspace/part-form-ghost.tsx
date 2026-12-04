@@ -82,7 +82,7 @@ const Grey = ({ className, children }: { readonly className: string; readonly ch
 function ghostControl(field: FormField, texts: Readonly<Record<string, string>>, editable: boolean, held: boolean): { readonly control: ReactNode; readonly marker: 'wide' | 'picture' | null } {
   switch (field.rule.type) {
     case 'picture':
-      return { control: <Grey className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : field.hint !== null ? PICTURE_ZONE_HEIGHT : held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED} />, marker: 'picture' };
+      return { control: <Grey className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : held ? PICTURE_ZONE_HEIGHT_HELD : field.hint !== null ? PICTURE_ZONE_HEIGHT : PICTURE_ZONE_HEIGHT_UNHINTED} />, marker: 'picture' };
     case 'treatment': {
       // The "Other" box under the list shows only when "Other" is the part's choice (`TreatmentSelect`).
       const chosen = decodeTreatment(texts[field.id] ?? '');
@@ -205,6 +205,11 @@ export function ghostOf({ form, part, notice, head, editable }: { readonly form:
   // The part body names the kind: the ghost of a Main Assembly or a Sub-Assembly is cut to its eight fields, as its form is (CR-02 item 1).
   const view = isAssemblyBody(part) ? formOfAssembly(parsed) : parsed;
   return <PartFormGhost form={view} texts={saved === null ? undefined : saved.inputs} notice={notice} head={head} editable={editable} held={pictureHeldIn(saved)} />;
+}
+
+/** The same for the part body the page holds (the seed's part): the page reserves the picture box of the form's first paint by it. */
+export function pictureHeldOf(part: unknown): boolean {
+  return part !== undefined && pictureHeldIn(parsePartInputs(part));
 }
 
 /** The part's read holds a picture (`picture` is the server's answer, null or absent when there is none; PF-19). */

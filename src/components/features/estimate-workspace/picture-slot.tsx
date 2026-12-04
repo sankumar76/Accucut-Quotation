@@ -28,7 +28,7 @@ function PictureSkeleton({ hinted, editable, held }: { readonly hinted: boolean;
   return (
     <div className="flex min-w-0 flex-col gap-s-2">
       <Skeleton className="h-s-5 w-1/2" />
-      <Skeleton data-picture-zone="" className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : hinted ? PICTURE_ZONE_HEIGHT : held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED} />
+      <Skeleton data-picture-zone="" className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : held ? PICTURE_ZONE_HEIGHT_HELD : hinted ? PICTURE_ZONE_HEIGHT : PICTURE_ZONE_HEIGHT_UNHINTED} />
       {hinted ? <Skeleton className="h-s-4 w-2/3" /> : null}
     </div>
   );

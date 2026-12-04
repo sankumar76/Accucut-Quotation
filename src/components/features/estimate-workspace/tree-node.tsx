@@ -1,5 +1,7 @@
 import type { MouseEvent } from 'react';
 
+import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
+import { cn } from '@/lib/cn';
 import type { PartItem } from '@/lib/estimates/tree-client';
 
 import { FORM_AREA_TITLE_ID } from './estimate-texts';
@@ -41,7 +43,7 @@ export function TreeNode({ part, kindLabel, selected, missing = false, onChoose,
         if (link !== null && takesFocus?.(part.id) === true) link.focus();
       }}
       onClick={choose}
-      className={TREE_ROW_LINK}
+      className={cn(TREE_ROW_LINK, BREAK_LONG_NAMES)}
     >
       <TreeRowFace kind={part.nodeKind} kindLabel={kindLabel} slNo={part.slNo} label={part.label} completeness={part.completeness} missing={missing} />
     </a>

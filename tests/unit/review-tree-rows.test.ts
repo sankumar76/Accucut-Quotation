@@ -130,7 +130,7 @@ describe('with a mouse from 1024 px the second line is the same height in every 
 
   it('the cost-details link is 24 px high with a mouse by its line height (WCAG 2.5.8: the first line is next to it, so the spacing exemption does not apply), and keeps the shared rule of the link (`TOUCH_LINK`) as it is', () => {
     const tokens = (/<a [^>]*class="([^"]*)"/.exec(secondLine(row()))?.[1] ?? '').split(/\s+/);
-    expect(tokens).toContain('fine-wide:leading-6');
+    expect(tokens).toContain('fine-wide:leading-[24px]');
     for (const token of ['inline-flex', 'min-h-(--control-h)', 'fine-wide:inline', 'fine-wide:min-h-0']) expect(tokens, token).toContain(token);
   });
 

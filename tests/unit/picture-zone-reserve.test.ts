@@ -10,12 +10,12 @@ import { PictureSlot } from '@/components/features/estimate-workspace/picture-sl
 import type { FormView } from '@/lib/estimates/form-client';
 
 import * as layout from '@/components/shared/form-layout';
-import { PICTURE_ZONE_HEIGHT, PICTURE_ZONE_HEIGHT_HELD, PICTURE_ZONE_RESERVE } from '@/components/shared/form-layout';
+import { PICTURE_ZONE_HEIGHT, PICTURE_ZONE_HEIGHT_HELD, PICTURE_ZONE_RESERVE, PICTURE_ZONE_RESERVE_HELD } from '@/components/shared/form-layout';
 
 /**
  * PF-19 (DL-465, AQP-488) as changed by DEF-174 (ux-spec 0.41 LT-7, LT-8): the read-only form of an editable page holds the island's picture box as a least height on `#row-inputs`. The Lead's editable form is the Engineer's
  * now: it shows the picture's hint, and from slice 3a its block is the Engineer's card from 768 to 1023 px, so it is laid out as the Engineer's form is and the box is the **hinted** one (146 px below 768 px, 130 px from
- * 768 px, 114 px from 1024 px), whether or not a picture is held. Tailwind reads class names as written, so the reserve string is a literal; it is **derived here from the height it follows**, so one cannot change without
+ * 768 px, 114 px from 1024 px), while no picture is held, and 132 px below 768 px and 116 px from 768 px when one is (the control has no prompt line then; PF-21c is the guard and wins). Tailwind reads class names as written, so the reserve string is a literal; it is **derived here from the height it follows**, so one cannot change without
  * the other. Every value is invented or read from a control.
  */
 
@@ -33,26 +33,26 @@ const reserveOf = (heights: string): string =>
 const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8');
 
 describe('PF-19: the picture box reserve follows the editable control\'s box', () => {
-  it('the reserve is the hinted editable height as a least height', () => {
+  it('the reserve is the hinted editable height as a least height, and the held reserve is the held height', () => {
     expect(PICTURE_ZONE_RESERVE).toBe(reserveOf(PICTURE_ZONE_HEIGHT));
+    expect(PICTURE_ZONE_RESERVE_HELD).toBe(reserveOf(PICTURE_ZONE_HEIGHT_HELD));
   });
 
   it('a held picture is a little different from none at 360 px (the prompt line goes) and the same size from 768 px, for a field that has no hint', () => {
     expect(PICTURE_ZONE_HEIGHT_HELD).toBe('h-[132px] md:h-[116px]');
   });
 
-  it('there is no separate reserve for a held picture and no flag for a layout without a card: a hinted box is the same with or without a picture and the Lead\'s block has the Engineer\'s card', () => {
-    expect('PICTURE_ZONE_RESERVE_HELD' in layout).toBe(false);
+  it('a held picture has its own reserve (pin corrected in this PR: it said there was none; PF-21c wins) and there is no flag for a layout without a card', () => {
+    expect('PICTURE_ZONE_RESERVE_HELD' in layout).toBe(true);
     expect(read('src/components/features/estimate-workspace/picture-slot.tsx')).not.toContain('unframed');
     expect(read('src/components/features/estimate-workspace/part-fields.tsx')).not.toContain('unframed');
   });
 
-  it('the page reserves for an editable tree only, with the one reserve; the ghost and the placeholder of the picture keep the held height for a field that has no hint', () => {
+  it('the page reserves for an editable tree only, by whether the part holds a picture; the ghost and the placeholder of the picture take the held height first, then the hinted one, then the unhinted one', () => {
     const review = read('src/components/features/estimate-review/estimate-review.tsx');
-    expect(review).toMatch(/editTree && PICTURE_ZONE_RESERVE\b/);
-    expect(review).not.toContain('pictureHeldOf');
-    expect(read('src/components/features/estimate-workspace/part-form-ghost.tsx')).toContain('held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED');
-    expect(read('src/components/features/estimate-workspace/picture-slot.tsx')).toContain('held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED');
+    expect(review).toMatch(/editTree && \(pictureHeldOf\(seed\?\.part\) \? PICTURE_ZONE_RESERVE_HELD : PICTURE_ZONE_RESERVE\)/);
+    expect(read('src/components/features/estimate-workspace/part-form-ghost.tsx')).toContain('held ? PICTURE_ZONE_HEIGHT_HELD : field.hint !== null ? PICTURE_ZONE_HEIGHT : PICTURE_ZONE_HEIGHT_UNHINTED');
+    expect(read('src/components/features/estimate-workspace/picture-slot.tsx')).toContain('held ? PICTURE_ZONE_HEIGHT_HELD : hinted ? PICTURE_ZONE_HEIGHT : PICTURE_ZONE_HEIGHT_UNHINTED');
   });
 });
 

@@ -12,13 +12,13 @@ import type { CostNode, CostsView } from '@/server/views/schemas/costs';
 
 import { COMPLETENESS_TEXT } from '../estimate-workspace/completeness-look';
 import { TREE_MISSING_INPUTS } from '../estimate-workspace/estimate-texts';
-import { TREE_ROW_LINK_SUBGRID, TreeRowFace } from '../estimate-workspace/tree-row-face';
+import { TREE_ROW_LINK_LEAD, TreeRowFace } from '../estimate-workspace/tree-row-face';
 
 import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, NO_FIGURE_YET } from './review-texts';
 
 /**
  * One row of the review's parts tree (AQP-488, DEF-131; DEF-174 slice 3a, ux-spec 0.41 LT-2 and "Even rows"). **The first line is the Engineer's, drawn by the same component** (`TreeRowFace` in the link, the link's look from
- * `TREE_ROW_LINK_SUBGRID`: the Engineer's look over the row's own columns): the kind tile, the number, the name and the status icon. **The second line is the Lead's own and every row has it**: the count for the whole order at the left,
+ * `TREE_ROW_LINK_LEAD`: the Engineer's look over the row's own columns): the kind tile, the number, the name and the status icon. **The second line is the Lead's own and every row has it**: the count for the whole order at the left,
  * then the "Quantity 0" mark and the way to the row's cost details, and the row's own figure at the right under the status icon, in tabular numerals; a dash (with the words "No figure yet") while nothing is calculated, the
  * italic "Cleared" while the figures are cleared; a Main Assembly or a Sub-Assembly recorded without figures has the count alone. The row is **one grid of four columns** and the link is a subgrid over it, so the second line
  * (columns three and four) starts exactly where the name starts. There is no margin above it: the link's own 4 px of padding is the only gap. It is at least 44 px high on a touch layout and 24 px with a mouse from 1024 px, in
@@ -90,9 +90,9 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
                 if (link !== null && takesFocus(node.id)) link.focus();
               },
             })}
-        className={TREE_ROW_LINK_SUBGRID}
+        className={TREE_ROW_LINK_LEAD}
       >
-        <TreeRowFace kind={node.nodeKind} kindLabel={kindLabel} slNo={node.slNo} label={node.name} completeness={completeness} missing={missing} />
+        <TreeRowFace kind={node.nodeKind} kindLabel={kindLabel} slNo={node.slNo} label={node.name} completeness={completeness} missing={missing} inGrid />
       </Link>
       {/* The second line, in the grid's third and fourth columns: the count at the left, the mark of a warned row and the way to the cost details, and the row's own figure at the right. Every row has it. */}
       <div data-tree-fig="" className="col-start-3 col-span-2 flex min-h-(--control-h) fine-wide:min-h-[24px] flex-wrap items-center gap-x-s-3 gap-y-s-1 pr-s-2 text-label text-ink-2">
@@ -102,7 +102,7 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
         </span>
         {warned ? <QuantityTag /> : null}
         {figured ? (
-          <a href={costDetailsHref(code, node.slNo)} className={cn(TOUCH_LINK, 'fine-wide:leading-6 font-semibold text-primary-ink underline underline-offset-2')}>
+          <a href={costDetailsHref(code, node.slNo)} className={cn(TOUCH_LINK, 'fine-wide:leading-[24px] font-semibold text-primary-ink underline underline-offset-2')}>
             {COST_DETAILS_LINK}
             <span className="sr-only">{` for ${node.slNo} ${name}`}</span>
           </a>

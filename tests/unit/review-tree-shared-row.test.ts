@@ -27,8 +27,6 @@ const lead = (selected: boolean): string =>
 
 const linkOf = (html: string): string => html.slice(html.indexOf('<a '), html.indexOf('</a>') + 4);
 const classesOf = (tag: string): ReadonlyArray<string> => (/class="([^"]*)"/.exec(tag)?.[1] ?? '').split(/\s+/).filter((token) => token !== '');
-/** Without the columns: the Engineer's link has its own four and the Lead's takes the row's as a subgrid, which is the one difference. */
-const withoutColumns = (tokens: ReadonlyArray<string>): ReadonlyArray<string> => tokens.filter((token) => !token.startsWith('grid-cols-'));
 const innerOf = (link: string): string => link.slice(link.indexOf('>') + 1, link.lastIndexOf('</a>'));
 
 describe('the first line is the Engineer\'s, by one component', () => {
@@ -42,20 +40,31 @@ describe('the first line is the Engineer\'s, by one component', () => {
     }
   });
 
-  it('what is in the link is the same markup for the same row: the tile, the number, the name and the status', () => {
+  it("what is in the link is the same markup for the same row, but for the three things the Lead's grid needs (pin corrected in this PR, ux ruling A: the Engineer's markup is master's and the Lead adapts): a space between the number and the name, the name marked data-row-name, and the status in one wrapper", () => {
     const [a, b] = [innerOf(linkOf(engineer(false))), innerOf(linkOf(lead(false)))];
     expect(a.length).toBeGreaterThan(100);
-    expect(b).toBe(a);
+    const WRAPPER = '<span class="flex items-center gap-s-2">';
+    expect(b).toContain(WRAPPER);
+    const unwrapped = b.replace(WRAPPER, '').replace(/<\/span>$/, '');
+    const withoutGridParts = unwrapped.replace(' data-row-name=""', '').replace('</span> <span', '</span><span');
+    expect(withoutGridParts).toBe(a);
   });
 
-  it('the link has the same look: every class of the Engineer\'s link is the Lead\'s, and the Lead adds only its place in the row\'s grid', () => {
-    const [e, l] = [withoutColumns(classesOf(linkOf(engineer(false)))), withoutColumns(classesOf(linkOf(lead(false))))];
+  it("the Engineer's link has none of the three, and so is what it was on master", () => {
+    const inner = innerOf(linkOf(engineer(false)));
+    expect(inner).not.toContain('data-row-name');
+    expect(inner).not.toContain('gap-s-2">');
+    expect(inner).not.toContain('</span> <span');
+  });
+
+  it("the link has the same look: every class of the Engineer's link is the Lead's but the flex row (and its gap), which the Lead's grid replaces, and the Lead adds only its place in the row's grid", () => {
+    const [e, l] = [classesOf(linkOf(engineer(false))), classesOf(linkOf(lead(false)))];
     expect(e.length).toBeGreaterThan(5);
-    for (const token of e) expect(l, token).toContain(token);
+    expect(e).toContain('flex');
+    expect(l).not.toContain('flex');
+    for (const token of e.filter((token) => token !== 'flex' && token !== 'gap-s-2')) expect(l, token).toContain(token);
     const extra = l.filter((token) => !e.includes(token));
-    expect(extra, `the Lead's extra classes: ${extra.join(' ')}`).toEqual(['col-span-4']);
-    expect(classesOf(linkOf(engineer(false)))).toContain('grid-cols-[auto_auto_minmax(0,1fr)_auto]');
-    expect(classesOf(linkOf(lead(false)))).toContain('grid-cols-subgrid');
+    expect(extra.sort(), `the Lead's extra classes: ${extra.join(' ')}`).toEqual(['col-span-4', 'gap-x-s-2', 'grid', 'grid-cols-subgrid']);
   });
 });
 
