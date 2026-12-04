@@ -67,7 +67,7 @@ test.describe('DEF-172: "Your session ended" is shown only in the tab whose sess
     test(`a new tab or browser with a cookie of an ended session (${kind}) gets the plain sign-in screen, with the page it asked for kept`, async ({ page, context }) => {
       await addEndedSession(context, kind);
       await page.goto('/masters/materials');
-      await expect(page).toHaveURL(//sign-in?callbackUrl=%2Fmasters%2Fmaterials$/);
+      await expect(page).toHaveURL(/\/sign-in\?callbackUrl=%2Fmasters%2Fmaterials$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
       await expect(page.locator('[data-slot="alert"]')).toHaveCount(0);
       await expect(page.getByText('Your session ended')).toHaveCount(0);
@@ -81,7 +81,7 @@ test.describe('DEF-172: "Your session ended" is shown only in the tab whose sess
     await page.getByLabel('E-mail').fill(person.email);
     await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(//queue$/);
+    await expect(page).toHaveURL(/\/queue$/);
 
     // Twelve hours later: the same cookie is still in the browser, the token in it is dead. The 12 hours themselves are not touched.
     await addEndedSession(context, 'expired-token', person.id);
@@ -92,7 +92,7 @@ test.describe('DEF-172: "Your session ended" is shown only in the tab whose sess
 
     const another = await context.newPage();
     await another.goto('/queue');
-    await expect(another).toHaveURL(//sign-in?callbackUrl=%2Fqueue$/);
+    await expect(another).toHaveURL(/\/sign-in\?callbackUrl=%2Fqueue$/);
     await expect(another.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     await expect(another.locator('[data-slot="alert"]')).toHaveCount(0);
     await expect(another.getByText('Your session ended')).toHaveCount(0);
