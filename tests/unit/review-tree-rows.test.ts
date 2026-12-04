@@ -138,3 +138,12 @@ describe('with a mouse from 1024 px the second line is the same height in every 
     expect(classesIn(row(), 'data-tree-figure')).toContain('fine-wide:leading-[24px]');
   });
 });
+
+describe('the row\'s bottom space is the row\'s, not the second line\'s (CI run 47388148490: touch row heights 88, 92, 92)', () => {
+  it('has the 4 px under the row on the row itself, so the second line is as high as its least height whether or not it holds the 44 px cost-details link', () => {
+    const html = row();
+    const root = html.slice(0, html.indexOf('>') + 1);
+    expect(root).toMatch(/\bpb-s-1\b/);
+    expect(secondLine(html).slice(0, secondLine(html).indexOf('>'))).not.toMatch(/\bpb-|\bp-s|\bpy-/);
+  });
+});

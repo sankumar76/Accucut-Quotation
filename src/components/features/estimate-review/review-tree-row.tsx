@@ -73,7 +73,7 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
   // The link has a name of its own (below), which hides the words inside it from a screen reader, so the status and the "missing" mark are said at its end, in the Engineer's words.
   const statusWords = `${completeness === undefined ? '' : `, ${COMPLETENESS_TEXT[completeness]}`}${missing ? `, ${TREE_MISSING_INPUTS}` : ''}`;
   return (
-    <div data-review-row="" className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-s-2">
+    <div data-review-row="" className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-s-2 pb-s-1">
       {/* The first line is the link to this row's inputs (AQP-488): a soft navigation, so the tiles and the tree do not jump and no code is read again. Its name is the number and the name, "1.4 Top cover". */}
       <Link
         href={inputsHref(code, node.slNo)}
@@ -95,7 +95,7 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
         <TreeRowFace kind={node.nodeKind} kindLabel={kindLabel} slNo={node.slNo} label={node.name} completeness={completeness} missing={missing} />
       </Link>
       {/* The second line, in the grid's third and fourth columns: the count at the left, the mark of a warned row and the way to the cost details, and the row's own figure at the right. Every row has it. */}
-      <div data-tree-fig="" className="col-start-3 col-span-2 flex min-h-(--control-h) fine-wide:min-h-[24px] flex-wrap items-center gap-x-s-3 gap-y-s-1 pr-s-2 pb-s-1 text-label text-ink-2">
+      <div data-tree-fig="" className="col-start-3 col-span-2 flex min-h-(--control-h) fine-wide:min-h-[24px] flex-wrap items-center gap-x-s-3 gap-y-s-1 pr-s-2 text-label text-ink-2">
         <span className="tabular-nums">
           <span className="sr-only">{`${COUNT_HIDDEN_LABEL}: `}</span>
           {node.count === null ? NO_FIGURE : `${formatCount(node.count)} ${COUNT_UNIT}`}
