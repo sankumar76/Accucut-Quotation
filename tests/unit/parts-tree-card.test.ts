@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { EstimateWorkspace } from '@/components/features/estimate-workspace/estimate-workspace';
-import { loadRowActionsBody, RowActions } from '@/components/features/estimate-workspace/row-actions';
+import { RowActions } from '@/components/features/estimate-workspace/row-actions';
 import { TreePanel } from '@/components/features/estimate-workspace/tree-panel';
 import type { PartsTreeState } from '@/components/features/estimate-workspace/use-parts-tree';
 import { PartsTreeList } from '@/components/shared/parts-tree-list';
@@ -15,9 +15,6 @@ import type { NodeKind } from '@/lib/estimate/node-kinds';
 import type { PartItem } from '@/lib/estimates/tree-client';
 
 import { blocksOf, customProperties } from '../support/css-tokens';
-
-// AQP-540: the toolbar's buttons are fetched after the page is up; these cases are about them, so the code has arrived (the first paint is `row-actions-lazy.test.ts`).
-await loadRowActionsBody();
 
 /**
  * DEF-081 (AQP-424; UX ruling `docs/03-ux/rulings/parts-tree-vs-scr05-2026-11-24.md`, items 9 to 14; delivery lead's decisions of 2026-11-24): the parts tree sits in a card of its own, headed "Parts tree" with its

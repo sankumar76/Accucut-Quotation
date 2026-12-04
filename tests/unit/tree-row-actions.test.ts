@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { loadRowActionsBody, RowActions } from '@/components/features/estimate-workspace/row-actions';
+import { RowActions } from '@/components/features/estimate-workspace/row-actions';
 import { TreePanel } from '@/components/features/estimate-workspace/tree-panel';
 import type { PartsTreeState } from '@/components/features/estimate-workspace/use-parts-tree';
 import { NODE_KIND_NAMES, type NodeKind } from '@/lib/estimate/node-kinds';
@@ -62,9 +62,6 @@ function treeState(nodes: ReadonlyArray<PartItem> | null): PartsTreeState {
 }
 
 const panel = (nodes: ReadonlyArray<PartItem> | null, editable: boolean, state: Partial<PartsTreeState> = {}): string => renderToStaticMarkup(createElement(TreePanel, { tree: { ...treeState(nodes), ...state }, editable }));
-
-// AQP-540: the buttons of the toolbar are fetched after the page is up. These cases are about the buttons, so the code has arrived (a row that mounts after the arrival draws them in its first render); the first paint is `row-actions-lazy.test.ts`.
-await loadRowActionsBody();
 
 describe('RowActions: the move handle of a row (AQP-406 AC-2, AC-5)', () => {
   it('has a move handle on every row, named after its row, first in the toolbar and before the "+" and the "-"', () => {

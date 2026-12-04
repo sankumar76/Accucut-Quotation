@@ -5,12 +5,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { loadRowActionsBody, RowActions } from '@/components/features/estimate-workspace/row-actions';
+import { RowActions } from '@/components/features/estimate-workspace/row-actions';
 import { ROW_ACTION_LOOK } from '@/components/features/estimate-workspace/add-node-trigger';
 import { PartsTreeList, type PartsTreeItem } from '@/components/shared/parts-tree-list';
-
-// AQP-540: the toolbar's buttons are fetched after the page is up; these cases are about them, so the code has arrived (the first paint is `row-actions-lazy.test.ts`).
-await loadRowActionsBody();
 
 /**
  * DEF-129 and DEF-132 (AQP-486; UX ruling `tree-toolbar-no-shift-2026-11-27.md`, checks TS-1, TS-5, TS-6, TS-8, TS-9, TS-10, TS-11; master DL-440): the toolbar of a row never moves a row. For a mouse each row has a toolbar slot of a fixed

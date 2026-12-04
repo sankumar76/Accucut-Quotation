@@ -160,13 +160,6 @@ test.describe('AC-2, AC-3: the phone drawer fetches its code on the first press'
     const tree = drawer(page).getByRole('navigation', { name: 'Parts tree' });
     await expect(tree.getByRole('link')).toHaveCount(1);
     await expect(tree.getByRole('link').first()).toHaveAttribute('aria-current', 'true');
-    // AQP-540: the row's toolbar buttons are their own chunk, asked for once the row has mounted, as part of this first open. Their arrival (the move handle is the first of them) is what "the first open is over" now includes; `waitForLoadState('networkidle')` below returns at once, as the page reached it long ago, so it does not wait for them.
-    const handle = tree.locator('[data-move-handle]');
-    await expect(handle).toBeAttached();
-    // The handle asks for the drag's code when the pointer comes to it (`preloadReorder`, AQP-406). Before this change the toolbar was in the drawer's own first paint, so that happened during the first open; now the handle arrives a moment later and the pointer meets it on the first press or, if the drawer is closed by then, on the second. It is a fetch of the first open, so it is made here, and the second press is judged without it.
-    const before = gate.urls.length;
-    await handle.hover();
-    await expect.poll(() => gate.urls.length, 'the drag code is asked for when the pointer comes to the handle').toBeGreaterThan(before);
     await page.keyboard.press('Escape');
     await expect(drawer(page)).toHaveCount(0);
     await page.waitForLoadState('networkidle');
@@ -175,7 +168,6 @@ test.describe('AC-2, AC-3: the phone drawer fetches its code on the first press'
     await drawerButton(page).click();
     await expect(drawer(page)).toBeVisible();
     await expect(tree.getByRole('link').first()).toHaveAttribute('aria-current', 'true');
-    // The scripts the second press asked for, if any, are in the message.
-    expect(gate.urls.length, `no script was requested for the second press: ${gate.urls.slice(requested).join(' ')}`).toBe(requested);
+    expect(gate.urls.length, 'no script was requested for the second press').toBe(requested);
   });
 });
