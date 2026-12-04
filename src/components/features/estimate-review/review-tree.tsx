@@ -14,10 +14,11 @@ import type { Completeness } from '@/lib/estimates/tree-client';
 import { rowNameOf } from '@/lib/estimates/row-name';
 import type { CostsView } from '@/server/views/schemas/costs';
 
+import { treeRowsLabel } from '../estimate-workspace/estimate-texts';
 import { StatusLegend } from '../estimate-workspace/status-legend';
 
 import { TreeRow } from './review-tree-row';
-import { COUNT_FIELD_NAME, TREE_CLEARED_LINE, TREE_EMPTY, TREE_TITLE, treeLegend } from './review-texts';
+import { COUNT_FIELD_NAME, TREE_CLEARED_LINE, TREE_EMPTY, TREE_NOT_CALCULATED_LINE, TREE_TITLE, treeLegend } from './review-texts';
 
 /**
  * The parts tree of SCR-06 (STORY-06.02 AC-2, AC-6; D-12, D-25; UX-53, UX-29; CR-01 item 3B), **read-only**: the same row component as the workspace tree (`PartsTreeList`), with the arrow, the kind icon,
@@ -48,22 +49,35 @@ export interface ReviewTreeProps {
 }
 
 /**
- * The panel and the lines above the tree, drawn the same way by the read-only tree and by the editing island (`review-tree-editor.tsx`; no hook here): the title, the name of the open row under 1024 px, the legend of the
- * figures and, while the figures are cleared, the line that says so. `edit` marks the island's panel (the page and the tests tell the two apart by it).
+ * The panel and the lines above the tree, drawn the same way by the read-only tree and by the editing island (`review-tree-editor.tsx`; no hook here): the title, the name of the open row under 1024 px and the number of rows. `edit` marks the island's panel (the page and the tests tell the two apart by it).
  */
-export function ReviewTreeFrame({ selectedName, letters, state, edit = false, children }: { readonly selectedName: string; readonly letters: CostsView['letters']; readonly state: CostsView['state']; readonly edit?: boolean; readonly children: ReactNode }) {
+export function ReviewTreeFrame({ selectedName, rows, edit = false, children }: { readonly selectedName: string; readonly rows: number; readonly edit?: boolean; readonly children: ReactNode }) {
   return (
-    <details open data-review-tree="" {...(edit ? { 'data-review-tree-edit': '' } : {})} className={TREE_COLUMN_PANEL}>
-      <summary className={TREE_COLUMN_SUMMARY}>{TREE_TITLE}
+    // The SCR-05 card (`Card`, `CardHeader`, `CardContent`: the same radius, surface, shadow, head and padding), kept a `details` element until slice 3b swaps it (DEF-174, ux-spec 0.41 LT-1, LT-6). The head holds the title and the
+    // row count as text only: a control inside a summary is nested-interactive for axe, and the "Tree width" button is 3b's.
+    <details open data-review-tree="" {...(edit ? { 'data-review-tree-edit': '' } : {})} className={cn(TREE_COLUMN_PANEL, 'rounded-lg bg-surface shadow-card')}>
+      <summary className={cn(TREE_COLUMN_SUMMARY, 'gap-s-3 py-s-4 text-sub md:px-s-5 [[open]>&]:border-b [[open]>&]:border-border')}>
+        {TREE_TITLE}
         {/* Under 1024 px the panel folds after a row is chosen, and its summary says which row is open, so the way back to the tree is one press (AQP-488). */}
-        {selectedName === '' ? null : <span className="ml-s-2 min-w-0 font-normal text-ink-2 min-[1024px]:hidden">{`· ${selectedName}`}</span>}
+        {selectedName === '' ? null : <span className="min-w-0 text-body font-normal text-ink-2 min-[1024px]:hidden">{`· ${selectedName}`}</span>}
+        <span className="ml-auto text-label font-normal text-ink-3">{treeRowsLabel(rows)}</span>
       </summary>
-      <div className="flex flex-col gap-s-3 px-s-4 pb-s-4">
-        <p className="text-label text-ink-2">{treeLegend(letters.unitPrice, COUNT_FIELD_NAME)}</p>
-        {state === 'out-of-date' ? <p className="text-label text-ink-2 italic">{TREE_CLEARED_LINE}</p> : null}
-        {children}
-      </div>
+      <div className="flex flex-col gap-s-3 p-s-4 md:p-s-5">{children}</div>
     </details>
+  );
+}
+
+/**
+ * The notes at the foot of the tree card, after both legends (ux-spec 0.41, "Figure sentence: ruled"): what the figure on each row is, then, directly after it, the cleared line while the figures are cleared or the
+ * not-calculated line while nothing is calculated. One element for the server tree, the first paint's reserve foot and the editing island, so the three are the same.
+ */
+export function TreeFootNotes({ letters, state }: { readonly letters: CostsView['letters']; readonly state: CostsView['state'] }) {
+  return (
+    <>
+      <p className="text-label text-ink-2">{treeLegend(letters.unitPrice, COUNT_FIELD_NAME)}</p>
+      {state === 'out-of-date' ? <p className="text-label text-ink-2 italic">{TREE_CLEARED_LINE}</p> : null}
+      {state === 'none' ? <p className="text-label text-ink-2">{TREE_NOT_CALCULATED_LINE}</p> : null}
+    </>
   );
 }
 
@@ -71,13 +85,13 @@ export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo =
   const selected = selectedSlNo === null ? undefined : nodes.find((node) => node.slNo === selectedSlNo);
   const selectedName = selected === undefined ? '' : `${selected.slNo} ${rowNameOf(selected.name, nodeKindLabel(selected, nodes))}`;
   return (
-    <ReviewTreeFrame selectedName={selectedName} letters={letters} state={state} edit={edit}>
+    <ReviewTreeFrame selectedName={selectedName} rows={nodes.length} edit={edit}>
       {nodes.length === 0 ? (
         <p className="text-body text-ink-2">{TREE_EMPTY}</p>
       ) : (
         <>
           <PartsTreeList
-            label={TREE_TITLE}
+            label={`${TREE_TITLE}, ${treeRowsLabel(nodes.length)}`}
             nodes={nodes}
             renderRow={(node, kindLabel) => (
               <TreeRow node={node} kindLabel={kindLabel} state={state} code={code} warned={warned.has(node.id)} selected={node.slNo === selectedSlNo} guarded={guarded} completeness={completeness?.[node.id]} />
@@ -97,11 +111,13 @@ export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo =
               </div>
               <TreeLegend />
               <StatusLegend />
+              <TreeFootNotes letters={letters} state={state} />
             </div>
           ) : (
             <>
               <TreeLegend />
               <StatusLegend />
+              <TreeFootNotes letters={letters} state={state} />
             </>
           )}
         </>

@@ -35,6 +35,7 @@ import { PriceRemovedNotice } from './price-removed-notice';
 import { RatesChangedNotice } from './rates-changed-notice';
 import { approveOffer, cancelOffer, ignoreOffer, quoteOffer, removeOffer, ReviewActions } from './review-actions';
 import { REVIEW_CALCULATE_ID, REVIEW_RESTORE_ID } from './review-ids';
+import { ReviewInputsGroup } from './review-inputs-group';
 import { ReviewRowLine } from './review-row-line';
 import { ReviewHead } from './review-head';
 import { ReviewTree } from './review-tree';
@@ -156,7 +157,7 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
       <ReviewTree code={header.code} state={state} letters={letters} nodes={nodes} warned={warned} selectedSlNo={selected === null ? null : selected.slNo} edit={editTree} guarded={editable} completeness={completeness} />
       {selected === null ? null : (
         // The Engineer's own form, read-only (never editable here: the editable form is the island's), in the same place as the island's.
-        <div id="row-inputs" className={cn('min-w-0 scroll-mt-[var(--sticky-top,var(--topbar-h))]', editTree && (pictureHeldOf(seed?.part) ? PICTURE_ZONE_RESERVE_HELD : PICTURE_ZONE_RESERVE))}>
+        <ReviewInputsGroup className={cn('min-w-0 scroll-mt-[var(--sticky-top,var(--topbar-h))]', editTree && (pictureHeldOf(seed?.part) ? PICTURE_ZONE_RESERVE_HELD : PICTURE_ZONE_RESERVE))}>
           {/* The row's eyebrow, title and figure line are drawn here, on the server, so they are in the first paint whatever the form is doing; the form under them is labelled by the title (UX ruling 3.6, 3.7). */}
           <PartHead partId={selected.id} slNo={selected.slNo} nodes={partItems} titleId="part-form-title" titleRef={null} />
           {rowLine}
@@ -174,7 +175,7 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
               calculateId: REVIEW_CALCULATE_ID,
             }}
           />
-        </div>
+        </ReviewInputsGroup>
       )}
     </>
   );
