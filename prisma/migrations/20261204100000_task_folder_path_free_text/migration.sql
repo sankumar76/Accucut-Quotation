@@ -7,10 +7,10 @@
 -- One transaction: BEGIN; first and COMMIT; last (DEF-163 rule); a failure anywhere rolls the whole file back.
 --
 -- Rollback note (run with the previous release). The old CHECK can be added back only while every row is still a UNC path. First look for rows it would refuse:
---   SELECT code, folder_path FROM tasks WHERE folder_path !~ '^\\[^\]+\[^\]+';
+--   SELECT code, folder_path FROM tasks WHERE folder_path !~ '^\\\\[^\\]+\\[^\\]+';
 -- Those tasks were assigned with a drive path or a web address, which the previous release cannot show as intended: correct each path to a UNC path (or ask for the task to be assigned again), then:
 --   ALTER TABLE "tasks" DROP CONSTRAINT "ck_tasks_folder_path_text";
---   ALTER TABLE "tasks" ADD CONSTRAINT "ck_tasks_folder_path_is_unc" CHECK ("folder_path" ~ '^\\[^\]+\[^\]+');
+--   ALTER TABLE "tasks" ADD CONSTRAINT "ck_tasks_folder_path_is_unc" CHECK ("folder_path" ~ '^\\\\[^\\]+\\[^\\]+');
 BEGIN;
 
 ALTER TABLE "tasks" DROP CONSTRAINT "ck_tasks_folder_path_is_unc";

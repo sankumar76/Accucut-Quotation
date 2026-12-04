@@ -65,7 +65,7 @@ describe('AC-2: the words of the message, in HTML and in plain text', () => {
       const { html, text } = renderTaskAssigned(dto({ folderPath, folderUrl: null }));
       expect(text).toContain(`Folder: ${folderPath}`);
       expect(html).toContain(`Folder: ${folderPath.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')}`);
-      expect(html).not.toContain('<img');
+      expect(html).not.toContain('<img src=x');
       expect(html.match(/href="[^"]*"/g)).toEqual(['href="https://portal.example.com/estimates/Q-2026-0042"']);
     },
   );

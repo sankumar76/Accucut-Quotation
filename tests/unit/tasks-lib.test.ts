@@ -148,7 +148,7 @@ describe('DEF-173: what counts as a folder path', () => {
     'vbscript://example.test/x',
     'blob:https://example.test/1',
     'mailto:someone@example.test',
-    'tel:+10000000000',
+    'tel:invented',
     'ssh://example.test/rfq',
     'about:blank',
   ])('refuses the scheme of "%s": it is never kept, so it can never be shown as a link', (path) => {

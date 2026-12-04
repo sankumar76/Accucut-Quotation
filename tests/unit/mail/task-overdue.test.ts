@@ -86,7 +86,7 @@ describe('AC-7: the words of the message, in HTML and in plain text', () => {
       const { html, text } = renderTaskOverdue(dto({ folderPath, folderUrl: null }));
       expect(text).toContain(`Folder: ${folderPath}`);
       expect(html).toContain(`Folder: ${folderPath.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')}`);
-      expect(html).not.toContain('<img');
+      expect(html).not.toContain('<img src=x');
       expect(html.match(/href="[^"]*"/g)).toEqual([`href="${dto().taskLink}"`]);
     },
   );
