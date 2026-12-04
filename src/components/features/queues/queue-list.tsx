@@ -67,9 +67,9 @@ const CHIP_WRAPS = '[&_[data-slot=badge]]:h-auto [&_[data-slot=badge]]:min-h-s-5
 /** The page address of a task: its code, in the workspace's path (SCR-05). */
 const taskHref = (code: string): string => `/estimates/${encodeURIComponent(code)}`;
 
-/** The folder as a link and Copy path, or the path as plain text for a stored path that has no link. */
+/** The folder as a link and Copy path (a UNC path), or as plain text and Copy path (a drive path, a web address, any stored path that has no link). */
 function Folder({ task }: { readonly task: QueueRowData }) {
-  return task.folderUrl === null ? <span className={cn('font-mono', BREAK_LONG_NAMES)}>{task.folderPath}</span> : <FolderPath path={task.folderPath} url={task.folderUrl} showNote={false} />;
+  return <FolderPath path={task.folderPath} url={task.folderUrl} showNote={false} />;
 }
 
 function TaskCell({ task }: { readonly task: QueueRowData }) {

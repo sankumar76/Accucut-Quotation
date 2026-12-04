@@ -80,6 +80,17 @@ describe('AC-7: the words of the message, in HTML and in plain text', () => {
     expect(renderTaskOverdue(dto()).text).toMatch(/copy the path/i);
   });
 
+  it.each(['D:\\Projects\\RFQ 123', 'https://example.test/sites/rfq?a=1&b=2', '<img src=x onerror=alert(1)>', 'javascript:alert("x")', '=HYPERLINK("https://example.test")'])(
+    'DEF-173: shows the folder "%s" as escaped plain text in the HTML and as it is in the text, with no link made from it',
+    (folderPath) => {
+      const { html, text } = renderTaskOverdue(dto({ folderPath, folderUrl: null }));
+      expect(text).toContain(`Folder: ${folderPath}`);
+      expect(html).toContain(`Folder: ${folderPath.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')}`);
+      expect(html).not.toContain('<img');
+      expect(html.match(/href="[^"]*"/g)).toEqual([`href="${dto().taskLink}"`]);
+    },
+  );
+
   it('has the logo by content ID and the portal footer, from the shared layout', () => {
     const { html, text } = renderTaskOverdue(dto());
     expect(html).toContain(`cid:${LOGO_CONTENT_ID}`);
