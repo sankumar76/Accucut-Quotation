@@ -8,7 +8,7 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
@@ -16,9 +16,122 @@
 | Last updated       | 2026-11-29 by orchestrator (#845 merged as e67ec7ee); master's DL-396 to DL-495 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
 
+## Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. **On RESUME the three customer items come FIRST.**
+
+**State at the pause:**
+- `master` = **89b97fc0** (#930, DEF-170, squashed under DL-546).
+- No agent is running.
+- heavy.lock is free: the DEF-172 developer removed its own lock, and the DEF-174 developer never took one.
+- Every developer worktree is clean and pushed.
+- No local server or container was started this session.
+- CI runs already in progress were left to finish by themselves:
+  - master push 47314998119 on 89b97fc0;
+  - #931's checks.
+- The Railway preview still runs e4d7e6dd. Only the delivery lead touches it.
+
+**Merged since pause 14:**
+| PR | What | Master after |
+|---|---|---|
+| #926 | AQP-534, DEF-168 Send back focus | 7ae8dce1 (DL-541: 194,100 B ceiling until G8) |
+| #930 | AQP-536, DEF-170 Unlock focus | **89b97fc0** (DL-543 (5), DL-546; Stage 11b 194,035 B) |
+
+**Recorded since pause 14:**
+- DL-544, then DL-545: the delivery lead's "B: accept all three". DEF-171 lists A and B are G8 accepted known issues, fixed by Fri 11 Dec. The release-notes line is worded in DL-545 (4).
+- DL-546: GO on #930. QLT-01 Minor goes after G8 with #927 (comment on #927).
+- The AQP-536 narrow review is in `docs/06-reviews/AQP-536/combined.md`.
+
+### The 3 customer items (delivery lead, 4 Dec; brief at scratchpad `customer-fixes-2026-12-04.md`, copied below)
+
+The customer found them on the Railway preview (e4d7e6dd). **None is fixed on master 89b97fc0**; each developer checked the code.
+
+| Item | Defect / Jira / GH | Root cause | Branch, head, PR | State at pause | First step on RESUME |
+|---|---|---|---|---|---|
+| 1. Session ended screen: the notice only in the tab whose session ended; a new tab or browser gets plain sign-in | DEF-172 / AQP-538 / #932 | The session cookie outlives the 12 h token by 7 days (STORY-01.06 AC-3) and is shared by every tab. A new tab with the dead cookie gets SCR-26. A new browser already gets sign-in. | `fix/AQP-538-session-ended-tab`, **62ebc2a6**, worktree `def172-fix`. No PR. | A per-tab `sessionStorage` marker is set by the portal layout and the sign-in form. SCR-26 sends an unmarked tab to plain sign-in, failing open if storage or JS is blocked. CSP gets 2 hashes, no unsafe-inline. Expiry, cookie flags and server auth are untouched. 26 unit tests; 4 red with the fix reverted. E2E written for CI. tsc, lint and the full Vitest suite have NOT run. | Take the lock. Run tsc, lint and Vitest, fix, push. Open the DRAFT PR "AQP-538: DEF-172 session-ended notice only in the expired tab", Refs #932. |
+| 2. Assign task network folder accepts local, UNC and mapped-drive paths and URLs; shown as plain text | DEF-173 / AQP-539 / #933 | `pathProblem` accepts UNC only, form and server alike. **The DB CHECK `ck_tasks_folder_path_is_unc` (migration 20261113120000) also refuses it, so a new migration is needed** (BEGIN/COMMIT wrapped, with a rollback note). | `fix/AQP-539-network-folder-paths`, **52974ba0**, worktree `def173-fix`. No PR. | `isFolderPath` accepts UNC, drive and mapped paths and URLs (http, https, file, ftp, smb). It refuses control and bidi characters and anything over 500, and javascript:, data: and vbscript: are never stored. The display sites were mapped: queue, reassign, workspace card, SCR-06 head, emails (escaped). Excel doesn't export it (guard test). Audit doesn't hold it. Tests are written. **Nothing has run.** | Make `FolderPath` take a null url. Add the migration and its test. Run tsc, lint, the unit tests and the integration assign test under the lock. Open the DRAFT PR "AQP-539: DEF-173 …", Refs #933. Flag the SCR-04 message and hint wording to the ux-expert. |
+| 3. Lead or Admin on an Engineer's estimate gets the Engineer's screen (legends, completeness indicators, layout) plus their extras; NFR-002 kept | DEF-174 / AQP-540 / #934 (relates to AQP-488, DEF-131) | A design decision: ruling `lead-admin-edit-inputs-2026-11-27.md` §4.7(a) said "not drawn", and `review-tree-panel.test.ts:94-95` pins it. The SCR-06 mock-up draws the icons and both legends, so this is a "build must match design" defect. The data is already loaded (`getPartForm` tree). | `fix/AQP-540-lead-admin-engineer-screen`, local only at 89b97fc0, worktree `def174-fix`, nothing committed. | **Sizing** (from reading the code): slice 1, icons and Row status legend on both Lead trees, 4-5 h, expected 0 B first load; slice 2, editable-form parity (real surface-treatment control, hints, no "Not entered"), 4-6 h; 3a, card head with row count and form card, 3-4 h; 3b, the Engineer's drawer, tablet toggle and Tree width resize, 14-20 h, high risk to the 65 B of room. **Slice 1 was approved to build.** The design is in the developer's hand-off: a shared `CompletenessMark`, the id map in review-page.tsx, `StatusLegend` in both feet with the DL-465 reserve, and the row aria-label gaining the status words. | Write the red tests, push, open the DRAFT PR "AQP-540: DEF-174 slice 1, …", Refs #934. Slices 2, 3a and 3b wait for the delivery lead's answer (below). |
+
+**Master's freeze ruling: DL-547** (the delivery lead overrode the freeze for these three only; not a precedent).
+- **T1 to T9 merge terms:**
+  - red first, then the run of record green on attempt 1 at 0 behind;
+  - the new cases pass on attempt 1 at all three widths, and the test counts match;
+  - Stage 11b `/estimates/[code]` is read by hand against 194,100 B and the ceiling is NOT raised. If a fix doesn't fit, the `RowActions` trim (G8-C-FIRSTLOAD-194) may come forward as its own PR;
+  - the scope stays as ruled;
+  - "Refs #932", "Refs #933" and "Refs #934" in the PR bodies, with no closing keyword;
+  - master rules on each PR the same day, and each squash uses `--match-head-commit`;
+  - each defect closes on QA's reading of the first green master push after its squash.
+- **Order:**
+  - **#931 merges BEFORE any of the three takes its run of record**; otherwise that run is void.
+  - **DEF-174 merges last**, because it shares `review-head.tsx` with DEF-173.
+- **The §9 (2) combined review is needed for ALL THREE.** DEF-172 counts as sign-in (F2). Its scope excludes the expiry, the Auth.js options, the API 401 and the return-path rule; if the fix needs any of them, it stops and goes to master.
+- **DEF-173:**
+  - The `file:` link is **kept for UNC paths only**. Every other form, http and https included, is plain text with Copy path.
+  - Its migration triggers a **partial rehearsal repeat** after the last merge, from the release package: install as an update so the migration runs, both services start, one task with a drive path and one with a UNC path, and one backup and restore.
+- **DEF-172 and DEF-174:** no rehearsal repeat. After DEF-174's last slice, the hand check A1 and the DEF-131 ED-32 check are done. The review-page speed reading for decision 4 is taken on a Nightly at or after that head.
+- **The main rehearsal hasn't run yet.** It should run on a package rebuilt from current master; the prepared e2483eb package lacks #801's README row.
+- **Final regression:** not repeated in full. QA re-reads a scoped set of suites on each master push.
+- **G8 statement:** it lists every commit in `git log <rehearsed>..<release>`, each with its F3 class and evidence, plus both package hashes. This corrects DL-542 and DL-546.
+
+**Waiting on the delivery lead (one at a time, through the coordinator):**
+1. **DEF-174 scope, master's question (DL-547), replacing my A/B/C draft.** The coordinator had my draft at the pause; send master's wording on resume.
+   > The customer's third item is sized at four parts. Three of them (the legend and icons, the same editable form, the card look: about 11 to 15 hours) fit before G8, which moves to about Wed 9 Dec. The fourth (the side drawer, its toggle and resizing: about 14 to 20 hours) would move G8 to about Mon 14 Dec at best and would almost certainly need the page-size limit raised again.
+   > **A (recommended):** the first three parts before G8; the drawer in the first update after G8, accepted in writing for G8.
+   > **B:** all four before G8.
+
+   Under either answer, the ux-expert records the reversal of ruling §4.7(a) and ED-33 in the ux-spec on a fresh docs branch from master. The wording is ready as items A to D in its hand-off. Its open point (the figure sentence sits at the top of the tree panel while the mock-up puts it between the legends) goes to the ux-expert for slice 3a.
+2. ~~DEF-173 UNC link~~: settled by DL-547 (UNC link kept; all else plain text).
+3. As before: the iPhone steps (DEF-152) by Sat 5 Dec; hand checks A1, A2, A3 and A9 (ED-32); the customer's 17-item reply; G8 decisions 4 and 5.
+
+**Other open items:**
+- **#931** (docs, ux-spec 0.40 "Focus after Unlock"): updated to 89b97fc0, head **02e181bf**, CI running at the pause, not merged. On resume: if it's green and 0 behind, squash (docs-auto). Otherwise update and wait. It must merge before the G8 recommendation (DL-546).
+- **DEF-170 F3 (QA): NOT read.** DEF-170, AQP-536 and #928 stay open. On resume, QA reads master push run 47314998119:
+  - the 6 instances at `unlock.spec.ts` :304 and :319, on attempt 1;
+  - `estimate-send-back.spec.ts`, the SCR-06 axe scans and the watches W-915, DEF-158, DEF-144 and G8-C-DEF053;
+  - name the red run's approve.spec.ts:312, :349 and estimate-cleared.spec.ts:155 against DEF-144.
+  
+  Then QA closes, citing DL-543, DL-544 and DL-546. A red, flaky or retry on any of the 6 goes back to master the same day.
+- **Release plan 5.5:** the product-manager adds the DEF-171 known-issue line, worded as in DL-545 (4), with the G8 release notes.
+
+**Open defects that gate G8:**
+| Defect | Sev | Closes on |
+|---|---|---|
+| DEF-152 | 1 | the delivery lead's iPhone and iPad steps by Sat 5 Dec |
+| DEF-087 | 2 | rehearsal restore, P6 and P13 (rehearsal results not yet received) |
+| DEF-163 | 2 | rehearsal rows P3a, P4b and P4c |
+| DEF-131 | 2 | ED-32 by hand (Appendix A9) |
+| DEF-170 | 2 | F3 on run 47314998119 |
+| DEF-172, DEF-173, DEF-174 | 2 | their PRs (customer-reported, 4 Dec) |
+
+DEF-171 is a G8 accepted known issue (DL-545), so it doesn't gate.
+
+**G8 (DL-547):** about **Wed 9 Dec (range Tue 8 to Thu 10)**, moved from about Mon 7 Dec. It holds if:
+- DEF-172 and DEF-173 merge by the end of Sat 5 Dec; and
+- DEF-174 slices 1, 2 and 3a reach their runs of record by the end of Mon 7 Dec.
+
+If that slips, or a slice needs a server, route or step-up change, master reports to the delivery lead that day (T8). Slice 3b would put G8 at about Mon 14 Dec.
+
+**First steps on RESUME, in order:**
+1. Check heavy.lock, the worktrees and `master`.
+2. **#931 first:** squash if it's green and 0 behind; otherwise update it and wait. It must merge before any customer PR takes its run of record (DL-547).
+3. Ask the coordinator master's DEF-174 scope question (above), if it's still open.
+4. Resume the three customer developers in parallel, each in its own worktree, with one heavy process at a time:
+   - DEF-172: tsc, lint, Vitest, then the draft PR.
+   - DEF-173: `FolderPath` null, the migration and its test, the checks, then the draft PR. Keep the UNC link only.
+   - DEF-174: slice 1 red tests, then the draft PR. Slices 2 and 3a follow if the answer is A.
+5. QA: DEF-170 F3 on run 47314998119.
+6. On each customer PR:
+   - green CI;
+   - the §9 (2) combined review (all three);
+   - master's ruling the same day;
+   - squash, with DEF-174 last;
+   - report each open and each merge to the coordinator;
+   - QA's F3 on each master push.
+7. After the last merge: the partial rehearsal repeat for DEF-173, plus the main rehearsal on a package rebuilt from current master.
+
 ## Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)
 
-> This section wins over everything below for anything it names.
+> Superseded by pause 15 above for anything it names.
 
 **State at the pause:**
 - No agent is running.
