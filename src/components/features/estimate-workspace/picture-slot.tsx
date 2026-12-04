@@ -22,6 +22,7 @@ type Loaded = { readonly Control: ComponentType<PartPictureProps> } | 'failed' |
  * 1024 px (read from the control at 360, 768 and 1366 px, `tests/e2e/estimate-picture.spec.ts`, which holds the two within 2 px at those widths). A width between those is as near as its row of text.
  */
 function PictureSkeleton({ hinted, editable, held }: { readonly hinted: boolean; readonly editable: boolean; readonly held: boolean }) {
+  // `hinted` here is the box that goes with a hint: the Engineer's form in its card (the box is narrower there, so its text wraps more). The Lead's block has no card, so its box is the other one whatever the hint (DEF-174).
   // The box follows what the control draws (DEF-145, PF-17, QLT-833-13): a page that cannot change it draws the thumbnail only, 74 px at every width; one that can draws the prompt and the button, 146 px below 768 px, 130 px from 768 px, 114 px from
   // 1024 px, and, for a field with no hint (the Lead's review look), no hint line and a box 16 px lower from 768 px.
   return (
@@ -38,7 +39,7 @@ function PictureSkeleton({ hinted, editable, held }: { readonly hinted: boolean;
  * when the form opens, after the page is up, so it is in no script the page names; until it arrives a block holds its place, and when the request fails a notice says so and offers
  * "Try again" (the picture is optional, so the rest of the form works either way).
  */
-export function PictureSlot(props: PartPictureProps) {
+export function PictureSlot({ unframed = false, ...props }: PartPictureProps & { readonly unframed?: boolean }) {
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -57,7 +58,7 @@ export function PictureSlot(props: PartPictureProps) {
     };
   }, [attempt]);
 
-  if (loaded === null) return <PictureSkeleton hinted={props.field.hint !== null} editable={props.editable} held={props.picture !== null && props.picture !== undefined} />;
+  if (loaded === null) return <PictureSkeleton hinted={props.field.hint !== null && !unframed} editable={props.editable} held={props.picture !== null && props.picture !== undefined} />;
   if (loaded === 'failed') {
     return (
       <Notice tone="danger" title={PICTURE_LOAD_FAILED_TITLE}>

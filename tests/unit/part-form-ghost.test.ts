@@ -183,6 +183,14 @@ describe('PartFormGhost (DEF-145)', () => {
     expect(plain).not.toContain(layout.PICTURE_ZONE_HEIGHT);
   });
 
+  it('DEF-174: the Lead\'s editable ghost shows the picture\'s hint but keeps the unhinted box (the Lead\'s block has no card around it, so its box is wider: 114 px at 768 px, not 130 px)', () => {
+    const withHint: FormView = { ...FORM, sections: FORM.sections.map((section) => ({ ...section, fields: section.fields.map((entry) => (entry.rule.type === 'picture' ? { ...entry, hint: 'PNG or JPG, up to 200 KB.' } : entry)) })) };
+    const lead = renderToStaticMarkup(createElement(PartFormGhost, { form: withHint, head: 'lead', editable: true })).replaceAll('&amp;', '&');
+    expect(lead).toContain('PNG or JPG, up to 200 KB.');
+    expect(lead).toContain(layout.PICTURE_ZONE_HEIGHT_UNHINTED);
+    expect(lead).not.toContain(layout.PICTURE_ZONE_HEIGHT);
+  });
+
   it('PF-17: a page that cannot change the part draws the picture box as the thumbnail alone, whatever the hint; one that can draws the prompt and the button\'s box', () => {
     const withHint: FormView = { ...FORM, sections: FORM.sections.map((section) => ({ ...section, fields: section.fields.map((entry) => (entry.rule.type === 'picture' ? { ...entry, hint: 'PNG or JPG, up to 200 KB.' } : entry)) })) };
     for (const form of [FORM, withHint]) {

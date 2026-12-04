@@ -3,16 +3,14 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { PICTURE_ZONE_HEIGHT, PICTURE_ZONE_HEIGHT_HELD, PICTURE_ZONE_RESERVE } from '@/components/shared/form-layout';
-import * as layout from '@/components/shared/form-layout';
+import { PICTURE_ZONE_HEIGHT_HELD, PICTURE_ZONE_HEIGHT_UNHINTED, PICTURE_ZONE_RESERVE, PICTURE_ZONE_RESERVE_HELD } from '@/components/shared/form-layout';
 
 /**
- * PF-19 (DL-465, AQP-488) as changed by DEF-174 slice 2 (ux-spec 0.41 LT-8): the read-only form of an editable page holds the island's picture box as a least height on `#row-inputs`. The Lead's editable form is the
- * Engineer's now, so its picture field shows its hint and the box is the **hinted** one (146 px below 768 px, 130 px from 768 px, 114 px from 1024 px), whether or not a picture is held. Tailwind reads class names as
- * written, so the reserve string is a literal; it is **derived here from the height it follows**, so one cannot change without the other. Every value is invented or read from a control.
+ * PF-19 (DL-465, AQP-488): the read-only form of an editable page holds the island's picture box as a least height on `#row-inputs`. Tailwind reads class names as written, so the two reserve strings are
+ * literals; each is **derived here from the height it follows**, so one cannot change without the other. Every value is invented or read from a control.
  */
 
-/** `h-[146px] md:h-[130px] lg:h-[114px]` -> `[&_[data-picture-zone]]:min-h-[146px] md:[&_[data-picture-zone]]:min-h-[130px] lg:[&_[data-picture-zone]]:min-h-[114px]`. */
+/** `h-[146px] md:h-[114px]` -> `[&_[data-picture-zone]]:min-h-[146px] md:[&_[data-picture-zone]]:min-h-[114px]`. */
 const reserveOf = (heights: string): string =>
   heights
     .split(' ')
@@ -26,23 +24,30 @@ const reserveOf = (heights: string): string =>
 const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8');
 
 describe('PF-19: the picture box reserve follows the editable control\'s box', () => {
-  it('the reserve is the hinted editable height as a least height', () => {
-    expect(PICTURE_ZONE_RESERVE).toBe(reserveOf(PICTURE_ZONE_HEIGHT));
+  it('the empty reserve is the unhinted editable height as a least height', () => {
+    expect(PICTURE_ZONE_RESERVE).toBe(reserveOf(PICTURE_ZONE_HEIGHT_UNHINTED));
   });
 
-  it('a held picture is a little different from none at 360 px (the prompt line goes) and the same size from 768 px, for a field that has no hint', () => {
+  it('the held reserve is the picture-held editable height as a least height', () => {
+    expect(PICTURE_ZONE_RESERVE_HELD).toBe(reserveOf(PICTURE_ZONE_HEIGHT_HELD));
+  });
+
+  it('a held picture is a little different from none at 360 px (the prompt line goes) and the same size from 768 px', () => {
     expect(PICTURE_ZONE_HEIGHT_HELD).toBe('h-[132px] md:h-[116px]');
   });
 
-  it('there is no separate reserve for a held picture any more: a hinted box is the same with or without one', () => {
-    expect('PICTURE_ZONE_RESERVE_HELD' in layout).toBe(false);
-  });
-
-  it('the page reserves for an editable tree only, with the one reserve; the ghost and the placeholder of the picture keep the held height for a field that has no hint', () => {
+  it('the page reserves by the seed\'s part, only for an editable tree, and the ghost and the placeholder of the picture take the held height', () => {
     const review = read('src/components/features/estimate-review/estimate-review.tsx');
-    expect(review).toMatch(/editTree && PICTURE_ZONE_RESERVE\b/);
-    expect(review).not.toContain('pictureHeldOf');
+    expect(review).toMatch(/editTree && \(pictureHeldOf\(seed\?\.part\) \? PICTURE_ZONE_RESERVE_HELD : PICTURE_ZONE_RESERVE\)/);
     expect(read('src/components/features/estimate-workspace/part-form-ghost.tsx')).toContain('held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED');
     expect(read('src/components/features/estimate-workspace/picture-slot.tsx')).toContain('held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED');
+  });
+
+  // DEF-174 slice 2: the Lead's editable form now shows the picture's hint, but its box is still the unhinted one: the box follows the layout (the Lead's block has no card around it, so the box is wider and its
+  // text wraps less: 114 px at 768 px, not the Engineer's 130 px), not the hint. The first run of slice 2 drew the hinted box and the page moved 16 px at 768 px (partform-placeholder.spec.ts).
+  it('the Lead\'s box does not follow the hint: the form tells its picture slot it is unframed, and the slot and the ghost pick the box by that', () => {
+    expect(read('src/components/features/estimate-workspace/part-fields.tsx')).toContain('unframed={review !== undefined}');
+    expect(read('src/components/features/estimate-workspace/picture-slot.tsx')).toContain('hinted={props.field.hint !== null && !unframed}');
+    expect(read('src/components/features/estimate-workspace/part-form-ghost.tsx')).toContain('field.hint !== null && !unframed ? PICTURE_ZONE_HEIGHT : held');
   });
 });
