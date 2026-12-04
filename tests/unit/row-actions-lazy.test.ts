@@ -7,8 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { PartsTreeList } from '@/components/shared/parts-tree-list';
-import { RowActions } from '@/components/features/estimate-workspace/row-actions';
-import { ROW_ACTION_SIZE } from '@/components/features/estimate-workspace/add-node-trigger';
+import { RowActions, TOOLBAR_BOX } from '@/components/features/estimate-workspace/row-actions';
+import { ROW_ACTION_LOOK, ROW_ACTION_SIZE } from '@/components/features/estimate-workspace/add-node-trigger';
 import { NODE_KIND_NAMES } from '@/lib/estimate/node-kinds';
 import type { PartItem } from '@/lib/estimates/tree-client';
 
@@ -34,12 +34,17 @@ const actions = (node: PartItem, showing = false): string =>
 const classOf = (html: string, marker: string): string => html.match(new RegExp(`<div ${marker}[^>]*class="([^"]*)"`))?.[1] ?? '';
 
 describe('RowActions at first paint: the group is there, the buttons are on their way (AQP-540)', () => {
-  it('draws the group of the row, named after the row, with the rule of when it is in view, and no button in it', () => {
+  it('draws the group of the row, named after the row, with the rule of when it is in view, and the stand-in for the handle as its only button', () => {
     const html = actions(NODES[2] as PartItem);
     expect(html).toContain('data-row-actions=""');
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="Actions for 1.1.1 Plate"');
-    expect(html).not.toContain('<button');
+    // QLT-02 (DL-551): Tab reaches the row's handle before the buttons have arrived. One button, with the handle's name; the "+", the "-" and the real handle (`data-move-handle`) are not there yet.
+    expect(html.split('<button').length - 1).toBe(1);
+    expect(html).toContain('aria-label="Move 1.1.1 Plate"');
+    expect(html).toContain('data-move-standin="p1"');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).not.toMatch(/data-move-handle|aria-label="(Add|Delete)/);
     // The hold, the hover, the open row of a finger, visible focus and an open menu act on the group as they did (press-hold.ts reads `[data-row-actions]`, and AQP-418, AQP-419, DEF-129 hold).
     const classes = classOf(html, 'data-row-actions=""').split(' ');
     for (const rule of ['sr-only', 'data-hold:not-sr-only', 'mouse:group-hover/row:not-sr-only', 'touch:group-has-[[aria-current=true]]/row:not-sr-only', 'group-has-[:focus-visible]/row:not-sr-only', 'group-has-[[aria-haspopup][aria-expanded=true]]/row:not-sr-only']) {
@@ -51,14 +56,21 @@ describe('RowActions at first paint: the group is there, the buttons are on thei
     expect(classOf(actions(NODES[1] as PartItem, true), 'data-row-actions=""')).toBe('not-sr-only');
   });
 
-  it('keeps the height of the toolbar in a box nobody can reach, so the buttons arriving move no row (no layout shift)', () => {
+  it('holds the toolbar\'s own box, with a button of the handle\'s size in it, so the buttons arriving move no row (no layout shift)', () => {
     const html = actions(NODES[2] as PartItem);
-    const box = html.match(/<div aria-hidden="true" class="([^"]*)"/)?.[1] ?? '';
-    // 2 px under the name and 2 px of border round a 44 px button (36 px from 1024 px with a fine pointer), as the toolbar of `row-actions-body.tsx` is.
-    expect(box.split(' ')).toEqual(expect.arrayContaining(['mt-[2px]', 'ml-s-1', 'h-[calc(var(--control-h)+2px)]', 'fine-wide:h-[calc(var(--control-h-row)+2px)]']));
+    // The same box as the buttons' (`TOOLBAR_BOX`: 2 px under the name, the border), round a button of the same size: 44 px, 36 px from 1024 px with a fine pointer.
+    expect(html).toContain(`<div class="${TOOLBAR_BOX}"><button`);
+    const standIn = html.match(/<button[^>]*data-move-standin[^>]*>/)?.[0] ?? '';
+    expect(standIn).toContain('h-(--control-h)');
+    expect(standIn).toContain(ROW_ACTION_SIZE);
+    expect(standIn).toContain(ROW_ACTION_LOOK);
     expect(ROW_ACTION_SIZE).toBe('fine-wide:h-(--control-h-row) fine-wide:w-(--control-h-row)');
-    // It is not a control: no name, no role, no tab stop, nothing to press.
-    expect(html).not.toMatch(/tabindex|<a |<button|role="button"/);
+  });
+
+  it('does nothing when pressed: it is a plain button with no type of submit, no menu and no link, and the real handle carries the same name', () => {
+    const html = actions(NODES[1] as PartItem);
+    expect(html).toContain('type="button"');
+    expect(html).not.toMatch(/<a |role="menu"|aria-controls/);
   });
 
   it('gives every kind of row the same group, so each row of the tree has one (a Fastener has no "+", and still has its group)', () => {
@@ -116,6 +128,6 @@ describe('the buttons are reached by import() only (AQP-540, NFR-009, ADR-016)',
 
   it('keeps the menus, the handle and the "-" out of the shell: the shell imports none of them', () => {
     const shell = staticImportsOf(SHELL, sources[SHELL] ?? '').map((item) => item.specifier);
-    for (const gone of ['./move-handle', './move-handle-trigger', './add-node-menu', 'lucide-react', '@/components/ui/button', '@/components/shared/icon']) expect(shell, gone).not.toContain(gone);
+    for (const gone of ['./move-handle', './move-handle-trigger', './add-node-menu', 'lucide-react', '@/components/shared/icon']) expect(shell, gone).not.toContain(gone);
   });
 });
