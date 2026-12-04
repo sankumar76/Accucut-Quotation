@@ -78,3 +78,21 @@ describe('QLT-02: the open row and the hover on the white card show', () => {
     expect(linkOf(lead(true))).toContain('aria-current="true"');
   });
 });
+
+describe('WCAG 2.5.3 (axe label-content-name-mismatch): the review link has a name of its own, so what is seen is in it', () => {
+  /** What axe reads as the link's visible text: the link's inner markup with the visually hidden words and the `<title>` tooltips taken out and every tag removed (a tag adds no space; only a space in the markup does). */
+  const seen = (html: string): string =>
+    innerOf(linkOf(html))
+      .replace(/<title>[^<]*<\/title>/g, '')
+      .replace(/<span class="sr-only">[^<]*<\/span>/g, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const nameOf = (html: string): string => /aria-label="([^"]*)"/.exec(linkOf(html))?.[1] ?? '';
+
+  it('says the number and the name with a space between them, as the name does ("1.1 Top cover"), so the visible text is part of the name', () => {
+    const html = lead(false);
+    expect(seen(html)).toBe('1.1 Top cover');
+    expect(nameOf(html)).toContain(seen(html));
+  });
+});

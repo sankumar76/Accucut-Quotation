@@ -120,3 +120,21 @@ describe('the server tree and the island draw the rows with this one component',
     expect(read('src/components/features/estimate-review-edit/review-tree-editor.tsx')).toContain("from '../estimate-review/review-tree-row'");
   });
 });
+
+describe('with a mouse from 1024 px the second line is the same height in every row and its link is a target of 24 px (CI run 47388148490: axe target-size, row heights 60, 62, 62)', () => {
+  const classesIn = (html: string, marker: string): ReadonlyArray<string> => {
+    const from = html.indexOf(marker);
+    const open = html.slice(html.lastIndexOf('<', from), html.indexOf('>', from));
+    return (/class="([^"]*)"/.exec(open)?.[1] ?? '').split(/\s+/);
+  };
+
+  it('the cost-details link is 24 px high with a mouse by its line height (WCAG 2.5.8: the first line is next to it, so the spacing exemption does not apply), and keeps the shared rule of the link (`TOUCH_LINK`) as it is', () => {
+    const tokens = (/<a [^>]*class="([^"]*)"/.exec(secondLine(row()))?.[1] ?? '').split(/\s+/);
+    expect(tokens).toContain('fine-wide:leading-6');
+    for (const token of ['inline-flex', 'min-h-(--control-h)', 'fine-wide:inline', 'fine-wide:min-h-0']) expect(tokens, token).toContain(token);
+  });
+
+  it('the figure does not make its row higher than a row with none: its line is 24 px with a mouse, as the second line\'s least height is', () => {
+    expect(classesIn(row(), 'data-tree-figure')).toContain('fine-wide:leading-[24px]');
+  });
+});

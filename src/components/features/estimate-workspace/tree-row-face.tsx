@@ -47,6 +47,7 @@ export function TreeRowFace({ kind, kindLabel, slNo, label, completeness, missin
       <span data-sl-no="" className={TREE_ROW_NUMBER}>
         {slNo}
       </span>
+      {/* A space in the markup, as the review row had before: the grid ignores it, and a link with a name of its own ("1.1 Top cover") reads the number and the name apart, so what is seen is in the name (WCAG 2.5.3, axe label-content-name-mismatch). */}{' '}
       <span data-row-name="" className={cn('min-w-0', BREAK_LONG_NAMES)}>
         <RowName label={label} kindLabel={kindLabel} />
       </span>

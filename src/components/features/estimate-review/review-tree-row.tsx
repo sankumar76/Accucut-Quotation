@@ -102,13 +102,13 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
         </span>
         {warned ? <QuantityTag /> : null}
         {figured ? (
-          <a href={costDetailsHref(code, node.slNo)} className={cn(TOUCH_LINK, 'font-semibold text-primary-ink underline underline-offset-2')}>
+          <a href={costDetailsHref(code, node.slNo)} className={cn(TOUCH_LINK, 'fine-wide:leading-6 font-semibold text-primary-ink underline underline-offset-2')}>
             {COST_DETAILS_LINK}
             <span className="sr-only">{` for ${node.slNo} ${name}`}</span>
           </a>
         ) : null}
         {figured ? (
-          <span data-tree-figure="" className="ml-auto text-body font-semibold text-ink tabular-nums">
+          <span data-tree-figure="" className="ml-auto text-body fine-wide:leading-[24px] font-semibold text-ink tabular-nums">
             {figureOf(state, node)}
           </span>
         ) : null}
