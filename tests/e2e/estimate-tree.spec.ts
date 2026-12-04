@@ -1368,6 +1368,15 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
   // rows (1, 1.1 and 1.2), the middle one holds the focus: a row before it and a row after it both lose their stand-in in the same commit.
   test('three rows: Tab and Shift+Tab reach the stand-in of the middle row, pressing it does nothing, and the focus is on the same row\'s real handle when the buttons arrive', async ({ page }, testInfo) => {
     const { asked, release } = await holdHandleChunk(page);
+    // The top of each row's link from the top of the tree, so a page that scrolls to the focused handle does not count as a row that moved.
+    const topsOf = async (): Promise<Array<number | undefined>> => {
+      const treeTop = (await tree(page).boundingBox())?.y ?? 0;
+      return Promise.all(['1', '1.1', '1.2'].map(async (slNo) => {
+        const top = (await part(page, slNo).boundingBox())?.y;
+        return top === undefined ? undefined : top - treeTop;
+      }));
+    };
+    let before: Array<number | undefined> = [];
     try {
       await openTreeWithTwoSubParts(page, testInfo);
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
@@ -1386,14 +1395,17 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
       await expect(page.getByRole('menuitem')).toHaveCount(0);
       expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
       await expect(handleOf(page, '1.1')).toBeFocused();
+      before = await topsOf();
     } finally {
       release();
     }
-    // The buttons arrive: the focus is on the real handle of the SAME row (1.1), not of the last row, and no row has moved.
+    // The buttons arrive: the focus is on the real handle of the SAME row (1.1), not of the last row, and no row has moved (their order, and the top of each row's link to the pixel: the stand-in holds the toolbar's height).
+    expect(before.every((top) => top !== undefined)).toBe(true);
     await expect(page.locator('[data-move-handle]')).toHaveCount(3);
     await expect(handleOf(page, '1.1')).toHaveAttribute('data-move-handle', '');
     await expect(handleOf(page, '1.1')).toBeFocused();
     expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
+    expect(await topsOf(), 'the top of each row after the buttons arrived').toEqual(before);
     await page.unroute(SCRIPT);
   });
 });

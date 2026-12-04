@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, type ComponentType } from 'react';
+import { useLayoutEffect, useRef, type ComponentType, type MutableRefObject } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -70,19 +70,21 @@ export function RowActions({ showing = false, ...row }: RowActionsProps) {
   const { Component } = useLazyComponent<RowActionsBodyProps>(loadRowActionsBody, true);
   const Body = Component ?? arrived;
   const group = useRef<HTMLDivElement>(null);
+  // This row's own: whether its stand-in held the focus as it left the page. Not shared between rows: the buttons of every row arrive in one commit, and each row's stand-in is removed in turn (QLT-01 of the review of #948).
+  const standInHeld = useRef(false);
   const id = row.part.id;
   const name = rowNameOf(row.part.label, row.kindLabel);
   // The buttons have arrived and the stand-in held the focus as it went (`HandleStandIn`): the real handle takes it. After the commit that put it in the box.
   useLayoutEffect(() => {
-    if (Body === null || standInHadFocus !== id) return;
-    standInHadFocus = null;
+    if (Body === null || !standInHeld.current) return;
+    standInHeld.current = false;
     group.current?.querySelector<HTMLElement>('[data-move-handle]')?.focus();
-  }, [Body, id]);
+  }, [Body]);
   return (
     <div ref={group} data-row-actions="" role="group" aria-label={actionsLabel(row.part.slNo, name)} className={showing ? 'not-sr-only' : HIDDEN_UNTIL_NEEDED}>
       {Body === null ? (
         <div className={TOOLBAR_BOX}>
-          <HandleStandIn id={id} label={moveRowLabel(row.part.slNo, name)} />
+          <HandleStandIn id={id} label={moveRowLabel(row.part.slNo, name)} held={standInHeld} />
         </div>
       ) : (
         <Body {...row} />
@@ -91,19 +93,16 @@ export function RowActions({ showing = false, ...row }: RowActionsProps) {
   );
 }
 
-/** The ID of the row whose stand-in had the focus when it left the page, or null. Read once, by the row's layout effect, in the same commit. */
-let standInHadFocus: string | null = null;
-
 /**
  * The stand-in for the move handle until the buttons arrive (DL-551, QLT-02): the same name, size and look as the handle, `aria-busy`, and it does nothing when pressed. It is a component of its own so that its layout-effect cleanup runs
  * before React takes its button out of the page: that is the one moment `document.activeElement` still says whether it held the focus.
  */
-function HandleStandIn({ id, label }: { readonly id: string; readonly label: string }) {
+function HandleStandIn({ id, label, held }: { readonly id: string; readonly label: string; readonly held: MutableRefObject<boolean> }) {
   useLayoutEffect(
     () => () => {
-      standInHadFocus = document.activeElement?.getAttribute('data-move-standin') === id ? id : null;
+      held.current = document.activeElement?.getAttribute('data-move-standin') === id;
     },
-    [id],
+    [id, held],
   );
   return <Button variant="ghost" size="icon" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={false} aria-busy="true" data-move-standin={id} className={cn(ROW_ACTION_SIZE, ROW_ACTION_LOOK)} />;
 }

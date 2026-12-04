@@ -126,6 +126,13 @@ describe('the buttons are reached by import() only (AQP-540, NFR-009, ADR-016)',
     expect(Object.keys(sources)).toContain(BODY);
   });
 
+  it('keeps what a stand-in held (the focus) in the row, never in a variable of the module: the buttons of every row arrive in one commit and each stand-in is removed in turn (QLT-01 of the review of #948)', () => {
+    const source = sources[SHELL] ?? '';
+    // The one `let` of the module is the buttons' code, which is the same for every row.
+    expect(source.match(/^let \w+/gm)).toEqual(['let arrived']);
+    expect(source).toMatch(/const standInHeld = useRef\(false\)/);
+  });
+
   it('keeps the menus, the handle and the "-" out of the shell: the shell imports none of them', () => {
     const shell = staticImportsOf(SHELL, sources[SHELL] ?? '').map((item) => item.specifier);
     for (const gone of ['./move-handle', './move-handle-trigger', './add-node-menu', 'lucide-react', '@/components/shared/icon']) expect(shell, gone).not.toContain(gone);
