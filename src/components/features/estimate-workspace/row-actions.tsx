@@ -70,7 +70,7 @@ export function RowActions({ showing = false, ...row }: RowActionsProps) {
   const { Component } = useLazyComponent<RowActionsBodyProps>(loadRowActionsBody, true);
   const Body = Component ?? arrived;
   const group = useRef<HTMLDivElement>(null);
-  // This row's own: whether its stand-in held the focus as it left the page. Not shared between rows: the buttons of every row arrive in one commit, and each row's stand-in is removed in turn (QLT-01 of the review of #948).
+  // This row's own: whether its stand-in held the focus as it left the page. Not shared between rows: the buttons of every row arrive in one commit, and each row's stand-in is removed in turn (QLT-01 of the review of PR 948).
   const standInHeld = useRef(false);
   const id = row.part.id;
   const name = rowNameOf(row.part.label, row.kindLabel);
