@@ -1,8 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { PartFormGhost } from '@/components/features/estimate-workspace/part-form-ghost';
+import { PictureSlot } from '@/components/features/estimate-workspace/picture-slot';
+import type { FormView } from '@/lib/estimates/form-client';
+
+import * as layout from '@/components/shared/form-layout';
 import { PICTURE_ZONE_HEIGHT_HELD, PICTURE_ZONE_HEIGHT_UNHINTED, PICTURE_ZONE_RESERVE, PICTURE_ZONE_RESERVE_HELD } from '@/components/shared/form-layout';
 
 /**
@@ -47,7 +54,46 @@ describe('PF-19: the picture box reserve follows the editable control\'s box', (
   // text wraps less: 114 px at 768 px, not the Engineer's 130 px), not the hint. The first run of slice 2 drew the hinted box and the page moved 16 px at 768 px (partform-placeholder.spec.ts).
   it('the Lead\'s box does not follow the hint: the form tells its picture slot it is unframed, and the slot and the ghost pick the box by that', () => {
     expect(read('src/components/features/estimate-workspace/part-fields.tsx')).toContain('unframed={review !== undefined}');
-    expect(read('src/components/features/estimate-workspace/picture-slot.tsx')).toContain('hinted={props.field.hint !== null && !unframed}');
+    expect(read('src/components/features/estimate-workspace/picture-slot.tsx')).toContain('hinted={props.field.hint !== null} unframed={unframed}');
+    expect(read('src/components/features/estimate-workspace/picture-slot.tsx')).toContain('hinted && !unframed ? PICTURE_ZONE_HEIGHT : held');
     expect(read('src/components/features/estimate-workspace/part-form-ghost.tsx')).toContain('field.hint !== null && !unframed ? PICTURE_ZONE_HEIGHT : held');
+  });
+});
+
+// DEF-174 slice 2, the first-paint guard (estimate-review-first-paint-move.spec.ts): the picture's placeholder in the form that is drawn before the fields' code arrives (the skeleton) must be made of the same parts as the
+// ghost's picture block, or the page moves when one replaces the other: the label, the box and, because the Lead's field has a hint now, the hint line. The first run of the fix had a hint line in the ghost and none in
+// the skeleton (24 px: the hint's 16 px and the 8 px gap), because the skeleton left its hint out for the Lead's layout; the box follows the layout, the hint line follows the hint.
+describe('the picture\'s skeleton and the ghost\'s picture block have the same parts for the Lead (hint line included)', () => {
+  const hint = 'PNG or JPG, up to 200 KB.';
+  const field = { id: 'picture', letter: 'C', label: 'Part Model', kind: 'input' as const, hint };
+  const skeleton = renderToStaticMarkup(
+    createElement(PictureSlot, {
+      field,
+      estimateId: 'e',
+      partId: 'p',
+      picture: null,
+      editable: false,
+      inTurn: <T,>(job: () => Promise<T>) => job(),
+      onChanged: () => undefined,
+      onConflict: () => undefined,
+      onServerIgnored: () => undefined,
+      unframed: true,
+    }),
+  );
+  const form: FormView = {
+    lastSavedAt: null,
+    sections: [{ id: 's', number: 1, name: 'Part Details', shortName: 'Details', columnRange: 'A-D', fields: [{ ...field, unit: null, defaultValue: null, required: false, editable: true, visibleWhen: null, rule: { type: 'picture' } }] }],
+  };
+  const ghost = renderToStaticMarkup(createElement(PartFormGhost, { form, head: 'lead', editable: true })).replaceAll('&amp;', '&');
+
+  it('the skeleton has the hint line (a block of the hint\'s height) and the ghost has the hint text', () => {
+    expect(skeleton).toContain('h-s-4 w-2/3');
+    expect(ghost).toContain(hint);
+  });
+
+  it('the skeleton\'s box is the thumbnail\'s (the page cannot save yet) and the page\'s reserve lifts it to the ghost\'s box: the unhinted one, not the Engineer\'s', () => {
+    expect(skeleton).toContain(layout.PICTURE_ZONE_HEIGHT_READONLY);
+    expect(ghost).toContain(layout.PICTURE_ZONE_HEIGHT_UNHINTED);
+    expect(ghost).not.toContain(layout.PICTURE_ZONE_HEIGHT);
   });
 });
