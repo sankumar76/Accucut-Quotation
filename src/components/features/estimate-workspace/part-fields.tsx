@@ -111,9 +111,9 @@ function derivedText(field: FormField, part: PartTarget, texts: Readonly<Record<
 
 /**
  * Enter moves to the next field that can be typed into, and never submits (STORY-05.03 AC-6; UX spec SCR-05 "Interactions"). Buttons and links keep their own Enter; Shift+Enter in a
- * multi-line box starts a new line; a read-only or disabled field is skipped. On the last field it moves focus to the Calculate button and never presses it (STORY-05.09 AC-9); once the estimate is prepared there is no button to take, and it falls back to the form's heading.
+ * multi-line box starts a new line; a read-only or disabled field is skipped. On the last field it moves focus to the Calculate button (the Lead's Recalculate on the review, `review.calculateId`, DEF-167) and never presses it (STORY-05.09 AC-9); once the estimate is prepared there is no button to take, and it falls back to the form's heading.
  */
-function moveOnEnter(event: KeyboardEvent<HTMLFormElement>, title: HTMLElement | null): void {
+function moveOnEnter(event: KeyboardEvent<HTMLFormElement>, title: HTMLElement | null, calculateId: string | undefined): void {
   const target = event.target;
   if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(target instanceof HTMLElement) || !target.matches(NEXT_FIELD)) return;
   if (target instanceof HTMLTextAreaElement && event.shiftKey) return;
@@ -121,7 +121,7 @@ function moveOnEnter(event: KeyboardEvent<HTMLFormElement>, title: HTMLElement |
   const fields = [...event.currentTarget.querySelectorAll<HTMLElement>(NEXT_FIELD)].filter((field) => !field.matches(':disabled'));
   const next = fields[fields.indexOf(target) + 1];
   if (next === undefined) {
-    if (!focusCalculate()) title?.focus();
+    if (!focusCalculate(calculateId)) title?.focus();
   }
   else next.focus();
 }
@@ -207,7 +207,7 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
   const missingNeeded = (field: FormField): boolean => missing.has(field.id) && textOf(field, values.texts).trim() === '';
   const hasMissing = (section: { readonly fields: ReadonlyArray<FormField> }): boolean => section.fields.some(missingNeeded);
   const drawn = (
-    <form data-part-form="" data-part-id={part.id} noValidate aria-labelledby={TITLE_ID} aria-busy={inputHeld.held || undefined} onSubmit={(event) => event.preventDefault()} onKeyDown={(event) => moveOnEnter(event, titleElement())} className={FORM_ROOT}>
+    <form data-part-form="" data-part-id={part.id} noValidate aria-labelledby={TITLE_ID} aria-busy={inputHeld.held || undefined} onSubmit={(event) => event.preventDefault()} onKeyDown={(event) => moveOnEnter(event, titleElement(), review?.calculateId)} className={FORM_ROOT}>
       <div className={HEAD_LINES}>
         {review === undefined ? <PartHead partId={part.id} slNo={part.slNo} nodes={nodes} titleId={TITLE_ID} titleRef={title} /> : null}
         <PartProgress slNo={part.slNo} counts={sumProgress(progress.map(({ counts }) => counts))} />

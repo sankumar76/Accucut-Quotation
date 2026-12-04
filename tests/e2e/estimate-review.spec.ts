@@ -386,6 +386,25 @@ test.describe('AC-6: not calculated', () => {
       await expectNoAxeViolations(page);
     });
 
+    test('ED-6 (DEF-167): Enter on the last field of the Lead\'s block moves focus to Calculate and does not press it', async () => {
+      // The same rule as the Engineer's form (STORY-05.09 AC-9; `estimate-form-sections.spec.ts` AC-6), with the review's own button: the last typed field is Remarks (AJ), and Enter there puts focus on #review-calculate. It is not
+      // pressed (no request to Recalculate) and the page does not move. Nothing is typed, so nothing is saved by this case.
+      const address = page.url();
+      let recalculates = 0;
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().endsWith('/recalculate')) recalculates += 1;
+      });
+      const last = control(page, 'AJ');
+      await expect(last).toBeEnabled();
+      await last.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#review-calculate')).toBeFocused();
+      await expect(page.locator('#review-calculate')).toHaveText('Calculate');
+      await expect(page.locator('#review-calculate')).not.toHaveAttribute('aria-busy', 'true');
+      expect(recalculates, 'Enter moved to Calculate and did not press it').toBe(0);
+      expect(page.url()).toBe(address);
+    });
+
     test('a value the rule refuses is told under its field, and an estimate ignored in another window makes the block read-only with what was typed kept', async () => {
       const inputs = page.locator('#row-inputs');
       // ED-17 (DEF-131 stage 2): a value the rule refuses is told under its field in the Engineer's words (the icon, the text, `aria-invalid`, `aria-describedby`), what was typed stays, and axe still finds nothing.
