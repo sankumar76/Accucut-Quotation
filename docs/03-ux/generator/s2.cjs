@@ -10,6 +10,9 @@ const TREATOPTS = ['Choose treatment or colour', 'Textured grey', 'Brushed finis
 function treePanel(role, active, o = {}) {
   const lead = role !== 'engineer';
   const miss = o.miss || [];
+  /* States in which the toolbar and "Add main assembly" are not drawn (not disabled). The Engineer's page: Prepared and Approved.
+     A Lead or Admin (DEF-174): Approved, Quoted and Ignored, which the server refuses (409). */
+  const lockedIn = o.lockedIn || 'submitted approved';
   /* CR-01, second look (customer sample of a CAD feature tree, 17 Nov 2026): every row starts with an arrow that opens or
      closes its branch, then an icon for its kind (Main Assembly, Sub-Assembly, Part or Sub-part, Fastener) with the name as a
      tooltip, then the number and name. Thin guide lines show the levels. The "+" (L.CHILD_KINDS) is in the row's toolbar,
@@ -21,7 +24,10 @@ function treePanel(role, active, o = {}) {
     const st = o.allDone ? 'done' : miss.includes(n.no) ? 'miss' : n.st;
     const fig = lead ? `<span class="tree-fig"><span class="tree-h"><span class="sr-only">Count for the whole order: </span>${n.n.H} nos</span><span class="fig-val">${fmt(n.bg)}</span><span class="fig-none" aria-label="No figure yet">&mdash;</span><span class="fig-clr">Cleared</span></span>` : '';
     const eN = (o.errNodes || []).includes(n.no);
-    const ico = eN ? `<span data-hide="error">${L.stIcon(st)}</span><span data-show="error" hidden>${L.stIcon('miss')}</span>` : L.stIcon(st);
+    /* DEF-174: a calculated estimate has every input, so every row reads "All inputs entered"; while the estimate is not calculated
+       (state "draft") the rows show their real All, Some or None. "Missing inputs" (the triangle) appears only after a refused Recalculate,
+       as on SCR-05 after a blocked Calculate; that state is specified in words and not drawn. */
+    const ico = o.draftIcons ? `<span data-hide="draft">${L.stIcon('done')}</span><span data-show="draft" hidden>${L.stIcon(n.st)}</span>` : eN ? `<span data-hide="error">${L.stIcon(st)}</span><span data-show="error" hidden>${L.stIcon('miss')}</span>` : L.stIcon(st);
     const kinds = L.CHILD_KINDS[n.k];
     const label = `${n.no} ${n.name}`;
     const menuOpen = o.menuFor === n.no;
@@ -42,7 +48,7 @@ function treePanel(role, active, o = {}) {
       ? `<button class="tree-act tree-add" type="button" aria-haspopup="menu" aria-expanded="false"${menuOpen ? ' data-expanded-in="addmenu"' : ''} aria-label="Add under ${label}" title="Add under ${n.no}">${icon('plus', 16)}</button>`
       : `<span class="tree-act is-none" aria-hidden="true"></span>`;
     const delBtn = `<button class="tree-act tree-del" type="button" data-del="${n.no}" aria-label="Delete ${label}" title="Delete ${n.no}">${icon('minus', 16)}</button>`;
-    const acts = editable ? `<span class="tree-acts" data-hide="submitted approved"><span class="tree-bar" role="group" aria-label="Actions for ${label}">${grip}${addBtn}${delBtn}</span></span>` : '';
+    const acts = editable ? `<span class="tree-acts" data-hide="${lockedIn}"><span class="tree-bar" role="group" aria-label="Actions for ${label}">${grip}${addBtn}${delBtn}</span></span>` : '';
     const opt = (k) => k === 'sub' ? ['Sub-Assembly', 'A group of parts with inputs of its own'] : k === 'part' ? ['Part', 'Called "Sub-part" when there are two or more here'] : ['Fastener', 'A bought-out item, same inputs as a part'];
     const menu = menuOpen ? `<div class="add-menu" role="menu" aria-label="Add under ${label}" data-show="addmenu" hidden><div class="add-menu-label" aria-hidden="true">Add under ${n.no} ${n.name}</div>${kinds.map((k) => `<button class="add-opt" role="menuitem" type="button">${L.kindIcon(k, opt(k)[0], false)}<span><span class="t-strong">${opt(k)[0]}</span><span class="add-opt-hint">${opt(k)[1]}</span></span></button>`).join('')}</div>` : '';
     const moveMenu = o.moveFor === n.no ? `<div class="add-menu move-menu" role="menu" aria-label="Move ${label}" data-show="movemenu" hidden><div class="add-menu-label" aria-hidden="true">Move ${n.no} ${n.name}</div><button class="add-opt" role="menuitem" type="button" data-move-dir="up">${icon('arrowup', 16)}<span class="t-strong">Move up</span></button><button class="add-opt" role="menuitem" type="button" data-move-dir="down">${icon('arrowdown', 16)}<span class="t-strong">Move down</span></button></div>` : '';
@@ -53,10 +59,10 @@ function treePanel(role, active, o = {}) {
    <div class="card-head"><h2 id="tree-title" class="t-sub">Parts tree</h2><span class="spacer"></span><span class="t-label t-muted">${NODES.length} rows</span><span class="tree-width hide-md"><button class="btn btn-secondary btn-icon tree-width-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="tree-width-pop" aria-label="Tree width" title="Tree width">${icon('arrowlr', 18)}</button><div class="width-pop" id="tree-width-pop" role="group" aria-label="Tree width" hidden><label class="width-opt"><input type="radio" name="tree-width" value="256"> <span>Narrow (256 px)</span></label><label class="width-opt"><input type="radio" name="tree-width" value="320" checked> <span>Standard (320 px)</span> <span class="t-label t-muted">default</span></label><label class="width-opt"><input type="radio" name="tree-width" value="400"> <span>Wide (400 px)</span></label></div></span><button class="btn btn-secondary btn-icon show-mobile" type="button" data-toggle="tree-open" aria-label="Close parts tree" style="width:36px;height:36px">${icon('x', 18)}</button></div>
    <div class="card-body stack"><nav aria-label="Parts tree, ${NODES.length} rows"><ul class="tree">${items}</ul></nav>
     <hr class="divider">
-    ${editable ? `<div class="row" data-hide="submitted approved"><button class="btn btn-ghost" type="button">${icon('plus', 18)} Add main assembly</button></div>` : ''}
+    ${editable ? `<div class="row" data-hide="${lockedIn}"><button class="btn btn-ghost" type="button">${icon('plus', 18)} Add main assembly</button></div>` : ''}
     <div class="tree-legend" role="group" aria-label="Row kinds">${[['asm', 'Main Assembly'], ['sub', 'Sub-Assembly'], ['part', 'Part or Sub-part'], ['fst', 'Fastener']].map(([k, t]) => `<span>${L.kindIcon(k, t, false, 18)}${t}</span>`).join('')}</div>
-    ${lead ? `<p class="t-label t-muted">Each figure is that row's own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row's BG.</p><p class="t-label t-muted" data-show="cleared unlockedcleared" hidden>${icon('clock', 14)} Every calculated figure is cleared because an input changed. Press Recalculate to see them again.</p><p class="t-label t-muted" data-show="draft" hidden>No figures yet. They appear after Calculate.</p>` : ''}
-    <div class="tree-legend" role="group" aria-label="Row status"><span>${L.stIcon('done')} All inputs entered</span><span>${L.stIcon('part')} Some inputs entered</span><span>${L.stIcon('todo')} No inputs yet</span><span>${L.stIcon('miss')} Missing inputs</span></div></div>
+    <div class="tree-legend" role="group" aria-label="Row status"><span>${L.stIcon('done')} All inputs entered</span><span>${L.stIcon('part')} Some inputs entered</span><span>${L.stIcon('todo')} No inputs yet</span><span>${L.stIcon('miss')} Missing inputs</span></div>
+    ${lead ? `<p class="t-label t-muted">Each figure is that row's own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row's BG.</p><p class="t-label t-muted" data-show="cleared unlockedcleared" hidden>${icon('clock', 14)} Every calculated figure is cleared because an input changed. Press Recalculate to see them again.</p><p class="t-label t-muted" data-show="draft" hidden>No figures yet. They appear after Calculate.</p>` : ''}</div>
    <div class="tree-handle-hit hide-md"><div class="tree-handle" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize parts tree" aria-controls="tree" aria-describedby="tree-resize-hint" aria-valuemin="240" aria-valuemax="400" aria-valuenow="320" aria-valuetext="Parts tree 320 pixels wide"><span class="tree-grip-bar" aria-hidden="true"></span></div><span class="tree-resize-hint" id="tree-resize-hint" role="tooltip">Drag, or use the left and right arrow keys. Enter resets to the standard width.</span></div>
   </aside>`;
 }
@@ -320,15 +326,16 @@ function scr06() {
    <div data-hide="draft ${CL}">${howBL()}</div>
    <div class="ws" id="ws" style="--tree-w:328px">
     <div class="tree-scrim" data-scrim="tree-open"></div>
-    ${treePanel('lead', '1.4', { allDone: true, editable: false })}
+    ${treePanel('lead', '1.4', { editable: true, draftIcons: true, lockedIn: 'approved quoted ignored' })}
     <div class="ws-form">
      <button class="btn btn-secondary tree-toggle-mobile show-mobile" type="button" data-toggle="tree-open" aria-controls="tree" aria-expanded="false" style="justify-content:flex-start;width:100%">${icon('tree', 18)} <span style="flex:1;text-align:left">Parts tree</span><span class="t-label t-muted">1.4 Top cover</span></button>
      <button class="btn btn-secondary tree-toggle hide-mobile" type="button" data-toggle="tree-collapsed" aria-controls="tree" aria-expanded="true" style="align-self:flex-start">${icon('tree', 18)} Parts tree</button>
-     <div class="row" style="align-items:flex-start"><div class="stack-sm" style="flex:1 1 280px"><span class="t-label t-caps t-muted">Sub-Assembly &middot; level 2, under 1 Control cabinet assembly &middot; has 1 part</span><h2 class="t-sub"><span class="t-mono">1.4</span> &middot; Top cover</h2></div>
+     <div class="row" style="align-items:flex-start"><div class="stack-sm" style="flex:1 1 280px"><span class="t-label t-caps t-muted">Sub-Assembly &middot; level 2, under 1 Control cabinet assembly &middot; has 1 part</span><h2 class="t-sub"><span class="t-mono">1.4</span> &middot; Top cover</h2>
+       <div class="row" style="gap:var(--s-3)"><div class="progress" role="progressbar" aria-label="Inputs complete for this part" aria-valuemin="0" aria-valuemax="24" aria-valuenow="24" style="width:160px"><span style="width:100%"></span></div><span class="t-label t-muted">24 of 24 inputs complete</span></div></div>
       <a class="btn btn-primary" href="SCR-07.html">${icon('calc', 18)} View cost details</a></div>
      ${figPair('1.4')}
      <h3 class="t-sub" style="margin-top:var(--s-2)">Inputs</h3>
-     <p class="t-body t-muted" data-hide="approved">You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.</p><p class="t-body t-muted" data-show="approved" hidden>Read-only while approved.</p>
+     <p class="t-body t-muted" data-hide="approved ignored">You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.</p><p class="t-body t-muted" data-show="approved" data-hide="quoted" hidden>Read-only while approved. Unlock the estimate to change an input or the parts tree.</p><p class="t-body t-muted" data-show="quoted" hidden>Read-only while quoted. Unlock the estimate to change an input or the parts tree.</p><p class="t-body t-muted" data-show="ignored" hidden>Read-only while this RFQ is ignored. Restore it to change an input or the parts tree.</p>
      ${stepperLite()}
      <fieldset class="form-lock" data-lock="approved" style="border:0;padding:0;margin:0;min-width:0"><div class="grid-sections is-compact">${sections}</div></fieldset>
     </div>
@@ -337,6 +344,7 @@ function scr06() {
    ${qtyDialog('qw6', 'Recalculate', true)}
    ${adminDialogs()}
    ${crDialogs()}
+   ${reviewNote('<strong>Parts tree for a Lead or Admin (DEF-174, AQP-540).</strong> The tree is the Engineer\'s tree card: the "Parts tree" head with its row count, a status icon on every row (All, Some or None inputs entered; try "Not calculated" for the Some and None icons), the toolbar and "Add main assembly" on a Draft or Prepared estimate (hover or tab to a row; they are not drawn when the estimate is approved, quoted or ignored), the "Tree width" button and handle from 1024 px, the tablet toggle and the phone drawer. The Lead\'s extras are the figure line under each row and the figure sentence, which sits under both legends. The Missing inputs triangle appears only after a refused Recalculate; that state is written in the spec and not drawn. See ux-spec SCR-06 "Parts tree on SCR-06 (DEF-174)".')}
    ${reviewNote('Lead and Admin view. Every row has one box: its own BG, with the count for the whole order beside it. "View cost details" opens the six stages with formulas (SCR-07). The Engineer types the count for the whole order on every row (2 frames, 6 pipes, 24 lids) and the total is the sum of every row\'s BG (their answer, AQP-26). Any input change clears every calculated figure and Approve and lock and the Excel download stay off until Calculate or Recalculate is pressed (their answers, D-20 and Q-37). Phone and tablet frames: <a href="SCR-06-phone.html">phone</a>, <a href="SCR-06-tablet.html">tablet</a>. <strong>Schedule (CR-01, delivery lead 2026-11-21):</strong> the compact layout (item 1) and the change-customer dialog (item 6) are built before G8; the tree kinds (item 3), Ignore and Mark as quoted (item 7) and the downloaded marker (item 7c, follows item 7) are also built before G8, after the rest of the remaining work (OQ-PM-13).')}
    ${reviewNote('<strong>Settled by the delivery lead.</strong> <strong>Q-37:</strong> every calculated value on every row clears with the total; the Excel file is refused until a calculation is current; the approved price stays, marked "Approved earlier", until a new approval replaces it or the Admin removes it. <strong>Q-36:</strong> the words "Not applicable" show to everyone on a part, in the Material and Treatment / Color drop-downs; Material Rate and Material Considered stay blank for such a part. They are on no master list. <strong>Admin only:</strong> "Cancel approval" (reason and password), then "Remove price" (password): two dialogs, so one slip cannot remove a price. A Lead sees the state and no button (states "Approved", "Approval cancelled (Lead)"). Admin states show the same page as the Admin would see it; the top bar keeps the Lead name in this mock-up. <strong>Wording previews:</strong> the quantity warning notice is drawn with example rows, because the sample estimate has no row with 0.')}
   </main>`;
