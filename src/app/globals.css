@@ -394,12 +394,3 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
     scroll-behavior: auto !important;
   }
 }
-
-/* PLANT (throwaway, AQP-539 QLT-07 red-first proof; the next commit reverts it): a top bar 100vh tall over the Assign task page, nearly transparent and with no pointer events, so the geometry assertion of assign-task.spec.ts AC-3 must go red. */
-html:has(form[aria-label="Assign task"]) header[data-sticky-bar="top"] {
-  position: fixed;
-  inset: 0 0 auto 0;
-  height: 100vh;
-  opacity: 0.02;
-  pointer-events: none;
-}
