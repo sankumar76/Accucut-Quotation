@@ -14,7 +14,7 @@ import { signInWithPassword, type SignInOutcome } from '@/lib/auth/auth-client';
 import { FORGOT_PASSWORD_PATH } from '@/lib/auth/password-reset';
 import { safeReturnPath } from '@/lib/auth/return-path';
 import { emailProblem, passwordProblem } from '@/lib/auth/sign-in-validation';
-import { markTabSignedIn } from '@/lib/auth/tab-session';
+import { markTabSignedIn } from '@/lib/auth/tab-session-mark';
 
 /**
  * SCR-01 "Sign in" (STORY-01.01 AC-1, AC-2, AC-3, AC-6, AC-8; UX spec section 6, UJ-01). The form only collects the

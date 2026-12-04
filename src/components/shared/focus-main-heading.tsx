@@ -29,20 +29,11 @@ export function FocusMainHeading() {
  * It lives in this file, and not in a file of its own, for the bytes (PRF-01, NFR-009): a second client module that the "Session ended" page uses
  * gets a chunk group of its own, which repeated the icon and link code and added 4.2 KB gzip to the first load of every page. One client module is one chunk.
  */
-function subscribe(): () => void {
-  return () => undefined;
-}
-
-function readMarker(): boolean | null {
-  return tabWasSignedIn();
-}
-
-function beforeTheBrowserIsAsked(): boolean | null {
-  return null;
-}
+const subscribe = (): (() => void) => () => undefined;
 
 export function SessionEndedGate({ signInPath, children }: Readonly<{ signInPath: string; children: ReactNode }>) {
-  const signedIn = useSyncExternalStore(subscribe, readMarker, beforeTheBrowserIsAsked);
+  // The server and the first client render are not asked (null): the card is drawn; the browser's answer follows.
+  const signedIn = useSyncExternalStore<boolean | null>(subscribe, tabWasSignedIn, () => null);
   const leave = signedIn === false && isSignInAddress(signInPath);
   useEffect(() => {
     if (leave) window.location.replace(signInPath);

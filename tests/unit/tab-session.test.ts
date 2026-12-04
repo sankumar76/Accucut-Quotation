@@ -8,7 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SessionEndedGate } from '@/components/shared/focus-main-heading';
-import { isSignInAddress, markTabSignedIn, TAB_SIGNED_IN_KEY, tabWasSignedIn, type TabStorage } from '@/lib/auth/tab-session';
+import { isSignInAddress, TAB_SIGNED_IN_KEY, tabWasSignedIn } from '@/lib/auth/tab-session';
+import { markTabSignedIn } from '@/lib/auth/tab-session-mark';
 import { TAB_SIGNED_IN_MARK_SCRIPT } from '@/lib/auth/tab-session-scripts';
 import { pageContentSecurityPolicy, TAB_SIGNED_IN_MARK_SCRIPT_SOURCE } from '@/lib/security/csp';
 
@@ -30,6 +31,11 @@ const { default: Unauthorized } = await import('@/app/unauthorized');
  */
 
 type GateProps = ComponentProps<typeof SessionEndedGate>;
+
+interface TabStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
 
 interface FakeStorage extends TabStorage {
   readonly values: Map<string, string>;
@@ -53,19 +59,30 @@ const blockedStorage: TabStorage = {
   },
 };
 
+/** The functions read the browser's `sessionStorage`: each test says whose it is. */
+function markIn(storage: TabStorage): void {
+  vi.stubGlobal('sessionStorage', storage);
+  markTabSignedIn();
+}
+
+function signedIn(storage: TabStorage): boolean {
+  vi.stubGlobal('sessionStorage', storage);
+  return tabWasSignedIn();
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('DEF-172: the marker a tab writes while it is signed in', () => {
   it('markTabSignedIn writes the marker into this tab\x27s own storage', () => {
     const storage = storageWith();
-    markTabSignedIn(storage);
+    markIn(storage);
     expect(storage.values.get(TAB_SIGNED_IN_KEY)).toBe('1');
   });
 
-  it('markTabSignedIn uses the browser\x27s sessionStorage by default, and does not throw where storage is blocked or missing', () => {
-    const storage = storageWith();
-    vi.stubGlobal('sessionStorage', storage);
-    markTabSignedIn();
-    expect(storage.values.get(TAB_SIGNED_IN_KEY)).toBe('1');
-    expect(() => markTabSignedIn(blockedStorage)).not.toThrow();
+  it('markTabSignedIn does not throw where storage is blocked or missing', () => {
+    expect(() => markIn(blockedStorage)).not.toThrow();
     vi.unstubAllGlobals();
     expect(() => markTabSignedIn()).not.toThrow();
   });
@@ -86,27 +103,27 @@ describe('DEF-172: the marker a tab writes while it is signed in', () => {
 
 describe('DEF-172: has this tab been signed in?', () => {
   it('yes when it carries the marker', () => {
-    expect(tabWasSignedIn(storageWith({ [TAB_SIGNED_IN_KEY]: '1' }))).toBe(true);
+    expect(signedIn(storageWith({ [TAB_SIGNED_IN_KEY]: '1' }))).toBe(true);
   });
 
   it('no for a fresh tab (storage readable, no marker)', () => {
-    expect(tabWasSignedIn(storageWith())).toBe(false);
+    expect(signedIn(storageWith())).toBe(false);
   });
 
   it('a marker with another value is not the marker', () => {
-    expect(tabWasSignedIn(storageWith({ [TAB_SIGNED_IN_KEY]: '0' }))).toBe(false);
+    expect(signedIn(storageWith({ [TAB_SIGNED_IN_KEY]: '0' }))).toBe(false);
   });
 
   it('storage that cannot be read counts as the tab that was signed in: the notice shows, as before, and nobody is sent in a loop', () => {
-    expect(tabWasSignedIn(blockedStorage)).toBe(true);
+    expect(signedIn(blockedStorage)).toBe(true);
   });
 
   it('a person marked in one tab leaves the other tab unmarked: each tab has its own storage', () => {
     const first = storageWith();
     const second = storageWith();
-    markTabSignedIn(first);
-    expect(tabWasSignedIn(first)).toBe(true);
-    expect(tabWasSignedIn(second)).toBe(false);
+    markIn(first);
+    expect(signedIn(first)).toBe(true);
+    expect(signedIn(second)).toBe(false);
   });
 });
 
@@ -158,7 +175,7 @@ describe('DEF-172: the page and the policy', () => {
 
   it('the sign-in form marks the tab before it leaves for the page (a client-side move does not run the frame\x27s script)', () => {
     const form = read('src/components/features/auth/sign-in-form.tsx');
-    expect(form).toContain("from '@/lib/auth/tab-session'");
+    expect(form).toContain("from '@/lib/auth/tab-session-mark'");
     expect(form.indexOf('markTabSignedIn()')).toBeGreaterThan(-1);
     expect(form.indexOf('markTabSignedIn()')).toBeLessThan(form.indexOf('router.replace('));
   });
