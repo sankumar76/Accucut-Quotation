@@ -1314,8 +1314,12 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
 const SCRIPT = /\/_next\/static\/.*\.js(\?.*)?$/;
 const HANDLE_PROP = /"data-move-handle"\s*:/;
 
-/** Holds back the script that defines the real handle (see above) until `release` is called, from before the page is opened. `asked()` says whether the page has asked for it. */
-async function holdHandleChunk(page: Page): Promise<{ readonly asked: () => boolean; readonly release: () => void }> {
+/**
+ * Holds back the script that defines the real handle (see above) until `release` is called, from before the page is opened. `asked()` says whether the page has asked for it. `stop` releases it and takes every route of the
+ * page off, ignoring what a request still in flight does (QLT-08 of the review of PR 948: the real handle, once it has the focus, asks for the drag's code through this route, and a test that ends during that request
+ * leaves an error that belongs to no test); every held-chunk case ends with it, in a `finally`.
+ */
+async function holdHandleChunk(page: Page): Promise<{ readonly asked: () => boolean; readonly release: () => void; readonly stop: () => Promise<void> }> {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -1329,12 +1333,19 @@ async function holdHandleChunk(page: Page): Promise<{ readonly asked: () => bool
     }
     await route.fulfill({ response });
   });
-  return { asked: () => asked, release };
+  return {
+    asked: () => asked,
+    release,
+    stop: async () => {
+      release();
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    },
+  };
 }
 
 test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
   test('Tab from the row and Shift+Tab from the foot reach the handle while the buttons are held back, and the focus is on the real handle when they arrive', async ({ page }, testInfo) => {
-    const { asked, release } = await holdHandleChunk(page);
+    const { asked, release, stop } = await holdHandleChunk(page);
     try {
       await openTree(page, testInfo);
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
@@ -1348,35 +1359,32 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
       await page.getByRole('button', { name: 'Add main assembly' }).focus();
       await page.keyboard.press('Shift+Tab');
       await expect(handleOf(page, '1')).toBeFocused();
-      // Pressing it early does nothing: no menu, no request, the handle is where it was.
-      await page.keyboard.press('Enter');
-      await expect(page.getByRole('menuitem')).toHaveCount(0);
-      await expect(handleOf(page, '1')).toBeFocused();
-    } finally {
       release();
-    }
 
-    // The buttons arrive: the real handle has the focus, and Tab goes on to the "+".
-    await expect(page.locator('[data-move-handle]')).toHaveCount(1);
-    await expect(page.locator('[data-move-handle]')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(rowButton(page, 'Add under', '1')).toBeFocused();
-    await page.unroute(SCRIPT);
+      // The buttons arrive: the real handle has the focus, and Tab goes on to the "+".
+      await expect(page.locator('[data-move-handle]')).toHaveCount(1);
+      await expect(page.locator('[data-move-handle]')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(rowButton(page, 'Add under', '1')).toBeFocused();
+    } finally {
+      await stop();
+    }
   });
 
-  // QLT-01 of the review of #948 and DL-557 (c): every row has a stand-in, and the buttons of all the rows arrive in one commit, so the focus held by a row that is not the last must reach that row's own handle. A tree of three
+  // QLT-01 of the review of PR 948 and DL-557 (c): every row has a stand-in, and the buttons of all the rows arrive in one commit, so the focus held by a row that is not the last must reach that row's own handle. A tree of three
   // rows (1, 1.1 and 1.2), the middle one holds the focus: a row before it and a row after it both lose their stand-in in the same commit.
-  test('three rows: Tab and Shift+Tab reach the stand-in of the middle row, pressing it does nothing, and the focus is on the same row\'s real handle when the buttons arrive', async ({ page }, testInfo) => {
-    const { asked, release } = await holdHandleChunk(page);
-    // The top of each row's link from the top of the tree, so a page that scrolls to the focused handle does not count as a row that moved.
+  test('three rows: Tab and Shift+Tab reach the stand-in of the middle row, and the focus is on the same row\'s real handle when the buttons arrive, with no row moved', async ({ page }, testInfo) => {
+    const { asked, release, stop } = await holdHandleChunk(page);
     const topsOf = async (): Promise<Array<number | undefined>> => {
+      // The top of each row's link from the top of the tree, so a page that scrolls to the focused handle does not count as a row that moved.
       const treeTop = (await tree(page).boundingBox())?.y ?? 0;
-      return Promise.all(['1', '1.1', '1.2'].map(async (slNo) => {
-        const top = (await part(page, slNo).boundingBox())?.y;
-        return top === undefined ? undefined : top - treeTop;
-      }));
+      return Promise.all(
+        ['1', '1.1', '1.2'].map(async (slNo) => {
+          const top = (await part(page, slNo).boundingBox())?.y;
+          return top === undefined ? undefined : top - treeTop;
+        }),
+      );
     };
-    let before: Array<number | undefined> = [];
     try {
       await openTreeWithTwoSubParts(page, testInfo);
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
@@ -1389,23 +1397,118 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
       await part(page, '1.2').focus();
       await page.keyboard.press('Shift+Tab');
       await expect(handleOf(page, '1.1')).toBeFocused();
-      // Pressing it before the buttons have arrived does nothing: no menu, no move, the rows are where they were, and it keeps the focus.
+      expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
+      const before = await topsOf();
+      expect(before.every((top) => top !== undefined)).toBe(true);
+      release();
+
+      // The buttons arrive: the focus is on the real handle of the SAME row (1.1), not of the last row, and no row has moved (their order, and the top of each row's link to the pixel).
+      await expect(page.locator('[data-move-handle]')).toHaveCount(3);
+      await expect(handleOf(page, '1.1')).toHaveAttribute('data-move-handle', '');
+      await expect(handleOf(page, '1.1')).toBeFocused();
+      expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
+      expect(await topsOf(), 'the top of each row after the buttons arrived').toEqual(before);
+    } finally {
+      await stop();
+    }
+  });
+
+  // DL-559: a press on the stand-in that would open the Move menu (a click or tap, Enter, Space, ArrowDown) is remembered and, when the buttons arrive, opens the menu of that row, once, if the focus is still on its stand-in;
+  // a drag does nothing; a Tab away drops it. Nothing but the menu opens: no move, no add, no delete.
+  test('DL-559 (i): Enter on the stand-in of a row while the buttons are held back opens no menu then, and opens that row\'s Move menu when they arrive', async ({ page }, testInfo) => {
+    const { asked, release, stop } = await holdHandleChunk(page);
+    try {
+      await openTreeWithTwoSubParts(page, testInfo);
+      await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
+      await part(page, '1.1').focus();
+      await page.keyboard.press('Tab');
+      await expect(handleOf(page, '1.1')).toBeFocused();
       await page.keyboard.press('Enter');
-      await page.keyboard.press('Space');
+      await expect(page.getByRole('menuitem')).toHaveCount(0);
+      release();
+
+      await expect(page.locator('[data-move-handle]')).toHaveCount(3);
+      // That row's menu, opened by the keyboard: its first item that can be chosen has the focus (1.1 is the first of its siblings, so Move up is disabled).
+      await expect(handleOf(page, '1.1')).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByRole('menuitem', { name: 'Move down', exact: true })).toBeFocused();
+      await expect(page.getByRole('menuitem')).toHaveCount(2);
+      // Only the menu: nothing was moved by it.
+      expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menuitem')).toHaveCount(0);
+      await expect(handleOf(page, '1.1')).toBeFocused();
+    } finally {
+      await stop();
+    }
+  });
+
+  test('DL-559 (ii): a click on the stand-in of a row (a mouse) opens that row\'s Move menu when the buttons arrive, and not before', async ({ page }, testInfo) => {
+    test.skip(!(await hasMouse(page)), 'A click is a mouse press; a finger\'s tap on the stand-in is not remembered on every browser (a button is not focused by a tap on Safari)');
+    const { asked, release, stop } = await holdHandleChunk(page);
+    try {
+      await openTreeWithTwoSubParts(page, testInfo);
+      await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
+      await handleOf(page, '1.1').click();
+      await expect(page.getByRole('menuitem')).toHaveCount(0);
+      release();
+
+      await expect(page.locator('[data-move-handle]')).toHaveCount(3);
+      await expect(handleOf(page, '1.1')).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByRole('menuitem')).toHaveCount(2);
+      expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
+    } finally {
+      await stop();
+    }
+  });
+
+  test('DL-559 (iii): Enter on the stand-in and then a Tab away while the buttons are held back: no menu opens when they arrive, and the focus stays where the person put it', async ({ page }, testInfo) => {
+    const { asked, release, stop } = await holdHandleChunk(page);
+    try {
+      await openTreeWithTwoSubParts(page, testInfo);
+      await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
+      await part(page, '1.1').focus();
+      await page.keyboard.press('Tab');
+      await expect(handleOf(page, '1.1')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      await expect(part(page, '1.2')).toBeFocused();
+      release();
+
+      await expect(page.locator('[data-move-handle]')).toHaveCount(3);
+      await expect(part(page, '1.2')).toBeFocused();
+      await expect(page.getByRole('menuitem')).toHaveCount(0);
+      await expect(handleOf(page, '1.1')).toHaveAttribute('aria-expanded', 'false');
+    } finally {
+      await stop();
+    }
+  });
+
+  test('DL-559 (iv): a drag that starts on the stand-in of a row moves no row and opens no menu, then or when the buttons arrive', async ({ page }, testInfo) => {
+    test.skip(!(await hasMouse(page)), 'A drag with a mouse; the finger\'s drag is judged with the real handle in the reorder cases');
+    const { asked, release, stop } = await holdHandleChunk(page);
+    try {
+      await openTreeWithTwoSubParts(page, testInfo);
+      await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
+      await part(page, '1.1').hover();
+      const standIn = await handleOf(page, '1.1').boundingBox();
+      expect(standIn, 'the stand-in of 1.1 is on screen').not.toBeNull();
+      const x = (standIn?.x ?? 0) + (standIn?.width ?? 0) / 2;
+      const y = (standIn?.y ?? 0) + (standIn?.height ?? 0) / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 30, { steps: 6 });
+      await page.mouse.move(x, y + 1, { steps: 6 });
+      await page.mouse.up();
       await expect(page.getByRole('menuitem')).toHaveCount(0);
       expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
-      await expect(handleOf(page, '1.1')).toBeFocused();
-      before = await topsOf();
-    } finally {
       release();
+
+      await expect(page.locator('[data-move-handle]')).toHaveCount(3);
+      await expect(page.getByRole('menuitem')).toHaveCount(0);
+      await expect(handleOf(page, '1.1')).toHaveAttribute('aria-expanded', 'false');
+      expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
+    } finally {
+      await stop();
     }
-    // The buttons arrive: the focus is on the real handle of the SAME row (1.1), not of the last row, and no row has moved (their order, and the top of each row's link to the pixel: the stand-in holds the toolbar's height).
-    expect(before.every((top) => top !== undefined)).toBe(true);
-    await expect(page.locator('[data-move-handle]')).toHaveCount(3);
-    await expect(handleOf(page, '1.1')).toHaveAttribute('data-move-handle', '');
-    await expect(handleOf(page, '1.1')).toBeFocused();
-    expect(await slNumbers(page)).toEqual(['1', '1.1', '1.2']);
-    expect(await topsOf(), 'the top of each row after the buttons arrived').toEqual(before);
-    await page.unroute(SCRIPT);
   });
 });
