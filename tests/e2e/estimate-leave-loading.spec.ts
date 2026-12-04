@@ -109,8 +109,10 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
 });
 
 test.describe('DEF-178 (B): the autosave cannot be fetched', () => {
-  test('B: the autosave is asked for twice, and the page then says in a danger notice that automatic saving is not working; Save draft is still there', async ({ page }, testInfo) => {
-    const autosave = new ChunkGate(isAutosaveChunk, { kind: 'fail', times: 2 });
+  test('B: the autosave is tried a second time, and when that fails too the page says in a danger notice that automatic saving is not working; Save draft is still there', async ({ page }, testInfo) => {
+    // Every request for the script fails. The development server runs the page in React Strict Mode, which runs the mount's effect twice, so the first try is two requests (the first one's answer is ignored)
+    // and the second try is the third: a script that failed only twice would be fetched by the second try and the notice would go again.
+    const autosave = new ChunkGate(isAutosaveChunk, { kind: 'fail', times: Number.POSITIVE_INFINITY });
     await autosave.install(page);
     await openForm(page, testInfo);
 
@@ -120,7 +122,8 @@ test.describe('DEF-178 (B): the autosave cannot be fetched', () => {
       // Says what the gate saw, so a notice that is missing can be told from a script that was never recognised.
       throw new Error(`${String(error)}\nThe autosave's script was asked for ${autosave.attempts} time(s); the gate looked at ${autosave.scriptsSeen} scripts.`);
     }
-    expect(autosave.attempts, 'the autosave was asked for twice (a second try), and no more').toBe(2);
+    // Two requests of Strict Mode's mount, one second try, and no more: the page does not ask in a loop. (On master the script is asked for the two of the mount only, and there is no notice.)
+    await expect.poll(() => autosave.attempts, { message: 'the autosave was asked for again once after it failed' }).toBe(3);
     // The sentence is true: the button it names is not in the script that failed.
     await expect(saveDraftButton(page)).toBeVisible();
   });

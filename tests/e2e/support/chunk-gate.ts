@@ -20,6 +20,7 @@ export const isGuardChunk: ChunkMatcher = (text) => text.includes('leaveGuardEnt
  */
 export const isAutosaveChunk: ChunkMatcher = (text) => /["']visibilitychange["']/.test(text) && /\.flush\(\s*["']auto["']\s*\)/.test(text);
 
+/** `hold`: the script waits until `release()`. `fail`: the first `times` requests for it are refused (`Infinity` for every one), and any later one goes through. */
 export type ChunkPlan = { readonly kind: 'hold' } | { readonly kind: 'fail'; readonly times: number };
 
 export class ChunkGate {
