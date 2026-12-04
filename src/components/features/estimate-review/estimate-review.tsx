@@ -32,7 +32,7 @@ import { FigureTiles, type ApprovedTileView } from './figure-tiles';
 import { PriceRemovedNotice } from './price-removed-notice';
 import { RatesChangedNotice } from './rates-changed-notice';
 import { approveOffer, cancelOffer, ignoreOffer, quoteOffer, removeOffer, ReviewActions } from './review-actions';
-import { REVIEW_RESTORE_ID } from './review-ids';
+import { REVIEW_CALCULATE_ID, REVIEW_RESTORE_ID } from './review-ids';
 import { ReviewRowLine } from './review-row-line';
 import { ReviewHead } from './review-head';
 import { ReviewTree } from './review-tree';
@@ -167,6 +167,7 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
               notice: inputsNotice(header.status, isIgnored, state),
               showing: showingInputs(selected.slNo, rowNameOf(selected.name, nodeKindLabel(selected, nodes)), editable),
               figuresCurrent: state === 'current',
+              calculateId: REVIEW_CALCULATE_ID,
             }}
           />
         </div>
