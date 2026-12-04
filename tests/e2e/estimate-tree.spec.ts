@@ -1307,26 +1307,33 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
  * soon after a page loads can come before it. The chunk is held back here: a route on every script of the page, installed before the page is opened, reads each answer and holds the one whose code defines the real handle (`"data-move-handle":`, which only the handle's own module has; the file's name says nothing, the bundler names chunks as it likes) until the test says so, so the early window is the one under test and not a matter of timing: a Tab from the row's link lands on the row's handle (a stand-in with the handle's name), a Shift+Tab from the foot of the tree lands on it
  * too, and when the chunk is released the focus is on the real handle, with the order of the buttons as before.
  */
+const SCRIPT = /\/_next\/static\/.*\.js(\?.*)?$/;
+const HANDLE_PROP = /"data-move-handle"\s*:/;
+
+/** Holds back the script that defines the real handle (see above) until `release` is called, from before the page is opened. `asked()` says whether the page has asked for it. */
+async function holdHandleChunk(page: Page): Promise<{ readonly asked: () => boolean; readonly release: () => void }> {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let asked = false;
+  await page.route(SCRIPT, async (route) => {
+    const response = await route.fetch();
+    if (HANDLE_PROP.test(await response.text())) {
+      asked = true;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  return { asked: () => asked, release };
+}
+
 test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
   test('Tab from the row and Shift+Tab from the foot reach the handle while the buttons are held back, and the focus is on the real handle when they arrive', async ({ page }, testInfo) => {
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let asked = false;
-    const SCRIPT = /\/_next\/static\/.*\.js(\?.*)?$/;
-    const HANDLE_PROP = /"data-move-handle"\s*:/;
-    await page.route(SCRIPT, async (route) => {
-      const response = await route.fetch();
-      if (HANDLE_PROP.test(await response.text())) {
-        asked = true;
-        await held;
-      }
-      await route.fulfill({ response });
-    });
+    const { asked, release } = await holdHandleChunk(page);
     try {
       await openTree(page, testInfo);
-      await expect.poll(() => asked, 'the toolbar body was asked for and is held').toBe(true);
+      await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
       // The real handle carries `data-move-handle`; none is on the page while the chunk is held.
       await expect(page.locator('[data-move-handle]')).toHaveCount(0);
 
@@ -1350,6 +1357,26 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
     await expect(page.locator('[data-move-handle]')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(rowButton(page, 'Add under', '1')).toBeFocused();
+    await page.unroute(SCRIPT);
+  });
+
+  // QLT-01 of the review of #948: every row has a stand-in, and the buttons of all the rows arrive in one commit, so the focus held by any row but the last must still reach that row's own handle. The tree has three rows;
+  // the first row's stand-in has the focus when the buttons are released.
+  test('the focus on the stand-in of the first of three rows is on that row\'s real handle when the buttons arrive', async ({ page }, testInfo) => {
+    const { asked, release } = await holdHandleChunk(page);
+    try {
+      await openTreeWithTwoSubParts(page, testInfo);
+      await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
+      await expect(page.locator('[data-move-handle]')).toHaveCount(0);
+      await part(page, '1').focus();
+      await page.keyboard.press('Tab');
+      await expect(handleOf(page, '1')).toBeFocused();
+    } finally {
+      release();
+    }
+    await expect(page.locator('[data-move-handle]')).toHaveCount(3);
+    await expect(handleOf(page, '1')).toHaveAttribute('data-move-handle', '');
+    await expect(handleOf(page, '1')).toBeFocused();
     await page.unroute(SCRIPT);
   });
 });
