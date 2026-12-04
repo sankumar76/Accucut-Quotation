@@ -54,8 +54,9 @@ export function ReviewTreeFrame({ selectedName, letters, state, edit = false, he
       <summary className={TREE_COLUMN_SUMMARY}>{TREE_TITLE}
         {/* Under 1024 px the panel folds after a row is chosen, and its summary says which row is open, so the way back to the tree is one press (AQP-488). */}
         {selectedName === '' ? null : <span className="ml-s-2 min-w-0 font-normal text-ink-2 min-[1024px]:hidden">{`· ${selectedName}`}</span>}
-        {headAction === undefined ? null : <span className="pointer-events-auto ml-auto">{headAction}</span>}
       </summary>
+      {/* Beside the summary, not in it (a control inside a summary is nested interactive content for axe): the Tree width button of the column, from 1024 px, at the head's right end. Slice 3a's card head takes this place. */}
+      {headAction === undefined ? null : <div className="absolute top-0 right-s-3 flex h-(--control-h) items-center">{headAction}</div>}
       <div className="flex flex-col gap-s-3 px-s-4 pb-s-4">
         <p className="text-label text-ink-2">{treeLegend(letters.unitPrice, COUNT_FIELD_NAME)}</p>
         {state === 'out-of-date' ? <p className="text-label text-ink-2 italic">{TREE_CLEARED_LINE}</p> : null}
