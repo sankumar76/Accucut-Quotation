@@ -34,7 +34,7 @@
 **Differences from the mock-up (all deliberate):**
 
 1. **Read-only is `readonly` plus `aria-readonly`, not `fieldset disabled`.** The mock-up's `form-lock` disables every control. A disabled control leaves the keyboard path and, in most browsers, the screen reader's reading order, which is exactly what the Lead needs to read. The build already does this correctly for the Engineer (`readOnlySelectProps`, AQP-401). Use it.
-2. **No "This row, on screen and in the Excel row" box is added.** The tree row already carries the row's BG, count, dollars and euros. A single line in the row head repeats them (section 3.3), so under 1024 px, where the tree is folded, the Lead still sees the figure beside the inputs.
+2. **No "This row, on screen and in the Excel row" box is added.** The tree row already carries the row's BG and its count (its second line holds no dollars or euros: corrected to match ux-spec 0.41, DL-548). A single line in the row head repeats them and adds the dollars and euros (section 3.3), so under 1024 px, where the tree is folded, the Lead still sees the figure beside the inputs.
 3. **The mock-up's "Material Rate / Kg (I), Auto, Lead and Admin only" row is later (after G8).** The form definition has no I for any role (`form/route.ts`, FR-051); it needs a Lead-only read of the rate the calculation used. SCR-07 stage 2 already shows it. Until then section 02's range tag is whatever the registry gives, with no I.
 4. **The "Review note" on SCR-05 and the section 0.9 CR-01 notes** are not repeated.
 
@@ -216,14 +216,14 @@ In Stage 2 the Part Model picture is editable for a Lead and an Admin (the archi
 
 ### 4.7 The parts tree for a Lead or Admin (Stage 2T; FR-116, PRD ED-AC-12 to 15; architect 3.9)
 
-**Decision: SCR-06 keeps its own review tree and gains the Engineer's tree actions. The Engineer's tree is not swapped in while editing.** Reasons: (1) a Lead reviews a PREPARED estimate, and the review tree's second line (count, the row's own BG, dollars and euros, "Quantity 0", the Cost details link) is what the review is for; the Engineer's tree has none of it and must not (NFR-002); (2) `PartsTreeList` already has the toolbar slot (`renderToolbar`) for this, and its own comment names "the review tree" as the case with no toolbar so far; (3) after the first change every figure reads `Cleared` anyway, so the second line costs nothing in the editing state and is complete in the reviewing state. The architect left the choice to me (3.9 "Screen").
+**Decision: SCR-06 keeps its own review tree and gains the Engineer's tree actions. The Engineer's tree is not swapped in while editing.** Reasons: (1) a Lead reviews a PREPARED estimate, and the review tree's second line (count, the row's own BG, "Quantity 0", the Cost details link; dollars and euros are only in the row line and on SCR-07, ux-spec 0.41) is what the review is for; the Engineer's tree has none of it and must not (NFR-002); (2) `PartsTreeList` already has the toolbar slot (`renderToolbar`) for this, and its own comment names "the review tree" as the case with no toolbar so far; (3) after the first change every figure reads `Cleared` anyway, so the second line costs nothing in the editing state and is complete in the reviewing state. The architect left the choice to me (3.9 "Screen").
 
 **(a) Where each control appears** (reuse `RowActions`, `AddNodeMenu`, `MoveHandle`, `MoveMenu`, the delete dialog, `press-hold`, `tree-reorder`, `usePartsTree` and the announcements; write no second copy)
 
 | Control | Place on SCR-06 |
 |---|---|
 | Row link (kind tile, Sl. No, name) | First line of the row, as Stage 1 (section 3.1); opens the row's inputs |
-| Count, figure, dollars and euros, "Quantity 0" tag, Cost details link | Second line, as built |
+| Count, figure, "Quantity 0" tag, Cost details link (no dollars or euros: they are in the row line and on SCR-07; ux-spec 0.41) | Second line, as built |
 | **Toolbar: move handle, "+", "-"** | **Third line, on its own line under the row**, in the column of the link, exactly as SCR-05 (DEF-075: never over a row). Names, tooltips, spoken names, the "+" menu per kind (Main Assembly: Sub-Assembly, Part or Sub-part, Fastener; Sub-Assembly: Part or Sub-part, Fastener; Part or Sub-part: a Fastener at once; Fastener: no "+"), the Sub-part wording and the menu header and hints are those of `parts-tree-scr05-conformance-2026-11-26.md` items 3 and 4, unchanged |
 | **Add main assembly** | In the tree's foot, under a hairline, as SCR-05; then the two legends, Row kinds and Row status. ~~The figure legend stays at the top, as built~~ **[Superseded by ux-spec 0.41, DL-548, GitHub #934]** The figure sentence goes at the foot, after both legends |
 | Tree width handle and "Tree width" button | ~~**Not drawn.** The resizable panel is not required on the review screen (PRD ED-AC-15); the tree stays at `--tree-w` (320 px) from 1024 px, and the foldable panel below it~~ **[Superseded by ux-spec 0.41, DL-548, GitHub #934]** **Drawn from 1024 px**, with the Engineer's rules and the Engineer's one stored width (ux-spec LT-6). The PRD wording of ED-AC-15 is the product-manager's to change |
