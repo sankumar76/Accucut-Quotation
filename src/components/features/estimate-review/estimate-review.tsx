@@ -2,6 +2,7 @@ import { APPROVED_NOTICE_ID } from '@/components/features/estimate-approve/appro
 import { ChangeCustomerButton } from '@/components/features/estimate-customer/change-customer-button';
 import { IgnoredNotice } from '@/components/features/estimate-ignore/ignored-notice';
 import { QUOTED_NOTICE_ID } from '@/components/features/estimate-quote/mark-quoted-ids';
+import { CLEARED_NOTICE_ID } from '@/components/features/estimate-unlock/unlock-ids';
 import { DownloadChip } from '@/components/shared/download-chip';
 import { Notice } from '@/components/shared/notice';
 import { warnedNodeIds } from '@/components/shared/quantity-tag';
@@ -220,9 +221,11 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
         </Notice>
       ) : null}
       {state === 'out-of-date' ? (
-        <Notice tone="info" role="status" title={CLEARED_NOTICE_TITLE}>
-          {CLEARED_NOTICE_BODY}
-        </Notice>
+        <div id={CLEARED_NOTICE_ID} tabIndex={-1} className="rounded-md">
+          <Notice tone="info" role="status" title={CLEARED_NOTICE_TITLE}>
+            {CLEARED_NOTICE_BODY}
+          </Notice>
+        </div>
       ) : null}
       {header.status === 'QUOTED' ? <QuotedNotice quoted={quoted} customerName={customer?.name ?? null} /> : null}
       {/* A locked estimate says why: the Approved notice, or the Quoted one once the quote has gone (the last status; the figures stay locked as approved). */}

@@ -260,6 +260,13 @@ describe('AC-1, AC-4 and AC-5: the cleared state', () => {
     expect(html).toContain('Recalculate first. Approving is available once the figures have been calculated again.');
   });
 
+  it('DEF-168: the notice is a place focus can go to: its own id, tabindex -1, the live region inside it; and it is not drawn while the figures are current', async () => {
+    const html = render(await current({ bl: '1234567.89', inputsRevision: 4 }));
+    expect(html).toMatch(/<div id="review-cleared-notice" tabindex="-1"[^>]*>[\s\S]*?role="status"[\s\S]*?The total is cleared because an input changed\./);
+    expect(countOf(html, 'id="review-cleared-notice"')).toBe(1);
+    expect(render(await current({ bl: '1234567.89' }))).not.toContain('review-cleared-notice');
+  });
+
   it('AC-5: the notice is a live region with its title and body; the primary Recalculate is enabled; Approve and Download are disabled, each described by its reason', async () => {
     const html = render(await current({ bl: '1234567.89', inputsRevision: 4 }));
     expect(html).toMatch(/role="status"[^>]*>[\s\S]*The total is cleared because an input changed\./);

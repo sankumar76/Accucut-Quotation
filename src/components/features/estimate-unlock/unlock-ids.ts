@@ -6,6 +6,9 @@
 /** The notice of an unlocked Draft ("Unlocked on ... by ..."): it holds focus when an unlock has just worked (`tabIndex` -1), so focus is not lost with the button that was pressed. */
 export const UNLOCKED_NOTICE_ID = 'review-unlocked-notice';
 
+/** The notice "The total is cleared because an input changed." of SCR-06 (DEF-168): it holds focus (`tabIndex` -1) when a send-back has just worked, and it is drawn whenever the figures are cleared. */
+export const CLEARED_NOTICE_ID = 'review-cleared-notice';
+
 /** The reason field of the dialog, and the alert that stops the unlock (a deleted customer or material), which holds focus when it appears. */
 export const UNLOCK_REASON_FIELD_ID = 'unlock-reason';
 export const UNLOCK_BLOCKED_ALERT_ID = 'unlock-blocked-alert';
