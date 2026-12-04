@@ -33,7 +33,8 @@ describe('the row is one grid, so the second line starts under the name', () => 
 
   it('is a grid of four columns (tile, number, name, status icon) and the link takes all four as a subgrid', () => {
     expect(html).toMatch(/^<div data-review-row="" class="[^"]*\bgrid\b[^"]*grid-cols-\[auto_auto_minmax\(0,1fr\)_auto\]/);
-    expect(html).toMatch(/<a [^>]*class="[^"]*\bcol-span-4\b[^"]*\bgrid\b[^"]*\bgrid-cols-subgrid\b/);
+    const link = /<a [^>]*class="([^"]*)"/.exec(html)?.[1] ?? '';
+    for (const token of ['col-span-4', 'grid', 'grid-cols-subgrid']) expect(link.split(/\s+/), token).toContain(token);
   });
 
   it('puts the name in the third column and the status icon in the fourth, on the first line (inside the link)', () => {
@@ -84,8 +85,8 @@ describe('the figure is at the right, in tabular numerals, and the line is never
     const line = secondLine(row({ state: 'current' }));
     const figure = line.indexOf('data-tree-figure=""');
     expect(figure).toBeGreaterThan(line.indexOf('View cost details'));
-    expect(line.slice(figure - 120, figure + 40)).toMatch(/ml-auto/);
-    expect(line.slice(figure - 120, figure + 40)).toContain('tabular-nums');
+    expect(line.slice(figure, figure + 160)).toMatch(/ml-auto/);
+    expect(line.slice(figure, figure + 160)).toContain('tabular-nums');
     expect(line).toContain('12.50');
   });
 

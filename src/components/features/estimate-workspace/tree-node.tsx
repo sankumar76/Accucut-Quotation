@@ -1,14 +1,9 @@
 import type { MouseEvent } from 'react';
 
-import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
-import { NodeKindIcon } from '@/components/shared/node-kind-icon';
-import { RowName } from '@/components/shared/row-name';
-import { TREE_ROW_NUMBER } from '@/components/shared/tree-row-number';
-import { cn } from '@/lib/cn';
 import type { PartItem } from '@/lib/estimates/tree-client';
 
-import { CompletenessMark } from './completeness-mark';
 import { FORM_AREA_TITLE_ID } from './estimate-texts';
+import { TREE_ROW_LINK, TreeRowFace } from './tree-row-face';
 
 export interface TreeNodeProps {
   readonly part: PartItem;
@@ -46,20 +41,9 @@ export function TreeNode({ part, kindLabel, selected, missing = false, onChoose,
         if (link !== null && takesFocus?.(part.id) === true) link.focus();
       }}
       onClick={choose}
-      className={cn(
-        'flex min-h-(--control-h) fine-wide:min-h-(--compact-field-h) cursor-pointer items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline hover:bg-surface-2',
-        'aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_var(--s-1)_0_0_var(--primary)]',
-        BREAK_LONG_NAMES,
-      )}
+      className={TREE_ROW_LINK}
     >
-      <NodeKindIcon kind={part.nodeKind} label={kindLabel} />
-      <span data-sl-no="" className={TREE_ROW_NUMBER}>
-        {part.slNo}
-      </span>
-      <span className="min-w-0 flex-1">
-        <RowName label={part.label} kindLabel={kindLabel} />
-      </span>
-      <CompletenessMark completeness={part.completeness} missing={missing} />
+      <TreeRowFace kind={part.nodeKind} kindLabel={kindLabel} slNo={part.slNo} label={part.label} completeness={part.completeness} missing={missing} />
     </a>
   );
 }

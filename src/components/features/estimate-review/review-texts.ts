@@ -48,7 +48,8 @@ export const COST_DETAILS_LINK = 'View cost details';
 export const treeLegend = (unitPriceLetter: string, countName: string): string =>
   `Each figure is that row's own ${unitPriceLetter}. The count for the whole order (${countName}) is shown beside it and is already included. The estimate total adds every row's ${unitPriceLetter}.`;
 export const COUNT_FIELD_NAME = 'QTY per Assy';
-export const rowCurrencies = (usd: string, eur: string): string => `In US dollars $ ${usd}, in euros € ${eur}`;
+/** The hidden words of the dash in a row's figure place while nothing is calculated (ux-spec 0.41 "Even rows", the figure line). */
+export const NO_FIGURE_YET = 'No figure yet';
 
 /** "How the total is built" (AC-3, UX-02). */
 export const BUILD_TITLE = 'How the total is built';

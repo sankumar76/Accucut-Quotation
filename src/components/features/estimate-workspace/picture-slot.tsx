@@ -21,14 +21,14 @@ type Loaded = { readonly Control: ComponentType<PartPictureProps> } | 'failed' |
  * apart as in the control. The box is 2 px of border, 24 px of padding and the text column, whose lines wrap with the width: the box is 146 px high below 768 px, 130 px from 768 px and 114 px from
  * 1024 px (read from the control at 360, 768 and 1366 px, `tests/e2e/estimate-picture.spec.ts`, which holds the two within 2 px at those widths). A width between those is as near as its row of text.
  */
-function PictureSkeleton({ hinted, unframed, editable, held }: { readonly hinted: boolean; readonly unframed: boolean; readonly editable: boolean; readonly held: boolean }) {
-  // The box follows the layout, the hint line follows the hint (DEF-174): the Engineer's form in its card has the narrower box, whose text wraps more; the Lead's block has no card, so it has the other box, and a hint line all the same.
+function PictureSkeleton({ hinted, editable, held }: { readonly hinted: boolean; readonly editable: boolean; readonly held: boolean }) {
+  // The Lead's block is laid out as the Engineer's form is (the card from 768 to 1023 px, DEF-174 slice 3a), so the box follows the hint, the same for both.
   // The box follows what the control draws (DEF-145, PF-17, QLT-833-13): a page that cannot change it draws the thumbnail only, 74 px at every width; one that can draws the prompt and the button, 146 px below 768 px, 130 px from 768 px, 114 px from
   // 1024 px, and, for a field with no hint (the Lead's review look), no hint line and a box 16 px lower from 768 px.
   return (
     <div className="flex min-w-0 flex-col gap-s-2">
       <Skeleton className="h-s-5 w-1/2" />
-      <Skeleton data-picture-zone="" className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : hinted && !unframed ? PICTURE_ZONE_HEIGHT : held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED} />
+      <Skeleton data-picture-zone="" className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : hinted ? PICTURE_ZONE_HEIGHT : held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED} />
       {hinted ? <Skeleton className="h-s-4 w-2/3" /> : null}
     </div>
   );
@@ -39,7 +39,7 @@ function PictureSkeleton({ hinted, unframed, editable, held }: { readonly hinted
  * when the form opens, after the page is up, so it is in no script the page names; until it arrives a block holds its place, and when the request fails a notice says so and offers
  * "Try again" (the picture is optional, so the rest of the form works either way).
  */
-export function PictureSlot({ unframed = false, ...props }: PartPictureProps & { readonly unframed?: boolean }) {
+export function PictureSlot(props: PartPictureProps) {
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -58,7 +58,7 @@ export function PictureSlot({ unframed = false, ...props }: PartPictureProps & {
     };
   }, [attempt]);
 
-  if (loaded === null) return <PictureSkeleton hinted={props.field.hint !== null} unframed={unframed} editable={props.editable} held={props.picture !== null && props.picture !== undefined} />;
+  if (loaded === null) return <PictureSkeleton hinted={props.field.hint !== null} editable={props.editable} held={props.picture !== null && props.picture !== undefined} />;
   if (loaded === 'failed') {
     return (
       <Notice tone="danger" title={PICTURE_LOAD_FAILED_TITLE}>

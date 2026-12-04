@@ -27,6 +27,8 @@ const lead = (selected: boolean): string =>
 
 const linkOf = (html: string): string => html.slice(html.indexOf('<a '), html.indexOf('</a>') + 4);
 const classesOf = (tag: string): ReadonlyArray<string> => (/class="([^"]*)"/.exec(tag)?.[1] ?? '').split(/\s+/).filter((token) => token !== '');
+/** Without the columns: the Engineer's link has its own four and the Lead's takes the row's as a subgrid, which is the one difference. */
+const withoutColumns = (tokens: ReadonlyArray<string>): ReadonlyArray<string> => tokens.filter((token) => !token.startsWith('grid-cols-'));
 const innerOf = (link: string): string => link.slice(link.indexOf('>') + 1, link.lastIndexOf('</a>'));
 
 describe('the first line is the Engineer\'s, by one component', () => {
@@ -47,11 +49,13 @@ describe('the first line is the Engineer\'s, by one component', () => {
   });
 
   it('the link has the same look: every class of the Engineer\'s link is the Lead\'s, and the Lead adds only its place in the row\'s grid', () => {
-    const [e, l] = [classesOf(linkOf(engineer(false))), classesOf(linkOf(lead(false)))];
+    const [e, l] = [withoutColumns(classesOf(linkOf(engineer(false)))), withoutColumns(classesOf(linkOf(lead(false))))];
     expect(e.length).toBeGreaterThan(5);
     for (const token of e) expect(l, token).toContain(token);
     const extra = l.filter((token) => !e.includes(token));
-    expect(extra.every((token) => ['col-span-4', 'grid-cols-subgrid'].includes(token)), `the Lead's extra classes: ${extra.join(' ')}`).toBe(true);
+    expect(extra, `the Lead's extra classes: ${extra.join(' ')}`).toEqual(['col-span-4']);
+    expect(classesOf(linkOf(engineer(false)))).toContain('grid-cols-[auto_auto_minmax(0,1fr)_auto]');
+    expect(classesOf(linkOf(lead(false)))).toContain('grid-cols-subgrid');
   });
 });
 

@@ -280,7 +280,6 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
                 <PictureSlot
                   key={field.id}
                   field={readOnlyLook ? reviewField(field) : field}
-                  unframed={review !== undefined}
                   estimateId={estimateId}
                   partId={part.id}
                   picture={picture}

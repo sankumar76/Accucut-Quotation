@@ -1,12 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
-import { NodeKindIcon } from '@/components/shared/node-kind-icon';
 import { QuantityTag } from '@/components/shared/quantity-tag';
-import { RowName } from '@/components/shared/row-name';
 import { TOUCH_LINK } from '@/components/shared/touch-link';
-import { TREE_ROW_NUMBER } from '@/components/shared/tree-row-number';
 import { cn } from '@/lib/cn';
 import { isAssemblyKind } from '@/lib/estimate/assembly-kind';
 import { hasRowName, NO_DESCRIPTION_YET, rowNameOf } from '@/lib/estimates/row-name';
@@ -15,21 +11,32 @@ import type { Completeness } from '@/lib/estimates/tree-client';
 import type { CostNode, CostsView } from '@/server/views/schemas/costs';
 
 import { COMPLETENESS_TEXT } from '../estimate-workspace/completeness-look';
-import { CompletenessMark } from '../estimate-workspace/completeness-mark';
 import { TREE_MISSING_INPUTS } from '../estimate-workspace/estimate-texts';
+import { TREE_ROW_LINK_SUBGRID, TreeRowFace } from '../estimate-workspace/tree-row-face';
 
-import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, rowCurrencies } from './review-texts';
+import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, NO_FIGURE_YET } from './review-texts';
 
 /**
- * One row of the review's parts tree: the first line is the link to the row's inputs, the second its count, its own figures, the mark of a warned row and the way to its cost details (AQP-488, DEF-131; UX ruling
- * `lead-admin-edit-inputs-2026-11-27.md` 3.1 and 4.7). **No hook and no `'use client'`**: the server tree of an estimate that cannot be edited (Approved, Quoted, ignored) and the editing island of one that can both draw
- * their rows with this one component, so the two cannot drift. **A press on the link is the page's own navigation in both** (Next's `Link`, `replace` where the page has the leave guard): the guard counts the router's writes
- * of a row (GitHub issue 845, DL-487 to DL-495) and the island follows the address the guard ends on, so a modified click (a new tab) is the browser's. The island hands it `takesFocus` (the row that was just added takes the focus).
+ * One row of the review's parts tree (AQP-488, DEF-131; DEF-174 slice 3a, ux-spec 0.41 LT-2 and "Even rows"). **The first line is the Engineer's, drawn by the same component** (`TreeRowFace` in the link, the link's look from
+ * `TREE_ROW_LINK_SUBGRID`: the Engineer's look over the row's own columns): the kind tile, the number, the name and the status icon. **The second line is the Lead's own and every row has it**: the count for the whole order at the left,
+ * then the "Quantity 0" mark and the way to the row's cost details, and the row's own figure at the right under the status icon, in tabular numerals; a dash (with the words "No figure yet") while nothing is calculated, the
+ * italic "Cleared" while the figures are cleared; a Main Assembly or a Sub-Assembly recorded without figures has the count alone. The row is **one grid of four columns** and the link is a subgrid over it, so the second line
+ * (columns three and four) starts exactly where the name starts. There is no margin above it: the link's own 4 px of padding is the only gap. It is at least 44 px high on a touch layout and 24 px with a mouse from 1024 px, in
+ * every row, so a row with no cost-details link is not shorter than one with it (NFR-017, WCAG 2.5.8). US dollars and euros are not in the row: the open row's "This row" line and SCR-07 say them.
+ * **No hook and no `'use client'`**: the server tree of an estimate that cannot be edited (Approved, Quoted, ignored) and the editing island of one that can both draw their rows with this one component, so the two cannot drift.
+ * **A press on the link is the page's own navigation in both** (Next's `Link`, `replace` where the page has the leave guard): the guard counts the router's writes of a row (GitHub issue 845, DL-487 to DL-495) and the island
+ * follows the address the guard ends on, so a modified click (a new tab) is the browser's. The island hands it `takesFocus` (the row that was just added takes the focus).
  */
 
 function figureOf(state: CostsView['state'], node: CostNode): ReactNode {
   if (state === 'current') return formatFigure(node.figures?.unitPrice ?? null);
-  return state === 'out-of-date' ? <span className="italic">{CLEARED}</span> : NO_FIGURE;
+  if (state === 'out-of-date') return <span className="italic">{CLEARED}</span>;
+  return (
+    <>
+      <span aria-hidden="true">{NO_FIGURE}</span>
+      <span className="sr-only">{NO_FIGURE_YET}</span>
+    </>
+  );
 }
 
 /** The address of SCR-07 for a row: the task code and the row's Sl. No (STORY-06.03). A Lead and an Admin only: this folder is loaded for no one else. */
@@ -61,12 +68,12 @@ export interface TreeRowProps {
 export function TreeRow({ node, kindLabel, state, code, warned, selected, guarded = false, missing = false, completeness, takesFocus }: TreeRowProps) {
   // The row's name by the one rule (AQP-446): typed, else the kind's own name, muted, with the words for a screen reader. The "Cost details" link says it in plain words.
   const name = rowNameOf(node.name, kindLabel);
-  // A Main Assembly and a Sub-Assembly recorded without figures have a count and no figure (CR-02 item 1): no price, no currencies and no cost details. An older record keeps its figures (A1b).
+  // A Main Assembly and a Sub-Assembly recorded without figures have a count and no figure (CR-02 item 1): no price and no cost details. An older record keeps its figures (A1b).
   const figured = !(isAssemblyKind(node.nodeKind) && node.figures === null);
   // The link has a name of its own (below), which hides the words inside it from a screen reader, so the status and the "missing" mark are said at its end, in the Engineer's words.
   const statusWords = `${completeness === undefined ? '' : `, ${COMPLETENESS_TEXT[completeness]}`}${missing ? `, ${TREE_MISSING_INPUTS}` : ''}`;
   return (
-    <div className="flex min-h-(--control-h) flex-col justify-center gap-s-1 py-s-1 pr-s-2 pl-s-1">
+    <div data-review-row="" className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-s-2">
       {/* The first line is the link to this row's inputs (AQP-488): a soft navigation, so the tiles and the tree do not jump and no code is read again. Its name is the number and the name, "1.4 Top cover". */}
       <Link
         href={inputsHref(code, node.slNo)}
@@ -83,34 +90,27 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
                 if (link !== null && takesFocus(node.id)) link.focus();
               },
             })}
-        className={cn(
-          'flex min-h-(--control-h) items-center gap-s-2 rounded-md text-body text-ink no-underline hover:bg-surface fine-wide:min-h-0',
-          selected && 'bg-surface font-semibold shadow-[inset_3px_0_0_var(--primary)]',
-        )}
+        className={TREE_ROW_LINK_SUBGRID}
       >
-        <NodeKindIcon kind={node.nodeKind} label={kindLabel} />
-        <span data-sl-no="" className={TREE_ROW_NUMBER}>
-          {node.slNo}
-        </span>{' '}
-        <span className={cn('min-w-0 flex-1', BREAK_LONG_NAMES)}>
-          <RowName label={node.name} kindLabel={kindLabel} />
-        </span>
-        <CompletenessMark completeness={completeness} missing={missing} />
+        <TreeRowFace kind={node.nodeKind} kindLabel={kindLabel} slNo={node.slNo} label={node.name} completeness={completeness} missing={missing} />
       </Link>
-      {/* The second line: the row's own figures (a Lead's and an Admin's screen only), its count, the mark of a warned row and the way to its cost details. */}
-      <div className="flex flex-wrap items-baseline gap-x-s-3 gap-y-s-1 text-label text-ink-2">
+      {/* The second line, in the grid's third and fourth columns: the count at the left, the mark of a warned row and the way to the cost details, and the row's own figure at the right. Every row has it. */}
+      <div data-tree-fig="" className="col-start-3 col-span-2 flex min-h-(--control-h) fine-wide:min-h-[24px] flex-wrap items-center gap-x-s-3 gap-y-s-1 pr-s-2 pb-s-1 text-label text-ink-2">
         <span className="tabular-nums">
           <span className="sr-only">{`${COUNT_HIDDEN_LABEL}: `}</span>
           {node.count === null ? NO_FIGURE : `${formatCount(node.count)} ${COUNT_UNIT}`}
         </span>
-        {figured ? <span className="text-body font-semibold text-ink tabular-nums">{figureOf(state, node)}</span> : null}
-        {figured && state === 'current' && node.figures !== null ? <span className="text-ink-3 tabular-nums">{rowCurrencies(formatFigure(node.figures.unitPriceUsd), formatFigure(node.figures.unitPriceEur))}</span> : null}
         {warned ? <QuantityTag /> : null}
         {figured ? (
           <a href={costDetailsHref(code, node.slNo)} className={cn(TOUCH_LINK, 'font-semibold text-primary-ink underline underline-offset-2')}>
             {COST_DETAILS_LINK}
             <span className="sr-only">{` for ${node.slNo} ${name}`}</span>
           </a>
+        ) : null}
+        {figured ? (
+          <span data-tree-figure="" className="ml-auto text-body font-semibold text-ink tabular-nums">
+            {figureOf(state, node)}
+          </span>
         ) : null}
       </div>
     </div>

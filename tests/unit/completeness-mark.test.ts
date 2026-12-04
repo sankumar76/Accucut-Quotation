@@ -49,10 +49,11 @@ describe('the status mark of a row', () => {
     expect(words).toBeGreaterThan(missing);
   });
 
-  it('is the one place that draws it: the Engineer\'s row and the review\'s row both use it and neither keeps its own copy of the icon table', () => {
+  it('is the one place that draws it: the Engineer\'s row and the review\'s row both draw it through the shared face (DEF-174 slice 3a) and neither keeps its own copy of the icon table', () => {
+    expect(read('src/components/features/estimate-workspace/tree-row-face.tsx')).toContain('<CompletenessMark');
     for (const file of ['src/components/features/estimate-workspace/tree-node.tsx', 'src/components/features/estimate-review/review-tree-row.tsx']) {
       const source = read(file);
-      expect(source, file).toContain('<CompletenessMark');
+      expect(source, file).toContain('<TreeRowFace');
       expect(source, file).not.toContain('COMPLETENESS_ICON');
       expect(source, file).not.toContain('COMPLETENESS_INK');
     }

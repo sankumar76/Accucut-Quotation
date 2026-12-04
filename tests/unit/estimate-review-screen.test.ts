@@ -152,9 +152,10 @@ describe('AC-2: every row shows its own BG with its count beside it, and a paren
     expect(html).toContain("Each figure is that row&#x27;s own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row&#x27;s BG.");
   });
 
-  it('each row also has its figure in US dollars and in euros', async () => {
+  it('the open row\'s "This row" line has its figure in US dollars and in euros (the tree row no longer says them: ux-spec 0.41, "Even rows")', async () => {
     const html = render(await costsOf({ rows: [{ sl: '1', h: '1', cost: '1', bg: '800' }], bl: '800' }));
-    expect(html).toContain('In US dollars $ 10.00, in euros € 8.89');
+    expect(html).toContain('$ 10.00 · € 8.89');
+    expect(html).not.toContain('In US dollars');
   });
 
   it('shows the Sl. No and the name of each part, and "Part" for one with no name', async () => {
