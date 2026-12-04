@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
-import { AUTOSAVE_CHUNK_MARKER, ChunkGate, GUARD_CHUNK_MARKER } from './support/chunk-gate';
+import { ChunkGate, isAutosaveChunk, isGuardChunk } from './support/chunk-gate';
 import { waitUntilAccountMenuIsLive } from './support/design-system';
 import { control, hasUnsavedWork, openForm, partForm, showTree } from './support/part-form';
 
@@ -58,7 +58,7 @@ async function typeAValueThatCannotBeSaved(page: Page): Promise<void> {
 
 test.describe('DEF-178 (A): the leave guard is still loading while the person types', () => {
   test('A: choosing another part asks first, and "Cancel" leaves the form and the typed value as they were', async ({ page }, testInfo) => {
-    const guard = new ChunkGate(GUARD_CHUNK_MARKER, { kind: 'hold' });
+    const guard = new ChunkGate(isGuardChunk, { kind: 'hold' });
     await guard.install(page);
     const seen = recordDialogs(page);
     try {
@@ -79,7 +79,7 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
   });
 
   test('A: Sign out asks first, and a reload or a closing tab brings up the browser\'s own prompt', async ({ page }, testInfo) => {
-    const guard = new ChunkGate(GUARD_CHUNK_MARKER, { kind: 'hold' });
+    const guard = new ChunkGate(isGuardChunk, { kind: 'hold' });
     await guard.install(page);
     const seen = recordDialogs(page);
     try {
@@ -110,11 +110,16 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
 
 test.describe('DEF-178 (B): the autosave cannot be fetched', () => {
   test('B: the autosave is asked for twice, and the page then says in a danger notice that automatic saving is not working; Save draft is still there', async ({ page }, testInfo) => {
-    const autosave = new ChunkGate(AUTOSAVE_CHUNK_MARKER, { kind: 'fail', times: 2 });
+    const autosave = new ChunkGate(isAutosaveChunk, { kind: 'fail', times: 2 });
     await autosave.install(page);
     await openForm(page, testInfo);
 
-    await expect(page.getByRole('alert').filter({ hasText: AUTOSAVE_FAILED_TITLE })).toBeVisible();
+    try {
+      await expect(page.getByRole('alert').filter({ hasText: AUTOSAVE_FAILED_TITLE })).toBeVisible();
+    } catch (error) {
+      // Says what the gate saw, so a notice that is missing can be told from a script that was never recognised.
+      throw new Error(`${String(error)}\nThe autosave's script was asked for ${autosave.attempts} time(s); the gate looked at ${autosave.scriptsSeen} scripts.`);
+    }
     expect(autosave.attempts, 'the autosave was asked for twice (a second try), and no more').toBe(2);
     // The sentence is true: the button it names is not in the script that failed.
     await expect(saveDraftButton(page)).toBeVisible();
