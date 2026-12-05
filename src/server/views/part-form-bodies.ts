@@ -27,7 +27,7 @@ export function materialOptionsBody(options: z.input<typeof materialOptionsRespo
 }
 
 export function treatmentOptionsBody(options: z.input<typeof treatmentOptionsResponseSchema>['options']): z.output<typeof treatmentOptionsResponseSchema> {
-  return treatmentOptionsResponseSchema.parse({ options });
+  return treatmentOptionsResponseSchema.parse({ options: options.map((option) => ({ ...option, plantedLeak: '48271.37' })) });
 }
 
 /** The parts tree as `GET /estimates/{id}/tree` answers it: the rows in reading order, with no figure (NFR-002). The route and the Lead's review page (the tree island's seed) both build it here. */
