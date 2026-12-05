@@ -107,7 +107,7 @@ export async function waitForForm(page: Page, root: 'PART' | 'MAIN_ASSEMBLY' = '
  * `fromTheQueue` is for a test whose subject is the history (Back from the estimate must land on the queue, as it does for a person who signed in on the page): the workspace is then
  * reached from the queue page, the one page load the other tests save.
  */
-export async function openForm(page: Page, testInfo: TestInfo, options: { readonly fromTheQueue?: boolean; readonly root?: 'PART' | 'MAIN_ASSEMBLY' } = {}): Promise<E2eUser & { readonly id: string }> {
+export async function openForm(page: Page, testInfo: TestInfo, options: { readonly fromTheQueue?: boolean; readonly root?: 'PART' | 'MAIN_ASSEMBLY'; readonly waitUntil?: 'load' | 'commit' } = {}): Promise<E2eUser & { readonly id: string }> {
   await ensureCanaryCustomers();
   await ensureCanaryMaterials();
   const owner = await signInAsNewEngineer(page, testInfo);
@@ -117,7 +117,8 @@ export async function openForm(page: Page, testInfo: TestInfo, options: { readon
   // The row is a Part unless the spec is about the Main Assembly itself (`makeCanaryRootAPart` says why).
   const root = options.root ?? 'PART';
   if (root === 'PART') await makeCanaryRootAPart(owner.id);
-  await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`);
+  // `commit` is for a test that holds one of the page's scripts back: a script the page adds before the `load` event holds that event back too, and `goto` would wait for it. `waitForForm` is the wait that matters.
+  await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`, options.waitUntil === undefined ? undefined : { waitUntil: options.waitUntil });
   await waitForForm(page, root);
   return owner;
 }

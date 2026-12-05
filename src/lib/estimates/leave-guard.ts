@@ -1,3 +1,4 @@
+import { anchorOf, clickFactsOf, fragmentLinkOf, leavingLinkOf } from './leaving-link';
 import type { LeaveRequest } from './leave-registry';
 import type { SaveGate } from './save-gate';
 
@@ -23,6 +24,9 @@ import type { SaveGate } from './save-gate';
  *
  * What it cannot catch, and says so: a jump over several history entries from the browser's history menu, which no page can intercept. The prompt on tab close still covers a close.
  */
+
+// These two are the guard's own to the rest of the code base (tests and the page), and now live in `leaving-link.ts`, which the first-load fallback imports as well.
+export { fragmentLinkOf, leavingLinkOf };
 
 type Listener = (event: Event) => void;
 
@@ -115,42 +119,6 @@ function markOf(state: unknown): string | null {
   return typeof mark === 'string' ? mark : null;
 }
 
-interface ClickFacts {
-  readonly target: unknown;
-  readonly button: number;
-  readonly metaKey: boolean;
-  readonly ctrlKey: boolean;
-  readonly shiftKey: boolean;
-  readonly altKey: boolean;
-}
-
-interface AnchorFacts {
-  readonly href: string;
-  readonly target: string;
-  readonly hasAttribute: (name: string) => boolean;
-  /** The attribute as written in the page (`href` is the address it resolves to). An element has it; a plain object of a test may not. */
-  readonly getAttribute?: (name: string) => string | null;
-}
-
-function isAnchor(value: unknown): value is AnchorFacts {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'href' in value &&
-    typeof value.href === 'string' &&
-    'target' in value &&
-    typeof value.target === 'string' &&
-    'hasAttribute' in value &&
-    typeof value.hasAttribute === 'function'
-  );
-}
-
-/** The link a click happened in, or null: the target is read as what it is (an element has `closest`), never assumed. */
-function anchorOf(target: unknown): AnchorFacts | null {
-  if (typeof target !== 'object' || target === null || !('closest' in target) || typeof target.closest !== 'function') return null;
-  const found: unknown = target.closest('a[href]');
-  return isAnchor(found) ? found : null;
-}
 
 /**
  * Whether the link is written as a jump to a place on this page: its `href` as written starts with a `#` (the skip link, the rates-changed notice, the section strip, the Calculate summary). The tree's row links are
@@ -163,45 +131,6 @@ function writtenAsPlaceOnPage(target: unknown): boolean | null {
   return written === null ? null : written.startsWith('#');
 }
 
-/** What a click event says, read without assuming it is a mouse event: anything that is not a left click reads as button -1 and so never leaves. */
-function clickFactsOf(event: Event): ClickFacts {
-  const flag = (name: string): boolean => name in event && Reflect.get(event, name) === true;
-  const button: unknown = 'button' in event ? event.button : -1;
-  return { target: event.target, button: typeof button === 'number' ? button : -1, metaKey: flag('metaKey'), ctrlKey: flag('ctrlKey'), shiftKey: flag('shiftKey'), altKey: flag('altKey') };
-}
-
-/**
- * The address inside the portal that a click would take the person to, or null for a click that does not leave this page: another mouse button or a held key (a new tab), a link that opens elsewhere
- * or downloads, another site, the same address, or only a different `#`.
- */
-export function leavingLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): string | null {
-  const link = plainLinkOf(click, location);
-  if (link === null) return null;
-  const { to, here } = link;
-  if (to.origin !== location.origin || (to.pathname === here.pathname && to.search === here.search)) return null;
-  return `${to.pathname}${to.search}${to.hash}`;
-}
-
-/** The address (path, query and `#`) of a plain click on a link to another place on THIS page: the same path and query, with a `#`. Null for anything else, including a link to the same address with no `#`. */
-export function fragmentLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): string | null {
-  const link = plainLinkOf(click, location);
-  if (link === null) return null;
-  const { to, here } = link;
-  if (to.origin !== location.origin || to.pathname !== here.pathname || to.search !== here.search || to.hash === '') return null;
-  return `${to.pathname}${to.search}${to.hash}`;
-}
-
-/** A left click, with no key held, on a link that opens in this frame and does not download: the link's address and the page's, or null. */
-function plainLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): { readonly to: URL; readonly here: URL } | null {
-  if (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return null;
-  const anchor = anchorOf(click.target);
-  if (anchor === null || anchor.hasAttribute('download') || (anchor.target !== '' && anchor.target !== '_self')) return null;
-  try {
-    return { to: new URL(anchor.href, location.href), here: new URL(location.href) };
-  } catch {
-    return null;
-  }
-}
 
 export interface LeaveGuardHandle {
   /** Takes the guard off the page. */
