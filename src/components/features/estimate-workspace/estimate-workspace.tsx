@@ -128,7 +128,7 @@ export function EstimateWorkspace({ header, estimateId, userId, ignored = false,
   // Until the guard's code is here, or if it never comes, a first-load fallback is the page's guard for the ways out that need no dialog of its own: another part, Sign out, a reload and a closing tab (DEF-178). The
   // effects of one commit run their clean-ups first, so the fallback is withdrawn before the guard registers itself, and never the other way round.
   const guardHere = Guard !== null;
-  useEffect(() => (guardHere ? undefined : installFirstLoadLeave({ gate: saves, win: window, message: LEAVE_FIRST_LOAD_MESSAGE })), [guardHere, saves]);
+  useEffect(() => (guardHere ? undefined : installFirstLoadLeave({ gate: saves, win: window, doc: document, message: LEAVE_FIRST_LOAD_MESSAGE })), [guardHere, saves]);
   /**
    * Another part, or a new one, takes the form that shows the part now away, with whatever was typed into it and is not saved (STORY-05.08 AC-4, AC-5). So while anything is unsaved the person is asked
    * first, once the saves in flight have finished; with nothing unsaved the choice goes through at once, as before.

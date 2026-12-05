@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { FIRST_LOAD_FULL_LOAD_GRACE_MS, installFirstLoadLeave, type FirstLoadGate, type FirstLoadWindow } from '@/lib/estimates/first-load-leave';
+import { FIRST_LOAD_FULL_LOAD_GRACE_MS, installFirstLoadLeave, type FirstLoadDocument, type FirstLoadGate, type FirstLoadWindow } from '@/lib/estimates/first-load-leave';
+import { FULL_LOAD_GRACE_MS } from '@/lib/estimates/leave-guard';
 import { askToLeave, mayLeave, registerLeaveGuard, type LeaveRequest } from '@/lib/estimates/leave-registry';
 
 /**
@@ -14,6 +15,46 @@ const MESSAGE = 'INVENTED-LEAVE-MESSAGE';
 interface Fixture {
   readonly gate: FirstLoadGate & { dirty: boolean; clean: boolean; readonly discarded: () => number };
   readonly win: FirstLoadWindow & { readonly fire: () => Event; readonly listening: () => number; readonly timers: Array<() => void>; readonly asked: string[]; answer: boolean };
+  readonly doc: FirstLoadDocument & { readonly listening: () => number; readonly click: (event: Event) => void };
+}
+
+const PAGE = 'https://portal.invented.test/estimates/Q-2026-0318?row=1.1#row-inputs';
+
+interface LinkFixture {
+  readonly event: Event & { defaultPrevented: boolean };
+  readonly pressed: () => number;
+  readonly stopped: () => number;
+}
+
+/** A click on a link, as plain facts (the suite has no DOM): where the link leads, and what the click carries. `onPress` is what pressing the link again does. */
+function linkClick(href: string, extra: { readonly button?: number; readonly ctrlKey?: boolean; readonly target?: string } = {}, onPress: () => void = () => undefined): LinkFixture {
+  let pressed = 0;
+  let stopped = 0;
+  const anchor = {
+    href: new URL(href, PAGE).href,
+    target: extra.target ?? '',
+    hasAttribute: () => false,
+    click: () => {
+      pressed += 1;
+      onPress();
+    },
+  };
+  const event = {
+    target: { closest: () => anchor },
+    button: extra.button ?? 0,
+    metaKey: false,
+    ctrlKey: extra.ctrlKey ?? false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    preventDefault: () => {
+      event.defaultPrevented = true;
+    },
+    stopImmediatePropagation: () => {
+      stopped += 1;
+    },
+  };
+  return { event: event as unknown as Event & { defaultPrevented: boolean }, pressed: () => pressed, stopped: () => stopped };
 }
 
 function fixture(): Fixture {
@@ -43,6 +84,7 @@ function fixture(): Fixture {
     },
     setTimeout: (handler: () => void) => timers.push(handler),
     listening: () => listeners.size,
+    location: { href: PAGE, origin: new URL(PAGE).origin },
     /** A `beforeunload` that can be cancelled, as the browser's is. */
     fire: () => {
       const event = new Event('beforeunload', { cancelable: true });
@@ -50,7 +92,19 @@ function fixture(): Fixture {
       return event;
     },
   };
-  return { gate, win };
+  const clickListeners = new Set<(event: Event) => void>();
+  const doc = {
+    addEventListener: (_type: 'click', listener: (event: Event) => void, capture: boolean) => {
+      expect(capture, 'the click is taken in the capture phase, before the router\'s link sees it').toBe(true);
+      clickListeners.add(listener);
+    },
+    removeEventListener: (_type: 'click', listener: (event: Event) => void) => void clickListeners.delete(listener),
+    listening: () => clickListeners.size,
+    click: (event: Event) => {
+      for (const listener of [...clickListeners]) listener(event);
+    },
+  };
+  return { gate, win, doc };
 }
 
 const request = (extra: Partial<LeaveRequest> = {}): { readonly request: LeaveRequest; readonly proceeded: () => number; readonly cancelled: () => number } => {
@@ -64,7 +118,7 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 
 const withdrawals: Array<() => void> = [];
 const install = (f: Fixture): (() => void) => {
-  const withdraw = installFirstLoadLeave({ gate: f.gate, win: f.win, message: MESSAGE });
+  const withdraw = installFirstLoadLeave({ gate: f.gate, win: f.win, doc: f.doc, message: MESSAGE });
   withdrawals.push(withdraw);
   return withdraw;
 };
@@ -129,7 +183,6 @@ describe('DEF-178 (A): choosing another part or Sign out while no guard has regi
     expect(f.win.timers).toHaveLength(1);
     f.win.timers[0]?.();
     expect(f.win.fire().defaultPrevented).toBe(true);
-    expect(FIRST_LOAD_FULL_LOAD_GRACE_MS).toBe(5_000);
   });
 
   it('a way out that is not a full load leaves the prompt on', async () => {
@@ -184,5 +237,125 @@ describe('DEF-178 (A): withdrawing the fallback when the guard is here', () => {
     expect(guardAsked).toEqual([asked.request]);
     expect(f.win.asked).toEqual([]);
     withdrawGuard();
+  });
+});
+
+describe('DEF-178 (A, QLT-01): a link inside the portal while no guard has registered', () => {
+  it('to another page, with a value not saved: the click is stopped, the person is asked, and "Cancel" keeps them on the page', async () => {
+    const f = fixture();
+    install(f);
+    const link = linkClick('/queue');
+    f.doc.click(link.event);
+    expect(link.event.defaultPrevented).toBe(true);
+    expect(link.stopped()).toBe(1);
+    await settled();
+    expect(f.win.asked).toEqual([MESSAGE]);
+    expect(link.pressed()).toBe(0);
+    expect(f.gate.discarded()).toBe(0);
+  });
+
+  it('"OK" gives the typing up by the person\'s choice and presses the same link again, and that press is not asked about twice', async () => {
+    const f = fixture();
+    f.win.answer = true;
+    install(f);
+    const again = linkClick('/queue');
+    const link = linkClick('/queue', {}, () => f.doc.click(again.event));
+    f.doc.click(link.event);
+    await settled();
+    expect(f.gate.discarded()).toBe(1);
+    expect(link.pressed()).toBe(1);
+    expect(again.event.defaultPrevented).toBe(false);
+    expect(f.win.asked).toEqual([MESSAGE]);
+  });
+
+  it('presses the link with no question when the saves in flight left nothing unsaved', async () => {
+    const f = fixture();
+    f.gate.clean = true;
+    f.gate.dirty = true;
+    install(f);
+    const link = linkClick('/queue');
+    f.doc.click(link.event);
+    await settled();
+    expect(f.win.asked).toEqual([]);
+    expect(link.pressed()).toBe(1);
+  });
+
+  it.each([
+    { what: 'nothing is unsaved', href: '/queue', dirty: false, extra: {} },
+    { what: 'a link to another row of this page (the page asks through the registry)', href: '/estimates/Q-2026-0318?row=2#row-inputs', dirty: true, extra: {} },
+    { what: 'a link to a place on this page', href: '#main', dirty: true, extra: {} },
+    { what: 'a link to another site', href: 'https://other.invented.test/queue', dirty: true, extra: {} },
+    { what: 'a click with Ctrl held (a new tab)', href: '/queue', dirty: true, extra: { ctrlKey: true } },
+    { what: 'a click with the middle button', href: '/queue', dirty: true, extra: { button: 1 } },
+    { what: 'a link that opens elsewhere', href: '/queue', dirty: true, extra: { target: '_blank' } },
+  ])('is left alone: $what', async ({ href, dirty, extra }) => {
+    const f = fixture();
+    f.gate.dirty = dirty;
+    install(f);
+    const link = linkClick(href, extra);
+    f.doc.click(link.event);
+    await settled();
+    expect(link.event.defaultPrevented).toBe(false);
+    expect(link.stopped()).toBe(0);
+    expect(f.win.asked).toEqual([]);
+  });
+
+  it('is not taken once the fallback is withdrawn (the guard is here and takes it)', () => {
+    const f = fixture();
+    const withdraw = install(f);
+    expect(f.doc.listening()).toBe(1);
+    withdraw();
+    expect(f.doc.listening()).toBe(0);
+  });
+});
+
+describe('DEF-178 (A, QLT-02): a second request while the first waits on the saves in flight', () => {
+  it('ends the first and asks once: the person is not asked twice, and the first way out is not taken', async () => {
+    const f = fixture();
+    f.win.answer = true;
+    install(f);
+    const first = request();
+    const second = request();
+    askToLeave(first.request);
+    askToLeave(second.request);
+    await settled();
+    expect(first.cancelled()).toBe(1);
+    expect(first.proceeded()).toBe(0);
+    expect(second.proceeded()).toBe(1);
+    expect(f.win.asked).toEqual([MESSAGE]);
+    expect(f.gate.discarded()).toBe(1);
+  });
+
+  it('asks nothing when the typing was saved while the saves finished (the question is re-checked before it is put)', async () => {
+    const f = fixture();
+    install(f);
+    const asked = request();
+    const settling = vi.spyOn(f.gate, 'settle').mockImplementation(() => {
+      f.gate.dirty = false;
+      return Promise.resolve(false);
+    });
+    askToLeave(asked.request);
+    await settled();
+    expect(settling).toHaveBeenCalledTimes(1);
+    expect(f.win.asked).toEqual([]);
+    expect(asked.proceeded()).toBe(1);
+  });
+});
+
+describe('DEF-178 (A, QLT-04): the grace the fallback gives a sign-out', () => {
+  it('is the guard\'s own, so the two cannot drift apart', () => {
+    expect(FIRST_LOAD_FULL_LOAD_GRACE_MS).toBe(FULL_LOAD_GRACE_MS);
+  });
+});
+
+describe('DEF-178 (A, QLT-05): a guard that never registers (its script failed)', () => {
+  it('leaves the fallback asking for a way out, a link and a closing tab, for as long as the page stands', async () => {
+    const f = fixture();
+    install(f);
+    expect(f.win.fire().defaultPrevented).toBe(true);
+    askToLeave(request().request);
+    f.doc.click(linkClick('/queue').event);
+    await settled();
+    expect(f.win.asked).toEqual([MESSAGE]);
   });
 });

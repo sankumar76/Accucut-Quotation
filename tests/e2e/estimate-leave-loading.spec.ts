@@ -174,4 +174,65 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
       guard.release();
     }
   });
+
+  test('A: a link to another page (the bell) asks first; "Cancel" keeps the typed value; "OK" goes, and the server holds the value that was saved', async ({ page }, testInfo) => {
+    const guard = new ChunkGate(isGuardChunk);
+    await guard.install(page);
+    const dialogs = recordDialogs(page);
+    const part = watchPartRead(page);
+    try {
+      await openForm(page, testInfo, { waitUntil: 'commit' });
+      await saveLength(page, SAVED_VALUE);
+      await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
+      expect(part.url(), 'the part was read by the page, so the server can be asked what it holds').not.toBe('');
+      const here = page.url();
+      const bell = page.getByRole('link', { name: /^Overdue tasks/ });
+
+      await bell.click();
+      await expect.poll(() => dialogs.seen.length, { message: `a link to another page with a value that is not saved was not asked about (the page is now ${page.url()})` }).toBe(1);
+      expect(dialogs.seen[0]?.type).toBe('confirm');
+      expect(dialogs.seen[0]?.message).toContain(LEAVE_TITLE);
+      // "Cancel": the person is still on the page, the typed value is in the field, and the server still holds the saved value.
+      expect(page.url()).toBe(here);
+      await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
+      expect(await savedLength(page, part.url())).toBe(SAVED_VALUE);
+
+      // "OK": the link is followed, once and with no second question, and the server still holds the value that was saved.
+      dialogs.answer = 'accept';
+      await bell.click();
+      await expect(page).not.toHaveURL(here);
+      expect(dialogs.seen).toHaveLength(2);
+      expect(await savedLength(page, part.url())).toBe(SAVED_VALUE);
+    } finally {
+      guard.release();
+    }
+  });
+
+  test('A: when the guard arrives after the typing, the guard asks with its own dialog and the browser asks nothing more', async ({ page }, testInfo) => {
+    const guard = new ChunkGate(isGuardChunk);
+    await guard.install(page);
+    const dialogs = recordDialogs(page);
+    try {
+      await openForm(page, testInfo, { waitUntil: 'commit' });
+      await expect(saveDraftButton(page)).toBeVisible();
+      await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
+      await showTree(page);
+
+      guard.release();
+      // Until the guard has registered, the fallback asks (and is answered "Cancel"); once it has, the guard's own dialog is the only question.
+      const guardDialog = page.getByRole('alertdialog').filter({ hasText: LEAVE_TITLE });
+      await expect(async () => {
+        const asked = dialogs.seen.length;
+        await page.getByRole('button', { name: 'Add main assembly' }).click();
+        await expect(guardDialog).toBeVisible({ timeout: 2_000 });
+        expect(dialogs.seen.length, 'the guard is here: the browser asked nothing').toBe(asked);
+      }).toPass({ timeout: 20_000 });
+
+      await guardDialog.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(guardDialog).toHaveCount(0);
+      await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
+    } finally {
+      guard.release();
+    }
+  });
 });

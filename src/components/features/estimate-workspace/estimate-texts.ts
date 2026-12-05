@@ -94,8 +94,8 @@ export const CALCULATE_FAILED_TITLE = 'Calculate did not go through';
 /** Nothing was sent because a field shows a value that is not saved (the form says which, under the field), and the button could not be loaded (the page needs a reload). */
 export const CALCULATE_UNSAVED_TITLE = 'Nothing was submitted. A field has a value that is not saved. Fix the field that shows a message, then press Calculate again.';
 export const CALCULATE_BAR_FAILED_TITLE = 'The Calculate button could not be loaded. Reload the page to try again.';
-/** The warning before leaving with unsaved changes (STORY-05.08) could not be loaded: until the page is reloaded, leaving does not ask. */
-export const LEAVE_GUARD_FAILED_TITLE = 'The warning before leaving could not be loaded, so leaving this page will not ask first. Save your work, or reload the page to try again.';
+/** The warning before leaving with unsaved changes (STORY-05.08) could not be loaded. The first-load fallback (DEF-178) still asks, in the browser's own question, for every way out except the Back button. Words ruled in docs/03-ux/rulings/leave-guard-failed-notice-2026-12-05.md. */
+export const LEAVE_GUARD_FAILED_TITLE = 'The warning before leaving could not be loaded. Your browser will still ask before you leave with changes that are not saved, except with the Back button, which will not ask. Save your work, then reload the page to try again.';
 /**
  * What the browser's own `confirm` says while the leave guard's code is not here (DEF-178, DL-555 (A)): the title and the body of the leave dialog (`LEAVE_TITLE` and `LEAVE_BODY` of `save-texts.ts`), written out here so that file, which
  * holds the words of every save control, is not imported into this page's first load (NFR-009). `tests/unit/estimate-workspace-leave-loading.test.ts` holds the two together.
