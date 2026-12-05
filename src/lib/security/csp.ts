@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { TAB_SIGNED_IN_MARK_SCRIPT } from '@/lib/auth/tab-session-scripts';
 import { EARLY_INTENT_SCRIPT } from '@/lib/ui/early-intent-script';
 
 /**
@@ -9,8 +10,8 @@ import { EARLY_INTENT_SCRIPT } from '@/lib/ui/early-intent-script';
  * renders (it reads it from the policy on the request), and a script that a nonced script loads is trusted through it, so the
  * lazily loaded chunks of the dialogs work. `'self'` is kept for a browser that does not know `'strict-dynamic'`. There is no
  * `'unsafe-inline'`, and no `'unsafe-eval'` outside `next dev` (React's debugging tools in development need it; production never does).
- * The one inline script of our own, the early-tap script of the portal frame, is allowed by the SHA-256 hash of its text, computed here
- * from the exported constant, never copied by hand (AQP-188 G6 STD-01, DL-091): if the text changes, the policy and the page change together.
+ * The inline scripts of our own (the early-tap script of the portal frame, and the small tab-marker script of DEF-172) are allowed by the SHA-256 hash of their text, computed here
+ * from the exported constants, never copied by hand (AQP-188 G6 STD-01, DL-091): if the text changes, the policy and the page change together.
  *
  * Styles. `style-src` is `'self'` plus the nonce. The one loosening is `style-src-attr 'unsafe-inline'`: Radix UI and the floating-ui
  * placement code write `style="..."` attributes (the position of a menu, the height of a collapsible), and a style attribute cannot carry
@@ -44,6 +45,9 @@ export function createNonce(): string {
 /** The source expression for the early-tap script: a hash of its exact text. The portal frame renders the constant as it is, with nothing around it. */
 export const EARLY_INTENT_SCRIPT_SOURCE = `'sha256-${createHash('sha256').update(EARLY_INTENT_SCRIPT, 'utf8').digest('base64')}'`;
 
+/** The same for the tab-marker script of the portal frame (DEF-172). */
+export const TAB_SIGNED_IN_MARK_SCRIPT_SOURCE = `'sha256-${createHash('sha256').update(TAB_SIGNED_IN_MARK_SCRIPT, 'utf8').digest('base64')}'`;
+
 /**
  * An answer that is data and not a page (a JSON body, a redirect, a stored file): nothing may load from it, nothing may frame it, and opened as a page it gets an opaque origin
  * (`sandbox`: no forms, no pop-ups, no navigation). `sandbox` is what ADR-013 and STORY-05.07 AC-5 ask of a picture download.
@@ -63,7 +67,7 @@ export interface PageCspOptions {
 }
 
 export function pageContentSecurityPolicy({ nonce, development }: PageCspOptions): string {
-  const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", EARLY_INTENT_SCRIPT_SOURCE, ...(development ? ["'unsafe-eval'"] : [])];
+  const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", EARLY_INTENT_SCRIPT_SOURCE, TAB_SIGNED_IN_MARK_SCRIPT_SOURCE, ...(development ? ["'unsafe-eval'"] : [])];
   const styleSources = development ? ["'self'", "'unsafe-inline'"] : ["'self'", `'nonce-${nonce}'`];
   // The development server talks to the browser over a web socket (hot reload); 'self' covers it in current browsers, `ws:` for the rest.
   const connectSources = development ? ["'self'", 'ws:', 'wss:'] : ["'self'"];
