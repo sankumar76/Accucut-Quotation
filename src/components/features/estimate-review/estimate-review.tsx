@@ -15,13 +15,14 @@ import { canEditInputs } from '@/lib/estimate/can-edit-inputs';
 import { treeActionsOffered } from '@/lib/estimates/tree-actions';
 import { isLocked, type EstimateStatus } from '@/lib/estimate/state-machine';
 import type { PartFormSeed } from '@/lib/estimates/part-form-seed';
+import type { Completeness } from '@/lib/estimates/tree-client';
 import { cn } from '@/lib/cn';
 import { PICTURE_ZONE_RESERVE, PICTURE_ZONE_RESERVE_HELD } from '@/components/shared/form-layout';
 import type { DownloadChipData } from '@/lib/export/download-marker-view';
 import { formatIst } from '@/lib/time';
 import type { CostsView } from '@/server/views/schemas/costs';
 
-import { ReviewEditShell } from '../estimate-review-edit/review-edit-shell';
+import { ReviewEditShell, ReviewLockedShell } from '../estimate-review-edit/review-edit-shell';
 import { PartHead } from '../estimate-workspace/part-head';
 import { ghostOf, pictureHeldOf } from '../estimate-workspace/part-form-ghost';
 import { PartForm } from '../estimate-workspace/part-form';
@@ -35,6 +36,7 @@ import { RatesChangedNotice } from './rates-changed-notice';
 import { approveOffer, cancelOffer, ignoreOffer, quoteOffer, removeOffer, ReviewActions } from './review-actions';
 import { REVIEW_CALCULATE_ID, REVIEW_RESTORE_ID } from './review-ids';
 import { ReviewRowLine } from './review-row-line';
+import { ReviewColumnFirstPaint } from './review-column-first-paint';
 import { ReviewHead } from './review-head';
 import { ReviewTree } from './review-tree';
 import { selectedRow } from './selected-row';
@@ -79,6 +81,8 @@ export interface EstimateReviewProps {
   readonly calculatedAt: string | null;
   /** Who is looking: the Admin alone has the Cancel approval button (STORY-06.12 AC-1). A Lead sees the state and the line that says who can. */
   readonly viewerRole: RoleName;
+  /** The viewer's ID: the width of the parts tree is kept under it in the browser (AQP-426; DEF-174 slice 3b). */
+  readonly userId: string;
   /** The marker of the estimate's Excel downloads (STORY-CR01.7E AC-5), in the header beside the status: the review is the Lead's and the Admin's, so it is never drawn for an Engineer. */
   readonly download: DownloadChipData | 'unavailable';
   /** Who marked the estimate as quoted and when (CR-01 item 7C), as the server read it: for the Quoted notice. `null` while the estimate is not QUOTED. The review is the Lead's and the Admin's, so this is never drawn for an Engineer. */
@@ -98,6 +102,8 @@ export interface EstimateReviewProps {
   readonly selectedRevision?: number | undefined;
   /** The part form's data for the row shown, read by the server page and handed over as props (DEF-141): the form then reads nothing from the server to start. Absent when a read failed: the form reads it itself. */
   readonly seed?: PartFormSeed | undefined;
+  /** Each row's status by its ID (DEF-174), read by the server page from the tree it reads for the seed: an input fact, never a figure (NFR-002), joined to the costs view's rows here and kept out of `CostNode`. Absent when that read failed. */
+  readonly completeness?: Readonly<Record<string, Completeness>> | undefined;
 }
 
 /** The approved notice of SCR-06 (STORY-06.06 AC-5): the approver and the time, and what approval means. It holds focus when an approval has just worked (`tabIndex` -1). */
@@ -128,7 +134,7 @@ function QuotedNotice({ quoted, customerName }: { readonly quoted: EstimateRevie
 /** The status under the Ignored layer, which Restore gives back. A Quoted estimate cannot be ignored (the database refuses it), so Approved, which is closed too, stands for the impossible case and the page still draws. */
 const underlyingOf = (status: EstimateStatus): 'DRAFT' | 'PREPARED' | 'APPROVED' => (status === 'QUOTED' ? 'APPROVED' : status);
 
-export function EstimateReview({ header, estimateId, customer, costs, calculatedAt, viewerRole, download, quoted, ignored, engineerName, deadlinePassed, row, selectedRevision, seed }: EstimateReviewProps) {
+export function EstimateReview({ header, estimateId, customer, costs, calculatedAt, viewerRole, download, quoted, ignored, engineerName, deadlinePassed, row, selectedRevision, seed, userId, completeness }: EstimateReviewProps) {
   const { state, letters, nodes, totals } = costs;
   const selected = selectedRow(nodes, row);
   // The rows as the part form's head knows them: where each sits, its number, its kind and its name, and **no figure** (the tree's rows reach the browser only so).
@@ -148,10 +154,9 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
   const notice = inputsNotice(header.status, isIgnored, state);
   const ghost = seed === undefined ? undefined : ghostOf({ form: seed.form, part: seed.part, notice, head: 'lead', editable });
   // The two columns of the review as the server draws them: the parts tree (read-only, with the mark of an editable one) and the open row's inputs. For an editable estimate the island takes their place once it is up.
-  const columns = (
-    <>
-      <ReviewTree code={header.code} state={state} letters={letters} nodes={nodes} warned={warned} selectedSlNo={selected === null ? null : selected.slNo} edit={editTree} guarded={editable} />
-      {selected === null ? null : (
+  const treeColumn = <ReviewColumnFirstPaint><ReviewTree code={header.code} state={state} letters={letters} nodes={nodes} warned={warned} selectedSlNo={selected === null ? null : selected.slNo} edit={editTree} guarded={editable} completeness={completeness} /></ReviewColumnFirstPaint>;
+  const inputsColumn =
+    selected === null ? null : (
         // The Engineer's own form, read-only (never editable here: the editable form is the island's), in the same place as the island's.
         <div id="row-inputs" className={cn('min-w-0 scroll-mt-[var(--sticky-top,var(--topbar-h))]', editTree && (pictureHeldOf(seed?.part) ? PICTURE_ZONE_RESERVE_HELD : PICTURE_ZONE_RESERVE))}>
           {/* The row's eyebrow, title and figure line are drawn here, on the server, so they are in the first paint whatever the form is doing; the form under them is labelled by the title (UX ruling 3.6, 3.7). */}
@@ -172,7 +177,11 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
             }}
           />
         </div>
-      )}
+    );
+  const columns = (
+    <>
+      {treeColumn}
+      {inputsColumn}
     </>
   );
   // BO from the approvals row, in every state of the figures (AC-9); its time in IST.
@@ -259,11 +268,13 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
             selectedRevision={selectedRevision ?? 0}
             seed={seed}
             ghost={ghost}
+            userId={userId}
           >
             {columns}
           </ReviewEditShell>
         ) : (
-          columns
+          // Approved, Quoted or ignored: the read-only tree and form are the first paint, and the Engineer's column (panel, button or drawer by width, the Tree width resize) takes the tree's place once its code has arrived.
+          <ReviewLockedShell code={header.code} state={state} letters={letters} nodes={nodes} warned={[...warned]} selectedSlNo={selected === null ? null : selected.slNo} completeness={completeness} userId={userId} tree={treeColumn} form={inputsColumn} />
         )}
       </div>
       {/* The action bar is not drawn while the estimate is ignored: Restore RFQ, in the notice, is the one action left (CR-01 item 7D). */}

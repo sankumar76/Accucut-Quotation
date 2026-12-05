@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,6 +40,8 @@ vi.mock('@/components/features/estimate-review-edit/review-edit-shell', () => ({
     captured.push({ editable: true, review: { notice: inputsNotice(props.status, false, props.state), figuresCurrent: props.state === 'current' } });
     return null;
   },
+  // The locked estimate's shell (DEF-174 slice 3b) draws what it does before its code arrives: the page's read-only tree and form, which is the `PartForm` captured above.
+  ReviewLockedShell: (props: { readonly tree: ReactNode; readonly form: ReactNode }) => createElement('div', null, props.tree, props.form),
 }));
 
 const CE1 = QUANTITY_CASES.find((candidate) => candidate.id === 'CE-1');
@@ -73,6 +75,7 @@ async function render(status: EstimateStatus, role: 'LEAD' | 'ADMIN', ignored: b
     costs,
     calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST',
     viewerRole: role,
+    userId: '00000000-0000-4000-8000-0000000001ed',
     download: { kind: 'none' },
     quoted: status === 'QUOTED' ? { at: '2026-11-05T10:42:00.000Z', byName: 'Invented Lead' } : null,
     ignored: ignored ? { at: '2026-11-05T10:42:00.000Z', byName: 'Invented Lead', remarks: 'Invented remarks.' } : null,

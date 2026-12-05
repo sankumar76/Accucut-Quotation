@@ -56,7 +56,7 @@ const render = (
   ignored: { at: string; byName: string; remarks: string } | null = null,
 ): string =>
   renderToStaticMarkup(
-    createElement(EstimateReview, { header, estimateId: REVIEW_ESTIMATE_ID, customer, costs, calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST', viewerRole, download, quoted, ignored, engineerName: 'Invented Engineer', deadlinePassed: false }),
+    createElement(EstimateReview, { header, estimateId: REVIEW_ESTIMATE_ID, customer, costs, calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST', viewerRole, userId: '00000000-0000-4000-8000-0000000001ed', download, quoted, ignored, engineerName: 'Invented Engineer', deadlinePassed: false }),
   );
 
 const countOf = (html: string, text: string): number => html.split(text).length - 1;

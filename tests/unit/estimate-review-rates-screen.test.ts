@@ -54,6 +54,7 @@ const render = (costs: CostsView, status: EstimateStatus): string =>
       costs,
       calculatedAt: costs.calculatedAt === null ? null : AT,
       viewerRole: 'LEAD',
+      userId: '00000000-0000-4000-8000-0000000001ed',
       download: { kind: 'none' },
       quoted: null,
       ignored: null,

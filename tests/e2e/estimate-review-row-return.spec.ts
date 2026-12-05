@@ -26,10 +26,9 @@ const SECOND = 'Invented description, second save';
 const description = (page: Page) => page.getByRole('textbox', { name: /Description/ }).first();
 const treePanel = (page: Page) => page.locator('[data-review-tree]');
 const rowLink = (page: Page, row: string) => treePanel(page).locator(`a[href*="row=${row}#row-inputs"]`).first();
-/** Below 1024 px the panel folds once a row is open, and its summary says which: it is opened before a row is chosen. */
+/** Below 1024 px the tree is the Engineer's panel (768 px) or drawer (360 px, DEF-174 slice 3b): it is opened before a row is chosen. */
 async function chooseRow(page: Page, row: string): Promise<void> {
-  const open = await treePanel(page).evaluate((panel) => (panel as HTMLDetailsElement).open);
-  if (!open) await treePanel(page).locator('summary').click();
+  await openTreePanel(page);
   await rowLink(page, row).click();
 }
 /** A write of the row's inputs: the answer to the form's save of a value. */

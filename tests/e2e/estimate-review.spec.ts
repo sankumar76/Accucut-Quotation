@@ -176,6 +176,10 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
 
     const rows = treePanel(page).locator('[data-part-row]');
     await expect(rows).toHaveCount(1);
+    // DEF-174 (AQP-540): the row has the Engineer's status mark (a part that was calculated has every input), the link's name says it, and the Row status legend is in the foot beside the legend of the row kinds.
+    await expect(rows.first().locator('[data-completeness="COMPLETE"]')).toHaveCount(1);
+    await expect(rows.first().getByRole('link').first()).toHaveAccessibleName(/, All inputs entered$/);
+    await expect(treePanel(page).getByRole('region', { name: 'Row status' }).getByRole('listitem')).toHaveCount(4);
     await expect(rows.first()).toContainText(/\d+(\.\d+)? nos/);
     await expect(rows.first().locator('span').filter({ hasText: FIGURE }).last()).toBeVisible();
     await expect(treePanel(page)).toContainText("Each figure is that row's own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row's BG.");

@@ -10,8 +10,11 @@ import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { nodeKindLabel } from '@/lib/estimate/node-kinds';
 import { ADD_MAIN_ASSEMBLY } from '@/lib/estimates/tree-actions';
+import type { Completeness } from '@/lib/estimates/tree-client';
 import { rowNameOf } from '@/lib/estimates/row-name';
 import type { CostsView } from '@/server/views/schemas/costs';
+
+import { StatusLegend } from '../estimate-workspace/status-legend';
 
 import { TreeRow } from './review-tree-row';
 import { COUNT_FIELD_NAME, TREE_CLEARED_LINE, TREE_EMPTY, TREE_TITLE, treeLegend } from './review-texts';
@@ -40,19 +43,25 @@ export interface ReviewTreeProps {
   readonly edit?: boolean;
   /** The page has the leave guard (the review while it is editable): a row link then replaces the page's entry (DEF-149, PF-23). Pages without the guard keep their own behaviour. */
   readonly guarded?: boolean;
+  /** The "Tree width" button's place in the head from 1024 px (DEF-174 slice 3b): given by the column that holds the tree, absent where it has none. */
+  readonly headAction?: ReactNode;
+  /** Each row's status by its ID (DEF-174; STORY-05.11 AC-4): how much of the part's inputs is filled, an input fact the page read with the part form (never a figure, NFR-002). Absent when that read failed: no icon is drawn, never a guess. */
+  readonly completeness?: Readonly<Record<string, Completeness>> | undefined;
 }
 
 /**
  * The panel and the lines above the tree, drawn the same way by the read-only tree and by the editing island (`review-tree-editor.tsx`; no hook here): the title, the name of the open row under 1024 px, the legend of the
  * figures and, while the figures are cleared, the line that says so. `edit` marks the island's panel (the page and the tests tell the two apart by it).
  */
-export function ReviewTreeFrame({ selectedName, letters, state, edit = false, children }: { readonly selectedName: string; readonly letters: CostsView['letters']; readonly state: CostsView['state']; readonly edit?: boolean; readonly children: ReactNode }) {
+export function ReviewTreeFrame({ selectedName, letters, state, edit = false, headAction, children }: { readonly selectedName: string; readonly letters: CostsView['letters']; readonly state: CostsView['state']; readonly edit?: boolean; readonly headAction?: ReactNode; readonly children: ReactNode }) {
   return (
     <details open data-review-tree="" {...(edit ? { 'data-review-tree-edit': '' } : {})} className={TREE_COLUMN_PANEL}>
       <summary className={TREE_COLUMN_SUMMARY}>{TREE_TITLE}
         {/* Under 1024 px the panel folds after a row is chosen, and its summary says which row is open, so the way back to the tree is one press (AQP-488). */}
         {selectedName === '' ? null : <span className="ml-s-2 min-w-0 font-normal text-ink-2 min-[1024px]:hidden">{`· ${selectedName}`}</span>}
       </summary>
+      {/* Beside the summary, not in it (a control inside a summary is nested interactive content for axe): the Tree width button of the column, from 1024 px, at the head's right end. Slice 3a's card head takes this place. */}
+      {headAction === undefined ? null : <div className="absolute top-0 right-s-3 flex h-(--control-h) items-center">{headAction}</div>}
       <div className="flex flex-col gap-s-3 px-s-4 pb-s-4">
         <p className="text-label text-ink-2">{treeLegend(letters.unitPrice, COUNT_FIELD_NAME)}</p>
         {state === 'out-of-date' ? <p className="text-label text-ink-2 italic">{TREE_CLEARED_LINE}</p> : null}
@@ -62,11 +71,11 @@ export function ReviewTreeFrame({ selectedName, letters, state, edit = false, ch
   );
 }
 
-export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false }: ReviewTreeProps) {
+export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false, completeness, headAction }: ReviewTreeProps) {
   const selected = selectedSlNo === null ? undefined : nodes.find((node) => node.slNo === selectedSlNo);
   const selectedName = selected === undefined ? '' : `${selected.slNo} ${rowNameOf(selected.name, nodeKindLabel(selected, nodes))}`;
   return (
-    <ReviewTreeFrame selectedName={selectedName} letters={letters} state={state} edit={edit}>
+    <ReviewTreeFrame selectedName={selectedName} letters={letters} state={state} edit={edit} {...(headAction === undefined ? {} : { headAction })}>
       {nodes.length === 0 ? (
         <p className="text-body text-ink-2">{TREE_EMPTY}</p>
       ) : (
@@ -74,7 +83,9 @@ export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo =
           <PartsTreeList
             label={TREE_TITLE}
             nodes={nodes}
-            renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} state={state} code={code} warned={warned.has(node.id)} selected={node.slNo === selectedSlNo} guarded={guarded} />}
+            renderRow={(node, kindLabel) => (
+              <TreeRow node={node} kindLabel={kindLabel} state={state} code={code} warned={warned.has(node.id)} selected={node.slNo === selectedSlNo} guarded={guarded} completeness={completeness?.[node.id]} />
+            )}
             // The editing island adds a toolbar line under each row and the foot with "Add main assembly"; this first paint holds their room, with nothing a person can use (inert, hidden from the screen readers), so the island
             // takes the tree's place without moving the page (DL-465, PRF-811-03).
             {...(edit ? { renderToolbar: () => <div inert aria-hidden="true" data-review-tree-reserve="" className={TOOLBAR_RESERVE} /> } : {})}
@@ -89,9 +100,13 @@ export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo =
                 </span>
               </div>
               <TreeLegend />
+              <StatusLegend />
             </div>
           ) : (
-            <TreeLegend />
+            <>
+              <TreeLegend />
+              <StatusLegend />
+            </>
           )}
         </>
       )}

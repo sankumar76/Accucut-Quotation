@@ -12,7 +12,6 @@ import type { PartItem } from '@/lib/estimates/tree-client';
 import { isAssemblyKind } from '@/lib/estimate/assembly-kind';
 import { QTY_PER_ASSY_HINT } from '@/lib/estimate/quantity-hint';
 import { isSectionComplete, sectionProgress, sectionWeight, shownSections, sumProgress, textOf } from '@/lib/estimates/form-values';
-import { PERSISTENT_MENU_MIN_WIDTH } from '@/lib/design-tokens';
 import { createSaveGate, type SaveGate } from '@/lib/estimates/save-gate';
 import { FLAG_OFF, FLAG_ON } from '@/lib/estimate/treatment-value';
 import { formatIst } from '@/lib/time';
@@ -87,7 +86,6 @@ const TITLE_ID = PART_FORM_TITLE_ID;
 // They are in this file, not in the first load: the page that draws the view hands the form only what the server can send.
 const noop = (): void => undefined;
 const NONE_MISSING: ReadonlySet<string> = new Set();
-const WIDE = `(min-width: ${PERSISTENT_MENU_MIN_WIDTH}px)`;
 
 /**
  * The words under a blank that Calculate found (UX spec SCR-05 "Fields"): a choice is chosen, a number says what to do when a part needs nothing, a text is entered. QTY per Assy is a number too,
@@ -174,11 +172,6 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
   useEffect(() => {
     if (chosen && shown) titleElement()?.focus();
   }, [chosen, shown]);
-  // Under 1024 px the parts tree folds after a row is chosen, so the inputs are in view and the tree's summary (which says the open row) is one press away.
-  useEffect(() => {
-    if (!chosen || window.matchMedia(WIDE).matches) return;
-    document.querySelector<HTMLDetailsElement>('[data-review-tree]')?.removeAttribute('open');
-  }, [chosen]);
 
   if (values.stored.status === 'failed') {
     return (
