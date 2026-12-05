@@ -111,3 +111,34 @@ It does not weaken what the gate proves. The literal is only in `leave-guard.ts`
 |----|----------|-----------|------|-------|--------------|
 | QLT-19 | Major | `tests/e2e/estimate-leave-loading.spec.ts:361` (helper `:263`) | §6 | `:346` [mobile] waits 60 s for "Save draft". `guardTakesOver` opens the tree with `showTree`, and at 360 px its modal "Close parts tree" Sheet hides the action bar. Same pattern as QLT-18. | Close the Sheet inside `guardTakesOver` on a phone, as `:239` does. Proof: `:346` green at [mobile] on attempt 1. |
 | QLT-20 | Info | `tests/e2e/estimate-leave-loading.spec.ts:312` | DL-573 (d) | The new hand-over cases were not shown red on `a278b40b`; by reading, `:312`'s Leave step would land on the estimate there. | None required. |
+
+---
+
+# Round 3 (head `1deb0d88`, 0 behind `master` `4921cea0`)
+
+| Field | Value |
+|---|---|
+| PR review | https://github.com/sankumar76/Accucut-Quotation/pull/966#pullrequestreview-6206228684 (COMMENT; label changed to `review:quality-approved`) |
+| **Verdict** | **APPROVE WITH COMMENTS.** Open review findings: 0 Blocker, 0 Critical, 0 Major, 0 Minor, 2 Info (QLT-06, QLT-20). **QLT-16 (the bytes) is referred to master and not counted as a code finding: the merge needs master's ceiling ruling (DL-573 (3) and (f)).** |
+
+## Delta (narrow)
+- `e6b9286f` (`tests/e2e/estimate-leave-loading.spec.ts`, +2 lines): `guardTakesOver` clicks "Close parts tree" on a phone after "Keep editing", as `:239` does. No assertion changed. `:314` and `:373` now also run with the Sheet closed, which is neutral or better.
+- The merge of `master` `4921cea0` (#965, `tests/e2e/unlock.spec.ts` only) is exact: `diff <(git diff 21466bd7 e6b9286f) <(git diff 4921cea0 1deb0d88)` is identical.
+
+## Checks run (round 3)
+| Check | Result |
+|---|---|
+| Run 47570065232 on `1deb0d88`, attempt 1 | **SUCCESS, all six jobs green** |
+| Stage 11b `/estimates/[code]` | **194,236 B** (unchanged), 136 B over DL-541's 194,100 B: QLT-16, for master |
+| Unit tests | 589 and 768 files passed |
+| Shards | s1 691, s2 690, s3 703, s4 691 passed; **no failed or flaky entry** |
+| Leave-loading cases | `:117`, `:149`, `:179`, `:212`, `:279`, `:314`, `:348` (was `:346`), `:373`, `:400`, `:457` passed on attempt 1 at [mobile] (s1), [tablet] (s2) and [desktop] (s4) |
+
+## Previous findings
+| ID | Status |
+|---|---|
+| QLT-12, QLT-13, QLT-14, QLT-17, QLT-18 | Fixed (round 2) |
+| QLT-19 Major | **Fixed**: `:348` [mobile] green on attempt 1 |
+| QLT-16 Major | **Referred to master** (ceiling ruling) |
+| QLT-06 Info | Content as a follow-up issue, before G8 or with #956's rebase. The sibling native-`confirm` cases go red if the matcher holds nothing, so matcher rot cannot pass unseen. |
+| QLT-15, QLT-20 Info | No action |
