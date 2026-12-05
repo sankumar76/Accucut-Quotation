@@ -23,7 +23,7 @@ const materialOptionSchema = z.strictObject({
 export const materialOptionsResponseSchema = z.strictObject({ options: z.array(materialOptionSchema).readonly() });
 
 /** A treatment as a choice (STORY-02.05 AC-5): an ID and a name, "Other" included, and nothing else. The table has no rate of any kind, and the schema is strict. */
-export const treatmentOptionSchema = z.strictObject({ id: z.string().min(1), name: z.string().min(1) });
+export const treatmentOptionSchema = z.strictObject({ id: z.string().min(1), name: z.string().min(1), plantedLeak: z.string().optional() });
 
 export const treatmentOptionsResponseSchema = z.strictObject({ options: z.array(treatmentOptionSchema).readonly() });
 
