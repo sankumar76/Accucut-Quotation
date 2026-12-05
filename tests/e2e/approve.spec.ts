@@ -1,8 +1,12 @@
 import { expect, test, type Locator, type Page, type Request as PlaywrightRequest, type TestInfo } from '@playwright/test';
 
+import { defined } from '../support/defined';
+
+import { APPROVED_PRICE, approvedEstimate } from './support/approved-estimate';
 import { createDisposableUser, readEstimateState, saveCanaryQuantity, useFreshAddress } from './support/auth';
 import { calculateAsEngineer, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
+import { attachEngineerPageOnFailure } from './support/engineer-page-evidence';
 import { DEVELOPMENT_URL } from './support/servers';
 
 /**
@@ -309,7 +313,7 @@ test.describe('AC-8: the dialog at this width', () => {
 });
 
 test.describe('AC-2, AC-5: a good approval', () => {
-  test('locks the estimate: the page shows the approved state with BO, Unlock in place of Approve and lock, and focus on the notice; the Engineer then sees "Approved and locked." and no price', async ({ page }, testInfo) => {
+  test('locks the estimate: the page shows the approved state with BO, Unlock in place of Approve and lock, and focus on the notice', async ({ page }, testInfo) => {
     const { owner, code } = await openedAsLead(page, testInfo);
     await openDialog(page);
     await priceField(page).fill('48271.37');
@@ -333,14 +337,36 @@ test.describe('AC-2, AC-5: a good approval', () => {
     // STORY-07.07: the figures are current, so Download is the link to SCR-10, approved or not.
     await expect(page.locator('#review-download')).toHaveAttribute('href', `/estimates/${code}/export`);
     expect(await readEstimateState(owner.id)).toEqual({ status: 'APPROVED', calculations: 1 });
+  });
+});
 
-    // The Engineer, on the same address, is told it is approved and locked and sees no price (NFR-002).
+/**
+ * AQP-547 (DEF-181, DL-567 (2); probe (b), (c) and (d) of QA's record): the Engineer's half of the case above, which used to end it. It was the longest part of a case that runs 15 to 31 s against its 30 s, so the
+ * "sees no price" lines were where the clock ran out on a loaded runner (27 attempt-1 failures since 30 Nov, not one with a count above 0). (c) It is its own case now, split under DL-449 (3)(c) with every
+ * assertion kept: the Lead's half above keeps the Lead's screen, and this one starts from an estimate approved **through the API** (`approvedEstimate`, the same calls the buttons send), so each half is well
+ * under 25 s at a normal draw. (b) The NFR-002 lines come first, before the wait for the notice, so the check does not stand at the tail of the budget; and the document the page was sent is read as text for the price
+ * and its name, which no timer can cut off. (d) A failure leaves the page's HTML and a line of counts behind (`attachEngineerPageOnFailure`). The timer-free scan of every response the page receives (probe (a)) is
+ * `approve-engineer-no-price.spec.ts`.
+ */
+test.describe('AC-5: what the Engineer sees of an approved estimate', () => {
+  test.afterEach(async ({ page }, testInfo) => {
+    await attachEngineerPageOnFailure(page, testInfo, [APPROVED_PRICE, '48,271.37']);
+  });
+
+  test('the Engineer, on the same address, is told "Approved and locked." and sees no price, no name for it and no Recalculate (NFR-002)', async ({ page }, testInfo) => {
+    const { owner, code } = await approvedEstimate(page, testInfo);
     await signInAs(page, owner);
     const own = await page.goto(`/estimates/${code}`);
     expect(own?.status()).toBe(200);
-    await expect(page.getByText('Approved and locked.', { exact: true })).toBeVisible();
+    // The document the server sent, as text: the price in both forms and the name of the figure are not in it (read once the page has loaded, with no wait that a clock can end).
+    const sent = await defined(own, 'the page response').text();
+    expect(sent, 'the price as plain digits').not.toContain(APPROVED_PRICE);
+    expect(sent, 'the price with its grouping').not.toContain('48,271.37');
+    expect(sent, 'the name of the figure').not.toContain('Approved Quote Price');
+    // The checks of the case as they were, the NFR-002 ones first.
     await expect(page.getByText('48,271.37')).toHaveCount(0);
     await expect(page.getByText('Approved Quote Price')).toHaveCount(0);
+    await expect(page.getByText('Approved and locked.', { exact: true })).toBeVisible();
     await expect(page.locator('#calculate-button')).toHaveCount(0);
   });
 });
