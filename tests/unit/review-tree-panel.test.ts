@@ -6,10 +6,14 @@ import { TREE_CHANGING, TREE_CHANGING_ID } from '@/components/features/estimate-
 import { TreePanel, type TreePanelProps } from '@/components/features/estimate-workspace/tree-panel';
 import type { PartsTreeState } from '@/components/features/estimate-workspace/use-parts-tree';
 import { TREE_CALCULATING } from '@/components/features/estimate-review/review-texts';
+import { loadRowActionsBody } from '@/components/features/estimate-workspace/row-actions';
 import { TreeLegend } from '@/components/shared/tree-legend';
 import type { NodeKind } from '@/lib/estimate/node-kinds';
 import { ADD_MAIN_ASSEMBLY } from '@/lib/estimates/tree-actions';
 import type { PartItem } from '@/lib/estimates/tree-client';
+
+// AQP-540: the toolbar's buttons are fetched after the page is up; these cases are about them, so the code has arrived (the first paint is `row-actions-lazy.test.ts`).
+await loadRowActionsBody();
 
 /**
  * DEF-131 stage 2T, the review's tree (UX ruling `lead-admin-edit-inputs-2026-11-27.md` 4.7 (a), (b); ED-18, ED-31, ED-33): the Engineer's `TreePanel` drawn with the review's own row and legends and no head. Each row of
