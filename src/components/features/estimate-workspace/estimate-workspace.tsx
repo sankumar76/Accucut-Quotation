@@ -14,7 +14,7 @@ import { createSaveGate } from '@/lib/estimates/save-gate';
 import type { AutosaveProps } from './autosave';
 import type { CalculateBarProps } from './calculate-bar';
 import type { CalculateSummaryProps } from './calculate-summary';
-import { APPROVED_LOCKED_BODY, AUTOSAVE_FAILED_TITLE, CALCULATE_BAR_FAILED_TITLE, CALCULATE_FAILED_TITLE, CALCULATE_PREPARED_TITLE, CALCULATE_UNSAVED_TITLE, FAILED_BODY, FORM_AREA_TITLE, FORM_AREA_TITLE_ID, LEAVE_FIRST_LOAD_MESSAGE, LEAVE_GUARD_FAILED_TITLE, lockedNoticeTitle } from './estimate-texts';
+import { APPROVED_LOCKED_BODY, CALCULATE_BAR_FAILED_TITLE, CALCULATE_FAILED_TITLE, CALCULATE_PREPARED_TITLE, CALCULATE_UNSAVED_TITLE, FAILED_BODY, FORM_AREA_TITLE, FORM_AREA_TITLE_ID, LEAVE_FIRST_LOAD_MESSAGE, LEAVE_GUARD_FAILED_TITLE, lockedNoticeTitle } from './estimate-texts';
 import { focusFirstField } from './focus-field';
 import type { LeaveGuardProps } from './leave-guard';
 import { PartForm } from './part-form';
@@ -45,12 +45,6 @@ const loadGuard = () => import('./leave-guard').then((module) => module.LeaveGua
 /** The 30-second save (STORY-05.10): the one timer of the page, in the form's lazy part, asked for on mount beside the form's own code. */
 const loadAutosave = () => import('./autosave').then((module) => module.Autosave);
 const stay = (): void => undefined;
-
-/**
- * Is the danger notice of a failed autosave due (DEF-178, DL-555 (B))? Only when the script failed after its second try and the inputs are editable: the autosave runs only for an editable page, and the Save draft
- * button the sentence names is drawn only for one. A read-only page (Prepared, Approved, Quoted, Ignored) has neither.
- */
-export const autosaveFailedNoticeDue = (failed: boolean, editable: boolean): boolean => failed && editable;
 
 /**
  * The reserved drawing region (STORY-10.06, FR-087, NFR-023, UD-4): the third track of the form area, after the tree and the form, for a drawing viewer that a later release docks here (FR-093 is
@@ -129,8 +123,7 @@ export function EstimateWorkspace({ header, estimateId, userId, ignored = false,
   const Summary = summary.Component;
   const guard = useLazyComponent<LeaveGuardProps>(loadGuard, true);
   const Guard = guard.Component;
-  // Asked for again once if the first fetch fails (`needed` true), and the page says so if the second fails too (DEF-178): a silent timer is typing that is lost on a phone or a discarded tab.
-  const autosave = useLazyComponent<AutosaveProps>(loadAutosave, true);
+  const autosave = useLazyComponent<AutosaveProps>(loadAutosave, false);
   const Autosave = autosave.Component;
   // Until the guard's code is here, or if it never comes, a first-load fallback is the page's guard for the ways out that need no dialog of its own: another part, Sign out, a reload and a closing tab (DEF-178). The
   // effects of one commit run their clean-ups first, so the fallback is withdrawn before the guard registers itself, and never the other way round.
@@ -162,7 +155,6 @@ export function EstimateWorkspace({ header, estimateId, userId, ignored = false,
       <WorkspaceHeader view={{ ...header, status, ignored: frozen }} notice={notice} cards={cards} />
       {refusedAsIgnored && !ignored && IgnoredAlert !== null ? <IgnoredAlert /> : null}
       {Autosave === null ? null : <Autosave gate={saves} enabled={editable} calculating={calculation.busy} />}
-      {autosaveFailedNoticeDue(autosave.failed, editable) ? <Notice tone="danger" title={AUTOSAVE_FAILED_TITLE} /> : null}
       {Guard !== null ? (
         <Guard gate={saves} />
       ) : guard.failed ? (
