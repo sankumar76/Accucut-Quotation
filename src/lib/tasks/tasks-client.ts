@@ -15,8 +15,8 @@ export interface AssignedTaskView {
   readonly code: string;
   readonly engineerName: string;
   readonly folderPath: string;
-  /** The `file:` link the server built from the path. */
-  readonly folderUrl: string;
+  /** The `file:` link the server built from a UNC path; null for any other folder, which is shown as text (DEF-173). */
+  readonly folderUrl: string | null;
 }
 
 const TASKS_PATH = '/api/v1/tasks';
@@ -25,7 +25,7 @@ function toAssignedTask(value: unknown): AssignedTaskView | null {
   if (!isRecord(value) || !isRecord(value['engineer'])) return null;
   const { id, code, folderPath, folderUrl } = value;
   const name = value['engineer']['name'];
-  if (typeof id !== 'string' || typeof code !== 'string' || typeof folderPath !== 'string' || typeof folderUrl !== 'string' || typeof name !== 'string') return null;
+  if (typeof id !== 'string' || typeof code !== 'string' || typeof folderPath !== 'string' || (folderUrl !== null && typeof folderUrl !== 'string') || typeof name !== 'string') return null;
   return { id, code, engineerName: name, folderPath, folderUrl };
 }
 
