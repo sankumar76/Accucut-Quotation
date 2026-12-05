@@ -9,6 +9,18 @@
 | Date | 2026-12-04 |
 | **Verdict (round 3)** | **APPROVE WITH COMMENTS**: 0 Blocker, Critical or Major open. All of the PR's new E2E instances (12 of 12) pass on attempt 1 at three widths. The verdict holds for the run of record after the update onto `18121a2f`, on these conditions: that run is green on attempt 1, the 12 new instances pass at three widths, every route rises by 600 B or less, and `/estimates/[code]` is at or below 194,100 B (DL-549, read by master). |
 
+## Confirmation pass — `5ec668bf` (2026-12-05), run of record 47534412343
+**The review verdict stands: APPROVE WITH COMMENTS. The DL-549 byte term is not met:** `/estimates/[code]` reads **194,538 B**, which is **438 B over 194,100 B**. Merging is master's ruling.
+
+| Check | Result |
+|---|---|
+| Merge exact | The merges `4927a896` (`18121a2f`, #939) and `5ec668bf` (`21466bd7`, #948 and #952) are plain merges. `git diff 904011e9 c1e018cf` and `git diff 21466bd7 5ec668bf` are **byte-identical**, with the same sha256 including the `index` lines: 13 files, +468 −17. 0 behind `master`. |
+| Overlap with #939, #948, #952 | **None.** No file is shared. `tests/unit/first-load-leave.test.ts` and `row-actions-lazy.test.ts` reference no #937 file, and `master`'s side touched none of #937's files. |
+| Jobs (`pull_request`, attempt 1) | **All green**: Stages 1 to 11b, E2E shards 1 to 4 and the fan-in "Stages 1 to 11". The run concluded `success`, and `mergeStateStatus` is CLEAN. |
+| Vitest | 591 / 12,844 and 770 / 18,748, against the `master` push of `21466bd7` (run 47533854328) at 589 / 12,797 and 768 / 18,701: +2 files and +47 tests. `tab-session` 39 ✓, `session-ended-gate` 8 ✓, `first-load-leave` 25 ✓, `row-actions-lazy` 10 ✓. |
+| Stage 11b | Every route rises by **at most +518 B** (DL-549 allows 600 B: ✓). `/estimates/[code]` 194,020 → **194,538 B** (over DL-541's 194,100 B by 438 B: ✗). `/queue` 194,251 → 194,769 B. sign-in +494, forgot-password +487, not-found +487, reset-password +475. All rows are under 198,000 B and 200,000 B. |
+| E2E | 689 + 689 + 689 + 702 = **2,769 passed, 0 flaky, 0 failed**, skipped 21 / 21 / 20 / 8, against base 2,757 passed and the same 70 skipped: +12. The DEF-172 cases `:67` ×2, `:77` and `:107` pass at [mobile] (shard 2), [tablet] (shard 3) and [desktop] (shard 4) on attempt 1. The existing `:45`, `:121` and `:167` pass at all three widths. `estimate-calculate:139` (QLT-11) passed. |
+
 # Round 3 — `c1e018cf` (delta only)
 
 ## Summary (round 3)
