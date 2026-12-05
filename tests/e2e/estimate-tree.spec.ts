@@ -1313,6 +1313,8 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
  */
 const SCRIPT = /\/_next\/static\/.*\.js(\?.*)?$/;
 const HANDLE_PROP = /"data-move-handle"\s*:/;
+// Scripts of the framework itself, which never hold the handle: they go straight to the network, as do all scripts once the handle's chunk has been found (QLT-14 of the review of PR 948: reading every script of the dev page slowed a slow shard's page load).
+const FRAMEWORK_SCRIPT = /\/(?:webpack|main-app|polyfills|react-refresh|app-pages-internals)(?:-[\w-]+)?\.js(\?.*)?$/;
 
 /**
  * Holds back the script that defines the real handle (see above) until `release` is called, from before the page is opened. `asked()` says whether the page has asked for it. `stop` releases it and takes every route of the
@@ -1326,6 +1328,10 @@ async function holdHandleChunk(page: Page): Promise<{ readonly asked: () => bool
   });
   let asked = false;
   await page.route(SCRIPT, async (route) => {
+    if (asked || FRAMEWORK_SCRIPT.test(route.request().url())) {
+      await route.fallback();
+      return;
+    }
     const response = await route.fetch();
     if (HANDLE_PROP.test(await response.text())) {
       asked = true;
@@ -1338,7 +1344,8 @@ async function holdHandleChunk(page: Page): Promise<{ readonly asked: () => bool
     release,
     stop: async () => {
       release();
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      // After a test's time-out the page is already closed, and a throw here would hide the step that hung (QLT-15 of the review of PR 948).
+      if (!page.isClosed()) await page.unrouteAll({ behavior: 'ignoreErrors' });
     },
   };
 }
@@ -1448,6 +1455,8 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
     try {
       await openTreeWithTwoSubParts(page, testInfo);
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
+      // A mouse shows the toolbar of the hovered row only, and a click lands only on a button in view (AQP-448): the row is revealed first, as the drag case below does (QLT-13 of the review of PR 948).
+      await reveal(page, '1.1');
       await handleOf(page, '1.1').click();
       await expect(page.getByRole('menuitem')).toHaveCount(0);
       release();
