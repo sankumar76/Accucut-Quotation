@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
-import { CARD_GRID, FORM_ROOT, HEAD_LINES, STATUS_LINE } from '@/components/shared/form-layout';
+import { CARD_GRID, FORM_ROOT, HEAD_LINES, INTRO_LINE, STATUS_LINE } from '@/components/shared/form-layout';
 import { Notice } from '@/components/shared/notice';
 import { Button } from '@/components/ui/button';
 import { formOfAssembly } from '@/lib/estimates/assembly-form';
@@ -19,6 +19,7 @@ import { formatIst } from '@/lib/time';
 
 import {
   FAILED_BODY,
+  FORM_INTRO,
   FORM_LOCKED,
   MISSING_CHOICE_MESSAGE,
   MISSING_NUMBER_MESSAGE,
@@ -192,9 +193,11 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
   }
   if (values.stored.status === 'loading') {
     // The second wait (the part's values are being read): the same ghost the page drew for the first one, from the definition this form holds, and silent because the first has said it (DEF-145, PF-1, PF-9.2).
-    return <PartFormGhost form={form} head={review === undefined ? 'engineer' : 'lead'} notice={review !== undefined ? review.notice : editable ? undefined : FORM_LOCKED} editable={editable} silent />;
+    return <PartFormGhost form={form} head={review === undefined ? 'engineer' : 'lead'} notice={review !== undefined ? review.notice : editable ? undefined : FORM_LOCKED} editable={editable || review?.editableLook === true} silent />;
   }
 
+  // The Stage 1 review look (no hints, "Not entered", chips) is for a form that is read-only; while the estimate is editable, or the page draws the editing look before the island can save (`editableLook`), it is the Engineer's form.
+  const readOnlyLook = review !== undefined && !editable && review.editableLook !== true;
   const problem = values.problem;
   const otherProblem = problem?.kind === 'conflict' ? (problem.also ?? null) : problem;
   const picture = values.stored.value.picture;
@@ -219,6 +222,8 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
       </div>
       {/* The review's block always says where it stands (it is editable only while the estimate is a Draft or Prepared one, and its words say so); the Engineer's form speaks only when it is locked. */}
       {review !== undefined ? <Notice tone="info">{review.notice}</Notice> : editable ? null : <Notice tone="info">{FORM_LOCKED}</Notice>}
+      {/* The editing look of the review is the Engineer's form: the intro line (the Engineer's is in the page head), and below, the hints, the list of treatments and no "Not entered" (DEF-174, ux-spec LT-8). */}
+      {review === undefined || readOnlyLook ? null : <p className={INTRO_LINE}>{FORM_INTRO}</p>}
       {problem?.kind !== 'conflict' ? null : (
         // The part was changed somewhere else (STORY-05.08 AC-5, AC-6): what the person typed is kept under each marked field, and they choose. Nothing is sent until they do.
         <Notice tone="danger" title={CONFLICT_TITLE}>
@@ -258,7 +263,7 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
                 fields={section.fields.filter((field) => field.rule.type === 'flag')}
                 texts={values.texts}
                 editable={editable}
-                review={review !== undefined}
+                review={readOnlyLook}
                 onToggle={(flag, chosen) => {
                   const text = chosen ? FLAG_ON : FLAG_OFF;
                   values.setText(flag.id, text);
@@ -271,7 +276,8 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
                 // The picture (Part Model, STORY-05.07) is its own control, fetched when the form opens; it is changed by its own routes and is no typed value.
                 <PictureSlot
                   key={field.id}
-                  field={review === undefined ? field : reviewField(field)}
+                  field={readOnlyLook ? reviewField(field) : field}
+                  unframed={review !== undefined}
                   estimateId={estimateId}
                   partId={part.id}
                   picture={picture}
@@ -284,8 +290,8 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
               ) : (
                 <FieldRenderer
                   key={field.id}
-                  field={review === undefined ? field : reviewField(field)}
-                  review={review !== undefined}
+                  field={readOnlyLook ? reviewField(field) : field}
+                  review={readOnlyLook}
                   missing={missingNeeded(field) ? missingMessageOf(field) : undefined}
                   text={field.rule.type === 'derived' ? derivedText(field, part, values.texts, materials) : textOf(field, values.texts)}
                   error={values.errors[field.id]}
