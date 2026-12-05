@@ -124,3 +124,5 @@ Median benchmarkIndex 2,901 (11.8 % from B0 2,595, comparable; Slow 4G run 2,905
 
 **Acceptance checks:** AC-A met (both jobs green on `master`, each printing its readings). AC-B met (the fifth key screen is `costs/1.1.1`, a Part row, and Lighthouse ran it). AC-C met (Calculate answered 200; the load run completed all phases). AC-D met as read from #912's diff by master (DL-536 (1)); QA did not re-read the diff. AC-E met: these figures are recorded here and in the regression summary with run ID and head.
 **Result:** DEF-165 CLOSED. **Margin:** the tree during an export is p95 226 ms here (437 ms on the PR-head run, 396 ms on 30 Nov): the runners differ, so the margin note of DL-536 (4) stands as a note, not a trend.
+
+**Product question settled (5 Dec 2026, master's DL-570 (4); records only):** the customer confirmed point 17 of the 17-point list on 2026-12-05, via the delivery lead, so the product question "should a blank assembly block Calculate?" is answered **yes**. DEF-165 stays CLOSED and its type stays Test; nothing reopens.
