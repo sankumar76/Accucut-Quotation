@@ -4,7 +4,7 @@
  * closed (`::details-content`, which a browser that does not know it simply ignores). SCR-06 and SCR-07 write it once, here; Tailwind finds the classes in this file.
  */
 export const TREE_COLUMN_PANEL =
-  'rounded-md border border-border bg-surface-2 min-[1024px]:sticky min-[1024px]:top-[var(--sticky-top,var(--topbar-h))] min-[1024px]:max-h-[calc(100dvh-var(--sticky-top,var(--topbar-h))-var(--sticky-bottom,0px)-var(--s-4))] min-[1024px]:overflow-y-auto min-[1024px]:[&::details-content]:[content-visibility:visible]';
+  'scroll-mt-[var(--sticky-top,var(--topbar-h))] rounded-md border border-border bg-surface-2 min-[1024px]:sticky min-[1024px]:top-[var(--sticky-top,var(--topbar-h))] min-[1024px]:max-h-[calc(100dvh-var(--sticky-top,var(--topbar-h))-var(--sticky-bottom,0px)-var(--s-4))] min-[1024px]:overflow-y-auto min-[1024px]:[&::details-content]:[content-visibility:visible]';
 
 /** The summary of that panel: the whole line is the control below 1024 px and takes no press from there. */
 export const TREE_COLUMN_SUMMARY = 'flex min-h-(--control-h) cursor-pointer items-center px-s-4 text-body font-semibold text-ink min-[1024px]:pointer-events-none min-[1024px]:cursor-default';
