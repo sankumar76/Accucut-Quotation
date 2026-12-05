@@ -164,9 +164,9 @@ test.describe('AC-2, AC-3: the phone drawer fetches its code on the first press'
     const handle = tree.locator('[data-move-handle]');
     await expect(handle).toBeAttached();
     // The handle asks for the drag's code when the pointer comes to it (`preloadReorder`, AQP-406). Before this change the toolbar was in the drawer's own first paint, so that happened during the first open; now the handle arrives a moment later and the pointer meets it on the first press or, if the drawer is closed by then, on the second. It is a fetch of the first open, so it is made here, and the second press is judged without it.
-    const before = gate.urls.length;
+    // The pointer may already have met the handle when it was drawn (a count taken before the hover raced it in run 47381482844: 42 before and after), so the request is looked for by the drag code's own file, whichever came first.
     await handle.hover();
-    await expect.poll(() => gate.urls.length, 'the drag code is asked for when the pointer comes to the handle').toBeGreaterThan(before);
+    await expect.poll(() => gate.urls.some((url) => url.includes('tree-reorder')), 'the drag code is asked for when the pointer comes to the handle').toBe(true);
     await page.keyboard.press('Escape');
     await expect(drawer(page)).toHaveCount(0);
     await page.waitForLoadState('networkidle');
