@@ -1,18 +1,14 @@
 'use client';
 
-import { Minus } from 'lucide-react';
+import type { ComponentType } from 'react';
 
-import { Icon } from '@/components/shared/icon';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
 import type { NodeKind } from '@/lib/estimate/node-kinds';
 import type { PartItem } from '@/lib/estimates/tree-client';
 import { rowNameOf } from '@/lib/estimates/row-name';
-import { actionsLabel, addActionOf, addFastenerLabel, addUnderLabel, deleteRowLabel, moveRowLabel } from '@/lib/estimates/tree-actions';
+import { actionsLabel } from '@/lib/estimates/tree-actions';
 
-import { AddNodeMenu } from './add-node-menu';
-import { AddNodeTrigger, ROW_ACTION_LOOK, ROW_ACTION_SIZE, UNAVAILABLE_LOOK } from './add-node-trigger';
-import { MoveHandle } from './move-handle';
+import type { RowActionsBodyProps } from './row-actions-body';
+import { useLazyComponent } from './use-lazy-component';
 
 export interface RowActionsProps {
   readonly part: PartItem;
@@ -48,38 +44,27 @@ export interface RowActionsProps {
 const HIDDEN_UNTIL_NEEDED =
   'sr-only data-hold:not-sr-only mouse:group-hover/row:not-sr-only touch:group-has-[[aria-current=true]]/row:not-sr-only group-has-[:focus-visible]/row:not-sr-only group-has-[[aria-haspopup][aria-expanded=true]]/row:not-sr-only';
 
+/** The buttons' code, kept from the arrival on: a row that mounts after it (a row added, a row moved) draws its buttons in its first render, so the handle a move gives the focus to is there when the focus goes to it (CR-01 item 3D, AC-8). */
+let arrived: ComponentType<RowActionsBodyProps> | null = null;
+
+/** The buttons' code: a bare `import()` behind a type-only import above, so none of it (the move handle, the "+" and its menu, the "-") is in the first load of `/estimates/[code]` (AQP-540, NFR-009, ADR-016). */
+export const loadRowActionsBody = (): Promise<ComponentType<RowActionsBodyProps>> => import('./row-actions-body').then((module) => (arrived = module.RowActionsBody));
+
 /**
- * The toolbar of one row of the parts tree (CR-01 item 3C, UX spec section 0.9 row 3): the **move handle** (3D: a drag among the rows with the same parent, or a click for Move up / Move down), the **"+"** and the **"-"**, in a group named after the
- * row, on a line of its own under the row's name (AQP-418, DEF-075: it never floats over a row, so a press on a name is always a press on the row). It is in view on the hovered row (a mouse), on the open row (touch), on keyboard focus within the row and while one of its menus or its delete
- * confirmation is open, and clipped otherwise (`HIDDEN_UNTIL_NEEDED`). The "+" offers exactly the kinds that `ALLOWED_CHILDREN`
- * allows under this row (`addActionOf`): a menu for a Main Assembly or a Sub-Assembly (its code loads on the first open, `AddNodeMenu`), the Fastener at once for a Part or a Sub-part, and no "+" at all on a Fastener.
- * The "-" opens the existing confirmation, which names the row and every row under it. Each button's name is its tooltip and its spoken name, and says which row it is for. Tab moves from a row to these buttons.
- * It is drawn only where the person may change the inputs (`treeActionsOffered`); the server asks again.
+ * The toolbar of one row of the parts tree (CR-01 item 3C, UX spec section 0.9 row 3): a group named after the row, on a line of its own under the row's name (AQP-418, DEF-075: it never floats over a row, so a press on a name is
+ * always a press on the row), with the **move handle**, the **"+"** and the **"-"** in it (`RowActionsBody`). It is in view on the hovered row (a mouse), on the open row (touch), on keyboard focus within the row and while one of
+ * its menus or its delete confirmation is open, and clipped otherwise (`HIDDEN_UNTIL_NEEDED`).
+ *
+ * **The group is in the first load and the buttons are not** (AQP-540, G8-C-FIRSTLOAD-194, DL-468 (3)): the buttons are fetched as soon as the row has mounted and are normally here long before a press. Until they arrive the group holds a box
+ * of the toolbar's height that nobody can reach (`aria-hidden`, no control in it), so the arrival moves no row; the group's place, name, reveal rule and `data-row-actions` mark are the same from the first paint, which is what
+ * `press-hold.ts` and the toolbar slot of `PartsTreeList` read. It is drawn only where the person may change the inputs (`treeActionsOffered`); the server asks again.
  */
-export function RowActions({ part, kindLabel, onAdd, onDelete, upTo, downTo, onMoveTo, busy = false, describedBy, showing = false, holdsPart = false }: RowActionsProps) {
-  const add = addActionOf(part.nodeKind, part.slNo.split('.').length);
-  const name = rowNameOf(part.label, kindLabel);
-  const remove = deleteRowLabel(part.slNo, name);
-  const why = busy && describedBy !== undefined ? { 'aria-describedby': describedBy } : {};
+export function RowActions({ showing = false, ...row }: RowActionsProps) {
+  const { Component } = useLazyComponent<RowActionsBodyProps>(loadRowActionsBody, true);
+  const Body = Component ?? arrived;
   return (
-    <div data-row-actions="" role="group" aria-label={actionsLabel(part.slNo, name)} className={showing ? 'not-sr-only' : HIDDEN_UNTIL_NEEDED}>
-      <div className="mt-[2px] ml-s-1 flex w-fit items-center rounded-md border border-border bg-surface">
-        <MoveHandle id={`move-${part.id}`} label={moveRowLabel(part.slNo, name)} upTo={upTo} downTo={downTo} onMoveTo={(index) => onMoveTo(part.id, index)} {...(busy ? { unavailable: true, ...(describedBy === undefined ? {} : { describedBy }) } : {})} />
-        {add.kind === 'direct' ? <AddNodeTrigger label={addFastenerLabel(part.slNo, name)} unavailable={busy} {...why} onClick={busy ? undefined : () => onAdd(part.id, add.nodeKind)} /> : null}
-        {add.kind === 'menu' ? <AddNodeMenu id={`add-node-${part.id}`} label={addUnderLabel(part.slNo, name)} nodeKinds={add.nodeKinds} holdsPart={holdsPart} onChoose={(nodeKind) => onAdd(part.id, nodeKind)} {...(busy ? { unavailable: true, ...(describedBy === undefined ? {} : { describedBy }) } : {})} /> : null}
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={remove}
-          title={remove}
-          className={cn(ROW_ACTION_SIZE, ROW_ACTION_LOOK, 'hover:bg-danger-soft hover:text-danger', busy && UNAVAILABLE_LOOK)}
-          {...(busy ? { 'aria-disabled': true } : {})}
-          {...why}
-          onClick={busy ? undefined : () => onDelete(part.id)}
-        >
-          <Icon icon={Minus} size="large" />
-        </Button>
-      </div>
+    <div data-row-actions="" role="group" aria-label={actionsLabel(row.part.slNo, rowNameOf(row.part.label, row.kindLabel))} className={showing ? 'not-sr-only' : HIDDEN_UNTIL_NEEDED}>
+      {Body === null ? <div aria-hidden="true" className="mt-[2px] ml-s-1 h-[calc(var(--control-h)+2px)] fine-wide:h-[calc(var(--control-h-row)+2px)]" /> : <Body {...row} />}
     </div>
   );
 }
