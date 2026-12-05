@@ -1,0 +1,33 @@
+# Device check E1 and E2 (DEF-152, G8-C-DEF152-IOS): steps for the delivery lead
+
+Use invented data only. No real customer, rate or price. Do this once on the iPhone (Safari) and once on the iPad (Safari), after the Railway update.
+
+**First, tell me:** the model of each device (for example "iPhone 14", "iPad 9th generation") and its iOS version (Settings, General, About, "iOS Version"). If you do not know the model, send the iOS version only.
+
+## Before you start
+- Sign in as the **Lead**.
+- Use an **invented estimate** that is in **Prepared** status, with at least one part (row 1) and a sub-row (row 1.1). Do not use a real customer's estimate.
+- Open the estimate's review page. Open **row 1.1** in the parts tree.
+
+## E1: Back after typing in a row
+1. In row 1.1, edit the **Description**, then tap outside the box. **You should see:** the "draft saved" line.
+2. In the parts tree, tap **row 1**. **You should see:** row 1's form opens.
+3. In row 1's **Description**, type a few words. Do **not** save.
+4. Go **Back** (swipe from the left edge, or Safari's Back button). **You should see:** a dialog asking whether to leave, with **Keep editing**, **Leave without saving** and **Save draft and leave**.
+5. Tap **Keep editing**. **You should see:** the page stays on row 1, and the words you typed are **still in the box**.
+6. Go **Back** again and tap **Leave without saving**. **You should see:** the page before the estimate is shown (not another row of the estimate).
+7. Open the estimate again, open row 1, type a few words, go **Back**, and this time tap **Save draft and leave**. **You should see:** the draft is saved and the page before the estimate is shown.
+
+## E2: tapping another row after typing
+1. Open the estimate's review page again, with row 1.1 open. Type a few words in row 1.1. Do **not** save.
+2. Tap **another row's link** in the parts tree (for example row 1). **You should see:** the same leave dialog, straight away on the tap.
+3. Tap **Leave without saving**. **You should see:** row 1 opens.
+4. In row 1, type a few words. Do **not** save. Go **Back**. **You should see:** the leave dialog.
+5. Tap **Keep editing**. **You should see:** the words you typed are **still shown in row 1**.
+
+## It fails if any of these happens
+A dialog does not appear; typed words disappear; a leave choice does not leave the page.
+
+## Send back
+- If everything held on both devices: **"E1 and E2 passed on iPhone and iPad"**, with the device models and iOS versions, and the date and time you ran it.
+- If anything failed: the **step number** (for example "E1 step 5, iPhone") and a **screenshot** of that moment (invented data only). Say which device it was.

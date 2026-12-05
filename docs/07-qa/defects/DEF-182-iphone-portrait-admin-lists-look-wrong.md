@@ -53,6 +53,9 @@ In portrait the six lists "don't look right"; in landscape "a better view of the
 5. **No screenshot or artefact exists to look at.** No run uploaded an artefact for a passing job (checked on 47493786034 and 47467196676); the E2E checks are assertions, not pictures. QA did not open the Railway site and ran no browser (the orchestrator's brief).
 6. **A reading of the report that fits the code (a hypothesis, not a finding).** In landscape the larger iPhones are about 844 to 932 CSS pixels wide, above 768 px, so they switch from cards to the **tables**, which is "a better view of the tables"; in portrait the person sees **cards**, by design. If that is the whole of it, this is reading (a) above (a preference for tables on a phone), and the route is the product-owner and the ux-expert, not a fix. The smaller phones in landscape (about 667 px) stay on cards. The screenshot decides between (a), (b) and (c).
 
+## Update 5 Dec 2026 (orchestrator, relaying the delivery lead; master's DL-568 (3))
+**The delivery lead sends no screenshot for now.** The grade therefore stays **Sev-3 provisional**, and the defect stays **deferred**: recorded as the delivery lead's own priority call (next release), no work before G8 (F6), on the known-limits list for decision 5 (DL-568 (3)). QA does not regrade without the screenshot and the one line on what looks wrong; if they arrive, QA grades the same day as set out below.
+
 ## What is needed to grade it for good
 One screenshot of one list in portrait (any of the six; invented data only; no real customer, user or rate) and one line: what looks wrong (too small, cut off, hard to scan, the cards instead of a table, an action missing). With that QA grades the same day: Sev-2 (action unreachable, clipped value, or an axe failure on a real phone), Sev-3 (a layout defect with every action reachable), or Sev-4 / Requirement (a preference for tables, routed to the product-owner).
 
