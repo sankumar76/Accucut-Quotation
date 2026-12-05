@@ -8,13 +8,126 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
 | Last updated       | 2026-11-29 by orchestrator (#845 merged as e67ec7ee); master's DL-396 to DL-495 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Resume point (2026-12-05 03:05Z / 22:05 PC clock Fri 4 Dec, pause 16, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Pause 15 below still holds for anything this section does not name.
+
+**State at the pause:**
+- `master` = **7d256244** (#955, cross-spawn 7.1.1, DL-561).
+  - Push run 47466576165 green; Windows run 47466576185 green.
+  - But only through retries: `estimate-tree.spec.ts:484` [tablet] (DEF-176) and `:915` [tablet] (DEF-177) each failed on attempt 1 and passed on retry.
+  - Both were in shard job 145504767490, about 1.45 times slower than the other shards.
+- **The DL-551 freeze holds (DL-562).** It lifts only after #948 (or the #946 revert) has squashed and QA has read its master push.
+- G8-C-AUDIT-CROSS-SPAWN is **closed** on 7d256244 (QA 8c22c39d, DL-562 (2)).
+- No agent is running. heavy.lock is free, and nobody holds it.
+- Every worktree is committed. The only unpushed commit is #948's local `628cf6eb`, held back on purpose (see below).
+- CI runs in progress at the pause were left to finish by themselves; they are listed per PR below. The watcher is stopped.
+- Containers: only `accucut-demo-db` (the demo copy, not touched) and an unrelated `nutrelia-db`. No local builds or Playwright.
+- **Merging master since the restart:** developers use only the exact allowed forms, each as a single command on its own line:
+  1. `git fetch origin`
+  2. `git -C "<worktree>" config core.editor true` (once)
+  3. bare `git merge origin/master`, or `git -C "<worktree>" merge origin/master`
+
+  Any form with flags, or chained with other commands, is denied by the `git merge origin/master *` rule.
+
+**Merged since pause 15:** #955 (squash 7d256244, R-AUDIT).
+
+**Recorded since pause 15 (records-u):**
+- f40c4bfb: the #948 round 3 review. REQUEST CHANGES: QLT-13 Blocker, QLT-14 Major, QLT-15 Minor.
+- 8c22c39d: QA closed the audit condition and logged DEF-176 occurrence 2 on master and DEF-177 occurrence 4, the first on master.
+- 982c6043: **DL-562**, freeze status.
+- 20ae589c: the #952 combined review, IN PROGRESS, no verdict.
+  - Provisional counts: 0 Blocker, 0 Critical, 1 Major, 4 Minor, 2 Info.
+  - **QLT-01 Major:** while the guard is pending or stalled, in-portal link clicks (nav, bell, logo, "Change password") and browser Back still leave silently with an unsaved value. That is outside DL-555 (3)(A)'s listed ways out, but inside "no way out proceeds silently". Master to rule: (a) add a capture-phase link-click check to the fallback, with Back as a residual; or (b) both paths a residual with a follow-up.
+  - Minors QLT-02 to QLT-05: a double confirm during settle; the guard-failed notice is partly untrue (ux-expert); the grace constant is not tied to the guard's; no test of the guard arriving after typing, or of the failed path.
+
+**DL-562 terms (use these):**
+- **#948 time-box: 08:17Z Sat 5 Dec**: the later of #955's squash (02:16:55Z) plus 6 h, or 04:30Z. Earlier reports said 04:30Z; that was wrong.
+  - If it is missed, #946 (the revert, CLEAN at b98be951) takes the lane at once.
+  - One of the two must merge before G8.
+- Then #937, then #940, one at a time. Each needs a fresh run of record at 0 behind, plus master's ruling.
+- **`:484`** failing on a run of record after the fix or revert is on master: no re-run; it goes to master.
+- **`:915`:** one re-run of the failed jobs is allowed only if all of these hold:
+  - it is the sole failure;
+  - the shard ran more than 1.10 times the median of the other three;
+  - it fails at line 975 (the dialog not found);
+  - the PR touches no tree or delete code.
+
+  On a normal-speed shard (1.10 or less) it is DL-554's Sev-2 branch, with no re-run. **#942** keeps DL-554 (2): `:915` must pass on attempt 1 at all three widths.
+- DEF-177 stays Sev-3. A second `:915` failure on a master push, at any speed, goes to master the same day.
+- QA is to correct DEF-177's trigger wording to DL-554 (1), where both conditions must hold.
+
+**Per PR at the pause (heads all pushed unless noted):**
+1. **#948 DEF-176 fix B** (worktree rowactions-tabfocus):
+   - **Origin head `aa9661de`:**
+     - round 3 test fixes `4840c2bb`: QLT-13 reveal before (ii); QLT-14 a cheaper hold with `route.fallback()`; QLT-15 an `isClosed` guard;
+     - the TEMPORARY no-replay commit `4ddabe6b` (red proof only);
+     - the master merge.
+   - **Red-proof run 47467043501:** Stages 1 to 11b green, 11b = **192,910 B** (stand-in only). E2E shards unread at the pause.
+   - **Local, unpushed: `628cf6eb`.** It restores the DL-559 replay; its source is identical to 3966f992. It is held back so the push does not cancel the unread red-proof run.
+   - **Next:**
+     1. Read (i) to (iv) on 47467043501. (i) and (ii) must fail by assertion; (iii) and (iv) must pass. If (ii) times out again, report the failing step first.
+     2. Merge master again if it has moved, then push `628cf6eb`. That run is the run of record, about 30 to 40 min.
+     3. Read 11b against 193,500 B.
+     4. Reviewer round 4 must close QLT-13 before the merge.
+     5. Add "4ddabe6b is red proof only" to the PR body.
+   - **The 08:17Z time-box will likely pass during the pause.** On resume, either master re-bases the time-box for the pause, or #946 goes in.
+2. **#952 DEF-178 part A (Sev-1)** (worktree leave-guard-fix):
+   - Head `5f51252d`, 0 behind 7d256244, part A only.
+   - Part B moved to AQP-545, by the orchestrator within DL-560, because B as built showed the notice before the retry, against DL-555.
+   - Run of record **47469178977**, unread.
+   - Red proof: #953 run 47427005179, both A cases red at three widths by assertion.
+   - **Next:** master rules on QLT-01; read the run of record; the reviewer finishes round 1 (verdict, PR review, label, Jira); master's merge ruling.
+   - Deadline: end of Wed 9 Dec.
+3. **#956 DEF-179 / AQP-545** (same worktree, branch fix/AQP-545-autosave-retry-notice):
+   - Head `549b5c5f`. It adds a `gaveUp` state, so the notice shows only after the retry fails.
+   - Fix run 47469978127, unread.
+   - Red proof: draft **#957** (`9dab88e2`, run 47470087859), never to merge.
+   - The 4th mobile request is still unexplained; read it from #956's request log.
+   - It needs its own §9(2) combined review after #952's.
+   - `tests/e2e/support/chunk-gate.ts` is added by both #952 and #956: whichever merges second takes #956's superset.
+4. **#937 DEF-172, #940 DEF-173:** green and CLEAN on older bases. They wait for the freeze. Then each updates to master, takes its run of record and gets master's ruling. #943 (docs) goes in a gap.
+5. **DEF-174** (one developer, worktrees def174-card / -fix / -form):
+   - **#942 3a** `d9696a14`, 0 behind. Run of record 47467196676:
+     - Stages 1 to 11b green, which proves the capture fix against the verbatim master TreeNode;
+     - 11b **192,928 B**;
+     - shard 4 green, shards 1 to 3 unread; `:915` must pass on attempt 1.
+
+     PR body and Dev Record not yet written.
+   - **#935 slice 1** `45562c1f` (run 47467293653) and **#941 slice 2** `e5437f84` (run 47467366570): early signals only, unread.
+   - **#938 3b:** parked until 3a merges. Its ceiling question goes to the delivery lead once measured.
+
+**Order on resume:**
+1. Read the unread runs above.
+2. #948's run of record (or #946, per the time-box), then reviewer round 4, master's ruling, squash and QA's F3. The freeze lifts.
+3. #937.
+4. #940.
+5. #952, after QLT-01, its review and the ruling.
+6. #935 and #941.
+7. #942.
+8. #956.
+9. #943, in a gap.
+10. 3b, last.
+
+Close the throwaway drafts #953 and #957 once their red runs are cited in the merged PRs.
+
+**For the delivery lead:**
+1. **Clean-up:** agents were denied these deletions, and the orchestrator did not make them:
+   - two untracked temp files in worktree def174-card: `tests/unit/zz-capture-tmp.test.ts` and `src/components/features/estimate-workspace/tree-node-base-tmp.tsx`;
+   - `red-index.tmp` under `.git/worktrees/`, from the leave-guard-fix worktree.
+2. The #948 time-box against the pause (see PR 1 above).
+3. Dependabot PRs #894, #677, #676, #674, #632 and #476.
+4. Disk is at 95% (14 GB free).
+
+**G8 forecast:** about Mon 14 Dec (range Fri 11 to Tue 15 Dec), per DL-548. T8a (DEF-172 and DEF-173 squashed by end of Sat 5 Dec) still fits per DL-562 if the pause is short.
 
 ## Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)
 
