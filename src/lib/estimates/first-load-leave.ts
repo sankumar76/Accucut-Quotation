@@ -1,3 +1,4 @@
+import { adoptableMark, GUARD_MARK } from './leave-entry-mark';
 import { registerLeaveGuard, type LeaveRequest } from './leave-registry';
 import { clickFactsOf, otherPageLinkOf } from './leaving-link';
 import type { SaveGate } from './save-gate';
@@ -11,14 +12,11 @@ import type { SaveGate } from './save-gate';
  *   the same link is pressed again for them, so the router takes them there as it would have;
  * - a reload or a closing tab, which the browser's own prompt answers (`beforeunload`), exactly as the guard's does;
  * - the Back and Forward buttons (DEF-180, AQP-546). A browser does not let a page cancel either, so, as the guard does, while something is unsaved ONE extra history entry of the same address is put on top of the page's own.
- *   Back then lands on the page's own entry, which the router draws again as it is, and the person is asked there: "Cancel" puts the extra entry back and stays, "OK" goes on back. The push cuts off what was forward of the page, so
+ *   Back then lands on the page's own entry, which the router draws again as it is, and the person is asked there: the extra entry is put back at once, so another Back asks as well; "Cancel" stays, "OK" goes two steps back, to the page before. The push cuts off what was forward of the page, so
  *   Forward has nowhere to go while something is unsaved. It is the guard's idea in its smallest form (its history handling, which also keeps a link and a fragment apart, is not copied), and it goes when the guard's code is there.
  * The workspace installs it on mount and withdraws it when the guard's code is there: the guard then registers itself and puts its own listeners on, and answers with its dialog. It stays for as long as the
  * guard is not there, so it also holds when the guard's script failed (the existing notice says so as well). It holds no React and no estimate, and imports only the registry.
  */
-
-/** The key the fallback puts in the state of its extra history entry, so that landing on that entry is told from landing on the page's own. */
-const ENTRY_MARK = 'flEntry';
 
 /** How long a full page load that the person has chosen (Sign out) is let through the browser's prompt, as the guard does (`FULL_LOAD_GRACE_MS` of `leave-guard.ts`, which is not imported: it is a heavy file). */
 export const FIRST_LOAD_FULL_LOAD_GRACE_MS = 5_000;
@@ -35,8 +33,8 @@ export interface FirstLoadWindow {
   readonly setTimeout: (handler: () => void, milliseconds: number) => unknown;
   /** Where the page is: a link is taken only when it leads to another page. */
   readonly location: { readonly href: string; readonly origin: string };
-  /** The history: the state of the entry the page is on, the extra entry, and the way one step back. */
-  readonly history: { readonly state: unknown; readonly pushState: (state: unknown, title: string) => void; readonly back: () => void };
+  /** The history: the state of the entry the page is on, the extra entry, and the way back one step or two. */
+  readonly history: { readonly state: unknown; readonly pushState: (state: unknown, title: string) => void; readonly back: () => void; readonly go: (delta: number) => void };
 }
 
 /** The parts of `document` the fallback uses: the capture-phase click listener. */
@@ -60,8 +58,8 @@ export function installFirstLoadLeave({ gate, win, doc, message }: FirstLoadLeav
   let pending: LeaveRequest | null = null;
   /** True while the link the person chose is pressed again for them, so the listener below lets that press through. */
   let pressingAgain = false;
-  /** True while the extra history entry is on top of the page's own. */
-  let armed = false;
+  /** True while the extra history entry is on top of the page's own. One that is there already (the page was reloaded or returned to, with its state kept) and is marked for this page is taken as it is (DL-573). */
+  let armed = adoptableMark(win.history.state, win.location.href) !== null;
 
   const go = (request: LeaveRequest): void => {
     if (request.fullLoad === true) {
@@ -76,9 +74,9 @@ export function installFirstLoadLeave({ gate, win, doc, message }: FirstLoadLeav
 
   /** Puts the extra history entry on top of the page's own when something is unsaved and there is none: the same address, and the router's own state with the mark, which the router draws as it is when Back lands on the entry below. */
   const arm = (): void => {
-    if (armed || pending !== null || !gate.isDirty()) return;
+    if (armed || !gate.isDirty()) return;
     const state: unknown = win.history.state;
-    win.history.pushState(typeof state === 'object' && state !== null ? { ...state, [ENTRY_MARK]: true } : state, '');
+    win.history.pushState(typeof state === 'object' && state !== null ? { ...state, [GUARD_MARK]: win.location.href } : state, '');
     armed = true;
   };
 
@@ -100,8 +98,6 @@ export function installFirstLoadLeave({ gate, win, doc, message }: FirstLoadLeav
         go(request);
       } else {
         request.cancel();
-        // Back took the extra entry off: it goes back on, so the next Back asks as well.
-        arm();
       }
     });
   };
@@ -109,9 +105,16 @@ export function installFirstLoadLeave({ gate, win, doc, message }: FirstLoadLeav
   const onPopState = (): void => {
     const state: unknown = win.history.state;
     // Only the landing on the page's own entry below the extra one is the person's Back: the router's state is an object without the mark. A fragment entry has no state, and the extra entry has the mark.
-    if (!armed || typeof state !== 'object' || state === null || ENTRY_MARK in state) return;
+    if (!armed || typeof state !== 'object' || state === null || GUARD_MARK in state) return;
     armed = false;
-    ask({ proceed: () => win.history.back(), cancel: () => undefined });
+    // Nothing is unsaved and no save is in flight: the press is passed on.
+    if (!gate.isDirty()) {
+      win.history.back();
+      return;
+    }
+    // The extra entry goes back on BEFORE the question, so another Back asks as well whatever happens to this one (QLT-13). Two steps back from it are the page's own entry and the one before it.
+    arm();
+    ask({ proceed: () => win.history.go(-2), cancel: () => undefined });
   };
 
   const onBeforeUnload = (event: Event): void => {

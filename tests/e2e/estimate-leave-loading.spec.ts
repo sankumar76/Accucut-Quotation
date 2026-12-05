@@ -251,11 +251,29 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
  * navigation (`popstate`) is answered by the router and the form is gone with what was typed. The history below the estimate is the router's own (the estimate is reached by the queue's link), so a full page load that
  * `beforeunload` would have answered is not what is judged. Back asks, and "Cancel" keeps the person on the page with the typed value; Forward, with a forward entry above the estimate, does not take the typed value away.
  */
+/**
+ * The guard's script comes (it was held back) after something was typed: until the guard has registered, the fallback asks (and is answered "Cancel"); once it has, its own dialog is the only question. Answers the
+ * dialog, after "Keep editing" has been pressed once.
+ */
+async function guardTakesOver(page: Page, guard: ChunkGate) {
+  await showTree(page);
+  guard.release();
+  const guardDialog = page.getByRole('alertdialog').filter({ hasText: LEAVE_TITLE });
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Add main assembly' }).click();
+    await expect(guardDialog).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await guardDialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(guardDialog).toHaveCount(0);
+  return guardDialog;
+}
+
 test.describe('DEF-180: Back and Forward while the leave guard is still loading', () => {
-  test('Back asks first; "Cancel" keeps the person on the page with the typed value; "OK" goes back', async ({ page }, testInfo) => {
+  test('Back asks first; "Cancel" keeps the person on the page with the typed value; "OK" goes back, and the server holds the value that was saved', async ({ page }, testInfo) => {
     const guard = new ChunkGate(isGuardChunk);
     await guard.install(page);
     const dialogs = recordDialogs(page);
+    const part = watchPartRead(page);
     try {
       const owner = await openForm(page, testInfo, { waitUntil: 'commit' });
       const code = canaryTaskCodeFor(owner.id);
@@ -263,6 +281,7 @@ test.describe('DEF-180: Back and Forward while the leave guard is still loading'
       await page.goto('/queue');
       await page.locator(`[data-task-code="${code}"]:visible`).getByRole('link', { name: code, exact: true }).click();
       await waitForForm(page);
+      await saveLength(page, SAVED_VALUE);
       await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
       const here = page.url();
 
@@ -279,6 +298,93 @@ test.describe('DEF-180: Back and Forward while the leave guard is still loading'
       await page.goBack();
       await expect(page).toHaveURL(/\/queue/);
       expect(dialogs.seen).toHaveLength(2);
+      expect(await savedLength(page, part.url())).toBe(SAVED_VALUE);
+    } finally {
+      guard.release();
+    }
+  });
+
+  test('Back after the guard has arrived: the guard asks with its own dialog; "Keep editing" stays and the next Back asks again; "Leave without saving" goes back to the queue, not to the estimate again', async ({ page }, testInfo) => {
+    const guard = new ChunkGate(isGuardChunk);
+    await guard.install(page);
+    const dialogs = recordDialogs(page);
+    try {
+      const owner = await openForm(page, testInfo, { waitUntil: 'commit' });
+      const code = canaryTaskCodeFor(owner.id);
+      await page.goto('/queue');
+      await page.locator(`[data-task-code="${code}"]:visible`).getByRole('link', { name: code, exact: true }).click();
+      await waitForForm(page);
+      await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
+      const here = page.url();
+
+      // The guard arrives after the typing, with the fallback's extra history entry already on the history: the guard takes it as its own and does not stack a second one (DL-573).
+      const guardDialog = await guardTakesOver(page, guard);
+      const nativeSoFar = dialogs.seen.length;
+
+      await page.goBack();
+      await expect(guardDialog, "Back with the guard here asks with the guard's own dialog").toBeVisible();
+      expect(dialogs.seen.length, 'the guard is here: the browser asks nothing').toBe(nativeSoFar);
+      expect(page.url()).toBe(here);
+      await guardDialog.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
+      // One more Back asks again.
+      await page.goBack();
+      await expect(guardDialog).toBeVisible();
+      expect(page.url()).toBe(here);
+      await guardDialog.getByRole('button', { name: 'Leave without saving' }).click();
+      await expect(page, 'leaving went two steps back, over the page itself, to the queue').toHaveURL(/\/queue/);
+    } finally {
+      guard.release();
+    }
+  });
+
+  test('Back after the guard has arrived, with nothing unsaved any more: one Back leaves, with no question', async ({ page }, testInfo) => {
+    const guard = new ChunkGate(isGuardChunk);
+    await guard.install(page);
+    recordDialogs(page);
+    try {
+      const owner = await openForm(page, testInfo, { waitUntil: 'commit' });
+      const code = canaryTaskCodeFor(owner.id);
+      await page.goto('/queue');
+      await page.locator(`[data-task-code="${code}"]:visible`).getByRole('link', { name: code, exact: true }).click();
+      await waitForForm(page);
+      await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
+      const guardDialog = await guardTakesOver(page, guard);
+
+      // The save goes through now: nothing is unsaved, and one press of Back is all it takes.
+      await page.unroute(SAVE_ROUTE);
+      await saveDraftButton(page).click();
+      await expect(page.locator('[data-draft-status]')).toHaveText(DRAFT_SAVED);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/queue/);
+      await expect(guardDialog).toHaveCount(0);
+    } finally {
+      guard.release();
+    }
+  });
+
+  test('Forward after the guard has arrived, with a forward entry above the estimate, does not take the typed value away', async ({ page }, testInfo) => {
+    const guard = new ChunkGate(isGuardChunk);
+    await guard.install(page);
+    recordDialogs(page);
+    try {
+      const owner = await openForm(page, testInfo, { waitUntil: 'commit' });
+      const code = canaryTaskCodeFor(owner.id);
+      await page.goto('/queue');
+      await page.locator(`[data-task-code="${code}"]:visible`).getByRole('link', { name: code, exact: true }).click();
+      await waitForForm(page);
+      const here = page.url();
+      await page.getByRole('link', { name: /^Overdue tasks/ }).click();
+      await expect(page).not.toHaveURL(here);
+      await page.goBack();
+      await waitForForm(page);
+      expect(page.url()).toBe(here);
+      await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
+      await guardTakesOver(page, guard);
+
+      await page.goForward();
+      expect(page.url(), `Forward with the guard here took the person to ${page.url()} and the typed value with it`).toBe(here);
+      await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
     } finally {
       guard.release();
     }

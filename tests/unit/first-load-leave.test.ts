@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FIRST_LOAD_FULL_LOAD_GRACE_MS, installFirstLoadLeave, type FirstLoadDocument, type FirstLoadGate, type FirstLoadWindow } from '@/lib/estimates/first-load-leave';
+import { GUARD_MARK } from '@/lib/estimates/leave-entry-mark';
 import { FULL_LOAD_GRACE_MS } from '@/lib/estimates/leave-guard';
 import { askToLeave, mayLeave, registerLeaveGuard, type LeaveRequest } from '@/lib/estimates/leave-registry';
 
@@ -23,7 +24,9 @@ interface Fixture {
     /** The person's Back or Forward lands on an entry with this state. */
     readonly land: (state: unknown) => void;
     readonly pushed: unknown[];
+    readonly gone: number[];
     readonly backs: () => number;
+    readonly history: FirstLoadWindow['history'] & { state: unknown };
     readonly popListening: () => number;
   };
   readonly doc: FirstLoadDocument & { readonly listening: () => number; readonly click: (event: Event) => void };
@@ -95,6 +98,7 @@ function fixture(): Fixture {
   const popListeners = new Set<(event: Event) => void>();
   let backs = 0;
   const pushed: unknown[] = [];
+  const gone: number[] = [];
   const fakeHistory = {
     state: PAGE_STATE as unknown,
     pushState: (state: unknown) => {
@@ -103,6 +107,9 @@ function fixture(): Fixture {
     },
     back: () => {
       backs += 1;
+    },
+    go: (delta: number) => {
+      gone.push(delta);
     },
   };
   const timers: Array<() => void> = [];
@@ -115,6 +122,7 @@ function fixture(): Fixture {
     removeEventListener: (type: 'beforeunload' | 'popstate', listener: (event: Event) => void) => void (type === 'popstate' ? popListeners : listeners).delete(listener),
     history: fakeHistory,
     pushed,
+    gone,
     backs: () => backs,
     popListening: () => popListeners.size,
     land: (state: unknown) => {
@@ -405,10 +413,10 @@ describe('DEF-178 (A, QLT-05): a guard that never registers (its script failed)'
 });
 
 describe('DEF-180 (AQP-546): the Back and Forward buttons while no guard has registered', () => {
-  it('puts ONE extra history entry on top while something is unsaved: the own state of the router, with a mark, at the same address', () => {
+  it('puts ONE extra history entry on top while something is unsaved: the own state of the router, marked with the guard\'s key and the address of the page, at the same address', () => {
     const f = fixture();
     install(f);
-    expect(f.win.pushed).toEqual([{ ...PAGE_STATE, flEntry: true }]);
+    expect(f.win.pushed).toEqual([{ ...PAGE_STATE, [GUARD_MARK]: PAGE }]);
   });
 
   it('puts nothing on the history while nothing is unsaved, and one entry when typing starts, however often the gate changes after', () => {
@@ -422,12 +430,14 @@ describe('DEF-180 (AQP-546): the Back and Forward buttons while no guard has reg
     expect(f.win.pushed).toHaveLength(1);
   });
 
-  it('Back: lands on the own entry of the page and asks; "Cancel" puts the extra entry back, so the next Back asks as well', async () => {
+  it('Back: lands on the own entry of the page, the extra entry is put back BEFORE the question, and "Cancel" stays, so the next Back asks as well', async () => {
     const f = fixture();
     install(f);
     f.win.land(PAGE_STATE);
+    expect(f.win.pushed).toHaveLength(2);
     await settled();
     expect(f.win.asked).toEqual([MESSAGE]);
+    expect(f.win.gone).toEqual([]);
     expect(f.win.backs()).toBe(0);
     expect(f.gate.discarded()).toBe(0);
     expect(f.win.pushed).toHaveLength(2);
@@ -437,25 +447,52 @@ describe('DEF-180 (AQP-546): the Back and Forward buttons while no guard has reg
     expect(f.win.pushed).toHaveLength(3);
   });
 
-  it('Back: "OK" gives the typing up by the choice of the person and goes one step back, with no second extra entry', async () => {
+  it('Back: "OK" gives the typing up by the choice of the person and goes two steps back, over the entry that was put back, to the page before', async () => {
     const f = fixture();
     f.win.answer = true;
     install(f);
     f.win.land(PAGE_STATE);
     await settled();
     expect(f.gate.discarded()).toBe(1);
-    expect(f.win.backs()).toBe(1);
-    expect(f.win.pushed).toHaveLength(1);
+    expect(f.win.gone).toEqual([-2]);
   });
 
-  it('Back: asks nothing when the saves in flight left nothing unsaved, and goes back', async () => {
+  it('Back: asks nothing when the saves in flight left nothing unsaved, and goes two steps back', async () => {
     const f = fixture();
     f.gate.clean = true;
     install(f);
     f.win.land(PAGE_STATE);
     await settled();
     expect(f.win.asked).toEqual([]);
+    expect(f.win.gone).toEqual([-2]);
+  });
+
+  it('Back with nothing unsaved at all passes the press on: one step back, no question, no entry put back (QLT-14, one Back leaves)', async () => {
+    const f = fixture();
+    install(f);
+    f.gate.dirty = false;
+    f.win.land(PAGE_STATE);
+    await settled();
+    expect(f.win.asked).toEqual([]);
     expect(f.win.backs()).toBe(1);
+    expect(f.win.pushed).toHaveLength(1);
+  });
+
+  it('a second Back while the first question still waits for the saves in flight goes nowhere without a question (QLT-13)', async () => {
+    const f = fixture();
+    install(f);
+    let finish: (clean: boolean) => void = () => undefined;
+    vi.spyOn(f.gate, 'settle').mockImplementation(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    f.win.land(PAGE_STATE);
+    f.win.land(PAGE_STATE);
+    expect(f.win.gone).toEqual([]);
+    expect(f.win.backs()).toBe(0);
+    finish(false);
+    await settled();
+    expect(f.win.asked).toEqual([MESSAGE]);
+    expect(f.win.gone).toEqual([]);
+    // The entry was put back for each of the two landings, so the next Back asks as well.
+    expect(f.win.pushed).toHaveLength(3);
   });
 
   it('typing while the question waits does not stack a second extra entry on the page', async () => {
@@ -465,15 +502,14 @@ describe('DEF-180 (AQP-546): the Back and Forward buttons while no guard has reg
     vi.spyOn(f.gate, 'settle').mockImplementation(() => new Promise<boolean>((resolve) => (finish = resolve)));
     f.win.land(PAGE_STATE);
     f.gate.notify();
-    expect(f.win.pushed).toHaveLength(1);
+    expect(f.win.pushed).toHaveLength(2);
     finish(false);
     await settled();
-    expect(f.win.asked).toEqual([MESSAGE]);
     expect(f.win.pushed).toHaveLength(2);
   });
 
   it.each([
-    { what: 'the extra entry itself (it carries the mark)', state: { ...PAGE_STATE, flEntry: true } },
+    { what: 'the extra entry itself (it carries the mark)', state: { ...PAGE_STATE, [GUARD_MARK]: PAGE } },
     { what: 'an entry with no state of its own (a fragment of the page)', state: null },
   ])('is not the Back of the person: a landing on $what', async ({ state }) => {
     const f = fixture();
@@ -482,6 +518,7 @@ describe('DEF-180 (AQP-546): the Back and Forward buttons while no guard has reg
     await settled();
     expect(f.win.asked).toEqual([]);
     expect(f.win.backs()).toBe(0);
+    expect(f.win.gone).toEqual([]);
   });
 
   it('is not the Back of the person when no extra entry is on the history (nothing was unsaved): the router answers it', async () => {
@@ -492,6 +529,25 @@ describe('DEF-180 (AQP-546): the Back and Forward buttons while no guard has reg
     await settled();
     expect(f.win.asked).toEqual([]);
     expect(f.win.backs()).toBe(0);
+  });
+
+  it('takes an extra entry that is on top already and marked for THIS page as its own (QLT-14): nothing is pushed, and the next Back asks', async () => {
+    const f = fixture();
+    f.win.history.state = { ...PAGE_STATE, [GUARD_MARK]: PAGE };
+    install(f);
+    expect(f.win.pushed).toHaveLength(0);
+    f.win.land(PAGE_STATE);
+    await settled();
+    expect(f.win.asked).toEqual([MESSAGE]);
+  });
+
+  it('ignores a mark of another row or another page: it pushes its own entry, as with no mark', () => {
+    for (const other of ['https://portal.invented.test/estimates/Q-2026-0318?row=2', 'https://portal.invented.test/queue']) {
+      const f = fixture();
+      f.win.history.state = { ...PAGE_STATE, [GUARD_MARK]: other };
+      install(f);
+      expect(f.win.pushed).toHaveLength(1);
+    }
   });
 
   it('is taken off with the fallback: no listener on the window or on the gate is left, and a change of the gate pushes nothing', () => {
