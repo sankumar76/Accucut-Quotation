@@ -96,6 +96,8 @@ export const CALCULATE_UNSAVED_TITLE = 'Nothing was submitted. A field has a val
 export const CALCULATE_BAR_FAILED_TITLE = 'The Calculate button could not be loaded. Reload the page to try again.';
 /** The warning before leaving with unsaved changes (STORY-05.08) could not be loaded: until the page is reloaded, leaving does not ask. */
 export const LEAVE_GUARD_FAILED_TITLE = 'The warning before leaving could not be loaded, so leaving this page will not ask first. Save your work, or reload the page to try again.';
+/** The 30-second save (STORY-05.10) could not be fetched, and the second try failed too (DEF-179, DL-555 (B)). The words are the ux-expert's. Drawn only while the inputs are editable, as the Save draft button the sentence names is. */
+export const AUTOSAVE_FAILED_TITLE = 'Automatic saving is not working on this page. Press Save draft to keep your work, then reload the page to try again.';
 /** The words under a field that Calculate found blank (UX spec SCR-05 "Fields"): a number says what to do when a part needs nothing. */
 export const MISSING_TEXT_MESSAGE = 'Enter this value.';
 export const MISSING_NUMBER_MESSAGE = 'Enter this value. Use 0 if the part does not need it.';
