@@ -10,6 +10,7 @@ import { useFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { callInBrowser, ScanRecorder } from './support/canary-scan';
 import { attachEngineerPageOnFailure } from './support/engineer-page-evidence';
+import { warmEngineerRoutes } from './support/warm-engineer-routes';
 
 /**
  * AQP-547 (DEF-181, NFR-002), probe (a): an Engineer who opens an APPROVED estimate is sent neither the Approved Quote Price, nor its name, nor the calculated total it was set against, by the page
@@ -18,10 +19,12 @@ import { attachEngineerPageOnFailure } from './support/engineer-page-evidence';
  * cost-confidentiality scanner (`tests/support/scanner.ts`) against the price in the forms a screen prints it (plain, two decimals, both groupings), its name and the calculated total. A failure names
  * the response and the value, never a time-out. Scripts and style sheets are not read: they are code and not data, and the label lives in code the Lead's screens use; `canary-scan.spec.ts` crawls them.
  *
- * Two cases, each with its own 30 s, because a development server compiles each route the first time it is asked (AQP-340) and one case that asked for all of them took 17 to 28 s on the first run:
+ * Two cases, each with its own 30 s, and a warm-up of the routes they ask for (`warmEngineerRoutes`, below): a development server compiles each route the first time it is asked (AQP-340), and one case that asked for
+ * all of them took 17 to 28 s on the first run, and after the split each case still took 27 to 28 s on the mobile shard, where they ran among the first of the shard:
  *   1. The page and what it draws from: its HTML (with the payload inside it), the RSC payload of the same address (what `router.refresh()` fetches), and the answers its scripts ask for on this
  *      estimate, called from the page with its own cookies: the tree, the form and each part, recorded by interception (`ScanRecorder`). The Lead's costs are asked for as well and must be the 403.
- *   2. The answers that need no page: the two lists the form chooses from, and the Lead's routes that an Engineer is refused (the costs, the export and its summary), each of which must be the 403.
+ *   2. The answers that need no page: the two lists the form chooses from, and the Lead's costs, which an Engineer is refused (the 403). The export and its summary are refused in `export-refusal.spec.ts` and
+ *      by every refused route in `canary-scan.spec.ts`; they are not asked for here, because each is one more route for the development server to compile.
  * The control of the scan (a planted price must be reported) is `canary-scan.spec.ts` for the recorder and `tests/security/approved-price-forbidden.test.ts` for this list. The set-up is made through the
  * API (`approvedEstimate`), so each case spends its seconds on the subject. Every name and number is invented.
  */
@@ -36,6 +39,18 @@ test.beforeEach(async ({ context }) => {
 // The evidence of a failed attempt (probe (d)): the page's HTML as a file and one line of counts in the log.
 test.afterEach(async ({ page }, testInfo) => {
   await attachEngineerPageOnFailure(page, testInfo, [APPROVED_PRICE, '48,271.37']);
+});
+
+// The routes the cases below ask for that no earlier case of a worker has made the development server compile: asked once here, in a hook of their own, so a case spends its 30 s on its subject.
+test.beforeAll(async ({ browser }, testInfo) => {
+  await warmEngineerRoutes(browser, testInfo, ({ id, code }) => [
+    `/estimates/${code}`,
+    `/api/v1/estimates/${id}/tree`,
+    `/api/v1/estimates/${id}/form`,
+    `/api/v1/estimates/${id}/nodes/${id}`,
+    '/api/v1/options/materials',
+    '/api/v1/options/treatments',
+  ]);
 });
 
 const costsShape = z.object({ approval: z.object({ calculatedTotal: z.string().min(1) }).nullable() });
@@ -127,7 +142,7 @@ test.describe('AQP-547: the Engineer and an approved estimate (NFR-002)', () => 
     expect(scanResponses(scan.recorder.responses, forbidden).map(describeFinding)).toEqual([]);
   });
 
-  test('AC-5: the lists the form chooses from hold none of it, and the costs, the export and its summary are the 403 for an Engineer', async ({ page }, testInfo) => {
+  test('AC-5: the lists the form chooses from hold none of it, and the costs are the 403 for an Engineer', async ({ page }, testInfo) => {
     const approved = await approvedEstimate(page, testInfo);
     const { forbidden } = await forbiddenFor(page, approved);
     const base = `/api/v1/estimates/${approved.owner.id}`;
@@ -139,8 +154,6 @@ test.describe('AQP-547: the Engineer and an approved estimate (NFR-002)', () => 
     ];
     const refused = [
       await askedAsTheEngineer(page, 'GET costs (API, refused)', `${base}/costs`),
-      await askedAsTheEngineer(page, 'GET export (API, refused)', `${base}/export`),
-      await askedAsTheEngineer(page, 'GET export-summary (API, refused)', `${base}/export-summary`),
     ];
 
     for (const list of lists) {
