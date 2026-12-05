@@ -13,7 +13,7 @@ import { createSaveGate } from '@/lib/estimates/save-gate';
 import type { AutosaveProps } from './autosave';
 import type { CalculateBarProps } from './calculate-bar';
 import type { CalculateSummaryProps } from './calculate-summary';
-import { APPROVED_LOCKED_BODY, CALCULATE_BAR_FAILED_TITLE, CALCULATE_FAILED_TITLE, CALCULATE_PREPARED_TITLE, CALCULATE_UNSAVED_TITLE, FAILED_BODY, FORM_AREA_TITLE, FORM_AREA_TITLE_ID, LEAVE_GUARD_FAILED_TITLE, lockedNoticeTitle } from './estimate-texts';
+import { APPROVED_LOCKED_BODY, AUTOSAVE_FAILED_TITLE, CALCULATE_BAR_FAILED_TITLE, CALCULATE_FAILED_TITLE, CALCULATE_PREPARED_TITLE, CALCULATE_UNSAVED_TITLE, FAILED_BODY, FORM_AREA_TITLE, FORM_AREA_TITLE_ID, LEAVE_GUARD_FAILED_TITLE, lockedNoticeTitle } from './estimate-texts';
 import { focusFirstField } from './focus-field';
 import type { LeaveGuardProps } from './leave-guard';
 import { PartForm } from './part-form';
@@ -44,6 +44,12 @@ const loadGuard = () => import('./leave-guard').then((module) => module.LeaveGua
 /** The 30-second save (STORY-05.10): the one timer of the page, in the form's lazy part, asked for on mount beside the form's own code. */
 const loadAutosave = () => import('./autosave').then((module) => module.Autosave);
 const stay = (): void => undefined;
+
+/**
+ * Is the danger notice of an autosave that could not be fetched due (DEF-179, DL-555 (B))? Only once the second try has failed too (`gaveUp`, never `failed`, which is true while the second try is still on its way),
+ * and only while the inputs are editable: the autosave runs only for an editable page, and the Save draft button the sentence names is drawn only for one. A read-only page (Prepared, Approved, Quoted, Ignored) has neither.
+ */
+export const autosaveFailedNoticeDue = (gaveUp: boolean, editable: boolean): boolean => gaveUp && editable;
 
 /**
  * The reserved drawing region (STORY-10.06, FR-087, NFR-023, UD-4): the third track of the form area, after the tree and the form, for a drawing viewer that a later release docks here (FR-093 is
@@ -122,7 +128,8 @@ export function EstimateWorkspace({ header, estimateId, userId, ignored = false,
   const Summary = summary.Component;
   const guard = useLazyComponent<LeaveGuardProps>(loadGuard, true);
   const Guard = guard.Component;
-  const autosave = useLazyComponent<AutosaveProps>(loadAutosave, false);
+  // Asked for again once if the first fetch fails (`needed` true), and the page says so when the second fails too (DEF-179): a silent timer is typing that is lost on a phone or a discarded tab.
+  const autosave = useLazyComponent<AutosaveProps>(loadAutosave, true);
   const Autosave = autosave.Component;
   /**
    * Another part, or a new one, takes the form that shows the part now away, with whatever was typed into it and is not saved (STORY-05.08 AC-4, AC-5). So while anything is unsaved the person is asked
@@ -156,6 +163,7 @@ export function EstimateWorkspace({ header, estimateId, userId, ignored = false,
         // The warning on leaving could not be fetched: the page then has no protection for what is typed, and says so instead of looking as if it had (review SQR-05).
         <Notice tone="danger" title={LEAVE_GUARD_FAILED_TITLE} />
       ) : null}
+      {autosaveFailedNoticeDue(autosave.gaveUp, editable) ? <Notice tone="danger" title={AUTOSAVE_FAILED_TITLE} /> : null}
       {calculation.blocked === null ? null : Summary === null ? (
         // The list's code is on its way (or could not be fetched): the sentence is the server's, and it is never missing.
         <Notice tone="danger" title={blockedSummary(calculation.blocked.length)} />
