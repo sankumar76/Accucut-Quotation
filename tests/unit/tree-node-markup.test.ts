@@ -5,40 +5,49 @@ import { describe, expect, it } from 'vitest';
 import { TreeNode } from '@/components/features/estimate-workspace/tree-node';
 import type { PartItem } from '@/lib/estimates/tree-client';
 
+import { TreeNode as MasterTreeNode } from '../fixtures/tree-node-master';
+
 /**
  * DEF-174 slice 3a, ux ruling A (the Engineer's tree is unchanged): the Engineer's row is drawn by the shared face, and what it draws is **exactly what the Engineer's `TreeNode` drew on master**, element for element and
- * class for class (the link, the kind tile, the number, the name, the status icon, the missing triangle and the words). The strings below were rendered from master's `TreeNode` (the file as it was before this story) and
- * are the proof: a change to the Engineer's row is a change to these strings, made on purpose and shown to the ux-expert. Rendered to markup, no browser. Every name is invented.
+ * class for class (the link, the kind tile, the number, the name, the status icon, the missing triangle and the words). The proof renders `tests/fixtures/tree-node-master.tsx`, a verbatim copy of master's `TreeNode`,
+ * beside the real one in the same environment, so it follows the icon library and the other parts as they are (a first version stored the strings and failed in CI, where the icon library names a class differently).
+ * A change to the Engineer's row is a change this test shows, made on purpose and shown to the ux-expert. Rendered to markup, no browser. Every name is invented.
  */
 
-const MASTER: Readonly<Record<string, string>> = {
-  plain:
-    '<a href="#estimate-form-area-title" data-part-id="p1" class="flex min-h-(--control-h) fine-wide:min-h-(--compact-field-h) cursor-pointer items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline hover:bg-surface-2 aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_var(--s-1)_0_0_var(--primary)] [overflow-wrap:anywhere]"><span class="inline-flex size-s-5 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-ink-2"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-box" data-node-kind="PART" role="img" aria-label="Part"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path><title>Part</title></svg></span><span data-sl-no="" class="shrink-0 font-mono text-label text-ink-2">1.1</span><span class="min-w-0 flex-1">Top cover</span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-contrast shrink-0 text-ink-2" aria-hidden="true" data-completeness="PARTIAL"><circle cx="12" cy="12" r="10"></circle><path d="M12 18a6 6 0 0 0 0-12v12z"></path></svg><span class="sr-only">Some inputs entered</span></a>',
-  open:
-    '<a href="#estimate-form-area-title" data-part-id="p1" aria-current="true" class="flex min-h-(--control-h) fine-wide:min-h-(--compact-field-h) cursor-pointer items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline hover:bg-surface-2 aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_var(--s-1)_0_0_var(--primary)] [overflow-wrap:anywhere]"><span class="inline-flex size-s-5 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-ink-2"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-box" data-node-kind="PART" role="img" aria-label="Part"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path><title>Part</title></svg></span><span data-sl-no="" class="shrink-0 font-mono text-label text-ink-2">1.1</span><span class="min-w-0 flex-1">Top cover</span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-contrast shrink-0 text-ink-2" aria-hidden="true" data-completeness="PARTIAL"><circle cx="12" cy="12" r="10"></circle><path d="M12 18a6 6 0 0 0 0-12v12z"></path></svg><span class="sr-only">Some inputs entered</span></a>',
-  missing:
-    '<a href="#estimate-form-area-title" data-part-id="p1" class="flex min-h-(--control-h) fine-wide:min-h-(--compact-field-h) cursor-pointer items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline hover:bg-surface-2 aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_var(--s-1)_0_0_var(--primary)] [overflow-wrap:anywhere]"><span class="inline-flex size-s-5 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-ink-2"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-box" data-node-kind="PART" role="img" aria-label="Part"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path><title>Part</title></svg></span><span data-sl-no="" class="shrink-0 font-mono text-label text-ink-2">1.1</span><span class="min-w-0 flex-1">Top cover</span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle shrink-0 text-ink-3" aria-hidden="true" data-completeness="EMPTY"><circle cx="12" cy="12" r="10"></circle></svg><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-triangle-alert lucide-alert-triangle shrink-0 text-danger" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><span class="sr-only">Missing inputs</span><span class="sr-only">No inputs yet</span></a>',
-  noname:
-    '<a href="#estimate-form-area-title" data-part-id="p1" class="flex min-h-(--control-h) fine-wide:min-h-(--compact-field-h) cursor-pointer items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline hover:bg-surface-2 aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_var(--s-1)_0_0_var(--primary)] [overflow-wrap:anywhere]"><span class="inline-flex size-s-5 shrink-0 items-center justify-center rounded-sm bg-accent-soft text-accent-ink"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-blocks" data-node-kind="SUB_ASSEMBLY" role="img" aria-label="Part"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"></path><rect x="14" y="2" width="8" height="8" rx="1"></rect><title>Part</title></svg></span><span data-sl-no="" class="shrink-0 font-mono text-label text-ink-2">2</span><span class="min-w-0 flex-1"><span class="font-normal text-ink-2 italic">Part<span class="sr-only">, no description yet</span></span></span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-contrast shrink-0 text-ink-2" aria-hidden="true" data-completeness="PARTIAL"><circle cx="12" cy="12" r="10"></circle><path d="M12 18a6 6 0 0 0 0-12v12z"></path></svg><span class="sr-only">Some inputs entered</span></a>',
-  complete:
-    '<a href="#estimate-form-area-title" data-part-id="p1" class="flex min-h-(--control-h) fine-wide:min-h-(--compact-field-h) cursor-pointer items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline hover:bg-surface-2 aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_var(--s-1)_0_0_var(--primary)] [overflow-wrap:anywhere]"><span class="inline-flex size-s-5 shrink-0 items-center justify-center rounded-sm bg-info-soft text-info-ink"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bolt" data-node-kind="FASTENER" role="img" aria-label="Part"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><circle cx="12" cy="12" r="4"></circle><title>Part</title></svg></span><span data-sl-no="" class="shrink-0 font-mono text-label text-ink-2">1.2</span><span class="min-w-0 flex-1">Top cover</span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-check lucide-check-circle-2 shrink-0 text-success" aria-hidden="true" data-completeness="COMPLETE"><circle cx="12" cy="12" r="10"></circle><path d="m16 9-5.5 5.5L8 12"></path></svg><span class="sr-only">All inputs entered</span></a>',
+const part = (over: Partial<PartItem>): PartItem => ({ id: 'p1', parentId: null, slNo: '1.1', label: 'Top cover', nodeKind: 'PART', completeness: 'PARTIAL', revision: 1, ...over });
+
+const both = (item: PartItem, selected: boolean, missing: boolean): { readonly now: string; readonly master: string } => {
+  const props = { part: item, kindLabel: 'Part', selected, missing, onChoose: () => undefined };
+  return { now: renderToStaticMarkup(createElement(TreeNode, props)), master: renderToStaticMarkup(createElement(MasterTreeNode, props)) };
 };
 
-const part = (over: Partial<PartItem>): PartItem => ({ id: 'p1', parentId: null, slNo: '1.1', label: 'Top cover', nodeKind: 'PART', completeness: 'PARTIAL', revision: 1, ...over });
-const draw = (item: PartItem, selected: boolean, missing: boolean): string => renderToStaticMarkup(createElement(TreeNode, { part: item, kindLabel: 'Part', selected, missing, onChoose: () => undefined }));
-
 describe("the Engineer's row is byte for byte master's", () => {
+  it('draws a row at all (the two are not both empty)', () => {
+    const { master } = both(part({}), false, false);
+    expect(master.length).toBeGreaterThan(500);
+    expect(master).toContain('data-completeness="PARTIAL"');
+  });
+
   it('a Part with some inputs, closed and open', () => {
-    expect(draw(part({}), false, false)).toBe(MASTER.plain);
-    expect(draw(part({}), true, false)).toBe(MASTER.open);
+    for (const selected of [false, true]) {
+      const { now, master } = both(part({}), selected, false);
+      expect(now).toBe(master);
+    }
   });
 
   it('a part Calculate named: the triangle and its words follow the status icon', () => {
-    expect(draw(part({ completeness: 'EMPTY' }), false, true)).toBe(MASTER.missing);
+    const { now, master } = both(part({ completeness: 'EMPTY' }), false, true);
+    expect(master).toContain('Missing inputs');
+    expect(now).toBe(master);
   });
 
-  it("a row with no name (the kind's own name, muted, with the words for a screen reader), and a complete Fastener", () => {
-    expect(draw(part({ label: '', nodeKind: 'SUB_ASSEMBLY', slNo: '2' }), false, false)).toBe(MASTER.noname);
-    expect(draw(part({ completeness: 'COMPLETE', nodeKind: 'FASTENER', slNo: '1.2' }), false, false)).toBe(MASTER.complete);
+  it("a row with no name (the kind's own name, muted, with the words for a screen reader), and every status and kind", () => {
+    expect(both(part({ label: '', nodeKind: 'SUB_ASSEMBLY', slNo: '2' }), false, false).now).toBe(both(part({ label: '', nodeKind: 'SUB_ASSEMBLY', slNo: '2' }), false, false).master);
+    for (const completeness of ['EMPTY', 'PARTIAL', 'COMPLETE'] as const) {
+      for (const nodeKind of ['MAIN_ASSEMBLY', 'SUB_ASSEMBLY', 'PART', 'FASTENER'] as const) {
+        const { now, master } = both(part({ completeness, nodeKind }), false, false);
+        expect(now, `${completeness} ${nodeKind}`).toBe(master);
+      }
+    }
   });
 });
