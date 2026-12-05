@@ -202,3 +202,47 @@ Option B puts a stand-in for the move handle into the toolbar's own box until th
 ## Hand-off notes for master
 - QLT-13 is closed, and there is no new Blocker or Critical: the DL-562 (8) condition is met.
 - The one Major (QLT-19) is a small test-only fix. Whether it lands before merge or goes to the §9 (3) hardening window is master's ruling. On the review scale a Major is REQUEST CHANGES.
+
+---
+
+# Round 5: head `c05c82f3` (QLT-19 and QLT-20 fixes), run 47496782846 (DL-564)
+
+| Field | Value |
+|-------|-------|
+| Commit | `c05c82f3`: `tests/e2e/estimate-tree.spec.ts` only (13+/13-). The six hold cases open the page at `domcontentloaded`, and the webpack-name filter is dropped. 0 behind `master` `7d256244`; `src/` unchanged since `3966f992`. |
+| Run of record | 47496782846 (`pull_request`, attempt 1): **all six jobs green** (Stages 1 to 11b, E2E 4/4, the "Stages 1 to 11" aggregate). |
+| PR review | 6201720998 (COMMENT); the QLT-19 thread reply is discussion_r4810037257 |
+| **Verdict** | **REQUEST CHANGES** on one new Major, test-side (QLT-22). **Every DL-564 term is met**; 0 Blocker and 0 Critical. |
+
+| Severity | Open (round 5) |
+|----------|----------------|
+| Blocker | 0 |
+| Critical | 0 |
+| Major | 1 (QLT-22) |
+| Minor | 0 |
+| Info | 0 |
+
+## DL-564 terms
+- Test files only, 0 behind: ✓
+- 11b: `/estimates/[code]` gzip **193,121 B**, under the 193,500 B target ✓
+- Attempt 1, no flaky entries, at every width each case runs at: ✓
+  - (i) `:1425` and (iii) `:1473` at three widths; (ii) `:1452` and (iv) `:1495` at [desktop] (they skip at [mobile] and [tablet] by design);
+  - the held-chunk walks `:1353` and `:1383`;
+  - `:484`, `:1286`, `:1261`, `:1296`, `estimate-review-tree.spec.ts:64`;
+  - the fresh-load walks (`estimate-first-load.spec.ts`).
+- "Test ended": 0 in all four shards; `page.goto` time-outs: 0 ✓
+
+## Prior findings
+| ID | Round 4 | Round 5 |
+|----|---------|---------|
+| QLT-19 | Major | **Fixed** (six hold cases at `domcontentloaded`; other callers keep `load`; no `goto` time-out on the run of record) |
+| QLT-20 | Minor | **Fixed** (filter dropped; comment explains the Turbopack chunk names) |
+| QLT-21 | Info | Handed to master as a provisional Sev-1 DEF; not tracked here |
+
+## Findings (round 5)
+| ID | Severity | File:line | Issue | Impact | Fix |
+|----|----------|-----------|-------|--------|-----|
+| QLT-22 | **Major** | `tests/e2e/estimate-tree.spec.ts:1131-1145` (AQP-406 AC-1 drag), with `row-actions.tsx:111` | Flaky at [desktop]: on attempt 1 `[data-drop-line]` was never visible at `:1145`; the retry passed (it passed in every earlier #948 run). Inferred cause, introduced by #948: the stand-in carries the handle's accessible name, so `handleOf(page, '1.2')` resolves to it before the buttons arrive (on `master` the box was `aria-hidden`, so the locator waited). A drag on the stand-in moves nothing by DL-559 (iv). The same exposure is in `:1156`, `:1192`, `:1213`, the helper at `:246` and `estimate-tree-width.spec.ts:264`. Not proven: the run uploaded no artifacts. | Flaky required check (DL-233) on the existing drag tests at [desktop] and [tablet]. The product behaviour is accepted by DL-559 (iv). | Wait for `[data-move-handle]` in `openTree` and `openTreeWithTwoSubParts` unless the case holds the chunk, or before each drag, as `:527` and `:721` do. |
+
+## Hand-off notes for master
+- DL-564 is met. QLT-22 is outside DL-564's list but in this PR's area and caused by the stand-in. It is a small test-only fix. Whether it lands before merge or goes to the §9 (3) hardening window is master's ruling.
