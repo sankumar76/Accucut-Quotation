@@ -232,6 +232,14 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
       await guardDialog.getByRole('button', { name: 'Keep editing' }).click();
       await expect(guardDialog).toHaveCount(0);
       await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
+
+      // A link of the shell (the bell) is the guard's too, once it is here: its own dialog, and the fallback's click listener is gone, so the browser is asked nothing (QLT-05).
+      const nativeSoFar = dialogs.seen.length;
+      await page.getByRole('link', { name: /^Overdue tasks/ }).click();
+      await expect(guardDialog).toBeVisible();
+      expect(dialogs.seen.length, 'the guard is here: the link asks with the guard\'s dialog and the browser asks nothing').toBe(nativeSoFar);
+      await guardDialog.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
     } finally {
       guard.release();
     }
@@ -303,5 +311,61 @@ test.describe('DEF-180: Back and Forward while the leave guard is still loading'
     } finally {
       guard.release();
     }
+  });
+});
+
+const GUARD_FAILED_TITLE = 'The warning before leaving could not be loaded. Your browser will still ask before you leave with changes that are not saved. Save your work, then reload the page to try again.';
+
+/** Refuses every request for the guard's script (found by what it contains), so the page's own second try fails as well: the guard has failed. Every other script goes through. */
+async function refuseGuard(page: Page): Promise<void> {
+  await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => {
+    let response;
+    let text;
+    try {
+      response = await route.fetch();
+      text = await response.text();
+    } catch {
+      await route.abort().catch(() => undefined);
+      return;
+    }
+    if (isGuardChunk(text)) {
+      await route.abort('failed').catch(() => undefined);
+      return;
+    }
+    await route.fulfill({ response, body: text }).catch(() => undefined);
+  });
+}
+
+/**
+ * QLT-05 (DL-569): when the guard's script has failed for good, the page says so in its notice (in the ruled words) and the first-load fallback stays in place for as long as the page stands: a link, another part and
+ * the Back button each ask, in the browser's own question.
+ */
+test.describe('DEF-178 and DEF-180: the guard has failed', () => {
+  test('the notice is shown, and a link, another part and Back each still ask before the typed value is given up', async ({ page }, testInfo) => {
+    await refuseGuard(page);
+    const dialogs = recordDialogs(page);
+    const owner = await openForm(page, testInfo);
+    const code = canaryTaskCodeFor(owner.id);
+    await page.goto('/queue');
+    await page.locator(`[data-task-code="${code}"]:visible`).getByRole('link', { name: code, exact: true }).click();
+    await waitForForm(page);
+    await expect(page.getByRole('alert').filter({ hasText: GUARD_FAILED_TITLE }), 'the guard did not fail, or the notice is not in the ruled words').toBeVisible({ timeout: 20_000 });
+    await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
+    const here = page.url();
+
+    await page.getByRole('link', { name: /^Overdue tasks/ }).click();
+    await expect.poll(() => dialogs.seen.length, { message: `a link with the guard failed was not asked about (the page is now ${page.url()})` }).toBe(1);
+    expect(page.url()).toBe(here);
+
+    await showTree(page);
+    await page.getByRole('button', { name: 'Add main assembly' }).click();
+    await expect.poll(() => dialogs.seen.length, { message: 'another part with the guard failed was not asked about' }).toBe(2);
+    await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
+
+    await page.goBack();
+    await expect.poll(() => dialogs.seen.length, { message: `Back with the guard failed was not asked about (the page is now ${page.url()})` }).toBe(3);
+    expect(page.url()).toBe(here);
+    await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
+    for (const seen of dialogs.seen) expect(seen.message).toContain(LEAVE_TITLE);
   });
 });
