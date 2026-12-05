@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ComponentType, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import type { ComponentType, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
 import { useFirstOpen } from '@/components/shared/use-first-open';
@@ -28,8 +28,6 @@ export interface MoveHandleMenuProps {
 export interface MoveHandleProps extends Omit<MoveHandleMenuProps, 'keyboard'> {
   /** Names the control for the first-open loader: one per row. */
   readonly id: string;
-  /** A press made on the stand-in before this handle had arrived (DL-559): the menu opens once, as that press would have opened it, unless the row is `unavailable` now. Mount only; absent for a handle that was there. */
-  readonly openOnArrival?: 'keyboard' | 'pointer';
 }
 
 /** The menu's code: a bare `import()` behind a type-only import, so a failed request can be tried again and none of it is in the first load (AQP-188, NFR-009, ADR-016). */
@@ -38,25 +36,11 @@ const loadMenu = (): Promise<ComponentType<MoveHandleMenuProps>> => import('./mo
 const FAILURE_MESSAGE = 'The menu did not open. Check your connection and try again.';
 
 /**
- * A press made on the stand-in before this handle had arrived (DL-559), played once, as that press would have opened the menu, when the handle is on the page. Only while the focus is on this handle (the row handed it the stand-in's
- * focus as the buttons arrived): a person who moved on, or whose browser never focused the stand-in, gets no menu; and never while the row is busy. A component of its own, drawn only for such a press, so a handle that was there has no extra hook.
- */
-function ReplayPress({ press, label, unavailable, activate }: { readonly press: 'keyboard' | 'pointer'; readonly label: string; readonly unavailable: boolean; readonly activate: (keyboard: boolean) => void }) {
-  const played = useRef(false);
-  useEffect(() => {
-    if (played.current) return;
-    played.current = true;
-    if (!unavailable && document.activeElement?.getAttribute('aria-label') === label) activate(press === 'keyboard');
-  }, [activate, label, press, unavailable]);
-  return null;
-}
-
-/**
  * The move handle of a row (CR-01 item 3D, AQP-406; UX spec section 0.9 row 3): the one control that is in the first load. **A press and a drag** with the pointer drag the row to a new place among the rows with the
  * same parent (`tree-reorder.ts`, loaded at the first pointer-down); **a click, Enter, Space or an arrow-down** opens Move up / Move down (`move-menu.tsx`, loaded at the first open: the pressed look and
  * `aria-busy` while it comes, a line if it does not). Until then it is a plain button with the face, name and `aria-haspopup="menu"` of the Radix trigger that replaces it. Same pattern as the "+" menu (`add-node-menu.tsx`).
  */
-export function MoveHandle({ id, label, upTo, downTo, onMoveTo, unavailable, describedBy, openOnArrival }: MoveHandleProps) {
+export function MoveHandle({ id, label, upTo, downTo, onMoveTo, unavailable, describedBy }: MoveHandleProps) {
   const first = useFirstOpen<MoveHandleMenuProps>({ id, load: loadMenu });
   const failureId = `${id}-failure`;
 
@@ -82,7 +66,6 @@ export function MoveHandle({ id, label, upTo, downTo, onMoveTo, unavailable, des
     <span className="relative inline-flex">
       <MoveHandleTrigger label={label} {...(unavailable === true ? { unavailable } : {})} aria-haspopup="menu" aria-expanded={false} aria-busy={first.pending || undefined} aria-describedby={first.failed ? failureId : unavailable === true ? describedBy : undefined} onPointerDown={onPointerDown} onClick={onClick} onKeyDown={onKeyDown} />
       {first.failed ? <FirstOpenFailure id={failureId} message={FAILURE_MESSAGE} align="right" /> : null}
-      {openOnArrival === undefined ? null : <ReplayPress press={openOnArrival} label={label} unavailable={unavailable === true} activate={first.activate} />}
     </span>
   );
 }
