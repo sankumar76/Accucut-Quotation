@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { useFreshAddress } from './support/auth';
 import { ChunkGate, isGuardChunk } from './support/chunk-gate';
 import { waitUntilAccountMenuIsLive } from './support/design-system';
-import { control, fieldIdOf, hasUnsavedWork, openForm, partForm, showTree } from './support/part-form';
+import { canaryTaskCodeFor } from '../support/estimate-recipe';
+import { control, fieldIdOf, hasUnsavedWork, openForm, partForm, showTree, waitForForm } from './support/part-form';
 
 /**
  * DEF-178 (AQP-544; DL-555, DL-560): typed input on the Engineer's estimate page is not lost with no warning while the page's leave guard is still loading for an Engineer, at 360x800, 768x1024 and 1366x768. The guard is a separate lazy script
@@ -230,6 +231,74 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
 
       await guardDialog.getByRole('button', { name: 'Keep editing' }).click();
       await expect(guardDialog).toHaveCount(0);
+      await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
+    } finally {
+      guard.release();
+    }
+  });
+});
+
+/**
+ * DEF-180 (AQP-546; DL-563): the browser's Back and Forward buttons while the leave guard is still loading. A browser does not let a page cancel either, so a page that has nothing on the history cannot ask: the soft
+ * navigation (`popstate`) is answered by the router and the form is gone with what was typed. The history below the estimate is the router's own (the estimate is reached by the queue's link), so a full page load that
+ * `beforeunload` would have answered is not what is judged. Back asks, and "Cancel" keeps the person on the page with the typed value; Forward, with a forward entry above the estimate, does not take the typed value away.
+ */
+test.describe('DEF-180: Back and Forward while the leave guard is still loading', () => {
+  test('Back asks first; "Cancel" keeps the person on the page with the typed value; "OK" goes back', async ({ page }, testInfo) => {
+    const guard = new ChunkGate(isGuardChunk);
+    await guard.install(page);
+    const dialogs = recordDialogs(page);
+    try {
+      const owner = await openForm(page, testInfo, { waitUntil: 'commit' });
+      const code = canaryTaskCodeFor(owner.id);
+      // The estimate is reached by a link from the queue, as a person does, so the entry below it is the router's own.
+      await page.goto('/queue');
+      await page.locator(`[data-task-code="${code}"]:visible`).getByRole('link', { name: code, exact: true }).click();
+      await waitForForm(page);
+      await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
+      const here = page.url();
+
+      await page.goBack();
+      await expect.poll(() => dialogs.seen.length, { message: `Back with a value that is not saved was not asked about: the page is now ${page.url()} (it was ${here})` }).toBe(1);
+      expect(dialogs.seen[0]?.type).toBe('confirm');
+      expect(dialogs.seen[0]?.message).toContain(LEAVE_TITLE);
+      // "Cancel": still on the estimate, in the same form, with the typed value in the field.
+      expect(page.url()).toBe(here);
+      await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
+
+      // "OK": the person goes back to the queue, once and with no second question.
+      dialogs.answer = 'accept';
+      await page.goBack();
+      await expect(page).toHaveURL(/\/queue/);
+      expect(dialogs.seen).toHaveLength(2);
+    } finally {
+      guard.release();
+    }
+  });
+
+  test('Forward, with a forward entry above the estimate, does not take the typed value away', async ({ page }, testInfo) => {
+    const guard = new ChunkGate(isGuardChunk);
+    await guard.install(page);
+    // A question, if the page asks one, is answered "Cancel".
+    recordDialogs(page);
+    try {
+      const owner = await openForm(page, testInfo, { waitUntil: 'commit' });
+      const code = canaryTaskCodeFor(owner.id);
+      // History: the queue, the estimate (by the queue's link), then the bell's page; Back lands on the estimate with a forward entry above it. Nothing is typed yet, so neither Back nor the link asks.
+      await page.goto('/queue');
+      await page.locator(`[data-task-code="${code}"]:visible`).getByRole('link', { name: code, exact: true }).click();
+      await waitForForm(page);
+      const here = page.url();
+      await page.getByRole('link', { name: /^Overdue tasks/ }).click();
+      await expect(page).not.toHaveURL(here);
+      await page.goBack();
+      await waitForForm(page);
+      expect(page.url()).toBe(here);
+      await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
+
+      // Either the page asks or the press has nowhere to go: what it must not do is leave with the value, and say nothing.
+      await page.goForward();
+      expect(page.url(), `Forward with a value that is not saved took the person to ${page.url()} and the typed value with it`).toBe(here);
       await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
     } finally {
       guard.release();
