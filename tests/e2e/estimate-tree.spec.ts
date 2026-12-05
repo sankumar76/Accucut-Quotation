@@ -428,11 +428,11 @@ async function signInAsNewEngineer(page: Page, testInfo: TestInfo): Promise<{ re
 }
 
 /** Signs in as a person who owns a task, chooses the customer, and shows the tree (on a phone, in its drawer). Returns the estimate's ID, which is the person's. */
-async function openTree(page: Page, testInfo: TestInfo): Promise<{ readonly estimateId: string }> {
+async function openTree(page: Page, testInfo: TestInfo, waitUntil: 'load' | 'domcontentloaded' = 'load'): Promise<{ readonly estimateId: string }> {
   await ensureCanaryCustomers();
   const owner = await signInAsNewEngineer(page, testInfo);
   await setCanaryCustomer(owner.id, ALPHA_ID);
-  await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`);
+  await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`, { waitUntil });
   await waitUntilTheTreeIsLive(page);
   await showTree(page);
   await expect(part(page, '1')).toBeVisible();
@@ -467,12 +467,12 @@ async function insertTwoSubParts(ownerId: string): Promise<void> {
  * are judged by the AC-1, AC-2 and AC-9 tests below, the customer by `estimate-customer.spec.ts`, the add route by the integration tests of the tree. The tree is checked on screen
  * below, as the tests that built it with the buttons did.
  */
-async function openTreeWithTwoSubParts(page: Page, testInfo: TestInfo): Promise<void> {
+async function openTreeWithTwoSubParts(page: Page, testInfo: TestInfo, waitUntil: 'load' | 'domcontentloaded' = 'load'): Promise<void> {
   await ensureCanaryCustomers();
   const owner = await signInAsNewEngineer(page, testInfo);
   await setCanaryCustomer(owner.id, ALPHA_ID);
   await insertTwoSubParts(owner.id);
-  await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`);
+  await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`, { waitUntil });
   // Hydrated, so a click is not lost (DEF-011).
   await waitUntilTheTreeIsLive(page);
   await showTree(page);
@@ -1313,8 +1313,6 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
  */
 const SCRIPT = /\/_next\/static\/.*\.js(\?.*)?$/;
 const HANDLE_PROP = /"data-move-handle"\s*:/;
-// Scripts of the framework itself, which never hold the handle: they go straight to the network, as do all scripts once the handle's chunk has been found (QLT-14 of the review of PR 948: reading every script of the dev page slowed a slow shard's page load).
-const FRAMEWORK_SCRIPT = /\/(?:webpack|main-app|polyfills|react-refresh|app-pages-internals)(?:-[\w-]+)?\.js(\?.*)?$/;
 
 /**
  * Holds back the script that defines the real handle (see above) until `release` is called, from before the page is opened. `asked()` says whether the page has asked for it. `stop` releases it and takes every route of the
@@ -1328,7 +1326,8 @@ async function holdHandleChunk(page: Page): Promise<{ readonly asked: () => bool
   });
   let asked = false;
   await page.route(SCRIPT, async (route) => {
-    if (asked || FRAMEWORK_SCRIPT.test(route.request().url())) {
+    // Once the handle's chunk has been found every other script goes straight to the network (QLT-14 of the review of PR 948). No name filter before that: the dev server's chunks (Turbopack) are named after a source or package path, which says nothing of what a chunk holds (QLT-20).
+    if (asked) {
       await route.fallback();
       return;
     }
@@ -1354,7 +1353,8 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
   test('Tab from the row and Shift+Tab from the foot reach the handle while the buttons are held back, and the focus is on the real handle when they arrive', async ({ page }, testInfo) => {
     const { asked, release, stop } = await holdHandleChunk(page);
     try {
-      await openTree(page, testInfo);
+      // 'domcontentloaded' where the handle's chunk is held (QLT-19 of the review of PR 948): the chunk is asked for by a mount effect that inserts a <script>, and a script inserted before `load` holds `load` back, so a goto that waits for `load` waits for a release that only this test can give. The tree is then waited for as before.
+      await openTree(page, testInfo, 'domcontentloaded');
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
       // The real handle carries `data-move-handle`; none is on the page while the chunk is held.
       await expect(page.locator('[data-move-handle]')).toHaveCount(0);
@@ -1393,7 +1393,7 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
       );
     };
     try {
-      await openTreeWithTwoSubParts(page, testInfo);
+      await openTreeWithTwoSubParts(page, testInfo, 'domcontentloaded');
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
       await expect(page.locator('[data-move-handle]')).toHaveCount(0);
       // Tab from a row's link lands on that row's stand-in.
@@ -1425,7 +1425,7 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
   test('DL-559 (i): Enter on the stand-in of a row while the buttons are held back opens no menu then, and opens that row\'s Move menu when they arrive', async ({ page }, testInfo) => {
     const { asked, release, stop } = await holdHandleChunk(page);
     try {
-      await openTreeWithTwoSubParts(page, testInfo);
+      await openTreeWithTwoSubParts(page, testInfo, 'domcontentloaded');
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
       await part(page, '1.1').focus();
       await page.keyboard.press('Tab');
@@ -1453,7 +1453,7 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
     test.skip(!(await hasMouse(page)), 'A click is a mouse press; a finger\'s tap on the stand-in is not remembered on every browser (a button is not focused by a tap on Safari)');
     const { asked, release, stop } = await holdHandleChunk(page);
     try {
-      await openTreeWithTwoSubParts(page, testInfo);
+      await openTreeWithTwoSubParts(page, testInfo, 'domcontentloaded');
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
       // A mouse shows the toolbar of the hovered row only, and a click lands only on a button in view (AQP-448): the row is revealed first, as the drag case below does (QLT-13 of the review of PR 948).
       await reveal(page, '1.1');
@@ -1473,7 +1473,7 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
   test('DL-559 (iii): Enter on the stand-in and then a Tab away while the buttons are held back: no menu opens when they arrive, and the focus stays where the person put it', async ({ page }, testInfo) => {
     const { asked, release, stop } = await holdHandleChunk(page);
     try {
-      await openTreeWithTwoSubParts(page, testInfo);
+      await openTreeWithTwoSubParts(page, testInfo, 'domcontentloaded');
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
       await part(page, '1.1').focus();
       await page.keyboard.press('Tab');
@@ -1496,7 +1496,7 @@ test.describe('QLT-02: the toolbar before its buttons have arrived', () => {
     test.skip(!(await hasMouse(page)), 'A drag with a mouse; the finger\'s drag is judged with the real handle in the reorder cases');
     const { asked, release, stop } = await holdHandleChunk(page);
     try {
-      await openTreeWithTwoSubParts(page, testInfo);
+      await openTreeWithTwoSubParts(page, testInfo, 'domcontentloaded');
       await expect.poll(asked, 'the toolbar body was asked for and is held').toBe(true);
       await part(page, '1.1').hover();
       const standIn = await handleOf(page, '1.1').boundingBox();
