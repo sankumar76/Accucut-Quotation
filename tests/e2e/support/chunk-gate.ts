@@ -33,6 +33,9 @@ export class ChunkGate {
    * together (React Strict Mode runs a mount's effect twice on the development server, so a first try is two requests) do not count: none of them is made after the other has failed.
    */
   askedAgain = 0;
+  /** One line for each request for the marked script, in the order they were answered: its number, when (ms since the first), how many refusals had been made when it was asked, and its address. For a failure message. */
+  readonly log: string[] = [];
+  private firstAt = 0;
   /** How many scripts of the page were looked at, so a matcher that finds nothing can be told from a page that loaded nothing. */
   scriptsSeen = 0;
   private readonly waiting: Array<() => void> = [];
@@ -63,6 +66,8 @@ export class ChunkGate {
       }
       this.attempts += 1;
       if (failuresWhenAsked > 0) this.askedAgain += 1;
+      if (this.firstAt === 0) this.firstAt = Date.now();
+      this.log.push(`#${this.attempts} +${Date.now() - this.firstAt}ms after ${failuresWhenAsked} refusal(s): ${new URL(route.request().url()).pathname}`);
       if (this.plan.kind === 'fail' && this.attempts <= this.plan.times) {
         await route.abort('failed').catch(() => undefined);
         this.failures += 1;

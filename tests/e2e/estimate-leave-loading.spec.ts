@@ -190,10 +190,19 @@ test.describe('DEF-179 (B): the autosave cannot be fetched', () => {
       await expect(page.getByRole('alert').filter({ hasText: AUTOSAVE_FAILED_TITLE })).toBeVisible();
     } catch (error) {
       // Says what the gate saw, so a notice that is missing can be told from a script that was never recognised.
-      throw new Error(`${String(error)}\nThe autosave's script was asked for ${autosave.attempts} time(s), ${autosave.askedAgain} of them after a refusal; the gate looked at ${autosave.scriptsSeen} scripts.`);
+      throw new Error(`${String(error)}\nThe autosave's script was asked for ${autosave.attempts} time(s), ${autosave.askedAgain} of them after a refusal; the gate looked at ${autosave.scriptsSeen} scripts.\n${autosave.log.join('\n')}`);
     }
     // The second try: at least one request was made after the first had failed. (On master the script is asked for at mount only, and there is no notice.)
     await expect.poll(() => autosave.askedAgain, { message: 'the autosave was not asked for again after it failed' }).toBeGreaterThanOrEqual(1);
+    // No loop: the number of requests holds still for a second and a half (a page that asked again each time it failed never would). The hook's own count, one retry and then `failed`, is held by
+    // `tests/unit/use-lazy-component-retry.test.ts`.
+    await expect(async () => {
+      const before = autosave.attempts;
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      expect(autosave.attempts, 'the autosave was still being asked for').toBe(before);
+    }).toPass({ timeout: 12_000 });
+    // What the gate saw, kept in the output so a count that differs between widths can be read (which address, how long after, after how many refusals).
+    process.stdout.write(`DEF-179 (B) autosave requests, ${testInfo.project.name}:\n${autosave.log.join('\n')}\n`);
     // The sentence is true: the button it names is not in the script that failed.
     await expect(saveDraftButton(page)).toBeVisible();
   });
