@@ -7,13 +7,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { blockedSummary, CALCULATE_MESSAGE } from '@/lib/estimate/calculate-words';
 import { canEditInputs } from '@/lib/estimate/can-edit-inputs';
 import { isLocked, type EstimateStatus } from '@/lib/estimate/state-machine';
+import { installFirstLoadLeave } from '@/lib/estimates/first-load-leave';
 import { askToLeave } from '@/lib/estimates/leave-registry';
 import { createSaveGate } from '@/lib/estimates/save-gate';
 
 import type { AutosaveProps } from './autosave';
 import type { CalculateBarProps } from './calculate-bar';
 import type { CalculateSummaryProps } from './calculate-summary';
-import { APPROVED_LOCKED_BODY, CALCULATE_BAR_FAILED_TITLE, CALCULATE_FAILED_TITLE, CALCULATE_PREPARED_TITLE, CALCULATE_UNSAVED_TITLE, FAILED_BODY, FORM_AREA_TITLE, FORM_AREA_TITLE_ID, LEAVE_GUARD_FAILED_TITLE, lockedNoticeTitle } from './estimate-texts';
+import { APPROVED_LOCKED_BODY, CALCULATE_BAR_FAILED_TITLE, CALCULATE_FAILED_TITLE, CALCULATE_PREPARED_TITLE, CALCULATE_UNSAVED_TITLE, FAILED_BODY, FORM_AREA_TITLE, FORM_AREA_TITLE_ID, LEAVE_FIRST_LOAD_MESSAGE, LEAVE_GUARD_FAILED_TITLE, lockedNoticeTitle } from './estimate-texts';
 import { focusFirstField } from './focus-field';
 import type { LeaveGuardProps } from './leave-guard';
 import { PartForm } from './part-form';
@@ -124,6 +125,10 @@ export function EstimateWorkspace({ header, estimateId, userId, ignored = false,
   const Guard = guard.Component;
   const autosave = useLazyComponent<AutosaveProps>(loadAutosave, false);
   const Autosave = autosave.Component;
+  // Until the guard's code is here, or if it never comes, a first-load fallback is the page's guard for the ways out that need no dialog of its own: another part, Sign out, a reload and a closing tab (DEF-178). The
+  // effects of one commit run their clean-ups first, so the fallback is withdrawn before the guard registers itself, and never the other way round.
+  const guardHere = Guard !== null;
+  useEffect(() => (guardHere ? undefined : installFirstLoadLeave({ gate: saves, win: window, message: LEAVE_FIRST_LOAD_MESSAGE })), [guardHere, saves]);
   /**
    * Another part, or a new one, takes the form that shows the part now away, with whatever was typed into it and is not saved (STORY-05.08 AC-4, AC-5). So while anything is unsaved the person is asked
    * first, once the saves in flight have finished; with nothing unsaved the choice goes through at once, as before.
