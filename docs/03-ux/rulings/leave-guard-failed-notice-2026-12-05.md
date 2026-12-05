@@ -61,3 +61,19 @@ DL-563 requires it before the squash. If it were dropped, the string in section 
 - No test pins either string today (`git grep` of the branch's `tests/` for `will not ask first` and `LEAVE_GUARD_FAILED` finds nothing). The developer may add one assertion that the string contains `Back button` while Back is uncovered, so the Back PR must change it on purpose; optional.
 - The notice is not described in `ux-spec.md` or drawn in the mock-ups today (no match for the old words), so there is nothing to bring in line there. DL-563 says "with ux-spec in the docs PR"; as there is no sentence to replace, this ruling is the record and no ux-spec version is bumped. If master wants a line in the spec's SCR-05 states, say so and the next version (0.39) carries it.
 - No colour, token, role, place or state link changes.
+
+## 7. Addendum (2026-12-05): Forward has the same hole, so #952 names both buttons now
+
+The developer confirmed that the Forward button, when a forward entry exists, also leaves with no question while the guard is pending, and neither #952 nor the Back PR (AQP-546) covers it. Section 4 said the exception must name Back and Forward until Forward is covered. So the section 2 string is **replaced** for #952, and the same applies to its comment:
+
+```ts
+export const LEAVE_GUARD_FAILED_TITLE = 'The warning before leaving could not be loaded. Your browser will still ask before you leave with changes that are not saved, except with the Back and Forward buttons, which will not ask. Save your work, then reload the page to try again.';
+```
+
+```ts
+/** The warning before leaving with unsaved changes (STORY-05.08) could not be loaded. The first-load fallback (DEF-178) still asks, in the browser's own question, for every way out except the Back and Forward buttons. Words ruled in docs/03-ux/rulings/leave-guard-failed-notice-2026-12-05.md. */
+```
+
+- **Why:** the exception is only true if it names every way out that still loses typing in silence. Leaving Forward out would repeat the QLT-03 fault, a notice that is partly untrue, in a way that hides a data-loss path.
+- **When the exception goes:** the clause `, except with the Back and Forward buttons, which will not ask` is removed only in the PR that covers both buttons (section 4's final string). If a PR covers Back and not Forward, the clause stays and reads `except with the Forward button, which will not ask`. The section 4 note about checking Forward is now this rule.
+- **Nothing else changes:** tone, place, role and the three-sentence shape are as in sections 2 and 3. Length is about 47 words.
