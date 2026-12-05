@@ -1,5 +1,5 @@
 import { registerLeaveGuard, type LeaveRequest } from './leave-registry';
-import { anchorOf, clickFactsOf, leavingLinkOf } from './leaving-link';
+import { clickFactsOf, otherPageLinkOf } from './leaving-link';
 import type { SaveGate } from './save-gate';
 
 /**
@@ -96,11 +96,9 @@ export function installFirstLoadLeave({ gate, win, doc, message }: FirstLoadLeav
 
   const onClick = (event: Event): void => {
     if (pressingAgain || !gate.isDirty()) return;
-    const click = clickFactsOf(event);
-    const href = leavingLinkOf(click, win.location);
-    const anchor = anchorOf(click.target);
     // Another row of this page is the page's own to ask about (through the registry); only a link to another page is taken here.
-    if (href === null || anchor === null || new URL(href, win.location.href).pathname === new URL(win.location.href).pathname) return;
+    const anchor = otherPageLinkOf(clickFactsOf(event), win.location);
+    if (anchor === null) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     ask({

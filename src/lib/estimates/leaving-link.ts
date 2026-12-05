@@ -43,8 +43,9 @@ export function anchorOf(target: unknown): AnchorFacts | null {
 
 /** What a click event says, read without assuming it is a mouse event: anything that is not a left click reads as button -1 and so never leaves. */
 export function clickFactsOf(event: Event): ClickFacts {
-  const flag = (name: string): boolean => name in event && Reflect.get(event, name) === true;
-  const button: unknown = 'button' in event ? event.button : -1;
+  // A key the event does not have reads as undefined, so as not held.
+  const flag = (name: string): boolean => Reflect.get(event, name) === true;
+  const button: unknown = Reflect.get(event, 'button');
   return { target: event.target, button: typeof button === 'number' ? button : -1, metaKey: flag('metaKey'), ctrlKey: flag('ctrlKey'), shiftKey: flag('shiftKey'), altKey: flag('altKey') };
 }
 
@@ -69,13 +70,19 @@ export function fragmentLinkOf(click: ClickFacts, location: { readonly href: str
   return `${to.pathname}${to.search}${to.hash}`;
 }
 
+/** The link a plain click would follow to ANOTHER PAGE of the portal (another path, on this site), or null: what the first-load fallback takes. A link to another row or a place on this page is not one. */
+export function otherPageLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): AnchorFacts | null {
+  const link = plainLinkOf(click, location);
+  return link === null || link.to.origin !== location.origin || link.to.pathname === link.here.pathname ? null : link.anchor;
+}
+
 /** A left click, with no key held, on a link that opens in this frame and does not download: the link's address and the page's, or null. */
-function plainLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): { readonly to: URL; readonly here: URL } | null {
+function plainLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): { readonly to: URL; readonly here: URL; readonly anchor: AnchorFacts } | null {
   if (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return null;
   const anchor = anchorOf(click.target);
   if (anchor === null || anchor.hasAttribute('download') || (anchor.target !== '' && anchor.target !== '_self')) return null;
   try {
-    return { to: new URL(anchor.href, location.href), here: new URL(location.href) };
+    return { to: new URL(anchor.href, location.href), here: new URL(location.href), anchor };
   } catch {
     return null;
   }
