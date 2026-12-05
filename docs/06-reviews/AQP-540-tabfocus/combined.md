@@ -104,3 +104,52 @@ Option B puts a stand-in for the move handle into the toolbar's own box until th
 - **Not mergeable on this run:** QLT-08 and QLT-09 make it red by construction. Both are one-line or few-line test and comment fixes. QLT-10 needs master's word to widen DL-557 (b) to the press helpers, or the run of record will very likely show the same flakes.
 - Stage 11b must be read from the next run (none was produced here).
 - The product change itself (the stand-in plus the per-row ref) is now correct on every DL-551 behaviour.
+
+---
+
+# Round 3 — head `3966f992` (DL-559 replay), run 47430249731
+
+| Field | Value |
+|-------|-------|
+| Commits | `9cce61fe` (QLT-09: the comment reworded), `1fc8d79e` (DL-559 cases (i) to (iv) and QLT-08, tests only), `3966f992` (the replay) |
+| Red run | 47426719136 (`1fc8d79e` on `9cce61fe`'s code; shard 1 cancelled by the push, shard 3 green, shards 2 and 4 read) |
+| Run of record | 47430249731 (`pull_request`, attempt 1): **red**. "Stages 1 to 11b" failed at `npm audit` (outside the PR, see below), so **Stage 11b is unmeasured again**. Shard 4 failed on DL-559 (ii). Shard 2 green with 1 flaky (the three-row case). Shards 1 and 3 green. |
+| **Verdict** | **REQUEST CHANGES** (the code meets DL-559; one new test has never run to its assertions, and one is flaky) |
+
+| Severity | Count (round 3) |
+|----------|-----------------|
+| Blocker | 1 (QLT-13) |
+| Critical | 0 |
+| Major | 1 (QLT-14) |
+| Minor | 1 (QLT-15) |
+| Info | 3 (QLT-16 to QLT-18) |
+
+## The code against DL-559 (a) to (e): PASS on a code read
+- **(a)** `HandleStandIn` records from `onClick` only (a click; or Enter and Space as `detail 0`, so `'keyboard'`) and from `onKeyDown` ArrowDown. A local drag latch (pointer capture, `moved` once |dy| ≥ 4 px while a button is down, the handle's `DRAG_START_PX`) stops a pointer click that ended a drag. Case (iv) drags 30 px and back to 1 px, so it needs the latch, not the distance at release. A finger drag on the stand-in scrolls (no `touch-none`) and is cancelled.
+- **(b)** `onBlur` clears the press (case (iii)). On arrival, `ReplayPress` plays only if `document.activeElement`'s `aria-label` is this row's handle label, and focus gets there only by the QLT-01 hand-over. The labels carry the Sl. No, so they are unique per row.
+- **(c)** One `useState` value, not a counter. Enter's keydown is not recorded, only its click. `ReplayPress` plays once (`played` ref).
+- **(d)** It calls `first.activate(press === 'keyboard')`, the handle's own open path, and nothing else. It records nothing while `busy` and plays nothing if the row is `unavailable` at arrival.
+- **(e)** The "+", the "-", the reveal rule, `TOOLBAR_BOX`, press-hold and the delete path are unchanged. Rule P2's capture-phase stop still keeps a blocked press from reaching the stand-in's React handlers.
+
+## Run of record 47430249731
+- **QLT-08 holds** (DL-559 note (5)): 0 "Test ended" lines and 0 "errors not part of any test" in all four shards. Each shard ended on its own summary.
+- **Attempt 1, ✓ at every width it runs at:**
+  - `:484`; `estimate-review-tree.spec.ts:64` (ED-22, which failed on both attempts in the red run); `:1296` (AQP-406 AC-9); `:1286`; `:919`; `estimate-tree-names.spec.ts:425`; DL-559 (i) `:1418`; (iii) `:1464`.
+  - `:1213` at [desktop] and [tablet] (it skips at [mobile]).
+  - (iv) `:1486` at [desktop] (mouse only); first-load AC-2 at [mobile] (phone only).
+- **✘** DL-559 (ii) `:1445` [desktop] on both attempts. **Flaky** the three-row case `:1376` [tablet] (green on retry).
+- **Outside the PR:** "Stages 1 to 11b" passed lint, tsc and unit (587 files / 12,771 tests), then `npm audit --omit=dev --audit-level=high` exited 1 on a new high advisory: `cross-spawn` 7.0.0 to 7.1.0, GHSA-w3gc-668g-rf8f, in the production tree. #948 changes no package or lock file, so this fails every PR and `master` until master rules on it (sent to master at once). Stage 11b has not been measured on any head of this PR.
+
+## Findings (round 3)
+| ID | Severity | File:line | Issue | Impact | Fix |
+|----|----------|-----------|-------|--------|-----|
+| QLT-13 | **Blocker** | `tests/e2e/estimate-tree.spec.ts:1445-1451` (DL-559 (ii)) | In the red run **and** on the fix head, (ii) failed at [desktop] on both attempts with **"Test timeout of 30000ms exceeded"**, never with an assertion. So its "red" was not by the mechanism, and the pointer replay (DL-559 (a), "a click") has **never been seen working in a browser**. The likely stall is `handleOf(page, '1.1').click()` on the `sr-only` stand-in (1 px, clipped): with a mouse the toolbar shows only while its row is hovered, and the case does not reveal it first. Case (iv) hovers `part(page, '1.1')` first, and `reveal()` (`:130`) exists for this (AQP-448). The masked step (QLT-15) prevents certainty. | The run of record cannot be green, and one DL-559 behaviour is unproven. | `await reveal(page, '1.1')` before the click. Then prove it red on `9cce61fe`'s code **by the mechanism** (`aria-expanded` stays "false", or `menuitem` count 0 after release), and green on the head. If it still times out, read the trace in the `error-context` artifact to find the step. |
+| QLT-14 | **Major** | `estimate-tree.spec.ts:1376` (the three-row case, DL-557 (c)) | Flaky at [tablet]: attempt 1 hit the 30 s **test** time-out (step masked, QLT-15) and the retry passed. It is the core case of DL-557. A likely contributor: while the hold is installed, **every** script of the dev-server page goes through `route.fetch()` + `text()` (to find the handle's chunk by content), which slows the page load inside the 30 s budget on a slow shard. | A flake on the run of record (DL-233). The same can hit (i) and (iii), which share the helper. | Find the step from the trace first. Then make the hold cheaper rather than the time-out longer: for example, pass every request through untouched with `route.fallback()` once the handle's chunk has been found, or read the text only of `/_next/static/chunks/` requests made after `openTree…` started. A `test.slow()` on these cases would be a new time-out budget and needs master's word. |
+| QLT-15 | Minor | `estimate-tree.spec.ts:1339-1342` (`stop`) | After a test time-out, `stop()` in `finally` calls `page.unrouteAll()` on a closed page and throws "Target page, context or browser has been closed". The report then shows that error instead of the step that hung (both failures above). | Failures cannot be diagnosed from the log. | `if (!page.isClosed()) await page.unrouteAll({ behavior: 'ignoreErrors' })` (or a try/catch round it). |
+| QLT-16 | Info | `row-actions.tsx` (`pressed`) | `pressed` is never cleared after arrival, so `openOnArrival` stays on the body and `ReplayPress` stays mounted while the handle shows its trigger. It is safe today: `played` stops a second play, and `MoveHandle` is never remounted under the same row. | — | Optional: clear it once the body has rendered (or keep it in a ref read once). |
+| QLT-17 | Info | `move-handle.tsx` (`ReplayPress`) | If a row is renumbered or renamed while the buttons are held, the label no longer matches and nothing plays. It fails safe (the press is simply lost). | — | — |
+| QLT-18 | Info | DL-559 (b) | On Safari (iOS) a tap does not focus a button, so an early tap is never replayed (as noted before the build, and in (ii)'s skip reason). The touch projects skip (ii) and (iv). | Accepted by DL-559 as written. | — |
+
+## Hand-off notes for master
+- The product code meets DL-559 (a) to (e) and DL-551. The remaining work is in the tests (QLT-13 Blocker, QLT-14 Major, QLT-15 Minor), plus the `cross-spawn` audit failure, which blocks every run and Stage 11b.
+- ED-22 and AQP-406 AC-9 (QLT-10 in round 2) now pass on attempt 1: the replay resolves them, as option (1) intended.
