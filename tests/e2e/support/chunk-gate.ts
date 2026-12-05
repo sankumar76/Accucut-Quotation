@@ -57,6 +57,9 @@ export class ChunkGate {
     // The browser's own network log says what started each request (Chromium only, as every project here is).
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Network.enable');
+    // The chunk loader is promise based, so the callers that matter are the async ones: the browser keeps them only when asked.
+    await cdp.send('Debugger.enable');
+    await cdp.send('Debugger.setAsyncCallStackDepth', { maxDepth: 32 });
     cdp.on('Network.requestWillBeSent', (event) => {
       const path = new URL(event.request.url).pathname;
       if (!SCRIPT_URL.test(event.request.url)) return;
