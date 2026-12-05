@@ -29,16 +29,17 @@ test.describe('DEF-179 (B): the autosave cannot be fetched', () => {
   test('B: the notice is not there while the second try is in flight, and is there once it has failed; Save draft is still there; the page does not ask in a loop', async ({ page }, testInfo) => {
     const autosave = new ChunkGate(isAutosaveChunk, { kind: 'refuse-first-try' });
     await autosave.install(page);
-    await openForm(page, testInfo);
+    // `commit`: the second try is added to the page, and held, before the `load` event on some widths, and `goto` would wait for it.
+    await openForm(page, testInfo, { waitUntil: 'commit' });
 
     // The first try was refused and the second is in flight: the page has not said anything yet.
-    await expect.poll(() => autosave.retryWaiting, { message: `the autosave was not asked for again after it was refused\n${autosave.log.join('\n')}` }).toBe(true);
+    await expect.poll(() => autosave.retryWaiting, { message: `the autosave was not asked for again after it was refused\n${autosave.report()}` }).toBe(true);
     await expect(noticeOf(page)).toHaveCount(0);
     expect(autosave.askedAgain, 'the second try is one request').toBe(1);
 
     // The second try fails too: now it says so.
     autosave.release('refuse');
-    await expect(noticeOf(page), `the notice did not come after the second try failed\n${autosave.log.join('\n')}`).toBeVisible();
+    await expect(noticeOf(page), `the notice did not come after the second try failed\n${autosave.report()}`).toBeVisible();
     // The sentence is true: the button it names is not in the script that failed.
     await expect(saveDraftButton(page)).toBeVisible();
 
@@ -48,16 +49,17 @@ test.describe('DEF-179 (B): the autosave cannot be fetched', () => {
       await new Promise((resolve) => setTimeout(resolve, NO_LOOP_MS));
       expect(autosave.attempts, 'the autosave was still being asked for').toBe(before);
     }).toPass({ timeout: 12_000 });
-    expect(autosave.askedAgain, `exactly one request was made after a refusal\n${autosave.log.join('\n')}`).toBe(1);
-    process.stdout.write(`DEF-179 (B) autosave requests, ${testInfo.project.name}:\n${autosave.log.join('\n')}\n`);
+    expect(autosave.askedAgain, `exactly one request was made after a refusal\n${autosave.report()}`).toBe(1);
+    process.stdout.write(`DEF-179 (B) autosave requests, ${testInfo.project.name}:\n${autosave.report()}\n`);
   });
 
   test('B: when the second try comes, there is no notice at all', async ({ page }, testInfo) => {
     const autosave = new ChunkGate(isAutosaveChunk, { kind: 'refuse-first-try' });
     await autosave.install(page);
-    await openForm(page, testInfo);
+    // `commit`: the second try is added to the page, and held, before the `load` event on some widths, and `goto` would wait for it.
+    await openForm(page, testInfo, { waitUntil: 'commit' });
 
-    await expect.poll(() => autosave.retryWaiting, { message: `the autosave was not asked for again after it was refused\n${autosave.log.join('\n')}` }).toBe(true);
+    await expect.poll(() => autosave.retryWaiting, { message: `the autosave was not asked for again after it was refused\n${autosave.report()}` }).toBe(true);
     autosave.release('pass');
     await expect(saveDraftButton(page)).toBeVisible();
     await expect(async () => {

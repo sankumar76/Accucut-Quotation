@@ -40,6 +40,9 @@ export class ChunkGate {
   readonly log: string[] = [];
   /** True while the second try is waiting for `release`. */
   retryWaiting = false;
+  /** Who asked: for each request for a script, in the order it was made, the calls (function@file:line) that made it, read from the browser's own network log. For a failure message. */
+  private readonly askers = new Map<string, string[]>();
+  private matchedPath = '';
   private firstAt = 0;
   private readonly waiting: Array<(outcome: 'refuse' | 'pass') => void> = [];
   private released = false;
@@ -51,6 +54,19 @@ export class ChunkGate {
   ) {}
 
   async install(page: Page): Promise<void> {
+    // The browser's own network log says what started each request (Chromium only, as every project here is).
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    cdp.on('Network.requestWillBeSent', (event) => {
+      const path = new URL(event.request.url).pathname;
+      if (!SCRIPT_URL.test(event.request.url)) return;
+      const frames: string[] = [];
+      for (let stack = event.initiator.stack; stack !== undefined && frames.length < 10; stack = stack.parent) {
+        frames.push(...stack.callFrames.slice(0, 5).map((frame) => `${frame.functionName === '' ? '(anonymous)' : frame.functionName}@${frame.url.split('/').pop() ?? ''}:${frame.lineNumber}`));
+        frames.push('|');
+      }
+      this.askers.set(path, [...(this.askers.get(path) ?? []), `${event.initiator.type} ${frames.join(' < ')}`]);
+    });
     await page.route(SCRIPT_URL, async (route) => {
       const refusalsWhenAsked = this.failures;
       let response;
@@ -69,6 +85,7 @@ export class ChunkGate {
         return;
       }
       this.attempts += 1;
+      this.matchedPath = new URL(route.request().url()).pathname;
       if (refusalsWhenAsked > 0) this.askedAgain += 1;
       if (this.firstAt === 0) this.firstAt = Date.now();
       this.log.push(`#${this.attempts} +${Date.now() - this.firstAt}ms after ${refusalsWhenAsked} refusal(s): ${new URL(route.request().url()).pathname}`);
@@ -93,6 +110,12 @@ export class ChunkGate {
       }
       await route.fulfill({ response, body: text }).catch(() => undefined);
     });
+  }
+
+  /** The log and who asked for each request, for a failure message. */
+  report(): string {
+    const askers = (this.askers.get(this.matchedPath) ?? []).map((asker, index) => `#${index + 1} ${asker}`);
+    return [...this.log, 'asked by, in order:', ...askers].join('\n');
   }
 
   /** Lets what waits go (`hold`: the script comes), or, for `refuse-first-try`, answers the waiting second try as asked. Every later request for a held script goes through. */
