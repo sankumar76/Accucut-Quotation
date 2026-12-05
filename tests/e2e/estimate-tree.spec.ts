@@ -50,6 +50,10 @@ const rowButton = (page: Page, words: string, slNo: string): Locator => tree(pag
  * parent. Like the other row buttons it is in view on the hovered row (a mouse), the open row (a finger) and a row that holds the keyboard focus, so a test chooses the row first.
  */
 const handleOf = (page: Page, slNo: string): Locator => rowButton(page, 'Move', slNo);
+/**
+ * Waits for the real handle of a row, before a drag (QLT-22 of the review of PR 948). Until the toolbar's chunk arrives the row shows a stand-in with the handle's name, so `handleOf` finds it at once, and a drag started on the stand-in does nothing (DL-559). The real handle carries `data-move-handle`.
+ */
+const waitForRealHandle = (page: Page, slNo: string): Promise<void> => expect(handleOf(page, slNo)).toHaveAttribute('data-move-handle', '');
 /** Move up or Move down of a row, from the menu of its handle, by the pointer. */
 async function moveFromMenu(page: Page, slNo: string, item: 'Move up' | 'Move down'): Promise<void> {
   await choose(page, slNo);
@@ -1131,6 +1135,7 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
   test('AQP-406 AC-1, AC-5, AC-8: dragging the handle of 1.2 above 1.1 shows a red line, moves the row, renumbers both, and announces it; the handle has the focus after', async ({ page }, testInfo) => {
     test.skip(isPhone(page), 'the mouse drag is for the tablet and the desktop; the phone has the touch drag below');
     await openTreeWithTwoSubParts(page, testInfo);
+    await waitForRealHandle(page, '1.2');
     await choose(page, '1.2');
     await centre(page, '1.2');
     const moving = await idOf(page, '1.2');
@@ -1156,6 +1161,7 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
   test('AQP-406 AC-1: a drag to the place after the last sibling moves the row down: 1.1 below 1.2 swaps them, and the moved row keeps its identity', async ({ page }, testInfo) => {
     test.skip(isPhone(page), 'the mouse drag is for the tablet and the desktop; the phone has the touch drag');
     await openTreeWithTwoSubParts(page, testInfo);
+    await waitForRealHandle(page, '1.1');
     await choose(page, '1.1');
     await reveal(page, '1.1');
     const moving = await idOf(page, '1.1');
@@ -1192,6 +1198,7 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
   test('AQP-406 AC-1: Escape during a drag abandons it: the line goes, no request is sent, nothing moves, and the click that ends the press opens no menu', async ({ page }, testInfo) => {
     test.skip(isPhone(page), 'the mouse drag is for the tablet and the desktop');
     await openTreeWithTwoSubParts(page, testInfo);
+    await waitForRealHandle(page, '1.2');
     await choose(page, '1.2');
     await centre(page, '1.2');
     const moves = watchMoves(page);
@@ -1213,6 +1220,7 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
   test('AQP-406 AC-1: a drag that ends where the row is, or a click with a few pixels of wobble, sends nothing and opens the menu only for the click', async ({ page }, testInfo) => {
     test.skip(isPhone(page), 'the mouse drag is for the tablet and the desktop');
     await openTreeWithTwoSubParts(page, testInfo);
+    await waitForRealHandle(page, '1.1');
     await choose(page, '1.1');
     await reveal(page, '1.1');
     const moves = watchMoves(page);
@@ -1238,6 +1246,7 @@ test.describe('AQP-406: reorder by the move handle (CR-01 item 3D)', () => {
   test('AQP-406 AC-6, AC-8: a touch drag at phone width reorders, and the page still scrolls where the handle is not', async ({ page, context }, testInfo) => {
     test.skip(!isPhone(page), 'the touch drag is judged at phone width');
     await openTreeWithTwoSubParts(page, testInfo);
+    await waitForRealHandle(page, '1.2');
     await choose(page, '1.2');
     await centre(page, '1.2');
     const moving = await idOf(page, '1.2');
