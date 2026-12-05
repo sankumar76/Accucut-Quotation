@@ -7,8 +7,9 @@ import { openForm } from './support/part-form';
 /**
  * DEF-179 (AQP-545; DL-555 (B), DL-560): when the autosave's script cannot be fetched the page asks for it once more, and says in a danger notice that automatic saving is not working ONLY after that second try
  * has failed too, never while it is in flight. For an Engineer, at 360x800, 768x1024 and 1366x768. A `ChunkGate` finds the autosave's script by what it contains (never by its file name) and refuses the first try; the
- * second try waits until the test answers it. The gate counts the requests made after a refusal, so the two requests that React Strict Mode makes at the development server's mount (both are the first try) are not
- * mistaken for a second try. The hook's own count is held by `tests/unit/use-lazy-component-retry.test.ts`. The notice's words are the ux-expert's, written out here and not imported. Every name is invented.
+ * second try waits until the test answers it. The gate counts the requests the PAGE makes after a refusal. The development server's chunk loader repeats a failed request by itself before it tells the page, so that repeat is
+ * told apart by who started it and is not counted as the page asking again; neither are the two requests that React Strict Mode may make at a mount (both are the first try). A refused first try is therefore followed by
+ * exactly one request of the page, and the notice must not come while that one is held. The script is shared with the page's other lazy parts, whose own retries join the same request. The hook's own count is held by `tests/unit/use-lazy-component-retry.test.ts`. The notice's words are the ux-expert's, written out here and not imported. Every name is invented.
  */
 
 test.use({ storageState: { cookies: [], origins: [] } });

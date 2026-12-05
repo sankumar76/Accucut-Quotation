@@ -9,6 +9,13 @@ import type { Page } from '@playwright/test';
 
 const SCRIPT_URL = /\/_next\/static\/.*\.js(\?.*)?$/;
 
+/**
+ * The development server's chunk loader asks for a script AGAIN by itself when a request for it fails (its `onChunkLoadError`), before it tells the page the script could not be had. That second request is the bundler's,
+ * not the page asking again, so it is told apart by who started it (the browser's own network log names the caller) and is never counted as the page's second try. The name is the loader's own and is not minified in development.
+ */
+const BUNDLER_REPEAT = /onChunkLoadError/;
+const ASKER_WAIT_MS = 2_000;
+
 /** Does this script text belong to the chunk? Decided on string literals of the module, which survive a bundler's renaming and minifying, never on a file name or a module path. */
 export type ChunkMatcher = (scriptText: string) => boolean;
 
@@ -22,8 +29,8 @@ export const isAutosaveChunk: ChunkMatcher = (text) => /["']visibilitychange["']
 
 /**
  * `hold`: every request for the script waits until `release()`.
- * `refuse-first-try`: a request asked before any refusal has been made is refused (React Strict Mode makes two at a mount on the development server, and both are the first try), and the first one asked AFTER a
- * refusal (the second try) waits until `release('refuse' | 'pass')`; any later one is refused.
+ * `refuse-first-try`: a request the PAGE asks before any of its requests has been refused is refused (React Strict Mode may make two at a mount on the development server, and both are the first try), and the first one the
+ * page asks AFTER a refusal (the second try) waits until `release('refuse' | 'pass')`; any later one is refused. The bundler's own repeat of a refused request (`BUNDLER_REPEAT`) is always refused and is not the page asking.
  */
 export type ChunkPlan = { readonly kind: 'hold' } | { readonly kind: 'refuse-first-try' };
 
@@ -32,7 +39,7 @@ export class ChunkGate {
   attempts = 0;
   /** How many requests for the marked script have been refused so far. */
   failures = 0;
-  /** How many requests for the marked script were made AFTER an earlier one had been refused: how often the page asked again once it knew a try had failed. The two requests of a Strict Mode mount are both the first try. */
+  /** How many requests the PAGE made for the marked script AFTER one of its own had been refused: how often the page asked again once it knew a try had failed. The bundler's own repeat of a refused request is not counted, and the two requests of a Strict Mode mount are both the first try. */
   askedAgain = 0;
   /** How many scripts of the page were looked at, so a matcher that finds nothing can be told from a page that loaded nothing. */
   scriptsSeen = 0;
@@ -42,6 +49,10 @@ export class ChunkGate {
   retryWaiting = false;
   /** Who asked: for each request for a script, in the order it was made, the calls (function@file:line) that made it, read from the browser's own network log. For a failure message. */
   private readonly askers = new Map<string, string[]>();
+  /** How many requests for each script the route has seen so far: the n-th one is the n-th the browser's network log reports for that address, which says who asked. */
+  private readonly seenOf = new Map<string, number>();
+  /** How many of the page's own requests (not the bundler's repeat) for the marked script have been refused. */
+  private pageFailures = 0;
   private matchedPath = '';
   private firstAt = 0;
   private readonly waiting: Array<(outcome: 'refuse' | 'pass') => void> = [];
@@ -71,7 +82,11 @@ export class ChunkGate {
       this.askers.set(path, [...(this.askers.get(path) ?? []), `${event.initiator.type} ${frames.join(' < ')}`]);
     });
     await page.route(SCRIPT_URL, async (route) => {
+      const address = new URL(route.request().url()).pathname;
+      const nth = this.seenOf.get(address) ?? 0;
+      this.seenOf.set(address, nth + 1);
       const refusalsWhenAsked = this.failures;
+      const pageRefusalsWhenAsked = this.pageFailures;
       let response;
       let text;
       try {
@@ -89,14 +104,15 @@ export class ChunkGate {
       }
       this.attempts += 1;
       this.matchedPath = new URL(route.request().url()).pathname;
-      if (refusalsWhenAsked > 0) this.askedAgain += 1;
+      const repeat = this.plan.kind === 'refuse-first-try' && BUNDLER_REPEAT.test(await this.askerOf(address, nth));
+      if (!repeat && pageRefusalsWhenAsked > 0) this.askedAgain += 1;
       if (this.firstAt === 0) this.firstAt = Date.now();
-      this.log.push(`#${this.attempts} +${Date.now() - this.firstAt}ms after ${refusalsWhenAsked} refusal(s): ${new URL(route.request().url()).pathname}`);
+      this.log.push(`#${this.attempts} +${Date.now() - this.firstAt}ms after ${refusalsWhenAsked} refusal(s)${repeat ? ' (the bundler repeating a refused request)' : ''}: ${address}`);
 
       let outcome: 'refuse' | 'pass' = 'pass';
       if (this.plan.kind === 'hold') {
         if (!this.released) await new Promise<void>((resolve) => this.waiting.push(() => resolve()));
-      } else if (refusalsWhenAsked === 0) {
+      } else if (repeat || pageRefusalsWhenAsked === 0) {
         outcome = 'refuse';
       } else if (!this.retryHeld && !this.released) {
         this.retryHeld = true;
@@ -108,11 +124,22 @@ export class ChunkGate {
       }
       if (outcome === 'refuse') {
         this.failures += 1;
+        if (!repeat) this.pageFailures += 1;
         await route.abort('failed').catch(() => undefined);
         return;
       }
       await route.fulfill({ response, body: text }).catch(() => undefined);
     });
+  }
+
+  /** Who asked for the n-th request for this script, as the browser's network log has it. The log's event and the route's call are separate messages, so it may come a moment later. Empty if it never did. */
+  private async askerOf(address: string, nth: number): Promise<string> {
+    const until = Date.now() + ASKER_WAIT_MS;
+    for (;;) {
+      const asker = this.askers.get(address)?.[nth];
+      if (asker !== undefined || Date.now() > until) return asker ?? '';
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
   }
 
   /** The log and who asked for each request, for a failure message. */
