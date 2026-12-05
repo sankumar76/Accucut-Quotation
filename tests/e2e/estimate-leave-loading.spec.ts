@@ -270,6 +270,8 @@ async function guardTakesOver(page: Page, guard: ChunkGate) {
   }).toPass({ timeout: 20_000 });
   await guardDialog.getByRole('button', { name: 'Keep editing' }).click();
   await expect(guardDialog).toHaveCount(0);
+  // On a phone the tree is a sheet that holds the rest of the page out of reach (the action bar and the shell) until it is closed: the person closes it, as they would.
+  if (isPhone(page)) await page.getByRole('button', { name: 'Close parts tree' }).click();
   return guardDialog;
 }
 
