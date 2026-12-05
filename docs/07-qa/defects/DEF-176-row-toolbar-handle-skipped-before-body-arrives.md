@@ -43,6 +43,9 @@ A Tab (or Shift+Tab) from a row's field reaches that row's move handle whether o
 ## Hand check (DL-551 (5))
 In the A1 hand session after the fix: open an estimate with the browser's network throttled ("Slow 4G"), Tab from a row's field at once, and confirm the handle takes the focus. To be listed with the by-hand items in `g8-regression-summary.md`.
 
+## Verified on the `master` push of the fix (qa-engineer, 5 Dec 2026; test plan 0.3.239; read only, DL-233)
+**CLOSED in CI on DL-562 L2 and DL-566.** #948 (fix B, the focusable handle stand-in) squashed as `74d1a475` at 14:10:40Z; its `master` push run 47529033886 is green on attempt 1 (all six jobs). The case that failed on occurrences 1 and 2, AQP-448 TB-5, now reads `estimate-tree.spec.ts:488` (#948 added four lines above it): **attempt 1 at three widths** ([mobile] 26.4 s, [tablet] 27.9 s, [desktop] 22.9 s), no retry. The held-chunk cases (QLT-02 `:1362`, `:1392`, DL-559 (i) `:1434`, (iii) `:1482`, and (ii) `:1461`, (iv) `:1504` at [desktop], where they run), the handle drags, `estimate-review-tree.spec.ts:64` and `estimate-first-load.spec.ts` pass on attempt 1; over 183 entries of `estimate-tree*`, `estimate-review-tree` and `estimate-first-load`: 144 passed, 39 skipped by design, 0 failed, 0 flaky. **Stage 11b `/estimates/[code]` 193,121 B**, 379 B under 193,500 B, read by hand. The merge freeze lifts on this record. G8-C-FIRSTLOAD-194 (size and first load) closes. **Still owed, not a CI term:** the "Slow 4G" hand check in the A1 session (DL-551 (5), test plan section 14.9). Watch from here: the case is `:488`; a failure on any attempt comes to master the same day (DL-562 L4).
+
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
@@ -51,5 +54,5 @@ In the A1 hand session after the fix: open an estimate with the browser's networ
 | Held-back-chunk test, red on `18121a2f` at three widths | developer | | |
 | Fixed (handle stand-in) | developer | | |
 | Reviewer's re-read of the fix diff | reviewer of #939 | | |
-| Verified on the fix's `master` push (`:484` three widths on attempt 1, TS and TB read, Stage 11b at or below 193,500 B); G8-C-FIRSTLOAD-194 closed | qa-engineer | | |
+| Verified on the fix's `master` push (`:484` three widths on attempt 1, TS and TB read, Stage 11b at or below 193,500 B); G8-C-FIRSTLOAD-194 closed | qa-engineer | 2026-12-05 | run 47529033886 (`74d1a475`): `:488` (was `:484`) attempt 1 at three widths; 11b 193,121 B |
 | Hand check with "Slow 4G" in the A1 session | delivery lead with QA | | |

@@ -97,6 +97,8 @@ Method: all Stage 12 jobs of shards 1 to 3 of the CI workflow for runs created f
 
 (Job 145592648274, the attempt-2 listing of run 47467196676 shard 3, repeats row 28's log and is not counted twice.)
 
+**Row 32 (5 Dec, QA read in the shard log; nothing run):** `master` push run 47529033886 (`74d1a475`, #948's squash), job 145701885359, `[tablet]`, shard 2, run attempt 1: **Engineer `page.goto` (`:339`)**, `waiting until "load"`, `Test timeout of 30000ms exceeded` at 30.2 s; the retry passed in 25.6 s (flaky). A plain time-out: the `:342` price check was not reached and no count was read; under DL-567 (3)(iii) it counts under DEF-144's watch, is not escalated, and is listed in the daily update. Shard 2's draw was 1.29 (29.6 min against 24.1, 22.9 and 22.4). [mobile] 17.8 s and [desktop] 27.3 s passed attempt 1 on the same push. This is the first `master` push occurrence since row 18 (`c4d01dd6`, 4 Dec) and the first after #948's squash; it changes none of the G8 conditions above.
+
 **Counts since 30 Nov 19:00Z (27 failures, rows 5 to 31):** price check `:342` 6 (rows 13, 18, 23, 26, 29, 31: 3 [desktop], 2 [tablet], 1 [mobile]; 1 on `master`); label `:343` 3; `#calculate-button` `:344` 1; notice `:341` 6; Engineer `page.goto` `:339` 6; sign-in `:338` 1; bare time-out 4. By event: 5 `master` pushes (rows 7, 10, 11, 12, 18) and 22 PR runs. **Zero of the 27, and zero of the 4 before, show a count above 0.** The price check has failed at `:342` on `master` once (row 18, `c4d01dd6`) and at attempt 1 on five PR runs; no failure at `:342` had a failing retry.
 
 ## Client-request read (DL-567 (2); developer, read only; `origin/master` `74d1a475`; recorded here by QA on 5 Dec): NO PATH
