@@ -4,7 +4,7 @@ import { useFreshAddress } from './support/auth';
 import { ChunkGate, isGuardChunk } from './support/chunk-gate';
 import { waitUntilAccountMenuIsLive } from './support/design-system';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
-import { control, fieldIdOf, hasUnsavedWork, openForm, partForm, showTree, waitForForm } from './support/part-form';
+import { control, fieldIdOf, hasUnsavedWork, isPhone, openForm, partForm, showTree, waitForForm } from './support/part-form';
 
 /**
  * DEF-178 (AQP-544; DL-555, DL-560): typed input on the Engineer's estimate page is not lost with no warning while the page's leave guard is still loading for an Engineer, at 360x800, 768x1024 and 1366x768. The guard is a separate lazy script
@@ -234,6 +234,11 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
       await expect(control(page, 'J')).toHaveValue(UNSAVED_VALUE.toFixed(2));
 
       // A link of the shell (the bell) is the guard's too, once it is here: its own dialog, and the fallback's click listener is gone, so the browser is asked nothing (QLT-05).
+      // On a phone the tree is a sheet that holds the rest of the page out of reach (the bell included) until it is closed: the person closes it first, as they would.
+      if (isPhone(page)) {
+        await page.getByRole('button', { name: 'Close parts tree' }).click();
+        await expect(page.getByRole('link', { name: /^Overdue tasks/ })).toBeVisible();
+      }
       const nativeSoFar = dialogs.seen.length;
       await page.getByRole('link', { name: /^Overdue tasks/ }).click();
       await expect(guardDialog).toBeVisible();
