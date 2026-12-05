@@ -246,3 +246,54 @@ Option B puts a stand-in for the move handle into the toolbar's own box until th
 
 ## Hand-off notes for master
 - DL-564 is met. QLT-22 is outside DL-564's list but in this PR's area and caused by the stand-in. It is a small test-only fix. Whether it lands before merge or goes to the §9 (3) hardening window is master's ruling.
+
+---
+
+# Round 6: head `99d77355` (QLT-22 drag wait), run 47500145563 (DL-565)
+
+| Field | Value |
+|-------|-------|
+| Commit | `99d77355`: `tests/e2e/estimate-tree.spec.ts` only (+9). `waitForRealHandle` before every handle drag. 0 behind `master` `7d256244`; `src/` unchanged since `3966f992`. |
+| Run of record | 47500145563 (`pull_request`, attempt 1): **all six jobs green** |
+| PR review | 6203533808 (COMMENT); the QLT-22 thread reply is discussion_r4811352852; label `review:quality-approved` |
+| **Verdict** | **APPROVE**. No finding is open at any severity. |
+
+| Severity | Open (round 6) |
+|----------|----------------|
+| Blocker | 0 |
+| Critical | 0 |
+| Major | 0 |
+| Minor | 0 |
+| Info | 0 |
+
+## Code read
+- `waitForRealHandle(page, slNo)` = `expect(handleOf(page, slNo)).toHaveAttribute('data-move-handle', '')`. The stand-in never carries that attribute, and the check needs no visibility.
+- It is called right after the page opens and before any choose, measure or press, on the dragged row, at exactly the five handle drags: AQP-406 AC-1 `:1135`, `:1161`, `:1198`, `:1220` and the AC-6 touch drag `:1246`.
+- An independent `git grep` finds the same list as the PR body. The other hits are not handle drags:
+  - row presses at `:246`, `:902`, `:950`, `:960`;
+  - `estimate-tree-names.spec.ts:360` and `:458`;
+  - `button-pressed.spec.ts:64`;
+  - the tree-width separator in `estimate-tree-width.spec.ts:264`.
+- DL-559 (iv) `:1504` drags the stand-in on purpose and gets no wait.
+- Presses, keyboard, focus and DL-559 (i) to (iv) are unchanged.
+
+## Prior findings
+| ID | Round 5 | Round 6 |
+|----|---------|---------|
+| QLT-22 | Major | **Fixed.** Correction to round 5: `estimate-tree-width.spec.ts:264` (a separator drag) and `:246` (a row press) were wrongly listed as exposed. |
+
+## Run of record 47500145563
+- 11b: `/estimates/[code]` gzip **193,121 B**, under the 193,500 B target.
+- Every drag case on attempt 1:
+  - `:1135`, `:1161`, `:1198`, `:1220` at [desktop] and [tablet];
+  - `:1246` at [mobile].
+- On attempt 1 at every width each runs at:
+  - `:488`, `:1270`, `:1295`, `:1305`, `:1362`, `:1392`;
+  - DL-559 (i) `:1434` and (iii) `:1482` at three widths; (ii) `:1461` and (iv) `:1504` at [desktop];
+  - `estimate-review-tree.spec.ts:64` at three widths;
+  - `estimate-first-load.spec.ts`.
+- 0 failed attempts in any `estimate-tree*` or `estimate-review-tree` case. 0 "Test ended" lines and 0 `page.goto` time-outs.
+- Outside the PR, for master: `estimate-cleared.spec.ts:84` [mobile] in shard 1. Attempt 1 timed out on `toHaveCount` for `#review-calculate` at `:93`; the retry passed.
+
+## Hand-off notes for master
+- Rounds 1 to 6 have closed QLT-01 to QLT-22. Each was Fixed, accepted as Info, or handed to master (QLT-21). The product change meets DL-551 and DL-559 (a) to (e), and the first-load budget holds at 193,121 B. Quality has no objection to the merge under DL-565 and DL-566.
