@@ -248,10 +248,10 @@ describe('AC-6 (NFR-002): the review tree is the same row, read-only', () => {
     for (const gone of ['role="tree"', 'treeitem', 'aria-level', 'aria-posinset', 'aria-setsize']) expect(html, gone).not.toContain(gone);
   });
 
-  it('puts the number and name on the first line and the figures, the count, the warning mark and the link on the second, with the legend of the icons at the foot', () => {
+  it('puts the number and name on the first line and the count, the warning mark and the link on the second, with the row\'s figure at its right end (DEF-174 slice 3a) and the legend of the icons at the foot', () => {
     const row = html.slice(html.indexOf('data-part-row="p1"'));
-    expect(row.indexOf('Plate')).toBeLessThan(row.indexOf('12.50'));
-    expect(row.indexOf('12.50')).toBeLessThan(row.indexOf('Quantity 0'));
+    expect(row.indexOf('Plate')).toBeLessThan(row.indexOf('Quantity 0'));
+    expect(row.indexOf('Quantity 0')).toBeLessThan(row.indexOf('12.50'));
     expect(html.indexOf('</nav>')).toBeLessThan(html.indexOf('data-tree-legend'));
   });
 

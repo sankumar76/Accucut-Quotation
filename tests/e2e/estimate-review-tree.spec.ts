@@ -7,8 +7,8 @@ import { deleteGuardOf } from '../../src/lib/estimates/tree-moves';
 import { E2E_ENGINEER, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
-import { control, fieldIdOf } from './support/part-form';
-import { addMainAssemblyButton, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow } from './support/review-tree';
+import { control, fieldIdOf, nextSave } from './support/part-form';
+import { addMainAssemblyButton, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow, reviewTree } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
 /**
@@ -215,6 +215,204 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expect(page.getByText('This part was changed somewhere else.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Keep what I typed' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use the newer values' })).toBeVisible();
+  });
+
+  // DEF-174 (AQP-540) slice 1: the Lead's tree shows each row's status as the Engineer's does (STORY-05.11 AC-4) and the Row status legend is in the foot. The icon follows a save with no reload (the island holds the tree and a save
+  // updates it), and the link's own name says the status, so a screen reader hears it.
+  test('DEF-174: the row\'s status icon follows a save with no reload, its link says the status, and the Row status legend names the four statuses', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    const row = reviewRow(page, '1.1');
+    await expect(row.locator('[data-completeness="EMPTY"]')).toHaveCount(1);
+    await expect(row).toHaveAccessibleName(/, No inputs yet$/);
+    const legend = page.getByRole('region', { name: 'Row status' });
+    await expect(legend.getByRole('listitem')).toHaveText(['All inputs entered', 'Some inputs entered', 'No inputs yet', 'Missing inputs']);
+    // The kinds first, then the status, as on the Engineer's screen.
+    const kinds = defined(await page.locator('[data-tree-legend]').boundingBox());
+    const status = defined(await legend.boundingBox());
+    expect(status.y).toBeGreaterThanOrEqual(kinds.y + kinds.height - 1);
+
+    const saved = nextSave(page, 'H');
+    const field = control(page, 'H');
+    await expect(field).toBeEnabled();
+    await field.fill('3');
+    await field.blur();
+    expect(await saved).toBe(200);
+    await expect(row.locator('[data-completeness="PARTIAL"]')).toHaveCount(1);
+    await expect(row).toHaveAccessibleName(/, Some inputs entered$/);
+    await expect(row.locator('svg[data-completeness]')).toHaveAttribute('aria-hidden', 'true');
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // axe is read from the top of the page: typing into the field scrolled it, and below 1024 px the tree is stacked above the form, so a tree row can be left partly under the sticky top bar, whose buttons then overlap
+    // it (target-size). That is the page being scrolled, not a fault of the row (slice 3a made the card a few dozen px taller and showed it).
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectNoAxeViolations(page);
+  });
+
+  // DEF-174 (AQP-540) slice 3a, "Even rows" (ux-spec 0.41, SCR-06 "Parts tree on SCR-06", LT-2): the Lead's rows are as even as the Engineer's. Measured in the browser at the project's width: every row is the same height whether it has a figure or
+  // not (an assembly has none, a Part has the dash), the second line starts at the left edge of the name and has no margin above it, it is one line of the same height in every row, the status icon is on the first line, and a figure is
+  // right-aligned under the status icon in tabular numerals, its right edge the same in every row (the decimals line up).
+  test('DEF-174: even rows: the same height with or without a figure, the second line under the name with no margin above, the status icon on the first line, the figure right-aligned in tabular numerals', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 2);
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    const rows = reviewTree(page).locator('[data-review-row]');
+    await expect(rows).toHaveCount(3);
+    const geometry = await rows.evaluateAll((elements) =>
+      elements.map((row) => {
+        const box = (selector: string) => {
+          const found = row.querySelector(selector);
+          if (found === null) return null;
+          const rect = found.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height };
+        };
+        const figure = row.querySelector('[data-tree-figure]');
+        const rect = row.getBoundingClientRect();
+        return {
+          row: { height: rect.height },
+          link: box('a'),
+          name: box('[data-row-name]'),
+          line: box('[data-tree-fig]'),
+          icon: box('svg[data-completeness]'),
+          figure: box('[data-tree-figure]'),
+          tabular: figure === null ? null : getComputedStyle(figure).fontVariantNumeric,
+        };
+      }),
+    );
+    expect(geometry).toHaveLength(3);
+    const heights = geometry.map((entry) => entry.row.height);
+    expect(Math.max(...heights) - Math.min(...heights), `row heights ${heights.join(', ')} px: an assembly without a figure is as high as a Part with one`).toBeLessThanOrEqual(1);
+    const lineHeights = geometry.map((entry) => defined(entry.line).height);
+    expect(Math.max(...lineHeights) - Math.min(...lineHeights), `second line heights ${lineHeights.join(', ')} px`).toBeLessThanOrEqual(1);
+    // ux-expert (DL-554 follow-up): at least 44 px on a touch layout (below 1024 px or a coarse pointer), at least 24 px with a mouse from 1024 px (a standalone link under 24 px fails WCAG 2.5.8), the same in every row.
+    const mouseWide = await page.evaluate(() => window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches);
+    expect(Math.min(...lineHeights), mouseWide ? 'a mouse from 1024 px: the second line is at least 24 px high' : 'a touch layout: the second line is at least 44 px high').toBeGreaterThanOrEqual(mouseWide ? 24 : 44);
+    for (const entry of geometry) {
+      const [link, name, line, icon] = [defined(entry.link), defined(entry.name), defined(entry.line), defined(entry.icon)];
+      expect(Math.abs(line.left - name.left), 'the second line starts at the left edge of the name').toBeLessThanOrEqual(1);
+      expect(Math.abs(line.top - link.bottom), 'no margin between the first line and the second').toBeLessThanOrEqual(1);
+      expect(icon.top, 'the status icon is on the first line').toBeGreaterThanOrEqual(link.top - 1);
+      expect(icon.bottom, 'the status icon is on the first line').toBeLessThanOrEqual(link.bottom + 1);
+    }
+    // QLT-02: on the white card the open row has a fill of its own (the Engineer's --surface-2) and is not the card's colour.
+    const fills = await page.locator('[data-review-tree]').evaluate((card) => {
+      const open = card.querySelector('a[aria-current="true"]');
+      return { open: open === null ? null : getComputedStyle(open).backgroundColor, card: getComputedStyle(card).backgroundColor };
+    });
+    expect(fills.open, 'the open row is there').not.toBeNull();
+    expect(fills.open, 'the open row has a fill of its own').not.toBe(fills.card);
+    const figured = geometry.filter((entry) => entry.figure !== null);
+    expect(figured.length, 'the two Parts have the dash where a figure goes').toBe(2);
+    for (const entry of figured) {
+      expect(Math.abs(defined(entry.figure).right - defined(entry.icon).right), 'the figure ends where the status icon ends').toBeLessThanOrEqual(2);
+      expect(entry.tabular, 'tabular numerals').toContain('tabular-nums');
+    }
+    const rights = figured.map((entry) => defined(entry.figure).right);
+    expect(Math.max(...rights) - Math.min(...rights), 'the figures end at the same place in every row').toBeLessThanOrEqual(1);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  // DEF-174 (AQP-540) slice 2 (ux-spec 0.41 LT-8): the Lead's editable block is the Engineer's form, so a surface treatment can be chosen, is saved on its own as the Engineer's is, and shows as chosen.
+  test('DEF-174: a Lead chooses a surface treatment in the Engineer\'s list, it is saved, and the intro line and the list\'s hint are there', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+
+    const inputs = page.locator('#row-inputs');
+    await expect(inputs).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
+    await expect(inputs).toContainText('Choose every treatment this part needs. Choose none if it needs none.');
+    await expect(inputs.getByText('Not entered')).toHaveCount(0);
+
+    const trigger = inputs.getByRole('button', { name: /^Surface treatments/ });
+    await expect(trigger).toContainText('None selected');
+    await trigger.click();
+    const list = page.getByRole('dialog', { name: 'Surface treatments' });
+    await expect(list).toBeVisible();
+    const saved = nextSave(page, 'AA');
+    await list.getByRole('checkbox', { name: /Primer$/ }).click();
+    expect(await saved).toBe(200);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toContainText('1 selected: Primer');
+    await expectNoAxeViolations(page);
+  });
+
+  // DEF-174 (AQP-540) slice 3a, LT-7 (ux-spec 0.41): the form block is the group "Parts and inputs" and is drawn as SCR-05 draws its form area: a card (border, radius, shadow, the card's padding) from 768 to 1023 px, and plain on a phone and from
+  // 1024 px. With the card the Lead's block is laid out as the Engineer's form is, so the picture's box is the Engineer's too: 146 px below 768 px, 130 px from 768 px, 114 px from 1024 px (read from the control, as `estimate-picture.spec.ts` does).
+  test('DEF-174: the form block is a card from 768 to 1023 px and plain below and above, and its picture box is the Engineer\'s', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+
+    const width = page.viewportSize()?.width ?? 0;
+    const framed = width >= 768 && width < 1024;
+    const group = page.getByRole('group', { name: 'Parts and inputs' });
+    await expect(group).toHaveAttribute('id', 'row-inputs');
+    const look = await group.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { border: Number.parseFloat(style.borderTopWidth), padding: Number.parseFloat(style.paddingTop), radius: Number.parseFloat(style.borderTopLeftRadius), shadow: style.boxShadow };
+    });
+    expect(look.border > 0, `the group's border is ${String(look.border)} px at ${String(width)} px`).toBe(framed);
+    expect(look.padding > 0, `the group's padding is ${String(look.padding)} px at ${String(width)} px`).toBe(framed);
+    expect(look.radius > 0, `the group's radius is ${String(look.radius)} px at ${String(width)} px`).toBe(framed);
+    expect(look.shadow !== 'none', `the group's shadow is ${look.shadow} at ${String(width)} px`).toBe(framed);
+
+    const box = page.locator('#row-inputs [data-picture-zone][role="group"]');
+    await expect(box).toBeVisible();
+    const expected = width < 768 ? 146 : width < 1024 ? 130 : 114;
+    const height = defined(await box.boundingBox()).height;
+    expect(Math.abs(height - expected), `the picture box is ${String(height)} px at ${String(width)} px, the Engineer's is ${String(expected)}`).toBeLessThanOrEqual(3);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  // DEF-174 (AQP-540) slice 3a guard: the ENGINEER's parts tree on SCR-05 is unchanged (ux-spec 0.41: "one tree, two readers", the Engineer's tree is the reference). The first line of its rows moved to the component the Lead's rows share; this
+  // measures the Engineer's own rows at the project's width and holds the numbers of the design that was there before: a row is as high as a control (44 px on a touch layout, 36 px with a mouse from 1024 px), the tile starts 4 px in from the
+  // link's left edge, the number 8 px after the tile, the name 8 px after the number, the status icon ends 8 px before the link's right edge and is centred in the link. It passes on master as well as after the change.
+  test('DEF-174: the Engineer\'s parts tree keeps its geometry: row height, tile, number, name and status icon in the same places', async ({ page, browser }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 2);
+    const { viewport, hasTouch } = testInfo.project.use;
+    const engineerWindow = await browser.newContext({ baseURL: DEVELOPMENT_URL, ...(viewport === undefined || viewport === null ? {} : { viewport }), ...(hasTouch === undefined ? {} : { hasTouch }) });
+    try {
+      await useFreshAddress(engineerWindow);
+      const engineerPage = await engineerWindow.newPage();
+      await signInWithoutThePage(engineerPage, E2E_ENGINEER.email, E2E_PASSWORD);
+      const response = await engineerPage.goto(`/estimates/${code}`);
+      expect(response?.status()).toBe(200);
+      if ((engineerPage.viewportSize()?.width ?? 1_000) <= 767) await engineerPage.getByRole('button', { name: /^Parts tree/ }).click();
+      const links = reviewTree(engineerPage).getByRole('link');
+      await expect(links).toHaveCount(3);
+      await expect(links.first().locator('svg[data-completeness]')).toBeVisible();
+      const fineWide = await engineerPage.evaluate(() => window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches);
+      const geometry = await links.evaluateAll((elements) =>
+        elements.map((link) => {
+          const rect = (element: Element | null) => {
+            if (element === null) return null;
+            const box = element.getBoundingClientRect();
+            return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, height: box.height };
+          };
+          return { link: rect(link), tile: rect(link.children[0] ?? null), number: rect(link.querySelector('[data-sl-no]')), name: rect(link.children[2] ?? null), icon: rect(link.querySelector('svg[data-completeness]')) };
+        }),
+      );
+      expect(geometry).toHaveLength(3);
+      for (const entry of geometry) {
+        const [link, tile, number, name, icon] = [defined(entry.link), defined(entry.tile), defined(entry.number), defined(entry.name), defined(entry.icon)];
+        expect(link.height, `a row is as high as a control (${fineWide ? '36' : '44'} px)`).toBeGreaterThanOrEqual(fineWide ? 35.5 : 43.5);
+        expect(link.height, 'a row is not taller than a control plus its own padding').toBeLessThanOrEqual(fineWide ? 40 : 52);
+        expect(Math.abs(tile.left - link.left - 4), 'the tile starts 4 px in').toBeLessThanOrEqual(1);
+        expect(Math.abs(number.left - tile.right - 8), 'the number is 8 px after the tile').toBeLessThanOrEqual(1);
+        expect(Math.abs(name.left - number.right - 8), 'the name is 8 px after the number').toBeLessThanOrEqual(1);
+        expect(Math.abs(link.right - icon.right - 8), 'the status icon ends 8 px before the link\'s right edge').toBeLessThanOrEqual(1);
+        expect(Math.abs((icon.top + icon.bottom) / 2 - (link.top + link.bottom) / 2), 'the status icon is centred in the row').toBeLessThanOrEqual(1);
+      }
+      const heights = geometry.map((entry) => defined(entry.link).height);
+      expect(Math.max(...heights) - Math.min(...heights), 'every row is as high as the others').toBeLessThanOrEqual(1);
+    } finally {
+      await engineerWindow.close();
+    }
   });
 
   // AQP-496 (DEF-138, DL-446; master's check of the read-only drop-downs, which was a step of the Lead's AC-1 case while that block was read-only: for a Lead it is editable now, so it runs on a block that still is read-only, an ignored estimate).
