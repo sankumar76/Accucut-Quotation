@@ -153,3 +153,52 @@ Option B puts a stand-in for the move handle into the toolbar's own box until th
 ## Hand-off notes for master
 - The product code meets DL-559 (a) to (e) and DL-551. The remaining work is in the tests (QLT-13 Blocker, QLT-14 Major, QLT-15 Minor), plus the `cross-spawn` audit failure, which blocks every run and Stage 11b.
 - ED-22 and AQP-406 AC-9 (QLT-10 in round 2) now pass on attempt 1: the replay resolves them, as option (1) intended.
+
+---
+
+# Round 4: head `628cf6eb` (round 3 test fixes), run 47493786034
+
+| Field | Value |
+|-------|-------|
+| Commits | `4840c2bb` (QLT-13 reveal, QLT-14 cheaper hold, QLT-15 `isClosed` guard; tests only), `4ddabe6b` (temporary red proof: no replay) and `628cf6eb` (its undo). `src/` is identical to `3966f992`. The branch is 0 behind `master` `7d256244` (includes the `cross-spawn` 7.1.1 fix, #955). |
+| Red run | 47467043501 (`aa9661de`, no replay). (ii) [desktop] failed on the **assertion** at `:1465` on both attempts. (i) failed on the assertion at `:1439` at [mobile] and [tablet] on both attempts, and at [desktop] on the retry; [desktop] attempt 1 was a `page.goto` time-out (QLT-19). (iii) and (iv) passed. It counts under DL-562 (8) (assertions, not time-outs). |
+| Run of record | 47493786034 (`pull_request`, attempt 1): **all required checks green** (Stages 1 to 11b, E2E 4/4, "Stages 1 to 11" aggregate). |
+| PR review | 6201510056 (COMMENT); the QLT-13 thread reply is discussion_r4809878640 |
+| **Verdict** | **REQUEST CHANGES** on one Major, test-only (QLT-19). 0 Blocker and 0 Critical, so the DL-562 (8) condition is met. |
+
+| Severity | Open (round 4) |
+|----------|----------------|
+| Blocker | 0 |
+| Critical | 0 |
+| Major | 1 (QLT-19) |
+| Minor | 1 (QLT-20) |
+| Info | 1 (QLT-21) |
+
+## Prior findings
+| ID | Round 3 | Round 4 |
+|----|---------|---------|
+| QLT-13 | Blocker | **Fixed.** `reveal(page, '1.1')` runs before the click. The red run fails by the mechanism, and the run of record passes (ii) at [desktop] on attempt 1. |
+| QLT-14 | Major | **Fixed as written** (`route.fallback()` once the handle's chunk is found, plus a framework list, see QLT-20). The three-row case `:1383` passed on attempt 1 at all three widths. The time-out it was raised for now has a named cause, QLT-19. |
+| QLT-15 | Minor | **Fixed.** The round 4 failure log names `page.goto` at `:475` as the step that hung, with no "Target page… closed" error. |
+
+## Run of record 47493786034
+- **Stage 11b:** `/estimates/[code]` **gzip 193,121 B** (limit 200,000; headroom 6,879). That is within the DL-468 target of 193,500 B and the DL-541 ceiling of 194,100 B, and +449 B on #939's 192,672 B. This is the first measurement on a #948 head.
+- Stages 1 to 11b: lint, type-check, unit (587 files / 12,771 tests), `npm audit` (0 high), build, integration and changed-code coverage all ✓.
+- "Test ended" / "not a part of any test": 0 in all four shards (QLT-08 holds).
+- **Attempt 1, ✓ at every width each case runs at:**
+  - `:484`, `estimate-review-tree.spec.ts:64` (ED-22), `:1296`, `:1286`, `:1261`;
+  - the DL-551/557 walks `:1354` and `:1383`;
+  - DL-559 (i) `:1425` and (iii) `:1473` at all three widths, and (ii) `:1452` at [desktop];
+  - first-load AC-2 (`estimate-first-load.spec.ts:154`) at [mobile].
+- **Flaky (green on retry):** DL-559 (iv) `:1495` [desktop], a `page.goto` time-out on attempt 1 (QLT-19); `approve.spec.ts:312` [desktop] (QLT-21, outside the PR).
+
+## Findings (round 4)
+| ID | Severity | File:line | Issue | Impact | Fix |
+|----|----------|-----------|-------|--------|-----|
+| QLT-19 | **Major** | `tests/e2e/estimate-tree.spec.ts:1330-1341` (`holdHandleChunk`) with `:475` | The hold is armed before `page.goto`, which waits for `load`. The buttons' chunk is asked for by `import()` in a mount `useEffect` (`use-lazy-component.ts:23-26`), loaded through an inserted `<script>`. If that happens before `load`, `load` waits for the held chunk, and the release only comes after `goto` returns. Deadlock until the 30 s test time-out. Seen in the red run ((i) [desktop] attempt 1) and **on the run of record** ((iv) [desktop] attempt 1). | Flaky required check (DL-233) across the six hold cases at every width. Product not affected. | Add a `waitUntil` parameter to `openTreeWithTwoSubParts` (default `'load'`) and pass `'domcontentloaded'` from the six hold cases; `waitUntilTheTreeIsLive` already waits for hydration. Caught by the six cases passing on attempt 1 at every width; a deterministic check is a hold never released while the `goto` still returns. |
+| QLT-20 | Minor | `estimate-tree.spec.ts` (`FRAMEWORK_SCRIPT`) | The list holds webpack chunk names, but `next dev` on Next 16 with no bundler flag runs Turbopack, whose dev chunks have path-based names. So the list probably matches nothing. Not verified in a browser. | The saving is probably only the bypass after the find. | Log the dev chunk URLs once and fix the list, or drop it. |
+| QLT-21 | Info | `tests/e2e/approve.spec.ts:342` (outside the PR) | Flaky at [desktop]: the approved price stayed visible after "Approved and locked."; the retry passed. No open issue. | Likely a `master` flake. | Recommend a DEF or follow-up for the hardening window. |
+
+## Hand-off notes for master
+- QLT-13 is closed, and there is no new Blocker or Critical: the DL-562 (8) condition is met.
+- The one Major (QLT-19) is a small test-only fix. Whether it lands before merge or goes to the §9 (3) hardening window is master's ruling. On the review scale a Major is REQUEST CHANGES.
