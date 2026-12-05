@@ -65,7 +65,7 @@ interface Outcome {
 
 const INVENTED: ComponentType = () => null;
 
-type LazyAnswer = ReturnType<typeof useLazyComponent>;
+type LazyAnswer = ReturnType<typeof useLazyComponent<object>>;
 
 interface ProbeProps {
   readonly load: () => Promise<ComponentType>;
@@ -75,7 +75,7 @@ interface ProbeProps {
 
 /** The component whose render calls the hook: the stand-in below draws it by calling it. */
 function Probe({ load, needed, report }: ProbeProps): null {
-  report(useLazyComponent(load, needed));
+  report(useLazyComponent<object>(load, needed));
   return null;
 }
 
