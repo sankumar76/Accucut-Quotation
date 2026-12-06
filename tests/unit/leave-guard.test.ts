@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { installLeaveGuard, leavingLinkOf, type LeaveEnv, type LeaveGuardHandle } from '@/lib/estimates/leave-guard';
+import { GUARD_MARK } from '@/lib/estimates/leave-entry-mark';
 import { askToLeave, mayLeave, registerLeaveGuard, type LeaveRequest } from '@/lib/estimates/leave-registry';
 import { createSaveGate } from '@/lib/estimates/save-gate';
 
@@ -91,11 +92,13 @@ function fakePage() {
   const history = {
     state: { __NA: true },
     pushed: 0,
+    pushedStates: [] as unknown[],
     backs: 0,
     gone: [] as number[],
     ahead: false,
-    pushState: () => {
+    pushState: (state?: unknown) => {
       history.pushed += 1;
+      history.pushedStates.push(state);
       location.guardHref = location.on === 'page' ? location.pageHref : location.guardHref;
       location.on = 'guard';
       history.ahead = false;
@@ -123,8 +126,13 @@ function fakePage() {
   return { env, win, doc, history, timers, location };
 }
 
-function setUp() {
+function setUp(startState?: unknown) {
   const page = fakePage();
+  // The first-load fallback's extra entry may already be on top when the guard installs (DEF-180): the same address as the page's own.
+  if (startState !== undefined) {
+    page.history.state = startState as typeof page.history.state;
+    page.location.on = 'guard';
+  }
   const gate = createSaveGate();
   const asked: LeaveRequest[] = [];
   const navigated: string[] = [];
@@ -458,5 +466,68 @@ describe('AC-4: the registry that Sign out and a change of part ask through', ()
     let went = false;
     askToLeave({ proceed: () => void (went = true), cancel: () => undefined });
     expect(went).toBe(true);
+  });
+});
+
+describe('DEF-180 (AQP-546, DL-573): the first-load fallback extra entry is on top when the guard installs', () => {
+  const FALLBACK_ENTRY = { __NA: true, [GUARD_MARK]: HERE };
+
+  it('is taken as the guard own: nothing more is pushed, so the history stays the page entry and one above it', () => {
+    const { history, typeSomething } = setUp(FALLBACK_ENTRY);
+    typeSomething();
+    expect(history.pushed).toBe(0);
+  });
+
+  it('Back asks, and the way out is two steps back from the fresh entry, so it lands on the page before and not on the estimate again', () => {
+    const { history, typeSomething, pressBack, asked } = setUp(FALLBACK_ENTRY);
+    typeSomething();
+    pressBack();
+    expect(asked).toHaveLength(1);
+    // The guard puts its entry back on the page own before it asks: that is the one entry above the page own.
+    expect(history.pushed).toBe(1);
+    asked[0]?.proceed();
+    expect(history.gone).toEqual([-2]);
+  });
+
+  it('"Keep editing" stays, and another Back asks again', () => {
+    const { history, typeSomething, pressBack, asked } = setUp(FALLBACK_ENTRY);
+    typeSomething();
+    pressBack();
+    asked[0]?.cancel();
+    expect(history.gone).toEqual([]);
+    pressBack();
+    expect(asked).toHaveLength(2);
+  });
+
+  it('with nothing unsaved by then, one Back passes the press on', () => {
+    const { history, typeSomething, saveIt, pressBack, asked } = setUp(FALLBACK_ENTRY);
+    typeSomething();
+    saveIt();
+    pressBack();
+    expect(asked).toHaveLength(0);
+    expect(history.backs).toBe(1);
+  });
+
+  it.each([
+    ['another row of the page', 'http://portal.test/estimates/Q-2026-0001?row=9'],
+    ['another page', 'http://portal.test/audit'],
+    ['no address at all', 7],
+  ])('does NOT take a mark for %s: it pushes its own entry, as with no mark', (_name, mark) => {
+    const { history, typeSomething } = setUp({ __NA: true, [GUARD_MARK]: mark });
+    typeSomething();
+    expect(history.pushed).toBe(1);
+  });
+
+  it('writes the same key, and the address of the page, on the entry it pushes itself (the key is the one the fallback writes)', () => {
+    const { history, typeSomething } = setUp();
+    typeSomething();
+    expect(history.pushedStates[0]).toMatchObject({ [GUARD_MARK]: HERE });
+  });
+
+  it('with no entry of the fallback on top, nothing is changed at install', () => {
+    const { history, typeSomething } = setUp();
+    expect(Reflect.get(history.state, GUARD_MARK)).toBeUndefined();
+    typeSomething();
+    expect(history.pushed).toBe(1);
   });
 });

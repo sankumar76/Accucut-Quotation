@@ -81,11 +81,15 @@ const insertTask = (code: string, folderPath: string, title = 'Invented task', n
   );
 
 describe('AC-1 (T1): what the tables keep, whoever writes to them', () => {
-  it('accepts a UNC path, with or without a trailing backslash, and refuses a path that is not one', async () => {
-    await insertTask('Q-2026-9001', '\\\\server\\share');
-    await insertTask('Q-2026-9002', '\\\\server\\share\\folder\\');
-    for (const [index, path] of ['server\\share', '\\\\server', '\\server\\share', '//server/share', 'C:\\folder'].entries()) {
-      await expect(insertTask(`Q-2026-910${index}`, path), path).rejects.toMatchObject({ constraint: 'ck_tasks_folder_path_is_unc' });
+  it('DEF-173: accepts a UNC path, a drive path and a web address as text, and refuses an empty or blank folder and one with a control character', async () => {
+    const accepted = ['\\\\server\\share', '\\\\server\\share\\folder\\', 'server\\share', 'C:\\folder', 'D:\\Projects\\RFQ 1', 'https://example.test/sites/rfq?a=1&b=2', 'javascript:alert(1)'];
+    for (const [index, path] of accepted.entries()) {
+      const { rows } = await insertTask(`Q-2026-91${String(index).padStart(2, '0')}`, path);
+      const stored = await db.owner.query<{ folder_path: string }>('SELECT folder_path FROM tasks WHERE id = $1::uuid', [defined(rows[0]).id]);
+      expect(stored.rows[0]?.folder_path, path).toBe(path);
+    }
+    for (const [index, path] of ['', '   ', 'C:\\a\nb', 'C:\\a\tb'].entries()) {
+      await expect(insertTask(`Q-2026-920${index}`, path), JSON.stringify(path)).rejects.toMatchObject({ constraint: 'ck_tasks_folder_path_text' });
     }
   });
 

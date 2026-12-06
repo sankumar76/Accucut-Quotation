@@ -20,8 +20,8 @@ export const PATH_NOT_COPIED_MESSAGE = 'The path could not be copied. Select it 
 export interface FolderPathProps {
   /** The network folder path exactly as it was typed: this is what Copy path copies. */
   readonly path: string;
-  /** The `file:` link, built on the server from a valid UNC path. The browser never builds one (architecture section 8). */
-  readonly url: string;
+  /** The `file:` link, built on the server from a valid UNC path. The browser never builds one (architecture section 8). Null for a drive path, a web address or any stored text that has no link (DEF-173): the path is then plain text with Copy path, never a link. */
+  readonly url: string | null;
   /**
    * Whether the sentence that explains a link that does not open is shown under the path (default: yes). A list that has many rows says it once above the list
    * instead (STORY-04.02, SCR-03), and the link keeps it as its tooltip.
@@ -45,7 +45,7 @@ export const copyMessage = (state: CopyState, path: string, copyOnly: boolean): 
 /**
  * The folder of a task as everyone sees it (STORY-04.01 AC-4; FR-033): the path as a link, a **Copy path** button, and the sentence that explains a link that
  * does not open. Shared by the assign screen, the queue and the workspace. The copy is announced in a polite live region ("Path copied to the clipboard.").
- * The path is shown as plain text (React encodes it); the link comes from the server and is only used as given.
+ * The path is shown as plain text (React encodes it); the link comes from the server and is only used as given. Without a link (`url` null) the path is mono text and Copy path, and the note about blocked links is left out.
  */
 export function FolderPath({ path, url, showNote = true, copyOnly = false }: FolderPathProps) {
   const noteId = useId();
@@ -74,18 +74,23 @@ export function FolderPath({ path, url, showNote = true, copyOnly = false }: Fol
     );
   }
 
+  const hasLink = url !== null;
   return (
     <div className="flex min-w-0 flex-col gap-s-2">
       <div className="flex flex-wrap items-center gap-s-3">
-        <a href={url} title={FOLDER_LINK_NOTE} aria-describedby={showNote ? noteId : undefined} className={cn('min-w-0 font-mono text-body text-primary-ink underline-offset-2 hover:underline', BREAK_LONG_NAMES)}>
-          {path}
-        </a>
+        {hasLink ? (
+          <a href={url} title={FOLDER_LINK_NOTE} aria-describedby={showNote ? noteId : undefined} className={cn('min-w-0 font-mono text-body text-primary-ink underline-offset-2 hover:underline', BREAK_LONG_NAMES)}>
+            {path}
+          </a>
+        ) : (
+          <span className={cn('min-w-0 font-mono text-body text-ink', BREAK_LONG_NAMES)}>{path}</span>
+        )}
         <Button variant="secondary" onClick={() => void copy()}>
           <Icon icon={Copy} />
           {COPY_PATH_LABEL}
         </Button>
       </div>
-      {showNote ? (
+      {showNote && hasLink ? (
         <p id={noteId} className="text-label text-ink-2">
           {FOLDER_LINK_NOTE}
         </p>
