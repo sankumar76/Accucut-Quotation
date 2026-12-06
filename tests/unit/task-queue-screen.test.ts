@@ -103,11 +103,23 @@ describe('AC-3: the rows', () => {
     expect(occurrences(html, '<p id=')).toBe(0);
   });
 
-  it('shows a stored path that has no link as plain text, with no link and no Copy path', () => {
-    const html = list('LEAD', [row({ folderUrl: null })]);
-    expect(html).toContain('\\\\invented-server\\invented-share\\RFQ-1');
-    expect(html).not.toContain('href="file:');
-    expect(html).not.toContain('Copy path</button>');
+  it('DEF-173: says what a blocked link means only when a row has a link, and never puts the note for a path that is not a link in a row', () => {
+    const none = list('LEAD', [row({ folderUrl: null, folderPath: 'D:\\Projects\\RFQ-1' })]);
+    expect(none).not.toContain('Your browser may block links');
+    expect(none).not.toContain('This is not a link');
+    const some = list('LEAD', [row({ folderUrl: null, folderPath: 'D:\\Projects\\RFQ-1' }), row({ id: '00000000-0000-4000-8000-000000000002', code: 'Q-2026-0043' })]);
+    expect(occurrences(some, '<p class="px-s-4 pt-s-4 text-label text-ink-2">Your browser may block links to network folders.')).toBe(1);
+  });
+
+  it('DEF-173: shows a path that has no link (a drive path, a web address) as plain text with Copy path, and never as a link', () => {
+    for (const folderPath of ['D:\\Projects\\RFQ-1', 'https://example.test/rfq/RFQ-1', 'javascript:alert(1)']) {
+      const html = list('LEAD', [row({ folderUrl: null, folderPath })]);
+      expect(html, folderPath).toContain(folderPath);
+      expect(html, folderPath).not.toContain('href="file:');
+      expect(html, folderPath).not.toContain(`href="${folderPath}"`);
+      expect(html, folderPath).not.toContain('href="javascript:');
+      expect(occurrences(html, 'Copy path</button>'), folderPath).toBe(2);
+    }
   });
 
   it('gives a Lead and an Admin the Engineer column, the Customer and "Assigned by" as lines of the cells (DEF-077), and the "Assign task" button', () => {

@@ -204,6 +204,10 @@ test.describe('AC-2, AC-3, AC-7, AC-11: a good unlock', () => {
   });
 
   test('an input changed after the unlock clears every figure but not BO; a Recalculate brings the estimate back to Prepared with Approve on', async ({ page }, testInfo) => {
+    // Slow by what it does (AQP-541, DEF-175, W-939): approve, unlock, save an input, reload, then a Recalculate and the page's redraw before Approve comes back on, as
+    // the long cases of estimate-tree.spec.ts (AQP-340). Measured on attempt 1: 14.7 to 22.4 s on normal shards at three widths, and 30.3 s, ended by the 30 s budget, on slow
+    // shard 2 at [mobile] (master push 47529033886, PR run 47531674656) while the 15 s wait for Approve was still running. Three times the default, for this test only.
+    test.slow();
     const { code, owner } = await openedApproved(page, testInfo);
     // Another window unlocks, and an input changes: the page is read after both.
     expect(await unlockThroughTheApi(page, owner.id, REASON)).toBe(200);

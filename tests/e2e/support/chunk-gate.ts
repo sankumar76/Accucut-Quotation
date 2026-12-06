@@ -19,8 +19,11 @@ const ASKER_WAIT_MS = 2_000;
 /** Does this script text belong to the chunk? Decided on string literals of the module, which survive a bundler's renaming and minifying, never on a file name or a module path. */
 export type ChunkMatcher = (scriptText: string) => boolean;
 
-/** The leave guard's chunk: the name of the history entry the guard pushes (`leave-guard.ts`), a literal that is in no script of the first load. */
-export const isGuardChunk: ChunkMatcher = (text) => text.includes('leaveGuardEntryAbove');
+/**
+ * The leave guard's chunk: the selector of the row's form that only `leave-guard.ts` holds, with its brackets (the row itself writes the attribute without them), a literal that is in no script of the first load.
+ * The name of the history entry would not do: the first-load fallback writes it too since DEF-180 (DL-573).
+ */
+export const isGuardChunk: ChunkMatcher = (text) => text.includes('[data-part-form]');
 /**
  * The autosave's chunk (`use-autosave.ts`): the tab-hide listener's event name and the call of the 30-second tick, both as quoted literals. The two together are in no other script of the page: the part form's own
  * comment names the tick but not the event, and the shell's `pagehide` listener is not the event named here.
