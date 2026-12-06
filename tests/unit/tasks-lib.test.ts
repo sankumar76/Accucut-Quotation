@@ -6,6 +6,8 @@ import {
   CUSTOMER_MESSAGE,
   DEADLINE_MESSAGE,
   ENGINEER_MESSAGE,
+  FOLDER_PATH_CREDENTIALS_MESSAGE,
+  FOLDER_PATH_HIDDEN_MESSAGE,
   FOLDER_PATH_MESSAGE,
   FOLDER_PATH_TOO_LONG_MESSAGE,
   joinDeadline,
@@ -18,7 +20,7 @@ import {
   TITLE_REQUIRED_MESSAGE,
   type AssignInput,
 } from '@/lib/tasks/assign';
-import { FOLDER_PATH_MAX_LENGTH, folderUrlOf, isUncPath } from '@/lib/tasks/folder-path';
+import { FOLDER_PATH_MAX_LENGTH, folderPathProblem, folderUrlOf, isFolderPath, isUncPath } from '@/lib/tasks/folder-path';
 import { formatTaskCode } from '@/lib/tasks/task-code';
 
 /**
@@ -43,7 +45,10 @@ describe('AC-3: the words of the messages are the UX spec’s', () => {
   it('says what to do under each field', () => {
     expect(ENGINEER_MESSAGE).toBe('Choose an Engineer.');
     expect(CUSTOMER_MESSAGE).toBe('Choose a customer.');
-    expect(FOLDER_PATH_MESSAGE).toBe('Enter the network folder path. It starts with two backslashes, like \\\\server\\share\\RFQ-123.');
+    expect(FOLDER_PATH_MESSAGE).toBe('Enter the folder path or link. Use a network path, a drive path or a web address.');
+    expect(FOLDER_PATH_TOO_LONG_MESSAGE).toBe('Keep the folder path or link under 500 characters.');
+    expect(FOLDER_PATH_HIDDEN_MESSAGE).toBe('The folder path or link has a hidden character. Type it again instead of pasting it.');
+    expect(FOLDER_PATH_CREDENTIALS_MESSAGE).toBe('Remove the user name and password from the link. The folder is shown to everyone on the task and sent in e-mails.');
     expect(DEADLINE_MESSAGE).toBe('Choose a deadline later than now.');
     expect(TITLE_REQUIRED_MESSAGE).toBe('Enter a title.');
     expect(TITLE_MESSAGE).toBe('Keep the title under 120 characters.');
@@ -83,6 +88,169 @@ describe('AC-1: a valid input comes out trimmed, with the deadline as a UTC inst
   it('counts a letter outside the basic plane as one character, as the database does', () => {
     expect(checkAssign({ ...valid, title: '\u{1F600}'.repeat(120) }, NOW).ok).toBe(true);
     expect(checkAssign({ ...valid, title: '\u{1F600}'.repeat(121) }, NOW)).toMatchObject({ ok: false, errors: { title: TITLE_MESSAGE } });
+  });
+});
+
+/** DEF-173 (AQP-539): the folder is free text the portal never opens. A UNC path, a local or mapped drive path and a web address are all kept; nothing else is. */
+describe('DEF-173: what counts as a folder path', () => {
+  it.each([
+    PATH,
+    '\\\\server\\share',
+    'C:\\Projects\\RFQ-123',
+    'D:\\Drawings\\2026\\RFQ 123 (new)\\',
+    'c:\\rfq',
+    'C:\\',
+    'Z:\\Shared\\RFQ-123',
+    'C:/Projects/RFQ-123',
+    'C:\\Users\\Zoë\\Zeichnung für Gehäuse',
+    'https://example.test/sites/rfq/RFQ-123',
+    'http://files.example.test:8080/rfq/RFQ%20123?folder=12&view=list#top',
+    'https://example.test/My Folder/RFQ 123',
+    'file:///C:/Projects/RFQ-123',
+    'file:////server/share/RFQ-123',
+    'ftp://files.example.test/rfq',
+    'smb://server/share/RFQ-123',
+    'HTTPS://EXAMPLE.TEST/RFQ',
+  ])('accepts %s', (path) => {
+    expect(isFolderPath(path)).toBe(true);
+  });
+
+  it.each([
+    '',
+    '   ',
+    'RFQ-123',
+    'C:',
+    'C:folder',
+    '1:\\folder',
+    'CC:\\folder',
+    'server\\share',
+    '\\\\server',
+    '..\\..\\folder',
+    'C:\\a\\\\b',
+    'C:\\a:b',
+    'C:\\a|b',
+    'C:\\a?b*',
+    'C:\\<script>',
+    'C:\\a"b',
+    'C:\\ \\folder',
+    'https://',
+    'https:///nohost',
+    'https://user:secret@example.test/rfq',
+    'http://user@example.test/',
+    'http//example.test',
+    '/mnt/share/rfq',
+  ])('refuses "%s"', (path) => {
+    expect(isFolderPath(path)).toBe(false);
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    'JavaScript:alert(1)',
+    ' javascript:alert(1)',
+    'java\tscript:alert(1)',
+    'javascript://example.test/%0Aalert(1)',
+    'data:text/html,<b>x</b>',
+    'data://example.test/x',
+    'vbscript:msgbox(1)',
+    'vbscript://example.test/x',
+    'blob:https://example.test/1',
+    'mailto:someone@example.test',
+    'tel:invented',
+    'ssh://example.test/rfq',
+    'about:blank',
+  ])('refuses the scheme of "%s": it is never kept, so it can never be shown as a link', (path) => {
+    expect(isFolderPath(path)).toBe(false);
+    expect(folderUrlOf(path)).toBeNull();
+  });
+
+  it.each([
+    'C:\\rfq\nfolder',
+    'C:\\rfq\rfolder',
+    'C:\\rfq\tfolder',
+    'C:\\rfq\u0000folder',
+    'C:\\rfq\u007Ffolder',
+    'C:\\rfq\u0085folder',
+    'C:\\rfq\u2028folder',
+    'C:\\rfq\u202Efolder',
+    'C:\\rfq\u200Bfolder',
+    'https://example.test/rfq\nfolder',
+    'https://example.test/rfq\u202Efolder',
+    '\\\\server\\share\\rfq\nfolder',
+    '\\\\server\\share\\rfq\u202Efolder',
+  ])('refuses a control or hidden character in %j', (path) => {
+    expect(isFolderPath(path)).toBe(false);
+  });
+
+  it('keeps the limit: a path of exactly the limit is accepted in each form and one character more is not', () => {
+    for (const prefix of ['\\\\server\\share\\', 'C:\\', 'https://example.test/']) {
+      expect(isFolderPath(prefix + 'a'.repeat(FOLDER_PATH_MAX_LENGTH - prefix.length)), prefix).toBe(true);
+      expect(isFolderPath(prefix + 'a'.repeat(FOLDER_PATH_MAX_LENGTH - prefix.length + 1)), prefix).toBe(false);
+    }
+  });
+
+  it('makes a file link for a UNC path only: a drive path and a web address are text, never a link', () => {
+    expect(folderUrlOf(PATH)).toBe('file:////server/share/RFQ-123');
+    for (const path of ['C:\\Projects\\RFQ-123', 'Z:\\Shared', 'https://example.test/rfq', 'file:///C:/Projects', 'smb://server/share']) {
+      expect(folderUrlOf(path), path).toBeNull();
+    }
+  });
+});
+
+describe('DEF-173: the assign form takes each form of the folder and trims it', () => {
+  it.each([
+    ['a UNC path', PATH],
+    ['a local drive path', 'C:\\Projects\\RFQ-123'],
+    ['a mapped drive path', 'Z:\\Shared\\RFQ-123\\'],
+    ['a web address', 'https://example.test/sites/rfq/RFQ-123'],
+  ])('keeps %s as typed, without the spaces around it', (_name, path) => {
+    expect(checkAssign({ ...valid, folderPath: `  ${path}  ` }, NOW)).toMatchObject({ ok: true, values: { folderPath: path } });
+  });
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', 'vbscript:msgbox(1)', 'java\tscript:alert(1)', 'RFQ-123', '', 'C:', '/mnt/share'])('refuses %j with the folder message (not a form)', (folderPath) => {
+    expect(checkAssign({ ...valid, folderPath }, NOW)).toEqual({ ok: false, errors: { folderPath: FOLDER_PATH_MESSAGE } });
+  });
+
+  it.each(['C:\\rfq\nfolder', 'C:\\rfq\u202Efolder', 'C:\\rfq\u200Bfolder', 'C:\\rfq\u0000folder', 'C:\\rfq\u007Ffolder', 'https://example.test/rfq\nfolder', '\\\\server\\share\\rfq\u202Efolder'])(
+    'refuses %j with the hidden-character message, and the message does not name the character',
+    (folderPath) => {
+      const result = checkAssign({ ...valid, folderPath }, NOW);
+      expect(result).toEqual({ ok: false, errors: { folderPath: FOLDER_PATH_HIDDEN_MESSAGE } });
+      expect(FOLDER_PATH_HIDDEN_MESSAGE).not.toMatch(/[\u0000-\u001F\u007F\u200B\u202E]/);
+    },
+  );
+
+  it.each(['https://user:secret@example.test/rfq', 'http://user@example.test', 'https://:secret@example.test/rfq', 'ftp://user:secret@files.example.test/rfq', 'smb://user@server/share'])(
+    'refuses %s with the user name and password message',
+    (folderPath) => {
+      expect(checkAssign({ ...valid, folderPath }, NOW)).toEqual({ ok: false, errors: { folderPath: FOLDER_PATH_CREDENTIALS_MESSAGE } });
+    },
+  );
+
+  it.each(['https://example.test/rfq@2026', 'https://example.test/rfq?owner=someone@example.test', 'https://example.test/#team@home', 'D:\\Projects\\someone@example.test\\RFQ-1'])('keeps %s: an @ outside the host is not a password', (folderPath) => {
+    expect(checkAssign({ ...valid, folderPath }, NOW)).toMatchObject({ ok: true, values: { folderPath } });
+  });
+
+  it('shows one message only, in the order: not a form, too long, hidden character, user name and password', () => {
+    const long = 'a'.repeat(FOLDER_PATH_MAX_LENGTH);
+    const cases: ReadonlyArray<readonly [string, string, ReturnType<typeof folderPathProblem>, string]> = [
+      ['not a form, too long, hidden', `javascript:${long}\n`, 'form', FOLDER_PATH_MESSAGE],
+      ['a form, too long, hidden', `C:\\${long}\n`, 'length', FOLDER_PATH_TOO_LONG_MESSAGE],
+      ['a form, too long, with a password', `https://user:secret@example.test/${long}`, 'length', FOLDER_PATH_TOO_LONG_MESSAGE],
+      ['a form, hidden, with a password', 'https://user:secret@example.test/rfq\u202E', 'hidden', FOLDER_PATH_HIDDEN_MESSAGE],
+      ['a form with a password', 'https://user:secret@example.test/rfq', 'credentials', FOLDER_PATH_CREDENTIALS_MESSAGE],
+    ];
+    for (const [name, folderPath, problem, message] of cases) {
+      expect(folderPathProblem(folderPath), name).toBe(problem);
+      expect(checkAssign({ ...valid, folderPath }, NOW), name).toMatchObject({ ok: false, errors: { folderPath: message } });
+    }
+    expect(folderPathProblem('C:\\Projects\\RFQ-1')).toBeNull();
+  });
+
+  it('keeps the limit of 500 characters for every form, with its own message', () => {
+    for (const prefix of ['\\\\server\\share\\', 'C:\\', 'https://example.test/']) {
+      expect(checkAssign({ ...valid, folderPath: prefix + 'a'.repeat(FOLDER_PATH_MAX_LENGTH - prefix.length) }, NOW).ok, prefix).toBe(true);
+      expect(checkAssign({ ...valid, folderPath: prefix + 'a'.repeat(FOLDER_PATH_MAX_LENGTH - prefix.length + 1) }, NOW), prefix).toMatchObject({ ok: false, errors: { folderPath: FOLDER_PATH_TOO_LONG_MESSAGE } });
+    }
   });
 });
 
