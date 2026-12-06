@@ -1,7 +1,7 @@
 'use client';
 
 import { GitBranch } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
 import { Icon } from '@/components/shared/icon';
@@ -37,6 +37,8 @@ export interface TreeColumnProps {
   readonly desktopClassName?: string;
   /** The tablet's panel closes when a part is chosen (the review, DEF-174 slice 3b: the form is then in view, as after the drawer on a phone). The Engineer's panel stays open, as the person left it. */
   readonly collapseOnOpen?: boolean;
+  /** The rows are links that the page follows itself (the review's), not buttons that call `open`: a press with the primary button on a row's own link (`data-row-link`; the row's other links, such as the cost details, leave the page and are not it) then does what `open` does (closes the tablet's panel or the phone's drawer, and hands the focus to the form's title). It is read on the window in the capture phase, before the page's leave guard, which may take the press over and stop it. */
+  readonly rowLinks?: boolean;
   /** Classes for the box that holds the panel (the review's panel is sticky, so the box must be as tall as the column). */
   readonly panelClassName?: string;
 }
@@ -70,7 +72,7 @@ function createCloseFocus(): { readonly set: (next: { readonly id: string; reado
  * The drawer is not in the first load (AQP-188, ADR-016 E1): its code is fetched on the first press of the button, through the loader every overlay uses (`useFirstOpen`), and stays mounted afterwards. The button is
  * plain and owns `open`; a press before the page was interactive is kept (`data-early-intent`). Nothing of the drawer is requested at 768 px or wider. This file holds no figure and takes none (NFR-002): the panels are elements.
  */
-export function TreeColumn({ label, announce, select, onOpenPart, resize, controlsReady, renderPanel, renderDrawerPanel, desktopClassName = 'lg:w-(--tree-w) lg:shrink-0', panelClassName, collapseOnOpen = false }: TreeColumnProps) {
+export function TreeColumn({ label, announce, select, onOpenPart, resize, controlsReady, renderPanel, renderDrawerPanel, desktopClassName = 'lg:w-(--tree-w) lg:shrink-0', panelClassName, collapseOnOpen = false, rowLinks = false }: TreeColumnProps) {
   const viewport = useViewport();
   // The handle and the button are drawn from 1024 px and only once the page is in the browser: the server assumes `desktop`, and a separator it drew would be announced at the wrong size on a phone (UX-AC-15.11).
   const resizable = useMounted() && viewport === 'desktop';
@@ -90,6 +92,22 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
       onOpenPart();
     }
   };
+  // The press on a row's link of a page whose rows are links (`rowLinks`), as `open` takes it: the latest `open` is kept in a ref, so the listener is put on the window once.
+  const latestOpen = useRef(open);
+  useEffect(() => {
+    latestOpen.current = open;
+  });
+  useEffect(() => {
+    if (!rowLinks) return;
+    const onPress = (event: MouseEvent): void => {
+      // Only the primary button without a modifier (a new tab is the browser's), on a row's own link.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+      const id = event.target.closest('a[data-row-link]')?.closest<HTMLElement>('li[data-part-row]')?.dataset['partRow'];
+      if (id !== undefined) latestOpen.current(id, false);
+    };
+    window.addEventListener('click', onPress, true);
+    return () => window.removeEventListener('click', onPress, true);
+  }, [rowLinks]);
   // The button's place is held from the first paint at 1024 px and wider (the server draws the desktop shape): a box, then the button in it once the form has shown (DL-391 (1)).
   const headAction = viewport === 'desktop' ? <LazyTreeWidthMenu resize={resize} announce={announce} ready={resizable && controlsReady} /> : undefined;
 

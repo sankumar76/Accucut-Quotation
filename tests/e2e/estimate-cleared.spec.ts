@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readEstimateState, saveCanaryQuantity, useFreshAddress } from './support/auth';
 import { calculateAsEngineer, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
+import { closeDrawer, openTreePanel } from './support/review-tree';
 
 /**
  * STORY-06.04 (AC-1, AC-3, AC-5, AC-7, AC-9, AC-10; NFR-002): Recalculate and the cleared figures, SCR-06, for a Lead and an Admin at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an
@@ -59,7 +60,10 @@ test.describe('AC-1 and AC-5: the cleared state', () => {
     await expect(tiles(page)).toContainText('Cleared with the total.');
     await expect(tiles(page)).toContainText('You set it when you approve, after Recalculate.');
     await expect(tiles(page).getByText(RUPEES)).toHaveCount(0);
+    // The line is the foot of the parts tree: in the page from 768 px, in the drawer below that (DEF-174 slice 3b).
+    await openTreePanel(page);
     await expect(page.getByText('Every calculated figure is cleared because an input changed. Press Recalculate to see them again.')).toBeVisible();
+    await closeDrawer(page);
     await expect(page.getByText('How the total is built')).toHaveCount(0);
     await expect(page.getByText(/\d nos/).first()).toContainText(CHANGED_COUNT);
 

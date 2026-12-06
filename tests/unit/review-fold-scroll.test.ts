@@ -35,7 +35,11 @@ describe('the tree gets out of the way after a row is chosen, and what takes the
     expect(column).toContain("if (viewport === 'phone') {");
     const review = read('src/components/features/estimate-review-edit/review-tree-column.tsx');
     expect(review).toContain('collapseOnOpen');
-    // Both the panel and the drawer take the same press of a row's link (a mouse, a finger or Enter).
-    expect(review.match(/onClick=\{pressed\(open\)\}/g)).toHaveLength(2);
+    // Both the panel and the drawer take the same press of a row's link (a mouse, a finger or Enter), read on the window before the leave guard, which may take the press over.
+    expect(review).toContain('rowLinks');
+    expect(column).toContain("window.addEventListener('click', onPress, true);");
+    // Only the row's own link (the cost details link of the same row leaves the page and must not close anything).
+    expect(column).toContain("closest('a[data-row-link]')");
+    expect(read('src/components/features/estimate-review/review-tree-row.tsx')).toContain('data-row-link=""');
   });
 });

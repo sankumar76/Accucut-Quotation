@@ -240,9 +240,6 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
       ) : (
         <TreePanel tree={guardedTree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends, label: treeLabel }} />
       )}
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
     </ReviewTreeFrame>
   );
   return (
@@ -254,6 +251,10 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
         controlsReady={controlsReady}
         renderTree={frame}
       />
+      {/* Outside the column, so the line is said whatever the width shows of the tree: the phone's drawer is not in the page while it is closed (LT-6). */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       {shown === null ? null : (
         <ReviewInputsGroup className="min-w-0 scroll-mt-[var(--sticky-top,var(--topbar-h))]">
           {/* The row's eyebrow, title and figure line, then the form, which the title labels (UX ruling 3.6, 3.7): the same order as the read-only page. */}

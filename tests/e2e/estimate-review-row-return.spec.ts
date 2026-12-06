@@ -4,7 +4,7 @@ import { TREE_CLEARED_LINE } from '../../src/components/features/estimate-review
 
 import { assignedEstimate } from './support/assigned-estimate';
 import { control, isPatchOfInputs, nextSave, NUMBER_RULE, partForm } from './support/part-form';
-import { countPageReads, countPartReads, openTreePanel, reviewButton } from './support/review-tree';
+import { closeDrawer, columnReady, countPageReads, countPartReads, openTreePanel, reviewButton } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
 /**
@@ -123,6 +123,7 @@ test.describe('The island follows the address and the leave guard still asks', (
   /** The island has replaced the first paint and the open row's form is ready to be typed in. */
   async function ready(page: Page): Promise<void> {
     await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+    await columnReady(page);
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     await expect(description(page)).toBeEnabled();
   }
@@ -286,6 +287,8 @@ test.describe('The island follows the address and the leave guard still asks', (
     await page.keyboard.press('Enter');
     await page.getByRole('menuitem', { name: /^(Part|Sub-part)$/ }).click();
     await expect(page.locator('#part-form-title')).toHaveText(new RegExp('^' + slNo.replace('.', '\\.') + ' ·'));
+    // Below 768 px the drawer stays open after a "+" (no row was pressed) and is a modal over the form: it is closed to type.
+    await closeDrawer(page);
     await expect(page.locator('form[data-part-form]')).toBeVisible();
   }
 
@@ -360,6 +363,7 @@ test.describe('The island follows the address and the leave guard still asks', (
       await page.getByRole('menuitem', { name: 'Move down', exact: true }).click();
       await expect(page.locator('#part-form-title')).toHaveText(/^1\.2 ·/);
       await repaired;
+      await closeDrawer(page);
     });
 
     test('text is typed in the renumbered row and not saved', async () => {
@@ -384,6 +388,7 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(leaveDialog(page)).toBeVisible();
     await leaveDialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
     await expect(leaveDialog(page)).toHaveCount(0);
+    await closeDrawer(page);
     await expect(page.locator('#part-form-title')).toHaveText(title);
     await expect(description(page)).toHaveValue(typed);
   }
@@ -511,6 +516,7 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(leaveDialog(page)).toBeVisible();
     await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
     await expect(leaveDialog(page)).toHaveCount(0);
+    await closeDrawer(page);
     await expect(page.locator('#part-form-title')).toHaveText(/^1\.3 ·/);
     await ready(page);
     await expect(description(page)).not.toHaveValue('Typed, then a row added');

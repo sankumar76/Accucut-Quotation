@@ -7,7 +7,7 @@ import { assignedEstimate } from './support/assigned-estimate';
 import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
-import { openTreePanel } from './support/review-tree';
+import { closeDrawer, openTreePanel } from './support/review-tree';
 
 /**
  * DEF-149 (AQP-506; DL-476): **the leave guard keeps count of its own history entry across a link to another row of the same page.** On the Lead's review (the guarded editable form of #806) the guard puts one extra
@@ -27,7 +27,8 @@ const description = (page: Page) => page.getByRole('textbox', { name: /Descripti
 /** The open row's Description while the dialog is up: the dialog hides the rest of the page from the accessibility tree, so the box is found by the tree it is in, hidden or not. */
 const descriptionBehindDialog = (page: Page) => page.getByRole('textbox', { name: /Description/, includeHidden: true }).first();
 const leaveDialog = (page: Page) => page.getByRole('alertdialog', { name: 'Leave without saving?' });
-const treePanel = (page: Page) => page.locator('details').filter({ has: page.locator('summary', { hasText: /^Parts tree/ }) });
+/** The tree card: in the page from 768 px, in the phone's drawer once it is open (`openTreePanel`). */
+const treePanel = (page: Page) => page.locator('[data-review-tree]');
 const rowLink = (page: Page, row: string) => treePanel(page).locator(`a[href*="row=${row}#row-inputs"]`).first();
 const savedAnswer = (page: Page) => page.waitForResponse((response) => response.request().method() !== 'GET' && /\/api\/v1\/estimates\/[^/]+\/nodes\/[^/]+(\/inputs)?$/.test(new URL(response.url()).pathname));
 
@@ -36,7 +37,12 @@ const savedAnswer = (page: Page) => page.waitForResponse((response) => response.
  * current history entry when that read commits, so a link pressed before it has committed can be undone by it. The cases wait for the read to have COMMITTED before the next step (QLT-845-07): not for its answer, which
  * arrives before the page is drawn, but for what the read draws, the tree's line that says the figures are cleared. **DL-482 (7): these are settle waits, not a fix.** Whether DEF-150 (a row link pressed in the quiet period after a save is undone by that read) is a defect on `master` is UNCONFIRMED: QA did not reproduce it at desktop and tablet, and the signature first put down to it (after Back and "Keep editing", the first row's text) was QLT-845-08. If DEF-150 is confirmed, its fix removes these waits; if not, they stay. They are in the set-ups only, wait on an event and not on a timer, and no assertion of the guard depends on them.
  */
-const pageRead = (page: Page) => expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+async function pageRead(page: Page): Promise<void> {
+  // The line is the foot of the tree: in the page from 768 px, in the drawer below that (DEF-174 slice 3b), so the drawer is opened to read it and closed again, as a person who looks at the tree would.
+  await openTreePanel(page);
+  await expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+  await closeDrawer(page);
+}
 
 /** The row on screen: the first word of the title of the part form ("1" or "1.1"), or null where the page has no such title. Read before a dialog's button is pressed, since the page may leave. */
 async function rowOnScreen(page: Page): Promise<string | null> {
@@ -232,7 +238,8 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     const { code } = await assignedEstimate(page, testInfo, false);
     await armed(page, code, '1.1', false);
     await chooseRow(page, '1');
-    // The second link is pressed at once, without waiting for the first to be drawn.
+    // The second link is pressed at once, without waiting for the first to be drawn (below 1024 px the tree is opened again first: a press on a row closed it).
+    await openTreePanel(page);
     await rowLink(page, '1.1').click();
     await expect(page).toHaveURL(/row=1\.1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toContainText('1.1');
