@@ -172,6 +172,8 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
               showing: showingInputs(selected.slNo, rowNameOf(selected.name, nodeKindLabel(selected, nodes)), editable),
               figuresCurrent: state === 'current',
               calculateId: REVIEW_CALCULATE_ID,
+              // The form that is drawn before the island can save has the editing look of the island (DEF-174), so the swap moves nothing.
+              editableLook: editable,
             }}
           />
         </div>

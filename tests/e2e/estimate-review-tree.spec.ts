@@ -217,6 +217,30 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expect(page.getByRole('button', { name: 'Use the newer values' })).toBeVisible();
   });
 
+  // DEF-174 (AQP-540) slice 2 (ux-spec 0.41 LT-8): the Lead's editable block is the Engineer's form, so a surface treatment can be chosen, is saved on its own as the Engineer's is, and shows as chosen.
+  test('DEF-174: a Lead chooses a surface treatment in the Engineer\'s list, it is saved, and the intro line and the list\'s hint are there', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+
+    const inputs = page.locator('#row-inputs');
+    await expect(inputs).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
+    await expect(inputs).toContainText('Choose every treatment this part needs. Choose none if it needs none.');
+    await expect(inputs.getByText('Not entered')).toHaveCount(0);
+
+    const trigger = inputs.getByRole('button', { name: /^Surface treatments/ });
+    await expect(trigger).toContainText('None selected');
+    await trigger.click();
+    const list = page.getByRole('dialog', { name: 'Surface treatments' });
+    await expect(list).toBeVisible();
+    const saved = nextSave(page, 'AA');
+    await list.getByRole('checkbox', { name: /Primer$/ }).click();
+    expect(await saved).toBe(200);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toContainText('1 selected: Primer');
+    await expectNoAxeViolations(page);
+  });
+
   // DEF-174 (AQP-540) slice 1: the Lead's tree shows each row's status as the Engineer's does (STORY-05.11 AC-4) and the Row status legend is in the foot. The icon follows a save with no reload (the island holds the tree and a save
   // updates it), and the link's own name says the status, so a screen reader hears it.
   test('DEF-174: the row\'s status icon follows a save with no reload, its link says the status, and the Row status legend names the four statuses', async ({ page }, testInfo) => {
