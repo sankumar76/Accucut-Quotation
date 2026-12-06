@@ -20,6 +20,9 @@ export function useLazyComponent<Props>(
   needed: boolean,
 ): { readonly Component: ComponentType<Props> | null; readonly failed: boolean; readonly gaveUp: boolean; readonly retry: () => void } {
   const [state, setState] = useState<LazyState<Props>>({ Component: null, failed: false, gaveUp: false });
+  // Giving up lasts only while the need does (QLT-22): a caller whose `needed` has gone back to false is asked for the code once more when it turns true again, as it was before DEF-179. A caller that is always
+  // in need (the autosave) never gets here, so its notice stays. Adjusting the state while rendering is the pattern React documents for this; it is guarded, so it settles on the next pass.
+  if (!needed && state.gaveUp) setState({ Component: null, failed: true, gaveUp: false });
   // The caller's "Try again" (STORY-05.13 AC-4): back to "not asked for yet", which asks for the code once more. The hook alone asks again only the once, when the first fetch fails.
   const retry = useCallback((): void => setState((current) => (current.Component === null ? { Component: null, failed: false, gaveUp: false } : current)), []);
   useEffect(() => {
@@ -30,7 +33,7 @@ export function useLazyComponent<Props>(
         if (live) setState({ Component, failed: false, gaveUp: false });
       },
       () => {
-        if (live) setState((current) => (current.failed ? (current.gaveUp ? current : { ...current, gaveUp: true }) : { Component: null, failed: true, gaveUp: false }));
+        if (live) setState((current) => (current.gaveUp ? current : { Component: null, failed: true, gaveUp: current.failed }));
       },
     );
     return () => {

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AUTOSAVE_FAILED_TITLE } from '@/components/features/estimate-workspace/estimate-texts';
+import { canEditInputs } from '@/lib/estimate/can-edit-inputs';
 import { autosaveFailedNoticeDue, EstimateWorkspace } from '@/components/features/estimate-workspace/estimate-workspace';
 import type { WorkspaceHeaderView } from '@/components/features/estimate-workspace/workspace-header';
 
@@ -14,7 +15,7 @@ import type { WorkspaceHeaderView } from '@/components/features/estimate-workspa
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined, push: () => undefined, replace: () => undefined }), usePathname: () => '/estimates/Q-2026-0318' }));
 
-const WORDS = 'Automatic saving is not working on this page. Press Save draft to keep your work, then reload the page to try again.';
+const WORDS = 'Automatic saving could not be loaded. Save your work, then reload the page to try again.';
 
 const header: WorkspaceHeaderView = {
   code: 'Q-2026-0318',
@@ -34,6 +35,16 @@ describe('DEF-179 (B): the notice of an autosave that could not be fetched', () 
     expect(AUTOSAVE_FAILED_TITLE).toBe(WORDS);
   });
 
+  it('names no control: Save draft can be missing (its script failed too, or the estimate is Prepared), so the words do not say press it (DL-581 note (6), QLT-23)', () => {
+    expect(AUTOSAVE_FAILED_TITLE).not.toMatch(/Save draft|press/i);
+  });
+
+  it("a Prepared estimate is read-only on the Engineer's page (the page's own rule), so no notice is due there: the autosave does not run and no control is missing", () => {
+    const preparedEditable = canEditInputs({ status: 'PREPARED', ignored: false }, 'ENGINEER');
+    expect(preparedEditable).toBe(false);
+    expect(autosaveFailedNoticeDue(true, preparedEditable)).toBe(false);
+  });
+
   it.each([
     { gaveUp: true, editable: true, due: true },
     { gaveUp: true, editable: false, due: false },
@@ -45,6 +56,6 @@ describe('DEF-179 (B): the notice of an autosave that could not be fetched', () 
 
   it('is not on the first paint, while the script has not been asked for yet', () => {
     const html = renderToStaticMarkup(createElement(EstimateWorkspace, { header, estimateId: '00000000-0000-4000-8000-000000000001', userId: 'invented-user' }));
-    expect(html).not.toContain('Automatic saving is not working');
+    expect(html).not.toContain('Automatic saving could not be loaded');
   });
 });

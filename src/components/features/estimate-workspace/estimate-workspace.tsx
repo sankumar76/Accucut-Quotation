@@ -48,7 +48,7 @@ const stay = (): void => undefined;
 
 /**
  * Is the danger notice of an autosave that could not be fetched due (DEF-179, DL-555 (B))? Only once the second try has failed too (`gaveUp`, never `failed`, which is true while the second try is still on its way),
- * and only while the inputs are editable: the autosave runs only for an editable page, and the Save draft button the sentence names is drawn only for one. A read-only page (Prepared, Approved, Quoted, Ignored) has neither.
+ * and only while the inputs are editable: the autosave runs only for an editable page. A read-only page (Approved, Quoted, Ignored) has none. The words name no control (DL-581 note (6), the ux-expert's QLT-23 ruling), because Save draft may not be on screen.
  */
 export const autosaveFailedNoticeDue = (gaveUp: boolean, editable: boolean): boolean => gaveUp && editable;
 

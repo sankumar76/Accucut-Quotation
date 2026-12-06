@@ -81,13 +81,17 @@ function Probe({ load, needed, report }: ProbeProps): null {
 }
 
 /** Mounts the hook, lets every promise settle for many turns, and says how often `load` was called and what the hook answers. */
-async function mount(load: () => Promise<ComponentType>, { needed, strict, thenRetry = false }: { readonly needed: boolean; readonly strict: boolean; readonly thenRetry?: boolean }): Promise<Outcome> {
+async function mount(
+  load: () => Promise<ComponentType>,
+  { needed, strict, thenRetry = false, thenNeeds = [] }: { readonly needed: boolean; readonly strict: boolean; readonly thenRetry?: boolean; readonly thenNeeds?: readonly boolean[] },
+): Promise<Outcome> {
   const { state } = harness;
   let answer: LazyAnswer | null = null;
+  let currentNeed = needed;
   const draw = (): void => {
     state.slotIndex = 0;
     state.effectIndex = 0;
-    Probe({ load, needed, report: (reported) => void (answer = reported) });
+    Probe({ load, needed: currentNeed, report: (reported) => void (answer = reported) });
   };
   const runEffect = (effect: (typeof state.effects)[number]): void => {
     if (typeof effect.cleanup === 'function') effect.cleanup();
@@ -117,6 +121,12 @@ async function mount(load: () => Promise<ComponentType>, { needed, strict, thenR
     }
   };
   await settle();
+  // The caller's need changes after that (QLT-22): the page draws again with the new `needed`.
+  for (const next of thenNeeds) {
+    currentNeed = next;
+    state.dirty = true;
+    await settle();
+  }
   // The caller's "Try again" (STORY-05.13 AC-4): pressed once the hook has given up.
   if (thenRetry) {
     (answer as LazyAnswer | null)?.retry();
@@ -155,6 +165,18 @@ describe('DEF-179: the lazy fetch of the autosave asks again once, then gives up
 
   it('needed: when the first fetch comes, it is asked for once', async () => {
     expect(await mount(vi.fn<() => Promise<ComponentType>>().mockResolvedValue(INVENTED), { needed: true, strict: false })).toEqual({ asked: 1, failed: false, gaveUp: false, arrived: true });
+  });
+
+  it('QLT-22: after it gave up, a need that goes false clears gaveUp, and the next need asks once more (one try per need, as before DEF-179)', async () => {
+    const load = failing();
+    expect(await mount(load, { needed: true, strict: false, thenNeeds: [false] })).toEqual({ asked: 2, failed: true, gaveUp: false, arrived: false });
+    harness.reset();
+    const again = failing();
+    expect(await mount(again, { needed: true, strict: false, thenNeeds: [false, true] })).toEqual({ asked: 3, failed: true, gaveUp: true, arrived: false });
+  });
+
+  it('QLT-22: a need that stays true keeps gaveUp (the autosave notice does not go away)', async () => {
+    expect(await mount(failing(), { needed: true, strict: false, thenNeeds: [true, true] })).toEqual({ asked: 2, failed: true, gaveUp: true, arrived: false });
   });
 
   it('after it gave up, "Try again" asks once more and, when that comes, clears both', async () => {
