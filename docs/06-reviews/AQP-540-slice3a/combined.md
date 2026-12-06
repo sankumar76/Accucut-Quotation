@@ -100,3 +100,110 @@ The files are inside DEF-174. The stack on #935 is stated in the body. The overl
 ## Hand-off notes for master's merge ruling
 - QLT-01 is a scope decision for master, under DL-548's "all four before G8": move the named items to a named pre-G8 PR, or require them here. Moving them after G8 needs the delivery lead.
 - QLT-02 is two class tokens. It lands in this PR, even though `review-tree-row.tsx` is slice 1's file, because 3a's card change exposes it.
+
+---
+
+## Round 2 (2026-12-06): re-read of 3a's net diff under DL-585 note (4)
+
+| Field | Value |
+|-------|-------|
+| Reviewer | reviewer-quality (combined security-and-quality review, CLAUDE.md §9 (2); DL-585 (4)) |
+| Review round | 2 |
+| Base…branch | `origin/master` `728926b1` (slices 1 and 2 squashed) `...` `fix/AQP-540-tree-card` |
+| Commit reviewed | **`b03d135a`** (parents `8d737328` and `728926b1`, 0 behind). Net diff `git diff 728926b1 b03d135a`: 27 files, +944 / −160 (14 `src`, 13 tests and one fixture) |
+| Since round 1 | Fixes `ed12ff8e`, `9e7ac4b4` to `ad474045`; slice-2 merge `55c54760`; master merges `d9696a14`, `020db819`, `0a1b1920`, `b03d135a`; QLT-04 `8d737328` |
+| **Verdict** | **APPROVE WITH COMMENTS**: 0 Blocker, 0 Critical, 0 Major open. QLT-01 and QLT-02 are closed. The remaining items are Minor or Info and none of them blocks the squash |
+
+### Checks run (read only: no local build, test, browser or Docker, as briefed)
+| Check | Evidence | Result |
+|---|---|---|
+| Head and label | `gh pr view 942` | head `b03d135a`, MERGEABLE, label `review:quality-changes-requested` (swapped by this review) |
+| Net diff read in full | `git diff origin/master origin/fix/AQP-540-tree-card` (src 639 lines, tests read file by file) | Inside DEF-174. No route, service, schema, auth, step-up, approval, delete, `scripts/`, `.github/` or config change |
+| Removed E2E lines | Removed lines of `estimate-review-tree.spec.ts` compared with its added lines (`grep -vxFf`) | Only the two import lines differ. Slice 2's surface-treatment case was moved, word for word, and is present once. Slice 1's `:222` case is present once |
+| Engineer row proof | `diff` of `tests/fixtures/tree-node-master.tsx` against `tree-node.tsx` at `728926b1` | The fixture is the row before slice 1, with the status icon inline. Slice 1 made it `CompletenessMark`. See QLT-12 |
+| Run on the previous head `020db819` (same net diff except QLT-04's line, as master's compare shows) | Run 47617262761, attempt 1, all jobs success; logs of jobs 145980137048, 145980137050, 145980137033, 145980137088, 145980136835 | E2E 703 + 703 + 716 + 704 passed. **No failed, flaky or retry line in any shard.** 3a's cases `estimate-review-tree.spec.ts:222`, `:257` (even rows), `:320` (slice 2's treatment), `:345` (LT-7 card and picture box) and `:374` (Engineer geometry guard) pass at [mobile], [tablet] and [desktop]. `estimate-picture.spec.ts:439` and `estimate-review-first-paint-move.spec.ts:119` (PF-21c) pass at 3 widths. DL-554 (2)'s case (now `estimate-tree.spec.ts:923`, the keyboard delete after its confirmation) passes on attempt 1 at 3 widths. `canary-scan.spec.ts:136` and `:190` pass. Unit: 600 / 600 files, 13,093 tests. Stage 11: 781 / 781. 11b `/estimates/[code]` 194,998 B |
+| Run of record on `b03d135a` | Run 47662029493 | **In progress at the time of writing.** Master reads it under DL-585 (4): attempt 1, flaky and failed lines, `:206`, W-DEF161-2W, and 11b at or under 195,100 B |
+
+### (a) QLT-01 (Critical): CLOSED
+| Part | Status | Evidence (head `b03d135a`) |
+|---|---|---|
+| (a) LT-2: the first line drawn by the Engineer's component, with the SCR-05 fill and the 4 px bar | **Built** | `tree-row-face.tsx:567-568` (`TREE_ROW_LINK`, `TreeRowFace`). The Engineer's `tree-node.tsx:46-48` and the Lead's `review-tree-row.tsx:85-87` both draw `<TreeRowFace …>`. The Lead's look `TREE_ROW_LINK_LEAD` (`tree-row-face.tsx:575-577`) is the Engineer's string with only `flex` → `grid` and `gap-s-2` → `gap-x-s-2`, plus `col-span-4 grid-cols-subgrid`. It keeps `fine-wide:min-h-(--compact-field-h)` (36 px), `hover:bg-surface-2`, `aria-[current=true]:bg-surface-2` and the `inset_var(--s-1)` bar. Under ux ruling A the Lead's row adapts and the Engineer's stays as it was: `inGrid` adds only the space, `data-row-name` and the status wrapper (`tree-row-face.tsx:606-616`). |
+| (b) LT-7 head order | **Closed by DL-558** | The ux-expert ruled A (DL-558 note (5)): the built order is an acceptable form of LT-7, and DOM order equals visual order. There is no defect. The ux-spec amendment (F4) and the running-build check before A1 are conditions of DL-558, not of this squash. `ux-spec.md:747` on `master` still has the old order; see QLT-13. |
+| (c) Even rows (2) and the LT-7 768–1023 px card | **Built** | Even rows: `review-tree-row.tsx:77` (a four-column grid row), `:100` (`col-start-3 col-span-2`: the second line starts under the name, every row has it, 44 px touch and 24 px mouse), `:110-113` (the figure at the right end, `tabular-nums`; a dash and the sr-only "No figure yet" when nothing is calculated, `:208-213`). The open row's second line has no second colour (unit `review-tree-rows.test.ts:112`). LT-7: `review-inputs-group.tsx:11` `md:max-lg:` card. This equals the Engineer's `Card` + `CardContent` at md (`ui/card.tsx:7`, `:30` `md:p-s-5`; `estimate-workspace.tsx:74-75` is plain below md and from lg). The E2E `:257` and `:345` measure it at three widths (green above). |
+| (d) LT-1's `h2` named for 3b | **Not named** (residual, regraded Minor) | The PR body's "Not in this PR" names "the element swap" for 3b but not the `h2`. DL-558 (4) records it as "listed for 3b". It is a Dev Record omission, not a build gap. Carried as **QLT-11**. |
+
+### (b) QLT-02 (Major): CLOSED
+The open row and the hover now use the Engineer's `--surface-2` and the 4 px bar, on the white card (`TREE_ROW_LINK`, `tree-row-face.tsx:568`; the Lead's link carries `aria-current="true"` when selected, `review-tree-row.tsx:84`). The guards are the unit `review-tree-shared-row.test.ts:72-83` (tokens present, no `bg-surface` on the row) and `:85` (the same attribute colours both), and the E2E `estimate-review-tree.spec.ts:303-310`, which compares the open row's computed background with the card's in a browser at three widths (green on 47617262761).
+
+### (c) The four slice-2 files that 3a revises
+| File (head line) | Change | Reading |
+|---|---|---|
+| `part-fields.tsx:280` | `unframed={review !== undefined}` removed | The flag existed only so that the Lead's unframed block took the unhinted box. With the LT-7 card, the Lead's block has the Engineer's layout, so the box follows the hint for both. This changes slice 2's approved Lead behaviour, and the change is intended by LT-7. |
+| `picture-slot.tsx:24-31`, `:42`, `:61` | prop removed; box = `!editable ? READONLY : held ? HELD : hinted ? HEIGHT : UNHINTED` | **The Lead:** hinted box 146/130/114, held 132/116. The E2E `:345` reads the real box within 3 px at 3 widths, and PF-21c `:119` holds the move at 8 px or less with a held picture. **The Engineer:** the control (`part-picture.tsx`) and the not-held placeholder are unchanged. **One Engineer-visible change:** the placeholder of a *held* picture on a *hinted* field was `PICTURE_ZONE_HEIGHT` (146/130/114, since before slice 1) and is now `PICTURE_ZONE_HEIGHT_HELD` (132/116). See **QLT-10**. |
+| `part-form-ghost.tsx:82-85`, `:98`, `:149`; `pictureHeldIn` moved below its caller | the same ordering in the ghost; `unframed={head === 'lead'}` removed | As above. The function move has no effect. |
+| `shared/form-layout.ts:63-71` | `PICTURE_ZONE_RESERVE` = `reserveOf(PICTURE_ZONE_HEIGHT)` (146 / md 130 / lg 114); `_HELD` unchanged (132/116), doc added | Correct for the card at md. The reserve is applied only on the Lead's editable page (`estimate-review.tsx:160`, `editTree && …`). The Engineer never gets it. |
+
+**The Engineer's form and picture box.** The form, its card and the picture control are unchanged. The tree row is unchanged: `tree-node-markup.test.ts` renders the real `TreeNode` beside a frozen copy, closed, open, missing, unnamed, and every status by every kind, and requires equal markup. The geometry guard `:374` measures the Engineer's rows at three widths. The one Engineer-visible difference is QLT-10's held-picture placeholder.
+
+**The Lead's block against LT-7:** matched as in (a)(c) above: the group is named "Parts and inputs" with an sr-only `h2`, `#row-inputs`, a card only from 768 to 1023 px, and the Engineer's hinted picture box.
+
+**No slice-2 test weakened.**
+- `part-form-ghost.test.ts:186` "unhinted box" becomes "hinted box". It is inverted, not loosened: it asserts `PICTURE_ZONE_HEIGHT` present and `_UNHINTED` absent.
+- `picture-zone-reserve.test.ts`: the reserve is still derived from the height it follows (now `PICTURE_ZONE_HEIGHT`), and the held reserve is still pinned. The `unframed` source pins are replaced by pins of the new ordering, plus `not.toContain('unframed')` in both files. The skeleton/ghost parity case is kept and inverted to the hinted box.
+- Slice 2's `estimate-review.spec.ts` line is kept, and its treatment case is moved verbatim.
+- Older assertions changed by 3a and declared in the PR body: `parts-tree-markup.test.ts:251-254` (figure order, per "Even rows"), `completeness-mark.test.ts:52-58` (the mark is still drawn in one place, through `TreeRowFace`), and `estimate-review-screen.test.ts:155-158`. The currencies leave the tree row, which matches the SCR-06 mock-up's `tree-fig` (count and figure only), and the "This row" line still states them. QLT-03's pattern is now exact (`:171`).
+
+### (d) QLT-04 (Minor): CLOSED
+`estimate-review-tree.spec.ts:250` `scrollTo(0, 0)`, `:251` `await expectFocusedClearOfStickyBars(page)`, `:252` the axe call, unchanged. The order is the one DL-585 (3) ruled: after the scroll, immediately before the scan. `8d737328` touches only this file (the import at `:8` and this line). The helper (`design-system.ts:174-190`) passes when `activeElement` is null or the body, so a passing case is unchanged. A later focus under a bar now fails the case.
+
+### (e) Round 1 findings: disposition
+| ID | Round 1 | Round 2 | Reason |
+|---|---|---|---|
+| QLT-01 | Critical | **Closed** | (a) and (c) built; (b) ruled by DL-558 (5); (d)'s residual moves to QLT-11 (Minor, PR body) |
+| QLT-02 | Major | **Closed** | Engineer's `--surface-2` fill and 4 px bar; unit and E2E guards |
+| QLT-03 | Minor | **Closed** | `estimate-review-screen.test.ts:171` is the exact pattern proposed |
+| QLT-04 | Minor | **Closed** | `:251`, per DL-585 (3) |
+| QLT-05 | Minor | **Carried to 3b** | `review-tree.tsx:58-59` still copies `Card`/`CardHeader` strings, and `review-inputs-group.tsx:11` adds a second copy (`md:max-lg:` Card + CardContent). Acceptable for the interim, as in round 1. 3b draws the `Card` components and replaces the string pins. |
+| QLT-06 | Minor | **Closed (overtaken)** | Slices 1 and 2 are on `master`. The only open overlap is #938 (3b), which the body lists. The body's text is stale; see QLT-11. |
+| QLT-07 | Info | **Carried** | Foot notes still drawn only with rows (`review-tree.tsx:96-120`). For the ux-expert; no change before G8 |
+| QLT-08 | Info | **Closed** | `tree-panel.tsx:62` `review.label` unchanged in purpose; no cost prop |
+| QLT-09 | Info | **Carried to master** | DL-585 (4) defines the run of record. Run 47662029493 on `b03d135a` was in progress when this was written |
+
+### (f) What round 1 did not see
+**Security and NFR-002: PASS.**
+- The two new shared Engineer-folder files hold no figure, cost or rate. `tree-row-face.tsx` has the tile, number, name and status icon only. `TREE_ROW_LINK_LEAD` is a class string.
+- Every figure, the dash words (`NO_FIGURE_YET`) and the cost-details link stay in `estimate-review/`.
+- `canary-scan.spec.ts:136` and `:190` are green at three widths.
+- No new `dangerouslySetInnerHTML`, no network, storage or auth code, no secrets, no real data. The test names are invented.
+
+**Correctness:**
+- The `' '` text node in the grid link is whitespace only, so it is not a grid item. It keeps the visible "1.1 Top cover" inside the name (WCAG 2.5.3), and run 47388148490's axe `label-content-name-mismatch` is gone.
+- The empty status wrapper keeps four columns when the status is unknown.
+- The assembly row with no figure has the same height (E2E `:257`).
+- `rows={items.length}` counts every row, as LT-1 says.
+
+**Accessibility:**
+- The cost-details link is 24 px with a mouse (`fine-wide:leading-[24px]`, WCAG 2.5.8) and 44 px on touch.
+- The dash is `aria-hidden` and its words are sr-only.
+- The group is named by an `h2`.
+- axe passes at three widths in `:222`, `:320` and AC-2.
+
+| ID | Severity | File:line | Rule / NFR / AC | Issue | Impact | Suggested fix | Test that would catch it |
+|----|----------|-----------|-----------------|-------|--------|---------------|--------------------------|
+| QLT-10 | Minor | `src/components/features/estimate-workspace/picture-slot.tsx:31`; `part-form-ghost.tsx:85` | DL-585 (4) "the Engineer's form and picture box are unchanged"; PR body "Engineer's tree unchanged"; PF-17, PF-19 | Moving `held` ahead of `hinted` also changes the **Engineer's** placeholder for a held picture on a hinted field: it was `PICTURE_ZONE_HEIGHT` (146/130/114, since before slice 1, `11f813ef`) and is now `PICTURE_ZONE_HEIGHT_HELD` (132/116). The PR body records this only as a pin correction ("held first"), not as an Engineer-visible change. No Engineer test covers a held picture: `estimate-picture.spec.ts:439` uses an empty part. | Probably a correction, not a regression. The held control has no prompt line, and PF-21c holds 132/116 within 8 px on the Lead's page, which now uses the Engineer's card at 768 px. So the Engineer's old placeholder was likely about 14 px too tall. But it is an Engineer-side behaviour change under the freeze with no direct proof. | Declare it in the PR body (Dev Record, "Engineer-visible changes") before the squash. In the hardening window, add a held-picture variant of `estimate-picture.spec.ts:439` for the Engineer at three widths. | Engineer variant of `estimate-picture.spec.ts:439` with a stored picture (slot height within 2 px) |
+| QLT-11 | Minor | PR #942 body ("Not in this PR", the stack note, "Files shared…", Dev Record) | DL-558 (4) ("the `h2` listed for 3b"); CLAUDE.md §6 rule 6; DL-585 (1)(a) precedent (the body feeds the squash message) | The body does not name LT-1's `h2` title for 3b. It still says "Stacked on slice 1 (#935)… when #935 merges", lists #935 and #941 as open overlaps, and says "Run of record: still to come". | The squash message and Dev Record would carry stale or incomplete words, and the `h2` would have no named owner. | Text only, before the squash: name "LT-1: the title as an `h2` (with the `details` swap)" under "Not in this PR"; replace the stack note with "slices 1 and 2 are on `master` (`11f813ef`, `728926b1`)"; trim the overlap list to #938; and record the run of record when master has read it. | n/a (document) |
+| QLT-12 | Info | `tests/fixtures/tree-node-master.tsx:2` | Test clarity | The header says "a verbatim copy … as it was on master before DEF-174 slice 3a". It is the row before **slice 1**, with the icon drawn inline; master before 3a (`728926b1`) draws `CompletenessMark`. The proof is still valid, and stronger: the Engineer's row equals the row before DEF-174. 3b (#938) changes `completeness-mark.tsx`, so this test will flag that change, by design. | A reader may take it for the current master file. | Correct the comment ("as it was before DEF-174, `11f813ef^`"). 3b's review should expect this test to show its `CompletenessMark` change. | — |
+| QLT-13 | Minor | `docs/03-ux/ux-spec.md:747`, `:755` on `master` | §6 rule 3 (traceability); DL-558 (5) F4 amendment | The ux rulings the PR relies on are cited only in commit messages and the PR body. No ux-spec or decision-log entry records them: ruling A (the Engineer's row stays as on master and the Lead's adapts), the second line's least heights (44 px touch, 24 px mouse, where "Even rows" (2) says "one line of 18 px label text"), and "PF-21c wins" (the held reserve). | QA at G7/G8 and the final review would test against spec words the build intentionally differs from. | Add the three rulings to the same F4 docs amendment as DL-558 (5) (LT-2, LT-7, "Even rows" (2)), with their reasons. ux-expert lane, before the final review. | QA's G8 check against the amended spec |
+
+| Severity (open after round 2) | Count |
+|---|---|
+| Blocker | 0 |
+| Critical | 0 |
+| Major | 0 |
+| Minor | 4 (QLT-05 carried, QLT-10, QLT-11, QLT-13) |
+| Info | 3 (QLT-07 carried, QLT-09 to master, QLT-12) |
+
+### Hand-off notes for master's squash ruling
+- Zero open Blocker or Critical, and no Major. QLT-01 and QLT-02 are closed on code and tests read at `b03d135a`.
+- QLT-11 is text only and, like DL-585 (1)(a), is best made before the squash because the body feeds the squash message. QLT-10 asks for one declaration line in the same edit.
+- The run of record (47662029493) is master's to read under DL-585 (4). The previous head's run (47617262761) is clean but is not on `b03d135a`.
