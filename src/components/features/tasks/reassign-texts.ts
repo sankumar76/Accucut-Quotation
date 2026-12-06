@@ -22,7 +22,7 @@ export const CANCEL_REASSIGN = 'Cancel';
 /** Marks the task's own Engineer in the list when they are no longer active (the list is the active Engineers). */
 export const NOT_ACTIVE_SUFFIX = ' (not active)';
 
-export const FOLDER_LOCKED_LABEL = 'Network folder path';
+export const FOLDER_LOCKED_LABEL = 'Folder path or link';
 export const TITLE_LOCKED_LABEL = 'Title';
 export const NOTES_LOCKED_LABEL = 'Notes';
 export const NONE_WRITTEN = 'None written';
