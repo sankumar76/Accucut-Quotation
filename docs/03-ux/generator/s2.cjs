@@ -331,9 +331,10 @@ function scr06() {
      <button class="btn btn-secondary tree-toggle-mobile show-mobile" type="button" data-toggle="tree-open" aria-controls="tree" aria-expanded="false" style="justify-content:flex-start;width:100%">${icon('tree', 18)} <span style="flex:1;text-align:left">Parts tree</span><span class="t-label t-muted">1.4 Top cover</span></button>
      <button class="btn btn-secondary tree-toggle hide-mobile" type="button" data-toggle="tree-collapsed" aria-controls="tree" aria-expanded="true" style="align-self:flex-start">${icon('tree', 18)} Parts tree</button>
      <div class="row" style="align-items:flex-start"><div class="stack-sm" style="flex:1 1 280px"><span class="t-label t-caps t-muted">Sub-Assembly &middot; level 2, under 1 Control cabinet assembly &middot; has 1 part</span><h2 class="t-sub"><span class="t-mono">1.4</span> &middot; Top cover</h2>
-       <div class="row" style="gap:var(--s-3)"><div class="progress" role="progressbar" aria-label="Inputs complete for this part" aria-valuemin="0" aria-valuemax="24" aria-valuenow="24" style="width:160px"><span style="width:100%"></span></div><span class="t-label t-muted">24 of 24 inputs complete</span></div></div>
+       </div>
       <a class="btn btn-primary" href="SCR-07.html">${icon('calc', 18)} View cost details</a></div>
      ${figPair('1.4')}
+     <div class="row" style="gap:var(--s-3)"><div class="progress" role="progressbar" aria-label="Inputs complete for this part" aria-valuemin="0" aria-valuemax="24" aria-valuenow="24" style="width:160px"><span style="width:100%"></span></div><span class="t-label t-muted">24 of 24 inputs complete</span></div>
      <h3 class="t-sub" style="margin-top:var(--s-2)">Inputs</h3>
      <p class="t-body t-muted" data-hide="approved ignored">You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.</p><p class="t-body t-muted" data-show="approved" data-hide="quoted" hidden>Read-only while approved. Unlock the estimate to change an input or the parts tree.</p><p class="t-body t-muted" data-show="quoted" hidden>Read-only while quoted. Unlock the estimate to change an input or the parts tree.</p><p class="t-body t-muted" data-show="ignored" hidden>Read-only while this RFQ is ignored. Restore it to change an input or the parts tree.</p>
      ${stepperLite()}
