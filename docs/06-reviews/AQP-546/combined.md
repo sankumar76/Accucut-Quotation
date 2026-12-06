@@ -142,3 +142,27 @@ It does not weaken what the gate proves. The literal is only in `leave-guard.ts`
 | QLT-16 Major | **Referred to master** (ceiling ruling) |
 | QLT-06 Info | Content as a follow-up issue, before G8 or with #956's rebase. The sibling native-`confirm` cases go red if the matcher holds nothing, so matcher rot cannot pass unseen. |
 | QLT-15, QLT-20 Info | No action |
+
+---
+
+# Run-of-record read (after #940 and #962) — 2026-12-06
+
+This is a short read of the fresh run, not a new review round.
+
+| Item | Value |
+|---|---|
+| Head | `266e37c8` (merge of `master` `dbc719d8`), 0 behind `master` |
+| Run | 47605456723, attempt 1 |
+| Approved head | `1deb0d88` (round 3) |
+
+## Checks
+| Check | Result |
+|---|---|
+| (1) Net diff byte-identical | **Yes.** `git diff 4921cea0 1deb0d88` and `git diff dbc719d8 266e37c8` have the same SHA-256 (`e3acbbab…`, 50,175 B) and the same 8 files. The `master` delta `4921cea0..dbc719d8` (#940, #962) touches none of #966's files. |
+| (2) Run 47605456723, attempt 1 | **SUCCESS, all six jobs green.** Unit: 590 files (12,965 tests) and 771 files (18,885 tests) passed. Shards: s1 697, s2 696, s3 709, s4 697 passed. **No failed, flaky or retried entry in any shard.** |
+| Leave-loading suite | All ten cases (`:117`, `:149`, `:179`, `:212`, `:279`, `:314`, `:348`, `:373`, `:400`, `:457`) passed on attempt 1 at [mobile] (s1), [tablet] (s2) and [desktop] (s4): 30 of 30 |
+| Leave-guard suites | Every `leave-guard*.spec.ts` entry passed on attempt 1 (153 entries); none failed or retried |
+| (3) Stage 11b `/estimates/[code]` | **194,260 B**, at or under DL-575's 194,800 B (540 B headroom). `master` `dbc719d8` reads 194,045 B (run 47605102777), so #966 adds 215 B. The +24 B against round 3's 194,236 B comes from the `master` merge (#940), not from #966's own diff, which is unchanged. |
+
+## Result
+The round-3 verdict stands: **APPROVE WITH COMMENTS**, with 0 Blocker, 0 Critical, 0 Major, 0 Minor and 2 Info (QLT-06, QLT-20). QLT-16 is closed by DL-575's 194,800 B ceiling. Master reads 11b by hand before the squash; DL-579 is already recorded.
