@@ -20,6 +20,7 @@ import {
 } from './support/ignored';
 import { control, openForm, partForm } from './support/part-form';
 import { markQuotedThroughTheApi } from './support/quoted';
+import { openTreePanel } from './support/review-tree';
 
 /**
  * CR-01 item 7D (AQP-401; AC-1 to AC-10; FR-109, FR-102; NFR-016 to NFR-018; the ux-expert's comment 12944 and its 12 acceptance checks): Ignore and Restore on SCR-06, the Ignored tab of SCR-03, the Engineer's notice and
@@ -307,6 +308,8 @@ test.describe('AC-1, AC-4, AC-5, AC-8, AC-10: ignore, then restore, with the key
     const drawnAt = Date.now();
     await expect(badgeOf(page)).toHaveAttribute('data-status', 'PREPARED');
     expect(restores).toBe(1);
+    // The tree's foot is in the page from 768 px and in the drawer below that (DEF-174 slice 3b).
+    await openTreePanel(page);
     await expect(page.getByRole('button', { name: 'Add main assembly' })).toBeVisible();
     const editableAt = Date.now();
     // eslint-disable-next-line no-console -- the measurement of AQP-488 (product cost of the island after Restore), read from the CI log

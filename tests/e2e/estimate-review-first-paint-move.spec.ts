@@ -81,7 +81,9 @@ async function checkSwap(page: Page, code: string, label: string): Promise<void>
   // The island arrives: the reserve is gone and the tree has its toolbars.
   held.island.release();
   await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
-  await expect(page.locator('[data-review-tree] [data-row-actions]').first()).toBeAttached();
+  // The tree is in the page from 768 px; below that it is the drawer, so what the island puts in the page is the "Parts tree" button in the place of the first paint's stand-in (LT-6, DEF-176).
+  if ((page.viewportSize()?.width ?? 1_366) >= 768) await expect(page.locator('[data-review-tree] [data-row-actions]').first()).toBeAttached();
+  else await expect(page.locator('[data-tree-stand-in]')).toHaveCount(0);
   await within('when the island was drawn');
   await pictureControlHere(page);
   await within('once the island\'s picture control had arrived');

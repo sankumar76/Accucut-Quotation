@@ -8,7 +8,7 @@ import { E2E_ENGINEER, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control, fieldIdOf, nextSave } from './support/part-form';
-import { addMainAssemblyButton, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow, reviewTree } from './support/review-tree';
+import { addMainAssemblyButton, closeDrawer, columnReady, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow, reviewTree } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
 /**
@@ -57,7 +57,10 @@ async function withParts(page: Page, estimateId: string, parts: number): Promise
 async function openedByTheLead(page: Page, code: string, row?: string): Promise<void> {
   const response = await page.goto(`/estimates/${code}${row === undefined ? '' : `?row=${row}`}`);
   expect(response?.status()).toBe(200);
-  await expect(addMainAssemblyButton(page)).toBeVisible();
+  // The editing island is up once the first paint's reserve is gone; below 1024 px the "Parts tree" button is a stand-in until the column's code has arrived (DEF-176), and from 1024 px the tree is in the page with its foot.
+  await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+  await columnReady(page);
+  if ((page.viewportSize()?.width ?? 1_366) >= 1024) await expect(addMainAssemblyButton(page)).toBeVisible();
 }
 
 test.describe('the parts tree on SCR-06, one check each', () => {
@@ -65,6 +68,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const { code, estimateId } = await assignedTask(page, testInfo);
     await withParts(page, estimateId, 2);
     await openedByTheLead(page, code);
+    await openTreePanel(page);
 
     await reviewButton(page, 'Move', '1.2').focus();
     await page.keyboard.press('Enter');
@@ -85,6 +89,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const toField = summary.getByRole('listitem').filter({ hasText: '1.1' }).getByRole('link').first();
     await toField.focus();
     await page.keyboard.press('Enter');
+    await openTreePanel(page);
     await expect(reviewRow(page, '1.1')).toHaveAttribute('aria-current', 'true');
     await expect(page.getByText('Enter this value.').first()).toBeVisible();
   });
@@ -93,7 +98,9 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const { code, estimateId } = await assignedTask(page, testInfo);
     await withParts(page, estimateId, 2);
     await openedByTheLead(page, code, '1.2');
+    await openTreePanel(page);
     await expect(reviewRow(page, '1.2')).toHaveAttribute('aria-current', 'true');
+    await closeDrawer(page);
 
     const rows = await readTreeThrough(page.request, estimateId);
     const open = defined(rows.find((row) => row.slNo === '1.2'));
@@ -108,6 +115,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await field.fill('9');
     await field.blur();
     await expect(page.getByRole('status').filter({ hasText: '1.2 was removed by someone else. Showing 1.' })).toHaveCount(1);
+    await openTreePanel(page);
     await expect(reviewRow(page, '1')).toHaveAttribute('aria-current', 'true');
   });
 
@@ -235,16 +243,20 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const status = defined(await legend.boundingBox());
     expect(status.y).toBeGreaterThanOrEqual(kinds.y + kinds.height - 1);
 
+    // Below 768 px the drawer is a modal over the form: the value is typed with it closed and the row is read with it open again.
+    await closeDrawer(page);
     const saved = nextSave(page, 'H');
     const field = control(page, 'H');
     await expect(field).toBeEnabled();
     await field.fill('3');
     await field.blur();
     expect(await saved).toBe(200);
+    await openTreePanel(page);
     await expect(row.locator('[data-completeness="PARTIAL"]')).toHaveCount(1);
     await expect(row).toHaveAccessibleName(/, Some inputs entered$/);
     await expect(row.locator('svg[data-completeness]')).toHaveAttribute('aria-hidden', 'true');
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await closeDrawer(page);
     // axe is read from the top of the page: typing into the field scrolled it, and below 1024 px the tree is stacked above the form, so a tree row can be left partly under the sticky top bar, whose buttons then overlap
     // it (target-size). That is the page being scrolled, not a fault of the row (slice 3a made the card a few dozen px taller and showed it).
     await page.evaluate(() => window.scrollTo(0, 0));

@@ -3,6 +3,7 @@ import { expect, test, type Page, type Response } from '@playwright/test';
 import { createDisposableUser, E2E_ADMIN, readEstimateState, readWarningRecord, saveCanaryQuantity, setCanaryQuantity, useFreshAddress, type E2eUser } from './support/auth';
 import { calculateAnywayWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
+import { closeDrawer, openTreePanel } from './support/review-tree';
 
 /**
  * STORY-06.10 (AC-1 to AC-5, AC-7, AC-8; FR-104; NFR-002, NFR-016 to NFR-018): the quantity warning for a Lead and an Admin, SCR-06 and SCR-08, at 360x800, 768x1024 and 1366x768. Each test makes an Engineer of its
@@ -181,9 +182,12 @@ test.describe('AC-2, AC-3: "Recalculate anyway" makes the Lead\'s own calculatio
     await expect(notice(page)).toContainText(NOTICE_MEANING);
     // The mark is in the tree and in "How the total is built" (closed, so counted and not looked at), with its words.
     // The tree, the table and, since AQP-488, the row line of the open row (the warned item is the first row).
+    // Below 768 px the tree is the drawer, which is only in the page while it is open (DEF-174 slice 3b): it is opened to read the mark and closed again.
+    await openTreePanel(page);
     await expect(marks(page)).toHaveCount(3);
     await expect(treeMark(page)).toContainText('Quantity 0');
     await expect(treeMark(page)).toBeVisible();
+    await closeDrawer(page);
 
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
     const record = await readWarningRecord(owner.id);
@@ -286,8 +290,11 @@ test.describe('AC-8: keyboard, focus and accessibility at this width', () => {
     const lead = await createDisposableUser('axe', testInfo, 'LEAD');
     await openAs(page, lead, code);
     await expect(notice(page)).toBeVisible();
+    await openTreePanel(page);
     await expect(treeMark(page)).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+    await closeDrawer(page);
     await expectNoAxeViolations(page);
   });
 });
