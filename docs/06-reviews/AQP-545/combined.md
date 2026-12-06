@@ -69,3 +69,62 @@ The merge resolutions are correct. #967 (QLT-06) is implemented, and every check
    - QLT-06 holds: both hand-over places (`:222` and `guardTakesOver` `:266`) poll `attempts >= 1` before `release()`. The ten leave-loading cases are green at three widths.
 5. **Security and NFR-002:** clean.
 6. **Bytes:** 194,871 B (QLT-21).
+
+---
+
+# Round 2 (head `d6f2b019`, 0 behind `master` `739ee091`)
+
+Narrow re-read of `fcc89ea9..d6f2b019` (one commit, 6 files), under DL-583 and DL-581 notes (4) to (6).
+
+| Field | Value |
+|---|---|
+| Round 2 | head `d6f2b019` — PR review (link in the PR) — **APPROVE WITH COMMENTS**. Open code findings: 0 Blocker, 0 Critical, 0 Major, 1 Minor (QLT-28, hardening), 4 Info. QLT-21 (the bytes) is resolved by the delivery lead's A1 ceiling of 195,100 B (pending master's record). |
+| Label | `review:quality-approved` |
+
+## Delta
+- **QLT-22** (`use-lazy-component.ts:25`): `if (!needed && state.gaveUp) setState({ Component: null, failed: true, gaveUp: false })` runs during render. React documents this pattern for adjusting state, and it is guarded, so it settles on the next pass.
+  - Traced: after the hook gives up, a need that goes false resets to "failed, not given up", and the effect returns (`failed && !needed`). When `needed` turns true again, one fetch is made. If it fails, `gaveUp: current.failed` is true at once. That is one try per need, as on `master`, for the summary callers (`estimate-workspace.tsx:127`, `review-tree-editor.tsx:106`).
+  - The autosave's `needed` is always true, so it never reaches the reset and its notice stays.
+  - The 6 B trim of the reject handler (`gaveUp ? current : { Component: null, failed: true, gaveUp: current.failed }`) is equivalent to the old two-branch form in every state: `failed` implies `Component === null`.
+  - Two unit cases: a need going false clears `gaveUp` and the next need asks once more (3 asks); a need that stays true keeps `gaveUp` (2 asks).
+- **QLT-23**: the words are now `Automatic saving could not be loaded. Save your work, then reload the page to try again.`, master-accepted under DL-581 note (6). They name no control. A unit case asserts there is no "Save draft" and no "press".
+- **QLT-24**: B4 (`estimate-autosave-retry.spec.ts:69`) now types a value, keeps focus, hides the tab and expects the inputs PATCH within 2 s, repeating inside a 15 s `toPass` until the listener is mounted.
+- **QLT-27**: the PR body closes #967 and the stale #952 merge note is replaced. Residue: QLT-30.
+
+## "Save your work" wherever the notice shows (DL-581 note (6) condition)
+- **Where the notice can show:** only on `EstimateWorkspace` (`autosaveFailedNoticeDue(gaveUp, editable)`), with `editable = canEditInputs({ status, ignored }, 'ENGINEER')` (`estimate-workspace.tsx:105`).
+- **PREPARED is read-only for the Engineer:** `EDIT` is allowed only for `LEAD` and `ADMIN` (`state-machine.ts:121`, `decideTransition` `:244`). So PREPARED gives `editable = false`, and no notice shows. The ux-expert's corrected statement (issuecomment-7453654377) is right, and the earlier case (3) is unreachable. The new unit case asserts it.
+- **Lead and Admin never render `EstimateWorkspace`** (`src/app/(portal)/estimates/[code]/page.tsx`: the `LEAD`/`ADMIN` branch renders the review page). Their `review-form.tsx:10` imports `Autosave` statically, so there is no separate autosave fetch to fail.
+- **The remaining cases are the Engineer's DRAFT page only:**
+  - The bar has loaded: Save draft and the field-leave save.
+  - The bar has failed: the field-leave save. That is `field-renderer.tsx` `onBlur` → `use-part-form.ts` `commit` → `gate.track`, which depends on neither the autosave's nor the bar's chunk.
+  - **In every case where the notice can show, there is a way to save.** Condition met.
+
+## Checks run (round 2)
+| Check | Result |
+|---|---|
+| Run 47622618004 on `d6f2b019`, attempt 1 | **SUCCESS, all six jobs green.** Unit: 13,030 and 18,950 tests passed. Shards: 701, 701, 714 and 701 passed. **No failed, flaky or retried entry in any shard.** |
+| New and touched E2E | `estimate-autosave-retry.spec.ts:42` (B2, B3) and `:69` (B4, now with the liveness step) passed on attempt 1 at [mobile], [tablet] and [desktop]. All ten `estimate-leave-loading.spec.ts` cases passed at three widths. |
+| Stage 11b `/estimates/[code]` | **194,850 B** (round 1: 194,871 B, so 21 B was saved by the shorter sentence and the trim). That is over DL-575's 194,800 B, but within the delivery lead's A1 ceiling of 195,100 B until G8 (relayed, pending master's record). |
+| Red proof #957, head `1b622628` (= `master` `739ee091` plus `tests/e2e/estimate-autosave-retry.spec.ts` and `tests/e2e/support/chunk-gate.ts` only, both byte-identical to #956's) | Run 47622850034: `:42` and `:69` **red at [mobile], [tablet] and [desktop] on both attempts**, each at the retry poll (`:49`, `:75`: "the autosave was not asked for again after it was refused"). The gate's log shows only the first try and the bundler's own repeat. **Red by mechanism:** `master` makes no second try. B4 is no longer green on `master`. Its liveness step is not reached there (QLT-29). Shard 4 was green. "Stages 1 to 11" failed only as the roll-up of the E2E shards. |
+| Security, NFR-002 | Clean; the delta adds no data path. |
+
+## Previous findings
+| ID | Status |
+|---|---|
+| QLT-21 Major | **Resolved by the ceiling** (relayed by the orchestrator, pending master's record): the delivery lead's A1 sets `/estimates/[code]` at up to 195,100 B until G8. 194,850 B fits, with 250 B left. |
+| QLT-22 Minor | **Fixed** |
+| QLT-23 Minor | **Fixed** (the condition is met; see above) |
+| QLT-24 Minor | **Fixed**: B4 is red on `master`'s code at three widths and green on the fix. See QLT-29. |
+| QLT-25, QLT-26 Info | Hardening list (DL-583) |
+| QLT-27 Info | **Fixed**; residue in QLT-30 |
+
+## New findings (round 2)
+| ID | Severity | File:line | Issue | Smallest fix |
+|---|---|---|---|---|
+| QLT-28 | Minor (hardening, as the orchestrator proposed) | `tests/unit/estimate-workspace-autosave-notice.test.ts:38`; `src/components/features/estimate-workspace/estimate-texts.ts:104` | The test title and the constant's comment both give "or the estimate is Prepared" as a reason Save draft can be missing. On this page that case cannot happen: the Engineer's PREPARED estimate is read-only, and the test two cases below asserts it. A wrong reason in the source comment can mislead a future change. | Drop "or the estimate is Prepared" from both, leaving "its script failed too". No behaviour change. |
+| QLT-29 | Info | `tests/e2e/estimate-autosave-retry.spec.ts:86` to `:96` | On `master` the liveness step is never reached, because `:75` fails first, so its own red is not shown. Its discriminating power rests on the code read: only `use-autosave.ts:78` listens for `visibilitychange`, and `fill` keeps focus, so no field-leave save fires. Green on the fix proves that the autosave is mounted and saves. | None needed. |
+| QLT-30 | Info | PR body | Line 6 still says the notice "says … that Save draft keeps the work", which describes the old words. The "Open point" about four requests is now explained by the bundler's own repeat (the gate's log). | Update both lines when convenient. |
+
+## Verdict (round 2)
+**APPROVE WITH COMMENTS.** Open code findings: 0 Blocker, 0 Critical, 0 Major, 1 Minor (QLT-28, hardening) and 4 Info (QLT-25, QLT-26, QLT-29, QLT-30). QLT-21 is closed by the A1 ceiling (195,100 B until G8; master records it), and 194,850 B fits. The merge still needs master's ruling.
