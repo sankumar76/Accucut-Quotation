@@ -18,7 +18,7 @@ export function ReviewColumnFirstPaint({ button, children }: { readonly button: 
   return (
     <div className="flex min-w-0 flex-col gap-s-3 min-[1024px]:self-stretch">
       <TreeButtonStandIn {...button} />
-      <div id="parts-tree-panel" className="min-w-0 max-[767px]:hidden min-[1024px]:flex-1">
+      <div id="parts-tree-panel" className="min-w-0 max-[767px]:hidden [[data-column-gave-up]_&]:max-[767px]:block min-[1024px]:flex-1">
         {children}
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
-import { TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
+import { TREE_CLEARED_LINE, TREE_CLEARED_STATUS } from '../../src/components/features/estimate-review/review-texts';
 
 import { assignedEstimate } from './support/assigned-estimate';
 import { control, isPatchOfInputs, nextSave, NUMBER_RULE, partForm } from './support/part-form';
@@ -475,7 +475,11 @@ test.describe('The island follows the address and the leave guard still asks', (
     await page.clock.fastForward(TICK_MS);
     expect(await saved, 'the tick saves what was typed').toBe(200);
     expect(saves).toBe(1);
-    if (prepared) await expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+    // The tree's own line is in the page from 768 px; below it the tree is the drawer, which is closed (and opening it would take the focus off the box), so the page's status says it (the same words, as the tree's status line).
+    if (prepared) {
+      if ((page.viewportSize()?.width ?? 0) < 768) await expect(page.getByRole('status').filter({ hasText: TREE_CLEARED_STATUS })).toHaveCount(1);
+      else await expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+    }
     await expect(length).toBeFocused();
     await expect(length).toHaveValue('7.5');
     await expect(partForm(page).getByRole('alert')).toHaveCount(0);

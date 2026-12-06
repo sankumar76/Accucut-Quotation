@@ -6,7 +6,7 @@ import { TreeButtonLabel } from '../estimate-workspace/tree-button-label';
 import { TreeColumn } from '../estimate-workspace/tree-column';
 import { useTreeWidth, type TreeWidth } from '../estimate-workspace/use-tree-width';
 
-import { focusColumnButton, takeStandInFocus } from './tree-button-stand-in';
+import { focusColumnButton, takeStandInFocus, takeStandInPress } from './tree-button-stand-in';
 
 /** The grid element that holds the tree and the inputs of the review (`estimate-review.tsx`): the column's width is set on it, as `--tree-w`. */
 const REVIEW_COLUMNS_SELECTOR = '[data-review-columns]';
@@ -53,6 +53,8 @@ export function ReviewTreeColumn({ selected, resize, announce, controlsReady, re
       onOpenPart={NO_FOCUS_MOVE}
       collapseOnOpen
       rowLinks
+      openRowKey={selected?.slNo ?? null}
+      takePressBeforeArrival={takeStandInPress}
       resize={resize}
       controlsReady={controlsReady}
       desktopClassName="lg:self-stretch"

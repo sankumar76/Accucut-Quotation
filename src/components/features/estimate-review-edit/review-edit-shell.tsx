@@ -19,19 +19,21 @@ const loadLocked = () => import('./review-tree-locked').then((module) => module.
  * come the read-only page stays as it was drawn (the first load of this route has no room for a line that says so). The shell holds no figure and no function of the page's: it passes the island its props and nothing else.
  */
 export function ReviewEditShell({ children, ...island }: ReviewTreeEditorProps & { readonly children: ReactNode }) {
-  const { Component: Editor } = useLazyComponent<ReviewTreeEditorProps>(loadEditor, true);
-  return Editor === null ? children : <Editor {...island} />;
+  const { Component: Editor, gaveUp } = useLazyComponent<ReviewTreeEditorProps>(loadEditor, true);
+  if (Editor !== null) return <Editor {...island} />;
+  // The code is not coming: the first paint's tree is shown at every width, and its dead stand-in buttons are not (QLT-05; SCR-05: when a part does not load the page still works).
+  return gaveUp ? <div data-column-gave-up="" className="contents">{children}</div> : children;
 }
 
 /** The same for an estimate that cannot be edited: the page's server tree and form until the locked tree's code arrives, then the tree in the Engineer's column around the same form (DEF-174 slice 3b). */
 export function ReviewLockedShell({ tree, form, ...locked }: Omit<ReviewTreeLockedProps, 'form'> & { readonly tree: ReactNode; readonly form: ReactNode }) {
-  const { Component: Locked } = useLazyComponent<ReviewTreeLockedProps>(loadLocked, true);
-  return Locked === null ? (
+  const { Component: Locked, gaveUp } = useLazyComponent<ReviewTreeLockedProps>(loadLocked, true);
+  if (Locked !== null) return <Locked {...locked} form={form} />;
+  const first = (
     <>
       {tree}
       {form}
     </>
-  ) : (
-    <Locked {...locked} form={form} />
   );
+  return gaveUp ? <div data-column-gave-up="" className="contents">{first}</div> : first;
 }

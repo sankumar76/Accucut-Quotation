@@ -16,6 +16,20 @@ const COLUMN_BUTTON = `[data-review-columns] button[aria-controls="parts-tree-pa
 /** Whether the stand-in held the focus as the column's code took its place: read once by the column when it has mounted (`takeStandInFocus`). */
 let heldFocus = false;
 
+/** Whether the phone's stand-in was pressed before the column's code arrived: the column opens its drawer when it has mounted, as SCR-05's button does for a press made before the page was interactive (QLT-05). */
+let pressedBeforeArrival = false;
+
+const notePress = (): void => {
+  pressedBeforeArrival = true;
+};
+
+/** True once if the phone's stand-in was pressed before the column arrived, and then forgets it. */
+export function takeStandInPress(): boolean {
+  const pressed = pressedBeforeArrival;
+  pressedBeforeArrival = false;
+  return pressed;
+}
+
 /** True once if the stand-in held the focus as it left the page, and then forgets it. */
 export function takeStandInFocus(): boolean {
   const held = heldFocus;
@@ -51,10 +65,10 @@ export function TreeButtonStandIn({ slNo, name, kindLabel }: TreeButtonStandInPr
   );
   return (
     <>
-      <Button ref={phone} variant="secondary" className="w-full justify-start min-[768px]:hidden" aria-haspopup="dialog" aria-expanded={false} aria-busy="true" data-tree-stand-in="">
+      <Button ref={phone} variant="secondary" aria-haspopup="dialog" aria-expanded={false} onClick={notePress} data-tree-stand-in="" className="w-full justify-start min-[768px]:hidden [[data-column-gave-up]_&]:hidden">
         <TreeButtonLabel slNo={slNo} name={name} kindLabel={kindLabel} />
       </Button>
-      <Button ref={tablet} variant="secondary" className="justify-start max-[767px]:hidden min-[1024px]:hidden" aria-expanded aria-controls="parts-tree-panel" aria-busy="true" data-tree-stand-in="">
+      <Button ref={tablet} variant="secondary" className="justify-start max-[767px]:hidden min-[1024px]:hidden [[data-column-gave-up]_&]:hidden" aria-expanded aria-controls="parts-tree-panel" data-tree-stand-in="">
         <Icon icon={GitBranch} />
         {TREE_HIDE}
       </Button>

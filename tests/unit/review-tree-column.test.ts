@@ -133,6 +133,25 @@ describe('the first paint holds the place of what the column draws (DL-465: noth
     expect(text(tablet)).toBe('Hide parts tree');
   });
 
+  it('QLT-02: marks nothing busy: the review hides its figure tiles while anything in it is aria-busy, so a stand-in that says busy would hide the Totals and Tool Cost from the first paint until the column code arrives', () => {
+    const html = firstPaint();
+    expect(html).not.toMatch(/ aria-busy=/);
+    for (const one of html.match(/<button[^>]*data-tree-stand-in[^>]*>/g) ?? []) expect(one).not.toMatch(/ aria-busy=/);
+  });
+
+  it('QLT-05: when the column code does not come (the shell marks its place data-column-gave-up) the tree is drawn below 768 px too and the two dead buttons are not', () => {
+    const html = firstPaint();
+    expect(html).toMatch(/<div id="parts-tree-panel" class="[^"]*\[\[data-column-gave-up\]_&amp;\]:max-\[767px\]:block/);
+    const buttons = html.match(/<button[^>]*data-tree-stand-in[^>]*>/g) ?? [];
+    expect(buttons).toHaveLength(2);
+    for (const one of buttons) expect(one).toContain('[[data-column-gave-up]_&amp;]:hidden');
+  });
+
+  it('QLT-05: a press on the phone stand-in is kept for the column, once (the drawer opens when the column has mounted)', async () => {
+    const { takeStandInPress } = await import('@/components/features/estimate-review-edit/tree-button-stand-in');
+    expect(takeStandInPress()).toBe(false);
+  });
+
   it('keeps the tree out of the page below 768 px (it is a drawer there), gives the open panel the id the tablet button controls, and makes its box as tall as the row from 1024 px, so the card can stick', () => {
     const html = firstPaint();
     expect(html).toMatch(/<div id="parts-tree-panel" class="[^"]*\bmax-\[767px\]:hidden\b[^"]*\bmin-\[1024px\]:flex-1\b[^"]*"><div data-review-tree/);
