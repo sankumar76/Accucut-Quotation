@@ -133,7 +133,7 @@ describe('the editing island draws the same status', () => {
     expect(source.match(/<StatusLegend \/>/g)).toHaveLength(1);
     expect(source).toMatch(/<TreeLegend \/>\s*<StatusLegend \/>/);
     expect(source).toContain('{legends}');
-    expect(source).toMatch(/review=\{\{ renderRow, legends \}\}/);
+    expect(source).toMatch(/review=\{\{ renderRow, legends, label: treeLabel \}\}/);
     expect(source).not.toMatch(/legends: <TreeLegend \/>/);
   });
 

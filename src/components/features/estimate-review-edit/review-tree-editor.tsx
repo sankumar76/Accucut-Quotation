@@ -22,6 +22,7 @@ import { Notice } from '@/components/shared/notice';
 import { blockedSummary } from '@/lib/estimate/calculate-words';
 
 import type { CalculateSummaryProps } from '../estimate-workspace/calculate-summary';
+import { treeRowsLabel } from '../estimate-workspace/estimate-texts';
 import { ReviewForm } from '../estimate-workspace/review-form';
 import { StatusLegend } from '../estimate-workspace/status-legend';
 import { treeControlsReady } from '../estimate-workspace/tree-controls-ready';
@@ -31,7 +32,8 @@ import { usePartsTree, type PartsTreeState } from '../estimate-workspace/use-par
 import { REVIEW_CALCULATE_ID } from '../estimate-review/review-ids';
 import { ReviewRowLine } from '../estimate-review/review-row-line';
 import { TreeRow } from '../estimate-review/review-tree-row';
-import { ReviewTreeFrame } from '../estimate-review/review-tree';
+import { ReviewInputsGroup } from '../estimate-review/review-inputs-group';
+import { ReviewTreeFrame, TreeFootNotes } from '../estimate-review/review-tree';
 import { ReviewTreeColumn, useReviewColumnsWidth } from './review-tree-column';
 import { inputsNotice, removedElsewhereLine, showingInputs, TREE_CALCULATING, TREE_CLEARED_STATUS, TREE_EMPTY, TREE_TITLE } from '../estimate-review/review-texts';
 
@@ -214,27 +216,30 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   const controlsReady = treeControlsReady({ formShown: formReported, treeLoadFailed: tree.loadFailed, treeRows: tree.nodes === null ? null : tree.nodes.length });
   const selectedName = shown === null ? '' : `${shown.slNo} ${rowNameOf(shown.label, nodeKindLabel(shown, items))}`;
   const rowLine = shown === null ? null : <ReviewRowLine code={code} node={costOf(shown)} state={state} letters={letters} warned={warnedIds.has(shown.id)} />;
-  // The two legends of the foot, as on the Engineer's screen: the row kinds, then the row status (DEF-174). One element for the first paint of the tree and for the panel.
+  // The foot of the card, as on the Engineer's screen and then the figure sentence (DEF-174, ux-spec 0.41): the row kinds, the row status, the notes. One element for the first paint of the tree and for the panel.
+  // The list is named with the number of rows, as the server tree names it (LT-1).
+  const treeLabel = `${TREE_TITLE}, ${treeRowsLabel(items.length)}`;
   const legends = (
     <>
       <TreeLegend />
       <StatusLegend />
+      <TreeFootNotes letters={letters} state={state} />
     </>
   );
 
   const frame = (headAction: ReactNode | undefined) => (
-    <ReviewTreeFrame edit selectedName={selectedName} letters={letters} state={state} {...(headAction === undefined ? {} : { headAction })}>
+    <ReviewTreeFrame edit selectedName={selectedName} rows={items.length} {...(headAction === undefined ? {} : { headAction })}>
       {reading ? (
         pageItems.length === 0 ? (
           <p className="text-body text-ink-2">{TREE_EMPTY}</p>
         ) : (
           <>
-            <PartsTreeList label={TREE_TITLE} nodes={pageItems} renderRow={renderRow} />
+            <PartsTreeList label={treeLabel} nodes={pageItems} renderRow={renderRow} />
             {legends}
           </>
         )
       ) : (
-        <TreePanel tree={guardedTree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends }} />
+        <TreePanel tree={guardedTree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends, label: treeLabel }} />
       )}
       <p role="status" className="sr-only">
         {announcement}
@@ -251,7 +256,7 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
         renderTree={frame}
       />
       {shown === null ? null : (
-        <div id="row-inputs" className="min-w-0 scroll-mt-[var(--sticky-top,var(--topbar-h))]">
+        <ReviewInputsGroup className="min-w-0 scroll-mt-[var(--sticky-top,var(--topbar-h))]">
           {/* The row's eyebrow, title and figure line, then the form, which the title labels (UX ruling 3.6, 3.7): the same order as the read-only page. */}
           {blocked === null ? null : Summary === null ? (
             // The list's code is on its way (or could not be fetched): the sentence is the server's, and it is never missing.
@@ -285,7 +290,7 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
               byPress: shown.id === pressedId,
             }}
           />
-        </div>
+        </ReviewInputsGroup>
       )}
     </div>
   );
