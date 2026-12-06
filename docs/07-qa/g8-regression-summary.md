@@ -367,6 +367,7 @@ Done today, with evidence in each file's Status line:
 | The Admin holds full Windows administrator rights; A-35 not met | DL-362; RISK-018; G8-C-R018 |
 | E-mail is off at go-live; the Admin resets a forgotten password; the mail check is the rehearsal's | DL-374, DL-378, DL-522; KG-2 |
 | DEF-085 (part form cold first compile) accepted; DEF-052 accepted; DEF-057 not blocking | DL-395, DL-397; DL-356 |
+| **DEF-057 (AQP-387, #585): "open, not blocking", Sev-3, Test (5 Dec, master's DL-576 note (3)).** Outcome (c): a stale server read is excluded on the code; (b) is not established. **Residual, master's words:** "On #940's run (job 145830181968), :346's toHaveCount(0) passed and the same locator counted the old notice at +8,274 ms within one pending press. Cause undetermined: a brief absence from the accessibility tree during the transition, or Playwright's role query. A stale server read is excluded on the code." The test fix is allowed in the hardening window (wait until Recalculate is no longer busy, then assert count 0 and Approve enabled); the #612 observer stays until G8; DL-356 (A)'s trigger is unchanged; the residual stays named even after the fix | DL-576 (3); DL-356 (A) |
 | SCR-07 tree rows show no count or figure line | DL-446; G8-C-SCR07FIG |
 | Fallback to Next 16.4.5 and Vitest 5.0.5 (#632, #513 after G8) | DL-344 |
 | Checkpoints hold fields and formulas only, not master data (CR-03 after G8) | DL-527, DL-528 |
