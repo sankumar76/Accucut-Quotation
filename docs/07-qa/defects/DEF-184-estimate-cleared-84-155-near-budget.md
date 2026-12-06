@@ -1,0 +1,55 @@
+# DEF-184: `estimate-cleared.spec.ts:84` (AC-3) and `:155` (AC-9) run near their 30 s budget on `master`, and `:84` timed out on both attempts on a slow shard
+
+> **Logged 2026-12-06 by qa-engineer under master's DL-591 (3). Read only: the job logs were read with `gh`; nothing was run, no local browser (DL-233).** Sev-3, type Test (near-budget), for the hardening window. Same kind as DEF-183.
+
+| Field | Value |
+|-------|-------|
+| Story / AC | The Recalculate button on SCR-06 (STORY-06.xx, "the figures are cleared by an input change and Recalculate brings them back"): `:84` AC-3 "Recalculate from the screen", `:155` AC-9 "loading". Related: DEF-057 (AQP-387, the same press-then-refresh path), DEF-183 (AQP-549) |
+| Severity | **Sev-3 Moderate.** No wrong result is shown: the 200 answers and the figures come; the case runs out of its 30 s. Master graded the kind in DL-591 (3) |
+| Priority | P3 (Jira Medium; labels `sev-3`, `test`, `near-budget`, `hardening-window`, `final-review`) |
+| Type | **Test (near-budget).** PR #970 does not touch these cases (master's DL-591 (1)) |
+| Status | **New / Open (2026-12-06).** For the hardening window: a split of each case or a budget fix that waits for the refresh, as DL-449 (3) (c) allows. Closes when both cases pass on attempt 1 at three widths on a `master` push, each at or below the 20 s line of DL-259 (3), or as master rules |
+| Found by / date | qa-engineer, 2026-12-06, on master's DL-591 (3): PR #970's run of record 47662607632 (head `5b92aa21`), shard 2, attempt 1 |
+| Build / commit | PR #970 head `5b92aa21` (the red run); `master` `728926b1` (the near-budget readings) |
+| Environment | GitHub-hosted runners, Stage 12 (`next dev`, Chromium, three widths); shard 2 of 4. Read with `gh api repos/.../actions/jobs/<id>/logs` |
+| Jira / GitHub | Jira **AQP-550** (priority Medium) / GitHub **#971**. Labels: Jira `ai-delivery`, `aiid-DEF-184`, `agent-qa-engineer`, `bug`, `final-review`, `hardening-window`, `near-budget`, `sev-3`, `test`; GitHub `bug`, `sev-3`, `ai-delivery`, `final-review`. Linked: RISK-031 |
+
+## What the cases do (`tests/e2e/estimate-cleared.spec.ts` on `master` `728926b1`)
+`:84` (describe "AC-3: Recalculate from the screen"): opens a cleared estimate, waits until `#review-calculate` is hydrated, presses it, waits for the POST `/recalculate` to answer 200, and then expects `#review-calculate` to be gone (`:93`), the cleared notice to be gone, the rupee figures and the "Calculated ... configuration version" line to come back, and the table. `:155` (describe "AC-9: loading"): the press, the busy button, the line that says so and a skeleton in place of each figure, then the figures when the request ends (the Totals figures count is 2). Both wait for what follows the 200: the page's refresh.
+
+## Evidence
+**The red run: PR #970, run 47662607632 (head `5b92aa21`, `pull_request`, attempt 1), shard 2 (job 146123323510).** The shard ran 32.5 min (Playwright), against 32.9 min for shard 1 (which passed with no flaky line), 25.4 for shard 3 and 24.1 for shard 4, and logged 12 "The destination stream errored while writing data" lines (the RISK-031 shape; shard 1 logged 10, shard 3 seven and shard 4 four). In it:
+
+| Case | Attempt 1 | Retry |
+|---|---|---|
+| `:84` [tablet] | **timed out, 30.4 s**: `expect(#review-calculate).toHaveCount(0)` at `:93`, 21 polls resolved to 1 element, `Test timeout of 30000ms exceeded.` | **timed out, 31.2 s** (red on both attempts) |
+| `:155` [tablet] | **timed out, 30.3 s**: the Totals figures `toHaveCount(2)` received 0 | **passed at 30.0 s** (at the budget) |
+
+The job ended red (1 failed, 3 flaky, 698 passed). The other three failed or flaky lines of that shard are in the test plan entry of 0.3.256 (`rates-changed:325` [mobile], `estimate-warning:117` [tablet]; shard 3 held three more).
+
+**The same cases on `master` and on the PR run of #942, attempt 1, all passing (the worst width, s):**
+
+| Push | `:84` tablet | `:84` worst | `:155` worst |
+|---|---|---|---|
+| `bb719000` (47597107820) | 16.1 | 21.9 (mobile) | 19.8 (tablet) |
+| `255e1566` (47608346567) | 17.2 | 18.3 (desktop) | 17.6 (mobile) |
+| `739ee091` (47614095554) | 15.4 | 20.6 (mobile) | 25.9 (mobile) |
+| `bead53ce` (47653500402) | 22.2 | 22.2 (mobile, tablet) | 20.6 (mobile) |
+| `11f813ef` (47656865066) | 26.3 | 26.3 (tablet) | 26.2 (desktop) |
+| `728926b1` (47661265777) | 26.7 | 26.7 (tablet) | 27.2 (desktop) |
+
+(Times read from the shard logs of each run.) **They rose from 16 to 27 s in four pushes**, with the figure following the shard's draw as for `:409` (DEF-183). The `master` push `ac046b7f` is read separately.
+
+## Reading
+A budget defect in waiting that a slow shard turned into a red. The failing line of `:84` is not an assertion about the page's content but the wait for the refresh after the 200 (`#review-calculate` still present), the same press-then-refresh path that DEF-057's AC-10 case waits on; QA does not claim they share a cause. #970 does not touch the cases. **What QA does not know:** why the refresh is slow on a slow shard (the 12 "destination stream errored" lines are a RISK-031 marker, not shown to be the cause).
+
+## Route (master, DL-591 (3))
+Hardening window: a split of each case (the press and the figures apart from the loading skeletons) or a budget fix that waits for the refresh to finish (DL-449 (3) (c)). **Trigger:** an attempt-1 time-out of either case on a `master` push comes to master the same day. QA reads both cases at three widths on every `master` push until the fix. Linked: RISK-031 (the CI runner-load risk; master's DL-591 (4) records its trigger as fired and sets the escalation line).
+
+## Fix & Verification  _(developer / qa-engineer)_
+| Step | By | Date | Ref (commit / test) |
+|------|----|------|---------------------|
+| Logged (Jira AQP-550, GitHub #971) | qa-engineer | 2026-12-06 | this record; DL-591 (3) |
+| Fixed (a split or a budget fix, in the hardening window) | developer | | |
+| Regression test added | developer | | |
+| Verified (three widths on attempt 1 on a `master` push, each at or below 20 s) | qa-engineer | | |
