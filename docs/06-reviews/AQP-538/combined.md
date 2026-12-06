@@ -3,11 +3,32 @@
 | Field | Value |
 |-------|-------|
 | Reviewer | reviewer-quality (combined security-and-quality review, §9 (2): sign-in is a critical area, DL-547 (b)) |
-| Review round | 3 (delta `96dd67dd..c1e018cf`); rounds 2 and 1 are kept below |
+| Review round | 3 (delta `96dd67dd..c1e018cf`); rounds 2 and 1 are kept below. Later passes: confirmation `5ec668bf`, and test-only `73b3aba5` (2026-12-06, APPROVE WITH COMMENTS) |
 | Base…branch | `master...fix/AQP-538-session-ended-tab` (PR #937, Refs #932) |
 | Commit reviewed | Round 3: `c1e018cf` (0 behind `904011e9`; it will be updated onto `18121a2f`, which holds #939). Round 2: `96dd67dd`. Round 1: `c3885ea5` |
 | Date | 2026-12-04 |
 | **Verdict (round 3)** | **APPROVE WITH COMMENTS**: 0 Blocker, Critical or Major open. All of the PR's new E2E instances (12 of 12) pass on attempt 1 at three widths. The verdict holds for the run of record after the update onto `18121a2f`, on these conditions: that run is green on attempt 1, the 12 new instances pass at three widths, every route rises by 600 B or less, and `/estimates/[code]` is at or below 194,100 B (DL-549, read by master). |
+
+## Test-only read — `73b3aba5` (2026-12-06), DL-580 note (2) term (iii), review [6208631713](https://github.com/sankumar76/Accucut-Quotation/pull/937#pullrequestreview-6208631713)
+**Verdict: APPROVE WITH COMMENTS.** 0 Blocker, 0 Critical, 0 Major. 3 Minor findings, all for the hardening window, and 2 Info. The change meets DL-580 note (2) terms (i) and (iii), and no finding can let outcome (a) pass without a failure. Scope: `git diff ac58abdf 73b3aba5`. The read was of code only, with no local Playwright and no build. Run 47610746088 on this head was still in progress at the read, and reading it is master's job under DL-580 (ii).
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Only `tests/e2e/approve-override.spec.ts` changes | **Yes.** 1 file, +36 −1, no product file. A first read that is not blank returns exactly what it returned before. |
+| 2 | A blank first read prints ONE line, pass or fail: the busy elements (tag, id, `data-action`, name), the BL `textContent` and `visibility`, and the ms until nothing is busy | **Yes.** `process.stdout.write` runs before either `throw`. The line's form matches `[AQP-387 timing]` (`rates-changed.spec.ts:216`). See QLT-12 and QLT-15. |
+| 3 | FAILS, naming the elements, if anything is still busy at 1,000 ms | **Yes.** The `waitForFunction` 1,000 ms timeout leads to `null` and then a `throw` that names the busy list. See QLT-13. |
+| 4 | Cannot pass with a wrong figure (the re-read matches `RUPEES`; the callers apply `plain()`) | **In effect yes.** The re-read is required to be non-empty. The locator only resolves text that matches `RUPEES`, and the callers' later assertions (`calculatedBl` against the stored value at :240 and :257, and the AC-1 difference sentence) fail on a wrong figure. See QLT-14. |
+| 5 | Scanning `main` instead of the review: false-fail risk | **Low, and any error fails rather than passes.** On the Lead's SCR-06, `main` holds only `EstimateReview`. The portal layout adds nothing busy inside `main`. The menu button (`app-shell.tsx:60`), the account menu and the drawer are outside `main`, and dialogs portal to `body`. A wider scan can only wait longer or fail. It can never pass while the review is busy. |
+
+| ID | Severity | Where | Issue | Disposition |
+|---|---|---|---|---|
+| QLT-12 | Minor | `approve-override.spec.ts:121,127` | The busy list and `visibility` are read one or two round trips after the blank `innerText()`, so a momentary busy state can be recorded as "none / visible". The evidence is weaker, but the gate still holds. Fix: take the first read, the busy list and the visibility in one `figure.evaluate`. | **Hardening window.** Fixing it now costs a new head and a new run of record, with 22 B of Stage 11b room. |
+| QLT-13 | Minor | `:120,129` | The 1,000 ms limit starts after those round trips, while the printed ms counts from `started`, so a pass can print `nothing busy after 1,0xx ms`. Master reads that as (a) under DL-580 (ii), so the line is the safe side, but the test and the line can disagree. Fix: start the clock before the first read, with `timeout: Math.max(0, BUSY_LIMIT_MS - (Date.now() - started))`. | **Hardening window** (same reason). |
+| QLT-14 | Minor | `:139` | The re-read is checked only as non-empty. Fix: `expect(again).toMatch(RUPEES)` before `return again`. | **Hardening window** (same reason). |
+| QLT-15 | Info | `:123` | `name` is the `aria-label`, or else the first 60 characters of `textContent`, which is not the accessible name (the part form is named by `aria-labelledby`). Line breaks in it would split the ONE-line record. Suggestion: `.replace(/\s+/g, ' ')`. | Info |
+| QLT-16 | Info | `:121,129` | The scan is on `main`, while the doc comment and DL-580 say "the review". The two are the same on this page today. `.group\/review [aria-busy="true"]` would match the wording. | Info |
+
+Also noted, not a finding: `.catch(() => null)` also turns a closed page or a navigation into `STILL BUSY`. The case still fails. The squash still depends on DL-580 (ii): run 47610746088 at attempt 1, fully green with its flaky entries read, `/estimates/[code]` at or below 194,800 B read by hand, and master reading the `[AQP-538 blank BL figure]` line if it fires.
 
 ## Confirmation pass — `5ec668bf` (2026-12-05), run of record 47534412343
 **The review verdict stands: APPROVE WITH COMMENTS. The DL-549 byte term is not met:** `/estimates/[code]` reads **194,538 B**, which is **438 B over 194,100 B**. Merging is master's ruling.
