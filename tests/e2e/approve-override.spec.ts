@@ -103,8 +103,43 @@ async function groupPage(browser: Browser, testInfo: TestInfo): Promise<{ readon
 
 /** The calculated total as the BL tile shows it ("₹ 12,629.99"), and the same without the sign and the grouping ("12629.99"): what the field starts as. */
 async function totalAsShown(page: Page): Promise<string> {
-  return (await tiles(page).getByText(RUPEES).first().innerText()).trim();
+  const figure = tiles(page).getByText(RUPEES).first();
+  const first = (await figure.innerText()).trim();
+  if (first !== '') return first;
+  return totalOnceTheReviewIsNotBusy(page, figure);
 }
+
+/**
+ * DEF-172 (AQP-538), the blank first read of the BL figure (run 47608481424, `:211` at desktop, twice): the tiles are `visibility: hidden` while any element of the review is `aria-busy="true"`
+ * (`figure-tiles.tsx`), so a blank read means something in the review was busy at that moment. This says which element, prints ONE line (the `[AQP-387 timing]` style) whether the case
+ * passes or fails, waits for nothing in the review to be busy, and reads again. A review still busy after 1,000 ms FAILS the case, naming the busy elements: a screen that stays blank is a defect that must never pass quietly.
+ */
+const BUSY_LIMIT_MS = 1_000;
+
+async function totalOnceTheReviewIsNotBusy(page: Page, figure: Locator): Promise<string> {
+  const started = Date.now();
+  const busy = await page.locator('main [aria-busy="true"]').evaluateAll((elements) =>
+    elements.map((element) => {
+      const name = element.getAttribute('aria-label') ?? (element.textContent ?? '').trim().slice(0, 60);
+      return `<${element.tagName.toLowerCase()} id="${element.id}" data-action="${element.getAttribute('data-action') ?? ''}" name="${name}">`;
+    }),
+  );
+  const seen = await figure.evaluate((element) => ({ text: element.textContent ?? '', visibility: getComputedStyle(element).visibility }));
+  const cleared = await page
+    .waitForFunction(() => document.querySelector('main [aria-busy="true"]') === null, undefined, { timeout: BUSY_LIMIT_MS })
+    .then(() => Date.now() - started)
+    .catch(() => null);
+  const again = (await figure.innerText()).trim();
+  const verdict = cleared === null ? `STILL BUSY after ${String(BUSY_LIMIT_MS)} ms` : `nothing busy after ${String(cleared)} ms`;
+  const info = test.info();
+  process.stdout.write(
+    `[AQP-538 blank BL figure] ${info.project.name} | attempt ${String(info.retry + 1)} | busy at the first read: ${busy.length === 0 ? 'none' : busy.join(' ')} | BL textContent "${seen.text.trim()}" visibility ${seen.visibility} | ${verdict} | read again "${again}"\n`,
+  );
+  if (cleared === null) throw new Error(`The review was still busy ${String(BUSY_LIMIT_MS)} ms after the BL figure read blank: ${busy.join(' ')}`);
+  if (again === '') throw new Error(`The BL figure stayed blank although nothing in the review was busy (first read: ${busy.length === 0 ? 'no busy element' : busy.join(' ')})`);
+  return again;
+}
+
 const plain = (shown: string): string => shown.replace('₹ ', '').replaceAll(',', '');
 
 /** `total` moved by `paise` (a negative number moves it down), as rupees and paise: the price a test types. Whole-number arithmetic, independent of the product's. */
