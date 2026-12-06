@@ -16,9 +16,9 @@ export interface TaskAssignedMessage {
   readonly notes: string | null;
   /** The Lead or the Admin who assigned the task (or changed its Engineer). */
   readonly assignerName: string;
-  /** The UNC path, as text. */
+  /** The folder as text: a UNC path, a drive path or a web address (DEF-173). */
   readonly folderPath: string;
-  /** The `file:` link the queue builds (`folderUrlOf`), or null for a stored path the portal would not have accepted. */
+  /** The `file:` link the queue builds (`folderUrlOf`) for a UNC path, or null for any other folder, which is text only. */
   readonly folderUrl: string | null;
   readonly deadlineAt: Date;
   /** A full address to the task's estimate, built from `APP_ORIGIN`. */
@@ -36,6 +36,8 @@ export const OPEN_THE_TASK = 'Open the task';
 
 /** Said once in the message, as the page says it beside the folder: a mail program often refuses a `file:` link, and the path always works. */
 const BLOCKED_LINK_ADVICE = 'If the link does not open (mail programs often block links to network folders), copy the path and paste it into File Explorer.';
+/** Under a folder that has no link (a drive path or a web address): what to do with the text (DEF-173). */
+const COPY_ADVICE = 'Copy it and paste it into File Explorer or your browser.';
 
 export function renderTaskAssigned(message: TaskAssignedMessage): RenderedTaskAssigned {
   const { code, title, notes, assignerName, folderPath, folderUrl, deadlineAt, taskLink } = message;
@@ -47,6 +49,7 @@ export function renderTaskAssigned(message: TaskAssignedMessage): RenderedTaskAs
 
   const folderLines = [`Folder: ${folderPath}`];
   if (folderUrl !== null) folderLines.push(`Folder link: ${folderUrl}`, BLOCKED_LINK_ADVICE);
+  else folderLines.push(COPY_ADVICE);
 
   const { html, text } = renderMail({
     heading: TASK_ASSIGNED_HEADING,
