@@ -229,3 +229,35 @@ It also needs red-first proof by a throwaway plant (`scroll-padding-top: 0`) tha
 - `assign-task.spec.ts:227` ✓ on attempt 1 at [mobile], [tablet] and [desktop], together with the 5 new `assign-folder-forms` cases and the 9 updated `assign-task` cases.
 - `unlock.spec.ts:206` [mobile] read against DL-550. Stage 11b read by hand again after the master merge (TB-5).
 - My re-read of the revert and of the merge delta only.
+
+---
+
+# Round 4 (closing): head `8358d355` (2026-12-05)
+
+| Field | Value |
+|-------|-------|
+| **Verdict** | **APPROVE** (PR review 6206255329, submitted as COMMENT under single-token; label `review:quality-approved`) |
+| Open findings | Blocker 0 · Critical 0 · Major 0 · Minor 0 · Info 5 (QLT-I1, I2, I3 after G8 per the PR body; QLT-I6 and I7 notes) |
+
+## Net diff `b713fd8d..8358d355`
+| Commit | Kind | Reading |
+|---|---|---|
+| `dd28fb50` | #940 | The DL-553 test change (`assign-task.spec.ts` +11), approved in round 3. |
+| `7c5bcc85` | #940 | The plant (`globals.css` +9), the red proof of round 3. |
+| `e7a8c8f0` | #940 | The plant's revert. **Exact:** `git diff 7c5bcc85^ e7a8c8f0` is empty, and `git diff origin/master 8358d355 -- src/app/globals.css` is empty. |
+| `8358d355` | merge of `master` `4921cea0` (#955, #948, #952, #965) | None of those commits changes a #940 file. Every #940 file at `8358d355` equals `e7a8c8f0` (checked file by file), so no reviewed file has a conflict resolution. The #940 file set is the same 33 files as round 2; the only content change since round 2 is the 11 test lines. |
+
+## Run of record `47569932030` (head `8358d355`, `pull_request`, attempt 1, 0 behind, `mergeStateStatus` CLEAN)
+| Item | Result |
+|---|---|
+| Jobs | All six ✓: Stages 1 to 11b, E2E shards 1 to 4, and the fan-in "Stages 1 to 11". |
+| Vitest | 770 files and 18,850 tests passed (unit 590 files, 12,940 tests). |
+| Stage 11b (hand-read) | `/estimates/[code]` **194,045 B** (master's reading: +25 B, under the 194,100 B ceiling; DL-574 note 6). `/queue` 194,270 B. |
+| `assign-task.spec.ts` | Every case ✓ on attempt 1 at [mobile], [tablet] and [desktop], with no retries: :63, :100, :112, :122, :146, :155, :164, :171, :178, :188, **:227 (QLT-07)**, :264, :286, :300, :312, :378. The cases after :245 sit 11 lines lower than in round 2. |
+| `assign-folder-forms.spec.ts` | :55, :69, :82, :105, :121 ✓ at all three widths. |
+| `unlock.spec.ts:206` (DL-550) | ✓ at all three widths. |
+| E2E totals | 690 + (689 + 1 flaky) + 690 + (701 + 1 flaky) passed; 20, 21, 21 and 8 skipped; 0 failed. |
+| Flaky (2) | [mobile] `rates-changed.spec.ts:325` and [tablet] `leave-guard-history.spec.ts:219`. Neither is on a new or changed case or in a #940 file. QA should name them against their watches (DL-233). |
+
+## Closure
+QLT-01 to QLT-07 are closed. The red-first proofs are run 47360024027 (folder cases, 14 at each width) and run 47372605724 (`:227` at the new assertion, all three widths). The `auth.ts` change is explained in the round-2 addendum. The PR may go to master's merge ruling (DL-547 T7).
