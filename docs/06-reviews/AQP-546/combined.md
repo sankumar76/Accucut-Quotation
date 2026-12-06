@@ -166,3 +166,5 @@ This is a short read of the fresh run, not a new review round.
 
 ## Result
 The round-3 verdict stands: **APPROVE WITH COMMENTS**, with 0 Blocker, 0 Critical, 0 Major, 0 Minor and 2 Info (QLT-06, QLT-20). QLT-16 is closed by DL-575's 194,800 B ceiling. Master reads 11b by hand before the squash; DL-579 is already recorded.
+
+**Closed 2026-12-06:** #966 was squash-merged as `255e1566` under master's DL-579. Master made the net-diff comparison independently (identical: 901 lines, 8 files), so this read is filed as confirmation only. No further review action on AQP-546; QLT-06 continues as the developer's follow-up issue.
