@@ -178,7 +178,10 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
   // Under 1024 px the parts tree folds after a row is chosen, so the inputs are in view and the tree's summary (which says the open row) is one press away.
   useEffect(() => {
     if (!chosen || window.matchMedia(WIDE).matches) return;
-    document.querySelector<HTMLDetailsElement>('[data-review-tree]')?.removeAttribute('open');
+    const panel = document.querySelector<HTMLDetailsElement>('[data-review-tree]');
+    panel?.removeAttribute('open');
+    // The folded panel's summary says which row is open and is the way back to the tree, so it is not left under the sticky top bar by the scroll the fold causes (the panel has the bar's height as its scroll margin).
+    panel?.scrollIntoView({ block: 'nearest' });
   }, [chosen]);
 
   if (values.stored.status === 'failed') {

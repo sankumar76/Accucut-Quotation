@@ -241,6 +241,37 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expectNoAxeViolations(page);
   });
 
+  // DEF-174 (AQP-540) slice 1: the Lead's tree shows each row's status as the Engineer's does (STORY-05.11 AC-4) and the Row status legend is in the foot. The icon follows a save with no reload (the island holds the tree and a save
+  // updates it), and the link's own name says the status, so a screen reader hears it.
+  test('DEF-174: the row\'s status icon follows a save with no reload, its link says the status, and the Row status legend names the four statuses', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    const row = reviewRow(page, '1.1');
+    await expect(row.locator('[data-completeness="EMPTY"]')).toHaveCount(1);
+    await expect(row).toHaveAccessibleName(/, No inputs yet$/);
+    const legend = page.getByRole('region', { name: 'Row status' });
+    await expect(legend.getByRole('listitem')).toHaveText(['All inputs entered', 'Some inputs entered', 'No inputs yet', 'Missing inputs']);
+    // The kinds first, then the status, as on the Engineer's screen.
+    const kinds = defined(await page.locator('[data-tree-legend]').boundingBox());
+    const status = defined(await legend.boundingBox());
+    expect(status.y).toBeGreaterThanOrEqual(kinds.y + kinds.height - 1);
+
+    const saved = nextSave(page, 'H');
+    const field = control(page, 'H');
+    await expect(field).toBeEnabled();
+    await field.fill('3');
+    await field.blur();
+    expect(await saved).toBe(200);
+    await expect(row.locator('[data-completeness="PARTIAL"]')).toHaveCount(1);
+    await expect(row).toHaveAccessibleName(/, Some inputs entered$/);
+    await expect(row.locator('svg[data-completeness]')).toHaveAttribute('aria-hidden', 'true');
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+  });
+
   // AQP-496 (DEF-138, DL-446; master's check of the read-only drop-downs, which was a step of the Lead's AC-1 case while that block was read-only: for a Lead it is editable now, so it runs on a block that still is read-only, an ignored estimate).
   test('AQP-496: in a read-only block a drop-down neither opens nor changes, by touch, mouse or keys, and nothing is sent', async ({ page }, testInfo) => {
     const { code, estimateId } = await assignedTask(page, testInfo);

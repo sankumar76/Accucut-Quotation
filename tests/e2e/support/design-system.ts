@@ -166,3 +166,25 @@ export async function openDrawer(page: Page): Promise<Locator> {
   await expect(drawer).toBeVisible();
   return drawer;
 }
+
+/**
+ * DL-553: a control that holds the focus when a scan is read must lie fully outside every visible sticky bar (the top bars and the bottom one, `[data-sticky-bar]`), so a scan of the page cannot pass by luck of where the page
+ * was scrolled. The failure names the bar and the control. Nothing focused (the body) passes: the scroll alone is enough then.
+ */
+export async function expectFocusedClearOfStickyBars(page: Page): Promise<void> {
+  const covered = await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) return null;
+    const box = focused.getBoundingClientRect();
+    for (const bar of document.querySelectorAll('[data-sticky-bar]')) {
+      const rect = bar.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      if (box.bottom > rect.top && box.top < rect.bottom) {
+        const name = focused.id === '' ? focused.tagName.toLowerCase() : `#${focused.id}`;
+        return `${name} (${Math.round(box.top)} to ${Math.round(box.bottom)} px) lies under the ${bar.getAttribute('data-sticky-bar') ?? 'unnamed'} sticky bar (${Math.round(rect.top)} to ${Math.round(rect.bottom)} px)`;
+      }
+    }
+    return null;
+  });
+  expect(covered, 'the focused control is clear of every sticky bar').toBeNull();
+}
