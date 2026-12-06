@@ -8,7 +8,7 @@
 | Severity | **Sev-3 Moderate, confirmed on the scale by QA (DL-552, 4 Dec; it was provisional under DL-550).** Not a G8 blocker |
 | Priority | P3 |
 | Type | **Test** (DL-552: a duration tail on slow shards; product not excluded only as server load on a slow runner) |
-| Status | **Open, on the watch (W-939) with a pre-agreed remedy and triggers; no change now (DL-552).** The DL-550 (4) hold on DEF-174 slice squashes is LIFTED (residual: a slice whose run of record fails `:206` on attempt 1 on a normal-speed shard comes to master before its squash); DL-551's merge freeze is unchanged |
+| Status | **CLOSED 6 Dec 2026 UTC: `test.slow()` on `:206` merged (#965, `4921cea0`) and `:206` passed attempt 1 at three widths on the next two `master` pushes (`4921cea0`, `bb719000`); see "Closure" below.** Earlier: **Open, on the watch (W-939) with a pre-agreed remedy and triggers; no change now (DL-552).** The DL-550 (4) hold on DEF-174 slice squashes is LIFTED (residual: a slice whose run of record fails `:206` on attempt 1 on a normal-speed shard comes to master before its squash); DL-551's merge freeze is unchanged |
 | Found by / date | CI, read by qa-engineer, 2026-12-04 (first seen by master on #939's run of record 47352322773, DL-549 (4); second on #942's run 47360165492, DL-550 (1)) |
 | Build / commit | Occurrence 1: PR run 47352322773 (`pull_request`, #939, head `04705655`). Occurrence 2: PR run 47360165492 (`pull_request`, #942, DEF-174 slice 3a, head `7f39024f`; the merge ref held `904011e9`, not #939) |
 | Environment | GitHub-hosted runner, shard 2 of 4 (the slow shard: 28.5 min and 29.0 min against 20.2 and 20.8 min on `master` pushes), [mobile] project, 360 px |
@@ -55,11 +55,14 @@ On attempt 1 `#review-approve` stayed `disabled` (`aria-describedby="review-appr
 ## Suspected Area (optional)
 `tests/e2e/unlock.spec.ts:206` (setup length at `:206` to `:224`, the 15 s `expect` at `:225` against the 30 s test budget); the Recalculate path on the review page (`recalculate-button.tsx`, the first-press `import()`, the refresh). If the readings show load only: master rules the Bug's lane (DL-550 (4)); if a product cause shows in a slice, that slice fixes it before its squash (DL-466).
 
+## Closure: the `test.slow()` mark and the two `master` pushes after it (qa-engineer, 6 Dec 2026 UTC; test plan 0.3.244; read only, DL-233; DL-568 (1) (d))
+**CLOSED on the second proof push.** The remedy (`test.slow()` on `unlock.spec.ts:206` only, #965, test only) squashed as `4921cea0` on 5 Dec at 21:10:53Z. **Proof read, attempt 1 at three widths ([mobile] / [tablet] / [desktop]):** the run of record 47535156829 (head `7fdeb075`, attempt 1, success) 27.2 / 17.1 / 16.1 s; **proof push 1**, `master` run 47569690347 (`4921cea0`, attempt 1, success) 31.7 / 17.8 / 14.7 s (the [mobile] reading is over the old 30 s and passes under the marked budget, which is what the mark is for); **proof push 2**, `master` run 47597107820 (`bb719000`, #940's squash, attempt 1, success; all six jobs; no flaky and no failed entry in any shard) **15.2 / 15.1 / 13.6 s**. No retry on `:206` in any of the three. The earlier push 47533854328 (`21466bd7`) precedes the mark and is not counted. Shard draws on proof push 2: Playwright minutes 31.7 / 22.2 / 18.8 / 18.2 (shard 1, which carries [mobile], about 1.7 against the median of the others; `:206` still read 15.2 s). **No failure of `:206` after the mark, at any draw** (DL-568 (1) (d)). W-939 is retired. The mark is the PR's only change (DL-568 (1) (a)); QA did not re-read its diff.
+
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
 | Logged on W-939's trigger, cause step reported in part | qa-engineer | 2026-12-04 | DL-550; this record |
 | `master` push readings added (47360647937 and later) | qa-engineer | | update to this record |
 | Cause decided (load, Test) and lane ruled; hold lifted; remedy and triggers pre-agreed | master | 2026-12-04 | DL-552 |
-| Fixed (only if a trigger fires: `test.slow()` on `unlock.spec.ts:206`, own tests-only PR) | developer | | |
-| Verified | qa-engineer | | |
+| Fixed (only if a trigger fires: `test.slow()` on `unlock.spec.ts:206`, own tests-only PR) | developer | 2026-12-05 | #965, squashed as `4921cea0`; trigger (a) fired on `74d1a475` (DL-568 (1)) |
+| Verified: `:206` attempt 1 at three widths on the run of record and the next two `master` pushes | qa-engineer | 2026-12-06 | runs 47535156829, 47569690347, 47597107820; test plan 0.3.244 |
