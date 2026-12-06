@@ -214,7 +214,6 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   const [formReported, setFormReported] = useState(false);
   const reportFormShown = useCallback((): void => setFormReported(true), []);
   const controlsReady = treeControlsReady({ formShown: formReported, treeLoadFailed: tree.loadFailed, treeRows: tree.nodes === null ? null : tree.nodes.length });
-  const selectedName = shown === null ? '' : `${shown.slNo} ${rowNameOf(shown.label, nodeKindLabel(shown, items))}`;
   const rowLine = shown === null ? null : <ReviewRowLine code={code} node={costOf(shown)} state={state} letters={letters} warned={warnedIds.has(shown.id)} />;
   // The foot of the card, as on the Engineer's screen and then the figure sentence (DEF-174, ux-spec 0.41): the row kinds, the row status, the notes. One element for the first paint of the tree and for the panel.
   // The list is named with the number of rows, as the server tree names it (LT-1).
@@ -227,8 +226,8 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
     </>
   );
 
-  const frame = (headAction: ReactNode | undefined) => (
-    <ReviewTreeFrame edit selectedName={selectedName} rows={items.length} {...(headAction === undefined ? {} : { headAction })}>
+  const frame = ({ headAction, framed }: { readonly headAction: ReactNode | undefined; readonly framed: boolean }) => (
+    <ReviewTreeFrame edit rows={items.length} framed={framed} {...(headAction === undefined ? {} : { headAction })}>
       {reading ? (
         pageItems.length === 0 ? (
           <p className="text-body text-ink-2">{TREE_EMPTY}</p>

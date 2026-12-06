@@ -165,10 +165,11 @@ describe('AC-2: every row shows its own BG with its count beside it, and a paren
     for (const slNo of ['1', '1.1', '1.1.1']) expect(html).toContain(`>${slNo}</span>`);
   });
 
-  it('the tree folds away as a panel that is open: no script is needed for the drawer', async () => {
+  it('the tree is a card with its title and row count, in the page the server draws; the phone\'s drawer and the tablet\'s panel are the column\'s (DEF-174 slice 3b, LT-1, LT-6)', async () => {
     const html = render(await current());
-    // The summary also carries the open row under 1024 px ("Parts tree · 1 Name", AQP-488), a span that is hidden from 1024 px.
-    expect(html).toMatch(/<details[^>]*open=""[^>]*>\s*<summary[^>]*>Parts tree(?:<span[^>]*>· [^<]*<\/span>)?<span[^>]*>\d+ rows?<\/span><\/summary>/);
+    // The head says the title and the row count; the open row is named by the "Parts tree" button of the column under 1024 px (AQP-488, LT-6).
+    expect(html).toMatch(/data-slot="card-header"[^>]*>\s*<h2[^>]*>Parts tree<\/h2>\s*<span[^>]*>\d+ rows?<\/span>/);
+    expect(html).not.toMatch(/<details[^>]*data-review-tree/);
     expect(html).not.toContain('<script');
   });
 });

@@ -38,7 +38,7 @@ const text = (html: string): string =>
     .trim();
 
 function column(selected: { slNo: string; name: string; kindLabel: string } | null = { slNo: '1.4', name: 'Top cover', kindLabel: 'Part' }): string {
-  const tree = (headAction: ReactNode): ReactNode => createElement('nav', { 'aria-label': 'Parts tree' }, 'THE TREE', headAction);
+  const tree = ({ headAction }: { readonly headAction: ReactNode }): ReactNode => createElement('nav', { 'aria-label': 'Parts tree' }, 'THE TREE', headAction);
   return renderToStaticMarkup(createElement(ReviewTreeColumn, { selected, resize: RESIZE, announce: () => undefined, controlsReady: false, renderTree: tree }));
 }
 
@@ -116,23 +116,30 @@ describe('the inputs block is never inside the column (the added check of DL-548
   });
 });
 
-describe('the first paint holds the room of what the column draws (DL-465: nothing below moves when its code arrives)', () => {
-  const firstPaint = (): string => renderToStaticMarkup(createElement(ReviewColumnFirstPaint, null, createElement('details', { 'data-review-tree': '' }, 'THE TREE')));
+describe('the first paint holds the place of what the column draws (DL-465: nothing below moves when its code arrives; DEF-176: the same order of focus before and after)', () => {
+  const button = { slNo: '1.4', name: 'Top cover', kindLabel: 'Part' };
+  const firstPaint = (): string => renderToStaticMarkup(ReviewColumnFirstPaint({ button, children: createElement('div', { 'data-review-tree': '' }, 'THE TREE') }));
 
-  it('has the room of the "Parts tree" button above the tree below 1024 px, inert, invisible and without a name, an id or a role', () => {
+  it('DEF-176: has the "Parts tree" button of each width before the code of the column arrives, a real button in the tab order (not inert, not hidden from the screen readers) that names the open row, so Tab reaches it at once', () => {
     const html = firstPaint();
-    expect(html).toMatch(/<div inert="" aria-hidden="true" data-tree-button-reserve="" class="invisible h-\(--control-h\) min-\[1024px\]:hidden"><\/div>/);
-    expect(html).not.toMatch(/data-tree-button-reserve[^>]*\b(id|role|tabindex)=/);
-    expect(html).toContain('gap-s-3');
+    const buttons = html.match(/<button[^>]*data-tree-stand-in[^>]*>[\s\S]*?<\/button>/g) ?? [];
+    expect(buttons).toHaveLength(2);
+    for (const one of buttons) expect(one.slice(0, one.indexOf('>'))).not.toMatch(/\b(inert|tabindex|aria-hidden|disabled)=/);
+    const phone = defined(buttons.find((one) => one.includes('aria-haspopup="dialog"')));
+    expect(phone).toContain('min-[768px]:hidden');
+    expect(text(phone)).toBe('Parts tree 1.4 Top cover');
+    const tablet = defined(buttons.find((one) => one.includes('aria-controls="parts-tree-panel"')));
+    expect(tablet).toMatch(/max-\[767px\]:hidden[^"]*min-\[1024px\]:hidden|min-\[1024px\]:hidden[^"]*max-\[767px\]:hidden/);
+    expect(text(tablet)).toBe('Hide parts tree');
   });
 
-  it('keeps the tree out of the page below 768 px (it is a drawer there) and makes its box as tall as the row from 1024 px, so the panel can stick', () => {
+  it('keeps the tree out of the page below 768 px (it is a drawer there), gives the open panel the id the tablet button controls, and makes its box as tall as the row from 1024 px, so the card can stick', () => {
     const html = firstPaint();
-    expect(html).toMatch(/<div class="[^"]*\bmax-\[767px\]:hidden\b[^"]*\bmin-\[1024px\]:flex-1\b[^"]*"><details/);
+    expect(html).toMatch(/<div id="parts-tree-panel" class="[^"]*\bmax-\[767px\]:hidden\b[^"]*\bmin-\[1024px\]:flex-1\b[^"]*"><div data-review-tree/);
     expect(html).toMatch(/^<div class="[^"]*\bmin-\[1024px\]:self-stretch\b/);
   });
 
-  it('is not the editing tree\'s reserve: the Approved page still reserves nothing of that kind (PF-21f)', () => {
+  it('is not the reserve of the editing tree: the Approved page still reserves nothing of that kind (PF-21f)', () => {
     expect(firstPaint()).not.toContain('data-review-tree-reserve');
   });
 });

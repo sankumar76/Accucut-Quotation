@@ -133,6 +133,7 @@ describe('AC-5: no review code reaches the Engineer', () => {
   // DEF-174 slice 3b: the tree of an estimate that cannot be edited is a second chunk the same shell fetches, and both draw in the Engineer's column (width, tablet button, phone drawer) through one small client wrapper.
   const TREE_LOCKED = `${TREE_EDITOR_FOLDER}review-tree-locked.tsx`;
   const TREE_COLUMN = `${TREE_EDITOR_FOLDER}review-tree-column.tsx`;
+  const TREE_BUTTON_STAND_IN = `${TREE_EDITOR_FOLDER}tree-button-stand-in.tsx`;
   // SCR-06's head draws Copy path with `FolderPath` (`copyOnly`, AQP-452), the shared client button the queue and SCR-05 already carry: it is in the route's chunks already and holds no figure.
   const FOLDER_PATH_BUTTON = 'src/components/shared/folder-path.tsx';
   const PAGE = 'src/app/(portal)/estimates/[code]/page.tsx';
@@ -160,6 +161,8 @@ describe('AC-5: no review code reaches the Engineer', () => {
     clientFiles.delete(REVIEW_FORM);
     clientFiles.delete(TREE_EDITOR);
     clientFiles.delete(TREE_SHELL);
+    // The first paint's stand-in for the "Parts tree" button (DEF-174 slice 3b, DEF-176): a few lines, in the first load, so the order of focus is the same before and after the column's code arrives.
+    clientFiles.delete(TREE_BUTTON_STAND_IN);
     clientFiles.delete(FOLDER_PATH_BUTTON);
     const importsOf = (text: string): string[] => [...text.matchAll(/from '(@\/[^']+|\.{1,2}\/[^']+)'/g)].map((match) => match[1] ?? '');
     const resolve = (from: string, specifier: string): string[] => {
@@ -402,10 +405,10 @@ describe('AC-5: no review code reaches the Engineer', () => {
     }
   });
 
-  it('DEF-131 stage 2T: the tree island, the locked tree, the column both draw in and the shell are the four client files of their folder; the island imports no service, repository, calculation or figure-state module and sends no request of its own', () => {
+  it('DEF-131 stage 2T: the tree island, the locked tree, the column both draw in, the first-paint button stand-in and the shell are the five client files of their folder; the island imports no service, repository, calculation or figure-state module and sends no request of its own', () => {
     const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     const folder = ALL.filter((file) => file.path.startsWith(TREE_EDITOR_FOLDER));
-    expect(folder.map((file) => file.path)).toEqual([TREE_SHELL, TREE_COLUMN, TREE_EDITOR, TREE_LOCKED]);
+    expect(folder.map((file) => file.path)).toEqual([TREE_SHELL, TREE_COLUMN, TREE_EDITOR, TREE_LOCKED, TREE_BUTTON_STAND_IN]);
     for (const file of folder) {
       const code = strip(file.text);
       expect(code, file.path).toMatch(/^\s*['"]use client['"]/m);

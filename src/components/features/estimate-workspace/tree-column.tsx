@@ -35,6 +35,8 @@ export interface TreeColumnProps {
   readonly renderDrawerPanel: (column: { readonly open: (id: string, byKeyboard: boolean) => void }) => ReactNode;
   /** Classes for the column from 1024 px, where the page lays it out (the Engineer's flex row, the review's grid). */
   readonly desktopClassName?: string;
+  /** The tablet's panel closes when a part is chosen (the review, DEF-174 slice 3b: the form is then in view, as after the drawer on a phone). The Engineer's panel stays open, as the person left it. */
+  readonly collapseOnOpen?: boolean;
   /** Classes for the box that holds the panel (the review's panel is sticky, so the box must be as tall as the column). */
   readonly panelClassName?: string;
 }
@@ -68,7 +70,7 @@ function createCloseFocus(): { readonly set: (next: { readonly id: string; reado
  * The drawer is not in the first load (AQP-188, ADR-016 E1): its code is fetched on the first press of the button, through the loader every overlay uses (`useFirstOpen`), and stays mounted afterwards. The button is
  * plain and owns `open`; a press before the page was interactive is kept (`data-early-intent`). Nothing of the drawer is requested at 768 px or wider. This file holds no figure and takes none (NFR-002): the panels are elements.
  */
-export function TreeColumn({ label, announce, select, onOpenPart, resize, controlsReady, renderPanel, renderDrawerPanel, desktopClassName = 'lg:w-(--tree-w) lg:shrink-0', panelClassName }: TreeColumnProps) {
+export function TreeColumn({ label, announce, select, onOpenPart, resize, controlsReady, renderPanel, renderDrawerPanel, desktopClassName = 'lg:w-(--tree-w) lg:shrink-0', panelClassName, collapseOnOpen = false }: TreeColumnProps) {
   const viewport = useViewport();
   // The handle and the button are drawn from 1024 px and only once the page is in the browser: the server assumes `desktop`, and a separator it drew would be announced at the wrong size on a phone (UX-AC-15.11).
   const resizable = useMounted() && viewport === 'desktop';
@@ -84,6 +86,7 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
       closeFocus.set({ id, byKeyboard });
       setDrawerOpen(false);
     } else {
+      if (collapseOnOpen && viewport === 'tablet') setPanelOpen(false);
       onOpenPart();
     }
   };

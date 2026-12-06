@@ -42,7 +42,7 @@ export function ReviewTreeLocked({ code, state, letters, nodes, warned, selected
         resize={resize}
         announce={setAnnouncement}
         controlsReady
-        renderTree={(headAction) => <ReviewTree code={code} state={state} letters={letters} nodes={nodes} warned={warnedIds} selectedSlNo={selectedSlNo} completeness={completeness} {...(headAction === undefined ? {} : { headAction })} />}
+        renderTree={({ headAction, framed }) => <ReviewTree code={code} state={state} letters={letters} nodes={nodes} warned={warnedIds} selectedSlNo={selectedSlNo} completeness={completeness} framed={framed} {...(headAction === undefined ? {} : { headAction })} />}
       />
       <p role="status" className="sr-only">
         {announcement}

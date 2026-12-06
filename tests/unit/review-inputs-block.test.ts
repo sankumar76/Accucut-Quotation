@@ -110,12 +110,14 @@ describe('RO-1, RO-2: the tree rows are links to the row\'s inputs', () => {
     for (const node of costs.nodes) expect(html).toContain(`href="/estimates/Q-2026-0318/costs/${encodeURIComponent(node.slNo)}"`);
   });
 
-  it('under 1024 px the tree summary reads "Parts tree" and the open row, and from 1024 px the row part is hidden', async () => {
+  it('under 1024 px the "Parts tree" button names the open row, and from 1024 px there is no such button (LT-6; the summary of the `details` panel it replaces said the same)', async () => {
     const costs = await costsOf();
     const first = defined(costs.nodes[0]);
     const html = render(costs);
-    expect(html).toMatch(/<summary[^>]*>Parts tree<span[^>]*min-\[1024px\]:hidden[^>]*>[^<]*·[^<]*/);
-    expect(text(html)).toContain(`Parts tree · ${first.slNo}`);
+    const phone = defined(/<button[^>]*aria-haspopup="dialog"[^>]*data-tree-stand-in[^>]*>[\s\S]*?<\/button>|<button[^>]*data-tree-stand-in[^>]*aria-haspopup="dialog"[^>]*>[\s\S]*?<\/button>/.exec(html)?.[0]);
+    expect(phone).toContain('min-[768px]:hidden');
+    expect(text(phone).trim()).toMatch(new RegExp(`^Parts tree ${first.slNo.replaceAll('.', '\\.')} `));
+    expect(html).not.toMatch(/<summary[^>]*>Parts tree/);
   });
 });
 
