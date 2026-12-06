@@ -22,12 +22,13 @@ type Loaded = { readonly Control: ComponentType<PartPictureProps> } | 'failed' |
  * 1024 px (read from the control at 360, 768 and 1366 px, `tests/e2e/estimate-picture.spec.ts`, which holds the two within 2 px at those widths). A width between those is as near as its row of text.
  */
 function PictureSkeleton({ hinted, editable, held }: { readonly hinted: boolean; readonly editable: boolean; readonly held: boolean }) {
+  // The Lead's block is laid out as the Engineer's form is (the card from 768 to 1023 px, DEF-174 slice 3a), so the box follows the hint, the same for both.
   // The box follows what the control draws (DEF-145, PF-17, QLT-833-13): a page that cannot change it draws the thumbnail only, 74 px at every width; one that can draws the prompt and the button, 146 px below 768 px, 130 px from 768 px, 114 px from
   // 1024 px, and, for a field with no hint (the Lead's review look), no hint line and a box 16 px lower from 768 px.
   return (
     <div className="flex min-w-0 flex-col gap-s-2">
       <Skeleton className="h-s-5 w-1/2" />
-      <Skeleton data-picture-zone="" className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : hinted ? PICTURE_ZONE_HEIGHT : held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED} />
+      <Skeleton data-picture-zone="" className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : held ? PICTURE_ZONE_HEIGHT_HELD : hinted ? PICTURE_ZONE_HEIGHT : PICTURE_ZONE_HEIGHT_UNHINTED} />
       {hinted ? <Skeleton className="h-s-4 w-2/3" /> : null}
     </div>
   );

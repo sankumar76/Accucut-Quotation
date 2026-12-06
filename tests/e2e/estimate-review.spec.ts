@@ -180,6 +180,13 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(rows.first().locator('[data-completeness="COMPLETE"]')).toHaveCount(1);
     await expect(rows.first().getByRole('link').first()).toHaveAccessibleName(/, All inputs entered$/);
     await expect(treePanel(page).getByRole('region', { name: 'Row status' }).getByRole('listitem')).toHaveCount(4);
+    // DEF-174 slice 3a (ux-spec 0.41 LT-1, LT-7, "Figure sentence: ruled"): the card head holds the row count as text, the list is named with it, the figure sentence is under both legends, and the form block is the group "Parts and inputs".
+    await expect(treePanel(page).locator('summary')).toContainText('1 row');
+    await expect(treePanel(page).getByRole('navigation', { name: 'Parts tree, 1 row' })).toBeVisible();
+    const statusLegend = defined(await treePanel(page).getByRole('region', { name: 'Row status' }).boundingBox());
+    const figureSentence = defined(await treePanel(page).getByText("Each figure is that row's own BG.").boundingBox());
+    expect(figureSentence.y).toBeGreaterThanOrEqual(statusLegend.y + statusLegend.height - 1);
+    await expect(page.getByRole('group', { name: 'Parts and inputs' })).toHaveAttribute('id', 'row-inputs');
     await expect(rows.first()).toContainText(/\d+(\.\d+)? nos/);
     await expect(rows.first().locator('span').filter({ hasText: FIGURE }).last()).toBeVisible();
     await expect(treePanel(page)).toContainText("Each figure is that row's own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row's BG.");
@@ -197,7 +204,10 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(form).toHaveAccessibleName(/^1/);
     await expect(inputs).toContainText('You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.');
     await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ ([\d,]+\.\d{2}|—) · € ([\d,]+\.\d{2}|—) · count [\d,.]+ nos/);
-    await expect(inputs).not.toContainText('Every field is needed to Calculate');
+    // DEF-174 slice 2 (ux-spec 0.41 LT-8): while the estimate is editable the block is the Engineer's form: the intro line is there, an empty box does not say "Not entered", and the surface treatments are the list button.
+    await expect(inputs).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
+    await expect(inputs.getByText('Not entered')).toHaveCount(0);
+    await expect(inputs.getByRole('button', { name: /^Surface treatments/ })).toBeVisible();
     // The Engineer's Save draft and Calculate are not on this form: the page's own Recalculate is the one way to calculate.
     await expect(inputs.getByRole('button', { name: /^(Save draft|Calculate)$/ })).toHaveCount(0);
     // RO-3 (QLT-800-04): each value the part holds is the value shown, compared by field ID: the part is read as the Lead through the same route the form uses, and every box (a number, a text) shows what it holds. A number is
