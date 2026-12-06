@@ -12,8 +12,11 @@ const SCRIPT_URL = /\/_next\/static\/.*\.js(\?.*)?$/;
 /** Does this script text belong to the chunk? Decided on a string literal of the module, which survives a bundler's renaming and minifying, never on a file name or a module path. */
 export type ChunkMatcher = (scriptText: string) => boolean;
 
-/** The leave guard's chunk: the name of the history entry the guard pushes (`leave-guard.ts`), a literal that is in no script of the first load. */
-export const isGuardChunk: ChunkMatcher = (text) => text.includes('leaveGuardEntryAbove');
+/**
+ * The leave guard's chunk: the selector of the row's form that only `leave-guard.ts` holds, with its brackets (the row itself writes the attribute without them), a literal that is in no script of the first load.
+ * The name of the history entry would not do: the first-load fallback writes it too since DEF-180 (DL-573).
+ */
+export const isGuardChunk: ChunkMatcher = (text) => text.includes('[data-part-form]');
 
 export class ChunkGate {
   private readonly waiting: Array<() => void> = [];
