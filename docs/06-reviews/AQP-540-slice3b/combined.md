@@ -121,3 +121,93 @@
 - Status: COMPLETE
 - Verdict: REQUEST CHANGES
 - Counts: Blocker 1, Critical 2, Major 2, Minor 5, Info 3
+
+---
+
+# Round 2: re-review of `7f9b2d23` (DL-594 notes (4), (5), (6))
+
+| Field | Value |
+|-------|-------|
+| Review round | 2 |
+| Commits reviewed | `a39df844` (merge of `master` `f607cc73`, which brought only master's own 2 files) and `7f9b2d23` (the fix commit) |
+| CI | Run 47681093325: a check run, **not the run of record**. Stages 1 to 11b green (`e2e-shards.test.ts` 6/6; unit tests 785 files, 19,052 tests). E2E shard 3 green. Shards 1, 2 and 4 red: 23 hard failures on both attempts. Two flakes outside the diff passed on retry: `estimate-picture.spec.ts:115` `[desktop]` and `rates-changed.spec.ts:325` `[mobile]` (AQP-387). |
+| PR review | https://github.com/sankumar76/Accucut-Quotation/pull/938#pullrequestreview-6212357929 (COMMENT, single-token). Replies in the 7 round-1 threads. The label stays `review:quality-changes-requested`. |
+| **Verdict** | **REQUEST CHANGES** (1 Blocker, 2 Critical, 2 Major, 3 Minor open) |
+
+## Round-1 findings re-checked
+| ID | Status | Evidence |
+|----|--------|----------|
+| QLT-01 Critical | **Fixed from 768 px; open below it (QLT-20)** | `row-press.ts` notes the press in the capture phase, and `arrived`/`settled` close the column after the row is chosen. The 12 `[tablet]` leave-guard-history cases are green in shard 3. Area `:456` is green at `[tablet]` and `[desktop]`. `:460` at 1023 px is green. The guarded `:466` passes the guard, "Keep editing", the URL and the same-document checks to `:488` at `[tablet]` and `[desktop]`. |
+| QLT-02 Critical | **Fixed** | No `aria-busy` on the stand-ins. Area `:510` is green at 3 widths. |
+| QLT-03 Blocker | **Fixed** | `git diff origin/master 7f9b2d23 -- tests/unit/e2e-shards.test.ts playwright.config.ts .github` is empty. There is no serial group. The shard test passes in CI. |
+| QLT-04 Major | **Open (narrowed)** | DL-594 note (6) (a) and (c) are met; (b) and (d) are not. See the judgement below. |
+| QLT-05 Major | **Fixed** | Press replay and the `data-column-gave-up` fallback. Area `:526` and `:541` are green. |
+| QLT-06 Minor | **Fixed** | The (2c) table has a row per file:line. |
+| QLT-07 Minor | **Fixed** | Matcher comments added. Each case fails at `gate.attempts` if a matcher holds nothing. |
+| QLT-08 Minor | Deferred to #973 (`tech-debt`, `follow-up`; cites DL-594 note (4)) | |
+| QLT-09 Minor | **Fixed** | The source pins are removed. `row-press.test.ts` has 5 behavioural cases. |
+| QLT-10 Minor | Deferred to #974 (`tech-debt`; cites DL-594 note (4)) | |
+| QLT-11, QLT-13 Info | Unchanged | |
+| QLT-12 Info | **Verified** | A grep of `estimate-workspace/`, `components/shared/`, `lib/estimates/` and the page for `review-page`, `schemas/costs` and `CostsView` finds only the page's lazy `import('./review-page')` on the review branch. |
+
+## New findings (round 2)
+| ID | Severity | File:Line | Issue | Impact | Suggested fix |
+|----|----------|-----------|-------|--------|---------------|
+| QLT-20 | **Critical** | `tree-column.tsx:101`, `:168`; `focus-form-title.ts` (selector); `part-fields.tsx:168`, `:174` | Below 768 px a row press in the drawer fails LT-6. 20 `[mobile]` cases fail on both attempts. (1) The title is not focused (area `:79`, `:440`; `estimate-review.spec.ts:425`). (2) The form's fields are not in the accessibility tree after the row has changed (leave-guard `:246`, `:895`, `:914`), which fits the modal drawer still being open. (3) The next press in the drawer is "not stable" and then "detached" (tree `:147`, leave-guard `:76`, row-return `:32`), which fits the drawer closing late. Cause of (1), by code read: `focusFormTitleWhenPresent` waits for `[data-part-form][data-part-id] #part-form-title`, but the review's title is drawn above the form, so the selector never matches and a document-wide MutationObserver stays armed. The six `[mobile]` cases the PR body "expected fixed by QLT-01" all still fail: tree `:139`, `:156`, `:169`; leave-guard `:237`, `:435`, `:978`. | On a phone the Lead or Admin who picks a row is left with no focus, and the form may be unreachable to assistive technology until the drawer goes. DL-594 (2a) is not met. | Give the review a title target the drawer can find. For example, return null from `onCloseAutoFocus` for the review and focus `#part-form-title` after close, or let the helper use the form's `aria-labelledby`. Then diagnose why the drawer is still open, or closes late, after the row change. Proof: the failing `[mobile]` cases green on two attempts. |
+| QLT-21 | **Critical** | `tree-column.tsx:103`; `part-fields.tsx` (master's fold scroll removed) | At 768 px the title is focused under the sticky top bar after the panel collapses: `estimate-review.spec.ts:431`, `[tablet]`, "-2 to 24 px under 0 to 64 px", on both attempts. The collapse now comes after the title has been focused and scrolled, and `onOpenPart` is `NO_FOCUS_MOVE`. Master's `panel.scrollIntoView({ block: 'nearest' })` after the fold has no successor. | A keyboard user's focus is hidden under the bar. DL-594 (2b) and WCAG 2.4.11 are not met. | After the collapse commits, scroll the focused title (or the toggle) clear of the bar. Proof: AC-6 `:410` `[tablet]` green. |
+| QLT-22 | **Blocker** | `estimate-review-tree-area.spec.ts:490`, `:614`; `estimate-review-row-return.spec.ts:480` | Test-only errors make the run red. (1) `:490` expects `'88.5'`, but the field shows `'88.50'` after blur, at 3 widths. DL-555 `:396` was already changed to `'77.50'`. (2) `:614` and row-return `:480` wait for `TREE_CLEARED_STATUS` after an **input** save, but it is set only by the parts tree's `onWrote` (`review-tree-editor.tsx:89-93`). | The §9 gate (green CI) cannot pass. The guarded QLT-01 case has not run past `:490`, and the Even rows case has not reached its measurements. | (1) Expect `'88.50'`. (2) Wait for what an input save shows on a phone, or have the ux-expert decide whether a phone user must hear the clear (on master the tree's line was in the page at 360 px). |
+| QLT-04 | Major (open) | `estimate-review-tree-area.spec.ts:351`, `:345` | Note (6) (b): the added stops are checked by name, not by position immediately after their own row's handle. Note (6) (d): there is no check that the element focused at arrival keeps the focus, or that the stand-in's focus goes to the real handle (DL-551). | A misplaced "+" or a focus drop at arrival would pass. | Check each added stop's position. Focus the stand-in handle (and a field) before `gate.release()`, and assert where the focus is after arrival. |
+| QLT-16 | Major | `estimate-review-tree-area.spec.ts:586-631` (`:625`) | Note (5) (b), as ruled in note (6) 2: the case compares the same Part calculated and cleared, with whatever figure the data gives. It is not the widest the formatter can produce, and neither (i) seeding nor (ii) setting the text in the browser is done. | A long figure that wraps to a third line, or changes the row's height, would pass. | (i) or (ii), with the PR body saying which. That Part must equal a dash/Cleared Part (1 px) and have at most 2 lines. |
+| QLT-17 | Minor | `estimate-review-tree-area.spec.ts:573` | "Toolbar shown and hidden" is not measured: `[data-review-row]` is the toolbar's sibling, the toolbar's state is not asserted, and "cleared, the Part closed" is not covered. | The claimed state coverage is narrower than the PR body says. | Assert the open row's toolbar is shown and the others' are clipped, and add a cleared state with the assembly open. |
+| QLT-18 | Minor | `row-press.ts:61` | A press the guard took over stays noted after "Keep editing". It fires when the open row's number next becomes the pressed one by any route, for example a renumber by Move. | A stray close, and a focus move on a phone. | Clear the note when the guard's dialog closes without leaving, or when the open row changes to another row. Add a unit case. |
+| QLT-19 | Minor | `estimate-review-tree-area.spec.ts:460`, `:466` | The guarded case (typed input kept) is not run at 1023 px, as the term asked. | The widest panel is unproven for the guard path. | Run `:466` at 1023 px on the tablet project too. |
+
+## Judgements requested by master
+- **QLT-04, the "+"/"−" allowance:** in principle it is **faithful, not a weakening**. DL-551 rules a handle-only stand-in that hands its focus to the real handle on arrival, and DL-557 accepted the missing "+"/"−" before the chunk (note (6) 1).
+  - (a) is met: `:352` checks that every held stop is present after arrival, in the same order.
+  - (c) is met: stops are keyed by element (`WeakSet`) plus an ordinal, and the walk runs to the return or a 400-stop maximum that fails.
+  - (b) is **not** met: `:351` checks names only.
+  - (d) is **not** met: there is no check at arrival.
+  - QLT-04 therefore stays open at **Major**. It is green at three widths, but for a weaker property than ruled.
+- **Note (5) (b):** **not met** (QLT-16, Major). It is not "already there": the push does neither (i) nor (ii).
+
+## Even rows (note (5)), the rest
+| Clause | Result |
+|--------|--------|
+| (a) Cross-kind equality relaxed only below 768 px; master's assertion from 768 px unchanged | Met: `estimate-review-tree.spec.ts:303` (`isPhoneWidth(page) ? filter(figure !== null) : geometry`) |
+| Parts equal to each other | Met below 768 px, in the not-calculated state (tree `:303`) |
+| Each kind equal across calculated/cleared and open/closed | Written; not yet run (QLT-22 at `:614`) |
+| ... with the toolbar shown and hidden | Not measured (QLT-17) |
+| Link 44 px, not clipped; no sideways scroll at 360 px; second line at most 2 lines | Written; not yet run |
+| (b) Longest figure next to a dash/Cleared Part | Not met (QLT-16) |
+
+## Red-first substitute (code read, new E2E cases)
+| Case | Fault | Fails? |
+|------|-------|--------|
+| QLT-01 `:456`, `:460` | Unmount on the capture press (full load) | Yes: `__sameDocument` is lost. `[tablet]` was red on the parent (run 47674468038). |
+| QLT-01 `:466` | The tree closes on a guarded press | Yes: `expectTreeStillOpen` |
+| QLT-02 `:510` | A stand-in with `aria-busy` | Yes: the count is 1 |
+| QLT-05 `:526`, `:541` | No replay; no fallback | Yes: no dialog; no `data-column-gave-up` |
+| DEF-176 `:324` | A held stop lost or moved | Yes |
+| DEF-176 `:324` | "+" out of its row's group; focus dropped at arrival | **No** (QLT-04) |
+| Even rows `:586` | A Part grows with its figure | Only if the data's figure wraps (QLT-16) |
+| Unit (`row-press.test.ts`, `review-tree-column.test.ts` QLT-02/05) | As named | Accepted as reported (3 red on the parent, run by the developer under the lock) |
+
+## DL-594 terms
+- (2a): not met below 768 px (QLT-20).
+- (2b): not met at 768 px (QLT-21).
+- (2c): complete.
+- (2d): unchanged.
+- (2e): holds. No Engineer test was edited. The Engineer's `estimate-tree.spec.ts` and the geometry guard in `estimate-review-tree.spec.ts` are green, 86 of 86 results.
+- (3): holds, except for the DEF-176 and Even rows gaps above.
+- Note (4) terms: QLT-04 is **not** closed. QLT-03 is fixed with the shard files unchanged. QLT-08 and QLT-10 have issues citing note (4).
+
+## Issues for other roles
+- **master:** the verdict stays REQUEST CHANGES, for QLT-22 (Blocker), QLT-20 and QLT-21 (Critical), and QLT-04 and QLT-16 (Major). Run 47681093325 is a check run only.
+- **ux-expert:** QLT-22 (2). On master a phone user saw the tree's "cleared" line in the page; in the drawer it is hidden while closed. Should the page say it, or are the figure tiles' "Cleared" enough? Also QLT-21: what should be in view after the tablet panel collapses?
+- **developer:** QLT-20's cause (1) is confirmed by code read. Causes (2) and (3) need a diagnosis in CI.
+
+## Hand-off (round 2)
+- Status: COMPLETE
+- Verdict: REQUEST CHANGES
+- Open counts: Blocker 1 (QLT-22), Critical 2 (QLT-20, QLT-21), Major 2 (QLT-04, QLT-16), Minor 3 (QLT-17, QLT-18, QLT-19), Info 3 (QLT-11, QLT-12, QLT-13). Deferred: QLT-08 (#973), QLT-10 (#974). Closed: QLT-02, QLT-03, QLT-05, QLT-06, QLT-07, QLT-09; QLT-01 from 768 px.
