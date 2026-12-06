@@ -219,6 +219,7 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
       await typeAValueThatCannotBeSaved(page, UNSAVED_VALUE);
       await showTree(page);
 
+      await expect.poll(() => guard.attempts, { message: 'the guard script was asked for and is being held back, so this case really hands over' }).toBeGreaterThanOrEqual(1);
       guard.release();
       // Until the guard has registered, the fallback asks (and is answered "Cancel"); once it has, the guard's own dialog is the only question.
       const guardDialog = page.getByRole('alertdialog').filter({ hasText: LEAVE_TITLE });
@@ -262,6 +263,7 @@ test.describe('DEF-178 (A): the leave guard is still loading while the person ty
  */
 async function guardTakesOver(page: Page, guard: ChunkGate) {
   await showTree(page);
+  await expect.poll(() => guard.attempts, { message: 'the guard script was asked for and is being held back, so this case really hands over' }).toBeGreaterThanOrEqual(1);
   guard.release();
   const guardDialog = page.getByRole('alertdialog').filter({ hasText: LEAVE_TITLE });
   await expect(async () => {
