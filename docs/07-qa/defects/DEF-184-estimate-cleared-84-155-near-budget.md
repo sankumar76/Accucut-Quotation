@@ -40,6 +40,16 @@ The job ended red (1 failed, 3 flaky, 698 passed). The other three failed or fla
 
 (Times read from the shard logs of each run.) **They rose from 16 to 27 s in four pushes**, with the figure following the shard's draw as for `:409` (DEF-183). The `master` push `ac046b7f` is read separately.
 
+**A further PR run, #970's fresh run 47669645188 (head `7328af66`, attempt 1, all jobs success, 5 flaky lines; 6 Dec).** `:155` failed attempt 1 **at two widths in one run**, and `:84` came within 0.1 s of the budget:
+
+| Case | Shard (job), minutes | Attempt 1 | Retry |
+|---|---|---|---|
+| `:155` [tablet] | 2 (146145529320), 32.4 min | **timed out, 30.4 s** (16:09:12Z): the Totals figures `toHaveCount(2)` received 0, 12 polls | **passed, 25.4 s** |
+| `:155` [desktop] | 3 (146145529317), 27.5 min | **timed out, 30.3 s** (16:19:11Z): the same line, 19 polls | **passed, 29.4 s** (0.6 s under the budget) |
+| `:84` [tablet] | 2 | **passed, 29.9 s** (0.1 s under the budget) | none |
+
+Other widths and cases of the run on attempt 1: `:155` [mobile] 21.1 s; `:84` [mobile] 19.4 s and [desktop] 22.2 s. Shards 1 and 4 (32.6 and 29.3 min) had no failed or flaky line. **Draw:** shard 2 is 3.1 min over the median of the others (29.3), shard 3 is the shortest of the four. **Against the trigger:** DEF-184's trigger is for `master` pushes only and none of this is on `master`; **no `master` push has had an attempt-1 time-out of either case**. QA notes only that it is the first run in which QA has logged `:155` failing attempt 1 at two widths, one of them on a shard that was not the slow one (desktop on shard 3, 27.5 min), and that a retry needing 29.4 s is no evidence the case is healthy. No regrade: Sev-3, type Test, hardening window (DL-591 (3)).
+
 ## Reading
 A budget defect in waiting that a slow shard turned into a red. The failing line of `:84` is not an assertion about the page's content but the wait for the refresh after the 200 (`#review-calculate` still present), the same press-then-refresh path that DEF-057's AC-10 case waits on; QA does not claim they share a cause. #970 does not touch the cases. **What QA does not know:** why the refresh is slow on a slow shard (the 12 "destination stream errored" lines are a RISK-031 marker, not shown to be the cause).
 
