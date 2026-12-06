@@ -51,8 +51,8 @@ describe('RowActions once the buttons have arrived (AQP-540)', () => {
     expect(html.indexOf('Add under')).toBeLessThan(html.indexOf('Delete 1.1'));
   });
 
-  it('has no box held for the buttons any more: they are the box', () => {
-    expect(html).not.toContain('aria-hidden="true" class="mt-[2px]');
+  it('has no stand-in any more: the real handle is the one button of its name', () => {
+    expect(html).not.toContain('data-move-standin');
     expect(html.match(/mt-\[2px\]/g)).toHaveLength(1);
   });
 

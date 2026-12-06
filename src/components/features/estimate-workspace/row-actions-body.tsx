@@ -11,10 +11,13 @@ import { addActionOf, addFastenerLabel, addUnderLabel, deleteRowLabel, moveRowLa
 import { AddNodeMenu } from './add-node-menu';
 import { AddNodeTrigger, ROW_ACTION_LOOK, ROW_ACTION_SIZE, UNAVAILABLE_LOOK } from './add-node-trigger';
 import { MoveHandle } from './move-handle';
-import type { RowActionsProps } from './row-actions';
+import { TOOLBAR_BOX, type RowActionsProps } from './row-actions';
 
 /** What the buttons are given: the row's own props, less `showing`, which is the group's (`row-actions.tsx`). */
-export type RowActionsBodyProps = Omit<RowActionsProps, 'showing'>;
+/** How a press made on the stand-in is to be replayed on the real handle: the menu opens as a key (focus to its first item) or as a pointer press opens it. */
+export type OpenOnArrival = 'keyboard' | 'pointer';
+
+export type RowActionsBodyProps = Omit<RowActionsProps, 'showing'> & { readonly openOnArrival?: OpenOnArrival };
 
 /**
  * The buttons of one row's toolbar (CR-01 item 3C, UX spec section 0.9 row 3), in the group that `RowActions` draws: the **move handle** (3D: a drag among the rows with the same parent, or a click for Move up / Move
@@ -23,14 +26,14 @@ export type RowActionsBodyProps = Omit<RowActionsProps, 'showing'>;
  * `AddNodeMenu`), the Fastener at once for a Part or a Sub-part, and no "+" at all on a Fastener. The "-" opens the existing confirmation, which names the row and every row under it; nothing is deleted by it. Each
  * button's name is its tooltip and its spoken name, and says which row it is for. Tab moves from a row to these buttons. It is drawn only where the person may change the inputs (`treeActionsOffered`); the server asks again.
  */
-export function RowActionsBody({ part, kindLabel, onAdd, onDelete, upTo, downTo, onMoveTo, busy = false, describedBy, holdsPart = false }: RowActionsBodyProps) {
+export function RowActionsBody({ part, kindLabel, onAdd, onDelete, upTo, downTo, onMoveTo, busy = false, describedBy, holdsPart = false, openOnArrival }: RowActionsBodyProps) {
   const add = addActionOf(part.nodeKind, part.slNo.split('.').length);
   const name = rowNameOf(part.label, kindLabel);
   const remove = deleteRowLabel(part.slNo, name);
   const why = busy && describedBy !== undefined ? { 'aria-describedby': describedBy } : {};
   return (
-    <div className="mt-[2px] ml-s-1 flex w-fit items-center rounded-md border border-border bg-surface">
-      <MoveHandle id={`move-${part.id}`} label={moveRowLabel(part.slNo, name)} upTo={upTo} downTo={downTo} onMoveTo={(index) => onMoveTo(part.id, index)} {...(busy ? { unavailable: true, ...(describedBy === undefined ? {} : { describedBy }) } : {})} />
+    <div className={TOOLBAR_BOX}>
+      <MoveHandle id={`move-${part.id}`} label={moveRowLabel(part.slNo, name)} upTo={upTo} downTo={downTo} onMoveTo={(index) => onMoveTo(part.id, index)} {...(openOnArrival === undefined ? {} : { openOnArrival })} {...(busy ? { unavailable: true, ...(describedBy === undefined ? {} : { describedBy }) } : {})} />
       {add.kind === 'direct' ? <AddNodeTrigger label={addFastenerLabel(part.slNo, name)} unavailable={busy} {...why} onClick={busy ? undefined : () => onAdd(part.id, add.nodeKind)} /> : null}
       {add.kind === 'menu' ? <AddNodeMenu id={`add-node-${part.id}`} label={addUnderLabel(part.slNo, name)} nodeKinds={add.nodeKinds} holdsPart={holdsPart} onChoose={(nodeKind) => onAdd(part.id, nodeKind)} {...(busy ? { unavailable: true, ...(describedBy === undefined ? {} : { describedBy }) } : {})} /> : null}
       <Button

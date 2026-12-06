@@ -78,7 +78,7 @@ test.describe('the screen (AC-2, AC-10)', () => {
     await expect(deadlineHours(page)).toHaveAccessibleDescription(/IST.*India Standard Time \(UTC\+5:30\)/);
     // Folder, Title and Notes are shown as text with the word "Locked", and are not controls.
     await expect(page.getByRole('main').getByText('Locked', { exact: true })).toHaveCount(3);
-    await expect(page.getByLabel('Network folder path')).toHaveCount(0);
+    await expect(page.getByLabel('Folder path or link')).toHaveCount(0);
     await expect(page.getByLabel('Title')).toHaveCount(0);
     await expect(page.getByLabel('Notes')).toHaveCount(0);
     await expect(page.getByRole('main').getByText('E2E hopper cover', { exact: true })).toBeVisible();
