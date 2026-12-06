@@ -101,6 +101,8 @@ export const LEAVE_GUARD_FAILED_TITLE = 'The warning before leaving could not be
  * holds the words of every save control, is not imported into this page's first load (NFR-009). `tests/unit/estimate-workspace-leave-loading.test.ts` holds the two together.
  */
 export const LEAVE_FIRST_LOAD_MESSAGE = 'Leave without saving?\n\nYou have changes that are not saved. If you leave now, they are lost.';
+/** The 30-second save (STORY-05.10) could not be fetched, and the second try failed too (DEF-179, DL-555 (B)). The words are the ux-expert's QLT-23 ruling under DL-581 note (6): one sentence for every case, and it names no control, because Save draft can be missing (its script failed too, or the estimate is Prepared). Drawn only while the inputs are editable. */
+export const AUTOSAVE_FAILED_TITLE = 'Automatic saving could not be loaded. Save your work, then reload the page to try again.';
 /** The words under a field that Calculate found blank (UX spec SCR-05 "Fields"): a number says what to do when a part needs nothing. */
 export const MISSING_TEXT_MESSAGE = 'Enter this value.';
 export const MISSING_NUMBER_MESSAGE = 'Enter this value. Use 0 if the part does not need it.';
