@@ -23,6 +23,7 @@ import { blockedSummary } from '@/lib/estimate/calculate-words';
 
 import type { CalculateSummaryProps } from '../estimate-workspace/calculate-summary';
 import { ReviewForm } from '../estimate-workspace/review-form';
+import { StatusLegend } from '../estimate-workspace/status-legend';
 import { TreePanel } from '../estimate-workspace/tree-panel';
 import { useLazyComponent } from '../estimate-workspace/use-lazy-component';
 import { usePartsTree, type PartsTreeState } from '../estimate-workspace/use-parts-tree';
@@ -160,11 +161,23 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
   const guarded = (go: () => void): void => (reviewSaveGate.isDirty() ? askToLeave({ proceed: go, cancel: () => undefined, samePage: true }) : go());
   const guardedTree: PartsTreeState = { ...tree, select: (next) => guarded(() => tree.select(next)), addUnder: (parentId, nodeKind) => guarded(() => tree.addUnder(parentId, nodeKind)) };
   const missingFields = new Set(blocked?.find((part) => part.nodeId === selectedId)?.fields.map((field) => field.fieldId));
-  const renderRow = (part: PartItem, kindLabel: string) => (
-    <TreeRow node={costOf(part)} kindLabel={kindLabel} state={state} code={code} warned={warnedIds.has(part.id)} selected={part.id === selectedId} guarded missing={missingIds.has(part.id)} takesFocus={tree.wantsFocus} />
-  );
   // Until the tree has been read the rows are the page's, as the server drew them (the figures are the first thing the Lead looks for); the buttons come with the tree.
   const reading = tree.nodes === null && !tree.loadFailed;
+  // The row's status is the tree's own (a save updates it, `applySaved`); while the tree has not been read the page's rows carry a stand-in, which is never drawn as a status (DEF-174).
+  const renderRow = (part: PartItem, kindLabel: string) => (
+    <TreeRow
+      node={costOf(part)}
+      kindLabel={kindLabel}
+      state={state}
+      code={code}
+      warned={warnedIds.has(part.id)}
+      selected={part.id === selectedId}
+      guarded
+      missing={missingIds.has(part.id)}
+      completeness={reading ? undefined : part.completeness}
+      takesFocus={tree.wantsFocus}
+    />
+  );
 
   // The row that was open, so that a row removed by someone else is told (ED-27). Worked out as the row changes, during the render, as the inputs block does for a row that was chosen.
   const [open, setOpen] = useState<OpenRow | null>(null);
@@ -192,6 +205,13 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
 
   const selectedName = shown === null ? '' : `${shown.slNo} ${rowNameOf(shown.label, nodeKindLabel(shown, items))}`;
   const rowLine = shown === null ? null : <ReviewRowLine code={code} node={costOf(shown)} state={state} letters={letters} warned={warnedIds.has(shown.id)} />;
+  // The two legends of the foot, as on the Engineer's screen: the row kinds, then the row status (DEF-174). One element for the first paint of the tree and for the panel.
+  const legends = (
+    <>
+      <TreeLegend />
+      <StatusLegend />
+    </>
+  );
 
   return (
     <>
@@ -202,11 +222,11 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
           ) : (
             <>
               <PartsTreeList label={TREE_TITLE} nodes={pageItems} renderRow={renderRow} />
-              <TreeLegend />
+              {legends}
             </>
           )
         ) : (
-          <TreePanel tree={guardedTree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends: <TreeLegend /> }} />
+          <TreePanel tree={guardedTree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends }} />
         )}
         <p role="status" className="sr-only">
           {announcement}
