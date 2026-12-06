@@ -1,0 +1,55 @@
+# DEF-183: `masters-table-actions.spec.ts:409` (SCR-14 Users axe scan of the forced table, DEF-021, AQP-245 AC-5) runs near its 30 s budget and timed out at 1024 and 1366 px on a slow shard
+
+> **Logged 2026-12-06 by qa-engineer under master's DL-583 (2). Read only: the job logs were read with `gh`; nothing was run, no local browser (DL-233).** Sev-3, type Test (near-budget), for the hardening window.
+
+| Field | Value |
+|-------|-------|
+| Story / AC | STORY-10.21 (AQP-245, Done) AC-5: the axe scan of the forced table on SCR-14 Users; DEF-021 (the Edit button outside the visible table, 768 to 1270 px); DEF-047 (AQP-376, the same cases split out of the layout case, closed 2026-11-20) |
+| Severity | **Sev-3 Moderate.** No product path is shown: the cases passed at 768 px on the run that failed, and every width passes on `master`. A time-out of a test, not a wrong result. Master graded it in DL-583 (2) |
+| Priority | P3 (Jira Medium; labels `sev-3`, `test`, `near-budget`, `hardening-window`, `final-review`) |
+| Type | **Test (near-budget).** `#941` (DEF-174 slice 2) has no code path to SCR-14 (master's import-graph read, DL-583 (1)) |
+| Status | **New / Open (2026-12-06).** For the hardening window: a split or budget fix as DL-449 (3) (c) allows. Closes when the three cases pass on attempt 1 at three widths on a `master` push with every case at or below the 20 s line of DL-259 (3), or as master rules |
+| Found by / date | qa-engineer, 2026-12-06, on master's DL-583 (2): PR #941's run of record 47616736674 (shard 4, attempt 1) |
+| Build / commit | PR #941 head `552f2a42` (the red run); `master` `739ee091` (the near-budget readings) |
+| Environment | GitHub-hosted runners, Stage 12 (`next dev`, Chromium, the [desktop] project at 768, 1024 and 1366 px); shard 4 of 4. Read with `gh api repos/.../actions/jobs/<id>/logs` |
+| Jira / GitHub | Jira **AQP-549** (priority Medium) / GitHub **#969**. Labels: Jira `ai-delivery`, `aiid-DEF-183`, `agent-qa-engineer`, `bug`, `final-review`, `hardening-window`, `near-budget`, `sev-3`, `test`; GitHub `bug`, `sev-3`, `ai-delivery`, `final-review` |
+
+## What the cases do (`tests/e2e/masters-table-actions.spec.ts:409` onward, on `master` `739ee091`)
+Three cases, one per width in `AXE_WIDTHS` (768, 1024, 1366 px), titled "AC-5: at N px axe finds no violation on the forced table, after a Tab through the long-name row". Each: opens the Users screen at that width (`openScreen`), forces the table wider than its region, focuses the region, presses Tab, checks the first action button has the focus, tabs through the long-name row, and then runs axe on the **whole page** (`expectNoAxeViolations`). Their own header comment (from DEF-047, #527) says the scan "costs what the page holds, and by now the list holds some 170 people", and that the scan was split out of the layout case because it added 8 to 12 s to it.
+
+## Evidence
+**The red run: PR #941, run 47616736674 (head `552f2a42`, `pull_request`, attempt 1), shard 4 (job 145978460971).** The shard ran 31.1 min of Playwright, against 25.5 min on shard 3; the four Stage 12 jobs took 23.2, 21.4, 27.0 and 32.6 min (shards 1 to 4, from their start and end times). In it:
+
+| Case | Attempt 1 | Retry |
+|---|---|---|
+| `:409` at 768 px | **passed, 28.4 s** (1.6 s from the budget) | - |
+| `:409` at 1024 px | **timed out, 31.4 s** (`Test timeout of 30000ms exceeded.`) | **timed out, 38.5 s** |
+| `:409` at 1366 px | **timed out, 31.3 s** | **timed out, 37.4 s** |
+
+The two failures end the job red (2 failed, 1 flaky, 698 passed). The other shards of that run passed. The same shard also held one flaky case, `estimate-review-tree.spec.ts:148` (a different record, DEF-161). **The error is the 30 s test budget running out, not an axe finding:** the log has no violation list for them, only the time-out line and the error context.
+
+**The same three cases on `master`, attempt 1, all passing (768 / 1024 / 1366 px, s):**
+
+| `master` push | Run | 768 | 1024 | 1366 |
+|---|---|---|---|---|
+| `bb719000` | 47597107820 | 16.3 | 15.0 | 15.1 |
+| `255e1566` | 47608346567 | 19.9 | 20.2 | 21.5 |
+| `739ee091` | 47614095554 | 25.6 | 25.3 | 24.9 |
+
+(Times read from the shard logs of the three runs.) **They rose by 4 to 5 s on each of the last two pushes** and sit at about 83 % of the budget on `739ee091` (the 25 s line of DL-257 (A) is passed at 768 px). The cases cost 15 s each when DEF-047 closed (readings of 15.6 / 14.9 / 15.6 on `5d6d72b`, section A of the near-budget list of the test plan) and reached 25.2 s once on 20 Nov before the split.
+
+**The counted re-run of #941 (run 47616736674, attempt 2, DL-583 (1); shard 4 job 145994418898, 32.1 min of Playwright, 699 passed, 0 failed, 2 flaky, neither of them `:409`):** `:409` passed at **28.8 s (768 px), 26.7 s (1024 px) and 26.4 s (1366 px)** on attempt 1 of that job. That is 1.2 s from the budget at 768 px, on a shard that ran longer than the one that failed (31.1 min). The re-run shows the cases pass when the shard is not worse than that; it does not show room.
+
+## Reading
+The cases are a budget defect in waiting, which a slow shard turned into a red. #941 changes the estimate review files and `shared/form-layout.ts`, which SCR-14 does not import. **What QA does not know:** why the cases rose from 15 to 25 s across three pushes (the shard's load is a draw; the rising figure at all three widths on the same push is the more telling; the page the scan reads, the Users list, grows with the users the cases ahead of it create in the same shard; this was not checked). QA does not claim a cause.
+
+## Route (master, DL-583 (2))
+Hardening window: a split of each case (the Tab walk and the scan apart) or a budget fix (DL-449 (3) (c); the scan keeps the suite's rules and the whole page, as the cases' own header comment says of DEF-047). **Trigger:** any attempt-1 time-out of `:409` on a `master` push goes to master the same day. QA reads `:409` at three widths on every `master` push until the fix.
+
+## Fix & Verification  _(developer / qa-engineer)_
+| Step | By | Date | Ref (commit / test) |
+|------|----|------|---------------------|
+| Logged (Jira AQP-549, GitHub #969) | qa-engineer | 2026-12-06 | this record; DL-583 (2) |
+| Fixed (a split or a budget fix, in the hardening window) | developer | | |
+| Regression test added | developer | | |
+| Verified (three widths on attempt 1 on a `master` push, each at or below 20 s) | qa-engineer | | |
