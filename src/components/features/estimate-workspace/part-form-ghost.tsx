@@ -79,10 +79,10 @@ const Grey = ({ className, children }: { readonly className: string; readonly ch
 );
 
 /** The control a field will have, as a grey block of the control's own height (PF-3); the picture, a multi-line box and the surface treatments are the ones that take the whole row or more. */
-function ghostControl(field: FormField, texts: Readonly<Record<string, string>>, editable: boolean, held: boolean, unframed: boolean): { readonly control: ReactNode; readonly marker: 'wide' | 'picture' | null } {
+function ghostControl(field: FormField, texts: Readonly<Record<string, string>>, editable: boolean, held: boolean): { readonly control: ReactNode; readonly marker: 'wide' | 'picture' | null } {
   switch (field.rule.type) {
     case 'picture':
-      return { control: <Grey className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : field.hint !== null && !unframed ? PICTURE_ZONE_HEIGHT : held ? PICTURE_ZONE_HEIGHT_HELD : PICTURE_ZONE_HEIGHT_UNHINTED} />, marker: 'picture' };
+      return { control: <Grey className={!editable ? PICTURE_ZONE_HEIGHT_READONLY : held ? PICTURE_ZONE_HEIGHT_HELD : field.hint !== null ? PICTURE_ZONE_HEIGHT : PICTURE_ZONE_HEIGHT_UNHINTED} />, marker: 'picture' };
     case 'treatment': {
       // The "Other" box under the list shows only when "Other" is the part's choice (`TreatmentSelect`).
       const chosen = decodeTreatment(texts[field.id] ?? '');
@@ -95,10 +95,10 @@ function ghostControl(field: FormField, texts: Readonly<Record<string, string>>,
   }
 }
 
-function GhostField({ field: own, review, unframed, texts, editable, held }: { readonly field: FormField; readonly review: boolean; readonly unframed: boolean; readonly texts: Readonly<Record<string, string>>; readonly editable: boolean; readonly held: boolean }) {
+function GhostField({ field: own, review, texts, editable, held }: { readonly field: FormField; readonly review: boolean; readonly texts: Readonly<Record<string, string>>; readonly editable: boolean; readonly held: boolean }) {
   // The review's read-only form shows a field as `reviewField` says (no hint but the quantity's, `review-look.ts`), so its ghost does: the same lines, the same height. An editable one is the Engineer's form (DEF-174).
   const field = review ? reviewField(own) : own;
-  const { control, marker } = ghostControl(field, texts, editable, held, unframed);
+  const { control, marker } = ghostControl(field, texts, editable, held);
   return (
     <div {...(marker === 'wide' ? { 'data-ghost-wide': '' } : marker === 'picture' ? { 'data-ghost-picture': '' } : {})} className={FIELD_BOX}>
       <Grey className="h-s-5 w-1/2" />
@@ -146,7 +146,7 @@ function GhostCard({ section, review, texts, editable, held, head }: { readonly 
       </CardHeader>
       <CardContent {...NO_SLOT} className={FIELDS}>
         {flags.length > 0 ? <GhostTreatments flags={flags} review={review} texts={texts} /> : null}
-        {section.fields.map((field) => (field.rule.type === 'flag' ? null : <GhostField key={field.id} field={field} review={review} unframed={head === 'lead'} texts={texts} editable={editable} held={held} />))}
+        {section.fields.map((field) => (field.rule.type === 'flag' ? null : <GhostField key={field.id} field={field} review={review} texts={texts} editable={editable} held={held} />))}
       </CardContent>
     </Card>
   );
@@ -207,12 +207,12 @@ export function ghostOf({ form, part, notice, head, editable }: { readonly form:
   return <PartFormGhost form={view} texts={saved === null ? undefined : saved.inputs} notice={notice} head={head} editable={editable} held={pictureHeldIn(saved)} />;
 }
 
-/** The part's read holds a picture (`picture` is the server's answer, null or absent when there is none; PF-19). */
-function pictureHeldIn(saved: { readonly picture: unknown } | null): boolean {
-  return saved !== null && saved.picture !== null && saved.picture !== undefined;
-}
-
 /** The same for the part body the page holds (the seed's part): the page reserves the picture box of the form's first paint by it. */
 export function pictureHeldOf(part: unknown): boolean {
   return part !== undefined && pictureHeldIn(parsePartInputs(part));
+}
+
+/** The part's read holds a picture (`picture` is the server's answer, null or absent when there is none; PF-19). */
+function pictureHeldIn(saved: { readonly picture: unknown } | null): boolean {
+  return saved !== null && saved.picture !== null && saved.picture !== undefined;
 }

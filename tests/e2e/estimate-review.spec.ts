@@ -180,6 +180,13 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(rows.first().locator('[data-completeness="COMPLETE"]')).toHaveCount(1);
     await expect(rows.first().getByRole('link').first()).toHaveAccessibleName(/, All inputs entered$/);
     await expect(treePanel(page).getByRole('region', { name: 'Row status' }).getByRole('listitem')).toHaveCount(4);
+    // DEF-174 slice 3a (ux-spec 0.41 LT-1, LT-7, "Figure sentence: ruled"): the card head holds the row count as text, the list is named with it, the figure sentence is under both legends, and the form block is the group "Parts and inputs".
+    await expect(treePanel(page).locator('summary')).toContainText('1 row');
+    await expect(treePanel(page).getByRole('navigation', { name: 'Parts tree, 1 row' })).toBeVisible();
+    const statusLegend = defined(await treePanel(page).getByRole('region', { name: 'Row status' }).boundingBox());
+    const figureSentence = defined(await treePanel(page).getByText("Each figure is that row's own BG.").boundingBox());
+    expect(figureSentence.y).toBeGreaterThanOrEqual(statusLegend.y + statusLegend.height - 1);
+    await expect(page.getByRole('group', { name: 'Parts and inputs' })).toHaveAttribute('id', 'row-inputs');
     await expect(rows.first()).toContainText(/\d+(\.\d+)? nos/);
     await expect(rows.first().locator('span').filter({ hasText: FIGURE }).last()).toBeVisible();
     await expect(treePanel(page)).toContainText("Each figure is that row's own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row's BG.");

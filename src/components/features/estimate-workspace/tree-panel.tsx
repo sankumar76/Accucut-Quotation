@@ -59,7 +59,7 @@ export interface TreePanelProps {
    * The Lead's and the Admin's review (DEF-131 stage 2T; UX ruling `lead-admin-edit-inputs-2026-11-27.md` 4.7): the same tree, buttons, delete dialog and announcements, with the review's own row (the link, the count and the
    * figures), its own legends in the foot and **no head** (the review's panel has its own title). Absent for the Engineer.
    */
-  readonly review?: { readonly renderRow: (part: PartItem, kindLabel: string) => ReactNode; readonly legends: ReactNode };
+  readonly review?: { readonly renderRow: (part: PartItem, kindLabel: string) => ReactNode; readonly legends: ReactNode; /** The nav's name when it is not "Parts tree": the review names it with the row count (DEF-174, ux-spec LT-1). */ readonly label?: string };
   /** The words that say why the buttons are not offered while a Recalculate runs, or null/absent when none does (the same `aria-disabled` look as while a change is on its way). */
   readonly calculating?: string | null;
 }
@@ -156,7 +156,7 @@ export function TreePanel({ tree, editable, onOpen, opensOnPress = false, missin
       <>
         <PartsTreeList
           id={TREE_ID}
-          label={TREE_TITLE}
+          label={review?.label ?? TREE_TITLE}
           nodes={nodes}
           closed={closed}
           onToggle={toggle}

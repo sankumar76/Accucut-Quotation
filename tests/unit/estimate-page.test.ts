@@ -178,7 +178,8 @@ describe('AC-5: who may open it', () => {
       expect(html).toContain('Total Unit Production Price');
       expect(html).not.toContain('Choose the customer to start.');
       expect(html).not.toContain('<select');
-      expect(html).not.toContain('Parts and inputs');
+      // The Engineer's workspace is not on the Lead's page: its form area (a card marked data-form-area). The Lead's own block is the group of the same name, at #row-inputs (DEF-174, ux-spec LT-7).
+      expect(html).not.toContain('data-form-area');
     }
   });
 
