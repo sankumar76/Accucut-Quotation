@@ -8,7 +8,7 @@
 | Severity | **Sev-2 Major, PROVISIONAL (master, DL-560 (2))**: on the test plan scale an AC fails (the autosave silently absent) with a workaround (the field's own save when it is left, and Save draft); no value is lost in the proved case. The phone text-loss path (an unreliable `beforeunload`, a discarded background tab) is real by code read but unshown, so it does not lift the grade (DL-560 (3)). Regraded from DEF-178's Sev-1-provisional part B |
 | Priority | P2 (Jira High). Fixed before G8 (DL-560 (4)) |
 | Type | **Product** |
-| Status | **Open (4 Dec 2026).** **Deadline: a green run of record by the end of Wed 9 Dec** (T8c's day, DL-548 (4)); if it misses, master puts a Sev-2 waiver question to the delivery lead that day (CLAUDE.md section 9 (3)), with the Notice-only fallback as option A (DL-560 (5)). **Closes on QA's F3 of its `master` push.** Must not hold DEF-178 part A: if B is not green with A on the same run of record, A merges alone and B follows in its own PR on the same terms (DL-560 (4)) |
+| Status | **CLOSED 6 Dec 2026 UTC: fixed by #956 (`bead53ce`); `estimate-autosave-retry.spec.ts` `:42` and `:69` pass on attempt 1 at three widths on the first `master` push (run 47653500402); see "Closure" below.** Earlier: **Open (4 Dec 2026).** **Deadline: a green run of record by the end of Wed 9 Dec** (T8c's day, DL-548 (4)); if it misses, master puts a Sev-2 waiver question to the delivery lead that day (CLAUDE.md section 9 (3)), with the Notice-only fallback as option A (DL-560 (5)). **Closes on QA's F3 of its `master` push.** Must not hold DEF-178 part A: if B is not green with A on the same run of record, A merges alone and B follows in its own PR on the same terms (DL-560 (4)) |
 | Found by / date | The reviewer's audit (DL-554 (3)); red-first run read by QA, 2026-12-04 |
 | Build / commit | `master` `18121a2f` (the tip master read); red run 47419686431 (throwaway PR #953 = `18121a2f` plus only the new E2E files) |
 | Environment | CI shard logs read (Chromium at [mobile], [tablet] and [desktop]); code read |
@@ -39,6 +39,15 @@ The fix PR's case asserts the protection and the outcome: the autosave chunk fai
 ## F3 for the close
 On the first `master` push after the squash QA re-reads, at three widths, the autosave suites (`estimate-autosave`), the leave-warning and Save draft suites, the new case on attempt 1, the Stage 11b figure at or below 194,100 B and the watches. No regression or rehearsal repeat.
 
+## Closure: F3 on the first `master` push after #956's squash (qa-engineer, 6 Dec 2026 UTC; test plan 0.3.250; read only, DL-233; DL-585)
+**CLOSED.** #956 (AQP-545) was squashed as `bead53ce`; its push run **47653500402** (attempt 1, `push`, created 13:11:18Z, all six jobs success) is the first `master` push after the squash. Read at three widths ([mobile] / [tablet] / [desktop]), every case on **attempt 1**, no retry, **no failed and no flaky entry in any of the four shards**:
+- **The new cases, `estimate-autosave-retry.spec.ts`** (2 of 2 at each width): `:42` 14.3 / 11.5 / 12.4 s (mobile / tablet / desktop) and `:69` 12.2 / 11.9 / 11.7 s. The same two cases were red at all three widths on `master` plus only the two test files (#957's red proof, DL-585 (2)).
+- **The re-reads:** `estimate-leave-loading` 10 of 10 per width (DEF-178 and DEF-180's cases, `:112` included); `leave-guard-history` 51 of 51; `estimate-autosave` 1 of 1; `estimate-form*` and the other suites of DEF-180's F3 list green; `session-ended` 7 of 7 and `approve-override` 11 of 11 (`:246` 6.1 / 14.3 / 11.6 s); `approve` 7 of 7; `unlock` 9 of 9; `users` 34 over the widths; `ignore-restore` 17 of 17 per width and `formula-editor` 11 of 11 (the two flaky specs of #941's runs passed on attempt 1). Totals: mobile 883 passed / 24 skipped, tablet 886 / 21, desktop 1,032 / 25, **0 failed**; unit tests 594 files / 13,030 and 775 files / 18,950.
+- **Watches, all on attempt 1 at three widths:** **W-PF14E** `partform-placeholder.spec.ts:242` 10.4 / 9.6 / 12.9 s (the pass is logged, as DL-582 requires); **`masters-table-actions.spec.ts:409`** (DEF-183) 26.3 / 26.8 / 26.2 s at 768 / 1024 / 1366 px (no time-out; **it is still at about 87 % of the 30 s budget**); W-939 `unlock.spec.ts:206` 21.5 / 19.4 / 25.3 s; W-915 `estimate-tree.spec.ts:923` 12.3 / 4.2 / 4.3 s; TB-5 `:488` 34.7 / 29.5 / 33.3 s; `estimate-tree-width.spec.ts:497` [desktop] 19.1 s (the other widths skip by design); `formula-editor.spec.ts:64` 19.1 / 20.6 / 17.5 s; `approve.spec.ts` "locks the estimate" (`:316`) 19.0 / 24.7 / 19.3 s; `estimate-cleared.spec.ts:84` 22.2 / 22.2 / 19.4 s. **Nothing to name against a watch: no flaky or failed entry.**
+- **Stage 11b (read by hand, master's new base): `/estimates/[code]` 194,850 B** (+72 B on 194,778 B at `739ee091`, as master expected) and `/queue` 194,788 B (unchanged). Under the 195,100 B of DL-584 and DL-585 (4); over DL-575's earlier 194,800 B, which those rulings replace for #956.
+- **Shard minutes** 31.8 / 30.4 / 20.3 / 28.9: shard 1 is 2.9 over the median of the others (28.9), shard 2 1.5 over; no failure on either.
+**Nothing was run by QA and the #956 diff was not re-read.**
+
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
@@ -46,6 +55,6 @@ On the first `master` push after the squash QA re-reads, at three widths, the au
 | Red proof read (`:112` at three widths): a silent failure, no value lost | qa-engineer | 2026-12-04 | run 47419686431 |
 | Split from DEF-178; graded Sev-2 provisional, Product | master | 2026-12-04 | DL-560 (2) |
 | Logged | qa-engineer | 2026-12-04 | this record |
-| Fixed (a second try and the Notice); green case at three widths on attempt 1 | developer | | PR #952 (B red at [tablet] and [mobile], relayed), or its own PR |
-| Verified on the `master` push (F3 above) | qa-engineer | | |
-| Deadline: a green run of record by the end of Wed 9 Dec, else the Sev-2 waiver question to the delivery lead | master | | DL-560 (4), (5) |
+| Fixed (a second try and the Notice); green case at three widths on attempt 1 | developer | 2026-12-06 | #956, squashed as `bead53ce` (red proof #957, read by master in DL-585 (2)) |
+| Verified on the `master` push (F3 above): `:42` and `:69` and the re-reads on attempt 1 at three widths; no flaky or failed entry; Stage 11b 194,850 B | qa-engineer | 2026-12-06 | run 47653500402 (`bead53ce`); test plan 0.3.250 |
+| Deadline: a green run of record by the end of Wed 9 Dec, else the Sev-2 waiver question to the delivery lead | master | 2026-12-06 | DL-560 (4), (5): met on 6 Dec (run of record 47622618004, `master` push 47653500402) |
