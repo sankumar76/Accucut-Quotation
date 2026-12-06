@@ -4,6 +4,8 @@ import { defined } from '../support/defined';
 
 import { approvedEstimate } from './support/approved-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
+import { formatFigure } from '../../src/lib/money';
+
 import { assignedEstimate } from './support/assigned-estimate';
 import { control, hasUnsavedWork, nextSave } from './support/part-form';
 import { ChunkGate, type ChunkMatcher } from './support/chunk-gate';
@@ -342,13 +344,25 @@ test.describe('DEF-176: the keyboard order does not change when the row buttons\
       expect(held.filter((stop) => /^(input|select|textarea)\|/.test(stop)).length, 'the walk went through every field of the form').toBeGreaterThanOrEqual(fields);
     }
 
+    // The element that has the focus when the code arrives keeps it: the first row's stand-in is focused, and its real handle has the focus once the code is here.
+    await page.locator('[data-move-standin]').first().focus();
     gate.release();
     await expect(page.locator('[data-move-standin]')).toHaveCount(0);
+    await expect(page.locator('[data-move-handle]').first(), 'the focus went with the stand-in to the real handle').toBeFocused();
     await expect(page.locator('[data-move-handle]')).toHaveCount(3);
     const arrived = await tabStops(page);
     // The code adds the "+" and "-" of each row (the stand-in holds the place of the handle, DL-551: they are not stops until they arrive). Every other stop is where it was, in the same order: nothing is lost, moved or added.
-    const added = arrived.filter((stop) => !held.includes(stop));
-    expect(added.filter((stop) => !/^button\|\|(Add|Delete) /.test(stop)), 'only the row buttons that the stand-in does not hold are new').toEqual([]);
+    // By position, not by count: each new stop is a "+" or "-" of a row and comes IMMEDIATELY after that row's move handle (or after the row's other new stop).
+    const moveOf = (stop: string): string | undefined => /^button\|\|Move (\S+) /.exec(stop)?.[1];
+    const addedOf = (stop: string): string | undefined => /^button\|\|(?:Add (?:fastener )?under|Delete) (\S+) /.exec(stop)?.[1];
+    arrived.forEach((stop, index) => {
+      if (held.includes(stop)) return;
+      const row = addedOf(stop);
+      expect(row, 'a new stop is the "+" or "-" of a row: ' + stop).toBeDefined();
+      let before = index - 1;
+      while (before >= 0 && !held.includes(defined(arrived[before])) && addedOf(defined(arrived[before])) === row) before -= 1;
+      expect(moveOf(defined(arrived[before])), 'the new stop "' + stop + '" is right after the move handle of its own row').toBe(row);
+    });
     expect(arrived.filter((stop) => held.includes(stop)), 'the stops that were there are in the same order').toEqual(held);
     if (isPhoneWidth(page)) await closeDrawer(page);
   });
@@ -589,14 +603,17 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
     expect((await page.goto(`/estimates/${code}?row=1.1`))?.status()).toBe(200);
     await islandUp(page);
     const states: Array<{ readonly name: string; readonly boxes: Record<string, RowBox> }> = [];
-    const read = async (name: string): Promise<void> => {
+    const read = async (name: string, widestFigure = false): Promise<void> => {
       await openTreePanel(page);
+      // Test only, and geometric: the widest figure the formatter can write for the inputs' limits (12 digits before the point, two decimals, a sign) is put into the figure elements before the rows are measured.
+      if (widestFigure) await reviewTree(page).locator('[data-tree-figure]').evaluateAll((figures, text) => figures.forEach((figure) => { figure.textContent = text; }), formatFigure('-' + '9'.repeat(12) + '.99'));
       states.push({ name, boxes: await rowBoxes(page) });
       expect(await horizontalOverflow(page), name + ': nothing scrolls sideways').toBeLessThanOrEqual(0);
       await closeDrawer(page);
     };
 
     await read('calculated, the Part open');
+    await read('calculated, the widest figure the formatter can write', true);
     await openTreePanel(page);
     await reviewRow(page, '1').click();
     await expect(page.locator('#part-form-title')).toContainText('1');
