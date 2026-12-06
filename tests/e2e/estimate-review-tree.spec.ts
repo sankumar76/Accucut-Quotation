@@ -5,7 +5,7 @@ import { defined } from '../support/defined';
 import { deleteGuardOf } from '../../src/lib/estimates/tree-moves';
 
 import { E2E_ENGINEER, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
-import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
+import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control, fieldIdOf, nextSave } from './support/part-form';
 import { addMainAssemblyButton, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow, reviewTree } from './support/review-tree';
@@ -248,6 +248,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     // axe is read from the top of the page: typing into the field scrolled it, and below 1024 px the tree is stacked above the form, so a tree row can be left partly under the sticky top bar, whose buttons then overlap
     // it (target-size). That is the page being scrolled, not a fault of the row (slice 3a made the card a few dozen px taller and showed it).
     await page.evaluate(() => window.scrollTo(0, 0));
+    await expectFocusedClearOfStickyBars(page);
     await expectNoAxeViolations(page);
   });
 
