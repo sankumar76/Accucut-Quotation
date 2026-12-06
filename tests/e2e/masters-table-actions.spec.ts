@@ -420,9 +420,16 @@ for (const screen of SCREENS) {
 //   - the Tab walk presses the same keys (Shift+Tab, then Tab three times, from the long-name row's Edit button) and checks the order and the ring once, at the end.
 //     Its per-stop checks (place inside the region, not covered, one ring) are made at these same three widths, on the same forced table and the same row, by
 //     the layout cases above (`expectTabThroughRow`), so this case keeps only what puts the page in the state the scan reads.
+//   - DL-589 (2) (option a): the scan leaves out the card list, `ul[aria-label="Users"]`, and only that list, which is `display: none` from 768 px (`md:hidden`, so at all
+//     three widths here). The case asserts it is hidden immediately before the scan, so a list that shows at one of these widths fails the case instead of going unscanned.
+//     The card list is still scanned where it is shown: `users.spec.ts`, "AC-7: the list has no axe violations ...", whole page, in the mobile project at 360 px.
+//     The rules, the three widths, the 30 s budget, the retries and `test.slow()` are as they were.
 // Each case prints its phase times to the log (one line, "[AQP-549 users axe]"), so the next near-budget reading says where the time went; remove the
 // lines when DEF-183 closes.
 const AXE_PHASE_LINE = '[AQP-549 users axe]';
+
+/** The Users card list: `md:hidden` in `users-list.tsx`, so `display: none` at 768 px and wider (DL-589 (2)). */
+const HIDDEN_CARD_LIST = 'ul[aria-label="Users"]';
 
 /** Seconds since the case began, by phase: `mark` closes the phase that has just ended. */
 class PhaseTimer {
@@ -493,7 +500,8 @@ test.describe('SCR-14 Users: axe scan of the forced table (DEF-021, AQP-245 AC-5
       timer.mark('force');
       await tabToLastRowButton(page, row);
       timer.mark('walk');
-      await expectNoAxeViolations(page);
+      await expect(page.locator(HIDDEN_CARD_LIST), `the card list is hidden at ${String(width)} px, so the scan leaves it out (DL-589)`).toBeHidden();
+      await expectNoAxeViolations(page, { exclude: HIDDEN_CARD_LIST });
       timer.mark('scan');
       timer.rows = await page.locator('tbody [data-user-id]').count();
     });

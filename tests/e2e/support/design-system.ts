@@ -91,14 +91,19 @@ export async function waitForAnimationsToFinish(page: Page): Promise<void> {
   });
 }
 
-export async function expectNoAxeViolations(page: Page): Promise<void> {
+/**
+ * `exclude` is a CSS selector axe leaves out of the scan. Only a case that has asserted the element is hidden at its width uses it (DL-589, the Users card list at
+ * 768 px and wider); every other caller scans the whole page.
+ */
+export async function expectNoAxeViolations(page: Page, options: { readonly exclude?: string } = {}): Promise<void> {
   // A named step, so a timeout in a test report says it was waiting for animations and not scanning (QLT-40).
   await test.step('wait for animations and transitions to finish before the axe scan', () => waitForAnimationsToFinish(page));
   // Violations only (AQP-383, DEF-053, DL-275): the same rules, tags and whole-page scope run, and every violation is still reported with all its nodes. The passes,
   // incomplete and inapplicable lists, which this helper never reads, are cut to one node each, so the result that crosses from the browser is small on a long page.
   // ORDER MATTERS: `options()` REPLACES the builder's options, while `withTags()` adds `runOnly` to them. Called the other way round, `options()` wipes the tags and axe
   // runs every rule, best-practice ones included, and reports violations the suite never asked for.
-  const results = await new AxeBuilder({ page }).options({ resultTypes: ['violations'] }).withTags(AXE_TAGS).analyze();
+  const builder = new AxeBuilder({ page }).options({ resultTypes: ['violations'] }).withTags(AXE_TAGS);
+  const results = await (options.exclude === undefined ? builder : builder.exclude(options.exclude)).analyze();
   const summary = results.violations.map((violation) => ({
     id: violation.id,
     impact: violation.impact,
