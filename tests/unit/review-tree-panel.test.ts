@@ -1,15 +1,20 @@
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TREE_CHANGING, TREE_CHANGING_ID } from '@/components/features/estimate-workspace/estimate-texts';
+import { StatusLegend } from '@/components/features/estimate-workspace/status-legend';
 import { TreePanel, type TreePanelProps } from '@/components/features/estimate-workspace/tree-panel';
 import type { PartsTreeState } from '@/components/features/estimate-workspace/use-parts-tree';
 import { TREE_CALCULATING } from '@/components/features/estimate-review/review-texts';
+import { loadRowActionsBody } from '@/components/features/estimate-workspace/row-actions';
 import { TreeLegend } from '@/components/shared/tree-legend';
 import type { NodeKind } from '@/lib/estimate/node-kinds';
 import { ADD_MAIN_ASSEMBLY } from '@/lib/estimates/tree-actions';
 import type { PartItem } from '@/lib/estimates/tree-client';
+
+// AQP-540: the toolbar's buttons are fetched after the page is up; these cases are about them, so the code has arrived (the first paint is `row-actions-lazy.test.ts`).
+await loadRowActionsBody();
 
 /**
  * DEF-131 stage 2T, the review's tree (UX ruling `lead-admin-edit-inputs-2026-11-27.md` 4.7 (a), (b); ED-18, ED-31, ED-33): the Engineer's `TreePanel` drawn with the review's own row and legends and no head. Each row of
@@ -56,7 +61,8 @@ function treeState(nodes: ReadonlyArray<PartItem> | null, over: Partial<PartsTre
 }
 
 const REVIEW_ROW = (node: PartItem): string => `REVIEW-ROW-${node.slNo}`;
-const REVIEW_LEGENDS = createElement(TreeLegend);
+// What the island hands the panel as its legends (DEF-174): the row kinds, then the row status, as on the Engineer's screen.
+const REVIEW_LEGENDS = createElement(Fragment, null, createElement(TreeLegend), createElement(StatusLegend));
 
 const panel = (tree: PartsTreeState, editable: boolean, over: Partial<TreePanelProps> = {}): string =>
   renderToStaticMarkup(createElement(TreePanel, { tree, editable, review: { renderRow: REVIEW_ROW, legends: REVIEW_LEGENDS }, ...over }));
@@ -90,9 +96,11 @@ describe('ED-18: each row can show the move handle, the "+" and the "-" on its o
     expect(foot.indexOf(ADD_MAIN_ASSEMBLY)).toBeLessThan(foot.indexOf('data-tree-legend'));
   });
 
-  it('draws the legend of the row kinds and not the status legend of the Engineer\'s screen (completeness icons are not drawn on the review)', () => {
+  it('draws the legend of the row kinds and then the Row status legend of the Engineer\'s screen (DEF-174: the review shows the status icons too)', () => {
     expect(html).toContain('data-tree-legend');
-    expect(html).not.toContain('Row status');
+    expect(html).toContain('Row status');
+    expect(html).toContain('data-status-legend');
+    expect(html.indexOf('data-tree-legend')).toBeLessThan(html.indexOf('data-status-legend'));
   });
 });
 

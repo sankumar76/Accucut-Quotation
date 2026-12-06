@@ -41,12 +41,15 @@ export const COUNT_HIDDEN_LABEL = 'Count for the whole order';
 export const COUNT_UNIT = 'nos';
 export const TREE_CLEARED_LINE = 'Every calculated figure is cleared because an input changed. Press Recalculate to see them again.';
 export const TREE_EMPTY = 'No parts yet.';
+/** Under the figure sentence at the foot of the tree card while nothing is calculated (ux-spec 0.41, "Figure sentence: ruled", DEF-174). */
+export const TREE_NOT_CALCULATED_LINE = 'No figures yet. They appear after Calculate.';
 /** The link on each row to SCR-07 (STORY-06.03): its words, with the row named for a screen reader beside it. */
 export const COST_DETAILS_LINK = 'View cost details';
 export const treeLegend = (unitPriceLetter: string, countName: string): string =>
   `Each figure is that row's own ${unitPriceLetter}. The count for the whole order (${countName}) is shown beside it and is already included. The estimate total adds every row's ${unitPriceLetter}.`;
 export const COUNT_FIELD_NAME = 'QTY per Assy';
-export const rowCurrencies = (usd: string, eur: string): string => `In US dollars $ ${usd}, in euros € ${eur}`;
+/** The hidden words of the dash in a row's figure place while nothing is calculated (ux-spec 0.41 "Even rows", the figure line). */
+export const NO_FIGURE_YET = 'No figure yet';
 
 /** "How the total is built" (AC-3, UX-02). */
 export const BUILD_TITLE = 'How the total is built';

@@ -1,15 +1,11 @@
 import type { MouseEvent } from 'react';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
-import { Icon } from '@/components/shared/icon';
-import { NodeKindIcon } from '@/components/shared/node-kind-icon';
-import { RowName } from '@/components/shared/row-name';
-import { TREE_ROW_NUMBER } from '@/components/shared/tree-row-number';
 import { cn } from '@/lib/cn';
 import type { PartItem } from '@/lib/estimates/tree-client';
 
-import { COMPLETENESS_ICON, COMPLETENESS_INK, COMPLETENESS_TEXT, MISSING_ICON, MISSING_INK } from './completeness-look';
-import { FORM_AREA_TITLE_ID, TREE_MISSING_INPUTS } from './estimate-texts';
+import { FORM_AREA_TITLE_ID } from './estimate-texts';
+import { TREE_ROW_LINK, TreeRowFace } from './tree-row-face';
 
 export interface TreeNodeProps {
   readonly part: PartItem;
@@ -47,27 +43,9 @@ export function TreeNode({ part, kindLabel, selected, missing = false, onChoose,
         if (link !== null && takesFocus?.(part.id) === true) link.focus();
       }}
       onClick={choose}
-      className={cn(
-        'flex min-h-(--control-h) fine-wide:min-h-(--compact-field-h) cursor-pointer items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline hover:bg-surface-2',
-        'aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_var(--s-1)_0_0_var(--primary)]',
-        BREAK_LONG_NAMES,
-      )}
+      className={cn(TREE_ROW_LINK, BREAK_LONG_NAMES)}
     >
-      <NodeKindIcon kind={part.nodeKind} label={kindLabel} />
-      <span data-sl-no="" className={TREE_ROW_NUMBER}>
-        {part.slNo}
-      </span>
-      <span className="min-w-0 flex-1">
-        <RowName label={part.label} kindLabel={kindLabel} />
-      </span>
-      <Icon icon={COMPLETENESS_ICON[part.completeness]} size="default" data-completeness={part.completeness} className={cn('shrink-0', COMPLETENESS_INK[part.completeness])} />
-      {missing ? (
-        <>
-          <Icon icon={MISSING_ICON} size="small" className={cn('shrink-0', MISSING_INK)} />
-          <span className="sr-only">{TREE_MISSING_INPUTS}</span>
-        </>
-      ) : null}
-      <span className="sr-only">{COMPLETENESS_TEXT[part.completeness]}</span>
+      <TreeRowFace kind={part.nodeKind} kindLabel={kindLabel} slNo={part.slNo} label={part.label} completeness={part.completeness} missing={missing} />
     </a>
   );
 }

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
-import { E2E_ADMIN } from './support/auth';
+import { createDisposableUser, E2E_ADMIN } from './support/auth';
 import { shortNameOf } from '../support/customer-short-name';
 
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
@@ -196,13 +196,20 @@ interface Edges {
 
 /**
  * Makes the case's person, opens the screen at `width` and waits until it is hydrated and holds the person. One page open per case: a case that
- * needs a second open or a second scan is a second case (AQP-376, the same split as the Estimate cases of DEF-048).
+ * needs a second open or a second scan is a second case (AQP-376, the same split as the Estimate cases of DEF-048). The person is made the way the
+ * screen's own `make` does unless the case brings `makePerson` (the axe cases do, AQP-549).
  */
-async function openScreen(page: Page, testInfo: TestInfo, screen: Screen, width: number): Promise<{ readonly region: Locator; readonly row: Locator }> {
+async function openScreen(
+  page: Page,
+  testInfo: TestInfo,
+  screen: Screen,
+  width: number,
+  makePerson: (name: string) => Promise<void> = (name) => screen.make(page, name),
+): Promise<{ readonly region: Locator; readonly row: Locator }> {
   const length = nameLengthOf(screen);
   const name = longName(testInfo, length);
   expect(name).toHaveLength(length);
-  await screen.make(page, name);
+  await makePerson(name);
   await page.setViewportSize({ width, height: HEIGHT });
   await page.goto(screen.path);
   await expect(page.getByRole('heading', { level: 1, name: screen.title })).toBeVisible();
@@ -404,17 +411,99 @@ for (const screen of SCREENS) {
 // above, where it added 8 to 12 s to a case that already took 8 to 10 s; scanning the whole page costs what the page holds, and by now the list holds
 // some 170 people. Same scan (the suite's rules, the whole page, no scope or rule dropped) on the same state the layout case left it in: the table
 // forced wider than its region, after the Tab through the long-name row, so the focus ring of the last button is what axe sees.
+//
+// AQP-549 (DEF-183): the three cases read 15 s on one master push and 26 s on another with no SCR-14 code changed between them: the whole shard ran
+// 1.5 times slower per test (a slower draw of the runner), and a case that costs what these do moves with it. So the work that is not the scan is cut
+// to what the scan needs, and the scan itself is left alone:
+//   - the long-name person is made with a row (`createDisposableUser`: one cheap test hash) and not through POST /api/v1/users (one argon2id hash at
+//     production cost on a server the other workers share), nor counted afterwards; the case's subject is the scan, not how a person is added (DL-257 (B));
+//   - the Tab walk presses the same keys (Shift+Tab, then Tab three times, from the long-name row's Edit button) and checks the order and the ring once, at the end.
+//     Its per-stop checks (place inside the region, not covered, one ring) are made at these same three widths, on the same forced table and the same row, by
+//     the layout cases above (`expectTabThroughRow`), so this case keeps only what puts the page in the state the scan reads.
+//   - DL-589 (2) (option a): the scan leaves out the card list, `ul[aria-label="Users"]`, and only that list, which is `display: none` from 768 px (`md:hidden`, so at all
+//     three widths here). The case asserts it is hidden immediately before the scan, so a list that shows at one of these widths fails the case instead of going unscanned.
+//     The card list is still scanned where it is shown: `users.spec.ts`, "AC-7: the list has no axe violations ...", whole page, in the mobile project at 360 px.
+//     The rules, the three widths, the 30 s budget, the retries and `test.slow()` are as they were.
+// Each case prints its phase times to the log (one line, "[AQP-549 users axe]"), so the next near-budget reading says where the time went; remove the
+// lines when DEF-183 closes.
+const AXE_PHASE_LINE = '[AQP-549 users axe]';
+
+/** The Users card list: `md:hidden` in `users-list.tsx`, so `display: none` at 768 px and wider (DL-589 (2)). */
+const HIDDEN_CARD_LIST = 'ul[aria-label="Users"]';
+
+/** Seconds since the case began, by phase: `mark` closes the phase that has just ended. */
+class PhaseTimer {
+  private readonly laps: string[] = [];
+  private readonly begun = performance.now();
+  private last = this.begun;
+  rows = 0;
+
+  constructor(private readonly width: number) {}
+
+  mark(phase: string): void {
+    const now = performance.now();
+    this.laps.push(`${phase} ${((now - this.last) / 1000).toFixed(1)}`);
+    this.last = now;
+  }
+
+  line(): string {
+    return `${AXE_PHASE_LINE} ${String(this.width)} px: ${this.laps.join(', ')}; rows ${String(this.rows)}; total ${((performance.now() - this.begun) / 1000).toFixed(1)} s`;
+  }
+}
+
+/** The long-name person of an axe case, made with a row: the case reads the page, it does not test adding a person. */
+async function makeLongNamePerson(testInfo: TestInfo, name: string): Promise<void> {
+  await createDisposableUser('managed', testInfo, 'ENGINEER', name);
+}
+
+/**
+ * The key presses of `expectTabThroughRow` and its end state: from the long-name row's Edit button back one stop and forward three, so the last of its
+ * three buttons (Deactivate) has the focus and shows its ring when axe reads the page. Order and ring are checked; the layout cases check the rest.
+ */
+async function tabToLastRowButton(page: Page, row: Locator): Promise<void> {
+  const buttons = row.locator('button[data-action]');
+  await row.scrollIntoViewIfNeeded();
+  await buttons.first().focus();
+  await page.keyboard.press('Shift+Tab');
+  for (const action of USERS_TAB_ORDER) {
+    await page.keyboard.press('Tab');
+    await expect(page.locator(':focus'), `Tab reaches ${action}`).toHaveAttribute('data-action', action);
+  }
+  await expect(buttons.last(), 'the last button of the long-name row has the focus').toBeFocused();
+  await expect(page.locator('button[data-action]:focus-visible'), 'the last button shows a focus ring').toHaveCount(1);
+}
+
 test.describe('SCR-14 Users: axe scan of the forced table (DEF-021, AQP-245 AC-5)', () => {
+  let phases: PhaseTimer | undefined;
+
+  test.afterEach(() => {
+    if (phases === undefined) return;
+    // eslint-disable-next-line no-console -- the phase times of AQP-549 (DEF-183), read from the CI log; the file's header says when to remove them
+    console.log(phases.line());
+    phases = undefined;
+  });
+
   for (const width of AXE_WIDTHS) {
     test(`AC-5: at ${width} px axe finds no violation on the forced table, after a Tab through the long-name row`, async ({ page }, testInfo) => {
+      const timer = new PhaseTimer(width);
+      phases = timer;
       const screen = usersScreen();
-      const { region, row } = await openScreen(page, testInfo, screen, width);
+      const { region, row } = await openScreen(page, testInfo, screen, width, async (name) => {
+        await makeLongNamePerson(testInfo, name);
+        timer.mark('person');
+      });
+      timer.mark('open');
       await forceTableToScroll(region);
       await region.focus();
       await page.keyboard.press('Tab');
       await expect(page.locator(':focus')).toHaveAttribute('data-action', firstActionOf(screen));
-      await expectTabThroughRow(page, region, screen, row, 'forced to scroll, tabbing the long-name row');
-      await expectNoAxeViolations(page);
+      timer.mark('force');
+      await tabToLastRowButton(page, row);
+      timer.mark('walk');
+      await expect(page.locator(HIDDEN_CARD_LIST), `the card list is hidden at ${String(width)} px, so the scan leaves it out (DL-589)`).toBeHidden();
+      await expectNoAxeViolations(page, { exclude: HIDDEN_CARD_LIST });
+      timer.mark('scan');
+      timer.rows = await page.locator('tbody [data-user-id]').count();
     });
   }
 });

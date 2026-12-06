@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import nextConfig from '../../next.config';
-import { API_CONTENT_SECURITY_POLICY, AUTH_ROUTE_CONTENT_SECURITY_POLICY, createNonce, EARLY_INTENT_SCRIPT_SOURCE, NONCE_PATTERN, pageContentSecurityPolicy } from '@/lib/security/csp';
+import { API_CONTENT_SECURITY_POLICY, AUTH_ROUTE_CONTENT_SECURITY_POLICY, createNonce, EARLY_INTENT_SCRIPT_SOURCE, NONCE_PATTERN, pageContentSecurityPolicy, TAB_SIGNED_IN_MARK_SCRIPT_SOURCE } from '@/lib/security/csp';
 import { PERMISSIONS_POLICY } from '@/lib/security/header-values';
 import { EARLY_INTENT_SCRIPT } from '@/lib/ui/early-intent-script';
 import { proxy } from '@/proxy';
@@ -35,9 +35,9 @@ afterEach(() => vi.unstubAllEnvs());
 describe('the page policy (architecture section 8)', () => {
   const policy = pageContentSecurityPolicy({ nonce: 'abc', development: false });
 
-  it('allows scripts by nonce and by the hash of the early-tap script, with no unsafe-inline and no unsafe-eval', () => {
+  it('allows scripts by nonce and by the hash of each of our own inline scripts (early-tap, and the tab marker of DEF-172), with no unsafe-inline and no unsafe-eval', () => {
     const scripts = directive(policy, 'script-src');
-    expect(scripts).toEqual(["'self'", "'nonce-abc'", "'strict-dynamic'", EARLY_INTENT_SCRIPT_SOURCE]);
+    expect(scripts).toEqual(["'self'", "'nonce-abc'", "'strict-dynamic'", EARLY_INTENT_SCRIPT_SOURCE, TAB_SIGNED_IN_MARK_SCRIPT_SOURCE]);
     expect(policy).not.toContain('unsafe-eval');
     expect(directive(policy, 'style-src')).not.toContain("'unsafe-inline'");
   });
