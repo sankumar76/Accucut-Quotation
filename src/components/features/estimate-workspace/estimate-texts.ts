@@ -94,8 +94,13 @@ export const CALCULATE_FAILED_TITLE = 'Calculate did not go through';
 /** Nothing was sent because a field shows a value that is not saved (the form says which, under the field), and the button could not be loaded (the page needs a reload). */
 export const CALCULATE_UNSAVED_TITLE = 'Nothing was submitted. A field has a value that is not saved. Fix the field that shows a message, then press Calculate again.';
 export const CALCULATE_BAR_FAILED_TITLE = 'The Calculate button could not be loaded. Reload the page to try again.';
-/** The warning before leaving with unsaved changes (STORY-05.08) could not be loaded: until the page is reloaded, leaving does not ask. */
-export const LEAVE_GUARD_FAILED_TITLE = 'The warning before leaving could not be loaded, so leaving this page will not ask first. Save your work, or reload the page to try again.';
+/** The warning before leaving with unsaved changes (STORY-05.08) could not be loaded. The first-load fallback (DEF-178) still asks, in the browser's own question, for every way out (DEF-180 covers Back and Forward). Words ruled in docs/03-ux/rulings/leave-guard-failed-notice-2026-12-05.md. */
+export const LEAVE_GUARD_FAILED_TITLE = 'The warning before leaving could not be loaded. Your browser will still ask before you leave with changes that are not saved. Save your work, then reload the page to try again.';
+/**
+ * What the browser's own `confirm` says while the leave guard's code is not here (DEF-178, DL-555 (A)): the title and the body of the leave dialog (`LEAVE_TITLE` and `LEAVE_BODY` of `save-texts.ts`), written out here so that file, which
+ * holds the words of every save control, is not imported into this page's first load (NFR-009). `tests/unit/estimate-workspace-leave-loading.test.ts` holds the two together.
+ */
+export const LEAVE_FIRST_LOAD_MESSAGE = 'Leave without saving?\n\nYou have changes that are not saved. If you leave now, they are lost.';
 /** The words under a field that Calculate found blank (UX spec SCR-05 "Fields"): a number says what to do when a part needs nothing. */
 export const MISSING_TEXT_MESSAGE = 'Enter this value.';
 export const MISSING_NUMBER_MESSAGE = 'Enter this value. Use 0 if the part does not need it.';

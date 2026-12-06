@@ -1,3 +1,5 @@
+import { anchorOf, clickFactsOf, fragmentLinkOf, leavingLinkOf } from './leaving-link';
+import { adoptableMark, GUARD_MARK } from './leave-entry-mark';
 import type { LeaveRequest } from './leave-registry';
 import type { SaveGate } from './save-gate';
 
@@ -23,6 +25,9 @@ import type { SaveGate } from './save-gate';
  *
  * What it cannot catch, and says so: a jump over several history entries from the browser's history menu, which no page can intercept. The prompt on tab close still covers a close.
  */
+
+// These two are the guard's own to the rest of the code base (tests and the page), and now live in `leaving-link.ts`, which the first-load fallback imports as well.
+export { fragmentLinkOf, leavingLinkOf };
 
 type Listener = (event: Event) => void;
 
@@ -100,12 +105,6 @@ export const STEP_GRACE_MS = 1_000;
  */
 export const INPUT_HELD_MAX_MS = 5_000;
 
-/**
- * The mark the guard puts in the `history.state` of its own entry, with the address of the page's own entry below it. A traversal that lands on an entry with it (Forward onto the guard's old entry, which lies ahead
- * after a step off) tells the guard it is above the page's own entry again, which no address can: the two share one until the router has written the row's. A write of the router replaces the state and takes the mark
- * with it; the guard then goes by the addresses alone, as before.
- */
-const GUARD_MARK = 'leaveGuardEntryAbove';
 /** The form of the row (`PartFields`' `<form data-part-form>`): a key into a field inside it is the person's typing in the row (GitHub issue 853). */
 const ROW_FORM_SELECTOR = '[data-part-form]';
 
@@ -115,42 +114,6 @@ function markOf(state: unknown): string | null {
   return typeof mark === 'string' ? mark : null;
 }
 
-interface ClickFacts {
-  readonly target: unknown;
-  readonly button: number;
-  readonly metaKey: boolean;
-  readonly ctrlKey: boolean;
-  readonly shiftKey: boolean;
-  readonly altKey: boolean;
-}
-
-interface AnchorFacts {
-  readonly href: string;
-  readonly target: string;
-  readonly hasAttribute: (name: string) => boolean;
-  /** The attribute as written in the page (`href` is the address it resolves to). An element has it; a plain object of a test may not. */
-  readonly getAttribute?: (name: string) => string | null;
-}
-
-function isAnchor(value: unknown): value is AnchorFacts {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'href' in value &&
-    typeof value.href === 'string' &&
-    'target' in value &&
-    typeof value.target === 'string' &&
-    'hasAttribute' in value &&
-    typeof value.hasAttribute === 'function'
-  );
-}
-
-/** The link a click happened in, or null: the target is read as what it is (an element has `closest`), never assumed. */
-function anchorOf(target: unknown): AnchorFacts | null {
-  if (typeof target !== 'object' || target === null || !('closest' in target) || typeof target.closest !== 'function') return null;
-  const found: unknown = target.closest('a[href]');
-  return isAnchor(found) ? found : null;
-}
 
 /**
  * Whether the link is written as a jump to a place on this page: its `href` as written starts with a `#` (the skip link, the rates-changed notice, the section strip, the Calculate summary). The tree's row links are
@@ -163,45 +126,6 @@ function writtenAsPlaceOnPage(target: unknown): boolean | null {
   return written === null ? null : written.startsWith('#');
 }
 
-/** What a click event says, read without assuming it is a mouse event: anything that is not a left click reads as button -1 and so never leaves. */
-function clickFactsOf(event: Event): ClickFacts {
-  const flag = (name: string): boolean => name in event && Reflect.get(event, name) === true;
-  const button: unknown = 'button' in event ? event.button : -1;
-  return { target: event.target, button: typeof button === 'number' ? button : -1, metaKey: flag('metaKey'), ctrlKey: flag('ctrlKey'), shiftKey: flag('shiftKey'), altKey: flag('altKey') };
-}
-
-/**
- * The address inside the portal that a click would take the person to, or null for a click that does not leave this page: another mouse button or a held key (a new tab), a link that opens elsewhere
- * or downloads, another site, the same address, or only a different `#`.
- */
-export function leavingLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): string | null {
-  const link = plainLinkOf(click, location);
-  if (link === null) return null;
-  const { to, here } = link;
-  if (to.origin !== location.origin || (to.pathname === here.pathname && to.search === here.search)) return null;
-  return `${to.pathname}${to.search}${to.hash}`;
-}
-
-/** The address (path, query and `#`) of a plain click on a link to another place on THIS page: the same path and query, with a `#`. Null for anything else, including a link to the same address with no `#`. */
-export function fragmentLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): string | null {
-  const link = plainLinkOf(click, location);
-  if (link === null) return null;
-  const { to, here } = link;
-  if (to.origin !== location.origin || to.pathname !== here.pathname || to.search !== here.search || to.hash === '') return null;
-  return `${to.pathname}${to.search}${to.hash}`;
-}
-
-/** A left click, with no key held, on a link that opens in this frame and does not download: the link's address and the page's, or null. */
-function plainLinkOf(click: ClickFacts, location: { readonly href: string; readonly origin: string }): { readonly to: URL; readonly here: URL } | null {
-  if (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return null;
-  const anchor = anchorOf(click.target);
-  if (anchor === null || anchor.hasAttribute('download') || (anchor.target !== '' && anchor.target !== '_self')) return null;
-  try {
-    return { to: new URL(anchor.href, location.href), here: new URL(location.href) };
-  } catch {
-    return null;
-  }
-}
 
 export interface LeaveGuardHandle {
   /** Takes the guard off the page. */
@@ -230,10 +154,13 @@ export function installLeaveGuard({ env, gate, ask, navigate, rowDirty = () => g
   const onThisPage = (): boolean => new URL(win.location.href).pathname === pagePath;
   // The row on screen, as the path and query of its address: what the router committed last (`committed()`), or the address a traversal landed on. A `#` is not part of it.
   let shown = pathSearchOf(win.location.href);
+  // The first-load fallback may have put an extra entry on top of the page's own while this code was on its way (DEF-180, DL-573): it carries the guard's mark with the address of the page's own entry, which is the row on
+  // screen's (the DL-487 comparison). That entry is the guard's own from here, so it pushes none of its own. A mark of another address is ignored, and the guard goes as it always did.
+  const adopted = adoptableMark(win.history.state, win.location.href);
   // The address of the page's OWN entry while the guard's entry is on top of it; null while there is none.
-  let armedFor: string | null = null;
+  let armedFor: string | null = adopted;
   // The address of the page's own entry as the guard last saw it while it was the current one: what a landing on a guard entry (marked) says is below it.
-  let knownPage = win.location.href;
+  let knownPage = adopted ?? win.location.href;
   // The guard's step off its entry onto the page's own, made when a link to another row is pressed while the guard is armed (DL-487), or to repair a page entry that has another row's address: where it must land, and the
   // address to give the page's own entry from there.
   let step: { target: string; readonly landing: string } | null = null;
