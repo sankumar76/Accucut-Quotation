@@ -318,6 +318,20 @@ export async function setCanarySubject(ownerId: string, subject: string): Promis
 }
 
 /**
+ * Sets the folder of the task of the canary estimate of a person made by `createDisposableUser('scan', ...)` (DEF-173, AQP-539): a drive path or a web address, which the portal keeps as text and never
+ * links. The task has the ID of its owner (`estimate-recipe.ts`). Throwaway database only (guarded by `connectToTestDatabase`).
+ */
+export async function setCanaryFolderPath(ownerId: string, folderPath: string): Promise<void> {
+  const client = await connectToTestDatabase();
+  try {
+    const result = await client.query('UPDATE tasks SET folder_path = $2 WHERE id = $1::uuid', [ownerId, folderPath]);
+    if (result.rowCount !== 1) throw new Error('The canary task was not found: set it up first.');
+  } finally {
+    await client.end();
+  }
+}
+
+/**
  * Makes the canary estimate of a person made by `createDisposableUser('scan', ...)` ready to Calculate (STORY-05.09): its one part holds every input Calculate needs
  * (`tests/support/complete-part-inputs.ts`, with the material given), beside the planted Restricted price and unknown key of `fillCanaryPart` (Calculate must ignore both), and the customer is
  * chosen. Only the scan's own person has such an estimate. The statements replace the inputs and set the customer, and are repeatable.
