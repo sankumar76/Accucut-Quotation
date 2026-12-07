@@ -54,6 +54,8 @@ export async function columnReady(page: Page): Promise<void> {
 export async function openTreePanel(page: Page): Promise<void> {
   await columnReady(page);
   if (isPhoneWidth(page)) {
+    // A drawer that has been told to close stays in the page for its animation: it is waited for, or it would be taken for an open one and be gone under the next click.
+    if ((await page.locator('[role="dialog"][data-state="closed"]').count()) > 0) await expect(page.locator('[role="dialog"][data-state="closed"]')).toHaveCount(0);
     if (!(await reviewTree(page).isVisible())) await phoneButton(page).click();
     await expect(page.getByRole('dialog')).toBeVisible();
   } else if (isTabletWidth(page)) {

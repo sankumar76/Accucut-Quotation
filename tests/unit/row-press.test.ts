@@ -84,4 +84,12 @@ describe('when the column closes after a row press', () => {
     expect(presses.arrived('1.2')).toBeNull();
     expect(presses.arrived('1.3')).toEqual({ id: 'node-c', row: '1.3' });
   });
+
+  it('QLT-18: "Keep editing" forgets the press the guard took over, so a later renumber to that row closes nothing', () => {
+    const presses = createRowPresses();
+    presses.note({ id: 'node-b', row: '1.2' });
+    presses.clear();
+    expect(presses.arrived('1.2')).toBeNull();
+    expect(presses.settled('1.2')).toBeNull();
+  });
 });

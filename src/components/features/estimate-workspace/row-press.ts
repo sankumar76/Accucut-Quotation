@@ -48,6 +48,8 @@ export function createRowPresses(): {
   readonly settled: (openRow: string | null) => RowPress | null;
   /** The open row has changed: the press to act on if it is the pressed row, once. */
   readonly arrived: (openRow: string | null) => RowPress | null;
+  /** "Keep editing" (or Escape on the guard's dialog): the press the guard took over is forgotten. */
+  readonly clear: () => void;
 } {
   let pressed: RowPress | null = null;
   const take = (openRow: string | null): RowPress | null => {
@@ -63,5 +65,8 @@ export function createRowPresses(): {
     },
     settled: take,
     arrived: take,
+    clear: () => {
+      pressed = null;
+    },
   };
 }

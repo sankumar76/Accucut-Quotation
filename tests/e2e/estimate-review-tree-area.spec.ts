@@ -9,7 +9,8 @@ import { formatFigure } from '../../src/lib/money';
 import { assignedEstimate } from './support/assigned-estimate';
 import { control, hasUnsavedWork, nextSave } from './support/part-form';
 import { ChunkGate, type ChunkMatcher } from './support/chunk-gate';
-import { CLEARED_STATUS, closeDrawer, columnReady, expectTreeFolded, isPhoneWidth, openTreePanel, reviewCard, reviewRow, reviewTree } from './support/review-tree';
+import { CLEARED_NOTICE_TITLE } from '../../src/components/features/estimate-review/review-texts';
+import { closeDrawer, columnReady, expectTreeFolded, isPhoneWidth, openTreePanel, reviewCard, reviewRow, reviewTree } from './support/review-tree';
 import { assignedTask, withParts } from './support/review-task';
 import { column, columnWidth, DEFAULT_WIDTH, expectWidth, FORM_MINIMUM, handleOf, hitAreaOf, layout, MAXIMUM, MINIMUM, widthButton } from './support/tree-width';
 
@@ -478,40 +479,50 @@ test.describe('QLT-01: a row press is a client navigation and the tree closes af
   });
 
   test('typed and not saved: the guard asks, "Keep editing" keeps the tree open, the address, the text and the document; "Leave without saving" chooses the row and the tree closes', async ({ page }, testInfo) => {
-    const { code, estimateId } = await assignedTask(page, testInfo);
-    await withParts(page, estimateId, 2);
-    await page.route(/\/api\/v1\/estimates\/[^/]+\/nodes\/[^/]+\/inputs$/, (route) => (route.request().method() === 'PATCH' ? route.abort() : route.continue()));
-    expect((await page.goto(`/estimates/${code}?row=1.1`))?.status()).toBe(200);
-    await islandUp(page);
-    await markDocument(page);
-    const length = page.locator('#row-inputs').getByRole('textbox', { name: /Length/ }).first();
-    await expect(length).toBeEnabled();
-    await length.fill('88.5');
-    await length.blur();
-    await expect(page.getByRole('alert').filter({ hasText: 'The change was not saved' })).toBeVisible();
-    const here = page.url();
-    const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    await guardedRowPress(page, testInfo);
+  });
 
-    await openTreePanel(page);
-    await reviewRow(page, '1.2').click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Keep editing', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await expectTreeStillOpen(page);
-    expect(page.url(), 'the address is as it was').toBe(here);
-    expect(await sameDocument(page), 'and so is the document').toBe(true);
-    await closeDrawer(page);
-    await expect(length).toHaveValue('88.5');
-    await openTreePanel(page);
-
-    await reviewRow(page, '1.2').click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Leave without saving', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await expectChosenAndFolded(page, '1.2');
-    expect(await sameDocument(page), 'the confirmed change is a client navigation too').toBe(true);
+  test('the same guarded press at 1023 px, the widest the tree is a panel (QLT-19)', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'tablet', 'the panel is a tablet width: 768 px is the project, 1023 px is read here');
+    await page.setViewportSize({ width: 1023, height: 900 });
+    await guardedRowPress(page, testInfo);
   });
 });
+
+async function guardedRowPress(page: Page, testInfo: TestInfo): Promise<void> {
+  const { code, estimateId } = await assignedTask(page, testInfo);
+  await withParts(page, estimateId, 2);
+  await page.route(/\/api\/v1\/estimates\/[^/]+\/nodes\/[^/]+\/inputs$/, (route) => (route.request().method() === 'PATCH' ? route.abort() : route.continue()));
+  expect((await page.goto(`/estimates/${code}?row=1.1`))?.status()).toBe(200);
+  await islandUp(page);
+  await markDocument(page);
+  const length = page.locator('#row-inputs').getByRole('textbox', { name: /Length/ }).first();
+  await expect(length).toBeEnabled();
+  await length.fill('88.5');
+  await length.blur();
+  await expect(page.getByRole('alert').filter({ hasText: 'The change was not saved' })).toBeVisible();
+  const here = page.url();
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+
+  await openTreePanel(page);
+  await reviewRow(page, '1.2').click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep editing', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expectTreeStillOpen(page);
+  expect(page.url(), 'the address is as it was').toBe(here);
+  expect(await sameDocument(page), 'and so is the document').toBe(true);
+  await closeDrawer(page);
+  await expect(length).toHaveValue('88.50');
+  await openTreePanel(page);
+
+  await reviewRow(page, '1.2').click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Leave without saving', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expectChosenAndFolded(page, '1.2');
+  expect(await sameDocument(page), 'the confirmed change is a client navigation too').toBe(true);
+}
 
 /**
  * QLT-02 and QLT-05 (round 1 of #938): while the editing island's code is on its way the page is the server's first paint, and it is a whole page. The figure tiles are in view and read (nothing in the first paint says "busy":
@@ -580,6 +591,8 @@ interface RowBox {
   readonly link: { readonly height: number; readonly left: number; readonly right: number } | null;
   readonly left: number;
   readonly right: number;
+  /** The row's own toolbar is in view (the open row's), or clipped to a point (every other row's). */
+  readonly toolbarShown: boolean;
 }
 
 /** The drawer's rows by Sl. No: the height of the row, and the cost details link's box where it has one. */
@@ -590,7 +603,8 @@ async function rowBoxes(page: Page): Promise<Record<string, RowBox>> {
       const slNo = new URL(row.querySelector<HTMLAnchorElement>('a[data-row-link]')?.href ?? '', window.location.href).searchParams.get('row') ?? '';
       const link = row.querySelector<HTMLAnchorElement>('[data-tree-fig] a');
       const [box, linkBox] = [row.getBoundingClientRect(), link?.getBoundingClientRect()];
-      found[slNo] = { height: box.height, line: row.querySelector('[data-tree-fig]')?.getBoundingClientRect().height ?? 0, left: box.left, right: box.right, link: linkBox === undefined ? null : { height: linkBox.height, left: linkBox.left, right: linkBox.right } };
+      const toolbar = row.closest('[data-part-row]')?.querySelector('[data-row-actions]')?.getBoundingClientRect();
+      found[slNo] = { toolbarShown: toolbar !== undefined && toolbar.width > 8 && toolbar.height > 8, height: box.height, line: row.querySelector('[data-tree-fig]')?.getBoundingClientRect().height ?? 0, left: box.left, right: box.right, link: linkBox === undefined ? null : { height: linkBox.height, left: linkBox.left, right: linkBox.right } };
     }
     return found;
   });
@@ -628,8 +642,13 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
     await length.fill('7.5');
     await length.blur();
     expect(await saved, 'the value is saved').toBe(200);
-    await expect(page.getByRole('status').filter({ hasText: CLEARED_STATUS })).toHaveCount(1);
+    // What an input save shows on the page itself: the notice that the total is cleared (the tree's own line is in the drawer, and its polite status is only for a change of the parts).
+    await expect(page.getByRole('status').filter({ hasText: CLEARED_NOTICE_TITLE })).toHaveCount(1);
     await read('cleared, the Part open');
+    await openTreePanel(page);
+    await reviewRow(page, '1').click();
+    await expect(page.locator('#part-form-title')).toContainText('1');
+    await read('cleared, the assembly open (the Part closed)');
 
     const [first, ...others] = states;
     const part = (state: (typeof states)[number]): RowBox => defined(state.boxes['1.1']);
@@ -638,6 +657,11 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
       expect(Math.abs(part(state).height - part(defined(first)).height), `a Part row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
       expect(Math.abs(assembly(state).height - assembly(defined(first)).height), `an assembly row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
     }
+    // The toolbar is shown on the open row and clipped on the others, in each state: the heights above were taken with it shown and with it hidden.
+    const openRows = ['1.1', '1', '1.1', '1.1', '1'];
+    states.forEach((state, index) => {
+      for (const [slNo, box] of Object.entries(state.boxes)) expect(box.toolbarShown, state.name + ': the toolbar of row ' + slNo + (slNo === openRows[index] ? ' is shown' : ' is clipped')).toBe(slNo === openRows[index]);
+    });
     for (const state of states) {
       // Height depends on kind and never on how long the figure is: the calculated Part's figure is the longest the data here gives, the cleared and the not-yet-figured Part show a word or a dash, and the line is never over two lines.
       expect(part(state).line, state.name + ': the Part second line is at most two lines of 44 px').toBeLessThanOrEqual(2 * 44 + 8);

@@ -31,7 +31,8 @@ describe('the tree gets out of the way after a row is chosen, and what takes the
 
   it('the column closes the tablet panel (collapseOnOpen) and the phone drawer once a row has been chosen, and from 1024 px stays as it is; when it acts is row-press.test.ts', () => {
     const column = read('src/components/features/estimate-workspace/tree-column.tsx');
-    expect(column).toContain("if (collapseOnOpen && viewport === 'tablet') setPanelOpen(false);");
+    expect(column).toContain("collapseOnOpen && viewport === 'tablet'");
+    expect(column).toContain('setPanelOpen(false);');
     expect(column).toContain("if (viewport === 'phone') {");
     const review = read('src/components/features/estimate-review-edit/review-tree-column.tsx');
     expect(review).toContain('collapseOnOpen');

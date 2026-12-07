@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
 import { TREE_HIDE } from './estimate-texts';
+import { PART_FORM_TITLE_ID } from './field-ids';
 import { createRowPresses, rowPressOf } from './row-press';
 import type { PartsTreeDrawerProps } from './parts-tree-drawer';
 import { LazyTreeResizeHandle, LazyTreeWidthMenu } from './tree-resize-slots';
@@ -44,8 +45,25 @@ export interface TreeColumnProps {
   readonly openRowKey?: string | null;
   /** Asked once when the column has mounted: true if the person pressed a stand-in for the phone's "Parts tree" button before the column's code arrived, so the drawer opens as if it had been the real button (QLT-05). */
   readonly takePressBeforeArrival?: () => boolean;
+  /** Called once the tablet's panel has collapsed after a row was chosen (`collapseOnOpen`): the page moves what the collapse left under a sticky bar into view (the review's form block, DL-594 (2b)). */
+  readonly afterCollapse?: () => void;
   /** Classes for the box that holds the panel (the review's panel is sticky, so the box must be as tall as the column). */
   readonly panelClassName?: string;
+}
+
+/** A mark that is set by a press and taken once by the effect that follows it. A closure, not a ref, so the `open` handed to the panels does not read a ref during render. */
+function createFlag(): { readonly set: () => void; readonly take: () => boolean } {
+  let marked = false;
+  return {
+    set: () => {
+      marked = true;
+    },
+    take: () => {
+      const was = marked;
+      marked = false;
+      return was;
+    },
+  };
 }
 
 const DRAWER_FAILURE_ID = 'parts-tree-first-open-failure';
@@ -77,7 +95,7 @@ function createCloseFocus(): { readonly set: (next: { readonly id: string; reado
  * The drawer is not in the first load (AQP-188, ADR-016 E1): its code is fetched on the first press of the button, through the loader every overlay uses (`useFirstOpen`), and stays mounted afterwards. The button is
  * plain and owns `open`; a press before the page was interactive is kept (`data-early-intent`). Nothing of the drawer is requested at 768 px or wider. This file holds no figure and takes none (NFR-002): the panels are elements.
  */
-export function TreeColumn({ label, announce, select, onOpenPart, resize, controlsReady, renderPanel, renderDrawerPanel, desktopClassName = 'lg:w-(--tree-w) lg:shrink-0', panelClassName, collapseOnOpen = false, rowLinks = false, openRowKey = null, takePressBeforeArrival }: TreeColumnProps) {
+export function TreeColumn({ label, announce, select, onOpenPart, resize, controlsReady, renderPanel, renderDrawerPanel, desktopClassName = 'lg:w-(--tree-w) lg:shrink-0', panelClassName, collapseOnOpen = false, rowLinks = false, openRowKey = null, takePressBeforeArrival, afterCollapse }: TreeColumnProps) {
   const viewport = useViewport();
   // The handle and the button are drawn from 1024 px and only once the page is in the browser: the server assumes `desktop`, and a separator it drew would be announced at the wrong size on a phone (UX-AC-15.11).
   const resizable = useMounted() && viewport === 'desktop';
@@ -94,13 +112,27 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
     replayed.current = true;
     if (takePressBeforeArrival?.() === true && viewport === 'phone') first.activate(false);
   }, [takePressBeforeArrival, viewport, first]);
+  // The panel has collapsed after a row was chosen: the layout has moved under the person, so the page is asked to bring its form block clear of the sticky bars (after the frame in which the collapse is drawn).
+  const [collapsed] = useState(createFlag);
+  const scrollAfterCollapse = useRef(afterCollapse);
+  useEffect(() => {
+    scrollAfterCollapse.current = afterCollapse;
+  });
+  useEffect(() => {
+    if (panelOpen || !collapsed.take()) return;
+    const frame = window.requestAnimationFrame(() => scrollAfterCollapse.current?.());
+    return () => window.cancelAnimationFrame(frame);
+  }, [panelOpen, collapsed]);
   const open = (id: string, byKeyboard: boolean): void => {
     select?.(id);
     if (viewport === 'phone') {
       closeFocus.set({ id, byKeyboard });
       setDrawerOpen(false);
     } else {
-      if (collapseOnOpen && viewport === 'tablet') setPanelOpen(false);
+      if (collapseOnOpen && viewport === 'tablet') {
+        collapsed.set();
+        setPanelOpen(false);
+      }
       onOpenPart();
     }
   };
@@ -114,16 +146,25 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
   });
   useEffect(() => {
     if (!rowLinks) return;
-    const note = (event: MouseEvent): void => presses.note(rowPressOf(event, window.location.href));
+    const note = (event: MouseEvent): void => {
+      // "Keep editing" leaves everything as it was: the press the guard took over is forgotten, so it cannot fire later when the open row next becomes that row by another route (QLT-18).
+      if (event.target instanceof Element && event.target.closest('[data-leave-keep]') !== null) presses.clear();
+      presses.note(rowPressOf(event, window.location.href));
+    };
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && document.querySelector('[role="alertdialog"][data-state="open"]') !== null) presses.clear();
+    };
     const settle = (): void => {
       const press = presses.settled(latest.current.openRowKey);
       if (press !== null) latest.current.open(press.id, false);
     };
     window.addEventListener('click', note, true);
     window.addEventListener('click', settle);
+    window.addEventListener('keydown', escape, true);
     return () => {
       window.removeEventListener('click', note, true);
       window.removeEventListener('click', settle);
+      window.removeEventListener('keydown', escape, true);
     };
   }, [rowLinks, presses]);
   useEffect(() => {
@@ -163,6 +204,11 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
               const opened = closeFocus.take();
               if (opened === null) {
                 drawerButton.current?.focus();
+                return null;
+              }
+              // The review draws the form's title above the form (not inside it), so the helper that looks for it inside the part's form would never find it: the title takes the focus here (DL-594 (2a), QLT-20).
+              if (rowLinks) {
+                document.getElementById(PART_FORM_TITLE_ID)?.focus();
                 return null;
               }
               if (!opened.byKeyboard) return opened.id;

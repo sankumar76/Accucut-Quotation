@@ -42,7 +42,7 @@ export function LeaveDialog({ open, saving, saveFailed, onKeep, onLeave, onSaveA
           </Notice>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={saving}>{LEAVE_KEEP}</AlertDialogCancel>
+          <AlertDialogCancel disabled={saving} data-leave-keep="">{LEAVE_KEEP}</AlertDialogCancel>
           <Button variant="danger" disabled={saving} onClick={onLeave}>
             {LEAVE_ANYWAY}
           </Button>
