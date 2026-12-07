@@ -111,3 +111,26 @@ Master logged `ignore-restore.spec.ts:559` and `:609` [tablet] (shard 3, tests 2
 
 ## Reading of the `master` push 47848004901 (`e20c4687`): no occurrence (7 Dec 2026 UTC; qa-engineer; test plan 0.3.288; CI job logs of run 47848004901 read with `gh`, nothing run or re-run, no local browser, DL-233)
 0 `form[data-part-form]` misses and no failed or flaky line in any shard. `ignore-restore.spec.ts:559` and `:609` (the two lines DL-632 (d) logged as occurrences on `0ca34666`) passed attempt 1 at all three widths (11.1 to 20.4 s raw; [tablet] 20.4 and 17.3 s on shard 3); `estimate-tree-width:497` [desktop] 9.9 s. Nothing to log. DL-632 (d)'s second-push check (a signature in a file outside DEF-085's list) is not met.
+
+## Data points from two PR runs of 7 Dec 2026 UTC, logged as master ruled in DL-638 and DL-639 (c) (qa-engineer; test plan 0.3.289; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233; **PR-run data points, ungraded**; DEF-085 stays Sev-3 and open)
+**(1) #1009 run 47853343410 (`pull_request`, head `8c316605`), shard 4 job 146747568093, [desktop], draw 1.625 (master's figure, DL-638; not recomputed by QA).** The job is `failure`: `2 failed, 2 flaky, 33 skipped, 708 passed (31.4m)`. The shard's tests began 15:24:08Z; the four cases below are tests no. 5 to 8, the first four desktop tests, **the shard head** (the cold-compile shape of DL-428), four workers within 0.3 s at 15:25:17.7 to 15:25:18.0Z. Every one is the DEF-085 signature: `expect(locator('form[data-part-form]')).toBeVisible()` "element(s) not found" in the 15 s wait (`support/part-form.ts:97`, `waitForForm`).
+
+| Line (`estimate-form.spec.ts`) | Attempt 1 | Retry | Result |
+|---|---|---|---|
+| `:405` (AC-5, AC-3: the material list has the canary material) | 18.3 s, not found at `:406` | 31.0 s, test time-out, not found at `:415` | **failed both attempts** |
+| `:422` (SQR-01 (b): typing into a part moves the revision) | 18.9 s, not found at `:423` | 31.0 s, test time-out | **failed both attempts** |
+| `:445` (AC-6: Enter goes through the fields) | 18.4 s, not found at `:446` | passed (15:25:40Z) | flaky |
+| `:460` (SQR-11: Enter on a part in the tree) | 18.8 s, not found at `:461` | passed (15:25:38Z) | flaky |
+
+Also in that window: a `[WebServer]` `Error: aborted` / `uncaughtException` / `code: 'ECONNRESET'` trio at 15:25:39Z (a client connection dropped; between the first and second attempts). **`estimate-form.spec.ts` is a file outside DEF-085's list** (the list is `estimate-form-choice` `:88`, `:109`, `:126`, `estimate-form-sections` `:64`, `workspace-tree-width` `:449`, with the later additions); this is a PR run, not a `master` push, so DL-632 (d)'s "second `master` push with this signature outside the list" is **not met**; QA records the file for the check. Both-attempt failures: DL-395 (6) governs the final regression run only, and this is a PR run, so it is not that case. #1009 was closed unmerged (DL-636); nothing is blocked by this line.
+
+**(2) #1007 run 47853732559 (`pull_request`, head `cd67741a`), shard 3 job 146749335176 (draw 1.45 against `bb719000`), the four `ignore-restore.spec.ts` [tablet] lines at the shard head** (15:28 to 15:29Z, tests no. 17 to 35), all **flaky** (failed attempt 1, passed on retry), logged ungraded per DL-639 (c):
+
+| Line | Attempt 1 | Signature | Retry |
+|---|---|---|---|
+| `:559` | 19.4 s | `form[data-part-form]` not found in 15 s (`:576`; `part-form.ts:97`) | passed 21.8 s |
+| `:609` | 18.3 s | `form[data-part-form]` not found in 15 s (`part-form.ts:97`) | passed 25.9 s |
+| `:270` | 19.1 s | `alertdialog "Restore ...?"` count 1, expected 0, 15 s (`:303`) | passed 11.9 s |
+| `:351` | 30.1 s | `#page-announcer` empty, expected "... restored. It is back as Approved, in Closed." (`:359`), the 30 s time-out | passed 23.5 s |
+
+`:559` and `:609` are the DEF-085 signature exactly (the two cases DL-632 (d) logged on `0ca34666`); `:270` and `:351` are not the part-form wait but are "the page did not show the result of a server answer in time" on the same head of the same shard, so QA files them with the group as data, not as a new signature. `estimate-calculate.spec.ts:139` and `estimate-form-sections.spec.ts:172` [desktop] (flaky, 30 s time-outs later in the shard) are logged **ungraded** in DEF-192's record and the test plan; they are not DEF-085 lines. The new defect of that run is **DEF-192** (`approve.spec.ts:316`, AQP-558, #1011), not part of this one.
