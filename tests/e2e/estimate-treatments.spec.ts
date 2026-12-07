@@ -27,6 +27,9 @@ test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
 
+/** Timestamps only (DL-631 (b)): the list reporter does not print hooks. Removed before the squash unless master says to keep them. */ // TIMING-TEMP
+const stamp = (testInfo: TestInfo, label: string): void => { process.stdout.write(`TIMING-TEMP ${testInfo.project.name} ${label} ${Date.now()}${String.fromCharCode(10)}`); }; // TIMING-TEMP
+
 const OTHER_ID = '00000000-0000-4000-8000-000700000001';
 const NOT_APPLICABLE_ID = '00000000-0000-4000-8000-000700000002';
 const idOf = (letter: string): string => seedId(FIELD_ID_NAMESPACE, columnLetterToIndex(letter));
@@ -177,17 +180,21 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
     let id = '';
 
     test.beforeAll(async ({ browser }, testInfo) => {
+      stamp(testInfo, 'listed hook begin'); // TIMING-TEMP
       ({ context, page } = await signedOutPage(browser, testInfo));
       name = newTreatmentName(testInfo, 'pick');
       id = await insertTreatment(name);
+      stamp(testInfo, 'listed hook inserted'); // TIMING-TEMP
       owner = await openForm(page, testInfo);
+      stamp(testInfo, 'listed hook ready'); // TIMING-TEMP
     });
 
     test.afterAll(async () => {
       await context.close();
     });
 
-    test('AC-4: a listed treatment is saved at once as { id, text } with the name of its row; the page shows it after a reload', async () => {
+    test('AC-4: a listed treatment is saved at once as { id, text } with the name of its row; the page shows it after a reload', async ({}, testInfo) => {
+      stamp(testInfo, 'listed case begin'); // TIMING-TEMP
       await treatmentsLoaded(page);
       const saved = nextSave(page, 'G');
       await control(page, 'G').selectOption({ label: name });
@@ -198,6 +205,7 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
       await treatmentsLoaded(page);
       await expect(control(page, 'G').locator('option:checked')).toHaveText(name);
       await expect(region(page, '01 Part Details')).toContainText('1 of 4 complete');
+      stamp(testInfo, 'listed case end'); // TIMING-TEMP
     });
   });
 
@@ -257,19 +265,23 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
     let goneId = '';
 
     test.beforeAll(async ({ browser }, testInfo) => {
+      stamp(testInfo, 'rename hook begin'); // TIMING-TEMP
       ({ context, page } = await signedOutPage(browser, testInfo));
       kept = newTreatmentName(testInfo, 'renamed');
       gone = newTreatmentName(testInfo, 'gone');
       keptId = await insertTreatment(kept);
       goneId = await insertTreatment(gone);
+      stamp(testInfo, 'rename hook inserted'); // TIMING-TEMP
       owner = await openForm(page, testInfo);
+      stamp(testInfo, 'rename hook ready'); // TIMING-TEMP
     });
 
     test.afterAll(async () => {
       await context.close();
     });
 
-    test('AC-4 (architecture section 5.1): a rename changes no part', async () => {
+    test('AC-4 (architecture section 5.1): a rename changes no part', async ({}, testInfo) => {
+      stamp(testInfo, 'rename case begin'); // TIMING-TEMP
       await treatmentsLoaded(page);
       const saved = nextSave(page, 'G');
       await control(page, 'G').selectOption({ label: kept });
@@ -277,9 +289,11 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
 
       await renameTreatment(keptId, `${kept}-renamed`);
       expect((await readPartInputs(owner.id))[G]).toEqual({ id: keptId, text: kept });
+      stamp(testInfo, 'rename case end'); // TIMING-TEMP
     });
 
-    test('AC-4 (architecture section 5.1): a delete leaves the part its words; choosing a deleted ID is refused; and the part shows the words as "(no longer listed)" (AC-6)', async () => {
+    test('AC-4 (architecture section 5.1): a delete leaves the part its words; choosing a deleted ID is refused; and the part shows the words as "(no longer listed)" (AC-6)', async ({}, testInfo) => {
+      stamp(testInfo, 'delete case begin'); // TIMING-TEMP
       await storeTreatmentInPart(owner.id, G, { id: goneId, text: gone });
       await deleteTreatment(goneId);
       await page.reload();
@@ -303,6 +317,7 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
       });
       expect(answer.status()).toBe(422);
       expect((await readPartInputs(owner.id))[G]).toEqual({ id: goneId, text: gone });
+      stamp(testInfo, 'delete case end'); // TIMING-TEMP
     });
   });
 
