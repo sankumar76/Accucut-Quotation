@@ -2,6 +2,8 @@
 
 Use invented data only. No real customer, rate or price. Do this once on the iPhone (Safari) and once on the iPad (Safari), after the Railway update.
 
+> **Corrected 7 Dec 2026 (QA): E1 step 1 said "the draft saved line"; that line belongs to the Engineer's page. On the Lead's review page the product shows the "Last saved" line and the figures read "Cleared". The delivery lead's report of 7 Dec ("I see the total estimate costs showing Cleared") is the expected result; see DEF-152's file. The other steps are unchanged.**
+
 **First, tell me:** the model of each device (for example "iPhone 14", "iPad 9th generation") and its iOS version (Settings, General, About, "iOS Version"). If you do not know the model, send the iOS version only.
 
 ## Before you start
@@ -10,7 +12,7 @@ Use invented data only. No real customer, rate or price. Do this once on the iPh
 - Open the estimate's review page. Open **row 1.1** in the parts tree.
 
 ## E1: Back after typing in a row
-1. In row 1.1, edit the **Description**, then tap outside the box. **You should see:** the "draft saved" line.
+1. In row 1.1, edit the **Description**, then tap outside the box. **You should see:** (a) under the form's title, the line **"Last saved <date>, <time> IST. Auto-save every 30 s."** with the time of your edit (there is **no "Draft saved" line and no Save draft button** on the Lead's review page; those belong to the Engineer's page); and (b) the **total cost tile and every row's figure read "Cleared"**, with a notice that the total is cleared because an input changed. **That is correct, not a failure:** any change to an input of a Prepared estimate clears every calculated figure until Recalculate is pressed. Carry on with step 2.
 2. In the parts tree, tap **row 1**. **You should see:** row 1's form opens.
 3. In row 1's **Description**, type a few words. Do **not** save.
 4. Go **Back** (swipe from the left edge, or Safari's Back button). **You should see:** a dialog asking whether to leave, with **Keep editing**, **Leave without saving** and **Save draft and leave**.
