@@ -1,10 +1,10 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
-import { TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
+import { CLEARED_NOTICE_TITLE, TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
 
 import { assignedEstimate } from './support/assigned-estimate';
 import { control, isPatchOfInputs, nextSave, NUMBER_RULE, partForm } from './support/part-form';
-import { countPageReads, countPartReads, openTreePanel, reviewButton } from './support/review-tree';
+import { closeDrawer, columnReady, countPageReads, countPartReads, openTreePanel, reviewButton } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
 /**
@@ -26,10 +26,9 @@ const SECOND = 'Invented description, second save';
 const description = (page: Page) => page.getByRole('textbox', { name: /Description/ }).first();
 const treePanel = (page: Page) => page.locator('[data-review-tree]');
 const rowLink = (page: Page, row: string) => treePanel(page).locator(`a[href*="row=${row}#row-inputs"]`).first();
-/** Below 1024 px the panel folds once a row is open, and its summary says which: it is opened before a row is chosen. */
+/** Below 1024 px the tree is the Engineer's panel (768 px) or drawer (360 px, DEF-174 slice 3b): it is opened before a row is chosen. */
 async function chooseRow(page: Page, row: string): Promise<void> {
-  const open = await treePanel(page).evaluate((panel) => (panel as HTMLDetailsElement).open);
-  if (!open) await treePanel(page).locator('summary').click();
+  await openTreePanel(page);
   await rowLink(page, row).click();
 }
 /** A write of the row's inputs: the answer to the form's save of a value. */
@@ -124,6 +123,7 @@ test.describe('The island follows the address and the leave guard still asks', (
   /** The island has replaced the first paint and the open row's form is ready to be typed in. */
   async function ready(page: Page): Promise<void> {
     await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+    await columnReady(page);
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     await expect(description(page)).toBeEnabled();
   }
@@ -287,6 +287,8 @@ test.describe('The island follows the address and the leave guard still asks', (
     await page.keyboard.press('Enter');
     await page.getByRole('menuitem', { name: /^(Part|Sub-part)$/ }).click();
     await expect(page.locator('#part-form-title')).toHaveText(new RegExp('^' + slNo.replace('.', '\\.') + ' ·'));
+    // Below 768 px the drawer stays open after a "+" (no row was pressed) and is a modal over the form: it is closed to type.
+    await closeDrawer(page);
     await expect(page.locator('form[data-part-form]')).toBeVisible();
   }
 
@@ -361,6 +363,7 @@ test.describe('The island follows the address and the leave guard still asks', (
       await page.getByRole('menuitem', { name: 'Move down', exact: true }).click();
       await expect(page.locator('#part-form-title')).toHaveText(/^1\.2 ·/);
       await repaired;
+      await closeDrawer(page);
     });
 
     test('text is typed in the renumbered row and not saved', async () => {
@@ -385,6 +388,7 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(leaveDialog(page)).toBeVisible();
     await leaveDialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
     await expect(leaveDialog(page)).toHaveCount(0);
+    await closeDrawer(page);
     await expect(page.locator('#part-form-title')).toHaveText(title);
     await expect(description(page)).toHaveValue(typed);
   }
@@ -471,7 +475,11 @@ test.describe('The island follows the address and the leave guard still asks', (
     await page.clock.fastForward(TICK_MS);
     expect(await saved, 'the tick saves what was typed').toBe(200);
     expect(saves).toBe(1);
-    if (prepared) await expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+    // The tree's own line is in the page from 768 px; below it the tree is the drawer, which is closed (and opening it would take the focus off the box), so the page's own notice says it ("The total is cleared because an input changed"; the tree's polite status is only for a change of the parts).
+    if (prepared) {
+      if ((page.viewportSize()?.width ?? 0) < 768) await expect(page.getByRole('status').filter({ hasText: CLEARED_NOTICE_TITLE })).toHaveCount(1);
+      else await expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+    }
     await expect(length).toBeFocused();
     await expect(length).toHaveValue('7.5');
     await expect(partForm(page).getByRole('alert')).toHaveCount(0);
@@ -512,6 +520,7 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(leaveDialog(page)).toBeVisible();
     await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
     await expect(leaveDialog(page)).toHaveCount(0);
+    await closeDrawer(page);
     await expect(page.locator('#part-form-title')).toHaveText(/^1\.3 ·/);
     await ready(page);
     await expect(description(page)).not.toHaveValue('Typed, then a row added');

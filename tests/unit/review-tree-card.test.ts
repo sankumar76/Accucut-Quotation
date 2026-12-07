@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +15,7 @@ import type { CostNode, CostsView } from '@/server/views/schemas/costs';
 /**
  * DEF-174 slice 3a (AQP-540; ux-spec 0.41 LT-1, LT-7 and "Figure sentence: ruled"): the Lead's and the Admin's parts tree is the SCR-05 card: the head is "Parts tree" with the row count at its right (plain text, no
  * control in the head), the list is a `nav` named "Parts tree, N rows", the figure sentence is at the FOOT after both legends (with the cleared line or the not-calculated line directly after it), and the form block is a
- * group named "Parts and inputs". The panel stays a `details` element until slice 3b swaps it (LT-6). Rendered to markup, no browser. Every name is invented.
+ * group named "Parts and inputs". The card is not a `details` element since slice 3b (LT-1, LT-6): the column folds it. Rendered to markup, no browser. Every name is invented.
  */
 
 const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8');
@@ -26,37 +26,49 @@ const LETTERS = { count: 'H', unitPrice: 'BG', unitPriceUsd: 'BJ', unitPriceEur:
 const SENTENCE = "Each figure is that row's own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row's BG.";
 
 /** The markup with its apostrophes as written (React escapes `'` as `&#x27;`), so a sentence is looked for as it is said. */
-const tree = (over: { readonly state?: CostsView['state']; readonly edit?: boolean; readonly nodes?: ReadonlyArray<CostNode> } = {}): string =>
-  renderToStaticMarkup(createElement(ReviewTree, { code: 'Q-2026-0318', state: over.state ?? 'none', letters: LETTERS, nodes: over.nodes ?? NODES, warned: new Set<string>(), selectedSlNo: '1', ...(over.edit === undefined ? {} : { edit: over.edit }) })).replaceAll('&#x27;', "'");
+const tree = (over: { readonly state?: CostsView['state']; readonly edit?: boolean; readonly nodes?: ReadonlyArray<CostNode>; readonly headAction?: ReactNode; readonly framed?: boolean } = {}): string =>
+  renderToStaticMarkup(createElement(ReviewTree, { code: 'Q-2026-0318', state: over.state ?? 'none', letters: LETTERS, nodes: over.nodes ?? NODES, warned: new Set<string>(), selectedSlNo: '1', ...(over.edit === undefined ? {} : { edit: over.edit }), ...(over.headAction === undefined ? {} : { headAction: over.headAction }), ...(over.framed === undefined ? {} : { framed: over.framed }) })).replaceAll('&#x27;', "'");
 
-const summaryOf = (html: string): string => html.slice(html.indexOf('<summary'), html.indexOf('</summary>'));
+/** The card's head, as `CardHeader` draws it: from its mark to the start of the body. */
+const headOf = (html: string): string => html.slice(html.indexOf('data-slot="card-header"'), html.indexOf('data-slot="card-content"'));
 
 describe('LT-1: the card head is "Parts tree" with the row count at its right', () => {
-  it('says the row count in plain text in the summary: "3 rows", "1 row"', () => {
-    expect(summaryOf(tree())).toContain('Parts tree');
-    expect(summaryOf(tree())).toContain('3 rows');
-    expect(summaryOf(tree({ nodes: [node('m1', null, '1', 'MAIN_ASSEMBLY')] }))).toContain('1 row');
-    expect(summaryOf(tree({ nodes: [node('m1', null, '1', 'MAIN_ASSEMBLY')] }))).not.toContain('1 rows');
+  it('says the title as an h2 and the row count in plain text in the head: "3 rows", "1 row"', () => {
+    expect(headOf(tree())).toMatch(/<h2[^>]*>Parts tree<\/h2>/);
+    expect(headOf(tree())).toContain('3 rows');
+    expect(headOf(tree({ nodes: [node('m1', null, '1', 'MAIN_ASSEMBLY')] }))).toContain('1 row');
+    expect(headOf(tree({ nodes: [node('m1', null, '1', 'MAIN_ASSEMBLY')] }))).not.toContain('1 rows');
   });
 
-  it('has no control in the head (a control inside a summary is nested-interactive for axe): no button, link, input or role', () => {
-    const summary = summaryOf(tree());
-    for (const forbidden of ['<button', '<a ', '<input', '<select', 'role=', 'tabindex']) expect(summary, forbidden).not.toContain(forbidden);
+  it('has no control of its own in the head: the "Tree width" button is the column\'s, handed in and drawn after the count (LT-1, LT-6), and the phone\'s drawer head has none', () => {
+    expect(headOf(tree())).not.toContain('<button');
+    const head = headOf(tree({ headAction: createElement('button', null, 'Tree width') }));
+    expect(head.indexOf('3 rows')).toBeLessThan(head.indexOf('<button'));
+    const drawer = tree({ headAction: createElement('button', null, 'Tree width'), framed: false });
+    expect(drawer).not.toContain('Tree width');
+    expect(drawer).not.toContain('data-slot="card"');
+    expect(drawer).toMatch(/<h2[^>]*>Parts tree<\/h2>/);
   });
 
   it('is the SCR-05 card: the same radius, surface and shadow as `Card`, the head as `CardHeader` and the body padding as `CardContent`', () => {
     const html = tree();
-    const details = html.slice(0, html.indexOf('>') + 1);
-    expect(details).toContain('rounded-lg');
-    expect(details).toContain('shadow-card');
-    expect(details).not.toContain('rounded-md');
-    expect(summaryOf(html)).toContain('gap-s-3');
-    expect(summaryOf(html)).toContain('md:px-s-5');
+    const card = html.slice(0, html.indexOf('>') + 1);
+    expect(card).toContain('data-slot="card"');
+    expect(card).toContain('rounded-lg');
+    expect(card).toContain('shadow-card');
+    expect(card).not.toContain('rounded-md');
+    expect(headOf(html)).toContain('gap-s-3');
+    expect(headOf(html)).toContain('md:px-s-5');
     expect(html).toContain('md:p-s-5');
   });
 
-  it('keeps the panel a `details` element open at every width for now (the swap and the fold belong to slice 3b, LT-6)', () => {
-    expect(tree()).toMatch(/^<details open="" data-review-tree=""/);
+  it('is not a `details` element and has no summary: the column folds the card (LT-1: "The `details` panel whose summary reads Parts tree is not used"), and from 1024 px it is sticky below the top bar with a scroll of its own and the bar\'s height as its scroll margin (LT-6)', () => {
+    const html = tree();
+    expect(html).toMatch(/^<div data-slot="card"[^>]*data-review-tree=""/);
+    expect(html).not.toContain('<details');
+    expect(html).not.toContain('<summary');
+    const card = html.slice(0, html.indexOf('>') + 1);
+    for (const sticky of ['min-[1024px]:sticky', 'min-[1024px]:overflow-y-auto', 'scroll-mt-[var(--sticky-top,var(--topbar-h))]']) expect(card, sticky).toContain(sticky);
   });
 });
 

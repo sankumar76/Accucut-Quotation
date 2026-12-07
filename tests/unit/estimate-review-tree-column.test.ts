@@ -13,7 +13,7 @@ import { QUANTITY_CASES } from './quantity/quantity-cases';
 
 /**
  * AQP-465 (DEF-108; UX spec SCR-06 wireframe, the AQP-319 SQR-10 (1) follow-up and the ux-expert's ruling of 2026-11-28): from 1024 px the parts tree of SCR-06 is a column of the width of the SCR-05 tree (`--tree-w`,
- * 320 px) beside "How the total is built", sticky below the top bar with a scroll of its own; the tiles stay above both at full width; below 1024 px the two are stacked and the tree is the foldable panel it was.
+ * 320 px) beside "How the total is built", sticky below the top bar with a scroll of its own; the tiles stay above both at full width; below 1024 px the two are stacked and the tree is the Engineer's panel or drawer (DEF-174 slice 3b).
  * The widths and the scroll are judged in a browser (`tests/e2e/estimate-review.spec.ts`); this pins the structure and the classes that make them. Every name is invented.
  */
 
@@ -45,6 +45,7 @@ async function review(options: Parameters<typeof createReviewWorld>[0] = { rows:
       costs,
       calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST',
       viewerRole: 'LEAD',
+      userId: '00000000-0000-4000-8000-0000000001ed',
       download: { kind: 'none' },
       quoted: null,
       ignored: null,
@@ -56,7 +57,7 @@ async function review(options: Parameters<typeof createReviewWorld>[0] = { rows:
 
 /** The opening tag of the element that holds both columns. */
 const columnsTag = (html: string): string => /<div[^>]*data-review-columns[^>]*>/.exec(html)?.[0] ?? '';
-const treeTag = (html: string): string => /<details[^>]*data-review-tree[^>]*>/.exec(html)?.[0] ?? '';
+const treeTag = (html: string): string => /<div[^>]*data-review-tree[^>]*>/.exec(html)?.[0] ?? '';
 
 describe('AQP-465: the parts tree is a column beside "How the total is built" from 1024 px', () => {
   it('holds the tree and then the build panel in one two-column grid, the first column as wide as the SCR-05 tree, and puts the tiles above it', async () => {
@@ -74,23 +75,19 @@ describe('AQP-465: the parts tree is a column beside "How the total is built" fr
     expect(html.indexOf('data-review-tree')).toBeLessThan(html.indexOf('id="row-inputs"'));
   });
 
-  it('makes the tree sticky below the top bar with a scroll of its own from 1024 px, and not a panel that folds away', async () => {
+  it('makes the tree card sticky below the top bar with a scroll of its own from 1024 px, and not a panel that folds away (the card, not a `details`, LT-6)', async () => {
     const tag = treeTag(await review());
     expect(tag).toContain('min-[1024px]:sticky');
     expect(tag).toContain('min-[1024px]:overflow-y-auto');
     expect(tag).toMatch(/min-\[1024px\]:max-h-\[calc\(100dvh-/);
     expect(tag).toMatch(/min-\[1024px\]:top-\[var\(--sticky-top/);
-    // The panel is open, and from 1024 px the folding is off: its content is shown even if the element were closed.
-    expect(tag).toMatch(/ open(=""| |>)/);
-    expect(tag).toContain('min-[1024px]:[&amp;::details-content]:[content-visibility:visible]');
+    expect(tag).not.toMatch(/<details/);
   });
 
-  it('keeps the foldable panel below 1024 px: the summary is a button-like control there and a plain heading from 1024 px', async () => {
+  it('has no foldable panel below 1024 px: the "Parts tree" button is there instead (a stand-in until the column\'s code arrives) and the card has no summary', async () => {
     const html = await review();
-    const summary = /<summary[^>]*>/.exec(html.slice(html.indexOf('data-review-tree')))?.[0] ?? '';
-    expect(summary).toContain('cursor-pointer');
-    expect(summary).toContain('min-[1024px]:pointer-events-none');
-    expect(summary).toContain('min-[1024px]:cursor-default');
+    expect(html).not.toMatch(/<summary[^>]*>Parts tree/);
+    expect(html).toMatch(/<button[^>]*data-tree-stand-in[^>]*>/);
   });
 
   it('draws the column only with the tree: a state without figures has the tree and no build panel, in the same grid', async () => {

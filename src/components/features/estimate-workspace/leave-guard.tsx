@@ -10,6 +10,7 @@ import { saveDraft } from '@/lib/estimates/save-draft';
 import type { SaveGate } from '@/lib/estimates/save-gate';
 
 import { LeaveDialog } from './leave-dialog';
+import { leaveAsking } from './leave-asking';
 
 export interface LeaveGuardProps {
   /** The page's one save gate: what is unsaved, and the saves in flight. */
@@ -40,6 +41,7 @@ export function LeaveGuard({ gate }: LeaveGuardProps) {
 
   const show = useCallback((next: LeaveRequest | null): void => {
     asking.current = next;
+    leaveAsking.set(next !== null);
     setRequest(next);
   }, []);
 
@@ -51,9 +53,12 @@ export function LeaveGuard({ gate }: LeaveGuardProps) {
 
   const ask = useCallback(
     (next: LeaveRequest): void => {
+      // The guard is asking from this task on (QLT-20): the review's phone drawer reads it one task after the press, before the saves have settled and before the dialog is drawn.
+      leaveAsking.set(true);
       // The saves in flight finish first: most of the time that is all that was unsaved, and the person is not asked about work that is already safe.
       void gate.settle().then((clean) => {
         if (clean) {
+          leaveAsking.set(asking.current !== null);
           go(next);
           return;
         }
@@ -94,6 +99,9 @@ export function LeaveGuard({ gate }: LeaveGuardProps) {
       installed.current = null;
     };
   }, [gate, ask, router]);
+
+  // A guard that goes (the person left the page) is not asking any more.
+  useEffect(() => () => leaveAsking.set(false), []);
 
   // After the router commits an address its history write has been made, so the guard reads the address it has then. Declared after the effect above: on mount the guard is installed first.
   useEffect(() => {

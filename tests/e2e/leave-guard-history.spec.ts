@@ -7,6 +7,7 @@ import { assignedEstimate } from './support/assigned-estimate';
 import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
+import { closeDrawer, openTreePanel } from './support/review-tree';
 
 /**
  * DEF-149 (AQP-506; DL-476): **the leave guard keeps count of its own history entry across a link to another row of the same page.** On the Lead's review (the guarded editable form of #806) the guard puts one extra
@@ -26,7 +27,8 @@ const description = (page: Page) => page.getByRole('textbox', { name: /Descripti
 /** The open row's Description while the dialog is up: the dialog hides the rest of the page from the accessibility tree, so the box is found by the tree it is in, hidden or not. */
 const descriptionBehindDialog = (page: Page) => page.getByRole('textbox', { name: /Description/, includeHidden: true }).first();
 const leaveDialog = (page: Page) => page.getByRole('alertdialog', { name: 'Leave without saving?' });
-const treePanel = (page: Page) => page.locator('details').filter({ has: page.locator('summary', { hasText: /^Parts tree/ }) });
+/** The tree card: in the page from 768 px, in the phone's drawer once it is open (`openTreePanel`). */
+const treePanel = (page: Page) => page.locator('[data-review-tree]');
 const rowLink = (page: Page, row: string) => treePanel(page).locator(`a[href*="row=${row}#row-inputs"]`).first();
 const savedAnswer = (page: Page) => page.waitForResponse((response) => response.request().method() !== 'GET' && /\/api\/v1\/estimates\/[^/]+\/nodes\/[^/]+(\/inputs)?$/.test(new URL(response.url()).pathname));
 
@@ -35,7 +37,12 @@ const savedAnswer = (page: Page) => page.waitForResponse((response) => response.
  * current history entry when that read commits, so a link pressed before it has committed can be undone by it. The cases wait for the read to have COMMITTED before the next step (QLT-845-07): not for its answer, which
  * arrives before the page is drawn, but for what the read draws, the tree's line that says the figures are cleared. **DL-482 (7): these are settle waits, not a fix.** Whether DEF-150 (a row link pressed in the quiet period after a save is undone by that read) is a defect on `master` is UNCONFIRMED: QA did not reproduce it at desktop and tablet, and the signature first put down to it (after Back and "Keep editing", the first row's text) was QLT-845-08. If DEF-150 is confirmed, its fix removes these waits; if not, they stay. They are in the set-ups only, wait on an event and not on a timer, and no assertion of the guard depends on them.
  */
-const pageRead = (page: Page) => expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+async function pageRead(page: Page): Promise<void> {
+  // The line is the foot of the tree: in the page from 768 px, in the drawer below that (DEF-174 slice 3b), so the drawer is opened to read it and closed again, as a person who looks at the tree would.
+  await openTreePanel(page);
+  await expect(page.getByText(TREE_CLEARED_LINE)).toBeVisible();
+  await closeDrawer(page);
+}
 
 /** The row on screen: the first word of the title of the part form ("1" or "1.1"), or null where the page has no such title. Read before a dialog's button is pressed, since the page may leave. */
 async function rowOnScreen(page: Page): Promise<string | null> {
@@ -63,10 +70,9 @@ async function expectStoredOnTheWayOut(page: Page, answer: Response, row: string
   expect(Object.values(held), 'the typed text is stored').toContain(TYPED);
 }
 
-/** Below 1024 px the tree is a foldable panel: it is opened before a row is chosen. */
+/** Below 1024 px the tree is the Engineer's panel (768 px) or drawer (360 px, DEF-174 slice 3b): it is opened before a row is chosen. */
 async function chooseRow(page: Page, row: string): Promise<void> {
-  const open = await treePanel(page).evaluate((panel) => (panel as HTMLDetailsElement).open);
-  if (!open) await treePanel(page).locator('summary').click();
+  await openTreePanel(page);
   await rowLink(page, row).click();
 }
 
@@ -191,7 +197,20 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
     await description(page).blur();
     expect((await saved).status(), 'the first save').toBe(200);
     // No wait for the page's read here: the row link is pressed at once, and the box typed in as soon as it is editable.
-    await chooseRow(page, '1');
+    // QLT-27 (round 3): the case asserts that the press fell inside the quiet period, at every width: at the moment of the press, in the page itself, the tree's line that says the figures are cleared (what the page's own read draws) is not there yet.
+    if ((page.viewportSize()?.width ?? 1_366) >= 768) await expect(page.getByRole('region', { name: 'Totals' })).not.toContainText(CLEARED);
+    await openTreePanel(page);
+    await page.evaluate((line) => {
+      window.addEventListener(
+        'click',
+        (event) => {
+          if (event.target instanceof Element && event.target.closest('a[href*="#row-inputs"]') !== null) (window as unknown as { __clearedAtPress?: boolean }).__clearedAtPress = document.body.textContent?.includes(line) === true;
+        },
+        { capture: true, once: true },
+      );
+    }, TREE_CLEARED_LINE);
+    await rowLink(page, '1').click();
+    expect(await page.evaluate(() => (window as unknown as { __clearedAtPress?: boolean }).__clearedAtPress), "the press fell before the page's own read had drawn its line").toBe(false);
     await expect(page).toHaveURL(/row=1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await expect(description(page)).toBeEnabled();
@@ -231,9 +250,16 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
   test('c2: two row links in quick succession resolve to the last one; typing there, Back and "Leave without saving" land exactly on the page before', async ({ page }, testInfo) => {
     const { code } = await assignedEstimate(page, testInfo, false);
     await armed(page, code, '1.1', false);
+    // QLT-27 (round 3): the first link's change is provably not drawn when the second is pressed: its read is held, and the row on screen is still 1.1. Below 1024 px the tree is opened again first (a press on a row closed it), which can take longer than the first read, so without the hold the second press could land after the first change had been drawn and the case would then check nothing.
+    const held = await holdRowRead(page, '1');
     await chooseRow(page, '1');
-    // The second link is pressed at once, without waiting for the first to be drawn.
+    await held.reached;
+    await expect(page.locator('#part-form-title')).toContainText('1.1');
+    await expect(page).not.toHaveURL(/row=1#row-inputs$/);
+    // The second link is pressed at once, without waiting for the first to be drawn (below 1024 px the tree is opened again first: a press on a row closed it).
+    await openTreePanel(page);
     await rowLink(page, '1.1').click();
+    held.release();
     await expect(page).toHaveURL(/row=1\.1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toContainText('1.1');
     await expect(description(page)).toBeEnabled();
@@ -841,6 +867,7 @@ test.describe('DL-491 u6a, u6b, u6c (QLT-845-23): the review\'s refresh of the p
     await expect(totals).toContainText(CLEARED);
     await expect(page.getByText(CLEARED_NOTICE_TITLE)).toBeVisible();
     expect(await totals.innerText(), 'the tiles no longer show the old figures').not.toBe(figuresBefore);
+    await openTreePanel(page);
     await expect(treePanel(page)).toContainText(RENAMED);
   });
 
@@ -1267,8 +1294,7 @@ test.describe('PF-23, PF-24 (ux ruling, section 11): the behaviour of the links'
     await page.goto('/estimates/' + code + '?row=1.1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     const here = page.url();
-    const open = await treePanel(page).evaluate((panel) => (panel as HTMLDetailsElement).open);
-    if (!open) await treePanel(page).locator('summary').click();
+    await openTreePanel(page);
     const opened = context.waitForEvent('page');
     await rowLink(page, '1').click({ modifiers: ['Control'] });
     const tab = await opened;

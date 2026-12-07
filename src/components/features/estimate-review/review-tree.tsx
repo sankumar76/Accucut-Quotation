@@ -3,15 +3,14 @@ import type { ReactNode } from 'react';
 
 import { Icon } from '@/components/shared/icon';
 import { PartsTreeList } from '@/components/shared/parts-tree-list';
-import { TREE_COLUMN_PANEL, TREE_COLUMN_SUMMARY } from '@/components/shared/tree-column-panel';
+import { TREE_CARD_STICKY } from '@/components/shared/tree-column-panel';
 import { TOOLBAR_RESERVE, TREE_FOOT } from '@/components/shared/tree-chrome';
 import { TreeLegend } from '@/components/shared/tree-legend';
 import { buttonVariants } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
-import { nodeKindLabel } from '@/lib/estimate/node-kinds';
 import { ADD_MAIN_ASSEMBLY } from '@/lib/estimates/tree-actions';
 import type { Completeness } from '@/lib/estimates/tree-client';
-import { rowNameOf } from '@/lib/estimates/row-name';
 import type { CostsView } from '@/server/views/schemas/costs';
 
 import { treeRowsLabel } from '../estimate-workspace/estimate-texts';
@@ -44,26 +43,44 @@ export interface ReviewTreeProps {
   readonly edit?: boolean;
   /** The page has the leave guard (the review while it is editable): a row link then replaces the page's entry (DEF-149, PF-23). Pages without the guard keep their own behaviour. */
   readonly guarded?: boolean;
+  /** The "Tree width" button's place in the head from 1024 px (DEF-174 slice 3b): given by the column that holds the tree, absent where it has none. */
+  readonly headAction?: ReactNode;
+  /** False for the tree in the phone's drawer: the head with no card around it. */
+  readonly framed?: boolean;
   /** Each row's status by its ID (DEF-174; STORY-05.11 AC-4): how much of the part's inputs is filled, an input fact the page read with the part form (never a figure, NFR-002). Absent when that read failed: no icon is drawn, never a guess. */
   readonly completeness?: Readonly<Record<string, Completeness>> | undefined;
 }
 
 /**
- * The panel and the lines above the tree, drawn the same way by the read-only tree and by the editing island (`review-tree-editor.tsx`; no hook here): the title, the name of the open row under 1024 px and the number of rows. `edit` marks the island's panel (the page and the tests tell the two apart by it).
+ * The card of the review's parts tree, drawn the same way by the read-only tree and by the editing island (`review-tree-editor.tsx`; no hook here): the Engineer's card (`Card`, `CardHeader`, `CardContent`) whose head holds
+ * the title "Parts tree" (an `h2`), the number of rows and, from 1024 px, the "Tree width" button that the column hands in as `headAction` (DEF-174 slice 3b; ux-spec 0.41 LT-1, LT-6: the `details` panel is gone). `framed={false}` is
+ * the tree in the phone's drawer, which is a surface of its own: the same head with no card around it (DEF-081 item 10). `edit` marks the island's panel (the page and the tests tell the two apart by it). The open row is named
+ * by the "Parts tree" button of the column under 1024 px, not by this head.
  */
-export function ReviewTreeFrame({ selectedName, rows, edit = false, children }: { readonly selectedName: string; readonly rows: number; readonly edit?: boolean; readonly children: ReactNode }) {
+export function ReviewTreeFrame({ rows, edit = false, headAction, framed = true, children }: { readonly rows: number; readonly edit?: boolean; readonly headAction?: ReactNode; readonly framed?: boolean; readonly children: ReactNode }) {
+  const count = <span className="ml-auto text-label text-ink-3">{treeRowsLabel(rows)}</span>;
+  const marks = { 'data-review-tree': '', ...(edit ? { 'data-review-tree-edit': '' } : {}) };
+  if (!framed) {
+    return (
+      <div {...marks} className="flex min-w-0 flex-col gap-s-3">
+        <div className="flex items-center gap-s-3 border-b border-border pb-s-3">
+          <CardTitle>{TREE_TITLE}</CardTitle>
+          {count}
+        </div>
+        <div className="flex min-w-0 flex-col gap-s-3">{children}</div>
+      </div>
+    );
+  }
   return (
-    // The SCR-05 card (`Card`, `CardHeader`, `CardContent`: the same radius, surface, shadow, head and padding), kept a `details` element until slice 3b swaps it (DEF-174, ux-spec 0.41 LT-1, LT-6). The head holds the title and the
-    // row count as text only: a control inside a summary is nested-interactive for axe, and the "Tree width" button is 3b's.
-    <details open data-review-tree="" {...(edit ? { 'data-review-tree-edit': '' } : {})} className={cn(TREE_COLUMN_PANEL, 'rounded-lg bg-surface shadow-card')}>
-      <summary className={cn(TREE_COLUMN_SUMMARY, 'gap-s-3 py-s-4 text-sub md:px-s-5 [[open]>&]:border-b [[open]>&]:border-border')}>
-        {TREE_TITLE}
-        {/* Under 1024 px the panel folds after a row is chosen, and its summary says which row is open, so the way back to the tree is one press (AQP-488). */}
-        {selectedName === '' ? null : <span className="min-w-0 text-body font-normal text-ink-2 min-[1024px]:hidden">{`· ${selectedName}`}</span>}
-        <span className="ml-auto text-label font-normal text-ink-3">{treeRowsLabel(rows)}</span>
-      </summary>
-      <div className="flex flex-col gap-s-3 p-s-4 md:p-s-5">{children}</div>
-    </details>
+    // From 1024 px the card is sticky below the top bar with a scroll of its own (LT-6), and its scroll margin is the bar's height, so a row or the card's head that takes the focus is never left under a sticky bar.
+    <Card {...marks} className={TREE_CARD_STICKY}>
+      <CardHeader>
+        <CardTitle>{TREE_TITLE}</CardTitle>
+        {count}
+        {headAction === undefined ? null : <div>{headAction}</div>}
+      </CardHeader>
+      <CardContent className="flex min-w-0 flex-col gap-s-3">{children}</CardContent>
+    </Card>
   );
 }
 
@@ -81,11 +98,9 @@ export function TreeFootNotes({ letters, state }: { readonly letters: CostsView[
   );
 }
 
-export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false, completeness }: ReviewTreeProps) {
-  const selected = selectedSlNo === null ? undefined : nodes.find((node) => node.slNo === selectedSlNo);
-  const selectedName = selected === undefined ? '' : `${selected.slNo} ${rowNameOf(selected.name, nodeKindLabel(selected, nodes))}`;
+export function ReviewTree({ code, state, letters, nodes, warned, selectedSlNo = null, edit = false, guarded = false, completeness, headAction, framed = true }: ReviewTreeProps) {
   return (
-    <ReviewTreeFrame selectedName={selectedName} rows={nodes.length} edit={edit}>
+    <ReviewTreeFrame rows={nodes.length} edit={edit} {...(headAction === undefined ? {} : { headAction })} {...(framed ? {} : { framed })}>
       {nodes.length === 0 ? (
         <p className="text-body text-ink-2">{TREE_EMPTY}</p>
       ) : (

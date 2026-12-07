@@ -3,6 +3,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createDisposableUser, E2E_PASSWORD, readEstimateState, saveCanaryQuantity, signInWithoutThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { calculateAsEngineer, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, tokenColour } from './support/design-system';
+import { openTreePanel } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 
 /**
@@ -322,6 +323,8 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
     await calculateAsEngineer(page, owner, code);
     await signInAsLead(page, testInfo, 'ADMIN');
     await page.goto(`/estimates/${code}`);
+    // The row's link is in the tree: in the page from 768 px, in the drawer below that (DEF-174 slice 3b).
+    await openTreePanel(page);
     await page.getByRole('link', { name: /^View cost details for 1/ }).click();
     await expect(page).toHaveURL(new RegExp(`/estimates/${code}/costs/1$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cost details');

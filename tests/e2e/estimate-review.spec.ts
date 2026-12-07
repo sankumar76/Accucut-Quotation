@@ -8,7 +8,24 @@ import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './suppo
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control } from './support/part-form';
-import { addMainAssemblyButton, chooseRow, CLEARED_STATUS, countPageReads, countPartReads, expectTreeControls, readTreeThrough, reviewButton, reviewRow, slNumbersOf } from './support/review-tree';
+import {
+  addMainAssemblyButton,
+  chooseRow,
+  CLEARED_STATUS,
+  closeDrawer,
+  columnReady,
+  countPageReads,
+  countPartReads,
+  expectTreeControls,
+  expectTreeFolded,
+  openTreePanel,
+  phoneButton,
+  readTreeThrough,
+  reviewButton,
+  reviewCard,
+  reviewRow,
+  slNumbersOf,
+} from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 import { expectLinkTarget, isTouchLayout } from './support/touch-link';
 
@@ -45,13 +62,16 @@ async function openAsLead(page: Page, testInfo: TestInfo, code: string, role: 'L
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
   // A Draft or a Prepared estimate draws the read-only tree first and the editing island takes its place a moment later (AQP-488): what a case does to the tree (folds it, measures it) is done on the one that stays, so wait for the swap (the first paint holds a reserve that goes with it).
   await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+  // Below 1024 px the "Parts tree" button is a stand-in that does nothing until the column's code has arrived (DEF-176): a case presses the real one.
+  await columnReady(page);
 }
 
 const tiles = (page: Page) => page.getByRole('region', { name: 'Totals' });
 /** CR-02 item 5: the first two tiles each hold one rupee figure: the Total Unit Production Price (BL) and the total Tool Cost. */
 const totalTile = (page: Page) => tiles(page).locator('[data-slot="card"]').filter({ hasText: 'Total Unit Production Price' });
 const toolCostTile = (page: Page) => tiles(page).locator('[data-slot="card"]').filter({ hasText: 'Tool Cost' });
-const treePanel = (page: Page) => page.locator('details').filter({ has: page.locator('summary', { hasText: /^Parts tree/ }) });
+/** The tree card: in the page at 768 px and wider, in the phone's drawer once it is open (`openTreePanel`). */
+const treePanel = (page: Page) => reviewCard(page);
 const buildPanel = (page: Page) => page.locator('details').filter({ has: page.locator('summary', { hasText: /^How the total is built/ }) });
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 1_000) <= PHONE_MAX;
 
@@ -74,18 +94,21 @@ async function sharedPage(browser: Browser, testInfo: TestInfo): Promise<{ reado
  */
 async function expectColumns(page: Page): Promise<void> {
   const inputs = page.locator('#row-inputs');
-  const [tilesBox, treeBox, buildBox, inputsBox] = await Promise.all([tiles(page).boundingBox(), treePanel(page).boundingBox(), buildPanel(page).boundingBox(), inputs.boundingBox()]);
+  const width = page.viewportSize()?.width ?? 0;
+  // Below 768 px the tree is the drawer, so what is stacked above the inputs is the "Parts tree" button that opens it (LT-6); from 768 px it is the card.
+  const treeItem = width < 768 ? phoneButton(page) : treePanel(page);
+  const [tilesBox, treeBox, buildBox, inputsBox] = await Promise.all([tiles(page).boundingBox(), treeItem.boundingBox(), buildPanel(page).boundingBox(), inputs.boundingBox()]);
   if (tilesBox === null || treeBox === null || buildBox === null || inputsBox === null) throw new Error('a box is missing');
   expect(buildBox.y).toBeGreaterThanOrEqual(tilesBox.y + tilesBox.height - 1);
   expect(treeBox.y).toBeGreaterThanOrEqual(buildBox.y + buildBox.height - 1);
-  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+  if (width >= 1024) {
     expect(Math.abs(treeBox.width - 320)).toBeLessThanOrEqual(1);
     expect(inputsBox.x).toBeGreaterThanOrEqual(treeBox.x + treeBox.width - 1);
     expect(Math.abs(inputsBox.y - treeBox.y)).toBeLessThanOrEqual(1);
     await expect(treePanel(page)).toHaveCSS('position', 'sticky');
   } else {
     expect(inputsBox.y).toBeGreaterThanOrEqual(treeBox.y + treeBox.height - 1);
-    await expect(treePanel(page)).toHaveCSS('position', 'static');
+    if (width >= 768) await expect(treePanel(page)).toHaveCSS('position', 'static');
   }
 }
 
@@ -128,6 +151,8 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(reviewRow(page, '2')).toHaveAttribute('aria-current', 'true');
     await expect(reviewRow(page, '2')).toBeFocused();
     await expect(page.getByRole('status').filter({ hasText: 'Added 2 Main Assembly. Type a Description to name it.' })).toHaveCount(1);
+    // Below 768 px the drawer is a modal: what is behind it (the page's own statuses) is read once it is closed.
+    await closeDrawer(page);
     await expect(page.getByRole('status').filter({ hasText: CLEARED_STATUS })).toHaveCount(1);
     await expect(tiles(page).getByText(RUPEES)).toHaveCount(0);
     await expect(page.locator('#review-calculate')).toHaveText('Recalculate');
@@ -165,6 +190,7 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     // The figures were already cleared, so the second change reads the page no more and says nothing more (once per change from current to cleared). The 3 are the make-up asserted above: the one read of the first change
     // and one for each of the two presses (the leave guard counts the router's writes of a row, GitHub issue 845).
     expect(pageReads()).toBe(3);
+    await closeDrawer(page);
     await expect(page.getByRole('status').filter({ hasText: CLEARED_STATUS })).toHaveCount(1);
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
   });
@@ -173,6 +199,7 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     const { owner, code } = await engineerWithEstimate(testInfo);
     await calculateWithoutThePage(page, owner);
     await openAsLead(page, testInfo, code);
+    await openTreePanel(page);
 
     const rows = treePanel(page).locator('[data-part-row]');
     await expect(rows).toHaveCount(1);
@@ -181,12 +208,12 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(rows.first().getByRole('link').first()).toHaveAccessibleName(/, All inputs entered$/);
     await expect(treePanel(page).getByRole('region', { name: 'Row status' }).getByRole('listitem')).toHaveCount(4);
     // DEF-174 slice 3a (ux-spec 0.41 LT-1, LT-7, "Figure sentence: ruled"): the card head holds the row count as text, the list is named with it, the figure sentence is under both legends, and the form block is the group "Parts and inputs".
-    await expect(treePanel(page).locator('summary')).toContainText('1 row');
+    await expect(treePanel(page).getByRole('heading', { name: 'Parts tree' })).toBeVisible();
+    await expect(treePanel(page)).toContainText('1 row');
     await expect(treePanel(page).getByRole('navigation', { name: 'Parts tree, 1 row' })).toBeVisible();
     const statusLegend = defined(await treePanel(page).getByRole('region', { name: 'Row status' }).boundingBox());
     const figureSentence = defined(await treePanel(page).getByText("Each figure is that row's own BG.").boundingBox());
     expect(figureSentence.y).toBeGreaterThanOrEqual(statusLegend.y + statusLegend.height - 1);
-    await expect(page.getByRole('group', { name: 'Parts and inputs' })).toHaveAttribute('id', 'row-inputs');
     await expect(rows.first()).toContainText(/\d+(\.\d+)? nos/);
     await expect(rows.first().locator('span').filter({ hasText: FIGURE }).last()).toBeVisible();
     await expect(treePanel(page)).toContainText("Each figure is that row's own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row's BG.");
@@ -197,6 +224,9 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     const open = treePanel(page).locator('a[aria-current="true"]');
     await expect(open).toHaveCount(1);
     await expect(open).toHaveAttribute('href', /\?row=1#row-inputs$/);
+    // The form is read with the drawer closed (below 768 px it is a modal over the page).
+    await closeDrawer(page);
+    await expect(page.getByRole('group', { name: 'Parts and inputs' })).toHaveAttribute('id', 'row-inputs');
     const inputs = page.locator('#row-inputs');
     const form = inputs.locator('form[data-part-form]');
     await expect(form).toBeVisible();
@@ -382,24 +412,30 @@ test.describe('AC-6: not calculated', () => {
       // AQP-488 (DEF-131 Stage 1; ruling 2026-11-27, RO-2, RO-15, RO-16, RO-17): choosing the second row. The first is open to begin with; the link goes to ?row=2#row-inputs, `aria-current` moves, the focus is on the form's
       // title, the choice is said once, below 1024 px the tree folds, and the page is as clean for axe as before. The state is "not calculated", so the row line has a dash and the count.
       await expect(inputs.locator('form[data-part-form]')).toBeVisible();
-      await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=1#row-inputs$/);
       await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: — · count /);
       await expect(inputs.getByRole('status').filter({ hasText: 'Showing the inputs of' })).toHaveCount(0);
+      await openTreePanel(page);
+      await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=1#row-inputs$/);
       await treePanel(page).locator('a[href$="?row=2#row-inputs"]').click();
       // A Draft is editable, so the row is chosen in place (the island writes `?row=` with no navigation and no hash); the link keeps its address all the same.
       await expect(page).toHaveURL(/\?row=2(#row-inputs)?$/);
-      await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=2#row-inputs$/);
+      // Below 1024 px the tree is out of the way once a row is chosen (the drawer closes, the panel closes: LT-6; the fold of the `details` panel it replaces), and the form's title holds the focus.
+      await expectTreeFolded(page);
       await expect(inputs.locator('#part-form-title')).toContainText('2');
       await expect(page.locator('#part-form-title')).toBeFocused();
       await expect(inputs.getByRole('status').filter({ hasText: /^Showing the inputs of 2 [^.]*\.$/ })).toHaveCount(1);
       // A Draft can be corrected by a Lead, so the line does not say "Read-only" (DEF-131 stage 2).
       await expect(inputs.getByRole('status').filter({ hasText: 'Read-only' })).toHaveCount(0);
-      if ((page.viewportSize()?.width ?? 0) < 1024) await expect(treePanel(page)).not.toHaveAttribute('open', '');
-      else await expect(treePanel(page)).toHaveAttribute('open', '');
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-      // DL-553: the form's title holds the focus at this scan, so it must lie clear of every sticky bar before the page is read.
+      // DL-553: the form's title holds the focus at this scan, so it must lie clear of every sticky bar before the page is read (DEF-174 slice 1's protection of what takes the focus after a choice, kept when the fold went).
       await expectFocusedClearOfStickyBars(page);
       await expectNoAxeViolations(page);
+      // The tree opened again says which row is open, and the page is as clean for axe with the drawer (360 px) or the panel (768 px) open as it was closed.
+      await openTreePanel(page);
+      await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=2#row-inputs$/);
+      if ((page.viewportSize()?.width ?? 0) < 1024) await expectNoAxeViolations(page);
+      // The cases after this one read the form: the drawer is closed (a modal over the page below 768 px).
+      await closeDrawer(page);
     });
 
     test('ED-6 (DEF-167): Enter on the last field of the Lead\'s block moves focus to Calculate and does not press it', async () => {
@@ -518,16 +554,32 @@ test.describe('AC-9: layout and accessibility', () => {
       expect(Math.abs(third.y - first.y)).toBeLessThanOrEqual(1);
     }
 
+    // The tree where the width puts it (LT-6; the foldable `details` panel it replaces): below 768 px a "Parts tree" button opens it as a drawer and Escape closes it, from 768 to 1023 px the same button shows and hides the panel,
+    // from 1024 px the card stays and has no button. The scans of the open and the closed tree are below.
     const rows = treePanel(page).locator('[data-part-row]');
-    await expect(rows.first()).toBeVisible();
-    if ((page.viewportSize()?.width ?? 0) < 1024) {
-      // Below 1024 px the tree is the foldable panel it was (AQP-465: from 1024 px it is a column that stays, so its summary takes no press there).
-      await treePanel(page).locator('summary').click();
-      await expect(rows.first()).toBeHidden();
-      await treePanel(page).locator('summary').click();
-      await expect(rows.first()).toBeVisible();
+    const width = page.viewportSize()?.width ?? 0;
+    if (width < 1024) {
+      if (width < 768) {
+        await expect(rows).toHaveCount(0);
+        await openTreePanel(page);
+        await expect(rows.first()).toBeVisible();
+        await expectNoAxeViolations(page);
+        await closeDrawer(page);
+        await expect(rows).toHaveCount(0);
+      } else {
+        await expect(rows.first()).toBeVisible();
+        const toggle = page.locator('button[aria-controls="parts-tree-panel"]');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(rows).toHaveCount(0);
+        await expectNoAxeViolations(page);
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(rows.first()).toBeVisible();
+      }
     } else {
-      await expect(treePanel(page).locator('summary')).toHaveCSS('pointer-events', 'none');
+      await expect(page.locator('button[aria-controls="parts-tree-panel"]')).toHaveCount(0);
+      await expect(phoneButton(page)).toHaveCount(0);
       await expect(rows.first()).toBeVisible();
     }
 
@@ -559,6 +611,7 @@ test.describe('DEF-079: "View cost details" is a 44 px control on a touch layout
     const { owner, code } = await engineerWithEstimate(testInfo);
     await calculateWithoutThePage(page, owner);
     await openAsLead(page, testInfo, code);
+    await openTreePanel(page);
     return treePanel(page).getByRole('link', { name: /^View cost details for / });
   }
 

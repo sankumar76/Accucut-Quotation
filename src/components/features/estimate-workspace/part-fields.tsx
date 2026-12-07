@@ -12,10 +12,11 @@ import type { PartItem } from '@/lib/estimates/tree-client';
 import { isAssemblyKind } from '@/lib/estimate/assembly-kind';
 import { QTY_PER_ASSY_HINT } from '@/lib/estimate/quantity-hint';
 import { isSectionComplete, sectionProgress, sectionWeight, shownSections, sumProgress, textOf } from '@/lib/estimates/form-values';
-import { PERSISTENT_MENU_MIN_WIDTH } from '@/lib/design-tokens';
 import { createSaveGate, type SaveGate } from '@/lib/estimates/save-gate';
 import { FLAG_OFF, FLAG_ON } from '@/lib/estimate/treatment-value';
+import { TABLET_MIN_WIDTH } from '@/lib/design-tokens';
 import { formatIst } from '@/lib/time';
+import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
 import {
   FAILED_BODY,
@@ -88,7 +89,6 @@ const TITLE_ID = PART_FORM_TITLE_ID;
 // They are in this file, not in the first load: the page that draws the view hands the form only what the server can send.
 const noop = (): void => undefined;
 const NONE_MISSING: ReadonlySet<string> = new Set();
-const WIDE = `(min-width: ${PERSISTENT_MENU_MIN_WIDTH}px)`;
 
 /**
  * The words under a blank that Calculate found (UX spec SCR-05 "Fields"): a choice is chosen, a number says what to do when a part needs nothing, a text is entered. QTY per Assy is a number too,
@@ -173,16 +173,13 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
   const shown = values.stored.status === 'ready';
   const chosen = review?.chosen === true && review.byPress !== false;
   useEffect(() => {
-    if (chosen && shown) titleElement()?.focus();
+    if (!chosen || !shown) return;
+    // Below 768 px (the phone's drawer) the title takes the focus only while the focus is on the "Parts tree" button or on the page itself, never from another control (WCAG 3.2.2, DL-594 note (9) (2) (b), QLT-20). From 768 px a row chosen by a press has always put the focus on the title (RO-2).
+    const active = document.activeElement;
+    const free = active === null || active === document.body || active.closest(`[${EARLY_INTENT_ATTRIBUTE}="parts-tree"]`) !== null;
+    if (!free && !window.matchMedia(`(min-width: ${TABLET_MIN_WIDTH}px)`).matches) return;
+    titleElement()?.focus();
   }, [chosen, shown]);
-  // Under 1024 px the parts tree folds after a row is chosen, so the inputs are in view and the tree's summary (which says the open row) is one press away.
-  useEffect(() => {
-    if (!chosen || window.matchMedia(WIDE).matches) return;
-    const panel = document.querySelector<HTMLDetailsElement>('[data-review-tree]');
-    panel?.removeAttribute('open');
-    // The folded panel's summary says which row is open and is the way back to the tree, so it is not left under the sticky top bar by the scroll the fold causes (the panel has the bar's height as its scroll margin).
-    panel?.scrollIntoView({ block: 'nearest' });
-  }, [chosen]);
 
   if (values.stored.status === 'failed') {
     return (
