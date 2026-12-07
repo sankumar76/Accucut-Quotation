@@ -8,7 +8,7 @@
 | Severity | **Sev-3 Moderate, provisional** (qa-engineer; master grades). Fails closed (a red required check on `master`); each case passes in other runs; no wrong result is shown to a person as far as the evidence shows. **Re-grade** if the cause turns out to be product (a request that hangs on the server) |
 | Priority | P2 (it turned a `master` push red; Jira Medium) |
 | Type | **Test (probable), product not excluded**; the cause is not known |
-| Status | **New / Open (2026-12-07).** Comes to master the same day |
+| Status | **CLOSED (2026-12-07; qa-engineer) on master's DL-627 (2):** the bar "attempt 1 under 25 s at their widths on a `master` push" is RAW; met on `3098c9ec` (highest raw 19.7 s; no failure in the family since `e2a2670e`). DL-608 (2)'s regrade trigger survives closure: an attempt-1 failure in the family on a `master` push reopens it the same day. |
 | Found by / date | CI, read by qa-engineer, 2026-12-07 |
 | Build / commit | `master` `e2a2670e` (#978's squash; parent `41f021d1`; the only file changed since is `tests/e2e/estimate-cleared.spec.ts`, +78 lines, which none of the three cases touch) |
 | Environment | GitHub-hosted runner, run 47750315333, Stage 12 shard 2 (job 146402997749), `next dev`, Chromium |
@@ -47,7 +47,7 @@ Master grades it and rules whether a re-run of the failed job is allowed (QA did
 | Logged (Jira AQP-553, GitHub #984) | qa-engineer | 2026-12-07 | this record |
 | Graded and routed | master | | |
 | Fixed, if needed | developer | | |
-| Verified (the three cases attempt 1 under 25 s at their widths on a `master` push) | qa-engineer | | |
+| Verified (the three cases attempt 1 under 25 s at their widths on a `master` push) | qa-engineer | 2026-12-07 | `master` push 47817520503 (`3098c9ec`), raw (DL-627 (2)): `:165` 18.0 / 11.4 / 9.8 s, `:220` 19.1 / 19.7 / 12.8 s, `remove-price:256` 13.4 / 13.3 / 14.9 s; highest 19.7 s |
 
 ## Reading of the `master` push 47755553552 (`e8c43255`, #980's squash) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.272; DL-608)
 Run 47755553552 (attempt 1; Windows package run 47755553705 also green): **Stage 12 has no failed job and no flaky line (705 / 705 / 717 / 705 passed), and the three cases passed attempt 1 at all three widths:** `estimate-treatments:165` **10.5 / 13.9 / 16.0 s**, `:220` **11.5 / 17.2 / 16.1 s**, `remove-price:256` **15.8 / 12.0 / 21.9 s** (mobile / tablet / desktop). Under DL-608 (3) **the push counts as recovered**; RISK-031's clean-push count is **1 of 2** (master's). "Destination stream errored" lines: 9 / 8 / 5 / 4 on shards 1 to 4. The record stays open (hardening window; the regrade trigger of DL-608 (2) stands: a second `master` push with an attempt-1 failure in this family); QA reads the three cases on every `master` push until G8. Fix table: "Graded and routed" is master's DL-608 (Sev-3, type undetermined).
@@ -57,3 +57,6 @@ The three cases passed attempt 1 at three widths: `estimate-treatments:165` **16
 
 ## Reading of the `master` push 47817520503 (`3098c9ec`, #991 squashed; attempt 1; Windows package 47817520297 `success`) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.282; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
 The three cases passed attempt 1 at all three widths (mobile / tablet / desktop, raw): `estimate-treatments:165` **18.0 / 11.4 / 9.8 s**, `:220` **19.1 / 19.7 / 12.8 s**, `remove-price:256` **13.4 / 13.3 / 14.9 s** (all under 25 s raw; projected to 1.65: 31.5 / 18.4 / 15.5 s, 33.4 / 31.7 / 20.2 s, 21.6 / 21.9 / 23.6 s; shards 1 to 4 as in the draw list above). No failure in the family: DL-608 (2)'s regrade trigger is not met. The run has no failed and no flaky line. The record stays open (hardening window); the verification row ("attempt 1 under 25 s at their widths") is met on raw times, and QA does not close it without master's word because the bar is not stated as raw or projected.
+
+## CLOSED (master's DL-627 (2)) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.283; records only, CI job logs read with `gh`, nothing run, no local browser, DL-233)
+Master ruled the bar RAW: it was written for a stall defect (DL-608 (2)) and checks that the cases run at normal pace with no stall; a projection answers a budget question, which is DEF-184's. Met on the `master` push 47817520503 (`3098c9ec`): all three cases passed attempt 1 at all three widths, highest raw 19.7 s (`:220` [tablet]), and no failure in the family since `e2a2670e`. **The projected readings moved to DEF-184's list** (ungraded; recorded with each push until G8): `:165` 31.5 s [mobile]; `:220` 33.4 s [mobile] and 31.7 s [tablet]. They are not a new DEF while raw stays under 20 s. Jira AQP-553: Done. GitHub #984: not closed by QA (403).

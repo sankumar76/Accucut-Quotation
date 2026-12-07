@@ -6,7 +6,7 @@
 | Severity | Sev-2 Major |
 | Priority | P1 (High) |
 | Type | Product |
-| Status | New |
+| Status | **CLOSED (2026-12-07; qa-engineer), citing DL-625 and DL-626.** All four slices are merged and read (1, 2, 3a, 3b = #938); DL-619 (d) (1) met by #991 (`3098c9ec`, DL-623) and (2) met by #993 (`0ca34666`, DL-626 (3)): the `:312` line is the pointer route (DL-625) with its test fix merged. |
 | Found by / date | the customer (reported to the delivery lead), logged by qa-engineer, 2026-12-04 |
 | Build / commit | Reported on the Railway preview (e4d7e6dd); to be checked on master 89b97fc0 |
 | Environment | Railway preview |
@@ -50,9 +50,9 @@ Not investigated (developers do that).
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
-| Fixed | developer | | |
-| Regression test added | developer | | |
-| Verified | qa-engineer | | |
+| Fixed | developer | 2026-12-06 / 2026-12-07 | slices 1, 2, 3a, 3b: #935 (`11f813ef`), #941 (`728926b1`), #942 (`ac046b7f`), #938 (`97869b2e`) |
+| Regression test added | developer | 2026-12-06 / 2026-12-07 | `estimate-review-tree.spec.ts`, `estimate-review-tree-area.spec.ts`, the added `estimate-review.spec.ts` assertions |
+| Verified | qa-engineer | 2026-12-07 | L2 reads of slices 1, 2, 3a (test plan 0.3.252, .255, .257); slice 3b on `97869b2e`, `202c3633`, `3098c9ec` (0.3.273 to 0.3.282); closed under DL-625 and DL-626 |
 
 ## Reading of the `master` push 47768250888 (`97869b2e`, #938 squashed; first push after #938): the first push after #938 (7 Dec 2026 UTC; qa-engineer; test plan 0.3.273; read only, DL-233): **NOT closed**
 `97869b2e` is #938's squash (parent `e8c43255`, tree equal to head `d88e6f1c`; run of record 47762951199). Push run 47768250888 and the Windows package run 47768250889 are green on attempt 1 (Stage 12: 720 / 709 / 734 / 711 passed, **two flaky lines**). **Both flaky lines are in files #938 changed, so by the brief ("if anything on #938's paths failed, do not close") QA does not close DEF-174 and does not move AQP-540.** (1) `leave-guard-history.spec.ts:333` [desktop] ("c3b (QLT-845-21)", second half: a Forward made directly from the page entry reaches the guard's old entry): attempt 1 failed at 15.1 s at `:337` `expect(#part-form-title).toContainText('1.1')`: the address was already `?row=1.1` (`:336` passed) but the form title still read "1 · Main Assembly, no description yet" for the whole 15 s; the retry passed (the case runs both halves, `:319` 7.7 s and `:333` 2.2 s). A stuck state, not a slow one (the retry took 2.2 s), and in the history, guard and island area #938 works on; cause not known. (2) `estimate-review.spec.ts:312` [tablet] ("AC-2: an Admin sees the same review"): attempt 1 failed at 26.2 s in `addUnder` at `:339` `expect(menu first menuitem).toBeFocused()`: the "+" menu was open (the item resolved 33 times) and never took focus ("inactive") for 15 s; the retry passed at 19.7 s. Same tablet width where the title-focus effect is unchanged (RO-2); a focus case on the Lead page; cause not known (a focus taken by another control is one reading; QA has not shown it). (3) **On #938's paths, read clean:** `estimate-review-row-return.spec.ts:239` (W-239; the DEF-149 "Save draft and leave" case) passed attempt 1 at 16.7 / 20.8 / 19.1 s; `estimate-review.spec.ts:198` (the AC-2 case QA asked for, the old `:172`) 13.5 / 11.6 / 13.6 s; the 10 [mobile] `leave-guard-history` cases passed; `estimate-review-tree-area` passed. Page size read by master (Stage 11b). Both flaky lines go to master the same day; master decides whether either is a defect and whether the slice is closed.
@@ -64,3 +64,6 @@ Not investigated (developers do that).
 **DL-619 (d) (7 Dec 2026, recorded by QA):** after the #989 trace read the **c3b line (DEF-188) no longer holds DEF-174**; the `:312` line (DEF-188) and DEF-189 still do. DEF-174 stays open.
 
 **DL-625 (c) (7 Dec 2026, recorded by QA; test plan 0.3.281):** DL-619 (d) (1) is met (#991 squashed as `3098c9ec`, DL-623). (2) is met when the test-only PR for DEF-188's `:312` line and DEF-190 squashes (the pointer route is proved and its test fix merges): DEF-174 is **released at that squash**, and **QA then closes it, citing DL-625**. Any other closing condition on this record still applies. Jira AQP-540 stays To Do until then.
+
+## CLOSED, citing DL-625 and DL-626 (7 Dec 2026 UTC; qa-engineer; test plan 0.3.283; records only, CI job logs read with `gh`, nothing run, no local browser, DL-233)
+**#993 squashed as `0ca34666` (master's DL-626 (3): DEF-174 is released at the squash).** DL-619 (d) is met on both terms: (1) DEF-189's test-only fix squashed with master's word (#991, `3098c9ec`, DL-623; DEF-189 closed on the `3098c9ec` push read); (2) the `:312` line is shown to be the pointer route (DL-625: the probe, run 47815559459) and its test-side fix is merged (#993). **No other closing condition on this record is open:** slices 1, 2, 3a and 3b are merged and read on attempt 1 at three widths; the c3b line left this record at DL-619 (d) and stays in DEF-188 under W-938; DEF-189 is closed; DEF-190 and DEF-191 are test-budget items of the same file family and do not hold it (DL-626, DL-627). The DEF-152 device re-run (E1/E2) is its own record's item, not this one's. Jira AQP-540: Done. GitHub #934: not closed by QA (the GitHub MCP returns 403 for QA). **Reopen trigger:** an attempt-1 failure of AC-2's menu-focus checks or of a c3b case on a `master` push comes to master the same day (W-938) and can bring it back.
