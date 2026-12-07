@@ -188,12 +188,17 @@ test.describe('DEF-149: a row link pressed before anything is typed', () => {
 test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first save is answered (no wait for the page\'s read), then typing at once', () => {
   // The person's timing: the page asks to read itself again 300 ms after the first save of a Prepared estimate (DEF-150, unconfirmed), and a Lead can press a row link inside that time and start typing as soon as the box
   // is editable. The set-ups elsewhere in this file wait for that read as a settle wait; these cases do not wait for it, so what the person can do is covered whichever way DEF-150 goes.
-  async function linkedAndTypedAtOnce(page: Page, code: string): Promise<void> {
+  /** The preconditions of both cases (DEF-191, DL-632): the queue is the page before, and row 1.1 of the task is open with its form editable. The hook of each case's group runs it. */
+  async function openedForTheQuickLink(page: Page, code: string): Promise<void> {
     await page.goto('/queue');
     await page.goto('/estimates/' + code + '?row=1.1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#part-form-title')).toContainText('1.1');
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     await expect(description(page)).toBeEnabled();
+  }
+
+  /** The quick press, unbroken: the first save, the row link pressed as soon as it is answered, and the typing at once. */
+  async function linkedAndTypedAtOnce(page: Page): Promise<void> {
     const saved = savedAnswer(page);
     await description(page).fill(FIRST);
     await description(page).blur();
@@ -222,9 +227,12 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
     await expect(page.getByRole('alert').filter({ hasText: 'The change was not saved' })).toBeVisible();
   }
 
-  test('the new row\'s address and the typed text are there after Back and "Keep editing", and no history entry was added or taken away', async ({ page }, testInfo) => {
-    const { code } = await assignedEstimate(page, testInfo, true);
-    await linkedAndTypedAtOnce(page, code);
+  hookedCase(
+    'c1, Back and "Keep editing"',
+    'the new row\'s address and the typed text are there after Back and "Keep editing", and no history entry was added or taken away',
+    async (page, testInfo) => openedForTheQuickLink(page, (await assignedEstimate(page, testInfo, true)).code),
+    async (page) => {
+    await linkedAndTypedAtOnce(page);
     const lengthBefore = await historyLength(page);
     await page.evaluate(() => window.history.back());
     await expect(leaveDialog(page)).toBeVisible();
@@ -235,17 +243,22 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
     await expect(page).toHaveURL(/row=1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     expect(await historyLength(page), 'Back and "Keep editing" change no history entry').toBe(lengthBefore);
-  });
+    },
+  );
 
-  test('"Leave without saving" lands exactly on the page before', async ({ page }, testInfo) => {
-    const { code } = await assignedEstimate(page, testInfo, true);
-    await linkedAndTypedAtOnce(page, code);
+  hookedCase(
+    'c1, Leave without saving',
+    '"Leave without saving" lands exactly on the page before',
+    async (page, testInfo) => openedForTheQuickLink(page, (await assignedEstimate(page, testInfo, true)).code),
+    async (page) => {
+    await linkedAndTypedAtOnce(page);
     await page.evaluate(() => window.history.back());
     await expect(leaveDialog(page)).toBeVisible();
     await expect(descriptionBehindDialog(page)).toHaveValue(TYPED);
     await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
     await expect(page).toHaveURL(/\/queue$/);
-  });
+    },
+  );
 });
 
 test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing typed', () => {
@@ -953,11 +966,6 @@ test.describe('DL-491 u6a, u6b, u6c (QLT-845-23): the review\'s refresh of the p
 // The cases whose set-up is the Prepared estimate (the real shape of DEF-149, DL-434: a Lead edits a Prepared estimate and its figures clear) and the same cases on a Draft estimate, which has no Engineer sign-in, no Calculate and
 // no first-save read to wait for, so the file fits the desktop shard (QLT-845-31). Each Draft case keeps its meaning because what it asserts is the history, the guard and the typed text, none of which depends on the
 // figures being current; the Prepared variants of the three core shapes are in the describe below.
-async function u2Case(page: Page, testInfo: TestInfo, prepared: boolean): Promise<void> {
-  const { code } = await assignedEstimate(page, testInfo, prepared);
-  await openedClean(page, code);
-  await u2Sequence(page);
-}
 
 /** The sequence of u2, from a clean page: row 1's read held, row 1 pressed, then row 1.1 (the row on screen), released, typed, Back asks, Keep editing, Leave. One unbroken sequence, in the one case that runs it (DL-628). */
 async function u2Sequence(page: Page): Promise<void> {
@@ -1040,6 +1048,32 @@ async function saveDraftAndLeave(page: Page, allowSaves: () => void): Promise<vo
   await expect(page).toHaveURL(/\/queue$/);
 }
 
+/**
+ * A serial group of one case on one page, its preconditions in the group's hook (DEF-191, DL-632; c3b's pattern, DL-404): `setUp` makes the estimate and opens the page, `run` is the whole case, unbroken, with every assertion and wait
+ * it had. The hook has its own limit and no reload lies between it and the case. A retry re-runs the group, hook included. The case keeps its own title.
+ */
+function hookedCase(group: string, title: string, setUp: (page: Page, testInfo: TestInfo) => Promise<void>, run: (page: Page) => Promise<void>): void {
+  test.describe(`${group} (DEF-191): a serial group of one case, its preconditions in the hook`, () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      await setUp(page, testInfo);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test(title, async () => {
+      await run(page);
+    });
+  });
+}
+
 /** A context and a page of the project's own (its signed-in state, address and width) for a serial group of cases that share one page, as `estimate-tree-names.spec.ts` shares one (AQP-512). */
 async function sharedPage(browser: Browser, testInfo: TestInfo): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
   const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
@@ -1053,9 +1087,12 @@ async function sharedPage(browser: Browser, testInfo: TestInfo): Promise<{ reado
 }
 
 test.describe('DL-434: the same three core cases on a Prepared estimate (the real shape of DEF-149: a Lead edits a Prepared estimate and its figures clear)', () => {
-  test('u2 on a Prepared estimate: the unarmed superseded link, then Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue', async ({ page }, testInfo) => {
-    await u2Case(page, testInfo, true);
-  });
+  hookedCase(
+    'u2 on a Prepared estimate',
+    'u2 on a Prepared estimate: the unarmed superseded link, then Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue',
+    async (page, testInfo) => openedClean(page, (await assignedEstimate(page, testInfo, true)).code),
+    u2Sequence,
+  );
 
   /**
    * The Prepared variant goes through the first save's read (the settle wait of DL-482 (7)) and asks once, not twice: the Draft variant above asks twice, and the second Back adds nothing to this case. It ran 29 to 33 s on a
