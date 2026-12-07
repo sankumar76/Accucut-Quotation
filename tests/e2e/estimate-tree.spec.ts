@@ -425,7 +425,7 @@ async function expectRenumbered(page: Page, testInfo: TestInfo, watch: MoveWatch
 }
 
 /**
- * W-915 (DEF-177, AQP-543; DL-597, DL-599): the keyboard Delete of the case "the "-" of a row that is not the open one" sometimes opens no confirmation, always at [tablet], and the log kept nothing that says why (no trace of
+ * W-915 (DEF-177, AQP-543; DL-597 note (1), DL-598): the keyboard Delete of the case "the "-" of a row that is not the open one" sometimes opens no confirmation, always at [tablet], and the log kept nothing that says why (no trace of
  * attempt 1, no listener). This records what the page and the browser did from the Tab walk to the Enter, and prints ONE line, only when the wait for the dialog fails. It changes no assertion, wait, budget or retry: the wait is the
  * one it always was and the error it throws is re-thrown as it is. Remove it when DEF-177 is closed. What each reading means:
  *   no `keydown Enter` on the Delete button            the key did not reach the button (focus moved, or the row was replaced);
