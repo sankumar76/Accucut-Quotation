@@ -12,9 +12,6 @@ import { cn } from '@/lib/cn';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
 import { TREE_HIDE } from './estimate-texts';
-import { PART_FORM_TITLE_ID } from './field-ids';
-import { leaveAsking } from './leave-asking';
-import { createRowPresses, rowPressOf, type RowPress } from './row-press';
 import type { PartsTreeDrawerProps } from './parts-tree-drawer';
 import { LazyTreeResizeHandle, LazyTreeWidthMenu } from './tree-resize-slots';
 import { TREE_COLUMN_ID, useMounted, type TreeWidth } from './use-tree-width';
@@ -67,20 +64,6 @@ function createFlag(): { readonly set: () => void; readonly take: () => boolean 
   };
 }
 
-/** The row whose title should take the focus once it is on screen (QLT-20): kept until that row is the open one. A closure, not a ref, so nothing reads a ref during the render. */
-function createTitleWish(): { readonly want: (row: string) => void; readonly peek: () => string | null; readonly drop: () => void } {
-  let row: string | null = null;
-  return {
-    want: (next) => {
-      row = next;
-    },
-    peek: () => row,
-    drop: () => {
-      row = null;
-    },
-  };
-}
-
 const DRAWER_FAILURE_ID = 'parts-tree-first-open-failure';
 const DRAWER_FAILURE_MESSAGE = 'The parts tree did not open. Check your connection and try again.';
 
@@ -120,13 +103,6 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
   // Enter or a tap on a part in the drawer closes it, and the focus then goes to the form, not back to the "Parts tree" button: to its first field after Enter, to the form's title after a tap (no keyboard for a finger).
   const [closeFocus] = useState(createCloseFocus);
   const first = useFirstOpen<PartsTreeDrawerProps>({ id: 'parts-tree', load: loadDrawer, onOpen: () => setDrawerOpen(true) });
-  // Once, when the column has mounted: the press it replays was made before it existed.
-  const replayed = useRef(false);
-  useEffect(() => {
-    if (replayed.current) return;
-    replayed.current = true;
-    if (takePressBeforeArrival?.() === true && viewport === 'phone') first.activate(false);
-  }, [takePressBeforeArrival, viewport, first]);
   // The panel has collapsed after a row was chosen: the layout has moved under the person, so the page is asked to bring its form block clear of the sticky bars (after the frame in which the collapse is drawn).
   const [collapsed] = useState(createFlag);
   const scrollAfterCollapse = useRef(afterCollapse);
@@ -151,78 +127,6 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
       onOpenPart();
     }
   };
-  // A row's own link (`rowLinks`, the review's) is followed by the page itself, so nothing here may take it away before its own handling has run (the panel unmounted during the press made the browser load the address in full,
-  // QLT-01). The press is only NOTED on the window in the capture phase (no state change, nothing unmounts), and the column closes after the row has really been chosen (ux-expert, DL-594 note (4)): when the open row becomes
-  // the pressed one, or, for a press of the row that is already open, when the link's own handling is done (the bubble phase, which a press the leave guard took over never reaches: "Keep editing" leaves everything open).
-  const [presses] = useState(createRowPresses);
-  const [titleWish] = useState(createTitleWish);
-  const phone = viewport === 'phone';
-  /** A press chose a row: the drawer closes (below 768 px the form's title is to take the focus once that row is on screen, if the focus is still free), or the panel collapses. */
-  const openByPress = (press: RowPress): void => {
-    if (phone) titleWish.want(press.row);
-    open(press.id, false);
-  };
-  // The title takes the focus only while the focus is on the "Parts tree" button or on the page itself, never from a field and never while it is still in the closing drawer (ux-expert, QLT-20).
-  const placeTitleFocus = (): void => {
-    const row = titleWish.peek();
-    if (row === null || row !== latest.current.openRowKey) return;
-    const active = document.activeElement;
-    if (active instanceof Element && active.closest('[role="dialog"]') !== null) return;
-    titleWish.drop();
-    if (active === null || active === document.body || active === drawerButton.current) document.getElementById(PART_FORM_TITLE_ID)?.focus();
-  };
-  const latest = useRef({ openByPress, openRowKey, phone, placeTitleFocus });
-  useEffect(() => {
-    latest.current = { openByPress, openRowKey, phone, placeTitleFocus };
-  });
-  useEffect(() => {
-    if (!rowLinks) return;
-    let task: number | undefined;
-    const note = (event: MouseEvent): void => {
-      // "Keep editing" leaves everything as it was: the press the guard took over is forgotten, so it cannot fire later when the open row next becomes that row by another route (QLT-18).
-      if (event.target instanceof Element && event.target.closest('[data-leave-keep]') !== null) presses.clear();
-      const press = rowPressOf(event, window.location.href);
-      presses.note(press);
-      // Below 768 px the drawer closes one task after this press has been dispatched: the link has handled it by then, and a row whose read is held, or one the guard took over, no longer leaves a modal drawer over the form. The
-      // guard's own state is read when that task runs (it is set in the task of the press, before the saves settle and before its dialog is drawn): while it is asking, the drawer stays (QLT-20).
-      if (press === null || !latest.current.phone) return;
-      window.clearTimeout(task);
-      task = window.setTimeout(() => {
-        const closing = presses.afterDispatch(leaveAsking.get());
-        if (closing !== null) latest.current.openByPress(closing);
-      }, 0);
-    };
-    const escape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && leaveAsking.get()) presses.clear();
-    };
-    // From 768 px: a press of the row that is already open is done when the link's own handling is (the bubble phase, which a press the leave guard took over never reaches).
-    const settle = (): void => {
-      if (latest.current.phone) return;
-      const press = presses.settled(latest.current.openRowKey);
-      if (press !== null) latest.current.openByPress(press);
-    };
-    // The guard stopped asking ("Leave without saving"): the press it kept closes the drawer, though the open row may not have changed. "Keep editing" has forgotten it already.
-    const stopListening = leaveAsking.subscribe(() => {
-      if (leaveAsking.get() || !latest.current.phone) return;
-      const closing = presses.guardEnded();
-      if (closing !== null) latest.current.openByPress(closing);
-    });
-    window.addEventListener('click', note, true);
-    window.addEventListener('click', settle);
-    window.addEventListener('keydown', escape, true);
-    return () => {
-      window.clearTimeout(task);
-      stopListening();
-      window.removeEventListener('click', note, true);
-      window.removeEventListener('click', settle);
-      window.removeEventListener('keydown', escape, true);
-    };
-  }, [rowLinks, presses]);
-  useEffect(() => {
-    const press = presses.arrived(openRowKey);
-    if (press !== null) latest.current.openByPress(press);
-    else latest.current.placeTitleFocus();
-  }, [openRowKey, presses]);
   // The button's place is held from the first paint at 1024 px and wider (the server draws the desktop shape): a box, then the button in it once the form has shown (DL-391 (1)).
   const headAction = viewport === 'desktop' ? <LazyTreeWidthMenu resize={resize} announce={announce} ready={resizable && controlsReady} /> : undefined;
 
@@ -256,13 +160,6 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
               const opened = closeFocus.take();
               if (opened === null) {
                 drawerButton.current?.focus();
-                return null;
-              }
-              // The review draws the form's title above the form (not inside it), so the helper that looks for it inside the part's form would never find it: the title takes the focus here (DL-594 (2a), QLT-20).
-              if (rowLinks) {
-                // Back on the button first, never on the page; then on the title if the row is already on screen and nothing else has taken the focus (otherwise the arrival of the row does it).
-                drawerButton.current?.focus();
-                latest.current.placeTitleFocus();
                 return null;
               }
               if (!opened.byKeyboard) return opened.id;

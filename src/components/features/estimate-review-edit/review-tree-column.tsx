@@ -6,7 +6,6 @@ import { TreeButtonLabel } from '../estimate-workspace/tree-button-label';
 import { TreeColumn } from '../estimate-workspace/tree-column';
 import { useTreeWidth, type TreeWidth } from '../estimate-workspace/use-tree-width';
 
-import { focusColumnButton, takeStandInFocus, takeStandInPress } from './tree-button-stand-in';
 
 /** The grid element that holds the tree and the inputs of the review (`estimate-review.tsx`): the column's width is set on it, as `--tree-w`. */
 const REVIEW_COLUMNS_SELECTOR = '[data-review-columns]';
@@ -47,10 +46,6 @@ function bringFormIntoView(): void {
 }
 
 export function ReviewTreeColumn({ selected, resize, announce, controlsReady, renderTree }: ReviewTreeColumnProps) {
-  // The first paint's stand-in for the "Parts tree" button held the focus as this column took its place: the column's own button takes it (DEF-176).
-  useLayoutEffect(() => {
-    if (takeStandInFocus()) focusColumnButton();
-  }, []);
   return (
     <TreeColumn
       label={<TreeButtonLabel slNo={selected?.slNo ?? null} name={selected?.name ?? ''} kindLabel={selected?.kindLabel ?? ''} />}
@@ -59,7 +54,6 @@ export function ReviewTreeColumn({ selected, resize, announce, controlsReady, re
       collapseOnOpen
       rowLinks
       openRowKey={selected?.slNo ?? null}
-      takePressBeforeArrival={takeStandInPress}
       afterCollapse={bringFormIntoView}
       resize={resize}
       controlsReady={controlsReady}

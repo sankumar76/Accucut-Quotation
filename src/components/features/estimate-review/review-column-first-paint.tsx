@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { TreeButtonStandIn, type TreeButtonStandInProps } from '../estimate-review-edit/tree-button-stand-in';
+import type { TreeButtonStandInProps } from '../estimate-review-edit/tree-button-stand-in';
 
 /**
  * The room of the "Tree width" button in the card's head, as `MenuBox` of the Engineer's column draws it while that button's code is on its way (`tree-resize-slots.tsx`): empty and hidden from the screen readers, so the head is
@@ -17,7 +17,6 @@ export const TREE_WIDTH_RESERVE = <span aria-hidden="true" data-tree-width-slot=
 export function ReviewColumnFirstPaint({ button, children }: { readonly button: TreeButtonStandInProps; readonly children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-s-3 min-[1024px]:self-stretch">
-      <TreeButtonStandIn {...button} />
       <div id="parts-tree-panel" className="min-w-0 max-[767px]:hidden [[data-column-gave-up]_&]:max-[767px]:block min-[1024px]:flex-1">
         {children}
       </div>
