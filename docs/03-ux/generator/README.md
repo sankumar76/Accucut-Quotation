@@ -18,6 +18,7 @@ dependency. The files end in `.cjs` so that they keep working when the applicati
 | `s2.cjs` | SCR-05 to 10: estimate workspace, review, cost details, approve, unlock, export |
 | `s3.cjs` | SCR-11 to 16 and 23 to 26: masters, users, settings, audit log, account, about, menu, system pages |
 | `s4.cjs` | SCR-17 to 22: fields, formula editor, insert, delete, checkpoints, e-mail previews |
+| `s6.cjs` | SCR-27 customer page and SCR-28 customer import (CR-04, from H1) |
 | `s5.cjs` | Phone and tablet frames, and `index.html` (every screen and state) |
 | `build.cjs` | Runs all of the above in order |
 | `contrast.cjs` | WCAG contrast of every token pair (`node docs/03-ux/generator/contrast.cjs`) |

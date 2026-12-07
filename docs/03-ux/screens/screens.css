@@ -677,3 +677,68 @@ html[data-overlay="drag"] .tree-row[data-dragging] > .tree-item { outline: 1px d
 .is-compact .grid-stats { gap: var(--s-3); }
 .is-compact .stat { padding: var(--s-3) var(--s-4); gap: var(--s-1); }
 .is-compact .fig-box { padding: var(--s-2) var(--s-3); }
+
+/* ==========================================================================
+   CR-04 (customer master, 2026-12-07; built from G8 with H1): the Customers list row link,
+   the customer page (SCR-27) and the Excel import (SCR-28). Tokens only; no new colour.
+   ========================================================================== */
+
+/* Whole-row link. The customer name is the one real link in the row; a click or tap anywhere else on the row follows it
+   (screens.js). Hover and focus-within fill the sticky Actions cell too, so nothing shows through it (ux-spec 6.0, part 2). */
+.table tbody tr.row-link { cursor: pointer; }
+.table tbody tr.row-link:focus-within > td { background: var(--surface-2); }
+@media (hover: hover) { .table tbody tr.row-link:hover > td { background: var(--surface-2); } }
+.task-card.row-link { cursor: pointer; }
+.task-card.row-link:focus-within { background: var(--surface-2); }
+@media (hover: hover) { .task-card.row-link:hover { background: var(--surface-2); } }
+.stack-xs { display: flex; flex-direction: column; gap: var(--s-1); }
+.cell-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+
+/* Customer page, view mode: label above, value below; an empty field says "Not entered" in words, never a dash. */
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s-4) var(--s-5); margin: 0; }
+.detail { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.detail dt { font: 600 var(--fs-label)/var(--lh-label) var(--font-sans); color: var(--ink-2); }
+.detail dd { margin: 0; overflow-wrap: anywhere; }
+.detail.is-wide { grid-column: 1 / -1; }
+.detail .is-empty { color: var(--ink-3); }
+.phone-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.phone-list > li { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.phone-edit { align-items: flex-end; }
+.phone-edit > .field { flex: 1 1 220px; max-width: 360px; }
+.phone-edit > .btn { flex: 0 0 auto; }
+.phone-removed { min-height: var(--control-h); padding: var(--s-2) var(--s-3); border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
+.pv-num { font-family: var(--font-mono); }
+
+/* Import (SCR-28). */
+.import-steps { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }
+.import-steps .step { cursor: default; }
+.import-steps .step:not(.is-current):hover { background: #fff; color: var(--ink); }
+.import-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-3); }
+.import-tiles .stat { padding: var(--s-4); }
+.dropzone.is-chosen { border-style: solid; background: var(--surface-2); }
+.dropzone .dz-text { display: flex; flex-direction: column; gap: var(--s-1); flex: 1 1 200px; min-width: 0; }
+.upd.has-clear { box-shadow: inset 4px 0 0 var(--accent); border-color: var(--accent-line); }
+.upd-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border); }
+.upd-body { padding: 0; }
+.val-old { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.row-note > td { border-top: 0; padding-top: 0; }
+.reason-list { margin: 0; padding-left: var(--s-4); list-style: disc; display: flex; flex-direction: column; gap: var(--s-1); }
+.import-rules { margin: 0; padding-left: var(--s-4); list-style: disc; display: flex; flex-direction: column; gap: var(--s-1); }
+.heading-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }
+.heading-chips li { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--s-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); font: 500 var(--fs-label)/var(--lh-label) var(--font-mono); }
+.heading-chips li.is-bad { border-color: var(--danger); background: var(--danger-soft); color: var(--danger-ink); }
+@media (max-width: 767px) { .phone-edit > .field { max-width: none; } }
+.field-hint .is-warn { display: inline-flex; align-items: flex-start; gap: var(--s-1); color: var(--accent-ink); font-weight: 500; }
+.field-hint .is-warn > .ic { margin-top: 1px; flex: 0 0 auto; }
+@media (max-width: 767px) {
+  /* The update table becomes stacked rows on a phone: field name, then each value under its own label (section 6.0, tables and cards). */
+  .upd .table-wrap { overflow-x: visible; }
+  .upd .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .upd .table, .upd .table tbody, .upd .table tr, .upd .table th, .upd .table td { display: block; width: 100%; white-space: normal; }
+  .upd .table tr { padding: var(--s-3) var(--s-4); border-top: 1px solid var(--border); }
+  .upd .table tbody tr:first-child { border-top: 0; }
+  .upd .table th, .upd .table td { padding: var(--s-1) 0; border: 0; overflow-wrap: anywhere; }
+  .upd .table td[data-label]::before { content: attr(data-label); display: block; font: 600 var(--fs-label)/var(--lh-label) var(--font-sans); color: var(--ink-2); }
+}
+.phone-removed > .ic { flex: 0 0 auto; }
+.phone-removed > span { flex: 1 1 180px; min-width: 0; }

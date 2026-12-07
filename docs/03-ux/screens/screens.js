@@ -417,9 +417,36 @@
     });
   }
 
+
+  /* ---- CR-04: a click or tap anywhere on a customer row or card follows its name link (SCR-12 from H1) ---- */
+  function initRowLinks() {
+    doc.querySelectorAll('[data-href]').forEach(function (row) {
+      row.addEventListener('click', function (e) {
+        if (e.target.closest('a, button, input, select, textarea, label, summary')) return;   // a real control keeps its own effect
+        var sel = window.getSelection && window.getSelection().toString();
+        if (sel) return;                                                                       // selecting text must not navigate
+        location.href = row.getAttribute('data-href');
+      });
+    });
+  }
+
+  /* ---- CR-04: the tick box before Import (SCR-28): the Import button stays off until it is ticked ---- */
+  function initAck() {
+    doc.querySelectorAll("[data-ack]").forEach(function (box) {
+      var btn = doc.getElementById(box.getAttribute("data-ack"));
+      var why = doc.getElementById("go-why");
+      box.addEventListener("change", function () {
+        if (btn) btn.disabled = !box.checked;
+        if (why) why.hidden = box.checked;
+        var live = doc.getElementById("live-region");
+        if (live) live.textContent = box.checked ? "Import is now available." : "Import is off until the box is ticked.";
+      });
+    });
+  }
+
   function init() {
     if (params().embed) root.classList.add('is-embed');
-    initStates(); initToggles(); initTabs(); initEnterNext(); initCopy(); initPassword(); initResize(); initMulti(); initStages(); initOther(); initSticky(); initTree();
+    initStates(); initToggles(); initTabs(); initEnterNext(); initCopy(); initPassword(); initResize(); initMulti(); initStages(); initOther(); initSticky(); initTree(); initRowLinks(); initAck();
     window.addEventListener('hashchange', function () {
       if (params().embed) root.classList.add('is-embed');
       applyState(params().state || states[0].key);
