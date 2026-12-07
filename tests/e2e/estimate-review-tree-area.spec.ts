@@ -6,7 +6,7 @@ import { approvedEstimate } from './support/approved-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { formatFigure } from '../../src/lib/money';
 
-import { assignedEstimate } from './support/assigned-estimate';
+import { assignedEstimate, assignedEstimates } from './support/assigned-estimate';
 import { control, hasUnsavedWork, isPatchOfInputs, nextSave } from './support/part-form';
 import { ChunkGate, type ChunkMatcher } from './support/chunk-gate';
 import { CLEARED_NOTICE_TITLE } from '../../src/components/features/estimate-review/review-texts';
@@ -620,21 +620,15 @@ interface EvenRowsState {
 }
 
 /**
- * DL-618 (DEF-189): the one case that read five states over three page loads took 25.2 s of its 30 s on a quiet runner, and is cut into four. Each has its own set-up and its own calculated, Part open baseline, so every other
- * state is still compared with that baseline and no assertion is dropped. The page is loaded once per case; the one state that changes the page's own text (the widest figure) is read last.
+ * DL-618 (DEF-189): the one case that read five states over three page loads took 25.2 s of its 30 s on a quiet runner, and is cut into four. Each has its own estimate and its own calculated, Part open baseline, so every other
+ * state is still compared with that baseline and no assertion is dropped. The four estimates are made by one hook (a hook has its own limit, as in `leave-guard-history.spec.ts` c3b, DL-404), with one sign-in of the Lead and one of the Engineer
+ * between them, so a case pays only for its page load and its reads. The page is loaded once per case; the one state that changes the page's own text (the widest figure) is read last. The Lead's page is the project's own (its stored sign-in).
  */
-async function calculatedBaseline(page: Page, testInfo: TestInfo, leaveTheDrawerOpen = false): Promise<{ readonly states: EvenRowsState[]; readonly read: (name: string, openRow: string, widestFigure?: boolean, closeAfter?: boolean) => Promise<void> }> {
-  test.skip(!isPhoneWidth(page), 'the drawer is below 768 px');
-  const t0 = Date.now(); // TIMING-TEMP
-  const { code } = await assignedEstimate(page, testInfo, true);
-  const tSetup = Date.now() - t0; // TIMING-TEMP
+async function calculatedBaseline(page: Page, code: string, leaveTheDrawerOpen = false): Promise<{ readonly states: EvenRowsState[]; readonly read: (name: string, openRow: string, widestFigure?: boolean, closeAfter?: boolean) => Promise<void> }> {
   expect((await page.goto(`/estimates/${code}?row=1.1`))?.status()).toBe(200);
   await islandUp(page);
-  process.stdout.write(`TIMING-TEMP setup ${tSetup} ms, load ${Date.now() - t0 - tSetup} ms
-`); // TIMING-TEMP
   const states: EvenRowsState[] = [];
   const read = async (name: string, openRow: string, widestFigure = false, closeAfter = true): Promise<void> => {
-    const tRead = Date.now(); // TIMING-TEMP
     await openTreePanel(page);
     // A row's toolbar is also shown while the focus is within the row (a keyboard user): the drawer puts the focus on its first control when it opens (row 1's "Close branch" button), which is not what is measured. The focus is put on the drawer itself (its own container, outside every row) before the rows are measured; before this the first state passed only because it was read before the toolbar's reveal.
     await page.getByRole('dialog').evaluate((dialog) => dialog.focus());
@@ -644,8 +638,6 @@ async function calculatedBaseline(page: Page, testInfo: TestInfo, leaveTheDrawer
     states.push({ name, openRow, boxes: await rowBoxes(page) });
     expect(await horizontalOverflow(page), name + ': nothing scrolls sideways').toBeLessThanOrEqual(0);
     if (closeAfter) await closeDrawer(page);
-    process.stdout.write(`TIMING-TEMP ${name}: read ${Date.now() - tRead} ms
-`); // TIMING-TEMP
   };
   await read('calculated, the Part open', '1.1', false, !leaveTheDrawerOpen);
   return { states, read };
@@ -653,7 +645,6 @@ async function calculatedBaseline(page: Page, testInfo: TestInfo, leaveTheDrawer
 
 /** A value changed and saved clears every figure (the second state of the figures). */
 async function clearTheFigures(page: Page): Promise<void> {
-  const tClear = Date.now(); // TIMING-TEMP
   const length = control(page, 'J');
   await expect(length).toBeEnabled();
   const saved = nextSave(page, 'J');
@@ -662,18 +653,13 @@ async function clearTheFigures(page: Page): Promise<void> {
   expect(await saved, 'the value is saved').toBe(200);
   // What an input save shows on the page itself: the notice that the total is cleared (the tree's own line is in the drawer, and its polite status is only for a change of the parts).
   await expect(page.getByRole('status').filter({ hasText: CLEARED_NOTICE_TITLE })).toHaveCount(1);
-  process.stdout.write(`TIMING-TEMP clear ${Date.now() - tClear} ms
-`); // TIMING-TEMP
 }
 
 /** The assembly is pressed in the drawer: the drawer closes and the form is the assembly's. */
 async function openTheAssembly(page: Page): Promise<void> {
-  const tPress = Date.now(); // TIMING-TEMP
   await openTreePanel(page);
   await reviewRow(page, '1').click();
   await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-  process.stdout.write(`TIMING-TEMP press ${Date.now() - tPress} ms
-`); // TIMING-TEMP
 }
 
 function expectEvenRows(states: readonly EvenRowsState[]): void {
@@ -699,28 +685,53 @@ function expectEvenRows(states: readonly EvenRowsState[]): void {
 }
 
 test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind are as high in every state', () => {
-  test('calculated: a Part and an assembly keep their height with the widest figure the formatter can write; the cost details link is 44 px and not clipped; no sideways scroll', async ({ page }, testInfo) => {
-    const { states, read } = await calculatedBaseline(page, testInfo);
+  // One estimate for each of the four cases (a case that clears the figures keeps its own); made once, here, so that a retry makes four new ones.
+  test.describe.configure({ mode: 'serial' });
+  let codes: string[] = [];
+  const codeOf = (index: number): string => defined(codes[index]);
+
+  test.beforeEach(({ page }) => {
+    test.skip(!isPhoneWidth(page), 'the drawer is below 768 px');
+  });
+
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+    if ((viewport?.width ?? 1_366) >= 768) return; // the drawer is below 768 px: the cases skip themselves above it
+    const context = await browser.newContext({
+      ...(storageState === undefined ? {} : { storageState }),
+      ...(baseURL === undefined ? {} : { baseURL }),
+      ...(viewport === undefined ? {} : { viewport }),
+      ...(hasTouch === undefined ? {} : { hasTouch }),
+    });
+    try {
+      codes = (await assignedEstimates(await context.newPage(), testInfo, 4, true)).map((made) => made.code);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('calculated: a Part and an assembly keep their height with the widest figure the formatter can write; the cost details link is 44 px and not clipped; no sideways scroll', async ({ page }) => {
+    const { states, read } = await calculatedBaseline(page, codeOf(0));
     await read('calculated, the widest figure the formatter can write', '1.1', true);
     expectEvenRows(states);
   });
 
-  test('calculated: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async ({ page }, testInfo) => {
-    const { states, read } = await calculatedBaseline(page, testInfo, true);
+  test('calculated: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async ({ page }) => {
+    const { states, read } = await calculatedBaseline(page, codeOf(1), true);
     await openTheAssembly(page);
     await read('calculated, the assembly open (the Part closed)', '1');
     expectEvenRows(states);
   });
 
-  test('cleared: a Part and an assembly keep their height when the Part is the open row', async ({ page }, testInfo) => {
-    const { states, read } = await calculatedBaseline(page, testInfo);
+  test('cleared: a Part and an assembly keep their height when the Part is the open row', async ({ page }) => {
+    const { states, read } = await calculatedBaseline(page, codeOf(2));
     await clearTheFigures(page);
     await read('cleared, the Part open', '1.1');
     expectEvenRows(states);
   });
 
-  test('cleared: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async ({ page }, testInfo) => {
-    const { states, read } = await calculatedBaseline(page, testInfo);
+  test('cleared: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async ({ page }) => {
+    const { states, read } = await calculatedBaseline(page, codeOf(3));
     await clearTheFigures(page);
     await openTheAssembly(page);
     await read('cleared, the assembly open (the Part closed)', '1');
