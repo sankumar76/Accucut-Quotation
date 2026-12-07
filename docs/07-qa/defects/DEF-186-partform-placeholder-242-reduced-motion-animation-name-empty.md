@@ -54,3 +54,6 @@ The second occurrence is on a different width from the first, and on a push that
 | Cause read (a or b) and grade confirmed or changed | master / developer | | |
 | Fixed (a wait for the style, or the product rule) | developer | | |
 | Verified: the case passes on attempt 1 at three widths on a `master` push | qa-engineer | | |
+
+## Later reading (7 Dec 2026 UTC; qa-engineer; test plan 0.3.271)
+`partform-placeholder.spec.ts:242` passed attempt 1 on the `master` push 47750315333 (`e2a2670e`) at all three widths: 11.8 s [mobile] / 11.9 s [tablet] / 12.5 s [desktop]. No third failure; no regrade; W-PF14E continues until the hardening fix merges.

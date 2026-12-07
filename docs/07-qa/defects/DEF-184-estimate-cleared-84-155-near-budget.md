@@ -84,6 +84,29 @@ On `5b0f2917` the projections were `:155` 41.5 / 31.5 / 35.8 s and `:84` 38.8 / 
 
 **Reading rule for the phase-line PR (master, DL-599 note (4) (3); recorded by qa-engineer, 6 Dec 2026).** After #975 a coming PR (AQP-550) prints one line per case (`:84`, `:155`, `:178`) on every run, with five phases and the commit sha. On PR runs the sha is the merge commit, so QA maps it to the branch head through the run id's `headSha`. **Readings before #938 merges measure today's Lead page; readings after it measure 3b's page; QA keeps the two sets apart.** Draws follow the fixed rule in test plan 0.3.262.
 
+## Reading set 2: #980 (DEF-184 step 1), PR run 47751842933, and set 1b: the `master` push 47750315333 (`e2a2670e`) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.271; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+**Two sets, kept apart.** **Set 1b** = the `master` push 47750315333 (`e2a2670e`, #978's squash): the phase lines on a master push, **before** #980. **Set 2** = #980's own PR run 47751842933 (`pull_request`, head `ec6e16ce`, merge ref `29ef44c9`, all five jobs success): the cases with the set-up moved off the Engineer's page. A PR run is not a `master` push, so set 2 is not the closure reading; the first `master` push after #980's squash (`e8c43255`, run 47755553552) was still in progress when this was written and is **unread**. Cases are mapped by title: old `:144` = "the press stores a new calculation" (AC-3) is now `:146`; old `:221` = "while the request is under way..." (AC-9) is now `:223`; old `:250` = "sees no figure state and no Recalculate" (AC-7, the control) is now `:252`. Draws by the DL-599 note (4) rule, spec excluded: **set 2 0.64 [mobile, shard 1] / 1.06 [tablet, shard 2] / 1.32 [desktop, shard 3]**; set 1b 0.98 / 1.36 / 1.33.
+
+**Set 2 phases (seconds, attempt 1, all passed):**
+
+| Case, width | setup | sign-in | page to heading | hydration | press to busy | press to response | response to figures | total (phase line) |
+|---|---|---|---|---|---|---|---|---|
+| `:146` [mobile] | 1.4 | 0.1 | 1.9 | 0.1 | n/a | 1.2 | 2.0 | 6.8 |
+| `:146` [tablet] | 1.4 | 0.2 | 4.9 | 0.1 | n/a | 2.2 | 3.7 | 12.5 |
+| `:146` [desktop] | 1.0 | 0.2 | **5.7** | 0.0 | n/a | 1.6 | 4.4 | 13.0 |
+| `:223` [mobile] | 1.2 | 1.1 | 1.8 | 0.1 | 0.5 | 1.5 | 3.0 | 9.2 |
+| `:223` [tablet] | 1.3 | 1.3 | 3.8 | 0.4 | 0.3 | 2.9 | 3.8 | 13.9 |
+| `:223` [desktop] | 1.7 | 0.8 | **7.5** | 0.1 | 0.2 | 2.5 | 4.8 | 17.8 |
+| `:252` [mobile] | 5.1 | n/a | 2.3 (own page open) | n/a | n/a | 1.0 | n/a | 8.6 |
+| `:252` [tablet] | 5.6 | n/a | 3.7 (own page open) | n/a | n/a | 0.5 | n/a | 10.1 |
+| `:252` [desktop] | 6.6 | n/a | 3.9 (own page open) | n/a | n/a | 1.5 | n/a | 12.2 |
+
+**Projected to 1.65 (case time x 1.65 / draw), set 2:** `:146` **17.9 / 19.6 / 16.4 s**, `:223` **24.1 / 21.9 / 22.4 s**, `:252` **22.5 / 15.8 / 15.4 s** (mobile / tablet / desktop). **All nine are under the DL-599 (3) bar of 25 s.** The thinnest margin is `:223` [mobile], 24.1 s (0.9 s under), on the lowest draw of the run (0.64, which inflates it); its raw time is 9.3 s. Raw case times (phase-line totals plus 0.1 s): `:146` 6.9 / 12.6 / 13.1, `:223` 9.3 / 14.1 / 17.9, `:252` 8.7 / 10.2 / 12.3 s: none above 18 s.
+
+**Set 1b (the `master` push `e2a2670e`, same page and fixtures as #978's set 1), for the comparison:** raw `:144` 22.4 / 26.6 / 22.1 s, `:221` 19.9 / 26.9 / 27.6 s, `:250` 14.3 / 17.0 / 17.4 s; projected `:144` 37.8 / 32.3 / 27.3 s, `:221` 33.6 / 32.6 / 34.2 s, `:250` 24.1 / 20.6 / 21.5 s. Set-up in set 1b: `:144` 7.1 / 8.4 / 7.1 s, `:221` 6.0 / 13.6 / 7.6 s, `:250` 8.9 / 12.6 / 13.1 s; "page to heading" 4.4 to 8.2 s; "response to figures" 3.1 to 6.4 s. No time-out, no flaky line on either case.
+
+**Checks of the developer's three claims against the logs:** (1) **set-up on the two changed cases is 1.0 to 1.7 s** in set 2 (1.4, 1.2, 1.4, 1.3, 1.0, 1.7): confirmed (it was 3.0 to 13.6 s in sets 1 and 1b). (2) **the AC-7 `:252` control sets up in 5.1 to 6.6 s** (5.1, 5.6, 6.6): confirmed (8.9 to 13.1 s in set 1b; the control is the case that still builds its fixture the old way, so its fall is run-to-run spread as far as QA can tell). (3) **"page to heading" is the largest desktop phase**: 5.7 s on `:146` and 7.5 s on `:223`: confirmed on desktop; on [mobile] the largest phase of `:146` is "response to figures" (2.0 s against 1.9 s) and of `:223` the same (3.0 s), and on [tablet] `:223` "page to heading" and "response to figures" tie at 3.8 s. **What the figures show, no more:** the set-up cost is gone from the two cases and their raw time fell by 40 to 70 % against set 1b (`:221` [desktop] 27.6 to 17.9 s), part of which is the lower draw of set 2's shards; the page load and the refresh after the 200 are now the whole of it. **What QA does not claim:** that this is the closure reading (it is a PR run), or why the page load is slow on the desktop shard.
+
 ## Reading
 A budget defect in waiting that a slow shard turned into a red. The failing line of `:84` is not an assertion about the page's content but the wait for the refresh after the 200 (`#review-calculate` still present), the same press-then-refresh path that DEF-057's AC-10 case waits on; QA does not claim they share a cause. #970 does not touch the cases. **What QA does not know:** why the refresh is slow on a slow shard (the 12 "destination stream errored" lines are a RISK-031 marker, not shown to be the cause).
 

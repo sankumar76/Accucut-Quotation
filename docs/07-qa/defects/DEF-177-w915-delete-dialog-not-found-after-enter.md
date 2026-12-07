@@ -77,3 +77,6 @@ On **both attempts** the dialog was not found for the whole 15 s `expect` at `:9
 | Lane ruled (watch, test remedy, or a product fix of the lazy delete dialog's failure path) | master | | |
 | Fixed | developer | | |
 | Verified | qa-engineer | | |
+
+## Reading of the `master` push 47750315333 (`e2a2670e`) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.271)
+**Not captured.** The case (`estimate-tree.spec.ts:1050`, the W-915 case) passed attempt 1 at all three widths (10.7 s [mobile] / 5.8 s [tablet] / 6.1 s [desktop]); no `[W-915 diagnostic]` line printed in any of the four shard logs (0 lines). This is the third `master` push that carries the diagnostic without a capture (`def433de`, `41f021d1`, `e2a2670e`). DEF-177 stays provisional Sev-2, cause undecided.

@@ -92,3 +92,6 @@ On the first `master` push after the fix's squash QA re-reads, at three widths, 
 | Fixed (its own PR, DL-563 (2)) | developer | 2026-12-06 | #966, squashed as `255e1566` |
 | §9 (2) combined review | reviewer | | |
 | Verified on the `master` push (F3 above): Back and Forward cases, the leave-warning, autosave and form suites on attempt 1 at three widths; Stage 11b 194,260 B; no failed or flaky entry | qa-engineer | 2026-12-06 | run 47608346567 (`255e1566`); test plan 0.3.246 |
+
+## Reading of the `master` push 47750315333 (`e2a2670e`) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.271)
+W-375: all 30 cases of `estimate-leave-loading.spec.ts` (ten per width) passed attempt 1. `:375` took **28.5 s [mobile] / 32.0 s [tablet] / 38.9 s [desktop]** (60 s file budget; projected 48.1 / 38.8 / 41.1 s). No first-load miss, so trigger (ii) is not met and nothing came after `openForm` (trigger (i)).
