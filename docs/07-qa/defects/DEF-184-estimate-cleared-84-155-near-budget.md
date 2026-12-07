@@ -156,5 +156,22 @@ Hardening window: a split of each case (the press and the figures apart from the
 | Closure reading 1 of 2 (a `master` push, every case projected at or under 25 s at three widths: DL-608 (7)) | qa-engineer | 2026-12-07 | run 47755553552 (`e8c43255`): max 24.6 s (`:223` [mobile]); section "Reading set 3" |
 | Verified (three widths on attempt 1 on a `master` push, each at or below 20 s) | qa-engineer | | |
 
+## Reading set 5: the `master` push 47780251687 (`202c3633`, #987 squashed; RED) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.276; CI job logs read, nothing run): release page, second reading, **NOT met**
+Run 47780251687, attempt 1, red (shard 1 failed on `estimate-review-tree-area:616`, not on these cases; see the test plan entry). Cases `:150`, `:227`, `:256`. Draws (shard, spec excluded): **1.08 [mobile, shard 1] / 1.07 [tablet, shard 2] / 1.08 [desktop, shard 3]**. Shard 1 ran about **1.40 times slower per case** than on `97869b2e` (median of 566 paired cases).
+
+| Case, width | setup | sign-in | page to heading | hydration | press to busy | press to response | response to figures | total (phase line) | raw case time | projected to 1.65 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `:150` [mobile] | 1.2 | 0.3 | 4.5 | 0.3 | n/a | 2.8 | 3.2 | 12.3 | 12.4 | **19.0** |
+| `:150` [tablet] | 0.9 | 0.2 | 3.8 | 0.2 | n/a | 2.6 | 2.2 | 10.1 | 10.2 | **15.8** |
+| `:150` [desktop] | 1.0 | 0.2 | 3.3 | 0.3 | n/a | 2.1 | 4.2 | 11.1 | 11.2 | **17.1** |
+| `:227` [mobile] | 3.0 | 0.3 | 4.4 | 0.3 | 0.5 | 4.2 | **5.3** | 18.1 | 18.2 | **27.9** |
+| `:227` [tablet] | 1.1 | 0.2 | 2.9 | 0.4 | 0.3 | 1.8 | 3.3 | 10.2 | 10.3 | **16.0** |
+| `:227` [desktop] | 1.8 | 0.6 | 5.1 | 0.7 | 0.4 | 2.6 | 4.9 | 16.2 | 16.3 | **24.9** |
+| `:256` [mobile] | 6.7 | n/a | 3.8 (own page open) | n/a | n/a | 0.9 | n/a | 11.7 | 11.9 | **18.2** |
+| `:256` [tablet] | 7.8 | n/a | 3.0 (own page open) | n/a | n/a | 1.4 | n/a | 12.3 | 12.4 | **19.2** |
+| `:256` [desktop] | 7.9 | n/a | 1.5 (own page open) | n/a | n/a | 1.4 | n/a | 10.9 | 11.1 | **16.9** |
+
+**Result: reading 2 on the release page is NOT met:** `:227` [mobile] projects **27.9 s** (over 25 s); the other eight cells are at or under 25 s (`:227` [desktop] 24.9 s). Per unit of draw `:227` [mobile] is 16.9 s (18.9 s on `97869b2e`, 15.0 s on `e8c43255`); the "response to figures" wait is 5.3 s (5.2 s, then 3.1 s). **The closure count stays 0 of 2.** No time-out and no flaky line on the three cases. The read-only cause step of DL-616 (c) now has two readings on 3b's page (`97869b2e`, `202c3633`); the "before" readings are `e2a2670e` and `e8c43255`.
+
 ## Closure count restarted (7 Dec 2026 UTC; qa-engineer; test plan 0.3.274; master's DL-616 (c))
 Reading 1 (`e8c43255`, set 3) was of the page **before** #938, so under DL-599 note (3)'s before/after point it **no longer counts** toward closure. Closure needs **two `master` push readings of the release page** (3b's page, from `97869b2e`), each with every case at or under 25 s projected at three widths. **Count: 0 of 2.** Reading set 4 (`97869b2e`, `:227` [mobile] 31.1 s) is the first release-page reading and is not met. Master also authorised a read-only cause step on the Lead's refresh after the 200 on 3b's page (per-unit-of-draw comparison of "response to figures" and "page to heading", at least two readings each side), so the next `master` push is awaited; no budget, `slow()` or assertion change; any product cut counts against DL-613's 197,000 B.
