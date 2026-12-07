@@ -124,6 +124,23 @@ On `5b0f2917` the projections were `:155` 41.5 / 31.5 / 35.8 s and `:84` 38.8 / 
 
 **Result against DL-608 (7): closure reading 1 of 2 is MET.** All nine cells project at or under 25 s at 1.65; the thinnest is `:223` [mobile], **24.6 s** (0.4 s under; draw 0.64; raw 9.6 s). Set 2 (#980's PR run) had the same cell at 24.1 s. Raw case times are 6.5 to 11.6 s, none above 12 s. The set-up is 0.7 to 1.3 s on the two changed cases and 4.1 to 4.8 s on the control, as in set 2. The reading of the second `master` push, and master's confirmation, are still to come; the phase line stays until then. The "Verified" step below is **not** ticked by QA: master confirms the closure.
 
+## Reading set 4: the `master` push 47768250888 (`97869b2e`, #938 squashed; first push after #938): **closure reading 2 NOT met** (7 Dec 2026 UTC; qa-engineer; test plan 0.3.273; CI job logs read with `gh`, nothing run or re-run, no local browser)
+**This is the first push with 3b's Lead page (#938), so it is a different page from sets 2 and 3 (kept apart).** Run 47768250888, attempt 1, all jobs green, two flaky lines elsewhere (see the test plan entry). The cases are now `:150` (AC-3), `:227` (AC-9) and `:256` (AC-7, the control). Draws (DL-599 note (4), spec excluded): **0.76 [mobile, shard 1] / 1.03 [tablet, shard 2] / 0.96 [desktop, shard 3]**.
+
+| Case, width | setup | sign-in | page to heading | hydration | press to busy | press to response | response to figures | total (phase line) | raw case time | projected to 1.65 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `:150` [mobile] | 0.9 | 0.6 | 3.1 | 0.1 | n/a | 3.5 | 2.5 | 10.9 | 11.0 | **23.8** |
+| `:150` [tablet] | 0.8 | 1.4 | 3.0 | 0.2 | n/a | 1.4 | 2.7 | 9.6 | 9.7 | **15.5** |
+| `:150` [desktop] | 0.8 | 0.1 | 3.4 | 0.2 | n/a | 3.6 | 2.5 | 10.7 | 10.8 | **18.6** |
+| `:227` [mobile] | 1.9 | 0.9 | 3.3 | 0.4 | 0.4 | 2.0 | **5.2** | 14.2 | 14.4 | **31.1** |
+| `:227` [tablet] | 1.6 | 0.8 | 3.8 | 0.8 | 0.3 | 2.5 | 3.7 | 13.7 | 13.8 | **22.0** |
+| `:227` [desktop] | 1.2 | 0.9 | 4.6 | 0.1 | 0.5 | 2.5 | 3.1 | 12.9 | 13.0 | **22.3** |
+| `:256` [mobile] | 5.0 | n/a | 1.3 (own page open) | n/a | n/a | 0.7 | n/a | 7.2 | 7.3 | **15.8** |
+| `:256` [tablet] | 5.2 | n/a | 1.7 (own page open) | n/a | n/a | 1.1 | n/a | 8.1 | 8.2 | **13.1** |
+| `:256` [desktop] | 6.4 | n/a | 2.0 (own page open) | n/a | n/a | 1.2 | n/a | 9.8 | 9.9 | **17.0** |
+
+**Result against DL-608 (7): reading 2 is NOT met.** `:227` [mobile] projects **31.1 s, over the 25 s line** (raw 14.4 s, draw 0.76); the other eight cells are at or under 25 s (`:150` [mobile] 23.8 s the next highest). No time-out and no flaky line on the three cases. **What the figures show, no more:** on [mobile] `:227` rose from 9.6 s raw on `e8c43255` (reading 1; 24.6 s projected at draw 0.64) to 14.4 s here; per unit of draw that is 15.0 to 18.9 s (+26 %), so the draw (0.64 to 0.76) explains only part of the rise. The phase that grew most is "response to figures" (3.1 to 5.2 s), then sign-in (0.3 to 0.9 s) and page to heading (2.6 to 3.3 s); set-up is 1.9 s (1.3 s before). `:150` [mobile] rose in the same way (7.7 to 11.0 s raw; 12.0 to 14.5 s per unit of draw), while the control `:256` fell (6.5 to 7.3 s raw; 10.2 to 9.6 s per unit of draw). **Inference (labelled):** the page after #938 is heavier on [mobile] for the two cases that wait for the page and its refresh; QA has not shown it, and the third reading on the next push will show whether it is spread or a one-off (one reading on a fast-draw shard). **Closure:** reading 1 (`e8c43255`) met; reading 2 not met; the count stands at 1 of 2 and master decides whether a reading before #938's page counts, since DL-599's note kept pre- and post-#938 readings apart. DEF-184 is **not closed** by QA.
+
 ## Reading
 A budget defect in waiting that a slow shard turned into a red. The failing line of `:84` is not an assertion about the page's content but the wait for the refresh after the 200 (`#review-calculate` still present), the same press-then-refresh path that DEF-057's AC-10 case waits on; QA does not claim they share a cause. #970 does not touch the cases. **What QA does not know:** why the refresh is slow on a slow shard (the 12 "destination stream errored" lines are a RISK-031 marker, not shown to be the cause).
 

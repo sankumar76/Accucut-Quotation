@@ -60,3 +60,6 @@ The second occurrence is on a different width from the first, and on a push that
 
 ## Later reading (7 Dec 2026 UTC; qa-engineer; test plan 0.3.272)
 `partform-placeholder.spec.ts:242` passed attempt 1 on the `master` push 47755553552 (`e8c43255`, #980's squash): **11.8 s [mobile] / 6.7 s [tablet] / 11.6 s [desktop]**. No third failure; no regrade; W-PF14E continues until the hardening fix merges.
+
+## Later reading (7 Dec 2026 UTC; qa-engineer; test plan 0.3.273)
+`partform-placeholder.spec.ts:242` passed attempt 1 on the `master` push 47768250888 (`97869b2e`, #938 squashed; first push after #938): **9.1 s [mobile] / 8.7 s [tablet] / 9.0 s [desktop]**. No third failure; W-PF14E continues until the hardening fix merges.

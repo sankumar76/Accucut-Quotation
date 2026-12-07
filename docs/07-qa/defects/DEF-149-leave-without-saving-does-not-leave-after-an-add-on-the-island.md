@@ -49,3 +49,6 @@ Owner proposed by the orchestrator: lane 2 after #811, unless master rules it a 
 
 ## Records
 Jira Bug AQP-506 and GitHub issue #844, created 2026-11-28 and cross-linked; related AQP-316 (STORY-05.08), AQP-488, #811, AQP-1; test plan 0.3.160.
+
+## Context only (7 Dec 2026 UTC; qa-engineer; test plan 0.3.273; master's DL-614 (3))
+The throwaway #985 (run 47763150123, a diagnostic run: tablet only, `--repeat-each=3`, a changed `ci.yml`) printed flaky lines on its slow shards (5 and 10). Master cleared the DEF-149 [tablet] trace (DL-614 (1)) and ruled those lines **context only**: they are **not counted** for any watch or grade and open no defect, because that configuration is not one CI ever runs. DEF-149 stays closed. On `master` push 47768250888 (`97869b2e`) `estimate-review-row-return.spec.ts:239` passed attempt 1 at 16.7 / 20.8 / 19.1 s (watch W-239, test plan 0.3.273).

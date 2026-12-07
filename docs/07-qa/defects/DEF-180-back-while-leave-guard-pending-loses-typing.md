@@ -98,3 +98,6 @@ W-375: all 30 cases of `estimate-leave-loading.spec.ts` (ten per width) passed a
 
 ## Reading of the `master` push 47755553552 (`e8c43255`, #980's squash) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.272)
 W-375: all 30 cases of `estimate-leave-loading.spec.ts` passed attempt 1; no first-load miss, nothing after `openForm`. **Time limb (iii):** `:375` **16.4 s [mobile, draw 0.64] / 23.7 s [tablet, draw 0.97] / 36.5 s [desktop, draw 1.59]** (60 s file budget), projected to 1.65 **42.3 / 40.5 / 37.9 s**. (Previous push `e2a2670e`: 28.5 / 32.0 / 38.9 s.)
+
+## Reading of the `master` push 47768250888 (`97869b2e`, #938 squashed; first push after #938) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.273)
+W-375: all 30 cases of `estimate-leave-loading.spec.ts` passed attempt 1; no first-load miss, nothing after `openForm`. **Time limb (iii):** `:375` **23.0 s [mobile, draw 0.76] / 24.0 s [tablet, draw 1.03] / 21.0 s [desktop, draw 1.20]** (60 s file budget), projected to 1.65 **49.8 / 38.4 / 28.9 s**. (Previous push: 16.4 / 23.7 / 36.5 s raw.)
