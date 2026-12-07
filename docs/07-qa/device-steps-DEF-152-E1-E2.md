@@ -4,6 +4,8 @@ Use invented data only. No real customer, rate or price. Do this once on the iPh
 
 > **Updated 7 Dec 2026 (QA, for the re-run after #938; ux-spec 0.44, DL-605).** Steps 2 to 7 of E1 and all of E2 now describe the phone drawer: it **closes at the press** of a row, **unless the leave dialog is asking** (then it stays open); **Keep editing** keeps it open; **Leave without saving** closes it. E1 step 1 is unchanged and already passed on the iPhone.
 
+> **When to run it (7 Dec 2026, master's DL-617).** The re-run waits for the answer of one traced test run on the Back/Forward path (DEF-188), **but no longer than the end of your day on 7 Dec 2026 by the PC clock**. After that it goes ahead on the build that is deployed (`202c3633` and `97869b2e` have the same code). If a fix on that path lands later, only the **Back and Forward rows of E1** are repeated.
+
 **Before anything else, please confirm Railway's deployed commit:** in the Railway project, open the service's latest deployment and read the commit it was built from. It must be **`97869b2e`** or a later commit. If it is older, wait for the deploy and tell me, and do not run the steps. (Do not send the site address.)
 
 > **Corrected 7 Dec 2026 (QA): E1 step 1 said "the draft saved line"; that line belongs to the Engineer's page. On the Lead's review page the product shows the "Last saved" line and the figures read "Cleared". The delivery lead's report of 7 Dec ("I see the total estimate costs showing Cleared") is the expected result; see DEF-152's file. The other steps are unchanged.**
@@ -26,6 +28,8 @@ Use invented data only. No real customer, rate or price. Do this once on the iPh
 6. Go **Back** again and tap **Leave without saving**. **You should see:** the page before the estimate is shown (not another row of the estimate).
 7. Open the estimate again, open row 1, type a few words, go **Back**, and this time tap **Save draft and leave**. **You should see:** the draft is saved and the page before the estimate is shown.
 
+**One more thing to watch at every Back, and at every Forward, in E1 and E2 (new, DEF-188):** after the page moves, **does the form's title name the same row as the address bar** (for example the address ends `?row=1.1` and the title starts "1.1"), **and if it does not at first, does it catch up within 5 seconds?** Write down, for each Back or Forward, "title matched at once", "title matched within 5 s" or "title still showed another row after 5 s" (and which row the address said and which row the title said). You do not need to do anything else for this: just look.
+
 ## E2: tapping another row after typing
 1. Open the estimate's review page again, with row 1.1 open. Type a few words in row 1.1. Do **not** save.
 2. Open the tree and tap **another row's link** (for example row 1). **iPhone:** tap the **"Parts tree" button**, then row 1 in the drawer. **You should see:** the same leave dialog, straight away on the tap, and **the drawer stays open** behind the dialog (it does not close while the dialog is asking). **iPad:** tap row 1 in the panel; the same dialog appears.
@@ -39,6 +43,7 @@ Use invented data only. No real customer, rate or price. Do this once on the iPh
 A dialog does not appear; typed words disappear; a leave choice does not leave the page; **on the iPhone the drawer stays open after you chose a row with nothing unsaved, or closes while the leave dialog is still asking**; or the drawer's "Parts tree" button is gone or cannot be tapped after the drawer closes.
 
 ## Send back
+- For every Back or Forward in E1 and E2: **did the title match the address's row, at once, within 5 s, or not (and which rows)?**
 - If everything held on both devices: **"E1 and E2 passed on iPhone and iPad"**, with the device models and iOS versions, and the date and time you ran it.
 - If anything failed: the **step number** (for example "E1 step 5, iPhone") and a **screenshot** of that moment (invented data only). Say which device it was.
 
