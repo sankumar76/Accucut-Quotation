@@ -638,7 +638,7 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
     await islandUp(page);
     await openTreePanel(page);
     await reviewRow(page, '1').click();
-    await expect(page.locator('#part-form-title')).toContainText('1');
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await read('calculated, the assembly open (the Part closed)');
 
     // A value changed and saved clears every figure (the second state of the figures).
@@ -655,7 +655,7 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
     await read('cleared, the Part open');
     await openTreePanel(page);
     await reviewRow(page, '1').click();
-    await expect(page.locator('#part-form-title')).toContainText('1');
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await read('cleared, the assembly open (the Part closed)');
 
     const [first, ...others] = states;
