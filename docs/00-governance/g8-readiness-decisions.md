@@ -115,7 +115,7 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 
 | Condition | Status | Evidence, or what closes it |
 |---|---|---|
-| G8-C-581 | Open (team), route agreed | STD-F-02 (#576): reviewer-standards confirms it after C1 to C10 are run in the reduced rehearsal. PRF-F-04 (#575): reviewer-performance confirms it with G8-C-NFR10 (b). PRF-F-06 (#410) is closed. Route agreed 7 Dec (DL-602 note (2), option A): the reduced rehearsal on the release package after the last merge. A C-row no agent can do comes back to master (DL-602 note (2) (2)). |
+| G8-C-581 | Install-day condition; go-live waits (DL-602 note (3)) | C1 to C10 cannot run on the delivery PC (no reverse proxy or trusted certificate), so they run on Accucut's server on install day (DL-311 (4) check list). Reviewer-standards confirms STD-F-02 (#576) on those results. PRF-F-04 (#575): reviewer-performance confirms it with G8-C-NFR10 (b). PRF-F-06 (#410) is closed. The G8 recommendation names this as not met at G8. |
 | G8-C-831 | Post-G8 item | #831 is the first item after G8. The product-manager dates it in the release plan by the G8 records pass (DL-478). |
 | G8-C-AC8 | Closed (by the fallback, not by a PASS) | DL-362. The recommendation says so in those words. |
 | G8-C-ADMFB | Met | #681 merged as 9e3111c0 (and #699). The regression (§14.8) read it. The rehearsal read-back runs in the reduced rehearsal (DL-602 note (2)). |
@@ -126,7 +126,7 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 | G8-C-DEF069 | Met | DL-335. |
 | G8-C-DEF084 | Met | DEF-084 closed on its proof on 25 Nov (QA). |
 | G8-C-DEF085 | Accepted by the delivery lead (DL-395, DL-397), with a regression rule | Listed under 5 (KG-6). T1 if it fires. #836 is parked (section 1.3). |
-| G8-C-DEF087 | Open (team), route agreed | Stage 13 has been green on every push since #730. It closes when the restore succeeds in the reduced rehearsal (P6, U11). T3 if it does not. Route agreed 7 Dec (DL-602 note (2), option A): the reduced rehearsal on the release package after the last merge. |
+| G8-C-DEF087 | Open (team), route agreed | Stage 13 has been green on every push since #730. It closes when the restore succeeds in the reduced rehearsal (P6, U11). R17 (both runs) is required; R19 alone does not close it (DL-602 note (3) (2)). T3 if it does not. Route agreed 7 Dec (DL-602 note (2), option A): the reduced rehearsal on the release package after the last merge. |
 | G8-C-DEF145CLS | Open (team) | Reviewer-performance's CLS readings in the end review (DL-473). |
 | G8-C-DEF150-PROD | Open (team) | QA runs case C on a production build at 360 and 1366 px in the regression window (DL-486). |
 | G8-C-DEF152-IOS | Delivery lead (2) | A real iPhone or iPad, E1 and E2, and the delivery lead signs the line. |
