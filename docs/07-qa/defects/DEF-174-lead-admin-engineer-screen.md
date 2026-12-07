@@ -60,3 +60,5 @@ Not investigated (developers do that).
 **Linked defect (7 Dec 2026, master's DL-616 (a), (b)):** the two flaky lines above are filed as **DEF-188** (Jira AQP-554, GitHub #988; provisional Sev-3, product not excluded, watch W-938). DEF-174 stays open until the developer's read shows #938 is not the cause or a fix merges.
 
 **Linked defect (7 Dec 2026, master's DL-618 (a)):** `estimate-review-tree-area.spec.ts:616` [mobile], a case #938 added, is filed as **DEF-189** (AQP-555 / #990; provisional Sev-3, a test over its budget; relates to AQP-540). DEF-174 stays open.
+
+**DL-619 (d) (7 Dec 2026, recorded by QA):** after the #989 trace read the **c3b line (DEF-188) no longer holds DEF-174**; the `:312` line (DEF-188) and DEF-189 still do. DEF-174 stays open.
