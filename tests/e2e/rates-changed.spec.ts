@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
+import { canaryTaskCodeFor } from '../support/estimate-recipe';
 
 import { changePrivateMaterial, createDisposableUser, E2E_ADMIN, insertPrivateMaterial, makeCanaryEstimateCalculable, readEstimateState, useFreshAddress } from './support/auth';
 import { unlockThroughTheApi } from './support/approved-estimate';
@@ -25,6 +26,55 @@ test.use({ storageState: { cookies: [], origins: [] } });
 // A client address of this test's own, so the sign-in limit of one run never counts against another.
 test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
+});
+
+/**
+ * DEF-057 (AQP-387, DL-609, DL-611): a route warm-up that is removed with the #612 observer when DEF-057 closes. The AC-10 case is the first test of its shard on a development server that has compiled only `/sign-in`, so
+ * the first request to each page and route it uses pays the compile inside the case's 30 s (the read of 7 Dec: 14.6 s before the press and 3.6 s for the Recalculate POST per unit of draw at [mobile], against 8.1 s and
+ * 1.7 s at [tablet], where the server is warm). The compile is on the server, so this `beforeAll` of the worker, whose time no test shares (Playwright gives a hook a timeout of its own), makes the first request to
+ * each of them as a person it makes for itself, before the worker's first case of this file starts. It only reads: GET requests, and a GET to a route that takes only POST is answered 405, which also shows that the
+ * route was compiled to be asked. It touches no estimate but the one it makes for itself. It never fails the run: a request that errors is noted and the rest go on, and it stops asking after `WARM_UP_AT_MOST_MS`.
+ * One line per worker is printed on every run: each route with its status and time, and the total. No assertion, wait, budget, retry or `slow()` of any case changes.
+ */
+const WARM_UP_AT_MOST_MS = 20_000;
+
+test.beforeAll(async ({ browser }, testInfo) => {
+  const startedAt = Date.now();
+  const notes: string[] = [];
+  const context = await browser.newContext({ baseURL: DEVELOPMENT_URL });
+  try {
+    await useFreshAddress(context);
+    const page = await context.newPage();
+    const owner = await createDisposableUser('scan', testInfo);
+    const code = canaryTaskCodeFor(owner.id);
+    await signInAs(page, await createDisposableUser('axe', testInfo, 'LEAD'));
+    const touch = async (route: string, ask: (timeout: number) => Promise<number>): Promise<void> => {
+      const timeout = WARM_UP_AT_MOST_MS - (Date.now() - startedAt);
+      if (timeout <= 0) {
+        notes.push(`${route} not asked (time used)`);
+        return;
+      }
+      const askedAt = Date.now();
+      try {
+        notes.push(`${route} ${String(await ask(timeout))} ${String(Date.now() - askedAt)} ms`);
+      } catch (error) {
+        notes.push(`${route} FAILED ${String(Date.now() - askedAt)} ms (${error instanceof Error ? (error.message.split('\n')[0] ?? '') : 'error'})`);
+      }
+    };
+    // In the order the AC-10 case asks for them.
+    await touch('GET /api/v1/estimates/:id/costs', async (timeout) => (await page.request.get(`/api/v1/estimates/${owner.id}/costs`, { timeout })).status());
+    await touch('GET /api/v1/estimates/:id/approve', async (timeout) => (await page.request.get(`/api/v1/estimates/${owner.id}/approve`, { timeout })).status());
+    await touch('GET /api/v1/estimates/:id/unlock', async (timeout) => (await page.request.get(`/api/v1/estimates/${owner.id}/unlock`, { timeout })).status());
+    await touch('GET /estimates/:code', async (timeout) => (await page.goto(`/estimates/${code}`, { timeout }))?.status() ?? 0);
+    await touch('GET /estimates/:code (rsc)', async (timeout) => (await page.request.get(`/estimates/${code}?_rsc=warm`, { headers: { rsc: '1' }, timeout })).status());
+    await touch('GET /api/v1/estimates/:id/recalculate', async (timeout) => (await page.request.get(`/api/v1/estimates/${owner.id}/recalculate`, { timeout })).status());
+    await touch('GET /api/v1/estimates/:id/calculate', async (timeout) => (await page.request.get(`/api/v1/estimates/${owner.id}/calculate`, { timeout })).status());
+  } catch (error) {
+    notes.push(`stopped (${error instanceof Error ? (error.message.split('\n')[0] ?? '') : 'error'})`);
+  } finally {
+    await context.close().catch(() => undefined);
+    process.stdout.write(`[AQP-387 warm-up] ${testInfo.project.name} | worker ${String(testInfo.workerIndex)} | ${notes.join(' | ')} | total ${String(Date.now() - startedAt)} ms\n`);
+  }
 });
 
 const JSON_HEADERS = { origin: DEVELOPMENT_URL, 'content-type': 'application/json' };
