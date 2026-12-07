@@ -802,14 +802,29 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
     await page.waitForTimeout(700);
     const before = await page.evaluate(() => (document.activeElement ? document.activeElement.tagName + '#' + document.activeElement.id : 'null'));
     expect(before, 'active 700 ms after the probe was focused, before the row arrives').toBe('BUTTON#focus-probe');
+    await page.evaluate(() => {
+      const log: string[] = [];
+      (window as unknown as { __fl: string[] }).__fl = log;
+      const who = (e: Event | null) => { const t = (e ? (e.target as Element | null) : document.activeElement); return t ? (t as Element).tagName + '#' + (t as Element).id : 'null'; };
+      for (const name of ['focus', 'blur'] as const) {
+        const orig = HTMLElement.prototype[name];
+        HTMLElement.prototype[name] = function (this: HTMLElement) {
+          log.push('call ' + name + ' on ' + this.tagName + '#' + this.id + ' active=' + who(null) + ' stack=' + (new Error().stack ?? '').split('\n').slice(2, 5).map((l) => l.replace(/https?:\/\/[^/]+\//, '')).join(' < '));
+          return orig.apply(this);
+        };
+      }
+      document.addEventListener('focusout', (e) => log.push('focusout ' + who(e) + ' active=' + who(null)), true);
+      document.addEventListener('focusin', (e) => log.push('focusin ' + who(e)), true);
+    });
     held.release();
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await page.waitForTimeout(700);
+    const flog = await page.evaluate(() => ((window as unknown as { __fl?: string[] }).__fl ?? []).join(' || '));
     const where = await page.evaluate(() => {
       const a = document.activeElement;
       return a ? a.tagName + '#' + a.id + ' ' + (a.getAttribute('aria-label') ?? '') + ' ' + (a.textContent ?? '').slice(0, 25) : 'null';
     });
-    await expect(page.locator('#focus-probe'), 'active after arrival: ' + where).toBeFocused({ timeout: 1000 });
+    await expect(page.locator('#focus-probe'), 'active after arrival: ' + where + ' LOG: ' + flog).toBeFocused({ timeout: 1000 });
   });
 
   test('the guard asks about a press of another row: the drawer stays under the question; "Keep editing" leaves it open and the text typed; the press is forgotten', async ({ page }, testInfo) => {
