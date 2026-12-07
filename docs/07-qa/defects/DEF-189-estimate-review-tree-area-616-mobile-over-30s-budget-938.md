@@ -31,7 +31,7 @@ The case passes attempt 1 well inside its 30 s budget on a normal shard (the DEF
 **Why it failed:** shard 1 on `202c3633` ran about **1.40 times slower per case** (median of 566 paired cases) than on `97869b2e`; 25.2 s x 1.40 is about 35 s, over 30 s. Neighbouring cases at the same minutes passed (17.8, 13.5, 16.5, 17.7 s). Result 376 of 722 on shard 1 (17.5 min in). No warm-up line on shard 1 (it holds no `rates-changed` case), so #987 cannot have caused it. **Attempt 1's "1.1" title is where the clock ran out (3 polls), not a stuck state** (master's DL-618 (a)).
 
 ## What is not known
-Whether any attempt has a stuck state under the time-out: no trace exists for these two attempts (the `retry1` trace exists in the job's artifacts and was not opened). The regrade rule above stands.
+Whether any attempt has a stuck state under the time-out: QA has no trace for these two attempts (the job log names a `retry1` `trace.zip` path for attempt 2; QA did not open it). The regrade rule above stands.
 
 ## Fix route (master's DL-618 (d); DEF-184's rule)
 No change to the test time-out, `test.slow()`, retries, expect waits or any assertion. **Allowed:** test-only setup cuts (fewer page loads, set-up without a page as #980 did) or splitting the case in two, if each case measures its own calculated baseline and every state is still compared against it (for example case A: calculated with the Part open, widest figure, assembly open; case B: calculated (Part open) as its baseline, then cleared Part open and cleared assembly open). **Fix target:** on the fix PR's run, each resulting case projects at or under 25 s at 1.65 at the width it runs (raw x 1.65 / draw). A `src` change is not part of this route; if one is needed it comes to master first.
