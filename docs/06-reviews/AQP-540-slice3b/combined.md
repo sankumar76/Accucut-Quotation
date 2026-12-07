@@ -211,3 +211,93 @@
 - Status: COMPLETE
 - Verdict: REQUEST CHANGES
 - Open counts: Blocker 1 (QLT-22), Critical 2 (QLT-20, QLT-21), Major 2 (QLT-04, QLT-16), Minor 3 (QLT-17, QLT-18, QLT-19), Info 3 (QLT-11, QLT-12, QLT-13). Deferred: QLT-08 (#973), QLT-10 (#974). Closed: QLT-02, QLT-03, QLT-05, QLT-06, QLT-07, QLT-09; QLT-01 from 768 px.
+
+---
+
+# Round 3 (record only): review of `fb6b2d94`
+On GitHub only: https://github.com/sankumar76/Accucut-Quotation/pull/938#pullrequestreview-6214957129 (COMMENT, single-token). **REQUEST CHANGES:** Blocker QLT-24; Critical QLT-20 (narrowed) and QLT-21; Major QLT-23 and QLT-27. QLT-04, QLT-16, QLT-18, QLT-19 and QLT-22 were fixed; QLT-17 was folded into QLT-24. Info QLT-25 (`leave-dialog.tsx` `data-leave-keep`, no behaviour change) and QLT-26 (12-digit widest figure accepted).
+
+---
+
+# Round 4: re-review of `d88e6f1c` (DL-594 notes (8), (9); DL-601; DL-606; DL-610)
+
+| Field | Value |
+|-------|-------|
+| Review round | 4 (final head) |
+| Commits reviewed | `git diff fb6b2d94 d88e6f1c`: `36d825a9`, `00a96eb1`, `f1227e14`, `ab823f9b`, `faa55126`, `34d7b051`, `0a70ca0b`, `cc6bb548`, `d88e6f1c`, plus the merges of `master` (`41f021d1` #979, `def433de` #975, `e2a2670e` #978, `e8c43255` #980). The whole PR's `src` diff against `origin/master` `e8c43255` was re-read too (DL-610 (1) (a)). |
+| Base | 0 behind `master` `e8c43255`; merge base `e8c43255` |
+| CI | Run 47762951199 on `d88e6f1c`, attempt 1, every job success: Stages 1 to 11, Stages 1 to 11b, E2E shards 712 / 710 / 734 / 720 passed, **no flaky, no failed**. `/estimates/[code]` 196,875 B (the size question is master's, DL-612; no finding here) |
+| Local checks | None (read only; no Playwright, build or vitest, as briefed). Unit and E2E evidence is CI's |
+| PR review | https://github.com/sankumar76/Accucut-Quotation/pull/938#pullrequestreview-6216908770 (COMMENT, single-token), with replies in the round-3 threads (QLT-20, QLT-21, QLT-23, QLT-24, QLT-27; QLT-17). Label `review:quality-approved` (was `review:quality-changes-requested`) |
+| **Verdict** | **APPROVE WITH COMMENTS** (0 Blocker, 0 Critical, 0 Major open; 2 Minor new; Info) |
+
+## Round-3 findings re-checked
+| ID | Status | Evidence |
+|----|--------|----------|
+| QLT-24 Blocker | **Fixed** | `openRows` is `['1.1','1.1','1','1.1','1']` (area `:669`), in the order of the five `read()` calls (`:634`, `:635`, `:642`, `:655`, `:659`). The page is loaded again after the widest state (`:637`), so the assembly state measures real figures. The drawer is focused before each read (`:625-626`), so the toolbar's `:focus-within` reveal no longer depends on timing; this is the measuring condition the assertion names, not a relaxation. `d88e6f1c` makes the wait exact (`toHaveText(/^1 ·/)`, `:641`, `:658`), stricter than before. Green at `[mobile]` in the run of record |
+| QLT-20 Critical | **Fixed** | Phone drawer closes one task after the press unless the guard is asking (`tree-column.tsx:188-193`); "Leave without saving" or a question that was not needed closes it through the subscription (`:205-209`); "Keep editing" forgets the press (`:183`), Escape too (`:196`). The ten `[mobile]` `leave-guard-history` cases are green in the run of record. New cases `:750`, `:778`, `:799`, `:814`, `:832`, `:843` green. Detail below |
+| QLT-21 Critical | **Fixed** | `review-tree-column.tsx:46` `block: 'start'` on `#row-inputs`, whose scroll margin is the measured `--sticky-top`. The measured check (note (8)): `estimate-review.spec.ts:431` `expectFocusedClearOfStickyBars` tests the focused title against **every** `[data-sticky-bar]` (`support/design-system.ts:179-193`) and is green at `[tablet]` (768 px), first attempt, in the run of record |
+| QLT-23 Major | **Fixed** | Area `:336` waits for the picture zone's "Choose a file" button before the held walk, at every width. It waits for content, not time; `ROW_BUTTONS` is still the only held chunk (`:283`, `:330`) and the comparison (`:359-366`, `:367`) is unchanged. No flaky in the run of record |
+| QLT-27 Major | **Fixed** | c2 (`leave-guard-history.spec.ts:250-262`): `holdRowRead(page,'1')`, `held.reached`, title still 1.1, URL not `row=1`, then the second press, then `release()`, exactly as note (8) (2). c1 (`:200-213`): an in-page capture listener records, at the moment of the press, that the tree's cleared line is not on the page (with the drawer open below 768 px, so the tree is in the DOM and the check is meaningful), and `toBe(false)` fails on `undefined` too. Round 3's warm-up is gone |
+| QLT-11, QLT-12, QLT-13, QLT-25, QLT-26 Info | Unchanged | |
+| QLT-08, QLT-10 | Deferred (#973, #974) | |
+
+## DL-594 note (9) (2) (a) to (f), in the code
+| Term | Result | Evidence |
+|------|--------|----------|
+| (a) the guard's own state, set before the close check | **Met (code read, the one item DL-606 (2) allows by read)** | `leave-guard.ts:334-365`: `onClick` is a document **capture** listener that calls `ask` synchronously (`:365`) after `stopImmediatePropagation` (`:353`). `ask` sets `leaveAsking.set(true)` first (`leave-guard.tsx:57`), before `gate.settle()` and before `show` draws the dialog. The close check is a `setTimeout(0)` scheduled from the **window** capture listener of the same click (`tree-column.tsx:190`) and reads `leaveAsking.get()` when it runs (`:191`), so a whole task after the guard's set. No DOM lookup, no timer race. Run Q (47754086699) shows the late-guard case `:843` red when the check is a dialog lookup |
+| (b) 2.4.3 | Met, tested | On close the review path focuses the "Parts tree" button first (`tree-column.tsx:264`), never `body`. `:759`, `:785`, `:819` (with `phoneButton` focused) |
+| (b) 3.2.2 | Met, tested | `placeTitleFocus` (`tree-column.tsx:166-173`) and `part-fields.tsx:176-182` move focus only from `body`, `null` or the "Parts tree" button. `:778` (a probe control keeps focus when the held row arrives); red on the parent and on `0a70ca0b` |
+| (b) 4.1.3 | Met, tested | `:762-765`: no `role=alert` in the held region, one `role=status`, focus unmoved |
+| (b) 2.1.1 | Met, tested | `:766-772`: Tab from the page start reaches `[data-input-held-reload]` within 40 presses while the read is held |
+| (c) new cases red on the parent | Met as corrected by DL-610 (2), (3) | Run P 47754369902: `:750`, `:814`, `:778` red. Run Q 47754086699: `:843` red. `:799`, `:832` are regression guards (PR body). See QLT-28 for the in-code wording |
+| (d) the 10 `[mobile]` master cases unchanged in what they assert | **Met** | Since round 3 the file changed only in c1 and c2 (above). Against `master`: helper swaps (`treePanel`, `pageRead`, `chooseRow`, PF-23's `openTreePanel`) and one `openTreePanel` before a tree read (u6). No `includeHidden`, no `closeDrawer` before a form step, no assertion removed or loosened in the ten: option B was not taken. All green in the run of record |
+| (e) Engineer's page unchanged | **Met (grep)** | `rowLinks` appears only at `review-tree-column.tsx:60`; every new listener, the subscription and the timer are behind `if (!rowLinks) return` (`tree-column.tsx:179`), and the `onCloseAutoFocus` change is inside `if (rowLinks)` (`:262`). The `arrived` effect's new `placeTitleFocus` call is a no-op without a title wish, which only `openByPress` sets. `part-fields.tsx`'s effect needs `review?.chosen`; the Engineer's `estimate-workspace.tsx:207` passes no `review`. `leave-guard.tsx` (shared) only adds `set` calls on a boolean nobody reads on SCR-05. No Engineer spec in the PR's own diff (`estimate-tree.spec.ts` changes since round 3 are `master`'s #975) |
+| (f) bytes | Master's (DL-610 (4), DL-612) | No finding |
+
+## `part-fields.tsx` focus change (DL-610 (1))
+- **Correct.** Below 768 px the title takes focus only if focus is on `body`, `null` or inside `[data-early-intent="parts-tree"]` (`:179`). The media query is `TABLET_MIN_WIDTH` (768), the same as `useViewport`'s `TABLET_QUERY`, so the two focus paths agree on the breakpoint. From 768 px the early return never fires and RO-2 is as before (DL-610 (1) (b)).
+- **Edge cases read:** (i) the drawer still closing when the form shows: focus is on the row link inside the drawer, which is neither free nor the button, so this effect stands aside and `tree-column`'s `onCloseAutoFocus` → button → `placeTitleFocus` places it. (ii) The row arrives after the close: either path finds the button and focuses the title once; the second finds the title focused and stands aside. (iii) `byPress` is set only by a tree press (`review-tree-editor.tsx:290`), and the cost-details "View inputs" link is a full page load (focus on `body`), so no other in-page row link loses RO-2 focus at 360 px. (iv) The locked review (`estimate-review.tsx:173`) loads by navigation, so focus is on `body`, which is free.
+- **The 3.2.2 case is a real product fault found and fixed,** not a test change. Green in the run of record.
+
+## Security hygiene: `leave-asking.ts` module state
+- **No cross-request or SSR leakage.** The module holds one boolean and a `Set` of listeners. On the server it is evaluated but never written: `set` runs only in `ask`/`show` callbacks and in an effect cleanup, and `subscribe` only in a `useEffect`. Neither runs during SSR, so no request can see another's value and the server `Set` never grows. It carries no figure, ID or personal data (NFR-002 unaffected).
+- **Client lifetime is bounded:** the guard resets it on unmount (`leave-guard.tsx:104`), and the column unsubscribes on unmount (`tree-column.tsx:215`). StrictMode's double effect only re-sets `false`.
+- **Overlap read:** two guarded presses inside one save's settle share one gate, so both settle the same way. The first clean `set(asking.current !== null)` cannot close the drawer under a question that the second then asks.
+
+## Tests: no weakening
+- Grep of the whole PR's test diff: no `slow()`, no `retries`, no `waitForTimeout`, no skip added to pass. The `test.skip`s are width scoping for new cases.
+- `toBeVisible({ timeout: 12_000 })` (area `:761`) waits for content due at 5 s, and is **below** the config's 15 s expect timeout.
+- The 100 ms in-page wait (`:867`) makes the negative "drawer still open" check meaningful after the 0 ms close task. It is a strengthening, and run Q shows it red on the plant.
+- `playwright.config.ts`, `vitest` config, `package.json`, `tests/unit/e2e-shards.test.ts` and `.github/` are unchanged against `master`.
+
+## Throwaway branches #981 to #986
+None is in #938:
+- `git merge-base --is-ancestor` is false for #981 `40441a34`, #982 `ead0f310`, #983 `43c455dc`, #985 `e442efb9` and #986 `5fc1e1cc`. Each changed `.github/` (#986 set `continue-on-error`); #938's diff to `.github/` is empty.
+- #984 is not a PR.
+- The `src` diff has no `alertdialog` lookup (the run-Q plant), no `console.` and no diagnostics.
+- All five PRs are CLOSED.
+
+## New findings (round 4)
+| ID | Severity | File:Line | Issue | Impact | Suggested fix |
+|----|----------|-----------|-------|--------|---------------|
+| QLT-28 | Minor | `tests/e2e/estimate-review-tree-area.spec.ts:684-689`; `tests/unit/row-press.test.ts:114` | The block comment says each new QLT-20 case "is red on the parent of the fix". That is false for `:799` and `:832` (regression guards by design, DL-606 (2) (c)) and for `:843` (green on the parent, red only on plant Q). The unit test title "'Leave without saving' on the row that is already open" names a state DL-610 (2) found cannot occur (the guard lets that press through). DL-606 (2) (c) asked for the labels in the test comments; DL-610 (3) accepted them in the PR body. | A later reader takes `:799`/`:832` as proofs of the fix, and the unit case as describing a reachable path. | Say per case: "red on the parent (run P)", "regression guard", "red on plant Q (run Q)". Retitle the unit case "the guard stops asking (Leave without saving): the kept press is released once". Hardening window. |
+| QLT-29 | Minor | `tests/e2e/estimate-review-tree-area.spec.ts:805-807`, `:837-840` | At 360 px the focus after the guard's answers is not asserted. Note (9) (2) (c) asked for "Keep editing (drawer open, focus as the guard returns it)", and on "Leave without saving" two dialogs close in one render (the guard's returns focus to the pressed link inside the closing drawer; the drawer's then moves it to the button and the title). That is the path where focus is likeliest to end on `body`, and 2.4.3 is asserted only on the held-read and u2 closes. | An unasserted 2.4.3 path on a phone. By code read it ends on the title (Leave) or the pressed link (Keep editing). | `:806`: `await expect(reviewRow(page,'1')).toBeFocused()`. `:840`: `await expect(page.locator('#part-form-title')).toBeFocused()`. Hardening window, or QA probes it in the final regression. |
+| QLT-30 | Info | `tree-column.tsx:196`; `leave-guard.tsx:57` | From 768 px, Escape pressed in the gap between a guarded press and its dialog being drawn now clears the noted press (it reads `leaveAsking`, which is true before the dialog exists). If the person then chooses "Leave", the panel does not collapse on arrival. | A gap of tens of ms. | None. |
+| QLT-31 | Info | `review-tree-column.tsx:45-47`; `part-fields.tsx:180` | `block: 'start'` aligns the form block on every tablet collapse, even when the title was already clear (a small, deliberate scroll; ux-expert may wish to see it). `part-fields.tsx` builds its own `(min-width: 768px)` query instead of sharing `useViewport`'s `TABLET_QUERY`. | Cosmetic and duplication only. | None in #938. |
+
+## Issues for other roles
+- **master:**
+  - Every Blocker, Critical and Major from rounds 1 to 3 is closed, and this review has none open. On quality, #938 may squash once the size question (DL-612) and the spec 0.44 order (DL-601, already merged as `41f021d1`) allow it.
+  - `row-return.spec.ts:239` [tablet] (DL-610 (5)) is green on attempt 1 in the run of record. By code read, no round-3 or round-4 change reaches "Save draft and leave" from 768 px:
+    - `leave()` and `saveAndLeave()` are unchanged;
+    - the subscription and the timer act only below 768 px;
+    - `ask` gains only `set` calls.
+    The trace attribution stays master's to accept.
+- **qa-engineer:** QLT-29 in the final regression (360 px: "Keep editing" returns focus to the pressed row link; "Leave without saving" ends on the title).
+- **ux-expert:** QLT-31's scroll on each tablet collapse, if they wish to see it.
+
+## Hand-off (round 4)
+- Status: COMPLETE
+- Verdict: APPROVE WITH COMMENTS
+- Open counts: Blocker 0, Critical 0, Major 0, Minor 2 (QLT-28, QLT-29), Info 7 (QLT-11, QLT-12, QLT-13, QLT-25, QLT-26, QLT-30, QLT-31). Deferred: QLT-08 (#973), QLT-10 (#974). Closed this round: QLT-20, QLT-21, QLT-23, QLT-24, QLT-27.
