@@ -33,3 +33,10 @@ A dialog does not appear; typed words disappear; a leave choice does not leave t
 ## Send back
 - If everything held on both devices: **"E1 and E2 passed on iPhone and iPad"**, with the device models and iOS versions, and the date and time you ran it.
 - If anything failed: the **step number** (for example "E1 step 5, iPhone") and a **screenshot** of that moment (invented data only). Say which device it was.
+
+## Results received (QA records them; the delivery lead sends nothing else)
+| Step | Device | Result | Date | Basis |
+|---|---|---|---|---|
+| E1 step 1 | iPhone 17 Pro, iOS version not given, Railway preview | **PASS** | 2026-12-07 | save survived reload; the expected clear shown; "Last saved" line not seen (off-screen) |
+| E1 steps 2 to 7, E2 | iPhone | not reported | | |
+| E1 and E2, all steps | iPad | not reported | | |
