@@ -115,10 +115,10 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 
 | Condition | Status | Evidence, or what closes it |
 |---|---|---|
-| G8-C-581 | Open (team) | Reviewer-standards confirms STD-F-02 (#576, open) after the rehearsal's C1 to C10. Reviewer-performance confirms PRF-F-04 (#575, open) with G8-C-NFR10 (b). PRF-F-06 (#410) is closed. |
+| G8-C-581 | Open (team), route agreed | STD-F-02 (#576): reviewer-standards confirms it after C1 to C10 are run in the reduced rehearsal. PRF-F-04 (#575): reviewer-performance confirms it with G8-C-NFR10 (b). PRF-F-06 (#410) is closed. Route agreed 7 Dec (DL-602 note (2), option A): the reduced rehearsal on the release package after the last merge. A C-row no agent can do comes back to master (DL-602 note (2) (2)). |
 | G8-C-831 | Post-G8 item | #831 is the first item after G8. The product-manager dates it in the release plan by the G8 records pass (DL-478). |
 | G8-C-AC8 | Closed (by the fallback, not by a PASS) | DL-362. The recommendation says so in those words. |
-| G8-C-ADMFB | Met | #681 merged as 9e3111c0 (and #699). The regression (§14.8) and the rehearsal read it. |
+| G8-C-ADMFB | Met | #681 merged as 9e3111c0 (and #699). The regression (§14.8) read it. The rehearsal read-back runs in the reduced rehearsal (DL-602 note (2)). |
 | G8-C-AUDIT-CROSS-SPAWN | Met | #895 merged as 58a81e5c, so the frozen head has cross-spawn 7.1.0. QA confirms Stage 7 is green on e2483eb6 (DL-526). |
 | G8-C-CI | Delivery lead (5) | Written acceptance at sign-off (DL-286). |
 | G8-C-CI-JOB-40 | Post-G8 item | #865 (DL-504). |
@@ -126,7 +126,7 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 | G8-C-DEF069 | Met | DL-335. |
 | G8-C-DEF084 | Met | DEF-084 closed on its proof on 25 Nov (QA). |
 | G8-C-DEF085 | Accepted by the delivery lead (DL-395, DL-397), with a regression rule | Listed under 5 (KG-6). T1 if it fires. #836 is parked (section 1.3). |
-| G8-C-DEF087 | Open (team) | Stage 13 has been green on every push since #730. It closes when the rehearsal restore succeeds. T3 if it does not. |
+| G8-C-DEF087 | Open (team), route agreed | Stage 13 has been green on every push since #730. It closes when the restore succeeds in the reduced rehearsal (P6, U11). T3 if it does not. Route agreed 7 Dec (DL-602 note (2), option A): the reduced rehearsal on the release package after the last merge. |
 | G8-C-DEF145CLS | Open (team) | Reviewer-performance's CLS readings in the end review (DL-473). |
 | G8-C-DEF150-PROD | Open (team) | QA runs case C on a production build at 360 and 1366 px in the regression window (DL-486). |
 | G8-C-DEF152-IOS | Delivery lead (2) | A real iPhone or iPad, E1 and E2, and the delivery lead signs the line. |
@@ -134,9 +134,9 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 | G8-C-FIRSTLOAD-194 | Post-G8 item | The toolbar trim, merged by the end of Fri 11 Dec (DL-468). Before that, LEADVALUES cannot start. |
 | G8-C-FR064 | Open (team): built, proof owed | (a) #800, (b) #805 (RISK-038 closed, DL-445), (c) #806 and #811 are on `master`. QA's Row E verification of DEF-131 in the regression closes it. |
 | G8-C-LEADVALUES | Post-G8 item | The product-manager adds the release-plan line (DL-474 (a)). |
-| G8-C-MAILOFF | Open (team), with the outcome pre-ruled | (e) and (h) are read at the rehearsal. #715 is merged (G-1 option B). The real-mail check decides whether e-mail is on or off at go-live (DL-522). (g) KG-2 goes under 5 only if mail stays off. |
+| G8-C-MAILOFF | Open (team), with the outcome pre-ruled | (e) and (h) are read in the reduced rehearsal (DL-602 note (2)). #715 is merged (G-1 option B). E-mail is **off** at go-live unless MAIL-1 to MAIL-4 run and pass (DL-534). They need a mailbox the delivery lead controls, so if nobody runs them, e-mail stays off and (g) KG-2 goes under 5. |
 | G8-C-NEXTADV | Met | `docs/06-reviews/final-cr01/g8-c-nextadv.md`: no advisory applies to 16.4.5. Reviewer-standards repeats the two-command check on e2483eb6 in the end review (STD-N-04). T6 if anything changes. |
-| G8-C-NFR10 | (a) Met (DL-407). (b) Open (team) | Rehearsal, Fri 4 Dec, on the frozen head's package. T4 if it fires. |
+| G8-C-NFR10 | (a) Met (DL-407). (b) Open (team), route agreed | The 50-part export timing in the reduced rehearsal, on a quiet PC, on the release package. T4 if it fires. Route agreed 7 Dec (DL-602 note (2), option A): the reduced rehearsal on the release package after the last merge. |
 | G8-C-NFR9 | Open (team). Blocked by DEF-165 | Five key screens, median of 5, at the frozen head. A miss goes to decision 4 (DL-251). T5 if there is no reading. |
 | G8-C-OQ15 | Lapsed: met in substance | KG-1 is published only if FR-116 is not on `master`. FR-116 is merged (#806, #811), so KG-1 drops out of the notes, and its Prepared sentence with it. Master checks at G8 that the notes have no KG-1. |
 | G8-C-PICNAME | Met, with one line to confirm | (b-i) #843. (b-ii) #811's run of record 46336314952 was green on every job, attempt 1 (DL-513 (A)). Master confirms the PF-21c case line in that log at G8. If the case is not there, (b-ii) is open, not met. |
@@ -145,6 +145,8 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 | G8-C-R018 | Delivery lead (5) | Written acceptance at sign-off. Master checks KG-3 and UP-3 against DL-362 (4)(b). |
 | G8-C-SCR07FIG | Delivery lead (5) | One line in the sign-off (DL-446, DEF-136 Sev-4). |
 | G8-C-UX05 | Open (team) | The CR-01 UX session's SCR-05 and ux-spec edits for the DEF-081 items. They are uncommitted in the main checkout (`docs/AQP-1-cr01-customer-ux`) and may merge as docs-only (F4). Master reads the merged docs at G8. |
+
+**Also closing in the reduced rehearsal (DL-602 note (2)):** DEF-163 (Sev-2: P3a, P4b, P4c) and DEF-173's update check (an update applies its migration, both services start, one backup and restore). Owner: an agent lane the orchestrator assigns runs the steps; QA cuts the sheet and records the results. Due: after the last merge, before the G8 recommendation.
 
 **Also at G8, not delivery-lead questions:** DEF-140 and DEF-144 (Sev-3 Test, load). They close on their re-read, or master accepts them in writing (DL-479). The rest are DEF-131 Row E (QA), DEF-162 (watch), DEF-164's AC-A to AC-J (QA, on #910), the DL-312 Minor list, PRF-F-03 (#574, Minor with a watch), the risk-register review (RISK-034, RISK-035, RISK-036 and RISK-043 post-G8), and DL-529 C7 (the PM and BA notes before G8).
 
