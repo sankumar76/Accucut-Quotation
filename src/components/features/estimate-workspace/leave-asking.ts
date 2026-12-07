@@ -11,12 +11,10 @@ export const leaveAsking = {
   set(next: boolean): void {
     if (next === asking) return;
     asking = next;
-    for (const listener of [...listeners]) listener();
+    listeners.forEach((listener) => listener());
   },
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
+    return () => void listeners.delete(listener);
   },
 };
