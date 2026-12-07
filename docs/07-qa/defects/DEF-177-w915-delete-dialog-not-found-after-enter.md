@@ -86,3 +86,6 @@ On **both attempts** the dialog was not found for the whole 15 s `expect` at `:9
 
 ## Reading of the `master` push 47768250888 (`97869b2e`, #938 squashed; first push after #938) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.273)
 **Not captured.** `estimate-tree.spec.ts:1050` passed attempt 1 (9.1 s [mobile] / 4.4 s [tablet] / 3.5 s [desktop]); no `[W-915 diagnostic]` line in any shard. The **fifth** `master` push carrying the diagnostic without a capture. Provisional Sev-2, cause undecided; route unchanged.
+
+## Reading of the `master` push 47817520503 (`3098c9ec`, #991 squashed; attempt 1; Windows package 47817520297 `success`) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.282; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+**The `[W-915 diagnostic]` line is NOT captured on this push either (0 lines in the four shard logs): the seventh `master` push with the diagnostic.** The W-915 case (`estimate-tree.spec.ts:1050`) is not a failure on this push (no failed and no flaky line anywhere in the run). Route unchanged; the record stays open.

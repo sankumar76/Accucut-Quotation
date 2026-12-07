@@ -56,3 +56,6 @@ Test-only, in the **same PR** as the pointer parking for DEF-188's `:312` line (
 | Fixed (test-only; setup cut or a split; projections shown in the PR; with the pointer parking) | #938's developer | | |
 | Master's word before the squash | master | | |
 | Verified (each resulting case at or under 25 s projected at 1.65 on a `master` push, attempt 1, at the three widths) | qa-engineer | | |
+
+## Reading of the `master` push 47817520503 (`3098c9ec`, #991 squashed; attempt 1; Windows package 47817520297 `success`) (before the fix) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.282; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+`estimate-review.spec.ts:312` passed attempt 1 at all three widths on this push: [mobile] 21.6 s (shard 1, draw 0.943), **37.8 s** projected; [tablet] 15.7 s (shard 2, 1.024), **25.3 s**; [desktop] 14.2 s (shard 4, 1.043), **22.5 s**. Over 25 s projected at [mobile] and [tablet] (a hair at [tablet]); the case is still one case, and the fix is not merged. No time-out in the case on this push. (Projected [mobile] / [tablet] / [desktop] on the three `master` pushes read: `97869b2e` 36.3 / attempt 1 failed at the DEF-188 focus line / 27.2 s; `202c3633` 40.8 / 31.1 / 25.9 s; `3098c9ec` 37.8 / 25.3 / 22.5 s.)
