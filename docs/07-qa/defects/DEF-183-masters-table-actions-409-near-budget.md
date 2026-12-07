@@ -40,6 +40,11 @@ The two failures end the job red (2 failed, 1 flaky, 698 passed). The other shar
 
 **The counted re-run of #941 (run 47616736674, attempt 2, DL-583 (1); shard 4 job 145994418898, 32.1 min of Playwright, 699 passed, 0 failed, 2 flaky, neither of them `:409`):** `:409` passed at **28.8 s (768 px), 26.7 s (1024 px) and 26.4 s (1366 px)** on attempt 1 of that job. That is 1.2 s from the budget at 768 px, on a shard that ran longer than the one that failed (31.1 min). The re-run shows the cases pass when the shard is not worse than that; it does not show room.
 
+## After #970 merged (6 Dec 2026; qa-engineer; CI job logs read, nothing run; master's DL-597 (2))
+- **Closure term, clarified by master (DL-597 (2)):** DEF-183 closes when a `master` push shows every width at or below 20 s **after projection to the worst draw** (case time x 1.65 / shard draw), not on the raw figure alone. Until then it **stays OPEN** and is **listed at G8 as an open Sev-3 test-time defect**; W-409-28 continues.
+- **The case moved:** #970 squashed as `f607cc73`; the three cases are now at `masters-table-actions.spec.ts:487` (the watch follows them by title, "SCR-14 Users: axe scan of the forced table").
+- **Readings on `master` (attempt 1, three widths 768 / 1024 / 1366 px):** push 47675249955 (`f607cc73`), shard 4 (18.9 min): **15.0 / 13.3 / 13.7 s** (master's draw 1.00; projected 24.8 / 21.9 / 22.6 s per DL-597 (2)); push 47699502096 (`db578b35`, #943, docs only): **14.1 / 13.4 / 13.9 s** (shard minutes 18.8 / 21.4 / 26.2 / 27.3 for shards 4, 2, 3, 1). W-409-28 (the 28 s line) not fired on either.
+
 ## Reading
 The cases are a budget defect in waiting, which a slow shard turned into a red. #941 changes the estimate review files and `shared/form-layout.ts`, which SCR-14 does not import. **What QA does not know:** why the cases rose from 15 to 25 s across three pushes (the shard's load is a draw; the rising figure at all three widths on the same push is the more telling; the page the scan reads, the Users list, grows with the users the cases ahead of it create in the same shard; this was not checked). QA does not claim a cause.
 
