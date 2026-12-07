@@ -1,0 +1,48 @@
+# DEF-189: `estimate-review-tree-area.spec.ts:616` [mobile] (#938's "Even rows (2) in the drawer below 768 px" case) is over its 30 s budget: it failed both attempts on the `master` push `202c3633` (a test over its budget, DEF-184's class)
+
+> **Logged 2026-12-07 by qa-engineer on master's DL-618 (a).** Read only: CI job logs read with `gh`; nothing was run, no local browser (DL-233).
+
+| Field | Value |
+|-------|-------|
+| Story / AC | DEF-174 slice 3b / AQP-540 (#938, the phone drawer): the case "Even rows (2) in the drawer below 768 px: rows of the same kind are as high in every state > a Part and an assembly keep their height when calculated, cleared, open and closed; the ... clipped, no sideways scroll", [mobile] only |
+| Severity | **Sev-3 Moderate, provisional** (master's DL-618 (a)): a test over its budget; each failure is a red required check on `master`; no wrong result is shown to a person. Master grades and may regrade |
+| Priority | P2 (it turns `master` red) |
+| Type | **Test: a test defect caused by #938's test.** **Product not implicated** (master). **It joins DEF-188 and is regraded** if a repeat or a trace shows the title still on 1.1 more than 15 s after a press of row 1 (a product stuck state) |
+| Status | **New / Open (2026-12-07).** Fix by #938's developer, test-only, today, after #989's trace read and ahead of the DEF-184 cause step (DL-618 (d)). A fully green CI and the projections shown in the PR, then master's word before the squash |
+| Found by / date | CI, read by qa-engineer, 2026-12-07 |
+| Build / commit | `master` `202c3633` (#987's squash; parent `97869b2e`); the case was added by #938 (`97869b2e`) |
+| Environment | GitHub-hosted runner, Stage 12 shard 1 (job 146497202034), `next dev`, Chromium at [mobile] (360 px) |
+| Jira / GitHub | Jira **AQP-555** (priority Medium; "relates to" AQP-540 and AQP-554) / GitHub **#990**. Labels: Jira `ai-delivery`, `aiid-DEF-189`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `near-budget`, `hardening-window`, `final-review`, `watch-w938`; GitHub `bug`, `sev-3`, `ai-delivery`, `final-review`. Related: DEF-174, DEF-188, DEF-184 (the class), DEF-155 (a split-case precedent) |
+
+## Steps to Reproduce (CI only)
+Run `tests/e2e/estimate-review-tree-area.spec.ts:616` [mobile] on a `master` push on a shard slower than the `97869b2e` push's shard 1. The case makes three page loads and five drawer reads and measures the rows' heights in each state (calculated, cleared, open, closed).
+
+## Expected Result
+The case passes attempt 1 well inside its 30 s budget on a normal shard (the DEF-184 target: at or under 25 s projected to 1.65).
+
+## Actual Result
+| Run | Attempt | Time | Where it stopped |
+|-----|---------|------|------------------|
+| `master` push 47780251687 (`202c3633`), shard 1 (draw 1.08; job 36.8 min) | 1 | 30.2 s (08:44:54Z) | the 30 s test time-out, with `expect(#part-form-title).toHaveText(/^1 ·/)` at `:658` still waiting after 3 polls (received "1.1 · Invented text") |
+| same | 2 | 31.2 s (08:45:29Z) | the test time-out, with `expect(field J).toBeEnabled()` at `:648` still waiting (after `islandUp`) |
+| `master` push 47768250888 (`97869b2e`), shard 1 (draw 0.76) | 1 | **25.2 s** (passed) | 84 % of the budget on a fast shard; projected to 1.65: **about 54.7 s** |
+| #938's run of record 47762951199, shard 1 | 1 | 23.2 s (passed) | |
+
+**Why it failed:** shard 1 on `202c3633` ran about **1.40 times slower per case** (median of 566 paired cases) than on `97869b2e`; 25.2 s x 1.40 is about 35 s, over 30 s. Neighbouring cases at the same minutes passed (17.8, 13.5, 16.5, 17.7 s). Result 376 of 722 on shard 1 (17.5 min in). No warm-up line on shard 1 (it holds no `rates-changed` case), so #987 cannot have caused it. **Attempt 1's "1.1" title is where the clock ran out (3 polls), not a stuck state** (master's DL-618 (a)).
+
+## What is not known
+Whether any attempt has a stuck state under the time-out: no trace exists for these two attempts (the `retry1` trace exists in the job's artifacts and was not opened). The regrade rule above stands.
+
+## Fix route (master's DL-618 (d); DEF-184's rule)
+No change to the test time-out, `test.slow()`, retries, expect waits or any assertion. **Allowed:** test-only setup cuts (fewer page loads, set-up without a page as #980 did) or splitting the case in two, if each case measures its own calculated baseline and every state is still compared against it (for example case A: calculated with the Part open, widest figure, assembly open; case B: calculated (Part open) as its baseline, then cleared Part open and cleared assembly open). **Fix target:** on the fix PR's run, each resulting case projects at or under 25 s at 1.65 at the width it runs (raw x 1.65 / draw). A `src` change is not part of this route; if one is needed it comes to master first.
+
+## Other readings of the same file (W-938 now covers every `estimate-review-tree-area` case; the 25 s line is QA's reading rule, not a grade)
+On the `97869b2e` push (draws 0.76 / 1.03 / 0.96 / 1.20), 44 cases passed attempt 1; **5 project over 25 s and 2 over 30 s at 1.65**: `:616` 54.7 s, `:750` 33.9 s, `:38` 27.8 s, `:90` 26.7 s, `:778` 25.2 s (all [mobile], shard 1). On the `202c3633` push (draws 1.08 / 1.06 / 1.08 / 1.60), 43 cases passed attempt 1; **5 project over 25 s, none over 30 s**: `:750` 27.2 s, `:814` 27.0 s, `:38` 26.9 s, `:90` 26.7 s, `:832` 25.2 s (all [mobile]). Master reads whether any is a budget item; QA grades none.
+
+## Fix & Verification  _(developer / qa-engineer)_
+| Step | By | Date | Ref (commit / test) |
+|------|----|------|---------------------|
+| Logged (Jira AQP-555, GitHub #990) | qa-engineer | 2026-12-07 | this record; DL-618 (a) |
+| Fixed (test-only; setup cut or a split; projections shown in the PR) | #938's developer | | |
+| Master's word before the squash | master | | |
+| Verified (each resulting case at or under 25 s projected at 1.65 on a `master` push, attempt 1) | qa-engineer | | |
