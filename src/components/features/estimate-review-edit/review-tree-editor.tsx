@@ -25,6 +25,7 @@ import type { CalculateSummaryProps } from '../estimate-workspace/calculate-summ
 import { treeRowsLabel } from '../estimate-workspace/estimate-texts';
 import { ReviewForm } from '../estimate-workspace/review-form';
 import { StatusLegend } from '../estimate-workspace/status-legend';
+import { treeControlsReady } from '../estimate-workspace/tree-controls-ready';
 import { TreePanel } from '../estimate-workspace/tree-panel';
 import { useLazyComponent } from '../estimate-workspace/use-lazy-component';
 import { usePartsTree, type PartsTreeState } from '../estimate-workspace/use-parts-tree';
@@ -33,6 +34,7 @@ import { ReviewRowLine } from '../estimate-review/review-row-line';
 import { TreeRow } from '../estimate-review/review-tree-row';
 import { ReviewInputsGroup } from '../estimate-review/review-inputs-group';
 import { ReviewTreeFrame, TreeFootNotes } from '../estimate-review/review-tree';
+import { ReviewTreeColumn, useReviewColumnsWidth } from './review-tree-column';
 import { inputsNotice, removedElsewhereLine, showingInputs, TREE_CALCULATING, TREE_CLEARED_STATUS, TREE_EMPTY, TREE_TITLE } from '../estimate-review/review-texts';
 
 /**
@@ -71,9 +73,11 @@ export interface ReviewTreeEditorProps {
   readonly seed?: PartFormSeed | undefined;
   /** The form's loading ghost (DEF-145, PF-6), **drawn by the page on the server** and handed in as an element: the form of the first row shows it while its code and values arrive, in the place the form takes. Absent when the seed did not attach. */
   readonly ghost?: ReactNode;
+  /** The person's ID, which the stored width of the tree is kept under (AQP-426; DEF-174 slice 3b). */
+  readonly userId: string;
 }
 
-export function ReviewTreeEditor({ estimateId, code, status, state, letters, nodes, warned, selectedSlNo, selectedRevision, seed, ghost }: ReviewTreeEditorProps) {
+export function ReviewTreeEditor({ estimateId, code, status, state, letters, nodes, warned, selectedSlNo, selectedRevision, seed, ghost, userId }: ReviewTreeEditorProps) {
   const router = useRouter();
   const [refreshingOwn, startRefresh] = useTransition();
   const refresh = useCallback((): void => startRefresh(() => router.refresh()), [router]);
@@ -205,7 +209,11 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
     writeRowAddress(window, shownSlNo);
   }, [rowParam, shownSlNo]);
 
-  const selectedName = shown === null ? '' : `${shown.slNo} ${rowNameOf(shown.label, nodeKindLabel(shown, items))}`;
+  // The width of the tree's column and when its controls may be fetched: once the form has shown, or there is none to wait for (AQP-426, DEF-085).
+  const [resize, markColumns] = useReviewColumnsWidth(userId);
+  const [formReported, setFormReported] = useState(false);
+  const reportFormShown = useCallback((): void => setFormReported(true), []);
+  const controlsReady = treeControlsReady({ formShown: formReported, treeLoadFailed: tree.loadFailed, treeRows: tree.nodes === null ? null : tree.nodes.length });
   const rowLine = shown === null ? null : <ReviewRowLine code={code} node={costOf(shown)} state={state} letters={letters} warned={warnedIds.has(shown.id)} />;
   // The foot of the card, as on the Engineer's screen and then the figure sentence (DEF-174, ux-spec 0.41): the row kinds, the row status, the notes. One element for the first paint of the tree and for the panel.
   // The list is named with the number of rows, as the server tree names it (LT-1).
@@ -218,25 +226,35 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
     </>
   );
 
-  return (
-    <>
-      <ReviewTreeFrame edit selectedName={selectedName} rows={items.length}>
-        {reading ? (
-          pageItems.length === 0 ? (
-            <p className="text-body text-ink-2">{TREE_EMPTY}</p>
-          ) : (
-            <>
-              <PartsTreeList label={treeLabel} nodes={pageItems} renderRow={renderRow} />
-              {legends}
-            </>
-          )
+  const frame = ({ headAction, framed }: { readonly headAction: ReactNode | undefined; readonly framed: boolean }) => (
+    <ReviewTreeFrame edit rows={items.length} framed={framed} {...(headAction === undefined ? {} : { headAction })}>
+      {reading ? (
+        pageItems.length === 0 ? (
+          <p className="text-body text-ink-2">{TREE_EMPTY}</p>
         ) : (
-          <TreePanel tree={guardedTree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends, label: treeLabel }} />
-        )}
-        <p role="status" className="sr-only">
-          {announcement}
-        </p>
-      </ReviewTreeFrame>
+          <>
+            <PartsTreeList label={treeLabel} nodes={pageItems} renderRow={renderRow} />
+            {legends}
+          </>
+        )
+      ) : (
+        <TreePanel tree={guardedTree} editable calculating={calculating ? TREE_CALCULATING : null} review={{ renderRow, legends, label: treeLabel }} />
+      )}
+    </ReviewTreeFrame>
+  );
+  return (
+    <div ref={markColumns} className="contents">
+      <ReviewTreeColumn
+        selected={shown === null ? null : { slNo: shown.slNo, name: shown.label, kindLabel: nodeKindLabel(shown, items) }}
+        resize={resize}
+        announce={setAnnouncement}
+        controlsReady={controlsReady}
+        renderTree={frame}
+      />
+      {/* Outside the column, so the line is said whatever the width shows of the tree: the phone's drawer is not in the page while it is closed (LT-6). */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       {shown === null ? null : (
         <ReviewInputsGroup className="min-w-0 scroll-mt-[var(--sticky-top,var(--topbar-h))]">
           {/* The row's eyebrow, title and figure line, then the form, which the title labels (UX ruling 3.6, 3.7): the same order as the read-only page. */}
@@ -263,6 +281,7 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
             onNamed={tree.applyLabel}
             onChanged={tree.readAgain}
             ownMove={tree.ownMove}
+            onShown={reportFormShown}
             review={{
               notice: inputsNotice(status, false, state),
               showing: showingInputs(shown.slNo, rowNameOf(shown.label, nodeKindLabel(shown, items)), true),
@@ -273,6 +292,6 @@ export function ReviewTreeEditor({ estimateId, code, status, state, letters, nod
           />
         </ReviewInputsGroup>
       )}
-    </>
+    </div>
   );
 }

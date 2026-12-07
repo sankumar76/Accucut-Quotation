@@ -4,7 +4,7 @@ import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
 
 import { E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
-import { addMainAssemblyButton } from './support/review-tree';
+import { addMainAssemblyButton, openTreePanel } from './support/review-tree';
 import { PRODUCTION_URL } from './support/servers';
 
 /**
@@ -56,6 +56,8 @@ test.describe('the editing island on the production server (observe-only timings
     expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(code);
     const drawnAt = Date.now();
+    // The tree controls: the tree is in the page from 768 px and opened by the "Parts tree" button below that (DEF-174 slice 3b).
+    await openTreePanel(page);
     await expect(addMainAssemblyButton(page)).toBeVisible();
     const controlsAt = Date.now();
     line(`${testInfo.project.name}: page load, heading ${String(drawnAt - startedAt)} ms after the navigation, tree controls ${String(controlsAt - drawnAt)} ms after that`);
@@ -75,6 +77,8 @@ test.describe('the editing island on the production server (observe-only timings
     await dialog.getByRole('button', { name: /^(Restore RFQ|Restoring)$/ }).click();
     await expect(page.locator('#review-actions')).toBeVisible();
     const drawnAt = Date.now();
+    // The tree controls: the tree is in the page from 768 px and opened by the "Parts tree" button below that (DEF-174 slice 3b).
+    await openTreePanel(page);
     await expect(addMainAssemblyButton(page)).toBeVisible();
     const controlsAt = Date.now();
     line(`${testInfo.project.name}: after Restore, page drawn ${String(drawnAt - pressedAt)} ms after the press, tree controls ${String(controlsAt - drawnAt)} ms after that`);

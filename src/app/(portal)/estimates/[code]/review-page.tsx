@@ -99,6 +99,7 @@ export async function renderReview({ viewer, estimateId, header, customer, quote
       costs={costs}
       calculatedAt={costs.calculatedAt === null ? null : formatIst(new Date(costs.calculatedAt))}
       viewerRole={viewer.role}
+      userId={viewer.id}
       download={download}
       quoted={quoted === null ? null : { at: quoted.at.toISOString(), byName: quoted.byName }}
       ignored={ignored}

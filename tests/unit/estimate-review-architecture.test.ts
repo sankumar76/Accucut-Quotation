@@ -130,6 +130,10 @@ describe('AC-5: no review code reaches the Engineer', () => {
   const TREE_EDITOR = `${TREE_EDITOR_FOLDER}review-tree-editor.tsx`;
   // ... and it is fetched after the page is up by a thin client shell, the one file of the folder the review imports: a bare import() behind a type-only import, so none of the island is in the scripts the page names.
   const TREE_SHELL = `${TREE_EDITOR_FOLDER}review-edit-shell.tsx`;
+  // DEF-174 slice 3b: the tree of an estimate that cannot be edited is a second chunk the same shell fetches, and both draw in the Engineer's column (width, tablet button, phone drawer) through one small client wrapper.
+  const TREE_LOCKED = `${TREE_EDITOR_FOLDER}review-tree-locked.tsx`;
+  const TREE_COLUMN = `${TREE_EDITOR_FOLDER}review-tree-column.tsx`;
+  const TREE_BUTTON_STAND_IN = `${TREE_EDITOR_FOLDER}tree-button-stand-in.tsx`;
   // SCR-06's head draws Copy path with `FolderPath` (`copyOnly`, AQP-452), the shared client button the queue and SCR-05 already carry: it is in the route's chunks already and holds no figure.
   const FOLDER_PATH_BUTTON = 'src/components/shared/folder-path.tsx';
   const PAGE = 'src/app/(portal)/estimates/[code]/page.tsx';
@@ -157,6 +161,8 @@ describe('AC-5: no review code reaches the Engineer', () => {
     clientFiles.delete(REVIEW_FORM);
     clientFiles.delete(TREE_EDITOR);
     clientFiles.delete(TREE_SHELL);
+    // The first paint's stand-in for the "Parts tree" button (DEF-174 slice 3b, DEF-176): a few lines, in the first load, so the order of focus is the same before and after the column's code arrives.
+    clientFiles.delete(TREE_BUTTON_STAND_IN);
     clientFiles.delete(FOLDER_PATH_BUTTON);
     const importsOf = (text: string): string[] => [...text.matchAll(/from '(@\/[^']+|\.{1,2}\/[^']+)'/g)].map((match) => match[1] ?? '');
     const resolve = (from: string, specifier: string): string[] => {
@@ -399,10 +405,10 @@ describe('AC-5: no review code reaches the Engineer', () => {
     }
   });
 
-  it('DEF-131 stage 2T: the tree island and its shell are the two client files of their folder; the island imports no service, repository, calculation or figure-state module and sends no request of its own', () => {
+  it('DEF-131 stage 2T: the tree island, the locked tree, the column both draw in, the first-paint button stand-in and the shell are the five client files of their folder; the island imports no service, repository, calculation or figure-state module and sends no request of its own', () => {
     const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     const folder = ALL.filter((file) => file.path.startsWith(TREE_EDITOR_FOLDER));
-    expect(folder.map((file) => file.path)).toEqual([TREE_SHELL, TREE_EDITOR]);
+    expect(folder.map((file) => file.path)).toEqual([TREE_SHELL, TREE_COLUMN, TREE_EDITOR, TREE_LOCKED, TREE_BUTTON_STAND_IN]);
     for (const file of folder) {
       const code = strip(file.text);
       expect(code, file.path).toMatch(/^\s*['"]use client['"]/m);
@@ -425,6 +431,11 @@ describe('AC-5: no review code reaches the Engineer', () => {
     expect(shell).toMatch(/import\('\.\/review-tree-editor'\)/);
     expect(shell).toMatch(/^import type \{ ReviewTreeEditorProps \} from '\.\/review-tree-editor';/m);
     expect(shell).not.toMatch(/^import (?!type).*from '\.\/review-tree-editor'/m);
+    // ... and the locked tree the same way (DEF-174 slice 3b).
+    expect(shell).toMatch(/import\('\.\/review-tree-locked'\)/);
+    expect(shell).toMatch(/^import type \{ ReviewTreeLockedProps \} from '\.\/review-tree-locked';/m);
+    expect(shell).not.toMatch(/^import (?!type).*from '\.\/review-tree-locked'/m);
+    expect(ALL.filter((file) => file.path !== TREE_LOCKED && /from '[^']*review-tree-locked'/.test(file.text)).map((file) => file.path)).toEqual([TREE_SHELL]);
     expect(ALL.filter((file) => file.path !== TREE_SHELL && /from '[^']*review-edit-shell'/.test(file.text)).map((file) => file.path)).toEqual(['src/components/features/estimate-review/estimate-review.tsx']);
     expect(ALL.filter((file) => file.path !== TREE_EDITOR && /from '[^']*review-tree-editor'/.test(file.text)).map((file) => file.path)).toEqual([TREE_SHELL]);
   });
@@ -439,9 +450,9 @@ describe('AC-5: no review code reaches the Engineer', () => {
     expect(ALL.find((file) => file.path === 'src/components/shared/folder-path-texts.ts')?.text ?? '').not.toMatch(/use client/);
   });
 
-  it('nothing outside the review imports a file of its folder except the review page and the tree island, which draws the review\'s own row, frame and words', () => {
+  it('nothing outside the review imports a file of its folder except the review page and the two tree chunks (the island and the locked tree), which draw the review\'s own row, frame and words', () => {
     const importers = ALL.filter((file) => !file.path.startsWith(REVIEW_FOLDER) && /estimate-review\//.test(file.text)).map((file) => file.path);
-    expect(importers).toEqual([REVIEW_PAGE, TREE_EDITOR]);
+    expect(importers).toEqual([REVIEW_PAGE, TREE_EDITOR, TREE_LOCKED]);
   });
 
   it('the Engineer\'s page file imports no review code, no review service and no costs schema: it loads the review page with a dynamic import() on the Lead\'s and the Admin\'s branch', () => {

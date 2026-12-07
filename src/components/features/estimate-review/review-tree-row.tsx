@@ -77,6 +77,7 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
       {/* The first line is the link to this row's inputs (AQP-488): a soft navigation, so the tiles and the tree do not jump and no code is read again. Its name is the number and the name, "1.4 Top cover". */}
       <Link
         href={inputsHref(code, node.slNo)}
+        data-row-link=""
         replace={guarded}
         scroll={false}
         prefetch={false}
