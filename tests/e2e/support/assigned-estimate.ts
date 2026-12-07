@@ -33,6 +33,30 @@ export async function assignedEstimates(page: Page, testInfo: TestInfo, count: n
   await ensureCanaryCustomers();
   await ensureCanaryMaterials();
   await signInAs(page, E2E_LEAD);
+  const made = await makeTasks(page, testInfo, count);
+  if (prepared) {
+    for (const { estimateId } of made) await makeEstimateCalculable(estimateId, materialId);
+    await signInAs(page, E2E_ENGINEER);
+    for (const { estimateId } of made) {
+      const calculated = await page.request.post(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/calculate`, { headers: HEADERS });
+      expect(calculated.status(), 'the Engineer\'s Calculate').toBe(200);
+    }
+    await signInAs(page, E2E_LEAD);
+  }
+  return made;
+}
+
+/**
+ * A Draft task of the set-up Engineer for a page that already carries the set-up project's stored Lead sign-in (the width projects start from it: `storageState`), made through the API as `assignedEstimate(..., false)` makes it,
+ * **without** its Lead sign-in (a password check, 1 to 3.7 s on a loaded runner) and **without** the two canary loaders (the set-up project has loaded the canaries; a Draft chooses no material). The set-up cut of DEF-191 (AQP-557):
+ * the task, its Main Assembly and its Part are the same calls in the same order.
+ */
+export async function draftEstimateOfTheStoredLead(page: Page, testInfo: TestInfo): Promise<Made> {
+  return defined((await makeTasks(page, testInfo, 1))[0]);
+}
+
+/** `count` tasks of the set-up Engineer, each with a Main Assembly and a Part under it, made by the Lead the page is signed in as. */
+async function makeTasks(page: Page, testInfo: TestInfo, count: number): Promise<Made[]> {
   const context = (await (await page.request.get(`${DEVELOPMENT_URL}/api/v1/options/assign-context`)).json()) as { engineers: ReadonlyArray<{ id: string; name: string }> };
   const engineer = defined(context.engineers.find((candidate) => candidate.name === E2E_ENGINEER.name));
   const made: Made[] = [];
@@ -50,15 +74,6 @@ export async function assignedEstimates(page: Page, testInfo: TestInfo, count: n
     const part = await page.request.post(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/nodes`, { headers: HEADERS, data: { parentId: mainId, nodeKind: 'PART' } });
     expect(part.status()).toBe(201);
     made.push({ code: task.code, estimateId });
-  }
-  if (prepared) {
-    for (const { estimateId } of made) await makeEstimateCalculable(estimateId, materialId);
-    await signInAs(page, E2E_ENGINEER);
-    for (const { estimateId } of made) {
-      const calculated = await page.request.post(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/calculate`, { headers: HEADERS });
-      expect(calculated.status(), 'the Engineer\'s Calculate').toBe(200);
-    }
-    await signInAs(page, E2E_LEAD);
   }
   return made;
 }
