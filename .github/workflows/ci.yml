@@ -342,7 +342,7 @@ jobs:
   e2e:
     name: "Stage 12: E2E (shard ${{ matrix.shard }} of ${{ strategy.job-total }})"
     runs-on: ubuntu-latest
-    # DL-504 (delivery lead, 29 Nov): 40 until after G8; revert or rebalance after G8
+    # DL-504, DL-632 and DL-633 (delivery lead, 7 Dec 2026): 50 minutes until G8, raised from 40; revert or rebalance after G8
     timeout-minutes: 50
     strategy:
       fail-fast: false
