@@ -96,3 +96,6 @@ The `:375` [desktop] miss on `def433de` is **ACCEPTED as DEF-085 data: no grade,
 
 ## Records
 Jira Bug AQP-441 and GitHub issue #725, created 2026-11-25 and cross-linked. Related: AQP-426 (STORY-CR01.3E), AQP-1, #721, #715, #719, #722; DEF-053 (row 14), DEF-084; DL-388 (master's ruling), DL-386, DL-387, DL-385 (6), DL-373 (5), DL-293; test plan 0.3.56 (the 0c201e65 reading and the watch entries, now this Bug's) and 0.3.57; CI runs 45564830026, 45568776038, 45568667794, 45567646711.
+
+## Data point from #987's run 47769519780 (7 Dec 2026 UTC; qa-engineer; test plan 0.3.274; counted as data only, DL-428)
+`ignore-restore.spec.ts:559` and `:609` [tablet], shard 3 (job 146462393692, draw 1.31), attempt 1 at 07:12:46Z (18.6 s) and 07:12:45Z (17.7 s): `expect(locator('form[data-part-form]')).toBeVisible()` failed after 15 s (`:576`; `support/part-form.ts:97` `waitForForm`), "element(s) not found". The DEF-085 signature, on a mid-shard tablet case, not the shard head; both passed on the retry (21.5 s, 29.3 s). A PR run (master's DL-615: PR-run lines 4 and 5 for the file, none on `master`). Master's DL-615 rules they are not #987's (they ended about 7 minutes before the warm-up's first line on that shard).

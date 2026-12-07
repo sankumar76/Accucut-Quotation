@@ -155,3 +155,6 @@ Hardening window: a split of each case (the press and the figures apart from the
 | Regression test added | developer | | |
 | Closure reading 1 of 2 (a `master` push, every case projected at or under 25 s at three widths: DL-608 (7)) | qa-engineer | 2026-12-07 | run 47755553552 (`e8c43255`): max 24.6 s (`:223` [mobile]); section "Reading set 3" |
 | Verified (three widths on attempt 1 on a `master` push, each at or below 20 s) | qa-engineer | | |
+
+## Closure count restarted (7 Dec 2026 UTC; qa-engineer; test plan 0.3.274; master's DL-616 (c))
+Reading 1 (`e8c43255`, set 3) was of the page **before** #938, so under DL-599 note (3)'s before/after point it **no longer counts** toward closure. Closure needs **two `master` push readings of the release page** (3b's page, from `97869b2e`), each with every case at or under 25 s projected at three widths. **Count: 0 of 2.** Reading set 4 (`97869b2e`, `:227` [mobile] 31.1 s) is the first release-page reading and is not met. Master also authorised a read-only cause step on the Lead's refresh after the 200 on 3b's page (per-unit-of-draw comparison of "response to figures" and "page to heading", at least two readings each side), so the next `master` push is awaited; no budget, `slow()` or assertion change; any product cut counts against DL-613's 197,000 B.
