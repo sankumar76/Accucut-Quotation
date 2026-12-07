@@ -14,7 +14,9 @@ import { QTY_PER_ASSY_HINT } from '@/lib/estimate/quantity-hint';
 import { isSectionComplete, sectionProgress, sectionWeight, shownSections, sumProgress, textOf } from '@/lib/estimates/form-values';
 import { createSaveGate, type SaveGate } from '@/lib/estimates/save-gate';
 import { FLAG_OFF, FLAG_ON } from '@/lib/estimate/treatment-value';
+import { TABLET_MIN_WIDTH } from '@/lib/design-tokens';
 import { formatIst } from '@/lib/time';
+import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
 import {
   FAILED_BODY,
@@ -171,7 +173,12 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
   const shown = values.stored.status === 'ready';
   const chosen = review?.chosen === true && review.byPress !== false;
   useEffect(() => {
-    if (chosen && shown) titleElement()?.focus();
+    if (!chosen || !shown) return;
+    // Below 768 px (the phone's drawer) the title takes the focus only while the focus is on the "Parts tree" button or on the page itself, never from another control (WCAG 3.2.2, DL-594 note (9) (2) (b), QLT-20). From 768 px a row chosen by a press has always put the focus on the title (RO-2).
+    const active = document.activeElement;
+    const free = active === null || active === document.body || active.closest(`[${EARLY_INTENT_ATTRIBUTE}="parts-tree"]`) !== null;
+    if (!free && !window.matchMedia(`(min-width: ${TABLET_MIN_WIDTH}px)`).matches) return;
+    titleElement()?.focus();
   }, [chosen, shown]);
 
   if (values.stored.status === 'failed') {

@@ -621,8 +621,9 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
     const states: Array<{ readonly name: string; readonly boxes: Record<string, RowBox> }> = [];
     const read = async (name: string, widestFigure = false): Promise<void> => {
       await openTreePanel(page);
-      // A row's toolbar is also shown on the hovered row: the pointer, which rests where the "Parts tree" button was pressed, is moved off the drawer's rows first (it was over row 1 in the second state).
-      await page.mouse.move((page.viewportSize()?.width ?? 360) - 2, (page.viewportSize()?.height ?? 640) - 2);
+      // A row's toolbar is also shown while the focus is within the row (a keyboard user): the drawer puts the focus on its first control when it opens (row 1's "Close branch" button), which is not what is measured. The focus is put on the drawer itself (its own container, outside every row) before the rows are measured; before this the first state passed only because it was read before the toolbar's reveal.
+      await page.getByRole('dialog').evaluate((dialog) => dialog.focus());
+      await expect(page.getByRole('dialog')).toBeFocused();
       // Test only, and geometric: the widest figure the formatter can write for the inputs' limits (12 digits before the point, two decimals, a sign) is put into the figure elements before the rows are measured.
       if (widestFigure) await reviewTree(page).locator('[data-tree-figure]').evaluateAll((figures, text) => figures.forEach((figure) => { figure.textContent = text; }), formatFigure('-' + '9'.repeat(12) + '.99'));
       states.push({ name, boxes: await rowBoxes(page) });
