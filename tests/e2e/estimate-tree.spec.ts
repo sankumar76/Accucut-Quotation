@@ -424,6 +424,133 @@ async function expectRenumbered(page: Page, testInfo: TestInfo, watch: MoveWatch
   }
 }
 
+/**
+ * W-915 (DEF-177, AQP-543; DL-597 note (1), DL-598): the keyboard Delete of the case "the "-" of a row that is not the open one" sometimes opens no confirmation, always at [tablet], and the log kept nothing that says why (no trace of
+ * attempt 1, no listener). This records what the page and the browser did from the Tab walk to the Enter, and prints ONE line, only when the wait for the dialog fails. It changes no assertion, wait, budget or retry: the wait is the
+ * one it always was and the error it throws is re-thrown as it is. Remove it when DEF-177 is closed. What each reading means:
+ *   no `keydown Enter` on the Delete button            the key did not reach the button (focus moved, or the row was replaced);
+ *   a `click` on it and `ariaDisabled: "true"`         the button was inert (a change on its way, `busy`);
+ *   a `click`, no dialog ever added, no chunk reading    the dialog's code did not come (`tree-panel.tsx`, `useLazyComponent`);
+ *   a dialog added and then removed                    it opened and closed between two polls.
+ * Test data only: names are the invented ones of this case.
+ */
+const DELETE_CHUNK = /delete[-_]part[-_]dialog/i;
+const DIAGNOSTIC_EVENTS_KEPT = 40;
+const DIAGNOSTIC_LINES_KEPT = 6;
+
+interface DeleteWatch {
+  readonly failed: string[];
+  readonly console: string[];
+  readonly pageErrors: string[];
+  readonly chunk: string[];
+  readonly stop: () => void;
+}
+
+/** What the page does from now on, kept in the page (`window.__w915`) and read once, on failure. */
+async function recordDeleteInPage(page: Page): Promise<void> {
+  await page.evaluate((kept) => {
+    const started = performance.now();
+    const at = (): number => Math.round(performance.now() - started);
+    const store = { events: [] as string[], dialog: [] as string[], coarse: matchMedia('(pointer: coarse)').matches, hoverNone: matchMedia('(hover: none)').matches, started };
+    Object.assign(window, { __w915: store });
+    const labelOf = (target: EventTarget | null): string => {
+      if (!(target instanceof Element)) return 'not an element';
+      const own = target.closest('button,a,[role]') ?? target;
+      return `${own.tagName.toLowerCase()} "${(own.getAttribute('aria-label') ?? own.textContent ?? '').trim().slice(0, 48)}"`;
+    };
+    const keep = (line: string): void => {
+      if (store.events.length < kept) store.events.push(line);
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target instanceof Element ? event.target.closest('button') : null;
+      const state = event.type === 'keydown' && target !== null ? ` ariaDisabled=${String(target.getAttribute('aria-disabled'))} ariaBusy=${String(target.getAttribute('aria-busy'))} box=${(() => { const box = target.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].map(Math.round).join(','); })()} visibility=${getComputedStyle(target).visibility}` : '';
+      keep(`${String(at())} ${event.type} ${event.key} on ${labelOf(event.target)} trusted=${String(event.isTrusted)} prevented=${String(event.defaultPrevented)}${state}`);
+    };
+    const onClick = (event: MouseEvent): void => keep(`${String(at())} click on ${labelOf(event.target)} detail=${String(event.detail)} trusted=${String(event.isTrusted)} prevented=${String(event.defaultPrevented)}`);
+    const onClickLater = (event: MouseEvent): void => keep(`${String(at())} click reached the document on ${labelOf(event.target)} prevented=${String(event.defaultPrevented)}`);
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('keyup', onKey, true);
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('click', onClickLater, false);
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const [verb, nodes] of [['added', record.addedNodes], ['removed', record.removedNodes]] as const) {
+          for (const node of nodes) {
+            if (node instanceof Element && (node.matches('[role=alertdialog]') || node.querySelector('[role=alertdialog]') !== null) && store.dialog.length < kept) store.dialog.push(`${String(at())} ${verb}`);
+          }
+        }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }, DIAGNOSTIC_EVENTS_KEPT);
+}
+
+/** Starts the listeners of the browser's side (requests that failed, the dialog's chunk, console and page errors) and the page's own recorder. Call it before the Tab walk. */
+async function watchDelete(page: Page): Promise<DeleteWatch> {
+  const watch = { failed: [] as string[], console: [] as string[], pageErrors: [] as string[], chunk: [] as string[] };
+  const keep = (list: string[], line: string): void => {
+    if (list.length < DIAGNOSTIC_LINES_KEPT) list.push(line.slice(0, 160));
+  };
+  const pathOf = (url: string): string => new URL(url).pathname;
+  const onFailed = (request: Request): void => keep(watch.failed, `${request.method()} ${pathOf(request.url())} ${request.failure()?.errorText ?? ''}`);
+  const onResponse = (response: { url: () => string; status: () => number }): void => {
+    if (DELETE_CHUNK.test(response.url())) keep(watch.chunk, `${String(response.status())} ${pathOf(response.url()).slice(-70)}`);
+  };
+  const onConsole = (message: { type: () => string; text: () => string }): void => {
+    if (message.type() === 'error' || message.type() === 'warning') keep(watch.console, `${message.type()}: ${message.text()}`);
+  };
+  const onPageError = (error: Error): void => keep(watch.pageErrors, error.message);
+  page.on('requestfailed', onFailed);
+  page.on('response', onResponse);
+  page.on('console', onConsole);
+  page.on('pageerror', onPageError);
+  await recordDeleteInPage(page);
+  return {
+    ...watch,
+    stop: () => {
+      page.off('requestfailed', onFailed);
+      page.off('response', onResponse);
+      page.off('console', onConsole);
+      page.off('pageerror', onPageError);
+    },
+  };
+}
+
+/** The page's side of the report: its recorder, the Delete button now, the focus now, the dialogs now and the resource reading of the dialog's chunk. A string, so one call carries it. */
+function readDeleteInPage(page: Page): Promise<string> {
+  return page.evaluate((chunk) => {
+    const store: unknown = Reflect.get(window, '__w915');
+    const recorded = typeof store === 'object' && store !== null ? store : {};
+    const button = document.querySelector('button[aria-label^="Delete 1.1 "]');
+    const box = button === null ? null : button.getBoundingClientRect();
+    const active = document.activeElement;
+    return JSON.stringify({
+      ...recorded,
+      deleteNow: button === null ? 'no Delete 1.1 button' : { ariaDisabled: button.getAttribute('aria-disabled'), ariaBusy: button.getAttribute('aria-busy'), box: box === null ? null : [box.x, box.y, box.width, box.height].map(Math.round), connected: button.isConnected },
+      focusNow: active === null ? 'none' : `${active.tagName.toLowerCase()} "${(active.getAttribute('aria-label') ?? '').slice(0, 48)}"`,
+      dialogsNow: document.querySelectorAll('[role=alertdialog]').length,
+      resources: performance.getEntriesByType('resource').filter((entry) => new RegExp(chunk, 'i').test(entry.name)).map((entry) => ({ name: entry.name.slice(-70), duration: Math.round(entry.duration), status: entry instanceof PerformanceResourceTiming ? entry.responseStatus : null })),
+    });
+  }, DELETE_CHUNK.source);
+}
+
+/** Prints the one line. It never throws: a failed report must not replace the failure of the test. */
+async function reportDeleteState(page: Page, watch: DeleteWatch): Promise<void> {
+  const info = test.info();
+  let inPage: string;
+  try {
+    inPage = page.isClosed() ? 'the page is closed' : await within(REPORT_PATIENCE_MS, readDeleteInPage(page), `no answer from the page after ${String(REPORT_PATIENCE_MS)} ms`);
+  } catch (error) {
+    inPage = `not readable (${error instanceof Error ? error.message.split('\n')[0] : 'unknown'})`;
+  }
+  const line = `[W-915 diagnostic] ${info.project.name} | attempt ${String(info.retry + 1)} | no alertdialog "Delete 1.1" after Enter | page: ${inPage} | chunk responses: ${JSON.stringify(watch.chunk)} | requestfailed: ${JSON.stringify(watch.failed)} | console: ${JSON.stringify(watch.console)} | pageerror: ${JSON.stringify(watch.pageErrors)}`;
+  process.stdout.write(`${line.replaceAll('\n', ' ')}\n`);
+  try {
+    await info.attach('w915-diagnostic', { body: line, contentType: 'text/plain' });
+  } catch {
+    // The line is in the log already.
+  }
+}
+
 async function signInAsNewEngineer(page: Page, testInfo: TestInfo): Promise<{ readonly id: string }> {
   await page.context().clearCookies();
   const person = await createDisposableUser('scan', testInfo);
@@ -971,6 +1098,7 @@ test.describe('AQP-405: the row actions', () => {
       await choose(page, '1.2');
       await expect(part(page, '1.2')).toHaveAttribute('aria-current', 'true');
 
+      const deleteWatch = await watchDelete(page);
       await part(page, '1.1').focus();
       await page.keyboard.press('Tab');
       await expect(handleOf(page, '1.1')).toBeFocused();
@@ -980,7 +1108,15 @@ test.describe('AQP-405: the row actions', () => {
       await expect(rowButton(page, 'Delete', '1.1')).toBeFocused();
       await page.keyboard.press('Enter');
       const dialog = page.getByRole('alertdialog', { name: /^Delete 1\.1 .+\?$/ });
-      await expect(dialog).toContainText('Row 1.1 and everything typed into it will be deleted. This cannot be undone.');
+      try {
+        await expect(dialog).toContainText('Row 1.1 and everything typed into it will be deleted. This cannot be undone.');
+      } catch (error) {
+        // W-915 (DEF-177): the one line that says what the key, the button and the page did; the error of the wait is the case's failure, as before.
+        await reportDeleteState(page, deleteWatch);
+        throw error;
+      } finally {
+        deleteWatch.stop();
+      }
       await dialog.getByRole('button', { name: 'Delete row' }).click();
       await expect(dialog).toHaveCount(0);
       await expect.poll(() => slNumbers(page)).toEqual(['1', '1.1']);
