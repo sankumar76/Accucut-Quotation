@@ -8,13 +8,87 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
-| Last updated       | 2026-11-29 by orchestrator (#845 merged as e67ec7ee); master's DL-396 to DL-495 in between |
+| Last updated       | 2026-12-07 by orchestrator (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)
+
+> This section wins over everything below for anything it names. The pause 16 resume point below still holds for anything this section does not name.
+
+**Master and merges (5 to 7 Dec):**
+- `master` = **db578b35** (#943, ux-spec 0.42, folder path or link words, DEF-173). Squashed 2026-12-06 20:44Z; parent f607cc73, tree equal to head 59053a29 (DL-596, DL-598 (1)).
+- Merged since the pause 16 records:
+  - #937 739ee091
+  - #956 bead53ce
+  - #935 11f813ef (DL-586)
+  - #941 728926b1 (DL-588)
+  - #942 ac046b7f (DEF-174 slice 3a, DL-590)
+  - #970 f607cc73 (DEF-183 partial fix, DL-595)
+  - #943 db578b35
+- Master push runs read clean:
+  - 47653500402 (bead53ce);
+  - 47656865066 (11f813ef). That is the CI run; 47656865037 is the Windows package run.
+  - 47661265777 (728926b1);
+  - 47665971424 (ac046b7f);
+  - 47699502096 (db578b35): attempt 1, zero flaky lines.
+- 47675249955 (f607cc73) was green, but W-915 fired on it (see DEF-177 below).
+- Page budget: `/estimates/[code]` 195,070 B against the DL-584 ceiling of 195,100 B (30 B left); `/queue` 194,791 B.
+- Railway: the delivery lead ran Part H ("Railway updated now and the changes looks good"). The deployed commit is bead53ce or later, not yet confirmed.
+
+**Open PRs, in merge order (DL-596, DL-598, DL-594 note (6)):**
+1. **#972** (docs/AQP-540-ux-f4-amendment, ux-spec 0.43: F4 amendment; LT-7 order, QLT-13 heights, "Even rows" (6) PF-21c, the LT-6 panel row-choice clause, the "Even rows" (2) wrap sentence).
+   - Master's ruling: CONDITIONAL GO (DL-596, note (1)). Conditions (a) and (b) are met; head 7c47ad46 has master merged in.
+   - Next: squash on a green attempt-1 run, check the parent and tree, then report the sha.
+2. **#975** (fix/AQP-543-w915-diagnostic): DEF-177's failure-only diagnostic, in `estimate-tree.spec.ts` only.
+   - Master accepted the diff (DL-598).
+   - Before the squash: correct the DL citation (local ea12066b) and merge master after #972, in one push; then a fresh attempt-1 green run.
+   - Due by the end of Mon 7 Dec (RISK-045). It is removed when DEF-177 closes.
+3. **#938** (DEF-174 slice 3b, the tree area). It merges LAST, under DL-593 and DL-594 with notes (1) to (6).
+   - Round 1: REQUEST CHANGES (6212010806). The fix push 7f9b2d23 went up.
+   - Round 2: REQUEST CHANGES (6212357929). Its check run 47681093325 is red, with 23 failures.
+   - Open findings:
+     - QLT-22, Blocker (test-only);
+     - QLT-20, Critical (phone drawer row press, LT-6);
+     - QLT-21, Critical (the title under the sticky bar after the tablet panel collapse; DL-594 (2b));
+     - QLT-04 and QLT-16, Major (local 7dd24bd2 covers them; round 3 checks).
+   - The ux-expert's views on QLT-21 and QLT-22 (2) went to the developer on 7 Dec.
+   - Next: the fixes, then one push that merges master after #975, then round 3, then the run of record (0 behind, attempt 1). Its 11b figure goes to master for the single page-size question.
+   - That question also carries information lines for the LT-6 first-paint fix (about 0.2 KB of inline HTML, 0 B against 11b) and the DEF-177 guards (about 56 to 90 B).
+
+**Defects and risks:**
+- **DEF-177** (AQP-543, GitHub #949), keyboard Delete then Enter opens no confirm, `estimate-tree.spec.ts:923` [tablet], W-915:
+  - It is now a **provisional Sev-2** (DL-597, note (1)), and it blocks master's G8 recommendation while it stays open.
+  - Cause undecided: paths A to D. There is no attempt-1 trace (trace mode is on-first-retry).
+  - RISK-045 (12): the diagnostic must merge by the end of Mon 7 Dec, and the first capture with it in place decides the fix.
+  - If nothing is captured by G8, one question goes to the delivery lead: (a) build the guards, which master recommends; (b) release as a known issue; (c) hold.
+- **DEF-183** (AQP-549, users axe scan) stays OPEN.
+  - Its closure term is now "a master push at or under 20 s at every width after projection to a 1.65 draw" (DL-597).
+  - #970 was a partial fix (DL-591, DL-595).
+- **DEF-184** (estimate-cleared :84 and :155 near budget): evidence added, and the trigger has not fired.
+- **DEF-057 AC-10**: the third PR attempt-1 failure did not meet the reopen trigger, because no refresh ran.
+- **LT-6 first-paint stored tree width** (SCR-05 and SCR-06): one Sev-3 UI defect to be filed by QA. It is fixed by its own hardening PR after #938, on DL-594 note (3) terms.
+- **RISK-044** (3b against T8c, end of Wed 9 Dec): **12** after round 2 (DL-598).
+- **RISK-031** (CI time-outs): unchanged.
+- **Next.js notice** (DL-598 (4), note (1)): next 16.4.5 has no advisories, and nothing built is affected. The delivery lead's housekeeping list gains: run `npm ci` in the main checkout and the stale worktrees, and in any local copy shown to the customer.
+
+**Hardening and after-G8 items added:**
+- QLT-08 (#973) and QLT-10 (#974), tech-debt, DL-594 note (4).
+- QLT-12/13/14, QLT-25/26/28/29/30, and the DL-581 note (6) clarity point.
+- QLT-10 Engineer held-picture test.
+- The DEF-183 full fix and DEF-184.
+- After G8: CI artifact upload (DL-580 (iv)); an optional move to Next.js 16.4.6 or 16.5.0.
+
+**G8 forecast:** about Mon 14 Dec, range Fri 11 to Tue 15 Dec (DL-548, DL-593). It depends on #938 and on DEF-177.
+
+**Standing items:**
+- Hand checks A1, A2, A3 and A9 need ac046b7f or later, plus the 3b touch check after the 3b merge.
+- DEF-152 E1/E2 device steps are with the delivery lead (`docs/07-qa/device-steps-DEF-152-E1-E2.md`).
+- Dependabot #894, #677, #676, #674, #632 and #476 stay untouched until after G8.
 
 ## Resume point (2026-12-05 03:05Z / 22:05 PC clock Fri 4 Dec, pause 16, delivery lead's graceful pause, orchestrator)
 
