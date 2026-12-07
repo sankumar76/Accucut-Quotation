@@ -5,6 +5,8 @@ import { calculateAsEngineer, engineerWithEstimate, signInAs, signInAsLead } fro
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { closeDrawer, openTreePanel } from './support/review-tree';
 
+import { calculateWithoutThePage } from './support/calculated-estimate';
+
 /**
  * STORY-06.04 (AC-1, AC-3, AC-5, AC-7, AC-9, AC-10; NFR-002): Recalculate and the cleared figures, SCR-06, for a Lead and an Admin at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an
  * Engineer of its own with an estimate (the recipe of the confidentiality scan), has the Engineer calculate it through the portal, and changes an input the way a save from another tab does (the count of the part:
@@ -103,7 +105,7 @@ async function openAsLead(page: Page, code: string, testInfo: Parameters<typeof 
 /** An estimate the Engineer calculated and whose count then changed, opened as a Lead: the figures are cleared. */
 async function clearedEstimate(page: Page, testInfo: Parameters<typeof signInAsLead>[1]) {
   const { owner, code } = await engineerWithEstimate(testInfo);
-  await calculateAsEngineer(page, owner, code);
+  await calculateWithoutThePage(page, owner);
   await saveCanaryQuantity(owner.id, CHANGED_COUNT);
   markPhase(testInfo, 'setup');
   await openAsLead(page, code, testInfo);
