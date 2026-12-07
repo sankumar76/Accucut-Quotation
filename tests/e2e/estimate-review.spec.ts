@@ -309,50 +309,77 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expectColumns(page);
   });
 
-  test('AC-2: an Admin sees the same review', async ({ page }, testInfo) => {
-    const { owner, code } = await engineerWithEstimate(testInfo);
-    await calculateWithoutThePage(page, owner);
-    await openAsLead(page, testInfo, code, 'ADMIN');
-    await expect(tiles(page)).toContainText('File cell BL2');
-    // The Admin sees the same inputs block as the Lead and may correct it while the estimate is Prepared (FR-116; ux ruling lead-admin-edit-inputs, UD-1 brought back): the field takes input and the block does not say "Read-only".
-    await expect(page.locator('#row-inputs form[data-part-form]')).toBeVisible();
-    const field = control(page, 'J');
-    await expect(field).toBeEnabled();
-    await expect(field).not.toHaveAttribute('aria-readonly', 'true');
-    await expect(page.locator('#row-inputs')).not.toContainText('Read-only');
-    await expect(page.locator('#row-inputs')).toContainText('You can correct inputs.');
+  /**
+   * AC-2 took 25 to 27 s of its 30 s on a loaded runner, and its delete part ran into the limit on 4 of 80 attempts (DL-625, DEF-184's rule): the same serial group on one page as the case of AC-6 below (GitHub issue 871, DL-518). The
+   * set-up (the Engineer's estimate and its Calculate, the Admin's page) is a hook with its own limit, and the three steps (the totals and the inputs block; the tree and the "+" menu; the "-" and its question) are three cases, in the original order.
+   * Every assertion of the one case is in one of them; the limit is not touched. A retry re-runs the group.
+   */
+  test.describe('AC-2: an Admin sees the same review', () => {
+    test.describe.configure({ mode: 'serial' });
 
-    // ED-20, ED-23, ED-35 (ruling 2026-11-27 4.7): an Admin works the tree with the keyboard alone after the first press. The "+" of a Main Assembly offers exactly the kinds that may go under it, a Part is added with the arrows and
-    // Enter, and "-" asks first (no password) and removes the row and the Part under it in one step. (The move by the handle, ED-22, is the Engineer's own control and is held by `estimate-tree.spec.ts`; this case is at the limit of its time.)
-    await expectTreeControls(page);
-    await addMainAssemblyButton(page).click();
-    await expect(reviewRow(page, '2')).toBeFocused();
-    // The menu opens with its first item highlighted and the arrows move down it (Sub-Assembly, Part or Sub-part, Fastener): the keyboard alone, with no mouse and no focus call on an item.
-    const addUnder = async (slNo: string, steps: number, kind: RegExp): Promise<void> => {
-      await reviewButton(page, 'Add under', slNo).focus();
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      const { owner, code } = await engineerWithEstimate(testInfo);
+      await calculateWithoutThePage(page, owner);
+      await openAsLead(page, testInfo, code, 'ADMIN');
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('AC-2: an Admin sees the same review: the totals, and the inputs block that an Admin may correct', async () => {
+      await expect(tiles(page)).toContainText('File cell BL2');
+      // The Admin sees the same inputs block as the Lead and may correct it while the estimate is Prepared (FR-116; ux ruling lead-admin-edit-inputs, UD-1 brought back): the field takes input and the block does not say "Read-only".
+      await expect(page.locator('#row-inputs form[data-part-form]')).toBeVisible();
+      const field = control(page, 'J');
+      await expect(field).toBeEnabled();
+      await expect(field).not.toHaveAttribute('aria-readonly', 'true');
+      await expect(page.locator('#row-inputs')).not.toContainText('Read-only');
+      await expect(page.locator('#row-inputs')).toContainText('You can correct inputs.');
+    });
+
+    test('AC-2: an Admin sees the same review: the keyboard alone adds a Part under a new Main Assembly', async () => {
+      // ED-20, ED-23, ED-35 (ruling 2026-11-27 4.7): an Admin works the tree with the keyboard alone after the first press. The "+" of a Main Assembly offers exactly the kinds that may go under it, a Part is added with the arrows and
+      // Enter, and "-" asks first (no password) and removes the row and the Part under it in one step. (The move by the handle, ED-22, is the Engineer's own control and is held by `estimate-tree.spec.ts`; this case is at the limit of its time.)
+      await expectTreeControls(page);
+      await addMainAssemblyButton(page).click();
+      // The mouse stays where the click left it, and the "+" menu opens under that point when the page moves (DEF-188, DL-619, DL-625): the pointer is parked in the page's top corner, outside the tree, so only the keyboard drives the menu.
+      await page.mouse.move(0, 0);
+      await expect(reviewRow(page, '2')).toBeFocused();
+      // The menu opens with its first item highlighted and the arrows move down it (Sub-Assembly, Part or Sub-part, Fastener): the keyboard alone, with no mouse and no focus call on an item.
+      const addUnder = async (slNo: string, steps: number, kind: RegExp): Promise<void> => {
+        await reviewButton(page, 'Add under', slNo).focus();
+        await page.keyboard.press('Enter');
+        const menu = page.getByRole('menu');
+        if (slNo === '2') {
+          await expect(menu.getByRole('menuitem')).toHaveCount(3);
+          for (const kindName of [/^Sub-Assembly/, /^(Part|Sub-part)/, /^Fastener/]) await expect(menu.getByRole('menuitem', { name: kindName })).toHaveCount(1);
+        }
+        await expect(menu.getByRole('menuitem').first()).toBeFocused();
+        for (let step = 0; step < steps; step += 1) await page.keyboard.press('ArrowDown');
+        await expect(menu.getByRole('menuitem', { name: kind })).toBeFocused();
+        await page.keyboard.press('Enter');
+      };
+      await addUnder('2', 1, /^Part/);
+      await expect(page.getByRole('status').filter({ hasText: /^Added 2.1 Part. Type a Description to name it./ })).toHaveCount(1);
+    });
+
+    test('AC-2: an Admin sees the same review: "-" asks first and removes the row and the Part under it in one step', async () => {
+      await reviewButton(page, 'Delete', '2').focus();
       await page.keyboard.press('Enter');
-      const menu = page.getByRole('menu');
-      if (slNo === '2') {
-        await expect(menu.getByRole('menuitem')).toHaveCount(3);
-        for (const kindName of [/^Sub-Assembly/, /^(Part|Sub-part)/, /^Fastener/]) await expect(menu.getByRole('menuitem', { name: kindName })).toHaveCount(1);
-      }
-      await expect(menu.getByRole('menuitem').first()).toBeFocused();
-      for (let step = 0; step < steps; step += 1) await page.keyboard.press('ArrowDown');
-      await expect(menu.getByRole('menuitem', { name: kind })).toBeFocused();
+      const dialog = page.getByRole('alertdialog', { name: /^Delete 2 .+?$/ });
+      await expect(dialog.getByRole('button', { name: 'Keep it' })).toBeFocused();
+      await expect(dialog.getByRole('textbox')).toHaveCount(0);
+      await page.keyboard.press('Tab');
       await page.keyboard.press('Enter');
-    };
-    await addUnder('2', 1, /^Part/);
-    await expect(page.getByRole('status').filter({ hasText: /^Added 2.1 Part. Type a Description to name it./ })).toHaveCount(1);
-    await reviewButton(page, 'Delete', '2').focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('alertdialog', { name: /^Delete 2 .+?$/ });
-    await expect(dialog.getByRole('button', { name: 'Keep it' })).toBeFocused();
-    await expect(dialog.getByRole('textbox')).toHaveCount(0);
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Enter');
-    await expect(dialog).toHaveCount(0);
-    await expect(page.getByText('2 rows deleted')).toHaveCount(1);
-    expect(await slNumbersOf(page)).toEqual(['1']);
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText('2 rows deleted')).toHaveCount(1);
+      expect(await slNumbersOf(page)).toEqual(['1']);
+    });
   });
 });
 
