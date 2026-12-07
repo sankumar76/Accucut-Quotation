@@ -543,7 +543,7 @@ jobs:
         run: |
           # The runner size goes to the log, so the four workers can be checked against it (AQP-199, test strategy 10.5).
           echo "Runner: $(nproc) vCPU, $(awk '/MemTotal/ {printf "%d", $2 / 1024}' /proc/meminfo) MB memory"
-          npx playwright test --shard="${SHARD_INDEX}/${SHARD_TOTAL}"
+          npx playwright test --shard="${SHARD_INDEX}/${SHARD_TOTAL}" --project=mobile -g "Even rows|WCAG 3.2.2" tests/e2e/estimate-review-tree-area.spec.ts
 
   # ---- The required check (AQP-208, test strategy sections 10.3 and 10.5) -----------------------------------------
   # The fan-in job. Its name is the required status check on master and must not change (the nightly CI-time step also

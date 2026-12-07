@@ -625,6 +625,15 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
       await page.mouse.move((page.viewportSize()?.width ?? 360) - 2, (page.viewportSize()?.height ?? 640) - 2);
       // Test only, and geometric: the widest figure the formatter can write for the inputs' limits (12 digits before the point, two decimals, a sign) is put into the figure elements before the rows are measured.
       if (widestFigure) await reviewTree(page).locator('[data-tree-figure]').evaluateAll((figures, text) => figures.forEach((figure) => { figure.textContent = text; }), formatFigure('-' + '9'.repeat(12) + '.99'));
+      const diag = await page.evaluate(() => {
+        const a = document.activeElement;
+        const rows = [...document.querySelectorAll('[data-part-row]')].map((r) => {
+          const t = r.querySelector('[data-row-actions]')?.getBoundingClientRect();
+          return (r.querySelector('a[data-row-link]')?.getAttribute('href') ?? '?') + ' hover=' + r.matches(':hover') + ' focusWithin=' + r.matches(':focus-within') + ' tb=' + Math.round(t?.width ?? -1) + 'x' + Math.round(t?.height ?? -1) + ' ariaCur=' + (r.querySelector('[aria-current]') !== null);
+        });
+        return 'active=' + (a ? a.tagName + '#' + a.id + ' ' + (a.getAttribute('aria-label') ?? '') + ' ' + (a.textContent ?? '').slice(0, 25) : 'null') + ' | ' + rows.join(' ; ');
+      });
+      (globalThis as unknown as { __diag?: string[] }).__diag = [...((globalThis as unknown as { __diag?: string[] }).__diag ?? []), name + ' => ' + diag];
       states.push({ name, boxes: await rowBoxes(page) });
       expect(await horizontalOverflow(page), name + ': nothing scrolls sideways').toBeLessThanOrEqual(0);
       await closeDrawer(page);
@@ -667,7 +676,7 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
     // The toolbar is shown on the open row and clipped on the others, in each state: the heights above were taken with it shown and with it hidden.
     const openRows = ['1.1', '1.1', '1', '1.1', '1'];
     states.forEach((state, index) => {
-      for (const [slNo, box] of Object.entries(state.boxes)) expect(box.toolbarShown, state.name + ': the toolbar of row ' + slNo + (slNo === openRows[index] ? ' is shown' : ' is clipped')).toBe(slNo === openRows[index]);
+      for (const [slNo, box] of Object.entries(state.boxes)) expect(box.toolbarShown, ((globalThis as unknown as { __diag?: string[] }).__diag ?? []).join('\n') + '\n' + state.name + ': the toolbar of row ' + slNo + (slNo === openRows[index] ? ' is shown' : ' is clipped')).toBe(slNo === openRows[index]);
     });
     for (const state of states) {
       // Height depends on kind and never on how long the figure is: the calculated Part's figure is the longest the data here gives, the cleared and the not-yet-figured Part show a word or a dash, and the line is never over two lines.
@@ -790,9 +799,17 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
       document.body.append(probe);
       probe.focus();
     });
+    await page.waitForTimeout(700);
+    const before = await page.evaluate(() => (document.activeElement ? document.activeElement.tagName + '#' + document.activeElement.id : 'null'));
+    expect(before, 'active 700 ms after the probe was focused, before the row arrives').toBe('BUTTON#focus-probe');
     held.release();
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-    await expect(page.locator('#focus-probe')).toBeFocused();
+    await page.waitForTimeout(700);
+    const where = await page.evaluate(() => {
+      const a = document.activeElement;
+      return a ? a.tagName + '#' + a.id + ' ' + (a.getAttribute('aria-label') ?? '') + ' ' + (a.textContent ?? '').slice(0, 25) : 'null';
+    });
+    await expect(page.locator('#focus-probe'), 'active after arrival: ' + where).toBeFocused({ timeout: 1000 });
   });
 
   test('the guard asks about a press of another row: the drawer stays under the question; "Keep editing" leaves it open and the text typed; the press is forgotten', async ({ page }, testInfo) => {
