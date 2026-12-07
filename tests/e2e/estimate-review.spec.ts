@@ -1,8 +1,11 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
+import { CUSTOMER_CANARIES } from '../support/customer-canary'; // TIMING-TEMP
 import { defined } from '../support/defined';
+import { canaryTaskCodeFor } from '../support/estimate-recipe'; // TIMING-TEMP
+import { MATERIAL_CANARIES } from '../support/material-master-canary'; // TIMING-TEMP
 
-import { createDisposableUser, E2E_ADMIN, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
+import { createDisposableUser, E2E_ADMIN, ensureCanaryCustomers, ensureCanaryMaterials, makeCanaryEstimateCalculable, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth'; // TIMING-TEMP (three names added)
 import { controlIdFor } from '../../src/components/features/estimate-workspace/field-ids';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
@@ -49,6 +52,11 @@ test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
 
+/** Timestamps only (DL-631 (b)): the list reporter does not print hooks. Printed only inside the AC-2 hook. Removed before the squash. */ // TIMING-TEMP
+let timingTag = ''; // TIMING-TEMP
+const stamp = (label: string): void => { if (timingTag !== '') process.stdout.write(`TIMING-TEMP ${timingTag} ${label} ${Date.now()}
+`); }; // TIMING-TEMP
+
 const PHONE_MAX = 767;
 const FIGURE = /^[\d,]+\.\d{2}$/;
 const RUPEES = /^₹ [\d,]+\.\d{2}$/;
@@ -56,14 +64,20 @@ const RUPEES = /^₹ [\d,]+\.\d{2}$/;
 async function openAsLead(page: Page, testInfo: TestInfo, code: string, role: 'LEAD' | 'ADMIN' = 'LEAD'): Promise<void> {
   // There is one active Admin in the database (the E2E Admin of the setup project), so an Admin is not made for the test.
   const person = role === 'ADMIN' ? E2E_ADMIN : await createDisposableUser('axe', testInfo, role);
+  stamp('openAsLead person'); // TIMING-TEMP
   await signInAs(page, person);
+  stamp('openAsLead signed-in'); // TIMING-TEMP
   const response = await page.goto(`/estimates/${code}`);
+  stamp('openAsLead goto'); // TIMING-TEMP
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
+  stamp('openAsLead heading'); // TIMING-TEMP
   // A Draft or a Prepared estimate draws the read-only tree first and the editing island takes its place a moment later (AQP-488): what a case does to the tree (folds it, measures it) is done on the one that stays, so wait for the swap (the first paint holds a reserve that goes with it).
   await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+  stamp('openAsLead reserve-gone'); // TIMING-TEMP
   // Below 1024 px the "Parts tree" button is a stand-in that does nothing until the column's code has arrived (DEF-176): a case presses the real one.
   await columnReady(page);
+  stamp('openAsLead column-ready'); // TIMING-TEMP
 }
 
 const tiles = (page: Page) => page.getByRole('region', { name: 'Totals' });
@@ -321,10 +335,25 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
+      timingTag = `${testInfo.project.name} ac2`; // TIMING-TEMP
+      stamp('hook begin'); // TIMING-TEMP
       ({ context, page } = await sharedPage(browser, testInfo));
-      const { owner, code } = await engineerWithEstimate(testInfo);
+      stamp('hook page'); // TIMING-TEMP
+      // The body of `engineerWithEstimate`, written out to be timed (the same calls in the same order). // TIMING-TEMP
+      await ensureCanaryCustomers(); // TIMING-TEMP
+      stamp('hook loader customers'); // TIMING-TEMP
+      await ensureCanaryMaterials(); // TIMING-TEMP
+      stamp('hook loader materials'); // TIMING-TEMP
+      const owner = await createDisposableUser('scan', testInfo); // TIMING-TEMP
+      stamp('hook user'); // TIMING-TEMP
+      await makeCanaryEstimateCalculable(owner.id, defined(MATERIAL_CANARIES[0]).id, defined(CUSTOMER_CANARIES[0]).id); // TIMING-TEMP
+      stamp('hook calculable'); // TIMING-TEMP
+      const code = canaryTaskCodeFor(owner.id); // TIMING-TEMP
       await calculateWithoutThePage(page, owner);
+      stamp('hook engineer sign-in, calculate, state'); // TIMING-TEMP
       await openAsLead(page, testInfo, code, 'ADMIN');
+      stamp('hook ready'); // TIMING-TEMP
+      timingTag = ''; // TIMING-TEMP
     });
 
     test.afterAll(async () => {
