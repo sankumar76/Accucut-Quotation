@@ -10,13 +10,19 @@
 | Code read | The records worktree at `e46fa336`. References are `file:line` at that commit |
 | Privacy | The delivery lead's customer workbook was **not** opened, read or quoted (rule 7, DL-622 (6) (h)). Every fact about it here is a count from the business-analyst's profile. Every example value is invented |
 | Not covered | The FR wording and the release order (product-manager); the screens (ux-expert's mock-ups); the answers to Q-43 to Q-50 and DL-622 (9) and (13) (the delivery lead) |
-| Revisions | **2026-12-07 r2:** updated to master's rulings in **DL-624** (commit `a24a931e`, AQP-1 comment 14247). The header rule follows BR-091 with two additions (3.3); W04 stays a warning, and term (n) means P08 and P10 (3.4); the legacy two-number phone splits, and the SQL-versus-TypeScript test is mandatory (2.3, 2.4); string cells meet the formula term, `.xlsx` only (3.9); 1 MB accepted (3.2); the CR-03 snapshot cross-test is binding (2.6, C4-9); CR04-ARCH-1 is asked with Q-43 as DL-624 (7), options A to D (6.3, 7.2). Issues I-1 to I-4 and I-7 are closed (7.3) |
+| Revisions | **2026-12-07 r2:** updated to master's rulings in **DL-624** (commit `a24a931e`, AQP-1 comment 14247). The header rule follows BR-091 with two additions (3.3); W04 stays a warning, and term (n) means P08 and P10 (3.4); the legacy two-number phone splits, and the SQL-versus-TypeScript test is mandatory (2.3, 2.4); string cells meet the formula term, `.xlsx` only (3.9); 1 MB accepted (3.2); the CR-03 snapshot cross-test is binding (2.6, C4-9); CR04-ARCH-1 is asked with Q-43 as DL-624 (7), options A to D (6.3, 7.2). Issues I-1 to I-4 and I-7 are closed (7.3). **r3:** the ux-expert's items for the architect (ux-spec 0.40, `57f48ce6`):
+- (1) the confirm is idempotent per preview, replaying the first result (3.6, step 3.1a; +0.25 day in C4-7);
+- (3) the acknowledged counts are checked against the signed token, and a counts check refuses an increase (3.5, 3.6, step 3.2a);
+- (4) the download's formula-like cells are confirmed neutralised by plain cells (3.9);
+- UXQ-2 A's tick box costs nothing extra (6.3).
+
+The Must total is 13.75 to 21.5 days, likely 16.75. Issue I-9 is new (7.3) |
 
 ---
 
 ## 0. Summary
 
-- **Size: 13.5 to 21.25 developer-days, likely about 16.5** (8 h days, test-first, tests inside each row; section 6). Two developers need about **8 to 12 working days end to end**; the critical path is the reader, the preview, the confirm and the combined review.
+- **Size: 13.75 to 21.5 developer-days, likely about 16.75** (8 h days, test-first, tests inside each row; section 6). Two developers need about **8 to 12 working days end to end**; the critical path is the reader, the preview, the confirm and the combined review.
 - **The Should items** (download of the current list, download of the skipped rows) add **1.75 to 2.75 days**. The open questions can add up to about **5 to 8 days** more if every costly option is picked (section 6.3). The recovery question (DL-624 (7), which joins Q-43 and CR04-ARCH-1), Q-44 and Q-47 are the ones that change the size materially. Recovery: A +0, **B +1.5 to 2.25 (master's recommendation)**, C +4 to 5.75, D +3 to 4.
 - **Migration:** one expand-only migration: five nullable columns on `customers`, a new `customer_phones` child table, a copy of today's phone into phone entries, and the old `phone` column kept and still written. The previous image runs on the new schema, so a release rollback needs **no** schema rollback.
 - **Import:** the preview is computed on the server and **nothing is stored**. The browser keeps the file. Confirm sends the same file again with a signed preview token; the server checks it is byte-identical (SHA-256), re-reads it, re-checks every row against the database under the customer write locks, and writes all good rows in one transaction.
@@ -269,7 +275,9 @@ A row whose 10 data cells are all empty is skipped and not counted (BR-090). Hid
 
 **The token.**
 
-- HMAC-SHA-256 over `{ v: 1, actorId, fileSha256, previewedAt, expiresAt }`. The key is derived with HKDF from the existing `AUTH_SECRET`, label `accucut/cr04-import-preview`. **No new secret** is added on either set-up.
+- HMAC-SHA-256 over `{ v: 1, previewId, actorId, fileSha256, previewedAt, expiresAt, clearedFields, removedNumbers }`. The key is derived with HKDF from the existing `AUTH_SECRET`, label `accucut/cr04-import-preview`. **No new secret** is added on either set-up.
+- `previewId` is a random UUID made at the preview. It is the **idempotency key** of the confirm (section 3.6, step 3.1a).
+- `clearedFields` and `removedNumbers` are the preview's two totals. They are signed into the token, so the server, not the browser, holds what the Admin was shown (section 3.6, step 3.2a).
 - `previewedAt` is the **database's** `now()` read at the preview, so the comparison with `updated_at` uses one clock.
 - `expiresAt` is `previewedAt` + 30 minutes (ASSUMPTION-84).
 - The token holds no customer value. It is integrity, not secrecy: it proves this Admin previewed this exact file within 30 minutes.
@@ -278,7 +286,8 @@ A row whose 10 data cells are all empty is skipped and not counted (BR-090). Hid
 
 - a missing, invalid or expired token (409 `IMPORT_PREVIEW_EXPIRED`, "Preview the file again");
 - another user's token (403);
-- a file whose SHA-256 differs (409 `IMPORT_FILE_CHANGED`).
+- a file whose SHA-256 differs (409 `IMPORT_FILE_CHANGED`);
+- **acknowledged counts that do not match the token** (409 `IMPORT_PREVIEW_CHANGED`). The confirm request carries `acknowledged: { clearedFields, removedNumbers }`, the counts the Admin's tick box (UXQ-2 A, UXA-5) confirmed. When the token's totals are not both 0, the request must carry exactly the token's totals. This is the server's form of the tick box: a script or a stale page cannot confirm clears it was not shown. It holds whatever the delivery lead answers to UXQ-2; under UXQ-2 B the screen sends the counts without a tick box.
 
 The browser keeps the `File` object in memory only. It never puts it in `localStorage` or IndexedDB. Closing the page discards it (BR-082).
 
@@ -292,11 +301,17 @@ One transaction, all or none:
 2. **Re-read and re-plan** the file (the thread, about 1 s).
 3. **Begin the transaction** (budget in section 3.2).
    1. Take the **Process Master table lock first**, then lock the matched customers' rows with `SELECT … WHERE id = ANY($1) ORDER BY id FOR UPDATE`. This is the same lock order as every customer writer (PRF-01), so there is no deadlock with a hand edit, a Process Master add or delete, or a reset. Every other customer writer takes that table lock first, so **no other customer write can interleave while the import holds it**.
+      - **1a. Idempotency per preview (ux-spec 0.40, item (1) for the architect).** Still under the lock, look for this preview's summary entry: `event = 'customer.import.confirmed' AND object_id = previewId AND actor_id = $actor AND created_at >= previewedAt`. This uses the existing `idx_audit_log_actor_id`, so no new table or index is needed.
+      - **If it exists, the import was already applied.** Nothing is written, and the answer is **the first result**, rebuilt from that entry: its counts and its skipped rows with their reason codes. The warnings are recomputed from the file, which is proven identical and deterministic. The answer is marked `replayed: true`.
+      - This covers a double-submit and a retry after a lost answer. Two confirms of one preview serialise on the table lock, and the second sees the first's committed entry under READ COMMITTED. **A replay therefore never reports P11 for rows the first confirm wrote.** The browser also disables Import while a confirm is in flight.
    2. **Re-check each good row against the database as it is now (BR-096, P11):**
       - for an update: the customer was deleted, or its `updated_at` is later than `previewedAt` (any detail or phone change bumps it, section 2.2);
       - for an add: the Code or the Name has been taken since.
       - Such a row moves to the skipped list with **P11**.
       - The re-check also catches a change made between the end of the preview and the lock.
+      - **2a. Counts check (ux-spec 0.40, item (3)).** After the re-check, the plan's totals of fields cleared and numbers removed must not **exceed** the token's totals, and every cleared field must be one the preview showed for that row. Otherwise the confirm is refused with 409 `IMPORT_PREVIEW_CHANGED`, "Preview the file again", and nothing is written. The file is identical and every row whose customer changed is now P11, so this cannot happen unless a writer failed to bump `updated_at`. The check is the backstop for that bug.
+      - **Lower** totals are expected when rows became P11. They do not refuse the confirm, because BR-084 and BR-096 say good rows are not held up by others. The result states the totals actually applied next to the previewed ones, and lists the P11 rows.
+      - **Issue I-9 for the ux-expert:** the screen's "counts differ" refusal applies to an increase only; a decrease shows as P11 rows in the result.
    3. **Set-based writes.** About eight statements, whatever the row count:
       - adds: `INSERT INTO customers` with UUIDs made by the app;
       - rates for the adds: `INSERT INTO customer_rates … SELECT FROM process_items CROSS JOIN unnest($ids)`;
@@ -304,7 +319,7 @@ One transaction, all or none:
       - phones: `DELETE FROM customer_phones WHERE customer_id = ANY($changedPhoneOwners)`, then `INSERT … SELECT FROM unnest(…)`;
       - audit: `recordMany` (section 3.7).
    4. **Commit.**
-4. **Answer the result:** added, updated, no change, skipped (with every reason, P11 included), warnings, fields cleared, and numbers removed.
+4. **Answer the result:** added, updated, no change, skipped (with every reason, P11 included), warnings, fields cleared, and numbers removed (applied, beside the previewed totals), plus `replayed: false`. The summary entry (section 3.7) holds everything a replay needs, with no customer value.
 
 **Failure.** Any database error rolls everything back (AC-CR04-15).
 
@@ -325,7 +340,11 @@ One transaction, all or none:
   - The legacy `contact` key stays readable, so old entries still render on the audit screen (SCR-16).
   - Name and short name keep their values, as today: they are names, not contact data. **No other value is stored.**
   - An add also lists the rates at their defaults, as today's create entry does.
-- **One summary entry per run:** event `customer.import.confirmed`, `object_type` `customer-import`, `object_id` a fresh run UUID. It records the file name (path stripped, control characters removed, at most 100 characters), the counts, and per skipped row the row number, the Code and the reason **codes** (DR-018). It holds no value.
+- **One summary entry per run:** event `customer.import.confirmed`, `object_type` `customer-import`, `object_id` the **`previewId`** of the token. That makes it the idempotency record of section 3.6, step 3.1a. It records:
+  - the file name (path stripped, control characters removed, at most 100 characters);
+  - the counts, with the previewed and applied totals of fields cleared and numbers removed;
+  - per skipped row, the row number, the Code and the reason **codes** (DR-018).
+  It holds no value.
 - **Hand edits** on the page write the same `master.edited` shape (BR-097).
 - **Not audited:** a preview (it writes nothing). Its request log line holds counts and reason codes only.
 - **If the delivery lead picks DL-624 (7) C** (audit values; this was Q-43 B or C), values go in a **separate** table, `customer_change_values` (`audit_entry_id`, `before` and `after` JSONB, `purge_after`), not in `audit_log`:
@@ -343,7 +362,7 @@ One transaction, all or none:
 
 - **Scope.** The download joins CR-04's scope through the product-manager (rule 6, DL-622 (2) (d)) if the delivery lead picks B or C. Under A or D it stays a Should.
 - **Layout.** One sheet, "Customer Master", with the 11 headings in order. S.No is numbered from 1, and the phones are joined with `", "` (BR-098).
-- **Formula term met by plain cells (DL-624 (4)).** Every cell is a **string-typed or number-typed value cell, with no formula, hyperlink or rich-text element**. In an `.xlsx`, Excel evaluates a cell only if it holds a formula element, so a string cell beginning with `=`, `+`, `-` or `@` opens as text. No `'` prefix is added: it would change the stored value and break the round trip (BR-098).
+- **Formula-like cells are neutralised by plain cells (DL-622 (6) (l) as ruled in DL-624 (4); this answers ux-spec 0.40 item (4) for the "Download list" action).** Every cell is a **string-typed or number-typed value cell, with no formula, hyperlink or rich-text element**. In an `.xlsx`, Excel evaluates a cell only if it holds a formula element, so a string cell beginning with `=`, `+`, `-` or `@` opens as text. No `'` prefix is added: it would change the stored value and break the round trip (BR-098).
   - **Tests:** the file has no `<f>` element; a cell beginning with "=" is a string cell; no hyperlink or rich-text element is present; the file imported back unchanged gives every row "no change".
 - **`.xlsx` only.** A CSV download is not covered by DL-624 (4): if one is ever added, it needs the prefix rule and a new ruling.
 - **For recovery (DL-624 (7), terms for B):**
@@ -389,7 +408,7 @@ One transaction, all or none:
 | Level | What |
 |---|---|
 | **Unit** (`vitest`) | The phone split (separators, order, duplicates, number cells, >10 entries, >30 characters). Cell reading for every ExcelJS value kind in section 3.3 (hyperlink, rich text, formula with and without a result, date, boolean, error). The header check (missing, extra, renamed, empty heading with data, any order, other sheets). Each of P01 to P10 and W01 to W04, and a row with several reasons. Matching (letter case, deleted, duplicate in file). The diff (change, clear, phones removed, no change). The token (sign, verify, expiry, wrong actor, tamper). The audit shapes, old `contact` entries still rendering. The zip-directory pre-check |
-| **Integration** (real PostgreSQL in CI) | The migration on an invented database: columns, CHECKs, grants (`accucut_app` has no TRUNCATE on phones and no DELETE on customers), the split copy equal to the TypeScript split, `phone` untouched; the rollback SQL with the `_prisma_migrations` step; **the previous image's queries still run on the new schema**. Confirm: one transaction, with a **failure injected after each statement** leaving every customer, phone, rate and audit row identical (AC-CR04-15). P11 against a hand edit and against a delete made between preview and confirm. Lock order against a parallel Process Master add (no deadlock). 2,000 invented rows inside the 30 s budget, also through PgBouncer in transaction mode. A forced unique violation leaves no value in the log or the answer. Rates of adds equal the defaults, and rates of updates are unchanged (AC-CR04-14). A customer not in the file is unchanged (AC-CR04-09). Importing the same file twice gives all "no change" (AC-CR04-11) |
+| **Integration** (real PostgreSQL in CI) | The migration on an invented database: columns, CHECKs, grants (`accucut_app` has no TRUNCATE on phones and no DELETE on customers), the split copy equal to the TypeScript split, `phone` untouched; the rollback SQL with the `_prisma_migrations` step; **the previous image's queries still run on the new schema**. Confirm: one transaction, with a **failure injected after each statement** leaving every customer, phone, rate and audit row identical (AC-CR04-15). P11 against a hand edit and against a delete made between preview and confirm. **Idempotency:** two concurrent confirms of one preview write once, and the second answers the first result with `replayed: true`; a confirm repeated after a commit (a lost answer) writes nothing and reports no P11. **Counts:** acknowledged counts that differ from the token are refused; a simulated writer that skips the `updated_at` bump makes the counts check refuse the confirm. Lock order against a parallel Process Master add (no deadlock). 2,000 invented rows inside the 30 s budget, also through PgBouncer in transaction mode. A forced unique violation leaves no value in the log or the answer. Rates of adds equal the defaults, and rates of updates are unchanged (AC-CR04-14). A customer not in the file is unchanged (AC-CR04-09). Importing the same file twice gives all "no change" (AC-CR04-11) |
 | **Security** | Role matrix and manifest for the new routes (Lead and Engineer 403, signed-out 401, before the body is read). Canary values for every new field on every Engineer-reachable route. The engineer-import rule. Strict schemas. No `.xlsx` under `tests/`. The thread ends on an over-limit "zip bomb" built at test time, while the portal stays up |
 | **E2E** (Playwright, mobile, tablet and desktop widths, in CI) | Row click and keyboard open (AC-CR04-02). Page view and edit with add, edit and remove a phone (AC-CR04-03, -04). Code-change confirmation. Import: upload, preview counts with cleared and phone-removal markers, problem rows and warnings, Cancel writes nothing, Confirm, result (AC-CR04-05 to -07, -10, -17). Expired-preview message. Step-up, if Q-47 asks for it |
 | **Both set-ups** | The web-host package CI job (`hosting-h1-dual-target.md:107`) runs one import of a generated 2,000-row file through the 1 MB cap, the thread bundle, and the streamed preview. The Windows regression runs as on every PR |
@@ -409,15 +428,15 @@ One transaction, all or none:
 | C4-4 Customer page and Add dialog | All fields, the phone list editor, non-blocking warnings, the Code-change confirmation, row and card click with keyboard; shadcn/ui; E2E at three widths | **Yes** (Rates and contact data on one page) | 1.5 – 2.5 |
 | C4-5 Workbook reader | The ExcelJS read boundary in the thread, the zip-directory pre-check, the header check, cell reading, row and size limits, multipart cap at 1 MB | **Yes** (input that can corrupt data) | 1.5 – 2.0 |
 | C4-6 Preview | Matching, P01 to P10, W01 to W04, the diff with clears and phone removals, totals, the token, the streamed answer, the route | **Yes** | 1.5 – 2.5 |
-| C4-7 Confirm | Token and file checks, the re-plan, the lock order, P11, set-based writes, `recordMany` and the summary entry, the per-call transaction budget, error mapping without `detail`, the injected-failure and 2,000-row tests | **Yes** (the bulk write) | 1.5 – 2.5 |
-| C4-8 Import screen | Upload, preview (counts, per-row changes, cleared and removed markers, problems, warnings), Confirm and Cancel, result, expiry; E2E at three widths | No (reviewed with C4-6 and C4-7) | 1.5 – 2.5 |
+| C4-7 Confirm | Token and file checks, the acknowledged-counts check, the re-plan, the lock order, **idempotency per preview (replay of the first result)**, P11, the counts check, set-based writes, `recordMany` and the summary entry, the per-call transaction budget, error mapping without `detail`, the injected-failure, double-submit and 2,000-row tests | **Yes** (the bulk write) | 1.75 – 2.75 |
+| C4-8 Import screen | Upload, preview (counts, per-row changes, cleared and removed markers, problems, warnings), the UXQ-2 A tick box (shown only when something is cleared or removed), Confirm disabled while in flight, Cancel, result (applied beside previewed totals, replayed result), expiry; E2E at three widths | No (reviewed with C4-6 and C4-7) | 1.5 – 2.5 |
 | C4-9 Security and confidentiality tests | Manifest and role matrix, canaries for every new field, the engineer-import rule, the no-`.xlsx` CI check, the log-redaction test; **the CR-03 snapshot cross-test if CR-03 is already on `master`** (DL-624 (6) (b)) | Part of the critical set | 0.75 – 1.0 |
 | C4-10 Combined security-and-quality review (§9 (2)) | One reviewer pass over C4-1, C4-3 to C4-7 and C4-9 (data loss, the transaction, lock order, NFR-002, personal data, the token), then fixes of any Blocker or Critical finding and the re-review | — | 1.0 – 1.5 |
 | C4-11 Documentation | ADR-023; architecture 5.1, 6, 8 and 10; the ADR-012 line ("two ExcelJS boundaries: write and read"); the data-move manifest line; the release note (backup before the first import on each set-up, "a blank cell clears", "Mobile replaces all numbers", TR-015); the rollback runbook | — | 0.5 – 0.75 |
 | C4-12 Both-set-up verification | The web-host package job's import smoke; the generated 186-row rehearsal (TR-012); the Windows install check | — | 0.5 – 1.0 |
-| **Total (Must scope)** | | | **13.5 – 21.25, likely about 16.5** |
+| **Total (Must scope)** | | | **13.75 – 21.5, likely about 16.75** |
 
-**Critical path:** C4-1 → C4-2 → C4-5 → C4-6 → C4-7 → C4-10, about 7.5 to 11.5 days. A second developer takes C4-3, C4-4, C4-8 and C4-9 in parallel, so **two developers need about 8 to 12 working days end to end**. C4-8 works from the preview's answer schema, agreed in C4-6's first commit.
+**Critical path:** C4-1 → C4-2 → C4-5 → C4-6 → C4-7 → C4-10, about 7.75 to 11.75 days. A second developer takes C4-3, C4-4, C4-8 and C4-9 in parallel, so **two developers need about 8 to 12 working days end to end**. C4-8 works from the preview's answer schema, agreed in C4-6's first commit.
 
 **Suggested story split for the scrum-master** (each critical one gets the §9 (2) review before merge):
 
@@ -458,6 +477,9 @@ CR-04 is a §9 (2) critical area (DL-622 (5)). **C4-1, C4-3, C4-4, C4-5, C4-6 an
 | Q-50 label | A (assumed) | 0 |
 | | B | +1.0 – 1.5 (every screen, message, test and the SPEC) |
 | DL-624 rulings (1) to (6) | as ruled | 0: they replace or confirm rules already in the rows (header table, `CR04_CHECK_KIND`, the split test, the download's cell rule, the cap, the cross-test) |
+| **UXQ-2** tick box before Import (ux-spec 0.40, UXA-5) | **A (drawn, recommended by the ux-expert)** | **0.** The box is one shadcn/ui checkbox in C4-8, shown only when the preview clears or removes something. The server's acknowledged-counts check (3.5) is in C4-7 whatever the answer, so A adds no server work |
+| | B (no extra step) | 0 (the screen sends the counts without a box) |
+| | C (the password) | The same as Q-47 B: +0.5 |
 
 **Material to the size:** the recovery question DL-624 (7) (B +1.5 to 2.25, C +4 to 5.75, D +3 to 4), Q-44 (B) and Q-47 (B or C). The others change wording or tests only.
 
@@ -513,7 +535,8 @@ No other question goes to the delivery lead from this note. The rest are Q-43 to
 | I-5 | CR-03 developer / scrum-master | CR-03's snapshot builder and CR-04's personal data | **Ruled binding, DL-624 (6):** an explicit column list in CR-03's builder; the cross-test added by whichever CR merges second (2.6, C4-9). **Open for the scrum-master:** add (a) and (b) to the CR-03 snapshot story's acceptance criteria |
 | I-6 | business-analyst | BR-082's "the file is not read again": under the stateless design the same bytes, proven by SHA-256, are read again at Confirm. Suggested wording: "Confirm uses the same file, proven unchanged; nothing is stored between the steps" | Open |
 | I-7 | master | DL-622 (6) (l) in a download: string cells rather than a `'` prefix | **Closed, DL-624 (4): confirmed with conditions.** Only string-typed or number-typed value cells, no formula, hyperlink or rich-text element; `.xlsx` only; a CSV download would need a new ruling (3.9) |
-| I-8 | product-manager | Size for the PRD and release-plan re-plan: **13.5 to 21.25 days, likely 16.5**, two developers about 8 to 12 working days, plus the deltas of section 6.3. The recovery question DL-624 (7) adds 0 (A), 1.5 to 2.25 (B), 4 to 5.75 (C) or 3 to 4 (D). CR-04 competes with H1, CR-03 and the first update for lanes (RISK-046) | Open |
+| I-8 | product-manager | Size for the PRD and release-plan re-plan: **13.75 to 21.5 days, likely 16.75** (r3: +0.25 for confirm idempotency; it was 13.5 to 21.25, likely 16.5, in the PM's PRD 0.75 and release plan 0.67), two developers about 8 to 12 working days, plus the deltas of section 6.3. The recovery question DL-624 (7) adds 0 (A), 1.5 to 2.25 (B), 4 to 5.75 (C) or 3 to 4 (D). CR-04 competes with H1, CR-03 and the first update for lanes (RISK-046) | Open |
+| I-9 | ux-expert (SCR-28, ux-spec 0.40 item (3)) | The server refuses a confirm when its re-check would clear or remove **more** than the preview showed, or when the acknowledged counts differ from the preview (409 `IMPORT_PREVIEW_CHANGED`). **Fewer** is expected when rows became P11 since the preview: the confirm goes ahead for the good rows (BR-084, BR-096), and the result shows applied totals beside previewed totals and lists the P11 rows. A replayed confirm answers the first result marked as replayed (3.6, step 3.1a). The screens' wording for "counts differ" and for a replayed result should follow this | Open |
 
 ---
 
