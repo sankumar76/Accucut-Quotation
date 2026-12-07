@@ -7,7 +7,7 @@ import { assignedEstimate } from './support/assigned-estimate';
 import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
-import { closeDrawer, openTreePanel } from './support/review-tree';
+import { closeDrawer, closeTreePanel, openTreePanel } from './support/review-tree';
 
 /**
  * DEF-149 (AQP-506; DL-476): **the leave guard keeps count of its own history entry across a link to another row of the same page.** On the Lead's review (the guarded editable form of #806) the guard puts one extra
@@ -192,14 +192,30 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
     await expect(page.locator('#part-form-title')).toContainText('1.1');
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     await expect(description(page)).toBeEnabled();
+    // QLT-27 (round 3): below 1024 px the tree is opened for the first time by the press (its code arrives then), which can take longer than the page's 300 ms quiet period. It is opened and closed once here, before the first save, so the press itself only opens something that is already there.
+    if ((page.viewportSize()?.width ?? 1_366) < 1_024) {
+      await openTreePanel(page);
+      await closeTreePanel(page);
+    }
     const saved = savedAnswer(page);
     await description(page).fill(FIRST);
     await description(page).blur();
     expect((await saved).status(), 'the first save').toBe(200);
     // No wait for the page's read here: the row link is pressed at once, and the box typed in as soon as it is editable.
-    // QLT-27 (round 3): from 768 px the press is asserted to land before the page's read has committed (the tiles do not yet say the figures are cleared). Below 768 px the drawer has to be opened first, which can take longer than the read, so the press is made as soon as the drawer is open; the quiet period of 300 ms is the page's, not the case's.
+    // QLT-27 (round 3): the case asserts that the press fell inside the quiet period, at every width: at the moment of the press, in the page itself, the tree's line that says the figures are cleared (what the page's own read draws) is not there yet.
     if ((page.viewportSize()?.width ?? 1_366) >= 768) await expect(page.getByRole('region', { name: 'Totals' })).not.toContainText(CLEARED);
-    await chooseRow(page, '1');
+    await openTreePanel(page);
+    await page.evaluate((line) => {
+      window.addEventListener(
+        'click',
+        (event) => {
+          if (event.target instanceof Element && event.target.closest('a[href*="#row-inputs"]') !== null) (window as unknown as { __clearedAtPress?: boolean }).__clearedAtPress = document.body.textContent?.includes(line) === true;
+        },
+        { capture: true, once: true },
+      );
+    }, TREE_CLEARED_LINE);
+    await rowLink(page, '1').click();
+    expect(await page.evaluate(() => (window as unknown as { __clearedAtPress?: boolean }).__clearedAtPress), "the press fell before the page's own read had drawn its line").toBe(false);
     await expect(page).toHaveURL(/row=1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await expect(description(page)).toBeEnabled();

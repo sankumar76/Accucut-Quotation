@@ -333,7 +333,7 @@ test.describe('DEF-176: the keyboard order does not change when the row buttons\
     await islandUp(page);
     if (widthOfPage(page) >= 1024) await expect(widthButton(page)).toBeVisible();
     // The form's picture control is a lazy chunk of its own (picture-slot.tsx): its "Choose a file" button is drawn before the first walk, or the walk would meet that stop only the second time (a race of the case, not of the page).
-    if (!isPhoneWidth(page)) await expect(page.locator('[data-picture-zone] button').first()).toBeVisible();
+    await expect(page.locator('[data-picture-zone]').getByRole('button', { name: 'Choose a file' })).toBeVisible();
     await openTreePanel(page);
     await expect.poll(() => gate.attempts, { message: 'the row buttons\' code was asked for and is being held\n' + gate.report() }).toBeGreaterThan(0);
     await expect(page.locator('[data-move-standin]')).toHaveCount(3);
@@ -630,6 +630,9 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
 
     await read('calculated, the Part open');
     await read('calculated, the widest figure the formatter can write', true);
+    // The widest text was written into the drawer's figures, which stay mounted: the page is loaded again, so the next state measures the real figures and not the injected text (QLT-24).
+    await page.goto(`/estimates/${code}?row=1.1`);
+    await islandUp(page);
     await openTreePanel(page);
     await reviewRow(page, '1').click();
     await expect(page.locator('#part-form-title')).toContainText('1');
