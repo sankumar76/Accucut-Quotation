@@ -44,6 +44,9 @@ The second occurrence is on a different width from the first, and on a push that
 - **REGRADE TRIGGER:** if any run shows a keyframe name other than `"none"`, the defect becomes a **provisional Sev-2 product defect (WCAG 2.3.3) that day.** QA reads every run's `:242` for the received value.
 - **Hardening fix, to come from a developer:** poll the read and retry ONLY while the value is `""`; fail at once on any other non-`"none"` value. The assertion stays the same, with no budget or retry change, and it is shown red on a plant first. **W-PF14E stays open until it merges.**
 
+## Later reading (7 Dec 2026 UTC; qa-engineer; test plan 0.3.265; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+**`master` push 47738873159 (`def433de`, test-only, #975):** `partform-placeholder.spec.ts:242` passed attempt 1 at all three widths: **12.5 s [mobile, shard 1, draw 1.00] / 11.9 s [tablet, shard 3, draw 1.34] / 10.9 s [desktop, shard 4, draw 1.48]** (9.6 / 8.8 failed / 6.6 s on `5b0f2917`). No failure, so there is no received value to read and **no regrade** (the trigger of DL-600 (2), a keyframe name other than `"none"`, is not met). **W-PF14E stays open until the hardening fix merges.**
+
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|

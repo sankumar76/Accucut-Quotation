@@ -72,6 +72,9 @@ On the first `master` push after the fix's squash QA re-reads, at three widths, 
 - **Stage 11b:** `/estimates/[code]` **194,260 B** (as the orchestrator expected; +215 B on 194,045 B at `bb719000`; 540 B under DL-575's 194,800 B); `/queue` 194,270 B. Unit tests 590 files / 12,965 tests and 771 files / 18,885 tests passed.
 **Nothing was run by QA and no PR diff was re-read** (the developer's red-first Forward case is part of the PR; QA read its green result only). The §9 (2) combined review of #966 is not part of this record.
 
+## Later reading: the Forward case's first attempt-1 failure on `master`, not DEF-180's behaviour (7 Dec 2026 UTC; qa-engineer; test plan 0.3.265; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+`master` push 47738873159 (`def433de`, the diff is `estimate-tree.spec.ts` only): `estimate-leave-loading.spec.ts:375` [desktop] (shard 4, job 146365196185) **failed attempt 1 at 18.2 s** (02:59:25Z) on `expect(locator('form[data-part-form]')).toBeVisible()` ("element(s) not found" after 15 s, `support/part-form.ts:97`, called from `openForm` at the case's own `:380`), i.e. at the case's first page load, **before any Forward step**; the retry passed in 33.6 s; [mobile] 31.1 s and [tablet] 22.0 s passed attempt 1. It is **DEF-085's signature** (the form at the head of shard 4; counted as data under DL-428), logged there. **DEF-180 is NOT reopened:** its closure proof (the Forward behaviour on three widths, `255e1566`) stands, and the case was not past its first load. The file budget is 60 s. Told to master with the test plan 0.3.265 entry; no grade, no new DEF.
+
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|

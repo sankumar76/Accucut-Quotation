@@ -233,3 +233,6 @@ None (DL-257 (E)); master may rule one.
 2. **The #612 observer (O1 to O5) stays until G8.**
 3. **DL-356 (A)'s reopen trigger is unchanged** (the refresh finished and the notice still up more than 5 s later: reopen at once as provisional Sev-2, type Product, N2).
 4. **The residual stays named even after the fix:** the sentence above is carried in the G8 record whether or not the test is fixed first.
+
+## Reading of the `master` push 47738873159 (`def433de`, test-only) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.265; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+`rates-changed.spec.ts:325` passed attempt 1 at all three widths: **16.7 s [mobile, shard 2, draw 0.87] / 14.6 s [tablet, shard 3, draw 1.34] / 17.5 s [desktop, shard 4, draw 1.48]**, which is 56 / 49 / 58 % of the 30 s budget (26.6 s [mobile] on `5b0f2917`). The AQP-387 timing line (printed on every run): POST headers **+3,259 / +2,380 / +1,372 ms**, refresh headers +3,829 / +2,892 / +2,227 ms, refresh body end +4,849 / +3,695 / +3,393 ms. The DL-356 (A) reopen trigger is not met; **Sev-3, type Test, unchanged**.

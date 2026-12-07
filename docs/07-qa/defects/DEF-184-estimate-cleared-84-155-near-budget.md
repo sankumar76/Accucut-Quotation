@@ -54,6 +54,16 @@ Other widths and cases of the run on attempt 1: `:155` [mobile] 21.1 s; `:84` [m
 
 **The `master` push `5b0f2917` (run 47733311160, docs-only; recorded 7 Dec 2026 UTC, draws by the DL-599 (4) rule).** Attempt-1 readings, no time-out: `:155` **[mobile] 21.4 s at draw 0.85, projected to 1.65 41.5 s**; [tablet] 25.8 s at 1.35 (31.5 s projected); [desktop] 27.8 s at 1.28 (35.8 s projected). `:84` [mobile] 20.0 s (38.8 s projected), [tablet] 24.2 s (29.6 s), [desktop] 21.7 s (28.0 s). The [mobile] reading, 21.4 s on a fast draw (0.85), is added to the evidence on master's DL-600. The phase-line PR proceeds.
 
+**The `master` push `def433de` (run 47738873159, #975's squash, test-only; recorded (7 Dec 2026 UTC; qa-engineer; test plan 0.3.265; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233); draws by the DL-599 (4) rule, `estimate-cleared` excluded).** Attempt 1, **no time-out**, so the trigger is not met. Draws **1.00 [mobile, shard 1] / 0.87 [tablet, shard 2] / 1.34 [desktop, shard 3]**.
+
+| Case | Raw [mobile] / [tablet] / [desktop] | Projected to 1.65 |
+|---|---|---|
+| `:84` (AC-3) | 16.3 / 14.6 / 27.1 s | **26.9 / 27.8 / 33.3 s** |
+| `:155` (AC-9) | 20.9 / 14.5 / 25.2 s | **34.5 / 27.6 / 31.0 s** |
+| `:178` | 14.5 / 9.0 / 13.8 s | 23.9 / 17.1 / 17.0 s |
+
+On `5b0f2917` the projections were `:155` 41.5 / 31.5 / 35.8 s and `:84` 38.8 / 29.6 / 28.0 s; the worst fell from 41.5 s to 34.5 s on this push (one read, not a trend). Over the 25 s bar of DL-599 (3) at 1.65: `:84` and `:155` at all three widths (`:178` [mobile] 23.9 s is under it). Over the 30 s budget when projected: `:84` [desktop] 33.3 s, `:155` [mobile] 34.5 s and [desktop] 31.0 s. The phase-line PR (#978, AQP-550's line) is not yet on `master`, so there are no phase lines to read. **Grade, status and route unchanged.**
+
 **Reading rule for the phase-line PR (master, DL-599 note (4) (3); recorded by qa-engineer, 6 Dec 2026).** After #975 a coming PR (AQP-550) prints one line per case (`:84`, `:155`, `:178`) on every run, with five phases and the commit sha. On PR runs the sha is the merge commit, so QA maps it to the branch head through the run id's `headSha`. **Readings before #938 merges measure today's Lead page; readings after it measure 3b's page; QA keeps the two sets apart.** Draws follow the fixed rule in test plan 0.3.262.
 
 ## Reading
