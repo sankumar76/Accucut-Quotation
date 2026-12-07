@@ -7,7 +7,7 @@ import { assignedEstimate } from './support/assigned-estimate';
 import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
-import { closeDrawer, closeTreePanel, openTreePanel } from './support/review-tree';
+import { closeDrawer, openTreePanel } from './support/review-tree';
 
 /**
  * DEF-149 (AQP-506; DL-476): **the leave guard keeps count of its own history entry across a link to another row of the same page.** On the Lead's review (the guarded editable form of #806) the guard puts one extra
@@ -192,11 +192,6 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
     await expect(page.locator('#part-form-title')).toContainText('1.1');
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     await expect(description(page)).toBeEnabled();
-    // QLT-27 (round 3): below 1024 px the tree is opened for the first time by the press (its code arrives then), which can take longer than the page's 300 ms quiet period. It is opened and closed once here, before the first save, so the press itself only opens something that is already there.
-    if ((page.viewportSize()?.width ?? 1_366) < 1_024) {
-      await openTreePanel(page);
-      await closeTreePanel(page);
-    }
     const saved = savedAnswer(page);
     await description(page).fill(FIRST);
     await description(page).blur();

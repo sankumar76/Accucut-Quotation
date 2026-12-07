@@ -621,6 +621,8 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
     const states: Array<{ readonly name: string; readonly boxes: Record<string, RowBox> }> = [];
     const read = async (name: string, widestFigure = false): Promise<void> => {
       await openTreePanel(page);
+      // A row's toolbar is also shown on the hovered row: the pointer, which rests where the "Parts tree" button was pressed, is moved off the drawer's rows first (it was over row 1 in the second state).
+      await page.mouse.move((page.viewportSize()?.width ?? 360) - 2, (page.viewportSize()?.height ?? 640) - 2);
       // Test only, and geometric: the widest figure the formatter can write for the inputs' limits (12 digits before the point, two decimals, a sign) is put into the figure elements before the rows are measured.
       if (widestFigure) await reviewTree(page).locator('[data-tree-figure]').evaluateAll((figures, text) => figures.forEach((figure) => { figure.textContent = text; }), formatFigure('-' + '9'.repeat(12) + '.99'));
       states.push({ name, boxes: await rowBoxes(page) });
@@ -706,6 +708,27 @@ async function openedOn(page: Page, testInfo: TestInfo, row = '1.1'): Promise<st
   return code;
 }
 
+/** The read of row 1 is held: it has been asked for (`reached`) and is answered when `release` is called. */
+async function holdRowOneRead(page: Page, code: string): Promise<{ readonly reached: Promise<void>; readonly release: () => void }> {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reach: () => void = () => undefined;
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === `/estimates/${code}` && url.searchParams.has('_rsc') && url.searchParams.get('row') === '1',
+    async (route) => {
+      reach();
+      await held;
+      await route.continue().catch(() => undefined);
+    },
+  );
+  return { reached, release };
+}
+
 async function typedAndNotSaved(page: Page): Promise<void> {
   await failSaves(page);
   await descriptionBox(page).fill(TYPED_UNSAVED);
@@ -725,24 +748,9 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
 
   test('a row whose read is held: the drawer is closed at once, the form is behind it and read-only, focus is on the "Parts tree" button, and the notice and "Reload the page" are reachable by Tab', async ({ page }, testInfo) => {
     const code = await openedOn(page, testInfo);
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let reach: () => void = () => undefined;
-    const reached = new Promise<void>((resolve) => {
-      reach = resolve;
-    });
-    await page.route(
-      (url) => url.pathname === `/estimates/${code}` && url.searchParams.has('_rsc') && url.searchParams.get('row') === '1',
-      async (route) => {
-        reach();
-        await held;
-        await route.continue().catch(() => undefined);
-      },
-    );
+    const held = await holdRowOneRead(page, code);
     await pressRow(page, '1');
-    await reached;
+    await held.reached;
     // The read is held and the row on screen is still 1.1: the drawer has gone and the form is in the accessibility tree again (it was not, with the drawer over it).
     await expect(openDrawer(page)).toHaveCount(0);
     await expect(page.locator('#part-form-title')).toContainText('1.1');
@@ -761,32 +769,19 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
       reachedReload = await page.evaluate(() => document.activeElement?.hasAttribute('data-input-held-reload') === true);
     }
     expect(reachedReload, '"Reload the page" is reached by Tab').toBe(true);
-    release();
+    held.release();
     await expect(page).toHaveURL(/row=1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
   });
 
   test('a row whose read is held, with the focus on something else: when the row arrives its title does not take the focus (WCAG 3.2.2)', async ({ page }, testInfo) => {
     const code = await openedOn(page, testInfo);
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let reach: () => void = () => undefined;
-    const reached = new Promise<void>((resolve) => {
-      reach = resolve;
-    });
-    await page.route(
-      (url) => url.pathname === `/estimates/${code}` && url.searchParams.has('_rsc') && url.searchParams.get('row') === '1',
-      async (route) => {
-        reach();
-        await held;
-        await route.continue().catch(() => undefined);
-      },
-    );
+    const held = await holdRowOneRead(page, code);
     await pressRow(page, '1');
-    await reached;
-    await expect(openDrawer(page)).toHaveCount(0);
+    await held.reached;
+    // The drawer's close (its animation, then the focus handed back to the "Parts tree" button, WCAG 2.4.3) is over before the focus is put somewhere else: a focus moved during that animation is the drawer's to take back.
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+    await expect(phoneButton(page)).toBeFocused();
     // A control of the person's own choosing outside the form (a stand-in for the account menu or a link): the focus is on it when the row arrives.
     await page.evaluate(() => {
       const probe = document.createElement('button');
@@ -795,7 +790,7 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
       document.body.append(probe);
       probe.focus();
     });
-    release();
+    held.release();
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await expect(page.locator('#focus-probe')).toBeFocused();
   });
@@ -815,17 +810,22 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
     await expect(descriptionBox(page)).toHaveValue(TYPED_UNSAVED);
   });
 
-  test('the guard asks about a press of the row that is already open (u2): "Leave without saving" closes the drawer though the open row does not change', async ({ page }, testInfo) => {
-    await openedOn(page, testInfo);
-    await typedAndNotSaved(page);
+  test('a press back to the row on screen while another row's read is held (u2): the guard takes it and the drawer is closed at the press, with the read still pending', async ({ page }, testInfo) => {
+    const code = await openedOn(page, testInfo);
+    const held = await holdRowOneRead(page, code);
+    await pressRow(page, '1');
+    await held.reached;
+    await expect(openDrawer(page)).toHaveCount(0);
+    // The row on screen is still 1.1: the link back to it is pressed before row 1 has been drawn (the guard takes it and writes it once row 1 has landed). Nothing is unsaved, so it does not ask; on the parent of the fix the open row never changes, so the drawer stayed open for good.
     await pressRow(page, '1.1');
-    await expect(askDialog(page)).toBeVisible();
-    await expect(openDrawer(page)).toHaveCount(1);
-    await askDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
     await expect(askDialog(page)).toHaveCount(0);
     await expect(openDrawer(page)).toHaveCount(0);
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+    held.release();
+    await expect(page).toHaveURL(/row=1.1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toContainText('1.1');
-    expect(await page.evaluate(() => document.activeElement?.id === 'part-form-title' || /^Parts tree/.test(document.activeElement?.textContent ?? '')), 'the focus is on the title or the Parts tree button, never on the page').toBe(true);
+    await expect(descriptionBox(page)).toBeEditable();
+    await expect(openDrawer(page)).toHaveCount(0);
   });
 
   test('the guard asks about a press of another row: "Leave without saving" closes the drawer and opens that row', async ({ page }, testInfo) => {
@@ -860,7 +860,7 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
     );
     await descriptionBox(page).fill(TYPED_UNSAVED);
     await descriptionBox(page).blur();
-    await reached;
+    await held.reached;
     await pressRow(page, '1');
     // Several tasks later the guard is still waiting for the save: no dialog yet, and the drawer is where it was.
     await page.evaluate(() => new Promise<void>((resolve) => window.setTimeout(resolve, 100)));
