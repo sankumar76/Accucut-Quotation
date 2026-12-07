@@ -62,3 +62,5 @@ Not investigated (developers do that).
 **Linked defect (7 Dec 2026, master's DL-618 (a)):** `estimate-review-tree-area.spec.ts:616` [mobile], a case #938 added, is filed as **DEF-189** (AQP-555 / #990; provisional Sev-3, a test over its budget; relates to AQP-540). DEF-174 stays open.
 
 **DL-619 (d) (7 Dec 2026, recorded by QA):** after the #989 trace read the **c3b line (DEF-188) no longer holds DEF-174**; the `:312` line (DEF-188) and DEF-189 still do. DEF-174 stays open.
+
+**DL-625 (c) (7 Dec 2026, recorded by QA; test plan 0.3.281):** DL-619 (d) (1) is met (#991 squashed as `3098c9ec`, DL-623). (2) is met when the test-only PR for DEF-188's `:312` line and DEF-190 squashes (the pointer route is proved and its test fix merges): DEF-174 is **released at that squash**, and **QA then closes it, citing DL-625**. Any other closing condition on this record still applies. Jira AQP-540 stays To Do until then.
