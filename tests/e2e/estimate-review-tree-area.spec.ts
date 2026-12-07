@@ -810,7 +810,7 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
     await expect(descriptionBox(page)).toHaveValue(TYPED_UNSAVED);
   });
 
-  test('a press back to the row on screen while another row's read is held (u2): the guard takes it and the drawer is closed at the press, with the read still pending', async ({ page }, testInfo) => {
+  test('a press back to the row on screen while the read of another row is held (u2): the guard takes it and the drawer is closed at the press, with the read still pending', async ({ page }, testInfo) => {
     const code = await openedOn(page, testInfo);
     const held = await holdRowOneRead(page, code);
     await pressRow(page, '1');
@@ -860,7 +860,7 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
     );
     await descriptionBox(page).fill(TYPED_UNSAVED);
     await descriptionBox(page).blur();
-    await held.reached;
+    await reached;
     await pressRow(page, '1');
     // Several tasks later the guard is still waiting for the save: no dialog yet, and the drawer is where it was.
     await page.evaluate(() => new Promise<void>((resolve) => window.setTimeout(resolve, 100)));
