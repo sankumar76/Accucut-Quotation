@@ -2,8 +2,8 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** as the target model (2026-11-23; the decision is the delivery lead's, DL-350, AQP-1 comment 12971; for `master` to log). The provider-independence rules (PI) and the security controls (SEC) are **Proposed** until the H1 spike ([hosting-h1-dual-target.md](../hosting-h1-dual-target.md) section 9) confirms them |
-| Date | 2026-11-23 |
+| Status | **Accepted** as the target model (2026-11-23; the decision is the delivery lead's, DL-350, AQP-1 comment 12971; for `master` to log). The provider-independence rules (PI) and the security controls (SEC) are **Proposed** until the H1 spike ([hosting-h1-dual-target.md](../hosting-h1-dual-target.md) section 9) confirms them. **Amended 2026-12-07 for DL-620:** the entry criterion (the customer's Release 1 sign-off) is withdrawn; the H1 build starts after G8; follow-ups 2 and 4 and verification bullet 1 are restated; the target model, PI and SEC are unchanged. The provider recommendation is in [h1-day1-readiness.md](../h1-day1-readiness.md) |
+| Date | 2026-11-23 (amended 2026-12-07) |
 | Deciders | solution-architect (+ Santhosh, delivery lead: the target model; H1 release decision) |
 | Related | PRD 6.5 (H1-N1 to H1-N6), OQ-PM-16; FR-091, FR-105, NFR-002, NFR-003, NFR-006, NFR-007, NFR-012, NFR-013, NFR-024, NFR-030; RISK-006, RISK-011, **RISK-036** (owned here); ADR-002, **ADR-015 (stays in force for the Windows target)**, ADR-011, ADR-012, ADR-013, ADR-017; DL-350; [data-move.md](../data-move.md); [hosting-h1-dual-target.md](../hosting-h1-dual-target.md) |
 
@@ -77,7 +77,21 @@ The four code fixes are made **target-neutral** ([hosting-h1-dual-target.md](../
 
 **Data moves** by restoring the backup format into a new, empty database on the other target ([data-move.md](../data-move.md)).
 
-**Entry criterion (the delivery lead, 2026-11-23, relayed by the orchestrator):** Hosting release H1 starts only after the customer has **fully signed off Release 1 on Accucut's own Windows Server**, which comes after the G8 sign-off and the install. Until then, H1 is **design only**: this ADR, the sizing and the data-move procedure. There is no H1 build work, no spike and no CI change. A code fix that lands before the G8 freeze under DL-350 (3) H-a to H-f is a G8 change, not H1 work, and it does not start H1. H1's effort is therefore given as a **duration from its start**, not a date ([hosting-h1-dual-target.md](../hosting-h1-dual-target.md) section 8).
+**Start of H1 (DL-620, 2026-12-07; replaces the 2026-11-23 entry criterion of DL-351):**
+
+- H1 no longer waits for the customer's sign-off of Release 1. That sign-off gates nothing.
+- **The H1 build starts straight after G8**, beside CR-03 and the first update. The H1 build covers H1 stories In Progress, H1 code merged to `master`, H1 CI changes and the provider spike.
+- **Before G8, H1 is no-code preparation only:**
+  - this ADR;
+  - the sizing;
+  - the provider recommendation and day-1 readiness list ([h1-day1-readiness.md](../h1-day1-readiness.md));
+  - the data-move procedure;
+  - the H1 stories, cut and taken to Ready.
+
+  The one exception is if the delivery lead answers A or C to master's question in DL-620 (8). Even then, nothing merges to `master` before G8.
+- H1's effort is still given as a **duration from its day 1** ([hosting-h1-dual-target.md](../hosting-h1-dual-target.md) section 8).
+- "Public access" means the portal is reachable at the company domain over HTTPS, with sign-in still required for everything (DL-620 (6)).
+- The company domain is pointed at the web host, and real data is loaded on it, only after the H1 security review passes (RISK-036 trigger, DL-620 (9)).
 
 **ADR-015 stays in force** for the `accucut-server` target. This ADR adds to it and supersedes nothing. ADR-011 (jobs: worker or HTTP), ADR-012 and ADR-017 (streamed answer; time cap per target) are amended in H1.
 
@@ -128,15 +142,18 @@ The web-host target puts a portal that holds Restricted cost data on the public 
 
 **Follow-up actions (with owners)**
 1. Master logs this ADR and the target model (DL-350).
-2. Before H1 day 1, which comes after the customer's sign-off of Release 1, the delivery lead chooses the host and database provider and answers OQ-PM-16 (a) and (b).
+2. Before H1 day 1, which comes after G8 (DL-620), the delivery lead does three things, in the order and with the options in [h1-day1-readiness.md](../h1-day1-readiness.md) section 7:
+   - chooses the host and database pair;
+   - answers OQ-PM-16 (a) and (b), OQ-ARCH-H1-1 and OQ-ARCH-H1-2;
+   - has the company-owned accounts opened.
 3. The product-manager restates FR-091, FR-105, NFR-013, NFR-024 and NFR-030 per target, from sizing section 3, and answers OQ-ARCH-H1-1 (who restores on the web host).
-4. The architect, on H1 day 1 (after the entry criterion), not before: the spike S-1 to S-5. Then architecture sections 9.1 to 9.9 split per target; ADR-011, 012 and 017 amended; and the test strategy gains a per-target section.
+4. The architect, on H1 day 1 (after G8, DL-620), not before: the spike S-1 to S-5, plus S-6 (mail on port 587) and S-7 (where the weekly `pg_dump` runs), as in [h1-day1-readiness.md](../h1-day1-readiness.md) section 6. The exception is if the delivery lead answers C to DL-620 (8). Then architecture sections 9.1 to 9.9 split per target; ADR-011, 012 and 017 amended; and the test strategy gains a per-target section.
 5. The scrum-master and product-owner turn sizing section 4 into H1 stories. Every story carries its target scope, and a story is not Done until both targets are checked.
 6. Fix 1 (streamed export) may land before the freeze only under DL-350 (3) H-a to H-f (sizing section 7).
 
 ## Verification
 
-- **Entry criterion met** before any H1 build work: the customer's full sign-off of Release 1 is recorded on AQP-1.
+- **Start condition met** before any H1 build work: the G8 decision is recorded on AQP-1 (DL-620). The exception is if the delivery lead answers A or C to DL-620 (8); even then, nothing merges to `master` before G8.
 - **Spike S-1 to S-5** pass on the chosen provider (H1 day 1).
 - **Both data-move rehearsals** (Windows to web, web to Windows) pass every check in [data-move.md](../data-move.md) section 5, timed.
 - The NFR-030 counterpart, from a release to a working sign-in on a new web host in 30 minutes or less, is timed in the H1 rehearsal.
