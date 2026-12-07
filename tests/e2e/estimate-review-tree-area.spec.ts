@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -21,6 +21,18 @@ import { column, columnWidth, DEFAULT_WIDTH, expectWidth, FORM_MINIMUM, handleOf
  * never discards text that is typed and not saved. **One check per case; each gets a task of its own through the API** (DL-422), the signed-in Lead of the set-up project is used as it is, the page is the Lead's at the
  * three widths of the projects. The stored width is the one number of SCR-05's, so each case clears it. Every name is invented.
  */
+
+/** A context and a page of the project's own (its signed-in state, address and width) for a serial group of cases that share one page, as `estimate-review.spec.ts` and `leave-guard-history.spec.ts` do (AQP-488). */
+async function sharedPage(browser: Browser, testInfo: TestInfo): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
+  const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+  const context = await browser.newContext({
+    ...(storageState === undefined ? {} : { storageState }),
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...(viewport === undefined ? {} : { viewport }),
+    ...(hasTouch === undefined ? {} : { hasTouch }),
+  });
+  return { context, page: await context.newPage() };
+}
 
 const widthOfPage = (page: Page): number => page.viewportSize()?.width ?? 1_366;
 const toggle = (page: Page) => page.locator('button[aria-controls="parts-tree-panel"]');
@@ -685,7 +697,7 @@ function expectEvenRows(states: readonly EvenRowsState[]): void {
 }
 
 test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind are as high in every state', () => {
-  // One estimate for each of the four cases (a case that clears the figures keeps its own); made once, here, so that a retry makes four new ones.
+  // One estimate for each of the three cases (a case that clears the figures keeps its own); made once, here, so that a retry makes three new ones. The fourth case, "cleared, assembly open", is a group of its own below (DEF-189).
   test.describe.configure({ mode: 'serial' });
   let codes: string[] = [];
   const codeOf = (index: number): string => defined(codes[index]);
@@ -704,7 +716,7 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
       ...(hasTouch === undefined ? {} : { hasTouch }),
     });
     try {
-      codes = (await assignedEstimates(await context.newPage(), testInfo, 4, true)).map((made) => made.code);
+      codes = (await assignedEstimates(await context.newPage(), testInfo, 3, true)).map((made) => made.code);
     } finally {
       await context.close();
     }
@@ -729,13 +741,40 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
     await read('cleared, the Part open', '1.1');
     expectEvenRows(states);
   });
+});
 
-  test('cleared: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async ({ page }) => {
-    const { states, read } = await calculatedBaseline(page, codeOf(3));
+/**
+ * DEF-189 (AQP-555, DL-623, DL-637): the fourth case, "cleared, assembly open", projected 27.5 s at a draw of 0.972 (the other three are well under). It is a serial group of this one case, on one page, as c3b and AC-2 are (DL-404,
+ * DL-626): the hook makes its estimate and does what was the first half of the case, unchanged: the page load and the calculated, Part open baseline read (`calculatedBaseline`). The case keeps the live clear (the input save and the
+ * "figures cleared" refresh), the press on the assembly, the read and every comparison, with no reload between the hook and the case. A retry re-runs the group, hook included, with an estimate of its own.
+ */
+test.describe('Even rows (2), cleared with the assembly open (DEF-189): a serial group of one case, its page load and baseline in the hook', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  let context: BrowserContext | undefined;
+  let page: Page;
+  let baseline: Awaited<ReturnType<typeof calculatedBaseline>>;
+
+  test.beforeEach(({}, testInfo) => {
+    test.skip((testInfo.project.use.viewport?.width ?? 1_366) >= 768, 'the drawer is below 768 px');
+  });
+
+  test.beforeAll(async ({ browser }, testInfo) => {
+    if ((testInfo.project.use.viewport?.width ?? 1_366) >= 768) return; // the drawer is below 768 px: the case skips itself above it
+    ({ context, page } = await sharedPage(browser, testInfo));
+    const [made] = await assignedEstimates(page, testInfo, 1, true);
+    baseline = await calculatedBaseline(page, defined(made).code);
+  });
+
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test('cleared: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async () => {
     await clearTheFigures(page);
     await openTheAssembly(page);
-    await read('cleared, the assembly open (the Part closed)', '1');
-    expectEvenRows(states);
+    await baseline.read('cleared, the assembly open (the Part closed)', '1');
+    expectEvenRows(baseline.states);
   });
 });
 
