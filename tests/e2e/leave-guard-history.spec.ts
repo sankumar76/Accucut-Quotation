@@ -23,8 +23,8 @@ import { closeDrawer, openTreePanel } from './support/review-tree';
 const FIRST = 'Invented description, first save';
 const TYPED = 'Invented text typed in the second row';
 
-/** Timestamps only (DL-631 (b)): the list reporter does not print hooks. Removed before the squash. */ // TIMING-TEMP
-const stamp = (label: string): void => { process.stdout.write(`TIMING-TEMP ${label} ${Date.now()}\n`); }; // TIMING-TEMP
+/** A label and the time, nothing else (DL-634): the list reporter does not print hooks, so the phases of the hooked groups are read from these lines. Kept until DEF-191 closes; a later one-file PR removes them. */ // [AQP-557 phases]
+const stamp = (label: string): void => { process.stdout.write(`[AQP-557 phases] ${label} ${Date.now()}\n`); }; // [AQP-557 phases]
 const description = (page: Page) => page.getByRole('textbox', { name: /Description/ }).first();
 /** The open row's Description while the dialog is up: the dialog hides the rest of the page from the accessibility tree, so the box is found by the tree it is in, hidden or not. */
 const descriptionBehindDialog = (page: Page) => page.getByRole('textbox', { name: /Description/, includeHidden: true }).first();
@@ -273,13 +273,13 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
-      stamp('c2 hook begin'); // TIMING-TEMP
+      stamp('c2 hook begin'); // [AQP-557 phases]
       ({ context, page } = await sharedPage(browser, testInfo));
-      stamp('c2 hook page'); // TIMING-TEMP
+      stamp('c2 hook page'); // [AQP-557 phases]
       const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
-      stamp('c2 hook task'); // TIMING-TEMP
+      stamp('c2 hook task'); // [AQP-557 phases]
       await armed(page, code, '1.1', false);
-      stamp('c2 hook armed'); // TIMING-TEMP
+      stamp('c2 hook armed'); // [AQP-557 phases]
     });
 
     test.afterAll(async () => {
@@ -287,7 +287,7 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     });
 
     test('c2: two row links in quick succession resolve to the last one; typing there, Back and "Leave without saving" land exactly on the page before', async () => {
-      stamp('c2 case begin'); // TIMING-TEMP
+      stamp('c2 case begin'); // [AQP-557 phases]
       // QLT-27 (round 3): the first link's change is provably not drawn when the second is pressed: its read is held, and the row on screen is still 1.1. Below 1024 px the tree is opened again first (a press on a row closed it), which can take longer than the first read, so without the hold the second press could land after the first change had been drawn and the case would then check nothing.
       const held = await holdRowRead(page, '1');
       await chooseRow(page, '1');
@@ -310,7 +310,7 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
       await expect(descriptionBehindDialog(page)).toHaveValue(TYPED);
       await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
       await expect(page).toHaveURL(/\/queue$/);
-      stamp('c2 case end'); // TIMING-TEMP
+      stamp('c2 case end'); // [AQP-557 phases]
     });
   });
 
@@ -502,13 +502,13 @@ test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still o
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
-      stamp('u2 hook begin'); // TIMING-TEMP
+      stamp('u2 hook begin'); // [AQP-557 phases]
       ({ context, page } = await sharedPage(browser, testInfo));
-      stamp('u2 hook page'); // TIMING-TEMP
+      stamp('u2 hook page'); // [AQP-557 phases]
       const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
-      stamp('u2 hook task'); // TIMING-TEMP
+      stamp('u2 hook task'); // [AQP-557 phases]
       await openedClean(page, code);
-      stamp('u2 hook opened'); // TIMING-TEMP
+      stamp('u2 hook opened'); // [AQP-557 phases]
     });
 
     test.afterAll(async () => {
@@ -516,9 +516,9 @@ test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still o
     });
 
     test('u2 (the unarmed superseded link): clean page, row 1\'s read held, row 1 pressed, then row 1.1 (the row on screen), released, typed: Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue', async () => {
-      stamp('u2 case begin'); // TIMING-TEMP
+      stamp('u2 case begin'); // [AQP-557 phases]
       await u2Sequence(page);
-      stamp('u2 case end'); // TIMING-TEMP
+      stamp('u2 case end'); // [AQP-557 phases]
     });
   });
 
@@ -1060,11 +1060,11 @@ function hookedCase(group: string, title: string, setUp: (page: Page, testInfo: 
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
-      stamp(`${group} hook begin`); // TIMING-TEMP
+      stamp(`${group} hook begin`); // [AQP-557 phases]
       ({ context, page } = await sharedPage(browser, testInfo));
-      stamp(`${group} hook page`); // TIMING-TEMP
+      stamp(`${group} hook page`); // [AQP-557 phases]
       await setUp(page, testInfo);
-      stamp(`${group} hook ready`); // TIMING-TEMP
+      stamp(`${group} hook ready`); // [AQP-557 phases]
     });
 
     test.afterAll(async () => {
@@ -1072,9 +1072,9 @@ function hookedCase(group: string, title: string, setUp: (page: Page, testInfo: 
     });
 
     test(title, async () => {
-      stamp(`${group} case begin`); // TIMING-TEMP
+      stamp(`${group} case begin`); // [AQP-557 phases]
       await run(page);
-      stamp(`${group} case end`); // TIMING-TEMP
+      stamp(`${group} case end`); // [AQP-557 phases]
     });
   });
 }
