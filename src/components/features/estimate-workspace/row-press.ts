@@ -50,19 +50,10 @@ export function createRowPresses(): {
   readonly arrived: (openRow: string | null) => RowPress | null;
   /** "Keep editing" (or Escape on the guard's dialog): the press the guard took over is forgotten. */
   readonly clear: () => void;
-  /** Below 768 px, one task after the press was dispatched (the link has handled it by then): the press to act on, unless the leave guard is asking about it (then it stays for `arrived` or `guardEnded`). */
-  readonly afterDispatch: (asking: boolean) => RowPress | null;
-  /** The guard has stopped asking ("Leave without saving", or the question was never needed): the press that was kept for it, once. */
-  readonly guardEnded: () => RowPress | null;
 } {
   let pressed: RowPress | null = null;
   const take = (openRow: string | null): RowPress | null => {
     if (pressed === null || pressed.row !== openRow) return null;
-    const press = pressed;
-    pressed = null;
-    return press;
-  };
-  const release = (): RowPress | null => {
     const press = pressed;
     pressed = null;
     return press;
@@ -77,7 +68,5 @@ export function createRowPresses(): {
     clear: () => {
       pressed = null;
     },
-    afterDispatch: (asking) => (asking ? null : release()),
-    guardEnded: release,
   };
 }
