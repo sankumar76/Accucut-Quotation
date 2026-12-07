@@ -751,6 +751,9 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
     // After the hold's 5 s the notice says so, with a button that comes next in the Tab order from the "Parts tree" button's neighbourhood: it is reached by Tab alone, in a bounded number of presses.
     await expect(page.locator('[data-input-held-slow]')).toBeVisible({ timeout: 12_000 });
     await expect(page.locator('[data-input-held-region] [role="alert"]')).toHaveCount(0);
+    // WCAG 4.1.3: the line stays a polite status and the notice takes no focus on its own.
+    await expect(page.locator('[data-input-held-region] [role="status"]')).toHaveCount(1);
+    await expect(phoneButton(page)).toBeFocused();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     let reachedReload = false;
     for (let presses = 0; presses < 40 && !reachedReload; presses += 1) {
@@ -761,6 +764,40 @@ test.describe('QLT-20: below 768 px the drawer closes after the press, and stays
     release();
     await expect(page).toHaveURL(/row=1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+  });
+
+  test('a row whose read is held, with the focus on something else: when the row arrives its title does not take the focus (WCAG 3.2.2)', async ({ page }, testInfo) => {
+    const code = await openedOn(page, testInfo);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reach: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => {
+      reach = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === `/estimates/${code}` && url.searchParams.has('_rsc') && url.searchParams.get('row') === '1',
+      async (route) => {
+        reach();
+        await held;
+        await route.continue().catch(() => undefined);
+      },
+    );
+    await pressRow(page, '1');
+    await reached;
+    await expect(openDrawer(page)).toHaveCount(0);
+    // A control of the person's own choosing outside the form (a stand-in for the account menu or a link): the focus is on it when the row arrives.
+    await page.evaluate(() => {
+      const probe = document.createElement('button');
+      probe.id = 'focus-probe';
+      probe.textContent = 'probe';
+      document.body.append(probe);
+      probe.focus();
+    });
+    release();
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+    await expect(page.locator('#focus-probe')).toBeFocused();
   });
 
   test('the guard asks about a press of another row: the drawer stays under the question; "Keep editing" leaves it open and the text typed; the press is forgotten', async ({ page }, testInfo) => {
