@@ -33,11 +33,70 @@ const toolCostTile = (page: Page) => tiles(page).locator('[data-slot="card"]').f
 const button = (page: Page) => page.locator('#review-calculate');
 const clearedNotice = (page: Page) => page.getByRole('status').filter({ hasText: 'The total is cleared because an input changed.' });
 
+/**
+ * DEF-184 (AQP-550): where the time of three cases goes. Each of "the press stores a new calculation" (AC-3), "while the request is under way ..." (AC-9: loading) and "sees no figure state ..." (AC-7: an Engineer) prints ONE line
+ * to the log, ALWAYS (a pass, a failure, a timeout), with the seconds of each phase, the project, the attempt and the sha of the checked-out HEAD. It changes no assertion, wait, budget, retry or `slow()`: it only reads the clock between steps. REMOVE the line
+ * (this block, `markPhase` and `startPhases` calls, `PhaseTimer`) when DEF-184 closes. Test data only.
+ * The sha: on a pull-request run CI checks out the MERGE commit (the default `actions/checkout`), so `head` and `GITHUB_SHA` show that commit, not the branch head; at 0 commits behind its tree equals the branch head's
+ * (`gh run view <id>` gives the branch head as `headSha`). On a push to master both are the master commit.
+ */
+const PHASE_LINE = '[AQP-550 estimate-cleared]';
+type CaseInfo = Parameters<typeof signInAsLead>[1];
+
+/** Seconds since the case began, by phase: `mark` closes the phase that has just ended. */
+class PhaseTimer {
+  private readonly laps: string[] = [];
+  private readonly begun = performance.now();
+  private last = this.begun;
+
+  mark(phase: string): void {
+    const now = performance.now();
+    this.laps.push(`${phase} ${((now - this.last) / 1000).toFixed(1)}`);
+    this.last = now;
+  }
+
+  line(): string {
+    return `${this.laps.join(', ')}; total ${((performance.now() - this.begun) / 1000).toFixed(1)} s`;
+  }
+}
+
+const timers = new Map<string, PhaseTimer>();
+const startPhases = (testInfo: CaseInfo): void => void timers.set(testInfo.testId, new PhaseTimer());
+const markPhase = (testInfo: CaseInfo, phase: string): void => timers.get(testInfo.testId)?.mark(phase);
+
+/** The short sha of the checked-out HEAD; "unknown" when git cannot say. The module is imported here, not at the top, so the file's import block stays as it was. */
+async function readHead(): Promise<string> {
+  try {
+    const { execFileSync } = await import('node:child_process');
+    return execFileSync('git', ['rev-parse', '--short=10', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
+let checkedOutHead: Promise<string> | undefined;
+function headSha(): Promise<string> {
+  if (checkedOutHead === undefined) checkedOutHead = readHead();
+  return checkedOutHead;
+}
+
+test.afterEach(async () => {
+  const info = test.info();
+  const timer = timers.get(info.testId);
+  if (timer === undefined) return;
+  timers.delete(info.testId);
+  const head = await headSha();
+  const github = (process.env['GITHUB_SHA'] ?? 'none').slice(0, 10);
+  process.stdout.write(`${PHASE_LINE} ${info.project.name} | ${info.title.slice(0, 40)} | attempt ${String(info.retry + 1)} ${info.status ?? 'unknown'} | head ${head} github_sha ${github} | ${timer.line()}\n`);
+});
+
 async function openAsLead(page: Page, code: string, testInfo: Parameters<typeof signInAsLead>[1]): Promise<void> {
   await signInAsLead(page, testInfo);
+  markPhase(testInfo, 'sign-in');
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
+  markPhase(testInfo, 'page to heading');
 }
 
 /** An estimate the Engineer calculated and whose count then changed, opened as a Lead: the figures are cleared. */
@@ -45,6 +104,7 @@ async function clearedEstimate(page: Page, testInfo: Parameters<typeof signInAsL
   const { owner, code } = await engineerWithEstimate(testInfo);
   await calculateAsEngineer(page, owner, code);
   await saveCanaryQuantity(owner.id, CHANGED_COUNT);
+  markPhase(testInfo, 'setup');
   await openAsLead(page, code, testInfo);
   return { owner, code };
 }
@@ -82,13 +142,17 @@ test.describe('AC-1 and AC-5: the cleared state', () => {
 
 test.describe('AC-3: Recalculate from the screen', () => {
   test('the press stores a new calculation, the estimate stays Prepared, and the figures, the Calculated line and the table come back', async ({ page }, testInfo) => {
+    startPhases(testInfo);
     const { owner } = await clearedEstimate(page, testInfo);
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
+    markPhase(testInfo, 'state read');
     await waitUntilHydrated(page, '#review-calculate');
+    markPhase(testInfo, 'hydration');
 
     const answered = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(`/api/v1/estimates/${owner.id}/recalculate`));
     await button(page).click();
     expect((await answered).status()).toBe(200);
+    markPhase(testInfo, 'press to response');
 
     await expect(button(page)).toHaveCount(0);
     await expect(clearedNotice(page)).toHaveCount(0);
@@ -97,7 +161,9 @@ test.describe('AC-3: Recalculate from the screen', () => {
     await expect(page.getByText('How the total is built').first()).toBeVisible();
     // Focus goes to the line that says when the figures were calculated, not to the top of the page.
     await expect(page.locator('#review-calculated')).toBeFocused();
+    markPhase(testInfo, 'response to figures');
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
+    markPhase(testInfo, 'final state read');
   });
 
   test('the first press of a Lead on an estimate nobody calculated is a Calculate: the estimate becomes Prepared and the figures show', async ({ page }, testInfo) => {
@@ -153,8 +219,10 @@ test.describe('AC-3: Recalculate from the screen', () => {
 
 test.describe('AC-9: loading', () => {
   test('while the request is under way the button is busy, a line says so and each tile shows a skeleton in place of its figure; when it ends the figures show', async ({ page }, testInfo) => {
+    startPhases(testInfo);
     const { owner } = await clearedEstimate(page, testInfo);
     await waitUntilHydrated(page, '#review-calculate');
+    markPhase(testInfo, 'hydration');
     await page.route(RECALCULATE_ROUTE, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, SLOW_MILLISECONDS));
       await route.continue();
@@ -167,24 +235,32 @@ test.describe('AC-9: loading', () => {
     await expect(page.locator('#review-actions').getByText('Calculating. This takes a moment.')).toBeVisible();
     await expect(tiles(page).locator('[data-slot="skeleton"]')).toHaveCount(3);
     for (const skeleton of await tiles(page).locator('[data-slot="skeleton"]').all()) await expect(skeleton).toBeVisible();
+    markPhase(testInfo, 'press to busy and skeletons');
     expect((await answered).status()).toBe(200);
+    markPhase(testInfo, 'press to response');
 
     await expect(tiles(page).getByText(RUPEES)).toHaveCount(CURRENT_RUPEE_FIGURES);
+    markPhase(testInfo, 'response to figures');
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
+    markPhase(testInfo, 'final state read');
   });
 });
 
 test.describe('AC-7 (NFR-002): an Engineer', () => {
   test('sees no figure state and no Recalculate button, and the route is the fixed 403 that holds no figure', async ({ page }, testInfo) => {
+    startPhases(testInfo);
     const { owner, code } = await engineerWithEstimate(testInfo);
     await calculateAsEngineer(page, owner, code);
     await saveCanaryQuantity(owner.id, CHANGED_COUNT);
     await signInAs(page, owner);
+    markPhase(testInfo, 'setup');
     const own = await page.goto(`/estimates/${code}`);
     expect(own?.status()).toBe(200);
+    markPhase(testInfo, 'own page open');
     await expect(page.getByText('The total is cleared because an input changed.')).toHaveCount(0);
     await expect(page.getByText('Cleared', { exact: true })).toHaveCount(0);
     await expect(page.locator('#review-calculate')).toHaveCount(0);
+    markPhase(testInfo, 'page checks');
 
     const refused = await page.evaluate(async (id) => {
       const response = await fetch(`/api/v1/estimates/${id}/recalculate`, { method: 'POST' });
@@ -193,6 +269,8 @@ test.describe('AC-7 (NFR-002): an Engineer', () => {
     expect(refused.status).toBe(403);
     expect(JSON.parse(refused.body)).toMatchObject({ status: 403, code: 'FORBIDDEN' });
     expect(refused.body).not.toMatch(/state|totals|figures|totalPrice|nodes/);
+    markPhase(testInfo, 'press to response');
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
+    markPhase(testInfo, 'final state read');
   });
 });
