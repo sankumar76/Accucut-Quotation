@@ -17,6 +17,11 @@ import { ALPHA_MATERIAL, control, expectFormAccessible, signInAsNewEngineer, wai
  * here and not imported, so a changed sentence fails a test. What the database holds is judged in `tests/integration/calc/warn.test.ts`. Every name and path is invented.
  */
 
+/** Timestamps only (DL-631 (b)): the list reporter does not print hooks. Removed before the squash. */ // TIMING-TEMP
+let timingTag = ''; // TIMING-TEMP
+const stamp = (label: string): void => { process.stdout.write(`TIMING-TEMP ${timingTag} ${label} ${Date.now()}
+`); }; // TIMING-TEMP
+
 const SENTENCE = 'Cost will be calculated based on the input fields and sent for review/approval.';
 const DIALOG_TITLE = 'Check the quantity on 1 row';
 const DIALOG_DESCRIPTION = 'You can go back and change the count, or go ahead.';
@@ -53,11 +58,17 @@ async function warnedPage(browser: Browser, testInfo: TestInfo): Promise<{ reado
 async function openWarned(page: Page, testInfo: TestInfo): Promise<{ readonly id: string }> {
   await ensureCanaryCustomers();
   await ensureCanaryMaterials();
+  stamp('hook loaders'); // TIMING-TEMP
   const owner = await signInAsNewEngineer(page, testInfo);
+  stamp('hook signed-in'); // TIMING-TEMP
   await makeCanaryEstimateCalculable(owner.id, ALPHA_MATERIAL.id, ALPHA_CUSTOMER_ID);
+  stamp('hook calculable'); // TIMING-TEMP
   await setCanaryQuantity(owner.id, '0');
+  stamp('hook quantity'); // TIMING-TEMP
   await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`);
+  stamp('hook goto'); // TIMING-TEMP
   await waitForForm(page);
+  stamp('hook form'); // TIMING-TEMP
   await expect(control(page, 'E')).toBeEnabled();
   return owner;
 }
@@ -75,8 +86,12 @@ function warnedCase(group: string, title: string, run: (page: Page, owner: { rea
     let owner: { readonly id: string };
 
     test.beforeAll(async ({ browser }, testInfo) => {
+      timingTag = `${testInfo.project.name} ${group}`; // TIMING-TEMP
+      stamp('hook begin'); // TIMING-TEMP
       ({ context, page } = await warnedPage(browser, testInfo));
+      stamp('hook page'); // TIMING-TEMP
       owner = await openWarned(page, testInfo);
+      stamp('hook ready'); // TIMING-TEMP
     });
 
     test.afterAll(async () => {
@@ -84,7 +99,9 @@ function warnedCase(group: string, title: string, run: (page: Page, owner: { rea
     });
 
     test(title, async () => {
+      stamp('case begin'); // TIMING-TEMP
       await run(page, owner);
+      stamp('case end'); // TIMING-TEMP
     });
   });
 }
@@ -92,10 +109,13 @@ function warnedCase(group: string, title: string, run: (page: Page, owner: { rea
 /** Presses Calculate with the mouse and waits for the answer. A press before the page has its scripts does nothing (the early tap, DEF-013), so the button is waited for first. */
 async function pressAndExpectWarning(page: Page): Promise<void> {
   await waitUntilHydrated(page, '#calculate-button', 'onClick');
+  stamp('case hydrated'); // TIMING-TEMP
   const answered = page.waitForResponse(isCalculate);
   await calculateButton(page).click();
   expect((await answered).status()).toBe(409);
+  stamp('case 409'); // TIMING-TEMP
   await expect(dialog(page)).toBeVisible();
+  stamp('case dialog'); // TIMING-TEMP
 }
 
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
