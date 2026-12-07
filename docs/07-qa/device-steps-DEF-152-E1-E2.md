@@ -37,6 +37,6 @@ A dialog does not appear; typed words disappear; a leave choice does not leave t
 ## Results received (QA records them; the delivery lead sends nothing else)
 | Step | Device | Result | Date | Basis |
 |---|---|---|---|---|
-| E1 step 1 | iPhone 17 Pro, iOS version not given, Railway preview | **PASS** | 2026-12-07 | save survived reload; the expected clear shown; "Last saved" line not seen (off-screen) |
-| E1 steps 2 to 7, E2 | iPhone | not reported | | |
-| E1 and E2, all steps | iPad | not reported | | |
+| E1 step 1 | iPhone 17 Pro, iOS version not given, Railway preview | **PASS** | 2026-12-07 | save survived reload; the expected clear shown; **the "Last saved" line is shown under the row 1.1 form title (delivery lead, relayed): both halves device-evidenced** |
+| E1 steps 2 to 7, E2 | iPhone | not reported; **optional today** (DL-605) | | the re-run after #938 is merged and deployed to Railway is the one that counts |
+| E1 and E2, all steps | iPad | not reported; **optional today** (DL-605) | | the re-run after #938 is deployed is the one that counts |
