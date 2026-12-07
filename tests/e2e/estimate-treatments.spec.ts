@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { FIELD_ID_NAMESPACE, seedId } from '../../prisma/seed/config/seed-sections-and-stages';
 import { columnLetterToIndex } from '../../src/lib/columns';
@@ -10,6 +10,7 @@ import { connectToTestDatabase, ensureCanaryCustomers, ensureCanaryMaterials, se
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET } from './support/design-system';
 import { control, expectFormAccessible, expectNothingUnsaved, leastFieldHeight, nextSave, openForm, partForm, signInAsNewEngineer, waitForForm } from './support/part-form';
 import { DEVELOPMENT_URL } from './support/servers';
+import { signedOutPage } from './support/signed-out-page';
 import { deleteTreatment, insertTreatment, newTreatmentName, readPartInputs, renameTreatment, storeTreatmentInPart } from './support/treatment-rows';
 
 /**
@@ -162,20 +163,42 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
     await expect(otherBox(page)).toHaveCount(0);
   });
 
-  test('AC-4: a listed treatment is saved at once as { id, text } with the name of its row; the page shows it after a reload', async ({ page }, testInfo) => {
-    const name = newTreatmentName(testInfo, 'pick');
-    const id = await insertTreatment(name);
-    const owner = await openForm(page, testInfo);
-    await treatmentsLoaded(page);
-    const saved = nextSave(page, 'G');
-    await control(page, 'G').selectOption({ label: name });
-    expect(await saved).toBe(200);
-    expect((await readPartInputs(owner.id))[G]).toEqual({ id, text: name });
-    await expect(partForm(page).getByText('Choose a treatment or colour.')).toHaveCount(0);
-    await page.reload();
-    await treatmentsLoaded(page);
-    await expect(control(page, 'G').locator('option:checked')).toHaveText(name);
-    await expect(region(page, '01 Part Details')).toContainText('1 of 4 complete');
+  /**
+   * DEF-187 (AQP-553, DL-637): this case ran 19.7 s of its 30 s at [mobile] (33.4 s projected). Its set-up (the treatment inserted, the person signed in, the form opened) is the hook of a serial group of this one case, on one page, as
+   * `estimate-warning.spec.ts` and `leave-guard-history.spec.ts` do (DL-404, DL-631 (b)); the hook has its own limit. The case is the rest, unbroken, with every assertion and wait where it was. A retry re-runs the group, hook included.
+   */
+  test.describe('AC-4 listed (DEF-187): a serial group of one case, its set-up in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let owner: Awaited<ReturnType<typeof openForm>>;
+    let name = '';
+    let id = '';
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await signedOutPage(browser, testInfo));
+      name = newTreatmentName(testInfo, 'pick');
+      id = await insertTreatment(name);
+      owner = await openForm(page, testInfo);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('AC-4: a listed treatment is saved at once as { id, text } with the name of its row; the page shows it after a reload', async () => {
+      await treatmentsLoaded(page);
+      const saved = nextSave(page, 'G');
+      await control(page, 'G').selectOption({ label: name });
+      expect(await saved).toBe(200);
+      expect((await readPartInputs(owner.id))[G]).toEqual({ id, text: name });
+      await expect(partForm(page).getByText('Choose a treatment or colour.')).toHaveCount(0);
+      await page.reload();
+      await treatmentsLoaded(page);
+      await expect(control(page, 'G').locator('option:checked')).toHaveText(name);
+      await expect(region(page, '01 Part Details')).toContainText('1 of 4 complete');
+    });
   });
 
   test('AC-3, AC-4: "Other" shows a box that takes the focus; left empty it says so and stores nothing; with words (trimmed, up to 100 characters) it is stored as { id, text }', async ({ page }, testInfo) => {
@@ -217,43 +240,70 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
     expect(JSON.parse(entries.find((entry) => entry.fieldId === G)?.value ?? 'null')).toEqual({ id: NOT_APPLICABLE_ID, text: 'Not applicable' });
   });
 
-  test('AC-4 (architecture section 5.1): a rename changes no part; a delete leaves the part its words; choosing a deleted ID is refused; and the part shows the words as "(no longer listed)" (AC-6)', async ({ page }, testInfo) => {
-    const kept = newTreatmentName(testInfo, 'renamed');
-    const gone = newTreatmentName(testInfo, 'gone');
-    const keptId = await insertTreatment(kept);
-    const goneId = await insertTreatment(gone);
-    const owner = await openForm(page, testInfo);
-    await treatmentsLoaded(page);
-    const saved = nextSave(page, 'G');
-    await control(page, 'G').selectOption({ label: kept });
-    expect(await saved).toBe(200);
+  /**
+   * DEF-187 (AQP-553, DL-637): this case ran 24.0 s of its 30 s at [mobile] (40.7 s projected). Its set-up (the two treatments inserted, the person signed in, the form opened) is the hook of a serial group on one page (DL-404,
+   * DL-631 (b)), and its steps are two cases in the original order, the second starting where the first ended (DL-626): the rename, then the delete and the refusal. Every statement of the one case is in one of them, unedited
+   * and in order; the page is not reloaded between the hook and the first case, nor between the two cases. A retry re-runs the group, hook included.
+   */
+  test.describe('AC-4 rename and delete (DEF-187): a serial group, its set-up in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
 
-    await renameTreatment(keptId, `${kept}-renamed`);
-    expect((await readPartInputs(owner.id))[G]).toEqual({ id: keptId, text: kept });
+    let context: BrowserContext;
+    let page: Page;
+    let owner: Awaited<ReturnType<typeof openForm>>;
+    let kept = '';
+    let gone = '';
+    let keptId = '';
+    let goneId = '';
 
-    await storeTreatmentInPart(owner.id, G, { id: goneId, text: gone });
-    await deleteTreatment(goneId);
-    await page.reload();
-    await treatmentsLoaded(page);
-    await expect(control(page, 'G').locator('option:checked')).toHaveText(`${gone} (no longer listed)`);
-    expect((await readPartInputs(owner.id))[G]).toEqual({ id: goneId, text: gone });
-
-    // Saving the part without touching Treatment / Color keeps the words.
-    const savedLength = nextSave(page, 'J');
-    await control(page, 'J').fill('120');
-    await control(page, 'J').blur();
-    expect(await savedLength).toBe(200);
-    expect((await readPartInputs(owner.id))[G]).toEqual({ id: goneId, text: gone });
-
-    // Asking for the deleted ID again, as a stale page would, is refused under G and nothing is stored.
-    const refused = await page.request.get(`/api/v1/estimates/${owner.id}/nodes/${owner.id}`);
-    const revision = ((await refused.json()) as { revision: number }).revision;
-    const answer = await page.request.patch(`/api/v1/estimates/${owner.id}/nodes/${owner.id}/inputs`, {
-      headers: { origin: DEVELOPMENT_URL, 'content-type': 'application/json' },
-      data: { revision, values: { [G]: JSON.stringify({ id: '00000000-0000-4000-8000-000700000fff', text: 'x' }) } },
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await signedOutPage(browser, testInfo));
+      kept = newTreatmentName(testInfo, 'renamed');
+      gone = newTreatmentName(testInfo, 'gone');
+      keptId = await insertTreatment(kept);
+      goneId = await insertTreatment(gone);
+      owner = await openForm(page, testInfo);
     });
-    expect(answer.status()).toBe(422);
-    expect((await readPartInputs(owner.id))[G]).toEqual({ id: goneId, text: gone });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('AC-4 (architecture section 5.1): a rename changes no part', async () => {
+      await treatmentsLoaded(page);
+      const saved = nextSave(page, 'G');
+      await control(page, 'G').selectOption({ label: kept });
+      expect(await saved).toBe(200);
+
+      await renameTreatment(keptId, `${kept}-renamed`);
+      expect((await readPartInputs(owner.id))[G]).toEqual({ id: keptId, text: kept });
+    });
+
+    test('AC-4 (architecture section 5.1): a delete leaves the part its words; choosing a deleted ID is refused; and the part shows the words as "(no longer listed)" (AC-6)', async () => {
+      await storeTreatmentInPart(owner.id, G, { id: goneId, text: gone });
+      await deleteTreatment(goneId);
+      await page.reload();
+      await treatmentsLoaded(page);
+      await expect(control(page, 'G').locator('option:checked')).toHaveText(`${gone} (no longer listed)`);
+      expect((await readPartInputs(owner.id))[G]).toEqual({ id: goneId, text: gone });
+
+      // Saving the part without touching Treatment / Color keeps the words.
+      const savedLength = nextSave(page, 'J');
+      await control(page, 'J').fill('120');
+      await control(page, 'J').blur();
+      expect(await savedLength).toBe(200);
+      expect((await readPartInputs(owner.id))[G]).toEqual({ id: goneId, text: gone });
+
+      // Asking for the deleted ID again, as a stale page would, is refused under G and nothing is stored.
+      const refused = await page.request.get(`/api/v1/estimates/${owner.id}/nodes/${owner.id}`);
+      const revision = ((await refused.json()) as { revision: number }).revision;
+      const answer = await page.request.patch(`/api/v1/estimates/${owner.id}/nodes/${owner.id}/inputs`, {
+        headers: { origin: DEVELOPMENT_URL, 'content-type': 'application/json' },
+        data: { revision, values: { [G]: JSON.stringify({ id: '00000000-0000-4000-8000-000700000fff', text: 'x' }) } },
+      });
+      expect(answer.status()).toBe(422);
+      expect((await readPartInputs(owner.id))[G]).toEqual({ id: goneId, text: gone });
+    });
   });
 
   test('AC-7 (NFR-002): the options answer carries an ID and a name and nothing else, and the form names no list of treatments and no rate', async ({ page }, testInfo) => {
