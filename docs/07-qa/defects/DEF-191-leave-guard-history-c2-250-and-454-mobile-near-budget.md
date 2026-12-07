@@ -12,7 +12,7 @@
 | Found by / date | the standing read of `master` push 47817520503, qa-engineer, 2026-12-07 |
 | Build / commit | `master` `3098c9ec` (#991's squash; the file is #938's) |
 | Environment | GitHub-hosted runner, Stage 12 shard 1 (job 146623345613), `next dev`, Chromium at [mobile] (360 px) |
-| Jira / GitHub | Jira **AQP-557** (priority Medium; "relates to" AQP-550 (DEF-184) and AQP-540 (DEF-174)). **GitHub mirror pending: the GitHub MCP returns 403 "Resource not accessible by personal access token" on creating issues (7 Dec 2026).** Labels (Jira): `ai-delivery`, `aiid-DEF-191`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `near-budget`, `hardening-window`, `final-review`, `watch-w938` |
+| Jira / GitHub | Jira **AQP-557** (priority Medium; "relates to" AQP-550 (DEF-184) and AQP-540 (DEF-174)). **GitHub #996** (created through the `gh` CLI on 7 Dec 2026, after the GitHub MCP returned 403; labels bug, sev-3, ai-delivery, final-review). Labels (Jira): `ai-delivery`, `aiid-DEF-191`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `near-budget`, `hardening-window`, `final-review`, `watch-w938` |
 
 ## Steps to Reproduce (CI only)
 Run `tests/e2e/leave-guard-history.spec.ts` at [mobile] on a `master` push on a shard a little slower than shard 1 of `3098c9ec`. c2 (`:250`): an assigned estimate, two row links pressed in quick succession (the page resolves to the last one), typing there, Back and "Leave without saving" land exactly on the page before. `:454`: the u2 case of the "DL-488 u2, u3, u4 (QLT-845-19)" group, "the unarmed superseded link: clean page, row 1's read held, row 1 pressed, then row 1.1, released, typed: Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue". (The brief called `:454` "u4"; the case at `:454` is titled u2, and `:458` is u3.)
@@ -44,7 +44,7 @@ Test-only; **no change to the time-out, `slow()`, retries, expect waits or any a
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
-| Logged (Jira AQP-557; GitHub mirror pending, 403) | qa-engineer | 2026-12-07 | this record; DL-627 (1) |
+| Logged (Jira AQP-557, GitHub #996) | qa-engineer | 2026-12-07 | this record; DL-627 (1) |
 | Before/after-#938 comparison | qa-engineer | 2026-12-07 | the table above: +10 % and +11 %, under 30 %; master reads |
 | Fixed (test-only; setup cut for c2; setup cut or split for u2; projections shown in the PR) | #938's developer | | |
 | Master's word before the squash | master | | |

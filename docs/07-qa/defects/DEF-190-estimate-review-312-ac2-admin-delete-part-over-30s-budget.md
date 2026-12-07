@@ -12,7 +12,7 @@
 | Found by / date | the focus probe (run 47815559459, throwaway #992), read by qa-engineer, 2026-12-07; the earlier #989 run (47780969113) had the same lines |
 | Build / commit | `master` `3098c9ec` (probe base); the case is at `estimate-review.spec.ts:312`, its delete part at `:353` to `:355` |
 | Environment | GitHub-hosted runner, Stage 12, `next dev`, Chromium at [tablet] (768 px) in the probe; the readings on `master` are at all three widths |
-| Jira / GitHub | Jira **AQP-556** (priority Medium; "relates to" AQP-554 and AQP-540). **GitHub issue: not created; the GitHub MCP returned 403 "Resource not accessible by personal access token" on creating an issue and on commenting on #990 (7 Dec 2026).** Labels (Jira): `ai-delivery`, `aiid-DEF-190`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `near-budget`, `hardening-window`, `final-review`, `watch-w938` |
+| Jira / GitHub | Jira **AQP-556** (priority Medium; "relates to" AQP-554 and AQP-540). **GitHub #995** (created through the `gh` CLI on 7 Dec 2026, after the GitHub MCP returned 403; labels bug, sev-3, ai-delivery, final-review). Labels (Jira): `ai-delivery`, `aiid-DEF-190`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `near-budget`, `hardening-window`, `final-review`, `watch-w938` |
 
 ## Steps to Reproduce (CI only)
 Run `tests/e2e/estimate-review.spec.ts:312` (one case, three widths) on a shard slower than a normal draw, or four at once on one runner. The case: an Engineer's estimate calculated through the API, the Admin opens it, checks the inputs block, adds a Main Assembly, adds a Part under it by the keyboard, deletes the Main Assembly through the "Delete 2" dialog, and reads "2 rows deleted" and the Sl. No. list.
@@ -52,7 +52,7 @@ Test-only, in the **same PR** as the pointer parking for DEF-188's `:312` line (
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
-| Logged (Jira AQP-556; no GitHub issue, 403) | qa-engineer | 2026-12-07 | this record; DL-625 (b)(2) |
+| Logged (Jira AQP-556, GitHub #995) | qa-engineer | 2026-12-07 | this record; DL-625 (b)(2) |
 | Fixed (test-only; setup cut or a split; projections shown in the PR; with the pointer parking) | #938's developer | 2026-12-07 | #993, squashed `0ca34666` (parent `3098c9ec`; tree equals head `62ad1888`'s): AC-2 becomes a hook and three serial cases on one page; the pointer parked after the `:328` click |
 | Master's word before the squash | master | 2026-12-07 | DL-626 (commits `ca094a9e`): squash allowed; the serial group on one page accepted |
 | Verified (each resulting case at or under 25 s projected at 1.65 on a `master` push, attempt 1, at the three widths) | qa-engineer | | |

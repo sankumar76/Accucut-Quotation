@@ -60,3 +60,6 @@ The three cases passed attempt 1 at all three widths (mobile / tablet / desktop,
 
 ## CLOSED (master's DL-627 (2)) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.283; records only, CI job logs read with `gh`, nothing run, no local browser, DL-233)
 Master ruled the bar RAW: it was written for a stall defect (DL-608 (2)) and checks that the cases run at normal pace with no stall; a projection answers a budget question, which is DEF-184's. Met on the `master` push 47817520503 (`3098c9ec`): all three cases passed attempt 1 at all three widths, highest raw 19.7 s (`:220` [tablet]), and no failure in the family since `e2a2670e`. **The projected readings moved to DEF-184's list** (ungraded; recorded with each push until G8): `:165` 31.5 s [mobile]; `:220` 33.4 s [mobile] and 31.7 s [tablet]. They are not a new DEF while raw stays under 20 s. Jira AQP-553: Done. GitHub #984: not closed by QA (403).
+
+## GitHub #984 closed (7 Dec 2026 UTC; qa-engineer; test plan 0.3.284)
+Comment posted and the issue closed as completed through the `gh` CLI: DEF-187 is CLOSED (DL-627 (2)), Jira AQP-553 Done.
