@@ -7,10 +7,10 @@ import { expectNoAxeViolations, horizontalOverflow } from './support/design-syst
 import { formatFigure } from '../../src/lib/money';
 
 import { assignedEstimate } from './support/assigned-estimate';
-import { control, hasUnsavedWork, nextSave } from './support/part-form';
+import { control, hasUnsavedWork, isPatchOfInputs, nextSave } from './support/part-form';
 import { ChunkGate, type ChunkMatcher } from './support/chunk-gate';
 import { CLEARED_NOTICE_TITLE } from '../../src/components/features/estimate-review/review-texts';
-import { closeDrawer, columnReady, expectTreeFolded, isPhoneWidth, openTreePanel, reviewCard, reviewRow, reviewTree } from './support/review-tree';
+import { closeDrawer, columnReady, expectTreeFolded, isPhoneWidth, openTreePanel, phoneButton, reviewCard, reviewRow, reviewTree } from './support/review-tree';
 import { assignedTask, withParts } from './support/review-task';
 import { column, columnWidth, DEFAULT_WIDTH, expectWidth, FORM_MINIMUM, handleOf, hitAreaOf, layout, MAXIMUM, MINIMUM, widthButton } from './support/tree-width';
 
@@ -672,5 +672,164 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
       expect(link.left, state.name + ': not clipped on the left').toBeGreaterThanOrEqual(part(state).left - 1);
       expect(link.right, state.name + ': not clipped on the right').toBeLessThanOrEqual(part(state).right + 1);
     }
+  });
+});
+
+/**
+ * QLT-20 (DEF-174 slice 3b, round 3; ux-expert and master, DL-594 notes (8), (9)): below 768 px the drawer closes one task after a row press has been dispatched, unless the leave guard is asking about that press; a held read, a press
+ * the guard took over and a late dialog no longer leave a modal drawer over the form. The guard's own state (`leave-asking.ts`) is set in the task of the press, before its dialog is drawn, so a late dialog still counts. These
+ * cases are the new proofs (the ten `[mobile]` master cases of `leave-guard-history.spec.ts` are the other): each is red on the parent of the fix, where the drawer stays open until the row is drawn (a held read) or for good (a
+ * same-row press the guard took over). Phone only.
+ */
+const TYPED_UNSAVED = 'Invented text typed and not saved';
+const descriptionBox = (page: Page) => page.getByRole('textbox', { name: /Description/ }).first();
+const askDialog = (page: Page) => page.getByRole('alertdialog', { name: 'Leave without saving?' });
+const openDrawer = (page: Page) => page.locator('[role="dialog"][data-state="open"]');
+
+/** The form's saves cannot go through: what is typed after this stays typed and not saved, so the guard asks. */
+async function failSaves(page: Page): Promise<void> {
+  await page.route(
+    (url) => isPatchOfInputs(url.toString(), 'PATCH'),
+    (route) => (route.request().method() === 'PATCH' ? route.abort() : route.continue()),
+  );
+}
+
+async function openedOn(page: Page, testInfo: TestInfo, row = '1.1'): Promise<string> {
+  const { code } = await assignedEstimate(page, testInfo, false);
+  expect((await page.goto(`/estimates/${code}?row=${row}`))?.status()).toBe(200);
+  await islandUp(page);
+  await expect(page.locator('#part-form-title')).toContainText(row);
+  await expect(descriptionBox(page)).toBeEditable();
+  return code;
+}
+
+async function typedAndNotSaved(page: Page): Promise<void> {
+  await failSaves(page);
+  await descriptionBox(page).fill(TYPED_UNSAVED);
+  await descriptionBox(page).blur();
+  await expect(page.getByRole('alert').filter({ hasText: 'The change was not saved' })).toBeVisible();
+}
+
+async function pressRow(page: Page, slNo: string): Promise<void> {
+  await openTreePanel(page);
+  await reviewRow(page, slNo).click();
+}
+
+test.describe('QLT-20: below 768 px the drawer closes after the press, and stays only while the leave guard asks', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(!isPhoneWidth(page), 'the drawer is below 768 px');
+  });
+
+  test('a row whose read is held: the drawer is closed at once, the form is behind it and read-only, focus is on the "Parts tree" button, and the notice and "Reload the page" are reachable by Tab', async ({ page }, testInfo) => {
+    const code = await openedOn(page, testInfo);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reach: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => {
+      reach = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === `/estimates/${code}` && url.searchParams.has('_rsc') && url.searchParams.get('row') === '1',
+      async (route) => {
+        reach();
+        await held;
+        await route.continue().catch(() => undefined);
+      },
+    );
+    await pressRow(page, '1');
+    await reached;
+    // The read is held and the row on screen is still 1.1: the drawer has gone and the form is in the accessibility tree again (it was not, with the drawer over it).
+    await expect(openDrawer(page)).toHaveCount(0);
+    await expect(page.locator('#part-form-title')).toContainText('1.1');
+    await expect(descriptionBox(page)).toHaveAttribute('readonly', '');
+    await expect(phoneButton(page)).toBeFocused();
+    // After the hold's 5 s the notice says so, with a button that comes next in the Tab order from the "Parts tree" button's neighbourhood: it is reached by Tab alone, in a bounded number of presses.
+    await expect(page.locator('[data-input-held-slow]')).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator('[data-input-held-region] [role="alert"]')).toHaveCount(0);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    let reachedReload = false;
+    for (let presses = 0; presses < 40 && !reachedReload; presses += 1) {
+      await page.keyboard.press('Tab');
+      reachedReload = await page.evaluate(() => document.activeElement?.hasAttribute('data-input-held-reload') === true);
+    }
+    expect(reachedReload, '"Reload the page" is reached by Tab').toBe(true);
+    release();
+    await expect(page).toHaveURL(/row=1#row-inputs$/);
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+  });
+
+  test('the guard asks about a press of another row: the drawer stays under the question; "Keep editing" leaves it open and the text typed; the press is forgotten', async ({ page }, testInfo) => {
+    await openedOn(page, testInfo);
+    await typedAndNotSaved(page);
+    await pressRow(page, '1');
+    await expect(askDialog(page)).toBeVisible();
+    await expect(openDrawer(page)).toHaveCount(1);
+    await askDialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
+    await expect(askDialog(page)).toHaveCount(0);
+    await expect(openDrawer(page)).toHaveCount(1);
+    await expect(page).toHaveURL(/row=1\.1/);
+    // The press was forgotten: closing the drawer by hand and coming back to the page leaves the typed text where it was.
+    await closeDrawer(page);
+    await expect(descriptionBox(page)).toHaveValue(TYPED_UNSAVED);
+  });
+
+  test('the guard asks about a press of the row that is already open (u2): "Leave without saving" closes the drawer though the open row does not change', async ({ page }, testInfo) => {
+    await openedOn(page, testInfo);
+    await typedAndNotSaved(page);
+    await pressRow(page, '1.1');
+    await expect(askDialog(page)).toBeVisible();
+    await expect(openDrawer(page)).toHaveCount(1);
+    await askDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
+    await expect(askDialog(page)).toHaveCount(0);
+    await expect(openDrawer(page)).toHaveCount(0);
+    await expect(page.locator('#part-form-title')).toContainText('1.1');
+    expect(await page.evaluate(() => document.activeElement?.id === 'part-form-title' || /^Parts tree/.test(document.activeElement?.textContent ?? '')), 'the focus is on the title or the Parts tree button, never on the page').toBe(true);
+  });
+
+  test('the guard asks about a press of another row: "Leave without saving" closes the drawer and opens that row', async ({ page }, testInfo) => {
+    await openedOn(page, testInfo);
+    await typedAndNotSaved(page);
+    await pressRow(page, '1');
+    await expect(askDialog(page)).toBeVisible();
+    await askDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
+    await expect(openDrawer(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/row=1#row-inputs$/);
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+  });
+
+  test('a late guard (its question is owed while a save is still in flight): the drawer stays open before the dialog is drawn, and under it when it is', async ({ page }, testInfo) => {
+    await openedOn(page, testInfo);
+    let finish: () => void = () => undefined;
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let reach: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => {
+      reach = resolve;
+    });
+    await page.route(
+      (url) => isPatchOfInputs(url.toString(), 'PATCH'),
+      async (route) => {
+        if (route.request().method() !== 'PATCH') return route.continue();
+        reach();
+        await finished;
+        return route.abort();
+      },
+    );
+    await descriptionBox(page).fill(TYPED_UNSAVED);
+    await descriptionBox(page).blur();
+    await reached;
+    await pressRow(page, '1');
+    // Several tasks later the guard is still waiting for the save: no dialog yet, and the drawer is where it was.
+    await page.evaluate(() => new Promise<void>((resolve) => window.setTimeout(resolve, 100)));
+    await expect(askDialog(page)).toHaveCount(0);
+    await expect(openDrawer(page)).toHaveCount(1);
+    finish();
+    await expect(askDialog(page)).toBeVisible();
+    await expect(openDrawer(page)).toHaveCount(1);
+    await askDialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
+    await expect(openDrawer(page)).toHaveCount(1);
   });
 });

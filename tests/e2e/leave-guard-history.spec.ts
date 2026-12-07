@@ -197,6 +197,8 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
     await description(page).blur();
     expect((await saved).status(), 'the first save').toBe(200);
     // No wait for the page's read here: the row link is pressed at once, and the box typed in as soon as it is editable.
+    // QLT-27 (round 3): from 768 px the press is asserted to land before the page's read has committed (the tiles do not yet say the figures are cleared). Below 768 px the drawer has to be opened first, which can take longer than the read, so the press is made as soon as the drawer is open; the quiet period of 300 ms is the page's, not the case's.
+    if ((page.viewportSize()?.width ?? 1_366) >= 768) await expect(page.getByRole('region', { name: 'Totals' })).not.toContainText(CLEARED);
     await chooseRow(page, '1');
     await expect(page).toHaveURL(/row=1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
@@ -237,10 +239,16 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
   test('c2: two row links in quick succession resolve to the last one; typing there, Back and "Leave without saving" land exactly on the page before', async ({ page }, testInfo) => {
     const { code } = await assignedEstimate(page, testInfo, false);
     await armed(page, code, '1.1', false);
+    // QLT-27 (round 3): the first link's change is provably not drawn when the second is pressed: its read is held, and the row on screen is still 1.1. Below 1024 px the tree is opened again first (a press on a row closed it), which can take longer than the first read, so without the hold the second press could land after the first change had been drawn and the case would then check nothing.
+    const held = await holdRowRead(page, '1');
     await chooseRow(page, '1');
+    await held.reached;
+    await expect(page.locator('#part-form-title')).toContainText('1.1');
+    await expect(page).not.toHaveURL(/row=1#row-inputs$/);
     // The second link is pressed at once, without waiting for the first to be drawn (below 1024 px the tree is opened again first: a press on a row closed it).
     await openTreePanel(page);
     await rowLink(page, '1.1').click();
+    held.release();
     await expect(page).toHaveURL(/row=1\.1#row-inputs$/);
     await expect(page.locator('#part-form-title')).toContainText('1.1');
     await expect(description(page)).toBeEnabled();
