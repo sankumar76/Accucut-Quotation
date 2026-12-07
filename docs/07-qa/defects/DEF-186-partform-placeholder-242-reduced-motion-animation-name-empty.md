@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | Story / AC | DEF-145 (AQP-502, #832) "late layout shift above the Lead's action block", the case PF-14e: with reduced motion the ghost's grey blocks do not move. Relates to the reduced-motion preference (WCAG 2.3.3 area) |
-| Severity | **Sev-3 Moderate, provisional.** Each failure passed on retry, no wrong result is shown to a user, no data risk. Master grades and may regrade |
+| Severity | **Sev-3 Moderate** (graded by master in DL-600; was provisional). Each failure passed on retry, no wrong result is shown to a user, no data risk. Master grades and may regrade |
 | Priority | P3 (Jira Medium; labels `sev-3`, `test`, `hardening-window`, `final-review`, `watch-wpf14e`) |
-| Type | **Test, product not excluded** (see the two readings) |
+| Type | **Test (probable), product not excluded** (master's DL-600: the received value is an EMPTY string, not a keyframe name, which fits a ghost block read after it was detached; inference only) |
 | Status | **New / Open (2026-12-07).** For the hardening window. W-PF14E continues until G8 |
 | Found by / date | CI, read by qa-engineer, 2026-12-07 |
 | Build / commit | `master` `739ee091` (first), `master` `5b0f2917` (second; docs-only change on `db578b35`) |
@@ -38,6 +38,11 @@ The second occurrence is on a different width from the first, and on a push that
 ## Suspected Area (two readings; neither is shown)
 - **(a) Test:** the computed style is read before the emulated reduced-motion media has applied, or before the rule that sets `animation: none` has reached the freshly drawn ghost, so the read is the empty initial value. The code line is `partform-placeholder.spec.ts:249` to `:251`.
 - **(b) Product:** in some state the ghost's `.skeleton-shimmer` blocks are not given `animation: none` under reduced motion (the user preference, WCAG 2.3.3 area). A docs-only push and a pass on retry point away from a code change, but they do not exclude it.
+
+## Master's ruling (DL-600; recorded by qa-engineer, 7 Dec 2026)
+- **W-PF14E FIRED under DL-582;** this defect is graded **Sev-3, type Test (probable)**. The received value is an empty string, not a keyframe name; that fits a ghost block read after it was detached (inference only).
+- **REGRADE TRIGGER:** if any run shows a keyframe name other than `"none"`, the defect becomes a **provisional Sev-2 product defect (WCAG 2.3.3) that day.** QA reads every run's `:242` for the received value.
+- **Hardening fix, to come from a developer:** poll the read and retry ONLY while the value is `""`; fail at once on any other non-`"none"` value. The assertion stays the same, with no budget or retry change, and it is shown red on a plant first. **W-PF14E stays open until it merges.**
 
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
