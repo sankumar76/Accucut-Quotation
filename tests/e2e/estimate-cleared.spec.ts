@@ -92,9 +92,11 @@ test.afterEach(async () => {
 
 async function openAsLead(page: Page, code: string, testInfo: Parameters<typeof signInAsLead>[1]): Promise<void> {
   await signInAsLead(page, testInfo);
+  markPhase(testInfo, 'sign-in');
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
+  markPhase(testInfo, 'page to heading');
 }
 
 /** An estimate the Engineer calculated and whose count then changed, opened as a Lead: the figures are cleared. */
@@ -104,7 +106,6 @@ async function clearedEstimate(page: Page, testInfo: Parameters<typeof signInAsL
   await saveCanaryQuantity(owner.id, CHANGED_COUNT);
   markPhase(testInfo, 'setup');
   await openAsLead(page, code, testInfo);
-  markPhase(testInfo, 'lead open');
   return { owner, code };
 }
 
