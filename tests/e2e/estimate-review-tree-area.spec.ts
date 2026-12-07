@@ -6,7 +6,7 @@ import { approvedEstimate } from './support/approved-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { formatFigure } from '../../src/lib/money';
 
-import { assignedEstimate } from './support/assigned-estimate';
+import { assignedEstimate, assignedEstimates } from './support/assigned-estimate';
 import { control, hasUnsavedWork, isPatchOfInputs, nextSave } from './support/part-form';
 import { ChunkGate, type ChunkMatcher } from './support/chunk-gate';
 import { CLEARED_NOTICE_TITLE } from '../../src/components/features/estimate-review/review-texts';
@@ -612,72 +612,130 @@ async function rowBoxes(page: Page): Promise<Record<string, RowBox>> {
   });
 }
 
+/** One state of the drawer's rows: its name, the row whose form is open, and the rows as measured. */
+interface EvenRowsState {
+  readonly name: string;
+  readonly openRow: string;
+  readonly boxes: Record<string, RowBox>;
+}
+
+/**
+ * DL-618 (DEF-189): the one case that read five states over three page loads took 25.2 s of its 30 s on a quiet runner, and is cut into four. Each has its own estimate and its own calculated, Part open baseline, so every other
+ * state is still compared with that baseline and no assertion is dropped. The four estimates are made by one hook (a hook has its own limit, as in `leave-guard-history.spec.ts` c3b, DL-404), with one sign-in of the Lead and one of the Engineer
+ * between them, so a case pays only for its page load and its reads. The page is loaded once per case; the one state that changes the page's own text (the widest figure) is read last. The Lead's page is the project's own (its stored sign-in).
+ */
+async function calculatedBaseline(page: Page, code: string, leaveTheDrawerOpen = false): Promise<{ readonly states: EvenRowsState[]; readonly read: (name: string, openRow: string, widestFigure?: boolean, closeAfter?: boolean) => Promise<void> }> {
+  expect((await page.goto(`/estimates/${code}?row=1.1`))?.status()).toBe(200);
+  await islandUp(page);
+  const states: EvenRowsState[] = [];
+  const read = async (name: string, openRow: string, widestFigure = false, closeAfter = true): Promise<void> => {
+    await openTreePanel(page);
+    // A row's toolbar is also shown while the focus is within the row (a keyboard user): the drawer puts the focus on its first control when it opens (row 1's "Close branch" button), which is not what is measured. The focus is put on the drawer itself (its own container, outside every row) before the rows are measured; before this the first state passed only because it was read before the toolbar's reveal.
+    await page.getByRole('dialog').evaluate((dialog) => dialog.focus());
+    await expect(page.getByRole('dialog')).toBeFocused();
+    // Test only, and geometric: the widest figure the formatter can write for the inputs' limits (12 digits before the point, two decimals, a sign) is put into the figure elements before the rows are measured.
+    if (widestFigure) await reviewTree(page).locator('[data-tree-figure]').evaluateAll((figures, text) => figures.forEach((figure) => { figure.textContent = text; }), formatFigure('-' + '9'.repeat(12) + '.99'));
+    states.push({ name, openRow, boxes: await rowBoxes(page) });
+    expect(await horizontalOverflow(page), name + ': nothing scrolls sideways').toBeLessThanOrEqual(0);
+    if (closeAfter) await closeDrawer(page);
+  };
+  await read('calculated, the Part open', '1.1', false, !leaveTheDrawerOpen);
+  return { states, read };
+}
+
+/** A value changed and saved clears every figure (the second state of the figures). */
+async function clearTheFigures(page: Page): Promise<void> {
+  const length = control(page, 'J');
+  await expect(length).toBeEnabled();
+  const saved = nextSave(page, 'J');
+  await length.fill('7.5');
+  await length.blur();
+  expect(await saved, 'the value is saved').toBe(200);
+  // What an input save shows on the page itself: the notice that the total is cleared (the tree's own line is in the drawer, and its polite status is only for a change of the parts).
+  await expect(page.getByRole('status').filter({ hasText: CLEARED_NOTICE_TITLE })).toHaveCount(1);
+}
+
+/** The assembly is pressed in the drawer: the drawer closes and the form is the assembly's. */
+async function openTheAssembly(page: Page): Promise<void> {
+  await openTreePanel(page);
+  await reviewRow(page, '1').click();
+  await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+}
+
+function expectEvenRows(states: readonly EvenRowsState[]): void {
+  const [first, ...others] = states;
+  const part = (state: EvenRowsState): RowBox => defined(state.boxes['1.1']);
+  const assembly = (state: EvenRowsState): RowBox => defined(state.boxes['1']);
+  for (const state of others) {
+    expect(Math.abs(part(state).height - part(defined(first)).height), `a Part row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
+    expect(Math.abs(assembly(state).height - assembly(defined(first)).height), `an assembly row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
+  }
+  // The toolbar is shown on the open row and clipped on the others, in each state: the heights above were taken with it shown and with it hidden.
+  for (const state of states) {
+    for (const [slNo, box] of Object.entries(state.boxes)) expect(box.toolbarShown, state.name + ': the toolbar of row ' + slNo + (slNo === state.openRow ? ' is shown' : ' is clipped')).toBe(slNo === state.openRow);
+  }
+  for (const state of states) {
+    // Height depends on kind and never on how long the figure is: the calculated Part's figure is the longest the data here gives, the cleared and the not-yet-figured Part show a word or a dash, and the line is never over two lines.
+    expect(part(state).line, state.name + ': the Part second line is at most two lines of 44 px').toBeLessThanOrEqual(2 * 44 + 8);
+    const link = defined(part(state).link, state.name + ': the Part has the way to its cost details');
+    expect(link.height, state.name + ': the link keeps its 44 px target').toBeGreaterThanOrEqual(44);
+    expect(link.left, state.name + ': not clipped on the left').toBeGreaterThanOrEqual(part(state).left - 1);
+    expect(link.right, state.name + ': not clipped on the right').toBeLessThanOrEqual(part(state).right + 1);
+  }
+}
+
 test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind are as high in every state', () => {
-  test('a Part and an assembly keep their height when calculated, cleared, open and closed; the cost details link is 44 px and not clipped; no sideways scroll', async ({ page }, testInfo) => {
+  // One estimate for each of the four cases (a case that clears the figures keeps its own); made once, here, so that a retry makes four new ones.
+  test.describe.configure({ mode: 'serial' });
+  let codes: string[] = [];
+  const codeOf = (index: number): string => defined(codes[index]);
+
+  test.beforeEach(({ page }) => {
     test.skip(!isPhoneWidth(page), 'the drawer is below 768 px');
-    const { code } = await assignedEstimate(page, testInfo, true);
-    expect((await page.goto(`/estimates/${code}?row=1.1`))?.status()).toBe(200);
-    await islandUp(page);
-    const states: Array<{ readonly name: string; readonly boxes: Record<string, RowBox> }> = [];
-    const read = async (name: string, widestFigure = false): Promise<void> => {
-      await openTreePanel(page);
-      // A row's toolbar is also shown while the focus is within the row (a keyboard user): the drawer puts the focus on its first control when it opens (row 1's "Close branch" button), which is not what is measured. The focus is put on the drawer itself (its own container, outside every row) before the rows are measured; before this the first state passed only because it was read before the toolbar's reveal.
-      await page.getByRole('dialog').evaluate((dialog) => dialog.focus());
-      await expect(page.getByRole('dialog')).toBeFocused();
-      // Test only, and geometric: the widest figure the formatter can write for the inputs' limits (12 digits before the point, two decimals, a sign) is put into the figure elements before the rows are measured.
-      if (widestFigure) await reviewTree(page).locator('[data-tree-figure]').evaluateAll((figures, text) => figures.forEach((figure) => { figure.textContent = text; }), formatFigure('-' + '9'.repeat(12) + '.99'));
-      states.push({ name, boxes: await rowBoxes(page) });
-      expect(await horizontalOverflow(page), name + ': nothing scrolls sideways').toBeLessThanOrEqual(0);
-      await closeDrawer(page);
-    };
+  });
 
-    await read('calculated, the Part open');
-    await read('calculated, the widest figure the formatter can write', true);
-    // The widest text was written into the drawer's figures, which stay mounted: the page is loaded again, so the next state measures the real figures and not the injected text (QLT-24).
-    await page.goto(`/estimates/${code}?row=1.1`);
-    await islandUp(page);
-    await openTreePanel(page);
-    await reviewRow(page, '1').click();
-    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-    await read('calculated, the assembly open (the Part closed)');
-
-    // A value changed and saved clears every figure (the second state of the figures).
-    await page.goto(`/estimates/${code}?row=1.1`);
-    await islandUp(page);
-    const length = control(page, 'J');
-    await expect(length).toBeEnabled();
-    const saved = nextSave(page, 'J');
-    await length.fill('7.5');
-    await length.blur();
-    expect(await saved, 'the value is saved').toBe(200);
-    // What an input save shows on the page itself: the notice that the total is cleared (the tree's own line is in the drawer, and its polite status is only for a change of the parts).
-    await expect(page.getByRole('status').filter({ hasText: CLEARED_NOTICE_TITLE })).toHaveCount(1);
-    await read('cleared, the Part open');
-    await openTreePanel(page);
-    await reviewRow(page, '1').click();
-    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-    await read('cleared, the assembly open (the Part closed)');
-
-    const [first, ...others] = states;
-    const part = (state: (typeof states)[number]): RowBox => defined(state.boxes['1.1']);
-    const assembly = (state: (typeof states)[number]): RowBox => defined(state.boxes['1']);
-    for (const state of others) {
-      expect(Math.abs(part(state).height - part(defined(first)).height), `a Part row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
-      expect(Math.abs(assembly(state).height - assembly(defined(first)).height), `an assembly row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
-    }
-    // The toolbar is shown on the open row and clipped on the others, in each state: the heights above were taken with it shown and with it hidden.
-    const openRows = ['1.1', '1.1', '1', '1.1', '1'];
-    states.forEach((state, index) => {
-      for (const [slNo, box] of Object.entries(state.boxes)) expect(box.toolbarShown, state.name + ': the toolbar of row ' + slNo + (slNo === openRows[index] ? ' is shown' : ' is clipped')).toBe(slNo === openRows[index]);
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+    if ((viewport?.width ?? 1_366) >= 768) return; // the drawer is below 768 px: the cases skip themselves above it
+    const context = await browser.newContext({
+      ...(storageState === undefined ? {} : { storageState }),
+      ...(baseURL === undefined ? {} : { baseURL }),
+      ...(viewport === undefined ? {} : { viewport }),
+      ...(hasTouch === undefined ? {} : { hasTouch }),
     });
-    for (const state of states) {
-      // Height depends on kind and never on how long the figure is: the calculated Part's figure is the longest the data here gives, the cleared and the not-yet-figured Part show a word or a dash, and the line is never over two lines.
-      expect(part(state).line, state.name + ': the Part second line is at most two lines of 44 px').toBeLessThanOrEqual(2 * 44 + 8);
-      const link = defined(part(state).link, state.name + ': the Part has the way to its cost details');
-      expect(link.height, state.name + ': the link keeps its 44 px target').toBeGreaterThanOrEqual(44);
-      expect(link.left, state.name + ': not clipped on the left').toBeGreaterThanOrEqual(part(state).left - 1);
-      expect(link.right, state.name + ': not clipped on the right').toBeLessThanOrEqual(part(state).right + 1);
+    try {
+      codes = (await assignedEstimates(await context.newPage(), testInfo, 4, true)).map((made) => made.code);
+    } finally {
+      await context.close();
     }
+  });
+
+  test('calculated: a Part and an assembly keep their height with the widest figure the formatter can write; the cost details link is 44 px and not clipped; no sideways scroll', async ({ page }) => {
+    const { states, read } = await calculatedBaseline(page, codeOf(0));
+    await read('calculated, the widest figure the formatter can write', '1.1', true);
+    expectEvenRows(states);
+  });
+
+  test('calculated: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async ({ page }) => {
+    const { states, read } = await calculatedBaseline(page, codeOf(1), true);
+    await openTheAssembly(page);
+    await read('calculated, the assembly open (the Part closed)', '1');
+    expectEvenRows(states);
+  });
+
+  test('cleared: a Part and an assembly keep their height when the Part is the open row', async ({ page }) => {
+    const { states, read } = await calculatedBaseline(page, codeOf(2));
+    await clearTheFigures(page);
+    await read('cleared, the Part open', '1.1');
+    expectEvenRows(states);
+  });
+
+  test('cleared: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async ({ page }) => {
+    const { states, read } = await calculatedBaseline(page, codeOf(3));
+    await clearTheFigures(page);
+    await openTheAssembly(page);
+    await read('cleared, the assembly open (the Part closed)', '1');
+    expectEvenRows(states);
   });
 });
 
