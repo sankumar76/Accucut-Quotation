@@ -3,7 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page, type Respon
 import { CLEARED, CLEARED_NOTICE_TITLE, TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
 import { INPUT_HELD_LINE, INPUT_STUCK_BUTTON, INPUT_STUCK_LINE, INPUT_STUCK_SENTENCE } from '../../src/components/features/estimate-workspace/input-held-texts';
 
-import { assignedEstimate } from './support/assigned-estimate';
+import { assignedEstimate, draftEstimateOfTheStoredLead } from './support/assigned-estimate';
 import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
@@ -248,7 +248,8 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
 
 test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing typed', () => {
   test('c2: two row links in quick succession resolve to the last one; typing there, Back and "Leave without saving" land exactly on the page before', async ({ page }, testInfo) => {
-    const { code } = await assignedEstimate(page, testInfo, false);
+    // DEF-191 (AQP-557): the set-up is cut, not the case. The page already carries the stored Lead, so the task is made without a second sign-in and without the canary loaders (`draftEstimateOfTheStoredLead`).
+    const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
     await armed(page, code, '1.1', false);
     // QLT-27 (round 3): the first link's change is provably not drawn when the second is pressed: its read is held, and the row on screen is still 1.1. Below 1024 px the tree is opened again first (a press on a row closed it), which can take longer than the first read, so without the hold the second press could land after the first change had been drawn and the case would then check nothing.
     const held = await holdRowRead(page, '1');
@@ -451,8 +452,28 @@ async function keysThroughTheHold(page: Page, ms: number): Promise<void> {
 }
 
 test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still owed', () => {
-  test('u2 (the unarmed superseded link): clean page, row 1\'s read held, row 1 pressed, then row 1.1 (the row on screen), released, typed: Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue', async ({ page }, testInfo) => {
-    await u2Case(page, testInfo, false);
+  /**
+   * DEF-191 (AQP-557, DL-628): the set-up of u2 (a Draft task, the page opened clean on its row 1.1 from the queue) is the hook of a serial group of this one case, on one page, as c3b's is (DL-404); the hook has its own limit.
+   * The case is the whole sequence, unsplit, with every assertion where it was. A retry re-runs the group, hook included.
+   */
+  test.describe('u2 (DEF-191): a serial group of one case, its set-up in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      await openedClean(page, (await draftEstimateOfTheStoredLead(page, testInfo)).code);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('u2 (the unarmed superseded link): clean page, row 1\'s read held, row 1 pressed, then row 1.1 (the row on screen), released, typed: Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue', async () => {
+      await u2Sequence(page);
+    });
   });
 
   test('u3: with row 1\'s read held, no key is accepted into the form (readonly and aria-readonly, never disabled), the form is busy, and the one polite line is said; once it has landed, typing in row 1 is guarded', async ({ page }, testInfo) => {
@@ -902,6 +923,11 @@ test.describe('DL-491 u6a, u6b, u6c (QLT-845-23): the review\'s refresh of the p
 async function u2Case(page: Page, testInfo: TestInfo, prepared: boolean): Promise<void> {
   const { code } = await assignedEstimate(page, testInfo, prepared);
   await openedClean(page, code);
+  await u2Sequence(page);
+}
+
+/** The sequence of u2, from a clean page: row 1's read held, row 1 pressed, then row 1.1 (the row on screen), released, typed, Back asks, Keep editing, Leave. One unbroken sequence, in the one case that runs it (DL-628). */
+async function u2Sequence(page: Page): Promise<void> {
   const held = await holdRowRead(page, '1');
   await chooseRow(page, '1');
   await held.reached;
