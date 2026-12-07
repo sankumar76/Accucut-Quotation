@@ -8,7 +8,7 @@
 | Severity | **Sev-3 Moderate, provisional** (master's DL-627 (1)): a test at 97 % of its budget at a normal draw; a shard about 3 % slower times it out on `master`. Master grades |
 | Priority | P2 (it is on the release head; RISK-031's clean-push count is exposed) |
 | Type | **Test probable, DEF-184's class (a test over its budget); product not excluded** until the check below is read by master |
-| Status | **New / Open (2026-12-07).** Fix by #938's developer after #993, one lane: test-only (DL-627 (1)); master's word before the squash |
+| Status | **New / Open (2026-12-07). The test-only fix MAY START (master's DL-628); no product hold.** Fix by #938's developer; master's word before the squash |
 | Found by / date | the standing read of `master` push 47817520503, qa-engineer, 2026-12-07 |
 | Build / commit | `master` `3098c9ec` (#991's squash; the file is #938's) |
 | Environment | GitHub-hosted runner, Stage 12 shard 1 (job 146623345613), `next dev`, Chromium at [mobile] (360 px) |
@@ -46,6 +46,9 @@ Test-only; **no change to the time-out, `slow()`, retries, expect waits or any a
 |------|----|------|---------------------|
 | Logged (Jira AQP-557, GitHub #996) | qa-engineer | 2026-12-07 | this record; DL-627 (1) |
 | Before/after-#938 comparison | qa-engineer | 2026-12-07 | the table above: +10 % and +11 %, under 30 %; master reads |
-| Fixed (test-only; setup cut for c2; setup cut or split for u2; projections shown in the PR) | #938's developer | | |
+| Fixed (test-only; setup cuts only for c2; setup cuts or a hook for u2; sequences kept; projections shown in the PR) | #938's developer | | |
 | Master's word before the squash | master | | |
 | Verified (each case at or under 25 s projected at 1.65 on a `master` push, attempt 1, at the three widths) | qa-engineer | | |
+
+## Master's DL-628 on the before/after-#938 check (recorded by QA) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.285; records only)
+**The test-only fix MAY START; no product hold.** Master reads DL-627 (1)'s test as "rose by 30 % or more per unit of draw across #938", pushes before against pushes after, not one reading against another; by every aggregate the rise is well under 30 % (c2 +10 %, +6 %, +15 %; u2 +11 %, +16 %, +16 %). The single-reading figures that touch 30 % are inside the noise of the table itself: the three pushes after #938 run identical product code, yet c2 spreads 24.5 to 30.9 per draw (26 %) and u2 20.3 to 29.1 (43 %), and one push (`3098c9ec`) sits far above the rest. **More telling: c2 was already 25.9 s raw at draw 1.000 on `def433de`, before #938**, so this is mainly a test-budget defect, as typed. **Correction accepted: the case at `:454` is u2** (DL-627 said u4; this record already says u2). **Route (DEF-184's rule, DL-618 (d)):** test-only by #938's developer (#993 squashed as `0ca34666`); no `src` or `ci.yml` change; no change to the time-out, `slow()`, retries, expect waits or any assertion. **c2: setup cuts only**; the two row links in quick succession, the typing, Back and "Leave without saving" stay one unbroken sequence in one case. **u2: setup cuts, or moving its set-up into a hook** (bounds shown as in DL-626); its sequence stays in one case, and if u2 is in a `serial` group with u3 and u4 the group's mode and order are unchanged. Target: each changed case, and any hook, at or under 25 s projected at 1.65 on the fix PR's run, read per DL-623; fully green CI; master's word before the squash. **The +10 to +16 % is kept as data, not a hold:** QA adds it to DEF-184's cause-step notes and to the material for the §9 (3) performance review (done: see DEF-184's file). **Product trigger:** if, after the fix, c2's or u2's per-draw time (the whole case, or the part that stays in the case) is **30 % or more above its four-push "before" mean (c2 23.7, u2 21.7) on two `master` pushes**, it comes to master as a product check on the row-link path. W-938 watches both cases.
