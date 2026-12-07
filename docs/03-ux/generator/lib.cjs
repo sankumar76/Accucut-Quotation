@@ -214,10 +214,10 @@ const CUSTOMERS = { 'Brightwater Controls': 'BWC', 'Marlow Agro Systems': 'MAS',
 /* Customer, Title and Subject (the project name) are all set by the Lead or Admin on Assign task (CR-01 Q11, Q13). */
 const TASKS = [
   { id: 'Q-2026-0311', title: 'Switchgear door set', subj: 'TS-9 panel line', eng: 'Arjun Rao', cust: 'Tamarind Switchgear', by: 'Kiran Bose', due: '03 Nov 2026, 17:00', over: '1 d 18 h', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-027' },
-  { id: 'Q-2026-0314', title: 'Pump skid frame', subj: 'Skid upgrade 2027', eng: 'Divya Shah', cust: 'Ridgeline Pumps', by: 'Sunita Pillai', due: '04 Nov 2026, 12:00', over: '23 h', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-029' },
+  { id: 'Q-2026-0314', title: 'Pump skid frame', subj: 'Skid upgrade 2027', eng: 'Divya Shah', cust: 'Ridgeline Pumps', by: 'Sunita Pillai', due: '04 Nov 2026, 12:00', over: '23 h', st: 'Draft', path: 'https://example.test/rfq/RFQ-2026-029' },
   { id: 'Q-2026-0318', title: 'Control cabinet CC-40', subj: 'CC-40 cabinet', eng: 'Priya Nair', cust: 'Brightwater Controls', by: 'Kiran Bose', due: '06 Nov 2026, 17:00', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-031' },
   { id: 'Q-2026-0320', title: 'Hopper cover', subj: 'Feed hopper', eng: 'Arjun Rao', cust: 'Marlow Agro Systems', by: 'Kiran Bose', due: '09 Nov 2026, 10:00', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-033' },
-  { id: 'Q-2026-0322', title: 'Rail bracket family', subj: 'Platform brackets', eng: 'Priya Nair', cust: 'Orchid Rail Works', by: 'Kiran Bose', due: '12 Nov 2026, 15:30', st: 'Prepared', path: '\\\\fileserver\\rfq\\RFQ-2026-034' },
+  { id: 'Q-2026-0322', title: 'Rail bracket family', subj: 'Platform brackets', eng: 'Priya Nair', cust: 'Orchid Rail Works', by: 'Kiran Bose', due: '12 Nov 2026, 15:30', st: 'Prepared', path: 'D:\\RFQ\\2026\\RFQ-2026-034' },
 ];
 /* Closed and Ignored tabs (CR-01 Q7 to Q10). dl = the download marker: how many times, last by whom and when; stale = the
    estimate was approved again after the last download, so the file on someone's disk is out of date. */
@@ -423,6 +423,9 @@ function pathLink(path, small = false) {
   return `<span class="row" style="gap:var(--s-2)"><a class="mono" href="${esc(href)}">${esc(path)}</a><span class="tip"><button class="btn btn-secondary${small ? '' : ''}" type="button" data-copy="${esc(path)}" aria-describedby="tip-copy" style="height:36px">${icon('copy', 16)}<span class="copy-label">Copy path</span></button></span></span>`;
 }
 const TIP_COPY = 'Your browser may block links to network folders. If nothing opens, choose Copy path and paste it into File Explorer.';
+/* DEF-173 (AQP-539, DL-547 (3)): only a network (UNC) path keeps a link. A drive path, a mapped drive or a web address is plain text with Copy path. */
+const TIP_NOLINK = 'This is not a link. Choose Copy path, then paste it into File Explorer or your browser.';
+const isUnc = (path) => /^\\\\/.test(path);
 
 
 /* Password rule (their answer, AQP-1 10490, D-19): 10 to 128 characters, at least one number and one symbol,
@@ -439,4 +442,4 @@ const PW = {
   sameUser: "The password cannot be the same as the user's e-mail address.",
 };
 
-module.exports = { PW, SIG, ARR, OUT, fs, icon, P, PEOPLE, RATES, MAT, FX, TREAT, TCOL, NODES, ITEMS, BL, TOOL, BN, sigma, descendants, children, APPROVED, OVERRIDE_REASON, shown, roundCase, isParent, get, calc, fmt, inr, usd, eur, TASKS, CLOSED, IGNORED, CUSTOMERS, KIND_NAME, KIND_SHORT, CHILD_KINDS, kindKey, kindName, kindTag, kindIcon, KIND_ICON, parentNo, dlChip, NOW, esc, page, badge, STATUS, notice, crumbs, pageHead, field, selectField, stIcon, skeletonRows, emptyState, reviewNote, pathLink, TIP_COPY, sidebar, topbar, FO_TEXT };
+module.exports = { PW, SIG, ARR, OUT, fs, icon, P, PEOPLE, RATES, MAT, FX, TREAT, TCOL, NODES, ITEMS, BL, TOOL, BN, sigma, descendants, children, APPROVED, OVERRIDE_REASON, shown, roundCase, isParent, get, calc, fmt, inr, usd, eur, TASKS, CLOSED, IGNORED, CUSTOMERS, KIND_NAME, KIND_SHORT, CHILD_KINDS, kindKey, kindName, kindTag, kindIcon, KIND_ICON, parentNo, dlChip, NOW, esc, page, badge, STATUS, notice, crumbs, pageHead, field, selectField, stIcon, skeletonRows, emptyState, reviewNote, pathLink, TIP_COPY, TIP_NOLINK, isUnc, sidebar, topbar, FO_TEXT };
