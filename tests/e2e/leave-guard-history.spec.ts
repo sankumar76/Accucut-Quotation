@@ -247,32 +247,50 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
 });
 
 test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing typed', () => {
-  test('c2: two row links in quick succession resolve to the last one; typing there, Back and "Leave without saving" land exactly on the page before', async ({ page }, testInfo) => {
-    // DEF-191 (AQP-557): the set-up is cut, not the case. The page already carries the stored Lead, so the task is made without a second sign-in and without the canary loaders (`draftEstimateOfTheStoredLead`).
-    const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
-    await armed(page, code, '1.1', false);
-    // QLT-27 (round 3): the first link's change is provably not drawn when the second is pressed: its read is held, and the row on screen is still 1.1. Below 1024 px the tree is opened again first (a press on a row closed it), which can take longer than the first read, so without the hold the second press could land after the first change had been drawn and the case would then check nothing.
-    const held = await holdRowRead(page, '1');
-    await chooseRow(page, '1');
-    await held.reached;
-    await expect(page.locator('#part-form-title')).toContainText('1.1');
-    await expect(page).not.toHaveURL(/row=1#row-inputs$/);
-    // The second link is pressed at once, without waiting for the first to be drawn (below 1024 px the tree is opened again first: a press on a row closed it).
-    await openTreePanel(page);
-    await rowLink(page, '1.1').click();
-    held.release();
-    await expect(page).toHaveURL(/row=1\.1#row-inputs$/);
-    await expect(page.locator('#part-form-title')).toContainText('1.1');
-    await expect(description(page)).toBeEnabled();
-    await failSaves(page);
-    await description(page).fill(TYPED);
-    await description(page).blur();
-    await expect(page.getByRole('alert').filter({ hasText: 'The change was not saved' })).toBeVisible();
-    await page.evaluate(() => window.history.back());
-    await expect(leaveDialog(page)).toBeVisible();
-    await expect(descriptionBehindDialog(page)).toHaveValue(TYPED);
-    await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
-    await expect(page).toHaveURL(/\/queue$/);
+  /**
+   * DEF-191 (AQP-557, DL-631 (b)): c2's preconditions (the Draft task, row 1.1 opened from the queue, the arming save) are the hook of a serial group of this one case, on one page, as c3b's are (DL-404); the hook has its own limit.
+   * The case is the whole sequence, unbroken, from the held read through Leave, with every assertion and wait where it was. No reload lies between the hook and the case. A retry re-runs the group, hook included.
+   */
+  test.describe('c2 (DEF-191): a serial group of one case, its preconditions in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await sharedPage(browser, testInfo));
+      const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
+      await armed(page, code, '1.1', false);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('c2: two row links in quick succession resolve to the last one; typing there, Back and "Leave without saving" land exactly on the page before', async () => {
+      // QLT-27 (round 3): the first link's change is provably not drawn when the second is pressed: its read is held, and the row on screen is still 1.1. Below 1024 px the tree is opened again first (a press on a row closed it), which can take longer than the first read, so without the hold the second press could land after the first change had been drawn and the case would then check nothing.
+      const held = await holdRowRead(page, '1');
+      await chooseRow(page, '1');
+      await held.reached;
+      await expect(page.locator('#part-form-title')).toContainText('1.1');
+      await expect(page).not.toHaveURL(/row=1#row-inputs$/);
+      // The second link is pressed at once, without waiting for the first to be drawn (below 1024 px the tree is opened again first: a press on a row closed it).
+      await openTreePanel(page);
+      await rowLink(page, '1.1').click();
+      held.release();
+      await expect(page).toHaveURL(/row=1\.1#row-inputs$/);
+      await expect(page.locator('#part-form-title')).toContainText('1.1');
+      await expect(description(page)).toBeEnabled();
+      await failSaves(page);
+      await description(page).fill(TYPED);
+      await description(page).blur();
+      await expect(page.getByRole('alert').filter({ hasText: 'The change was not saved' })).toBeVisible();
+      await page.evaluate(() => window.history.back());
+      await expect(leaveDialog(page)).toBeVisible();
+      await expect(descriptionBehindDialog(page)).toHaveValue(TYPED);
+      await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
+      await expect(page).toHaveURL(/\/queue$/);
+    });
   });
 
   test('c3a: a row link, then Back with nothing typed, lands exactly on the page before with no question', async ({ page }, testInfo) => {
