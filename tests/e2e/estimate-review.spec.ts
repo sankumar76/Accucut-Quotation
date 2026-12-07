@@ -30,6 +30,43 @@ import { DEVELOPMENT_URL } from './support/servers';
 import { expectLinkTarget, isTouchLayout } from './support/touch-link';
 
 /**
+ * THROWAWAY (AQP-554, DL-619): a log-only probe for DEF-188. It records, with the time since the page began, every focus change and every pointer event on the "+" menu and its items, and how many times a menu is put into
+ * the page and taken out of it, as `PROBE` lines of the browser console (which the trace keeps). It changes nothing on the page. It is a string, so it is not part of the linted code, and it is never merged.
+ */
+const DEF188_PROBE = `
+(() => {
+  if (window.__def188Probe) return;
+  window.__def188Probe = true;
+  const start = performance.now();
+  const say = (kind, what) => console.log("PROBE " + Math.round(performance.now() - start) + " " + kind + " " + what);
+  const name = (node) => {
+    if (!(node instanceof Element)) return String(node && node.nodeName);
+    const text = (node.textContent || "").trim().slice(0, 24);
+    const role = node.getAttribute("role");
+    const tab = node.getAttribute("tabindex");
+    return node.tagName.toLowerCase() + (role ? "[" + role + "]" : "") + (tab !== null ? "{tab=" + tab + "}" : "") + (node.hasAttribute("data-highlighted") ? "{highlighted}" : "") + "<" + text + ">";
+  };
+  for (const type of ["focusin", "focusout"]) document.addEventListener(type, (event) => say(type, name(event.target) + " related=" + name(event.relatedTarget)), true);
+  for (const type of ["pointerdown", "pointerup", "pointermove", "pointerenter", "pointerleave", "pointerover", "pointerout"]) {
+    document.addEventListener(type, (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[role=menu]")) say(type, name(target) + " pointer=" + event.pointerType + " at " + Math.round(event.clientX) + "," + Math.round(event.clientY));
+    }, true);
+  }
+  let mounted = 0;
+  let unmounted = 0;
+  const menus = (node) => (node instanceof Element ? (node.matches("[role=menu]") ? [node] : Array.from(node.querySelectorAll("[role=menu]"))) : []);
+  new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) for (const menu of menus(node)) { mounted += 1; say("menu-mounted", "count=" + mounted + " items=" + menu.querySelectorAll("[role=menuitem]").length); }
+      for (const node of record.removedNodes) for (const menu of menus(node)) { unmounted += 1; say("menu-unmounted", "count=" + unmounted); }
+    }
+  }).observe(document, { childList: true, subtree: true });
+})();
+`;
+
+
+/**
  * STORY-06.02 T6 (AC-1 to AC-6, AC-9): the estimate review, SCR-06, for a Lead and an Admin at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768 on the development server. Each test makes
  * an Engineer of its own with an estimate (the recipe of the confidentiality scan), has the Engineer calculate it through the portal, and opens the same address as a Lead. What it checks: the three
  * tiles, each with its file cell once; each row's own figure and count; "How the total is built" ending with the figure of the BL tile; the not-calculated state with its disabled buttons and
@@ -310,6 +347,7 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
   });
 
   test('AC-2: an Admin sees the same review', async ({ page }, testInfo) => {
+    await page.addInitScript({ content: DEF188_PROBE });
     const { owner, code } = await engineerWithEstimate(testInfo);
     await calculateWithoutThePage(page, owner);
     await openAsLead(page, testInfo, code, 'ADMIN');
