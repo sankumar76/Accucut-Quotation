@@ -121,7 +121,7 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 | G8-C-ADMFB | Met | #681 merged as 9e3111c0 (and #699). The regression (§14.8) read it. The rehearsal read-back runs in the reduced rehearsal (DL-602 note (2)). |
 | G8-C-AUDIT-CROSS-SPAWN | Met | #895 merged as 58a81e5c, so the frozen head has cross-spawn 7.1.0. QA confirms Stage 7 is green on e2483eb6 (DL-526). |
 | G8-C-CI | Delivery lead (5) | Written acceptance at sign-off (DL-286). |
-| G8-C-CI-JOB-40 | Post-G8 item | #865 (DL-504). |
+| G8-C-CI-JOB-40 | Post-G8 item | #865 (DL-504). **DL-633 (7 Dec):** the limit is 50 minutes until G8. At the first timing review after G8 it goes back to 40, then #865's question (30, or rebalance by measured duration) is answered. |
 | G8-C-DEF053 | Met (DEF-053 closed 27 Nov), with a regression rule | The DL-369 branch applies in the regression. Listed under 5 (KG-4). T2 if it fires. |
 | G8-C-DEF069 | Met | DL-335. |
 | G8-C-DEF084 | Met | DEF-084 closed on its proof on 25 Nov (QA). |
