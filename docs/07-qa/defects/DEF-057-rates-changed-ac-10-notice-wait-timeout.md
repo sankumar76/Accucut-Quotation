@@ -219,6 +219,8 @@ None (DL-257 (E)); master may rule one.
 
 **Grade and route (unchanged).** DEF-057 **stays Sev-3, type Test; not blocking**, the trigger not met. This is the **fourth attempt-1 failure of the case on a PR run** (5 Dec run 47569932030; #970's run 47662607632; #970's run 47669645188; this check run) and the first on a PR whose diff reaches the page. It goes to master the same day with this report. Jira AQP-387, GitHub #585.
 
+**Master's ruling on the fourth report (DL-599 note (1); recorded by qa-engineer, 6 Dec 2026).** The reading on #938's check run 47681093325 is **VOID for DEF-057's PR-run count** under DL-556 (b), because #938 rebuilds SCR-06: it is recorded as an occurrence on a reaching PR and **not counted**. The reopen trigger is not met and Sev-3, type Test stands. **On #938's run of record `rates-changed:325` must pass attempt 1 at all three widths; a failure there goes to master as possibly PR-caused.**
+
 ## The G8 line (master's DL-576 note (3), ruled about 23:30Z on 5 Dec 2026, decision log `2db6949f`; recorded by qa-engineer, records only)
 **G8 line: "open, not blocking", Sev-3, type Test** (QA's proposed line, adopted by master). **Outcome (c): (a), a stale server read, is EXCLUDED on the code; (b), an unmount during the refresh, is NOT established** (no mechanism for a passing unmount exists in the app code). QA's "(b)-like" in the section above names the mapping row of DL-576 (the page was behind the server with the refresh in flight), not a finding that (b) happened; master's wording governs.
 
