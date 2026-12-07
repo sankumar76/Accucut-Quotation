@@ -41,9 +41,9 @@ export interface ReviewTreeColumnProps {
  * "Parts tree" button, the phone's left drawer) around the review's tree, which the page's rows keep choosing by their own links. A press on a row in the drawer (with a mouse, a finger or Enter) closes it and the open row's title takes the focus (LT-6). The tree
  * is an element handed in, so what it holds (the figures of a Lead's or an Admin's rows) never passes through the Engineer's code (NFR-002).
  */
-/** After the tablet's panel has collapsed: the form block (its eyebrow and title first) is brought clear of the sticky bars. The block has the bars' height as its scroll margin (`--sticky-top`, measured), so nothing is hard-coded here. */
+/** After the tablet's panel has collapsed: the form block is aligned to the start of the view, under the sticky bars (its scroll margin is their height, `--sticky-top`, measured, so nothing is hard-coded here). `nearest` does nothing for a block taller than the view that already covers it, and the title it begins with would stay under the top bar (QLT-21). */
 function bringFormIntoView(): void {
-  document.getElementById('row-inputs')?.scrollIntoView({ block: 'nearest' });
+  document.getElementById('row-inputs')?.scrollIntoView({ block: 'start' });
 }
 
 export function ReviewTreeColumn({ selected, resize, announce, controlsReady, renderTree }: ReviewTreeColumnProps) {

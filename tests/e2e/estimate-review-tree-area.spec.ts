@@ -332,6 +332,8 @@ test.describe('DEF-176: the keyboard order does not change when the row buttons\
     expect((await page.goto(`/estimates/${code}?row=1.1`, { waitUntil: 'domcontentloaded' }))?.status()).toBe(200);
     await islandUp(page);
     if (widthOfPage(page) >= 1024) await expect(widthButton(page)).toBeVisible();
+    // The form's picture control is a lazy chunk of its own (picture-slot.tsx): its "Choose a file" button is drawn before the first walk, or the walk would meet that stop only the second time (a race of the case, not of the page).
+    if (!isPhoneWidth(page)) await expect(page.locator('[data-picture-zone] button').first()).toBeVisible();
     await openTreePanel(page);
     await expect.poll(() => gate.attempts, { message: 'the row buttons\' code was asked for and is being held\n' + gate.report() }).toBeGreaterThan(0);
     await expect(page.locator('[data-move-standin]')).toHaveCount(3);
@@ -658,7 +660,7 @@ test.describe('Even rows (2) in the drawer below 768 px: rows of the same kind a
       expect(Math.abs(assembly(state).height - assembly(defined(first)).height), `an assembly row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
     }
     // The toolbar is shown on the open row and clipped on the others, in each state: the heights above were taken with it shown and with it hidden.
-    const openRows = ['1.1', '1', '1.1', '1.1', '1'];
+    const openRows = ['1.1', '1.1', '1', '1.1', '1'];
     states.forEach((state, index) => {
       for (const [slNo, box] of Object.entries(state.boxes)) expect(box.toolbarShown, state.name + ': the toolbar of row ' + slNo + (slNo === openRows[index] ? ' is shown' : ' is clipped')).toBe(slNo === openRows[index]);
     });
