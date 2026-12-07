@@ -1060,8 +1060,11 @@ function hookedCase(group: string, title: string, setUp: (page: Page, testInfo: 
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
+      stamp(`${group} hook begin`); // TIMING-TEMP
       ({ context, page } = await sharedPage(browser, testInfo));
+      stamp(`${group} hook page`); // TIMING-TEMP
       await setUp(page, testInfo);
+      stamp(`${group} hook ready`); // TIMING-TEMP
     });
 
     test.afterAll(async () => {
@@ -1069,7 +1072,9 @@ function hookedCase(group: string, title: string, setUp: (page: Page, testInfo: 
     });
 
     test(title, async () => {
+      stamp(`${group} case begin`); // TIMING-TEMP
       await run(page);
+      stamp(`${group} case end`); // TIMING-TEMP
     });
   });
 }
