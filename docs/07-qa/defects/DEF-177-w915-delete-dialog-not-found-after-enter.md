@@ -80,3 +80,6 @@ On **both attempts** the dialog was not found for the whole 15 s `expect` at `:9
 
 ## Reading of the `master` push 47750315333 (`e2a2670e`) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.271)
 **Not captured.** The case (`estimate-tree.spec.ts:1050`, the W-915 case) passed attempt 1 at all three widths (10.7 s [mobile] / 5.8 s [tablet] / 6.1 s [desktop]); no `[W-915 diagnostic]` line printed in any of the four shard logs (0 lines). This is the third `master` push that carries the diagnostic without a capture (`def433de`, `41f021d1`, `e2a2670e`). DEF-177 stays provisional Sev-2, cause undecided.
+
+## Reading of the `master` push 47755553552 (`e8c43255`, #980's squash) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.272)
+**Not captured.** `estimate-tree.spec.ts:1050` passed attempt 1 (8.3 s [mobile] / 3.9 s [tablet] / 5.0 s [desktop]); no `[W-915 diagnostic]` line in any of the four shard logs. The **fourth** `master` push carrying the diagnostic (`def433de`, `41f021d1`, `e2a2670e`, `e8c43255`) without a capture. Provisional Sev-2, cause undecided; the route is unchanged (DL-608).

@@ -107,6 +107,23 @@ On `5b0f2917` the projections were `:155` 41.5 / 31.5 / 35.8 s and `:84` 38.8 / 
 
 **Checks of the developer's three claims against the logs:** (1) **set-up on the two changed cases is 1.0 to 1.7 s** in set 2 (1.4, 1.2, 1.4, 1.3, 1.0, 1.7): confirmed (it was 3.0 to 13.6 s in sets 1 and 1b). (2) **the AC-7 `:252` control sets up in 5.1 to 6.6 s** (5.1, 5.6, 6.6): confirmed (8.9 to 13.1 s in set 1b; the control is the case that still builds its fixture the old way, so its fall is run-to-run spread as far as QA can tell). (3) **"page to heading" is the largest desktop phase**: 5.7 s on `:146` and 7.5 s on `:223`: confirmed on desktop; on [mobile] the largest phase of `:146` is "response to figures" (2.0 s against 1.9 s) and of `:223` the same (3.0 s), and on [tablet] `:223` "page to heading" and "response to figures" tie at 3.8 s. **What the figures show, no more:** the set-up cost is gone from the two cases and their raw time fell by 40 to 70 % against set 1b (`:221` [desktop] 27.6 to 17.9 s), part of which is the lower draw of set 2's shards; the page load and the refresh after the 200 are now the whole of it. **What QA does not claim:** that this is the closure reading (it is a PR run), or why the page load is slow on the desktop shard.
 
+## Reading set 3: the **`master`** push 47755553552 (`e8c43255`, #980's squash): closure reading 1 of 2 (7 Dec 2026 UTC; qa-engineer; test plan 0.3.272; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+**Run 47755553552, attempt 1, every job green (705 / 705 / 717 / 705 passed, no flaky, no failed mark).** The page is the same as set 2's (before #938); this is the first `master` push after #980. Cases: `:146` (AC-3), `:223` (AC-9), `:252` (AC-7, the control). Draws (DL-599 note (4), spec excluded): **0.64 [mobile, shard 1] / 0.97 [tablet, shard 2] / 0.85 [desktop, shard 3]** (a fast run; low draws inflate every projection).
+
+| Case, width | setup | sign-in | page to heading | hydration | press to busy | press to response | response to figures | total (phase line) | raw case time | projected to 1.65 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `:146` [mobile] | 0.8 | 0.2 | 2.7 | 0.0 | n/a | 1.1 | 2.7 | 7.6 | 7.7 | **19.8** |
+| `:146` [tablet] | 1.1 | 0.2 | 3.1 | 0.1 | n/a | 2.2 | 2.2 | 8.9 | 9.1 | **15.5** |
+| `:146` [desktop] | 0.7 | 0.2 | 2.6 | 0.1 | n/a | 1.2 | 2.6 | 7.4 | 7.5 | **14.5** |
+| `:223` [mobile] | 1.3 | 0.3 | 2.6 | 0.2 | 0.2 | 1.8 | 3.1 | 9.5 | 9.6 | **24.6** |
+| `:223` [tablet] | 1.2 | 0.2 | 2.1 | 0.2 | 0.3 | 2.8 | 3.7 | 10.6 | 10.8 | **18.4** |
+| `:223` [desktop] | 1.1 | 0.6 | 3.4 | 0.2 | 0.4 | 2.1 | 3.6 | 11.5 | 11.6 | **22.4** |
+| `:252` [mobile] | 4.7 | n/a | 1.3 (own page open) | n/a | n/a | 0.2 | n/a | 6.4 | 6.5 | **16.7** |
+| `:252` [tablet] | 4.1 | n/a | 2.2 (own page open) | n/a | n/a | 1.2 | n/a | 7.6 | 7.8 | **13.3** |
+| `:252` [desktop] | 4.8 | n/a | 1.5 (own page open) | n/a | n/a | 0.5 | n/a | 7.0 | 7.1 | **13.7** |
+
+**Result against DL-608 (7): closure reading 1 of 2 is MET.** All nine cells project at or under 25 s at 1.65; the thinnest is `:223` [mobile], **24.6 s** (0.4 s under; draw 0.64; raw 9.6 s). Set 2 (#980's PR run) had the same cell at 24.1 s. Raw case times are 6.5 to 11.6 s, none above 12 s. The set-up is 0.7 to 1.3 s on the two changed cases and 4.1 to 4.8 s on the control, as in set 2. The reading of the second `master` push, and master's confirmation, are still to come; the phase line stays until then. The "Verified" step below is **not** ticked by QA: master confirms the closure.
+
 ## Reading
 A budget defect in waiting that a slow shard turned into a red. The failing line of `:84` is not an assertion about the page's content but the wait for the refresh after the 200 (`#review-calculate` still present), the same press-then-refresh path that DEF-057's AC-10 case waits on; QA does not claim they share a cause. #970 does not touch the cases. **What QA does not know:** why the refresh is slow on a slow shard (the 12 "destination stream errored" lines are a RISK-031 marker, not shown to be the cause).
 
@@ -119,4 +136,5 @@ Hardening window: a split of each case (the press and the figures apart from the
 | Logged (Jira AQP-550, GitHub #971) | qa-engineer | 2026-12-06 | this record; DL-591 (3) |
 | Fixed (a split or a budget fix, in the hardening window) | developer | | |
 | Regression test added | developer | | |
+| Closure reading 1 of 2 (a `master` push, every case projected at or under 25 s at three widths: DL-608 (7)) | qa-engineer | 2026-12-07 | run 47755553552 (`e8c43255`): max 24.6 s (`:223` [mobile]); section "Reading set 3" |
 | Verified (three widths on attempt 1 on a `master` push, each at or below 20 s) | qa-engineer | | |

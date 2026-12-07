@@ -63,3 +63,6 @@ Hardening window: a split of each case (the Tab walk and the scan apart) or a bu
 
 ## Reading of the `master` push 47750315333 (`e2a2670e`) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.271)
 `masters-table-actions.spec.ts:487` (the Users axe case) passed attempt 1 at its three desktop-project widths: **23.7 / 24.9 / 21.7 s** raw (shard 4, draw 1.56), projected to 1.65 **25.1 / 26.3 / 23.0 s**. W-409-28 (28 s raw) is **not fired**; the projected term of 20 s is not met on this reading (DEF-183 stays open); no regrade.
+
+## Reading of the `master` push 47755553552 (`e8c43255`, #980's squash) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.272)
+`masters-table-actions.spec.ts:487` (the Users axe case) passed attempt 1 at its three widths: **22.9 / 24.0 / 23.7 s** raw (shard 4, draw 1.58), projected to 1.65 **23.9 / 25.0 / 24.7 s**. W-409-28 (28 s raw) not fired; the 20 s projected closure term is not met (DEF-183 stays open); no regrade.

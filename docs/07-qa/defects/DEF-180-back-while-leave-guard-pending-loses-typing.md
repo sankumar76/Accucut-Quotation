@@ -95,3 +95,6 @@ On the first `master` push after the fix's squash QA re-reads, at three widths, 
 
 ## Reading of the `master` push 47750315333 (`e2a2670e`) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.271)
 W-375: all 30 cases of `estimate-leave-loading.spec.ts` (ten per width) passed attempt 1. `:375` took **28.5 s [mobile] / 32.0 s [tablet] / 38.9 s [desktop]** (60 s file budget; projected 48.1 / 38.8 / 41.1 s). No first-load miss, so trigger (ii) is not met and nothing came after `openForm` (trigger (i)).
+
+## Reading of the `master` push 47755553552 (`e8c43255`, #980's squash) (7 Dec 2026 UTC; qa-engineer; test plan 0.3.272)
+W-375: all 30 cases of `estimate-leave-loading.spec.ts` passed attempt 1; no first-load miss, nothing after `openForm`. **Time limb (iii):** `:375` **16.4 s [mobile, draw 0.64] / 23.7 s [tablet, draw 0.97] / 36.5 s [desktop, draw 1.59]** (60 s file budget), projected to 1.65 **42.3 / 40.5 / 37.9 s**. (Previous push `e2a2670e`: 28.5 / 32.0 / 38.9 s.)
