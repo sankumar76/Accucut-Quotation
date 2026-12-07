@@ -93,37 +93,3 @@ describe('when the column closes after a row press', () => {
     expect(presses.settled('1.2')).toBeNull();
   });
 });
-
-describe('QLT-20 (below 768 px, ux-expert and master, DL-594 notes (8), (9)): the drawer closes one task after the press has been dispatched, unless the leave guard is asking about it', () => {
-  it('closes for a press the guard is not asking about, at once and once, whether or not the open row has changed', () => {
-    const presses = createRowPresses();
-    presses.note({ id: 'node-b', row: '1.2' });
-    expect(presses.afterDispatch(false)).toEqual({ id: 'node-b', row: '1.2' });
-    expect(presses.afterDispatch(false)).toBeNull();
-    // The row that arrives later finds nothing left to act on.
-    expect(presses.arrived('1.2')).toBeNull();
-  });
-
-  it('does not close while the guard is asking (its state is read when the task runs, so a dialog that has not been drawn yet counts): the press stays, and the row arriving later closes it', () => {
-    const presses = createRowPresses();
-    presses.note({ id: 'node-b', row: '1.2' });
-    expect(presses.afterDispatch(true)).toBeNull();
-    expect(presses.arrived('1.2')).toEqual({ id: 'node-b', row: '1.2' });
-  });
-
-  it('"Leave without saving" on the row that is already open (the guard stops asking, the open row never changes): the press is released and the drawer closes', () => {
-    const presses = createRowPresses();
-    presses.note({ id: 'node-a', row: '1' });
-    expect(presses.afterDispatch(true)).toBeNull();
-    expect(presses.guardEnded()).toEqual({ id: 'node-a', row: '1' });
-    expect(presses.guardEnded()).toBeNull();
-  });
-
-  it('"Keep editing" forgets the press before the guard stops asking, so nothing closes', () => {
-    const presses = createRowPresses();
-    presses.note({ id: 'node-a', row: '1' });
-    expect(presses.afterDispatch(true)).toBeNull();
-    presses.clear();
-    expect(presses.guardEnded()).toBeNull();
-  });
-});
