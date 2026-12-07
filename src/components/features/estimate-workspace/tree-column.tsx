@@ -188,7 +188,7 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
       if (press === null || !latest.current.phone) return;
       window.clearTimeout(task);
       task = window.setTimeout(() => {
-        const closing = presses.afterDispatch(leaveAsking.get());
+        const closing = presses.afterDispatch(document.querySelector('[role="alertdialog"][data-state="open"]') !== null);
         if (closing !== null) latest.current.openByPress(closing);
       }, 0);
     };
