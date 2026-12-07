@@ -23,6 +23,8 @@ import { closeDrawer, openTreePanel } from './support/review-tree';
 const FIRST = 'Invented description, first save';
 const TYPED = 'Invented text typed in the second row';
 
+/** Timestamps only (DL-631 (b)): the list reporter does not print hooks. Removed before the squash. */ // TIMING-TEMP
+const stamp = (label: string): void => { process.stdout.write(`TIMING-TEMP ${label} ${Date.now()}\n`); }; // TIMING-TEMP
 const description = (page: Page) => page.getByRole('textbox', { name: /Description/ }).first();
 /** The open row's Description while the dialog is up: the dialog hides the rest of the page from the accessibility tree, so the box is found by the tree it is in, hidden or not. */
 const descriptionBehindDialog = (page: Page) => page.getByRole('textbox', { name: /Description/, includeHidden: true }).first();
@@ -258,9 +260,13 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
+      stamp('c2 hook begin'); // TIMING-TEMP
       ({ context, page } = await sharedPage(browser, testInfo));
+      stamp('c2 hook page'); // TIMING-TEMP
       const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
+      stamp('c2 hook task'); // TIMING-TEMP
       await armed(page, code, '1.1', false);
+      stamp('c2 hook armed'); // TIMING-TEMP
     });
 
     test.afterAll(async () => {
@@ -268,6 +274,7 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     });
 
     test('c2: two row links in quick succession resolve to the last one; typing there, Back and "Leave without saving" land exactly on the page before', async () => {
+      stamp('c2 case begin'); // TIMING-TEMP
       // QLT-27 (round 3): the first link's change is provably not drawn when the second is pressed: its read is held, and the row on screen is still 1.1. Below 1024 px the tree is opened again first (a press on a row closed it), which can take longer than the first read, so without the hold the second press could land after the first change had been drawn and the case would then check nothing.
       const held = await holdRowRead(page, '1');
       await chooseRow(page, '1');
@@ -290,6 +297,7 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
       await expect(descriptionBehindDialog(page)).toHaveValue(TYPED);
       await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
       await expect(page).toHaveURL(/\/queue$/);
+      stamp('c2 case end'); // TIMING-TEMP
     });
   });
 
@@ -481,8 +489,13 @@ test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still o
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
+      stamp('u2 hook begin'); // TIMING-TEMP
       ({ context, page } = await sharedPage(browser, testInfo));
-      await openedClean(page, (await draftEstimateOfTheStoredLead(page, testInfo)).code);
+      stamp('u2 hook page'); // TIMING-TEMP
+      const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
+      stamp('u2 hook task'); // TIMING-TEMP
+      await openedClean(page, code);
+      stamp('u2 hook opened'); // TIMING-TEMP
     });
 
     test.afterAll(async () => {
@@ -490,7 +503,9 @@ test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still o
     });
 
     test('u2 (the unarmed superseded link): clean page, row 1\'s read held, row 1 pressed, then row 1.1 (the row on screen), released, typed: Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue', async () => {
+      stamp('u2 case begin'); // TIMING-TEMP
       await u2Sequence(page);
+      stamp('u2 case end'); // TIMING-TEMP
     });
   });
 
