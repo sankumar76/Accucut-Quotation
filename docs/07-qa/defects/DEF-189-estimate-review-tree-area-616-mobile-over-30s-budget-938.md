@@ -8,7 +8,7 @@
 | Severity | **Sev-3 Moderate, provisional** (master's DL-618 (a)): a test over its budget; each failure is a red required check on `master`; no wrong result is shown to a person. Master grades and may regrade |
 | Priority | P2 (it turns `master` red) |
 | Type | **Test: a test defect caused by #938's test.** **Product not implicated** (master). **It joins DEF-188 and is regraded** if a repeat or a trace shows the title still on 1.1 more than 15 s after a press of row 1 (a product stuck state) |
-| Status | **New / Open (2026-12-07).** Fix by #938's developer, test-only, today, after #989's trace read and ahead of the DEF-184 cause step (DL-618 (d)). A fully green CI and the projections shown in the PR, then master's word before the squash |
+| Status | **Fixed (2026-12-07): #991 squashed as `3098c9ec` under master's DL-623. NOT Closed.** It closes on the first `master` push after the squash on which all four split cases pass attempt 1 and each projects at or under 25 s at 1.65 (see "Fixed at the squash" below) |
 | Found by / date | CI, read by qa-engineer, 2026-12-07 |
 | Build / commit | `master` `202c3633` (#987's squash; parent `97869b2e`); the case was added by #938 (`97869b2e`) |
 | Environment | GitHub-hosted runner, Stage 12 shard 1 (job 146497202034), `next dev`, Chromium at [mobile] (360 px) |
@@ -43,8 +43,28 @@ On the `97869b2e` push (draws 0.76 / 1.03 / 0.96 / 1.20), 44 cases passed attemp
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
 | Logged (Jira AQP-555, GitHub #990) | qa-engineer | 2026-12-07 | this record; DL-618 (a) |
-| Fixed (test-only; setup cut or a split; projections shown in the PR) | #938's developer | | |
-| Master's word before the squash | master | | |
+| Fixed (test-only; setup cut or a split; projections shown in the PR) | #938's developer | 2026-12-07 | #991, squashed `3098c9ec` (parent `202c3633`; tree equals head `276b7a31`'s): the one `:616` case is four serial cases over one `beforeAll` |
+| Master's word before the squash | master | 2026-12-07 | DL-623 (commit `4727cd55`): option A accepted; B pre-approved as fallback |
 | Verified (each resulting case at or under 25 s projected at 1.65 on a `master` push, attempt 1) | qa-engineer | | |
 
 ## Reading of Attempt 2 of the `master` push run 47780251687 (`202c3633`; conclusion **success**; all six jobs success, Windows package run 47780251594 also green) (7 Dec 2026 UTC; qa-engineer). **Only shard 1 was executed again** (job 146520202077, 09:10:00Z to 09:41:44Z, 720 passed, 22 skipped, **no failed and no flaky line**, draw **0.92**, 10 "destination stream errored" lines); shards 2, 3 and 4 and Stages 1 to 11b carry over from attempt 1 (their results are attempt 1's). **A shard-speed reading only, not a clean push (DL-618 (c)): RISK-031 stays 0 of 2 and DEF-184's closure count does not move.** Shard 1 ran about **0.86 times as long per case as in attempt 1** (draw 0.92 against 1.08) and about 1.19 times as long as on `97869b2e` (draw 0.76). **`estimate-review-tree-area:616` [mobile] RAN and PASSED attempt 1 of the re-run: 26.2 s (09:26:26Z); projected to 1.65 (raw x 1.65 / draw 0.92) 47.0 s.** At 26.2 s on a 0.92 draw the case reaches its 30 s limit at a shard draw of about 1.05, so it fails on any shard draw of about 1.05 or more; the fix target (DL-618 (d)) is unmet. **`estimate-review.spec.ts:312`: [mobile] 18.7 s (re-run, shard 1, draw 0.92), projected 33.5 s; [tablet] and [desktop] did not run again, so their readings are attempt 1's: [tablet] 20.0 s (shard 2, draw 1.06) projected 31.1 s, [desktop] 25.1 s (shard 4, draw 1.60) projected 25.9 s.** **Pre-squash verdict (DL-608 (5), DL-618 (c)): master counts as GREEN** (the newest `master` push run, 47780251687, has conclusion success on attempt 2 and `:616` passed); the red of attempt 1 stays on record, and `:616` stays logged under DEF-189.
+
+## Fixed at the squash; closure rule and fallback (master's DL-623; 7 Dec 2026 UTC; qa-engineer; test plan 0.3.280)
+**Status: Fixed, not Closed.** #991 is squashed as `3098c9ec`. The case is now four serial cases on `3098c9ec` (spec lines 713, 719, 726, 733: "calculated, widest figure", "calculated, assembly open", "cleared, Part open", "cleared, assembly open") over one `beforeAll` (line 697) that makes the four estimates.
+
+**Closure (QA reads it on `master` push runs):** the first `master` push after the squash on which **all four cases pass attempt 1** and **each projects at or under 25 s at 1.65** (raw x 1.65 / draw, DL-599 (4)). If the only miss is "cleared, assembly open" over 25 s at a shard draw **under 0.9**, that reading counts neither way and the next push decides. An attempt-1 failure always counts.
+
+**Fallback (pre-approved, DL-623):** if "cleared, assembly open" fails attempt 1 on a `master` push, or projects over 25 s at a draw of **0.9 or more**, QA reports it to the coordinator the same day (W-938). Option B is then the route without a further ruling: test-only, no assertion, wait, time-out, retry or `slow()` change; a fully green CI with projections in the PR; master's word before the squash. A **hook** over 25 s projected follows the same path: its fix is splitting the serial group in two; a raised hook time-out is not allowed without master's word.
+
+**#991's own readings (from the PR body, run 47803267096, head `276b7a31`, shard 1 [mobile]; not QA's measurements):**
+
+| Case | Reading 1 raw (draw 0.67) | Projected | Reading 2 raw (job re-run, draw 0.99) | Projected |
+|------|---------------------------|-----------|---------------------------------------|-----------|
+| calculated, widest figure | 4.1 s | 10.1 s | 5.1 s | 8.5 s |
+| calculated, assembly open | 6.5 s | 16.0 s | 8.7 s | 14.5 s |
+| cleared, Part open | 7.6 s | 18.7 s | 10.3 s | 17.2 s |
+| cleared, assembly open | 13.1 s | **32.3 s** | 14.6 s | **24.3 s** |
+
+Master read the target on reading 2 (nearer draw 1.0); reading 1 is recorded (DL-623 (1)). The hook's length is stated in the PR as bounds from job-log timestamps (8.8 s raw at 0.67, 21.7 s projected; 13.6 s raw at 0.99, 22.7 s projected), not a measurement; master's read is about 17.7 to 21.7 s and 17.4 to 22.6 s projected. The dropped close and reopen is accepted as de-duplication.
+
+**Still joins DEF-188 (regrade) only if** a repeat or a trace shows the title still on 1.1 more than 15 s after row 1 is pressed. Jira AQP-555 and GitHub #990 stay open until the closure above.
