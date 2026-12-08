@@ -28,6 +28,7 @@ import {
   USES_LIST_LABEL,
 } from './delete-field-texts';
 import type { DeleteField, DeleteTarget } from './use-delete-field';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * What the delete dialog of SCR-20 draws for each of its states (STORY-08.04 AC-2, AC-3, AC-4, AC-10): the blocked list ("Blocked by formulas"), the confirm state with the password, and the notices of the others. It
@@ -163,7 +164,7 @@ export function DeleteFieldPanel({ target, state }: { readonly target: DeleteTar
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <PhaseBody target={target} state={state} />
       {locked === null ? null : (
         <div id={ALERT_ID} ref={alert} tabIndex={-1} className="rounded-md">
@@ -190,6 +191,6 @@ export function DeleteFieldPanel({ target, state }: { readonly target: DeleteTar
           </Button>
         ) : null}
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }

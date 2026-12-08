@@ -37,6 +37,7 @@ import {
   SHOW_NEW_FIGURES_FAILED,
   SHOW_NEW_FIGURES_LABEL,
 } from './approve-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * "Approve and lock" (STORY-06.06 AC-1, AC-8; UX spec v0.30 SCR-08): the dialog that sets the Approved Quote Price. The field starts as the calculated total (BL), as two decimals, and is editable; the server
@@ -217,7 +218,7 @@ function ApproveForm({ props, approval }: { readonly props: ApproveDialogProps; 
   }, [reasonError, priceError]);
 
   return (
-    <form noValidate onSubmit={(event) => void approval.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void approval.submit(event)} className="flex flex-col gap-s-4">
       <DialogHeader>
         <DialogTitle>{dialogTitle(props.code)}</DialogTitle>
         <DialogDescription className="text-body text-ink">{LEAD_IN}</DialogDescription>
@@ -269,7 +270,7 @@ function ApproveForm({ props, approval }: { readonly props: ApproveDialogProps; 
           {saving ? SAVING_LABEL : DIALOG_TITLE}
         </Button>
       </DialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

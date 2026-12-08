@@ -24,6 +24,7 @@ import {
 } from './exchange-rate-texts';
 import { MasterLoadError } from './master-load-error';
 import { RATE_FIELD_IDS, useExchangeRates, type ExchangeRatesState } from './use-exchange-rates';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * The Exchange rates tab of SCR-13 (STORY-02.04 AC-1, AC-2, AC-5, AC-7): two fields, "1 USD in ₹" and "1 EUR in ₹", the hints that name their
@@ -69,7 +70,7 @@ function LastUpdated({ row }: { readonly row: ExchangeRatesRow }) {
 
 function RatesForm({ state, row }: { readonly state: ExchangeRatesState; readonly row: ExchangeRatesRow }) {
   return (
-    <form noValidate onSubmit={(event) => void state.submit(event)} className="flex max-w-prose flex-col gap-s-4 p-s-4 md:p-s-5">
+    <GuardedForm noValidate onSubmit={(event) => void state.submit(event)} className="flex max-w-prose flex-col gap-s-4 p-s-4 md:p-s-5">
       {EXCHANGE_RATE_FIELDS.map((field) => (
         <RateField key={field} field={field} state={state} />
       ))}
@@ -79,7 +80,7 @@ function RatesForm({ state, row }: { readonly state: ExchangeRatesState; readonl
           {state.saving ? SAVING_EXCHANGE_RATES : SAVE_EXCHANGE_RATES}
         </Button>
       </div>
-    </form>
+    </GuardedForm>
   );
 }
 

@@ -34,6 +34,7 @@ import {
   SAVING_TREATMENT,
   TREATMENT_NAME_FIELD_LABEL,
 } from './treatment-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * The "Add treatment" and "Rename" dialogs of SCR-13's Treatment / Color tab (STORY-02.05 AC-2, AC-8). One field, the name; Rename starts from the
@@ -123,7 +124,7 @@ function TreatmentForm(props: FormProps) {
   const form = useTreatmentForm(props);
   const adding = props.item === null;
   return (
-    <form noValidate onSubmit={(event) => void form.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void form.submit(event)} className="flex flex-col gap-s-4">
       <DialogHeader>
         <DialogTitle className={BREAK_LONG_NAMES}>{adding ? ADD_TREATMENT : renameTreatmentTitle(props.item?.name ?? '')}</DialogTitle>
       </DialogHeader>
@@ -152,7 +153,7 @@ function TreatmentForm(props: FormProps) {
           {form.submitting ? (adding ? ADDING_TREATMENT : SAVING_TREATMENT) : adding ? ADD_TREATMENT : SAVE_TREATMENT}
         </Button>
       </DialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

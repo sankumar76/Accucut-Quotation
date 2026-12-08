@@ -45,6 +45,7 @@ import {
   TITLE_LOCKED_LABEL,
 } from './reassign-texts';
 import { useReassignForm } from './use-reassign-form';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * The edit mode of SCR-04, "Reassign or change deadline" (STORY-04.07 AC-2, AC-3, AC-6): the same page and the same two controls as assigning (the Engineer, and the deadline as a
@@ -165,7 +166,7 @@ export function ReassignScreen({ task, engineers }: ReassignScreenProps) {
           {FAILED_REASSIGN_BODY}
         </Notice>
       ) : null}
-      <form noValidate aria-label={REASSIGN_TITLE} onSubmit={(event) => void form.submit(event)}>
+      <GuardedForm noValidate aria-label={REASSIGN_TITLE} onSubmit={(event) => void form.submit(event)}>
         <Card>
           <CardHeader>
             <CardTitle>{`Task ${task.code}`}</CardTitle>
@@ -185,7 +186,7 @@ export function ReassignScreen({ task, engineers }: ReassignScreenProps) {
             </Button>
           </CardFooter>
         </Card>
-      </form>
+      </GuardedForm>
     </>
   );
 }

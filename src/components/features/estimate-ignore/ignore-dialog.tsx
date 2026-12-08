@@ -17,6 +17,7 @@ import { announce, prepareAnnouncer } from './announce';
 import { ALREADY_IGNORED_CODE } from './ignore-codes';
 import { IGNORE_ALERT_ID, IGNORE_REMARKS_FIELD_ID } from './ignore-ids';
 import { IGNORE_INTRO, IGNORE_SUBMIT_LABEL, IGNORE_UNCONFIRMED, IGNORING_LABEL, ignoredStatusLine, ignoreTitle, KEEP_IT_OPEN_LABEL, REMARKS_HINT, REMARKS_LABEL, REMARKS_REQUIRED_TAG } from './ignore-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * "Ignore" (CR-01 item 7D, AQP-401 AC-2, AC-8; UX 12944 section 3): the dialog a Lead or an Admin opens on an estimate that is not taken forward. It collects the remarks the Engineer will read and the audit log keeps;
@@ -142,7 +143,7 @@ function IgnoreForm({ props, inFlightRef }: { readonly props: IgnoreDialogProps;
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle className={BREAK_LONG_NAMES}>{ignoreTitle(code)}</AlertDialogTitle>
         <AlertDialogDescription>{IGNORE_INTRO}</AlertDialogDescription>
@@ -177,7 +178,7 @@ function IgnoreForm({ props, inFlightRef }: { readonly props: IgnoreDialogProps;
           {saving ? IGNORING_LABEL : IGNORE_SUBMIT_LABEL}
         </Button>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

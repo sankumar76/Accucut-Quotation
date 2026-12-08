@@ -20,6 +20,7 @@ import { createCustomer, type CustomerRow } from '@/lib/masters/customers-client
 
 import { CUSTOMER_FIELD_IDS, CustomerDetailsFields } from './customer-details-fields';
 import { ADD_CUSTOMER, ADDING_CUSTOMER, CANCEL_EDIT, FAILED_ADD_CUSTOMER_MESSAGE, FAILED_WRITE_KEEPS_FORM_BODY } from './customer-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * The "Add customer" dialog of SCR-12 (STORY-02.02 AC-1, AC-8). The four fields of the details; every rate starts at the current default, which the
@@ -86,7 +87,7 @@ function useCustomerForm({ onSaved }: FormProps) {
 function CustomerForm(props: FormProps) {
   const form = useCustomerForm(props);
   return (
-    <form noValidate onSubmit={(event) => void form.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void form.submit(event)} className="flex flex-col gap-s-4">
       <DialogHeader>
         <DialogTitle>{ADD_CUSTOMER}</DialogTitle>
       </DialogHeader>
@@ -106,7 +107,7 @@ function CustomerForm(props: FormProps) {
           {form.submitting ? ADDING_CUSTOMER : ADD_CUSTOMER}
         </Button>
       </DialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

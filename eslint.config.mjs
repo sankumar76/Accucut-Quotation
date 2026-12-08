@@ -145,6 +145,27 @@ const ENGINEER_VIEW_IMPORTS = [
   PRISMA_IMPORT,
 ];
 
+// A bare `<form>` submits by GET before hydration and puts its fields in the address (DEF-205, AQP-572, RISK-050, CWE-598). `GuardedForm` is the one place a form is drawn;
+// the line that draws it carries an `eslint-disable-next-line` that names this rule. `tests/unit/lint/form-rule.test.ts` plants each fault. The selectors are in `restrict()`, so every
+// file but the tests has them; a test may stand in a form for a component it replaces (a mock of the sign-in form), because a test's form is never served.
+const GUARDED_FORM_MESSAGE =
+  'Draw forms with GuardedForm (src/components/shared/guarded-form.tsx): a bare <form> is submitted by GET before hydration and puts its fields in the URL (DEF-205, RISK-050, CWE-598).';
+
+const FORM_SYNTAX = [
+  {
+    selector: "JSXOpeningElement[name.name='form']",
+    message: GUARDED_FORM_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='createElement'][arguments.0.value='form']",
+    message: GUARDED_FORM_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.name='createElement'][arguments.0.value='form']",
+    message: GUARDED_FORM_MESSAGE,
+  },
+];
+
 const BASE_SYNTAX = [
   {
     selector: "ImportExpression:not([source.type='Literal'])",
@@ -166,6 +187,13 @@ const NEXT_IMAGE_IMPORT = {
   message: 'Use a plain <img> with width, height and alt (architecture section 10)',
 };
 
+// `next/form` with a string `action` is a GET form by design: the browser encodes the fields into the address (DEF-205). Listed in every group, like `next/image`, for the same reason.
+const NEXT_FORM_IMPORT = {
+  group: ['next/form', 'next/form/**'],
+  regex: `^next${SLASH}form${END}`,
+  message: GUARDED_FORM_MESSAGE,
+};
+
 // Only the transaction runner makes a `Transaction` handle (STORY-10.18, architecture section 6). A service that could make one
 // could write an audit entry in a transaction of its own, which commits whether or not the change does. The rule names the
 // function, so the types and the other names of that file (`Transaction`, `TransactionRunner`, `clientFor`) can still be imported
@@ -185,7 +213,7 @@ const TRANSACTION_HANDLE_IMPORT = {
 
 /** The two rules for one file group: static imports by glob (by `staticRegex` where a glob cannot say it), literal `import()` by regular expression. */
 const restrict = (groupEntries) => {
-  const entries = [NEXT_IMAGE_IMPORT, TRANSACTION_HANDLE_IMPORT, ...groupEntries];
+  const entries = [NEXT_IMAGE_IMPORT, NEXT_FORM_IMPORT, TRANSACTION_HANDLE_IMPORT, ...groupEntries];
   return {
     'no-restricted-imports': [
       'error',
@@ -198,6 +226,7 @@ const restrict = (groupEntries) => {
     'no-restricted-syntax': [
       'error',
       ...BASE_SYNTAX,
+      ...FORM_SYNTAX,
       ...entries.map(({ regex, message }) => ({
         selector: `ImportExpression[source.value=/${regex}/]`,
         message: `${message} (also when loaded with import())`,
@@ -232,7 +261,15 @@ export default defineConfig([
       'no-new-func': 'error',
       'no-implied-eval': 'error',
       'no-restricted-syntax': ['error', ...BASE_SYNTAX],
-      'no-restricted-imports': ['error', { patterns: [{ group: NEXT_IMAGE_IMPORT.group, message: NEXT_IMAGE_IMPORT.message }] }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: NEXT_IMAGE_IMPORT.group, message: NEXT_IMAGE_IMPORT.message },
+            { group: NEXT_FORM_IMPORT.group, message: NEXT_FORM_IMPORT.message },
+          ],
+        },
+      ],
       // Off repo-wide: the plain `<img>` is the rule, and the rule that bans it is replaced by the `next/image` ban above
       // (architecture section 10; AQP-74 PRF-01).
       '@next/next/no-img-element': 'off',

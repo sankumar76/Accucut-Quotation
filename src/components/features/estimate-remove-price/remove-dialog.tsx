@@ -12,6 +12,7 @@ import { PASSWORD_REQUIRED_MESSAGE } from '@/lib/users/validation';
 
 import { REMOVE_ALERT_ID, REMOVE_PASSWORD_FIELD_ID } from './remove-ids';
 import { KEEP_LABEL, PASSWORD_HINT, PASSWORD_LABEL, REMOVE_LABEL, REMOVE_UNCONFIRMED, removeIntro, REMOVING_LABEL, removeTitle } from './remove-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * "Remove the approved price?" (STORY-06.13 AC-2, AC-4, AC-5, AC-8; UX spec SCR-06 "Remove price (Admin)"): the dialog the Admin opens on a cancelled approval, **a separate dialog from the cancel** (no single request does
@@ -143,7 +144,7 @@ function RemoveForm({ props, removing }: { readonly props: RemoveDialogProps; re
   }, [passwordError]);
 
   return (
-    <form noValidate onSubmit={(event) => void removing.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void removing.submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle>{removeTitle}</AlertDialogTitle>
         <AlertDialogDescription>{removeIntro(props.priceLabel)}</AlertDialogDescription>
@@ -169,7 +170,7 @@ function RemoveForm({ props, removing }: { readonly props: RemoveDialogProps; re
           {saving ? REMOVING_LABEL : REMOVE_LABEL}
         </Button>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

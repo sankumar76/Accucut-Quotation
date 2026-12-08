@@ -14,6 +14,7 @@ import { SIGN_IN_PATH } from '@/lib/auth/return-path';
 import { resetPasswordWithLink, resetResultOf } from '@/lib/auth/reset-client';
 
 import { InvalidLinkNotice } from './invalid-link-notice';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * The reset page of SCR-02 (STORY-09.07 AC-5, AC-6, AC-8): New password and Repeat. The form collects and shows; the server decides (the link, the rule, the e-mail). The shape of the rule that
@@ -129,7 +130,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       {summary.length === 0 || finished ? null : <ErrorSummary entries={summary} onFocusField={(name) => name !== 'currentPassword' && focusField(name)} />}
       {finished ? null : (
         <Card>
-          <form noValidate aria-label="Choose a new password" onSubmit={(event) => void onSubmit(event)}>
+          <GuardedForm noValidate aria-label="Choose a new password" onSubmit={(event) => void onSubmit(event)}>
             <CardContent className="flex flex-col gap-s-4">
               {field('newPassword', 'New password', { hint: PASSWORD_RULE_HINT })}
               {field('repeatPassword', 'Repeat new password')}
@@ -139,7 +140,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 {submitting ? 'Changing password' : 'Change password'}
               </Button>
             </CardFooter>
-          </form>
+          </GuardedForm>
         </Card>
       )}
     </div>

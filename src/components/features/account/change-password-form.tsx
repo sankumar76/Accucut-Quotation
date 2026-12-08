@@ -11,6 +11,7 @@ import { PASSWORD_RULE_HINT } from '@/lib/auth/password-rule';
 import { HOME_PATH } from '@/lib/auth/return-path';
 
 import { ErrorSummary, PasswordField, ResultNotice, type ResultKind, type SummaryEntry } from './change-password-parts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * The "Change password" form of SCR-23 (STORY-01.05 AC-2, AC-3, AC-5, AC-6, AC-7): current, new and repeat. The form collects and shows;
@@ -130,7 +131,7 @@ export function ChangePasswordForm({ email, mustChange }: ChangePasswordFormProp
       </div>
       {summary.length === 0 ? null : <ErrorSummary entries={summary} onFocusField={focusField} />}
       <Card>
-        <form noValidate aria-label="Change password" onSubmit={(event) => void onSubmit(event)}>
+        <GuardedForm noValidate aria-label="Change password" onSubmit={(event) => void onSubmit(event)}>
           <CardHeader>
             <CardTitle>Change password</CardTitle>
           </CardHeader>
@@ -144,7 +145,7 @@ export function ChangePasswordForm({ email, mustChange }: ChangePasswordFormProp
               {submitting ? 'Changing password' : 'Change password'}
             </Button>
           </CardFooter>
-        </form>
+        </GuardedForm>
       </Card>
     </div>
   );

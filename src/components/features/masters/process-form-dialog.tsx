@@ -26,6 +26,7 @@ import { createProcessItem, updateProcessItem, type ProcessItemRow, type Process
 
 import { BREAK_LONG_NAMES, TRY_AGAIN_BODY } from './master-texts';
 import { ADD_RATE, FAILED_ADD_MESSAGE, FAILED_EDIT_MESSAGE } from './process-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * The "Add rate" and "Edit" dialogs of SCR-11 (STORY-02.01 AC-2, AC-3, AC-7). Add: name, unit and default value. Edit: the same three,
@@ -170,7 +171,7 @@ function ProcessForm(props: FormProps) {
   const form = useProcessForm(props);
   const adding = props.item === null;
   return (
-    <form noValidate onSubmit={(event) => void form.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void form.submit(event)} className="flex flex-col gap-s-4">
       <DialogHeader>
         <DialogTitle className={BREAK_LONG_NAMES}>{adding ? ADD_RATE : `Edit ${props.item?.name ?? ''}`}</DialogTitle>
       </DialogHeader>
@@ -188,7 +189,7 @@ function ProcessForm(props: FormProps) {
           {form.submitting ? (adding ? 'Adding rate' : 'Saving') : adding ? ADD_RATE : 'Save'}
         </Button>
       </DialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

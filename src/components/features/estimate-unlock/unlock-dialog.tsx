@@ -32,6 +32,7 @@ import {
   unlockIntro,
   unlockTitle,
 } from './unlock-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * "Unlock" (STORY-06.08 AC-1, AC-4, AC-9, AC-10; UX spec v0.31 SCR-09 and its mock-up): the dialog a Lead or an Admin opens on an approved estimate. It reads what changed since the approval (`GET unlock-preview`:
@@ -192,7 +193,7 @@ function UnlockForm({ props, unlocking, engineerName }: { readonly props: Unlock
   }, [reasonError]);
 
   return (
-    <form noValidate onSubmit={(event) => void unlocking.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void unlocking.submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle>{unlockTitle(props.code)}</AlertDialogTitle>
         <AlertDialogDescription>{unlockIntro(engineerName)}</AlertDialogDescription>
@@ -210,7 +211,7 @@ function UnlockForm({ props, unlocking, engineerName }: { readonly props: Unlock
           {saving ? UNLOCKING_LABEL : UNLOCK_LABEL}
         </Button>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 
@@ -258,7 +259,7 @@ function SendBackFormHost({ inFlightRef, ...props }: UnlockDialogProps & { reado
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle>{sendBackTitle(props.code)}</AlertDialogTitle>
         <AlertDialogDescription>{SEND_BACK_INTRO}</AlertDialogDescription>
@@ -288,7 +289,7 @@ function SendBackFormHost({ inFlightRef, ...props }: UnlockDialogProps & { reado
           {saving ? SENDING_BACK_LABEL : SEND_BACK_LABEL}
         </Button>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

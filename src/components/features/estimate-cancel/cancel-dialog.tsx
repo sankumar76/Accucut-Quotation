@@ -27,6 +27,7 @@ import {
   REASON_LABEL,
   type CancelStatus,
 } from './cancel-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * "Cancel the approval of <code>?" (STORY-06.12 AC-2, AC-4, AC-8, AC-9, AC-10; UX spec v0.31 SCR-06 "Cancel approval (Admin)"): the dialog the Admin opens on an approval that has not been cancelled. It collects the reason
@@ -181,7 +182,7 @@ function CancelForm({ props, cancelling }: { readonly props: CancelDialogProps; 
   }, [reasonError, passwordError]);
 
   return (
-    <form noValidate onSubmit={(event) => void cancelling.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void cancelling.submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle>{cancelTitle(props.code)}</AlertDialogTitle>
         <AlertDialogDescription>{cancelIntro(props.status, props.engineerName)}</AlertDialogDescription>
@@ -212,7 +213,7 @@ function CancelForm({ props, cancelling }: { readonly props: CancelDialogProps; 
           {saving ? CANCELLING_LABEL : CANCEL_LABEL}
         </Button>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

@@ -37,6 +37,7 @@ import {
   summaryTitle,
 } from './assign-texts';
 import { useAssignForm } from './use-assign-form';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * SCR-04 "Assign task" (STORY-04.01 AC-1, AC-3, AC-4, AC-7): the form, the error summary, the success notice and the "What happens next" card, which sits
@@ -137,7 +138,7 @@ export function AssignScreen({ engineers, customers, alertsEnabled }: AssignScre
         </Notice>
       ) : null}
       <div className="grid gap-s-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <form noValidate aria-label={ASSIGN_TITLE} onSubmit={(event) => void form.submit(event)}>
+        <GuardedForm noValidate aria-label={ASSIGN_TITLE} onSubmit={(event) => void form.submit(event)}>
           <Card>
             <CardContent className="flex flex-col gap-s-4">
               <AssignFields values={form.values} errors={form.errors} engineers={engineers} customers={customers} onChange={form.setValue} />
@@ -152,7 +153,7 @@ export function AssignScreen({ engineers, customers, alertsEnabled }: AssignScre
               </Button>
             </CardFooter>
           </Card>
-        </form>
+        </GuardedForm>
         <NextCard />
       </div>
     </>

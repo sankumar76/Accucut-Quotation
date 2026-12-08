@@ -27,6 +27,7 @@ import {
   PASSWORD_HINT,
   PASSWORD_LABEL,
 } from './hand-over-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * "Hand over the Admin role?" (STORY-01.09 AC-1, AC-2, AC-10; UX spec SCR-14 "Hand over" and "Hand over: wrong password"): the dialog the Admin opens from the Users page. It shows a choice of the **other active people**, whatever
@@ -157,7 +158,7 @@ function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyAr
   }, [candidates, chosenId, dropChoice]);
 
   return (
-    <form noValidate onSubmit={(event) => void handing.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void handing.submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle>{HAND_OVER_TITLE}</AlertDialogTitle>
         <AlertDialogDescription>{HAND_OVER_WARNING}</AlertDialogDescription>
@@ -208,7 +209,7 @@ function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyAr
           {saving ? CONFIRMING_LABEL : CONFIRM_LABEL}
         </Button>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 
