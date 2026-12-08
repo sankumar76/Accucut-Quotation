@@ -55,3 +55,6 @@ A both-attempt failure of `:270` on a `master` push comes to master and the deli
 
 ## The `master` push of `cbd917bf` (CI 47976224332): no recurrence (8 Dec 2026 UTC; qa-engineer; test plan 0.3.297; CI job logs read with `gh`, nothing run or re-run)
 `ignore-restore.spec.ts:270` passed attempt 1 at all three widths: 10.7 s [mobile], 8.0 s [tablet], 9.4 s [desktop] raw; `:351` 17.4 / 16.5 / 16.4 s, `:559` 13.6 / 16.5 / 14.2 s, `:609` 13.0 / 19.2 / 15.1 s also passed attempt 1 (no head-of-shard DEF-085 miss either).
+
+## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+No recurrence: `ignore-restore.spec.ts:270` passed attempt 1 at all three widths (13.0 s [mobile], 7.5 s [tablet], 10.3 s [desktop] raw); `:351` 25.5 / 21.1 / 21.2 s, `:559` 17.4 / 21.1 / 19.8 s and `:609` 17.5 / 23.0 / 18.7 s also passed attempt 1.

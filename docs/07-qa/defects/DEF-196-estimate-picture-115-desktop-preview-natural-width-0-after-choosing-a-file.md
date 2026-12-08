@@ -48,3 +48,6 @@ Passed attempt 1 at all three widths: **20.5 s [mobile] (shard 1, draw 0.784), 3
 
 ## Linked to DEF-198 (master's DL-652 (1); 8 Dec 2026 UTC; recorded by qa-engineer)
 DEF-198 (AQP-565, #1031; `estimate-tree-width:519` [desktop], a reload that never reaches `load`) is linked to this DEF **as a hypothesis only**: both are consistent with a resource on the estimate pages that does not finish (an `<img>` whose `naturalWidth` stayed 0 for 15 s here; a request that holds `load` there). That is a hypothesis to test, not a finding. The image-request listener of this DEF and the pending-request listener of DEF-198 are read together.
+
+## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+Passed attempt 1 at all three widths: `estimate-picture.spec.ts:115` **31.4 s [mobile] (draw 1.000), 20.2 s [tablet] (0.871), 30.2 s [desktop] (1.588)** raw. No `:115` failure on a `master` push: W-PIC115 not fired. The step lines and the image-request listener are not yet on `master`.

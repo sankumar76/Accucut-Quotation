@@ -59,3 +59,6 @@ An attempt-1 failure of `:72` at any width on a second `master` push, or a both-
 
 ## The `master` push of `cbd917bf` (CI 47976224332): no recurrence (8 Dec 2026 UTC; qa-engineer; test plan 0.3.297; CI job logs read with `gh`, nothing run or re-run)
 `aqp-65-qa.spec.ts:72` passed attempt 1 at all three widths: 5.2 s [mobile], 10.4 s [tablet], 9.1 s [desktop] raw (the case took 30 s on `ba5f586e` [desktop]). A third push without a recurrence.
+
+## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+No recurrence: `aqp-65-qa.spec.ts:72` passed attempt 1 at all three widths (6.9 s [mobile], 5.8 s [tablet], 11.4 s [desktop] raw). A fourth push without a recurrence.

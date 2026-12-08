@@ -104,3 +104,6 @@ On **both attempts** the dialog was not found for the whole 15 s `expect` at `:9
 
 ## The `master` push of `cbd917bf` (CI 47976224332): the `[W-915 diagnostic]` line is NOT captured; the twelfth push (8 Dec 2026 UTC; qa-engineer; test plan 0.3.297; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
 **0 `[W-915 diagnostic]` lines in the four shard logs.** The W-915 case (`estimate-tree.spec.ts:1050`) passed attempt 1 at all three widths: **9.5 s [mobile] (draw 0.784), 4.3 s [tablet] (1.329), 3.3 s [desktop] (0.967)**; no failed or flaky line in `estimate-tree.spec.ts`. The twelfth `master` push without the diagnostic.
+
+## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+**0 `[W-915 diagnostic]` lines in the four shard logs.** The W-915 case (`estimate-tree.spec.ts:1050`) passed attempt 1 at all three widths: 11.2 s [mobile] (draw 1.000), 3.4 s [tablet] (0.871), 5.1 s [desktop] (1.588). The thirteenth `master` push without the diagnostic (DL-652 recorded twelve).

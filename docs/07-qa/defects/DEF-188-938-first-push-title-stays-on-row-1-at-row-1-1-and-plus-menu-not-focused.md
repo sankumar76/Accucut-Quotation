@@ -114,3 +114,6 @@ The c3b cases (`leave-guard-history.spec.ts:320` and `:334`) passed attempt 1 at
 
 ## Linked to DEF-197 (master's DL-652 (2); 8 Dec 2026 UTC; recorded by qa-engineer)
 DEF-197 (AQP-564, #1030; `cost-details:321`, "address late" after the "View inputs" link, P2) is linked to DEF-188: both concern following a `?row=` address, and DL-617's LATE or STUCK question may have one answer for both. **One owner for both cause steps: #938's developer (DL-650 (1))**, each with spec-local step lines on DEF-192's terms (the link press, the address change, the RSC or document request, the form's first sight, with the row-identity value). Jira AQP-554 now relates to AQP-564.
+
+## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+`leave-guard-history.spec.ts:373` (c3b, second half) passed attempt 1 at all three widths: **3.7 s [mobile], 2.3 s [tablet], 3.1 s [desktop]**; no failed or flaky line in the file; W-938 did not fire. The c3b step lines are not on `master` yet.
