@@ -40,6 +40,64 @@ const priceField = (page: Page) => dialogOf(page).locator('#approve-price');
 const submitOf = (page: Page) => dialogOf(page).getByRole('button', { name: /^(Approve and lock|Approving)$/ });
 
 /**
+ * AQP-558 (DEF-192, DL-640 (a)): step lines for the approved-notice cases, kept until DEF-192 closes. A failure of "locks the estimate" on both attempts (run 47853732559, shard 3) left no trace of which step used the
+ * time, and the refresh after the approval (`onApproved` closes the dialog and calls `router.refresh()` in one turn) was never seen from the page. One line per step on **every** attempt at every width, so any run names
+ * the step. Nothing here is an assertion, a wait, a budget, a retry, a time-out, `slow()`, a trace or an artifact: each step wraps an action the case already had, with the same call and the same check, and the response
+ * listener is passive (it awaits nothing and changes nothing the page does). Only a method, a status, a path and times are printed, never a price or an address.
+ *
+ * Line format (fields separated by " | "; QA greps for the tag):
+ *   [AQP-558 steps] <project> | attempt <n> | <case> | <step> | <took> ms | at +<ms> ms          (`at` counts from the start of the test body)
+ *   [AQP-558 steps] <project> | attempt <n> | <case> | <METHOD> <path> (<kind>) | sent | +<ms> ms after the POST answer | at +<ms> ms
+ *   [AQP-558 steps] <project> | attempt <n> | <case> | <METHOD> <path> (<kind>) | answered <status> | +<ms> ms after the POST answer | at +<ms> ms
+ * where `<kind>` is the resource type (`fetch` for the refresh's RSC request); the POST's own "sent" line says "before the POST answer" and its "answered" line is +0 ms.
+ */
+const STEPS_TAG = '[AQP-558 steps]';
+
+interface StepLines {
+  line(text: string): void;
+  step<T>(name: string, run: () => Promise<T>): Promise<T>;
+}
+
+function stepLines(testInfo: TestInfo, label: string): StepLines {
+  const startedAt = Date.now();
+  const line = (text: string): void => {
+    process.stdout.write(`${STEPS_TAG} ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${label} | ${text} | at +${String(Date.now() - startedAt)} ms\n`);
+  };
+  return {
+    line,
+    async step<T>(name: string, run: () => Promise<T>): Promise<T> {
+      const began = Date.now();
+      let outcome = '';
+      try {
+        return await run();
+      } catch (error) {
+        outcome = ` | FAILED: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]?.slice(0, 120) ?? ''}`;
+        throw error;
+      } finally {
+        line(`${name} | ${String(Date.now() - began)} ms${outcome}`);
+      }
+    },
+  };
+}
+
+/** Prints the Approve POST's answer and every fetch or document request the page sends after it, with the time from that answer. It awaits nothing. */
+function watchAfterApprove(page: Page, steps: StepLines): void {
+  let answeredAt: number | null = null;
+  const describe = (request: PlaywrightRequest): string => `${request.method()} ${new URL(request.url()).pathname} (${request.resourceType()})`;
+  const sinceAnswer = (): string => (answeredAt === null ? 'before the POST answer' : `+${String(Date.now() - answeredAt)} ms after the POST answer`);
+  const isApprove = (request: PlaywrightRequest): boolean => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/approve');
+  const isFollowUp = (request: PlaywrightRequest): boolean => answeredAt !== null && (request.resourceType() === 'fetch' || request.resourceType() === 'document');
+  page.on('request', (request) => {
+    if (isApprove(request) || isFollowUp(request)) steps.line(`${describe(request)} | sent | ${sinceAnswer()}`);
+  });
+  page.on('response', (response) => {
+    const request = response.request();
+    if (isApprove(request)) answeredAt = Date.now();
+    if (isApprove(request) || isFollowUp(request)) steps.line(`${describe(request)} | answered ${String(response.status())} | ${sinceAnswer()}`);
+  });
+}
+
+/**
  * AQP-416 (DEF-073, DL-334 (5), DL-327 (5)): step timing for the one case of this file that has run out of its 30 s on attempt 1 and passed on the retry, "AC-8: the dialog at this width", twice, each time waiting at
  * its last-but-one line for the product's own `#review-approved-notice`. It prints one line per step on **every** attempt at every width, not only a failed one, so the next stall names the step that used the time.
  * Nothing here is an assertion, a timeout, a retry or a trace (CLAUDE.md section 9 item 4): the case makes the same calls in the same order with the same checks as before, and the other cases of the file are untouched.
@@ -314,18 +372,21 @@ test.describe('AC-8: the dialog at this width', () => {
 
 test.describe('AC-2, AC-5: a good approval', () => {
   test('locks the estimate: the page shows the approved state with BO, Unlock in place of Approve and lock, and focus on the notice', async ({ page }, testInfo) => {
+    const steps = stepLines(testInfo, 'locks the estimate');
+    watchAfterApprove(page, steps);
     const { owner, code } = await openedAsLead(page, testInfo);
     await openDialog(page);
     await priceField(page).fill('48271.37');
+    steps.line('set-up done, the price is typed');
     const answered = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(`/api/v1/estimates/${owner.id}/approve`));
-    await submitOf(page).click();
-    const response = await answered;
+    await steps.step('Approve and lock pressed', () => submitOf(page).click());
+    const response = await steps.step('POST answer received', () => answered);
     expect(response.status()).toBe(200);
     expect(await response.json()).toMatchObject({ status: 'APPROVED', approvedPrice: '48271.37' });
 
-    await expect(dialogOf(page)).toHaveCount(0);
+    await steps.step('dialog gone', () => expect(dialogOf(page)).toHaveCount(0));
     const notice = page.locator('#review-approved-notice');
-    await expect(notice).toContainText('Approved and locked on');
+    await steps.step('notice: first line "Approved and locked on"', () => expect(notice).toContainText('Approved and locked on'));
     await expect(notice).toContainText('Locked. Values stay as approved even if rates change later.');
     await expect(notice).toContainText('Only the Admin can cancel an approval.');
     await expect(notice).toBeFocused();
@@ -393,22 +454,25 @@ test.describe('the page changed while the dialog was open', () => {
   });
 
   test('the figures were calculated again (409 CALCULATION_CHANGED): the alert in the spec\'s words, "Show the new figures" has focus, and the next dialog starts from the new total', async ({ page }, testInfo) => {
+    const steps = stepLines(testInfo, 'CALCULATION_CHANGED');
+    watchAfterApprove(page, steps);
     const { owner } = await openedAsLead(page, testInfo);
     await openDialog(page);
     // Someone presses Recalculate in another tab: the estimate stays Prepared with a newer calculation.
     const recalculated = await page.evaluate(async (id) => (await fetch(`/api/v1/estimates/${id}/recalculate`, { method: 'POST' })).status, owner.id);
     expect(recalculated).toBe(200);
     await priceField(page).fill('1.00');
-    await submitOf(page).click();
+    steps.line('set-up done, the price is typed');
+    await steps.step('Approve and lock pressed', () => submitOf(page).click());
 
-    await expect(dialogOf(page).getByRole('alert').filter({ hasText: RECALCULATED_ALERT })).toBeVisible();
+    await steps.step('alert is visible', () => expect(dialogOf(page).getByRole('alert').filter({ hasText: RECALCULATED_ALERT })).toBeVisible());
     await expect(submitOf(page)).toBeDisabled();
     const wayOn = dialogOf(page).getByRole('button', { name: 'Show the new figures' });
     await expect(wayOn).toBeFocused();
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
 
-    await wayOn.click();
-    await expect(dialogOf(page)).toHaveCount(0);
+    await steps.step('Show the new figures pressed', () => wayOn.click());
+    await steps.step('dialog gone', () => expect(dialogOf(page)).toHaveCount(0));
     await expect(page.locator('#review-calculated')).toBeFocused();
 
     // The new dialog is a new one: the field starts as the total again, and the price typed before ("1.00") is not kept. Nothing was approved by the refused press.
