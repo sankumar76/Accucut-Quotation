@@ -32,3 +32,6 @@ The cause-step PR is **#1036** (dev938, head `32b68fc0`, `tests/e2e/estimate-rev
 
 ## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
 `estimate-review.spec.ts:645` passed attempt 1 at three widths (12.1 / 9.8 / 8.2 s raw). This push is **before** #1036's squash (`033b7f40`, parent `3c340817`), so it does not count for DL-654 (c); the count starts with the next `master` push.
+
+## Reading of the `master` push of `033b7f40`: the first with the step lines (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; CI job logs read with `gh`, saved as `qa19-*`; nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
+The case (now `estimate-review.spec.ts:717`, "DEF-079: View cost details is a 44 px control on a touch layout") **passed attempt 1 at three widths** (9.6 s [mobile, draw 0.722], 9.8 s [tablet], 8.0 s [desktop]) with the `[AQP-422 edge-tap]` lines present (1 line [mobile], 1 [tablet], 2 [desktop]); a second desktop case in the same group (`:732`) passed at 4.0 s. **DL-654 (c) counts `master` pushes from here: this push is 1 of 2 without a reproduction.** (The line was `:645` before #1036's step lines moved it.)

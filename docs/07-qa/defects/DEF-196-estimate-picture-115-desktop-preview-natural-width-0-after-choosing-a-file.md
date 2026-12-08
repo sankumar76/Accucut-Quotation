@@ -60,3 +60,6 @@ Passed attempt 1 at all three widths: `estimate-picture.spec.ts:115` **31.4 s [m
 
 ## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
 No failure: `estimate-picture.spec.ts:115` passed attempt 1 at all three widths (26.7 s [mobile], 23.3 s [tablet], 23.1 s [desktop] raw; the file sets its own 60 s limit), no `naturalWidth` miss.
+
+## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
+No `naturalWidth` miss: `estimate-picture.spec.ts:115` passed attempt 1 at three widths (20.7 / 29.0 / 19.7 s raw; the file sets its own 60 s limit).

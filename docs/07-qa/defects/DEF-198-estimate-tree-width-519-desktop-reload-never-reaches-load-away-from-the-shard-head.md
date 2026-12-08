@@ -54,3 +54,6 @@ The new DL-647 (1) signature (d), a set-up API request with no answer by the tim
 
 ## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
 No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (13.0 s raw) and `:497` [desktop] passed (14.3 s).
+
+## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
+No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (11.2 s raw, 18.0 projected).

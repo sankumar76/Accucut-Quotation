@@ -44,3 +44,6 @@ After #1034 and DEF-195's PR. Priority stays P2 (DL-655); route unchanged (DL-63
 
 ## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
 `estimate-treatments.spec.ts:380` passed attempt 1: 13.3 s [mobile] (24.5, low), **17.9 s [tablet] (28.7)**, 13.1 s [desktop] (19.7). Under 30 s at a draw of 0.9 or more; budget item stays P3 as set.
+
+## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
+`estimate-treatments.spec.ts:380` passed attempt 1: 15.5 s [mobile] (35.4, low), **21.5 s [tablet] (30.9)**, 11.1 s [desktop] (17.8). Over 30 s on [tablet] at an ordinary draw (P2 holds, DL-655; #1045 is the route).

@@ -68,3 +68,6 @@ No recurrence on the master push: `aqp-65-qa.spec.ts:72` passed attempt 1 at all
 
 ## DL-662 (7): priority P2 (8 Dec 2026 UTC; qa-engineer; test plan 0.3.307; master's DL-662, docs commit `88b9e049`)
 Master: a case that reached its 30 s limit on a `master` push (`ba5f586e`, DL-647 (2)) and again on a PR run (#1036's, 48091529924) is past DL-655's over-30 s ground. **DEF-193 is P2** (Sev-3, type Test; Jira AQP-560 High). Route unchanged: the cause step first, and any change to the `networkidle` wait needs master's word. **Owner: dev938, after DEF-198 and ahead of DEF-204.**
+
+## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
+No recurrence on the push: `aqp-65-qa.spec.ts:72` passed attempt 1 at three widths (4.2 s [mobile], 7.6 s [tablet], 11.9 s [desktop] raw). **Priority P2 (DL-662 (7)).**

@@ -78,3 +78,6 @@ No recurrence: `ignore-restore:270` passed attempt 1 at three widths (6.8 / 6.0 
 
 ## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
 No `:360` miss and no failure in `ignore-restore.spec.ts`. Raw (projected): `:270` 6.8 (12.5, low) / 17.5 (25.1) / 4.5 (6.8); `:351` 17.9 (33.0, low) / **27.7 (39.7)** / 13.8 (20.8); `:559` 16.2 / 21.6 (31.0) / 11.9; `:609` 15.9 / 20.4 (29.3) / 13.1. `:351` [tablet] is over 30 s at a draw above 0.9 (budget reading, P2 stays). Queue unchanged.
+
+## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
+No `:360` miss and no failure in `ignore-restore.spec.ts`. `:270` 9.2 s [mobile] (21.0, low) / 10.0 s [tablet] (13.0) / 7.6 s [desktop] (12.2); `:351` 15.1 s [mobile] (34.5, low) / **22.6 s [tablet] (29.3)** / 14.3 s [desktop] (23.0). Queue unchanged (#1043).

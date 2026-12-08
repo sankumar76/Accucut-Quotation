@@ -57,3 +57,6 @@ Passed attempt 1 at all three widths: `cost-details.spec.ts:321` **19.9 s [mobil
 
 ## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
 No time-out: `cost-details.spec.ts:321` passed attempt 1: 20.8 s [mobile] (38.3, low draw), 16.8 s [tablet] (26.9), **21.6 s [desktop] (33.5)**. Over 30 s at a draw of 0.9 or more on desktop; P2 holds with dev938.
+
+## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
+No time-out: `cost-details.spec.ts:321` passed attempt 1: 16.4 s [mobile] (37.5, low draw), **21.4 s [tablet] (30.8)**, **23.7 s [desktop] (32.6)**. Over 30 s at ordinary draws on two widths; P2 holds (#1042 is the route).

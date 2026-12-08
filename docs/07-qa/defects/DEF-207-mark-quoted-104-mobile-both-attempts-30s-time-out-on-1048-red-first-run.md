@@ -1,0 +1,20 @@
+# DEF-207: `mark-quoted.spec.ts:104` [mobile] failed both attempts at the 30 s test time-out on #1048's red-first PR run (file untouched); passes at 28.5 s raw on #1045's run; type Test (budget; product not excluded), Sev-3, P2
+
+> **Logged 2026-12-08 by qa-engineer** on its own reading of two PR runs, at master's request to read the red lines of #1045's and #1048's runs. Read only: CI job logs read with `gh`; no local browser (DL-233); no kill by name (DL-629 (3)). **Master may regrade or close.**
+
+| Field | Value |
+|-------|-------|
+| Story / AC | Mark as quoted ("AC-2, AC-5, AC-7: a good mark > shows "Marking as quoted" while it is under way, then the Quoted notice ..., the task stays closed in the Closed tab as Quoted"). No AC is shown to fail by a wrong result: both attempts ran out of time |
+| Severity / Priority | **Sev-3 Moderate / P2** (Jira High): DL-655, over 30 s at a draw of 0.9 or more (both attempts at the limit at draw 1.129) |
+| Type | **Test (budget); product not excluded.** The step on attempt 1 is a `page.goto` to the queue after the mark (an approval-class action) |
+| Status | **New / Open (2026-12-08).** Cause step first |
+| Jira / GitHub | [AQP-574](https://sankumar76.atlassian.net/browse/AQP-574) (Bug; labels `ai-delivery`, `aiid-DEF-207`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`; relates to AQP-1, AQP-573) / [#1051](https://github.com/sankumar76/Accucut-Quotation/issues/1051), cross-linked |
+
+## Evidence
+- **#1048's red-first PR run 48107680278** (head `a9e3f6bd`; the PR adds only `tests/e2e/pre-hydration-submit.spec.ts`), shard 1 [mobile], draw **1.129**, 34 min into the shard (17:10Z): **attempt 1 (31.6 s)** hit the 30 s test time-out inside `page.goto('/queue?tab=closed&assignedBy=anyone&q=<code>')` at `mark-quoted.spec.ts:147`; **the retry (32.0 s)** hit the 30 s time-out with no error line (error context and trace written). **Both attempts failed.**
+- **#1045's run 48100470204** (head `362a1757`, draw 1.091): the same case **passed attempt 1 at 28.5 s** raw. On the `master` push of `033b7f40` shard 1 [mobile] was at draw 0.722 (no reading of this case counts).
+- DEF-206's sweep projects it 32 s [tablet], 26 s [desktop] and 43 s [mobile] at ordinary draws. `mark-quoted.spec.ts` has no defect record of its own (it is only named in older story-level records).
+- In the same minutes of the same shard, `leave-guard-history:1397` [mobile] failed attempt 1 (bare 30.3 s time-out) and passed its retry at 29.4 s: the file is DEF-204's.
+
+## Route
+Cause step first: phase stamps (this DEF's Jira key) around the set-up, the mark, and the Closed-tab visit, spec-local, with no assertion, wait, time-out, retry or `slow()` change; then a set-up cut. If a stamped run shows the `page.goto` itself stalling (the queue not answering) rather than the set-up being long, it **comes to master as possibly product**. **Owner:** to be named by master.

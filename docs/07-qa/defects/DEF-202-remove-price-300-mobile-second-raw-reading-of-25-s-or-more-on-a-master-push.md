@@ -31,3 +31,6 @@ The same file's `:256` (the removal case) is DEF-187's family and stays there (2
 
 ## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
 `remove-price.spec.ts:300` passed attempt 1 at three widths: 13.3 s [mobile] (21.9, low), 16.5 s [tablet] (23.7), 16.0 s [desktop] (24.1); all at or under 25 s projected. The DL-647 (6) trigger does not fire. (`:256` 26.1 / 26.1 / 25.6 projected.)
+
+## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
+`remove-price.spec.ts:300` passed attempt 1 at three widths: 15.9 s [mobile] (24.4, low), 16.8 s [tablet] (21.8), 12.1 s [desktop] (19.4); all at or under 25 s projected. The DL-647 (6) trigger does not fire.
