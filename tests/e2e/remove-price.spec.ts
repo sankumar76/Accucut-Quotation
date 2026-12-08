@@ -42,25 +42,33 @@ const submitOf = (dialog: Locator) => dialog.getByRole('button', { name: /^(Remo
 const keepOf = (dialog: Locator) => dialog.getByRole('button', { name: 'Keep the price' });
 const noticeOf = (page: Page) => page.locator('#review-price-removed-notice');
 
+/** Phase timestamps (DL-631 (b), DL-640 (a)): a label and Date.now() only, no data values; `tag` names the case, so lines of cases on other workers are told apart. Kept until DEF-202 closes, then removed by a one-file PR. */ // [AQP-569 phases]
+const stamp = (testInfo: TestInfo, label: string): void => { process.stdout.write(`[AQP-569 phases] ${testInfo.project.name} ${label} ${Date.now()}${String.fromCharCode(10)}`); }; // [AQP-569 phases]
+
 /**
  * An estimate approved by a Lead of the test's own and cancelled by the Admin, both through the API (the cancel is its own story's spec). The Lead who approved is returned; nobody is left signed in that the caller
  * can rely on.
  */
-async function cancelled(page: Page, testInfo: Parameters<typeof approvedEstimate>[1]) {
+async function cancelled(page: Page, testInfo: Parameters<typeof approvedEstimate>[1], tag?: string) {
   const approved = await approvedEstimate(page, testInfo);
+  if (tag !== undefined) stamp(testInfo, `${tag} approved`); // [AQP-569 phases]
   const admin = await signInAsTheAdmin(page);
+  if (tag !== undefined) stamp(testInfo, `${tag} admin signed in`); // [AQP-569 phases]
   expect(await cancelThroughTheApi(page, approved.owner.id, 'The wrong customer was priced.'), 'the Admin\'s cancel').toBe(200);
+  if (tag !== undefined) stamp(testInfo, `${tag} cancelled`); // [AQP-569 phases]
   return { ...approved, admin };
 }
 
 /** The Admin opens the estimate whose approval was cancelled, with the Remove price button on and its script live. */
-async function openedAsAdmin(page: Page, testInfo: Parameters<typeof approvedEstimate>[1]) {
-  const made = await cancelled(page, testInfo);
+async function openedAsAdmin(page: Page, testInfo: Parameters<typeof approvedEstimate>[1], tag?: string) {
+  const made = await cancelled(page, testInfo, tag);
   const response = await page.goto(`/estimates/${made.code}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${made.code}`);
+  if (tag !== undefined) stamp(testInfo, `${tag} page open`); // [AQP-569 phases]
   await expect(removeButton(page)).toBeEnabled();
   await waitUntilHydrated(page, '#review-remove-price');
+  if (tag !== undefined) stamp(testInfo, `${tag} hydrated`); // [AQP-569 phases]
   return made;
 }
 
@@ -298,17 +306,24 @@ test.describe('AC-4: a wrong password', () => {
 
 test.describe('AC-5: a price removed in another window while the dialog was open', () => {
   test('is not removed twice: the second press is the 409, the page is drawn again, and the notice is there', async ({ page }, testInfo) => {
-    const { owner, admin } = await openedAsAdmin(page, testInfo);
+    stamp(testInfo, 'p300 case begin'); // [AQP-569 phases]
+    const { owner, admin } = await openedAsAdmin(page, testInfo, 'p300');
     const dialog = await openDialog(page);
+    stamp(testInfo, 'p300 dialog open'); // [AQP-569 phases]
     // Someone presses Remove price in another window: the price is removed.
     expect(await removePriceThroughTheApi(page, owner.id)).toBe(200);
+    stamp(testInfo, 'p300 removed beside'); // [AQP-569 phases]
     await passwordOf(dialog).fill(E2E_PASSWORD);
     await submitOf(dialog).click();
+    stamp(testInfo, 'p300 second press'); // [AQP-569 phases]
 
     const notice = noticeOf(page);
     await expect(notice).toBeVisible();
+    stamp(testInfo, 'p300 notice seen'); // [AQP-569 phases]
     await expect(dialog).toHaveCount(0);
     await expect(tiles(page)).toContainText('Not set yet');
+    stamp(testInfo, 'p300 redrawn'); // [AQP-569 phases]
     expect(await readRemoval(owner.id)).toEqual({ approvedPrice: APPROVED_PRICE, cancelled: true, removedBy: admin.id, entries: 1, entryKeeps: APPROVED_PRICE, passwordInAudit: false });
+    stamp(testInfo, 'p300 case end'); // [AQP-569 phases]
   });
 });
