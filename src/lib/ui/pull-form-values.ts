@@ -38,8 +38,9 @@ function isPullable(control: unknown): control is PullableControl {
 
 /** The setter of `value` that the browser gave the element's own kind (the one React's tracker is not wrapped around). */
 function nativeValueSetter(control: object): ((value: string) => void) | undefined {
-  const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value');
-  const setter: unknown = descriptor?.set;
+  const prototype: unknown = Object.getPrototypeOf(control);
+  if (typeof prototype !== 'object' || prototype === null) return undefined;
+  const setter: unknown = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
   return typeof setter === 'function' ? (value) => void Reflect.apply(setter, control, [value]) : undefined;
 }
 

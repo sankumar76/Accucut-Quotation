@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { ErrorSummary, PasswordField, type SummaryEntry } from '@/components/features/account/change-password-parts';
 import { Notice } from '@/components/shared/notice';
 import { useFocusOnRefusal } from '@/components/shared/use-focus-on-refusal';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { PASSWORD_RULE_HINT } from '@/lib/auth/password-rule';
 import { RESET_DONE_BODY, RESET_DONE_TITLE, RESET_FAILED_BODY, RESET_FAILED_TITLE, resetPasswordProblems, type ResetPasswordField, type ResetPasswordProblems } from '@/lib/auth/password-reset';
@@ -15,6 +14,7 @@ import { resetPasswordWithLink, resetResultOf } from '@/lib/auth/reset-client';
 
 import { InvalidLinkNotice } from './invalid-link-notice';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The reset page of SCR-02 (STORY-09.07 AC-5, AC-6, AC-8): New password and Repeat. The form collects and shows; the server decides (the link, the rule, the e-mail). The shape of the rule that
@@ -136,9 +136,9 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
               {field('repeatPassword', 'Repeat new password')}
             </CardContent>
             <CardFooter className="justify-end">
-              <Button type="submit" loading={submitting}>
+              <SubmitButton loading={submitting}>
                 {submitting ? 'Changing password' : 'Change password'}
-              </Button>
+              </SubmitButton>
             </CardFooter>
           </GuardedForm>
         </Card>

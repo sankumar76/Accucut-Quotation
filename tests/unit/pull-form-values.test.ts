@@ -130,6 +130,23 @@ describe('pullBrowserValuesIntoState', () => {
     expect(events).toEqual([]);
   });
 
+  it('does nothing for a control it cannot read or write safely: no default value, no native setter, a select with no options', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const events: string[] = [];
+    const record = (event: FakeEvent): boolean => {
+      events.push(event.type);
+      return true;
+    };
+    const noDefault = { tagName: 'INPUT', type: 'text', value: 'typed', dispatchEvent: record };
+    const noSetter = Object.create(null, {}) as Record<string, unknown>;
+    Object.assign(noSetter, { tagName: 'INPUT', type: 'text', value: 'typed', defaultValue: '', dispatchEvent: record });
+    const noOptions = { tagName: 'SELECT', value: 'b', dispatchEvent: record };
+    pullBrowserValuesIntoState(formOf(noDefault, noSetter, noOptions));
+    expect(events).toEqual([]);
+    expect(noDefault.value).toBe('typed');
+    expect(noSetter['value']).toBe('typed');
+  });
+
   it('ignores anything in `elements` that is not a control', () => {
     vi.stubGlobal('Event', FakeEvent);
     expect(() => pullBrowserValuesIntoState(formOf(null, undefined, 'x', {}, { tagName: 'INPUT' }))).not.toThrow();

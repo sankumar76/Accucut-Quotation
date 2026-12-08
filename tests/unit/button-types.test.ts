@@ -1,8 +1,7 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { Button } from '@/components/ui/button';
-import { buttonVariants } from '@/components/ui/button-variants';
+import { Button, buttonVariants } from '@/components/ui/button';
 
 /**
  * G6 QLT-09: `asChild` renders the child (a link) with the button's look, so it can not show a spinner or be

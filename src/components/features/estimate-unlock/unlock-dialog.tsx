@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { CUSTOMER_DELETED_CODE, MATERIAL_DELETED_CODE } from '@/lib/estimate/calculate-words';
 import { checkUnlockReason } from '@/lib/estimate/unlock-words';
@@ -33,6 +32,7 @@ import {
   unlockTitle,
 } from './unlock-texts';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Unlock" (STORY-06.08 AC-1, AC-4, AC-9, AC-10; UX spec v0.31 SCR-09 and its mock-up): the dialog a Lead or an Admin opens on an approved estimate. It reads what changed since the approval (`GET unlock-preview`:
@@ -207,9 +207,9 @@ function UnlockForm({ props, unlocking, engineerName }: { readonly props: Unlock
       </FormField>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{KEEP_LOCKED_LABEL}</AlertDialogCancel>
-        <Button type="submit" loading={saving} disabled={blocked}>
+        <SubmitButton loading={saving} disabled={blocked}>
           {saving ? UNLOCKING_LABEL : UNLOCK_LABEL}
-        </Button>
+        </SubmitButton>
       </AlertDialogFooter>
     </GuardedForm>
   );
@@ -285,9 +285,9 @@ function SendBackFormHost({ inFlightRef, ...props }: UnlockDialogProps & { reado
       </FormField>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{SEND_BACK_KEEP_LABEL}</AlertDialogCancel>
-        <Button type="submit" loading={saving}>
+        <SubmitButton loading={saving}>
           {saving ? SENDING_BACK_LABEL : SEND_BACK_LABEL}
-        </Button>
+        </SubmitButton>
       </AlertDialogFooter>
     </GuardedForm>
   );

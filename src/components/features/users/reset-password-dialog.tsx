@@ -12,6 +12,7 @@ import { newPasswordProblem } from '@/lib/users/validation';
 
 import { FAILED_RESET_MESSAGE, RESET_PASSWORD_HINT, TRY_AGAIN_BODY } from './texts';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The "Reset password" dialog of SCR-14 (STORY-01.04 AC-5, AC-7): a new, temporary password for one person. The old one stops
@@ -95,9 +96,9 @@ function ResetForm({ user, onReset }: { readonly user: UserRow; readonly onReset
         <DialogClose asChild>
           <Button variant="secondary">Cancel</Button>
         </DialogClose>
-        <Button type="submit" loading={submitting}>
+        <SubmitButton loading={submitting}>
           {submitting ? 'Setting password' : 'Set password'}
-        </Button>
+        </SubmitButton>
       </DialogFooter>
     </GuardedForm>
   );

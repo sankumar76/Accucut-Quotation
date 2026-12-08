@@ -38,6 +38,7 @@ import {
 } from './insert-field-texts';
 import { useInsertWizard, type InsertWizard, type Step } from './use-insert-wizard';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * SCR-19 "Insert field" (STORY-08.03; FR-074, FR-075; AC-1 to AC-4, AC-7, AC-10): three steps in one card, a polite live region that says the step on each change and the success, errors in a summary whose links go
@@ -130,10 +131,10 @@ function Footer({ wizard }: { readonly wizard: InsertWizard }) {
       <CardFooter>
         {cancel}
         <span className="flex-1" />
-        <Button type="submit">
+        <SubmitButton>
           {NEXT_LABEL}
           <Icon icon={ArrowRight} />
-        </Button>
+        </SubmitButton>
       </CardFooter>
     );
   }
@@ -143,10 +144,10 @@ function Footer({ wizard }: { readonly wizard: InsertWizard }) {
         {back}
         {cancel}
         <span className="flex-1" />
-        <Button type="submit" loading={busy === 'previewing'}>
+        <SubmitButton loading={busy === 'previewing'}>
           {busy === 'previewing' ? PREVIEWING_LABEL : PREVIEW_LABEL}
           {busy === 'previewing' ? null : <Icon icon={ArrowRight} />}
-        </Button>
+        </SubmitButton>
       </CardFooter>
     );
   }
@@ -154,10 +155,10 @@ function Footer({ wizard }: { readonly wizard: InsertWizard }) {
     <CardFooter>
       {back}
       <span className="flex-1" />
-      <Button type="submit" loading={busy === 'saving'}>
+      <SubmitButton loading={busy === 'saving'}>
         {busy === 'saving' ? null : <Icon icon={Check} />}
         {busy === 'saving' ? SAVING_LABEL : insertLabel(insertCount(wizard.form.kind))}
-      </Button>
+      </SubmitButton>
     </CardFooter>
   );
 }

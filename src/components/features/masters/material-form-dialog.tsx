@@ -36,6 +36,7 @@ import {
   FAILED_EDIT_MATERIAL_MESSAGE,
 } from './material-texts';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The "Add material" and "Edit" dialogs of SCR-13 (STORY-02.03 AC-2, AC-3, AC-7, AC-8). Add: the five fields. Edit: the same five, starting
@@ -178,9 +179,9 @@ function MaterialForm(props: FormProps) {
         <DialogClose asChild>
           <Button variant="secondary">Cancel</Button>
         </DialogClose>
-        <Button type="submit" loading={form.submitting}>
+        <SubmitButton loading={form.submitting}>
           {form.submitting ? (adding ? ADDING_MATERIAL : 'Saving') : adding ? ADD_MATERIAL : 'Save'}
-        </Button>
+        </SubmitButton>
       </DialogFooter>
     </GuardedForm>
   );

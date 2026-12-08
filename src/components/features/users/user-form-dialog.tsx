@@ -25,6 +25,7 @@ import {
 
 import { FAILED_ADD_MESSAGE, FAILED_EDIT_MESSAGE, PASSWORD_HINT, TRY_AGAIN_BODY } from './texts';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The "Add user" and "Edit" dialogs of SCR-14 (STORY-01.04 AC-1, AC-3, AC-4, AC-7). Add: name, e-mail, role and the first
@@ -244,9 +245,9 @@ function UserForm({ user, isOwnRow, onClose, onSaved, onAdminTaken }: FormProps)
         <DialogClose asChild>
           <Button variant="secondary">Cancel</Button>
         </DialogClose>
-        <Button type="submit" loading={submitting}>
+        <SubmitButton loading={submitting}>
           {submitting ? (adding ? 'Adding user' : 'Saving') : adding ? 'Add user' : 'Save'}
-        </Button>
+        </SubmitButton>
       </DialogFooter>
     </GuardedForm>
   );

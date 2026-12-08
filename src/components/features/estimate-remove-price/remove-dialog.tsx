@@ -6,13 +6,13 @@ import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
 import { PasswordInput } from '@/components/shared/password-input';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { removePrice } from '@/lib/estimates/remove-price-client';
 import { PASSWORD_REQUIRED_MESSAGE } from '@/lib/users/validation';
 
 import { REMOVE_ALERT_ID, REMOVE_PASSWORD_FIELD_ID } from './remove-ids';
 import { KEEP_LABEL, PASSWORD_HINT, PASSWORD_LABEL, REMOVE_LABEL, REMOVE_UNCONFIRMED, removeIntro, REMOVING_LABEL, removeTitle } from './remove-texts';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Remove the approved price?" (STORY-06.13 AC-2, AC-4, AC-5, AC-8; UX spec SCR-06 "Remove price (Admin)"): the dialog the Admin opens on a cancelled approval, **a separate dialog from the cancel** (no single request does
@@ -166,9 +166,9 @@ function RemoveForm({ props, removing }: { readonly props: RemoveDialogProps; re
       </FormField>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{KEEP_LABEL}</AlertDialogCancel>
-        <Button type="submit" variant="danger" loading={saving}>
+        <SubmitButton variant="danger" loading={saving}>
           {saving ? REMOVING_LABEL : REMOVE_LABEL}
-        </Button>
+        </SubmitButton>
       </AlertDialogFooter>
     </GuardedForm>
   );

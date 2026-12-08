@@ -35,6 +35,7 @@ import {
   TREATMENT_NAME_FIELD_LABEL,
 } from './treatment-texts';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The "Add treatment" and "Rename" dialogs of SCR-13's Treatment / Color tab (STORY-02.05 AC-2, AC-8). One field, the name; Rename starts from the
@@ -149,9 +150,9 @@ function TreatmentForm(props: FormProps) {
         <DialogClose asChild>
           <Button variant="secondary">{CANCEL_TREATMENT}</Button>
         </DialogClose>
-        <Button type="submit" loading={form.submitting}>
+        <SubmitButton loading={form.submitting}>
           {form.submitting ? (adding ? ADDING_TREATMENT : SAVING_TREATMENT) : adding ? ADD_TREATMENT : SAVE_TREATMENT}
-        </Button>
+        </SubmitButton>
       </DialogFooter>
     </GuardedForm>
   );

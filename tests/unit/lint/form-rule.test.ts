@@ -33,6 +33,12 @@ const FAULTS: ReadonlyArray<readonly [string, string, string]> = [
   ['an import() of next/form', COMPONENT, "export const load = () => import('next/form');\n"],
 ];
 
+/** A submit button that is not a SubmitButton is enabled before its form is hydrated. The message names SubmitButton. */
+const SUBMIT_FAULTS: ReadonlyArray<readonly [string, string, string]> = [
+  ['a <Button type="submit"> in a component', COMPONENT, "import { Button } from '@/components/ui/button';\nexport const x = <Button type=\"submit\">Save</Button>;\n"],
+  ['a <Button type="submit"> with other props, in a page', PAGE, "import { Button } from '@/components/ui/button';\nexport const x = <Button variant=\"danger\" loading={false} type=\"submit\">Save</Button>;\n"],
+];
+
 const ESLINT_WARM_UP_TIMEOUT = 180_000;
 
 beforeAll(async () => {
@@ -44,6 +50,22 @@ describe('ESLint refuses a form that is not a GuardedForm (DEF-205)', { timeout:
     const messages = await messagesFor(filePath, code);
     const refused = messages.filter((entry) => entry.message.includes('GuardedForm'));
     expect(refused.length).toBeGreaterThan(0);
+  });
+
+  it.each(SUBMIT_FAULTS)('fails lint: %s', async (_name, filePath, code) => {
+    const refused = (await messagesFor(filePath, code)).filter((entry) => entry.message.includes('SubmitButton'));
+    expect(refused.length).toBeGreaterThan(0);
+  });
+
+  it('a Button that is not a submit button, and a SubmitButton, pass', async () => {
+    const code =
+      "import { Button } from '@/components/ui/button';\nimport { SubmitButton } from '@/components/shared/submit-button';\nexport const x = (\n  <>\n    <Button type=\"button\">Cancel</Button>\n    <Button>Close</Button>\n    <SubmitButton>Save</SubmitButton>\n  </>\n);\n";
+    expect(await messagesFor(COMPONENT, code)).toEqual([]);
+  });
+
+  it('SubmitButton itself passes: it draws the one submit Button, and the line says so', async () => {
+    const code = "import { Button } from '@/components/ui/button';\n// eslint-disable-next-line no-restricted-syntax -- the one place a submit Button is drawn (DEF-205)\nexport const x = <Button type=\"submit\" />;\n";
+    expect(await messagesFor('src/components/shared/submit-button.tsx', code)).toEqual([]);
   });
 
   it('GuardedForm itself passes: it draws the one <form>, and the line says so', async () => {

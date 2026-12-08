@@ -5,7 +5,6 @@ import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
 import { PasswordInput } from '@/components/shared/password-input';
 import { AlertDialogCancel, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 import {
@@ -23,6 +22,7 @@ import {
 } from './checkpoints-texts';
 import type { RevertState, RevertTarget } from './use-revert';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * What the revert dialog of SCR-21 draws (STORY-08.06 AC-4, AC-7, AC-10): what a revert does, in four sentences, the password field, and the notice of a refusal. It decides nothing: the phase and every sentence of a
@@ -90,9 +90,9 @@ export function RevertPanel({ target, baseVersion, state }: { readonly target: R
       <AlertDialogFooter>
         <AlertDialogCancel disabled={pending}>{confirming ? KEEP_LABEL : CLOSE_LABEL}</AlertDialogCancel>
         {confirming ? (
-          <Button type="submit" variant="danger" loading={pending} disabled={password === ''}>
+          <SubmitButton variant="danger" loading={pending} disabled={password === ''}>
             {pending ? REVERTING_LABEL : REVERT_LABEL}
-          </Button>
+          </SubmitButton>
         ) : null}
       </AlertDialogFooter>
     </GuardedForm>

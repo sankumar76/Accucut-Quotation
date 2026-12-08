@@ -38,6 +38,7 @@ import {
   SHOW_NEW_FIGURES_LABEL,
 } from './approve-texts';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Approve and lock" (STORY-06.06 AC-1, AC-8; UX spec v0.30 SCR-08): the dialog that sets the Approved Quote Price. The field starts as the calculated total (BL), as two decimals, and is editable; the server
@@ -266,9 +267,9 @@ function ApproveForm({ props, approval }: { readonly props: ApproveDialogProps; 
             {CANCEL_LABEL}
           </Button>
         )}
-        <Button type="submit" loading={saving} disabled={stopped}>
+        <SubmitButton loading={saving} disabled={stopped}>
           {saving ? SAVING_LABEL : DIALOG_TITLE}
-        </Button>
+        </SubmitButton>
       </DialogFooter>
     </GuardedForm>
   );

@@ -4,7 +4,6 @@ import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
 import { SkeletonBlock } from '@/components/shared/states';
 import { UnitInput } from '@/components/shared/unit-input';
-import { Button } from '@/components/ui/button';
 import { EXCHANGE_RATE_FIELDS, EXCHANGE_RATE_LABELS, exchangeRateHint, type ExchangeRateField } from '@/lib/masters/exchange-rates';
 import type { ExchangeRatesRow } from '@/lib/masters/exchange-rates-client';
 import { RUPEE } from '@/lib/masters/master-rules';
@@ -25,6 +24,7 @@ import {
 import { MasterLoadError } from './master-load-error';
 import { RATE_FIELD_IDS, useExchangeRates, type ExchangeRatesState } from './use-exchange-rates';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The Exchange rates tab of SCR-13 (STORY-02.04 AC-1, AC-2, AC-5, AC-7): two fields, "1 USD in ₹" and "1 EUR in ₹", the hints that name their
@@ -76,9 +76,9 @@ function RatesForm({ state, row }: { readonly state: ExchangeRatesState; readonl
       ))}
       <LastUpdated row={row} />
       <div>
-        <Button type="submit" data-action="save" loading={state.saving}>
+        <SubmitButton data-action="save" loading={state.saving}>
           {state.saving ? SAVING_EXCHANGE_RATES : SAVE_EXCHANGE_RATES}
-        </Button>
+        </SubmitButton>
       </div>
     </GuardedForm>
   );

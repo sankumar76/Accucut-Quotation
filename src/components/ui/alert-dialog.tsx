@@ -3,7 +3,7 @@
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
 import type { ComponentProps } from 'react';
 
-import { buttonVariants } from '@/components/ui/button-variants';
+import { buttonVariants } from '@/components/ui/button';
 import { DIALOG_PANEL_CLASSES } from '@/components/ui/dialog';
 import { cn } from '@/lib/cn';
 

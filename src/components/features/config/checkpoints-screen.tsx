@@ -48,6 +48,7 @@ import { useCheckpointsRevert, type CheckpointsRevert } from './use-checkpoints-
 import { useSaveCheckpoint, type SaveCheckpoint } from './use-save-checkpoint';
 import { revertedMessage } from '@/lib/config/checkpoint';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * SCR-21 "Checkpoints and versions" (STORY-08.06 AC-2, AC-3, AC-7, AC-10): the current configuration card with the form that saves a checkpoint, the list of checkpoints newest first with a Revert on each row but the
@@ -137,9 +138,9 @@ export function SaveForm({ save, sameVersion }: { readonly save: SaveCheckpoint;
           {sameVersionNotice(sameVersion.name, sameVersion.number)}
         </Notice>
       )}
-      <Button type="submit" className="self-start" loading={save.saving}>
+      <SubmitButton className="self-start" loading={save.saving}>
         {save.saving ? SAVING_BUTTON : SAVE_BUTTON}
-      </Button>
+      </SubmitButton>
     </GuardedForm>
   );
 }

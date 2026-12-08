@@ -38,6 +38,7 @@ import {
 } from './assign-texts';
 import { useAssignForm } from './use-assign-form';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * SCR-04 "Assign task" (STORY-04.01 AC-1, AC-3, AC-4, AC-7): the form, the error summary, the success notice and the "What happens next" card, which sits
@@ -147,10 +148,10 @@ export function AssignScreen({ engineers, customers, alertsEnabled }: AssignScre
               <Button variant="secondary" asChild>
                 <Link href="/queue">{CANCEL_ASSIGN}</Link>
               </Button>
-              <Button type="submit" loading={form.submitting}>
+              <SubmitButton loading={form.submitting}>
                 {form.submitting ? null : <Icon icon={Send} />}
                 {form.submitting ? SUBMITTING_ASSIGN : SUBMIT_ASSIGN}
-              </Button>
+              </SubmitButton>
             </CardFooter>
           </Card>
         </GuardedForm>

@@ -46,6 +46,7 @@ import {
 } from './reassign-texts';
 import { useReassignForm } from './use-reassign-form';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The edit mode of SCR-04, "Reassign or change deadline" (STORY-04.07 AC-2, AC-3, AC-6): the same page and the same two controls as assigning (the Engineer, and the deadline as a
@@ -180,10 +181,10 @@ export function ReassignScreen({ task, engineers }: ReassignScreenProps) {
             <Button variant="secondary" asChild>
               <Link href="/queue">{CANCEL_REASSIGN}</Link>
             </Button>
-            <Button type="submit" loading={form.submitting}>
+            <SubmitButton loading={form.submitting}>
               {form.submitting ? null : <Icon icon={Save} />}
               {form.submitting ? SUBMITTING_REASSIGN : SUBMIT_REASSIGN}
-            </Button>
+            </SubmitButton>
           </CardFooter>
         </Card>
       </GuardedForm>

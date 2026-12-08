@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GuardedForm } from '@/components/shared/guarded-form';
 import { Button } from '@/components/ui/button';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * DEF-205 (AQP-572): what the server sends for a form. A form is in the page's HTML before React has hydrated it, so what a browser can do with it then is decided by this markup:
@@ -33,13 +34,19 @@ describe('GuardedForm, as the server draws it', () => {
   });
 
   it('A2: a submit button inside it is disabled in the server HTML, so a press and Enter in a field send nothing', () => {
-    const html = markup(createElement(Button, { type: 'submit' }, 'Sign in'));
+    const html = markup(createElement(SubmitButton, {}, 'Sign in'));
     expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>Sign in/);
   });
 
-  it('a button that is not a submit button is not held, and no button outside a form is', () => {
+  it('a button that is not a submit button is not held, and no submit button outside a form is', () => {
     expect(markup(createElement(Button, {}, 'Cancel'))).not.toMatch(/\sdisabled=/);
-    expect(renderToStaticMarkup(createElement(Button, { type: 'submit' }, 'Alone'))).not.toMatch(/\sdisabled=/);
+    expect(renderToStaticMarkup(createElement(SubmitButton, {}, 'Alone'))).not.toMatch(/\sdisabled=/);
+  });
+
+  it('a submit button that is disabled for its own reasons stays disabled, and one that is loading is disabled and busy', () => {
+    expect(markup(createElement(SubmitButton, { disabled: true }, 'Save'))).toMatch(/<button[^>]*type="submit"[^>]*\sdisabled=""/);
+    expect(renderToStaticMarkup(createElement(SubmitButton, { disabled: true }, 'Save'))).toMatch(/\sdisabled=""/);
+    expect(renderToStaticMarkup(createElement(SubmitButton, { loading: true }, 'Saving'))).toMatch(/aria-busy="true"/);
   });
 
   it('the fields are not held: a person can type before hydration, and the form brings that text into state when it is hydrated', () => {

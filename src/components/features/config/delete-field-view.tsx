@@ -29,6 +29,7 @@ import {
 } from './delete-field-texts';
 import type { DeleteField, DeleteTarget } from './use-delete-field';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * What the delete dialog of SCR-20 draws for each of its states (STORY-08.04 AC-2, AC-3, AC-4, AC-10): the blocked list ("Blocked by formulas"), the confirm state with the password, and the notices of the others. It
@@ -181,9 +182,9 @@ export function DeleteFieldPanel({ target, state }: { readonly target: DeleteTar
       <AlertDialogFooter>
         <AlertDialogCancel disabled={pending}>{confirming || phase.kind === 'loading' ? KEEP_LABEL : CLOSE_LABEL}</AlertDialogCancel>
         {confirming ? (
-          <Button type="submit" variant="danger" loading={pending} disabled={password === ''}>
+          <SubmitButton variant="danger" loading={pending} disabled={password === ''}>
             {pending ? DELETING_LABEL : DELETE_LABEL}
-          </Button>
+          </SubmitButton>
         ) : null}
         {phase.kind === 'load-failed' ? (
           <Button type="button" onClick={state.retry}>

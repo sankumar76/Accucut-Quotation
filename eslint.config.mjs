@@ -164,6 +164,11 @@ const FORM_SYNTAX = [
     selector: "CallExpression[callee.name='createElement'][arguments.0.value='form']",
     message: GUARDED_FORM_MESSAGE,
   },
+  {
+    selector: "JSXOpeningElement[name.name='Button']:has(JSXAttribute[name.name='type'][value.value='submit'])",
+    message:
+      'Draw a submit button with SubmitButton (src/components/shared/submit-button.tsx): it is disabled until its form is hydrated, so a press before hydration cannot be submitted by the browser itself, by GET (DEF-205, RISK-050, CWE-598).',
+  },
 ];
 
 const BASE_SYNTAX = [
