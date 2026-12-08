@@ -1,0 +1,39 @@
+# DEF-195: `estimate-calculate.spec.ts:139` [desktop] ("AC-1: Fasteners that is not 'None' needs its Qty and Cost, which the summary then names"): attempt 1 hit the 30 s test time-out (30.5 s) on the `master` push of `1e2b5adf`, and the retry passed at 29.8 s; second sighting after #1007's PR run; type Test (budget, DEF-184 class), Sev-3, P3
+
+> **Logged 2026-12-08 by qa-engineer on master's DL-650 (2).** Read only: CI job logs read with `gh`; nothing was run or re-run, no local browser (DL-233); no kill by name (DL-629 (3)).
+>
+> **Lineage check (DL-650 (2) asked for it first): this is NOT DEF-062's case.** DEF-062 (closed) covered `estimate-calculate.spec.ts` `:143`, `:202` and `:238` at [tablet]. Its `:143` is "AC-2: Calculate answers exactly {status, message}, the page turns to 'Submitted' ..."; on `cbd917bf` that case is the one at `:155` ("... the page turns to 'Prepared' ..."; the rename is #620, AQP-398). The case at `:139` is an AC-1 case in the `describe` "AC-1: a blank input blocks, and the page says where" (`:88`), not DEF-062's "AC-2" `describe`, with a different body (it saves a Fasteners value, presses Calculate, and expects a 422 and the summary to name "Fasteners Qty" and "Fasteners Cost"). Neither title, line, `describe` nor width matches, so DEF-062 stays Closed and a new DEF is opened, as DL-650 (2) ruled for that case.
+
+| Field | Value |
+|-------|-------|
+| Story / AC | STORY-05.09 (AQP-317, Calculate): AC-1 (a blank input blocks, and the summary says where). **No AC is shown to fail:** the case passes on retry and at the other two widths |
+| Severity | **Sev-3 Moderate** (master, DL-650 (2)). Fails closed (a 30 s time-out; no wrong value shown); passes on retry |
+| Priority | **P3** (Jira Medium). Hardening-window item (CLAUDE.md section 9 (3)); next free lane |
+| Type | **Test** (E2E, Playwright, `desktop` project; budget class, as DEF-184). Product not suspected: the case ends on a time-out at the budget, not on a wrong answer |
+| Status | **New / Open (2026-12-08).** **Cause step first** (below); no budget, wait, retry, `slow()` or `src` change before it |
+| Found by / date | CI, read by qa-engineer, 2026-12-08 (first sighting: #1007's PR run 47853732559, 7 Dec 2026, logged as ungraded in DEF-192's table of that job's other lines; second: the `master` push below) |
+| Build / commit | `master` `1e2b5adf` (CI push run 47971562232, 0.3.294). The spec is unchanged by #1008 |
+| Environment | GitHub-hosted runner, Stage 12 shard 3 of 4, project `desktop` (1366 px), `next dev`, 4 workers, test time-out 30 s, expect 15 s, one retry; invented data only |
+| Jira / GitHub | [AQP-562](https://sankumar76.atlassian.net/browse/AQP-562) / [#1022](https://github.com/sankumar76/Accucut-Quotation/issues/1022), cross-linked. Jira Bug relates to AQP-317 and AQP-1; labels `ai-delivery`, `aiid-DEF-195`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`); GitHub labels `bug`, `sev-3`, `ai-delivery`, `final-review` |
+
+## Steps to Reproduce
+CI only (CLAUDE.md section 9 (5)). Stage 12 shard 3 of a `master` push, [desktop]: test 686 of the shard, 02:57:57Z, 24.8 minutes in, at a shard draw of 1.344 against `bb719000`.
+
+## Expected Result
+`:147` the press answers 422; `:148` and `:149` the summary alert names "Fasteners Qty" and "Fasteners Cost"; `:150` the estimate is still DRAFT with 0 calculations.
+
+## Actual Result
+| Run | [mobile] | [tablet] | [desktop] |
+|---|---|---|---|
+| `master` `1e2b5adf`, CI 47971562232, shard 3 | 13.1 s passed | 18.9 s passed | **attempt 1: 30.5 s, test time-out; retry: 29.8 s, passed** |
+| #1007's PR run 47853732559, shard 3 | not recorded | not recorded | flaky: 30 s time-out waiting for "Fasteners Qty" in the summary alert (`:148`) |
+
+At draw 1.344 the two desktop attempts took 21.8 s and 21.3 s at a draw of 1.0 (35.9 s and 35.1 s projected). The same case takes 13.1 s and 18.9 s raw at the other two widths: the extra 10 to 17 s on [desktop] is not explained by the draw alone.
+
+## Cause step (route per DL-650 (2); no fix is proposed here)
+1. **Phase stamps under DL-631 (b)**, spec-local `[AQP-nnn phases]` lines (the number is the PR's Jira key), splitting **set-up** (`openForm`, `makeComplete`) from **case** (the save of "S", the press, the two summary reads, the state read). No assertion, wait, time-out, retry, `slow()` or `src` change; no price, address or personal data printed. The lines stay until DEF-195 closes.
+2. **Then the DL-637 (1) route:** a set-up cut, a hook pattern, or an assertion-keeping split, each unit at or under 25 s projected. Every assertion kept; no budget raise.
+3. **Close rule (QA's proposal, as DEF-184's P1 to P3):** the stamps have run on two `master` pushes with this case under 25 s projected at [desktop] on attempt 1, or the PR that applies the route is on `master` and its first `master` push shows it. A third both-attempt failure on any run, or a failure at [mobile] or [tablet], comes to master the same day.
+
+## Related
+`estimate-calculate.spec.ts:291` stays on RISK-031's list as before (DL-650). DEF-192 lists the first sighting; DEF-062 (closed) is a different case in the same file. DEF-184 is the same class (a case at the budget, set-up and case phases not separated).
