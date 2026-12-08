@@ -129,3 +129,14 @@ Hook phases ([mobile]): u2 page +0.0, task +2.4, opened +4.4 s; c2 page +0.1, ta
 
 ## Master's DL-647 (5) and (6): u2 Draft reading 2 COUNTS, Verified is confirmed; c1 stays open (8 Dec 2026 UTC; qa-engineer; test plan 0.3.292; records only, from master's DL-647 (commit `4c44ea7f`) as relayed; nothing run)
 **u2 Draft: Verified is confirmed** under DL-634 (b). Case 24.6 / 10.7 / 7.5 s, hook 14.6 / 12.3 / 12.2 s projected on `ba5f586e`. A low-draw reading over-projects (x 1.65 / 0.784 = x 2.10), so a [mobile] value at or under 25 s is a conservative pass, and DL-623 allows a low-draw reading to show a pass (as DL-642 (a)). The caveat in the section above is closed. **c1 stays open:** the [mobile] "Leave without saving" hook at 26.8 s projected, at draw 0.784, counts neither way; c1 waits for the c1 two-hook PR (DL-634) or a reading at a [mobile] shard draw of 0.9 or more. DEF-191's closing condition is unchanged: c1 Verified, and the `[AQP-557 phases]` removal PR with the grep shown.
+
+## The `master` push 47966054302 (`f12403c7`): the `[AQP-557 phases]` lines; c1 [mobile] at a draw of 0.685 counts neither way; c1 stays open (8 Dec 2026 UTC; qa-engineer; test plan 0.3.293; CI job logs of run 47966054302 read with `gh`, nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
+`[AQP-557 phases]` lines are present in shards 1, 3 and 4 (27 each). Draws: shard 1 **0.685** [mobile], shard 3 **1.295** [tablet], shard 4 **1.000** [desktop]. Hook / case, raw seconds (projected to 1.65), [mobile] / [tablet] / [desktop]:
+| Unit | Hook | Case |
+|---|---|---|
+| **c1, "Back and Keep editing"** | 11.3 (27.3) / 12.2 (15.5) / 11.5 (18.9) | 4.8 (11.5) / 7.2 (9.2) / 3.3 (5.5) |
+| **c1, "Leave without saving"** | 11.7 (28.3) / 12.5 (15.9) / 10.6 (17.5) | 6.3 (15.1) / 7.3 (9.3) / 4.1 (6.7) |
+| c2 | 7.9 (19.0) / 10.6 (13.4) / 7.6 (12.5) | 6.8 (16.4) / 7.1 (9.0) / 5.6 (9.2) |
+| u2 (Draft) | 7.9 (19.0) / 8.1 (10.4) / 6.5 (10.8) | 6.3 (15.1) / 8.6 (11.0) / 5.0 (8.2) |
+| u2 on a Prepared estimate | 9.4 (22.6) / 14.3 (18.2) / 9.8 (16.2) | 6.3 (15.1) / 7.9 (10.1) / 5.6 (9.2) |
+**c1:** the two [mobile] hooks project 27.3 and 28.3 s at **a shard draw of 0.685**, under 0.9: they count neither way (DL-623; DL-647 (5)); at a draw of 1.0 they are 16.5 and 17.1 s. The [tablet] (15.5, 15.9 s) and [desktop] (18.9, 17.5 s) hooks are at or under 25 s at ordinary draws. **c1 stays open** (it needs a [mobile] shard draw of 0.9 or more, or the c1 two-hook PR, DL-634); c2, u2, u2 Draft and the Prepared-estimate case pass at every width, the [mobile] cells as conservative passes. `leave-guard-history.spec.ts` passed attempt 1 at every width (153 timed lines, no failed or flaky line; longest 24.7 s raw [tablet] `:1488`). Closing condition unchanged: c1 Verified, and the stamp-removal PR with the grep shown.
