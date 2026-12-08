@@ -1,0 +1,27 @@
+# DEF-202: `remove-price.spec.ts:300` [mobile] ("AC-5: a price removed in another window while the dialog was open > is not removed twice: the second press is the 409, the page is drawn again, and the notice is there") is a second raw reading of 25 s or more on a `master` push (29.1 s on `ba5f586e`; 25.4 s on `bfa0a3fd`, 31.8 s projected at draw 1.316); passing; type Test, product NOT excluded, Sev-3, P2
+
+> **Logged 2026-12-08 by qa-engineer on DL-647 (6)'s pre-stated trigger** (kept in the DEF-187 record): "an attempt-1 failure of `:300` on any run, or a second raw reading of 25 s or more on a `master` push, opens a DEF (Sev-3, 'Test, product NOT excluded', because removing a price is a data action; cause step first)." Read only: CI job logs read with `gh`; nothing was run or re-run, no local browser (DL-233); no kill by name (DL-629 (3)).
+
+| Field | Value |
+|-------|-------|
+| Story / AC | The remove-price flow (`remove-price.spec.ts`, AC-5): a price removed in another window while the dialog was open; the second press is the 409, the page is drawn again, the notice is there. **No AC is shown to fail:** every reading passed attempt 1 |
+| Severity | **Sev-3 Moderate** (qa-engineer, by DL-647 (6)). Passes attempt 1; a budget item, not a failure |
+| Priority | **P2** (Jira High): DL-655's standing rule, a budget DEF whose case projects over 30 s at a draw of 0.9 or more (31.8 s at 1.316 here) |
+| Type | **Test, product NOT excluded** (DL-647 (6): removing a price is a data action). Budget class, as DEF-184 and DEF-199 |
+| Status | **New / Open (2026-12-08).** **Cause step first** (below); no assertion, wait, time-out, retry, `slow()` or `src` change before it |
+| Jira / GitHub | [AQP-569](https://sankumar76.atlassian.net/browse/AQP-569) (Bug; labels `ai-delivery`, `aiid-DEF-202`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `product-not-excluded`, `hardening-window`, `final-review`; relates to AQP-1 and DEF-187's AQP-553) / [#1039](https://github.com/sankumar76/Accucut-Quotation/issues/1039), cross-linked |
+
+## Readings (`master` pushes; raw, norm to draw 1.0, projected to 1.65)
+| Push | Width / shard | Draw | Raw | Projected |
+|---|---|---|---|---|
+| `ba5f586e` (the first reading, DEF-187's record) | [mobile], shard 2 | 1.283 | **29.1 s** (97 % of 30 s) | 37.4 s |
+| **`bfa0a3fd`, CI 48074554732 (the second)** | **[mobile], shard 2 (job 147505953898), test 35, 13:54:14Z, about 2.2 min into the shard** | **1.316** | **25.4 s** | **31.8 s** |
+| `bfa0a3fd` | [tablet], shard 3, 14:03:09Z | 1.369 | 20.0 s | 24.1 s |
+| `bfa0a3fd` | [desktop], shard 4, 14:12:07Z | 1.235 | 16.7 s | 22.3 s |
+Earlier readings that were under the trigger: 21.2 / 17.1 s [tablet] / [desktop] on `ba5f586e`; 24.3 s [desktop] on the `c27f61f4` push (draw 1.588); 23.9 s [mobile] on the `23301f3d` push (draw 1.281); 24.2 s [mobile] on the `d2dd5ca9` push (draw 1.314). **[Mobile] is its slowest width in the readings above; three of its last five [mobile] readings are 23.9 to 25.4 s raw (and 12.1 s on the other two).**
+
+## Cause step (spec-local, `tests/e2e/remove-price.spec.ts` only; DL-640 (a) pattern)
+Phase stamps, tagged `[AQP-569 phases]`: the set-up (`openedAsAdmin` and the estimate), the first press and the dialog, the other window's removal, the second press and the 409, the redraw and the notice. No assertion, wait, time-out, retry, `slow()` or `src` change. If the time is in the set-up, a hook move to a serial group of one on DL-637 (1) terms (every assertion kept, each unit at or under 25 s projected at three widths); if it is after the second press (the 409, the redraw, the notice), nothing moves and it comes to master first (a data action). A `src` fix gets the section 9 (2) review and a test that fails first. **Owner:** the first free developer lane after the P2 items in the queues (DL-656, DL-658). Hardening window.
+
+## Relation to other records
+The same file's `:256` (the removal case) is DEF-187's family and stays there (24.9 s raw [mobile] on `bfa0a3fd`, 31.2 s projected at 1.316). The Sev-2 line (DL-617): a removal that lands on another row, or a price that stays while the page shows it removed, would go to the delivery lead the same day; nothing of that shape is seen (the case passes).

@@ -55,3 +55,6 @@ After #1034, lane-def158 takes DEF-195 first, then DEF-199 ("the DEF with failur
 
 ## The `master` push of `23301f3d` (CI 48067759681) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.303)
 `estimate-calculate.spec.ts:139` passed attempt 1 at all three widths: **13.9 s [mobile] (draw 0.829, low), 24.8 s [tablet] (1.284), 21.1 s [desktop] (1.071)** raw; projected 27.7 (low) / **31.9** / **32.5 s**. No time-out on this push (the `d2dd5ca9` push had one at [desktop]). The phase stamps are not yet on `master`; the cause step and route are with lane-def158 (DL-656).
+
+## The `master` push of `bfa0a3fd` (CI 48074554732) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.304)
+`estimate-calculate.spec.ts:139` passed attempt 1 at all three widths: **16.1 s [mobile] (draw 0.672, low), 19.7 s [tablet] (1.300), 25.6 s [desktop] (1.277)** raw; projected 39.5 (low draw) / 25.0 / **33.1 s**. No time-out. The phase stamps are not yet on `master`.
