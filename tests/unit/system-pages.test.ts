@@ -22,7 +22,7 @@ import {
   SESSION_ENDED_TITLE,
   SystemPageCard,
 } from '@/components/features/system-pages/system-page';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { homeActionLabel, type RoleName } from '@/lib/auth/roles';
 
 // `headers()` is only available inside a request; the page for unauthorized() reads the address the proxy recorded from it.

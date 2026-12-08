@@ -6,7 +6,7 @@ import { PartsTreeList } from '@/components/shared/parts-tree-list';
 import { TREE_CARD_STICKY } from '@/components/shared/tree-column-panel';
 import { TOOLBAR_RESERVE, TREE_FOOT } from '@/components/shared/tree-chrome';
 import { TreeLegend } from '@/components/shared/tree-legend';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { ADD_MAIN_ASSEMBLY } from '@/lib/estimates/tree-actions';

@@ -1,0 +1,137 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { pullBrowserValuesIntoState } from '@/lib/ui/pull-form-values';
+
+/**
+ * DEF-205 (AQP-572, DL-663 C-2): the values typed or autofilled before React hydrated a form are brought into its state. React's own side of this (a controlled input keeps the text in the
+ * DOM but its state is the first value, and no change event is raised) is read from react-dom 19.3.1 and proved in a browser by `tests/e2e/pre-hydration-submit.spec.ts`. Here the steps
+ * the function takes are run against stand-ins for the parts of a control it touches.
+ */
+
+class FakeEvent {
+  constructor(
+    readonly type: string,
+    readonly init: { readonly bubbles?: boolean } = {},
+  ) {}
+}
+
+/** The class's own `value` accessor is the browser's (the prototype's, `HTMLInputElement.prototype`); the one the constructor puts on the instance is React's tracker. */
+class FakeInput {
+  nativeValue = '';
+  readonly log: string[] = [];
+  trackerValue: string;
+  disabled = false;
+  readOnly = false;
+  set value(next: string) {
+    this.nativeValue = next;
+  }
+  get value(): string {
+    return this.nativeValue;
+  }
+  constructor(
+    readonly tagName: string,
+    readonly type: string | undefined,
+    readonly defaultValue: string,
+    typed: string,
+  ) {
+    this.nativeValue = typed;
+    this.trackerValue = typed;
+    // What React does at hydration: it wraps the instance's `value`, so an assignment through it also moves the tracker.
+    Object.defineProperty(this, 'value', {
+      configurable: true,
+      get: () => this.nativeValue,
+      set: (next: string) => {
+        this.trackerValue = next;
+        this.nativeValue = next;
+        this.log.push(`tracked set ${next}`);
+      },
+    });
+  }
+  dispatchEvent(event: FakeEvent): boolean {
+    // What React does with an `input` event: compare the DOM with the tracker.
+    const changed = this.nativeValue !== this.trackerValue;
+    this.log.push(`${event.type} ${changed ? `changed to ${this.nativeValue}` : 'unchanged'}`);
+    if (changed) this.trackerValue = this.nativeValue;
+    return true;
+  }
+}
+
+const formOf = (...controls: unknown[]) => ({ elements: controls });
+const input = (typed: string, defaultValue = '', type: string | undefined = 'text') => new FakeInput('INPUT', type, defaultValue, typed);
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('pullBrowserValuesIntoState', () => {
+  it('C-2: text typed before hydration is raised as a change that React sees, with the typed text', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const email = input('ana@example.invalid');
+    pullBrowserValuesIntoState(formOf(email));
+    expect(email.log).toEqual(['tracked set ', 'input changed to ana@example.invalid']);
+    expect(email.value).toBe('ana@example.invalid');
+  });
+
+  it('a field that holds a first value and was edited is pulled, one that was cleared too', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const phone = input('+99 555 0199', '+99 555 0100');
+    const cleared = input('', '1 Invented Road');
+    pullBrowserValuesIntoState(formOf(phone, cleared));
+    expect(phone.log).toEqual(['tracked set +99 555 0100', 'input changed to +99 555 0199']);
+    expect(cleared.log).toEqual(['tracked set 1 Invented Road', 'input changed to ']);
+  });
+
+  it('a field the person did not change is left alone: no write, no event', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const untouched = input('+99 555 0100', '+99 555 0100');
+    const empty = input('');
+    pullBrowserValuesIntoState(formOf(untouched, empty));
+    expect(untouched.log).toEqual([]);
+    expect(empty.log).toEqual([]);
+  });
+
+  it('every text-like control is pulled in document order, a textarea too', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const first = input('one', '', 'email');
+    const second = new FakeInput('TEXTAREA', undefined, '', 'two');
+    const third = input('three', '', 'password');
+    pullBrowserValuesIntoState(formOf(first, second, third));
+    for (const control of [first, second, third]) expect(control.log.at(-1)).toMatch(/^input changed to /);
+  });
+
+  it('a button, a hidden field, a checkbox, a file chooser, a disabled or read-only field are never touched', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const button = new FakeInput('BUTTON', 'submit', '', 'x');
+    const hidden = input('x', '', 'hidden');
+    const checkbox = input('on', '', 'checkbox');
+    const file = input('x', '', 'file');
+    const disabled = input('x');
+    disabled.disabled = true;
+    const readOnly = input('x');
+    readOnly.readOnly = true;
+    pullBrowserValuesIntoState(formOf(button, hidden, checkbox, file, disabled, readOnly));
+    for (const control of [button, hidden, checkbox, file, disabled, readOnly]) expect(control.log).toEqual([]);
+  });
+
+  it('a select the person changed raises a change; one left on its first option raises nothing', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const events: string[] = [];
+    const select = (selected: boolean, defaultSelected: boolean) => ({
+      tagName: 'SELECT',
+      value: 'b',
+      options: [{ selected, defaultSelected }, { selected: !selected, defaultSelected: !defaultSelected }],
+      dispatchEvent: (event: FakeEvent) => {
+        events.push(event.type);
+        return true;
+      },
+    });
+    pullBrowserValuesIntoState(formOf(select(true, false)));
+    expect(events).toEqual(['change']);
+    events.length = 0;
+    pullBrowserValuesIntoState(formOf(select(true, true)));
+    expect(events).toEqual([]);
+  });
+
+  it('ignores anything in `elements` that is not a control', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    expect(() => pullBrowserValuesIntoState(formOf(null, undefined, 'x', {}, { tagName: 'INPUT' }))).not.toThrow();
+  });
+});

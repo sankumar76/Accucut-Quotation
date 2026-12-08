@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { AccountTrigger } from '@/components/shared/account-trigger';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 
 import { buildCss, declarationsOf, declarationsOfClass, isInsideHoverQuery, ruleOf, type Declaration } from '../support/css-declarations';
 
