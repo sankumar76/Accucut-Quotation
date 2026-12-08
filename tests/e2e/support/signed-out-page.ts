@@ -2,6 +2,7 @@ import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
 
 // `useFreshAddress` is a helper of this suite whose name starts with `use` but is not a React hook; the alias keeps the hooks rule from reading it as one.
 import { useFreshAddress as setFreshAddress } from './auth';
+import { traceWrites } from './write-trace'; // [AQP-561 writes]
 
 /**
  * A context and a page of a serial group's own, for a group of cases that share one page with its set-up in the group's `beforeAll` (DEF-158, DEF-187; the pattern of `leave-guard-history.spec.ts`): the project's width and
@@ -16,5 +17,6 @@ export async function signedOutPage(browser: Browser, testInfo: TestInfo): Promi
     ...(hasTouch === undefined ? {} : { hasTouch }),
   });
   await setFreshAddress(context);
+  traceWrites(context); // [AQP-561 writes]
   return { context, page: await context.newPage() };
 }

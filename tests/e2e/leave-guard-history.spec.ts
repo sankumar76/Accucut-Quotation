@@ -8,6 +8,7 @@ import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './su
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
 import { closeDrawer, openTreePanel } from './support/review-tree';
+import { traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
 
 /**
  * DEF-149 (AQP-506; DL-476): **the leave guard keeps count of its own history entry across a link to another row of the same page.** On the Lead's review (the guarded editable form of #806) the guard puts one extra
@@ -1207,6 +1208,7 @@ test.describe('engine order of window listeners (evidence only)', () => {
 });
 
 test.describe('DEF-149: Back after a link to another row of the same page', () => {
+  traceWritesOfEachCase(); // [AQP-561 writes]
   // The landing address is exact: the page before the estimate page is the queue, so a way out that goes one entry too far (to the page before the queue) is a failure and not "the page is left" (DL-476 note 7).
   test('Back, then "Leave without saving": the queue, and no entry further back', async ({ page }, testInfo) => {
     const { code } = await assignedEstimate(page, testInfo, false);

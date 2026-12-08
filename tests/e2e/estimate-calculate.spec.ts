@@ -3,6 +3,7 @@ import { expect, test, type Page, type Response, type TestInfo } from '@playwrig
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
 
+import { traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
 import { makeCanaryEstimateCalculable, readCalculatedValues, readEstimateState, useFreshAddress } from './support/auth';
 import { engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { horizontalOverflow, waitUntilHydrated } from './support/design-system';
@@ -23,6 +24,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
+
+traceWritesOfEachCase(); // [AQP-561 writes]
 
 const SENTENCE = 'Cost will be calculated based on the input fields and sent for review/approval.';
 const BLOCKED_ONE = 'Nothing was submitted. 1 part has missing inputs.';

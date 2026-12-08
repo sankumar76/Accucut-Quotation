@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type Request, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { IGNORE_REMARKS_MAX_LENGTH } from '../../src/lib/estimate/ignore-words';
 import { validateTextInput } from '../../src/lib/estimate/validation';
@@ -21,6 +21,7 @@ import {
 import { control, openForm, partForm } from './support/part-form';
 import { markQuotedThroughTheApi } from './support/quoted';
 import { openTreePanel } from './support/review-tree';
+import { traceWrites, traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
 
 /**
  * CR-01 item 7D (AQP-401; AC-1 to AC-10; FR-109, FR-102; NFR-016 to NFR-018; the ux-expert's comment 12944 and its 12 acceptance checks): Ignore and Restore on SCR-06, the Ignored tab of SCR-03, the Engineer's notice and
@@ -40,6 +41,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
+
+traceWritesOfEachCase(); // [AQP-561 writes]
 
 const REMARKS = 'Not taken forward.\nThe customer chose another supplier.';
 /** What a Lead typed, with markup in it and a line break: an Engineer must read it as typed. */
@@ -68,28 +71,10 @@ const restoreSubmitOf = (dialog: Locator) => dialog.getByRole('button', { name: 
 const remarksOf = (dialog: Locator) => dialog.locator('#ignore-remarks');
 
 /**
- * AQP-561 cause step (DEF-194, DL-647 (1), DL-656): a Restore the page does not show within the wait. `watchRestoreWrites` only listens: it changes no request and no timing.
- * `readIfRestoreNotShown` runs the SAME wait, unchanged, and when it runs out prints ONE line (the stored status and Ignored layer, the estimate's, task's and restore entries' row IDs
- * (fixture data), the POST's count, answer and time, and what the page shows) and then throws the same error. Kept until DEF-194 closes, then removed by a one-file PR. // [AQP-561 restore]
+ * AQP-561 cause step (DEF-194, DL-647 (1), DL-665): a Restore the page does not show within the wait. `readIfRestoreNotShown` runs the SAME wait, unchanged, and when it runs out prints ONE line (the stored status and Ignored layer,
+ * the estimate's, task's and restore entries' row IDs (fixture data), and what the page shows) and then throws the same error. The requests of the case, with their answers and times, are printed by `support/write-trace.ts`
+ * when the case fails. Kept until DEF-194 closes, then removed by a one-file PR. // [AQP-561 restore]
  */ // [AQP-561 restore]
-interface RestoreWrites { readonly requestedAt: number[]; readonly answers: Array<{ readonly status: number; readonly at: number }>; readonly failures: string[] } // [AQP-561 restore]
-const isRestorePost = (request: Request): boolean => { // [AQP-561 restore]
-  const { pathname } = new URL(request.url()); // [AQP-561 restore]
-  return request.method() === 'POST' && pathname.startsWith('/api/v1/estimates/') && pathname.endsWith('/restore'); // [AQP-561 restore]
-}; // [AQP-561 restore]
-function watchRestoreWrites(page: Page): RestoreWrites { // [AQP-561 restore]
-  const seen: RestoreWrites = { requestedAt: [], answers: [], failures: [] }; // [AQP-561 restore]
-  page.on('request', (request) => { // [AQP-561 restore]
-    if (isRestorePost(request)) seen.requestedAt.push(Date.now()); // [AQP-561 restore]
-  }); // [AQP-561 restore]
-  page.on('response', (response) => { // [AQP-561 restore]
-    if (isRestorePost(response.request())) seen.answers.push({ status: response.status(), at: Date.now() }); // [AQP-561 restore]
-  }); // [AQP-561 restore]
-  page.on('requestfailed', (request) => { // [AQP-561 restore]
-    if (isRestorePost(request)) seen.failures.push(request.failure()?.errorText ?? 'unknown'); // [AQP-561 restore]
-  }); // [AQP-561 restore]
-  return seen; // [AQP-561 restore]
-} // [AQP-561 restore]
 const STORED_RESTORE_SQL = "SELECT e.status::text AS status, e.ignored_at IS NOT NULL AS ignored_at_set, e.task_id::text AS task_id, (SELECT coalesce(string_agg(a.id::text, ','), '') FROM audit_log a WHERE a.event = 'estimate.restored' AND a.object_id = e.id) AS restored_ids FROM estimates e WHERE e.id = $1::uuid"; // [AQP-561 restore]
 async function readStoredRestore(estimateId: string): Promise<string> { // [AQP-561 restore]
   const client = await connectToTestDatabase(); // [AQP-561 restore]
@@ -102,18 +87,14 @@ async function readStoredRestore(estimateId: string): Promise<string> { // [AQP-
     await client.end(); // [AQP-561 restore]
   } // [AQP-561 restore]
 } // [AQP-561 restore]
-async function readIfRestoreNotShown(seen: RestoreWrites, page: Page, estimateId: string, testInfo: TestInfo, label: string, wait: () => Promise<void>): Promise<void> { // [AQP-561 restore]
+async function readIfRestoreNotShown(page: Page, estimateId: string, testInfo: TestInfo, label: string, wait: () => Promise<void>): Promise<void> { // [AQP-561 restore]
   try { // [AQP-561 restore]
     await wait(); // [AQP-561 restore]
   } catch (error) { // [AQP-561 restore]
-    const requested = seen.requestedAt[0]; // [AQP-561 restore]
-    const answer = seen.answers[0]; // [AQP-561 restore]
     const stored = await readStoredRestore(estimateId).catch(() => 'stored=unread'); // [AQP-561 restore]
     const badge = await badgeOf(page).getAttribute('data-status', { timeout: 1000 }).catch(() => 'unread'); // [AQP-561 restore]
     const dialogs = await page.getByRole('alertdialog').count().catch(() => -1); // [AQP-561 restore]
-    const answeredAfterMs = requested === undefined || answer === undefined ? 'none' : String(answer.at - requested); // [AQP-561 restore]
-    const sinceRequestMs = requested === undefined ? 'none' : String(Date.now() - requested); // [AQP-561 restore]
-    process.stdout.write(`[AQP-561 restore] ${testInfo.project.name} ${label} posts=${String(seen.requestedAt.length)} answer=${String(answer?.status ?? 'none')} answeredAfterMs=${answeredAfterMs} failed=[${seen.failures.join(',')}] sinceRequestMs=${sinceRequestMs} ${stored} pageBadge=${String(badge)} pageDialogs=${String(dialogs)}${String.fromCharCode(10)}`); // [AQP-561 restore]
+    process.stdout.write(`[AQP-561 restore] ${testInfo.project.name} ${label} ${stored} pageBadge=${String(badge)} pageDialogs=${String(dialogs)}${String.fromCharCode(10)}`); // [AQP-561 restore]
     throw error; // [AQP-561 restore]
   } // [AQP-561 restore]
 } // [AQP-561 restore]
@@ -239,6 +220,7 @@ test.describe('AC-1, AC-4, AC-5, AC-8, AC-10: ignore, then restore, with the key
     const { baseURL, viewport, hasTouch } = testInfo.project.use;
     context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...(baseURL === undefined ? {} : { baseURL }), ...(viewport === undefined ? {} : { viewport }), ...(hasTouch === undefined ? {} : { hasTouch }) });
     await useFreshAddress(context);
+    traceWrites(context); // [AQP-561 writes]
     page = await context.newPage();
     made = await openedForIgnoring(page, 'PREPARED', testInfo);
   });
@@ -328,7 +310,6 @@ test.describe('AC-1, AC-4, AC-5, AC-8, AC-10: ignore, then restore, with the key
       restores += 1;
       await route.continue();
     });
-    const restoreWrites = watchRestoreWrites(page); // [AQP-561 restore]
     await waitUntilHydrated(page, '#review-restore');
     await restoreButton(page).focus();
     await expect(restoreButton(page)).toHaveText('Restore RFQ');
@@ -352,7 +333,7 @@ test.describe('AC-1, AC-4, AC-5, AC-8, AC-10: ignore, then restore, with the key
     // Observe-only timestamps (nothing is asserted on them): how long the restored page takes to be drawn, and then to be editable (the editing island fetched and swapped in), as a person waits for it.
     const pressedAt = Date.now();
     await page.keyboard.press('Enter');
-    await readIfRestoreNotShown(restoreWrites, page, owner.id, testInfo, 'dialog still open', () => expect(restoreDialog).toHaveCount(0)); // [AQP-561 restore]
+    await readIfRestoreNotShown(page, owner.id, testInfo, 'dialog still open', () => expect(restoreDialog).toHaveCount(0)); // [AQP-561 restore]
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await expect(announcerOf(page)).toHaveText(`${code} restored. It is back as Prepared, in Open.`);
     await expect(noticeOf(page)).toHaveCount(0);
@@ -407,10 +388,9 @@ test.describe('AC-8: the Restore dialog follows the status underneath', () => {
     const dialog = restoreDialogOf(page, code);
     await expect(dialog).toContainText('It goes back to Approved, the status it had when it was ignored, and returns to the Closed tab. Nothing in the estimate changes.');
     await expect(dialog).not.toContainText('Overdue');
-    const restoreWrites = watchRestoreWrites(page); // [AQP-561 restore]
     await restoreSubmitOf(dialog).click();
     await expect(announcerOf(page)).toHaveText(`${code} restored. It is back as Approved, in Closed.`);
-    await readIfRestoreNotShown(restoreWrites, page, owner.id, testInfo, 'badge not APPROVED', () => expect(badgeOf(page)).toHaveAttribute('data-status', 'APPROVED')); // [AQP-561 restore]
+    await readIfRestoreNotShown(page, owner.id, testInfo, 'badge not APPROVED', () => expect(badgeOf(page)).toHaveAttribute('data-status', 'APPROVED')); // [AQP-561 restore]
   });
 });
 
