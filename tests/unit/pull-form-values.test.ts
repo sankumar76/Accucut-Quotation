@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { pullBrowserValuesIntoState } from '@/lib/ui/pull-form-values';
+import { pullBrowserValuesIntoState, pullThenRelease } from '@/lib/ui/pull-form-values';
 
 /**
  * DEF-205 (AQP-572, DL-663 C-2): the values typed or autofilled before React hydrated a form are brought into its state. React's own side of this (a controlled input keeps the text in the
@@ -171,5 +171,35 @@ describe('pullBrowserValuesIntoState', () => {
   it('ignores anything in `elements` that is not a control', () => {
     vi.stubGlobal('Event', FakeEvent);
     expect(() => pullBrowserValuesIntoState(formOf(null, undefined, 'x', {}, { tagName: 'INPUT' }))).not.toThrow();
+  });
+});
+
+describe('pullThenRelease (QLT-03)', () => {
+  it('pulls, then releases once', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const field = input('ana@example.test');
+    const order: string[] = [];
+    const watched = { tagName: field.tagName, type: field.type, value: field.value, defaultValue: '', dispatchEvent: () => order.push('pulled') > 0 };
+    pullThenRelease(formOf(watched), () => order.push('released'));
+    expect(order.at(-1)).toBe('released');
+    expect(order.filter((step) => step === 'released')).toHaveLength(1);
+  });
+
+  it('releases the submit even when the pull throws, and lets the error through', () => {
+    const throwing = {
+      get elements(): ArrayLike<unknown> {
+        throw new Error('a field handler failed');
+      },
+    };
+    const release = vi.fn();
+    expect(() => pullThenRelease(throwing, release)).toThrow('a field handler failed');
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases a form that is already gone (no element), and one with nothing to pull', () => {
+    const release = vi.fn();
+    pullThenRelease(null, release);
+    pullThenRelease(formOf(), release);
+    expect(release).toHaveBeenCalledTimes(2);
   });
 });

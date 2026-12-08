@@ -87,3 +87,15 @@ export function pullBrowserValuesIntoState(form: { readonly elements: ArrayLike<
   }
   for (const pull of pulls) pull();
 }
+
+/**
+ * The form's release (QLT-03): the values are pulled, and the submit buttons are released whatever the pull does. If a handler of a field throws, the form must not stay held until the page
+ * is reloaded; the error is not caught here, so it still reaches the console, and the person can press Save with the state the form has.
+ */
+export function pullThenRelease(form: { readonly elements: ArrayLike<unknown> } | null, release: () => void): void {
+  try {
+    if (form !== null) pullBrowserValuesIntoState(form);
+  } finally {
+    release();
+  }
+}

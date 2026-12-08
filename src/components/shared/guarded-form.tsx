@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type FormEvent } from 'react';
 
 import { FormHeldContext } from './form-held-context';
-import { pullBrowserValuesIntoState } from '@/lib/ui/pull-form-values';
+import { pullThenRelease } from '@/lib/ui/pull-form-values';
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 
@@ -35,8 +35,7 @@ export function GuardedForm({ onSubmit, children, ...props }: GuardedFormProps) 
     // A timer, not the effect itself: outside React's own commit each dispatched event is handled and flushed before the next control is looked at, so a form whose handlers
     // read the state they were drawn with (a `setValues({ ...values, ... })`) does not overwrite one pulled value with the next.
     const timer = setTimeout(() => {
-      if (formRef.current !== null) pullBrowserValuesIntoState(formRef.current);
-      setHeld(false);
+      pullThenRelease(formRef.current, () => setHeld(false));
     }, 0);
     return () => clearTimeout(timer);
   }, [wasServerHtml]);
