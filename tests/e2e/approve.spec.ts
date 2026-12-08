@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Request as PlaywrightRequest, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type Request as PlaywrightRequest, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -8,6 +8,7 @@ import { calculateAsEngineer, engineerWithEstimate, signInAs, signInAsLead } fro
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { attachEngineerPageOnFailure } from './support/engineer-page-evidence';
 import { DEVELOPMENT_URL } from './support/servers';
+import { signedOutPage } from './support/signed-out-page';
 
 /**
  * STORY-06.06 (AC-1, AC-2, AC-4, AC-5, AC-8; FR-062, NFR-002, NFR-016 to NFR-018): Approve and lock, SCR-06 and SCR-08, for a Lead at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an
@@ -46,7 +47,7 @@ const submitOf = (page: Page) => dialogOf(page).getByRole('button', { name: /^(A
  * listener is passive (it awaits nothing and changes nothing the page does). Only a method, a status, a path and times are printed, never a price or an address.
  *
  * Line format (fields separated by " | "; QA greps for the tag):
- *   [AQP-558 steps] <project> | attempt <n> | <case> | <step> | <took> ms | at +<ms> ms          (`at` counts from the start of the test body)
+ *   [AQP-558 steps] <project> | attempt <n> | <case> | <step> | <took> ms | at +<ms> ms          (`at` counts from the start of the test body, or of the hook for a group with one: "locks the estimate" prints "hook begin", "hook end" and "case begin")
  *   [AQP-558 steps] <project> | attempt <n> | <case> | <METHOD> <path> (<kind>) | sent | +<ms> ms after the POST answer | at +<ms> ms
  *   [AQP-558 steps] <project> | attempt <n> | <case> | <METHOD> <path> (<kind>) | answered <status> | +<ms> ms after the POST answer | at +<ms> ms
  * where `<kind>` is the resource type (`fetch` for the refresh's RSC request); the POST's own "sent" line says "before the POST answer" and its "answered" line is +0 ms.
@@ -370,14 +371,34 @@ test.describe('AC-8: the dialog at this width', () => {
   });
 });
 
-test.describe('AC-2, AC-5: a good approval', () => {
-  test('locks the estimate: the page shows the approved state with BO, Unlock in place of Approve and lock, and focus on the notice', async ({ page }, testInfo) => {
-    const steps = stepLines(testInfo, 'locks the estimate');
+test.describe('AC-2, AC-5: a good approval (DEF-192): a serial group of one case, its set-up in the hook', () => {
+  // DEF-192, DL-646 (2) (the pattern of `estimate-warning.spec.ts` and `leave-guard-history.spec.ts`): the Lead's page, the open dialog and the typed price are the hook's; the case keeps the press and everything after it, unbroken,
+  // with no reload between the two. The hook has its own limit, and a retry re-runs the group, hook included, with a person of its own. The `[AQP-558 steps]` lines stay; the hook prints its own begin and end.
+  test.describe.configure({ mode: 'serial' });
+
+  let context: BrowserContext;
+  let page: Page;
+  let steps: StepLines;
+  let opened: Awaited<ReturnType<typeof openedAsLead>>;
+
+  test.beforeAll(async ({ browser }, testInfo) => {
+    steps = stepLines(testInfo, 'locks the estimate');
+    steps.line('hook begin');
+    ({ context, page } = await signedOutPage(browser, testInfo));
     watchAfterApprove(page, steps);
-    const { owner, code } = await openedAsLead(page, testInfo);
+    opened = await openedAsLead(page, testInfo);
     await openDialog(page);
     await priceField(page).fill('48271.37');
-    steps.line('set-up done, the price is typed');
+    steps.line('hook end, the price is typed');
+  });
+
+  test.afterAll(async () => {
+    await context.close();
+  });
+
+  test('locks the estimate: the page shows the approved state with BO, Unlock in place of Approve and lock, and focus on the notice', async () => {
+    const { owner, code } = opened;
+    steps.line('case begin');
     const answered = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(`/api/v1/estimates/${owner.id}/approve`));
     await steps.step('Approve and lock pressed', () => submitOf(page).click());
     const response = await steps.step('POST answer received', () => answered);
