@@ -51,7 +51,7 @@ export const LICENCE_EXCEPTIONS: ReadonlyArray<LicenceException> = [
   {
     name: 'buffers',
     reason:
-      'No licence field, file or README statement (0.1.1, through exceljs > unzipper > binary). Checked at scaffold as architecture section 11 asked; still not stated. Legal view not verified.',
+      'No licence field, file or README statement (0.1.1, through exceljs > unzipper > binary). Checked at scaffold as architecture section 11 asked; still not stated. Legal view not verified. Since AQP-559 (unzipper pinned to 0.12.4, GHSA-2756-j7rr-9464) the lockfile no longer holds binary or buffers; the entry stays because tests/unit/licences.test.ts uses it, and a later cleanup may remove both.',
   },
   {
     name: 'parse-cache-control',

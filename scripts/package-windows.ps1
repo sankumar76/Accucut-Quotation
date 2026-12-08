@@ -185,7 +185,8 @@ function New-AccucutPackage {
     if (Test-Path -LiteralPath (Join-Path $repo 'public')) { Copy-PackageFolder -Source (Join-Path $repo 'public') -Destination (Join-Path $app 'public') }
     New-EsbuildBundle -Entry 'scripts/bootstrap-admin.ts' -OutFile (Join-Path $app 'bootstrap-admin.mjs') -External @('@node-rs/argon2')
     # The export runs in its own thread, and Next.js does not bundle a thread's entry: the server looks for the file at `.next\export-worker.mjs` under its own folder (ADR-012, STORY-07.01 AC-5).
-    New-EsbuildBundle -Entry 'src/worker/export-thread.ts' -OutFile (Join-Path $app '.next\export-worker.mjs')
+    # `@aws-sdk/client-s3` stays outside (GHSA-2756-j7rr-9464, AQP-559, DL-644): unzipper 0.12.4 holds a literal require of it inside `Open.s3_v3`, an optional peer that is not installed, and esbuild would fail on it. `Open.s3_v3` is never called: the export only writes.
+    New-EsbuildBundle -Entry 'src/worker/export-thread.ts' -OutFile (Join-Path $app '.next\export-worker.mjs') -External @('@aws-sdk/client-s3')
 
     # worker
     Write-Host 'Package: worker'
