@@ -1,11 +1,13 @@
-import { expect, test, type Page, type Response } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Response, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
+import { canaryTaskCodeFor } from '../support/estimate-recipe';
 
-import { makeCanaryEstimateCalculable, readEstimateState, saveCanaryQuantity, setCanaryQuantity, useFreshAddress } from './support/auth';
+// `useFreshAddress` is a helper of this suite whose name starts with `use` but is not a React hook; the alias keeps the hooks rule from reading it as one.
+import { ensureCanaryCustomers, ensureCanaryMaterials, makeCanaryEstimateCalculable, readEstimateState, saveCanaryQuantity, setCanaryQuantity, useFreshAddress as setFreshAddress } from './support/auth';
 import { horizontalOverflow, waitUntilHydrated } from './support/design-system';
-import { ALPHA_MATERIAL, control, expectFormAccessible, openForm, partForm } from './support/part-form';
+import { ALPHA_MATERIAL, control, expectFormAccessible, signInAsNewEngineer, waitForForm } from './support/part-form';
 
 /**
  * STORY-05.12 T5 (AC-6, AC-9; UX-36; FR-104): the quantity warning on SCR-05 for an Engineer, at 360x800, 768x1024 and 1366x768 on the development server. Each test signs in as a person of its own
@@ -15,12 +17,9 @@ import { ALPHA_MATERIAL, control, expectFormAccessible, openForm, partForm } fro
  * here and not imported, so a changed sentence fails a test. What the database holds is judged in `tests/integration/calc/warn.test.ts`. Every name and path is invented.
  */
 
-test.use({ storageState: { cookies: [], origins: [] } });
-
-// A client address of this test's own, so the sign-in limit of one run never counts against another.
-test.beforeEach(async ({ context }) => {
-  await useFreshAddress(context);
-});
+/** Phase timestamps (DL-631 (b), DL-635): a label and Date.now() only, no data values; the list reporter does not print hooks. Kept until DEF-158 closes, then removed by a one-file PR. */
+let timingTag = '';
+const stamp = (label: string): void => { process.stdout.write(`[AQP-514 phases] ${timingTag} ${label} ${Date.now()}\n`); };
 
 const SENTENCE = 'Cost will be calculated based on the input fields and sent for review/approval.';
 const DIALOG_TITLE = 'Check the quantity on 1 row';
@@ -35,24 +34,87 @@ const goBack = (page: Page) => dialog(page).getByRole('button', { name: 'Go back
 const goAhead = (page: Page) => dialog(page).getByRole('button', { name: 'Calculate anyway', exact: true });
 const isCalculate = (response: Response): boolean => response.request().method() === 'POST' && /\/api\/v1\/estimates\/[^/]+\/calculate$/.test(new URL(response.url()).pathname);
 
-/** Opens the workspace with a complete part that has 0 in QTY per Assy, as the database now has it. */
-async function openWarned(page: Page, testInfo: Parameters<typeof openForm>[1]): Promise<{ readonly id: string }> {
-  const owner = await openForm(page, testInfo);
+/**
+ * A context and a page of this case's own, signed in as nobody (the case signs in as a person of its own), at the project's width and address, for a serial group of one case whose set-up is the hook (DEF-158, DL-632 (b); the
+ * pattern of `leave-guard-history.spec.ts`). The client address is this group's own, so the sign-in limit of one run never counts against another.
+ */
+async function warnedPage(browser: Browser, testInfo: TestInfo): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
+  const { baseURL, viewport, hasTouch } = testInfo.project.use;
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...(viewport === undefined ? {} : { viewport }),
+    ...(hasTouch === undefined ? {} : { hasTouch }),
+  });
+  await setFreshAddress(context);
+  return { context, page: await context.newPage() };
+}
+
+/**
+ * Opens the workspace with a complete part that has 0 in QTY per Assy, as the database now has it. The database is made ready BEFORE the page is first opened, so the form is loaded once (it was loaded, written to and
+ * reloaded): the customer, the Part kind and the complete inputs are the one write of `makeCanaryEstimateCalculable`, and the form is the same form with the same waits (DEF-158, a set-up cut that keeps every assertion).
+ */
+async function openWarned(page: Page, testInfo: TestInfo): Promise<{ readonly id: string }> {
+  await ensureCanaryCustomers();
+  await ensureCanaryMaterials();
+  stamp('hook loaders');
+  const owner = await signInAsNewEngineer(page, testInfo);
+  stamp('hook signed-in');
   await makeCanaryEstimateCalculable(owner.id, ALPHA_MATERIAL.id, ALPHA_CUSTOMER_ID);
+  stamp('hook calculable');
   await setCanaryQuantity(owner.id, '0');
-  await page.reload();
-  await expect(partForm(page)).toBeVisible();
+  stamp('hook quantity');
+  await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`);
+  stamp('hook goto');
+  await waitForForm(page);
+  stamp('hook form');
   await expect(control(page, 'E')).toBeEnabled();
   return owner;
+}
+
+/**
+ * A serial group of one case on one page, its set-up in the group's hook (DEF-158, DL-632 (b); c3b's pattern, DL-404): the hook is `openWarned` and nothing else; `run` is the whole case, unbroken, with every assertion and wait it had.
+ * The hook has its own limit and no reload lies between it and the case. A retry re-runs the group, hook included, with a person of its own. The case keeps its title.
+ */
+function warnedCase(group: string, title: string, run: (page: Page, owner: { readonly id: string }) => Promise<void>): void {
+  test.describe(`${group} (DEF-158): a serial group of one case, its set-up in the hook`, () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let owner: { readonly id: string };
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      timingTag = `${testInfo.project.name} ${group}`;
+      stamp('hook begin');
+      ({ context, page } = await warnedPage(browser, testInfo));
+      stamp('hook page');
+      owner = await openWarned(page, testInfo);
+      stamp('hook ready');
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test(title, async () => {
+      stamp('case begin');
+      await run(page, owner);
+      stamp('case end');
+    });
+  });
 }
 
 /** Presses Calculate with the mouse and waits for the answer. A press before the page has its scripts does nothing (the early tap, DEF-013), so the button is waited for first. */
 async function pressAndExpectWarning(page: Page): Promise<void> {
   await waitUntilHydrated(page, '#calculate-button', 'onClick');
+  stamp('case hydrated');
   const answered = page.waitForResponse(isCalculate);
   await calculateButton(page).click();
   expect((await answered).status()).toBe(409);
+  stamp('case 409');
   await expect(dialog(page)).toBeVisible();
+  stamp('case dialog');
 }
 
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
@@ -60,8 +122,7 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
 }
 
 test.describe('AC-6: the dialog names the row and offers the two choices', () => {
-  test('AC-6: the first press opens "Check the quantity on 1 row" with the sentence, the row as a link, "Go back" and "Calculate anyway", and writes nothing', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('first press', 'AC-6: the first press opens "Check the quantity on 1 row" with the sentence, the row as a link, "Go back" and "Calculate anyway", and writes nothing', async (page, owner) => {
     await pressAndExpectWarning(page);
 
     await expect(dialog(page).getByRole('heading', { name: DIALOG_TITLE })).toBeVisible();
@@ -77,8 +138,7 @@ test.describe('AC-6: the dialog names the row and offers the two choices', () =>
     await expect(page.locator('[data-slot="status-badge"]').first()).toContainText('Draft');
   });
 
-  test('AC-6: "Go back" closes the dialog, changes nothing, leaves the estimate a draft and puts focus back on Calculate', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('go back', 'AC-6: "Go back" closes the dialog, changes nothing, leaves the estimate a draft and puts focus back on Calculate', async (page, owner) => {
     await pressAndExpectWarning(page);
     await goBack(page).click();
     await expect(dialog(page)).toHaveCount(0);
@@ -87,8 +147,7 @@ test.describe('AC-6: the dialog names the row and offers the two choices', () =>
     expect(await readEstimateState(owner.id)).toEqual({ status: 'DRAFT', calculations: 0 });
   });
 
-  test('AC-6: a row\'s link takes the person to its QTY per Assy field, and nothing is calculated', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('row link', 'AC-6: a row\'s link takes the person to its QTY per Assy field, and nothing is calculated', async (page, owner) => {
     await pressAndExpectWarning(page);
     await dialog(page).getByRole('link', { name: ROW_LINE }).click();
     await expect(dialog(page)).toHaveCount(0);
@@ -96,8 +155,7 @@ test.describe('AC-6: the dialog names the row and offers the two choices', () =>
     expect(await readEstimateState(owner.id)).toEqual({ status: 'DRAFT', calculations: 0 });
   });
 
-  test('AC-6: "Calculate anyway" answers exactly {status, message} and turns the page to "Prepared" with the one message', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('calculate anyway', 'AC-6: "Calculate anyway" answers exactly {status, message} and turns the page to "Prepared" with the one message', async (page, owner) => {
     await pressAndExpectWarning(page);
     const answered = page.waitForResponse(isCalculate);
     await goAhead(page).click();
@@ -114,8 +172,7 @@ test.describe('AC-6: the dialog names the row and offers the two choices', () =>
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
   });
 
-  test('AC-6 (AC-4): when something changed after the 409, "Calculate anyway" shows the new list with the words that say so, and nothing is calculated; the next press goes through', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('changed after the 409', 'AC-6 (AC-4): when something changed after the 409, "Calculate anyway" shows the new list with the words that say so, and nothing is calculated; the next press goes through', async (page, owner) => {
     await pressAndExpectWarning(page);
     // A save from another tab: the revision goes up, so the acknowledgement the dialog holds is stale.
     await saveCanaryQuantity(owner.id, '0');
@@ -142,8 +199,7 @@ test.describe('AC-6: the dialog names the row and offers the two choices', () =>
 const isAcknowledged = (request: { postData(): string | null }): boolean => request.postData()?.includes('acknowledge') === true;
 
 test.describe('AC-6: what happens while "Calculate anyway" is on its way, and when it fails', () => {
-  test('AC-6 (review SQR-03 of AQP-318): when the acknowledged press fails, the dialog closes, the page says so and focus is on Calculate', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('acknowledged press fails', 'AC-6 (review SQR-03 of AQP-318): when the acknowledged press fails, the dialog closes, the page says so and focus is on Calculate', async (page, owner) => {
     await pressAndExpectWarning(page);
     await page.route('**/api/v1/estimates/*/calculate', (route) => (isAcknowledged(route.request()) ? route.abort() : route.continue()));
     await goAhead(page).click();
@@ -153,8 +209,7 @@ test.describe('AC-6: what happens while "Calculate anyway" is on its way, and wh
     expect(await readEstimateState(owner.id)).toEqual({ status: 'DRAFT', calculations: 0 });
   });
 
-  test('AC-6 (review SQR-04 of AQP-318): while "Calculate anyway" is on its way a row link does nothing, so the person is not taken to a field while the estimate is prepared under them', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('held press', 'AC-6 (review SQR-04 of AQP-318): while "Calculate anyway" is on its way a row link does nothing, so the person is not taken to a field while the estimate is prepared under them', async (page, owner) => {
     await pressAndExpectWarning(page);
     // The acknowledged press is held at the server's door until the test lets it go.
     let release: () => void = () => undefined;
@@ -178,8 +233,7 @@ test.describe('AC-6: what happens while "Calculate anyway" is on its way, and wh
 });
 
 test.describe('AC-9: keyboard, focus and accessibility', () => {
-  test('AC-9: by keyboard alone: Enter on Calculate opens the dialog with focus on "Go back"; Escape closes it with nothing sent; the next Enter and Tab to "Calculate anyway" submit', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('keyboard', 'AC-9: by keyboard alone: Enter on Calculate opens the dialog with focus on "Go back"; Escape closes it with nothing sent; the next Enter and Tab to "Calculate anyway" submit', async (page, owner) => {
     await waitUntilHydrated(page, '#calculate-button', 'onClick');
     await calculateButton(page).focus();
     const asked = page.waitForResponse(isCalculate);
@@ -208,8 +262,7 @@ test.describe('AC-9: keyboard, focus and accessibility', () => {
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
   });
 
-  test('AC-9: axe finds 0 violations with the dialog open and in the list that changed, and the page does not scroll sideways', async ({ page }, testInfo) => {
-    const owner = await openWarned(page, testInfo);
+  warnedCase('axe', 'AC-9: axe finds 0 violations with the dialog open and in the list that changed, and the page does not scroll sideways', async (page, owner) => {
     await pressAndExpectWarning(page);
     await expectFormAccessible(page);
     await expectNoSidewaysScroll(page);
