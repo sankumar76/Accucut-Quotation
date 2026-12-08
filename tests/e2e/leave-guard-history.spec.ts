@@ -197,6 +197,17 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
     await expect(description(page)).toBeEnabled();
   }
 
+  /** The two hooks of a c1 case (DL-634 (a)), each with its own limit: the Prepared estimate (one hook), then the page opened on it (the other). */
+  function quickLinkHooks(): ReadonlyArray<(page: Page, testInfo: TestInfo) => Promise<void>> {
+    let code = '';
+    return [
+      async (page, testInfo) => {
+        code = (await assignedEstimate(page, testInfo, true)).code;
+      },
+      async (page) => openedForTheQuickLink(page, code),
+    ];
+  }
+
   /** The quick press, unbroken: the first save, the row link pressed as soon as it is answered, and the typing at once. */
   async function linkedAndTypedAtOnce(page: Page): Promise<void> {
     const saved = savedAnswer(page);
@@ -230,7 +241,7 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
   hookedCase(
     'c1, Back and "Keep editing"',
     'the new row\'s address and the typed text are there after Back and "Keep editing", and no history entry was added or taken away',
-    async (page, testInfo) => openedForTheQuickLink(page, (await assignedEstimate(page, testInfo, true)).code),
+    quickLinkHooks(),
     async (page) => {
     await linkedAndTypedAtOnce(page);
     const lengthBefore = await historyLength(page);
@@ -249,7 +260,7 @@ test.describe('DL-482 (7), DL-487 c1: a row link pressed as soon as the first sa
   hookedCase(
     'c1, Leave without saving',
     '"Leave without saving" lands exactly on the page before',
-    async (page, testInfo) => openedForTheQuickLink(page, (await assignedEstimate(page, testInfo, true)).code),
+    quickLinkHooks(),
     async (page) => {
     await linkedAndTypedAtOnce(page);
     await page.evaluate(() => window.history.back());
@@ -1049,22 +1060,28 @@ async function saveDraftAndLeave(page: Page, allowSaves: () => void): Promise<vo
 }
 
 /**
- * A serial group of one case on one page, its preconditions in the group's hook (DEF-191, DL-632; c3b's pattern, DL-404): `setUp` makes the estimate and opens the page, `run` is the whole case, unbroken, with every assertion and wait
+ * A serial group of one case on one page, its preconditions in the group's hooks (DEF-191, DL-632; c3b's pattern, DL-404): the `setUps` make the estimate and open the page, one hook each, `run` is the whole case, unbroken, with every assertion and wait
  * it had. The hook has its own limit and no reload lies between it and the case. A retry re-runs the group, hook included. The case keeps its own title.
  */
-function hookedCase(group: string, title: string, setUp: (page: Page, testInfo: TestInfo) => Promise<void>, run: (page: Page) => Promise<void>): void {
+function hookedCase(group: string, title: string, setUps: ReadonlyArray<(page: Page, testInfo: TestInfo) => Promise<void>>, run: (page: Page) => Promise<void>): void {
   test.describe(`${group} (DEF-191): a serial group of one case, its preconditions in the hook`, () => {
     test.describe.configure({ mode: 'serial' });
 
     let context: BrowserContext;
     let page: Page;
 
-    test.beforeAll(async ({ browser }, testInfo) => {
-      stamp(`${group} hook begin`); // [AQP-557 phases]
-      ({ context, page } = await sharedPage(browser, testInfo));
-      stamp(`${group} hook page`); // [AQP-557 phases]
-      await setUp(page, testInfo);
-      stamp(`${group} hook ready`); // [AQP-557 phases]
+    // One `beforeAll` for each step of the set-up, each with its own limit (DL-634 (a)); the first also makes the shared page.
+    setUps.forEach((setUp, index) => {
+      const hook = `hook${index + 1}`;
+      test.beforeAll(async ({ browser }, testInfo) => {
+        stamp(`${group} ${hook} begin`); // [AQP-557 phases]
+        if (index === 0) {
+          ({ context, page } = await sharedPage(browser, testInfo));
+          stamp(`${group} ${hook} page`); // [AQP-557 phases]
+        }
+        await setUp(page, testInfo);
+        stamp(`${group} ${hook} ready`); // [AQP-557 phases]
+      });
     });
 
     test.afterAll(async () => {
@@ -1095,7 +1112,7 @@ test.describe('DL-434: the same three core cases on a Prepared estimate (the rea
   hookedCase(
     'u2 on a Prepared estimate',
     'u2 on a Prepared estimate: the unarmed superseded link, then Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue',
-    async (page, testInfo) => openedClean(page, (await assignedEstimate(page, testInfo, true)).code),
+    [async (page, testInfo) => openedClean(page, (await assignedEstimate(page, testInfo, true)).code)],
     u2Sequence,
   );
 
