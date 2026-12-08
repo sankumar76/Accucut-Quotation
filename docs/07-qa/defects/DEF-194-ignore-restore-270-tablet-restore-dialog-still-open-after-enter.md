@@ -1,4 +1,4 @@
-# DEF-194: `ignore-restore.spec.ts:270` [tablet] ("Restore RFQ opens a dialog, restores nothing by itself, and brings the estimate back as Prepared"): after Enter on the Restore dialog's submit, the `alertdialog` "Restore ...?" is still open 15 s later (`:303`), attempt 1, on the `master` pushes `ba5f586e` and `1e2b5adf` and on #1007's PR run; the retry passes in 9.1 s; type Test, product NOT excluded, Sev-3, P3
+# DEF-194: a Restore write not shown by the page within the wait (`ignore-restore.spec.ts:270` [tablet] dialog still open after Enter, `:303`; `:351` [tablet] status badge not APPROVED at `:360`), attempt 1 on `master` pushes; the retry passes; type Test, product NOT excluded, Sev-3, P2 (widened by DL-656)
 
 > **Logged 2026-12-08 by qa-engineer on master's DL-647 (1):** "A second sighting of that signature on any run, or any sighting away from the head of a shard, gets its own DEF (Sev-3, 'Test, product NOT excluded', cause step reading the stored state, section 9 (2) data-path ground)." Read only: CI job logs read with `gh`; nothing was run or re-run, no local browser (DL-233); no kill by name (DL-629 (3)).
 
@@ -6,7 +6,7 @@
 |-------|-------|
 | Story / AC | CR-01 item 7D, Jira AQP-401 "Ignore and Restore" (Done): AC-1, AC-4, AC-5, AC-8, AC-10 (the Restore dialog, keyboard alone). **No AC is shown to fail:** the case passes on retry and on `f12403c7` |
 | Severity | **Sev-3 Moderate** (master, DL-647). Passes on retry; fails closed (a 15 s expect, no wrong value shown) |
-| Priority | **P3** (Jira Medium). Hardening-window item (CLAUDE.md section 9 (3)); owner: the next free lane |
+| Priority | **P2** (Jira High; raised from P3 by master's DL-656: the data-path signatures now recur on `master` pushes, `:270` twice and `:360` once). Hardening-window item (CLAUDE.md section 9 (3)); owner: the next free lane |
 | Type | **Test, product NOT excluded.** Restore is a write: the log cannot say whether the request left, was committed or was answered, so a product cause is not ruled out |
 | Status | **New / Open (2026-12-08).** **Cause step first** (below); no budget, wait, retry or skip change before it; a product reading goes to master before any fix |
 | Found by / date | CI, read by qa-engineer, 2026-12-08 |
@@ -58,3 +58,11 @@ A both-attempt failure of `:270` on a `master` push comes to master and the deli
 
 ## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
 No recurrence: `ignore-restore.spec.ts:270` passed attempt 1 at all three widths (13.0 s [mobile], 7.5 s [tablet], 10.3 s [desktop] raw); `:351` 25.5 / 21.1 / 21.2 s, `:559` 17.4 / 21.1 / 19.8 s and `:609` 17.5 / 23.0 / 18.7 s also passed attempt 1.
+
+## WIDENED by master's DL-656: `:351` [tablet] joins, the priority goes to P2 (8 Dec 2026 UTC; qa-engineer; test plan 0.3.301; records on master's DL-656, commit bb8a54ad; nothing run or re-run, no kill by name, DL-629 (3))
+**Why it joins:** DL-647 (1) admitted `ignore-restore` to DEF-085 only for first-load signatures: (a) part form not found, (b) a navigation or `#page-announcer` wait, (c) a bare time-out with no call log. The two earlier `:351` occurrences failed at `:359` (the announcer), which is (b). On the `master` push of `d2dd5ca9` (CI 48061825627, shard 3 job 147461591017, draw [tablet] 1.333; test 17, 12:41:53Z, 1.4 min in) **`ignore-restore.spec.ts:351` [tablet] ("AC-8: the Restore dialog follows the status underneath > an Approved estimate goes back to the Closed tab, and never says Overdue even past its deadline") passed `:359` and hit the 30 s test time-out (30.2 s) at `:360`, `expect(badgeOf(page)).toHaveAttribute('data-status', 'APPROVED')` ("waiting for locator('[data-slot=\"status-badge\"]').first()"); the retry passed in 16.2 s.** That wait follows a write: a slow first compile and a page that did not follow a completed restore look the same from the log, the same ground as the `:270` exclusion.
+**Scope now:** "a Restore write not shown by the page within the wait": `:270` (dialog still open after Enter, `:303`; `master` pushes `ba5f586e` and `1e2b5adf`, #1007's PR run) and `:351` (status badge not APPROVED at `:360`; `d2dd5ca9`'s push). **Severity and type:** Sev-3, Test, product NOT excluded; **priority P2** (Jira AQP-561 High; its summary and #1020's title updated).
+**Cause step (DL-647 (1), now for both lines):** when the wait runs out, read the stored state (the estimate's status in the store, and which row it landed on), spec-local, with the section 9 (2) data-path care; no assertion, wait, time-out, retry, `slow()` or `src` change before it.
+**Sev-2 line (DL-617 / DL-647):** if the store did **not** restore while the page showed it done, or the restore landed on **another row**, the DEF becomes Sev-2 and goes to the delivery lead the same day.
+**Owner:** lane-def158, after DEF-195 and DEF-199, or the first lane that comes free before then.
+**`:559` and `:609` stay with DEF-085** (first-load signatures); a both-attempt failure of any `ignore-restore` case on a `master` push goes to master and the delivery lead the same day (DL-647 (1)).

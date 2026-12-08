@@ -29,3 +29,6 @@ Cause step first: phase stamps (DL-631 (b)), splitting set-up from case. Then a 
 
 ## Master DL-655 (8 Dec 2026 UTC; recorded by qa-engineer): raised to P2
 A budget DEF whose case projects over 30 s at a draw of 0.9 or more is P2 (standing rule); this DEF meets it. Jira AQP-566 priority set to High and the summary updated. Route unchanged (DL-637 (1)).
+
+## Master's DL-656: DEF-199 now follows DEF-195 in lane-def158's queue (8 Dec 2026 UTC; recorded by qa-engineer, test plan 0.3.301)
+After #1034 and DEF-195's PR. Priority stays P2 (DL-655); route unchanged (DL-637 (1)).
