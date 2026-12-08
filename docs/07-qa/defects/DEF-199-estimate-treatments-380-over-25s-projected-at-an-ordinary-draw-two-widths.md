@@ -38,3 +38,6 @@ After #1034 and DEF-195's PR. Priority stays P2 (DL-655); route unchanged (DL-63
 
 ## The `master` push of `bfa0a3fd` (CI 48074554732) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.304)
 `estimate-treatments.spec.ts:380` passed attempt 1 at all three widths: **11.9 s [mobile] (draw 0.672, low), 21.4 s [tablet] (1.300), 18.2 s [desktop] (1.277)** raw; projected 29.2 (low draw) / 27.2 / 24.3 s. No failure.
+
+## The `master` push of `11173c74` (CI 48084570631) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
+`estimate-treatments.spec.ts:380` passed attempt 1 at three widths: **12.4 s [mobile] (draw 0.640, low), 23.9 s [tablet] (1.358), 17.7 s [desktop] (1.191)** raw; projected 32.0 (low) / 29.0 / 24.5 s. No failure. lane-def158 queue position 3 (DL-659 (3)).

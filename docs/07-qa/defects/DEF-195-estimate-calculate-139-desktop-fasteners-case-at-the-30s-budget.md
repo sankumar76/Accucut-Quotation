@@ -58,3 +58,6 @@ After #1034, lane-def158 takes DEF-195 first, then DEF-199 ("the DEF with failur
 
 ## The `master` push of `bfa0a3fd` (CI 48074554732) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.304)
 `estimate-calculate.spec.ts:139` passed attempt 1 at all three widths: **16.1 s [mobile] (draw 0.672, low), 19.7 s [tablet] (1.300), 25.6 s [desktop] (1.277)** raw; projected 39.5 (low draw) / 25.0 / **33.1 s**. No time-out. The phase stamps are not yet on `master`.
+
+## The `master` push of `11173c74` (CI 48084570631) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
+`estimate-calculate.spec.ts:139` passed attempt 1 at all three widths: **11.9 s [mobile] (draw 0.640, low), 21.6 s [tablet] (1.358), 21.3 s [desktop] (0.925)** raw; projected 30.7 (low) / 26.2 / **38.0 s** (the desktop shard's draw 0.925 is at or above 0.9). No time-out. lane-def158 has started DEF-195 (master's relay); DL-659 (3) queue: DEF-195, DEF-194, DEF-199, DEF-202.

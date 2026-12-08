@@ -25,3 +25,6 @@ Phase stamps, tagged `[AQP-569 phases]`: the set-up (`openedAsAdmin` and the est
 
 ## Relation to other records
 The same file's `:256` (the removal case) is DEF-187's family and stays there (24.9 s raw [mobile] on `bfa0a3fd`, 31.2 s projected at 1.316). The Sev-2 line (DL-617): a removal that lands on another row, or a price that stays while the page shows it removed, would go to the delivery lead the same day; nothing of that shape is seen (the case passes).
+
+## The `master` push of `11173c74` (CI 48084570631): a third raw reading of 25 s or more; DL-659 (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
+`remove-price.spec.ts:300` [mobile] read **26.9 s raw** (shard 2, draw **1.319**; **33.7 s projected**; passed attempt 1), the third raw reading of 25 s or more on a `master` push (29.1 s on `ba5f586e`, 25.4 s on `bfa0a3fd`, 26.9 s here; the readings between were 23.9 and 24.2 s). [tablet] 12.4 s and [desktop] 14.9 s raw. `:256` [mobile] 23.1 s raw (28.9 s projected). **Master's DL-659 (3): DEF-202 stays P2 and goes to lane-def158; its queue is now DEF-195, DEF-194, DEF-199, DEF-202** (dev938's queue unchanged; DEF-071 sits behind both). The cause step (phase stamps) is not yet on `master`.
