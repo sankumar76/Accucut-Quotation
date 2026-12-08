@@ -1,0 +1,52 @@
+# DEF-193: `aqp-65-qa.spec.ts:72` [desktop] ("[AQP-65 SCR-25] a "did not open" notice that would be off-screen is scrolled into view") reached the 30 s test time-out inside `page.waitForLoadState('networkidle')` (`:78`), after the 24-user set-up loop, on attempt 1 of a `master` push (`ba5f586e`); the retry passed in 14.2 s; type Test (budget and wait), Sev-3, P3
+
+> **Logged 2026-12-08 by qa-engineer on master's DL-647 (2)** (the recurrence that test plan 0.3.231 named: "no DEF unless it recurs on a non-plant run"). Read only: CI job logs read with `gh`; nothing was run or re-run, no local browser (DL-233); no kill by name (DL-629 (3)).
+
+| Field | Value |
+|-------|-------|
+| Story / AC | STORY-01.04 (Jira AQP-65, "Admin creates and deactivates users; one Admin", Done): QA's own G7 check of SCR-25, the "did not open" notice brought into view (`revealNearest`). **No AC is shown to fail:** the case passed on retry and passes at the other two widths |
+| Severity | **Sev-3 Moderate** (master, DL-647 (2)). It fails once and passes on retry; it fails closed (a time-out, no wrong value) |
+| Priority | **P3** (Jira Medium, label `sev-3`). Hardening-window item (CLAUDE.md section 9 (3)); owner: the next free lane |
+| Type | **Test (budget and wait)** |
+| Status | **New / Open (2026-12-08).** **Cause step first** (below); no route is chosen before it, and a change to the `networkidle` wait needs master's word |
+| Found by / date | CI, `master` push run 47956885037, read by qa-engineer, 2026-12-08 |
+| Build / commit | `master` `ba5f586e` (#1007's squash; the spec is untouched by it) |
+| Environment | GitHub-hosted runner, Stage 12 shard 3 of 4 (job 147108983451), project `desktop` (1366 px), draw **1.340** against `bb719000` (`leave-guard-history` excluded), `next dev`, 4 workers, 30 s test time-out, one retry |
+| Jira / GitHub | [AQP-560](https://sankumar76.atlassian.net/browse/AQP-560) (Bug; labels `ai-delivery`, `aiid-DEF-193`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`; relates to AQP-65 and AQP-1) / [#1018](https://github.com/sankumar76/Accucut-Quotation/issues/1018) (labels `bug`, `sev-3`, `ai-delivery`, `final-review`); cross-linked |
+
+## Steps to Reproduce
+CI only (CLAUDE.md section 9 (5): no local browser). Stage 12 shard 3 of a `master` push; the case is test 512 of the shard, about 19 minutes in, on a runner at draw 1.34.
+
+## Expected Result
+The case creates 24 disposable people, opens the Users page, waits for the network to be idle, refuses the dialogs' code, presses Edit on the last person and sees the "form did not open" notice scrolled into view; it passes at each width inside 30 s.
+
+## Actual Result
+Attempt 1 [desktop] ended at **31.8 s** with `page.waitForLoadState: Test timeout of 30000ms exceeded` at `aqp-65-qa.spec.ts:78` (the `networkidle` wait after `openUsers`); the **retry passed in 14.2 s** (test 554, 01:07:46Z).
+
+## Evidence
+`master` push run 47956885037 (attempt 1), shard 3 job 147108983451, 8 Dec 2026 UTC:
+- Attempt 1: test 512, finished 01:07:30.2Z, 31.8 s, `✘`. Error: `Error: page.waitForLoadState: Test timeout of 30000ms exceeded.` with the code frame at `:78` (`await page.waitForLoadState('networkidle');`); the lines before it are `:76` `await openUsers(page);` and the loop at `:75`. No `expect` call log, no `[WebServer]` line in the 01:06:50Z to 01:07:50Z window, no trace.
+- Retry: test 554, 14.2 s, passed. Same push, same case: **4.6 s [mobile]** (shard 1, draw 0.784), **10.6 s [tablet]** (shard 2, draw 1.283); the other case of the file (`:43`, `@one-width`) ended just before at 01:07:10Z after 12.3 s (test 511).
+- The 24 `createDisposableUser` calls (`:73` to `:75`) run in the test body, not in a hook, so they count against the 30 s test time-out; the retry's 14.2 s is the whole case, loop included.
+- **History:** `:72` [desktop] flaked on #812's run (27 Nov 2026, test plan 0.3.113); both attempts failed in #940's plant run (4 Dec, test plan 0.3.231; read as plant-related, "no DEF unless it recurs on a non-plant run"). This push is its first sighting on a `master` push, so the 0.3.231 trigger has happened.
+
+## What the log shows, and what it cannot show
+The time-out was **in** the `networkidle` wait: at the 30 s mark the `:78` call was pending, so the 24-user loop (`:75`) and `openUsers` (`:76`) had both finished before it. **The log does not say how long each took**, so it cannot tell a slow set-up loop (24 sign-up calls on a runner at draw 1.34) from a `networkidle` that did not settle (the Users page, or another worker's activity on the shared server, keeping a request in flight). The retry's total of 14.2 s says only that the same case can finish in under half the time.
+
+## Suspected Area (leads, not findings)
+(a) The set-up loop: 24 `createDisposableUser` calls in one body, on a loaded runner, with the other three workers writing at the same time. (b) The `networkidle` wait at `:78`: it needs 500 ms with no request, and the page's own background requests, or a slow first load of the Users page (the development server compiles it on first use), can delay it. (c) A runner stall on a shard at draw 1.34. None is established.
+
+## Cause step (master, DL-647 (2)), before any test change
+Separate the two time sources: **step lines** (a label and `Date.now()` only, no behaviour change, as the `[AQP-557 phases]` form of DL-634 (d)) or the existing log, so that one run shows the loop's seconds, `openUsers`' seconds and the `networkidle` wait's seconds. **No route is chosen before that.** `networkidle` is the guard for the premise stated at `:77` ("the dialogs' code cannot arrive"), so **changing it needs master's word**; moving the 24-user loop into a hook, or lowering `PEOPLE`, is a different test change and also waits for the cause step. No test change, re-run or skip is made to `:72` before the cause step is written here. QA does not change code.
+
+## Proposed re-grade triggers (QA's proposal; master has set none)
+An attempt-1 failure of `:72` at any width on a second `master` push, or a both-attempt failure on any run, comes to master (Sev-3 stays until then; a both-attempt failure on a `master` push goes to master and the delivery lead the same day).
+
+## Fix & Verification  _(developer / qa-engineer)_
+| Step | By | Date | Ref (commit / test) |
+|------|----|------|---------------------|
+| Logged (Jira AQP-560, GitHub #1018) | qa-engineer | 2026-12-08 | this record; DL-647 (2) |
+| Cause step (loop against `networkidle`) | developer (hardening window, next free lane) | | |
+| Route chosen | master | | |
+| Fixed | developer | | |
+| Verified (attempt 1 at three widths on a `master` push, inside its 30 s budget) | qa-engineer | | |
