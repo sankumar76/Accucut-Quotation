@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_PASSWORD, readEstimateState, useFreshAddress, useFreshAddress as setFreshAddress } from './support/auth';
@@ -6,6 +6,7 @@ import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './suppo
 import { APPROVED_PRICE, approvedEstimate, cancelThroughTheApi, latestApprovalIdOf, readRemoval, removePriceThroughTheApi, signInAsTheAdmin } from './support/approved-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
+import { signedOutPage } from './support/signed-out-page';
 
 /**
  * STORY-06.13 (AC-1 to AC-8; FR-108, NFR-002, NFR-004, NFR-007, NFR-016 to NFR-018): Remove price, SCR-06 and its dialog, for the Admin at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an Engineer
@@ -304,10 +305,33 @@ test.describe('AC-4: a wrong password', () => {
   });
 });
 
-test.describe('AC-5: a price removed in another window while the dialog was open', () => {
-  test('is not removed twice: the second press is the 409, the page is drawn again, and the notice is there', async ({ page }, testInfo) => {
+/**
+ * DEF-202 (AQP-569, DL-640 (a), DL-637 (1)): this case ran 14.2 to 18.2 s raw (29.0 s projected at [mobile] at a low draw, 28.7 s at [tablet] at draw 1.000). The stamps put 62 to 69 percent of it (9.6 to 12.4 s) in the set-up (the estimate approved,
+ * the Admin signed in and the approval cancelled, the page opened and its script live) and 2.0 to 3.4 s between the second press and the notice. The set-up is the hook of a serial group of this one case, on one page, as the groups of
+ * `approve.spec.ts` and `estimate-treatments.spec.ts` do (DL-404, DL-631 (b)); the hook has its own limit. The case is the rest, unbroken: the dialog, the other window's removal (the data action under test, a real request), the second press, the 409,
+ * the redraw and the notice, and the read of what is stored, every assertion where it was. A retry re-runs the group, hook included, with a person of its own.
+ */
+test.describe('AC-5 (DEF-202): a price removed in another window while the dialog was open, a serial group of one case, its set-up in the hook', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  let context: BrowserContext;
+  let page: Page;
+  let made: Awaited<ReturnType<typeof openedAsAdmin>>;
+
+  test.beforeAll(async ({ browser }, testInfo) => {
+    stamp(testInfo, 'p300 hook begin'); // [AQP-569 phases]
+    ({ context, page } = await signedOutPage(browser, testInfo));
+    made = await openedAsAdmin(page, testInfo, 'p300');
+    stamp(testInfo, 'p300 hook ready'); // [AQP-569 phases]
+  });
+
+  test.afterAll(async () => {
+    await context.close();
+  });
+
+  test('is not removed twice: the second press is the 409, the page is drawn again, and the notice is there', async ({}, testInfo) => {
     stamp(testInfo, 'p300 case begin'); // [AQP-569 phases]
-    const { owner, admin } = await openedAsAdmin(page, testInfo, 'p300');
+    const { owner, admin } = made;
     const dialog = await openDialog(page);
     stamp(testInfo, 'p300 dialog open'); // [AQP-569 phases]
     // Someone presses Remove price in another window: the price is removed.
