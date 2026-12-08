@@ -51,3 +51,6 @@ DEF-198 (AQP-565, #1031; `estimate-tree-width:519` [desktop], a reload that neve
 
 ## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
 Passed attempt 1 at all three widths: `estimate-picture.spec.ts:115` **31.4 s [mobile] (draw 1.000), 20.2 s [tablet] (0.871), 30.2 s [desktop] (1.588)** raw. No `:115` failure on a `master` push: W-PIC115 not fired. The step lines and the image-request listener are not yet on `master`.
+
+## The `master` push of `d2dd5ca9` (CI 48061825627) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.300)
+`estimate-picture.spec.ts:115` passed attempt 1 at all three widths: **26.2 s [mobile] (draw 0.815), 38.3 s [tablet] (1.300), 25.3 s [desktop] (1.313)** raw. W-PIC115 did not fire. The tablet reading is **38.3 s raw (about 48.6 s projected)**, over the 30 s default but inside this file's own 60 s time-out (`test.setTimeout(60_000)` at `:30`); it is recorded as a data point for the DEF's route, not as a new finding.

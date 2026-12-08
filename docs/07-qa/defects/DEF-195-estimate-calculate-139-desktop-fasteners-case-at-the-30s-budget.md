@@ -8,7 +8,7 @@
 |-------|-------|
 | Story / AC | STORY-05.09 (AQP-317, Calculate): AC-1 (a blank input blocks, and the summary says where). **No AC is shown to fail:** the case passes on retry and at the other two widths |
 | Severity | **Sev-3 Moderate** (master, DL-650 (2)). Fails closed (a 30 s time-out; no wrong value shown); passes on retry |
-| Priority | **P3** (Jira Medium). Hardening-window item (CLAUDE.md section 9 (3)); next free lane |
+| Priority | **P2** (Jira High; raised from P3 by master's DL-655: a budget DEF projecting over 30 s at a draw of 0.9 or more is P2). Hardening-window item (CLAUDE.md section 9 (3)); next free lane |
 | Type | **Test** (E2E, Playwright, `desktop` project; budget class, as DEF-184). Product not suspected: the case ends on a time-out at the budget, not on a wrong answer |
 | Status | **New / Open (2026-12-08).** **Cause step first** (below); no budget, wait, retry, `slow()` or `src` change before it |
 | Found by / date | CI, read by qa-engineer, 2026-12-08 (first sighting: #1007's PR run 47853732559, 7 Dec 2026, logged as ungraded in DEF-192's table of that job's other lines; second: the `master` push below) |
@@ -43,3 +43,9 @@ Passed attempt 1 at all three widths: **20.5 s [mobile] (shard 1, draw 0.784), 2
 
 ## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
 Passed attempt 1 at all three widths: `estimate-calculate.spec.ts:139` **19.9 s [mobile] (draw 1.000), 16.0 s [tablet] (0.871, low), 20.0 s [desktop] (1.108) raw; projected 32.8 / 30.3 (neither way) / 29.8 s.** No failure; not a third sighting. `:291` 9.5 / 7.0 / 10.7 s. The cause step (phase stamps) is not yet on `master`.
+
+## Master DL-655 (8 Dec 2026 UTC; recorded by qa-engineer): raised to P2
+A budget DEF whose case projects over 30 s at a draw of 0.9 or more is P2 (standing rule); this DEF meets it. Jira AQP-562 priority set to High and the summary updated. Route unchanged (DL-637 (1)).
+
+## THIRD SIGHTING, on a `master` push: `d2dd5ca9` (CI 48061825627) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.300; CI job logs of run 48061825627 read with `gh`, saved as `qa11-s1..4`; nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
+`estimate-calculate.spec.ts:139` **[desktop]** (shard 3, job 147461591017, draw **1.250**, an ordinary draw; test 681, 13:03:15Z): **attempt 1 hit the 30 s test time-out (30.7 s)** with `page.waitForResponse: Test timeout of 30000ms exceeded` in the helper `press` (`estimate-calculate.spec.ts:83`, called from `:146`, the first Calculate press of the case); **the retry passed in 24.6 s** (test 686). Projected at 1.65 / 1.250: **40.5 s attempt 1 and 32.5 s retry**, both over 30 s at a draw above 0.9: **DL-655's P2 rule is met** (this DEF is P2, AQP-562 High). `[mobile]` 14.7 s and `[tablet]` 21.4 s raw passed attempt 1. This is the second `master` push in which the case hit its time-out (`1e2b5adf` was the first, both attempts near 30 s; the retry here is 24.6 s). **The cause step (phase stamps, DL-631 (b)) is not yet on `master`**; the signature (the response to the first Calculate press not arriving within the case's 30 s) is unchanged. This failure is a time-out-mode attempt-1 failure: the push is **not clean** for RISK-031.

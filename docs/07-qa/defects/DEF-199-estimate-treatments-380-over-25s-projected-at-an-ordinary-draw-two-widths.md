@@ -8,7 +8,7 @@
 |-------|-------|
 | Story / AC | STORY-05.06 (AQP-314, Surface Treatments and Treatment / Color): AC-2 (every treatment chosen shows every name as text, no sideways scroll). **No AC is shown to fail:** every reading passed attempt 1 |
 | Severity | **Sev-3 Moderate** (master, DL-652 (5)). Passes attempt 1; a budget item, not a failure |
-| Priority | **P3** (Jira Medium). Hardening-window item, next free lane |
+| Priority | **P2** (Jira High; raised from P3 by master's DL-655: a budget DEF projecting over 30 s at a draw of 0.9 or more is P2). Hardening-window item, next free lane |
 | Type | **Test (budget, DEF-184 class).** It is outside DEF-187's two fixed groups (`:165` and `:220`); it was `:315` before #1012 and #1012 did not change it |
 | Status | **New / Open (2026-12-08).** Route per DL-637 (1) |
 | Environment | GitHub-hosted runner, `next dev`, 4 workers, test time-out 30 s, expect 15 s, one retry; invented data only |
@@ -26,3 +26,6 @@ Cause step first: phase stamps (DL-631 (b)), splitting set-up from case. Then a 
 
 ## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
 `estimate-treatments.spec.ts:380` passed attempt 1 at all three widths: **20.5 s [mobile] (draw 1.000), 13.9 s [tablet] (0.871, low), 16.3 s [desktop] (1.588)** raw; projected **33.8** / 26.3 (neither way) / 16.9 s. **A third reading over 25 s projected at an ordinary draw: [mobile] at draw 1.000** (with 26.3 s [desktop] on #1012's PR run and 26.1 s [tablet] on the `cbd917bf` push). The route is unchanged (DL-637 (1)); the DEF supports the case as a budget item at all three widths.
+
+## Master DL-655 (8 Dec 2026 UTC; recorded by qa-engineer): raised to P2
+A budget DEF whose case projects over 30 s at a draw of 0.9 or more is P2 (standing rule); this DEF meets it. Jira AQP-566 priority set to High and the summary updated. Route unchanged (DL-637 (1)).
