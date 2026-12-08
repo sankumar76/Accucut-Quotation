@@ -28,3 +28,6 @@ The same file's `:256` (the removal case) is DEF-187's family and stays there (2
 
 ## The `master` push of `11173c74` (CI 48084570631): a third raw reading of 25 s or more; DL-659 (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
 `remove-price.spec.ts:300` [mobile] read **26.9 s raw** (shard 2, draw **1.319**; **33.7 s projected**; passed attempt 1), the third raw reading of 25 s or more on a `master` push (29.1 s on `ba5f586e`, 25.4 s on `bfa0a3fd`, 26.9 s here; the readings between were 23.9 and 24.2 s). [tablet] 12.4 s and [desktop] 14.9 s raw. `:256` [mobile] 23.1 s raw (28.9 s projected). **Master's DL-659 (3): DEF-202 stays P2 and goes to lane-def158; its queue is now DEF-195, DEF-194, DEF-199, DEF-202** (dev938's queue unchanged; DEF-071 sits behind both). The cause step (phase stamps) is not yet on `master`.
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+`remove-price.spec.ts:300` passed attempt 1 at three widths: 13.3 s [mobile] (21.9, low), 16.5 s [tablet] (23.7), 16.0 s [desktop] (24.1); all at or under 25 s projected. The DL-647 (6) trigger does not fire. (`:256` 26.1 / 26.1 / 25.6 projected.)

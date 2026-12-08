@@ -62,3 +62,6 @@ An attempt-1 failure of `:72` at any width on a second `master` push, or a both-
 
 ## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
 No recurrence: `aqp-65-qa.spec.ts:72` passed attempt 1 at all three widths (6.9 s [mobile], 5.8 s [tablet], 11.4 s [desktop] raw). A fourth push without a recurrence.
+
+## Reading of the `master` push of `3c340817`, and #1036's PR run (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; CI job logs of run 48091490326 read with `gh`, saved as `qa17-s1..4`; nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
+No recurrence on the master push: `aqp-65-qa.spec.ts:72` passed attempt 1 at all three widths (5.6 s [mobile], 7.9 s [tablet], 10.3 s [desktop] raw). A fifth push without a recurrence. **PR-run sighting (not a `master` push, so the trigger above is not reached):** #1036's final run (48091529924, head `4c637d97`) had `:72` [desktop] reach the 30 s test time-out inside `page.waitForLoadState('networkidle')` (`:78`) on attempt 1 (30.8 s; shard 3, test 508, about 15 min in); the retry passed in 11.2 s. Time-out mode (a test limit ran out). Counted as a second PR-run sighting of the same line; no re-grade.

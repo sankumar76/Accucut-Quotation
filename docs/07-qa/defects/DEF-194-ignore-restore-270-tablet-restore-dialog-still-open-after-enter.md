@@ -75,3 +75,6 @@ No recurrence: `ignore-restore.spec.ts:270` passed attempt 1 at three widths (9.
 
 ## The `master` push of `11173c74` (CI 48084570631) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
 No recurrence: `ignore-restore:270` passed attempt 1 at three widths (6.8 / 6.0 / 6.2 s raw) and `:351` too (12.1 / 16.3 / 14.8 s); no failed or flaky line in the file. lane-def158 queue position 2 (DL-659 (3)).
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+No `:360` miss and no failure in `ignore-restore.spec.ts`. Raw (projected): `:270` 6.8 (12.5, low) / 17.5 (25.1) / 4.5 (6.8); `:351` 17.9 (33.0, low) / **27.7 (39.7)** / 13.8 (20.8); `:559` 16.2 / 21.6 (31.0) / 11.9; `:609` 15.9 / 20.4 (29.3) / 13.1. `:351` [tablet] is over 30 s at a draw above 0.9 (budget reading, P2 stays). Queue unchanged.

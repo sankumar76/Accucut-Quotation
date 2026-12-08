@@ -61,3 +61,6 @@ After #1034, lane-def158 takes DEF-195 first, then DEF-199 ("the DEF with failur
 
 ## The `master` push of `11173c74` (CI 48084570631) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
 `estimate-calculate.spec.ts:139` passed attempt 1 at all three widths: **11.9 s [mobile] (draw 0.640, low), 21.6 s [tablet] (1.358), 21.3 s [desktop] (0.925)** raw; projected 30.7 (low) / 26.2 / **38.0 s** (the desktop shard's draw 0.925 is at or above 0.9). No time-out. lane-def158 has started DEF-195 (master's relay); DL-659 (3) queue: DEF-195, DEF-194, DEF-199, DEF-202.
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+`estimate-calculate.spec.ts:139` passed attempt 1 at all three widths: 15.0 s [mobile] (27.6, low draw), 16.4 s [tablet] (26.3), **25.8 s [desktop] (40.0)**. No time-out. Over 30 s at a draw of 0.9 or more on desktop, so P2 holds (DL-655). #1040 (hook to `openCalculable`) is the route (DL-661); this reading is the before-value on `master`.

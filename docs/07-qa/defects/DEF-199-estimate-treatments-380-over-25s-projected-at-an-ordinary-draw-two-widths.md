@@ -41,3 +41,6 @@ After #1034 and DEF-195's PR. Priority stays P2 (DL-655); route unchanged (DL-63
 
 ## The `master` push of `11173c74` (CI 48084570631) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
 `estimate-treatments.spec.ts:380` passed attempt 1 at three widths: **12.4 s [mobile] (draw 0.640, low), 23.9 s [tablet] (1.358), 17.7 s [desktop] (1.191)** raw; projected 32.0 (low) / 29.0 / 24.5 s. No failure. lane-def158 queue position 3 (DL-659 (3)).
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+`estimate-treatments.spec.ts:380` passed attempt 1: 13.3 s [mobile] (24.5, low), **17.9 s [tablet] (28.7)**, 13.1 s [desktop] (19.7). Under 30 s at a draw of 0.9 or more; budget item stays P3 as set.

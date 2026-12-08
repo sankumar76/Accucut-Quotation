@@ -1,0 +1,25 @@
+# DEF-203: `approve.spec.ts` cases `:288`, `:332`, `:457` and `:477` project over 25 s (up to 34.6 s) at ordinary draws on two `master` pushes (`d2dd5ca9`, `3c340817`), all passing attempt 1; type Test (budget, DEF-184 class), Sev-3, P2 (DL-655)
+
+> **Logged 2026-12-08 by qa-engineer on its own reading, while closing DEF-192** (QA had followed only "locks the estimate" in this file until now; this is disclosed). Read only: CI job logs read with `gh`; nothing was run or re-run, no local browser (DL-233); no kill by name (DL-629 (3)). **Master may regrade or close.**
+
+| Field | Value |
+|-------|-------|
+| Story / AC | The Approve and lock dialog (`approve.spec.ts`): AC-1 (the dialog), AC-8 (the dialog at this width), the 409 cases (an input changed, `TOTALS_OUT_OF_DATE`; the figures were calculated again, `CALCULATION_CHANGED`). **No AC is shown to fail:** every reading passed attempt 1. DEF-192's own case ("locks the estimate", `:399` after #1034) is outside this DEF |
+| Severity | **Sev-3 Moderate.** Passes attempt 1; a budget item, not a failure |
+| Priority | **P2** (Jira High): DL-655's standing rule, a budget DEF whose case projects over 30 s at a draw of 0.9 or more (34.6 s at 1.300 here) |
+| Type | **Test (budget, DEF-184 class).** No product signal |
+| Status | **New / Open (2026-12-08).** **Cause step first** (DL-631 (b), phase stamps); no time-out, `slow()`, retry, wait or assertion change |
+| Jira / GitHub | [AQP-570](https://sankumar76.atlassian.net/browse/AQP-570) (Bug; labels `ai-delivery`, `aiid-DEF-203`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`) / [#1044](https://github.com/sankumar76/Accucut-Quotation/issues/1044), cross-linked; relates to AQP-1 and AQP-558 |
+
+## Readings (raw s; projected = raw x 1.65 / the shard's draw, `leave-guard-history` excluded)
+Line numbers are after #1034 (the old numbers on the `d2dd5ca9` push were `:287`, `:331`, `:436` and `:456`).
+| Case | `d2dd5ca9` push, [tablet] draw 1.300 / [desktop] 1.250 | `3c340817` push, [tablet] draw 1.029 / [desktop] 1.065 |
+|---|---|---|
+| `:288` "AC-1: the dialog > opens from the enabled button ..." | 25.6 (32.5) / 24.7 (32.6) | 13.7 (22.0) / 18.9 (**29.3**) |
+| `:332` "AC-8: the dialog at this width > is keyboard operable ..." | 27.3 (**34.6**) / 22.1 (29.2) | 20.4 (**32.7**) / 18.1 (28.0) |
+| `:457` "the page changed ... > an input changed (409 TOTALS_OUT_OF_DATE) ..." | 20.3 (25.8) / 24.4 (**32.2**) | 15.9 (25.5) / 17.8 (27.6) |
+| `:477` "... > the figures were calculated again (409 CALCULATION_CHANGED) ..." | 18.0 (22.8) / 24.5 (**32.3**) | 15.4 (24.7) / 19.5 (**30.2**) |
+All passed attempt 1; no failed or flaky line in the file on either push. [Mobile] readings (draws 0.815 and 0.896) are low-draw and count neither way (for example `:332` 20.6 s raw on `3c340817`, 37.9 s projected). The raw times at ordinary draws run 13.7 to 27.3 s against the 30 s limit; of the 16 readings in the table, 13 project over 25 s and 7 over 30 s.
+
+## Cause step and route (DL-637 (1), DL-631 (b))
+Phase stamps (tagged with this DEF's Jira key) around each case's set-up (the estimate and the calculated total), the dialog's first use, the request and the reads, spec-local, in `tests/e2e/approve.spec.ts` only; no assertion, wait, time-out, retry, `slow()` or `src` change. Then a set-up cut, a hook pattern (a serial group of one, as #1034 did for "locks the estimate") or an assertion-keeping split, each unit at or under 25 s projected at three widths, measured in the PR. **Owner:** a lane after the P2 items already queued (DL-659 (3)); hardening window. **QA has not swept the other files with this projection** (only the files on the watch list have been read this way).

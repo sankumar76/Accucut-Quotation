@@ -29,3 +29,6 @@ Spec-local, **`tests/e2e/estimate-review.spec.ts` only**: **at each edge-tap che
 
 ## Step-line PR (8 Dec 2026 UTC; recorded by qa-engineer on master's DL-655)
 The cause-step PR is **#1036** (dev938, head `32b68fc0`, `tests/e2e/estimate-review.spec.ts` only). Master's orchestrator diff check: both edge-tap checks are kept, only print lines are added, the wrapper changes no assertion. It squashes under DL-654's terms with no word from master. **`estimate-review.spec.ts:645` passed attempt 1 at all three widths on the `master` push of `d2dd5ca9`** (10.8 / 10.7 / 12.2 s raw [mobile] / [tablet] / [desktop]); the step lines are not on `master` yet, so this does not count toward outcome (c) (two `master` pushes WITH the lines). The case has now passed on three `master` pushes in a row (`cbd917bf`, `c27f61f4`, `d2dd5ca9`) and failed twice on PR runs.
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+`estimate-review.spec.ts:645` passed attempt 1 at three widths (12.1 / 9.8 / 8.2 s raw). This push is **before** #1036's squash (`033b7f40`, parent `3c340817`), so it does not count for DL-654 (c); the count starts with the next `master` push.

@@ -51,3 +51,6 @@ No recurrence: `estimate-tree-width.spec.ts:519` passed attempt 1 at [desktop] i
 
 ## Pointer: "a request that never answered" (master's DL-659 (1); 8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
 The new DL-647 (1) signature (d), a set-up API request with no answer by the time-out in the first 3 minutes of the shard (`ignore-restore:351` [tablet], `POST .../approve`, `bfa0a3fd`'s push), is the same shape as this DEF's "a request that never finishes holds the page", at the head of the shard and in a set-up call instead of a reload; it is recorded in DEF-085. **The `11173c74` push:** `estimate-tree-width:519` 10.1 s and `:497` 12.7 s [desktop] passed attempt 1; no recurrence.
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (13.0 s raw) and `:497` [desktop] passed (14.3 s).

@@ -125,3 +125,6 @@ Stage 11 (job 147505953395): **19,058 passed, 786 files, 0 failed, 0 five-second
 
 ## The `master` push of `11173c74` (CI 48084570631) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
 Stage 11: **19,058 passed, 0 failed, 0 five-second cuts.** `overdue-scan.test.ts` **1,702 ms**, `overdue-scan-rules.test.ts` 1,520 ms, `close-reopen.test.ts` 1,915 ms. The watch did not fire; DEF-071 stays P3 (lane behind lane-def158's and dev938's P2 queues, DL-659 (3)).
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+Watch: **0 five-second cuts** in Stage 11 (`timed out in 5000ms` count 0; 605 and 786 test files passed, 13138 and 19058 tests); `overdue-scan` and `close-reopen` units passed (1.7 to 1.9 s). Not a cut, so no change to the lane (DL-657).

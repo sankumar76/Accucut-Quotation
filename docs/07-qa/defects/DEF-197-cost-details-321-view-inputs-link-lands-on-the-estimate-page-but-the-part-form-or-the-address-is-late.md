@@ -54,3 +54,6 @@ Passed attempt 1 at all three widths: `cost-details.spec.ts:321` **19.9 s [mobil
 
 ## The `master` push of `11173c74` (CI 48084570631) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
 `cost-details.spec.ts:321` passed attempt 1 at all three widths: **14.0 s [mobile] (draw 0.640, low), 24.5 s [tablet] (1.358), 17.4 s [desktop] (0.925)** raw; projected 36.1 (low) / 29.8 / 31.0 s. No failure. #1036 (DEF-201's step lines) is at head `4c637d97`, next on dev938's lane before DEF-197.
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+No time-out: `cost-details.spec.ts:321` passed attempt 1: 20.8 s [mobile] (38.3, low draw), 16.8 s [tablet] (26.9), **21.6 s [desktop] (33.5)**. Over 30 s at a draw of 0.9 or more on desktop; P2 holds with dev938.

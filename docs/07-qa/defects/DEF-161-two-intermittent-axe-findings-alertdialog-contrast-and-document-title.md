@@ -80,3 +80,6 @@ Neither finding recurred: `estimate-tree-names.spec.ts:425` passed attempt 1 at 
 
 ## The `master` push of `11173c74` (CI 48084570631): finding 1 at [mobile] on a `master` push (8 Dec 2026 UTC; qa-engineer; test plan 0.3.305)
 **Finding 1** on `estimate-tree-names.spec.ts:425` **[mobile]** (shard 1, job 147541467295, draw 0.640, test 461, 14:57:15Z): axe on `[role="alertdialog"]`, `color-contrast`, attempt 1 8.9 s; the retry passed in 12.0 s (test 474). **One width on a `master` push; neither the ux-expert's earlier reading (a fade-in from opacity 0) nor any rule here changes.** `estimate-review-tree:169` (finding 2) passed attempt 1 at three widths (8.7 / 12.8 / 10.1 s). This is an assertion-mode (axe) failure, not a wait that ran out; see the test plan for the RISK-031 reading.
+
+## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
+No sighting of finding 1 or 2 (no flaky or failed line on this push).
