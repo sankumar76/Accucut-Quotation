@@ -1,0 +1,54 @@
+# DEF-194: `ignore-restore.spec.ts:270` [tablet] ("Restore RFQ opens a dialog, restores nothing by itself, and brings the estimate back as Prepared"): after Enter on the Restore dialog's submit, the `alertdialog` "Restore ...?" is still open 15 s later (`:303`), attempt 1, on the `master` pushes `ba5f586e` and `1e2b5adf` and on #1007's PR run; the retry passes in 9.1 s; type Test, product NOT excluded, Sev-3, P3
+
+> **Logged 2026-12-08 by qa-engineer on master's DL-647 (1):** "A second sighting of that signature on any run, or any sighting away from the head of a shard, gets its own DEF (Sev-3, 'Test, product NOT excluded', cause step reading the stored state, section 9 (2) data-path ground)." Read only: CI job logs read with `gh`; nothing was run or re-run, no local browser (DL-233); no kill by name (DL-629 (3)).
+
+| Field | Value |
+|-------|-------|
+| Story / AC | CR-01 item 7D, Jira AQP-401 "Ignore and Restore" (Done): AC-1, AC-4, AC-5, AC-8, AC-10 (the Restore dialog, keyboard alone). **No AC is shown to fail:** the case passes on retry and on `f12403c7` |
+| Severity | **Sev-3 Moderate** (master, DL-647). Passes on retry; fails closed (a 15 s expect, no wrong value shown) |
+| Priority | **P3** (Jira Medium). Hardening-window item (CLAUDE.md section 9 (3)); owner: the next free lane |
+| Type | **Test, product NOT excluded.** Restore is a write: the log cannot say whether the request left, was committed or was answered, so a product cause is not ruled out |
+| Status | **New / Open (2026-12-08).** **Cause step first** (below); no budget, wait, retry or skip change before it; a product reading goes to master before any fix |
+| Found by / date | CI, read by qa-engineer, 2026-12-08 |
+| Build / commit | `master` `1e2b5adf` (#1008's squash; the spec and the Restore code are untouched by it) |
+| Environment | GitHub-hosted runner, Stage 12 shard 3 of 4, project `tablet` (768 px), `next dev`, 4 workers; draws against `bb719000` 1.400 (`1e2b5adf`), 1.340 (`ba5f586e`) |
+| Jira / GitHub | [AQP-561](https://sankumar76.atlassian.net/browse/AQP-561) (Bug; labels `ai-delivery`, `aiid-DEF-194`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`; relates to AQP-401 and AQP-1) / [#1020](https://github.com/sankumar76/Accucut-Quotation/issues/1020) (labels `bug`, `sev-3`, `ai-delivery`, `final-review`); cross-linked |
+
+## Steps to Reproduce
+CI only (CLAUDE.md section 9 (5)). Stage 12 shard 3 of a `master` push, [tablet]: the case is test 20 or 21 of the shard, about 1.7 minutes in, run by the first worker after set-up.
+
+## Expected Result
+The Restore dialog's submit is pressed with Enter (`:302`); the dialog closes, the page heading takes focus, the page-announcer says "<code> restored. It is back as Prepared, in Open." and the estimate is Prepared (`:303` to `:312`).
+
+## Actual Result
+`:303`, `await expect(restoreDialog).toHaveCount(0)`: expected 0, received 1, for the 15 s of the expect (33 polls: "locator resolved to 1 element"). Attempt 1 ended at 20.8 s. The retry passed in 9.1 s.
+
+## Evidence
+| Run | Where | Attempt 1 | Retry |
+|---|---|---|---|
+| `master` push 47971562232 (`1e2b5adf`) | shard 3 job 147158648144, test 20, 02:34:52Z, 1.7 min after the shard's "Running" line | 20.8 s, `:303` expected 0 received 1 | 9.1 s, passed |
+| `master` push 47956885037 (`ba5f586e`) | shard 3, test 21, 00:50:19Z, 1.7 min in | 20.8 s, the same assertion | 9.1 s, passed |
+| PR #1007's run 47853732559 (DL-639 (c)) | shard 3 | 19.1 s | 11.9 s, passed |
+| `master` push 47966054302 (`f12403c7`) | shard 3 | passed attempt 1 (11.4 s) | n/a |
+The failures sit at the head of shard 3 [tablet], on the cases of the same file that also miss there (`:351`, `:559`, `:609`, DEF-085's list). `:270` is the case that follows a write (the restore); the other three read a page.
+
+## What the log shows, and what it cannot show
+The Enter press reached the dialog (the dialog was focused and visible at `:297` and `:300`). The log has no network line, so it does not show whether the POST to the restore route left, how long it took, what it answered, or whether the estimate's stored ignored flag was cleared. The case's own counters (`restores`, `:276`) are not printed on failure.
+
+## Suspected Area (leads, not findings)
+(a) A slow answer to the restore POST on a loaded head-of-shard worker that the page awaits before closing the dialog (the 15 s is shorter than the slowest answers seen at that draw). (b) A restore that committed but whose response did not reach the page or did not close the dialog. (c) A restore that did not happen. Only (a) is a test-side issue; (b) and (c) are product.
+
+## Cause step (master, DL-647 (1)), before any change
+Read the stored state: at the failure, does the estimate's ignored flag read cleared (`readLayer(owner.id)`, as the case does at `:290`), how many restore POSTs were made (`restores`), and what status and body did the first answer carry, and how long did it take. By step lines (a label and `Date.now()` only, no behaviour change) or by a trace on a draft PR; no budget, wait, retry or skip change first. **A reading of (b) or (c) comes to master before any fix, and a `src` change takes section 9 (2) review with a test first.** QA does not change code.
+
+## Re-grade triggers (QA's proposal; master has set none)
+A both-attempt failure of `:270` on a `master` push comes to master and the delivery lead the same day (DL-647 (1), DL-395 (5)); a reading showing (b) or (c) re-types the record to Product at once and brings it to master for the grade.
+
+## Fix & Verification  _(developer / qa-engineer)_
+| Step | By | Date | Ref (commit / test) |
+|------|----|------|---------------------|
+| Logged (Jira AQP-561, GitHub #1020) | qa-engineer | 2026-12-08 | this record; DL-647 (1) |
+| Cause step (stored state, POST count, answer) | developer (hardening window, next free lane) | | |
+| Type and route | master | | |
+| Fixed | developer | | |
+| Verified (attempt 1 at three widths on a `master` push, and no `:270` failure on the pushes after) | qa-engineer | | |
