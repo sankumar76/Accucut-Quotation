@@ -633,6 +633,78 @@ test.describe('AC-9: layout and accessibility', () => {
  * 44 px high by a least height, a tap at its top or bottom edge lands on it, its text keeps its size, the page does not scroll sideways and axe is clean. With a mouse from 1024 px it keeps the height of its line.
  * The desktop project reads it again with a finger at 1280 px, a landscape tablet.
  */
+/**
+ * DL-654 (DEF-079, AQP-422): the cause step for the edge-tap check of "View cost details" that failed attempt 1 on two PR runs and passed on retry. `expectLinkTarget` reads the link's box and asks `document.elementFromPoint` at 2 px
+ * inside its top and bottom edges. The probe below wraps `elementFromPoint` for the length of that call and, for each of the two edge points, records the link's bounding box at that moment and the element found (tag, role and
+ * accessible name only: the name is an `aria-label`, or the text of a link or a button cut to 40 characters; no other data). It passes every answer through unchanged and adds no assertion, wait, time-out or retry. One line is printed per check,
+ * tagged `[AQP-422 edge-tap]`, whether the check passes or not, so a failing attempt can be told from a passing one: a box that moved between the read and the tap (a layout still moving) from an element that is another control.
+ * The lines stay until the new DEF closes.
+ */
+const EDGE_TAP_TAG = '[AQP-422 edge-tap]';
+
+interface EdgeProbeRecord {
+  readonly y: number;
+  readonly box: { readonly top: number; readonly bottom: number; readonly left: number; readonly width: number; readonly height: number };
+  readonly scrollY: number;
+  readonly inTheLink: boolean;
+  readonly hit: { readonly tag: string; readonly role: string | null; readonly name: string | null } | null;
+}
+
+async function expectLinkTargetWithStepLine(page: Page, testInfo: TestInfo, what: string, link: Locator): Promise<void> {
+  const installed = await link
+    .evaluate((element) => {
+      const holder = window as unknown as { __aqp422?: { readonly restore: () => void; readonly records: EdgeProbeRecord[] } };
+      const original = Document.prototype.elementFromPoint;
+      const records: EdgeProbeRecord[] = [];
+      const round = (value: number): number => Math.round(value * 10) / 10;
+      const describe = (hit: Element | null): EdgeProbeRecord['hit'] => {
+        if (hit === null) return null;
+        const tag = hit.tagName.toLowerCase();
+        const implicit: Record<string, string> = { a: 'link', button: 'button', input: 'textbox', select: 'combobox', summary: 'button' };
+        const text = tag === 'a' || tag === 'button' ? (hit.textContent ?? '').trim().slice(0, 40) : null;
+        return { tag, role: hit.getAttribute('role') ?? implicit[tag] ?? null, name: hit.getAttribute('aria-label') ?? text };
+      };
+      Document.prototype.elementFromPoint = function (this: Document, x: number, y: number): Element | null {
+        const hit = original.call(this, x, y);
+        const box = element.getBoundingClientRect();
+        records.push({
+          y: round(y),
+          box: { top: round(box.top), bottom: round(box.bottom), left: round(box.left), width: round(box.width), height: round(box.height) },
+          scrollY: round(window.scrollY),
+          inTheLink: hit !== null && element.contains(hit),
+          hit: describe(hit),
+        });
+        return hit;
+      };
+      holder.__aqp422 = {
+        records,
+        restore: () => {
+          Document.prototype.elementFromPoint = original;
+        },
+      };
+      return true;
+    })
+    .catch(() => false);
+  try {
+    await expectLinkTarget(page, what, link);
+  } finally {
+    if (installed) {
+      const records = await page
+        .evaluate(() => {
+          const holder = window as unknown as { __aqp422?: { readonly restore: () => void; readonly records: EdgeProbeRecord[] } };
+          holder.__aqp422?.restore();
+          return holder.__aqp422?.records ?? [];
+        })
+        .catch(() => [] as EdgeProbeRecord[]);
+      // The two edge points of the check are 2 px inside the top and the bottom of the box it read; any other call of the page's own is left out.
+      const edges = records.filter((record) => Math.abs(record.y - (record.box.top + 2)) < 0.5 || Math.abs(record.y - (record.box.bottom - 2)) < 0.5);
+      process.stdout.write(
+        `${EDGE_TAP_TAG} ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${what} at ${String(page.viewportSize()?.width ?? 0)} px | ${JSON.stringify(edges)}\n`,
+      );
+    }
+  }
+}
+
 test.describe('DEF-079: "View cost details" is a 44 px control on a touch layout (NFR-017)', () => {
   async function openCalculated(page: Page, testInfo: TestInfo): Promise<Locator> {
     const { owner, code } = await engineerWithEstimate(testInfo);
@@ -645,7 +717,7 @@ test.describe('DEF-079: "View cost details" is a 44 px control on a touch layout
   test('at the width of the project: the link is a control on a touch layout and keeps its line with a mouse; no sideways scroll; axe finds nothing', async ({ page }, testInfo) => {
     const link = await openCalculated(page, testInfo);
     await expect(link).toHaveCount(1);
-    await expectLinkTarget(page, '"View cost details"', link);
+    await expectLinkTargetWithStepLine(page, testInfo, '"View cost details"', link);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     // Reading the link scrolled it into view, and at 768 px that leaves another link of the page (the folder's) half behind the sticky top bar, which axe reads as a target too small (target-size): where it falls moves with the
     // lines above it (AQP-488 moved the build panel above the tree). The scan is the whole page from its top, with no rule excluded; the link has been read above (the same pattern as estimate-save, AQP-452).
@@ -662,7 +734,7 @@ test.describe('DEF-079: "View cost details" is a 44 px control on a touch layout
       const link = await openCalculated(page, testInfo);
       expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches), 'the context has a coarse pointer').toBe(true);
       expect(await isTouchLayout(page), 'a coarse pointer is a touch layout at any width').toBe(true);
-      await expectLinkTarget(page, '"View cost details"', link);
+      await expectLinkTargetWithStepLine(page, testInfo, '"View cost details"', link);
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     });
   });
