@@ -34,8 +34,8 @@ async function sharedPage(browser: Browser, testInfo: TestInfo): Promise<{ reado
   return { context, page: await context.newPage() };
 }
 
-/** Timestamps only (DL-631 (b)): the list reporter does not print hooks. Removed before the squash unless master says to keep them. */ // TIMING-TEMP
-const stamp = (testInfo: TestInfo, label: string): void => { process.stdout.write(`TIMING-TEMP ${testInfo.project.name} ${label} ${Date.now()}${String.fromCharCode(10)}`); }; // TIMING-TEMP
+/** Timestamps only (DL-631 (b)): the list reporter does not print hooks. Kept until DEF-189 closes; a later one-file PR removes them (DL-634 (d), DL-642). */ // [AQP-555 phases]
+const stamp = (testInfo: TestInfo, label: string): void => { process.stdout.write(`[AQP-555 phases] ${testInfo.project.name} ${label} ${Date.now()}${String.fromCharCode(10)}`); }; // [AQP-555 phases]
 
 const widthOfPage = (page: Page): number => page.viewportSize()?.width ?? 1_366;
 const toggle = (page: Page) => page.locator('button[aria-controls="parts-tree-panel"]');
@@ -764,12 +764,12 @@ test.describe('Even rows (2), cleared with the assembly open (DEF-189): a serial
 
   test.beforeAll(async ({ browser }, testInfo) => {
     if ((testInfo.project.use.viewport?.width ?? 1_366) >= 768) return; // the drawer is below 768 px: the case skips itself above it
-    stamp(testInfo, 'cleared-assembly hook begin'); // TIMING-TEMP
+    stamp(testInfo, 'cleared-assembly hook begin'); // [AQP-555 phases]
     ({ context, page } = await sharedPage(browser, testInfo));
     const [made] = await assignedEstimates(page, testInfo, 1, true);
-    stamp(testInfo, 'cleared-assembly hook estimate made'); // TIMING-TEMP
+    stamp(testInfo, 'cleared-assembly hook estimate made'); // [AQP-555 phases]
     baseline = await calculatedBaseline(page, defined(made).code);
-    stamp(testInfo, 'cleared-assembly hook ready (page load and baseline read)'); // TIMING-TEMP
+    stamp(testInfo, 'cleared-assembly hook ready (page load and baseline read)'); // [AQP-555 phases]
   });
 
   test.afterAll(async () => {
@@ -777,15 +777,15 @@ test.describe('Even rows (2), cleared with the assembly open (DEF-189): a serial
   });
 
   test('cleared: a Part and an assembly keep their height when the assembly is the open row (the Part closed)', async ({}, testInfo) => {
-    stamp(testInfo, 'cleared-assembly case begin'); // TIMING-TEMP
+    stamp(testInfo, 'cleared-assembly case begin'); // [AQP-555 phases]
     await clearTheFigures(page);
-    stamp(testInfo, 'cleared-assembly case cleared'); // TIMING-TEMP
+    stamp(testInfo, 'cleared-assembly case cleared'); // [AQP-555 phases]
     await openTheAssembly(page);
-    stamp(testInfo, 'cleared-assembly case assembly open'); // TIMING-TEMP
+    stamp(testInfo, 'cleared-assembly case assembly open'); // [AQP-555 phases]
     await baseline.read('cleared, the assembly open (the Part closed)', '1');
-    stamp(testInfo, 'cleared-assembly case read'); // TIMING-TEMP
+    stamp(testInfo, 'cleared-assembly case read'); // [AQP-555 phases]
     expectEvenRows(baseline.states);
-    stamp(testInfo, 'cleared-assembly case end'); // TIMING-TEMP
+    stamp(testInfo, 'cleared-assembly case end'); // [AQP-555 phases]
   });
 });
 
