@@ -130,6 +130,27 @@ describe('pullBrowserValuesIntoState', () => {
     expect(events).toEqual([]);
   });
 
+  it('pulls every changed control, although the first one makes the form render again and React writes the state (the first value) back into the next control', () => {
+    vi.stubGlobal('Event', FakeEvent);
+    const first = input('ana@example.test');
+    const second = input('Invented-pass-9!', '', 'password');
+    const third = input('1 Invented Road');
+    const dispatchOfFirst = first.dispatchEvent.bind(first);
+    first.dispatchEvent = (event: FakeEvent): boolean => {
+      const result = dispatchOfFirst(event);
+      // The render that follows: each other controlled control is put back to its state, through React's tracked setter.
+      for (const other of [second, third]) {
+        other.nativeValue = '';
+        other.trackerValue = '';
+      }
+      return result;
+    };
+    pullBrowserValuesIntoState(formOf(first, second, third));
+    expect(first.log).toContain('input changed to ana@example.test');
+    expect(second.log).toContain('input changed to Invented-pass-9!');
+    expect(third.log).toContain('input changed to 1 Invented Road');
+  });
+
   it('does nothing for a control it cannot read or write safely: no default value, no native setter, a select with no options', () => {
     vi.stubGlobal('Event', FakeEvent);
     const events: string[] = [];

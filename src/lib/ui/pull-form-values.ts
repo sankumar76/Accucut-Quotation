@@ -44,30 +44,46 @@ function nativeValueSetter(control: object): ((value: string) => void) | undefin
   return typeof setter === 'function' ? (value) => void Reflect.apply(setter, control, [value]) : undefined;
 }
 
-function pullText(control: PullableControl): void {
+/** What a person changed in one control before hydration, taken before any control is pulled. */
+type Pull = () => void;
+
+function planText(control: PullableControl): Pull | undefined {
   const typed = control.value;
   const first = control.defaultValue;
-  if (first === undefined || typed === first) return;
+  if (first === undefined || typed === first) return undefined;
   const write = nativeValueSetter(control);
-  if (write === undefined) return;
-  control.value = first;
-  write(typed);
-  control.dispatchEvent(new Event('input', { bubbles: true }));
+  if (write === undefined) return undefined;
+  return () => {
+    control.value = first;
+    write(typed);
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+  };
 }
 
-function pullSelect(control: PullableControl): void {
-  const options = control.options;
-  if (options === undefined) return;
-  const changed = Array.from(options).some((option) => option.selected !== option.defaultSelected);
-  if (changed) control.dispatchEvent(new Event('change', { bubbles: true }));
+function planSelect(control: PullableControl): Pull | undefined {
+  const options = Array.from(control.options ?? []);
+  if (!options.some((option) => option.selected !== option.defaultSelected)) return undefined;
+  const chosen = options.map((option) => option.selected);
+  return () => {
+    // The re-render that an earlier control caused has put the select back to its state; the choice is made again, then announced.
+    options.forEach((option, at) => {
+      Reflect.set(option, 'selected', chosen[at]);
+    });
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+  };
 }
 
-/** See the file's comment. `form.elements` is read in document order; each control's own `onChange` runs before the next control is looked at. */
+/**
+ * See the file's comment. `form.elements` is read in document order. Every change is taken first and only then are they pulled one by one: the first control's `onChange` makes the form render
+ * again, and React writes each controlled control's state back to the DOM on that render, which would put the next control back to its first value before it was looked at.
+ */
 export function pullBrowserValuesIntoState(form: { readonly elements: ArrayLike<unknown> }): void {
+  const pulls: Pull[] = [];
   for (const control of Array.from(form.elements)) {
     if (!isPullable(control) || control.disabled === true || control.readOnly === true) continue;
     const tag = control.tagName.toUpperCase();
-    if (tag === 'TEXTAREA' || (tag === 'INPUT' && TEXT_LIKE_TYPES.has(control.type ?? 'text'))) pullText(control);
-    else if (tag === 'SELECT') pullSelect(control);
+    const pull = tag === 'TEXTAREA' || (tag === 'INPUT' && TEXT_LIKE_TYPES.has(control.type ?? 'text')) ? planText(control) : tag === 'SELECT' ? planSelect(control) : undefined;
+    if (pull !== undefined) pulls.push(pull);
   }
+  for (const pull of pulls) pull();
 }
