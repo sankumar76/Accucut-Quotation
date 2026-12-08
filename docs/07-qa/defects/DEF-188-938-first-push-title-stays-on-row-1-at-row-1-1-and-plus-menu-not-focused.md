@@ -108,3 +108,6 @@ The c3b cases (`leave-guard-history.spec.ts:320` and `:334`) passed attempt 1 at
 **Owner.** #938's developer after the c1 PR (they did the DL-617 probe), or the next free lane; a hardening-window item.
 
 **Closing rule.** DEF-188 closes **when the step lines have run on two `master` pushes without a c3b attempt-1 failure, or when a fix ruled on the read lands and passes that check.** Otherwise it goes to G8 open at Sev-3 and is named (KG list). W-938 stays live: a further attempt-1 c3b failure on a `master` push goes to master the same day, and a Sev-2 reading (the fields of row 1.1 under a title naming row 1, or a save to the wrong row) goes to the delivery lead the same day.
+
+## The `master` push of `cbd917bf` (CI 47976224332): no c3b failure (8 Dec 2026 UTC; qa-engineer; test plan 0.3.297; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+`leave-guard-history.spec.ts:373` (c3b, second half) passed attempt 1 at all three widths: **4.8 s [mobile] (draw 0.784), 1.8 s [tablet] (draw 1.056), 1.7 s [desktop] (draw 0.967)**; no failed or flaky line in the file. W-938 did not fire again. The c3b step lines (DL-650 (1)) are not on `master` yet, so this is not a closing reading: DEF-188 closes after two `master` pushes with the step lines on `master` and no c3b attempt-1 failure.

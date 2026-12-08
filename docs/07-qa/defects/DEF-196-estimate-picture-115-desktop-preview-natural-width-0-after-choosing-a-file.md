@@ -42,3 +42,6 @@ Other readings of the case (passing attempt 1): [tablet] 31.3 s raw on `1e2b5adf
 
 ## Close rule (QA's proposal)
 The step lines and the listener have run on two `master` pushes with no `:115` attempt-1 failure at any width, or the cause step has read a failure and the ruling it led to has landed. Otherwise DEF-196 goes to G8 open at Sev-3 and is named.
+
+## The `master` push of `cbd917bf` (CI 47976224332): `:115` at three widths (8 Dec 2026 UTC; qa-engineer; test plan 0.3.297; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
+Passed attempt 1 at all three widths: **20.5 s [mobile] (shard 1, draw 0.784), 32.6 s [tablet] (shard 2, draw 1.329), 16.9 s [desktop] (shard 4, draw 0.967)** raw (the [tablet] case has the longer budget, as on `1e2b5adf` 31.3 s and `f12403c7` 35.9 s). No `:115` failure on a `master` push: W-PIC115's first trigger is not met. The step lines and the image-request listener are not yet on `master`; no lane has taken the DEF.

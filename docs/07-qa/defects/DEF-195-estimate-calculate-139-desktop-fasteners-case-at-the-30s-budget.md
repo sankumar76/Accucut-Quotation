@@ -37,3 +37,6 @@ At draw 1.344 the two desktop attempts took 21.8 s and 21.3 s at a draw of 1.0 (
 
 ## Related
 `estimate-calculate.spec.ts:291` stays on RISK-031's list as before (DL-650). DEF-192 lists the first sighting; DEF-062 (closed) is a different case in the same file. DEF-184 is the same class (a case at the budget, set-up and case phases not separated).
+
+## The `master` push of `cbd917bf` (CI 47976224332): `:139` at three widths (8 Dec 2026 UTC; qa-engineer; test plan 0.3.297; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
+Passed attempt 1 at all three widths: **20.5 s [mobile] (shard 1, draw 0.784), 25.0 s [tablet] (shard 2, draw 1.329), 22.6 s [desktop] (shard 3, draw 1.000) raw; projected to 1.65: 43.1 / 31.0 / 37.3 s** (the [mobile] cell is a low-draw cell, neither way). No failure: not a third sighting. The case is at 68 to 83 % of its 30 s budget on attempt 1 at all three widths on this push (on `1e2b5adf`: 13.1 s [mobile], 18.9 s [tablet], 30.5 s failed [desktop]), so the reading supports the DEF as a budget item at every width, not only [desktop]. `:291` 9.0 / 13.1 / 9.8 s raw. The cause step (phase stamps, DL-631 (b)) is not yet on `master`; no lane has taken the DEF. Nothing else changes.
