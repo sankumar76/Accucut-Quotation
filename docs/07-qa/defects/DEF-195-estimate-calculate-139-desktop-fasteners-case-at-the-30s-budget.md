@@ -52,3 +52,6 @@ A budget DEF whose case projects over 30 s at a draw of 0.9 or more is P2 (stand
 
 ## Master's DL-656: DEF-195 goes before DEF-199 in lane-def158's queue (8 Dec 2026 UTC; recorded by qa-engineer, test plan 0.3.301)
 After #1034, lane-def158 takes DEF-195 first, then DEF-199 ("the DEF with failures on `master` comes first": DEF-195 has two `master` pushes at its time-out, DEF-199 none). **One PR, cause and route together** (DL-631 (b)'s precedent: the move measured with timing lines in the same PR): phase stamps tagged `[AQP-562 phases]` around the set-up, the Calculate press and its `waitForResponse`, and the reads; if the time is in the set-up, the case becomes a serial group of one with the set-up in its hook (DL-637 (1) terms, every assertion kept, each unit at or under 25 s projected); the full DL-656 text is in the decision log.
+
+## The `master` push of `23301f3d` (CI 48067759681) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.303)
+`estimate-calculate.spec.ts:139` passed attempt 1 at all three widths: **13.9 s [mobile] (draw 0.829, low), 24.8 s [tablet] (1.284), 21.1 s [desktop] (1.071)** raw; projected 27.7 (low) / **31.9** / **32.5 s**. No time-out on this push (the `d2dd5ca9` push had one at [desktop]). The phase stamps are not yet on `master`; the cause step and route are with lane-def158 (DL-656).

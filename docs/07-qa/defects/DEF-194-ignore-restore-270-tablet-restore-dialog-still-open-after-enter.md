@@ -66,3 +66,6 @@ No recurrence: `ignore-restore.spec.ts:270` passed attempt 1 at all three widths
 **Sev-2 line (DL-617 / DL-647):** if the store did **not** restore while the page showed it done, or the restore landed on **another row**, the DEF becomes Sev-2 and goes to the delivery lead the same day.
 **Owner:** lane-def158, after DEF-195 and DEF-199, or the first lane that comes free before then.
 **`:559` and `:609` stay with DEF-085** (first-load signatures); a both-attempt failure of any `ignore-restore` case on a `master` push goes to master and the delivery lead the same day (DL-647 (1)).
+
+## The `master` push of `23301f3d` (CI 48067759681) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.303)
+No recurrence: `ignore-restore.spec.ts:270` passed attempt 1 at three widths (9.4 / 7.6 / 6.8 s raw) and `:351` too (14.7 / 22.0 / 15.8 s [mobile] / [tablet] / [desktop]); no failed or flaky line in the file on the push. (On #1021's PR run `:559` and `:609` [tablet] were head-of-shard DEF-085 occurrences, see DEF-085.)

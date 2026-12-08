@@ -145,3 +145,6 @@ draws: shard 1 **0.650** [mobile], shard 2 **1.092** [tablet], shard 3 **1.400**
 
 ## #1034's run 48062218217 meets DL-646 (2) (8 Dec 2026 UTC; recorded by qa-engineer on master's DL-656; test plan 0.3.301)
 **DEF-192 becomes FIXED when #1034 squashes** (the hook fix, lane-def158, head `760f7363`) and **closes on the first qualifying `master` push** after it. The `[AQP-558 steps]` lines stay until the DEF closes.
+
+## Second `[AQP-558 steps]` reading, on the `master` push of `23301f3d` (CI 48067759681) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.303; CI job logs of run 48067759681 read with `gh`)
+No failure: every `approve` case passed attempt 1 at three widths (the line count is 20 / 20 / 19 per width; the `desktop` run has one line fewer in its `CALCULATION_CHANGED` case). `approve.spec.ts:374` raw (projected at 1.65): **15.2 s [mobile] (draw 0.829, low; 30.3), 23.3 s [tablet] (1.284; 29.9), 17.1 s [desktop] (1.071; 26.3)**. "locks the estimate": POST answered 200 in 1.9 / 1.5 / 1.0 s; the page's GET answered 0.9 / 1.0 / 0.8 s after the POST answer; **the approved notice was seen 1.7 / 4.1 / 3.2 s after the dialog went** (mobile / tablet / desktop; first reading 2.9 / 4.2 / 6.2 s). The expect is 15 s; the notice lag is 1.7 to 6.2 s in six readings. #1034 (the hook fix) is not yet on `master`; DEF-192 stays Open.

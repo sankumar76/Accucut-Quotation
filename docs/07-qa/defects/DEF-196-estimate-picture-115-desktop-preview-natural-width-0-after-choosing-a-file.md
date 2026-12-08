@@ -54,3 +54,6 @@ Passed attempt 1 at all three widths: `estimate-picture.spec.ts:115` **31.4 s [m
 
 ## The `master` push of `d2dd5ca9` (CI 48061825627) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.300)
 `estimate-picture.spec.ts:115` passed attempt 1 at all three widths: **26.2 s [mobile] (draw 0.815), 38.3 s [tablet] (1.300), 25.3 s [desktop] (1.313)** raw. W-PIC115 did not fire. The tablet reading is **38.3 s raw (about 48.6 s projected)**, over the 30 s default but inside this file's own 60 s time-out (`test.setTimeout(60_000)` at `:30`); it is recorded as a data point for the DEF's route, not as a new finding.
+
+## The `master` push of `23301f3d` (CI 48067759681) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.303)
+`estimate-picture.spec.ts:115` passed attempt 1 at all three widths: **24.2 s [mobile] (draw 0.829), 31.7 s [tablet] (1.284), 27.7 s [desktop] (1.417)** raw (inside the file's own 60 s time-out). W-PIC115 did not fire.

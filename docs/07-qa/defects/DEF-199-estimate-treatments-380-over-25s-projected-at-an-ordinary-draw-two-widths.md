@@ -32,3 +32,6 @@ A budget DEF whose case projects over 30 s at a draw of 0.9 or more is P2 (stand
 
 ## Master's DL-656: DEF-199 now follows DEF-195 in lane-def158's queue (8 Dec 2026 UTC; recorded by qa-engineer, test plan 0.3.301)
 After #1034 and DEF-195's PR. Priority stays P2 (DL-655); route unchanged (DL-637 (1)).
+
+## The `master` push of `23301f3d` (CI 48067759681) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.303)
+`estimate-treatments.spec.ts:380` passed attempt 1 at all three widths: **19.1 s [mobile] (draw 0.829, low), 16.2 s [tablet] (1.284), 17.0 s [desktop] (1.417)** raw; projected 38.0 (low draw, neither way) / 20.8 / 19.8 s. No failure.

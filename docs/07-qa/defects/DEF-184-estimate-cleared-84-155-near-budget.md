@@ -219,3 +219,6 @@ Master confirms reading 2 of 2 (reading set 9 above): `:227` 22.2 s projected [m
 
 ## After the close: the `master` push 47971562232 (`1e2b5adf`) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.295; no action)
 The three cases passed attempt 1 again at all three widths: `:227` 9.8 / 15.6 / 18.3 s raw (24.9 / 23.6 / 21.6 s projected at draws 0.650 / 1.092 / 1.400), `:150` 8.0 / 12.1 / 14.3 s (20.3 / 18.3 / 16.9), `:256` 6.9 / 12.1 / 13.0 s (17.5 / 18.3 / 15.3). All nine cells at or under 25 s projected; `:227` [mobile] is the thinnest at 24.9 s at a draw of 0.650 (a conservative pass). The record stays Closed; the stamp removal is still the follow-up.
+
+## The stamps are gone from `master` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.303)
+#1019 was squashed as `23301f3d` (parent `d2dd5ca9`, tree matching `8fc96ef2`; PR run 48061878250 fully green, 8 `estimate-cleared` cases per width at attempt 1). On the `master` push of `23301f3d` (CI 48067759681) the four E2E shard logs have **0 `[AQP-550 ...]` stamp lines** (and the Stage 11 log has 0: its three matches for "AQP-550" are `git fetch` branch names).
