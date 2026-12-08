@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Proposed**. This is the pattern DL-662 (6)(a) asks the solution-architect to name. The developer builds it test-first in one PR. Master's §9 item 2 combined security-and-quality review checks the PR against this note before merge |
+| Status | **Accepted** 2026-12-08 by master (DL-663), recorded as ADR-024 (`adr/ADR-024-pre-hydration-form-submit.md`), which also holds DL-663's five replay conditions and the pre-accepted fallback. This is the pattern DL-662 (6)(a) asks the solution-architect to name. The developer builds it test-first in one PR. Master's §9 item 2 combined security-and-quality review checks the PR against this note before merge |
 | Defect | **DEF-205** (Jira AQP-572, GitHub #1047), Product, Sev-2 (security), P1, on the G8 blocking list. Risk **RISK-050** |
 | Author | solution-architect |
 | Code read | `origin/master` at `033b7f40` (#1036's squash), fetched 2026-12-08. Every file:line below is from that commit |
