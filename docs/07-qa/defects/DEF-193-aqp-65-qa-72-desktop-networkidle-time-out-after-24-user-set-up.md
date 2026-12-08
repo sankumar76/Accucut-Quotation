@@ -6,7 +6,7 @@
 |-------|-------|
 | Story / AC | STORY-01.04 (Jira AQP-65, "Admin creates and deactivates users; one Admin", Done): QA's own G7 check of SCR-25, the "did not open" notice brought into view (`revealNearest`). **No AC is shown to fail:** the case passed on retry and passes at the other two widths |
 | Severity | **Sev-3 Moderate** (master, DL-647 (2)). It fails once and passes on retry; it fails closed (a time-out, no wrong value) |
-| Priority | **P3** (Jira Medium, label `sev-3`). Hardening-window item (CLAUDE.md section 9 (3)); owner: the next free lane |
+| Priority | **P2** (Jira High, label `sev-3`; raised from P3 by master's DL-662 (7), 8 Dec 2026: at its 30 s limit on a `master` push and again on a PR run). Earlier: P3 (Jira Medium). Hardening-window item (CLAUDE.md section 9 (3)); owner: the next free lane |
 | Type | **Test (budget and wait)** |
 | Status | **New / Open (2026-12-08).** **Cause step first** (below); no route is chosen before it, and a change to the `networkidle` wait needs master's word |
 | Found by / date | CI, `master` push run 47956885037, read by qa-engineer, 2026-12-08 |
@@ -65,3 +65,6 @@ No recurrence: `aqp-65-qa.spec.ts:72` passed attempt 1 at all three widths (6.9 
 
 ## Reading of the `master` push of `3c340817`, and #1036's PR run (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; CI job logs of run 48091490326 read with `gh`, saved as `qa17-s1..4`; nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
 No recurrence on the master push: `aqp-65-qa.spec.ts:72` passed attempt 1 at all three widths (5.6 s [mobile], 7.9 s [tablet], 10.3 s [desktop] raw). A fifth push without a recurrence. **PR-run sighting (not a `master` push, so the trigger above is not reached):** #1036's final run (48091529924, head `4c637d97`) had `:72` [desktop] reach the 30 s test time-out inside `page.waitForLoadState('networkidle')` (`:78`) on attempt 1 (30.8 s; shard 3, test 508, about 15 min in); the retry passed in 11.2 s. Time-out mode (a test limit ran out). Counted as a second PR-run sighting of the same line; no re-grade.
+
+## DL-662 (7): priority P2 (8 Dec 2026 UTC; qa-engineer; test plan 0.3.307; master's DL-662, docs commit `88b9e049`)
+Master: a case that reached its 30 s limit on a `master` push (`ba5f586e`, DL-647 (2)) and again on a PR run (#1036's, 48091529924) is past DL-655's over-30 s ground. **DEF-193 is P2** (Sev-3, type Test; Jira AQP-560 High). Route unchanged: the cause step first, and any change to the `networkidle` wait needs master's word. **Owner: dev938, after DEF-198 and ahead of DEF-204.**

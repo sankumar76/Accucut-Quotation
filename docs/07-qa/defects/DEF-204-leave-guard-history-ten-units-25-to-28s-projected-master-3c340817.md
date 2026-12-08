@@ -27,3 +27,6 @@ All attempt 1. [Mobile] (draw 0.896) has many units over 25 s projected (up to 4
 
 ## Cause step and route
 Phase stamps (tagged with this DEF's Jira key) in the DEF-149 group's shared set-up and in u3 and PF-23a, spec-local, `tests/e2e/leave-guard-history.spec.ts` only; no assertion, wait, time-out, retry, `slow()` or `src` change. Then a set-up cut or a hook pattern, each unit at or under 25 s projected at three widths. **Owner:** after the P2 items queued (DL-659 (3)); hardening window. **P2 if any unit goes over 30 s at a draw of 0.9 or more** (DL-655).
+
+## DL-662 (5): P3 confirmed; owner (8 Dec 2026 UTC; qa-engineer; test plan 0.3.307; master's DL-662, docs commit `88b9e049`)
+Master confirms **P3** (DL-655), Sev-3, Test. **Owner: dev938, after DEF-193** (it knows the file from #938 and DEF-191). Mobile readings up to 42.7 s at draw 0.896 count neither way. **Any unit over 30 s at a draw of 0.9 or more makes it P2.** Correction to DL-660: its "at or under 14.8 s" at tablet and desktop was QA's figure for DEF-191's units (c1, c2, u2) only; the rest of the file (the DEF-149 group, u3 and PF-23a) read 11.5 to 20.5 s raw on `11173c74`. DEF-191's close rested on c1 alone (DL-651 (2)) and stands.
