@@ -1,0 +1,25 @@
+# DEF-199: `estimate-treatments.spec.ts:380` ("AC-2: with every treatment chosen the trigger shows every name as text and the page still does not scroll sideways") projects over 25 s at a draw of 0.9 or more on two runs (26.3 s [desktop] on #1012's PR run; 26.1 s [tablet] on the `cbd917bf` push), passing attempt 1 each time; type Test (budget, DEF-184 class), Sev-3, P3
+
+> **Logged 2026-12-08 by qa-engineer on master's DL-652 (5)** ("the same as DL-623's fallback trigger"). Read only: CI job logs read with `gh`; nothing was run or re-run, no local browser (DL-233); no kill by name (DL-629 (3)).
+>
+> **One correction to the relay, for the record:** DL-652 (5) reads the two readings as `:380` [tablet]. From the logs, #1012's PR run read **[desktop] 26.3 s** (20.7 s raw at draw 1.297) and **[tablet] 31.4 s at draw 0.836** (a low-draw cell, neither way); the `cbd917bf` push read **[tablet] 26.1 s** (21.0 s raw at 1.329). The two over-25 s readings at an ordinary draw are therefore at two widths. The DEF covers the case at every width; nothing in the route depends on the width.
+
+| Field | Value |
+|-------|-------|
+| Story / AC | STORY-05.06 (AQP-314, Surface Treatments and Treatment / Color): AC-2 (every treatment chosen shows every name as text, no sideways scroll). **No AC is shown to fail:** every reading passed attempt 1 |
+| Severity | **Sev-3 Moderate** (master, DL-652 (5)). Passes attempt 1; a budget item, not a failure |
+| Priority | **P3** (Jira Medium). Hardening-window item, next free lane |
+| Type | **Test (budget, DEF-184 class).** It is outside DEF-187's two fixed groups (`:165` and `:220`); it was `:315` before #1012 and #1012 did not change it |
+| Status | **New / Open (2026-12-08).** Route per DL-637 (1) |
+| Environment | GitHub-hosted runner, `next dev`, 4 workers, test time-out 30 s, expect 15 s, one retry; invented data only |
+| Jira / GitHub | [AQP-566](https://sankumar76.atlassian.net/browse/AQP-566) / [#1032](https://github.com/sankumar76/Accucut-Quotation/issues/1032), cross-linked (relates to AQP-314, AQP-553 (DEF-187, closed) and AQP-1; labels `ai-delivery`, `aiid-DEF-199`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`; GitHub `bug`, `sev-3`, `ai-delivery`, `final-review`) |
+
+## Readings (raw s; projected = raw x 1.65 / draw, DL-599 (4))
+| Run | [mobile] | [tablet] | [desktop] |
+|---|---|---|---|
+| #1012's PR run 47971599630 (draws 0.641 / 0.836 / 1.297) | 36.3 projected (low draw) | 31.4 projected (low draw) | **20.7 raw, 26.3 projected** |
+| `master` push `cbd917bf`, CI 47976224332 (draws 0.784 / 1.329 / 0.967) | 15.3 raw, 32.2 projected (low draw) | **21.0 raw, 26.1 projected** | 11.4 raw, 19.5 projected |
+Earlier: `:315` (the same case before #1012) read 13.8 / 21.2 / 12.4 s raw on `f12403c7` and 11.8 / 17.3 / 15.8 s on `1e2b5adf`.
+
+## Route (DL-637 (1)'s terms, exactly as DEF-187's)
+Cause step first: phase stamps (DL-631 (b)), splitting set-up from case. Then a set-up cut, a hook pattern or an assertion-keeping split, **each unit at or under 25 s projected at three widths** (a draw under 0.9 counts neither way, DL-623). No time-out, `slow()`, retry, wait or assertion change; fully green CI with projections in the PR. **Close:** the first `master` push on which every unit of the case is at or under 25 s projected at three widths on attempt 1. An attempt-1 failure on a `master` push at a draw of 1.10 or less comes to master the same day. Hardening window, next free lane.

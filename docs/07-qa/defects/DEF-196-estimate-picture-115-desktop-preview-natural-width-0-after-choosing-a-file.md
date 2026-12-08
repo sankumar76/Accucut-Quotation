@@ -45,3 +45,6 @@ The step lines and the listener have run on two `master` pushes with no `:115` a
 
 ## The `master` push of `cbd917bf` (CI 47976224332): `:115` at three widths (8 Dec 2026 UTC; qa-engineer; test plan 0.3.297; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
 Passed attempt 1 at all three widths: **20.5 s [mobile] (shard 1, draw 0.784), 32.6 s [tablet] (shard 2, draw 1.329), 16.9 s [desktop] (shard 4, draw 0.967)** raw (the [tablet] case has the longer budget, as on `1e2b5adf` 31.3 s and `f12403c7` 35.9 s). No `:115` failure on a `master` push: W-PIC115's first trigger is not met. The step lines and the image-request listener are not yet on `master`; no lane has taken the DEF.
+
+## Linked to DEF-198 (master's DL-652 (1); 8 Dec 2026 UTC; recorded by qa-engineer)
+DEF-198 (AQP-565, #1031; `estimate-tree-width:519` [desktop], a reload that never reaches `load`) is linked to this DEF **as a hypothesis only**: both are consistent with a resource on the estimate pages that does not finish (an `<img>` whose `naturalWidth` stayed 0 for 15 s here; a request that holds `load` there). That is a hypothesis to test, not a finding. The image-request listener of this DEF and the pending-request listener of DEF-198 are read together.
