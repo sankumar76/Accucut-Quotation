@@ -8,13 +8,92 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
-| Last updated       | 2026-12-07 by orchestrator (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
+| Last updated       | 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Read it first, then "Daily update (2026-12-07 later, orchestrator)".
+
+**Master** = `cbd917bf8eebbb10d70065cb63352323b05d3978` (#1012). Its push CI run **47976224332 was still in progress** at the pause: shards 3 and 4 green, shards 1 and 2 pending. Its Windows package run 47976224359 succeeded. First job on resume: read this run (QA). It decides:
+- the RISK-031 count, now 0 of 2 (it becomes 1 of 2 if clean);
+- DEF-187's first reading of record ([AQP-553 phases]);
+- the DL-608 (5) pre-squash check;
+- the watch list, including estimate-treatments:380 [desktop], which read 26.3 s projected on #1012's PR run.
+
+**Merges this session (PR → squash, each parent and tree verified):**
+| PR | Squash | What |
+|---|---|---|
+| #994 | e20c4687 | DEF-191 u2 |
+| #1006 | 8df6cee7 | DEF-191 partial |
+| #1007 | ba5f586e | E2E shard limit 40 → 50 min until G8 (DL-633; GitHub #865 reverts after G8) |
+| #1017 | f12403c7 | AQP-559: unzipper 0.12.4 pinned under exceljs, GHSA-2756-j7rr-9464 (delivery lead's option A, DL-643 to DL-645); `@aws-sdk/client-s3` external in the export-thread bundle (DL-644) |
+| #1008 | 1e2b5adf | DEF-158; now **Closed** (AQP-514 Done, #869 closed) |
+| #1012 | cbd917bf | DEF-187; Fixed |
+
+**Open PRs at the pause (none touched after the pause message):**
+| PR | Branch | Head | CI on that head | State and next step |
+|---|---|---|---|---|
+| #1013 (AQP-555, DEF-189) | fix/AQP-555-cleared-assembly-hook | 2ed535176a4c3034ae09d82ef167461f71383d7b | 47976256762 **success** | Updated by the orchestrator. **Next to squash** once cbd917bf's push is green and the [mobile] case passes attempt 1 (check the log). If master has moved, update-branch first (DL-641). |
+| #1015 (AQP-558, DEF-192 step lines) | fix/AQP-558-approve-316-steps | 1033621833397e6fec36709b1299123b3d2c1231 | 47957710580 failure (Stage 7 only, pre-#1017; run of record per DL-646) | After #1013: update-branch, then a fully green run with every approve.spec.ts case passing attempt 1 at three widths (DL-646 (1)). A "locks the estimate" attempt-1 failure goes to master the same day. |
+| #1019 (AQP-550, DEF-184 stamp removal) | fix/AQP-550-remove-stamps | 4c48fcd1d6d4b25716afdbb9ff44573cc1b6f700 | 47973773131 success (8 estimate-cleared cases per width, attempt 1) | After #1015: update-branch, green run, squash. DEF-184 is already closed. |
+| #1021 (AQP-514, DEF-158 stamp removal) | fix/AQP-514-remove-stamps | 05aaa1f8f421313055ebb2c86f97ce578c9a6082 | 47977706554 **in progress, unread** | After #1019: read its run (estimate-warning cases, attempt 1, three widths), then update-branch, green run, squash. |
+| #1014 (AQP-557, DEF-191 c1) | fix/AQP-557-c1-hooks | d58f1566e1310dc92f67d05dfb693e138d56709a | 47881533853 success (pre-advisory) | Projections received at the pause (all at or under 25 s; see dev938 below). They go to master for its word. After that: update-branch, a green run, squash after #1021. |
+
+**Squash order (DL-645 / DL-641 / DL-642 (d)):** #1013 → #1015 → #1019 → #1021, then #1014 on master's word. For each one: `gh pr update-branch` just before, a green run of that exact head, the DL-608 (5) master-push check, `gh pr ready`, `gh pr merge --squash --match-head-commit <full sha>`, a parent and tree check, then a Jira comment.
+
+**Holds:** Dependabot #894, #677, #676, #674, #632 and #476 until after G8. #921 and #836 drafts, untouched.
+
+**Agents at the pause (all stopped at a safe point; nothing uncommitted except `.claude/agent-memory/`):**
+- **master** (a387b8d9187440ee3): idle. DL-643 to DL-650 recorded and pushed. Resumable.
+- **lane-def158** (a191578b92e40d9f3, developer): both worktrees clean. `.claude/worktrees/lane-def158` is on fix/AQP-514-remove-stamps, equal to #1021's head. `.claude/worktrees/lane-unzipper` is on fix/AQP-559-unzipper-override, equal to #1017's head and now merged. Local fix/AQP-553, fix/AQP-555 and fix/AQP-514-estimate-warning-budget are behind their remotes because the orchestrator ran update-branch; that is expected. Next: the **DEF-192 hook fix** (DL-646 (2)) after #1015 squashes, or the next free lane. Resumable.
+- **dev938** (a2937a37696e5c678, developer): worktree `.claude/worktrees/def174-3b`, branch fix/AQP-557-c1-hooks, local HEAD d58f1566 equals #1014's pushed head. Clean. **#1014's projections arrived at the pause** (run 47881533853, one reading; draws mobile 0.89, tablet 0.92, desktop 0.97). Every c1 hook and case is at or under 25 s projected:
+  - :238 [mobile]: hook 1 11.7 s, hook 2 15.4 s, case 11.6 s.
+  - :223 [mobile]: hook 1 15.9 s, hook 2 13.5 s, case 13.3 s.
+  - Tablet and desktop are lower.
+  - Worst unit: :997's u2 Prepared hook [mobile] at 20.9 s.
+  - u2 Draft case [mobile]: 20.3 s.
+  - Hook 1 is almost all Prepared set-up: 3.0 to 8.6 s raw, against 15.5 to 19.2 s in the single hook before.
+  
+  Not yet done:
+  - #1014's PR body still says "to be added". On resume dev938 adds the tables.
+  - The readings go to master for its word.
+  
+  Then #1014 joins the queue after #1021. Resumable.
+- **QA** (a3070f1c5b9911ed0): pause commit cc02b1a0. Not yet done: the cbd917bf read, and placing #1019's two flaky lines (estimate-review:645 [mobile] under DEF-079, estimate-tree-names:425 [mobile] under DEF-161 finding 1). The AQP-1 comment waits too. Resumable.
+- **Background waits dropped:** the orchestrator's wait on #1013 and cbd917bf (buzc8eeho, read-only gh polling); QA's monitors bnnno5cd7 and bse2r3xex (stopped by QA); lane-def158's #1021 wait (stopped).
+
+**Rulings this session:** DL-630 to DL-650. The main ones:
+- DL-633: job limit 50 min.
+- DL-641: the orchestrator updates branches.
+- DL-643 to DL-645: the unzipper advisory, option A. G8-C-AUDIT-UNZIPPER is **met** (Stage 7 green on f12403c7's push). RISK-041 is back to watch.
+- DL-646: DEF-192 re-typed Test budget, with the hook-fix route.
+- DL-647: ignore-restore joins DEF-085 narrowly; DEF-193; the remove-price:300 watch.
+- DL-648 and DL-649: RISK-031 strict count; DEF-184 closed; the away-from-head DEF-085 watch.
+- DL-650: DEF-188 stays Open Sev-3 with the step-line route; DEF-195; DEF-196.
+
+**Defects this session:**
+- Closed: DEF-158, DEF-184, DEF-190.
+- New: DEF-192 (AQP-558), DEF-193 (AQP-560, #1018), DEF-194 (AQP-561, #1020), DEF-195 (AQP-562, #1022), DEF-196 (AQP-563, #1023).
+- DEF-177: still not captured (11 pushes).
+
+**Open DL items waiting on master:**
+- QA's proposed DEF-079 trigger for estimate-review:645, to be sent with the placement.
+- #1014's projections (received, see dev938), for master's word.
+- The cbd917bf read results.
+
+**Delivery lead question queue** (unchanged, one at a time): DL-620 (8) H1 code before G8 (A recommended); DL-621 (5); DL-622 (9) with OQ-PM-32; DL-624 (7); Q-44; UXQ-1 and UXQ-2; Q-1 provider pair; DNS and mailbox requests by Fri 11 Dec; OQ-PM-30 and OQ-PM-31; Q-2 to Q-5; Q-45 to Q-50. Also still to relay: the recommended settings.json deny rule for kill-by-name commands.
+
+**Delete list adds:** throwaway/aqp-554-def188-probe and fix/AQP-556-ac2-hook-cut (#1009, closed unmerged). After the squashes: the merged fix/AQP-559-unzipper-override, fix/AQP-514-estimate-warning-budget and fix/AQP-553-treatments-budget, and the worktree `lane-unzipper`.
+
+**Follow-ups:** GitHub #1016 (leftover `buffers` licence entry). CR-04 import reader condition in `docs/04-architecture/cr04-customer-master-sizing.md` r4 (DL-645).
+
+**Standing rule (DL-629):** no agent runs taskkill, Stop-Process or a kill by image name; kill only by a PID that the agent started itself.
 
 ## Daily update (2026-12-07 later, orchestrator)
 
