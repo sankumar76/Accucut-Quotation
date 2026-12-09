@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
+import { traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
 import { createDisposableUser, E2E_PASSWORD, readEstimateState, useFreshAddress, useFreshAddress as setFreshAddress } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { APPROVED_PRICE, approvedEstimate, cancelThroughTheApi, latestApprovalIdOf, readRemoval, removePriceThroughTheApi, signInAsTheAdmin } from './support/approved-estimate';
@@ -24,6 +25,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
+
+traceWritesOfEachCase(); // [AQP-561 writes]
 
 const JSON_HEADERS = { origin: DEVELOPMENT_URL, 'content-type': 'application/json' };
 const costsShape = z.object({ calculationId: z.string().min(1) });
