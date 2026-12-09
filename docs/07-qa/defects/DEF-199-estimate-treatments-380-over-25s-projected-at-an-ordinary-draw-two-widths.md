@@ -47,3 +47,7 @@ After #1034 and DEF-195's PR. Priority stays P2 (DL-655); route unchanged (DL-63
 
 ## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
 `estimate-treatments.spec.ts:380` passed attempt 1: 15.5 s [mobile] (35.4, low), **21.5 s [tablet] (30.9)**, 11.1 s [desktop] (17.8). Over 30 s on [tablet] at an ordinary draw (P2 holds, DL-655; #1045 is the route).
+
+---
+## First reading of the phase stamps on `master`: the push of `33983d23` (CI 48251872339; batch 1, #1045's lines) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.322; CI job logs read with `gh`, saved as `r38/`; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+`[AQP-566 phases]` lines print on `master` now (15 per width). The case passed attempt 1 at three widths. **Phases (raw s): [mobile] hook 5.3, case 6.4 (total 11.8); [tablet] hook 4.9, case 6.3 (11.3); [desktop] hook 4.6, case 6.5 (11.2).** The eight toggles run 0.4 to 1.3 s each (for example [tablet] Soft Anodize 1.1 s, Plating 1.3 s, Hot Dip Galvanizing 1.3 s). **All three draws were low (shard 1 [mobile] 0.742, shard 3 [tablet] 0.811, shard 5 [desktop] 0.833), so the readings count neither way for a budget; none is near 25 s raw.** No failure. The cause step has a first set of readings; the closing rule stays as written above.

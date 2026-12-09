@@ -117,3 +117,7 @@ DEF-197 (AQP-564, #1030; `cost-details:321`, "address late" after the "View inpu
 
 ## The `master` push of `c27f61f4` (CI 48055665447) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.299; job logs read with `gh`, nothing run or re-run, no local browser, DL-233)
 `leave-guard-history.spec.ts:373` (c3b, second half) passed attempt 1 at all three widths: **3.7 s [mobile], 2.3 s [tablet], 3.1 s [desktop]**; no failed or flaky line in the file; W-938 did not fire. The c3b step lines are not on `master` yet.
+
+---
+## Batch 2: #1071's c3b print (the recut of #1061) is in the squash `8245ceae` (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.322)
+#1071 ("DEF-188 cause step: c3b second half prints the row it shows", test-only, print-only, the recut of #1061) is one of the six PRs of #1072 (`MERGED` 07:57:42Z, `8245ceae`; #1071 itself shows `CLOSED`, its change having gone in through the batch). It is a cause step: the DEF stays Open (provisional Sev-3, watch W-938). QA reads the print on `8245ceae`'s run (CI 48256466494) when master sends it.

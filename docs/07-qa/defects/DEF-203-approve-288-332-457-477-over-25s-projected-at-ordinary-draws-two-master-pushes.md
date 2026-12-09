@@ -29,3 +29,7 @@ Master confirms **P2** (7 of 16 readings over 30 s projected at ordinary draws; 
 
 ## Reading of the `master` push of `033b7f40` and the PR run of #1045 (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; CI job logs read with `gh`, saved as `qa19-*`; nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
 The four lines (`:288`, `:332`, `:457`, `:477`) passed attempt 1 at three widths. Readings over 25 s projected at draws of 0.9 or more ([desktop] shard 3 draw 1.200; [mobile] from #1045's run, draw 1.091; the [tablet] readings were all at or under 25 s): `:288` 24.4 s raw [desktop] = 33.5 s projected, 18.8 s [mobile] = 28.4; `:332` 18.7 s [mobile] = 28.3; `:457` 20.3 s [desktop] = 27.9, 24.4 s [mobile] = 36.9; `:477` 19.2 s [desktop] = 26.4, 25.4 s [mobile] = 38.4. The [mobile] readings are the first at an ordinary draw (earlier mobile readings were low-draw). No failure. The [mobile] hook of DEF-192 (`:399`) joins this PR on DL-662 (3)'s terms (see DEF-192).
+
+---
+## Batch 2: #1053's phase stamps are in the squash `8245ceae` (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.322)
+#1053 ("DEF-203 cause step, phase stamps in the approve dialog cases") is one of the six PRs of #1072 (`MERGED` 07:57:42Z, `8245ceae`). It is a cause step: the DEF stays Open (budget, Sev-3). QA reads the stamps on `8245ceae`'s run (CI 48256466494) when master sends it. On `33983d23`'s run (before the squash) the approve cases passed with no line near 25 s raw.

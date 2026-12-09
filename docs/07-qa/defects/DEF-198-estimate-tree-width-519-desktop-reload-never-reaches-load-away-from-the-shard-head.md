@@ -80,3 +80,7 @@ Confirmed: it sits inside the first 3 minutes of the shard, DEF-085's cold-compi
 ---
 ## Reading on `2d8ba7ec` (CI 48243627767) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.321)
 No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 in 10.4 s and `:497` in 11.8 s. Six pushes in a row with no occurrence on `master`; the reload print (#1069) is not on `master` yet.
+
+---
+## First reading of the reload print on `master`: the push of `33983d23` (CI 48251872339; batch 1, #1062's lines) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.322; CI job logs read with `gh`, saved as `r38/`; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+`[AQP-565 reload]` lines print on `master` now. **[desktop] attempt 1, all three cases of `estimate-tree-width.spec.ts` passed:** "the form comes first" (`:497`) reload ended after **1681 ms, none in flight**; "the controls appear in place" (`:519`) **1833 ms, none in flight**; "the code cannot be fetched" **2467 ms, none in flight**. No `page.reload` time-out, no named pending request. **This is the first `master` push with the step lines (one of the two the close rule asks for: no `:519` attempt-1 failure and no named pending request).** A further miss after the step lines are on `master` comes to master the same day (DL-652 (1)).
