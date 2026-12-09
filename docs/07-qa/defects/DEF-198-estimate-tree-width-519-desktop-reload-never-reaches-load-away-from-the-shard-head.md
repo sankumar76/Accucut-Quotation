@@ -8,7 +8,7 @@
 | Severity | **Sev-3 Moderate** (master, DL-652 (1)). Fails closed (a time-out); passes on retry |
 | Priority | **P2** (master, DL-652 (1)); Jira High. Hardening-window item |
 | Type | **Test, product NOT excluded.** The `load` event waits for every resource of the page, so one request that never finishes (an image, a font, a stream) would hold it. Master's hypothesis, **to test and not a finding**: a resource on the estimate pages that does not finish, consistent with DEF-196 (an `<img>` whose `naturalWidth` stayed 0 for 15 s) |
-| Status | **New / Open (2026-12-08).** **Cause step first** (below); no assertion, wait, time-out, retry, `slow()` or `src` change before it |
+| Status | **Verified and CLOSED on `8245ceae` (DL-684 (2), 9 Dec 2026); the `[AQP-565 reload]` lines come out by one test-only PR (last section).**
 | Found by / date | CI, read by qa-engineer, 2026-12-08 (#1008's PR run, read 8 Dec, DL-648 (1); the `cbd917bf` push, DL-649's watch) |
 | Environment | GitHub-hosted runner, Stage 12 shard 4 of 4, project `desktop` (1366 px), `next dev`, 4 workers, test time-out 30 s, expect 15 s, one retry; invented data only |
 | Jira / GitHub | [AQP-565](https://sankumar76.atlassian.net/browse/AQP-565) / [#1031](https://github.com/sankumar76/Accucut-Quotation/issues/1031), cross-linked (relates to AQP-426, AQP-441 (DEF-085, history), AQP-563 (DEF-196, hypothesis only) and AQP-1; labels `ai-delivery`, `aiid-DEF-198`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `product-not-excluded`, `hardening-window`, `final-review`; GitHub `bug`, `sev-3`, `ai-delivery`, `final-review`) |
@@ -88,3 +88,7 @@ No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 in 10.
 ---
 ## Second `master` push with the step lines: `8245ceae` (CI 48256466494) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.323)
 `[AQP-565 reload]` lines print again: [desktop] attempt 1, "the form comes first" reload ended after **2809 ms**, "the controls appear in place" (`:519`'s case) **2576 ms**, "the code cannot be fetched" **2346 ms**, all "none in flight". No `page.reload` time-out, no named pending request, no `:519` attempt-1 failure (0 failed in all five shards). **With `33983d23` that is two `master` pushes with the step lines, with no `:519` attempt-1 failure and no named pending request: the close rule of this DEF reads as met.** QA proposes Verified and CLOSED; master rules.
+
+---
+## Verified and CLOSED on `8245ceae` (DL-684 (2)) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.324)
+**Status: Verified and CLOSED.** The close rule (two `master` pushes with the step lines, no `:519` attempt-1 failure, no named pending request) is met by `33983d23` (CI 48251872339) and `8245ceae` (CI 48256466494; reload ended after 2809, 2576 and 2346 ms, each "none in flight", [desktop] attempt 1). **The `[AQP-565 reload]` lines come out** by one test-only PR on `estimate-tree-width.spec.ts` (batchable). A later `page.reload` time-out at `:497` or `:519` away from the shard head reopens it as a new DEF citing DEF-198. Jira AQP-565 moved to Done; GitHub #1031 closed as completed.
