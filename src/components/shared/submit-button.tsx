@@ -37,6 +37,6 @@ export function SubmitButton({ disabled, className, ...props }: SubmitButtonProp
   }, [held, settled]);
   return (
     // eslint-disable-next-line no-restricted-syntax -- the one place a submit Button is drawn (DEF-205)
-    <Button {...props} type="submit" disabled={held || disabled === true} className={cn(settled ? undefined : 'transition-none', className)} />
+    <Button {...props} type="submit" disabled={held || disabled === true} className={cn(className, settled ? undefined : 'transition-none')} />
   );
 }

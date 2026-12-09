@@ -44,6 +44,9 @@ describe('GuardedForm, as the server draws it', () => {
     expect(markup(createElement(Button, {}, 'Cancel'))).not.toMatch(own);
     expect(renderToStaticMarkup(createElement(SubmitButton, {}, 'Alone'))).not.toMatch(own);
     expect(markup(createElement(SubmitButton, { className: 'w-full' }, 'Sign in'))).toMatch(/class="[^"]*w-full[^"]*"/);
+    // QLT-02 (#1052): the held class comes after the caller's, so a caller's own transition cannot defeat it.
+    expect(markup(createElement(SubmitButton, { className: 'transition-all' }, 'Sign in'))).toMatch(own);
+    expect(markup(createElement(SubmitButton, { className: 'transition-all' }, 'Sign in'))).not.toContain('transition-all');
   });
 
   it('a button that is not a submit button is not held, and no submit button outside a form is', () => {
