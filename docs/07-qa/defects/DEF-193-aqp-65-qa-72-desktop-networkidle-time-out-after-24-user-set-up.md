@@ -95,3 +95,7 @@ No sighting. The unit (`aqp-65-qa.spec.ts:130`, "a did not open notice that woul
 ---
 ## Prints on `1e7ddb09` (CI 48296217230) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.329; the five shard logs of run 48296217230 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 No sighting. The unit (`aqp-65-qa.spec.ts:130`) passed attempt 1 at three widths ([desktop] 4.8 s, [tablet] 4.9 s, [mobile] 4.9 s). All 8 `[AQP-560 requests]` lines read "none in flight".
+
+---
+## Prints on `bf40bb4f` (CI 48304089943) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.332; the five shard logs of run 48304089943 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No sighting. The unit (`aqp-65-qa.spec.ts:130`) passed at three widths ([desktop] 4.4 s, [tablet] 7.1 s, [mobile] 2.7 s). All 8 `[AQP-560 requests]` lines read "none in flight".
