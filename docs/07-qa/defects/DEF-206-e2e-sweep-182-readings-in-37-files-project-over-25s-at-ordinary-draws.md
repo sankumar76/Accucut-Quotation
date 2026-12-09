@@ -179,3 +179,33 @@ None is within 5 s of its own limit. The tier-2 order by share (picture 44.3 %, 
 ---
 ## Reading on `1e7ddb09` (CI 48296217230): no tier-1 reading; `unlock:70` and `:149` (uncut) are low (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.329; the five shard logs of run 48296217230 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 0 failures, 0 time-outs; longest job 27.7 min; **every shard draw is low** (0.627 to 0.837), so no projection counts either way and only raw time reads. **`unlock:70` and `:149` (still uncut on this push; #1078 is not in it): [desktop] 8.1 / 11.8 s, [mobile] 8.7 / 10.3 s, [tablet] 12.1 / 13.7 s (30 s limit): under 25 s raw, so no tier-1 reading on this push.** (On `02b6422d` [tablet] was 28.4 / 25.4 s.) The AC-5 case (`:307`) is 3.6 to 4.6 s. Units at 25 s raw or more, each against its own limit (all tier 2): `download-marker:54` 25.1 s and `:82` 27.3 s [mobile] (`slow()` 90 s), `estimate-save:304` [mobile] 25.1 s (60 s), `estimate-tree:682` [mobile] 25.1 s (`slow()` 90 s, 28 %), `estimate-tree:950` [mobile] 37.2 s (`slow()` 90 s, 41 %, the nearest). **DL-689:** #1078 (the `unlock` hooks, updated to `52655aef`) is accepted; when its run of record completes, QA computes the 25 s projections of its `[AQP-573 phases]` hooks and cases (DL-689 term 3). The umbrella stays P2 until that lands.
+
+---
+## DL-689 term 3 on #1078's run of record: MET (run 48304170914, head `52655aef` on `bf40bb4f`) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.331; the five shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+**Run:** pull_request, `success`; five shards 582 / 599 / 572 / 582 / 584 passed, **0 failed, 0 flaky, 0 `Test timeout of`**; longest job 26.3 min. The two groups ("AC-1, AC-9: the dialog", now `:119`, was `:70`; "AC-2, AC-3, AC-7, AC-11: a good unlock, the Lead, then the Engineer", now `:219` and `:266`, was `:149`) are in the `[AQP-573 phases]` print at three widths. Projection = raw x 1.65 / draw (against `bb719000`); the draw is the shard-width median: **[tablet] 0.960 (shard 4, ordinary), [desktop] 0.824 (shard 5, low), [mobile] 0.732 (shard 2, low)**. A low-draw pass counts; a low-draw miss counts neither way.
+
+| Width (draw) | Unit | Raw | Projected | Result |
+|---|---|---|---|---|
+| [tablet] (0.960) | AC-1 hook (`:119`'s set-up) | 11.1 s | 19.0 s | pass |
+| | `:119` case (the dialog) | 8.5 s | 14.6 s | pass |
+| | AC-2 hook (the Lead half's set-up) | 6.6 s | 11.3 s | pass |
+| | `:219` case | 12.8 s | 22.0 s | pass |
+| | `:266` case (the Engineer half) | 5.2 s | 8.9 s | pass |
+| [desktop] (0.824, low) | AC-1 hook | 4.3 s | 8.6 s | low-draw pass |
+| | `:119` case | 3.4 s | 6.8 s | low-draw pass |
+| | AC-2 hook | 4.3 s | 8.6 s | low-draw pass |
+| | `:219` case | 5.5 s | 11.0 s | low-draw pass |
+| | `:266` case | 3.9 s | 7.8 s | low-draw pass |
+| [mobile] (0.732, low) | AC-1 hook | 4.5 s | 10.0 s | low-draw pass |
+| | `:119` case | 5.2 s | 11.7 s | low-draw pass |
+| | AC-2 hook | 5.5 s | 12.4 s | low-draw pass |
+| | `:219` case | 8.5 s | 19.2 s | low-draw pass |
+| | `:266` case | 3.5 s | 7.9 s | low-draw pass |
+
+(The AC-5 case's own hooks, `hook 1` and `hook 2` to the dialog open, are 8.0 / 7.5 / 6.9 s raw at [tablet] / [desktop] / [mobile]: 13.7 / 15.0 / 15.6 s projected; its case `:313` is 11.5 / 6.8 / 8.9 s raw, 19.8 / 13.6 / 20.1 s projected.)
+
+**Term (2): met.** Both groups' cases pass at three widths, no ✘ line and no flaky line in any shard (so attempt 1). **Term (4): met.** The `[AQP-573 phases]` lines print for both groups (the hook, case begin and case end) at all three widths. **Term (3): met for the two groups:** every hook and case is at or under 25 s projected, [tablet] at an ordinary draw (largest 22.0 s, `:219`), [desktop] and [mobile] as low-draw passes (largest 19.2 s). **No unit in the two groups is over 25 s projected at a draw of 0.9 or more.**
+
+**For master, outside the two groups (not a term-3 failure; the units were not in #1078's brief):** at [tablet], the draw 0.960 is ordinary, and three other `unlock` units project over 25 s: `:282` 18.9 s raw (32.5 s projected; this is the old `:210`, which has `test.slow()`, own limit 90 s), and `:426` 16.6 s (28.5 s) and `:441` 16.2 s (27.8 s), the two DEF-170 cases (30 s limit, raw 55 % of it, not within 5 s of it). At the low draws, `:282` projects 28.9 s [mobile] and `:426` 26.4 s [desktop], 26.4 s [mobile] (low-draw misses, neither way). **No unit is at 25 s raw or more, so tier 1 stays empty on this run.** The umbrella returns to P3 when #1078 lands (DL-688 (1)).
+
+**Also on this run (for the record; master has it):** the first `[AQP-577]` call at [desktop] read **"figure visibility hidden, visible true", busy 0, +1220 ms**: a computed `hidden`, ruled (b) on #1073's tablet readings (DL-692 (3)); QA sent it through master the same day on the orchestrator's relay (no squash had happened). All other `[AQP-577]` lines read visible, visible true ([mobile] +329 and +6542 ms, [tablet] +391 and +4050 ms, [desktop] second +5839 ms).
