@@ -121,3 +121,7 @@ DEF-197 (AQP-564, #1030; `cost-details:321`, "address late" after the "View inpu
 ---
 ## Batch 2: #1071's c3b print (the recut of #1061) is in the squash `8245ceae` (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.322)
 #1071 ("DEF-188 cause step: c3b second half prints the row it shows", test-only, print-only, the recut of #1061) is one of the six PRs of #1072 (`MERGED` 07:57:42Z, `8245ceae`; #1071 itself shows `CLOSED`, its change having gone in through the batch). It is a cause step: the DEF stays Open (provisional Sev-3, watch W-938). QA reads the print on `8245ceae`'s run (CI 48256466494) when master sends it.
+
+---
+## Prints on `02b6422d` (CI 48266190163) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.327)
+No sighting. `leave-guard-history.spec.ts` passed in full; highest raw 17.4 s ([tablet] `:1346`). The `[AQP-554 steps]` print has 27 lines across three widths, and in the 18 that name both an address row and a title, the row in the address and the row in the title match (no "title stays on row 1" shape). Not a trigger.

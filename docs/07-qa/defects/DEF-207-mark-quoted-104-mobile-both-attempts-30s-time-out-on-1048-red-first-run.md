@@ -65,3 +65,7 @@ The [mobile] reading on `8245ceae` (draw 0.871; the three highest cases project 
 - **Close term:** two `master` pushes after the cut, each with every mark-quoted unit at three widths projecting at or under 25 s (a low-draw pass counts, a low-draw miss counts neither way; DL-647 (5), DL-684 (3)). Not reached by G8 means accepted at G8 as a Sev-3 under tier 2.
 - **Escalation:** a time-out-mode attempt-1 failure in `mark-quoted.spec.ts`, or a raw time of 25 s or more, makes it P2 and comes to master the same day.
 - Jira AQP-574: priority set to Medium, summary now "Sev-3, P3 (DL-686)", status To Do, comment added. GitHub #1051 is open (title P3, comment added).
+
+---
+## Reading on `02b6422d` (CI 48266190163), before the cut (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.327; CI job logs of run 48266190163 read with `gh`, saved as `r44/`; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+All nine cases passed attempt 1 at three widths; 0 failed. No time-out-mode failure and no raw time of 25 s or more, so DL-686 (1)'s P2 trigger is **not** met. Highest raw per width: [mobile] `:67` 13.0 s, `:308` 11.3 s (shard 2, **draw 0.778, low**: 27.6 s and 24.0 s projected, a low-draw miss that counts neither way); [tablet] `:308` 14.3 s, `:245` 13.4 s (shard 3, draw 0.939: **25.1 s** and 23.5 s projected); [desktop] 9.4 s (draw 0.782: 19.8 s). Hook (begin to ready): [mobile] 5.3 s, [tablet] 5.8 s, [desktop] 5.2 s. These are pre-cut readings; the close term counts only the two `master` pushes after the cut.

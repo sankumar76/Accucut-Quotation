@@ -102,3 +102,7 @@ no failure in this record's lines: `ignore-restore:270` 7.5 / 5.0 / 8.1 s and `:
 ---
 ## #1068 (remove-price joins the `[AQP-561 writes]` trace) squashed as `02b6422d` (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.325)
 Recorded as relayed by master, and checked on the run of record 48261285227 (head `f7ddc9d5`, pull_request, `success`): five shards, 0 failed, 0 `Test timeout of`; the remove-price units passed at three widths (9 per width, 27 in all), with no trace line (the trace prints only when a write stalls). `e2e6045e`'s push (CI 48261220032) came before the squash. Nothing in this DEF's scope changes.
+
+---
+## First `master` push with remove-price on the `[AQP-561 writes]` trace: `02b6422d` (CI 48266190163) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.327)
+No trace line printed, as expected: the trace prints only on a failed case, and this push has 0 failed and 0 flaky in all five shards. The remove-price units passed at three widths. Nothing to read yet.

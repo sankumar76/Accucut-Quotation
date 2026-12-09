@@ -87,3 +87,7 @@ No recurrence on the push: `aqp-65-qa.spec.ts:72` passed attempt 1 at three widt
 ---
 ## First reading of the request print on `master`: the push of `33983d23` (CI 48251872339; batch 1, #1058's lines) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.322; CI job logs read with `gh`, saved as `r38/`; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 `[AQP-560 requests]` lines print on `master` now (8 lines, attempt 1). **At "SCR-25 after the first load" every `networkidle` wait began with none in flight and ended quickly:** [tablet] 144 ms, [mobile] 46 ms, [desktop] 174 ms; **"AC-1 before the writes check" [desktop] ended after 1 ms, none in flight.** `aqp-65-qa.spec.ts:72` passed attempt 1 at three widths; no `networkidle` time-out, no named pending request. The cause step has its first readings on `master`: nothing to place yet; a failure with the print present is what decides the path.
+
+---
+## Prints on `02b6422d` (CI 48266190163) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.327)
+No sighting. The unit (`aqp-65-qa.spec.ts:130`, "a did not open notice that would be off-screen is scrolled into view") passed attempt 1 at three widths ([desktop] 6.0 s, [tablet] 6.9 s, [mobile] 5.8 s). All 8 `[AQP-560 requests]` lines read "none in flight".
