@@ -18,3 +18,6 @@
 
 ## Route
 Cause step first: phase stamps (this DEF's Jira key) around the set-up, the mark, and the Closed-tab visit, spec-local, with no assertion, wait, time-out, retry or `slow()` change; then a set-up cut. If a stamped run shows the `page.goto` itself stalling (the queue not answering) rather than the set-up being long, it **comes to master as possibly product**. **Owner:** to be named by master.
+
+## Reading of the `master` push of `0a65d92b` (not a measuring push) (8 Dec 2026 UTC; qa-engineer; test plan 0.3.309; CI job logs read with `gh`, saved under the scratchpad as `qa20-*` and `r20c/`; nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
+`mark-quoted.spec.ts:104` passed attempt 1: 15.6 s [mobile] (39.8 projected, draw 0.647, low), 21.8 s [tablet] (27.1), 25.7 s [desktop] (26.8). The case stays near the limit at ordinary draws and has not failed on a `master` push. The CI-capacity change (DL-666 (1), (2)) is measured on the next two `master` pushes after its squash.
