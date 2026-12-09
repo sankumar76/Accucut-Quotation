@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Story / AC | None shown to fail: every reading passed attempt 1. Cross-cutting E2E budget (NFR-010 class: the 25 s target and the 30 s test time-out) |
-| Severity / Priority | **Sev-3 Moderate / P2** (Jira High) by DL-655's standing rule: 75 readings project over 30 s at draws of 0.9 or more |
+| Severity / Priority | **Sev-3 Moderate / P2** (Jira High) by DL-655's standing rule: 75 readings project over 30 s at draws of 0.9 or more. **9 Dec 2026 (DL-675 (3), DL-676):** tiers are judged against each unit's own limit and raw time; tier 1 is `unlock:262` alone (#1067); everything else here is tier 2 (P3, hardening window). The umbrella stays P2 while #1067 is open (QA's reading; master rules), see the last section |
 | Type | **Test (budget, DEF-184 class).** No product signal |
 | Status | **New / Open (2026-12-08).** Cause step first, by file; no time-out, `slow()`, retry, wait or assertion change |
 | Jira / GitHub | [AQP-573](https://sankumar76.atlassian.net/browse/AQP-573) (Bug; labels `ai-delivery`, `aiid-DEF-206`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`; relates to AQP-1) / [#1050](https://github.com/sankumar76/Accucut-Quotation/issues/1050) (`bug`, `sev-3`, `ai-delivery`, `final-review`), cross-linked |
@@ -23,45 +23,45 @@
 DL-655 would make every over-30 s unit a P2 DEF (75 readings). **QA proposes this one umbrella record instead**, worked by file in the hardening window, with the units that have already failed on a run first (DEF-204, DEF-207, DEF-195's file `estimate-calculate`, `approve-override:375`, `estimate-review:512`). Master rules on the grade, the split and the lane.
 
 ## Per-file table (readings over 25 s projected at a draw of 0.9 or more, by line)
-| File | No record names the file | Lines (reading letter m/t/d + projected s) | Readings | Over 30 s | Max |
-|---|---|---|---|---|---|
-| `leave-guard-history.spec.ts` | no | :163 m26; :173 m32; :328 m43; :529 m28; :568 m45; :591 m38; :822 m35; :915 m35; :1177 m28; :1211 m37; :1220 m43; :1332 m34 m33; :1345 m28 m32; :1505 m41 | 16 | 12 | 45 |
-| `estimate-save.spec.ts` | no | :74 t26 m25; :128 t32 m25; :185 t34 m30; :202 t26; :220 t26; :341 t43 d39 m51; :353 t49 d36 m59 | 14 | 8 | 59 |
-| `estimate-leave-loading.spec.ts` | no | :117 m28; :179 m26; :316 t33 m41; :350 t31 d26 m38; :402 t38 d27 m40; :459 t31 m35 | 12 | 8 | 41 |
-| `estimate-tree.spec.ts` | no | :683 m27; :719 m25; :779 m26; :797 m31; :1202 t28 m27; :1233 m44; :1382 m34; :1406 m35 | 9 | 4 | 44 |
-| `mark-quoted.spec.ts` | no | :104 t32 d26 m43; :157 m28; :173 m26; :200 m33; :221 m31 | 7 | 4 | 43 |
-| `estimate-review-row-return.spec.ts` | no | :50 t26 m28; :231 t27 m40; :378 t29 m38; :396 t26 m34; :411 m28; :503 m28; :507 t29 m41; :529 t26 m30; :547 m26 | 15 | 4 | 41 |
-| `estimate-treatments.spec.ts` | no | :95 t31 m35; :212 t26 m36; :339 m27; :383 m33 | 6 | 4 | 36 |
-| `estimate-picture.spec.ts` | no | :131 t29 m31; :227 t26; :241 t33 d34 m34; :397 m29 | 7 | 4 | 34 |
-| `cost-details.spec.ts` | no | :310 m26; :342 t26 m33; :400 t32 d25 m45 | 6 | 3 | 45 |
-| `part-form-revision-conflict.spec.ts` | no | :146 t31 m42; :171 t30 d27 m44 | 5 | 3 | 44 |
-| `estimate-calculate.spec.ts` | no | :155 m36; :185 t27 d28 m43; :215 m31; :250 m27; :308 m26; :316 m27 | 8 | 3 | 43 |
-| `estimate-fasteners.spec.ts` | no | :188 t26 d30 m35; :237 t30 d33 m38 | 6 | 3 | 38 |
-| `approve-override.spec.ts` | no | :224 d33 m26; :260 m30; :375 t28 d33 m37 | 6 | 3 | 37 |
-| `estimate-review.spec.ts` | no | :512 m35; :548 m29; :566 m33 | 3 | 2 | 35 |
-| `partform-placeholder.spec.ts` | no | :86 m32; :138 m34; :167 m26 | 3 | 2 | 34 |
-| `estimate-tree-plus-menu.spec.ts` | no | :70 t26 m41 | 2 | 1 | 41 |
-| `cancel-approval.spec.ts` | no | :76 m29; :141 d27 m27; :209 d30 m30; :257 d28 m36; :283 d25; :315 m26 | 9 | 1 | 36 |
-| `estimate-send-back.spec.ts` | no | :111 m26; :186 m33; :291 m29; :305 m26 | 4 | 1 | 33 |
-| `formula-editor.spec.ts` | no | :88 m33 | 1 | 1 | 33 |
-| `estimate-review-tree-area.spec.ts` | no | :53 m32; :105 m30; :128 m26; :858 m25 | 4 | 1 | 32 |
-| `approve-engineer-no-price.spec.ts` | yes | :132 d31 m26 | 2 | 1 | 31 |
-| `download-marker.spec.ts` | no | :128 m31 | 1 | 1 | 31 |
-| `ignore-restore.spec.ts` | no | :365 m29; :425 m27; :472 m31; :635 m30 | 4 | 1 | 31 |
-| `estimate-review-first-paint-move.spec.ts` | yes | :99 m30; :121 m26; :134 d28 | 3 | 0 | 30 |
-| `estimate-customer.spec.ts` | no | :128 d30 m28; :167 t27; :207 t26 m27 | 5 | 0 | 30 |
-| `estimate-form-sections.spec.ts` | no | :223 t28 m30; :266 m25; :306 t27 m28; :480 d25 m27 | 7 | 0 | 30 |
-| `account.spec.ts` | no | :113 m30 | 1 | 0 | 30 |
-| `estimate-form.spec.ts` | no | :378 m28 | 1 | 0 | 28 |
-| `delete-field.spec.ts` | no | :61 d28 m26 | 2 | 0 | 28 |
-| `export.spec.ts` | no | :82 m28 | 1 | 0 | 28 |
-| `lead-warning.spec.ts` | no | :165 m28 | 1 | 0 | 28 |
-| `unlock.spec.ts` | no | :145 m26 t27; :262 d25; :308 d27 | 4 | 0 | 27 |
-| `shell-lazy-load.spec.ts` | no | :152 t27 | 1 | 0 | 27 |
-| `estimate-cleared.spec.ts` | no | :161 d26 m27 | 2 | 0 | 27 |
-| `admin-handover.spec.ts` | no | :115 d26; :214 d25 | 2 | 0 | 26 |
-| `approve.spec.ts` | no | :307 m26 | 1 | 0 | 26 |
-| `checkpoints.spec.ts` | no | :284 m26 | 1 | 0 | 26 |
+| File | No record names the file | Lines (reading letter m/t/d + projected s) | Readings | Over 30 s | Max | Own limit (code at `fa4e9a83`) |
+|---|---|---|---|---|---|---|
+| `leave-guard-history.spec.ts` | no | :163 m26; :173 m32; :328 m43; :529 m28; :568 m45; :591 m38; :822 m35; :915 m35; :1177 m28; :1211 m37; :1220 m43; :1332 m34 m33; :1345 m28 m32; :1505 m41 | 16 | 12 | 45 | limit 30 s (default) |
+| `estimate-save.spec.ts` | no | :74 t26 m25; :128 t32 m25; :185 t34 m30; :202 t26; :220 t26; :341 t43 d39 m51; :353 t49 d36 m59 | 14 | 8 | 59 | limit 60 s (file `beforeEach` `setTimeout`) |
+| `estimate-leave-loading.spec.ts` | no | :117 m28; :179 m26; :316 t33 m41; :350 t31 d26 m38; :402 t38 d27 m40; :459 t31 m35 | 12 | 8 | 41 | limit 60 s (file `beforeEach` `setTimeout`) |
+| `estimate-tree.spec.ts` | no | :683 m27; :719 m25; :779 m26; :797 m31; :1202 t28 m27; :1233 m44; :1382 m34; :1406 m35 | 9 | 4 | 44 | `:1406` is `slow()`: limit 90 s; the other lines limit 30 s (the file has two more `slow()` units, `:615` and `:883`, not in this table) |
+| `mark-quoted.spec.ts` | no | :104 t32 d26 m43; :157 m28; :173 m26; :200 m33; :221 m31 | 7 | 4 | 43 | limit 30 s (default) |
+| `estimate-review-row-return.spec.ts` | no | :50 t26 m28; :231 t27 m40; :378 t29 m38; :396 t26 m34; :411 m28; :503 m28; :507 t29 m41; :529 t26 m30; :547 m26 | 15 | 4 | 41 | limit 30 s (default) |
+| `estimate-treatments.spec.ts` | no | :95 t31 m35; :212 t26 m36; :339 m27; :383 m33 | 6 | 4 | 36 | limit 30 s (default) |
+| `estimate-picture.spec.ts` | no | :131 t29 m31; :227 t26; :241 t33 d34 m34; :397 m29 | 7 | 4 | 34 | limit 60 s (file `beforeEach` `setTimeout`) |
+| `cost-details.spec.ts` | no | :310 m26; :342 t26 m33; :400 t32 d25 m45 | 6 | 3 | 45 | limit 30 s (default) |
+| `part-form-revision-conflict.spec.ts` | no | :146 t31 m42; :171 t30 d27 m44 | 5 | 3 | 44 | limit 60 s (file `beforeEach` `setTimeout`) |
+| `estimate-calculate.spec.ts` | no | :155 m36; :185 t27 d28 m43; :215 m31; :250 m27; :308 m26; :316 m27 | 8 | 3 | 43 | limit 30 s (default) |
+| `estimate-fasteners.spec.ts` | no | :188 t26 d30 m35; :237 t30 d33 m38 | 6 | 3 | 38 | `slow()`: limit 90 s (both lines, `:188` and `:237`, are `slow()` units; the file has a third, `:151`) |
+| `approve-override.spec.ts` | no | :224 d33 m26; :260 m30; :375 t28 d33 m37 | 6 | 3 | 37 | limit 30 s (default) |
+| `estimate-review.spec.ts` | no | :512 m35; :548 m29; :566 m33 | 3 | 2 | 35 | limit 30 s (default) |
+| `partform-placeholder.spec.ts` | no | :86 m32; :138 m34; :167 m26 | 3 | 2 | 34 | limit 30 s (default) |
+| `estimate-tree-plus-menu.spec.ts` | no | :70 t26 m41 | 2 | 1 | 41 | limit 30 s (default) |
+| `cancel-approval.spec.ts` | no | :76 m29; :141 d27 m27; :209 d30 m30; :257 d28 m36; :283 d25; :315 m26 | 9 | 1 | 36 | limit 30 s (default) |
+| `estimate-send-back.spec.ts` | no | :111 m26; :186 m33; :291 m29; :305 m26 | 4 | 1 | 33 | limit 30 s (default) |
+| `formula-editor.spec.ts` | no | :88 m33 | 1 | 1 | 33 | limit 30 s (default) |
+| `estimate-review-tree-area.spec.ts` | no | :53 m32; :105 m30; :128 m26; :858 m25 | 4 | 1 | 32 | limit 30 s (default) |
+| `approve-engineer-no-price.spec.ts` | yes | :132 d31 m26 | 2 | 1 | 31 | limit 30 s (default) |
+| `download-marker.spec.ts` | no | :128 m31 | 1 | 1 | 31 | `:128` limit 30 s (the file's `:54` and `:82` are `slow()`: limit 90 s, not table lines) |
+| `ignore-restore.spec.ts` | no | :365 m29; :425 m27; :472 m31; :635 m30 | 4 | 1 | 31 | limit 30 s (default) |
+| `estimate-review-first-paint-move.spec.ts` | yes | :99 m30; :121 m26; :134 d28 | 3 | 0 | 30 | limit 30 s (default) |
+| `estimate-customer.spec.ts` | no | :128 d30 m28; :167 t27; :207 t26 m27 | 5 | 0 | 30 | limit 30 s (default) |
+| `estimate-form-sections.spec.ts` | no | :223 t28 m30; :266 m25; :306 t27 m28; :480 d25 m27 | 7 | 0 | 30 | limit 30 s (default) |
+| `account.spec.ts` | no | :113 m30 | 1 | 0 | 30 | limit 30 s (default) |
+| `estimate-form.spec.ts` | no | :378 m28 | 1 | 0 | 28 | `:378` limit 30 s (`:341` is `slow()`: limit 90 s, not a table line) |
+| `delete-field.spec.ts` | no | :61 d28 m26 | 2 | 0 | 28 | limit 30 s (default) |
+| `export.spec.ts` | no | :82 m28 | 1 | 0 | 28 | limit 30 s (default) |
+| `lead-warning.spec.ts` | no | :165 m28 | 1 | 0 | 28 | limit 30 s (default) |
+| `unlock.spec.ts` | no | :145 m26 t27; :262 d25; :308 d27 | 4 | 0 | 27 | limit 30 s on all three lines (the file's `:206` is `slow()`: limit 90 s, not a table line) |
+| `shell-lazy-load.spec.ts` | no | :152 t27 | 1 | 0 | 27 | limit 30 s (default) |
+| `estimate-cleared.spec.ts` | no | :161 d26 m27 | 2 | 0 | 27 | limit 30 s (default) |
+| `admin-handover.spec.ts` | no | :115 d26; :214 d25 | 2 | 0 | 26 | limit 30 s (default) |
+| `approve.spec.ts` | no | :307 m26 | 1 | 0 | 26 | limit 30 s (default) |
+| `checkpoints.spec.ts` | no | :284 m26 | 1 | 0 | 26 | limit 30 s (default) |
 
 ## Route
 Phase stamps (tagged with this DEF's Jira key) around each file's set-up, spec-local, in the file concerned only, then a set-up cut or a hook pattern (DL-637 (1)), each unit at or under 25 s projected at three widths, measured in the PR. A test-only PR needs no section 9 (2) review unless it touches `src`. **Owner:** to be named by master (the P2 queue is full: DEF-195, DEF-194, DEF-199, DEF-202, DEF-203; dev938: DEF-197, DEF-188, DEF-198, DEF-193, DEF-204).
@@ -77,3 +77,51 @@ Draws: shard 1 [mobile] 0.667; shard 2 [mobile] 0.688, [tablet] 0.762; shard 3 [
 
 ## Watch reading, `master` push `adf1966a` (CI 48229630953) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.316; CI job logs of run 48229630953 read with `gh`, saved under the scratchpad as `r25/`; nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
 Draws: shard 1 [mobile] 0.728; shard 2 [mobile] 0.590, [tablet] 0.631; shard 3 [tablet] 0.847; shard 4 [tablet] 0.595 and [desktop] 0.639; shard 5 [desktop] 1.152. **Only shard 5 [desktop] is at a draw of 0.9 or more**: 580 passing units, **11 over 25 s projected, 4 over 30 s, in 8 files** (9 of the 11 on a DEF-206 table line; the two not on it: `estimate-treatments:365` 31.1 s, `process-propagation:131` 25.5 s). Readable counts are not comparable with the earlier pushes (580 units against 1,059 to 1,723). At a draw under 0.9: five units at 25 s raw or more, one over 30 s raw (`estimate-tree:883` [mobile] 39.6 s, `test.slow()`). No table line failed.
+
+---
+## DL-675 (4) and DL-676: each unit's own limit; tier 1 defined against it; QA's check of master's lists (9 Dec 2026 UTC; qa-engineer; test plan 0.3.318; master's decision-log tip `250af045`; limits read from the code at the `master` tip `fa4e9a83` with `git show` and `git grep`; raw times read from the CI job logs saved as `r23/`, `r24/` and `r25/` (the three measuring pushes `bfcb4089`, `9016d8f9`, `adf1966a`; every shard); nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+
+**The rule as master set it (DL-676 (3)).** Every unit is judged against the limit Playwright applies to it: 30 s by default, `slow()` 90 s, a file-level `beforeEach` `setTimeout` 60 s, a per-test `setTimeout` 300 s, the set-up steps 180 s. **Tier 1** is a time-out-mode attempt-1 failure that no other DEF holds (since 2026-12-01), or a raw time at or above the unit's own limit less 5 s (25 s, 55 s, 85 s, 295 s, 175 s), read only on pushes since `bfcb4089`. **Tier 2** is everything else in this record: hardening window, P3, accepted at G8 as a Sev-3 budget item if not reached. A cut's target is the unit's own limit less 5 s, projected. No limit, `slow()` or `setTimeout` is changed by any of this.
+
+### The limits in the code (spec files at `fa4e9a83`)
+| Own limit | Where it is set | Units |
+|---|---|---|
+| **`slow()`: limit 90 s** | `test.slow()` inside the unit | `download-marker.spec.ts` `:54` (slow at `:56`) and `:82` (`:84`); `estimate-tree.spec.ts` `:615` (`:618`), `:883` (`:885`) and `:1406` (`:1407`); `estimate-form.spec.ts` `:341` (`:345`); **`estimate-fasteners.spec.ts` `:151` (`:154`), `:188` (`:192`) and `:237` (`:241`); `unlock.spec.ts` `:206` (`:210`)** (the last two files are not on master's list, see below) |
+| **limit 60 s (file `beforeEach` `setTimeout`)** | `test.setTimeout(60_000)` in a file-level `beforeEach` | every unit in `estimate-autosave.spec.ts` (`:21`), `estimate-autosave-retry.spec.ts` (`:19`), `estimate-leave-loading.spec.ts` (`:23`), `estimate-picture.spec.ts` (`:31`), `estimate-save.spec.ts` (`:19`) and `part-form-revision-conflict.spec.ts` (`:27`) |
+| **limit 300 s** | `test.setTimeout(300_000)` per test | `aqp-234-qa.spec.ts` units `:175` (`:177`) and `:207` (`:209`) |
+| **limit 180 s** | `setup.setTimeout(SETUP_TIMEOUT)`, `SETUP_TIMEOUT = 180_000` (`auth.setup.ts:20`) | the four set-up steps `:24`, `:55`, `:70`, `:178` (set-up steps, not DEF-206 units) |
+| limit 30 s (default) | `playwright.config.ts` sets no `timeout`; `expect` is 15 s | every other unit |
+
+No file combines `slow()` with a `setTimeout`, so there is no case where the effective limit needs a second reading. `describe.configure` is used only for `mode: 'serial'`; no test-level `{ timeout }` option and no `testInfo.setTimeout` exists in `tests/e2e`. The mentions of `slow()` at `estimate-review-row-return.spec.ts:193`, `masters-table-actions.spec.ts:426`, `approve.spec.ts:46` and `rates-changed.spec.ts:37` are comments, not calls. The per-file table above now carries an "Own limit" column on the same evidence; its "Over 30 s" and "Max" columns are the old projections against 30 s and stay as history (they place nothing).
+
+### QA's check of master's lists: what matches, and what differs
+**Matches.**
+- The `slow()` units master named (DL-675 (4)): `download-marker:54` and `:82`, `estimate-tree:615` and `:883`, `estimate-tree:1407` (the `slow()` line of the `:1406` unit), `estimate-form:341`. Same lines.
+- The six files at 60 s and `aqp-234-qa` at 300 s (DL-676 (1)): same files, same lines (`:177`, `:209`), and `auth.setup.ts` at 180 s.
+- The list of units at 25 s raw or more at any draw on the three measuring pushes (DL-676 (2)): QA scanned every shard log of the three pushes and found the same nine lines with the same ranges (table below). **No unit under the default 30 s limit reached 25 s raw**, and **no attempt-1 failure was a time-out** on any of the three pushes (the only failure lines are `overdue-bell:95` [tablet], 3.3 s, DEF-161 finding 2, and `settings-alerts:115` [mobile], 1.6 s and 1.7 s, DEF-208; none near a limit).
+
+**Differences (nothing that changes a tier).**
+1. **`estimate-fasteners.spec.ts` has three `slow()` units (`:151`, `:188`, `:237`) and `unlock.spec.ts:206` is `slow()`.** None is named in DL-675 (4) or DL-676 (1). Two of them are lines in this record's table (`estimate-fasteners` `:188` and `:237`, old projections 26 to 38 s against a 90 s limit), now marked. `unlock:206` is not a table line. None of the four reached 25 s raw on the three pushes (so none is in the nine-line list). No tier moves.
+2. **`estimate-tree:1407` is a `slow()` line, and the unit is `:1406`**, which is the line the table and the old readings use. The same unit.
+3. **`unlock:262` is tier 1 on the time-out limb alone, and the failure is older than the three-worker change.** It failed attempt 1 on the `0a65d92b` push (four workers) at 30.6 s at `:272`, retry 27.4 s. It has **not** recurred on `bfcb4089`, `9016d8f9` or `adf1966a`, and it is under the default 30 s limit (the `slow()` unit in that file is `:206`, a different case). QA agrees with master's reading of the limb (DL-676 (2): since 2026-12-01, not tied to a push date, unlike the raw limb) and records only that tier 1 rests on one failure on a four-worker push. If #1067's write trace places it as a DEF-194 write stall, it would leave tier 1 by DL-676 (2)'s own wording; that is for master.
+4. **"Four pushes" or "three".** DL-675 (3) says DEF-204's evidence is over "the four pushes since the three-worker change"; DL-676 (2) counts three measuring pushes. QA's readings are on three (`bfcb4089`, `9016d8f9`, `adf1966a`; 459 `leave-guard-history` readings, raw maximum **19.3 s**, `:1252` [desktop] on `bfcb4089`), which agrees with the 19.3 s in DL-675 (3). If a fourth push was counted it is not one QA has read. Nothing changes.
+
+### Units at 25 s raw or more on the three measuring pushes, against their own limit
+| Unit | Own limit | Raw readings (push, width) | Raw max as a share of the limit | Tier-1 bar (limit less 5 s) | Tier |
+|---|---|---|---|---|---|
+| `estimate-picture:241` | 60 s | 26.6 (`9016d8f9` [tablet]) | **44 %** | 55 s | 2 |
+| `estimate-tree:883` | `slow()` 90 s | 35.5 (`bfcb4089` [mobile]), 32.8 (`9016d8f9` [mobile]), 39.6 (`adf1966a` [mobile]) | **44 %** | 85 s | 2 |
+| `estimate-save:304` | 60 s | 26.4 (`bfcb4089` [desktop]), 25.9 (`adf1966a` [tablet]) | **44 %** | 55 s | 2 |
+| `estimate-autosave:47` | 60 s | 25.2 (`9016d8f9` [desktop]) | 42 % | 55 s | 2 |
+| `estimate-form:341` | `slow()` 90 s | 31.2 (`9016d8f9` [desktop]) | 35 % | 85 s | 2 |
+| `download-marker:82` | `slow()` 90 s | 29.1 (`bfcb4089` [desktop]), 28.1 (`9016d8f9` [desktop]), 27.6 (`adf1966a` [mobile]) | 32 % | 85 s | 2 |
+| `estimate-tree:615` | `slow()` 90 s | 28.2 (`bfcb4089` [desktop]), 27.8 (`9016d8f9` [mobile]), 25.4 (`adf1966a` [mobile]) | 31 % | 85 s | 2 |
+| `download-marker:54` | `slow()` 90 s | 25.0 (`bfcb4089` [desktop]), 25.3 (`9016d8f9` [desktop]), 25.2 (`adf1966a` [mobile]) | 28 % | 85 s | 2 |
+| `auth.setup.ts:178` (set-up step, not a DEF-206 unit) | 180 s | 27.5 to 38.0 (all three pushes) | 21 % | 175 s | none |
+
+**Result.** Not one unit is within 5 s of its own limit; the nearest is 44 % of it. **Tier 1 is `unlock:262` alone (#1067, AQP-573's first file), as master ruled.** Everything else in this record is tier 2. **QA's order for tier 2** (DL-676 (2): by raw time as a share of the unit's own limit, highest first): `estimate-picture:241`, `estimate-tree:883`, `estimate-save:304`, `estimate-autosave:47`, `estimate-form:341`, `download-marker:82`, `estimate-tree:615`, `download-marker:54`; then the old sweep's lines by file, as the table lists them. The first three are within 0.3 points of each other, so the order among them is not a finding.
+
+**One observation for master, not a tier change.** In the old sweep (four workers, `033b7f40`), one 60 s line projected above its own bar of 55 s: `estimate-save:353` [mobile] at 59 s projected (the old table's maximum). It has not been seen at 25 s raw on any of the three measuring pushes, and the projection overstates (DL-623), so by the raw rule it is tier 2. It is named here so that the hardening order does not lose it.
+
+### Grade
+By DL-675 (3) a budget DEF's priority follows the tiers: tier 1 P2, tier 2 P3. **This umbrella holds `unlock` (tier 1, #1067 open) and tier 2 lines, so it stays Sev-3 / P2 (Jira High) while #1067 is open (QA's reading of DL-675 (3), master rules).** When #1067 squashes and its terms are met, only tier-2 lines remain and QA proposes P3 (Jira Medium) for the umbrella. A unit that later meets tier 1 (a time-out-mode attempt-1 failure no other DEF holds, or a raw time at or above its own limit less 5 s on a push since `bfcb4089`) comes to master the same day (DL-676 (2)). QA reads each master push against the new bars (own limit, raw) from here; the sweep's projection stays a recorded reading and a RISK-051 watch item (DL-675 (3)).
