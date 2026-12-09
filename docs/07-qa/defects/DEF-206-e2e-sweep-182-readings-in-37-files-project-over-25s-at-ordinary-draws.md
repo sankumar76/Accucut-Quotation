@@ -220,3 +220,13 @@ None is within 5 s of its own limit. The tier-2 order by share (picture 44.3 %, 
 | `unlock:426` (was `:354`: DEF-170, an approval cancelled in another window) | 30 s default | #1078's run: [tablet] 16.6 / 28.5 s; `bf40bb4f` (as `:354`): [tablet] 12.9, [desktop] 18.1 (25.5 s projected at draw 1.172, ordinary), [mobile] 13.8 raw | 60 % at most | a time-out-mode attempt-1 failure, or 25 s raw or more | tier 2 |
 | `unlock:441` (was `:369`: DEF-170, an estimate ignored in another window) | 30 s default | #1078's run: [tablet] 16.2 / 27.8 s; `bf40bb4f` (as `:369`): [tablet] 11.9, [desktop] 15.7 (22.1 s projected), [mobile] 12.7 raw | 52 % at most | a time-out-mode attempt-1 failure, or 25 s raw or more | tier 2 |
 A unit drops off the list after two readings in a row at or under its bar (DL-694). **`bf40bb4f` is the first reading after DL-694: all three are under their bars** ([desktop] `:354` 18.1 s is the highest, against 25 s). QA reads the three in every later run. Note: the `bf40bb4f` readings carry the old line numbers (#1078 was not in it).
+
+---
+## The three DL-694 `unlock` rows read two of two: `master` push `2d51342f` (CI 48309642043) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.334; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+**Both readings after DL-694 are at or under every bar, so by DL-694's own rule all three units drop off DEF-206's tier-2 list. Master confirms.** Raw seconds, passing attempt 1 (the push has #1078, so the lines are `:282`, `:426`, `:441`):
+| Unit (bar) | `bf40bb4f` (old lines `:210`, `:354`, `:369`) [mobile] / [tablet] / [desktop] | `2d51342f` [mobile] / [tablet] / [desktop] | #1079's PR run (for the record) [mobile] / [tablet] / [desktop] | Reading |
+|---|---|---|---|---|
+| `unlock:282` (85 s raw; `slow()` 90 s) | 9.9 / 13.6 / 14.8 | 9.8 / 14.5 / 11.9 | 14.4 / 12.3 / 11.3 | under, 2 of 2 |
+| `unlock:426` (25 s raw) | 13.8 / 12.9 / 18.1 | 15.8 / 11.6 / 17.3 | 11.1 / 11.6 / 13.2 | under, 2 of 2 |
+| `unlock:441` (25 s raw) | 12.7 / 11.9 / 15.7 | 13.2 / 9.2 / 15.6 | 10.1 / 10.9 / 11.9 | under, 2 of 2 |
+**Tier 1: none.** No time-out-mode failure; no unit at or over its own limit less 5 s. Units at 25 s raw or more on the push: `estimate-tree:950` [mobile] 28.8 s (`slow()` 90 s: 32 %) and `estimate-save:304` [tablet] 26.9 s (file-level 60 s: 45 %; draw 0.957, ordinary; in the umbrella table). On #1079's run: `estimate-tree:906` [mobile] 26.9 s (the same `slow()` unit after #1079 moved it up 44 lines; draw 0.505, low). **Other prints:** `leave-guard-history` highest 16.4 s, no failure. DEF-206 stays P3 (the umbrella rows still await the hardening window).

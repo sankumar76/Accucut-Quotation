@@ -73,3 +73,7 @@ All nine cases passed attempt 1 at three widths; 0 failed. No time-out-mode fail
 ---
 ## Reading on `1e7ddb09` (CI 48296217230), before the cut (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.329; the five shard logs of run 48296217230 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 All nine cases passed attempt 1 at three widths; no failure, no raw 25 s, so DL-686 (1)'s P2 trigger is not met. Highest raw and projection per width, all at low draws (conservative passes, which count): [mobile] `:67` 9.2 s (shard 2, draw 0.627: 24.2 s projected), [tablet] `:245` 12.4 s (draw 0.837: 24.4 s), [desktop] `:308` 10.7 s (draw 0.792: 22.3 s). Pre-cut data; the close term counts only the two pushes after the cut.
+
+---
+## The units on `master` push `2d51342f` (CI 48309642043) and #1079's run (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.334; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No cut has landed, so this is a reading, not a step toward the close term. All nine `mark-quoted.spec.ts` lines (`:67`, `:141`, `:202`, `:218`, `:245`, `:266`, `:281`, `:295`, `:308`) passed attempt 1 at three widths on the push, highest raw 13.4 s ([tablet] `:308`, draw 0.957 so 23.1 s projected; [desktop] `:308` 11.7 s). No time-out. On #1079's run the highest raw was 11.5 s.
