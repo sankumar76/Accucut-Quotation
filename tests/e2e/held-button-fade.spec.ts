@@ -68,6 +68,7 @@ test.describe('the held submit button on /settings (Admin)', () => {
     expect.soft(await runningButtonTransitions(page), 'no colour transition runs on the released submit button').toBe(0);
     await pauseButtonTransitionsHalfWay(page);
     await expectNoAxeViolations(page);
+    await expect(page.locator(SUBMIT), 'the hover and press fades are back after the release').not.toHaveClass(/(^|\s)transition-none(\s|$)/);
   });
 });
 
@@ -79,5 +80,6 @@ test.describe('the held submit button on /sign-in', () => {
     expect.soft(await runningButtonTransitions(page), 'no colour transition runs on the released submit button').toBe(0);
     await pauseButtonTransitionsHalfWay(page);
     await expectNoAxeViolations(page);
+    await expect(page.locator(SUBMIT), 'the hover and press fades are back after the release').not.toHaveClass(/(^|\s)transition-none(\s|$)/);
   });
 });
