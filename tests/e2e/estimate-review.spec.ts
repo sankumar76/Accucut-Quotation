@@ -5,7 +5,7 @@ import { defined } from '../support/defined';
 import { createDisposableUser, E2E_ADMIN, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
 import { controlIdFor } from '../../src/components/features/estimate-workspace/field-ids';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
-import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
+import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow, waitForAnimationsToFinish } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control } from './support/part-form';
 import {
@@ -642,7 +642,11 @@ test.describe('AC-9: layout and accessibility', () => {
  *
  * DL-667 (1) (DEF-201, AQP-568): the line is extended for the third signature (the box 177 px to the left of its place at the start of the check, attempt 1 only). Each record, and a snapshot taken when the probe is installed, also carries
  * `scrollX`; the document's `scrollWidth` and `clientWidth`; the nearest ancestor that scrolls sideways (its `scrollLeft`) and the nearest ancestor with a `scrollLeft` other than 0; the link's box one animation frame later; and the nearest
- * ancestor whose computed `transform` is not `none` (its tag, id, transform and `data-state`: a sheet or drawer still sliding in would show there). Print-only: no assertion, wait, time-out, retry or `slow()` change.
+ * ancestor whose computed `transform` is not `none` (its tag, id, transform and `data-state`: a sheet or drawer still sliding in would show there).
+ *
+ * DL-672 (DEF-201, AQP-568): the line of run 48227611906 showed the sheet of the parts tree at `translate(-117.72px)`, `data-state="open"`, with the link's box 6.7 px off the left edge at [mobile]: the drawer was still sliding in when the edge points were read.
+ * So the check waits first for the animations of the page to finish (`waitForAnimationsToFinish`, the DEF-009 helper: the ones that end by themselves, with no bound of its own), before the probe is installed and before the box is read. Both edge checks and every
+ * assertion are unchanged; no time-out, retry or `slow()` change.
  */
 const EDGE_TAP_TAG = '[AQP-422 edge-tap]';
 
@@ -685,6 +689,7 @@ interface EdgeProbeRecord extends EdgeSideways {
 }
 
 async function expectLinkTargetWithStepLine(page: Page, testInfo: TestInfo, what: string, link: Locator): Promise<void> {
+  await test.step('wait for the tree drawer to finish sliding in before the edge reads (DEF-201)', () => waitForAnimationsToFinish(page));
   const installed = await link
     .evaluate((element) => {
       const holder = window as unknown as { __aqp422?: { readonly restore: () => void; readonly records: EdgeProbeRecord[]; readonly atInstall: EdgeSideways } };
