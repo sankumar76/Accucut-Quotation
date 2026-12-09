@@ -83,3 +83,6 @@ Neither finding recurred: `estimate-tree-names.spec.ts:425` passed attempt 1 at 
 
 ## Reading of the `master` push of `3c340817` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.306; run 48091490326, logs saved as `qa17-*`; draws [mobile] 0.896 (low), [tablet] 1.029, [desktop] 1.065; nothing run, DL-233; no kill by name, DL-629 (3))
 No sighting of finding 1 or 2 (no flaky or failed line on this push).
+
+## Placement rule from DL-669 (2): axe contrast on a submit button on a `GuardedForm` page goes to DEF-208 (8 Dec 2026 UTC; qa-engineer; test plan 0.3.310)
+Until DEF-208 (AQP-576 / #1055) lands, an axe `color-contrast` failure on a submit button (`.border-transparent`, the `Button` root) on a page with a `GuardedForm` is recorded on **DEF-208, not here**. The first one is `settings.spec.ts:78` [desktop] on #1048's run 48195336561. Finding 1 here stays `.bg-danger` inside an alertdialog.
