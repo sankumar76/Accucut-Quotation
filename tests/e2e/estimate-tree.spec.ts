@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type Request, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type Request, type Response, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
@@ -434,6 +434,50 @@ async function expectRenumbered(page: Page, testInfo: TestInfo, watch: MoveWatch
  *   a dialog added and then removed                    it opened and closed between two polls.
  * Test data only: names are the invented ones of this case.
  */
+/**
+ * DEF-177 (AQP-543; DL-678 (1)), print-only: the writes the page made since the recorder was installed and what the Delete button and the focus were at the point where the keyboard Delete presses Enter. One line tagged `[AQP-543 busy]`,
+ * on every run (a pass is as informative as a failure): the button's `aria-disabled` and `aria-busy`, the number of Fastener adds the case saw (`added.length`), the focused element (tag, role, name cut to 40 characters), and every non-GET
+ * `/api/v1/` request since the recorder began (method, path with the ids replaced by :id, send time, status and answer time, in ms since the recorder began; no body, no header, no query). Passive listeners only: nothing is routed or awaited.
+ * Remove it when DEF-177 is closed.
+ */
+interface BusyWrite {
+  readonly method: string;
+  readonly path: string;
+  readonly sent: number;
+  status?: number;
+  answered?: number;
+  failure?: string;
+}
+
+function recordBusyWrites(page: Page): { readonly describe: () => string } {
+  const begun = Date.now();
+  const writes: BusyWrite[] = [];
+  const byRequest = new Map<Request, BusyWrite>();
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'GET' || request.method() === 'HEAD' || request.method() === 'OPTIONS' || !pathname.startsWith('/api/v1/')) return;
+    const write: BusyWrite = { method: request.method(), path: pathname.replace(/[/](estimates|nodes|tasks)[/][^/]+/g, '/$1/:id'), sent: Date.now() - begun };
+    byRequest.set(request, write);
+    writes.push(write);
+  });
+  page.on('response', (response: Response) => {
+    const write = byRequest.get(response.request());
+    if (write === undefined) return;
+    write.status = response.status();
+    write.answered = Date.now() - begun;
+  });
+  page.on('requestfailed', (request) => {
+    const write = byRequest.get(request);
+    if (write !== undefined) write.failure = request.failure()?.errorText ?? 'unknown';
+  });
+  return {
+    describe: () =>
+      writes.length === 0
+        ? 'no write since the recorder began'
+        : writes.map((write) => `${write.method} ${write.path} sent +${String(write.sent)} ms ${write.status === undefined ? (write.failure === undefined ? 'no answer yet' : `failed ${write.failure}`) : `status ${String(write.status)} at +${String(write.answered)} ms`}`).join(' | '),
+  };
+}
+
 const DELETE_CHUNK = /delete[-_]part[-_]dialog/i;
 const DIAGNOSTIC_EVENTS_KEPT = 40;
 const DIAGNOSTIC_LINES_KEPT = 6;
@@ -1049,6 +1093,7 @@ test.describe('AQP-405: the row actions', () => {
 
     test('AQP-405 AC-4 (AQP-418): the "-" of a row that is not the open one, reached by the keyboard (Tab from its link), deletes that row after the confirmation, and the open row stays open and is renumbered; and a double click on a name adds nothing (rule P2)', async () => {
       const { keyboardOnRow1 } = ruleP(page);
+      const busyWrites = recordBusyWrites(page); // [AQP-543 busy]
       await choose(page, '1.2');
       await expect(part(page, '1.2')).toHaveAttribute('aria-current', 'true');
 
@@ -1105,6 +1150,22 @@ test.describe('AQP-405: the row actions', () => {
       await page.keyboard.press('Tab');
       await expect(rowButton(page, 'Add fastener under', '1.1')).toBeFocused();
       await page.keyboard.press('Tab');
+      await expect(rowButton(page, 'Delete', '1.1')).toBeFocused();
+      // DEF-177 (AQP-543, DL-678 (1)): what the button and the focus are at the point of the Enter, printed on every run.
+      const busyAt = Date.now(); // [AQP-543 busy]
+      const busyInfo = test.info(); // [AQP-543 busy]
+      const state = await page.evaluate(() => { // [AQP-543 busy]
+        const active = document.activeElement; // [AQP-543 busy]
+        const text = active === null ? '' : (active.getAttribute('aria-label') ?? active.textContent ?? '').trim().slice(0, 40); // [AQP-543 busy]
+        return { tag: active?.tagName.toLowerCase() ?? 'none', role: active?.getAttribute('role') ?? null, name: text }; // [AQP-543 busy]
+      }); // [AQP-543 busy]
+      const deleteAttributes = await rowButton(page, 'Delete', '1.1').evaluate((button) => ({ ariaDisabled: button.getAttribute('aria-disabled'), ariaBusy: button.getAttribute('aria-busy') })); // [AQP-543 busy]
+      process.stdout.write(`[AQP-543 busy] ${busyInfo.project.name} | attempt ${String(busyInfo.retry + 1)} | before the Enter | Delete aria-disabled=${String(deleteAttributes.ariaDisabled)} aria-busy=${String(deleteAttributes.ariaBusy)} | added.length=${String(added.length)} | activeElement ${state.tag} role=${String(state.role)} name="${state.name}" | writes: ${busyWrites.describe()}\n`); // [AQP-543 busy]
+      // The tree may still be finishing a change (the button is inert while it does): the Enter waits for it, by the button's own attribute, with no bound of its own; then the focus is asserted again.
+      await test.step('wait for the tree to finish a change before pressing Delete (DEF-177)', async () => {
+        await expect(rowButton(page, 'Delete', '1.1')).not.toHaveAttribute('aria-disabled', 'true');
+      });
+      process.stdout.write(`[AQP-543 busy] ${busyInfo.project.name} | attempt ${String(busyInfo.retry + 1)} | after the wait | the wait took ${String(Date.now() - busyAt)} ms | writes: ${busyWrites.describe()}\n`); // [AQP-543 busy]
       await expect(rowButton(page, 'Delete', '1.1')).toBeFocused();
       await page.keyboard.press('Enter');
       const dialog = page.getByRole('alertdialog', { name: /^Delete 1\.1 .+\?$/ });
