@@ -10,8 +10,8 @@
 #   - `verify`, named `Stages 1 to 11b`: stages 1 to 11b, as before.
 #   - `e2e`, named `Stage 12: E2E (shard <i> of <N>)`: a matrix of shard jobs. Each shard builds for itself (nothing is
 #     passed between jobs), migrates its own throwaway database, installs the browser (stage 12a) and runs its share of
-#     the E2E tests with four workers. The shard count is the length of `matrix.shard`, the one line to change (four
-#     since AQP-276, STORY-10.22).
+#     the E2E tests with three workers. The shard count is the length of `matrix.shard`, the one line to change (five
+#     since AQP-575, test strategy section 10.5 item 13).
 #   - `required`, named `Stages 1 to 11`: the fan-in job and the ONLY job with `needs`. It is the required status check
 #     on master, so branch protection does not change. It runs even when a needed job failed and fails unless every
 #     needed job succeeded, so a failed, cancelled or skipped job cannot be merged past.
@@ -327,9 +327,9 @@ jobs:
 
   # ---- Stage 12: E2E, in shards (AQP-208, STORY-10.15; test strategy section 10.5) ---------------------------------
   # One job per shard, started together with `verify` (no `needs`). The shard count is the length of `matrix.shard`, which
-  # is `[1, 2, 3, 4]` (STORY-10.22, test strategy section 10.5 item 12): nothing else changes with the count (the
-  # command reads the total from `strategy.job-total`). A fifth shard needs section 10.5 first. Two unit tests guard the
-  # count: tests/unit/ci-workflow.test.ts fails on any list other than `[1, 2, 3, 4]`, and tests/unit/ci-workflow-shards.test.ts
+  # is `[1, 2, 3, 4, 5]` (AQP-575, test strategy section 10.5 item 13): nothing else changes with the count (the
+  # command reads the total from `strategy.job-total`). A sixth shard needs section 10.5 first. Two unit tests guard the
+  # count: tests/unit/ci-workflow.test.ts fails on any list other than `[1, 2, 3, 4, 5]`, and tests/unit/ci-workflow-shards.test.ts
   # fails on an `include`, `exclude` or `max-parallel` in this strategy block (any of them changes the number of shards
   # that run) and on a job-level `continue-on-error` here or on `verify`. With `fullyParallel` (asserted in
   # tests/unit/e2e-shards.test.ts), `--shard` divides the tests themselves, so the union of the shards' mobile, tablet and
@@ -347,7 +347,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
 
     services:
       # The same throwaway PostgreSQL as `verify` (same image and digest; change both together). One per shard job, so
@@ -534,14 +534,14 @@ jobs:
       # servers (playwright.config.ts): the development server for the design-system specs and the PRODUCTION build from
       # the build step above (`next start`) for the sign-in journey (deferred issue #17). Both use this shard's throwaway
       # database through `DATABASE_URL`, and the set-up project creates the invented E2E users in it. Workers, retries and
-      # tags are in `playwright.config.ts` (four workers when `CI` is set, `retries: 1`, `@one-width` in the desktop
+      # tags are in `playwright.config.ts` (three workers when `CI` is set, `retries: 1`, `@one-width` in the desktop
       # project only; AQP-199, section 10.5), so the command carries only `--shard`.
       - name: "Stage 12: E2E (Chromium at three widths, axe; this shard's share)"
         env:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
         run: |
-          # The runner size goes to the log, so the four workers can be checked against it (AQP-199, test strategy 10.5).
+          # The runner size goes to the log, so the three workers can be checked against it (AQP-199, test strategy 10.5).
           echo "Runner: $(nproc) vCPU, $(awk '/MemTotal/ {printf "%d", $2 / 1024}' /proc/meminfo) MB memory"
           npx playwright test --shard="${SHARD_INDEX}/${SHARD_TOTAL}"
 
