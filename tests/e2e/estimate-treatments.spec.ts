@@ -27,9 +27,6 @@ test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
 
-/** Timestamps only (DL-631 (b)): the list reporter does not print hooks. Kept until DEF-187 closes; a later one-file PR removes them (DL-634 (d), DL-642). */ // [AQP-553 phases]
-const stamp = (testInfo: TestInfo, label: string): void => { process.stdout.write(`[AQP-553 phases] ${testInfo.project.name} ${label} ${Date.now()}${String.fromCharCode(10)}`); }; // [AQP-553 phases]
-
 const OTHER_ID = '00000000-0000-4000-8000-000700000001';
 const NOT_APPLICABLE_ID = '00000000-0000-4000-8000-000700000002';
 const idOf = (letter: string): string => seedId(FIELD_ID_NAMESPACE, columnLetterToIndex(letter));
@@ -180,21 +177,17 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
     let id = '';
 
     test.beforeAll(async ({ browser }, testInfo) => {
-      stamp(testInfo, 'listed hook begin'); // [AQP-553 phases]
       ({ context, page } = await signedOutPage(browser, testInfo));
       name = newTreatmentName(testInfo, 'pick');
       id = await insertTreatment(name);
-      stamp(testInfo, 'listed hook inserted'); // [AQP-553 phases]
       owner = await openForm(page, testInfo);
-      stamp(testInfo, 'listed hook ready'); // [AQP-553 phases]
     });
 
     test.afterAll(async () => {
       await context.close();
     });
 
-    test('AC-4: a listed treatment is saved at once as { id, text } with the name of its row; the page shows it after a reload', async ({}, testInfo) => {
-      stamp(testInfo, 'listed case begin'); // [AQP-553 phases]
+    test('AC-4: a listed treatment is saved at once as { id, text } with the name of its row; the page shows it after a reload', async () => {
       await treatmentsLoaded(page);
       const saved = nextSave(page, 'G');
       await control(page, 'G').selectOption({ label: name });
@@ -205,7 +198,6 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
       await treatmentsLoaded(page);
       await expect(control(page, 'G').locator('option:checked')).toHaveText(name);
       await expect(region(page, '01 Part Details')).toContainText('1 of 4 complete');
-      stamp(testInfo, 'listed case end'); // [AQP-553 phases]
     });
   });
 
@@ -265,23 +257,19 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
     let goneId = '';
 
     test.beforeAll(async ({ browser }, testInfo) => {
-      stamp(testInfo, 'rename hook begin'); // [AQP-553 phases]
       ({ context, page } = await signedOutPage(browser, testInfo));
       kept = newTreatmentName(testInfo, 'renamed');
       gone = newTreatmentName(testInfo, 'gone');
       keptId = await insertTreatment(kept);
       goneId = await insertTreatment(gone);
-      stamp(testInfo, 'rename hook inserted'); // [AQP-553 phases]
       owner = await openForm(page, testInfo);
-      stamp(testInfo, 'rename hook ready'); // [AQP-553 phases]
     });
 
     test.afterAll(async () => {
       await context.close();
     });
 
-    test('AC-4 (architecture section 5.1): a rename changes no part', async ({}, testInfo) => {
-      stamp(testInfo, 'rename case begin'); // [AQP-553 phases]
+    test('AC-4 (architecture section 5.1): a rename changes no part', async () => {
       await treatmentsLoaded(page);
       const saved = nextSave(page, 'G');
       await control(page, 'G').selectOption({ label: kept });
@@ -289,11 +277,9 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
 
       await renameTreatment(keptId, `${kept}-renamed`);
       expect((await readPartInputs(owner.id))[G]).toEqual({ id: keptId, text: kept });
-      stamp(testInfo, 'rename case end'); // [AQP-553 phases]
     });
 
-    test('AC-4 (architecture section 5.1): a delete leaves the part its words; choosing a deleted ID is refused; and the part shows the words as "(no longer listed)" (AC-6)', async ({}, testInfo) => {
-      stamp(testInfo, 'delete case begin'); // [AQP-553 phases]
+    test('AC-4 (architecture section 5.1): a delete leaves the part its words; choosing a deleted ID is refused; and the part shows the words as "(no longer listed)" (AC-6)', async () => {
       await storeTreatmentInPart(owner.id, G, { id: goneId, text: gone });
       await deleteTreatment(goneId);
       await page.reload();
@@ -317,7 +303,6 @@ test.describe('AC-3, AC-4, AC-5: Treatment / Color', () => {
       });
       expect(answer.status()).toBe(422);
       expect((await readPartInputs(owner.id))[G]).toEqual({ id: goneId, text: gone });
-      stamp(testInfo, 'delete case end'); // [AQP-553 phases]
     });
   });
 
