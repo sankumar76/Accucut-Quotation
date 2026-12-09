@@ -1,10 +1,11 @@
-import { expect, test, type Page, type Request, type Route } from '@playwright/test';
+import { expect, type Page, type Request, type Route } from '@playwright/test';
 import { z } from 'zod';
 
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { EXCHANGE_RATE_CANARIES } from '../support/exchange-rate-canary';
 
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-02.04 T5 (AC-1 to AC-3, AC-5, AC-7; DEF-020 guard): SCR-13 "Materials and lists", the Exchange rates tab, at 360x800, 768x1024 and

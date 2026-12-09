@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 
-import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { SEED_PROCESS_ITEMS } from '../../prisma/seed/config/seed-ids';
@@ -56,6 +56,7 @@ import { waitUntilHydrated } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
 import { seedQueueTask, setEstimateStatus, type SeededQueueTask } from './support/queue';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.03 (AC-3, AC-4, AC-5, AC-6, AC-8; SPEC section 14.1, NFR-002; ADR-008 layer 5; test strategy section 6): the cost-confidentiality

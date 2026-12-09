@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type APIRequestContext, type Browser, type Locator, type Page, type PlaywrightWorkerArgs, type TestInfo } from '@playwright/test';
+import { expect, type APIRequestContext, type Browser, type Locator, type Page, type PlaywrightWorkerArgs, type TestInfo } from '@playwright/test';
 
 // `useFreshAddress` is a helper of this suite whose name starts with `use` but is not a React hook; the alias keeps the hooks rule from reading it as one.
 import { createDisposableUser, E2E_PASSWORD, signInThroughThePage, signInWithoutThePage, useFreshAddress as setFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.05 T6 (AC-2, AC-3, AC-5, AC-6, AC-7): SCR-23 "Account" at 360x800, 768x1024 and 1366x768 on the development server. Each test

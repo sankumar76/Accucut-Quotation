@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 import { PLAIN_TEXT, pngOfSize, SVG_TEXT, smallWebp } from '../support/pictures';
@@ -10,6 +10,7 @@ import { horizontalOverflow, TOUCH_TARGET } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
 import { control, expectFormAccessible, isPatchOfInputs, openForm } from './support/part-form';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-05.07 T8 (AC-1 to AC-3, AC-5, AC-6, AC-8): the part picture of SCR-05 for an Engineer, at 360x800, 768x1024 and 1366x768 on the development server. Each test signs in as a

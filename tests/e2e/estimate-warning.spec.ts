@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page, type Response, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page, type Response, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
@@ -8,6 +8,7 @@ import { canaryTaskCodeFor } from '../support/estimate-recipe';
 import { ensureCanaryCustomers, ensureCanaryMaterials, makeCanaryEstimateCalculable, readEstimateState, saveCanaryQuantity, setCanaryQuantity, useFreshAddress as setFreshAddress } from './support/auth';
 import { horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { ALPHA_MATERIAL, control, expectFormAccessible, signInAsNewEngineer, waitForForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-05.12 T5 (AC-6, AC-9; UX-36; FR-104): the quantity warning on SCR-05 for an Engineer, at 360x800, 768x1024 and 1366x768 on the development server. Each test signs in as a person of its own

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
@@ -8,6 +8,7 @@ import { canaryTaskCodeFor } from '../support/estimate-recipe';
 import { connectToTestDatabase, ensureCanaryCustomers, setCanaryCustomer } from './support/auth';
 import { AXE_TAGS, expectNoAxeViolations, waitUntilHydrated, widthOf } from './support/design-system';
 import { control, fieldIdOf, isPhone, nextSave, signInAsNewEngineer, tree } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * AQP-446 (DEF-089) and AQP-447 (DEF-090): the parts tree shows each row's kind and name as SCR-05 draws them, and a row is named through its Description (UX ruling

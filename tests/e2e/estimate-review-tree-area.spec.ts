@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -12,6 +12,7 @@ import { ChunkGate, type ChunkMatcher } from './support/chunk-gate';
 import { CLEARED_NOTICE_TITLE } from '../../src/components/features/estimate-review/review-texts';
 import { closeDrawer, columnReady, expectTreeFolded, isPhoneWidth, openTreePanel, phoneButton, reviewCard, reviewRow, reviewTree } from './support/review-tree';
 import { assignedTask, withParts } from './support/review-task';
+import { test } from './support/test';
 import { column, columnWidth, DEFAULT_WIDTH, expectWidth, FORM_MINIMUM, handleOf, hitAreaOf, layout, MAXIMUM, MINIMUM, widthButton } from './support/tree-width';
 
 /**

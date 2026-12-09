@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_LEAD, E2E_PASSWORD, signInThroughThePage, useFreshAddress } from './support/auth';
 import { isDesktopProject, openDrawer, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-054 (AQP-384, STD-F-01) on the PRODUCTION build (`next start`), the artefact that ships: every page carries the Content Security Policy

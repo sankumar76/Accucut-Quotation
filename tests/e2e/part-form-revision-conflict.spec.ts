@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type Page, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -7,6 +7,7 @@ import { E2E_ENGINEER, useFreshAddress as freshAddressFor } from './support/auth
 import { signInAs } from './support/calculated-estimate';
 import { control, expectNothingUnsaved, fieldIdOf, isPatchOfInputs, isPhone, nextSave, partForm, showTree, tree, waitForForm } from './support/part-form';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-148 (AQP-505, DL-472 (4) (d), QLT-839-02 (b)): **a tree re-read must not let the next save overwrite another person's change.** Two browser contexts on one invented estimate and one part, at 360, 768 and 1366.

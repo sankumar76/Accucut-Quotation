@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { createDisposableUser, E2E_ADMIN } from './support/auth';
 import { shortNameOf } from '../support/customer-short-name';
 
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 import { actionsOf, JSON_HEADERS, makeTreatment, openTreatments } from './support/treatments';
 
 /**

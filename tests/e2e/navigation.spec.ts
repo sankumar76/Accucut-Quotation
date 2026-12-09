@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_ENGINEER, E2E_PASSWORD, expectOnQueue, signInThroughThePage, useFreshAddress, type E2eUser } from './support/auth';
@@ -10,6 +10,7 @@ import {
   TOUCH_TARGET,
   waitUntilAccountMenuIsLive,
 } from './support/design-system';
+import { test } from './support/test';
 
 /**
  * STORY-01.02, T7 (AC-4, AC-6, AC-7, AC-8, AC-9): role navigation and the system pages at 360x800, 768x1024 and
