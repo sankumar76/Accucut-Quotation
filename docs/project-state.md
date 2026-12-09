@@ -65,9 +65,12 @@
 
 **Delivery lead's to-dos, in order:**
 1. **Railway log check for DEF-205:** search the Railway preview's request logs for `/sign-in?` or `password=`, and for customer field names in query strings. If any appear, reset the passwords named and clear or rotate those logs.
-2. **Fork sync.**
+   **Still open** (2026-12-09 after the resume): not reported yet.
+2. ~~Fork sync.~~ **Done** (delivery lead, 2026-12-09 after the resume): the Railway fork is synced to master bfcb4089, which includes the DEF-205 fix 00a83fe6.
 3. Settings to consider (master's recommendation): a `+refspec` push deny and force-push protection on `docs/AQP-1-records-u`.
-4. Remove the stray file `/tmp/ao.ts` (a copy of a test file; an agent's delete was denied).
+4. ~~Remove the stray file `/tmp/ao.ts`.~~ **Done** (delivery lead, 2026-12-09).
+
+**After the resume (2026-12-09):** #1040 squashed as `9016d8f9` (parent bfcb4089; tree = head a2f00114). Its push is the second DL-666 measuring push. #1056 is updated to head 2fb7a39e.
 
 **Delete list additions:** merged fix branches for #1021, #1014, #1034, #1036, #1037, #1038, #1048 and #1054.
 
