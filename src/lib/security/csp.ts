@@ -21,8 +21,10 @@ import { EARLY_INTENT_SCRIPT } from '@/lib/ui/early-intent-script';
  *
  * Everything else comes from the portal's own origin: pictures are `'self'` and `blob:` (a pasted or chosen picture is previewed from a
  * `blob:` address), fonts are self-hosted (`next/font`), `connect-src` is `'self'` (the portal talks to its own API only). Nothing can
- * be framed (`frame-src 'none'`), nothing embeds the portal (`frame-ancestors 'none'`), no plug-in loads (`object-src 'none'`), and a
- * form posts to the portal only (`form-action 'self'`).
+ * be framed (`frame-src 'none'`), nothing embeds the portal (`frame-ancestors 'none'`), no plug-in loads (`object-src 'none'`), and no
+ * form is submitted by the browser at all (`form-action 'none'`, DEF-205): every request of the portal is a `fetch`, sign-in and sign-out included
+ * (`auth-client.ts`). A form pressed before React has hydrated it would otherwise be submitted natively, by GET, with its fields in the address (CWE-598);
+ * the policy refuses that before any request is made, and `GuardedForm` is the second layer (`method="post"`) for a browser or host that does not apply it.
  */
 
 const NONCE_BYTES = 16;
@@ -82,7 +84,7 @@ export function pageContentSecurityPolicy({ nonce, development }: PageCspOptions
     ['frame-src', ["'none'"]],
     ['object-src', ["'none'"]],
     ['base-uri', ["'self'"]],
-    ['form-action', ["'self'"]],
+    ['form-action', ["'none'"]],
     ['frame-ancestors', ["'none'"]],
   ];
   return directives.map(([name, sources]) => `${name} ${sources.join(' ')}`).join('; ');

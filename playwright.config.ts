@@ -26,7 +26,7 @@ import { DEV_PORT, E2E_AUTH_SECRET, PRODUCTION_PORT, SIGNED_IN_STATE } from './t
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 const IN_CI = Boolean(process.env['CI']);
-const CI_WORKERS = 4;
+const CI_WORKERS = 3;
 const LOCAL_WORKERS = 2;
 
 // Tests that read no layout carry this tag and run at one width, in the desktop project only (test strategy section
@@ -63,10 +63,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: IN_CI,
   retries: 1,
-  // Four workers in CI (a public repository's ubuntu-latest runner has 4 vCPU and 16 GB; test strategy section 10.5,
-  // AQP-199), two everywhere else: the development server compiles on demand, and more workers than two made a slow
-  // laptop exceed a test's 30 s on first requests (G6 PRF-06). The set-up project warms the dev-server routes first.
-  // If four workers ever make a test flaky, lower this to 3; never widen a timeout.
+  // Three workers in CI (a public repository's ubuntu-latest runner has 4 vCPU and 16 GB; test strategy section 10.5
+  // item 13, the delivery lead's option (b) on DL-665, AQP-575), two everywhere else: the development server compiles on
+  // demand, and more workers than two made a slow laptop exceed a test's 30 s on first requests (G6 PRF-06). The set-up
+  // project warms the dev-server routes first. Three leave about one vCPU for the servers and the database. No further
+  // change to this number without a ruling in section 10.5; never widen a timeout.
   workers: IN_CI ? CI_WORKERS : LOCAL_WORKERS,
   // A sign-in hashes a password (about 250 ms of work) and three screen sizes run at once, so on a busy machine the
   // default 5 s for an expectation was too tight for a page change after "Sign in" (DEF-003 family: a wait for an event,

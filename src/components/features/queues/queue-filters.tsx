@@ -21,6 +21,7 @@ import {
   SEARCH_PLACEHOLDER,
   TO_LABEL,
 } from './queue-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 /**
  * The filter row of SCR-03 (STORY-04.06 AC-3, AC-5, AC-9; FR-035, FR-039): search by task ID or title, Engineer, Customer, and the deadline From and To, with the removable chip
@@ -96,7 +97,7 @@ export function QueueFiltersBar({
   }
 
   return (
-    <form role="search" aria-label={FILTERS_LABEL} onSubmit={submit} className="flex flex-col gap-s-4">
+    <GuardedForm role="search" aria-label={FILTERS_LABEL} onSubmit={submit} className="flex flex-col gap-s-4">
       <div className={manager ? 'grid grid-cols-1 gap-s-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr]' : 'max-w-120'}>
         <FormField id="queue-search" label={SEARCH_LABEL}>
           {(control) => (
@@ -146,6 +147,6 @@ export function QueueFiltersBar({
           </Button>
         </div>
       ) : null}
-    </form>
+    </GuardedForm>
   );
 }

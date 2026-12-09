@@ -6,7 +6,6 @@ import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
 import { PasswordInput } from '@/components/shared/password-input';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { CUSTOMER_DELETED_CODE, MATERIAL_DELETED_CODE } from '@/lib/estimate/calculate-words';
 import { checkCancelReason } from '@/lib/estimate/cancel-words';
@@ -27,6 +26,8 @@ import {
   REASON_LABEL,
   type CancelStatus,
 } from './cancel-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Cancel the approval of <code>?" (STORY-06.12 AC-2, AC-4, AC-8, AC-9, AC-10; UX spec v0.31 SCR-06 "Cancel approval (Admin)"): the dialog the Admin opens on an approval that has not been cancelled. It collects the reason
@@ -181,7 +182,7 @@ function CancelForm({ props, cancelling }: { readonly props: CancelDialogProps; 
   }, [reasonError, passwordError]);
 
   return (
-    <form noValidate onSubmit={(event) => void cancelling.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void cancelling.submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle>{cancelTitle(props.code)}</AlertDialogTitle>
         <AlertDialogDescription>{cancelIntro(props.status, props.engineerName)}</AlertDialogDescription>
@@ -208,11 +209,11 @@ function CancelForm({ props, cancelling }: { readonly props: CancelDialogProps; 
       </FormField>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{KEEP_LABEL}</AlertDialogCancel>
-        <Button type="submit" variant="danger" loading={saving} disabled={blocked}>
+        <SubmitButton variant="danger" loading={saving} disabled={blocked}>
           {saving ? CANCELLING_LABEL : CANCEL_LABEL}
-        </Button>
+        </SubmitButton>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

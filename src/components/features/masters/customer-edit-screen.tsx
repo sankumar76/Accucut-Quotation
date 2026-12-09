@@ -31,6 +31,8 @@ import { MasterDialogsFailed } from './master-dialogs-failed';
 import { isOpener } from './master-opener';
 import { BREAK_LONG_NAMES, FAILED_DIALOGS_TITLE } from './master-texts';
 import { useCustomerEdit, type CustomerEditState } from './use-customer-edit';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * SCR-12 "Customer master", the edit page (STORY-02.02 AC-1 to AC-3, AC-8): the Details card, the rates of this customer against the defaults, Save
@@ -120,9 +122,9 @@ function RatesCard({ edit, saveButton }: { readonly edit: CustomerEditState; rea
         <Button variant="secondary" asChild>
           <Link href="/masters/customers">{CANCEL_EDIT}</Link>
         </Button>
-        <Button ref={saveButton} type="submit" loading={edit.submitting}>
+        <SubmitButton ref={saveButton} loading={edit.submitting}>
           {edit.submitting ? SAVING_CUSTOMER : SAVE_CUSTOMER}
-        </Button>
+        </SubmitButton>
       </CardFooter>
     </Card>
   );
@@ -140,10 +142,10 @@ export function CustomerEditScreen({ initial }: CustomerEditScreenProps) {
       <Breadcrumb name={customer.name} />
       <PageHeader title={customer.name} description={editDescription(differCount(customer.rates))} actions={<ResetButton edit={edit} />} />
       <Notices edit={edit} failureNotice={failureNotice} />
-      <form noValidate onSubmit={(event) => void edit.save(event)} className="flex flex-col gap-s-5">
+      <GuardedForm noValidate onSubmit={(event) => void edit.save(event)} className="flex flex-col gap-s-5">
         <DetailsCard edit={edit} />
         <RatesCard edit={edit} saveButton={saveButton} />
-      </form>
+      </GuardedForm>
       {Dialog === null ? null : (
         <Dialog open={reset.open} customer={customer} onClose={() => reset.setOpen(false)} onReset={edit.onResetDone} onCloseAutoFocus={edit.onCloseAutoFocus} />
       )}
