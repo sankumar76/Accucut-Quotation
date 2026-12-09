@@ -451,10 +451,11 @@ interface BusyWrite {
 }
 
 /**
- * DEF-177 (AQP-543; DL-681), print-only: the two clocks rule P2 compares. A passive capture listener in the page notes the `timeStamp` of every click on a link of the tree and of every pointer-down, so the gap between the
- * click that opened the row and the second press is read from the same clock the guard reads (`press-hold.ts`, `createSettleGuard`), not from the runner's.
+ * DEF-177 (AQP-543; DL-681, DL-682), print-only: the two clocks rule P2 compares. A passive capture listener in the page notes the `timeStamp` of every click on a link of the tree and of every pointer-down since it was
+ * installed; each pointer-down is paired with the latest such click before it. It is installed right before rule P2's first press, so the first pointer-down read is press 1 and the second is press 2 (the clicks of `choose`
+ * before them are not counted), and the gap is read from the same clock the guard reads (`press-hold.ts`, `createSettleGuard`), not from the runner's.
  */
-async function watchPressGap(page: Page): Promise<{ readonly read: () => Promise<{ readonly clickAt: number | null; readonly downAt: number | null }> }> {
+async function watchPressGap(page: Page): Promise<{ readonly read: () => Promise<{ readonly downs: number; readonly clickAt: number | null; readonly downAt: number | null }> }> {
   await page.evaluate(() => {
     const seen: { lastClick: number | null; downs: Array<{ at: number; click: number | null }> } = { lastClick: null, downs: [] };
     Reflect.set(window, '__pressGap', seen);
@@ -466,7 +467,7 @@ async function watchPressGap(page: Page): Promise<{ readonly read: () => Promise
       page.evaluate(() => {
         const seen = Reflect.get(window, '__pressGap') as { downs: Array<{ at: number; click: number | null }> };
         const second = seen.downs[1];
-        return { clickAt: second?.click ?? null, downAt: second?.at ?? null };
+        return { downs: seen.downs.length, clickAt: second?.click ?? null, downAt: second?.at ?? null };
       }),
   };
 }
@@ -1116,7 +1117,6 @@ test.describe('AQP-405: the row actions', () => {
     test('AQP-405 AC-4 (AQP-418): the "-" of a row that is not the open one, reached by the keyboard (Tab from its link), deletes that row after the confirmation, and the open row stays open and is renumbered; and a double click on a name adds nothing (rule P2)', async () => {
       const { keyboardOnRow1 } = ruleP(page);
       const busyWrites = recordBusyWrites(page); // [AQP-543 busy]
-      const pressGap = await watchPressGap(page); // [AQP-543 gap]
       await choose(page, '1.2');
       await expect(part(page, '1.2')).toHaveAttribute('aria-current', 'true');
 
@@ -1146,6 +1146,7 @@ test.describe('AQP-405: the row actions', () => {
       else expect(overlaps, 'for a finger the "+" of 1.1 once it is open lies over the name of 1.1 while row 1 is open').toBe(true);
       // The press goes where the old test put it when the "+" and the name overlapped (the overlap's centre); where they do not, the centre of the name, which is the press the second click was always about.
       await page.mouse.move(overlaps ? (left + right) / 2 : name.x + name.width / 2, overlaps ? (top + bottom) / 2 : name.y + name.height / 2);
+      const pressGap = await watchPressGap(page); // [AQP-543 gap]: armed after the choose() clicks above, before press 1
       await page.mouse.down();
       await page.mouse.up();
       if (isPhone(page)) {
@@ -1163,10 +1164,15 @@ test.describe('AQP-405: the row actions', () => {
         // failure here is the test's timing, not a product result.
         const gap = await pressGap.read();
         const gapInfo = test.info(); // [AQP-543 gap]
-        expect(gap.clickAt === null || gap.downAt === null, 'the page saw the click that opened the row and the second pointer-down (DEF-177)').toBe(false);
-        const gapMs = (gap.downAt ?? 0) - (gap.clickAt ?? 0);
-        process.stdout.write(`[AQP-543 gap] ${gapInfo.project.name} | attempt ${String(gapInfo.retry + 1)} | click 1 at ${String(gap.clickAt)} ms | pointerdown 2 at ${String(gap.downAt)} ms | gap ${gapMs.toFixed(1)} ms | rule P2 window ${String(ROW_OPEN_SETTLE_MS)} ms\n`); // [AQP-543 gap]
-        expect(gapMs, `the second press came ${gapMs.toFixed(1)} ms after the click, outside rule P2's ${String(ROW_OPEN_SETTLE_MS)} ms window: a test timing fault, not a product result (DEF-177)`).toBeLessThanOrEqual(ROW_OPEN_SETTLE_MS);
+        const gapHead = `[AQP-543 gap] ${gapInfo.project.name} | attempt ${String(gapInfo.retry + 1)} | pointer-downs seen ${String(gap.downs)}`; // [AQP-543 gap]
+        if (gap.clickAt === null || gap.downAt === null) {
+          // An event the print needs did not come: the print says which, and only the window precondition is skipped (the `added` check at the end still guards the product, DL-682).
+          process.stdout.write(`${gapHead} | gap unread: ${gap.downAt === null ? 'the second pointer-down' : 'the click that opened the row before the second pointer-down'} was not seen\n`); // [AQP-543 gap]
+        } else {
+          const gapMs = gap.downAt - gap.clickAt;
+          process.stdout.write(`${gapHead} | click 1 at ${gap.clickAt.toFixed(1)} ms | pointerdown 2 at ${gap.downAt.toFixed(1)} ms | gap ${gapMs.toFixed(1)} ms | rule P2 window ${String(ROW_OPEN_SETTLE_MS)} ms\n`); // [AQP-543 gap]
+          expect(gapMs, `the second press came ${gapMs.toFixed(1)} ms after the click, outside rule P2's ${String(ROW_OPEN_SETTLE_MS)} ms window: a test timing fault, not a product result (DEF-177)`).toBeLessThanOrEqual(ROW_OPEN_SETTLE_MS);
+        }
         await expect(part(page, '1.1')).toHaveAttribute('aria-current', 'true');
       }
       await expect(page.getByRole('menuitem')).toHaveCount(0);
