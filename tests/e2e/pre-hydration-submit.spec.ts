@@ -9,7 +9,7 @@ import { expectNoFieldInAnyAddress, expectNotHydrated, holdAppScripts, watchPage
 import { seedQueueTask } from './support/queue';
 import { insertResetToken } from './support/reset-link';
 import { ADMIN_STATE, DEVELOPMENT_URL, PRODUCTION_URL } from './support/servers';
-import { test } from './support/test';
+import { allowCspViolations, test } from './support/test';
 
 /**
  * DEF-205 (AQP-572, RISK-050, CWE-598): a form pressed BEFORE React has hydrated it is submitted by the browser itself, by GET, and every named field goes into the address
@@ -242,6 +242,7 @@ test.describe('the backstop (case 6)', () => {
   test.use({ baseURL: PRODUCTION_URL, storageState: { cookies: [], origins: [] } });
 
   test('case 6: a native form.submit() before hydration (no submit event, so no script could see it) goes nowhere, and the policy reports it', async ({ page }) => {
+    allowCspViolations("the case calls form.submit() on purpose, and form-action 'none' reports it");
     const watch = await watchPage(page);
     await holdAppScripts(page);
     await page.goto('/sign-in', { waitUntil: 'commit' });
