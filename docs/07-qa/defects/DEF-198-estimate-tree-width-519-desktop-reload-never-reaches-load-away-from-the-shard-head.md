@@ -92,3 +92,7 @@ No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 in 10.
 ---
 ## Verified and CLOSED on `8245ceae` (DL-684 (2)) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.324)
 **Status: Verified and CLOSED.** The close rule (two `master` pushes with the step lines, no `:519` attempt-1 failure, no named pending request) is met by `33983d23` (CI 48251872339) and `8245ceae` (CI 48256466494; reload ended after 2809, 2576 and 2346 ms, each "none in flight", [desktop] attempt 1). **The `[AQP-565 reload]` lines come out** by one test-only PR on `estimate-tree-width.spec.ts` (batchable). A later `page.reload` time-out at `:497` or `:519` away from the shard head reopens it as a new DEF citing DEF-198. Jira AQP-565 moved to Done; GitHub #1031 closed as completed.
+
+---
+## Print removals in batch 3: #1077 squashed as `bf40bb4f` (#1074, #1075, #1076) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.329; the five shard logs of run 48296217230 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+Recorded as relayed by master; run of record 48296980564 fully green with no flaky test. The `[AQP-564 steps]`, `[AQP-564 phases]`, `[AQP-565 reload]` and `[AQP-422 edge-tap]` print lines come out at `bf40bb4f`; the first `master` push that contains it should print none of them (a grep of its logs shows none left). The push of `1e7ddb09` still has all four.

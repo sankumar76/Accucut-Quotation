@@ -125,3 +125,7 @@ DEF-197 (AQP-564, #1030; `cost-details:321`, "address late" after the "View inpu
 ---
 ## Prints on `02b6422d` (CI 48266190163) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.327)
 No sighting. `leave-guard-history.spec.ts` passed in full; highest raw 17.4 s ([tablet] `:1346`). The `[AQP-554 steps]` print has 27 lines across three widths, and in the 18 that name both an address row and a title, the row in the address and the row in the title match (no "title stays on row 1" shape). Not a trigger.
+
+---
+## Prints on `1e7ddb09` (CI 48296217230) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.329; the five shard logs of run 48296217230 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No sighting. `leave-guard-history.spec.ts` passed; highest raw 18.1 s ([tablet]). The `[AQP-554 steps]` print has 26 lines on this push; in the 17 that name both an address row and a title, the two match (none differ).

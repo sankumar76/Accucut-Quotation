@@ -68,3 +68,16 @@
 ## Fixed at `1e7ddb09`, the squash of #1073 (the recut of #1066) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.328)
 **Status: Fixed at `1e7ddb09`** (AQP-577 comment 14508; #1066 is closed and superseded; same change, same approval, DL-684 (4)). **Not Verified:** the term is two clean `master` pushes (DL-660) on which the case (`:317`) passes attempt 1 at three widths and the `[AQP-577]` lines read (a) or (b).
 - **#1073's run of record 48266216080** (head `add878ad`, pull_request, `success`): five shards, 0 `Test timeout of`, 1 flaky line (not this DEF's: `partform-placeholder.spec.ts:86`, DEF-145's record). The approve cases passed attempt 1 at three widths. `[AQP-577]` lines, first call then second: [desktop] visible, visible true, +455 ms then +4916 ms; [mobile] visible, visible true, +563 ms then +7675 ms; **[tablet] first call "figure visibility hidden, visible true" at +1371 ms** (roots 1, busy 0), second call visible at +3647 ms. The [tablet] first call reads neither (a) nor (b) nor (c) again (busy 0, but the computed visibility read "hidden" and Playwright's read a moment later said visible): **(d)-class, as on #1066's run, a transient layout state at 768 px; no failure.** It is a PR run, so no clean-push count starts from it. If this reading recurs on a `master` push, the (a) or (b) term is not met and it comes to master.
+
+---
+## First `master` push after the squash: `1e7ddb09` (CI 48296217230): the Verified term is NOT met, a (d)-class reading at [desktop]; to master the same day (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.329; the five shard logs of run 48296217230 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+**`success`; 0 failed, 0 flaky, 0 `Test timeout of` in all five shards; the approve cases passed attempt 1 at three widths** (`:345` 1.4 / 1.2 / 1.3 s and `:369` 7.0 / 4.5 / 6.4 s are the two I list; I did not match the DEF-209 case's own line on this push). `[AQP-577]` lines, first call then second:
+| Project | roots | `aria-busy` | figure computed `visibility` | Playwright `isVisible` | since the heading check | Outcome |
+|---|---|---|---|---|---|---|
+| [desktop] first | 1 | 0 | visible | **false** | **+238 ms** | **(d)** |
+| [desktop] second | 1 | 0 | visible | true | +3513 ms | (a) |
+| [tablet] first | 1 | 0 | visible | true | +994 ms | (a) |
+| [tablet] second | 1 | 0 | visible | true | +3838 ms | (a) |
+| [mobile] first | 1 | 0 | visible | true | +541 ms | (a) |
+| [mobile] second | 1 | 0 | visible | true | +6306 ms | (a) |
+**[desktop]'s first call is the same shape as #1066's [tablet] first call (no `aria-busy`, computed `visible`, but Playwright's `isVisible` false: no box yet), now on a `master` push and at another width.** The wait then passed and nothing failed. The term (two clean pushes with the lines reading (a) or (b)) is not met on this push, so **no clean-push count starts**; it comes to master the same day (as master set out for a (d)-class reading on a `master` push). #1073's own PR run showed the other variant ("hidden, visible true" at [tablet]).

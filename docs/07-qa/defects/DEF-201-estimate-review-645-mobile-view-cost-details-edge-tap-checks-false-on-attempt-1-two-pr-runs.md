@@ -68,3 +68,7 @@ The `[AQP-422 edge-tap]` unit (`estimate-review.spec.ts:789`) passed attempt 1 a
 ---
 ## Verified and CLOSED on `e2e6045e` (DL-686 (2)) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.326)
 **Status: Verified and CLOSED.** DL-672 (3)'s term is met on two clean `master` pushes after #1059's squash: `8245ceae` (CI 48256466494) and `e2e6045e` (CI 48261220032), each with 0 time-out lines and the `[AQP-422 edge-tap]` lines at attempt 1 at every width (1366, 1280, 768 and 360 px), both edge points `inTheLink` true and `transformed` null. The two axe flakies on `e2e6045e` (DEF-161) do not break "clean". **The `[AQP-422 edge-tap]` probe lines come out** by one one-file test-only PR (with a grep showing none left); it squashes on green under DL-641 or goes by the batch route (DL-674 (A)). A later edge-tap miss reopens it as a new DEF citing DEF-201. Jira AQP-568 moved to Done; GitHub #1035 closed as completed.
+
+---
+## Print removals in batch 3: #1077 squashed as `bf40bb4f` (#1074, #1075, #1076) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.329; the five shard logs of run 48296217230 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+Recorded as relayed by master; run of record 48296980564 fully green with no flaky test. The `[AQP-564 steps]`, `[AQP-564 phases]`, `[AQP-565 reload]` and `[AQP-422 edge-tap]` print lines come out at `bf40bb4f`; the first `master` push that contains it should print none of them (a grep of its logs shows none left). The push of `1e7ddb09` still has all four.

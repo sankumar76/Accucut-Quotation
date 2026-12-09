@@ -91,3 +91,7 @@ No recurrence on the push: `aqp-65-qa.spec.ts:72` passed attempt 1 at three widt
 ---
 ## Prints on `02b6422d` (CI 48266190163) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.327)
 No sighting. The unit (`aqp-65-qa.spec.ts:130`, "a did not open notice that would be off-screen is scrolled into view") passed attempt 1 at three widths ([desktop] 6.0 s, [tablet] 6.9 s, [mobile] 5.8 s). All 8 `[AQP-560 requests]` lines read "none in flight".
+
+---
+## Prints on `1e7ddb09` (CI 48296217230) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.329; the five shard logs of run 48296217230 streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No sighting. The unit (`aqp-65-qa.spec.ts:130`) passed attempt 1 at three widths ([desktop] 4.8 s, [tablet] 4.9 s, [mobile] 4.9 s). All 8 `[AQP-560 requests]` lines read "none in flight".
