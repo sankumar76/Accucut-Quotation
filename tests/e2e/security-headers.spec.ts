@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { createDisposableUser, E2E_LEAD, E2E_PASSWORD, signInThroughThePage, useFreshAddress } from './support/auth';
 import { isDesktopProject, openDrawer, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
 import { PRODUCTION_URL } from './support/servers';
-import { allowCspViolations, test } from './support/test';
+import { test } from './support/test';
 
 /**
  * DEF-054 (AQP-384, STD-F-01) on the PRODUCTION build (`next start`), the artefact that ships: every page carries the Content Security Policy
@@ -126,25 +126,27 @@ for (const [path, referrerPolicy] of [
   });
 }
 
-test('DEF-054 (control): the recorder sees a violation, so an empty list means the policy is on and nothing broke', async ({ page }) => {
-  allowCspViolations('the control plants an inline style and an inline handler to see the policy report them');
-  const violations = await recordViolations(page);
-  await page.goto('/forgot-password');
-  // Two things the policy must stop. (A script added from code is not one of them: `'strict-dynamic'` trusts what a trusted script adds, by design.)
-  await page.evaluate(() => {
-    const style = document.createElement('style');
-    style.textContent = 'body { outline: 5px solid red; }';
-    document.head.append(style);
-    const image = document.createElement('img');
-    image.setAttribute('onerror', 'window.__injected = true');
-    image.src = 'blob:control-that-does-not-exist';
-    document.body.append(image);
+test.describe('the control: the policy reports what it stops', () => {
+  test.use({ expectCspViolations: ['script-src-attr', 'style-src-elem'] });
+  test('DEF-054 (control): the recorder sees a violation, so an empty list means the policy is on and nothing broke', async ({ page }) => {
+    const violations = await recordViolations(page);
+    await page.goto('/forgot-password');
+    // Two things the policy must stop. (A script added from code is not one of them: `'strict-dynamic'` trusts what a trusted script adds, by design.)
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.textContent = 'body { outline: 5px solid red; }';
+      document.head.append(style);
+      const image = document.createElement('img');
+      image.setAttribute('onerror', 'window.__injected = true');
+      image.src = 'blob:control-that-does-not-exist';
+      document.body.append(image);
+    });
+    await expect.poll(async () => (await violations()).length).toBeGreaterThanOrEqual(2);
+    const seen = await violations();
+    expect(seen.some((entry) => entry.startsWith('style-src-elem'))).toBe(true);
+    expect(seen.some((entry) => entry.startsWith('script-src-attr'))).toBe(true);
+    expect(await page.evaluate(() => Reflect.get(window, '__injected'))).toBeUndefined();
   });
-  await expect.poll(async () => (await violations()).length).toBeGreaterThanOrEqual(2);
-  const seen = await violations();
-  expect(seen.some((entry) => entry.startsWith('style-src-elem'))).toBe(true);
-  expect(seen.some((entry) => entry.startsWith('script-src-attr'))).toBe(true);
-  expect(await page.evaluate(() => Reflect.get(window, '__injected'))).toBeUndefined();
 });
 
 test('DEF-054: a redirect, a JSON answer and a static file carry the headers', async ({ page, request }) => {

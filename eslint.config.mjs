@@ -319,4 +319,28 @@ export default defineConfig([
     files: [`src/server/views/engineer-*.${CODE_EXTENSIONS}`],
     rules: restrict(ENGINEER_VIEW_IMPORTS),
   },
+  {
+    // QLT-01 (#1052, DL-674): the Content Security Policy watch is in the `test` of tests/e2e/support/test.ts, so a spec that takes `test` from '@playwright/test' is a spec nobody watches.
+    // `expect` and the types still come from '@playwright/test'. This block repeats the `next/image` and `next/form` entries of the general block, because a block replaces the setting it names.
+    name: 'accucut/e2e-specs-use-the-watched-test',
+    files: ['tests/e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message: "Import `test` from './support/test': it watches every page for Content Security Policy violations (QLT-01, DL-674). `expect` and the types still come from '@playwright/test'.",
+            },
+          ],
+          patterns: [
+            { group: NEXT_IMAGE_IMPORT.group, message: NEXT_IMAGE_IMPORT.message },
+            { group: NEXT_FORM_IMPORT.group, message: NEXT_FORM_IMPORT.message },
+          ],
+        },
+      ],
+    },
+  },
 ]);
