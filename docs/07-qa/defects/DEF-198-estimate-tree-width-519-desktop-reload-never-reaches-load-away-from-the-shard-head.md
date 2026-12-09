@@ -60,3 +60,6 @@ No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (11.2 
 
 ## FIRST DL-666 measuring push: `bfcb4089` (CI 48215440531) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.313; nothing run or re-run, DL-233)
 `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (10.4 s, shard 5, draw 1.100); no `page.reload` time-out.
+
+## SECOND DL-666 measuring push `9016d8f9` (CI 48223743833) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.314; nothing run or re-run, DL-233)
+`estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (11.9 s, shard 5, draw 0.923); no `page.reload` time-out. Two measuring pushes, two passes.

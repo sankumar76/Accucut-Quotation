@@ -230,3 +230,6 @@ Draws: s1 [mobile] 0.647 (low), s2 [mobile] 1.232 / [tablet] 1.244, s3 [tablet] 
 
 ## FIRST DL-666 measuring push: `bfcb4089` (CI 48215440531) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.313; job logs `r23/`, nothing run or re-run, DL-233; no kill by name, DL-629 (3))
 **No head-of-shard miss:** no `form[data-part-form]` failure and no navigation or set-up failure in any of the five shards' first three minutes. `ignore-restore:559` and `:609`, flaky on #1048's run, passed attempt 1 at three widths (raw 10.5 to 14.3 s at [tablet] and [desktop], 13.2 and 9.9 s at [mobile]).
+
+## SECOND DL-666 measuring push `9016d8f9` (CI 48223743833) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.314; job logs `r24/`, nothing run or re-run, DL-233; no kill by name, DL-629 (3))
+**No head-of-shard miss** in any shard's first three minutes (no `form[data-part-form]` failure, no navigation or set-up failure); `ignore-restore:559` and `:609` passed attempt 1 at three widths (8.4 to 16.2 s raw).

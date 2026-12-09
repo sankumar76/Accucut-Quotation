@@ -77,3 +77,6 @@ No recurrence on the push: `aqp-65-qa.spec.ts:72` passed attempt 1 at three widt
 
 ## FIRST DL-666 measuring push: `bfcb4089` (CI 48215440531) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.313; nothing run or re-run, DL-233)
 `aqp-65-qa.spec.ts:72` passed attempt 1 at three widths (4.4 s [mobile], 5.6 s [tablet], 6.0 s [desktop]); no `networkidle` time-out.
+
+## SECOND DL-666 measuring push `9016d8f9` (CI 48223743833) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.314; nothing run or re-run, DL-233)
+`aqp-65-qa.spec.ts:72` passed attempt 1 at three widths (3.5 s [mobile], 5.2 s [tablet], 5.5 s [desktop]); no `networkidle` time-out. Two measuring pushes, two passes at three widths each.

@@ -92,3 +92,6 @@ No `:360` miss and no failure in `ignore-restore.spec.ts`: `:270` 6.8 s [mobile,
 
 ## FIRST DL-666 measuring push: `bfcb4089` (CI 48215440531) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.313; nothing run or re-run, DL-233; no kill by name, DL-629 (3))
 No failure in this record's lines: `ignore-restore:270` 7.9 / 4.4 / 8.4 s and `:351` 12.8 / 9.1 / 18.6 s ([mobile] / [tablet] / [desktop]); `approve-override:375` 16.7 / 11.4 / 20.7 s; `remove-price:256` 10.2 / 12.6 / 17.6 s (`:300` 8.3 / 11.3 / 15.4 s); `unlock:262` 10.4 / 15.6 / 16.6 s: all passed attempt 1. The write-request dialog and notice waits did not time out on any shard.
+
+## SECOND DL-666 measuring push `9016d8f9` (CI 48223743833) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.314; nothing run or re-run, DL-233; no kill by name, DL-629 (3))
+No failure in this record's lines: `ignore-restore:270` 5.3 / 8.0 / 6.1 s and `:351` 10.6 / 16.6 / 12.5 s ([mobile] / [tablet] / [desktop]); `approve-override:375` 13.2 / 14.3 / 22.2 s; `remove-price:256` 12.3 / 20.7 / 13.7 s (`:300` 10.3 / 16.0 / 13.4 s); `unlock:262` 11.4 / 12.9 / 13.0 s: all passed attempt 1. **Two measuring pushes, no write-request wait failed on either.**
