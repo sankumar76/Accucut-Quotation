@@ -77,3 +77,17 @@ describe('GuardedForm, as a type', () => {
     expect(true).toBe(true);
   });
 });
+
+describe('SubmitButton, as a type (QLT-02, #1052)', () => {
+  it('refuses formAction, formMethod, formEncType and formTarget, which would give the button a submission of its own (checked by tsc)', () => {
+    // @ts-expect-error a button that posts elsewhere is a submission the guard did not see.
+    createElement(SubmitButton, { formAction: '/somewhere' });
+    // @ts-expect-error the method is always post.
+    createElement(SubmitButton, { formMethod: 'get' });
+    // @ts-expect-error the encoding is the form's own.
+    createElement(SubmitButton, { formEncType: 'text/plain' });
+    // @ts-expect-error a button that opens a window posts its fields there.
+    createElement(SubmitButton, { formTarget: '_blank' });
+    expect(true).toBe(true);
+  });
+});

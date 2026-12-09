@@ -6,6 +6,8 @@ import { createDisposableUser, E2E_PASSWORD, signInWithoutThePage, useFreshAddre
 import { makeCustomer, newCustomerName } from './support/customers';
 import { waitUntilHydrated } from './support/design-system';
 import { expectNoFieldInAnyAddress, expectNotHydrated, holdAppScripts, watchPage, type PageWatch } from './support/hold-app-scripts';
+import { seedQueueTask } from './support/queue';
+import { insertResetToken } from './support/reset-link';
 import { ADMIN_STATE, DEVELOPMENT_URL, PRODUCTION_URL } from './support/servers';
 
 /**
@@ -189,19 +191,25 @@ test.describe('the HTML and the policy (case 5, C-1)', () => {
 
   test('case 5: every form in the server HTML of the pages that draw one is a post form from GuardedForm with no action, and every page carries form-action none (A5, A6)', async ({ request, playwright, page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    const authenticated = ['/account', `/masters/customers/${customer.id}`, '/config/checkpoints', '/settings', '/assign', '/queue'];
+    // QLT-05 (#1052): the reassign page (`/assign?task=<id>`, a task made for the sweep) and the reset-password page (a link made in the database, as an e-mail would carry it; a Critical row) are swept too.
+    const engineer = await createDisposableUser('queue', testInfo);
+    const task = await seedQueueTask(engineer.id, '2099-12-31T04:30:00.000Z', 'DRAFT', 'E2E sweep');
+    const resetToken = await insertResetToken(engineer.id);
+    const authenticated = ['/account', `/masters/customers/${customer.id}`, '/config/checkpoints', '/settings', '/assign', `/assign?task=${task.id}`, '/queue'];
     const pages: Array<{ readonly path: string; readonly html: string; readonly policy: string }> = [];
     for (const path of authenticated) {
       const response = await request.get(`${DEVELOPMENT_URL}${path}`);
       expect(response.status(), path).toBe(200);
-      expect(new URL(response.url()).pathname, `${path} was not redirected`).toBe(path);
+      expect(new URL(response.url()).pathname, `${path} was not redirected`).toBe(path.split('?')[0]);
       pages.push({ path, html: await response.text(), policy: response.headers()['content-security-policy'] ?? '' });
     }
     const signedOut = await playwright.request.newContext({ baseURL: PRODUCTION_URL });
     try {
-      const response = await signedOut.get('/sign-in');
-      expect(response.status()).toBe(200);
-      pages.push({ path: '/sign-in', html: await response.text(), policy: response.headers()['content-security-policy'] ?? '' });
+      for (const path of ['/sign-in', `/reset-password?token=${resetToken}`]) {
+        const response = await signedOut.get(path);
+        expect(response.status(), path.split('?')[0]).toBe(200);
+        pages.push({ path: path.split('?')[0] ?? path, html: await response.text(), policy: response.headers()['content-security-policy'] ?? '' });
+      }
     } finally {
       await signedOut.dispose();
     }

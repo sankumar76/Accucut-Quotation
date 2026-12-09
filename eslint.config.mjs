@@ -151,9 +151,29 @@ const ENGINEER_VIEW_IMPORTS = [
 const GUARDED_FORM_MESSAGE =
   'Draw forms with GuardedForm (src/components/shared/guarded-form.tsx): a bare <form> is submitted by GET before hydration and puts its fields in the URL (DEF-205, RISK-050, CWE-598).';
 
+const SUBMIT_BUTTON_MESSAGE =
+  'Draw a submit button with SubmitButton (src/components/shared/submit-button.tsx): it is disabled until its form is hydrated, so a press before hydration cannot be submitted by the browser itself, by GET (DEF-205, RISK-050, CWE-598).';
+
 const FORM_SYNTAX = [
   {
     selector: "JSXOpeningElement[name.name='form']",
+    message: GUARDED_FORM_MESSAGE,
+  },
+  // QLT-02 (#1052): the other ways to draw a submit button, and the props that give a button a submission of its own.
+  {
+    selector: "JSXOpeningElement[name.name='button']:not(:has(JSXAttribute[name.name='type'][value.value='button']))",
+    message: `${SUBMIT_BUTTON_MESSAGE} A native <button> must say type="button"; a native <button> with another or no type is a submit button.`,
+  },
+  {
+    selector: "JSXOpeningElement[name.name='input']:has(JSXAttribute[name.name='type'][value.value=/^(submit|image)$/])",
+    message: SUBMIT_BUTTON_MESSAGE,
+  },
+  {
+    selector: "JSXOpeningElement[name.name='Button']:has(JSXAttribute[name.name='type'] > JSXExpressionContainer)",
+    message: `${SUBMIT_BUTTON_MESSAGE} The type of a Button must be a literal, so a submit button cannot be hidden in an expression.`,
+  },
+  {
+    selector: 'JSXAttribute[name.name=/^form(Action|Method|EncType|Target)$/]',
     message: GUARDED_FORM_MESSAGE,
   },
   {
@@ -166,8 +186,7 @@ const FORM_SYNTAX = [
   },
   {
     selector: "JSXOpeningElement[name.name='Button']:has(JSXAttribute[name.name='type'][value.value='submit'])",
-    message:
-      'Draw a submit button with SubmitButton (src/components/shared/submit-button.tsx): it is disabled until its form is hydrated, so a press before hydration cannot be submitted by the browser itself, by GET (DEF-205, RISK-050, CWE-598).',
+    message: SUBMIT_BUTTON_MESSAGE,
   },
 ];
 
