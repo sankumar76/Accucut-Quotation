@@ -8,7 +8,7 @@
 | Severity | **Sev-3 Moderate** (master, DL-654). Passes on retry; a closed product fix is not reopened on two first-attempt misses that pass on retry |
 | Priority | **P3** (Jira Medium). Hardening-window item |
 | Type | **Test, product NOT excluded.** Two first-attempt edge-tap misses that pass on retry fit a layout still moving at the moment of the tap as well as a hit area that is too small. The step line exists to tell those apart |
-| Status | **New / Open (2026-12-08).** **Cause step first** (below); no assertion, wait, time-out, retry, `slow()` or `src` change before it |
+| Status | **Verified and CLOSED on `e2e6045e` (DL-686 (2), 9 Dec 2026); the `[AQP-422 edge-tap]` probe lines come out by one test-only PR (last section).**
 | Jira / GitHub | [AQP-568](https://sankumar76.atlassian.net/browse/AQP-568) / [#1035](https://github.com/sankumar76/Accucut-Quotation/issues/1035), cross-linked (relates to AQP-422 (DEF-079) and AQP-1; labels `ai-delivery`, `aiid-DEF-201`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `product-not-excluded`, `hardening-window`, `final-review`; GitHub `bug`, `sev-3`, `ai-delivery`, `final-review`) |
 
 ## Sightings (both on PR runs; both pass on the `master` pushes)
@@ -64,3 +64,7 @@ Master keeps this **Fixed** (DL-672 (3): Verified after two clean `master` pushe
 ---
 ## Second clean `master` push: `e2e6045e` (CI 48261220032) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.325; CI job logs of run 48261220032 read with `gh`, saved as `r42/`; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 The `[AQP-422 edge-tap]` unit (`estimate-review.spec.ts:789`) passed attempt 1 at three widths ([desktop] 9.8 s, [tablet] 8.1 s, [mobile] 7.2 s); four prints, all attempt 1 (1366, 1280, 768 and 360 px). At every point `inTheLink` is true, no transformed ancestor is sampled, and there is no scroller. No time-out lines; the push has two assertion-mode axe flakies elsewhere (DEF-161), which do not break "clean" (DL-660). **With `8245ceae` that is two clean `master` pushes: DL-672 (3)'s Verified term reads met.** **QA proposes DEF-201 for Verified and CLOSED; master rules (status not changed here).**
+
+---
+## Verified and CLOSED on `e2e6045e` (DL-686 (2)) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.326)
+**Status: Verified and CLOSED.** DL-672 (3)'s term is met on two clean `master` pushes after #1059's squash: `8245ceae` (CI 48256466494) and `e2e6045e` (CI 48261220032), each with 0 time-out lines and the `[AQP-422 edge-tap]` lines at attempt 1 at every width (1366, 1280, 768 and 360 px), both edge points `inTheLink` true and `transformed` null. The two axe flakies on `e2e6045e` (DEF-161) do not break "clean". **The `[AQP-422 edge-tap]` probe lines come out** by one one-file test-only PR (with a grep showing none left); it squashes on green under DL-641 or goes by the batch route (DL-674 (A)). A later edge-tap miss reopens it as a new DEF citing DEF-201. Jira AQP-568 moved to Done; GitHub #1035 closed as completed.

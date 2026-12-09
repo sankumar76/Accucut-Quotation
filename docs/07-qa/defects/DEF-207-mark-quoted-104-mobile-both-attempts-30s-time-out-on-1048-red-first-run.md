@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | Story / AC | Mark as quoted ("AC-2, AC-5, AC-7: a good mark > shows "Marking as quoted" while it is under way, then the Quoted notice ..., the task stays closed in the Closed tab as Quoted"). No AC is shown to fail by a wrong result: both attempts ran out of time |
-| Severity / Priority | **Sev-3 Moderate / P2** (Jira High): DL-655, over 30 s at a draw of 0.9 or more (both attempts at the limit at draw 1.129) |
+| Severity / Priority | **Sev-3 Moderate / P3** (Jira Medium) since DL-686 (1); it was P2 (Jira High) under DL-655. A time-out-mode attempt-1 failure or a raw time of 25 s or more makes it P2 |
 | Type | **Test (budget); product not excluded.** The step on attempt 1 is a `page.goto` to the queue after the mark (an approval-class action) |
-| Status | **New / Open (2026-12-08).** Cause step first |
+| Status | **OPEN again (DL-686 (1), 9 Dec 2026): Sev-3, P3 (Jira Medium), tier 2, hardening window; the [mobile] term failed on `e2e6045e`; route and close term in the last section.** Earlier: Fixed at `8245ceae`.
 | Jira / GitHub | [AQP-574](https://sankumar76.atlassian.net/browse/AQP-574) (Bug; labels `ai-delivery`, `aiid-DEF-207`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`; relates to AQP-1, AQP-573) / [#1051](https://github.com/sankumar76/Accucut-Quotation/issues/1051), cross-linked |
 
 ## Evidence
@@ -57,3 +57,11 @@ The [mobile] reading on `8245ceae` (draw 0.871; the three highest cases project 
 ---
 ## [mobile] reading on `e2e6045e` (CI 48261220032): a draw of 0.9 or more projecting over 25 s COUNTS AGAINST; to master the same day (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.325; CI job logs of run 48261220032 read with `gh`, saved as `r42/`; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 **The [mobile] term (DL-684 (3)) is not met on this push, and the reading is the one that goes to master the same day.** All nine cases passed attempt 1 at three widths (0 failed). [mobile] runs in shard 2 at **draw 0.909 (0.9 or more)**: the highest cases are `:67` 15.6 s raw (**28.3 s projected**), `:308` 14.9 s (**27.0**) and `:245` 12.8 s (23.2); hook 8.9 s (16.2). Two units project over 25 s at an ordinary draw (though only just above the 0.9 line, where the 1.65 / draw projection over-states, DL-623). Raw time is at most 15.6 s of the 30 s limit (52 %), and nothing failed. **[desktop]** (draw 0.821, low; conservative pass): highest case 11.4 s (22.9 projected), hook 4.2 s. **[tablet]** (draw 0.981, ordinary): highest case `:308` 14.7 s (**24.7 projected**, at the bar), hook 5.4 s. Status stays Fixed (not Verified, not closed); no action is claimed.
+
+---
+## DL-686 (1): back to OPEN, Sev-3, P3 (Jira Medium) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.326)
+**Status: OPEN** (from Fixed). The [mobile] term failed on an ordinary draw on `e2e6045e` (draw 0.909; `:67` 28.3 s and `:308` 27.0 s projected), as DL-684 (3) set out in advance, and the rule is not re-chosen after the result (DL-623 keeps the proportional projection as the bar on purpose; DL-358). It is not reopened on its signature: no time-out and no failure occurred. **Sev-3, Test (budget), product not excluded, unchanged. Priority P3 (Jira Medium), tier 2:** raw is at most 15.6 s of the 30 s limit (52 %), so by DL-665, DL-675 and DL-676 it is not tier 1. Hardening window, the next free lane after the P2 queue; no same-day lane.
+- **Route:** the `[AQP-574 phases]` stamps stay. Read them on `:67` and `:308` [mobile] (the hook is 8.9 s raw, so the time is in the cases), then cut the case set-up with every assertion kept (DL-637 (1) terms): no time-out, retry or `slow()` change.
+- **Close term:** two `master` pushes after the cut, each with every mark-quoted unit at three widths projecting at or under 25 s (a low-draw pass counts, a low-draw miss counts neither way; DL-647 (5), DL-684 (3)). Not reached by G8 means accepted at G8 as a Sev-3 under tier 2.
+- **Escalation:** a time-out-mode attempt-1 failure in `mark-quoted.spec.ts`, or a raw time of 25 s or more, makes it P2 and comes to master the same day.
+- Jira AQP-574: priority set to Medium, summary now "Sev-3, P3 (DL-686)", status To Do, comment added. GitHub #1051 is open (title P3, comment added).
