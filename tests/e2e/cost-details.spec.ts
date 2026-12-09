@@ -1,7 +1,5 @@
 import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
-import { defined } from '../support/defined';
-
 import { createDisposableUser, E2E_PASSWORD, readEstimateState, saveCanaryQuantity, signInWithoutThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { calculateAsEngineer, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, tokenColour } from './support/design-system';
@@ -204,114 +202,6 @@ async function openAllStages(page: Page): Promise<void> {
   }
 }
 
-/**
- * DEF-197 (AQP-564, DL-658, DL-652 (2)): the cause step for `cost-details.spec.ts` "AC-1: an Admin sees the same page, and the review of the estimate links to it from the row", which hit the 30 s on attempt 1 on four runs
- * (the form `#row-inputs form[data-part-form]` not found after "View inputs"). Two kinds of line, printed on **every** attempt at every width, so a slow pass can be read as well as a failure:
- *   `[AQP-564 phases]` <project> | attempt <n> | <case> | <phase> | at +<ms> ms: when each part of the set-up and of the case was reached, counted from the start of the body, to tell the set-up from the case.
- *   `[AQP-564 steps]` <project> | attempt <n> | <case> | <step> | at +<ms> ms: the "View inputs" press, the address change (`framenavigated`), the request for the estimate page (RSC or document: method, type, path and query,
- *   status, and when it was sent, answered, finished or failed), the form's first sight, and the row-identity value (the first word of the part form's title, the `row` of the address and whether the form is there).
- * The listeners only watch (`request`, `response`, `requestfinished`, `requestfailed`, `framenavigated`, `load`); they route nothing and wait for nothing. No assertion, wait, time-out, retry or `slow()` is changed, and no price,
- * name or address of a person is printed: paths are of an invented task, and the identity value is a row number.
- */
-const PHASES_TAG = '[AQP-564 phases]';
-const STEPS_TAG = '[AQP-564 steps]';
-
-interface CostDetailsLines {
-  readonly phase: (name: string) => void;
-  readonly step: (text: string) => void;
-  readonly watch: (on: boolean) => void;
-  /** DL-668 (2): prints the probe line now. */
-  readonly probe: (when: string) => Promise<void>;
-  /** DL-668 (2): prints the probe line `ms` from now, without anything waiting for it; `settle` is what the group's teardown awaits. */
-  readonly probeAfter: (when: string, ms: number) => void;
-  readonly settle: () => Promise<void>;
-}
-
-function costDetailsLines(page: Page, testInfo: TestInfo, label: string): CostDetailsLines {
-  const startedAt = Date.now();
-  const head = (tag: string): string => `${tag} ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${label}`;
-  const print = (tag: string, text: string): void => {
-    process.stdout.write(`${head(tag)} | ${text} | at +${String(Date.now() - startedAt)} ms\n`);
-  };
-  let watching = false;
-  /** The last navigation or RSC request seen (DL-668 (2)): method, path, status (or pending) and when it was sent. */
-  let last = 'none seen';
-  const pending: Promise<void>[] = [];
-  const isEstimatePage = (url: string): boolean => new URL(url).pathname.startsWith('/estimates/');
-  const where = (url: string): string => {
-    const parsed = new URL(url);
-    return `${parsed.pathname}${parsed.search}`;
-  };
-  page.on('request', (request) => {
-    if (watching && isEstimatePage(request.url())) {
-      print(STEPS_TAG, `request sent: ${request.method()} ${request.resourceType()} ${where(request.url())}`);
-      if (request.isNavigationRequest() || request.url().includes('_rsc=')) last = `${request.method()} ${where(request.url())} pending, sent at +${String(Date.now() - startedAt)} ms`;
-    }
-  });
-  page.on('response', (response) => {
-    if (watching && isEstimatePage(response.url())) {
-      print(STEPS_TAG, `response: ${String(response.status())} ${response.request().resourceType()} ${where(response.url())}`);
-      if (response.request().isNavigationRequest() || response.url().includes('_rsc=')) last = `${response.request().method()} ${where(response.url())} status ${String(response.status())}, answered at +${String(Date.now() - startedAt)} ms`;
-    }
-  });
-  page.on('requestfinished', (request) => {
-    if (watching && isEstimatePage(request.url())) print(STEPS_TAG, `request finished: ${request.resourceType()} ${where(request.url())}`);
-  });
-  page.on('requestfailed', (request) => {
-    if (watching && isEstimatePage(request.url())) print(STEPS_TAG, `request FAILED: ${request.resourceType()} ${where(request.url())}`);
-  });
-  page.on('framenavigated', (frame) => {
-    if (watching && frame === page.mainFrame()) print(STEPS_TAG, `address now ${where(frame.url())}${new URL(frame.url()).hash}`);
-  });
-  page.on('load', () => {
-    if (watching) print(STEPS_TAG, 'load event');
-  });
-  const probe = async (when: string): Promise<void> => {
-    const form = await page
-      .evaluate(() => {
-        const element = document.querySelector('form[data-part-form]');
-        return { present: element !== null, partId: element?.getAttribute('data-part-id') ?? null };
-      })
-      .catch(() => null);
-    print(
-      STEPS_TAG,
-      `probe ${when} | form ${form === null ? 'unreadable (page gone)' : form.present ? 'present' : 'absent'} | data-part-id ${form?.partId ?? 'none'} | url ${where(page.url())}${new URL(page.url()).hash} | last navigation or RSC request: ${last}`,
-    );
-  };
-  return {
-    phase: (name) => print(PHASES_TAG, name),
-    step: (text) => print(STEPS_TAG, text),
-    watch: (on) => {
-      watching = on;
-    },
-    probe,
-    probeAfter: (when, ms) => {
-      pending.push(
-        new Promise<void>((resolve) => {
-          setTimeout(() => {
-            void probe(when).then(resolve);
-          }, ms);
-        }),
-      );
-    },
-    settle: async () => {
-      await Promise.allSettled(pending);
-    },
-  };
-}
-
-/** The row-identity value (DL-650 (1)): the first word of the part form's title, the `row` of the address, and whether the part form is in the row-inputs block. Read on the page, never throws. */
-async function rowIdentity(page: Page): Promise<string> {
-  return page
-    .evaluate(() => {
-      const title = document.querySelector('#part-form-title');
-      const word = title === null ? 'no title' : ((title.textContent ?? '').trim().split(/[\s·]+/)[0] ?? '');
-      const form = document.querySelector('#row-inputs form[data-part-form]');
-      return `row identity: title ${word} | address row ${new URL(location.href).searchParams.get('row') ?? 'none'} | form ${form === null ? 'absent' : 'present'}`;
-    })
-    .catch(() => 'row identity: unreadable');
-}
-
 test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
   test('AC-1: six panels with the number and name of each stage, the total in the summary, and each line with its tag, name, formula and working', async ({ page }, testInfo) => {
     const { owner, code } = await engineerWithEstimate(testInfo);
@@ -439,7 +329,6 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
     let context: BrowserContext;
     let page: Page;
     let code = '';
-    let groupLines: CostDetailsLines | undefined;
 
     test.beforeAll(async ({ browser }, testInfo) => {
       const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
@@ -451,66 +340,36 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
       });
       await useFreshAddress(context);
       page = await context.newPage();
-      const hookLines = costDetailsLines(page, testInfo, 'AC-1 Admin'); // [AQP-564 steps]
-      groupLines = hookLines; // [AQP-564 steps]
-      hookLines.phase('hook: set-up begin'); // [AQP-564 phases]
       const { owner, code: made } = await engineerWithEstimate(testInfo);
       code = made;
-      hookLines.phase('hook: Engineer and estimate made'); // [AQP-564 phases]
       await calculateAsEngineer(page, owner, code);
-      hookLines.phase('hook: Engineer signed in, estimate page opened, Calculate pressed'); // [AQP-564 phases]
     });
 
     // The Admin side is its own hook, with its own limit (DL-634 (a)): sign-in and the review page.
     test.beforeAll(async ({}, testInfo) => {
-      const hookLines = defined(groupLines, 'the hook lines'); // [AQP-564 steps]
       await signInAsLead(page, testInfo, 'ADMIN');
-      hookLines.phase('hook: Admin signed in'); // [AQP-564 phases]
       await page.goto(`/estimates/${code}`);
-      hookLines.phase('hook: review page loaded'); // [AQP-564 phases]
     });
 
-    // The probes of DL-668 (2) are printed 17 ms, 500 ms and 2 s after the form's first sight; the teardown lets them print before the page goes. The case itself waits for nothing.
     test.afterAll(async () => {
-      await groupLines?.settle(); // [AQP-564 steps]
-      groupLines?.watch(false); // [AQP-564 steps]
       await context.close();
     });
 
     test('AC-1: an Admin sees the same page, and the review of the estimate links to it from the row', async () => {
-      const lines = defined(groupLines, 'the hook lines'); // [AQP-564 steps]
-      lines.phase('case begin'); // [AQP-564 phases]
       // The row's link is in the tree: in the page from 768 px, in the drawer below that (DEF-174 slice 3b).
       await openTreePanel(page);
-      lines.phase('tree panel open'); // [AQP-564 phases]
       await page.getByRole('link', { name: /^View cost details for 1/ }).click();
       await expect(page).toHaveURL(new RegExp(`/estimates/${code}/costs/1$`));
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cost details');
       await expect(page.locator('details[data-stage]')).toHaveCount(6);
-      lines.phase('cost details read: URL, heading, six stages'); // [AQP-564 phases]
       // AQP-496 (DEF-139, RO-18): the row's header has the way back to this row's inputs, in the Lead's view of the estimate page.
       const viewInputs = page.getByRole('link', { name: 'View inputs of 1', exact: false });
       await expect(viewInputs).toHaveText('View inputs');
       await expect(viewInputs).toHaveAttribute('href', `/estimates/${code}?row=1#row-inputs`);
-      lines.phase('View inputs link read'); // [AQP-564 phases]
-      lines.watch(true); // [AQP-564 steps]
-      lines.step('press View inputs'); // [AQP-564 steps]
       await viewInputs.click();
-      lines.step('View inputs press returned'); // [AQP-564 steps]
-      try {
-        await expect(page).toHaveURL(new RegExp(`/estimates/${code}\\?row=1#row-inputs$`));
-        lines.step(`address reached | ${await rowIdentity(page)}`); // [AQP-564 steps]
-        await expect(page.locator('#row-inputs')).toBeVisible();
-        lines.step(`row-inputs block seen | ${await rowIdentity(page)}`); // [AQP-564 steps]
-        await expect(page.locator('#row-inputs form[data-part-form]')).toBeVisible();
-        lines.step(`form first seen | ${await rowIdentity(page)}`); // [AQP-564 steps]
-        lines.probeAfter('one frame (17 ms) after the form first seen', 17); // [AQP-564 steps]
-        lines.probeAfter('500 ms after the form first seen', 500); // [AQP-564 steps]
-        lines.probeAfter('2 s after the form first seen', 2_000); // [AQP-564 steps]
-      } finally {
-        lines.step(`end of the case | ${await rowIdentity(page)}`); // [AQP-564 steps]
-        await lines.probe('at the end of the case'); // [AQP-564 steps]
-      }
+      await expect(page).toHaveURL(new RegExp(`/estimates/${code}\\?row=1#row-inputs$`));
+      await expect(page.locator('#row-inputs')).toBeVisible();
+      await expect(page.locator('#row-inputs form[data-part-form]')).toBeVisible();
     });
   });
 
