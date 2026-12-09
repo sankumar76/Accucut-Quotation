@@ -30,3 +30,7 @@ Cause step first: phase stamps (this DEF's Jira key) around the set-up, the mark
 
 ## Watch reading, `master` push `adf1966a` (CI 48229630953) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.316; CI job logs of run 48229630953 read with `gh`, saved under the scratchpad as `r25/`; nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
 `mark-quoted.spec.ts:104` (the old shape; #1057 has not squashed) passed attempt 1 at three widths: **[desktop] 16.2 s raw (23.2 projected, draw 1.152, ordinary)**; [tablet] 12.9 s (25.1, draw 0.847); [mobile] 12.2 s (34.1, draw 0.590, low). No failure.
+
+---
+## Readings on `b7225cc6` (CI 48233642480) and `fa4e9a83` (CI 48239850238) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.319; CI job logs read with `gh`, nothing run or re-run, no local browser, DL-233; no kill by name, DL-629 (3))
+`mark-quoted.spec.ts:104` (the old shape; #1057 has not squashed) passed attempt 1 at three widths on both pushes. **`b7225cc6`:** [mobile] 10.7 s, [desktop] 19.0 s, [tablet] 19.6 s. **`fa4e9a83`:** **[mobile] 25.5 s raw at draw 1.000 (an ordinary draw)**, [desktop] 17.5 s, [tablet] 12.9 s. **The [mobile] reading is within 5 s of the 30 s limit (DL-676 (2)'s raw bar of 25 s); it is on this record's unit, so QA tells master the same day and master rules whether it is a new tier-1 reading or stays here.** No failure, no time-out. See DEF-206's section for the same reading.

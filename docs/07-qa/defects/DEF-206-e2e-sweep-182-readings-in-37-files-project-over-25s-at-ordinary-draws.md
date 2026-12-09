@@ -125,3 +125,20 @@ No file combines `slow()` with a `setTimeout`, so there is no case where the eff
 
 ### Grade
 By DL-675 (3) a budget DEF's priority follows the tiers: tier 1 P2, tier 2 P3. **This umbrella holds `unlock` (tier 1, #1067 open) and tier 2 lines, so it stays Sev-3 / P2 (Jira High) while #1067 is open (QA's reading of DL-675 (3), master rules).** When #1067 squashes and its terms are met, only tier-2 lines remain and QA proposes P3 (Jira Medium) for the umbrella. A unit that later meets tier 1 (a time-out-mode attempt-1 failure no other DEF holds, or a raw time at or above its own limit less 5 s on a push since `bfcb4089`) comes to master the same day (DL-676 (2)). QA reads each master push against the new bars (own limit, raw) from here; the sweep's projection stays a recorded reading and a RISK-051 watch item (DL-675 (3)).
+
+---
+## Readings on `b7225cc6` (CI 48233642480) and `fa4e9a83` (CI 48239850238), under DL-676's bars (9 Dec 2026 UTC; qa-engineer; test plan 0.3.319; CI job logs read with `gh`, saved under the scratchpad as `r31/` and `r32/`; nothing run or re-run, no local browser (DL-233), no kill by name (DL-629 (3)))
+**Tier 1, the time-out limb.** No attempt-1 time-out on either push (0 `Test timeout of` in all ten shard logs). **`unlock:262` passes attempt 1 at three widths on both pushes** (`b7225cc6`: [mobile] 8.3 s, [desktop] 11.7 s, [tablet] 10.6 s; `fa4e9a83`: 16.7, 13.1, 13.9 s); `unlock:206` (`slow()`) 10.9 to 16.8 s. Tier 1 is still `unlock:262` alone, as DL-676 (2) ruled, and #1067 is not on `master` yet.
+
+**Tier 1, the raw limb (a raw time at or above the unit's own limit less 5 s, on a push since `bfcb4089`).** **One new line meets it: `mark-quoted.spec.ts:104` [mobile], `fa4e9a83`, shard 2, 25.5 s raw at draw 1.000 (an ordinary draw; default 30 s limit, so within 5 s of it).** It is DEF-207's unit (AQP-574, #1051; #1057, its fix, is open), it was 10.7 s on `b7225cc6` and 12.2 s on `adf1966a` at the same width, and [desktop] 17.5 s and [tablet] 12.9 s on `fa4e9a83`. DL-676 (2) says a unit that meets the raw limb comes to master the same day; QA sent it, and master rules whether it is a new tier-1 trigger or stays with DEF-207. Every other unit at 25 s raw or more is under its own limit and far from the bar:
+| Unit | Own limit | Raw readings on `b7225cc6` / `fa4e9a83` | Share of the limit |
+|---|---|---|---|
+| `estimate-autosave:47` | 60 s | [tablet] 26.9, [desktop] 25.6 (`fa4e9a83`) | **44.8 %** (the highest share so far) |
+| `estimate-save:304` | 60 s | [mobile] 25.5 (`b7225cc6`) | 42 % |
+| `estimate-tree:883` | `slow()` 90 s | [mobile] 36.8 / 32.7 | 41 % |
+| `estimate-form:341` | `slow()` 90 s | [mobile] 25.2 (`b7225cc6`) | 28 % |
+| `download-marker:82` | `slow()` 90 s | [mobile] 26.3, [desktop] 25.8 / [tablet] 28.5 | 32 % |
+| `download-marker:54` | `slow()` 90 s | [desktop] 25.0 / [tablet] 25.1 | 28 % |
+| `estimate-tree:615` | `slow()` 90 s | [mobile] 25.6 (`fa4e9a83`) | 28 % |
+| `auth.setup.ts:24` and `:178` (set-up steps) | 180 s | `:178` 35.5, 32.0, 35.3, 36.4 / 40.3, 35.2, 26.8, 33.8, 34.4; `:24` 25.7 (`fa4e9a83`) | 22 % |
+None is within 5 s of its own limit. The tier-2 order by share (picture 44.3 %, tree:883 44.0 %, save:304 44.0 %, autosave:47 44.8 %) moves only within 1 point, so QA keeps the order recorded above. `estimate-picture:241` was not at 25 s raw on either push.
