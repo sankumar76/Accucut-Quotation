@@ -8,13 +8,68 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
-| Last updated       | 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
+| Last updated       | 2026-12-09 by orchestrator, pause 19 resume point (master bfcb4089; DEF-205 closed; CI capacity (b) merged). Before: 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Read it first, then the pause 18 resume point below.
+
+**Master** = `bfcb4089` (#1054, CI capacity). Its push CI run **48215440531 was in progress** at the pause. It is the **first DL-666 measuring push**; the next master push is the second (DL-670 (2)). QA has not started reading it.
+
+**Squashes since pause 18 (PR → squash; each parent and tree verified):**
+
+| PR | Squash | What |
+|---|---|---|
+| #1021 | bfa0a3fd | DEF-158 stamps removed |
+| #1014 | 11173c74 | DEF-191 c1 split |
+| #1034 | 3c340817 | DEF-192 hook fix |
+| #1036 | 033b7f40 | DEF-201 edge-tap step lines |
+| #1037 | 827ef356 | DEF-187 stamps removed |
+| #1038 | 0a65d92b | AQP-555 stamps removed (DEF-189 closed) |
+| #1048 | 00a83fe6 | **DEF-205 security fix** (GuardedForm, CSP form-action 'none'). DEF-205 is **Verified and Closed** and RISK-050 is closed (DL-670). AQP-572 is Done and #1047 is closed. |
+| #1054 | bfcb4089 | **CI capacity, the delivery lead's option (b)** (DL-666): 3 workers per shard across 5 shards. Longest shard 26.3 min. |
+
+**Open PRs (none touched after the pause message):**
+
+| PR | Head | CI on that head | State and next step |
+|---|---|---|---|
+| #1040 DEF-195 | a2f00114 (updated onto bfcb4089) | 48215499980 **in progress** | Squash next under DL-641 when fully green. Meets DL-661 terms on its earlier run. Its squash push is the 2nd measuring push. |
+| #1056 DEF-208 | be78dee8 (QLT-01 test line; not yet updated from master) | 48216205172 queued (d202bca7 green on 48210488520) | Squash right after #1040 (DL-670 (3)). ux-expert CONFIRMED; reviewer-quality APPROVE WITH COMMENTS (3503d1aa). Run update-branch first. Then it needs a fully green run with the six held-button-fade cases AND the seven pre-hydration-submit cases at attempt 1 at three widths. DEF-208 is Verified only after two consecutive clean master pushes. |
+| #1041 DEF-191 stamp removal | b63a2d8a | 48093608872 green (old base) | Queue, DL-641. |
+| #1043 DEF-194 shared write trace (P1) | 607a3b30 | 48147825746 green (old base) | Queue, DL-641. After it squashes, lane-def158 adds remove-price.spec.ts to the trace (DL-666 (4)). |
+| #1045 DEF-199 set-up cut | a80200ee | 48143680214 green; meets the pass mark | Queue, DL-641. |
+| #1053 DEF-203 set-up cuts | cdc20916 | 48158658432 green; meets the pass mark | Queue, DL-641. |
+| #1049 DEF-202 set-up cut | cb69e6d2 | 48150974973 green | May squash (DL-666 (3)); its mobile hook counts neither way. |
+| #1042 DEF-197 cut + DL-668 probe | 3b66740f | 48198010911 green | NOT yet: the tablet hook projects 26.9 s (> 25 s). dev938 proposes splitting the AC-1 hook in two (Engineer side, then Admin side) under DL-634 (a). The probe showed the form stable: outcome (c), no (b). |
+| #1057 DEF-207 cause step (stamps) | 9f147b3e | 48216641212 queued | Draft. Read the [AQP-574 phases] stamps, then cut, or send to master as an NFR question (DL-665 (3)). |
+
+**Squash queue (DL-641):** #1040, #1056, #1041, #1043, #1045, #1053, #1049, then #1042 once every unit is at or under 25 s, then #1057's follow-on. Procedure for each: update-branch, a green run of the exact head, a green newest master push, `gh pr ready`, `--match-head-commit`, then check the parent and tree.
+
+**Dependabot and other PRs:** #1024 to #1029, #894, #677, #676, #674, #632 and #476 stay human, after G8. Do not touch them.
+
+**Agents at the pause (all stopped; resume by SendMessage):**
+- **master** (a387b8d9187440ee3): last ruling DL-670. Nothing pending.
+- **QA** (a3070f1c5b9911ed0): last commit e226005e. On resume it reads bfcb4089's push (run 48215440531) and the next master push as the two measuring pushes: DEF-204, DEF-206 and DEF-207 re-read; DEF-085, 193, 194, 198 and DEF-208 lines noted; RISK-051 re-read after the second.
+- **DEF-205 developer** (a1fbeec0f082a1380): #1056 (wait for its run), then #1057 / DEF-207 (read the stamps), then follow-up issue #1052 (QLT-02, 04, 05, the QLT-01 CSP fixture, and #1056's QLT-02), due before G8.
+- **dev938** (a2937a37696e5c678): #1042's tablet hook split (pending my word; it fits DL-634 (a) and DL-668), then DEF-193 (pre-approved route, DL-667), then DEF-201's wider step line (DL-667), then DEF-188, DEF-198 and DEF-204. Then the DEF-206 tier 1 items, unlock:262 first (DL-667 (2)(iv)).
+- **lane-def158** (a191578b92e40d9f3): idle. Next: remove-price.spec.ts into the write trace after #1043 squashes. Then the stamp-removal PRs as each DEF closes (DEF-195, 199, 202, 203).
+- **solution-architect** (a10c4f2f5d0587f00): later, the QLT-10 docs PR (ADR-024 and the design note to the fallback, architecture §9.2 and item 12 pointers to §10.5 item 13), together with ux-expert's rule-11 / F-5 wording. Due before G8.
+
+**Open DL items:** DL-664 follow-up #1052 and the CSP fixture (before G8); DL-665 Sev-2 line for DEF-194; DL-666 measuring pushes and RISK-051; DL-667 (DEF-201 line, DEF-193 route, W-RD69 watch, unlock:262 tier 1); DL-668 (#1042 squash bar); DL-669 (DEF-208 route, part-form watch retired); DL-670 (#1056 terms, DEF-208 verify rule).
+
+**Delivery lead's to-dos, in order:**
+1. **Railway log check for DEF-205:** search the Railway preview's request logs for `/sign-in?` or `password=`, and for customer field names in query strings. If any appear, reset the passwords named and clear or rotate those logs.
+2. **Fork sync.**
+3. Settings to consider (master's recommendation): a `+refspec` push deny and force-push protection on `docs/AQP-1-records-u`.
+4. Remove the stray file `/tmp/ao.ts` (a copy of a test file; an agent's delete was denied).
+
+**Delete list additions:** merged fix branches for #1021, #1014, #1034, #1036, #1037, #1038, #1048 and #1054.
 
 ## Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)
 
