@@ -1,4 +1,4 @@
-import { test as base, type BrowserContext } from '@playwright/test';
+import { test as base, expect, type BrowserContext } from '@playwright/test';
 
 /**
  * The `test` every E2E spec imports (QLT-01 of #1052, DEF-205 follow-up; DL-664). It is Playwright's `test` with one change: every browser context a test uses, the
@@ -7,11 +7,17 @@ import { test as base, type BrowserContext } from '@playwright/test';
  * and a policy that blocks something the app does is a bug the page hides (the action simply does nothing). Only the sign-in specs looked for a violation; now every test does.
  *
  * A violation is recorded as `directive blocked-address @ document-address`, with each address cut to its origin and path (a query can carry a reset token).
- * PHASE 1 (this commit): the violations are printed, one line each, as `[CSP-violations] <project> <file>:<line> <title> | <entry>`; no test fails. The run is read first,
- * and the failing is added only after master has seen what already exists (DL-664).
+ * Every violation is printed, one line each, as `[CSP-violations] <project> <file>:<line> <title> | <entry>`, and a test that recorded one FAILS unless it said it expects them with
+ * `allowCspViolations(reason)` (the controls that plant a violation, or press a form on purpose to see `form-action` stop it). The first run, read by master, found only those controls (DL-664, DL-674).
  */
 
 const REPORT_BINDING = '__reportCspViolation';
+const EXPECTED = 'expects-csp-violations';
+
+/** Called inside a test that causes a violation on purpose: its violations are printed as before but do not fail it. The reason stays in the report. */
+export function allowCspViolations(reason: string): void {
+  base.info().annotations.push({ type: EXPECTED, description: reason });
+}
 
 /** Cuts an address to its origin and path; anything that is not an address (`inline`, `eval`, `data`) is kept as it is. */
 function withoutQuery(address: string): string {
@@ -61,6 +67,10 @@ export const test = base.extend({
       for (const entry of violations) {
         process.stdout.write(`[CSP-violations] ${testInfo.project.name} ${testInfo.file.split(/[\\/]/).pop() ?? ''}:${testInfo.line} ${testInfo.title} | ${entry}\n`);
       }
+    }
+    // Outside the `finally`, so a failing test reports its own error and a passing one is failed here.
+    if (!testInfo.annotations.some((annotation) => annotation.type === EXPECTED)) {
+      expect(violations, 'the page reported Content Security Policy violations; a test that causes one on purpose says so with allowCspViolations(reason)').toEqual([]);
     }
   },
 });
