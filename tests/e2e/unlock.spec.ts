@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { readEstimateState, saveCanaryQuantity, useFreshAddress, useFreshAddress as setFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
@@ -66,9 +66,59 @@ async function openDialog(page: Page, code: string): Promise<Locator> {
   return dialog;
 }
 
+/**
+ * A browser context and a page of a hook (DEF-206, AQP-573; DL-688 (1)): the set-up of a serial group of one case or of a pair runs in its `beforeAll`, which has a limit of its own, on one page, as AC-5's group below does (DL-667 (2)(iv)).
+ * The context has no sign-in and a client address of its own, like the cases' own, and the write trace of the group's cases is kept (`[AQP-561 writes]`).
+ */
+async function newGroupPage(browser: Browser, testInfo: TestInfo): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
+  const { baseURL, viewport, hasTouch } = testInfo.project.use;
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    ...(baseURL === undefined ? {} : { baseURL }),
+    ...(viewport === undefined ? {} : { viewport }),
+    ...(hasTouch === undefined ? {} : { hasTouch }),
+  });
+  await setFreshAddress(context);
+  traceWrites(context); // [AQP-561 writes]
+  return { context, page: await context.newPage() };
+}
+
+/** The phase lines of DEF-206 (AQP-573), print-only: how long each part of a group took, counted from `begin`. The list reporter does not print hooks. They stay until DEF-206 closes. */
+function phaseStamps(): { readonly begin: () => void; readonly at: (testInfo: TestInfo, label: string) => void } { // [AQP-573 phases]
+  let begun = 0; // [AQP-573 phases]
+  return {
+    begin: () => { begun = Date.now(); }, // [AQP-573 phases]
+    at: (testInfo, label) => { process.stdout.write(`[AQP-573 phases] ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${label} | +${String(Date.now() - begun)} ms\n`); }, // [AQP-573 phases]
+  };
+}
+
+/**
+ * DEF-206 tier 1 (AQP-573; DL-688 (1)): this case took 28.4 s raw at [tablet], at the head of shard 4 (the cold compile of the review page), under the 30 s limit. Its set-up (the estimate approved through the API and the review page opened as the
+ * Lead) is the hook of a serial group of this one case, on one page, as AC-5's is below: the hook has a limit of its own, so a cold compile counts against it and not against the case. The case keeps every statement it had, in its order,
+ * from the route to the last read of the store, with every assertion unchanged; no time-out, retry, `slow()` or wait change. A retry re-runs the group, hook included. The `[AQP-573 phases]` lines stay until DEF-206 closes.
+ */
 test.describe('AC-1, AC-9: the dialog', () => {
-  test('opens with focus on "Keep it locked", asks for the reason, tells what changed since the approval, keeps focus inside, scrolls no way sideways and has no axe violation; Escape sends nothing and gives focus back', async ({ page }, testInfo) => {
-    const { code, owner } = await openedApproved(page, testInfo);
+  test.describe.configure({ mode: 'serial' });
+
+  let context: BrowserContext;
+  let page: Page;
+  let approved: Awaited<ReturnType<typeof openedApproved>> | undefined;
+  const phases = phaseStamps(); // [AQP-573 phases]
+
+  test.beforeAll(async ({ browser }, testInfo) => {
+    ({ context, page } = await newGroupPage(browser, testInfo));
+    phases.begin(); // [AQP-573 phases]
+    approved = await openedApproved(page, testInfo);
+    phases.at(testInfo, 'AC-1 hook: the estimate approved through the API, the review page opened'); // [AQP-573 phases]
+  });
+
+  test.afterAll(async () => {
+    await context.close();
+  });
+
+  test('opens with focus on "Keep it locked", asks for the reason, tells what changed since the approval, keeps focus inside, scrolls no way sideways and has no axe violation; Escape sends nothing and gives focus back', async ({}, testInfo) => {
+    phases.at(testInfo, 'AC-1 case begin'); // [AQP-573 phases]
+    const { code, owner } = defined(approved, 'the approved estimate');
     let sent = 0;
     await page.route(UNLOCK_ROUTE, async (route) => {
       sent += 1;
@@ -106,6 +156,7 @@ test.describe('AC-1, AC-9: the dialog', () => {
     await expect(unlockButton(page)).toBeFocused();
     expect(sent).toBe(0);
     expect(await readEstimateState(owner.id)).toEqual({ status: 'APPROVED', calculations: 1 });
+    phases.at(testInfo, 'AC-1 case end'); // [AQP-573 phases]
   });
 });
 
@@ -143,11 +194,31 @@ test.describe('AC-2, AC-3, AC-7, AC-11: a good unlock', () => {
   // DL-367). A serial group retries together, so a retry makes its estimate again. No other test of the file reads the variable.
   let unlocked: { readonly code: string; readonly owner: Awaited<ReturnType<typeof approvedEstimate>>['owner'] } | undefined;
 
+  // DEF-206 tier 1 (AQP-573; DL-688 (1)): the Lead half took 25.4 s raw at [tablet], at the head of shard 4. Its set-up (the estimate approved through the API and the review page opened as the Lead) is the hook of this serial pair, on one
+  // page, as AC-5's is below, so a cold compile counts against the hook's own limit and not the case's. The pair keeps its two tests and every statement of both, in their order; the Engineer half signs in on its own page, as before.
   test.describe('the Lead, then the Engineer', () => {
     test.describe.configure({ mode: 'serial' });
 
-    test('shows "Unlocking" while it is under way, then the Draft with the notice, BO "Approved earlier", Recalculate and Approve off', async ({ page }, testInfo) => {
-      const { code, owner, lead } = await openedApproved(page, testInfo);
+    let context: BrowserContext;
+    let page: Page;
+    let approved: Awaited<ReturnType<typeof openedApproved>> | undefined;
+    const phases = phaseStamps(); // [AQP-573 phases]
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      ({ context, page } = await newGroupPage(browser, testInfo));
+      phases.begin(); // [AQP-573 phases]
+      approved = await openedApproved(page, testInfo);
+      phases.at(testInfo, 'AC-2 hook: the estimate approved through the API, the review page opened'); // [AQP-573 phases]
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+
+    test('shows "Unlocking" while it is under way, then the Draft with the notice, BO "Approved earlier", Recalculate and Approve off', async ({}, testInfo) => {
+      phases.at(testInfo, 'AC-2 case begin'); // [AQP-573 phases]
+      const { code, owner, lead } = defined(approved, 'the approved estimate');
       await page.route(UNLOCK_ROUTE, async (route) => {
         await new Promise<void>((resolve) => {
           setTimeout(resolve, SLOW_MILLISECONDS);
@@ -189,6 +260,7 @@ test.describe('AC-2, AC-3, AC-7, AC-11: a good unlock', () => {
       // STORY-07.07: Download is now the link (no reason line under it), so the page is shorter and the focused notice leaves the folder link half behind the sticky top bar at 768 px. The scan reads the page where it stands, so it is made from the top, as after a page load (the same step as insert-field.spec.ts).
       await page.evaluate(() => window.scrollTo(0, 0));
       await expectNoAxeViolations(page);
+      phases.at(testInfo, 'AC-2 case end'); // [AQP-573 phases]
     });
 
     test('AC-7: the Engineer finds the estimate the Lead unlocked editable again and sees no price', async ({ page }) => {
