@@ -233,3 +233,6 @@ Draws: s1 [mobile] 0.647 (low), s2 [mobile] 1.232 / [tablet] 1.244, s3 [tablet] 
 
 ## SECOND DL-666 measuring push `9016d8f9` (CI 48223743833) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.314; job logs `r24/`, nothing run or re-run, DL-233; no kill by name, DL-629 (3))
 **No head-of-shard miss** in any shard's first three minutes (no `form[data-part-form]` failure, no navigation or set-up failure); `ignore-restore:559` and `:609` passed attempt 1 at three widths (8.4 to 16.2 s raw).
+
+## Watch reading, `master` push `adf1966a` (CI 48229630953) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.316; nothing run or re-run, DL-233; no kill by name, DL-629 (3))
+`ignore-restore:559` and `:609` passed attempt 1 at three widths (10.1 to 13.2 s raw); no head-of-shard miss in any shard's first three minutes. Three pushes in a row with no occurrence.

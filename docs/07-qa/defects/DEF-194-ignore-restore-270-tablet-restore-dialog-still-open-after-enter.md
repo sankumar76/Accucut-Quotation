@@ -95,3 +95,6 @@ No failure in this record's lines: `ignore-restore:270` 7.9 / 4.4 / 8.4 s and `:
 
 ## SECOND DL-666 measuring push `9016d8f9` (CI 48223743833) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.314; nothing run or re-run, DL-233; no kill by name, DL-629 (3))
 No failure in this record's lines: `ignore-restore:270` 5.3 / 8.0 / 6.1 s and `:351` 10.6 / 16.6 / 12.5 s ([mobile] / [tablet] / [desktop]); `approve-override:375` 13.2 / 14.3 / 22.2 s; `remove-price:256` 12.3 / 20.7 / 13.7 s (`:300` 10.3 / 16.0 / 13.4 s); `unlock:262` 11.4 / 12.9 / 13.0 s: all passed attempt 1. **Two measuring pushes, no write-request wait failed on either.**
+
+## Watch reading, `master` push `adf1966a` (CI 48229630953) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.316; nothing run or re-run, DL-233; no kill by name, DL-629 (3))
+no failure in this record's lines: `ignore-restore:270` 7.5 / 5.0 / 8.1 s and `:351` 13.7 / 11.6 / 20.9 s; `approve-override:375` 15.2 / 10.7 / 10.7 s; `remove-price:256` 11.3 / 12.6 / 22.5 s and `:300` 9.4 / 11.4 / 17.4 s; `unlock:262` 7.9 / 8.7 / 14.6 s ([mobile] / [tablet] / [desktop]), all attempt 1. Three pushes in a row with no occurrence.
