@@ -8,13 +8,83 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-09 ~09:25Z, pause 20, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
-| Last updated       | 2026-12-09 by orchestrator, pause 19 resume point (master bfcb4089; DEF-205 closed; CI capacity (b) merged). Before: 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
+| Last updated       | 2026-12-09 by orchestrator, pause 20 resume point (master 02b6422d; batches 1 and 2, #1070 and #1068 squashed; DEF-197, 198, 201 closed). Before: 2026-12-09 by orchestrator, pause 19 resume point (master bfcb4089; DEF-205 closed; CI capacity (b) merged). Before: 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Resume point (2026-12-09 ~09:25Z, pause 20, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Read it first, then the pause 19 resume point below.
+
+**Master** = `02b6422d` (#1068). Its push CI run **48266190163 was in progress** at the pause. QA has not read it. It is **DEF-177's second Verified push** if clean (DL-681: tablet and desktop `[AQP-543 gap]` lines with 2 pointer-downs at or under 500 ms, mobile "no second press", no add). Nothing was mid-squash, and no batch-3 worktree or branch was built.
+
+**Squashes since pause 19 (PR → squash; each parent and tree verified on GitHub):**
+
+| PR | Squash | What |
+|---|---|---|
+| #1040 | 9016d8f9 | DEF-195 |
+| #1056 | adf1966a | DEF-208 |
+| #1041 | b7225cc6 | DEF-191 stamp removal |
+| #1043 | fa4e9a83 | DEF-194 shared write trace |
+| #1064 | 2d8ba7ec | DEF-195 stamp removal |
+| #1069 batch 1 | 33983d23 | #1045 DEF-199, #1049 DEF-202, #1058 DEF-193, #1062 DEF-198 (DL-674 (A)) |
+| #1072 batch 2 | 8245ceae | #1053 DEF-203, #1042 DEF-197, #1057 DEF-207, #1059 DEF-201, #1067 DEF-206 tier 1, #1071 DEF-188 (recut of #1061) |
+| #1070 | e2e6045e | DEF-177 busy wait, busy print and rule P2 gap print (DL-681 to DL-683) |
+| #1068 | 02b6422d | remove-price.spec joins the [AQP-561 writes] trace (DL-666 (4)) |
+
+Closed as superseded: #1045, #1049, #1058, #1062 (batch 1); #1053, #1042, #1057, #1059, #1067, #1071 (batch 2); #1061 (by #1071, DL-679); #1066 (by #1073, DL-684 (4)).
+
+**Open PRs at the pause (none touched after the pause message):**
+
+| PR | Head | CI on that head | State and next step |
+|---|---|---|---|
+| #1073 AQP-577 DEF-209 (recut of #1066) | add878ad (updated onto 02b6422d) | 48266216080 **in progress** | Squash next under DL-641 on DL-684 (4): fully green on the exact head, `:317` (was `:288`) attempt 1 at three widths. A "print failed" line does not hold it. DEF-209 Fixed at the squash. Draft: `gh pr ready` first. |
+| #1074 AQP-564 DEF-197 print removal | b2c5b94c (on e2e6045e) | 48265355002 **green** | Batch 3 (DL-685): cost-details.spec at attempt 1 at three widths, no `[AQP-564` line. Not yet checked from the log. |
+| #1075 AQP-565 DEF-198 reload print removal | 8e5c3ab2 (on e2e6045e) | 48265370591 **in progress** | Batch 3 (DL-685): all three estimate-tree-width cases incl. `:497` and `:519` at attempt 1 at three widths, no `[AQP-565` line. File equals 33983d23^. |
+| #1076 AQP-568 DEF-201 probe removal | daad285d (on 02b6422d) | 48268230428 **in progress** | Batch 3 (DL-687): estimate-review.spec at attempt 1 at three widths, no `[AQP-422` line. Rename to expectLinkTargetOnceSettled accepted. |
+| #1060 #1052 (B) guarded-form hardening | 499d4a5a | needs a fresh run | DL-673 (2): fresh run of record; `:288` [tablet] attempt 1; held-button-fade and pre-hydration-submit at attempt 1 at three widths; reviewer-quality's check of the cn() order and the Omit keys. update-branch first; if it conflicts, recut (DL-679). |
+| #1063 #1052 (A) CSP fixture | 5afaa3ef | old | LAST. Recut from master by the DEF-205 developer (DL-679, not a merge); reviewer-quality check; master reads the final diff and file identity; control counts. |
+
+**Queue order:** #1073 → batch 3 (#1074, #1075, #1076) → #1060 → #1063 (recut) last.
+- **Batch 3 procedure (DL-674 (A), DL-677):** each PR's own run meets its terms and the PR is marked ready. Build from the newest master in the existing worktree `.claude/worktrees/batch-1` (the allow rule names that path) on a new branch `batch/2026-12-09-3-test-only`. Merge each head SHA with the exact `git -C ".../batch-1" merge --no-ff --no-edit -m "batch 3: merge #<n> head <sha>" <sha>` form. Tree check. Push with `git push -u origin batch/...`. Open "batch 3: AQP-564 AQP-565 AQP-568", wait for a fully green run, squash with `--match-head-commit`, close the three as superseded, and comment on each Jira issue.
+- **Serial procedure (DL-641):** update-branch, a fully green run of the exact head, spec cases at attempt 1 at three widths from the job logs, the newest master push green, `gh pr ready`, squash with `--match-head-commit`, check parent and tree, Jira comment.
+
+**Master runs to read (QA):** `02b6422d` (48266190163): DEF-177's second Verified push; DEF-207 mobile; DEF-206 tier 1; DEF-188 and DEF-193 prints. Then every later master push.
+
+**Defects after today's rulings:**
+- **Closed:** DEF-197 and DEF-198 (DL-684), DEF-201 (DL-686).
+- **Fixed, awaiting Verified:** DEF-177 (one of two pushes done, e2e6045e; Test Sev-3 P2, not G8-blocking, DL-681). DEF-209 becomes Fixed at #1073's squash.
+- **Open:** DEF-207 back to Open, Sev-3, P3 (DL-686). Route: read the [AQP-574 phases] stamps on mark-quoted `:67` and `:308` [mobile], then cut the case set-up, keeping every assertion. Close term: two master pushes after the cut with every unit at or under 25 s projected. Not assigned yet; hardening window.
+- **Open:** DEF-188 and DEF-193 (prints in master, being read), DEF-203 (stamps in master).
+- **DEF-204:** tier 2, P3, no master ruling pending.
+- **DEF-206:** tier 1 empty since #1067's cut (DL-676, DL-686); P3. Units with `slow()` or a file-level `test.setTimeout` are judged against their own limit (DL-675 (4), DL-676 (1) and (3)). There is no pending master ruling on `slow()`.
+- **RISK-045:** 4, a watch to G8. **RISK-051:** 6, a watch.
+- **Final review item:** could a real touch device dispatch tap 2's pointerdown before tap 1's click arms the rule P2 guard (DL-681)? ux-expert also asks whether the tablet tiles paint after the heading.
+
+**Open DL items:** DL-664 (#1052 follow-up: #1060 and #1063 before G8); DL-673 (2) (#1060's terms); DL-679 (recut rule; #1063 recut); DL-681 and DL-683 (DEF-177 close terms); DL-684 (3) and DL-686 (1) (DEF-207 route and close term); DL-685 and DL-687 (batch 3 terms). Pre-framed delivery-lead question in DL-681 (4): sent only if a run shows a Fastener added with a gap at or under 500 ms, or a real device shows the unset-guard path.
+
+**Agents at the pause (all stopped; resume by SendMessage, do not spawn new ones):**
+- **master** (a387b8d9187440ee3): last ruling DL-687. Nothing pending.
+- **QA** (a3070f1c5b9911ed0): last commit f8057cea. Next: read 02b6422d's push run (48266190163).
+- **dev938** (a2937a37696e5c678): opened #1074, #1075 and #1076. Idle. Candidate for the DEF-207 cut.
+- **lane-def158** (a191578b92e40d9f3): recut #1073. Idle.
+- **DEF-205 developer** (a1fbeec0f082a1380): owns #1060 and the #1063 recut. Waking it has re-locked the session in the past (session isolation), so wake it only when #1060 or #1063 is next.
+- **solution-architect** (a10c4f2f5d0587f00): the QLT-10 docs PR before G8.
+
+**Uncommitted work (none for any branch):** dev938's worktrees `rm-564`, `rm-565` and `rm-568` each hold a `node_modules` symlink and a copied `src/generated`, used only to run eslint and tsc. They are not committed and must not be.
+
+**Background waits at the pause:** the orchestrator stopped its wait on #1073 and 02b6422d by its own PID. Four other harness shells, each in a `sleep 120` loop (parent PIDs 10095, 8208, 16620 and 17905), could not be tied to an orchestrator task id from their command lines, so they were not killed (DL-629). They only poll the GitHub API. The delivery lead may end them, or they stop when the session ends.
+
+**Delivery lead's delete list additions (after G8):**
+- Fix branches merged since pause 19: #1040, #1056, #1041, #1043, #1064, #1070 (fix/AQP-543-busy-wait), #1068 (fix/AQP-561-remove-price-writes).
+- Superseded PR branches: #1045, #1049, #1058, #1062, #1053, #1042, #1057, #1059, #1067, #1071 (fix/AQP-554-c3b-steps-r2), #1061 (fix/AQP-554-c3b-steps), #1066.
+- Batch branches `batch/2026-12-09-1-test-only` and `batch/2026-12-09-2-test-only`, and the worktree `.claude/worktrees/batch-1` (it holds the batch-2 branch now; reuse it for batch 3 first).
+- After batch 3 and #1073 squash: worktrees `rm-564`, `rm-565`, `rm-568` and `def209-r2` with their branches; worktree `def174-3b` (dev938, now on fix/AQP-543-busy-wait).
+- dev938's empty local branch `fix/AQP-573-estimate-picture`.
 
 ## Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)
 
