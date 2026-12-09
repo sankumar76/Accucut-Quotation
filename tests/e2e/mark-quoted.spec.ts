@@ -39,14 +39,20 @@ const submitOf = (dialog: Locator) => dialog.getByRole('button', { name: /^(Mark
 const noticeOf = (page: Page) => page.locator('#review-quoted-notice');
 const badgeOf = (page: Page) => page.locator('[data-slot="status-badge"]').first();
 
+/** A label and the time, nothing else (DEF-207, DL-665 (3)): the phases of the "a good mark" case are read from these lines to see which one is long. No assertion, wait or time-out depends on them. Kept until DEF-207 closes; a later one-file PR removes them. */ // [AQP-574 phases]
+const stamp = (label: string): void => { process.stdout.write(`[AQP-574 phases] ${label} ${Date.now()}\n`); }; // [AQP-574 phases]
+
 /** An estimate approved through the API, then opened as the Lead who approved it, with the Mark as quoted button on and its script live. */
 async function openedApproved(page: Page, testInfo: Parameters<typeof approvedEstimate>[1]) {
+  stamp(`${testInfo.project.name} set-up begin`); // [AQP-574 phases]
   const approved = await approvedEstimate(page, testInfo);
+  stamp(`${testInfo.project.name} approved through the API`); // [AQP-574 phases]
   const response = await page.goto(`/estimates/${approved.code}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${approved.code}`);
   await expect(markButton(page)).toBeEnabled();
   await waitUntilHydrated(page, '#review-mark-quoted');
+  stamp(`${testInfo.project.name} estimate page open and live`); // [AQP-574 phases]
   return approved;
 }
 
@@ -110,6 +116,7 @@ test.describe('AC-2, AC-5, AC-7: a good mark', () => {
       await route.continue();
     });
     const dialog = await openDialog(page, code);
+    stamp('mark: dialog open'); // [AQP-574 phases]
     const answered = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(`/api/v1/estimates/${owner.id}/quoted`));
     await submitOf(dialog).click();
     await expect(dialog.getByRole('button', { name: 'Marking as quoted' })).toBeDisabled();
@@ -117,12 +124,14 @@ test.describe('AC-2, AC-5, AC-7: a good mark', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeVisible();
     const response = await answered;
+    stamp('mark: answered'); // [AQP-574 phases]
     expect(response.status()).toBe(200);
     const answer = (await response.json()) as { status: string; quoted: Record<string, unknown> };
     expect(Object.keys(answer).sort()).toEqual(['quoted', 'status']);
     expect(Object.keys(answer.quoted).sort()).toEqual(['at', 'byName']);
 
     await expect(dialog).toHaveCount(0);
+    stamp('mark: dialog closed'); // [AQP-574 phases]
     const notice = noticeOf(page);
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(`by ${lead.name}.`);
@@ -139,16 +148,21 @@ test.describe('AC-2, AC-5, AC-7: a good mark', () => {
     await expect(page.locator('#review-download')).toBeVisible();
     await expect(page.getByText(/not quoted|unmark/i)).toHaveCount(0);
     expect(await readQuote(owner.id)).toMatchObject({ status: 'QUOTED', quotedBy: lead.id, quotedAtSet: true, entries: 1, entry: { actorId: lead.id, before: { status: 'APPROVED' }, after: { status: 'QUOTED' } } });
+    stamp('notice and status read, database read'); // [AQP-574 phases]
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
+    stamp('axe done'); // [AQP-574 phases]
 
     // The Closed tab: the task stays closed, now as Quoted.
     await page.goto(`/queue?tab=closed&assignedBy=anyone&q=${encodeURIComponent(code)}`);
+    stamp('closed tab: goto returned'); // [AQP-574 phases]
     const row = page.locator(`[data-task-code="${code}"]:visible`);
     await expect(row).toBeVisible();
+    stamp('closed tab: row visible'); // [AQP-574 phases]
     await expect(row.locator('[data-slot="status-badge"]')).toHaveAttribute('data-status', 'QUOTED');
     await expect(row.locator('[data-slot="status-badge"]')).toHaveText('Quoted');
+    stamp('closed tab: badge read, end'); // [AQP-574 phases]
 
   });
 });
