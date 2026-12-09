@@ -9,7 +9,7 @@ import { expectNoFieldInAnyAddress, expectNotHydrated, holdAppScripts, watchPage
 import { seedQueueTask } from './support/queue';
 import { insertResetToken } from './support/reset-link';
 import { ADMIN_STATE, DEVELOPMENT_URL, PRODUCTION_URL } from './support/servers';
-import { allowCspViolations, test } from './support/test';
+import { test } from './support/test';
 
 /**
  * DEF-205 (AQP-572, RISK-050, CWE-598): a form pressed BEFORE React has hydrated it is submitted by the browser itself, by GET, and every named field goes into the address
@@ -241,25 +241,27 @@ test.describe('the HTML and the policy (case 5, C-1)', () => {
 test.describe('the backstop (case 6)', () => {
   test.use({ baseURL: PRODUCTION_URL, storageState: { cookies: [], origins: [] } });
 
-  test('case 6: a native form.submit() before hydration (no submit event, so no script could see it) goes nowhere, and the policy reports it', async ({ page }) => {
-    allowCspViolations("the case calls form.submit() on purpose, and form-action 'none' reports it");
-    const watch = await watchPage(page);
-    await holdAppScripts(page);
-    await page.goto('/sign-in', { waitUntil: 'commit' });
-    await expect(page.locator('form[aria-label="Sign in"]')).toBeVisible();
-    await expectNotHydrated(page, 'form[aria-label="Sign in"]');
-    const opened = { url: page.url(), navigations: watch.navigations.length };
-    const email = `e2e.backstop.${randomBytes(3).toString('hex')}@example.invalid`;
-    await page.getByLabel('E-mail').fill(email);
-    await page.getByLabel('Password', { exact: true }).fill(inventedPassword());
-    await page.evaluate(() => {
-      const form = document.querySelector('form[aria-label="Sign in"]');
-      if (form instanceof HTMLFormElement) form.submit();
+  test.describe('case 6: the policy reports the submit', () => {
+    test.use({ expectCspViolations: ['form-action'] });
+    test('case 6: a native form.submit() before hydration (no submit event, so no script could see it) goes nowhere, and the policy reports it', async ({ page }) => {
+      const watch = await watchPage(page);
+      await holdAppScripts(page);
+      await page.goto('/sign-in', { waitUntil: 'commit' });
+      await expect(page.locator('form[aria-label="Sign in"]')).toBeVisible();
+      await expectNotHydrated(page, 'form[aria-label="Sign in"]');
+      const opened = { url: page.url(), navigations: watch.navigations.length };
+      const email = `e2e.backstop.${randomBytes(3).toString('hex')}@example.invalid`;
+      await page.getByLabel('E-mail').fill(email);
+      await page.getByLabel('Password', { exact: true }).fill(inventedPassword());
+      await page.evaluate(() => {
+        const form = document.querySelector('form[aria-label="Sign in"]');
+        if (form instanceof HTMLFormElement) form.submit();
+      });
+      // The policy refuses the navigation before any request is made; the event is queued on the page.
+      await expect.poll(() => watch.violations()).toContain('form-action');
+      expect(page.url()).toBe(opened.url);
+      expect(watch.navigations.length).toBe(opened.navigations);
+      expectNoFieldInAnyAddress(watch, [email], ['email', 'password']);
     });
-    // The policy refuses the navigation before any request is made; the event is queued on the page.
-    await expect.poll(() => watch.violations()).toContain('form-action');
-    expect(page.url()).toBe(opened.url);
-    expect(watch.navigations.length).toBe(opened.navigations);
-    expectNoFieldInAnyAddress(watch, [email], ['email', 'password']);
   });
 });

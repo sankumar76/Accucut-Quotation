@@ -56,7 +56,7 @@ import { waitUntilHydrated } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
 import { seedQueueTask, setEstimateStatus, type SeededQueueTask } from './support/queue';
 import { PRODUCTION_URL } from './support/servers';
-import { allowCspViolations, test } from './support/test';
+import { test } from './support/test';
 
 /**
  * STORY-01.03 (AC-3, AC-4, AC-5, AC-6, AC-8; SPEC section 14.1, NFR-002; ADR-008 layer 5; test strategy section 6): the cost-confidentiality
@@ -361,34 +361,36 @@ test('AC-5, AC-7 (STORY-02.02): the options list an Engineer is sent names the c
   expect(sentences(recorder, forbidden)).toEqual([]);
 });
 
-test('AC-4 (negative control): a sentinel planted in a header and in an RSC payload is reported in each place', async ({ page, context }) => {
-  allowCspViolations('the negative control plants an inline script on purpose, and the policy reports it');
-  const material = defined(canaryMasters.find((sentinel) => sentinel.kind === 'material-price')).value;
-  const customer = defined(canaryMasters.find((sentinel) => sentinel.kind === 'customer-rate')).value;
-  const forbidden = forbiddenStrings();
-  const recorder = new ScanRecorder();
-  await recorder.attach(context);
+test.describe('AC-4: the negative control plants an inline script', () => {
+  test.use({ expectCspViolations: ['script-src-elem'] });
+  test('AC-4 (negative control): a sentinel planted in a header and in an RSC payload is reported in each place', async ({ page, context }) => {
+    const material = defined(canaryMasters.find((sentinel) => sentinel.kind === 'material-price')).value;
+    const customer = defined(canaryMasters.find((sentinel) => sentinel.kind === 'customer-rate')).value;
+    const forbidden = forbiddenStrings();
+    const recorder = new ScanRecorder();
+    await recorder.attach(context);
 
-  // A clean pass first: nothing is found in the page as it is, so what is found after is what was planted.
-  await recorder.recordNavigation('GET /sign-in (page)', await page.goto('/sign-in'));
-  await page.waitForLoadState('networkidle');
-  await recorder.settled();
-  expect(sentences(recorder, forbidden)).toEqual([]);
-  recorder.reset();
+    // A clean pass first: nothing is found in the page as it is, so what is found after is what was planted.
+    await recorder.recordNavigation('GET /sign-in (page)', await page.goto('/sign-in'));
+    await page.waitForLoadState('networkidle');
+    await recorder.settled();
+    expect(sentences(recorder, forbidden)).toEqual([]);
+    recorder.reset();
 
-  await context.route('**/sign-in', async (route) => {
-    const original = await route.fetch();
-    const flight = JSON.stringify(`0:{"rate":"${customer}"}\n`);
-    const body = (await original.text()).replace('</body>', `<script>self.__next_f.push([1,${flight}])</script></body>`);
-    await route.fulfill({ response: original, body, headers: { ...original.headers(), 'x-planted-rate': material } });
+    await context.route('**/sign-in', async (route) => {
+      const original = await route.fetch();
+      const flight = JSON.stringify(`0:{"rate":"${customer}"}\n`);
+      const body = (await original.text()).replace('</body>', `<script>self.__next_f.push([1,${flight}])</script></body>`);
+      await route.fulfill({ response: original, body, headers: { ...original.headers(), 'x-planted-rate': material } });
+    });
+    await recorder.recordNavigation('GET /sign-in (page, planted)', await page.goto('/sign-in'));
+    await page.waitForLoadState('networkidle');
+    await recorder.settled();
+
+    const findings = scanResponses(recorder.responses, forbidden).map((finding) => `${finding.place} | ${finding.found}`);
+    expect(findings).toEqual(expect.arrayContaining([`headers | ${material}`, `decoded RSC payload | ${customer}`]));
+    expect(recorder.unreadable, 'responses the scan could not read').toEqual([]);
   });
-  await recorder.recordNavigation('GET /sign-in (page, planted)', await page.goto('/sign-in'));
-  await page.waitForLoadState('networkidle');
-  await recorder.settled();
-
-  const findings = scanResponses(recorder.responses, forbidden).map((finding) => `${finding.place} | ${finding.found}`);
-  expect(findings).toEqual(expect.arrayContaining([`headers | ${material}`, `decoded RSC payload | ${customer}`]));
-  expect(recorder.unreadable, 'responses the scan could not read').toEqual([]);
 });
 
 test('AC-4 (negative control): a sentinel planted in a script chunk and in a response the browser fetches is found by the Engineer scan itself', async ({

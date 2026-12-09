@@ -1,37 +1,26 @@
 import { test as base, expect, type BrowserContext } from '@playwright/test';
 
+import { describeViolation, judgeViolations } from '../../support/csp-violation';
+
 /**
- * The `test` every E2E spec imports (QLT-01 of #1052, DEF-205 follow-up; DL-664). It is Playwright's `test` with one change: every browser context a test uses, the
- * one Playwright makes (`context`, `page`) and the ones the test makes itself (`browser.newContext`, `browser.newPage`), listens for `securitypolicyviolation` events
- * from before the page's own scripts run, and reports each one to the test process. Why: DEF-205's third layer is a Content Security Policy (`form-action 'none'`),
- * and a policy that blocks something the app does is a bug the page hides (the action simply does nothing). Only the sign-in specs looked for a violation; now every test does.
+ * The `test` every E2E spec imports (QLT-01 of #1052, DEF-205 follow-up; DL-664, DL-674). It is Playwright's `test` with one change: every browser context a test uses, the one
+ * Playwright makes (`context`, `page`) and the ones the test makes itself (`browser.newContext`, `browser.newPage`), listens for `securitypolicyviolation` events from before the
+ * page's own scripts run, and reports each one to the test process. Why: DEF-205's third layer is a Content Security Policy (`form-action 'none'`), and a policy that blocks something
+ * the app does is a bug the page hides (the action simply does nothing). Only the sign-in specs looked for a violation; now every test does.
  *
- * A violation is recorded as `directive blocked-address @ document-address`, with each address cut to its origin and path (a query can carry a reset token).
- * Every violation is printed, one line each, as `[CSP-violations] <project> <file>:<line> <title> | <entry>`, and a test that recorded one FAILS unless it said it expects them with
- * `allowCspViolations(reason)` (the controls that plant a violation, or press a form on purpose to see `form-action` stop it). The first run, read by master, found only those controls (DL-664, DL-674).
+ * Every violation is printed, one line each, as `[CSP-violations] <project> <file>:<line> <title> | <entry>`. A test FAILS if it recorded a violation of a directive it did not
+ * expect. `expectCspViolations` (default: none) is the list of directives a CONTROL expects, set with `test.use` in a describe that holds only that control; a control that recorded
+ * none of its expected directives also fails, so the three controls (security-headers, pre-hydration-submit case 6, canary-scan AC-4) prove on every run that the watch sees a violation.
+ * A product page that records a violation is not given an expectation: it is a defect.
+ *
+ * Coverage gap: a context made any other way than `browser.newContext` / `browser.newPage`, and `request` contexts (they have no page), are not watched.
  */
 
 const REPORT_BINDING = '__reportCspViolation';
-const EXPECTED = 'expects-csp-violations';
-
-/** Called inside a test that causes a violation on purpose: its violations are printed as before but do not fail it. The reason stays in the report. */
-export function allowCspViolations(reason: string): void {
-  base.info().annotations.push({ type: EXPECTED, description: reason });
-}
-
-/** Cuts an address to its origin and path; anything that is not an address (`inline`, `eval`, `data`) is kept as it is. */
-function withoutQuery(address: string): string {
-  try {
-    const parsed = new URL(address);
-    return `${parsed.origin === 'null' ? parsed.protocol : parsed.origin}${parsed.pathname}`;
-  } catch {
-    return address;
-  }
-}
 
 async function listenForViolations(context: BrowserContext, into: string[]): Promise<void> {
   await context.exposeFunction(REPORT_BINDING, (directive: string, blocked: string, document: string) => {
-    into.push(`${directive} ${withoutQuery(blocked)} @ ${withoutQuery(document)}`);
+    into.push(describeViolation(directive, blocked, document));
   });
   await context.addInitScript(
     ({ binding }) => {
@@ -48,8 +37,10 @@ async function listenForViolations(context: BrowserContext, into: string[]): Pro
   );
 }
 
-export const test = base.extend({
-  context: async ({ browser, context }, provide, testInfo) => {
+export const test = base.extend<{ expectCspViolations: ReadonlyArray<string> }>({
+  expectCspViolations: [[], { option: true }],
+
+  context: async ({ browser, context, expectCspViolations }, provide, testInfo) => {
     const violations: string[] = [];
     await listenForViolations(context, violations);
 
@@ -68,10 +59,8 @@ export const test = base.extend({
         process.stdout.write(`[CSP-violations] ${testInfo.project.name} ${testInfo.file.split(/[\\/]/).pop() ?? ''}:${testInfo.line} ${testInfo.title} | ${entry}\n`);
       }
     }
-    // Outside the `finally`, so a failing test reports its own error and a passing one is failed here.
-    if (!testInfo.annotations.some((annotation) => annotation.type === EXPECTED)) {
-      expect(violations, 'the page reported Content Security Policy violations; a test that causes one on purpose says so with allowCspViolations(reason)').toEqual([]);
-    }
+    // After the `finally`, so a test that failed for its own reason reports that error and a passing one is judged here.
+    expect(judgeViolations(violations, expectCspViolations), 'Content Security Policy violations').toEqual([]);
   },
 });
 
