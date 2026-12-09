@@ -63,7 +63,7 @@ Closed as superseded: #1045, #1049, #1058, #1062 (batch 1); #1053, #1042, #1057,
 - **DEF-204:** tier 2, P3, no master ruling pending.
 - **DEF-206:** tier 1 empty since #1067's cut (DL-676, DL-686); P3. Units with `slow()` or a file-level `test.setTimeout` are judged against their own limit (DL-675 (4), DL-676 (1) and (3)). There is no pending master ruling on `slow()`.
 - **RISK-045:** 4, a watch to G8. **RISK-051:** 6, a watch.
-- **Final review item:** could a real touch device dispatch tap 2's pointerdown before tap 1's click arms the rule P2 guard (DL-681)? ux-expert also asks whether the tablet tiles paint after the heading.
+- **Final review item:** could a real touch device dispatch tap 2's pointerdown before tap 1's click arms the rule P2 guard (DL-681)? ux-expert also asks whether the tablet tiles paint after the heading, and answers with it the DL-692 (3) product question (at most Sev-4, not a DEF): the figure tiles hide for ANY busy element in the review root, not only the AC-9 recalculation button.
 
 **Open DL items:** DL-664 (#1052 follow-up: #1060 and #1063 before G8); DL-673 (2) (#1060's terms); DL-679 (recut rule; #1063 recut); DL-681 and DL-683 (DEF-177 close terms); DL-684 (3) and DL-686 (1) (DEF-207 route and close term); DL-685 and DL-687 (batch 3 terms). Pre-framed delivery-lead question in DL-681 (4): sent only if a run shows a Fastener added with a gap at or under 500 ms, or a real device shows the unset-guard path.
 
