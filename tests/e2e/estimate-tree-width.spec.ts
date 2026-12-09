@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type Request, type Response, type TestInfo } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, tokenColour, widthOf } from './support/design-system';
@@ -39,6 +39,49 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 const DESKTOP_ONLY = 'the width of this case is its own; it runs in the desktop project';
+
+/**
+ * DEF-198 (AQP-565; DL-652 (1), DL-653): the cause step for a `page.reload()` that never reaches `load` (30 s time-out) away from the head of a shard, in the DEF-085 cases that hold or refuse the controls' code. `load` waits for every resource of the page,
+ * so a request that never finishes would hold it: the hypothesis, to be read from these lines. Print-only, tagged `[AQP-565 reload]`, on every attempt: the reload's begin and end with its length, and, while it is still going, 10, 20 and 25 s in, every request sent
+ * since the reload began and not yet finished (method, resource type, path with no query, status or "pending", age). Passive listeners only; nothing is routed or awaited beyond the reload the case already made; no assertion, wait, time-out, retry or `slow()` change.
+ * The lines stay until DEF-198 closes.
+ */
+async function reloadWithLines(page: Page, testInfo: TestInfo, label: string): Promise<void> {
+  const inFlight = new Map<Request, number>(); // request -> the time it was sent
+  const statuses = new Map<Request, number>();
+  const onRequest = (request: Request): void => void inFlight.set(request, Date.now());
+  const onResponse = (response: Response): void => void statuses.set(response.request(), response.status());
+  const onDone = (request: Request): void => void inFlight.delete(request);
+  const describe = (): string => {
+    const now = Date.now();
+    const parts = [...inFlight].map(([request, sent]) => {
+      const status = statuses.get(request);
+      return `${request.method()} ${request.resourceType()} ${new URL(request.url()).pathname} ${status === undefined ? 'pending' : String(status)} (${String(now - sent)} ms)`;
+    });
+    return parts.length === 0 ? 'none in flight' : `${String(parts.length)} in flight: ${parts.join(' ; ')}`;
+  };
+  const print = (what: string): void => {
+    process.stdout.write(`[AQP-565 reload] ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${label} | ${what}
+`);
+  };
+  page.on('request', onRequest);
+  page.on('response', onResponse);
+  page.on('requestfinished', onDone);
+  page.on('requestfailed', onDone);
+  const begun = Date.now();
+  print('reload begins');
+  const timers = [10_000, 20_000, 25_000].map((ms) => setTimeout(() => print(`still waiting after ${String(ms)} ms | ${describe()}`), ms));
+  try {
+    await page.reload();
+  } finally {
+    timers.forEach((timer) => clearTimeout(timer));
+    print(`reload ended after ${String(Date.now() - begun)} ms | ${describe()}`);
+    page.off('request', onRequest);
+    page.off('response', onResponse);
+    page.off('requestfinished', onDone);
+    page.off('requestfailed', onDone);
+  }
+}
 const slot = (target: Page): Locator => target.locator('[data-tree-width-slot]');
 
 /** The boxes the tree-width controls must not move: the tree card's head with its title and count, the tree card, and the form's card. */
@@ -501,7 +544,7 @@ test('DEF-085, DL-391: the form comes first: before the handle and the menu have
   const controls = await holdControlsCode(page, 'hold');
   try {
     await store(page, storageKey(ownerId), '400');
-    await page.reload();
+    await reloadWithLines(page, testInfo, 'the form comes first'); // [AQP-565 reload]
     await waitForForm(page);
 
     // Before: the form is there, the controls are not; the slot holds the button's place and nothing else.
@@ -523,7 +566,7 @@ test('DEF-085, DL-391: and when the code of the controls arrives they appear in 
   const controls = await holdControlsCode(page, 'hold');
   try {
     await store(page, storageKey(ownerId), '400');
-    await page.reload();
+    await reloadWithLines(page, testInfo, 'the controls appear in place'); // [AQP-565 reload]
     await waitForForm(page);
     const before = await boxes(page);
     // Without scrolling, so the boxes are compared where they stood.
@@ -548,7 +591,7 @@ test('DEF-085, DL-391: when the code of the controls cannot be fetched the page 
   try {
     await store(page, storageKey(ownerId), '400');
     const refused = page.waitForResponse((response) => response.status() === 503 && response.url().includes('/_next/static/chunks/'));
-    await page.reload();
+    await reloadWithLines(page, testInfo, 'the code cannot be fetched'); // [AQP-565 reload]
     await waitForForm(page);
     await refused;
     await expect(page.getByRole('separator')).toHaveCount(0);
