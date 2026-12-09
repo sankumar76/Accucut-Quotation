@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { E2E_LEAD, E2E_PASSWORD, signInThroughThePage, useFreshAddress } from './support/auth';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-10.02 AC-7 in the production build: `/design-system` answers "not found". Since STORY-01.01 the page is

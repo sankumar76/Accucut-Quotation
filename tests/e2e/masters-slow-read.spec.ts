@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { ADMIN_STATE } from './support/servers';
 import {
@@ -19,6 +19,7 @@ import {
   pressWithKeyboard,
   rowButton,
 } from './support/masters';
+import { test } from './support/test';
 import { afterOneFrame, makeTreatment, newTreatmentName, openTreatments, recordFocus, rowOf } from './support/treatments';
 
 /**

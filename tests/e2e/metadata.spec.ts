@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { ROUTE_MANIFEST } from '../../src/server/http/route-manifest';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
@@ -7,6 +7,7 @@ import { headProblems } from '../support/head-tags';
 
 import { createDisposableUser, E2E_ADMIN, E2E_ENGINEER, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-10.03 (AQP-308) AC-6: the tag rules of AC-1 to AC-4, applied to the real HTML of the BUILT app (`next start`, the artefact that ships), with the

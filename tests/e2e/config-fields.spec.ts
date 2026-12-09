@@ -1,7 +1,8 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations, horizontalOverflow, TABLET_MIN_WIDTH, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-08.01 T7 (AC-1, AC-2, AC-3, AC-4, AC-7, AC-8): SCR-17 "Fields and formulas" at 360x800, 768x1024 and 1366x768 on the development server, as the E2E Admin and the E2E

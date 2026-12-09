@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
 import { readEstimateState, saveCanaryQuantity, useFreshAddress, useFreshAddress as setFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
@@ -6,6 +6,7 @@ import { APPROVED_PRICE, approvedEstimate, cancelThroughTheApi, readUnlock, sign
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
 import { ignoreThroughTheApi } from './support/sent-back';
+import { test } from './support/test';
 
 /**
  * STORY-06.08 (AC-1 to AC-5, AC-7, AC-9 to AC-12; FR-063, NFR-002, NFR-016 to NFR-018): Unlock, SCR-09 and SCR-06 after it, for a Lead at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an

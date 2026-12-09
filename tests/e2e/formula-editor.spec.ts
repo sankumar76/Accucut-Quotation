@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { FIELD_ID_NAMESPACE, seedId } from '../../prisma/seed/config/seed-sections-and-stages';
 import { columnLetterToIndex } from '../../src/lib/columns';
@@ -6,6 +6,7 @@ import { columnLetterToIndex } from '../../src/lib/columns';
 import { E2E_PASSWORD } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-08.02 (AC-1 to AC-7, AC-9, AC-10; FR-022, FR-023, FR-073, FR-080; NFR-016 to NFR-018): SCR-18 "Formula editor" at 360x800, 768x1024 and 1366x768 on the development server, as the E2E Admin and the E2E

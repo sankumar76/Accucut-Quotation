@@ -1,8 +1,9 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { createDisposableUser } from './support/auth';
 import { waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * QA's own checks for STORY-01.04 (AQP-65) at G7: the wiring between the SCR-14 components and the two helpers that the unit

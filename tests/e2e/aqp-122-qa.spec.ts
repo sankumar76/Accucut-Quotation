@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { createDisposableUser, E2E_PASSWORD, signInThroughThePage, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * QA's own browser checks for STORY-02.03 (AQP-122) at G7, at 360x800, 768x1024 and 1366x768 on the development server, written from the words of

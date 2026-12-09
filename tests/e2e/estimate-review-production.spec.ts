@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
@@ -6,6 +6,7 @@ import { defined } from '../support/defined';
 import { E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { addMainAssemblyButton, openTreePanel } from './support/review-tree';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * AQP-488 (DEF-131 stage 2T), the product cost of the editing island, measured on the **production server** (`next start`, the build every user gets) and not on the development server, which compiles the island's lazy

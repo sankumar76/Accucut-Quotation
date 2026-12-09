@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page, type Response, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page, type Response, type TestInfo } from '@playwright/test';
 
 import { CLEARED, CLEARED_NOTICE_TITLE, TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
 import { INPUT_HELD_LINE, INPUT_STUCK_BUTTON, INPUT_STUCK_LINE, INPUT_STUCK_SENTENCE } from '../../src/components/features/estimate-workspace/input-held-texts';
@@ -8,6 +8,7 @@ import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './su
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
 import { closeDrawer, openTreePanel } from './support/review-tree';
+import { test } from './support/test';
 
 /**
  * DEF-149 (AQP-506; DL-476): **the leave guard keeps count of its own history entry across a link to another row of the same page.** On the Lead's review (the guarded editable form of #806) the guard puts one extra

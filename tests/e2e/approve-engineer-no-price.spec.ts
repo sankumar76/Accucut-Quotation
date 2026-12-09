@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { approvedPriceForbidden, type ApprovedPriceForbidden } from '../support/approved-price-forbidden';
@@ -10,6 +10,7 @@ import { useFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { callInBrowser, ScanRecorder } from './support/canary-scan';
 import { attachEngineerPageOnFailure } from './support/engineer-page-evidence';
+import { test } from './support/test';
 import { warmEngineerRoutes } from './support/warm-engineer-routes';
 
 /**

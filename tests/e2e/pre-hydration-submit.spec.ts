@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 
 import { createDisposableUser, E2E_PASSWORD, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { makeCustomer, newCustomerName } from './support/customers';
 import { waitUntilHydrated } from './support/design-system';
 import { expectNoFieldInAnyAddress, expectNotHydrated, holdAppScripts, watchPage, type PageWatch } from './support/hold-app-scripts';
 import { ADMIN_STATE, DEVELOPMENT_URL, PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-205 (AQP-572, RISK-050, CWE-598): a form pressed BEFORE React has hydrated it is submitted by the browser itself, by GET, and every named field goes into the address
