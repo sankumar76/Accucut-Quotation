@@ -38,6 +38,14 @@ describe('GuardedForm, as the server draws it', () => {
     expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>Sign in/);
   });
 
+  it('DEF-208: the held button carries transition-none (its release does not fade), and a button the client draws, and any other button, keeps the Button transitions', () => {
+    const own = /(?:class="|\s)transition-none(?=\s|")/;
+    expect(markup(createElement(SubmitButton, {}, 'Sign in'))).toMatch(own);
+    expect(markup(createElement(Button, {}, 'Cancel'))).not.toMatch(own);
+    expect(renderToStaticMarkup(createElement(SubmitButton, {}, 'Alone'))).not.toMatch(own);
+    expect(markup(createElement(SubmitButton, { className: 'w-full' }, 'Sign in'))).toMatch(/class="[^"]*w-full[^"]*"/);
+  });
+
   it('a button that is not a submit button is not held, and no submit button outside a form is', () => {
     expect(markup(createElement(Button, {}, 'Cancel'))).not.toMatch(/\sdisabled=/);
     expect(renderToStaticMarkup(createElement(SubmitButton, {}, 'Alone'))).not.toMatch(/\sdisabled=/);
