@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Locator, type Page, type Reques
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 import { defined } from '../support/defined';
+import { ROW_OPEN_SETTLE_MS } from '../../src/components/features/estimate-workspace/press-hold';
 
 import { connectToTestDatabase, createDisposableUser, E2E_PASSWORD, ensureCanaryCustomers, setCanaryCustomer, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
@@ -447,6 +448,27 @@ interface BusyWrite {
   status?: number;
   answered?: number;
   failure?: string;
+}
+
+/**
+ * DEF-177 (AQP-543; DL-681), print-only: the two clocks rule P2 compares. A passive capture listener in the page notes the `timeStamp` of every click on a link of the tree and of every pointer-down, so the gap between the
+ * click that opened the row and the second press is read from the same clock the guard reads (`press-hold.ts`, `createSettleGuard`), not from the runner's.
+ */
+async function watchPressGap(page: Page): Promise<{ readonly read: () => Promise<{ readonly clickAt: number | null; readonly downAt: number | null }> }> {
+  await page.evaluate(() => {
+    const seen: { lastClick: number | null; downs: Array<{ at: number; click: number | null }> } = { lastClick: null, downs: [] };
+    Reflect.set(window, '__pressGap', seen);
+    document.addEventListener('click', (event) => { if (event.target instanceof Element && event.target.closest('#parts-tree a') !== null) seen.lastClick = event.timeStamp; }, { capture: true, passive: true });
+    document.addEventListener('pointerdown', (event) => { seen.downs.push({ at: event.timeStamp, click: seen.lastClick }); }, { capture: true, passive: true });
+  });
+  return {
+    read: () =>
+      page.evaluate(() => {
+        const seen = Reflect.get(window, '__pressGap') as { downs: Array<{ at: number; click: number | null }> };
+        const second = seen.downs[1];
+        return { clickAt: second?.click ?? null, downAt: second?.at ?? null };
+      }),
+  };
 }
 
 function recordBusyWrites(page: Page): { readonly describe: () => string } {
@@ -1094,6 +1116,7 @@ test.describe('AQP-405: the row actions', () => {
     test('AQP-405 AC-4 (AQP-418): the "-" of a row that is not the open one, reached by the keyboard (Tab from its link), deletes that row after the confirmation, and the open row stays open and is renumbered; and a double click on a name adds nothing (rule P2)', async () => {
       const { keyboardOnRow1 } = ruleP(page);
       const busyWrites = recordBusyWrites(page); // [AQP-543 busy]
+      const pressGap = await watchPressGap(page); // [AQP-543 gap]
       await choose(page, '1.2');
       await expect(part(page, '1.2')).toHaveAttribute('aria-current', 'true');
 
@@ -1130,11 +1153,20 @@ test.describe('AQP-405: the row actions', () => {
         await expect(tree(page)).toBeHidden();
         await showTree(page);
         await expect(part(page, '1.1')).toHaveAttribute('aria-current', 'true');
+        process.stdout.write(`[AQP-543 gap] ${test.info().project.name} | attempt ${String(test.info().retry + 1)} | no second press: the first press shuts the drawer\n`); // [AQP-543 gap]
       } else {
         await expect(part(page, '1.1')).toHaveAttribute('aria-current', 'true');
         await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 120)));
         await page.mouse.down();
         await page.mouse.up();
+        // DEF-177 (AQP-543, DL-681): the gap rule P2 saw, printed on every run, and the precondition that the second press was inside its window. Outside it the guard lets a press through by design (an intended press), so a
+        // failure here is the test's timing, not a product result.
+        const gap = await pressGap.read();
+        const gapInfo = test.info(); // [AQP-543 gap]
+        expect(gap.clickAt === null || gap.downAt === null, 'the page saw the click that opened the row and the second pointer-down (DEF-177)').toBe(false);
+        const gapMs = (gap.downAt ?? 0) - (gap.clickAt ?? 0);
+        process.stdout.write(`[AQP-543 gap] ${gapInfo.project.name} | attempt ${String(gapInfo.retry + 1)} | click 1 at ${String(gap.clickAt)} ms | pointerdown 2 at ${String(gap.downAt)} ms | gap ${gapMs.toFixed(1)} ms | rule P2 window ${String(ROW_OPEN_SETTLE_MS)} ms\n`); // [AQP-543 gap]
+        expect(gapMs, `the second press came ${gapMs.toFixed(1)} ms after the click, outside rule P2's ${String(ROW_OPEN_SETTLE_MS)} ms window: a test timing fault, not a product result (DEF-177)`).toBeLessThanOrEqual(ROW_OPEN_SETTLE_MS);
         await expect(part(page, '1.1')).toHaveAttribute('aria-current', 'true');
       }
       await expect(page.getByRole('menuitem')).toHaveCount(0);
