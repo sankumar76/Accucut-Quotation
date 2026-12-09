@@ -359,18 +359,52 @@ test.describe('AC-8: the screen at 360, 768 and 1366 px', () => {
     await expectFormAccessible(page);
   });
 
+  /** Phase timestamps (DL-631 (b), DL-637 (1)): a label and Date.now() only, no data values. Kept until DEF-199 closes, then removed by a one-file PR. */ // [AQP-566 phases]
+  const phase = (testInfo: TestInfo, label: string): void => { process.stdout.write(`[AQP-566 phases] ${testInfo.project.name} ${label} ${Date.now()}${String.fromCharCode(10)}`); }; // [AQP-566 phases]
+
   // DEF-049 (AQP-378): AC-2 was one test with eight saves, the form open and one whole-form scan, 15.9 to 17.5 s on a quiet runner (run 44737067927) and 25.3 to 29.4 s on a busy one (runs 44580739670 and
   // 44509175744). It is now two. The eight saves are its subject and stay real saves, one request each, in the first test, which has every other check the one test had but the scan. The scan is the
   // second test, on a part that holds what those saves leave (the first test reads it back and the trigger of the second names all eight before the scan), so the scan test does not repeat the saves.
-  test('AC-2: with every treatment chosen the trigger shows every name as text and the page still does not scroll sideways', async ({ page }, testInfo) => {
-    const owner = await openForm(page, testInfo);
-    await openList(page);
-    // Chosen from the last to the first, so the names in the trigger are shown in the order of the list and not of the clicks (AC-1 chooses one treatment only).
-    for (const name of [...ALL_TREATMENTS].reverse()) await toggle(page, name);
-    await page.keyboard.press('Escape');
-    await expect(trigger(page)).toContainText(`8 selected: ${ALL_TREATMENTS.join(', ')}`);
-    expect(await readPartInputs(owner.id)).toEqual(EVERY_TREATMENT_STORED);
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  /**
+   * DEF-199 (AQP-566, DL-637 (1)): this case ran 19.0 to 21.6 s raw (31.6 s projected at [mobile], 26.6 s at [tablet]); the stamps put 7.3 to 9.5 s of it in the set-up (the person signed in, the form opened, the list opened) and 11.6 to 12.0 s in the eight saves.
+   * The set-up is the hook of a serial group of this one case, on one page, as the two groups above and `estimate-warning.spec.ts` do (DL-404, DL-631 (b)); the hook has its own limit. The case is the rest, unbroken: the eight real saves, one
+   * request each, and every read and assertion where it was. A retry re-runs the group, hook included.
+   */
+  test.describe('AC-2 (DEF-199): with every treatment chosen, a serial group of one case, its set-up in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let owner: Awaited<ReturnType<typeof openForm>>;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      phase(testInfo, 'hook begin'); // [AQP-566 phases]
+      ({ context, page } = await signedOutPage(browser, testInfo));
+      owner = await openForm(page, testInfo);
+      phase(testInfo, 'hook form open'); // [AQP-566 phases]
+      await openList(page);
+      phase(testInfo, 'hook ready'); // [AQP-566 phases]
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('AC-2: with every treatment chosen the trigger shows every name as text and the page still does not scroll sideways', async ({}, testInfo) => {
+      phase(testInfo, 'case begin'); // [AQP-566 phases]
+      // Chosen from the last to the first, so the names in the trigger are shown in the order of the list and not of the clicks (AC-1 chooses one treatment only).
+      for (const name of [...ALL_TREATMENTS].reverse()) {
+        await toggle(page, name);
+        phase(testInfo, `toggled ${name}`); // [AQP-566 phases]
+      }
+      await page.keyboard.press('Escape');
+      await expect(trigger(page)).toContainText(`8 selected: ${ALL_TREATMENTS.join(', ')}`);
+      phase(testInfo, 'trigger read'); // [AQP-566 phases]
+      expect(await readPartInputs(owner.id)).toEqual(EVERY_TREATMENT_STORED);
+      phase(testInfo, 'state read'); // [AQP-566 phases]
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+      phase(testInfo, 'case end'); // [AQP-566 phases]
+    });
   });
 
   test('AC-2 (axe): with every treatment chosen, as the eight saves leave them, axe finds nothing', async ({ page }, testInfo) => {
