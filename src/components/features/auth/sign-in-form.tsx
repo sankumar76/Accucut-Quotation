@@ -7,7 +7,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
 import { PasswordInput } from '@/components/shared/password-input';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { signInWithPassword, type SignInOutcome } from '@/lib/auth/auth-client';
@@ -15,6 +14,8 @@ import { FORGOT_PASSWORD_PATH } from '@/lib/auth/password-reset';
 import { safeReturnPath } from '@/lib/auth/return-path';
 import { emailProblem, passwordProblem } from '@/lib/auth/sign-in-validation';
 import { markTabSignedIn } from '@/lib/auth/tab-session-mark';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * SCR-01 "Sign in" (STORY-01.01 AC-1, AC-2, AC-3, AC-6, AC-8; UX spec section 6, UJ-01). The form only collects the
@@ -114,7 +115,7 @@ export function SignInForm({ returnTo, resetByEmail = false }: SignInFormProps) 
       </div>
       <Card>
         <CardContent>
-          <form noValidate aria-label="Sign in" onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-s-4">
+          <GuardedForm noValidate aria-label="Sign in" onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-s-4">
             <FormField id="email" label="E-mail" {...(emailError === null ? {} : { error: emailError })}>
               {(control) => (
                 <Input
@@ -144,9 +145,9 @@ export function SignInForm({ returnTo, resetByEmail = false }: SignInFormProps) 
                 />
               )}
             </FormField>
-            <Button type="submit" loading={submitting} className="w-full">
+            <SubmitButton loading={submitting} className="w-full">
               {submitting ? 'Signing in' : 'Sign in'}
-            </Button>
+            </SubmitButton>
             {resetByEmail ? (
               <p>
                 <Link href={FORGOT_PASSWORD_PATH} className="font-semibold text-primary-ink underline underline-offset-2">
@@ -156,7 +157,7 @@ export function SignInForm({ returnTo, resetByEmail = false }: SignInFormProps) 
             ) : (
               <p className="text-ink-2">{FORGOT_ASK_ADMIN_TEXT}</p>
             )}
-          </form>
+          </GuardedForm>
         </CardContent>
       </Card>
     </div>

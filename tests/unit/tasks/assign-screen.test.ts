@@ -52,7 +52,7 @@ describe('AC-2: Customer Short Name is a read-only output with its label, empty 
     expect(html).toMatch(/<label[^>]*for="assign-short-name"[^>]*>Customer Short Name<\/label>/);
     expect(html).toMatch(/<output[^>]*id="assign-short-name"[^>]*><\/output>/);
     expect(html).not.toMatch(/<input[^>]*(name="shortName"|id="assign-short-name")/);
-    expect(html).not.toContain('disabled=""><');
+    expect(html).not.toMatch(/<(input|select|textarea|output)[^>]*\sdisabled=""/);
   });
 
   it('is not part of what the form sends: the request has no key for it', () => {
