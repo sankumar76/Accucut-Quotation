@@ -53,3 +53,10 @@ The case (now `estimate-review.spec.ts:717`, "DEF-079: View cost details is a 44
 ---
 ## FIXED at batch 2's squash: #1072 as `8245ceae` (9 Dec 2026 UTC; recorded by qa-engineer on master's instruction; test plan 0.3.322; GitHub #1072 `MERGED` 07:57:42Z; #1059 is in it)
 **Status: Fixed at `8245ceae`** (#1059, "wait for the tree drawer to settle before the edge reads": `estimate-review.spec.ts` only; the named `test.step` wait for `waitForAnimationsToFinish` ahead of the edge reads, the extended print kept; master's DL-672 (1)). **Verified after two clean `master` pushes** (DL-672 (3)); the first is `8245ceae`'s own run (CI 48256466494, in progress), which QA reads when master sends it. **Not closed.** Jira AQP-568: comment added; priority unchanged.
+
+---
+## Reading on `8245ceae`: the first of two clean `master` pushes (CI 48256466494) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.323)
+Master keeps this **Fixed** (DL-672 (3): Verified after two clean `master` pushes).
+- The edge-tap unit (the `[AQP-422 edge-tap]` print; `estimate-review.spec.ts:789` on this head) passed attempt 1 at three widths ([desktop] 5.8 s, [tablet] 10.2 s, [mobile] 9.7 s). The print has four lines, all attempt 1: 1366 px, 1280 px, 768 px and 360 px.
+- **At every one, at install and at both edge points, `inTheLink` is true, `scrollX` is 0, the nearest transformed ancestor is `null` and there is no scroller.** At [mobile] 360 px the link box sits at its at-rest left (111, width 95, height 44) from install, so the drawer slide that DL-672 saw (left -6.7 and the `matrix(1, 0, 0, 1, -117.72, 0)` transform) is no longer being sampled: the settle-wait (`waitForAnimationsToFinish`) is doing its work. Outcome (a), Product, did not occur.
+- Clean under DL-660 (0 failed, 0 flaky, 0 time-outs in all five shards). **One of two.** The second is `e2e6045e`'s push, or the next clean `master` push.
