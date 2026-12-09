@@ -67,3 +67,7 @@ Not a measuring push (DL-665 (b)'s second measuring requirement is met); a watch
 ---
 ## Master's DL-678 (5) (c): "four pushes" corrected to three (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.320)
 DL-675 (3)'s "over the four pushes since the three-worker change" should read **three** (`bfcb4089`, `9016d8f9`, `adf1966a`), as DL-676 (2) has it. It was master's slip; the ruling does not change. The two readings after them (`b7225cc6`, `fa4e9a83`) are above and did not fire the return trigger.
+
+---
+## Reading on `2d8ba7ec` (CI 48243627767) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.321)
+Return trigger not fired: all `leave-guard-history` units passed attempt 1; 0 `Test timeout of`; raw maximum **20.7 s** ([mobile] `:902`, shard 1 at draw 0.491, a low draw), [desktop] 20.1 s (`:1341`).

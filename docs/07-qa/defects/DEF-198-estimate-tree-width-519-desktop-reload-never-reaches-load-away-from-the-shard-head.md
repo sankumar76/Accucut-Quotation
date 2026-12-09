@@ -76,3 +76,7 @@ No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (11.2 
 ---
 ## Master's DL-678 (4): #1064's `:497` miss is DEF-085 data, not counted here (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.320)
 Confirmed: it sits inside the first 3 minutes of the shard, DEF-085's cold-compile ground. **DEF-198's reload print is in batch 1 (#1069); its first readings there are this DEF's evidence.** The four-point count above (`202c3633`, #1008, `cbd917bf`, #1036) stays the record, with this one not on it.
+
+---
+## Reading on `2d8ba7ec` (CI 48243627767) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.321)
+No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 in 10.4 s and `:497` in 11.8 s. Six pushes in a row with no occurrence on `master`; the reload print (#1069) is not on `master` yet.
