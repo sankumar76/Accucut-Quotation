@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page, type Response, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Request, type Response, type TestInfo } from '@playwright/test';
 
 import { CLEARED, CLEARED_NOTICE_TITLE, TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
 import { INPUT_HELD_LINE, INPUT_STUCK_BUTTON, INPUT_STUCK_LINE, INPUT_STUCK_SENTENCE } from '../../src/components/features/estimate-workspace/input-held-texts';
@@ -24,6 +24,101 @@ import { traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 write
 const FIRST = 'Invented description, first save';
 const TYPED = 'Invented text typed in the second row';
 
+/**
+ * DEF-188 (AQP-554; DL-650 (1), DL-617's LATE or STUCK question): step lines for the second half of c3b, print-only, tagged `[AQP-554 steps]`, printed on every attempt (a pass is as informative as a failure). At each step, and again 1, 5 and 10 s after the Forward
+ * was made, they print the time since the Forward, the address, the form title (cut to 60 characters), the form's `data-part-id` (the one value that says which row the fields belong to) and whether the form is there; and, from passive listeners, the page's
+ * read of `?row=1.1` (sent, answered with its status, finished or failed, with times). They route nothing, wait for nothing and assert nothing; no price, address of a person or typed text is printed. The lines stay until DEF-188 closes.
+ */
+interface RowLines {
+  begin(): void;
+  step(label: string): Promise<void>;
+  after(label: string, ms: number): void;
+  settle(): Promise<void>;
+  stop(): void;
+}
+
+function rowLines(page: Page, testInfo: TestInfo): RowLines {
+  let started = 0;
+  let watching = false;
+  const pending: Promise<void>[] = [];
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const sent = new Map<Request, number>();
+  const isRowRead = (request: Request): boolean => {
+    const url = new URL(request.url());
+    return url.pathname.startsWith('/estimates/') && url.searchParams.get('row') === '1.1';
+  };
+  const print = (what: string): void => {
+    process.stdout.write(`[AQP-554 steps] ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | c3b second half | +${String(Date.now() - started)} ms | ${what}\n`);
+  };
+  const onRequest = (request: Request): void => {
+    if (!watching || !isRowRead(request)) return;
+    sent.set(request, Date.now());
+    print(`request sent: ${request.method()} ${request.resourceType()} ${new URL(request.url()).pathname}${new URL(request.url()).searchParams.has('_rsc') ? ' (rsc)' : ''} row=1.1`);
+  };
+  const onResponse = (response: Response): void => {
+    if (!watching || !isRowRead(response.request())) return;
+    print(`response: ${String(response.status())} for the request sent at +${String((sent.get(response.request()) ?? started) - started)} ms`);
+  };
+  const onFinished = (request: Request): void => {
+    if (watching && isRowRead(request)) print(`request finished (sent at +${String((sent.get(request) ?? started) - started)} ms)`);
+  };
+  const onFailed = (request: Request): void => {
+    if (watching && isRowRead(request)) print(`request FAILED (sent at +${String((sent.get(request) ?? started) - started)} ms)`);
+  };
+  page.on('request', onRequest);
+  page.on('response', onResponse);
+  page.on('requestfinished', onFinished);
+  page.on('requestfailed', onFailed);
+
+  const read = async (): Promise<string> => {
+    const state = await page
+      .evaluate(() => {
+        const form = document.querySelector('form[data-part-form]');
+        return {
+          title: (document.querySelector('#part-form-title')?.textContent ?? '').trim().slice(0, 60),
+          partId: form?.getAttribute('data-part-id') ?? null,
+          form: form !== null,
+        };
+      })
+      .catch(() => null);
+    return state === null
+      ? `address ${new URL(page.url()).pathname}${new URL(page.url()).search} | the page could not be read`
+      : `address ${new URL(page.url()).pathname}${new URL(page.url()).search} | title "${state.title}" | data-part-id ${state.partId ?? 'none'} | form ${state.form ? 'present' : 'absent'}`;
+  };
+
+  return {
+    begin() {
+      started = Date.now();
+      watching = true;
+    },
+    async step(label) {
+      print(`${label} | ${await read()}`);
+    },
+    after(label, ms) {
+      timers.push(
+        setTimeout(() => {
+          pending.push(
+            read().then((what) => {
+              print(`${label} | ${what}`);
+            }),
+          );
+        }, ms),
+      );
+    },
+    /** A timer that has not fired by the end of the case is dropped (the end-of-case line says as much); one that has fired is let finish. */
+    async settle() {
+      timers.forEach((timer) => clearTimeout(timer));
+      await Promise.allSettled(pending);
+    },
+    stop() {
+      watching = false;
+      page.off('request', onRequest);
+      page.off('response', onResponse);
+      page.off('requestfinished', onFinished);
+      page.off('requestfailed', onFailed);
+    },
+  };
+}
 const description = (page: Page) => page.getByRole('textbox', { name: /Description/ }).first();
 /** The open row's Description while the dialog is up: the dialog hides the rest of the page from the accessibility tree, so the box is found by the tree it is in, hidden or not. */
 const descriptionBehindDialog = (page: Page) => page.getByRole('textbox', { name: /Description/, includeHidden: true }).first();
@@ -341,6 +436,7 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     let context: BrowserContext;
     let page: Page;
     let code = '';
+    let lines: RowLines | undefined; // [AQP-554 steps]
 
     test.beforeAll(async ({ browser }, testInfo) => {
       const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
@@ -351,12 +447,15 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
         ...(hasTouch === undefined ? {} : { hasTouch }),
       });
       page = await context.newPage();
+      lines = rowLines(page, testInfo); // [AQP-554 steps]
       // A Draft estimate does not read itself again after its first save, so there is no settle wait to pay for. The case needs a guard that is armed and clean, a row link, and the history of the page, none of which depends on the figures being current.
       code = (await assignedEstimate(page, testInfo, false)).code;
       await armed(page, code, '1.1', false);
     });
 
     test.afterAll(async () => {
+      await lines?.settle(); // [AQP-554 steps]
+      lines?.stop(); // [AQP-554 steps]
       await context.close();
     });
 
@@ -375,12 +474,25 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     });
 
     test('c3b (QLT-845-21), second half: a Forward made directly from the page entry reaches the guard\'s old entry, which shows an estimate row of this task, with no question and nothing lost', async () => {
-      // A Forward made directly from P: the stale entry of the guard that lay ahead (DL-487 (2) (iii)); it is a row of this page, drawn with its form.
-      await page.evaluate(() => window.history.forward());
-      await expect(page).toHaveURL(new RegExp('/estimates/' + code + '\\?row=1\\.1'));
-      await expect(page.locator('#part-form-title')).toContainText('1.1');
-      await expect(page.locator('form[data-part-form]')).toBeVisible();
-      await expect(leaveDialog(page)).toHaveCount(0);
+      const steps = lines; // [AQP-554 steps]
+      steps?.begin(); // [AQP-554 steps]
+      await steps?.step('before the Forward'); // [AQP-554 steps]
+      try {
+        // A Forward made directly from P: the stale entry of the guard that lay ahead (DL-487 (2) (iii)); it is a row of this page, drawn with its form.
+        await page.evaluate(() => window.history.forward());
+        steps?.after('1 s after the Forward', 1_000); // [AQP-554 steps]
+        steps?.after('5 s after the Forward', 5_000); // [AQP-554 steps]
+        steps?.after('10 s after the Forward', 10_000); // [AQP-554 steps]
+        await steps?.step('Forward made'); // [AQP-554 steps]
+        await expect(page).toHaveURL(new RegExp('/estimates/' + code + '\\?row=1\\.1'));
+        await steps?.step('address reached'); // [AQP-554 steps]
+        await expect(page.locator('#part-form-title')).toContainText('1.1');
+        await steps?.step('title reached'); // [AQP-554 steps]
+        await expect(page.locator('form[data-part-form]')).toBeVisible();
+        await expect(leaveDialog(page)).toHaveCount(0);
+      } finally {
+        await steps?.step('end of the case'); // [AQP-554 steps]
+      }
     });
   });
 });
