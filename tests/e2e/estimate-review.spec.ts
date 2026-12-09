@@ -5,7 +5,7 @@ import { defined } from '../support/defined';
 import { createDisposableUser, E2E_ADMIN, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
 import { controlIdFor } from '../../src/components/features/estimate-workspace/field-ids';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
-import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
+import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow, waitForAnimationsToFinish } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control } from './support/part-form';
 import {
@@ -639,24 +639,91 @@ test.describe('AC-9: layout and accessibility', () => {
  * accessible name only: the name is an `aria-label`, or the text of a link or a button cut to 40 characters; no other data). It passes every answer through unchanged and adds no assertion, wait, time-out or retry. One line is printed per check,
  * tagged `[AQP-422 edge-tap]`, whether the check passes or not, so a failing attempt can be told from a passing one: a box that moved between the read and the tap (a layout still moving) from an element that is another control.
  * The lines stay until the new DEF closes.
+ *
+ * DL-667 (1) (DEF-201, AQP-568): the line is extended for the third signature (the box 177 px to the left of its place at the start of the check, attempt 1 only). Each record, and a snapshot taken when the probe is installed, also carries
+ * `scrollX`; the document's `scrollWidth` and `clientWidth`; the nearest ancestor that scrolls sideways (its `scrollLeft`) and the nearest ancestor with a `scrollLeft` other than 0; the link's box one animation frame later; and the nearest
+ * ancestor whose computed `transform` is not `none` (its tag, id, transform and `data-state`: a sheet or drawer still sliding in would show there).
+ *
+ * DL-672 (DEF-201, AQP-568): the line of run 48227611906 showed the sheet of the parts tree at `translate(-117.72px)`, `data-state="open"`, with the link's box 6.7 px off the left edge at [mobile]: the drawer was still sliding in when the edge points were read.
+ * So the check waits first for the animations of the page to finish (`waitForAnimationsToFinish`, the DEF-009 helper: the ones that end by themselves, with no bound of its own), before the probe is installed and before the box is read. Both edge checks and every
+ * assertion are unchanged; no time-out, retry or `slow()` change.
  */
 const EDGE_TAP_TAG = '[AQP-422 edge-tap]';
 
-interface EdgeProbeRecord {
+interface EdgeBox {
+  readonly top: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface EdgeAncestor {
+  readonly tag: string;
+  readonly id: string;
+  readonly scrollLeft?: number;
+  readonly scrollWidth?: number;
+  readonly clientWidth?: number;
+  readonly transform?: string;
+  readonly state?: string | null;
+}
+
+/** What the page looks like sideways at one moment (DL-667 (1)). */
+interface EdgeSideways {
+  readonly box: EdgeBox;
+  readonly scrollX: number;
+  readonly docScrollWidth: number;
+  readonly docClientWidth: number;
+  readonly scroller: EdgeAncestor | null;
+  readonly scrolled: EdgeAncestor | null;
+  readonly transformed: EdgeAncestor | null;
+}
+
+interface EdgeProbeRecord extends EdgeSideways {
   readonly y: number;
-  readonly box: { readonly top: number; readonly bottom: number; readonly left: number; readonly width: number; readonly height: number };
   readonly scrollY: number;
   readonly inTheLink: boolean;
   readonly hit: { readonly tag: string; readonly role: string | null; readonly name: string | null } | null;
+  /** The link's box one animation frame after the call; filled in by the page, so not read-only. */
+  boxNextFrame: EdgeBox | null;
 }
 
 async function expectLinkTargetWithStepLine(page: Page, testInfo: TestInfo, what: string, link: Locator): Promise<void> {
+  await test.step('wait for the tree drawer to finish sliding in before the edge reads (DEF-201)', () => waitForAnimationsToFinish(page));
   const installed = await link
     .evaluate((element) => {
-      const holder = window as unknown as { __aqp422?: { readonly restore: () => void; readonly records: EdgeProbeRecord[] } };
+      const holder = window as unknown as { __aqp422?: { readonly restore: () => void; readonly records: EdgeProbeRecord[]; readonly atInstall: EdgeSideways } };
       const original = Document.prototype.elementFromPoint;
       const records: EdgeProbeRecord[] = [];
       const round = (value: number): number => Math.round(value * 10) / 10;
+      const boxOf = (): EdgeBox => {
+        const box = element.getBoundingClientRect();
+        return { top: round(box.top), bottom: round(box.bottom), left: round(box.left), width: round(box.width), height: round(box.height) };
+      };
+      const nearest = (test: (ancestor: Element) => boolean): Element | null => {
+        for (let ancestor = element.parentElement; ancestor !== null; ancestor = ancestor.parentElement) if (test(ancestor)) return ancestor;
+        return null;
+      };
+      const named = (ancestor: Element | null, extra: (ancestor: Element) => Partial<EdgeAncestor>): EdgeAncestor | null =>
+        ancestor === null ? null : { tag: ancestor.tagName.toLowerCase(), id: ancestor.id, ...extra(ancestor) };
+      const sideways = (): EdgeSideways => ({
+        box: boxOf(),
+        scrollX: round(window.scrollX),
+        docScrollWidth: document.documentElement.scrollWidth,
+        docClientWidth: document.documentElement.clientWidth,
+        scroller: named(
+          nearest((ancestor) => ancestor.scrollWidth > ancestor.clientWidth && ['auto', 'scroll', 'hidden'].includes(getComputedStyle(ancestor).overflowX)),
+          (ancestor) => ({ scrollLeft: round(ancestor.scrollLeft), scrollWidth: ancestor.scrollWidth, clientWidth: ancestor.clientWidth }),
+        ),
+        scrolled: named(
+          nearest((ancestor) => ancestor.scrollLeft !== 0),
+          (ancestor) => ({ scrollLeft: round(ancestor.scrollLeft) }),
+        ),
+        transformed: named(
+          nearest((ancestor) => getComputedStyle(ancestor).transform !== 'none'),
+          (ancestor) => ({ transform: getComputedStyle(ancestor).transform, state: ancestor.getAttribute('data-state') }),
+        ),
+      });
       const describe = (hit: Element | null): EdgeProbeRecord['hit'] => {
         if (hit === null) return null;
         const tag = hit.tagName.toLowerCase();
@@ -666,18 +733,23 @@ async function expectLinkTargetWithStepLine(page: Page, testInfo: TestInfo, what
       };
       Document.prototype.elementFromPoint = function (this: Document, x: number, y: number): Element | null {
         const hit = original.call(this, x, y);
-        const box = element.getBoundingClientRect();
-        records.push({
+        const record: EdgeProbeRecord = {
           y: round(y),
-          box: { top: round(box.top), bottom: round(box.bottom), left: round(box.left), width: round(box.width), height: round(box.height) },
+          ...sideways(),
           scrollY: round(window.scrollY),
           inTheLink: hit !== null && element.contains(hit),
           hit: describe(hit),
+          boxNextFrame: null,
+        };
+        records.push(record);
+        window.requestAnimationFrame(() => {
+          record.boxNextFrame = boxOf();
         });
         return hit;
       };
       holder.__aqp422 = {
         records,
+        atInstall: sideways(),
         restore: () => {
           Document.prototype.elementFromPoint = original;
         },
@@ -689,17 +761,17 @@ async function expectLinkTargetWithStepLine(page: Page, testInfo: TestInfo, what
     await expectLinkTarget(page, what, link);
   } finally {
     if (installed) {
-      const records = await page
+      const { records, atInstall } = await page
         .evaluate(() => {
-          const holder = window as unknown as { __aqp422?: { readonly restore: () => void; readonly records: EdgeProbeRecord[] } };
+          const holder = window as unknown as { __aqp422?: { readonly restore: () => void; readonly records: EdgeProbeRecord[]; readonly atInstall: EdgeSideways } };
           holder.__aqp422?.restore();
-          return holder.__aqp422?.records ?? [];
+          return { records: holder.__aqp422?.records ?? [], atInstall: holder.__aqp422?.atInstall ?? null };
         })
-        .catch(() => [] as EdgeProbeRecord[]);
+        .catch(() => ({ records: [] as EdgeProbeRecord[], atInstall: null }));
       // The two edge points of the check are 2 px inside the top and the bottom of the box it read; any other call of the page's own is left out.
       const edges = records.filter((record) => Math.abs(record.y - (record.box.top + 2)) < 0.5 || Math.abs(record.y - (record.box.bottom - 2)) < 0.5);
       process.stdout.write(
-        `${EDGE_TAP_TAG} ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${what} at ${String(page.viewportSize()?.width ?? 0)} px | ${JSON.stringify(edges)}\n`,
+        `${EDGE_TAP_TAG} ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${what} at ${String(page.viewportSize()?.width ?? 0)} px | at install ${JSON.stringify(atInstall)} | ${JSON.stringify(edges)}\n`,
       );
     }
   }

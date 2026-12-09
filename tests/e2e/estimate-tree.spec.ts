@@ -1,8 +1,9 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type Request, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type Request, type Response, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 import { defined } from '../support/defined';
+import { ROW_OPEN_SETTLE_MS } from '../../src/components/features/estimate-workspace/press-hold';
 
 import { connectToTestDatabase, createDisposableUser, E2E_PASSWORD, ensureCanaryCustomers, setCanaryCustomer, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
@@ -434,6 +435,72 @@ async function expectRenumbered(page: Page, testInfo: TestInfo, watch: MoveWatch
  *   a dialog added and then removed                    it opened and closed between two polls.
  * Test data only: names are the invented ones of this case.
  */
+/**
+ * DEF-177 (AQP-543; DL-678 (1)), print-only: the writes the page made since the recorder was installed and what the Delete button and the focus were at the point where the keyboard Delete presses Enter. One line tagged `[AQP-543 busy]`,
+ * on every run (a pass is as informative as a failure): the button's `aria-disabled` and `aria-busy`, the number of Fastener adds the case saw (`added.length`), the focused element (tag, role, name cut to 40 characters), and every non-GET
+ * `/api/v1/` request since the recorder began (method, path with the ids replaced by :id, send time, status and answer time, in ms since the recorder began; no body, no header, no query). Passive listeners only: nothing is routed or awaited.
+ * Remove it when DEF-177 is closed.
+ */
+interface BusyWrite {
+  readonly method: string;
+  readonly path: string;
+  readonly sent: number;
+  status?: number;
+  answered?: number;
+  failure?: string;
+}
+
+/**
+ * DEF-177 (AQP-543; DL-681, DL-682), print-only: the two clocks rule P2 compares. A passive capture listener in the page notes the `timeStamp` of every click on a link of the tree and of every pointer-down since it was
+ * installed; each pointer-down is paired with the latest such click before it. It is installed right before rule P2's first press, so the first pointer-down read is press 1 and the second is press 2 (the clicks of `choose`
+ * before them are not counted), and the gap is read from the same clock the guard reads (`press-hold.ts`, `createSettleGuard`), not from the runner's.
+ */
+async function watchPressGap(page: Page): Promise<{ readonly read: () => Promise<{ readonly downs: number; readonly clickAt: number | null; readonly downAt: number | null }> }> {
+  await page.evaluate(() => {
+    const seen: { lastClick: number | null; downs: Array<{ at: number; click: number | null }> } = { lastClick: null, downs: [] };
+    Reflect.set(window, '__pressGap', seen);
+    document.addEventListener('click', (event) => { if (event.target instanceof Element && event.target.closest('#parts-tree a') !== null) seen.lastClick = event.timeStamp; }, { capture: true, passive: true });
+    document.addEventListener('pointerdown', (event) => { seen.downs.push({ at: event.timeStamp, click: seen.lastClick }); }, { capture: true, passive: true });
+  });
+  return {
+    read: () =>
+      page.evaluate(() => {
+        const seen = Reflect.get(window, '__pressGap') as { downs: Array<{ at: number; click: number | null }> };
+        const second = seen.downs[1];
+        return { downs: seen.downs.length, clickAt: second?.click ?? null, downAt: second?.at ?? null };
+      }),
+  };
+}
+
+function recordBusyWrites(page: Page): { readonly describe: () => string } {
+  const begun = Date.now();
+  const writes: BusyWrite[] = [];
+  const byRequest = new Map<Request, BusyWrite>();
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'GET' || request.method() === 'HEAD' || request.method() === 'OPTIONS' || !pathname.startsWith('/api/v1/')) return;
+    const write: BusyWrite = { method: request.method(), path: pathname.replace(/[/](estimates|nodes|tasks)[/][^/]+/g, '/$1/:id'), sent: Date.now() - begun };
+    byRequest.set(request, write);
+    writes.push(write);
+  });
+  page.on('response', (response: Response) => {
+    const write = byRequest.get(response.request());
+    if (write === undefined) return;
+    write.status = response.status();
+    write.answered = Date.now() - begun;
+  });
+  page.on('requestfailed', (request) => {
+    const write = byRequest.get(request);
+    if (write !== undefined) write.failure = request.failure()?.errorText ?? 'unknown';
+  });
+  return {
+    describe: () =>
+      writes.length === 0
+        ? 'no write since the recorder began'
+        : writes.map((write) => `${write.method} ${write.path} sent +${String(write.sent)} ms ${write.status === undefined ? (write.failure === undefined ? 'no answer yet' : `failed ${write.failure}`) : `status ${String(write.status)} at +${String(write.answered)} ms`}`).join(' | '),
+  };
+}
+
 const DELETE_CHUNK = /delete[-_]part[-_]dialog/i;
 const DIAGNOSTIC_EVENTS_KEPT = 40;
 const DIAGNOSTIC_LINES_KEPT = 6;
@@ -1049,6 +1116,7 @@ test.describe('AQP-405: the row actions', () => {
 
     test('AQP-405 AC-4 (AQP-418): the "-" of a row that is not the open one, reached by the keyboard (Tab from its link), deletes that row after the confirmation, and the open row stays open and is renumbered; and a double click on a name adds nothing (rule P2)', async () => {
       const { keyboardOnRow1 } = ruleP(page);
+      const busyWrites = recordBusyWrites(page); // [AQP-543 busy]
       await choose(page, '1.2');
       await expect(part(page, '1.2')).toHaveAttribute('aria-current', 'true');
 
@@ -1078,6 +1146,7 @@ test.describe('AQP-405: the row actions', () => {
       else expect(overlaps, 'for a finger the "+" of 1.1 once it is open lies over the name of 1.1 while row 1 is open').toBe(true);
       // The press goes where the old test put it when the "+" and the name overlapped (the overlap's centre); where they do not, the centre of the name, which is the press the second click was always about.
       await page.mouse.move(overlaps ? (left + right) / 2 : name.x + name.width / 2, overlaps ? (top + bottom) / 2 : name.y + name.height / 2);
+      const pressGap = await watchPressGap(page); // [AQP-543 gap]: armed after the choose() clicks above, before press 1
       await page.mouse.down();
       await page.mouse.up();
       if (isPhone(page)) {
@@ -1085,11 +1154,25 @@ test.describe('AQP-405: the row actions', () => {
         await expect(tree(page)).toBeHidden();
         await showTree(page);
         await expect(part(page, '1.1')).toHaveAttribute('aria-current', 'true');
+        process.stdout.write(`[AQP-543 gap] ${test.info().project.name} | attempt ${String(test.info().retry + 1)} | no second press: the first press shuts the drawer\n`); // [AQP-543 gap]
       } else {
         await expect(part(page, '1.1')).toHaveAttribute('aria-current', 'true');
         await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 120)));
         await page.mouse.down();
         await page.mouse.up();
+        // DEF-177 (AQP-543, DL-681): the gap rule P2 saw, printed on every run, and the precondition that the second press was inside its window. Outside it the guard lets a press through by design (an intended press), so a
+        // failure here is the test's timing, not a product result.
+        const gap = await pressGap.read();
+        const gapInfo = test.info(); // [AQP-543 gap]
+        const gapHead = `[AQP-543 gap] ${gapInfo.project.name} | attempt ${String(gapInfo.retry + 1)} | pointer-downs seen ${String(gap.downs)}`; // [AQP-543 gap]
+        if (gap.clickAt === null || gap.downAt === null) {
+          // An event the print needs did not come: the print says which, and only the window precondition is skipped (the `added` check at the end still guards the product, DL-682).
+          process.stdout.write(`${gapHead} | gap unread: ${gap.downAt === null ? 'the second pointer-down' : 'the click that opened the row before the second pointer-down'} was not seen\n`); // [AQP-543 gap]
+        } else {
+          const gapMs = gap.downAt - gap.clickAt;
+          process.stdout.write(`${gapHead} | click 1 at ${gap.clickAt.toFixed(1)} ms | pointerdown 2 at ${gap.downAt.toFixed(1)} ms | gap ${gapMs.toFixed(1)} ms | rule P2 window ${String(ROW_OPEN_SETTLE_MS)} ms\n`); // [AQP-543 gap]
+          expect(gapMs, `the second press came ${gapMs.toFixed(1)} ms after the click, outside rule P2's ${String(ROW_OPEN_SETTLE_MS)} ms window: a test timing fault, not a product result (DEF-177)`).toBeLessThanOrEqual(ROW_OPEN_SETTLE_MS);
+        }
         await expect(part(page, '1.1')).toHaveAttribute('aria-current', 'true');
       }
       await expect(page.getByRole('menuitem')).toHaveCount(0);
@@ -1105,6 +1188,22 @@ test.describe('AQP-405: the row actions', () => {
       await page.keyboard.press('Tab');
       await expect(rowButton(page, 'Add fastener under', '1.1')).toBeFocused();
       await page.keyboard.press('Tab');
+      await expect(rowButton(page, 'Delete', '1.1')).toBeFocused();
+      // DEF-177 (AQP-543, DL-678 (1)): what the button and the focus are at the point of the Enter, printed on every run.
+      const busyAt = Date.now(); // [AQP-543 busy]
+      const busyInfo = test.info(); // [AQP-543 busy]
+      const state = await page.evaluate(() => { // [AQP-543 busy]
+        const active = document.activeElement; // [AQP-543 busy]
+        const text = active === null ? '' : (active.getAttribute('aria-label') ?? active.textContent ?? '').trim().slice(0, 40); // [AQP-543 busy]
+        return { tag: active?.tagName.toLowerCase() ?? 'none', role: active?.getAttribute('role') ?? null, name: text }; // [AQP-543 busy]
+      }); // [AQP-543 busy]
+      const deleteAttributes = await rowButton(page, 'Delete', '1.1').evaluate((button) => ({ ariaDisabled: button.getAttribute('aria-disabled'), ariaBusy: button.getAttribute('aria-busy') })); // [AQP-543 busy]
+      process.stdout.write(`[AQP-543 busy] ${busyInfo.project.name} | attempt ${String(busyInfo.retry + 1)} | before the Enter | Delete aria-disabled=${String(deleteAttributes.ariaDisabled)} aria-busy=${String(deleteAttributes.ariaBusy)} | added.length=${String(added.length)} | activeElement ${state.tag} role=${String(state.role)} name="${state.name}" | writes: ${busyWrites.describe()}\n`); // [AQP-543 busy]
+      // The tree may still be finishing a change (the button is inert while it does): the Enter waits for it, by the button's own attribute, with no bound of its own; then the focus is asserted again.
+      await test.step('wait for the tree to finish a change before pressing Delete (DEF-177)', async () => {
+        await expect(rowButton(page, 'Delete', '1.1')).not.toHaveAttribute('aria-disabled', 'true');
+      });
+      process.stdout.write(`[AQP-543 busy] ${busyInfo.project.name} | attempt ${String(busyInfo.retry + 1)} | after the wait | the wait took ${String(Date.now() - busyAt)} ms | writes: ${busyWrites.describe()}\n`); // [AQP-543 busy]
       await expect(rowButton(page, 'Delete', '1.1')).toBeFocused();
       await page.keyboard.press('Enter');
       const dialog = page.getByRole('alertdialog', { name: /^Delete 1\.1 .+\?$/ });

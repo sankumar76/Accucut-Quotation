@@ -1,11 +1,13 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import { readEstimateState, saveCanaryQuantity, useFreshAddress, useFreshAddress as setFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { APPROVED_PRICE, approvedEstimate, cancelThroughTheApi, readUnlock, signInAsTheAdmin, unlockThroughTheApi } from './support/approved-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
+import { defined } from '../support/defined';
 import { DEVELOPMENT_URL } from './support/servers';
 import { ignoreThroughTheApi } from './support/sent-back';
+import { traceWrites, traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
 
 /**
  * STORY-06.08 (AC-1 to AC-5, AC-7, AC-9 to AC-12; FR-063, NFR-002, NFR-016 to NFR-018): Unlock, SCR-09 and SCR-06 after it, for a Lead at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an
@@ -19,6 +21,8 @@ import { ignoreThroughTheApi } from './support/sent-back';
  */
 
 test.use({ storageState: { cookies: [], origins: [] } });
+
+traceWritesOfEachCase(); // [AQP-561 writes]
 
 // A client address of this test's own, so the sign-in limit of one run never counts against another.
 test.beforeEach(async ({ context }) => {
@@ -258,10 +262,51 @@ test.describe('AC-10: a customer deleted after the approval', () => {
   });
 });
 
-test.describe('AC-5: an estimate unlocked in another window while the dialog was open', () => {
-  test('is not unlocked twice: the second press is the 409, the page is drawn again, and the notice holds the first reason', async ({ page }, testInfo) => {
-    const { code, owner, lead } = await openedApproved(page, testInfo);
-    const dialog = await openDialog(page, code);
+/**
+ * DEF-206 tier 1 (AQP-573; DL-667 (2)(iv)): this case needed 27.4 s raw (30.6 s and a time-out at `#review-unlocked-notice` on attempt 1 of a `master` push, draw 1.582). Its set-up (the estimate approved through the API and the
+ * review page opened as the Lead; then the dialog opened) is the hooks of a serial group of this one case, on one page, as c3b's is (DL-404; DEF-191's pattern, DL-631 (b), DL-634 (a)): each hook has its own limit. The case keeps every
+ * statement it had from the notice of what changed to the last read of the store, in its order, with every assertion unchanged; no time-out, retry, `slow()` or wait change. A retry re-runs the group, hooks included. The phase lines
+ * `[AQP-573 phases]` say how long each part took (the list reporter does not print hooks); the write trace `[AQP-561 writes]` prints the case's writes if it fails (DL-667 (2)(iv): a write unanswered or answered but not shown
+ * moves the case to DEF-194 under its Sev-2 line). Both stay until their DEFs close.
+ */
+test.describe('AC-5: an estimate unlocked in another window while the dialog was open (DEF-206: a serial group of one case, its set-up in the hooks)', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  let context: BrowserContext;
+  let page: Page;
+  let approved: Awaited<ReturnType<typeof openedApproved>> | undefined;
+  let dialog: Locator;
+  let begun = 0; // [AQP-573 phases]
+  const phase = (label: string): void => { process.stdout.write(`[AQP-573 phases] ${label} | +${String(Date.now() - begun)} ms\n`); }; // [AQP-573 phases]
+
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const { baseURL, viewport, hasTouch } = testInfo.project.use;
+    context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      ...(baseURL === undefined ? {} : { baseURL }),
+      ...(viewport === undefined ? {} : { viewport }),
+      ...(hasTouch === undefined ? {} : { hasTouch }),
+    });
+    await useFreshAddress(context);
+    traceWrites(context); // [AQP-561 writes]
+    page = await context.newPage();
+    begun = Date.now(); // [AQP-573 phases]
+    approved = await openedApproved(page, testInfo);
+    phase(`${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | hook 1: the estimate approved through the API, the review page opened`); // [AQP-573 phases]
+  });
+
+  test.beforeAll(async ({}, testInfo) => {
+    dialog = await openDialog(page, defined(approved, 'the approved estimate').code);
+    phase(`${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | hook 2: the dialog opened`); // [AQP-573 phases]
+  });
+
+  test.afterAll(async () => {
+    await context.close();
+  });
+
+  test('is not unlocked twice: the second press is the 409, the page is drawn again, and the notice holds the first reason', async ({}, testInfo) => {
+    phase(`${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | case begin`); // [AQP-573 phases]
+    const { owner, lead } = defined(approved, 'the approved estimate');
     await expect(dialog.getByText(NOTHING_OR_CHANGED)).toBeVisible();
     // Someone presses Unlock in another window: the estimate is a Draft.
     expect(await unlockThroughTheApi(page, owner.id, 'Done in another window.')).toBe(200);
@@ -274,6 +319,7 @@ test.describe('AC-5: an estimate unlocked in another window while the dialog was
     await expect(notice).not.toContainText('Done in this window.');
     await expect(dialog).toHaveCount(0);
     expect(await readUnlock(owner.id)).toEqual({ approvedPrice: APPROVED_PRICE, unlockedBy: lead.id, reason: 'Done in another window.', entries: 1 });
+    phase(`${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | case end`); // [AQP-573 phases]
   });
 });
 
