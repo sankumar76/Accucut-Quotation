@@ -103,3 +103,7 @@ No sighting. The unit (`aqp-65-qa.spec.ts:130`) passed at three widths ([desktop
 ---
 ## Prints on `2d51342f` (CI 48309642043) and #1079's run (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.334; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 No sighting. `aqp-65-qa.spec.ts:130` passed at three widths on both ([mobile] 3.4, [tablet] 7.6, [desktop] 3.5 s on the push). All 8 `[AQP-560 requests]` lines on the push (and all 8 on #1079's run) read "none in flight".
+
+---
+## Prints on `0a3266f2` (CI 48358278328) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.335; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No sighting. `aqp-65-qa.spec.ts:130` passed at three widths ([mobile] 5.6, [tablet] 6.4, [desktop] 3.4 s). All 8 `[AQP-560 requests]` lines read "none in flight".
