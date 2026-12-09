@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
 import { AlertDialog, AlertDialogCancel, AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 import { Textarea } from '@/components/ui/textarea';
 import { UnlockDialog, type UnlockDialogProps } from '@/components/features/estimate-unlock/unlock-dialog';
 
@@ -137,8 +138,8 @@ function openDialogWith(sendBack: boolean | undefined) {
     const tree = elementsOf((host.type as (props: unknown) => ReactNode)(host.props));
     const field = tree.find((element) => element.type === FormField);
     const textarea = tree.find((element) => element.type === Textarea);
-    const form = tree.find((element) => element.type === 'form');
-    const submit = tree.find((element) => element.type === Button);
+    const form = tree.find((element) => element.type === GuardedForm);
+    const submit = tree.find((element) => element.type === SubmitButton);
     const cancel = tree.find((element) => element.type === AlertDialogCancel);
     if (field === undefined || textarea === undefined || form === undefined || submit === undefined || cancel === undefined) throw new Error('The form is missing a part.');
     return {

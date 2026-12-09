@@ -243,6 +243,8 @@ test.describe('the edit page (AC-1, AC-2, AC-8)', () => {
 
     await page.reload();
     await expect(rateInput(page, customer, FIRST_RATE)).toHaveValue(Number(typed).toFixed(2));
+    // The reload makes the Save button plain HTML again; a press before React attaches its handler was a plain form post (DEF-011, DEF-205, DL-285).
+    await waitUntilHydrated(page, 'main form', 'onSubmit');
     await expect(rateInput(page, customer, PERCENT_RATE)).toHaveValue(typedPercent);
     await expect(page.getByLabel('Phone')).toHaveValue('+99 555 0142');
     await expect(page.getByText(DIFFERS)).toHaveCount(2);

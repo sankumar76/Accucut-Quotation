@@ -53,6 +53,7 @@ import { INPUT_HELD_LINE, INPUT_STUCK_BUTTON, INPUT_STUCK_LINE, INPUT_STUCK_SENT
 import { useInputHeld } from './use-input-held';
 import { usePartValues, type PartTarget, type SavedPart } from './use-part-form';
 import type { OwnMove } from './use-parts-tree';
+import { GuardedForm } from '@/components/shared/guarded-form';
 
 export interface PartFieldsProps {
   readonly estimateId: string;
@@ -210,7 +211,7 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
   const missingNeeded = (field: FormField): boolean => missing.has(field.id) && textOf(field, values.texts).trim() === '';
   const hasMissing = (section: { readonly fields: ReadonlyArray<FormField> }): boolean => section.fields.some(missingNeeded);
   const drawn = (
-    <form data-part-form="" data-part-id={part.id} noValidate aria-labelledby={TITLE_ID} aria-busy={inputHeld.held || undefined} onSubmit={(event) => event.preventDefault()} onKeyDown={(event) => moveOnEnter(event, titleElement(), review?.calculateId)} className={FORM_ROOT}>
+    <GuardedForm data-part-form="" data-part-id={part.id} noValidate aria-labelledby={TITLE_ID} aria-busy={inputHeld.held || undefined} onSubmit={(event) => event.preventDefault()} onKeyDown={(event) => moveOnEnter(event, titleElement(), review?.calculateId)} className={FORM_ROOT}>
       <div className={HEAD_LINES}>
         {review === undefined ? <PartHead partId={part.id} slNo={part.slNo} nodes={nodes} titleId={TITLE_ID} titleRef={title} /> : null}
         <PartProgress slNo={part.slNo} counts={sumProgress(progress.map(({ counts }) => counts))} />
@@ -309,7 +310,7 @@ export function PartFields({ estimateId, part, editable, nodes, form: definition
       <p role="status" className="sr-only">
         {review?.chosen === true ? review.showing : values.announcement}
       </p>
-    </form>
+    </GuardedForm>
   );
   // The treatments the page handed over reach the control that needs them, deep in the form, through this context (DEF-141).
   // The hold's region (UX ruling leave-guard-slow-row-notice, R1 to R3): in the page flow directly BEFORE the form, never inside it (the form is `aria-busy` while it is held, and a region inside a busy one may not be

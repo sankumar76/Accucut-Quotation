@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 
 import { useFocusOnRefusal } from '@/components/shared/use-focus-on-refusal';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { changeOwnPassword, resultOf } from '@/lib/auth/account-client';
 import { changePasswordProblems, type ChangePasswordField, type ChangePasswordProblems } from '@/lib/auth/change-password';
@@ -11,6 +10,8 @@ import { PASSWORD_RULE_HINT } from '@/lib/auth/password-rule';
 import { HOME_PATH } from '@/lib/auth/return-path';
 
 import { ErrorSummary, PasswordField, ResultNotice, type ResultKind, type SummaryEntry } from './change-password-parts';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The "Change password" form of SCR-23 (STORY-01.05 AC-2, AC-3, AC-5, AC-6, AC-7): current, new and repeat. The form collects and shows;
@@ -130,7 +131,7 @@ export function ChangePasswordForm({ email, mustChange }: ChangePasswordFormProp
       </div>
       {summary.length === 0 ? null : <ErrorSummary entries={summary} onFocusField={focusField} />}
       <Card>
-        <form noValidate aria-label="Change password" onSubmit={(event) => void onSubmit(event)}>
+        <GuardedForm noValidate aria-label="Change password" onSubmit={(event) => void onSubmit(event)}>
           <CardHeader>
             <CardTitle>Change password</CardTitle>
           </CardHeader>
@@ -140,11 +141,11 @@ export function ChangePasswordForm({ email, mustChange }: ChangePasswordFormProp
             {field('repeatPassword', 'Repeat new password', 'new-password')}
           </CardContent>
           <CardFooter className="justify-end">
-            <Button type="submit" loading={submitting}>
+            <SubmitButton loading={submitting}>
               {submitting ? 'Changing password' : 'Change password'}
-            </Button>
+            </SubmitButton>
           </CardFooter>
-        </form>
+        </GuardedForm>
       </Card>
     </div>
   );

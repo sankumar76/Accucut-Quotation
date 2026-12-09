@@ -155,10 +155,11 @@ describe('AC-2, AC-4: where the help line and the notice sit in the save form', 
     expect(html).toContain(HELP);
   });
 
-  it('keeps Save enabled and the request unchanged: the button is the same with and without the notice', () => {
+  it('keeps Save and the request unchanged: the button is the same with and without the notice', () => {
     const button = (html: string): string => html.match(/<button[^>]*>.*?<\/button>/)?.[0] ?? '';
     const withNotice = button(render({ sameVersion: { name: 'Invented After Rework', number: 9 } }));
-    expect(withNotice).not.toContain('disabled=""');
+    // The server draws every submit button held until its form is hydrated (DEF-205), so `disabled` is in both; the notice adds nothing to it, and the browser test judges the enabled button.
+    expect(withNotice).toContain('type="submit"');
     expect(withNotice).toBe(button(render()));
   });
 

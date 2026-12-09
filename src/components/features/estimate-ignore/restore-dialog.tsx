@@ -7,7 +7,6 @@ import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { restoreEstimate } from '@/lib/estimates/ignore-client';
 
 import { announce, prepareAnnouncer } from './announce';
@@ -23,6 +22,8 @@ import {
   restoreTitle,
   type RestoreFacts,
 } from './ignore-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Restore" (CR-01 item 7D, AQP-401 AC-4, AC-8; UX 12944 section 2): the dialog a Lead or an Admin opens on an ignored estimate, from the notice of SCR-06. **It is a dialog and not a direct button**: Restore returns the
@@ -111,7 +112,7 @@ function RestoreForm({ props, inFlightRef }: { readonly props: RestoreDialogProp
 
   const lines = restoreLines({ status, engineerName, deadlineLabel, deadlinePassed });
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle className={BREAK_LONG_NAMES}>{restoreTitle(code)}</AlertDialogTitle>
         <AlertDialogDescription className={BREAK_LONG_NAMES}>{lines.join(' ')}</AlertDialogDescription>
@@ -119,12 +120,12 @@ function RestoreForm({ props, inFlightRef }: { readonly props: RestoreDialogProp
       <Alert phase={phase} />
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{KEEP_IT_IGNORED_LABEL}</AlertDialogCancel>
-        <Button type="submit" loading={saving} disabled={phase.kind === 'refused'}>
+        <SubmitButton loading={saving} disabled={phase.kind === 'refused'}>
           <Icon icon={Undo2} size="large" />
           {saving ? RESTORING_LABEL : RESTORE_SUBMIT_LABEL}
-        </Button>
+        </SubmitButton>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

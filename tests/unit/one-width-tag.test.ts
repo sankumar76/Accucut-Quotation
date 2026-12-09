@@ -221,10 +221,10 @@ describe('Playwright projects and the tag (AQP-199 AC-3)', () => {
     expect(project('desktop')).not.toContain('grep');
   });
 
-  it('keeps one retry and forbidOnly in CI, and runs four workers in CI and two elsewhere', () => {
+  it('keeps one retry and forbidOnly in CI, and runs three workers in CI and two elsewhere (AQP-575)', () => {
     expect(config).toContain('retries: 1,');
     expect(config).toContain('forbidOnly: IN_CI,');
-    expect(config).toContain('const CI_WORKERS = 4;');
+    expect(config).toContain('const CI_WORKERS = 3;');
     expect(config).toContain('const LOCAL_WORKERS = 2;');
     expect(config).toContain('workers: IN_CI ? CI_WORKERS : LOCAL_WORKERS,');
   });
