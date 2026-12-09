@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request, type Response, type TestInfo } from '@playwright/test';
 
 import { createDisposableUser } from './support/auth';
 import { waitUntilHydrated } from './support/design-system';
@@ -29,6 +29,62 @@ async function openUsers(page: Page): Promise<void> {
   await waitUntilHydrated(page, 'main button[data-action="add"]');
 }
 
+/**
+ * DEF-193 (AQP-560) cause step, print-only: which requests are still in flight while `waitForLoadState('networkidle')` waits.
+ * The listeners only watch (nothing is routed, nothing is awaited but the wait the case already had). Printed on every attempt:
+ * the wait's length when it ends, and, while it is still going, the requests in flight (method, resource type, path, status or
+ * "pending") 5, 10, 20 and 25 s in, so that a wait that runs into the 30 s limit still shows its requests. No body, no query.
+ */
+interface IdleLines {
+  idle(label: string): Promise<void>;
+  stop(): void;
+}
+
+function watchIdle(page: Page, testInfo: TestInfo): IdleLines {
+  const inFlight = new Map<Request, number>(); // request -> the time it was sent
+  const statuses = new Map<Request, number>();
+  const onRequest = (request: Request): void => void inFlight.set(request, Date.now());
+  const onResponse = (response: Response): void => void statuses.set(response.request(), response.status());
+  const onDone = (request: Request): void => void inFlight.delete(request);
+  page.on('request', onRequest);
+  page.on('response', onResponse);
+  page.on('requestfinished', onDone);
+  page.on('requestfailed', onDone);
+
+  const describe = (): string => {
+    const now = Date.now();
+    const parts = [...inFlight].map(([request, sent]) => {
+      const status = statuses.get(request);
+      return `${request.method()} ${request.resourceType()} ${new URL(request.url()).pathname} ${status === undefined ? 'pending' : status} (${now - sent} ms)`;
+    });
+    return parts.length === 0 ? 'none in flight' : `${parts.length} in flight: ${parts.join(' ; ')}`;
+  };
+  const print = (label: string, what: string): void => {
+    process.stdout.write(`[AQP-560 requests] ${testInfo.project.name} | attempt ${testInfo.retry + 1} | ${label} | ${what}
+`);
+  };
+
+  return {
+    async idle(label) {
+      const begun = Date.now();
+      print(label, `networkidle wait begins | ${describe()}`);
+      const timers = [5_000, 10_000, 20_000, 25_000].map((ms) => setTimeout(() => print(label, `still waiting after ${ms} ms | ${describe()}`), ms));
+      try {
+        await page.waitForLoadState('networkidle');
+      } finally {
+        timers.forEach((timer) => clearTimeout(timer));
+        print(label, `networkidle wait ended after ${Date.now() - begun} ms | ${describe()}`);
+      }
+    },
+    stop() {
+      page.off('request', onRequest);
+      page.off('response', onResponse);
+      page.off('requestfinished', onDone);
+      page.off('requestfailed', onDone);
+    },
+  };
+}
+
 /** Every request a users API route receives that could change something (anything but a read). */
 function recordWrites(page: Page): string[] {
   const writes: string[] = [];
@@ -42,6 +98,7 @@ function recordWrites(page: Page): string[] {
 
 test('[AQP-65 AC-1] edit with no change closes the dialog and sends no request', { tag: '@one-width' }, async ({ page }, testInfo) => {
   const person = await createDisposableUser('managed', testInfo);
+  const idleLines = watchIdle(page, testInfo); // [AQP-560 requests]
   await openUsers(page);
   const writes = recordWrites(page);
   const main = page.getByRole('main');
@@ -62,7 +119,8 @@ test('[AQP-65 AC-1] edit with no change closes the dialog and sends no request',
   await expect(dialog).toBeHidden();
 
   // Let any request that was going to leave do so before the check.
-  await page.waitForLoadState('networkidle');
+  await idleLines.idle('AC-1 before the writes check'); // [AQP-560 requests]
+  idleLines.stop(); // [AQP-560 requests]
   expect(writes).toEqual([]);
   await expect(main.getByRole('status')).toHaveCount(0);
   await expect(main.getByRole('alert')).toHaveCount(0);
@@ -73,9 +131,11 @@ test('[AQP-65 SCR-25] a "did not open" notice that would be off-screen is scroll
   // Enough people that the list runs well below the fold at every width (cards on a phone, a table on the others).
   const PEOPLE = 24;
   for (let index = 0; index < PEOPLE; index += 1) await createDisposableUser('managed', testInfo);
+  const idleLines = watchIdle(page, testInfo); // [AQP-560 requests]
   await openUsers(page);
   // Everything the first load needs has arrived; from here on, the dialogs' code (fetched on the first open) cannot arrive.
-  await page.waitForLoadState('networkidle');
+  await idleLines.idle('SCR-25 after the first load'); // [AQP-560 requests]
+  idleLines.stop(); // [AQP-560 requests]
   let refused = 0;
   await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => {
     refused += 1;
