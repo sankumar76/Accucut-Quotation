@@ -459,6 +459,11 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
       hookLines.phase('hook: Engineer and estimate made'); // [AQP-564 phases]
       await calculateAsEngineer(page, owner, code);
       hookLines.phase('hook: Engineer signed in, estimate page opened, Calculate pressed'); // [AQP-564 phases]
+    });
+
+    // The Admin side is its own hook, with its own limit (DL-634 (a)): sign-in and the review page.
+    test.beforeAll(async ({}, testInfo) => {
+      const hookLines = defined(groupLines, 'the hook lines'); // [AQP-564 steps]
       await signInAsLead(page, testInfo, 'ADMIN');
       hookLines.phase('hook: Admin signed in'); // [AQP-564 phases]
       await page.goto(`/estimates/${code}`);
