@@ -62,7 +62,7 @@ describe('the page policy (architecture section 8)', () => {
     expect(directive(policy, 'font-src')).toEqual(["'self'"]);
     for (const name of ['object-src', 'frame-src', 'frame-ancestors']) expect(directive(policy, name), name).toEqual(["'none'"]);
     expect(directive(policy, 'base-uri')).toEqual(["'self'"]);
-    expect(directive(policy, 'form-action')).toEqual(["'self'"]);
+    expect(directive(policy, 'form-action')).toEqual(["'none'"]);
   });
 
   it('relaxes only next dev: unsafe-eval for React\x27s debugging, inline styles for the overlay, and the hot-reload socket', () => {
