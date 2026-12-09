@@ -57,3 +57,6 @@ No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (13.0 
 
 ## Reading of the `master` push of `033b7f40` (8 Dec 2026 UTC; qa-engineer; test plan 0.3.308; run 48099291695, logs `qa19-s1..4`; draws [mobile] 0.722 (low), [tablet] 1.147 / 1.273, [desktop] 1.200 / 1.028; nothing run, DL-233; no kill by name, DL-629 (3))
 No sighting: `estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (11.2 s raw, 18.0 projected).
+
+## FIRST DL-666 measuring push: `bfcb4089` (CI 48215440531) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.313; nothing run or re-run, DL-233)
+`estimate-tree-width.spec.ts:519` [desktop] passed attempt 1 (10.4 s, shard 5, draw 1.100); no `page.reload` time-out.
