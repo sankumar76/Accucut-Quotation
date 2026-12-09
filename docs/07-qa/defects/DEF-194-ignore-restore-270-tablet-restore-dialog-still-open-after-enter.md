@@ -98,3 +98,7 @@ No failure in this record's lines: `ignore-restore:270` 5.3 / 8.0 / 6.1 s and `:
 
 ## Watch reading, `master` push `adf1966a` (CI 48229630953) (9 Dec 2026 UTC; qa-engineer; test plan 0.3.316; nothing run or re-run, DL-233; no kill by name, DL-629 (3))
 no failure in this record's lines: `ignore-restore:270` 7.5 / 5.0 / 8.1 s and `:351` 13.7 / 11.6 / 20.9 s; `approve-override:375` 15.2 / 10.7 / 10.7 s; `remove-price:256` 11.3 / 12.6 / 22.5 s and `:300` 9.4 / 11.4 / 17.4 s; `unlock:262` 7.9 / 8.7 / 14.6 s ([mobile] / [tablet] / [desktop]), all attempt 1. Three pushes in a row with no occurrence.
+
+---
+## #1068 (remove-price joins the `[AQP-561 writes]` trace) squashed as `02b6422d` (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.325)
+Recorded as relayed by master, and checked on the run of record 48261285227 (head `f7ddc9d5`, pull_request, `success`): five shards, 0 failed, 0 `Test timeout of`; the remove-price units passed at three widths (9 per width, 27 in all), with no trace line (the trace prints only when a write stalls). `e2e6045e`'s push (CI 48261220032) came before the squash. Nothing in this DEF's scope changes.
