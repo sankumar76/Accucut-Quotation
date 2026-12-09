@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import { approvedEstimate } from './support/approved-estimate';
 import { useFreshAddress } from './support/auth';
@@ -39,14 +39,20 @@ const submitOf = (dialog: Locator) => dialog.getByRole('button', { name: /^(Mark
 const noticeOf = (page: Page) => page.locator('#review-quoted-notice');
 const badgeOf = (page: Page) => page.locator('[data-slot="status-badge"]').first();
 
+/** A label and the time, nothing else (DEF-207, DL-665 (3)): the phases of the "a good mark" case are read from these lines to see which one is long. No assertion, wait or time-out depends on them. Kept until DEF-207 closes; a later one-file PR removes them. */ // [AQP-574 phases]
+const stamp = (label: string): void => { process.stdout.write(`[AQP-574 phases] ${label} ${Date.now()}\n`); }; // [AQP-574 phases]
+
 /** An estimate approved through the API, then opened as the Lead who approved it, with the Mark as quoted button on and its script live. */
 async function openedApproved(page: Page, testInfo: Parameters<typeof approvedEstimate>[1]) {
+  stamp(`${testInfo.project.name} set-up begin`); // [AQP-574 phases]
   const approved = await approvedEstimate(page, testInfo);
+  stamp(`${testInfo.project.name} approved through the API`); // [AQP-574 phases]
   const response = await page.goto(`/estimates/${approved.code}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${approved.code}`);
   await expect(markButton(page)).toBeEnabled();
   await waitUntilHydrated(page, '#review-mark-quoted');
+  stamp(`${testInfo.project.name} estimate page open and live`); // [AQP-574 phases]
   return approved;
 }
 
@@ -100,9 +106,40 @@ test.describe('AC-1, AC-4, AC-9: the dialog', () => {
   });
 });
 
+/**
+ * DEF-207 (AQP-574, DL-665 (3)): the phase stamps of run 48216641212 put the set-up (the approval through the API and the page load, about 8 s of 15 to 19 s) at about half of this case, at all three widths. It is a serial group
+ * of this one case on one page, as `estimate-review-tree-area.spec.ts` does (DEF-189): the hook makes the approved estimate and opens it as the Lead, unchanged, and the case keeps the mark, the reads, the axe scan and the Closed
+ * tab. A hook has a time-out of its own, so the case's 30 s are for the case. A retry runs the group again, hook included, with an estimate of its own.
+ */
 test.describe('AC-2, AC-5, AC-7: a good mark', () => {
-  test('shows "Marking as quoted" while it is under way, then the Quoted notice with who and when, the status Quoted, Unlock still offered and nothing else of the approval\'s actions; the task is in the Closed tab as Quoted', async ({ page }, testInfo) => {
-    const { code, owner, lead } = await openedApproved(page, testInfo);
+  test.describe.configure({ mode: 'serial' });
+
+  let context: BrowserContext | undefined;
+  let page: Page;
+  let approved: Awaited<ReturnType<typeof openedApproved>>;
+
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const { baseURL, viewport, hasTouch } = testInfo.project.use;
+    // The file's own state (nobody signed in; `approvedEstimate` signs in) and a client address of its own, as the file's `beforeEach` gives every case.
+    context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      ...(baseURL === undefined ? {} : { baseURL }),
+      ...(viewport === undefined ? {} : { viewport }),
+      ...(hasTouch === undefined ? {} : { hasTouch }),
+    });
+    await useFreshAddress(context);
+    page = await context.newPage();
+    stamp(`${testInfo.project.name} hook begin`); // [AQP-574 phases]
+    approved = await openedApproved(page, testInfo);
+    stamp(`${testInfo.project.name} hook ready`); // [AQP-574 phases]
+  });
+
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test('shows "Marking as quoted" while it is under way, then the Quoted notice with who and when, the status Quoted, Unlock still offered and nothing else of the approval\'s actions; the task is in the Closed tab as Quoted', async () => {
+    const { code, owner, lead } = approved;
     await page.route(MARK_ROUTE, async (route) => {
       await new Promise<void>((resolve) => {
         setTimeout(resolve, SLOW_MILLISECONDS);
@@ -110,6 +147,7 @@ test.describe('AC-2, AC-5, AC-7: a good mark', () => {
       await route.continue();
     });
     const dialog = await openDialog(page, code);
+    stamp('mark: dialog open'); // [AQP-574 phases]
     const answered = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(`/api/v1/estimates/${owner.id}/quoted`));
     await submitOf(dialog).click();
     await expect(dialog.getByRole('button', { name: 'Marking as quoted' })).toBeDisabled();
@@ -117,12 +155,14 @@ test.describe('AC-2, AC-5, AC-7: a good mark', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeVisible();
     const response = await answered;
+    stamp('mark: answered'); // [AQP-574 phases]
     expect(response.status()).toBe(200);
     const answer = (await response.json()) as { status: string; quoted: Record<string, unknown> };
     expect(Object.keys(answer).sort()).toEqual(['quoted', 'status']);
     expect(Object.keys(answer.quoted).sort()).toEqual(['at', 'byName']);
 
     await expect(dialog).toHaveCount(0);
+    stamp('mark: dialog closed'); // [AQP-574 phases]
     const notice = noticeOf(page);
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(`by ${lead.name}.`);
@@ -139,16 +179,21 @@ test.describe('AC-2, AC-5, AC-7: a good mark', () => {
     await expect(page.locator('#review-download')).toBeVisible();
     await expect(page.getByText(/not quoted|unmark/i)).toHaveCount(0);
     expect(await readQuote(owner.id)).toMatchObject({ status: 'QUOTED', quotedBy: lead.id, quotedAtSet: true, entries: 1, entry: { actorId: lead.id, before: { status: 'APPROVED' }, after: { status: 'QUOTED' } } });
+    stamp('notice and status read, database read'); // [AQP-574 phases]
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
+    stamp('axe done'); // [AQP-574 phases]
 
     // The Closed tab: the task stays closed, now as Quoted.
     await page.goto(`/queue?tab=closed&assignedBy=anyone&q=${encodeURIComponent(code)}`);
+    stamp('closed tab: goto returned'); // [AQP-574 phases]
     const row = page.locator(`[data-task-code="${code}"]:visible`);
     await expect(row).toBeVisible();
+    stamp('closed tab: row visible'); // [AQP-574 phases]
     await expect(row.locator('[data-slot="status-badge"]')).toHaveAttribute('data-status', 'QUOTED');
     await expect(row.locator('[data-slot="status-badge"]')).toHaveText('Quoted');
+    stamp('closed tab: badge read, end'); // [AQP-574 phases]
 
   });
 });
