@@ -1,10 +1,11 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_PASSWORD, expectOnQueue, signInThroughThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { seedQueueTask } from './support/queue';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-04.03 T5 (AC-1 to AC-5, AC-7): the overdue cues of SCR-03 and the bell of SCR-25, at 360x800, 768x1024 and 1366x768 on the development server. Every test signs in as a

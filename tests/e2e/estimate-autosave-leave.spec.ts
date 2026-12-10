@@ -1,7 +1,8 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { control, nextSave, openForm, partForm, waitForForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-05.10 AC-7a to AC-7c (amended 2026-11-25, QLT-F-05, #687): the save at once when the tab is hidden and when the page is left, for an Engineer, at 360x800, 768x1024 and 1366x768. It is a case of its

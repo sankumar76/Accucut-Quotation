@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { createDisposableUser, E2E_PASSWORD, expectOnQueue, signInThroughThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { seedQueueTask, type SeededQueueTask } from './support/queue';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-04.06 T5 to T8 (AC-1 to AC-9): the Lead's default filter and the filters of SCR-03, at 360x800, 768x1024 and 1366x768 on the development server. Each test signs in as a person

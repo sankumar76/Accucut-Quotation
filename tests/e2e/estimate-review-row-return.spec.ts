@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
 import { CLEARED_NOTICE_TITLE, TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
 
@@ -6,6 +6,7 @@ import { assignedEstimate } from './support/assigned-estimate';
 import { control, isPatchOfInputs, nextSave, NUMBER_RULE, partForm } from './support/part-form';
 import { closeDrawer, columnReady, countPageReads, countPartReads, openTreePanel, reviewButton } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DL-470 (3): the Lead's page is seeded with the open row's data (DEF-141, #827) and editable (DEF-131, #806). **A row that is edited, left, and opened again shows what was saved, and the next save is accepted.** The
@@ -544,11 +545,11 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(notice).toHaveCount(0);
   });
 
-  test('QLT-811-02: with nothing typed, Back and Forward move the island: a row chosen by its link opens row 1.1, then Back shows row 1, then Forward shows row 1.1', async ({ page }, testInfo) => {
+  test('QLT-811-02: with nothing typed, Back and Forward move the island: row 1.1 is reached by the router\'s push (a row link replaces its entry, PF-23), then Back shows row 1, then Forward shows row 1.1', async ({ page }, testInfo) => {
     // DEF-210 (AQP-578; DL-699): this case used to write the address of row 1.1 itself (`history.pushState`) and expect the island to move nothing, "an address nobody chose moves nothing". The product has no such rule:
     // `followAddress` opens the row a plain address change names (`tests/unit/review-address-follow.test.ts:75`) and holds still only for a change that comes with a refresh of the page, the leave guard's own steps or
-    // text typed and not saved (`:79`, DEF-150), so the old clause passed only when it read before the router had committed the address. The entry for row 1.1 is now made by a navigation the product follows: the row's
-    // own link, with nothing typed.
+    // text typed and not saved (`:79`, DEF-150), so the old clause passed only when it read before the router had committed the address. The entry for row 1.1 is now made by a navigation the product follows: the router's
+    // push, with nothing typed (a row link replaces its history entry by design, PF-23).
     const { code } = await assignedEstimate(page, testInfo, true);
     await page.goto('/estimates/' + code + '?row=1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
@@ -8,6 +8,7 @@ import { createDisposableUser, E2E_ENGINEER, ensureCanaryCustomers, setCanaryCus
 import { signInAs, signInAsLead } from './support/calculated-estimate';
 import { fillDeadlineTime } from './support/deadline-time';
 import { waitUntilHydrated } from './support/design-system';
+import { test } from './support/test';
 
 /**
  * DEF-173 (AQP-539, DL-547): the folder of a task is free text. A drive path (`D:\...`) and a web address are accepted, kept and shown as **plain text with Copy path, never as a link**; a UNC path keeps its

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { PERSISTENT_MENU_MIN_WIDTH } from '../../src/lib/design-tokens';
 
@@ -23,6 +23,7 @@ import {
   watchLayoutShift,
 } from './support/lazy-load';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-10.13 (AQP-188), what loads and when: the account menu and the menu drawer load on their first open and nothing else

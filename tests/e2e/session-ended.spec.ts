@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { TAB_SIGNED_IN_KEY, TAB_SIGNED_IN_VALUE } from '../../src/lib/auth/tab-session';
 
@@ -6,6 +6,7 @@ import { createDisposableUser, E2E_PASSWORD, signInWithoutThePage, useFreshAddre
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { addEndedSession } from './support/ended-session';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.06 AC-3, AC-4 and AC-6: SCR-26 "Session ended" and the "Session ended" state of SCR-01, at 360x800, 768x1024 and

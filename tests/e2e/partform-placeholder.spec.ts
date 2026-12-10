@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { FORM_LOADING } from '../../src/components/features/estimate-workspace/estimate-texts';
 import { defined } from '../support/defined';
@@ -9,6 +9,7 @@ import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './su
 import { signInAs } from './support/calculated-estimate';
 import { holdFieldsChunk } from './support/hold-fields-chunk';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-145 (DL-465; Jira AQP-502): **the part form's placeholder holds the form's space.** The review of a Lead or an Admin and the Engineer's workspace draw the same `PartForm`; until its fields' code has
