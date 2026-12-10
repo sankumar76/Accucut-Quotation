@@ -57,7 +57,9 @@
 - Runs: 48473325840 (7753cdff branch), 48479708495 (H1 branch) and 48479424231 (master Nightly at H1).
 - Decision 4 has not fired.
 - PRF-G8-05 (Minor, 500 rows) goes to decision 5's known limits and the release notes. product-manager looks for a stated estimate size first.
-- The measure branches are deleted after the artifact table is in performance.md.
+- The artifact table is in performance.md (2873c7c2). The validity check passes on all 90 reports a head, and CLS is 0.000 on every Lead-page run. #1096 is closed (completed).
+- PRF-G8-05 is Minor, final (DL-721): the delivery lead says all estimates stay under about 250 rows. Known limit in decision 5; tech-debt issue #1099.
+- **The measure branches were deleted by the delivery lead by hand** on 2026-12-10: `measure/prf-g8-01-h1` and `measure/prf-g8-01-7753cdff`. The orchestrator ran `git push origin --delete` under DL-712 (3), the permission system refused it, and the orchestrator did not work around it. The branches are no longer on origin and are not on the after-G8 clean-up list.
 
 **Hand checks (DL-713 to DL-716):**
 - The delivery lead runs H-1 and H-2 on Railway.
