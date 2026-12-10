@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -142,5 +145,12 @@ describe('the control as drawn', () => {
     const html = draw('Calculate');
     expect(html).not.toContain(ESTIMATE);
     expect(html).not.toMatch(/\d+\.\d\d/);
+  });
+
+  it('QLT-G8-01: a recalculation shows the totals skeleton: the button says so with data-recalculating, from the same state as its aria-busy', () => {
+    expect(draw('Recalculate')).toMatch(/<button[^>]*aria-busy="false"[^>]*data-recalculating="false"[^>]*>Recalculate<\/button>/);
+    const features = fileURLToPath(new URL('../../src/components/features/', import.meta.url));
+    expect(readFileSync(`${features}estimate-recalculate/recalculate-button.tsx`, 'utf8')).toContain('aria-busy={busy} data-recalculating={busy}');
+    expect(readFileSync(`${features}estimate-review/figure-tiles.tsx`, 'utf8')).toContain('group-has-[[data-recalculating=true]]/review');
   });
 });

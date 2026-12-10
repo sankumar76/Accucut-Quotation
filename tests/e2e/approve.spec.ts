@@ -286,7 +286,9 @@ async function totalOnTheTile(page: Page): Promise<string> {
   const figure = tiles(page).getByText(RUPEES).first();
   // DEF-209 (AQP-577, DL-673): the figure is hidden by CSS while the review root holds a busy control (figure-tiles.tsx), and `innerText` of a hidden element is empty. No time-out argument: master approved this wait.
   await expect(figure).toBeVisible();
-  const text = await figure.innerText();
+  // DEF-211 (AQP-579, DL-704): a busy period that starts after the wait hides the figure again, so one read can be empty; read until it shows digits.
+  let text = '';
+  await expect.poll(async () => (text = await figure.innerText())).toMatch(/\d/);
   return text.replace('₹ ', '').replaceAll(',', '');
 }
 

@@ -303,7 +303,14 @@ describe('AC-9: the tiles show a skeleton while a recalculation is under way, wi
     const html = render(await current({ bl: '1234567.89', inputsRevision: 4 }));
     // The tiles' three; the inputs block under them has skeletons of its own while its form is read (AQP-488).
     expect(countOf(html.slice(0, html.indexOf('data-review-columns')), 'data-slot="skeleton"')).toBe(3);
-    expect(html).toContain('group-has-[[aria-busy=true]]/review');
+    expect(html).toContain('group-has-[[data-recalculating=true]]/review');
+  });
+
+  it('QLT-G8-01: the figures hide for a recalculation only, so a busy stand-in or a pending press elsewhere in the review leaves them visible', async () => {
+    const html = render(await current({ bl: '1234567.89', inputsRevision: 4 }));
+    // Nothing in the review's markup reacts to a bare `aria-busy`: each of the three figures is hidden by the recalculation key and by no other.
+    expect(html).not.toContain('has-[[aria-busy');
+    expect(countOf(html, 'group-has-[[data-recalculating=true]]/review:invisible')).toBe(3);
   });
 });
 
