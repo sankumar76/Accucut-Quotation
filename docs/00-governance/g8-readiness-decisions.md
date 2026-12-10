@@ -89,6 +89,7 @@ DEF-165 (Sev-2, provisional, type Test, product not excluded for the 422) has ke
 - **Test limitations:** DEF-053 (KG-4) and DEF-085 (KG-6). Also RISK-031 (intermittent test time-outs under CI load), **if it is still open at G8** (DL-485).
 - **Design deviations open at the freeze, one line each** (DL-417 (2)(b)): UX-DEV-1 (the Engineer's first wait shows three bars, not the SCR-05 cards; G8-C-ENGGHOST); G8-C-SCR07FIG (SCR-07 tree rows show no count or figure; the Lead reads them on SCR-06, DEF-136); and any other line QA lists in the regression summary.
 - **G8-C-PRF811-PRESS53**, for information: master accepted in writing that the first row press on a 53-row estimate is +29 ms (DL-515).
+- **PRF-G8-05 (Minor, DL-721):** the Lead's and Admin's estimate review page is slow above about 250 rows (parts and sub-parts together). At 500 rows it is busy for 360 to 415 ms on the phone profile (H1), against the 200 ms target (NFR-009). The 250-row crossing is a straight-line estimate. At 1 and 53 rows it is within the target. You said on 10 Dec that all estimates stay under about 250 rows. The portal still accepts up to 500 (NFR-011). product-manager writes the release-notes known-limit line.
 - **RISK-016 (16, red):** the whole-order count is typed by hand on every row, and the portal cannot check it.
 - **KG-2:** e-mail off at go-live, **only if** the rehearsal's real-mail check fails or cannot run (DL-522; if it passes, e-mail is on and KG-2 is dropped).
 
