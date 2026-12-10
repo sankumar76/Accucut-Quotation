@@ -132,7 +132,7 @@ describe('PartFormGhost (DEF-145)', () => {
   it('PF-9.1: one busy status region with one hidden line, and the drawn blocks inert and hidden from assistive technology', () => {
     const html = drawn();
     expect(html.match(/role="status"/g)).toHaveLength(1);
-    // No `aria-busy`: the review's figure tiles are invisible while one is on the page (`figure-tiles.tsx`, group-has-[[aria-busy=true]]), which blanked the Totals under the ghost (QLT-833-05).
+    // No `aria-busy`: the ghost is one busy region by its `status` role alone (PF-9). The totals no longer hide for a bare `aria-busy` (only for `data-recalculating`, QLT-G8-01); one on the page once blanked the Totals under the ghost (QLT-833-05).
     expect(html).not.toContain('aria-busy');
     expect(html).toContain(`<span class="sr-only">${FORM_LOADING}</span>`);
     expect(html).toMatch(/<div inert="" aria-hidden="true"/);
