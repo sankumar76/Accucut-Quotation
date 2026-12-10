@@ -44,6 +44,9 @@ describe('GuardedForm, as the server draws it', () => {
     expect(markup(createElement(Button, {}, 'Cancel'))).not.toMatch(own);
     expect(renderToStaticMarkup(createElement(SubmitButton, {}, 'Alone'))).not.toMatch(own);
     expect(markup(createElement(SubmitButton, { className: 'w-full' }, 'Sign in'))).toMatch(/class="[^"]*w-full[^"]*"/);
+    // QLT-02 (#1052): the held class comes after the caller's, so a caller's own transition cannot defeat it.
+    expect(markup(createElement(SubmitButton, { className: 'transition-all' }, 'Sign in'))).toMatch(own);
+    expect(markup(createElement(SubmitButton, { className: 'transition-all' }, 'Sign in'))).not.toContain('transition-all');
   });
 
   it('a button that is not a submit button is not held, and no submit button outside a form is', () => {
@@ -74,6 +77,20 @@ describe('GuardedForm, as a type', () => {
     createElement(GuardedForm, { onSubmit: noop, encType: 'text/plain' });
     // @ts-expect-error a form that opens a window posts its fields there.
     createElement(GuardedForm, { onSubmit: noop, target: '_blank' });
+    expect(true).toBe(true);
+  });
+});
+
+describe('SubmitButton, as a type (QLT-02, #1052)', () => {
+  it('refuses formAction, formMethod, formEncType and formTarget, which would give the button a submission of its own (checked by tsc)', () => {
+    // @ts-expect-error a button that posts elsewhere is a submission the guard did not see.
+    createElement(SubmitButton, { formAction: '/somewhere' });
+    // @ts-expect-error the method is always post.
+    createElement(SubmitButton, { formMethod: 'get' });
+    // @ts-expect-error the encoding is the form's own.
+    createElement(SubmitButton, { formEncType: 'text/plain' });
+    // @ts-expect-error a button that opens a window posts its fields there.
+    createElement(SubmitButton, { formTarget: '_blank' });
     expect(true).toBe(true);
   });
 });

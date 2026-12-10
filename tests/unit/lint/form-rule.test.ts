@@ -37,6 +37,16 @@ const FAULTS: ReadonlyArray<readonly [string, string, string]> = [
 const SUBMIT_FAULTS: ReadonlyArray<readonly [string, string, string]> = [
   ['a <Button type="submit"> in a component', COMPONENT, "import { Button } from '@/components/ui/button';\nexport const x = <Button type=\"submit\">Save</Button>;\n"],
   ['a <Button type="submit"> with other props, in a page', PAGE, "import { Button } from '@/components/ui/button';\nexport const x = <Button variant=\"danger\" loading={false} type=\"submit\">Save</Button>;\n"],
+  // QLT-02 (#1052): the other ways to draw a submit button.
+  ['a native <button type="submit">', COMPONENT, 'export const x = <button type="submit">Save</button>;\n'],
+  ['a native <button> with no type (a submit button inside a form)', COMPONENT, 'export const x = <button>Save</button>;\n'],
+  ['a native <button> with a type that is not "button"', COMPONENT, 'export const x = <button type="reset">Save</button>;\n'],
+  ['an <input type="submit">', COMPONENT, 'export const x = <input type="submit" value="Save" />;\n'],
+  ['an <input type="image">', COMPONENT, 'export const x = <input type="image" alt="Save" src="/x.png" />;\n'],
+  ["a <Button type={'submit'}> (the type in an expression)", COMPONENT, "import { Button } from '@/components/ui/button';\nexport const x = <Button type={'submit'}>Save</Button>;\n"],
+  ['a <Button type={kind}> (the type in a variable)', COMPONENT, "import { Button } from '@/components/ui/button';\nexport const x = (kind: 'button' | 'submit') => <Button type={kind}>Save</Button>;\n"],
+  ['a formAction on a button', COMPONENT, 'export const x = <button type="button" formAction="/x">Save</button>;\n'],
+  ['a formMethod on a SubmitButton', COMPONENT, "import { SubmitButton } from '@/components/shared/submit-button';\nexport const x = <SubmitButton formMethod=\"get\">Save</SubmitButton>;\n"],
 ];
 
 const ESLINT_WARM_UP_TIMEOUT = 180_000;
@@ -53,7 +63,7 @@ describe('ESLint refuses a form that is not a GuardedForm (DEF-205)', { timeout:
   });
 
   it.each(SUBMIT_FAULTS)('fails lint: %s', async (_name, filePath, code) => {
-    const refused = (await messagesFor(filePath, code)).filter((entry) => entry.message.includes('SubmitButton'));
+    const refused = (await messagesFor(filePath, code)).filter((entry) => entry.message.includes('SubmitButton') || entry.message.includes('GuardedForm'));
     expect(refused.length).toBeGreaterThan(0);
   });
 

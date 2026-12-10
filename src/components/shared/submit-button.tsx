@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 import { FormHeldContext } from './form-held-context';
 
 /** What a submit button takes: everything the shared `Button` takes, except what makes it not a submit button of a form (`type`, `asChild`). */
-export type SubmitButtonProps = Omit<Extract<ButtonProps, { readonly asChild?: false }>, 'type' | 'asChild'>;
+export type SubmitButtonProps = Omit<Extract<ButtonProps, { readonly asChild?: false }>, 'type' | 'asChild' | 'formAction' | 'formMethod' | 'formEncType' | 'formTarget'>;
 
 /**
  * The submit button of a `GuardedForm` (DEF-205, AQP-572, DL-663): the shared `Button` with `type="submit"`, drawn disabled while the form is only server HTML. A press, and Enter in a
@@ -37,6 +37,6 @@ export function SubmitButton({ disabled, className, ...props }: SubmitButtonProp
   }, [held, settled]);
   return (
     // eslint-disable-next-line no-restricted-syntax -- the one place a submit Button is drawn (DEF-205)
-    <Button {...props} type="submit" disabled={held || disabled === true} className={cn(settled ? undefined : 'transition-none', className)} />
+    <Button {...props} type="submit" disabled={held || disabled === true} className={cn(className, settled ? undefined : 'transition-none')} />
   );
 }
