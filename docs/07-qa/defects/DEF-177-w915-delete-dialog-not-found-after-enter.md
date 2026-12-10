@@ -187,3 +187,7 @@ The prints are still on `master` until #1079. The case passed attempt 1 at three
 ---
 ## `master` push `41a4741c` (CI 48438649621) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.336; streamed, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 No `[AQP-543 gap]` or `[AQP-543 busy]` line and no "[rule P2 precondition skipped]" line in any shard (second push with #1079's code). The push is NOT clean for another reason (DEF-210).
+
+---
+## `master` push `88f44441` (CI 48449399058) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.338; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No `[AQP-543 gap]` or `[AQP-543 busy]` line and no "[rule P2 precondition skipped]" line in any shard (third push with #1079's code).

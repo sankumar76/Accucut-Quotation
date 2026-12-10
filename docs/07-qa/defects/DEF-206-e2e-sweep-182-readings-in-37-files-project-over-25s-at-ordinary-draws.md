@@ -263,3 +263,13 @@ Draws where the lines ran: [mobile] 0.731 (shard 2), [tablet] 0.639 (shard 4), [
 | `unlock:426` | 13.7, 30.9: low-draw miss, neither | 10.3, 26.6: low-draw miss, neither | 10.9, 20.2: pass: **2 passes in a row (`41a4741c` 21.5 s, `02242e95` 20.2 s) after the real miss on `bf40bb4f`; drops off, QA proposes, master confirms** |
 | `unlock:441` | 12.2, 27.5: low-draw miss, neither | 9.5, 24.5: pass | 9.7, 18.0: pass |
 **Tier-2 list now (QA's count):** `:282` [tablet] 0 of 2; `:282` [mobile] 0 of 2 (its real miss was `41a4741c`); `:426` [tablet] 1 of 2; `:426` [mobile] 0 of 2 (its real miss was `41a4741c`); `:426` [desktop] drops off (proposed); `:441` off since `0a3266f2`. **No raw trigger** (highest raw 13.7 s). Tier 1: none. Units at 25 s raw or more: `estimate-tree:906` [mobile] 31.3 s (`slow()`, 90 s). DEF-206 stays P3.
+
+---
+## The `unlock` rows on `master` push `88f44441` (CI 48449399058) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.338; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+Draws where the lines ran: [mobile] 0.759 (shard 2), [tablet] 0.688 (shard 4), [desktop] 0.817 (shard 5); all low. All attempt 1. Raw s, projected, verdict (DL-696 (3)):
+| Row | [mobile] | [tablet] | [desktop] |
+|---|---|---|---|
+| `unlock:282` | 11.6, 25.2: low-draw miss, neither | 17.1, 41.0: low-draw miss, neither | 10.1, 20.4: pass |
+| `unlock:426` | 13.2, 28.7: low-draw miss, neither | 12.1, 29.0: low-draw miss, neither | 12.1, 24.4: pass |
+| `unlock:441` | 12.6, 27.4: low-draw miss, neither | 9.6, 23.0: pass | 9.3, 18.8: pass |
+**Tier-2 list (QA's count):** `:282` [tablet] 0 of 2 and `:282` [mobile] 0 of 2 (no pass since their misses; neither way here); `:426` [tablet] 1 of 2 (a pass on `0a3266f2`, neither since) and `:426` [mobile] 0 of 2. No row changes. **No raw trigger** (highest raw 17.1 s, `:282` [tablet], against 85 s). Tier 1: none. Units at 25 s raw or more: `estimate-tree:906` [mobile] 31.2 s (`slow()`, 90 s) and `estimate-save:304` [mobile] 26.1 s (file-level 60 s: 44 %). DEF-206 stays P3.

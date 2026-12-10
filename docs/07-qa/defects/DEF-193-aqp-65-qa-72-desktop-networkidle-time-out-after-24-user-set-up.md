@@ -115,3 +115,7 @@ No sighting. `aqp-65-qa.spec.ts:130` passed at three widths ([mobile] 2.9, [tabl
 ---
 ## Prints on `02242e95` (CI 48443646461) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.337; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 No sighting. `aqp-65-qa.spec.ts:130` passed at three widths ([tablet] 6.7, [desktop] 3.3, [mobile] 3.6 s). All 8 `[AQP-560 requests]` lines read "none in flight".
+
+---
+## Prints on `88f44441` (CI 48449399058) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.338; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No sighting. `aqp-65-qa.spec.ts:130` passed at three widths ([desktop] 4.4, [tablet] 6.3, [mobile] 4.8 s). All 8 `[AQP-560 requests]` lines read "none in flight".

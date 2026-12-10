@@ -89,3 +89,7 @@ No cut has landed; a reading only. All nine `mark-quoted.spec.ts` units passed a
 ---
 ## The units on `master` push `02242e95` (CI 48443646461) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.337; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 No cut has landed; a reading only. All nine `mark-quoted.spec.ts` units passed attempt 1 at three widths. Highest projections: [tablet] `:308` 11.6 s raw at draw 0.645 (low) projects 29.7 s (low-draw miss, neither way); [mobile] `:308` 10.4 s at 0.731 projects 23.5 s; [desktop] `:308` 10.8 s at 0.889 projects 20.0 s. Raw far from 25 s: stays P3.
+
+---
+## The units on `master` push `88f44441` (CI 48449399058) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.338; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No cut has landed; a reading only. All nine `mark-quoted.spec.ts` units passed attempt 1 at three widths. [tablet] (shard 3, draw 0.966, ordinary): `:266` 15.3 s raw projects **26.1 s**, `:245` 13.5 s 23.1 s, `:218` 13.4 s 22.9 s; [mobile] (0.759, low): `:308` 13.5 s projects 29.3 s (low-draw miss, neither way); [desktop] (0.817, low) highest `:266` 8.8 s and `:308` 10.5 s projects 21.2 s. Raw far from 25 s: stays P3.
