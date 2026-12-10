@@ -273,7 +273,6 @@ async function openedAsLead(page: Page, testInfo: Parameters<typeof signInAsLead
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
-  headingSeenAt.set(page, Date.now()); // [AQP-577]
   if (tag !== undefined) stamp(testInfo, `${tag} page open`); // [AQP-570 phases]
   await expect(approveButton(page)).toBeEnabled();
   await waitUntilHydrated(page, '#review-approve');
@@ -281,34 +280,9 @@ async function openedAsLead(page: Page, testInfo: Parameters<typeof signInAsLead
   return { owner, code };
 }
 
-const headingSeenAt = new WeakMap<Page, number>(); // [AQP-577]
-
-/** DEF-209 (AQP-577, DL-673): one line at the old read point, print-only (no assertion depends on it): the busy elements in the review root (tag, id, role, name, and the NAMES of their data-* attributes, never values), the figure's computed visibility, and the time since the heading check. */ // [AQP-577]
-async function printBusyState(page: Page, figure: Locator): Promise<void> { // [AQP-577]
-  try { // [AQP-577]
-    const info = test.info(); // [AQP-577]
-    const root = page.locator('.group\\/review'); // [AQP-577]
-    const described = await root.locator('[aria-busy="true"]').evaluateAll((elements) => // [AQP-577]
-      elements.map((element) => { // [AQP-577]
-        const labelledBy = element.getAttribute('aria-labelledby'); // [AQP-577]
-        const label = element.getAttribute('aria-label') ?? (labelledBy === null ? null : (document.getElementById(labelledBy)?.textContent ?? null)) ?? (element.tagName === 'BUTTON' ? element.textContent : null); // [AQP-577]
-        const dataNames = element.getAttributeNames().filter((name) => name.startsWith('data-')).join(','); // [AQP-577]
-        return `${element.tagName.toLowerCase()}#${element.id === '' ? '-' : element.id} role=${element.getAttribute('role') ?? '-'} name="${(label ?? '').trim().slice(0, 40)}" data=[${dataNames}]`; // [AQP-577]
-      }), // [AQP-577]
-    ); // [AQP-577]
-    const visibility = await figure.evaluateAll((elements) => elements.slice(0, 1).map((element) => getComputedStyle(element).visibility)); // [AQP-577]
-    const seenAt = headingSeenAt.get(page); // [AQP-577]
-    const since = seenAt === undefined ? 'unknown' : String(Date.now() - seenAt); // [AQP-577]
-    process.stdout.write(`[AQP-577] ${info.project.name} | attempt ${String(info.retry + 1)} | roots ${String(await root.count())} | busy ${String(described.length)}${described.length === 0 ? '' : `: ${described.join(' ; ')}`} | figure visibility ${visibility[0] ?? 'none'}, visible ${String(await figure.isVisible())} | +${since} ms since the heading check\n`); // [AQP-577]
-  } catch (error) { // [AQP-577]
-    process.stdout.write(`[AQP-577] print failed: ${error instanceof Error ? error.name : 'unknown'}\n`); // [AQP-577]
-  } // [AQP-577]
-} // [AQP-577]
-
 /** The calculated total as the BL tile shows it, without the rupee sign and the grouping: what the field starts as. */
 async function totalOnTheTile(page: Page): Promise<string> {
   const figure = tiles(page).getByText(RUPEES).first();
-  await printBusyState(page, figure); // [AQP-577]
   // DEF-209 (AQP-577, DL-673): the figure is hidden by CSS while the review root holds a busy control (figure-tiles.tsx), and `innerText` of a hidden element is empty. No time-out argument: master approved this wait.
   await expect(figure).toBeVisible();
   const text = await figure.innerText();
