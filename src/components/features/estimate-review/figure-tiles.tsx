@@ -38,8 +38,8 @@ import {
  * BO is "Not set yet" until an approval exists; then it is the approved price from the `approvals` row, with who approved it and when (STORY-06.06 AC-5, AC-9), **whatever the state of the figures**: BO is not a calculated
  * figure, so clearing them cannot change it (BL clears, BO stays). A server component with no script, so it adds nothing to the first load.
  *
- * **The skeleton while a recalculation is under way** (STORY-06.04 AC-9; UX spec SCR-06 "Loading: tile skeletons"): the bar's button is `aria-busy` while it works, the root of the review is a `group/review`, and
- * `:has()` finds the busy button, so each figure is hidden and a skeleton shows in its place by CSS alone (the class names are written out whole, for the style scanner). No script, no state, nothing sent to the browser.
+ * **The skeleton while a recalculation is under way** (STORY-06.04 AC-9; UX spec SCR-06 "Loading: tile skeletons"): the bar's button is `aria-busy` and `data-recalculating` while it works, the root of the review is a `group/review`, and
+ * `:has()` finds the button that says `data-recalculating` (not any `aria-busy`: the row toolbar's stand-ins and a pending press are busy too, and must not hide the totals; QLT-G8-01), so each figure is hidden and a skeleton shows in its place by CSS alone (the class names are written out whole, for the style scanner). No script, no state, nothing sent to the browser.
  */
 
 interface TileProps {
@@ -59,8 +59,8 @@ function Tile({ name, letter, children, note }: TileProps) {
           {letter === undefined ? null : <ColumnTag letter={letter} kind="output" />}
         </p>
         <p className="relative text-heading font-semibold tracking-tight text-ink [overflow-wrap:anywhere] tabular-nums">
-          <span className="group-has-[[aria-busy=true]]/review:invisible">{children}</span>
-          <Skeleton className="absolute inset-y-0 left-0 hidden w-2/3 group-has-[[aria-busy=true]]/review:block" />
+          <span className="group-has-[[data-recalculating=true]]/review:invisible">{children}</span>
+          <Skeleton className="absolute inset-y-0 left-0 hidden w-2/3 group-has-[[data-recalculating=true]]/review:block" />
         </p>
         {note === undefined ? null : <p className="text-label text-ink-2">{note}</p>}
         {letter === undefined ? null : <p className="text-label text-ink-3">{fileCell(letter)}</p>}
