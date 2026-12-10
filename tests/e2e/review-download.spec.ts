@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { saveCanaryQuantity, useFreshAddress } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
+import { test } from './support/test';
 
 /**
  * STORY-07.07 (AC-1, AC-3, AC-5, AC-6; FR-070; UX spec SCR-06 "Download opens SCR-10"), at 360x800, 768x1024 and 1366x768: on the estimate review of a calculated estimate **Download .xlsx is a link to SCR-10**,

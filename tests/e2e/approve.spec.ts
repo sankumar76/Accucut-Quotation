@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type Request as PlaywrightRequest, type TestInfo } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page, type Request as PlaywrightRequest, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -9,6 +9,7 @@ import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './
 import { attachEngineerPageOnFailure } from './support/engineer-page-evidence';
 import { DEVELOPMENT_URL } from './support/servers';
 import { signedOutPage } from './support/signed-out-page';
+import { test } from './support/test';
 
 /**
  * STORY-06.06 (AC-1, AC-2, AC-4, AC-5, AC-8; FR-062, NFR-002, NFR-016 to NFR-018): Approve and lock, SCR-06 and SCR-08, for a Lead at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an

@@ -1,11 +1,12 @@
 import { randomInt } from 'node:crypto';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { createDisposableUser, expectOnQueue, signInThroughThePage, unknownEmail, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, REFLOW_HEIGHT, REFLOW_WIDTH, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { countResetTokens, insertResetToken } from './support/reset-link';
 import { PRODUCTION_URL, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-09.07, SCR-02 (the request and the reset) at 360x800, 768x1024 and 1366x768, against the PRODUCTION build (`next start`), with a real database. The servers run with `FEATURE_EMAIL` off and no

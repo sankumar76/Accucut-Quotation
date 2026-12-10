@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request, type TestInfo } from '@playwright/test';
+import { expect, type Page, type Request, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
@@ -10,6 +10,7 @@ import { unlockThroughTheApi } from './support/approved-estimate';
 import { engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-06.11 (AC-1, AC-2, AC-5, AC-7, AC-9, AC-10; FR-106, NFR-002, NFR-016 to NFR-018): the "Rates changed" notice of SCR-06 and its line in the approval dialog of SCR-08, for a Lead at `/estimates/<code>`, at 360x800,

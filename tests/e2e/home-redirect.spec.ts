@@ -1,7 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { createDisposableUser, E2E_PASSWORD, expectOnQueue, signInThroughThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { ADMIN_STATE, DEVELOPMENT_URL, PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * AQP-530 (DEF-164), AC-A, AC-D, AC-H and AC-I: the bare address "/" is not a page. A signed-in person who opens it goes straight to their

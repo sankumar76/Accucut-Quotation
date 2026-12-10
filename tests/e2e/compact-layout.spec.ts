@@ -1,9 +1,10 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, widthOf } from './support/design-system';
 import { control, expectFormAccessible, leastFieldHeight, openForm, partForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * AQP-388 (CR-01 item 1; UX spec section 0.9 row 1): the compact input and output screens, SCR-05 (the part form), SCR-06 (the review) and SCR-07 (the cost details), measured at the three widths of

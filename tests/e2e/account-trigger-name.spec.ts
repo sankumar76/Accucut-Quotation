@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { initialsOf } from '../../src/lib/initials';
 
@@ -7,6 +7,7 @@ import { createDisposableUser, E2E_LEAD, E2E_PASSWORD, signInThroughThePage, use
 import { horizontalOverflow, TABLET_MIN_WIDTH, waitForAnimationsToFinish, widthOf } from './support/design-system';
 import { openRouteAndSettle, ScriptGate, SLOW_OPEN_WAIT_MILLISECONDS } from './support/lazy-load';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-014 (AQP-198), WCAG 2.5.3 Label in Name: the account trigger's accessible name contains the text it shows, at 360, 768 and

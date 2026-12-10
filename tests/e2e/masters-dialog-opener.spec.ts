@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { ScriptGate } from './support/lazy-load';
 import {
@@ -13,6 +13,7 @@ import {
   SEED_RATE,
 } from './support/masters';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * GitHub issue 277 (QLT-01 of the G6 of tech-debt 245, DL-162 (5)): what the Process master (SCR-11) and the Materials tab (SCR-13) do around the

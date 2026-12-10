@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -27,6 +27,7 @@ import {
   slNumbersOf,
 } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 import { expectLinkTarget, isTouchLayout } from './support/touch-link';
 
 /**

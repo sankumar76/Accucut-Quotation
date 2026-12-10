@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-02.01 T6 (AC-1 to AC-5, AC-7, AC-8): SCR-11 "Process master" at 360x800, 768x1024 and 1366x768 on the development server,

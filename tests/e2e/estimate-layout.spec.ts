@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { widthOf } from './support/design-system';
 import { expectFormAccessible, openForm, partForm, tree } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-10.06 AC-1 to AC-4 (FR-087, NFR-023, UD-4; NFR-016 to 018): the reserved drawing region of SCR-05, the third track after the parts tree and the form, at the project's own width (360,

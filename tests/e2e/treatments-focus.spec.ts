@@ -1,7 +1,8 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 import { waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 import {
   actionsOf,
   afterOneFrame,

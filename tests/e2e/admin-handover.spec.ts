@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { connectToTestDatabase, createDisposableUser, E2E_ADMIN, E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.09 (AC-1, AC-2, AC-5, AC-6, AC-10; FR-006, NFR-004, NFR-016 to NFR-018): "Hand over Admin role" on SCR-14, at 360x800, 768x1024 and 1366x768, on the development server, signed in as the one E2E Admin (the saved

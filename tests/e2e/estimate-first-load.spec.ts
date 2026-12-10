@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 
@@ -6,6 +6,7 @@ import { ensureCanaryCustomers, ensureCanaryMaterials, makeCanaryRootAPart, useF
 import { waitUntilHydrated, widthOf } from './support/design-system';
 import { ScriptGate, SLOW_OPEN_WAIT_MILLISECONDS, SLOW_REQUEST_MILLISECONDS } from './support/lazy-load';
 import { isPhone, openForm, partForm, signInAsNewEngineer, waitForForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-05.13 (AQP-339, ADR-016 E1): what `/estimates/[code]` fetches after the first load, at 360x800, 768x1024 and 1366x768 on the development server. The phone's tree drawer is fetched

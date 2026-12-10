@@ -1,8 +1,9 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilAccountMenuIsLive } from './support/design-system';
 import { control, isPatchOfInputs, nextSave, openForm, partForm, showTree, waitForForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-05.08 (AC-1 to AC-6, AC-8): saving a draft and the warning on leaving, for an Engineer, at 360x800, 768x1024 and 1366x768. Each test signs in as a person of its own with a draft estimate and one

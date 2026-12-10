@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { PERSISTENT_MENU_MIN_WIDTH } from '../../src/lib/design-tokens';
 
@@ -16,6 +16,7 @@ import {
   tokenColour,
   widthOf,
 } from './support/design-system';
+import { test } from './support/test';
 
 /**
  * STORY-10.02: the page frame, seen on /design-system at 360x800, 768x1024 and 1366x768. AC-4 the persistent menu from

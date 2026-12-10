@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+
+import { test } from './support/test';
 
 /**
  * Scaffold smoke test: proves the three screen-size projects run and that the page does not scroll

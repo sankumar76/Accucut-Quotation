@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { loadWorkbook } from '../support/xlsx-parts';
 
@@ -8,6 +8,7 @@ import { saveCanaryQuantity, setCanaryQuantity, useFreshAddress } from './suppor
 import { calculateAnywayWithoutThePage, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
+import { test } from './support/test';
 
 /**
  * STORY-07.06 (AC-1 to AC-7; FR-104; NFR-002, NFR-016 to NFR-018; A-24; UX spec SCR-10 "Quantity warning on this calculation", UX-47), at 360x800, 768x1024 and 1366x768: a Lead (or the Admin) opens the Excel

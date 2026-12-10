@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { shortNameOf } from '../support/customer-short-name';
 
@@ -30,6 +30,7 @@ import {
   TITLE,
 } from './support/customers';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 import { afterOneFrame, BUSY, pressWithKeyboard, recordFocus } from './support/treatments';
 
 /**
