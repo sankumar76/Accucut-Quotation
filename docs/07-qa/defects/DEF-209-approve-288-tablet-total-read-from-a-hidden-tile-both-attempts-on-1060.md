@@ -116,3 +116,7 @@ The first call at [desktop] read "figure visibility hidden, visible true", busy 
 ---
 ## `master` push `0a3266f2` (CI 48358278328): six `[AQP-577]` lines, all (a) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.335; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 [mobile] +239 and +5544 ms, [tablet] +390 and +4079 ms, [desktop] +349 and +3205 ms (attempt 1, roots 1, busy 0, "visible, visible true"). `:345` and `:613` passed attempt 1 at three widths. **Tally (DL-693, DL-696 (1)) unchanged:** (b) 4 on PR runs, 1 on `master` pushes (`2d51342f`); no (c); no named busy element. Per DL-696 reviewer-quality takes the `first.pending` question as a named final-review item (at most Sev-4); #1080 is not held. DEF-209 stays CLOSED.
+
+---
+## `master` push `41a4741c` (CI 48438649621): no `[AQP-577]` line (the print is out) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.336; streamed, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+#1080 removed the print: no `[AQP-577]` line in any of the five shards. The case is not a failure on this push (`approve.spec.ts:345` and `:613` passed). Tally unchanged: (b) 4 on PR runs, 1 on `master` pushes; no (c); no named busy element. The tally is closed as a count of readings; the `first.pending` question stays a named final-review item for reviewer-quality (DL-696).

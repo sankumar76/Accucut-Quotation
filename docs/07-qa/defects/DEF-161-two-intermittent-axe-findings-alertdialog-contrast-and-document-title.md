@@ -113,3 +113,7 @@ Both are assertion mode, 0 `Test timeout of`; neither breaks "clean" (DL-660). T
 ---
 ## `master` push `0a3266f2` (CI 48358278328): no finding (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.335; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 0 failed, 0 flaky. `estimate-review-tree.spec.ts:156` (ED-37) passed attempt 1 at three widths ([mobile] 11.3, [tablet] 10.0, [desktop] 5.7 s).
+
+---
+## `master` push `41a4741c` (CI 48438649621): no finding (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.336; streamed, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+`estimate-review-tree.spec.ts:156` (ED-37) passed attempt 1 at three widths ([mobile] 7.2, [tablet] 7.1, [desktop] 11.6 s). The only `✘` on the push is DEF-210's.

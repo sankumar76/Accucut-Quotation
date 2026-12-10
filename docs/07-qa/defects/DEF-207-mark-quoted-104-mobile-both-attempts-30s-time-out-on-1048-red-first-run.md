@@ -81,3 +81,7 @@ No cut has landed, so this is a reading, not a step toward the close term. All n
 ---
 ## The units on `master` push `0a3266f2` (CI 48358278328) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.335; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 No cut has landed; a reading only. The nine `mark-quoted.spec.ts` lines passed attempt 1 at three widths, no time-out. Highest raw 14.8 s ([tablet] `:308`; shard draw 0.944, an ordinary draw), which projects **25.9 s** (14.8 x 1.65 / 0.944); [tablet] `:266` 14.3 s projects 25.0 s; every other tablet unit is at 13.6 to 18.5 s. [Mobile] (draw 0.739) `:67` 12.8 s and `:308` 12.4 s project 28.6 and 27.7 s at a low draw; [desktop] (0.816) `:308` 11.0 s projects 22.2 s. Raw is far from the 25 s P2 trigger, so DEF-207 stays P3; the close term still needs the cut. [tablet] `:308` at 25.9 s at an ordinary draw is a miss of the close term's bar for when the cut lands.
+
+---
+## The units on `master` push `41a4741c` (CI 48438649621) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.336; streamed, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No cut has landed; a reading only. All nine `mark-quoted.spec.ts` units passed attempt 1 at three widths. [mobile] shard 2 (draw 0.903, ordinary): `:67` 14.2 s raw projects **25.9 s**, `:308` 13.6 s projects 24.9 s; [desktop] (1.143) highest `:266` 15.2 s projects 21.9 s; [tablet] (0.708, low) highest 10.9 s. Raw far from 25 s: stays P3.

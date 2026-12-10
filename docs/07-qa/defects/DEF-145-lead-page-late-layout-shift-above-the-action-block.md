@@ -69,3 +69,7 @@ On #1073's run of record 48266216080 (head `add878ad`, a PR run; the PR changes 
 ---
 ## No second sighting on `0a3266f2` (CI 48358278328) (9 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.335; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 `partform-placeholder.spec.ts:86` passed at three widths ([mobile] 8.2 / 8.3 s, [tablet] 8.7 / 9.0 s, [desktop] 7.1 / 8.1 s). The DEF stays closed.
+
+---
+## No second sighting on `41a4741c` (CI 48438649621) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.336; streamed, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+`partform-placeholder.spec.ts:86` passed at three widths ([mobile] 8.8 / 9.8 s, [tablet] 7.5 / 8.8 s, [desktop] 11.5 / 12.1 s). The DEF stays closed.
