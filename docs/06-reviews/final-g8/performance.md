@@ -9,6 +9,8 @@
 | Date | 2026-12-10 |
 | Jira | AQP-1 |
 | **Verdict** | **REQUEST CHANGES, on evidence only. No code change is asked for.** No new Blocker or Critical; the code in the delta is sound for the stated volumes. **One Major is open and it is a measurement: PRF-G8-01** (the Lead's and Admin's review page has no NFR-009 or NFR-010 reading on the reference runner; it carries PRF-811-04 and G8-C-PRF811-NFR9). **PRF-F-04 (#575) stays open** as before (the target-host export reading, a waiver candidate). Under section 9 (3) a Major is fixed or waived by the delivery lead before G8 |
+| **Re-review at H1 (2026-12-10)** | **APPROVE WITH COMMENTS in my lane. PRF-G8-01 is graded FIXED** (section "PRF-G8-01 readings at H1"): Prepared at 1 and 53 rows reads LCP 281 / 305 ms and TBT 28 / 8 ms on the reference runner, against 2,000 and 200. No code change is asked. **One Major stays open: PRF-F-04 (#575)**, the target-host export reading, a waiver item for the delivery lead at decision 5 (DL-709 (4)); unwaived it keeps this lane at REQUEST CHANGES under section 9 (3). New: PRF-G8-05 (Minor, 500-row watch). One formality for master: the H1 branch run's benchmarkIndex is 10.8 % from B0, 0.8 points outside DL-709 (d)'s band |
+| Runs read at H1 | 48473325840 (`7753cdff` branch, head `b8da51a7`, Lighthouse job 148902722501); 48479708495 (H1 branch, head `d11bcace`, job 148923979979); 48479424231 (`master` at H1 `e441cb92`, job 148923036416). "CI feedback time" failed in all three and is frozen until after G8 (not read). The two measure branches are deleted after this reading, once master has ruled on the band (DL-712 (3)) |
 
 ## Summary
 
@@ -25,6 +27,8 @@ I ran nothing against the product. Figures are labelled **CI** (read from a job 
 | Major | 1 new, evidence only (PRF-G8-01, which carries PRF-811-04). Carried and open: PRF-F-04 (#575) |
 | Minor | 2 new (PRF-G8-02, PRF-G8-03). Carried and unchanged: PRF-G-02, PRF-G-03, PRF-F-03 (watch), PRF-F-07 to F-12, PRF-C-02, PRF-C-03 |
 | Info | 1 new (PRF-G8-04). Carried: PRF-G-04 to G-07, PRF-F-13, F-14, PRF-C-04 to C-07 |
+
+**At H1 (2026-12-10):** Blocker 0, Critical 0. Major: PRF-G8-01 is **Fixed**; one Major stays open, PRF-F-04 (#575, waiver candidate). Minor: PRF-G8-02, PRF-G8-03 and the new **PRF-G8-05**. Info: PRF-G8-04. The table above is the count at H0.
 
 ## Checks Run
 
@@ -102,10 +106,11 @@ Stage 11b, run 48463994515 at H0. The route list is the 24 rows the check measur
 
 | ID | Severity | File:line (28c69084) | NFR | Issue | Why (evidence and estimate) | Suggested fix | GitHub |
 |----|----------|----------------------|-----|-------|-----------------------------|---------------|--------|
-| **PRF-G8-01** | **Major** (evidence; carries PRF-811-04 and G8-C-PRF811-NFR9; **not a code change**) | `src/app/(portal)/estimates/[code]/page.tsx:75-86` (the Lead's and Admin's branch); `review-page.tsx:83-110`; `src/components/features/estimate-review-edit/review-edit-shell.tsx:22`; `lighthouserc.cjs:35-41` (`KEY_SCREENS` holds the Engineer's workspace, not this page); `tests/perf/load/scenarios.ts:121` (the capacity run reads the API lines, not the page route) | NFR-009, NFR-010, NFR-011 | **The Lead's and Admin's review page has no NFR-009 or NFR-010 reading on the reference runner, at any size.** It is the page with the most client work (the read-only tree and form are drawn on the server, then the editing island and the part form replace them, `review-edit-shell.tsx:22-23`), and its rows are shipped twice (the server tree and the island's `nodes` prop; PRF-811-05, deferred to #842). The Nightly does not measure it (DL-455 (5): frozen by section 9 (4)). The owed readings are G8-C-PRF811-NFR9 (Prepared, 1 and 53 rows), G8-C-DEF145CLS and DL-463 (3) (Draft, Prepared, Approved, against `7753cdff`); a breach where `7753cdff` meets it is a Sev-2 that blocks G8 | **DL** (relayed lane readings, this PC, 4x CPU, interleaved, noisy): TBT at 1 row 186 ms and at 53 rows **750 ms** (DL-515); the baseline `7753cdff` read 384 ms on the same machine (DL-455), so the PC cannot grade the 200 ms line (DL-455 (2)). Server time of the page: 53 rows 104 ms, 201 rows 217 ms (pr-806-combined, PR-measured); statements per render are identical at 53 and 201 rows (102 and 117: no N+1). **Estimate** (linear on those two points, about 0.76 ms a row): about 0.4 to 0.5 s of server time for a single user at 500 rows, which is the NFR-011 ceiling, with no reading and no 25-user line (the load plan has none for the page route; DL-455 says this PC cannot grade it). **Estimate** only; the real size of a Lead's estimate is unknown (the PRD gives 500 nodes as the cap, not a typical size) | Take the reading (plan below) at H1: five key screens and the capacity run from a dispatched Nightly; the Lead's page at 1, 53 and 500 rows (500 rows is the seeded `Q-2099-0002`, already Prepared and calculated, as the Admin) in Draft, Prepared and Approved. If TBT is over 200 ms at 53 rows the question is already written (g8-readiness-decisions, decision 4): accept for R1 with #831 first after G8, or build #831 now. If the 500-row server time is over 500 ms, state it as a known limit (estimates above about 300 rows) or trim the second copy of the rows (PRF-811-05) after G8 | #1096 (new; links #831, #842, DL-463, DL-478) |
+| **PRF-G8-01** | **Major** (evidence; carries PRF-811-04 and G8-C-PRF811-NFR9; **not a code change**) | `src/app/(portal)/estimates/[code]/page.tsx:75-86` (the Lead's and Admin's branch); `review-page.tsx:83-110`; `src/components/features/estimate-review-edit/review-edit-shell.tsx:22`; `lighthouserc.cjs:35-41` (`KEY_SCREENS` holds the Engineer's workspace, not this page); `tests/perf/load/scenarios.ts:121` (the capacity run reads the API lines, not the page route) | NFR-009, NFR-010, NFR-011 | **The Lead's and Admin's review page has no NFR-009 or NFR-010 reading on the reference runner, at any size.** It is the page with the most client work (the read-only tree and form are drawn on the server, then the editing island and the part form replace them, `review-edit-shell.tsx:22-23`), and its rows are shipped twice (the server tree and the island's `nodes` prop; PRF-811-05, deferred to #842). The Nightly does not measure it (DL-455 (5): frozen by section 9 (4)). The owed readings are G8-C-PRF811-NFR9 (Prepared, 1 and 53 rows), G8-C-DEF145CLS and DL-463 (3) (Draft, Prepared, Approved, against `7753cdff`); a breach where `7753cdff` meets it is a Sev-2 that blocks G8 | **DL** (relayed lane readings, this PC, 4x CPU, interleaved, noisy): TBT at 1 row 186 ms and at 53 rows **750 ms** (DL-515); the baseline `7753cdff` read 384 ms on the same machine (DL-455), so the PC cannot grade the 200 ms line (DL-455 (2)). Server time of the page: 53 rows 104 ms, 201 rows 217 ms (pr-806-combined, PR-measured); statements per render are identical at 53 and 201 rows (102 and 117: no N+1). **Estimate** (linear on those two points, about 0.76 ms a row): about 0.4 to 0.5 s of server time for a single user at 500 rows, which is the NFR-011 ceiling, with no reading and no 25-user line (the load plan has none for the page route; DL-455 says this PC cannot grade it). **Estimate** only; the real size of a Lead's estimate is unknown (the PRD gives 500 nodes as the cap, not a typical size) | Take the reading (plan below) at H1: five key screens and the capacity run from a dispatched Nightly; the Lead's page at 1, 53 and 500 rows (500 rows is the seeded `Q-2099-0002`, already Prepared and calculated, as the Admin) in Draft, Prepared and Approved. If TBT is over 200 ms at 53 rows the question is already written (g8-readiness-decisions, decision 4): accept for R1 with #831 first after G8, or build #831 now. If the 500-row server time is over 500 ms, state it as a known limit (estimates above about 300 rows) or trim the second copy of the rows (PRF-811-05) after G8 | #1096 (new; links #831, #842, DL-463, DL-478). **Graded Fixed at H1** (readings section) |
 | PRF-G8-02 | Minor (watch, with a written trigger) | `src/app/(portal)/estimates/[code]/costs/[slNo]/page.tsx:36-41`; `lighthouserc.cjs:39` | NFR-009 | The cost view's TBT has no usable margin on a runner at B0 speed. The same code read **207 ms** (BI 2,423, 8 Dec, the Nightly that failed: DEF-200, #1033) and **165 ms** (BI 2,520, 9 Dec); it read 79 to 106 ms on four nights at BI 2,835 to 2,911. The product between those nights changed only in the forms layer (#1060) and the Lead's tree column, not in the cost view's own files | **CI** (table above). The pass of 9 Dec has 17 % margin and the page misses at a 3 % slower runner. **Hypothesis, not measured:** the page draws one link row per part of the whole tree on the server (`getTree` at `:41`, 500 rows at the planning volume, PRF-G-02 (b)), so parse, style and layout of about 15,000 elements land inside the 4x-throttled load; the shell alone (`/about`) reads 0 ms | The reading plan covers it (a dispatched Nightly at H1, then DEF-200's closure terms: a pass at median of 5 and the next two Nightlies passing). If the next scheduled Nightly misses, read the report's long tasks from the job artifact (DL-652 (6)) before any change. A cheap candidate if it is rendering cost: `content-visibility: auto` with `contain-intrinsic-size` on the tree's row items. **Becomes Major** (DL-251) if the median at H1 or the frozen head, on a run whose BI is within 10 % of B0, is above 200 ms | #1033 (existing, DEF-200; I add a comment) |
 | PRF-G8-03 | Minor | `scripts/check-js-budget.ts:42-50` (`credentialsFor` returns a sign-in for the Admin only); `scripts/lib/js-budget-routes.ts:43,103-118` (a route is measured as every role the manifest allows that the check can sign in as) | NFR-009 | The byte check reads `/estimates/[code]` as the **Admin only**, so what it sums is the review's first load. The Engineer's workspace (`page.tsx:61-72`, a static import of `EstimateWorkspace`) is never summed, though NFR-009 says "100 % of routes". The Engineer is the main user of the page | **Read.** In effect it passes: the Nightly reads the Engineer's page at LCP 205 ms and TBT 72 ms on 500 parts (CI). But the 197,000 B ceiling and the 110 B headroom are for one of the two scripts sets of the route, and DL-468 (3)'s trim (the row toolbar) touches code the Engineer's tree uses | After G8: give the check an invented Engineer (the Lighthouse seed already makes one) so the largest of the roles counts, as the function already supports. Before G8: I read the Engineer page's script bytes from the Nightly's Lighthouse report with the reading (no code) | none (Minor; D7 list) |
 | PRF-G8-04 | Info | `docs/02-product/prd.md` NFR-009 row (v0.75: "194,000 B ... time-limited to the G8 release"); DL-584 (195,100 B), DL-613 (197,000 B) | NFR-009 | The ceiling for `/estimates/[code]` is 197,000 B by the delivery lead's word (DL-613), and H0 reads 196,890 B (110 B under). The PRD, architecture and release plan still say 194,000 B. #1091 adds one attribute to a client file (`recalculate-button.tsx:100`) and changes class strings in a server file; **estimate** +15 to +40 B gzip, so the pull request's own Stage 11b must be read by hand before its squash (DL-613 (2)); a figure over 197,000 B goes back to the delivery lead | **CI**: 196,890 B at H0. **Read**: DL-613 (2): "any later PR that would take the page above 197,000 B goes back to the delivery lead" | The orchestrator reads Stage 11b of #1091's run (48468267801 was in progress) before the squash. Product-manager: put 197,000 B (DL-613) and its after-G8 recovery (PG-FIRSTLOAD) in the PRD's NFR-009 row at the records pass. No code | none |
+| PRF-G8-05 | Minor (watch, with a written trigger) | `src/app/(portal)/estimates/[code]/page.tsx:75-86`; `review-page.tsx:83-110`; `lighthouserc.cjs` `LEAD_REVIEW_PAGES` (measure branches only) | NFR-009, NFR-011 | At the NFR-011 ceiling of 500 rows the Lead's and Admin's review page is over the 200 ms TBT line in all three states, at H1 and at `7753cdff`. Not gated (DL-709 (e)); not a regression | **CI** (run 2, job 148923979979; run 1, job 148902722501; Wi-Fi, median of 5): TBT at H1 **388 / 415 / 360 ms** (Draft / Prepared / Approved), at `7753cdff` 252 / 323 / 400 ms; LCP 371 to 427 ms. **Estimate** (straight line through the 53- and 500-row points): TBT crosses 200 ms at about 260 rows at H1 and at 330 to 410 rows at `7753cdff`. **Hypothesis, not read:** the rows are drawn by the server and again by the island (PRF-811-05, #842). The typical size of a Lead's estimate is unknown (PRF-F-09) | Read the long tasks of the 500-row reports from the artifacts (needs the orchestrator's word), then choose between `content-visibility: auto` with `contain-intrinsic-size` on the tree's row items and removing the second copy of the rows (#842). Until then, state "estimates above about 250 rows read slowly on a phone profile" in decision 5's known limits and the release notes. **Becomes Major** if the product-manager or the delivery lead expects Lead estimates above about 250 rows | none yet (Minor; D7 list) |
 
 ### Notes on PRF-G8-01
 
@@ -113,7 +118,131 @@ Stage 11b, run 48463994515 at H0. The route list is the 24 rows the check measur
 - **What the data already says, and what it does not.** Lane 2's pairs show #811 lower than `master` on TBT at both sizes (DL-515), and DL-515 itself says "indicative only". An absolute number from this PC cannot pass or fail NFR-009 (DL-455 (2)). The reference is the runner.
 - **Expected outcome (estimate, not a reading).** At 53 rows the PC's 750 ms is 3.7 times the limit; the runner is faster than the PC by an unknown factor. Decision 4 in `g8-readiness-decisions.md` is written for this case and is "expected to fire". I would ask it as soon as the reading is in.
 
-## NFR-009/010 reference reading: plan (NOT taken)
+## PRF-G8-01 readings at H1 (taken 2026-12-10)
+
+**Grade under DL-709 (e): FIXED, closed on evidence. NFR-009 is met at both gated states.** Prepared, 1 row: LCP **281 ms**, TBT **28 ms**. Prepared, 53 rows: LCP **305 ms**, TBT **8 ms**. The lines are LCP 2,000 ms and TBT 200 ms, so the page uses 14 % and 15 % of the LCP line and 14 % and 4 % of the TBT line. `7753cdff` read 242 / 0 ms and 293 / 7 ms. The cost of the Lead's and Admin's editing, set against the page before it, is **+28 ms of TBT at 1 row and +1 ms at 53 rows**. Nothing the DL-463 (3) Sev-2 rule or DL-478's breach rule names has fired. **One formality is open and it is master's, not mine:** the H1 branch run's benchmarkIndex is 0.8 points outside DL-709 (d)'s 10 % band (see "What qualifies the grade", item 1).
+
+These are CI readings, read from job logs. I ran nothing against the product.
+
+### The three runs
+
+| # | Run | Ref and head | Lighthouse job | Job time | benchmarkIndex (B0 2,594.5), Wi-Fi / Slow 4G | Use |
+|---|-----|--------------|----------------|----------|---------------------------------------------|-----|
+| 1 | 48473325840 (`workflow_dispatch`) | `measure/prf-g8-01-7753cdff`, head `b8da51a7` (two measurement commits on `7753cdff`) | 148902722501 | 27 min | **2832 (9.2 %) / 2845 (9.6 %)**, in band | The comparison |
+| 2 | 48479708495 (`workflow_dispatch`) | `measure/prf-g8-01-h1`, head `d11bcace` (two measurement commits on `e441cb92`) | 148923979979 | 27 min | **2876 (10.8 %) / 2862 (10.3 %)**, **just outside** the 10 % band | The reading of record for the Lead's page |
+| 3 | 48479424231 (`workflow_dispatch`) | `master`, head `e441cb92` (H1, #1091's squash) | 148923036416 (capacity job 148923036501) | 12 min | **2826 (8.9 %) / 2820 (8.7 %)**, in band | The standard key-screens reading at H1 |
+
+- **Same edits on both branches.** `gh api compare` gives, for both, 2 commits ahead, 0 behind, the same two files (`lighthouserc.cjs` +17/-1, `scripts/seed-lighthouse-data.ts` +83/-1). Profiles, throttling, runs, assertions and budgets were not touched (DL-709 (b)). Both Lighthouse jobs ended green and show "Runs 5" on every page; the log has no error lines from the Lighthouse step.
+- **"CI feedback time" failed in all three runs.** It fails on every scheduled master Nightly too; that measurement is frozen until after G8 (DL-286, section 9 (4)). Not read, not counted. Every other job was green.
+- **Where the figures come from.** The summarise-lighthouse table at the end of each Lighthouse job. It prints only the **median of 5** per page, for Wi-Fi (the pass-or-fail profile) and Slow 4G (reported). **It has no CLS column and no per-run figures.** Both are in the `lighthouse-reports` artifact (run 1: 52.9 MB; run 2: 43.3 MB; run 3: 20.2 MB), which I did not download (C: is about 95 % full; I ask first).
+- **Page key (as the Admin).** `Q-2097-0001` 1 row Draft; `-0002` 1 row Prepared; `-0003` 1 row Approved; `-0004` 53 rows Draft; `-0005` 53 rows Prepared; `-0006` 53 rows Approved; `-0007` 500 rows Draft; `-0008` 500 rows Prepared; `-0009` 500 rows Approved (`lighthouserc.cjs`, `LEAD_REVIEW_PAGES`). The Approved pages carry the Admin's approval controls (DL-710 (1)). The gated states render the same for the Lead and the Admin (DL-710 (1)).
+- **Older code, as the log shows it.** Run 1 reads `/` as the baseline page (not `/about`) and the cost view at `costs/1` (not `costs/1.1.1`). Those two rows are not comparable across runs 1 and 2; the Lead's pages are.
+
+### Run 1: `7753cdff` branch (comparison), median of 5, ms
+
+| Page | LCP Wi-Fi | TBT Wi-Fi | LCP Slow 4G | TBT Slow 4G |
+|---|---:|---:|---:|---:|
+| `/` (baseline) | 190 | 18 | 630 | 0 |
+| `/assign` | 293 | 0 | 953 | 0 |
+| `Q-2097-0001` 1 row, Draft | 240 | 0 | 788 | 0 |
+| **`Q-2097-0002` 1 row, Prepared (gated)** | **242** | **0** | 791 | 0 |
+| `Q-2097-0003` 1 row, Approved | 241 | 0 | 790 | 0 |
+| `Q-2097-0004` 53 rows, Draft | 285 | 0 | 841 | 5 |
+| **`Q-2097-0005` 53 rows, Prepared (gated)** | **293** | **7** | 825 | 5 |
+| `Q-2097-0006` 53 rows, Approved | 295 | 8 | 847 | 2 |
+| `Q-2097-0007` 500 rows, Draft | 346 | 252 | 1162 | 267 |
+| `Q-2097-0008` 500 rows, Prepared | 434 | 323 | 1459 | 347 |
+| `Q-2097-0009` 500 rows, Approved | 433 | 400 | 1532 | 407 |
+| `Q-2099-0001` (Engineer, 500 parts) | 190 | 49 | 630 | 41 |
+| `Q-2099-0002/costs/1` (cost view) | 413 | 66 | 1248 | 114 |
+| `/masters/customers` | 291 | 81 | 1100 | 73 |
+| `/queue` | 312 | 1 | 970 | 2 |
+
+### Run 2: H1 branch (reading of record for the Lead's page), median of 5, ms
+
+| Page | LCP Wi-Fi | TBT Wi-Fi | LCP Slow 4G | TBT Slow 4G |
+|---|---:|---:|---:|---:|
+| `/about` (baseline) | 201 | 0 | 638 | 0 |
+| `/assign` | 293 | 0 | 953 | 0 |
+| `Q-2097-0001` 1 row, Draft | 287 | 37 | 837 | 32 |
+| **`Q-2097-0002` 1 row, Prepared (gated)** | **281** | **28** | 810 | 29 |
+| `Q-2097-0003` 1 row, Approved | 275 | 9 | 835 | 10 |
+| `Q-2097-0004` 53 rows, Draft | 290 | 38 | 976 | 5 |
+| **`Q-2097-0005` 53 rows, Prepared (gated)** | **305** | **8** | 979 | 4 |
+| `Q-2097-0006` 53 rows, Approved | 291 | 1 | 977 | 0 |
+| `Q-2097-0007` 500 rows, Draft | 371 | **388** | 1415 | 366 |
+| `Q-2097-0008` 500 rows, Prepared | 426 | **415** | 1866 | 418 |
+| `Q-2097-0009` 500 rows, Approved | 427 | **360** | 1864 | 348 |
+| `Q-2099-0001` (Engineer, 500 parts) | 195 | 21 | 642 | 26 |
+| `Q-2099-0002/costs/1.1.1` (cost view) | 376 | 93 | 1184 | 97 |
+| `/masters/customers` | 291 | 60 | 1101 | 55 |
+| `/queue` | 295 | 3 | 956 | 3 |
+
+### Run 3: `master` at H1 (`e441cb92`), the standard KEY_SCREENS reading, median of 5, ms
+
+| Page | LCP Wi-Fi | TBT Wi-Fi | Line (LCP / TBT) | Result | LCP Slow 4G | TBT Slow 4G |
+|---|---:|---:|---|---|---:|---:|
+| `/queue` (Admin) | 295 | 5 | 2,000 / 200 | pass | 968 | 7 |
+| `/assign` (Admin) | 294 | 0 | 2,000 / 200 | pass | 956 | 0 |
+| `/masters/customers` (Admin, 500 customers) | 291 | **32** | 2,000 / 200 (watch 100, PRF-F-03) | pass | 1101 | 55 |
+| `/estimates/Q-2099-0001` (Engineer, 500 parts) | 210 | 45 | 2,000 / 200 | pass | 645 | 85 |
+| `/estimates/Q-2099-0002/costs/1.1.1` (Admin) | 374 | **105** | 2,000 / 200 | pass (48 % TBT margin) | 1188 | 82 |
+| `/about` (reported) | 197 | 6 | | | 644 | 0 |
+
+**Part 1 at H1 passes.** All five key screens are inside both lines at benchmarkIndex 2826 (8.9 % from B0, in band). Capacity job 148923036501 is green: 25 users, p95 queue 10, tree 36, part form 7, cost details 35, part save 13 ms (limit 500), customers list 65, one customer 124, 0 errors in 1,000 requests a line; 50 users (reported) 0 errors; during a 500-part export p95 queue 134, tree 209, part form 39, cost details 137 ms, all inside 500; export p50 1,645 ms, p95 1,794 ms (17 in series, reported). Closes G8-C-NFR9 and the NFR-010 and NFR-011 lines at H1 (the reading stands for the frozen head under DL-706 (2)(e)) (PRF-G-02's estimate stays measured: cost details p95 35 ms). The cost view's 105 ms is inside the 79 to 106 ms that four nights read at benchmarkIndex 2,835 to 2,911; its TBT margin is 48 % at this index, against 17 % on 9 Dec at index 2,520. PRF-G8-02 stays Minor and its trigger (median over 200 ms at in-band benchmarkIndex) has not fired. It counts as one of the three passes DEF-200's closure terms ask for (DL-652 (6)): the median at H1, then the next two Nightlies.
+
+### H1 against `7753cdff`, the Lead's and Admin's review page (Wi-Fi first, then Slow 4G; ms; "+" means H1 is higher)
+
+| State | Rows | LCP `7753cdff` | LCP H1 | LCP change | TBT `7753cdff` | TBT H1 | TBT change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Draft | 1 | 240 | 287 | +47 | 0 | 37 | +37 |
+| **Prepared (gated)** | **1** | **242** | **281** | **+39** | **0** | **28** | **+28** |
+| Approved | 1 | 241 | 275 | +34 | 0 | 9 | +9 |
+| Draft | 53 | 285 | 290 | +5 | 0 | 38 | +38 |
+| **Prepared (gated)** | **53** | **293** | **305** | **+12** | **7** | **8** | **+1** |
+| Approved | 53 | 295 | 291 | -4 | 8 | 1 | -7 |
+| Draft | 500 | 346 | 371 | +25 | 252 | 388 | +136 |
+| Prepared | 500 | 434 | 426 | -8 | 323 | 415 | +92 |
+| Approved | 500 | 433 | 427 | -6 | 400 | 360 | -40 |
+
+| Slow 4G (reported) | Rows | LCP `7753cdff` | LCP H1 | LCP change | TBT `7753cdff` | TBT H1 | TBT change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Draft | 1 | 788 | 837 | +49 | 0 | 32 | +32 |
+| Prepared | 1 | 791 | 810 | +19 | 0 | 29 | +29 |
+| Approved | 1 | 790 | 835 | +45 | 0 | 10 | +10 |
+| Draft | 53 | 841 | 976 | +135 | 5 | 5 | 0 |
+| Prepared | 53 | 825 | 979 | +154 | 5 | 4 | -1 |
+| Approved | 53 | 847 | 977 | +130 | 2 | 0 | -2 |
+| Draft | 500 | 1162 | 1415 | +253 | 267 | 366 | +99 |
+| Prepared | 500 | 1459 | 1866 | +407 | 347 | 418 | +71 |
+| Approved | 500 | 1532 | 1864 | +332 | 407 | 348 | -59 |
+
+**What the comparison says.**
+
+- **At the two gated states the editing costs almost nothing on this profile:** +28 ms of TBT at 1 row (a fixed cost per page, the island's code mounting, which is what DL-477 (1) read from the other side) and +1 ms at 53 rows. LCP moves by +39 and +12 ms. DL-463 (3) asks for no breach where `7753cdff` meets the line: `7753cdff` meets it everywhere at 1 and 53 rows and so does H1.
+- **At 500 rows both heads are over 200 ms of TBT** (see PRF-G8-05). H1 against `7753cdff`: Draft +136, Prepared +92, Approved -40 ms. So most of the 500-row cost was already in the page before editing existed.
+- **Slow 4G LCP rises with size** (+130 to +154 ms at 53 rows; +253 to +407 ms at 500 rows), where Wi-Fi LCP does not. A transfer-bound change fits a second copy of the rows in the page (PRF-811-05, #842) and the island's chunk; **that is a hypothesis**, not read. At 500 rows Prepared and Approved on Slow 4G read 1,866 and 1,864 ms, 93 % of 2,000 ms. Slow 4G is reported only (DL-709 (e)); I state the figure so it is not a surprise.
+- **CLS is not in the log** (above), so the before-and-after CLS comparison is not made.
+
+### What qualifies the grade
+
+1. **The H1 branch run is just outside the benchmarkIndex band.** DL-709 (d): each run's index must be within 10 % of B0 2,594.5, "or it is re-run once. If it is still out of band, the figures are reported with the BI and come to master; they are not graded silently." Run 2 reads 2,876 (10.8 %) on Wi-Fi and 2,862 (10.3 %) on Slow 4G. Runs 1 and 3 are in band. **I grade it openly and ask master to rule on the band, because the rule is master's.** My reasons it cannot change the grade: (a) a higher index is a faster machine, so the run was a little faster than the reference, and a faster runner reads TBT low, by at most about its 10 % (an **estimate**: a median of 28 ms would be about 31 ms and 8 ms about 9 ms at B0 speed), against a line of 200 ms; (b) the margins are 7 times (TBT at 1 row), 25 times (TBT at 53 rows) and 6.6 times (LCP); (c) the pages that runs 2 and 3 share (the same code) read alike: `/assign` 293 / 0 and 294 / 0, `/queue` 295 / 3 and 295 / 5, customers 291 / 60 and 291 / 32; the Engineer page, 195 / 21 and 210 / 45, shows the spread between two runs of the same code. A re-run costs about 28 minutes of CI; DL-712 clears at most two dispatches per branch and words the second as the split case, so a re-run for the band needs the coordinator's word. **The H1 branch must not be deleted until master has ruled.**
+2. **The reading is valid for the editing island.** The island's code is requested as soon as the shell has mounted (`review-edit-shell.tsx`, `loadEditor`, `useLazyComponent(loadEditor, true)` at `e441cb92`), so its mount falls inside the load window that TBT covers; the TBT of the 500-row pages rises with the rows and the 1-row pages show the island's fixed cost (+9 to +37 ms), so the page's work is being captured. **The PC's absolute figures (DL-515: 750 ms at 53 rows; DL-455: 384 ms at the baseline) are two orders of magnitude above the runner's (8 and 7 ms).** I cannot explain the factor from these logs. DL-455 (2) already says the PC cannot grade the 200 ms line, and the two sets of figures do agree that the page is cheap at 1 row and expensive at 500; the runner is the reference. I do not use the PC figures for the grade.
+3. **Not in the log, and so not read:** every run's own figures (G8-C-PRF811-NFR9 says "the median of 5 per state with every run given"), CLS (G8-C-DEF145CLS), and the page's single-user server time at 1, 53 and 500 rows (Lighthouse "server-response-time"). All three are in the artifacts. The grade does not depend on them: the gating statistic is the median, and the margins are above. **I need the orchestrator's word to download** run 2's artifact (43.3 MB) and run 1's (52.9 MB). I would stream the 150 reports of each run for numbers only, keep nothing but a small table, and delete the zips straight after.
+4. **The reading stands for the frozen head** if `git diff e441cb92..frozen` touches none of `src/`, `prisma/`, `public/`, `package.json`, the lockfile, `next.config.*` or the Docker files (DL-706 (2)(e)). Otherwise it is taken again.
+
+### PRF-G8-01: grade, effect on decision 4, and what holds G8
+
+- **Grade: Fixed.** The reading owed by DL-478 (G8-C-PRF811-NFR9) and DL-709 (e) is taken on the reference runner, on the agreed profile, at the release head, and it is a pass at both gated states with wide margins. The two things that stay open inside it are reporting items (per-run figures; CLS) and the band formality in item 1.
+- **Decision 4** (`g8-readiness-decisions.md`) is written for a reading over 200 ms. **On this evidence its trigger has not fired, for the Lead's review page or for any key screen** (run 3). That is master's ruling to make; I recommend the question is not put on these readings, and that the 500-row limit below goes into decision 5's list of known limits instead.
+- **No fix is asked. PRF-G8-01 does not hold G8.** The smallest fix I would have recommended had it missed (#831, the editor loaded once the page is idle) stays the first item after G8 on the delivery lead's own decision (DL-478, G8-C-831); the readings do not change that, and they do not make it urgent for the 1-row and 53-row sizes.
+- **NFR-010 for the page route** stays a known gap: the capacity run reads the API lines the page uses (all inside 500 ms) and not `GET /estimates/[code]`; the load script is tooling under section 9 (4). Unchanged from H0.
+
+### New finding from these readings
+
+**PRF-G8-05 (Minor, a watch with a written trigger).** At the NFR-011 ceiling of 500 rows the Lead's and Admin's review page reads TBT **388 / 415 / 360 ms** (Draft / Prepared / Approved) at H1 and **252 / 323 / 400 ms** at `7753cdff`, on the Wi-Fi profile whose line is 200 ms. It is a standing property of the page, not something the editing added (see the comparison), and DL-709 (e) does not gate it. **Estimate** of where it crosses 200 ms: between 53 and 500 rows, about 260 rows for Prepared and Draft at H1 by a straight line through the two measured points (TBT is a sum over long tasks, so the line is a guide only); about 330 to 410 rows at `7753cdff` by the same method. **Hypothesis, not read:** the tree is drawn on the server and then again by the island, so the page draws and hydrates about twice the rows (PRF-811-05, #842). **Becomes Major** if the product-manager or the delivery lead says Lead estimates above about 250 rows are expected (the typical size is still unknown, PRF-F-09). **Smallest next step after G8:** read the long tasks of the 500-row reports from the artifact, then choose between `content-visibility: auto` with `contain-intrinsic-size` on the tree's row items (a class change) and removing the second copy of the rows (#842). #831 does not address a cost the baseline already has. **Until then, state it as a known limit** (estimates above about 250 rows read slowly on a phone profile) in decision 5's list and the release notes.
+
+## NFR-009/010 reference reading: plan (as written at H0; taken at H1 by route B1 and part 1, see the readings section above)
 
 **What the rulings require.**
 
@@ -127,7 +256,7 @@ Stage 11b, run 48463994515 at H0. The route list is the 24 rows the check measur
 
 **Machine and tool.** Reference hardware is a GitHub-hosted `ubuntu-24.04` runner (4 vCPU, 16 GB), the production build under `next start`, invented data at the NFR-011 volume (test strategy 10.2). `@lhci/cli` 0.16.1 (Lighthouse 13.6.0), Chromium 158 from Playwright 1.65.0. A run anywhere else is evidence only, labelled with benchmarkIndex; "comparable" is within 25 % of B0 2,594.5, and I will ask for a re-run if the run is more than 10 % off, because the table above shows TBT moving a long way inside that band.
 
-**How it is taken, in three parts.**
+**How it is taken, in three parts (route B1 and part 1 were used; B2 was not needed).**
 
 1. **The five key screens, the cost view and NFR-010/011 (no local cost).** The orchestrator or QA dispatches the Nightly on `master` after H1 (`gh workflow run nightly.yml --ref master`; reviewers do not run workflows). It runs the Lighthouse job and the Capacity job in parallel; the Dec 9 run took **12 min (Lighthouse) and 12.7 min (Capacity), about 13 min wall**. It needs nothing from this PC. I read the logs and, for the Engineer page's script bytes (PRF-G8-03), the Lighthouse report artifact. This part closes G8-C-NFR9 and decides DEF-200.
 2. **The Lead's review page (not in the Nightly, so it needs one of two routes).**
@@ -157,13 +286,13 @@ Stage 11b, run 48463994515 at H0. The route list is the 24 rows the check measur
 
 | Item | Status at H0 | Answer |
 |------|--------------|--------|
-| **G8-C-NFR9** (DL-251) | Open; reading owed at the release head | All five screens passed on the last scheduled Nightly (table above, BI within 3 % of B0). The reading of record is part 1 of the plan, at H1. DEF-165 (#911) is closed (4 Dec) and both Nightly jobs have been green since 4 Dec on the scheduled runs of 4 to 7 and 9 Dec; 8 Dec's Lighthouse job missed once (DEF-200) |
-| **G8-C-PRF811-NFR9** and **PRF-811-04** | Open; **not taken** | PRF-G8-01 and the plan. The reading is not in the Nightly and is not on this PC's reach (DL-455 (2)) |
-| **G8-C-DEF145CLS** (DL-473) | Open; not taken | Plan, part 2. Not in the Nightly, so there is no CLS reading of the Lead's page anywhere; the move check of DEF-145 (8 px) is the only evidence (DL-465) |
+| **G8-C-NFR9** (DL-251) | **Met at H1** (run 48479424231, `e441cb92`, benchmarkIndex 2826, in band): all five key screens inside both lines (customers TBT 32, cost view TBT 105). Stands for the frozen head under DL-706 (2)(e). Was: open; reading owed at the release head | All five screens passed on the last scheduled Nightly (table above, BI within 3 % of B0). The reading of record is part 1 of the plan, at H1. DEF-165 (#911) is closed (4 Dec) and both Nightly jobs have been green since 4 Dec on the scheduled runs of 4 to 7 and 9 Dec; 8 Dec's Lighthouse job missed once (DEF-200) |
+| **G8-C-PRF811-NFR9** and **PRF-811-04** | **Taken at H1: no breach** (run 48479708495, H1 branch; benchmarkIndex 2876, 10.8 % from B0, 0.8 points outside the band, for master) | Prepared 1 row: LCP 281, TBT 28 ms. Prepared 53 rows: LCP 305, TBT 8 ms (lines 2,000 and 200). `7753cdff`: 242 / 0 and 293 / 7. PRF-G8-01 graded Fixed. Open inside the row: "every run given" (per-run figures are in the artifact, not read) |
+| **G8-C-DEF145CLS** (DL-473) | **Open; the reports hold it, the log does not** | The runs 48473325840 (`7753cdff`) and 48479708495 (H1) measured the Lead's page in Draft, Prepared and Approved, so CLS is in their `lighthouse-reports` artifacts (52.9 MB and 43.3 MB). The summarise-lighthouse table has no CLS column. Not read: needs the orchestrator's word to download. DL-473 names `f7b20eff` as "before"; there is no run at that commit, so master decides whether `7753cdff` stands for it |
 | **G8-C-NFR10 (b)** and **PRF-F-04** (#575) | Open (R21 on the delivery lead's install, DL-602 note (4)) | **Still Major (evidence), waiver candidate.** The export code and the gate are byte-identical to round 3 (`git diff` empty for `src/server/export`; the one change is the `unzipper` pin and the worker bundle's `external`). CI reads 17 exports of 500 parts (50 with a 199 KB picture) at p50 1,657 ms and p95 2,080 ms on a 4-vCPU runner, while 25 users read at p95 200 to 244 ms. The Nightly does not print the export's memory, so ADR-017's delta (+486 MB measured by #907) is still the only memory figure. The reading on the target host remains the delivery lead's install |
 | **G8-C-PRF811-PRESS53** (DL-515) | Met: accepted in writing | Not re-raised. DL-515's trigger (median gap above 50 ms or 53-row median above 250 ms) has had no later reading to fire it; route B2 would give one |
 | **G8-C-FIRSTLOAD-194** (DL-468) | Post-G8 item | Superseded in figure by DL-584 and DL-613 (197,000 B); H0 reads 196,890 B. See PRF-G8-04 |
-| **G8-C-831** (#831) | Post-G8 | Unchanged: the fix for PRF-811-04's cause if PRF-G8-01's reading breaches |
+| **G8-C-831** (#831) | Post-G8 | Unchanged: the first item after G8 on the delivery lead's decision (DL-478). PRF-G8-01's reading did not breach, so it is not made urgent by it |
 | **Nightly "CI feedback time" red** | Accepted (DL-286) | Not mine; not re-raised |
 
 ## Verified, no finding
@@ -202,9 +331,9 @@ Stage 11b, run 48463994515 at H0. The route list is the 24 rows the check measur
 | NFR | Risk | Findings |
 |-----|------|----------|
 | NFR-008 (500 nodes under 2 s) | Low. `src/lib/formula` and `src/lib/estimate` are unchanged | none |
-| NFR-009 (LCP 2 s, TBT 200 ms, 200 KB) | **Medium.** Five key screens pass on the last Nightly; the Lead's review page is unread (Major); the cost view has 17 % margin; `/estimates/[code]` has 110 B under its ceiling | PRF-G8-01, PRF-G8-02, PRF-G8-03, PRF-G8-04, PRF-F-03, PRF-F-07 |
-| NFR-010 (p95 500 ms at 25 users; export) | Low to medium. Every API line passes with room; the page route of the Lead's review has no 25-user line; export p95 2.1 s on CI with 25 users at 200 to 244 ms | PRF-G8-01, PRF-G-02, PRF-G-03, PRF-F-04 |
-| NFR-011 (50 users, 500 nodes, 500 x 50 masters) | Low. 50 users ran without error; the volume lines pass; no reading at the 2,000-part cap | PRF-G-05, PRF-G8-01 (500 rows) |
+| NFR-009 (LCP 2 s, TBT 200 ms, 200 KB) | **Low to medium at H1** (was medium at H0). Five key screens pass at H1 (cost view 105 ms, 48 % margin); the Lead's review page passes at 1 and 53 rows (LCP 281 / 305, TBT 28 / 8) and is over the TBT line at 500 rows at both heads; `/estimates/[code]` has 110 B under its ceiling (H0 figure) | PRF-G8-01 (Fixed), PRF-G8-05, PRF-G8-02, PRF-G8-03, PRF-G8-04, PRF-F-03, PRF-F-07 |
+| NFR-010 (p95 500 ms at 25 users; export) | Low to medium. At H1 (capacity job 148923036501) every API line passes with room (tree 36, cost details 35, queue 10 ms; 0 errors) and 25 users during an export read 134 to 209 ms; the page route of the Lead's review still has no 25-user line (a known gap); export p95 1.8 s on CI | PRF-G8-01, PRF-G-02, PRF-G-03, PRF-F-04 |
+| NFR-011 (50 users, 500 nodes, 500 x 50 masters) | Low to medium. 50 users ran without error and the volume lines pass at H1; **the Lead's review page at 500 rows is over the 200 ms TBT line (388 / 415 / 360 ms) at H1 and at `7753cdff`**; no reading at the 2,000-part cap | PRF-G-05, PRF-G8-05 |
 | NFR-012 (99 % availability) | Low. Heap flags, gate and thread heap unchanged; target-host memory reading pending | PRF-F-04 |
 | NFR-013 (backup retention) | Not affected. No new stored data of size | none |
 | NFR-024 (observability) | Low. No new route bypasses `withRoute`; no new job | none |
@@ -214,7 +343,7 @@ Stage 11b, run 48463994515 at H0. The route list is the 24 rows the check measur
 
 **Covered (read):** the review page and its seed (`review-page.tsx`, `part-form-seed.ts`), the review service and the figures repository read, the tree column, the row press, the leave guard's first-load fallback, the guarded form and its value pull, the lazy-component hook, the editing island, the review tree and its frame, the parts tree list, the cost view page, `lighthouserc.cjs`, the JS budget scripts, the load harness diff, the migration, CI run 48463994515's Stage 11b, the Nightly 48304847975 and six earlier Nightly or PR-event runs, DL-251, DL-455, DL-463, DL-473, DL-478, DL-515, DL-584, DL-612, DL-613, DL-652, DL-706, DL-708, test strategy 10.2, `g8-readiness-decisions.md`.
 
-**Not covered, and why:** any run of mine (the brief forbids a browser, a build and a worktree); the Lead's page at any size (PRF-G8-01); CLS; the 2,000-part screens and export; the target host (R21); the Lighthouse report artifacts (the cost view's long tasks, PRF-G8-02; I saved no artifact to keep the disk clear); #1091's own Stage 11b (its run was in progress); the delta `H0..frozen`, which I read before G8.
+**At H1 (added 2026-12-10):** the Lead's page is now read, from CI logs, at 1, 53 and 500 rows in three states. Still not read: each run's own figures, CLS and the page's server time (all in the artifacts, not downloaded: disk), the 2,000-part screens, the target host. **At H0, not covered, and why:** any run of mine (the brief forbids a browser, a build and a worktree); the Lead's page at any size (PRF-G8-01); CLS; the 2,000-part screens and export; the target host (R21); the Lighthouse report artifacts (the cost view's long tasks, PRF-G8-02; I saved no artifact to keep the disk clear); #1091's own Stage 11b (its run was in progress); the delta `H0..frozen`, which I read before G8.
 
 ## Issues for other roles
 
@@ -222,12 +351,26 @@ Stage 11b, run 48463994515 at H0. The route list is the 24 rows the check measur
 - **master:** rule on route B1 against DL-455 (D) and section 9 (4). Confirm PRF-G8-01 carries PRF-811-04 and G8-C-PRF811-NFR9 so there is one issue (#1096). Confirm PRF-G8-02 stays Minor with the written trigger.
 - **developer (after G8, or on master's word before):** PRF-G8-03 (an Engineer sign-in in the byte check); the seed for route B1.
 - **product-manager:** PRD NFR-009 row: 197,000 B (DL-613) in place of 194,000 B (PRF-G8-04). Still open from round 1: tasks per year and estimates per week (PRF-F-09), the typical size of an estimate (PRF-G8-01 needs it to say whether 500 rows matters).
-- **qa-engineer:** record the dispatched Nightly's run ID and both jobs' tables with the head; DEF-200's closure terms (the median at H1 or the frozen head, then two more Nightlies).
+- **qa-engineer:** record the dispatched Nightly's run ID and both jobs' tables with the head; DEF-200's closure terms (the median at H1 or the frozen head, then two more Nightlies). At H1 the cost view read TBT 105 ms (run 48479424231, benchmarkIndex 2826), the first of the three.
 
-## Hand-off
+**Added at H1 (2026-12-10):**
+
+- **master:** (1) rule on the H1 branch run's benchmarkIndex, 2,876 and 2,862, which is 10.8 % and 10.3 % from B0 against DL-709 (d)'s 10 % band: accept the figures as graded, or ask for the one re-run (about 28 minutes; the coordinator's word is needed, DL-712). The two measure branches are deleted once you have ruled (DL-712 (3)). (2) Rule that decision 4's trigger has not fired on these readings, and add the 500-row limit (PRF-G8-05) to decision 5's list. (3) Say whether `7753cdff` stands for `f7b20eff` as the "before" of G8-C-DEF145CLS.
+- **orchestrator:** clear (or refuse) my download of the `lighthouse-reports` artifacts of runs 48479708495 and 48473325840 (43.3 MB and 52.9 MB) for the per-run figures, CLS and server time; I keep nothing but a small table and delete the zips at once. Then comment on #1096 and close it on master's word.
+- **product-manager:** the typical size of a Lead's estimate decides whether PRF-G8-05 becomes Major (PRF-F-09).
+
+## Hand-off (at H0, kept for the trail)
 - Status: COMPLETE (the reading itself is not taken, by instruction)
 - Artefacts written/updated: `docs/06-reviews/final-g8/performance.md` in the records-u worktree (committed, not pushed)
 - Jira / GitHub updates: GitHub issue for PRF-G8-01 (see the issue number in this file's finding table); comment on #1033 (DEF-200) with the BI table; hand-off comment on Jira AQP-1
 - Open questions: typical size of a Lead's estimate (product-manager); route B1 or B2 for the Lead's page (master, coordinator)
 - Risks raised: RISK-020 evidence: `/estimates/[code]` 110 B under DL-613's ceiling, `/queue` 2,555 B under the 198,000 B trigger. NFR-009 on the Lead's page unread (PRF-G8-01)
 - Recommended next agent: orchestrator, to dispatch the Nightly after #1091 and clear route B1 with master; then reviewer-performance for the reading and the `H0..frozen` delta
+
+## Hand-off (re-review at H1, 2026-12-10)
+- Status: COMPLETE (two reporting items open: each run's own figures and CLS, which need the artifacts; and master's ruling on the benchmarkIndex band)
+- Artefacts written/updated: `docs/06-reviews/final-g8/performance.md` in the records-u worktree (committed, not pushed)
+- Jira / GitHub updates: comment on GitHub issue #1096 (verdict and figures); hand-off comment on Jira AQP-1
+- Open questions: master: the band ruling, decision 4's trigger, `7753cdff` for `f7b20eff`; orchestrator: the artifact download; product-manager: the typical size of a Lead's estimate
+- Risks raised: PRF-G8-05 (the Lead's page is over 200 ms TBT at 500 rows, at both heads; Minor, trigger written). No new risk-register row proposed
+- Recommended next agent: master, to rule on the three points above and close PRF-G8-01 and #1096; orchestrator to delete the two measure branches after that
