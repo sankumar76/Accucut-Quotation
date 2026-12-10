@@ -61,6 +61,14 @@ The server and data layers changed little since round 1, and what changed holds 
 | **DL-681: could a real touch device dispatch tap 2's `pointerdown` before tap 1's `click` arms the rule P2 guard?** | **In principle yes, if the browser delays the click to wait for a double-tap zoom.** The page does nothing to rule that out (no `touch-action: manipulation`; QLT-G8-03). **Assumption:** with Next's default `width=device-width` viewport, current mobile Chrome and Safari dispatch the click without that delay, so the order holds. A browser that does treat the pair as a double-tap zoom normally sends no click for either tap, so the "+" would not fire anyway. Not shown on a device. The ux-expert's real-device check at a touch width settles it. Cheap hardening: `touch-action: manipulation` on the tree |
 | #1086 (QLT-1085-01, Major, before G8), #1081 (QLT-1060-01) | Open and carried, not re-raised. #1086 is a test-harness Major from the #1085 review |
 
+## Re-check of this round's findings (hardening fixes)
+
+| Finding | Severity | Fix PR / head | Status | Evidence |
+|---|---|---|---|---|
+| QLT-G8-01 (#1089) | Major | #1091 (AQP-579), head `92766038`, from `28c69084`; 5 files, +25 −8 | **Fixed** (2026-12-10). DL-707 (2) terms (a) to (d) are met, and this is term (e). The squash still needs a green run of record: CI 48468267801 was pending when I read it | PR review https://github.com/sankumar76/Accucut-Quotation/pull/1091#pullrequestreview-6273517782. `figure-tiles.tsx:62-63` keys on `data-recalculating=true`. `recalculate-button.tsx:100` sets it from `busy`. By `git grep`, the only recompute control on the review is that button: "anyway" is the same `press`, the approve dialog's "Recalculate first" only reads again, and `calculate-client` is SCR-05 only. No other `aria-busy` change; `row-actions.tsx` untouched; no E2E change. Unit cases: `estimate-review-screen.test.ts:306-314` and `recalculate-client.test.ts` |
+| QLT-G8-07 (new on #1091's re-check) | Minor | — | Open, for the DL-312 list (a test-text-only follow-up after the squash) | The old rationale ("the review hides its figure tiles behind a busy element") is still stated in `tests/unit/review-tree-column.test.ts:136`, `tests/e2e/estimate-review-tree-area.spec.ts:543`, `:560` and `tests/e2e/approve-override.spec.ts:118`, `:142`. The assertions stay true; only the stated reason is now wrong. Not needed for "Fixed" |
+| QLT-G8-04 | Minor | — | Unchanged. #1091 rightly leaves `row-actions.tsx` alone. A lost toolbar chunk no longer hides the totals, but the tree still has no toolbar and no word | DL-312 list |
+
 ## Re-check of round 1 (`e2483eb6`) and earlier end reviews at H0
 
 | Finding | Severity | At `28c69084` | Evidence |
