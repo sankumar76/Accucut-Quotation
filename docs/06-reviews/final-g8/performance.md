@@ -9,7 +9,7 @@
 | Date | 2026-12-10 |
 | Jira | AQP-1 |
 | **Verdict** | **REQUEST CHANGES, on evidence only. No code change is asked for.** No new Blocker or Critical; the code in the delta is sound for the stated volumes. **One Major is open and it is a measurement: PRF-G8-01** (the Lead's and Admin's review page has no NFR-009 or NFR-010 reading on the reference runner; it carries PRF-811-04 and G8-C-PRF811-NFR9). **PRF-F-04 (#575) stays open** as before (the target-host export reading, a waiver candidate). Under section 9 (3) a Major is fixed or waived by the delivery lead before G8 |
-| **Re-review at H1 (2026-12-10)** | **APPROVE WITH COMMENTS in my lane. PRF-G8-01 is graded FIXED** (section "PRF-G8-01 readings at H1"): Prepared at 1 and 53 rows reads LCP 281 / 305 ms and TBT 28 / 8 ms on the reference runner, against 2,000 and 200. No code change is asked. **One Major stays open: PRF-F-04 (#575)**, the target-host export reading, a waiver item for the delivery lead at decision 5 (DL-709 (4)); unwaived it keeps this lane at REQUEST CHANGES under section 9 (3). New: PRF-G8-05 (Minor, 500-row watch). One formality for master: the H1 branch run's benchmarkIndex is 10.8 % from B0, 0.8 points outside DL-709 (d)'s band |
+| **Re-review at H1 (2026-12-10)** | **APPROVE WITH COMMENTS in my lane. PRF-G8-01 is graded FIXED** (section "PRF-G8-01 readings at H1"): Prepared at 1 and 53 rows reads LCP 281 / 305 ms and TBT 28 / 8 ms on the reference runner, against 2,000 and 200. No code change is asked. **One Major stays open: PRF-F-04 (#575)**, the target-host export reading, a waiver item for the delivery lead at decision 5 (DL-709 (4)); unwaived it keeps this lane at REQUEST CHANGES under section 9 (3). New: PRF-G8-05 (Minor, 500-row watch). The H1 branch run's benchmarkIndex (10.8 % from B0) was 0.8 points outside DL-709 (d)'s band; master accepted it with no re-run and amended the band (DL-719 (3)). **The artifact table (every run, validity check, CLS, server time) is in the report and PASSES** |
 | Runs read at H1 | 48473325840 (`7753cdff` branch, head `b8da51a7`, Lighthouse job 148902722501); 48479708495 (H1 branch, head `d11bcace`, job 148923979979); 48479424231 (`master` at H1 `e441cb92`, job 148923036416). "CI feedback time" failed in all three and is frozen until after G8 (not read). The two measure branches are deleted after this reading, once master has ruled on the band (DL-712 (3)) |
 
 ## Summary
@@ -120,7 +120,7 @@ Stage 11b, run 48463994515 at H0. The route list is the 24 rows the check measur
 
 ## PRF-G8-01 readings at H1 (taken 2026-12-10)
 
-**Grade under DL-709 (e): FIXED, closed on evidence. NFR-009 is met at both gated states.** Prepared, 1 row: LCP **281 ms**, TBT **28 ms**. Prepared, 53 rows: LCP **305 ms**, TBT **8 ms**. The lines are LCP 2,000 ms and TBT 200 ms, so the page uses 14 % and 15 % of the LCP line and 14 % and 4 % of the TBT line. `7753cdff` read 242 / 0 ms and 293 / 7 ms. The cost of the Lead's and Admin's editing, set against the page before it, is **+28 ms of TBT at 1 row and +1 ms at 53 rows**. Nothing the DL-463 (3) Sev-2 rule or DL-478's breach rule names has fired. **One formality is open and it is master's, not mine:** the H1 branch run's benchmarkIndex is 0.8 points outside DL-709 (d)'s 10 % band (see "What qualifies the grade", item 1).
+**Grade under DL-709 (e): FIXED, closed on evidence. NFR-009 is met at both gated states.** Prepared, 1 row: LCP **281 ms**, TBT **28 ms**. Prepared, 53 rows: LCP **305 ms**, TBT **8 ms**. The lines are LCP 2,000 ms and TBT 200 ms, so the page uses 14 % and 15 % of the LCP line and 14 % and 4 % of the TBT line. `7753cdff` read 242 / 0 ms and 293 / 7 ms. The cost of the Lead's and Admin's editing, set against the page before it, is **+28 ms of TBT at 1 row and +1 ms at 53 rows**. Nothing the DL-463 (3) Sev-2 rule or DL-478's breach rule names has fired. **Nothing is left open in it:** the H1 branch run's benchmarkIndex is 0.8 points outside DL-709 (d)'s 10 % band, which master accepted with no re-run (DL-719 (3), "What qualifies the grade", item 1), and the artifact table (every run, validity check, CLS, server time) is in "Every run, and the checks DL-719 asks for" below.
 
 These are CI readings, read from job logs. I ran nothing against the product.
 
@@ -134,7 +134,7 @@ These are CI readings, read from job logs. I ran nothing against the product.
 
 - **Same edits on both branches.** `gh api compare` gives, for both, 2 commits ahead, 0 behind, the same two files (`lighthouserc.cjs` +17/-1, `scripts/seed-lighthouse-data.ts` +83/-1). Profiles, throttling, runs, assertions and budgets were not touched (DL-709 (b)). Both Lighthouse jobs ended green and show "Runs 5" on every page; the log has no error lines from the Lighthouse step.
 - **"CI feedback time" failed in all three runs.** It fails on every scheduled master Nightly too; that measurement is frozen until after G8 (DL-286, section 9 (4)). Not read, not counted. Every other job was green.
-- **Where the figures come from.** The summarise-lighthouse table at the end of each Lighthouse job. It prints only the **median of 5** per page, for Wi-Fi (the pass-or-fail profile) and Slow 4G (reported). **It has no CLS column and no per-run figures.** Both are in the `lighthouse-reports` artifact (run 1: 52.9 MB; run 2: 43.3 MB; run 3: 20.2 MB), which I did not download (C: is about 95 % full; I ask first).
+- **Where the figures come from.** The summarise-lighthouse table at the end of each Lighthouse job. It prints only the **median of 5** per page, for Wi-Fi (the pass-or-fail profile) and Slow 4G (reported). **It has no CLS column and no per-run figures.** Both are in the `lighthouse-reports` artifacts (run 1: 52.9 MB; run 2: 43.3 MB; run 3: 20.2 MB). Runs 1 and 2 were downloaded under DL-719 (5) and DL-720 and are read in "Every run, and the checks DL-719 asks for" below; run 3's was not needed.
 - **Page key (as the Admin).** `Q-2097-0001` 1 row Draft; `-0002` 1 row Prepared; `-0003` 1 row Approved; `-0004` 53 rows Draft; `-0005` 53 rows Prepared; `-0006` 53 rows Approved; `-0007` 500 rows Draft; `-0008` 500 rows Prepared; `-0009` 500 rows Approved (`lighthouserc.cjs`, `LEAD_REVIEW_PAGES`). The Approved pages carry the Admin's approval controls (DL-710 (1)). The gated states render the same for the Lead and the Admin (DL-710 (1)).
 - **Older code, as the log shows it.** Run 1 reads `/` as the baseline page (not `/about`) and the cost view at `costs/1` (not `costs/1.1.1`). Those two rows are not comparable across runs 1 and 2; the Lead's pages are.
 
@@ -226,9 +226,9 @@ These are CI readings, read from job logs. I ran nothing against the product.
 
 ### What qualifies the grade
 
-1. **The H1 branch run is just outside the benchmarkIndex band.** DL-709 (d): each run's index must be within 10 % of B0 2,594.5, "or it is re-run once. If it is still out of band, the figures are reported with the BI and come to master; they are not graded silently." Run 2 reads 2,876 (10.8 %) on Wi-Fi and 2,862 (10.3 %) on Slow 4G. Runs 1 and 3 are in band. **I grade it openly and ask master to rule on the band, because the rule is master's.** My reasons it cannot change the grade: (a) a higher index is a faster machine, so the run was a little faster than the reference, and a faster runner reads TBT low, by at most about its 10 % (an **estimate**: a median of 28 ms would be about 31 ms and 8 ms about 9 ms at B0 speed), against a line of 200 ms; (b) the margins are 7 times (TBT at 1 row), 25 times (TBT at 53 rows) and 6.6 times (LCP); (c) the pages that runs 2 and 3 share (the same code) read alike: `/assign` 293 / 0 and 294 / 0, `/queue` 295 / 3 and 295 / 5, customers 291 / 60 and 291 / 32; the Engineer page, 195 / 21 and 210 / 45, shows the spread between two runs of the same code. A re-run costs about 28 minutes of CI; DL-712 clears at most two dispatches per branch and words the second as the split case, so a re-run for the band needs the coordinator's word. **The H1 branch must not be deleted until master has ruled.**
+1. **The H1 branch run is just outside the benchmarkIndex band.** DL-709 (d): each run's index must be within 10 % of B0 2,594.5, "or it is re-run once. If it is still out of band, the figures are reported with the BI and come to master; they are not graded silently." Run 2 reads 2,876 (10.8 %) on Wi-Fi and 2,862 (10.3 %) on Slow 4G. Runs 1 and 3 are in band. **I grade it openly and ask master to rule on the band, because the rule is master's.** My reasons it cannot change the grade: (a) a higher index is a faster machine, so the run was a little faster than the reference, and a faster runner reads TBT low, by at most about its 10 % (an **estimate**: a median of 28 ms would be about 31 ms and 8 ms about 9 ms at B0 speed), against a line of 200 ms; (b) the margins are 7 times (TBT at 1 row), 25 times (TBT at 53 rows) and 6.6 times (LCP); (c) the pages that runs 2 and 3 share (the same code) read alike: `/assign` 293 / 0 and 294 / 0, `/queue` 295 / 3 and 295 / 5, customers 291 / 60 and 291 / 32; the Engineer page, 195 / 21 and 210 / 45, shows the spread between two runs of the same code. A re-run costs about 28 minutes of CI; DL-712 clears at most two dispatches per branch and words the second as the split case, so a re-run for the band needs the coordinator's word. **Master ruled (DL-719 (3)): accepted with no re-run, and DL-709 (d) is amended for a run on the fast side. Scaled by index / B0 (1.109), TBT 28 to 31.0 ms and 8 to 8.9 ms against 100; LCP 281 to 312 ms and 305 to 338 ms against 1,000: all pass.**
 2. **The reading is valid for the editing island.** The island's code is requested as soon as the shell has mounted (`review-edit-shell.tsx`, `loadEditor`, `useLazyComponent(loadEditor, true)` at `e441cb92`), so its mount falls inside the load window that TBT covers; the TBT of the 500-row pages rises with the rows and the 1-row pages show the island's fixed cost (+9 to +37 ms), so the page's work is being captured. **The PC's absolute figures (DL-515: 750 ms at 53 rows; DL-455: 384 ms at the baseline) are two orders of magnitude above the runner's (8 and 7 ms).** I cannot explain the factor from these logs. DL-455 (2) already says the PC cannot grade the 200 ms line, and the two sets of figures do agree that the page is cheap at 1 row and expensive at 500; the runner is the reference. I do not use the PC figures for the grade.
-3. **Not in the log, and so not read:** every run's own figures (G8-C-PRF811-NFR9 says "the median of 5 per state with every run given"), CLS (G8-C-DEF145CLS), and the page's single-user server time at 1, 53 and 500 rows (Lighthouse "server-response-time"). All three are in the artifacts. The grade does not depend on them: the gating statistic is the median, and the margins are above. **I need the orchestrator's word to download** run 2's artifact (43.3 MB) and run 1's (52.9 MB). I would stream the 150 reports of each run for numbers only, keep nothing but a small table, and delete the zips straight after.
+3. **Not in the log; read from the artifacts (DL-719 (5), DL-720):** every run's own figures, CLS and the page's server time. See "Every run, and the checks DL-719 asks for". They confirm the grade: no single run reaches a line, CLS is zero, and the validity check passes.
 4. **The reading stands for the frozen head** if `git diff e441cb92..frozen` touches none of `src/`, `prisma/`, `public/`, `package.json`, the lockfile, `next.config.*` or the Docker files (DL-706 (2)(e)). Otherwise it is taken again.
 
 ### PRF-G8-01: grade, effect on decision 4, and what holds G8
@@ -237,6 +237,60 @@ These are CI readings, read from job logs. I ran nothing against the product.
 - **Decision 4** (`g8-readiness-decisions.md`) is written for a reading over 200 ms. **On this evidence its trigger has not fired, for the Lead's review page or for any key screen** (run 3). That is master's ruling to make; I recommend the question is not put on these readings, and that the 500-row limit below goes into decision 5's list of known limits instead.
 - **No fix is asked. PRF-G8-01 does not hold G8.** The smallest fix I would have recommended had it missed (#831, the editor loaded once the page is idle) stays the first item after G8 on the delivery lead's own decision (DL-478, G8-C-831); the readings do not change that, and they do not make it urgent for the 1-row and 53-row sizes.
 - **NFR-010 for the page route** stays a known gap: the capacity run reads the API lines the page uses (all inside 500 ms) and not `GET /estimates/[code]`; the load script is tooling under section 9 (4). Unchanged from H0.
+
+### Every run, and the checks DL-719 asks for (read from the artifacts, 2026-12-10)
+
+**Source and handling.** The `lighthouse-reports` artifacts of run 48479708495 (H1 branch) and run 48473325840 (`7753cdff` branch), unzipped into my scratchpad (`art-h1`, `art-7753-dl`; the cleared download, DL-720). I read only the `*.report.json` files, with Node: numbers and one URL path per report. Nothing in them was run or opened, and no report file is in the repo. The folders stay until the delivery lead deletes them after G8 (DL-720 (3)). Every median in this section equals the log table's: all 15 Wi-Fi pages of both runs, and the nine Lead pages on Slow 4G. Each head has 15 pages x 5 runs on each profile, and none has a runtime error or a redirect.
+
+**(i) Every run of the gated pages, in the order they ran (ms; the median is in bold).**
+
+| Page | Head | Profile | LCP, five runs | TBT, five runs |
+|---|---|---|---|---|
+| `Q-2097-0002` 1 row, Prepared | H1 | Wi-Fi | 281 / 281 / 287 / 299 / 258 (**281**) | 77 / 25 / 20 / 33 / 28 (**28**) |
+| `Q-2097-0002` 1 row, Prepared | `7753cdff` | Wi-Fi | 243 / 242 / 240 / 243 / 239 (**242**) | 0 / 0 / 0 / 0 / 0 (**0**) |
+| `Q-2097-0005` 53 rows, Prepared | H1 | Wi-Fi | 291 / 305 / 305 / 305 / 304 (**305**) | 8 / 2 / 12 / 104 / 6 (**8**) |
+| `Q-2097-0005` 53 rows, Prepared | `7753cdff` | Wi-Fi | 307 / 297 / 270 / 293 / 293 (**293**) | 7 / 7 / 7 / 0 / 0 (**7**) |
+| `Q-2097-0002` 1 row, Prepared | H1 | Slow 4G (reported) | 835 / 807 / 810 / 810 / 833 (**810**) | 29 / 21 / 41 / 79 / 26 (**29**) |
+| `Q-2097-0002` 1 row, Prepared | `7753cdff` | Slow 4G (reported) | 792 / 790 / 790 / 795 / 791 (**791**) | 0 / 0 / 0 / 0 / 0 (**0**) |
+| `Q-2097-0005` 53 rows, Prepared | H1 | Slow 4G (reported) | 986 / 951 / 979 / 979 / 976 (**979**) | 7 / 12 / 2 / 3 / 4 (**4**) |
+| `Q-2097-0005` 53 rows, Prepared | `7753cdff` | Slow 4G (reported) | 846 / 823 / 853 / 825 / 820 (**825**) | 0 / 7 / 5 / 8 / 5 (**5**) |
+
+**No single run reaches a line.** The worst single run of the ten H1 gated runs on Wi-Fi is TBT 104 ms (53 rows, run 4), half of 200 ms, and the worst LCP is 305 ms against 2,000. So DL-478's "every run given" is met, and it does not change the grade. The only run that sits well above its row's median is that 104 ms; the other four at 53 rows read 2 to 12 ms.
+
+**(ii) Validity check (DL-719 (1)(ii)): PASSES.** For each of the nine Lead pages, all five runs on both profiles, on both heads (90 reports a head): `finalDisplayedUrl` equals the requested `/estimates/Q-2097-000N` (no sign-in redirect, no error page), there is no `runtimeError`, and the document answers 200. The element count is the `dom-size-insight` audit (Lighthouse 13.6.0; the older `dom-size` id is not in these reports) and is identical on all five runs of a page:
+
+| Rows | State | Elements, H1 | Elements, `7753cdff` |
+|---:|---|---:|---:|
+| 1 | Draft / **Prepared** / Approved | 791 / **819** / 805 | 300 / **326** / 336 |
+| 53 | Draft / **Prepared** / Approved | 1,994 / **2,185** / 2,075 | 1,428 / **1,766** / 1,776 |
+| 500 | Draft / Prepared / Approved | 15,447 / 17,071 / 16,067 | 11,088 / 14,108 / 14,118 |
+
+The count rises from 1 to 53 to 500 rows in every state at both heads, so the runner measured the real page at the real size, and the 10 gated H1 reports (Prepared, 1 and 53 rows, five runs each) are valid. **This removes the doubt that the runner measured a redirect or a wrong page. It does not explain the factor between the runner (8 ms) and the PC (750 ms, DL-515):** that stays unexplained, and the runner is the reference (DL-455 (2)). The island adds elements at every size (+493 at 1 row, +419 at 53 rows, +2,963 at 500 rows, Prepared), which is where the +28 ms of fixed TBT at 1 row comes from; at 500 rows the page has 14 to 39 % more elements than before editing (21 % when Prepared), which does not by itself support "the rows are drawn twice" (PRF-811-05 is about the data the page ships, not the elements).
+
+**(iii) CLS (DL-719 (4)).** `7753cdff`'s figures are the **older reference, not DL-473's before** (DL-719 (4): it is 16 commits older than `f7b20eff`).
+
+| State | H1: median (every run) | `7753cdff`, older reference: median (every run) |
+|---|---|---|
+| `-0001` 1 row, Draft | 0.000 (0 / 0 / 0 / 0 / 0) | 0.000 (0 / 0 / 0 / 0 / 0) |
+| `-0002` 1 row, Prepared | 0.000 (0 / 0 / 0 / 0 / 0) | 0.000 (0 / 0 / 0 / 0 / 0) |
+| `-0004` 53 rows, Draft | 0.000 (0 / 0 / 0 / 0 / 0) | 0.000 (0 / 0 / 0 / 0 / 0) |
+| `-0005` 53 rows, Prepared | 0.000 (0 / 0 / 0 / 0 / 0) | 0.000 (0 / 0 / 0 / 0 / 0) |
+
+**No H1 median is over 0.1 and none is over `7753cdff`'s, so nothing goes to master under DL-719 (4).** All 36 Lead-page groups (nine pages x two heads x two profiles) read 0.000 on every run. Reported, not in DL-719 (4)'s four states: the Engineer's page reads 0.011 on every H1 run (0.000 at `7753cdff`), under 0.1; and `7753cdff`'s older cost-view URL (`costs/1`) read 0.604 on four of five runs where H1's cost view reads 0.000. A Lighthouse navigation sees only shifts during load; DEF-145's move came on a row change, which the 8 px E2E check covers on every run (DL-719 (4)).
+
+**(iv) Server response time, single user (Lighthouse `server-response-time`, Wi-Fi, median of 5 in ms; the largest single run is in brackets).**
+
+| Rows | Draft: H1 / `7753cdff` | Prepared: H1 / `7753cdff` | Approved: H1 / `7753cdff` |
+|---:|---|---|---|
+| 1 | 35 (99) / 23 (36) | 35 (43) / 25 (37) | 33 (40) / 20 (26) |
+| 53 | 48 (60) / 28 (30) | 70 (84) / 36 (41) | 53 (58) / 32 (62) |
+| 500 | 188 (268) / 121 (125) | 259 (303) / 162 (169) | 233 (287) / 131 (135) |
+
+The page's server time at H1 is about 1.5 to 2 times what it was before editing (+10 to +13 ms at 1 row, +20 to +34 ms at 53 rows, +67 to +102 ms at 500 rows). At 500 rows it is **259 ms (303 ms worst run) for one user**, inside the 500 ms line and **below my H0 estimate of 0.4 to 0.5 s**, which was too high. It is one user on a warm local database; the page route still has no 25-user line (known gap, unchanged).
+
+**The band amendment (DL-719 (3)).** The H1 branch run's benchmarkIndex of 2,876 (10.8 %) is accepted with no re-run. A run out of band on the fast side is not re-run if every gated figure, scaled up by index / B0 (2,876 / 2,594.5 = 1.109), stays at or under half its line. Scaled: TBT 28 to 31.0 ms and 8 to 8.9 ms against 100 ms; LCP 281 to 312 ms and 305 to 338 ms against 1,000 ms. All four pass.
+
+**Result.** The validity check holds, the per-run figures are inside the lines, CLS is zero, and the server time is inside 500 ms. **PRF-G8-01 is Fixed with nothing left open in it; #1096 can close on this table.** The reading stands at `4a9b59d3` (DL-719: `git diff e441cb92 4a9b59d3` touches no product path).
 
 ### New finding from these readings
 
@@ -287,8 +341,8 @@ These are CI readings, read from job logs. I ran nothing against the product.
 | Item | Status at H0 | Answer |
 |------|--------------|--------|
 | **G8-C-NFR9** (DL-251) | **Met at H1** (run 48479424231, `e441cb92`, benchmarkIndex 2826, in band): all five key screens inside both lines (customers TBT 32, cost view TBT 105). Stands for the frozen head under DL-706 (2)(e). Was: open; reading owed at the release head | All five screens passed on the last scheduled Nightly (table above, BI within 3 % of B0). The reading of record is part 1 of the plan, at H1. DEF-165 (#911) is closed (4 Dec) and both Nightly jobs have been green since 4 Dec on the scheduled runs of 4 to 7 and 9 Dec; 8 Dec's Lighthouse job missed once (DEF-200) |
-| **G8-C-PRF811-NFR9** and **PRF-811-04** | **Taken at H1: no breach** (run 48479708495, H1 branch; benchmarkIndex 2876, 10.8 % from B0, 0.8 points outside the band, for master) | Prepared 1 row: LCP 281, TBT 28 ms. Prepared 53 rows: LCP 305, TBT 8 ms (lines 2,000 and 200). `7753cdff`: 242 / 0 and 293 / 7. PRF-G8-01 graded Fixed. Open inside the row: "every run given" (per-run figures are in the artifact, not read) |
-| **G8-C-DEF145CLS** (DL-473) | **Open; the reports hold it, the log does not** | The runs 48473325840 (`7753cdff`) and 48479708495 (H1) measured the Lead's page in Draft, Prepared and Approved, so CLS is in their `lighthouse-reports` artifacts (52.9 MB and 43.3 MB). The summarise-lighthouse table has no CLS column. Not read: needs the orchestrator's word to download. DL-473 names `f7b20eff` as "before"; there is no run at that commit, so master decides whether `7753cdff` stands for it |
+| **G8-C-PRF811-NFR9** and **PRF-811-04** | **Taken at H1: no breach, every run given** (run 48479708495; benchmarkIndex 2876 accepted, DL-719 (3)) | Prepared 1 row: LCP 281, TBT 28 ms (every run 258 to 299 and 20 to 77). Prepared 53 rows: LCP 305, TBT 8 ms (every run 291 to 305 and 2 to 104). Lines 2,000 and 200. `7753cdff`: 242 / 0 and 293 / 7. Validity check passes. PRF-G8-01 Fixed |
+| **G8-C-DEF145CLS** (DL-473) | **Reported, as amended by DL-719 (4): CLS 0.000 on every run** | H1 (run 48479708495), Draft and Prepared at 1 and 53 rows (`-0001`, `-0002`, `-0004`, `-0005`): median 0.000, every run 0. `7753cdff` (older reference, not DL-473's before): 0.000 in the same four states. No referral to master (no median over 0.1 or over `7753cdff`'s). A navigation sees only load-time shifts; the row-change move is covered by the 8 px E2E check |
 | **G8-C-NFR10 (b)** and **PRF-F-04** (#575) | Open (R21 on the delivery lead's install, DL-602 note (4)) | **Still Major (evidence), waiver candidate.** The export code and the gate are byte-identical to round 3 (`git diff` empty for `src/server/export`; the one change is the `unzipper` pin and the worker bundle's `external`). CI reads 17 exports of 500 parts (50 with a 199 KB picture) at p50 1,657 ms and p95 2,080 ms on a 4-vCPU runner, while 25 users read at p95 200 to 244 ms. The Nightly does not print the export's memory, so ADR-017's delta (+486 MB measured by #907) is still the only memory figure. The reading on the target host remains the delivery lead's install |
 | **G8-C-PRF811-PRESS53** (DL-515) | Met: accepted in writing | Not re-raised. DL-515's trigger (median gap above 50 ms or 53-row median above 250 ms) has had no later reading to fire it; route B2 would give one |
 | **G8-C-FIRSTLOAD-194** (DL-468) | Post-G8 item | Superseded in figure by DL-584 and DL-613 (197,000 B); H0 reads 196,890 B. See PRF-G8-04 |
@@ -343,7 +397,7 @@ These are CI readings, read from job logs. I ran nothing against the product.
 
 **Covered (read):** the review page and its seed (`review-page.tsx`, `part-form-seed.ts`), the review service and the figures repository read, the tree column, the row press, the leave guard's first-load fallback, the guarded form and its value pull, the lazy-component hook, the editing island, the review tree and its frame, the parts tree list, the cost view page, `lighthouserc.cjs`, the JS budget scripts, the load harness diff, the migration, CI run 48463994515's Stage 11b, the Nightly 48304847975 and six earlier Nightly or PR-event runs, DL-251, DL-455, DL-463, DL-473, DL-478, DL-515, DL-584, DL-612, DL-613, DL-652, DL-706, DL-708, test strategy 10.2, `g8-readiness-decisions.md`.
 
-**At H1 (added 2026-12-10):** the Lead's page is now read, from CI logs, at 1, 53 and 500 rows in three states. Still not read: each run's own figures, CLS and the page's server time (all in the artifacts, not downloaded: disk), the 2,000-part screens, the target host. **At H0, not covered, and why:** any run of mine (the brief forbids a browser, a build and a worktree); the Lead's page at any size (PRF-G8-01); CLS; the 2,000-part screens and export; the target host (R21); the Lighthouse report artifacts (the cost view's long tasks, PRF-G8-02; I saved no artifact to keep the disk clear); #1091's own Stage 11b (its run was in progress); the delta `H0..frozen`, which I read before G8.
+**At H1 (added 2026-12-10):** the Lead's page is now read at 1, 53 and 500 rows in three states, from CI logs and then from the run artifacts (every run, CLS, server time, validity). Still not read: the 2,000-part screens, the target host, run 3's artifact (not needed). **At H0, not covered, and why:** any run of mine (the brief forbids a browser, a build and a worktree); the Lead's page at any size (PRF-G8-01); CLS; the 2,000-part screens and export; the target host (R21); the Lighthouse report artifacts (the cost view's long tasks, PRF-G8-02; I saved no artifact to keep the disk clear); #1091's own Stage 11b (its run was in progress); the delta `H0..frozen`, which I read before G8.
 
 ## Issues for other roles
 
@@ -355,8 +409,8 @@ These are CI readings, read from job logs. I ran nothing against the product.
 
 **Added at H1 (2026-12-10):**
 
-- **master:** (1) rule on the H1 branch run's benchmarkIndex, 2,876 and 2,862, which is 10.8 % and 10.3 % from B0 against DL-709 (d)'s 10 % band: accept the figures as graded, or ask for the one re-run (about 28 minutes; the coordinator's word is needed, DL-712). The two measure branches are deleted once you have ruled (DL-712 (3)). (2) Rule that decision 4's trigger has not fired on these readings, and add the 500-row limit (PRF-G8-05) to decision 5's list. (3) Say whether `7753cdff` stands for `f7b20eff` as the "before" of G8-C-DEF145CLS.
-- **orchestrator:** clear (or refuse) my download of the `lighthouse-reports` artifacts of runs 48479708495 and 48473325840 (43.3 MB and 52.9 MB) for the per-run figures, CLS and server time; I keep nothing but a small table and delete the zips at once. Then comment on #1096 and close it on master's word.
+- **master:** done: the band (DL-719 (3)), decision 4's trigger (DL-719 (2)), `7753cdff` for `f7b20eff` (DL-719 (4)). Still for you: PRF-G8-05 into decision 5's known limits and the release notes (DL-719 (6)). The two measure branches go now that the table is in (DL-710 (3)(f)).
+- **orchestrator:** the artifact table is in the report; close #1096 and delete the two measure branches. The scratchpad folders `art-h1`, `art-7753` (a placeholder file) and `art-7753-dl` hold invented data only and stay for the delivery lead to delete after G8 (DL-720 (3)); `per-run-tables.md` in the same scratchpad has every page's runs on both profiles.
 - **product-manager:** the typical size of a Lead's estimate decides whether PRF-G8-05 becomes Major (PRF-F-09).
 
 ## Hand-off (at H0, kept for the trail)
@@ -374,3 +428,11 @@ These are CI readings, read from job logs. I ran nothing against the product.
 - Open questions: master: the band ruling, decision 4's trigger, `7753cdff` for `f7b20eff`; orchestrator: the artifact download; product-manager: the typical size of a Lead's estimate
 - Risks raised: PRF-G8-05 (the Lead's page is over 200 ms TBT at 500 rows, at both heads; Minor, trigger written). No new risk-register row proposed
 - Recommended next agent: master, to rule on the three points above and close PRF-G8-01 and #1096; orchestrator to delete the two measure branches after that
+
+## Hand-off (artifact read, 2026-12-10)
+- Status: COMPLETE
+- Artefacts written/updated: `docs/06-reviews/final-g8/performance.md` (section "Every run, and the checks DL-719 asks for"; committed by path, not pushed). Scratchpad folders `art-h1`, `art-7753`, `art-7753-dl` kept for the delivery lead (DL-720 (3))
+- Jira / GitHub updates: addendum on #1096; addendum on Jira AQP-1
+- Open questions: product-manager: typical size of a Lead's estimate (PRF-G8-05, DL-719 (6))
+- Risks raised: none new. PRF-G8-05 stays Minor
+- Recommended next agent: orchestrator, to close #1096 and delete the two measure branches; master for the known-limits line
