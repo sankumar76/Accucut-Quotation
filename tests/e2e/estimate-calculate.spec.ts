@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Page, type Response, type TestI
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
 
+import { traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
 import { makeCanaryEstimateCalculable, readCalculatedValues, readEstimateState, useFreshAddress } from './support/auth';
 import { engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { horizontalOverflow, waitUntilHydrated } from './support/design-system';
@@ -25,6 +26,8 @@ test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
 
+traceWritesOfEachCase(); // [AQP-561 writes]
+
 const SENTENCE = 'Cost will be calculated based on the input fields and sent for review/approval.';
 const BLOCKED_ONE = 'Nothing was submitted. 1 part has missing inputs.';
 const NUMBER_MISSING = 'Enter this value. Use 0 if the part does not need it.';
@@ -35,9 +38,6 @@ const ALPHA_CUSTOMER_ID = defined(CUSTOMER_CANARIES[0]).id;
 const calculateButton = (page: Page) => page.locator('#calculate-button');
 const summary = (page: Page) => page.getByRole('alert').filter({ hasText: 'Nothing was submitted.' });
 const isCalculate = (response: Response): boolean => response.request().method() === 'POST' && /\/api\/v1\/estimates\/[^/]+\/calculate$/.test(new URL(response.url()).pathname);
-
-/** Phase timestamps (DL-631 (b), DL-635): a label and Date.now() only, no data values; the list reporter does not print hooks. Kept until DEF-195 closes, then removed by a one-file PR. */ // [AQP-562 phases]
-const stamp = (testInfo: TestInfo, label: string): void => { process.stdout.write(`[AQP-562 phases] ${testInfo.project.name} ${label} ${Date.now()}${String.fromCharCode(10)}`); }; // [AQP-562 phases]
 
 /** Makes the part of the open workspace complete in the database, and shows the page as the database now has it. */
 async function makeComplete(page: Page, ownerId: string): Promise<void> {
@@ -145,7 +145,7 @@ test.describe('AC-1: a blank input blocks, and the page says where', () => {
  * DEF-195 (AQP-562, DL-656, DL-637 (1)): the Fasteners case hit its 30 s at [desktop] on three runs (the third in `press`, waiting for the answer of the first Calculate press) and took 20 to 25 s raw at the other widths. Its set-up (a person
  * signed in, the estimate and its part, the form open, then `makeComplete`: the database made complete and the page loaded a second time) was 13.6 / 18.2 / 19.5 s raw of the first run of this group, the case itself 2.6 / 5.0 / 3.2 s (the stamps of run 48091956846). The set-up is now `openCalculable`: the database is made complete BEFORE the page is first opened, so the form is loaded once (the same estimate, the same form and the same waits as `openForm` then `makeComplete`). It is now a serial group of one case on one page,
  * with the set-up in the group's hook (the pattern of `leave-guard-history.spec.ts` and `estimate-treatments.spec.ts`, DL-404): the hook is `openCalculable` and nothing else; the case keeps the save of Fasteners, the press and every
- * assertion, unbroken, with no reload between them. The hook has its own limit; a retry re-runs the group, hook included, with a person of its own. The `[AQP-562 phases]` lines split the hook from the case on every attempt.
+ * assertion, unbroken, with no reload between them. The hook has its own limit; a retry re-runs the group, hook included, with a person of its own.
  */
 test.describe('AC-1 (DEF-195): Fasteners that is not "None", a serial group of one case, its set-up in the hook', () => {
   test.describe.configure({ mode: 'serial' });
@@ -155,31 +155,24 @@ test.describe('AC-1 (DEF-195): Fasteners that is not "None", a serial group of o
   let owner: Awaited<ReturnType<typeof openCalculable>>;
 
   test.beforeAll(async ({ browser }, testInfo) => {
-    stamp(testInfo, 'hook begin'); // [AQP-562 phases]
     ({ context, page } = await signedOutPage(browser, testInfo));
     owner = await openCalculable(page, testInfo);
-    stamp(testInfo, 'hook ready'); // [AQP-562 phases]
   });
 
   test.afterAll(async () => {
     await context.close();
   });
 
-  test('AC-1: Fasteners that is not "None" needs its Qty and Cost, which the summary then names', async ({}, testInfo) => {
-    stamp(testInfo, 'case begin'); // [AQP-562 phases]
+  test('AC-1: Fasteners that is not "None" needs its Qty and Cost, which the summary then names', async () => {
     const saved = nextSave(page, 'S');
     await control(page, 'S').fill('Invented bolts');
     await control(page, 'S').blur();
     expect(await saved).toBe(200);
-    stamp(testInfo, 'case saved'); // [AQP-562 phases]
     const response = await press(page);
-    stamp(testInfo, 'case press answered'); // [AQP-562 phases]
     expect(response.status()).toBe(422);
     await expect(summary(page)).toContainText('Fasteners Qty');
     await expect(summary(page)).toContainText('Fasteners Cost');
-    stamp(testInfo, 'case summary read'); // [AQP-562 phases]
     expect(await readEstimateState(owner.id)).toEqual({ status: 'DRAFT', calculations: 0 });
-    stamp(testInfo, 'case end'); // [AQP-562 phases]
   });
 });
 

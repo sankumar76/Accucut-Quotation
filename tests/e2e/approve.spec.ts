@@ -4,7 +4,7 @@ import { defined } from '../support/defined';
 
 import { APPROVED_PRICE, approvedEstimate } from './support/approved-estimate';
 import { createDisposableUser, readEstimateState, saveCanaryQuantity, useFreshAddress } from './support/auth';
-import { calculateAsEngineer, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
+import { calculateWithoutThePage, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { attachEngineerPageOnFailure } from './support/engineer-page-evidence';
 import { DEVELOPMENT_URL } from './support/servers';
@@ -258,22 +258,34 @@ async function openedAsLeadTimed(timer: StepTimer, page: Page, testInfo: TestInf
   return { owner, code };
 }
 
+/** Phase timestamps (DL-631 (b), DL-637 (1)): a label and Date.now() only, no data values; `tag` names the case. Kept until DEF-203 closes, then removed by a one-file PR. */ // [AQP-570 phases]
+const stamp = (testInfo: TestInfo, label: string): void => { process.stdout.write(`[AQP-570 phases] ${testInfo.project.name} ${label} ${Date.now()}${String.fromCharCode(10)}`); }; // [AQP-570 phases]
+
 /** A calculated estimate opened as a Lead, with the figures current and Approve and lock on. */
-async function openedAsLead(page: Page, testInfo: Parameters<typeof signInAsLead>[1]) {
+async function openedAsLead(page: Page, testInfo: Parameters<typeof signInAsLead>[1], tag?: string) {
   const { owner, code } = await engineerWithEstimate(testInfo);
-  await calculateAsEngineer(page, owner, code);
+  if (tag !== undefined) stamp(testInfo, `${tag} estimate made`); // [AQP-570 phases]
+  // No page load for the Engineer (AQP-340, DEF-073): these cases are about what the Lead sees after the press, so the press is the request the button sends (`openedAsLeadTimed` already does the same).
+  await calculateWithoutThePage(page, owner);
+  if (tag !== undefined) stamp(testInfo, `${tag} calculated`); // [AQP-570 phases]
   await signInAsLead(page, testInfo);
+  if (tag !== undefined) stamp(testInfo, `${tag} lead signed in`); // [AQP-570 phases]
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
+  if (tag !== undefined) stamp(testInfo, `${tag} page open`); // [AQP-570 phases]
   await expect(approveButton(page)).toBeEnabled();
   await waitUntilHydrated(page, '#review-approve');
+  if (tag !== undefined) stamp(testInfo, `${tag} hydrated`); // [AQP-570 phases]
   return { owner, code };
 }
 
 /** The calculated total as the BL tile shows it, without the rupee sign and the grouping: what the field starts as. */
 async function totalOnTheTile(page: Page): Promise<string> {
-  const text = await tiles(page).getByText(RUPEES).first().innerText();
+  const figure = tiles(page).getByText(RUPEES).first();
+  // DEF-209 (AQP-577, DL-673): the figure is hidden by CSS while the review root holds a busy control (figure-tiles.tsx), and `innerText` of a hidden element is empty. No time-out argument: master approved this wait.
+  await expect(figure).toBeVisible();
+  const text = await figure.innerText();
   return text.replace('₹ ', '').replaceAll(',', '');
 }
 
@@ -285,23 +297,47 @@ async function openDialog(page: Page): Promise<Locator> {
 }
 
 test.describe('AC-1: the dialog', () => {
-  test('opens from the enabled button with the field set to the calculated total and focus on it, and says what an override is', async ({ page }, testInfo) => {
-    const { code } = await openedAsLead(page, testInfo);
-    const total = await totalOnTheTile(page);
-    const dialog = await openDialog(page);
+  /** DEF-203 (AQP-570, DL-637 (1)): the stamps put most of this case in its set-up (the Engineer's Calculate, the Lead's sign-in, the page open and live). That is the hook of a serial group of this one case, on one page; the case is the rest, unbroken, every assertion where it was. A retry re-runs the group, hook included. */
+  test.describe('AC-1: the dialog opens (DEF-203): a serial group of one case, its set-up in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
 
-    // AQP-478 (DEF-121, SCR-08): the heading names the estimate, the lead-in describes the dialog, the two rows say the calculated total and the customer, and the hint sits under the price.
-    await expect(dialog.getByRole('heading', { name: `Approve and lock ${code}`, exact: true })).toBeVisible();
-    await expect(dialog).toHaveAccessibleDescription('Set the Approved Quote Price. After you approve, inputs become read-only and the task moves to Closed.');
-    await expect(dialog.locator('dt', { hasText: /^Calculated total \(B[A-Z]\)$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText(/^₹ [\d,]+\.\d{2}$/);
-    await expect(dialog.locator('dt', { hasText: /^Customer$/ }).locator('xpath=following-sibling::dd[1]')).not.toBeEmpty();
-    await expect(dialog).toContainText('Starts as the calculated total. Edit it to set a different price.');
-    await expect(priceField(page)).toHaveAccessibleDescription(/Starts as the calculated total\. Edit it to set a different price\./);
-    await expect(priceField(page)).toHaveValue(total);
-    await expect(priceField(page)).toBeFocused();
-    await expect(dialog).toContainText('Approved Quote Price');
-    await expect(dialog).toContainText('If you change the price, the difference is recorded as an override. You can add a reason for it; the reason is optional.');
-    await expect(submitOf(page)).toBeEnabled();
+    let context: BrowserContext;
+    let page: Page;
+    let opened: Awaited<ReturnType<typeof openedAsLead>>;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      stamp(testInfo, 'p288 hook begin'); // [AQP-570 phases]
+      ({ context, page } = await signedOutPage(browser, testInfo));
+      opened = await openedAsLead(page, testInfo, 'p288');
+      stamp(testInfo, 'p288 hook ready'); // [AQP-570 phases]
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('opens from the enabled button with the field set to the calculated total and focus on it, and says what an override is', async ({}, testInfo) => {
+      stamp(testInfo, 'p288 case begin'); // [AQP-570 phases]
+      const { code } = opened;
+      const total = await totalOnTheTile(page);
+      stamp(testInfo, 'p288 total read'); // [AQP-570 phases]
+      const dialog = await openDialog(page);
+      stamp(testInfo, 'p288 dialog open'); // [AQP-570 phases]
+
+      // AQP-478 (DEF-121, SCR-08): the heading names the estimate, the lead-in describes the dialog, the two rows say the calculated total and the customer, and the hint sits under the price.
+      await expect(dialog.getByRole('heading', { name: `Approve and lock ${code}`, exact: true })).toBeVisible();
+      await expect(dialog).toHaveAccessibleDescription('Set the Approved Quote Price. After you approve, inputs become read-only and the task moves to Closed.');
+      await expect(dialog.locator('dt', { hasText: /^Calculated total \(B[A-Z]\)$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText(/^₹ [\d,]+\.\d{2}$/);
+      await expect(dialog.locator('dt', { hasText: /^Customer$/ }).locator('xpath=following-sibling::dd[1]')).not.toBeEmpty();
+      await expect(dialog).toContainText('Starts as the calculated total. Edit it to set a different price.');
+      await expect(priceField(page)).toHaveAccessibleDescription(/Starts as the calculated total\. Edit it to set a different price\./);
+      await expect(priceField(page)).toHaveValue(total);
+      await expect(priceField(page)).toBeFocused();
+      await expect(dialog).toContainText('Approved Quote Price');
+      await expect(dialog).toContainText('If you change the price, the difference is recorded as an override. You can add a reason for it; the reason is optional.');
+      await expect(submitOf(page)).toBeEnabled();
+      stamp(testInfo, 'p288 case end'); // [AQP-570 phases]
+    });
   });
 
   test('a price that is not rupees shows the spec\'s sentence under the field, sends nothing, and keeps what was typed; Escape closes and gives focus back', async ({ page }, testInfo) => {
@@ -329,45 +365,70 @@ test.describe('AC-1: the dialog', () => {
 });
 
 test.describe('AC-8: the dialog at this width', () => {
-  test('is keyboard operable, has no sideways scroll and no axe violation, and shows "Approving" while the request is under way', async ({ page }, testInfo) => {
-    const timer = startStepTiming(testInfo, 'AC-8');
-    const { owner } = await openedAsLeadTimed(timer, page, testInfo);
-    timer.watch(page);
-    await page.route(APPROVE_ROUTE, async (route) => {
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, SLOW_MILLISECONDS);
+  /** DEF-203 (AQP-570, DL-637 (1)): the stamps put most of this case in its set-up (the Engineer's Calculate, the Lead's sign-in, the page open and live). That is the hook of a serial group of this one case, on one page; the case is the rest, unbroken, every assertion where it was. A retry re-runs the group, hook included. */
+  test.describe('AC-8: the dialog at this width (DEF-203): a serial group of one case, its set-up in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let timer: StepTimer;
+    let opened: Awaited<ReturnType<typeof openedAsLeadTimed>>;
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      stamp(testInfo, 'p332 hook begin'); // [AQP-570 phases]
+      ({ context, page } = await signedOutPage(browser, testInfo));
+      timer = startStepTiming(testInfo, 'AC-8');
+      opened = await openedAsLeadTimed(timer, page, testInfo);
+      stamp(testInfo, 'p332 hook ready'); // [AQP-570 phases]
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('is keyboard operable, has no sideways scroll and no axe violation, and shows "Approving" while the request is under way', async ({}, testInfo) => {
+      stamp(testInfo, 'p332 case begin'); // [AQP-570 phases]
+      // The hook made the timer; the end line of the attempt is printed for this case too.
+      stepTimers.set(testInfo.testId, timer);
+      const { owner } = opened;
+      timer.watch(page);
+      await page.route(APPROVE_ROUTE, async (route) => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, SLOW_MILLISECONDS);
+        });
+        timer.released();
+        await route.continue();
       });
-      timer.released();
-      await route.continue();
-    });
-    await timer.step('Approve button: focus, Enter', async () => {
-      await approveButton(page).focus();
-      await page.keyboard.press('Enter');
-    });
-    await timer.step('dialog is visible', () => expect(dialogOf(page)).toBeVisible());
-    await timer.step('price field is focused', () => expect(priceField(page)).toBeFocused());
-    expect(await timer.step('horizontal overflow read', () => horizontalOverflow(page))).toBeLessThanOrEqual(0);
-    await timer.step('axe scan, dialog open', () => expectNoAxeViolations(page));
+      await timer.step('Approve button: focus, Enter', async () => {
+        await approveButton(page).focus();
+        await page.keyboard.press('Enter');
+      });
+      await timer.step('dialog is visible', () => expect(dialogOf(page)).toBeVisible());
+      await timer.step('price field is focused', () => expect(priceField(page)).toBeFocused());
+      expect(await timer.step('horizontal overflow read', () => horizontalOverflow(page))).toBeLessThanOrEqual(0);
+      await timer.step('axe scan, dialog open', () => expectNoAxeViolations(page));
 
-    // Tab stays inside the dialog: price, Cancel, Approve and lock, and round again.
-    const inside = dialogOf(page).locator(':focus');
-    await timer.step('five Tab presses inside the dialog', async () => {
-      for (let press = 0; press < 5; press += 1) {
-        await page.keyboard.press('Tab');
-        await expect(inside).toHaveCount(1);
-      }
-    });
+      // Tab stays inside the dialog: price, Cancel, Approve and lock, and round again.
+      const inside = dialogOf(page).locator(':focus');
+      await timer.step('five Tab presses inside the dialog', async () => {
+        for (let press = 0; press < 5; press += 1) {
+          await page.keyboard.press('Tab');
+          await expect(inside).toHaveCount(1);
+        }
+      });
 
-    await timer.step('price field: focus, Enter (the approval is sent)', async () => {
-      await priceField(page).focus();
-      await page.keyboard.press('Enter');
+      await timer.step('price field: focus, Enter (the approval is sent)', async () => {
+        await priceField(page).focus();
+        await page.keyboard.press('Enter');
+      });
+      await timer.step('"Approving" button is disabled', () => expect(dialogOf(page).getByRole('button', { name: 'Approving' })).toBeDisabled());
+      // The dialog cannot be dismissed while the request is under way.
+      await timer.step('Escape pressed', () => page.keyboard.press('Escape'));
+      await timer.step('dialog is still visible', () => expect(dialogOf(page)).toBeVisible());
+      await timer.step('approved notice is visible (#review-approved-notice)', () => expect(page.locator('#review-approved-notice')).toBeVisible());
+      expect(await timer.step('estimate state read', () => readEstimateState(owner.id))).toEqual({ status: 'APPROVED', calculations: 1 });
+      stamp(testInfo, 'p332 case end'); // [AQP-570 phases]
     });
-    await timer.step('"Approving" button is disabled', () => expect(dialogOf(page).getByRole('button', { name: 'Approving' })).toBeDisabled());
-    // The dialog cannot be dismissed while the request is under way.
-    await timer.step('Escape pressed', () => page.keyboard.press('Escape'));
-    await timer.step('dialog is still visible', () => expect(dialogOf(page)).toBeVisible());
-    await timer.step('approved notice is visible (#review-approved-notice)', () => expect(page.locator('#review-approved-notice')).toBeVisible());
-    expect(await timer.step('estimate state read', () => readEstimateState(owner.id))).toEqual({ status: 'APPROVED', calculations: 1 });
   });
 });
 
@@ -454,53 +515,107 @@ test.describe('AC-5: what the Engineer sees of an approved estimate', () => {
 });
 
 test.describe('the page changed while the dialog was open', () => {
-  test('an input changed (409 TOTALS_OUT_OF_DATE): the spec\'s alert, Approve and lock off, "Recalculate first" in place of Cancel, and nothing approved', async ({ page }, testInfo) => {
-    const { owner } = await openedAsLead(page, testInfo);
-    await openDialog(page);
-    await saveCanaryQuantity(owner.id, CHANGED_COUNT);
-    await submitOf(page).click();
+  /** DEF-203 (AQP-570, DL-637 (1)): the stamps put most of this case in its set-up (the Engineer's Calculate, the Lead's sign-in, the page open and live). That is the hook of a serial group of this one case, on one page; the case is the rest, unbroken, every assertion where it was. A retry re-runs the group, hook included. */
+  test.describe('the page changed: an input changed (409 TOTALS_OUT_OF_DATE) (DEF-203): a serial group of one case, its set-up in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
 
-    await expect(dialogOf(page).getByRole('alert').filter({ hasText: OUT_OF_DATE_ALERT })).toBeVisible();
-    await expect(submitOf(page)).toBeDisabled();
-    await expect(dialogOf(page).getByRole('button', { name: 'Cancel' })).toHaveCount(0);
-    const wayOn = dialogOf(page).getByRole('button', { name: 'Recalculate first' });
-    await expect(wayOn).toBeFocused();
-    expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
+    let context: BrowserContext;
+    let page: Page;
+    let opened: Awaited<ReturnType<typeof openedAsLead>>;
 
-    await wayOn.click();
-    await expect(dialogOf(page)).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: 'The total is cleared because an input changed.' })).toBeVisible();
-    await expect(page.locator('#review-calculate')).toHaveText('Recalculate');
-    await expect(approveButton(page)).toBeDisabled();
+    test.beforeAll(async ({ browser }, testInfo) => {
+      stamp(testInfo, 'p457 hook begin'); // [AQP-570 phases]
+      ({ context, page } = await signedOutPage(browser, testInfo));
+      opened = await openedAsLead(page, testInfo, 'p457');
+      stamp(testInfo, 'p457 hook ready'); // [AQP-570 phases]
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('an input changed (409 TOTALS_OUT_OF_DATE): the spec\'s alert, Approve and lock off, "Recalculate first" in place of Cancel, and nothing approved', async ({}, testInfo) => {
+      stamp(testInfo, 'p457 case begin'); // [AQP-570 phases]
+      const { owner } = opened;
+      await openDialog(page);
+      stamp(testInfo, 'p457 dialog open'); // [AQP-570 phases]
+      await saveCanaryQuantity(owner.id, CHANGED_COUNT);
+      stamp(testInfo, 'p457 input changed'); // [AQP-570 phases]
+      await submitOf(page).click();
+      stamp(testInfo, 'p457 pressed'); // [AQP-570 phases]
+
+      await expect(dialogOf(page).getByRole('alert').filter({ hasText: OUT_OF_DATE_ALERT })).toBeVisible();
+      stamp(testInfo, 'p457 alert seen'); // [AQP-570 phases]
+
+      await expect(submitOf(page)).toBeDisabled();
+      await expect(dialogOf(page).getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+      const wayOn = dialogOf(page).getByRole('button', { name: 'Recalculate first' });
+      await expect(wayOn).toBeFocused();
+      expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
+
+      await wayOn.click();
+      await expect(dialogOf(page)).toHaveCount(0);
+      await expect(page.getByRole('status').filter({ hasText: 'The total is cleared because an input changed.' })).toBeVisible();
+      await expect(page.locator('#review-calculate')).toHaveText('Recalculate');
+      await expect(approveButton(page)).toBeDisabled();
+      stamp(testInfo, 'p457 case end'); // [AQP-570 phases]
+    });
   });
 
-  test('the figures were calculated again (409 CALCULATION_CHANGED): the alert in the spec\'s words, "Show the new figures" has focus, and the next dialog starts from the new total', async ({ page }, testInfo) => {
-    const steps = stepLines(testInfo, 'CALCULATION_CHANGED');
-    watchAfterApprove(page, steps);
-    const { owner } = await openedAsLead(page, testInfo);
-    await openDialog(page);
-    // Someone presses Recalculate in another tab: the estimate stays Prepared with a newer calculation.
-    const recalculated = await page.evaluate(async (id) => (await fetch(`/api/v1/estimates/${id}/recalculate`, { method: 'POST' })).status, owner.id);
-    expect(recalculated).toBe(200);
-    await priceField(page).fill('1.00');
-    steps.line('set-up done, the price is typed');
-    await steps.step('Approve and lock pressed', () => submitOf(page).click());
+  /** DEF-203 (AQP-570, DL-637 (1)): the stamps put most of this case in its set-up (the Engineer's Calculate, the Lead's sign-in, the page open and live). That is the hook of a serial group of this one case, on one page; the case is the rest, unbroken, every assertion where it was. A retry re-runs the group, hook included. */
+  test.describe('the page changed: the figures were calculated again (409 CALCULATION_CHANGED) (DEF-203): a serial group of one case, its set-up in the hook', () => {
+    test.describe.configure({ mode: 'serial' });
 
-    await steps.step('alert is visible', () => expect(dialogOf(page).getByRole('alert').filter({ hasText: RECALCULATED_ALERT })).toBeVisible());
-    await expect(submitOf(page)).toBeDisabled();
-    const wayOn = dialogOf(page).getByRole('button', { name: 'Show the new figures' });
-    await expect(wayOn).toBeFocused();
-    expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
+    let context: BrowserContext;
+    let page: Page;
+    let steps: StepLines;
+    let opened: Awaited<ReturnType<typeof openedAsLead>>;
 
-    await steps.step('Show the new figures pressed', () => wayOn.click());
-    await steps.step('dialog gone', () => expect(dialogOf(page)).toHaveCount(0));
-    await expect(page.locator('#review-calculated')).toBeFocused();
+    test.beforeAll(async ({ browser }, testInfo) => {
+      stamp(testInfo, 'p477 hook begin'); // [AQP-570 phases]
+      steps = stepLines(testInfo, 'CALCULATION_CHANGED');
+      ({ context, page } = await signedOutPage(browser, testInfo));
+      watchAfterApprove(page, steps);
+      opened = await openedAsLead(page, testInfo, 'p477');
+      stamp(testInfo, 'p477 hook ready'); // [AQP-570 phases]
+    });
 
-    // The new dialog is a new one: the field starts as the total again, and the price typed before ("1.00") is not kept. Nothing was approved by the refused press.
-    const total = await totalOnTheTile(page);
-    await openDialog(page);
-    await expect(priceField(page)).toHaveValue(total);
-    await expect(priceField(page)).not.toHaveValue('1.00');
-    expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('the figures were calculated again (409 CALCULATION_CHANGED): the alert in the spec\'s words, "Show the new figures" has focus, and the next dialog starts from the new total', async ({}, testInfo) => {
+      stamp(testInfo, 'p477 case begin'); // [AQP-570 phases]
+      const { owner } = opened;
+      await openDialog(page);
+      stamp(testInfo, 'p477 dialog open'); // [AQP-570 phases]
+      // Someone presses Recalculate in another tab: the estimate stays Prepared with a newer calculation.
+      const recalculated = await page.evaluate(async (id) => (await fetch(`/api/v1/estimates/${id}/recalculate`, { method: 'POST' })).status, owner.id);
+      expect(recalculated).toBe(200);
+      stamp(testInfo, 'p477 recalculated beside'); // [AQP-570 phases]
+      await priceField(page).fill('1.00');
+      steps.line('set-up done, the price is typed');
+      stamp(testInfo, 'p477 price typed'); // [AQP-570 phases]
+
+      await steps.step('Approve and lock pressed', () => submitOf(page).click());
+
+      await steps.step('alert is visible', () => expect(dialogOf(page).getByRole('alert').filter({ hasText: RECALCULATED_ALERT })).toBeVisible());
+      await expect(submitOf(page)).toBeDisabled();
+      const wayOn = dialogOf(page).getByRole('button', { name: 'Show the new figures' });
+      await expect(wayOn).toBeFocused();
+      expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
+
+      await steps.step('Show the new figures pressed', () => wayOn.click());
+      await steps.step('dialog gone', () => expect(dialogOf(page)).toHaveCount(0));
+      await expect(page.locator('#review-calculated')).toBeFocused();
+
+      // The new dialog is a new one: the field starts as the total again, and the price typed before ("1.00") is not kept. Nothing was approved by the refused press.
+      const total = await totalOnTheTile(page);
+      await openDialog(page);
+      await expect(priceField(page)).toHaveValue(total);
+      await expect(priceField(page)).not.toHaveValue('1.00');
+      expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
+      stamp(testInfo, 'p477 case end'); // [AQP-570 phases]
+    });
   });
 });

@@ -6,6 +6,7 @@ import { APPROVED_PRICE } from './support/approved-estimate';
 import { calculateAsEngineer, calculateWithoutThePage, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
+import { traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
 
 /**
  * STORY-06.07 (AC-1 to AC-8; FR-103, FR-011, FR-062, D-18; NFR-002, NFR-016 to NFR-018): a price that differs from the calculated total, with an optional reason, in SCR-08 and SCR-06, for a Lead at
@@ -22,6 +23,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
+
+traceWritesOfEachCase(); // [AQP-561 writes]
 
 // Test IDs: the ids of the review's button, notice and the dialog's two fields (`approve-ids.ts`, `approve-dialog.tsx`), written once.
 const APPROVE_BUTTON_ID = '#review-approve';

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
 import { createDisposableUser, E2E_PASSWORD, readEstimateState, saveCanaryQuantity, signInWithoutThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { calculateAsEngineer, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
@@ -318,25 +318,59 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
     await expect(page.getByRole('button', { name: /edit|save|change formula/i })).toHaveCount(0);
   });
 
-  test('AC-1: an Admin sees the same page, and the review of the estimate links to it from the row', async ({ page }, testInfo) => {
-    const { owner, code } = await engineerWithEstimate(testInfo);
-    await calculateAsEngineer(page, owner, code);
-    await signInAsLead(page, testInfo, 'ADMIN');
-    await page.goto(`/estimates/${code}`);
-    // The row's link is in the tree: in the page from 768 px, in the drawer below that (DEF-174 slice 3b).
-    await openTreePanel(page);
-    await page.getByRole('link', { name: /^View cost details for 1/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/estimates/${code}/costs/1$`));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cost details');
-    await expect(page.locator('details[data-stage]')).toHaveCount(6);
-    // AQP-496 (DEF-139, RO-18): the row's header has the way back to this row's inputs, in the Lead's view of the estimate page.
-    const viewInputs = page.getByRole('link', { name: 'View inputs of 1', exact: false });
-    await expect(viewInputs).toHaveText('View inputs');
-    await expect(viewInputs).toHaveAttribute('href', `/estimates/${code}?row=1#row-inputs`);
-    await viewInputs.click();
-    await expect(page).toHaveURL(new RegExp(`/estimates/${code}\\?row=1#row-inputs$`));
-    await expect(page.locator('#row-inputs')).toBeVisible();
-    await expect(page.locator('#row-inputs form[data-part-form]')).toBeVisible();
+  /**
+   * DEF-197 (AQP-564, DL-658 (c)): the `[AQP-564 phases]` lines of run 48099887208 put the time in the set-up and the reads before the press (16.5 s of 22.6 s on a phone, 9.4 of 14.9 s on a tablet, 10.0 of 13.1 s on a desktop),
+   * not in the navigation after it. The set-up (the Engineer's estimate and Calculate, the Admin's sign-in, the review page) is therefore the hook of a serial group of this one case, on one page, as c3b's is (DL-404, DL-631 (b));
+   * the hook has its own limit. The case keeps every statement it had, in its order, from the tree panel to the form: no assertion, wait, time-out, retry or `slow()` changed. A retry re-runs the group, hook included.
+   */
+  test.describe('AC-1 (Admin): a serial group of one case, its set-up in the hook (DEF-197)', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let code = '';
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+      context = await browser.newContext({
+        ...(storageState === undefined ? {} : { storageState }),
+        ...(baseURL === undefined ? {} : { baseURL }),
+        ...(viewport === undefined ? {} : { viewport }),
+        ...(hasTouch === undefined ? {} : { hasTouch }),
+      });
+      await useFreshAddress(context);
+      page = await context.newPage();
+      const { owner, code: made } = await engineerWithEstimate(testInfo);
+      code = made;
+      await calculateAsEngineer(page, owner, code);
+    });
+
+    // The Admin side is its own hook, with its own limit (DL-634 (a)): sign-in and the review page.
+    test.beforeAll(async ({}, testInfo) => {
+      await signInAsLead(page, testInfo, 'ADMIN');
+      await page.goto(`/estimates/${code}`);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('AC-1: an Admin sees the same page, and the review of the estimate links to it from the row', async () => {
+      // The row's link is in the tree: in the page from 768 px, in the drawer below that (DEF-174 slice 3b).
+      await openTreePanel(page);
+      await page.getByRole('link', { name: /^View cost details for 1/ }).click();
+      await expect(page).toHaveURL(new RegExp(`/estimates/${code}/costs/1$`));
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cost details');
+      await expect(page.locator('details[data-stage]')).toHaveCount(6);
+      // AQP-496 (DEF-139, RO-18): the row's header has the way back to this row's inputs, in the Lead's view of the estimate page.
+      const viewInputs = page.getByRole('link', { name: 'View inputs of 1', exact: false });
+      await expect(viewInputs).toHaveText('View inputs');
+      await expect(viewInputs).toHaveAttribute('href', `/estimates/${code}?row=1#row-inputs`);
+      await viewInputs.click();
+      await expect(page).toHaveURL(new RegExp(`/estimates/${code}\\?row=1#row-inputs$`));
+      await expect(page.locator('#row-inputs')).toBeVisible();
+      await expect(page.locator('#row-inputs form[data-part-form]')).toBeVisible();
+    });
   });
 
   test('a part that is not in the estimate, and an address that is no Sl. No, are "not found"', async ({ page }, testInfo) => {

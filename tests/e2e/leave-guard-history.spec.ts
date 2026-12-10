@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page, type Response, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Request, type Response, type TestInfo } from '@playwright/test';
 
 import { CLEARED, CLEARED_NOTICE_TITLE, TREE_CLEARED_LINE } from '../../src/components/features/estimate-review/review-texts';
 import { INPUT_HELD_LINE, INPUT_STUCK_BUTTON, INPUT_STUCK_LINE, INPUT_STUCK_SENTENCE } from '../../src/components/features/estimate-workspace/input-held-texts';
@@ -8,6 +8,7 @@ import { changePrivateMaterial, E2E_ENGINEER, insertPrivateMaterial } from './su
 import { signInAs } from './support/calculated-estimate';
 import { isPatchOfInputs } from './support/part-form';
 import { closeDrawer, openTreePanel } from './support/review-tree';
+import { traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
 
 /**
  * DEF-149 (AQP-506; DL-476): **the leave guard keeps count of its own history entry across a link to another row of the same page.** On the Lead's review (the guarded editable form of #806) the guard puts one extra
@@ -23,8 +24,101 @@ import { closeDrawer, openTreePanel } from './support/review-tree';
 const FIRST = 'Invented description, first save';
 const TYPED = 'Invented text typed in the second row';
 
-/** A label and the time, nothing else (DL-634): the list reporter does not print hooks, so the phases of the hooked groups are read from these lines. Kept until DEF-191 closes; a later one-file PR removes them. */ // [AQP-557 phases]
-const stamp = (label: string): void => { process.stdout.write(`[AQP-557 phases] ${label} ${Date.now()}\n`); }; // [AQP-557 phases]
+/**
+ * DEF-188 (AQP-554; DL-650 (1), DL-617's LATE or STUCK question): step lines for the second half of c3b, print-only, tagged `[AQP-554 steps]`, printed on every attempt (a pass is as informative as a failure). At each step, and again 1, 5 and 10 s after the Forward
+ * was made, they print the time since the Forward, the address, the form title (cut to 60 characters), the form's `data-part-id` (the one value that says which row the fields belong to) and whether the form is there; and, from passive listeners, the page's
+ * read of `?row=1.1` (sent, answered with its status, finished or failed, with times). They route nothing, wait for nothing and assert nothing; no price, address of a person or typed text is printed. The lines stay until DEF-188 closes.
+ */
+interface RowLines {
+  begin(): void;
+  step(label: string): Promise<void>;
+  after(label: string, ms: number): void;
+  settle(): Promise<void>;
+  stop(): void;
+}
+
+function rowLines(page: Page, testInfo: TestInfo): RowLines {
+  let started = 0;
+  let watching = false;
+  const pending: Promise<void>[] = [];
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const sent = new Map<Request, number>();
+  const isRowRead = (request: Request): boolean => {
+    const url = new URL(request.url());
+    return url.pathname.startsWith('/estimates/') && url.searchParams.get('row') === '1.1';
+  };
+  const print = (what: string): void => {
+    process.stdout.write(`[AQP-554 steps] ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | c3b second half | +${String(Date.now() - started)} ms | ${what}\n`);
+  };
+  const onRequest = (request: Request): void => {
+    if (!watching || !isRowRead(request)) return;
+    sent.set(request, Date.now());
+    print(`request sent: ${request.method()} ${request.resourceType()} ${new URL(request.url()).pathname}${new URL(request.url()).searchParams.has('_rsc') ? ' (rsc)' : ''} row=1.1`);
+  };
+  const onResponse = (response: Response): void => {
+    if (!watching || !isRowRead(response.request())) return;
+    print(`response: ${String(response.status())} for the request sent at +${String((sent.get(response.request()) ?? started) - started)} ms`);
+  };
+  const onFinished = (request: Request): void => {
+    if (watching && isRowRead(request)) print(`request finished (sent at +${String((sent.get(request) ?? started) - started)} ms)`);
+  };
+  const onFailed = (request: Request): void => {
+    if (watching && isRowRead(request)) print(`request FAILED (sent at +${String((sent.get(request) ?? started) - started)} ms)`);
+  };
+  page.on('request', onRequest);
+  page.on('response', onResponse);
+  page.on('requestfinished', onFinished);
+  page.on('requestfailed', onFailed);
+
+  const read = async (): Promise<string> => {
+    const state = await page
+      .evaluate(() => {
+        const form = document.querySelector('form[data-part-form]');
+        return {
+          title: (document.querySelector('#part-form-title')?.textContent ?? '').trim().slice(0, 60),
+          partId: form?.getAttribute('data-part-id') ?? null,
+          form: form !== null,
+        };
+      })
+      .catch(() => null);
+    return state === null
+      ? `address ${new URL(page.url()).pathname}${new URL(page.url()).search} | the page could not be read`
+      : `address ${new URL(page.url()).pathname}${new URL(page.url()).search} | title "${state.title}" | data-part-id ${state.partId ?? 'none'} | form ${state.form ? 'present' : 'absent'}`;
+  };
+
+  return {
+    begin() {
+      started = Date.now();
+      watching = true;
+    },
+    async step(label) {
+      print(`${label} | ${await read()}`);
+    },
+    after(label, ms) {
+      timers.push(
+        setTimeout(() => {
+          pending.push(
+            read().then((what) => {
+              print(`${label} | ${what}`);
+            }),
+          );
+        }, ms),
+      );
+    },
+    /** A timer that has not fired by the end of the case is dropped (the end-of-case line says as much); one that has fired is let finish. */
+    async settle() {
+      timers.forEach((timer) => clearTimeout(timer));
+      await Promise.allSettled(pending);
+    },
+    stop() {
+      watching = false;
+      page.off('request', onRequest);
+      page.off('response', onResponse);
+      page.off('requestfinished', onFinished);
+      page.off('requestfailed', onFailed);
+    },
+  };
+}
 const description = (page: Page) => page.getByRole('textbox', { name: /Description/ }).first();
 /** The open row's Description while the dialog is up: the dialog hides the rest of the page from the accessibility tree, so the box is found by the tree it is in, hidden or not. */
 const descriptionBehindDialog = (page: Page) => page.getByRole('textbox', { name: /Description/, includeHidden: true }).first();
@@ -284,13 +378,9 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
-      stamp('c2 hook begin'); // [AQP-557 phases]
       ({ context, page } = await sharedPage(browser, testInfo));
-      stamp('c2 hook page'); // [AQP-557 phases]
       const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
-      stamp('c2 hook task'); // [AQP-557 phases]
       await armed(page, code, '1.1', false);
-      stamp('c2 hook armed'); // [AQP-557 phases]
     });
 
     test.afterAll(async () => {
@@ -298,7 +388,6 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     });
 
     test('c2: two row links in quick succession resolve to the last one; typing there, Back and "Leave without saving" land exactly on the page before', async () => {
-      stamp('c2 case begin'); // [AQP-557 phases]
       // QLT-27 (round 3): the first link's change is provably not drawn when the second is pressed: its read is held, and the row on screen is still 1.1. Below 1024 px the tree is opened again first (a press on a row closed it), which can take longer than the first read, so without the hold the second press could land after the first change had been drawn and the case would then check nothing.
       const held = await holdRowRead(page, '1');
       await chooseRow(page, '1');
@@ -321,7 +410,6 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
       await expect(descriptionBehindDialog(page)).toHaveValue(TYPED);
       await leaveDialog(page).getByRole('button', { name: 'Leave without saving', exact: true }).click();
       await expect(page).toHaveURL(/\/queue$/);
-      stamp('c2 case end'); // [AQP-557 phases]
     });
   });
 
@@ -348,6 +436,7 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     let context: BrowserContext;
     let page: Page;
     let code = '';
+    let lines: RowLines | undefined; // [AQP-554 steps]
 
     test.beforeAll(async ({ browser }, testInfo) => {
       const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
@@ -358,12 +447,15 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
         ...(hasTouch === undefined ? {} : { hasTouch }),
       });
       page = await context.newPage();
+      lines = rowLines(page, testInfo); // [AQP-554 steps]
       // A Draft estimate does not read itself again after its first save, so there is no settle wait to pay for. The case needs a guard that is armed and clean, a row link, and the history of the page, none of which depends on the figures being current.
       code = (await assignedEstimate(page, testInfo, false)).code;
       await armed(page, code, '1.1', false);
     });
 
     test.afterAll(async () => {
+      await lines?.settle(); // [AQP-554 steps]
+      lines?.stop(); // [AQP-554 steps]
       await context.close();
     });
 
@@ -382,12 +474,25 @@ test.describe('DL-487 c2, c3: two quick row links; Back and Forward with nothing
     });
 
     test('c3b (QLT-845-21), second half: a Forward made directly from the page entry reaches the guard\'s old entry, which shows an estimate row of this task, with no question and nothing lost', async () => {
-      // A Forward made directly from P: the stale entry of the guard that lay ahead (DL-487 (2) (iii)); it is a row of this page, drawn with its form.
-      await page.evaluate(() => window.history.forward());
-      await expect(page).toHaveURL(new RegExp('/estimates/' + code + '\\?row=1\\.1'));
-      await expect(page.locator('#part-form-title')).toContainText('1.1');
-      await expect(page.locator('form[data-part-form]')).toBeVisible();
-      await expect(leaveDialog(page)).toHaveCount(0);
+      const steps = lines; // [AQP-554 steps]
+      steps?.begin(); // [AQP-554 steps]
+      await steps?.step('before the Forward'); // [AQP-554 steps]
+      try {
+        // A Forward made directly from P: the stale entry of the guard that lay ahead (DL-487 (2) (iii)); it is a row of this page, drawn with its form.
+        await page.evaluate(() => window.history.forward());
+        steps?.after('1 s after the Forward', 1_000); // [AQP-554 steps]
+        steps?.after('5 s after the Forward', 5_000); // [AQP-554 steps]
+        steps?.after('10 s after the Forward', 10_000); // [AQP-554 steps]
+        await steps?.step('Forward made'); // [AQP-554 steps]
+        await expect(page).toHaveURL(new RegExp('/estimates/' + code + '\\?row=1\\.1'));
+        await steps?.step('address reached'); // [AQP-554 steps]
+        await expect(page.locator('#part-form-title')).toContainText('1.1');
+        await steps?.step('title reached'); // [AQP-554 steps]
+        await expect(page.locator('form[data-part-form]')).toBeVisible();
+        await expect(leaveDialog(page)).toHaveCount(0);
+      } finally {
+        await steps?.step('end of the case'); // [AQP-554 steps]
+      }
     });
   });
 });
@@ -513,13 +618,9 @@ test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still o
     let page: Page;
 
     test.beforeAll(async ({ browser }, testInfo) => {
-      stamp('u2 hook begin'); // [AQP-557 phases]
       ({ context, page } = await sharedPage(browser, testInfo));
-      stamp('u2 hook page'); // [AQP-557 phases]
       const { code } = await draftEstimateOfTheStoredLead(page, testInfo);
-      stamp('u2 hook task'); // [AQP-557 phases]
       await openedClean(page, code);
-      stamp('u2 hook opened'); // [AQP-557 phases]
     });
 
     test.afterAll(async () => {
@@ -527,9 +628,7 @@ test.describe('DL-488 u2, u3, u4 (QLT-845-19): a row link whose write is still o
     });
 
     test('u2 (the unarmed superseded link): clean page, row 1\'s read held, row 1 pressed, then row 1.1 (the row on screen), released, typed: Back asks, Keep editing keeps row 1.1 and the text, Leave lands on the queue', async () => {
-      stamp('u2 case begin'); // [AQP-557 phases]
       await u2Sequence(page);
-      stamp('u2 case end'); // [AQP-557 phases]
     });
   });
 
@@ -1072,15 +1171,11 @@ function hookedCase(group: string, title: string, setUps: ReadonlyArray<(page: P
 
     // One `beforeAll` for each step of the set-up, each with its own limit (DL-634 (a)); the first also makes the shared page.
     setUps.forEach((setUp, index) => {
-      const hook = `hook${index + 1}`;
       test.beforeAll(async ({ browser }, testInfo) => {
-        stamp(`${group} ${hook} begin`); // [AQP-557 phases]
         if (index === 0) {
           ({ context, page } = await sharedPage(browser, testInfo));
-          stamp(`${group} ${hook} page`); // [AQP-557 phases]
         }
         await setUp(page, testInfo);
-        stamp(`${group} ${hook} ready`); // [AQP-557 phases]
       });
     });
 
@@ -1089,9 +1184,7 @@ function hookedCase(group: string, title: string, setUps: ReadonlyArray<(page: P
     });
 
     test(title, async () => {
-      stamp(`${group} case begin`); // [AQP-557 phases]
       await run(page);
-      stamp(`${group} case end`); // [AQP-557 phases]
     });
   });
 }
@@ -1207,6 +1300,7 @@ test.describe('engine order of window listeners (evidence only)', () => {
 });
 
 test.describe('DEF-149: Back after a link to another row of the same page', () => {
+  traceWritesOfEachCase(); // [AQP-561 writes]
   // The landing address is exact: the page before the estimate page is the queue, so a way out that goes one entry too far (to the page before the queue) is a failure and not "the page is left" (DL-476 note 7).
   test('Back, then "Leave without saving": the queue, and no entry further back', async ({ page }, testInfo) => {
     const { code } = await assignedEstimate(page, testInfo, false);
