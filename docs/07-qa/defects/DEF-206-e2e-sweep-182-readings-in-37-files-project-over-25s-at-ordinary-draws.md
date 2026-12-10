@@ -253,3 +253,13 @@ Shard-width draws where the lines ran: [mobile] 0.903 (shard 2, ordinary by 0.00
 | `unlock:426` | 14.3, 26.1: **MISS at an ordinary draw** | 15.0, 27.8: low-draw miss, neither | 14.9, 21.5: pass (first pass of `:426` [desktop] since its real miss on `bf40bb4f`: 1 of 2) |
 | `unlock:441` | 13.3, 24.3: pass | 12.0, 22.3: low-draw pass (a third counting pass of `:441` [tablet]: it stays off the list) | 14.0, 20.2: pass |
 **Two widths join the tier-2 list by DL-696 (3):** `unlock:282` [mobile] (32.2 s) and `unlock:426` [mobile] (26.1 s), both at a draw of 0.903, which is ordinary by 0.003. Both are tier 2 only: raw 17.6 s against the 85 s trigger for `:282` and 14.3 s against the 25 s trigger for `:426`. No return to P2. Tier 1: none. Units at 25 s raw or more: `download-marker.spec.ts:54` [desktop] 25.2 s and `:82` 27.4 s (both `slow()`, 90 s: 28 % and 30 %), `estimate-tree.spec.ts:906` [mobile] 29.1 s (`slow()`) and `estimate-autosave.spec.ts:47` [tablet] 29.6 s (file-level 60 s: 49 %). DEF-206 stays P3.
+
+---
+## The `unlock` rows on `master` push `02242e95` (CI 48443646461, clean): `:426` [desktop] drops off (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.337; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+Draws where the lines ran: [mobile] 0.731 (shard 2), [tablet] 0.639 (shard 4), [desktop] 0.889 (shard 5); all low. Raw s, projected, verdict (DL-696 (3)):
+| Row | [mobile] | [tablet] | [desktop] |
+|---|---|---|---|
+| `unlock:282` | 11.1, 25.1: low-draw miss, neither | 11.0, 28.4: low-draw miss, neither | 10.9, 20.2: pass |
+| `unlock:426` | 13.7, 30.9: low-draw miss, neither | 10.3, 26.6: low-draw miss, neither | 10.9, 20.2: pass: **2 passes in a row (`41a4741c` 21.5 s, `02242e95` 20.2 s) after the real miss on `bf40bb4f`; drops off, QA proposes, master confirms** |
+| `unlock:441` | 12.2, 27.5: low-draw miss, neither | 9.5, 24.5: pass | 9.7, 18.0: pass |
+**Tier-2 list now (QA's count):** `:282` [tablet] 0 of 2; `:282` [mobile] 0 of 2 (its real miss was `41a4741c`); `:426` [tablet] 1 of 2; `:426` [mobile] 0 of 2 (its real miss was `41a4741c`); `:426` [desktop] drops off (proposed); `:441` off since `0a3266f2`. **No raw trigger** (highest raw 13.7 s). Tier 1: none. Units at 25 s raw or more: `estimate-tree:906` [mobile] 31.3 s (`slow()`, 90 s). DEF-206 stays P3.

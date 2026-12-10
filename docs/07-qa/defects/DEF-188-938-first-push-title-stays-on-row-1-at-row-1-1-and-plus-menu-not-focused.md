@@ -145,3 +145,7 @@ No sighting. `leave-guard-history.spec.ts` passed in full (highest raw 19.5 s, [
 ---
 ## Prints on `41a4741c` (CI 48438649621) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.336; streamed, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 No sighting. `leave-guard-history.spec.ts` passed in full on all five shards (highest raw 19.6 s). `[AQP-554 steps]` printed 27 lines, no failure on those lines.
+
+---
+## Prints on `02242e95` (CI 48443646461) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.337; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
+No sighting. `leave-guard-history.spec.ts` passed in full (highest raw 21.8 s, draw 0.731 on that shard). `[AQP-554 steps]` printed 26 lines, no failure.
