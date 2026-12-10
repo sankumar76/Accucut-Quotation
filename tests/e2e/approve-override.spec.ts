@@ -114,8 +114,8 @@ async function totalAsShown(page: Page): Promise<string> {
 }
 
 /**
- * DEF-172 (AQP-538), the blank first read of the BL figure (run 47608481424, `:211` at desktop, twice): the tiles are `visibility: hidden` while any element of the review is `aria-busy="true"`
- * (`figure-tiles.tsx`), so a blank read means something in the review was busy at that moment. This says which element, prints ONE line (the `[AQP-387 timing]` style) whether the case
+ * DEF-172 (AQP-538), the blank first read of the BL figure (run 47608481424, `:211` at desktop, twice): the tiles were `visibility: hidden` while any element of the review was `aria-busy="true"`
+ * (`figure-tiles.tsx`), and since QLT-G8-01 (AQP-579, #1091) they are hidden only while the review recalculates (the Recalculate button sets `data-recalculating` together with its `aria-busy`), so a blank read means a recalculation was under way at that moment (before #1091: that something in the review was busy). This says which element, prints ONE line (the `[AQP-387 timing]` style) whether the case
  * passes or fails, waits for nothing in the review to be busy, and reads again. A review still busy after 1,000 ms FAILS the case, naming the busy elements: a screen that stays blank is a defect that must never pass quietly.
  */
 const BUSY_LIMIT_MS = 1_000;
@@ -139,7 +139,7 @@ async function totalOnceTheReviewIsNotBusy(page: Page, figure: Locator): Promise
   process.stdout.write(
     `[AQP-538 blank BL figure] ${info.project.name} | attempt ${String(info.retry + 1)} | busy at the first read: ${busy.length === 0 ? 'none' : busy.join(' ')} | BL textContent "${seen.text.trim()}" visibility ${seen.visibility} | ${verdict} | read again "${again}"\n`,
   );
-  if (cleared === null) throw new Error(`The review was still busy ${String(BUSY_LIMIT_MS)} ms after the BL figure read blank: ${busy.join(' ')}`);
+  if (cleared === null) throw new Error(`The review was still busy ${String(BUSY_LIMIT_MS)} ms after the BL figure read blank (the figure skeleton belongs to a recalculation, data-recalculating, not to any busy element): ${busy.join(' ')}`);
   if (again === '') throw new Error(`The BL figure stayed blank although nothing in the review was busy (first read: ${busy.length === 0 ? 'no busy element' : busy.join(' ')})`);
   return again;
 }
