@@ -2,11 +2,31 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** 2026-12-08 by master (DL-663), recorded as ADR-024 (`adr/ADR-024-pre-hydration-form-submit.md`), which also holds DL-663's five replay conditions and the pre-accepted fallback. This is the pattern DL-662 (6)(a) asks the solution-architect to name. The developer builds it test-first in one PR. Master's §9 item 2 combined security-and-quality review checks the PR against this note before merge |
+| Status | **Accepted** 2026-12-08 by master (DL-663), recorded as ADR-024 (`adr/ADR-024-pre-hydration-form-submit.md`), which also holds DL-663's five replay conditions and the pre-accepted fallback. This is the pattern DL-662 (6)(a) asks the solution-architect to name. The developer builds it test-first in one PR. Master's §9 item 2 combined security-and-quality review checks the PR against this note before merge. **Amended as built 2026-12-10 (QLT-10): the fallback shipped, not the replay. Read section 0 first; it governs wherever the rest of this note differs** |
 | Defect | **DEF-205** (Jira AQP-572, GitHub #1047), Product, Sev-2 (security), P1, on the G8 blocking list. Risk **RISK-050** |
 | Author | solution-architect |
 | Code read | `origin/master` at `033b7f40` (#1036's squash), fetched 2026-12-08. Every file:line below is from that commit |
 | Related | DL-662 (6), DL-285, DL-629 (no kill by image name, no local browser tests); ADR-009 (authentication), ADR-010 (route handlers, no Server Actions), ADR-016 (estimate first load); architecture sections 8 (security) and 10 (source tree); UX spec 7.3.1 rule 11 (pending look on `aria-busy`); AQP-188 AC-10 and DEF-013 (the early-intent script); RISK-048 (CR-04 real customer data); CWE-598 |
+
+## 0. As built (amendment 2026-12-10, QLT-10; read on `master` `28c69084`)
+
+The developer took R-1's pre-accepted fallback, not L3's replay. #1048 squashed as `00a83fe6`, #1060 hardened it as `02242e95`, and DL-670 closed DEF-205 and RISK-050. The full as-built record is in **ADR-024, section "As built"**. In this note:
+
+| Where | Written before the build | As built |
+|---|---|---|
+| 2.1 L1 | `form-action 'none'` | **As written** (`src/lib/security/csp.ts:87`) |
+| 2.1 L2, 3 A5, 4.3 (1), 6 (3), 7 case 5 | `method="post"`, no `action`, marker `data-early-submit` | `method="post"`, no `action`, marker **`data-guarded-form`**. Case 5 checks `data-guarded-form` |
+| 2.1 L3, 3 A2, A7, A8, A10, 4.1, 4.2, 4.3 (2) and (3), 6 (2), 7 (iii), 8 R-1, R-7, Q-1, 9 C-2, C-3, 10 | The early-submit script holds the press with `aria-busy`, and `GuardedForm` replays it once with `requestSubmit` | **No script and no replay.** `GuardedForm` provides `FormHeldContext`, which is true only while the form is server HTML that React has not hydrated. `SubmitButton`, the only submit button, is then `disabled` in the server HTML (rule 7's plain disabled look: no `aria-busy`, no `loading`; UX F-1, F-2). A click, or Enter in a field, sends nothing. At hydration, `pullThenRelease` (`src/lib/ui/pull-form-values.ts`) brings the values typed or autofilled meanwhile into React state, and then, in a `finally`, enables the button. One press then sends what is on screen. A form the client mounts (every dialog) starts enabled (UX F-4) |
+| 3 A2 | "Honoured or visibly held" | **Visibly held** (DL-663's fallback terms). A press before hydration is not kept; the person presses again once the button is enabled |
+| 4.1, 4.2, 10 (files) | `src/lib/ui/early-submit.ts`, `early-submit-script.ts`, `tests/unit/early-submit.test.ts`, `tests/unit/guarded-form.test.tsx` | Not created. Built instead: `src/components/shared/form-held-context.ts`, `submit-button.tsx`, `src/lib/ui/pull-form-values.ts`; tests `tests/unit/guarded-form.test.ts`, `guarded-form-markup.test.ts`, `pull-form-values.test.ts`, `tests/e2e/guarded-form-client-mount.spec.ts` |
+| 6 (2) | `security-headers.test.ts` asserts the early-submit hash in `script-src` | No early-submit hash. `script-src` still allows only the early-tap and tab-marker scripts by hash |
+| 6 (1) ESLint | A bare `<form>`, `createElement('form')`, `next/form` | Also a submit button not drawn by `SubmitButton` (a native `<button>` without `type="button"`, `<input type="submit">` or `"image"`, `<Button type="submit">`, a `Button` with an expression `type`) and the `form*` submission attributes (QLT-02, #1060) |
+| 7 (iii) | The held submit has `aria-busy="true"` | The held submit is `toBeDisabled()` |
+| 8 R-1 | "Disabled, with the held look" | The **plain disabled look**, as ux-expert's F-2 asks. The release is one step, with no colour fade (DEF-208, DL-669 (2)) |
+| 9 C-5 | A CSP violation in any E2E fails it | The suite-wide watch is #1085 (DL-664, DL-701 to DL-703), not yet on `master` `28c69084`. Until it lands, the per-case violation checks of `pre-hydration-submit.spec.ts` stand in (DL-664) |
+| 5, row 10 and the paragraph after the list (queue filter) | The script holds an Engineer's early Enter, and the replay runs the search (also UX ruling 1.4) | Nothing is held. L1 refuses an early implicit submission; the text stays and the person presses Enter again (DL-663, UX F-7) |
+
+The rest of this note (the problem, the candidates, the list of 31 forms and the checks C-1 and C-4) stands as written.
 
 ## 1. The problem
 
