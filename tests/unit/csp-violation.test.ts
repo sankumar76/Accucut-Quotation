@@ -135,6 +135,37 @@ describe('withoutQuery: the addresses with most at stake (QLT-1085-05, #1086)', 
   });
 });
 
+describe('judgeViolations: a held report (QLT-1092-01)', () => {
+  const heldAction = 'form-action http://localhost:3101/other @ http://localhost:3101/other';
+
+  it('names a held report as held from outside any test, and fails the test that was handed it', () => {
+    const problems = judgeViolations([], [], [heldAction]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('held from outside any test');
+    expect(problems[0]).toContain(heldAction);
+  });
+
+  it('does not let a held report satisfy a directive the test expects: a control that saw only a held report still fails', () => {
+    const problems = judgeViolations([], ['form-action'], [heldAction]);
+    expect(problems).toHaveLength(2);
+    expect(problems.join(' ')).toContain('expected a violation of form-action and none was reported');
+    expect(problems.join(' ')).toContain('held from outside any test');
+  });
+
+  it('judges a control by its own reports only: its own report passes the expectation, and the held one is still named', () => {
+    const own = 'form-action http://localhost:3101/own @ http://localhost:3101/own';
+    const problems = judgeViolations([own], ['form-action'], [heldAction]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(heldAction);
+    expect(problems[0]).not.toContain('/own');
+  });
+
+  it('adds nothing when no report was held', () => {
+    expect(judgeViolations([], [], [])).toEqual([]);
+    expect(judgeViolations([], [])).toEqual([]);
+  });
+});
+
 describe('ViolationSink (QLT-1085-01, #1086: every context of a worker is watched)', () => {
   const noLate = (): void => undefined;
 
@@ -167,16 +198,17 @@ describe('ViolationSink (QLT-1085-01, #1086: every context of a worker is watche
     expect(log.close()).toEqual(['form-action a @ b']);
   });
 
-  it('holds what a beforeAll context reports while no test runs, and gives it to the next test', () => {
+  it('holds what a beforeAll context reports while no test runs, and gives it to the next test MARKED as held, not as its own', () => {
     const sink = new ViolationSink();
     const report = sink.reporter();
     report('script-src-elem inline @ b');
     const log = sink.begin(noLate);
-    expect(log.close()).toEqual(['script-src-elem inline @ b']);
+    expect(log.held()).toEqual(['script-src-elem inline @ b']);
+    expect(log.close()).toEqual([]);
     expect(sink.takeHeld()).toEqual([]);
   });
 
-  it('holds a report between two tests, and the next test is judged with it', () => {
+  it('holds a report between two tests, and the next test fails with it named as held (QLT-1092-01)', () => {
     const sink = new ViolationSink();
     const report = sink.reporter();
     const first = sink.begin(noLate);
@@ -184,7 +216,29 @@ describe('ViolationSink (QLT-1085-01, #1086: every context of a worker is watche
     sink.end();
     report('form-action a @ b');
     const second = sink.begin(noLate);
-    expect(judgeViolations(second.close(), [])).toHaveLength(1);
+    const problems = judgeViolations(second.close(), [], second.held());
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('held from outside any test');
+    expect(problems[0]).toContain('form-action a @ b');
+  });
+
+  it('keeps a report of the test itself apart from a held one', () => {
+    const sink = new ViolationSink();
+    const held = sink.reporter();
+    held('script-src-elem inline @ held-page');
+    const log = sink.begin(noLate);
+    sink.reporter()('form-action own @ own-page');
+    expect(log.close()).toEqual(['form-action own @ own-page']);
+    expect(log.held()).toEqual(['script-src-elem inline @ held-page']);
+  });
+
+  it('prints a held report that arrives after the verdict as late, and does not hand it to the test', () => {
+    const late: string[] = [];
+    const log = new ViolationLog((entry) => late.push(entry));
+    log.close();
+    log.recordHeld('form-action a @ b');
+    expect(late).toEqual(['form-action a @ b']);
+    expect(log.held()).toEqual([]);
   });
 
   it('hands over what is held when the worker ends, so it can be printed and fails nothing', () => {

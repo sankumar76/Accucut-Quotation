@@ -18,7 +18,7 @@ import { describeViolation, flushReports, judgeViolations, ViolationLog, Violati
  *
  * Which test a report is counted against: a context made while a test runs belongs to that test, and only that test's record takes its reports. A context made in a `beforeAll` belongs to the
  * group: its reports count against the test that is running. A report that arrives while NO test is running (a `beforeAll` page that loads before the first test, or one still reporting after the
- * last test of a group) is HELD and judged with the NEXT test of the worker, which names it in its failure; held at the end of the worker, it is printed and fails nothing.
+ * last test of a group) is HELD and handed to the NEXT test of the worker, MARKED as held. That test fails and its failure names the entry as held from outside any test (it may not be that test's own); the entry is printed with the same mark, and it never counts towards a directive the test expects, so it cannot make a control pass. Held at the end of the worker, it is printed and fails nothing.
  *
  * Reports are asynchronous (the browser queues the event, then it travels binding, DevTools connection, test process). Before the verdict, and before a test starts, a no-op round trip is
  * evaluated in every open page of the watched contexts (`flushReports`), so a report that the page already sent has arrived by then. That narrows the window; it is NOT proved to close it (the
@@ -108,9 +108,11 @@ export const test = base.extend<{ expectCspViolations: ReadonlyArray<string>; _c
       await provide();
       await flushOpenPages(_cspWorker.open, context);
       const violations = _cspTest.close();
+      const held = _cspTest.held();
       _cspWorker.sink.end();
+      for (const entry of held) printViolation(testInfo, `held from outside any test: ${entry}`);
       for (const entry of violations) printViolation(testInfo, entry);
-      expect(judgeViolations(violations, expectCspViolations), 'Content Security Policy violations').toEqual([]);
+      expect(judgeViolations(violations, expectCspViolations, held), 'Content Security Policy violations').toEqual([]);
     },
     { auto: true },
   ],
