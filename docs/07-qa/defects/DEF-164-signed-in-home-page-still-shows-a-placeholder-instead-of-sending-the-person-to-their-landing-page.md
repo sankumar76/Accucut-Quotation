@@ -6,7 +6,7 @@
 | Severity | **Sev-3 Moderate** (QA's grade). Customer-visible and unfinished-looking, on the address a person is most likely to type or bookmark, but no data, cost (NFR-002), authorisation or security effect, a one-click workaround (the menu's first item), and nothing is lost or corrupted. Not Sev-4: the customer sees it, it is on the delivery lead's list, and it is a demo-quality defect. Not Sev-2: no required function fails and no AC of a story is broken outright (the AC says where people land after sign-in, and that works) |
 | Priority | **P3** (follows the severity, test plan section 6). **Release: hardening window (CLAUDE.md section 9 item 3); fix before G8, because the customer sees it.** Small: one page, its tests and one table row |
 | Type | **Product** |
-| Status | **New** (filed 2026-12-03 on the delivery lead's report; QA ran nothing, no build, no browser) |
+| Status | **Verified and CLOSED (10 Dec 2026): CI evidence on `e441cb92`; H-10 waived (DL-714); logo click: not covered, waived.** Earlier: New (filed 2026-12-03 on the delivery lead's report; QA ran nothing, no build, no browser) |
 | Jira / GitHub | [AQP-530](https://sankumar76.atlassian.net/browse/AQP-530) / [#909](https://github.com/sankumar76/Accucut-Quotation/issues/909) (labels bug, sev-3, ai-delivery; Jira also aiid-DEF-164, agent-qa-engineer, hardening-window). Relates to AQP-48 and AQP-1 |
 | Found by / date | The delivery lead, 2026-12-03 (relayed); logged by qa-engineer, 2026-12-03. Every file fact below was read by QA in the records-u worktree |
 | Build / commit | `master` `371cf89e` (the coordinator's reading). The worktree QA read is at `6d59ba19`; the page file is the same there |
@@ -58,6 +58,9 @@
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
-| Fixed | developer | | branch `fix/AQP-530-home-redirect` |
-| Regression test added | developer | | |
-| Verified | qa-engineer | | |
+| Fixed | developer | 2026-12-04 | #910, `e2483eb6` (branch `fix/AQP-530-home-redirect`) |
+| Regression test added | developer | 2026-12-04 | `tests/e2e/home-redirect.spec.ts` (:47 per role, :60 Admin), #910 |
+| Verified | qa-engineer | 2026-12-10 | `e441cb92`, CI 48479376588: attempt 1 at three widths; H-10 waived (DL-714) |
+
+## Verified and CLOSED on `e441cb92` (CI 48479376588), H-10 waived (DL-714) (10 Dec 2026 UTC; qa-engineer; test plan 0.3.341; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan)
+**Verified and Closed. H-10 waived (DL-714). Logo click: not covered, waived.** The fix, #910 (`e2483eb6`, "'/' goes to the person's landing page, placeholder home removed"), and its regression cases are in `tests/e2e/home-redirect.spec.ts`. On the `master` push of `e441cb92` (#1091's squash, H1; the first push at or after #1091), both cases passed on **attempt 1 at all three widths**: `:47` ("a signed-in person with the Lead role, then the Engineer role, who opens `/` goes to their landing page in one step, with no placeholder", two readings per width) [desktop] 1.4 and 1.9 s, [tablet] 0.95 and 1.2 s, [mobile] 1.1 and 1.0 s; `:60` (the Admin, saved browser state) [desktop] 2.5 s, [tablet] 1.7 s, [mobile] 2.3 s. No E2E covers the logo click (the old H-10's second half), so that half is waived with H-10. Jira AQP-530 was already Done and GitHub #909 already closed (completed) before this reading.

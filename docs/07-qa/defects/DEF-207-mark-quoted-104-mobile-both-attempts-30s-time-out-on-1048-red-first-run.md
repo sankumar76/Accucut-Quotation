@@ -99,3 +99,6 @@ No `mark-quoted` failure, time-out or retry on either push. The file's largest r
 
 ## Reading on `20e0d6a4` (10 Dec 2026 UTC; qa-engineer; test plan 0.3.340; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan)
 No `mark-quoted` failure, time-out or retry. The file's largest reading is `:246` [tablet] 16.0 s raw (projected 27.0 at draw 0.976); nothing at 25 s raw. The close term is not met and nothing is cut.
+
+## Readings on `cfa639c6` and `e441cb92` (10 Dec 2026 UTC; qa-engineer; test plan 0.3.341; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan)
+No `mark-quoted` failure, time-out or retry on either push. The file's largest reading is 11.7 s ([tablet] `:267`) on `cfa639c6` and 15.0 s ([desktop] `:267`) on `e441cb92`; nothing near 25 s. The close term is not met and nothing is cut.

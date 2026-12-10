@@ -1,11 +1,11 @@
-# DEF-206: QA's one-time E2E sweep (DL-662 (4)): 182 readings on 125 spec lines in 37 files project over 25 s at ordinary draws on the `master` push of `033b7f40` and one PR run; 75 readings over 30 s; all passing attempt 1; type Test (budget, DEF-184 class), Sev-3, P2 (DL-655)
+# DEF-206: QA's one-time E2E sweep (DL-662 (4)): 182 readings on 125 spec lines in 37 files project over 25 s at ordinary draws on the `master` push of `033b7f40` and one PR run; 75 readings over 30 s; all passing attempt 1; type Test (budget, DEF-184 class), Sev-3, P3 (tier 2 again, 10 Dec 2026, DL-717; was P2 under DL-655 and DL-711)
 
 > **Logged 2026-12-08 by qa-engineer** under master's DL-662 (4): on QA's next `master` push read, project every E2E unit once (records only, nothing run) and place any unit over 25 s at a draw of 0.9 or more that no record holds. Read only: CI job logs read with `gh`; no local browser (DL-233); no kill by name (DL-629 (3)). **Master may regrade, split or close; the policy question below is master's.**
 
 | Field | Value |
 |-------|-------|
 | Story / AC | None shown to fail: every reading passed attempt 1. Cross-cutting E2E budget (NFR-010 class: the 25 s target and the 30 s test time-out) |
-| Severity / Priority | **Sev-3 Moderate / P2** (Jira High); **tier 1 again since 10 Dec 2026 (`unlock:427` [desktop] 29.4 s raw on `c16257db`; DL-711, last section)**. Earlier: P2 by DL-655's standing rule: 75 readings project over 30 s at draws of 0.9 or more. **9 Dec 2026 (DL-675 (3), DL-676):** tiers are judged against each unit's own limit and raw time; tier 1 is `unlock:262` alone (#1067); everything else here is tier 2 (P3, hardening window). The umbrella stays P2 while #1067 is open (QA's reading; master rules), see the last section. **DROPPED TO P3 (Jira Medium) at #1072's squash `8245ceae` (9 Dec 2026, DL-678 (5)): #1067 is in it, so tier 1 is empty** |
+| Severity / Priority | **Sev-3 Moderate / P3** (Jira Medium) **since 10 Dec 2026: back in tier 2 (DL-717)**; the return triggers STAND on every run up to and including the frozen head's regression of record (DL-694, DL-675 (3), DEF-206's raw clause); the unlock hook cut is no longer owed before G8 and stays a tier-2 option. Earlier: P2 (Jira High), **tier 1 again since 10 Dec 2026 (`unlock:427` [desktop] 29.4 s raw on `c16257db`; DL-711, last section)**. Earlier: P2 by DL-655's standing rule: 75 readings project over 30 s at draws of 0.9 or more. **9 Dec 2026 (DL-675 (3), DL-676):** tiers are judged against each unit's own limit and raw time; tier 1 is `unlock:262` alone (#1067); everything else here is tier 2 (P3, hardening window). The umbrella stays P2 while #1067 is open (QA's reading; master rules), see the last section. **DROPPED TO P3 (Jira Medium) at #1072's squash `8245ceae` (9 Dec 2026, DL-678 (5)): #1067 is in it, so tier 1 is empty** |
 | Type | **Test (budget, DEF-184 class).** No product signal |
 | Status | **New / Open (2026-12-08).** Cause step first, by file; no time-out, `slow()`, retry, wait or assertion change |
 | Jira / GitHub | [AQP-573](https://sankumar76.atlassian.net/browse/AQP-573) (Bug; labels `ai-delivery`, `aiid-DEF-206`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`; relates to AQP-1) / [#1050](https://github.com/sankumar76/Accucut-Quotation/issues/1050) (`bug`, `sev-3`, `ai-delivery`, `final-review`), cross-linked |
@@ -304,3 +304,17 @@ Under DL-711's drop-out term (two consecutive `master` pushes with the unit unde
 | `estimate-tree-names:426` (timing) | 9.1 (was 26.4) | 14.2 | 16.4 |
 
 Also on this push (own limits): `unlock:283` [tablet] 23.9 s (`slow()`, 90 s); `download-marker:55` 24.5 / 16.0 / 25.8 s and `:83` 26.6 / 20.7 / 29.1 s ([desktop] / [tablet] / [mobile]; both cases are `test.slow()`, so 90 s); `estimate-save:305` 28.9 / 25.0 / 25.0 s and `:354` [desktop] 29.9 s, `estimate-picture:116` [tablet] 35.2 s and `:132` 25.2 s (60 s file level). All attempt 1; 0 `Test timeout of`. The five shards ran fast on this push: draws [desktop] 0.718, [tablet] 0.773 to 0.976, [mobile] 0.737 to 0.805 (shard 5 finished in 14 min against 30 min on `c16257db`), which fits the runner-variance reading of `c16257db`.
+
+## Readings on `cfa639c6` and `e441cb92`; tier 2 again (DL-717) (10 Dec 2026 UTC; qa-engineer; test plan 0.3.341; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan)
+**Master's ruling (DL-717, 10 Dec 2026): back to TIER 2, P3 (Jira Medium); Sev-3 Test unchanged.** The unlock hook cut is no longer owed before G8 and stays a tier-2 option. **The return triggers STAND on every run up to and including the frozen head's regression of record** (DL-694, DL-675 (3), and this record's raw clause). Jira AQP-573 is set to Medium.
+
+**Readings.** The second drop-out reading (`cfa639c6`, CI 48475945727) and a third (`e441cb92`, CI 48479376588) found no unit of the former tier 1 at 25 s raw or more. Raw seconds, [desktop] / [tablet] / [mobile]:
+
+| Unit | `cfa639c6` | `e441cb92` |
+|------|------------|------------|
+| `unlock:427` (30 s) | 10.8 / 14.4 / 11.7 | 15.3 / 18.6 / 10.8 |
+| `remove-price:111` | 12.6 / 18.5 / 13.6 | **22.1** / 16.0 / 15.6 |
+| `ignore-restore:385` | 10.2 / 10.1 / 10.5 | 20.0 / 14.2 / 9.1 |
+| `estimate-tree-names:426` (timing) | 9.4 / 11.9 / 11.6 | 15.8 / 10.9 / [mobile] 9.2 (attempt 1 failed, see DEF-161) and 10.8 on the retry |
+
+The `e441cb92` push ran slower on the [desktop] shard 5 (draw 1.189), and `remove-price:111` [desktop] read 22.1 s raw, 2.9 s under the trigger. No other unit of this record read 25 s raw or more except units inside their own limits: `download-marker:55` [desktop] 25.4 s and `:83` 26.4 s (`slow()`, 90 s), `estimate-leave-loading:376` [desktop] 25.8 s and `:403` [tablet] 28.5 s (60 s file level), `estimate-tree:907` [desktop] 28.9 s and [mobile] 29.1 s (`slow()`). 0 `Test timeout of` on either push.
