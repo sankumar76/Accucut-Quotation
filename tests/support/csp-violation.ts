@@ -36,3 +36,50 @@ export function judgeViolations(recorded: ReadonlyArray<string>, expected: Reado
   if (missing.length > 0) problems.push(`the test expected a violation of ${missing.join(', ')} and none was reported, so the policy or the watch is not doing its work`);
   return problems;
 }
+
+/**
+ * One test's record of violations. Reports come in from the page until the test is judged: `close()` returns what was recorded so far and ends the record. A report that comes in after
+ * that is handed to `onLate` (the run prints it) and is never part of a verdict, so a late report cannot make a test pass on one run and fail on the next.
+ */
+export class ViolationLog {
+  private readonly entries: string[] = [];
+  private closed = false;
+  private readonly onLate: (entry: string) => void;
+
+  constructor(onLate: (entry: string) => void) {
+    this.onLate = onLate;
+  }
+
+  record(entry: string): void {
+    if (this.closed) this.onLate(entry);
+    else this.entries.push(entry);
+  }
+
+  close(): string[] {
+    this.closed = true;
+    return [...this.entries];
+  }
+}
+
+/** Longest a round trip in one page may take: a page that is closing or hung must not hold the end of the test. */
+export const FLUSH_LIMIT_MS = 2000;
+
+/**
+ * Runs each round trip (a no-op evaluated in an open page) and waits for all of them, so a report the page sent before its round trip is answered has arrived. A failing or slow round trip
+ * (the page closed meanwhile) is ignored after `limitMs`; it never throws. This narrows the window for a late report; it does not promise to close it (see `ViolationLog`).
+ */
+export async function flushReports(roundTrips: ReadonlyArray<() => Promise<unknown>>, limitMs: number = FLUSH_LIMIT_MS): Promise<void> {
+  await Promise.all(
+    roundTrips.map(async (roundTrip) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const limit = new Promise<void>((done) => {
+        timer = setTimeout(done, limitMs);
+      });
+      try {
+        await Promise.race([roundTrip().then(() => undefined, () => undefined), limit]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }),
+  );
+}
