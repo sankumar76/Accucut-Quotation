@@ -6,7 +6,7 @@
 | Severity | Sev-2 Major |
 | Priority | P1 (High) |
 | Type | Product |
-| Status | New |
+| Status | **Fixed on `master` (#940, squashed as `bb719000`, 5 Dec 2026; PR review APPROVE, AQP-539 Done). The closing evidence is NOT yet in: DEF-173's update check (an update applies its migration, both services start, one backup and restore) waits for the reduced rehearsal after the last merge (DL-602 notes (2) and (4); `docs/07-qa/rehearsal-step-sheet-reduced-2026-12-07.md`).** Record brought up to date 10 Dec 2026 by qa-engineer (it read "New" from 4 Dec). Earlier: New (4 Dec). Severity and priority unchanged |
 | Found by / date | the customer (reported to the delivery lead), logged by qa-engineer, 2026-12-04 |
 | Build / commit | Reported on the Railway preview (e4d7e6dd); to be checked on master 89b97fc0 |
 | Environment | Railway preview |
@@ -31,6 +31,6 @@ Not investigated (developers do that).
 ## Fix & Verification  _(developer / qa-engineer)_
 | Step | By | Date | Ref (commit / test) |
 |------|----|------|---------------------|
-| Fixed | developer | | |
+| Fixed | developer | 2026-12-05 | #940, `bb719000` (run of record 47569932030; review round 4 APPROVE) |
 | Regression test added | developer | | |
 | Verified | qa-engineer | | |

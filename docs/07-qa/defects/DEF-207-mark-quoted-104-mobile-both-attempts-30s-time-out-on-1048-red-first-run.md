@@ -96,3 +96,6 @@ No cut has landed; a reading only. All nine `mark-quoted.spec.ts` units passed a
 
 ## Reading on `28c69084` and `c16257db` (10 Dec 2026 UTC; qa-engineer; test plan 0.3.339; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan: shard-width median ratio against baseline run 47597107820)
 No `mark-quoted` failure, time-out or retry on either push. The file's largest reading on `c16257db` is `:309` at 20.6 s [desktop] (draw 1.538; projected 22.1), 16.6 s [mobile] (0.917; 29.9) and 12.9 s [tablet] (0.796; 26.7); all attempt 1, under 25 s raw, so the P2 trigger (25 s raw or a time-out-mode attempt-1 failure) did not fire. The close term (a cut plus two `master` pushes with every unit at three widths at 25 s projected or less) is not met; nothing is cut.
+
+## Reading on `20e0d6a4` (10 Dec 2026 UTC; qa-engineer; test plan 0.3.340; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan)
+No `mark-quoted` failure, time-out or retry. The file's largest reading is `:246` [tablet] 16.0 s raw (projected 27.0 at draw 0.976); nothing at 25 s raw. The close term is not met and nothing is cut.

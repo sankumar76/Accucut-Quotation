@@ -1,10 +1,10 @@
-# DEF-114: SCR-07 the six stages are flat panels; the design is numbered collapsible cards with the stage total at the right, lettered line items, mono formulas and capital sub-headings (conformance; Product; Sev-3; Jira AQP-475, GitHub #765)
+# DEF-114: SCR-07 the six stages are flat panels; the design is numbered collapsible cards with the stage total at the right, lettered line items, mono formulas and capital sub-headings (conformance; Product; originally Sev-3, Sev-4 since the reopening of 27 Nov 2026; Jira AQP-475, GitHub #765)
 
 | Field | Value |
 |-------|-------|
 | Story / AC | AQP-320 (STORY-06.03); SCR-07 Cost details (Lead); the ux-expert's batch 2, item V. The mock-up and spec text quoted below. |
-| Severity | **Sev-3, graded by master 2026-11-26 (DL-414 (2), DL-416 (4)).** QA proposed Sev-3 (the ux-expert's word: Major/Minor). |
-| Priority | P3 (Jira Medium) (labels `sev-3`, `final-review`, `conformance`) |
+| Severity | **Sev-4 since the reopening of 2026-11-27**; master's DL-446 (27 Nov 2026) lists DEF-114 in the Sev-4 polish PR. It was **Sev-3, graded by master 2026-11-26 (DL-414 (2), DL-416 (4)).** QA proposed Sev-3 (the ux-expert's word: Major/Minor). The Jira title read Sev-3 until 10 Dec 2026 and was corrected then; the Jira labels (`sev-4`) and priority (Low) already read Sev-4. |
+| Priority | P4 (Jira Low) now (labels `sev-4`, `final-review`, `conformance`); P3 (Jira Medium) while it was Sev-3 |
 | Type | **Product** (conformance deviation of the running build from the SCR mock-up) |
 | Status | **REOPENED at Sev-4 on 2026-11-27 (qa-engineer, on the ux-expert's hands-on re-check pass 1 of `master` `c30b349f`): the fix (PR #780, `a6eb9809`) is in and mostly right, but the stage number tile is squeezed to a sliver about 8 px wide and its digit is clipped.** Jira AQP-475 is back To Do (it had closed on the merge), priority Low, label `sev-4`; GitHub #765 reopened, label `sev-4`. Proposed grade Sev-4 (the ux-expert's word: Minor); master grades. Earlier: **Open (new), 2026-11-26 (qa-engineer, from the ux-expert's batch 2).** **Graded by master 2026-11-26 (DL-414, DL-416): Sev-3; lane 3.** Open. |
 | Jira / GitHub | [AQP-475](https://sankumar76.atlassian.net/browse/AQP-475) / [#765](https://github.com/sankumar76/Accucut-Quotation/issues/765) (labels bug, sev-3, ai-delivery, final-review, conformance; Jira also aiid-DEF-114, agent-qa-engineer). Relates to AQP-1 and the first owning story. Searched first: no earlier Bug for this deviation. |

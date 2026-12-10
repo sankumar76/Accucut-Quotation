@@ -292,3 +292,15 @@ The :282/:283 raw maximum is 23.2 s against its 90 s limit (DL-694's 85 s trigge
 **Within their own limits, not tier 1** (raw, `c16257db`): `estimate-form:342` 26.0 s (`slow()`, 90 s), `estimate-save:305` 27.1 s and `estimate-autosave:48` [tablet] 25.5 s (60 s file level), `estimate-tree:639` 45.2 s and `:907` 32.1 s / 30.6 s (`slow()`), `auth.setup` up to 47.5 s (180 s). On `28c69084` the 25 s raw list (all at draws under 1.13) was: `download-marker:54`/`:82` [mobile] 25.1 / 25.0 s, `estimate-form:341` [mobile] 26.8 s, `estimate-picture:241` [tablet] 27.0 s, `estimate-save:304`/`:353` [tablet] 25.9 / 25.5 s, `estimate-tree:638` [mobile] 28.5 s, `:906` 31.1 / 40.6 s, `auth.setup:178` up to 38.6 s; I did not check the limits of `download-marker:54`/`:82` (draw 0.802, a low draw, so nothing is counted from them).
 
 **Cause reading (for master; not a finding).** Same-unit median ratios of `c16257db` over `28c69084`: [tablet] 0.94, [mobile] 0.90, **[desktop] 1.29**; `88f44441` to `28c69084` already read [desktop] 1.26 slower, before the CSP watch existed; the setup units (no CSP fixture) ran 1.30 slower on shard 5. So I read it as runner variance with desktop shard 5 as the hot spot. The CSP watch is not shown to be the cause and not proven free (DL-711 (c): #1086's note measures it).
+
+## First drop-out reading on `20e0d6a4` (CI 48472083674) (10 Dec 2026 UTC; qa-engineer; test plan 0.3.340; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan)
+Under DL-711's drop-out term (two consecutive `master` pushes with the unit under 25 s raw at that width) every tier-1 unit read **under 25 s raw at every width** on `20e0d6a4`; no unit of this record's tier 1 is in the push's 25 s raw list. This is the **first** of two readings; it does not drop anything out yet. Raw seconds, [desktop] / [tablet] / [mobile] (draw shown for the desktop shard 5: 0.718, a fast shard, so the readings are raw, not projected):
+
+| Unit | [desktop] | [tablet] | [mobile] |
+|------|-----------|----------|----------|
+| `unlock:427` (30 s) | 11.8 (was 29.4) | 19.0 | 11.9 |
+| `remove-price:111` | 12.6 (was 26.2) | 19.4 | 15.0 |
+| `ignore-restore:385` | 12.0 (was 26.6) | 14.7 | 14.6 |
+| `estimate-tree-names:426` (timing) | 9.1 (was 26.4) | 14.2 | 16.4 |
+
+Also on this push (own limits): `unlock:283` [tablet] 23.9 s (`slow()`, 90 s); `download-marker:55` 24.5 / 16.0 / 25.8 s and `:83` 26.6 / 20.7 / 29.1 s ([desktop] / [tablet] / [mobile]; both cases are `test.slow()`, so 90 s); `estimate-save:305` 28.9 / 25.0 / 25.0 s and `:354` [desktop] 29.9 s, `estimate-picture:116` [tablet] 35.2 s and `:132` 25.2 s (60 s file level). All attempt 1; 0 `Test timeout of`. The five shards ran fast on this push: draws [desktop] 0.718, [tablet] 0.773 to 0.976, [mobile] 0.737 to 0.805 (shard 5 finished in 14 min against 30 min on `c16257db`), which fits the runner-variance reading of `c16257db`.
