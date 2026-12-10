@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Story / AC | None shown to fail: every reading passed attempt 1. Cross-cutting E2E budget (NFR-010 class: the 25 s target and the 30 s test time-out) |
-| Severity / Priority | **Sev-3 Moderate / P2** (Jira High) by DL-655's standing rule: 75 readings project over 30 s at draws of 0.9 or more. **9 Dec 2026 (DL-675 (3), DL-676):** tiers are judged against each unit's own limit and raw time; tier 1 is `unlock:262` alone (#1067); everything else here is tier 2 (P3, hardening window). The umbrella stays P2 while #1067 is open (QA's reading; master rules), see the last section. **DROPPED TO P3 (Jira Medium) at #1072's squash `8245ceae` (9 Dec 2026, DL-678 (5)): #1067 is in it, so tier 1 is empty** |
+| Severity / Priority | **Sev-3 Moderate / P2** (Jira High); **tier 1 again since 10 Dec 2026 (`unlock:427` [desktop] 29.4 s raw on `c16257db`; DL-711, last section)**. Earlier: P2 by DL-655's standing rule: 75 readings project over 30 s at draws of 0.9 or more. **9 Dec 2026 (DL-675 (3), DL-676):** tiers are judged against each unit's own limit and raw time; tier 1 is `unlock:262` alone (#1067); everything else here is tier 2 (P3, hardening window). The umbrella stays P2 while #1067 is open (QA's reading; master rules), see the last section. **DROPPED TO P3 (Jira Medium) at #1072's squash `8245ceae` (9 Dec 2026, DL-678 (5)): #1067 is in it, so tier 1 is empty** |
 | Type | **Test (budget, DEF-184 class).** No product signal |
 | Status | **New / Open (2026-12-08).** Cause step first, by file; no time-out, `slow()`, retry, wait or assertion change |
 | Jira / GitHub | [AQP-573](https://sankumar76.atlassian.net/browse/AQP-573) (Bug; labels `ai-delivery`, `aiid-DEF-206`, `agent-qa-engineer`, `bug`, `sev-3`, `test`, `hardening-window`, `final-review`; relates to AQP-1) / [#1050](https://github.com/sankumar76/Accucut-Quotation/issues/1050) (`bug`, `sev-3`, `ai-delivery`, `final-review`), cross-linked |
@@ -273,3 +273,22 @@ Draws where the lines ran: [mobile] 0.759 (shard 2), [tablet] 0.688 (shard 4), [
 | `unlock:426` | 13.2, 28.7: low-draw miss, neither | 12.1, 29.0: low-draw miss, neither | 12.1, 24.4: pass |
 | `unlock:441` | 12.6, 27.4: low-draw miss, neither | 9.6, 23.0: pass | 9.3, 18.8: pass |
 **Tier-2 list (QA's count):** `:282` [tablet] 0 of 2 and `:282` [mobile] 0 of 2 (no pass since their misses; neither way here); `:426` [tablet] 1 of 2 (a pass on `0a3266f2`, neither since) and `:426` [mobile] 0 of 2. No row changes. **No raw trigger** (highest raw 17.1 s, `:282` [tablet], against 85 s). Tier 1: none. Units at 25 s raw or more: `estimate-tree:906` [mobile] 31.2 s (`slow()`, 90 s) and `estimate-save:304` [mobile] 26.1 s (file-level 60 s: 44 %). DEF-206 stays P3.
+
+## Return to P2 (tier 1) on `c16257db`, and the readings of `28c69084` (10 Dec 2026 UTC; qa-engineer; test plan 0.3.339; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan: shard-width median ratio against baseline run 47597107820)
+**Master's ruling (DL-711 as relayed, 10 Dec 2026): the return stands; P2, Sev-3 Test, not a pre-G8 must-fix.** Drop-out: two consecutive `master` pushes with the unit under 25 s raw at that width. At the frozen-head declaration, any tier-1 unit neither cut nor dropped out goes to master and is named in the G8 recommendation as an open Sev-3 under RISK-051. Jira AQP-573 is set to High.
+
+**What fired.** DL-694's trigger ":426 or :441 at 25 s raw or more": `unlock.spec.ts:427` (the old :426, +1 line) [desktop] **29.4 s raw** on `c16257db` (shard 5, draw 1.538, the highest draw I have recorded; projected 31.5 s), limit 30 s (default; no `slow()`, no `setTimeout`, read at `c16257db`). The same unit read 16.1 s on `28c69084` (shard 5, draw 1.129). Nothing timed out (0 `Test timeout of` in all five shards of both pushes).
+
+| Unit (limit) | `28c69084` [desktop] / [tablet] / [mobile] raw (projected) | `c16257db` [desktop] / [tablet] / [mobile] raw (projected) |
+|--------------|------------------------------------------------------------|------------------------------------------------------------|
+| `unlock:282`/`:283` (`slow()`, 90 s) | 13.2 (19.3) / 12.2 (29.1) / 9.0 (22.5) | 23.2 (24.9) / 16.4 (29.2) / 16.1 (29.0) |
+| `unlock:426`/`:427` (30 s) | 16.1 (23.5) / 11.4 (27.2) / 11.6 (29.0) | **29.4 (31.5)** / 15.2 (27.0) / 15.6 (28.1) |
+| `unlock:441`/`:442` (30 s) | 16.2 (23.7) / 10.5 (25.0) / 11.1 (27.7) | 19.9 (21.3) / 13.5 (24.0) / 13.5 (24.3) |
+
+The :282/:283 raw maximum is 23.2 s against its 90 s limit (DL-694's 85 s trigger is far off).
+
+**Folded in (DL-711 (b); no new DEF).** Three more default-30 s units read 25 s raw or more on `c16257db` [desktop], shard 5 (draw 1.538), all passing attempt 1: `remove-price.spec.ts:111` 26.2 s (projected 28.1; [tablet] 15.8 s, [mobile] 20.5 s), `ignore-restore.spec.ts:385` 26.6 s (28.5; [tablet] 10.7 s, [mobile] 11.8 s), `estimate-tree-names.spec.ts:426` 26.4 s (28.3; timing only, the axe flake stays under DEF-161). They are tier 1 under this record, with the drop-out term above.
+
+**Within their own limits, not tier 1** (raw, `c16257db`): `estimate-form:342` 26.0 s (`slow()`, 90 s), `estimate-save:305` 27.1 s and `estimate-autosave:48` [tablet] 25.5 s (60 s file level), `estimate-tree:639` 45.2 s and `:907` 32.1 s / 30.6 s (`slow()`), `auth.setup` up to 47.5 s (180 s). On `28c69084` the 25 s raw list (all at draws under 1.13) was: `download-marker:54`/`:82` [mobile] 25.1 / 25.0 s, `estimate-form:341` [mobile] 26.8 s, `estimate-picture:241` [tablet] 27.0 s, `estimate-save:304`/`:353` [tablet] 25.9 / 25.5 s, `estimate-tree:638` [mobile] 28.5 s, `:906` 31.1 / 40.6 s, `auth.setup:178` up to 38.6 s; I did not check the limits of `download-marker:54`/`:82` (draw 0.802, a low draw, so nothing is counted from them).
+
+**Cause reading (for master; not a finding).** Same-unit median ratios of `c16257db` over `28c69084`: [tablet] 0.94, [mobile] 0.90, **[desktop] 1.29**; `88f44441` to `28c69084` already read [desktop] 1.26 slower, before the CSP watch existed; the setup units (no CSP fixture) ran 1.30 slower on shard 5. So I read it as runner variance with desktop shard 5 as the hot spot. The CSP watch is not shown to be the cause and not proven free (DL-711 (c): #1086's note measures it).

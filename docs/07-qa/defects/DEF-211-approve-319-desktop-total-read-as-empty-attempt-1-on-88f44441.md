@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | Story / AC | STORY-06.06 (AQP-323, Approve and lock, SCR-08), AC-1 (the dialog opens with the field set to the calculated total). **No AC is shown to fail:** the field held the right value (16889808.07); the test's expected value was empty |
-| Severity | **Sev-3 Moderate, provisional.** Attempt 1 only, assertion mode, the retry passed |
+| Severity | **Sev-3 Moderate / P2 (Jira High); PRODUCT since DL-707 (QLT-G8-01, #1089; fix #1091, not merged when read).** Attempt 1 only, assertion mode, the retry passed. See the last section |
 | Priority | **P2** (Jira High): a closed defect's signature recurring on a `master` push. Not a both-attempts failure, so DL-697's freeze trigger does not apply; DL-660: an assertion-mode attempt-1 failure does not break "clean" but is logged on its DEF |
-| Type | **Test; product NOT excluded.** The test read an empty figure after a wait that had passed; if the figure really was hidden for a moment, a person reading the BL tile at that moment would see it blank (the `first.pending` question of DL-693 and DL-696) |
+| Type | **Product (DL-707, 10 Dec 2026); the reading below is the original "Test; product NOT excluded".** The test read an empty figure after a wait that had passed; if the figure really was hidden for a moment, a person reading the BL tile at that moment would see it blank (the `first.pending` question of DL-693 and DL-696) |
 | Status | **New / Open (2026-12-10).** DEF-209 (AQP-577, #1065) stays Verified and CLOSED (DL-695) |
 | Found by / run | CI, `master` push `88f44441` (#1083's squash), run 48449399058 (`success` overall), shard 4 of 5 [desktop] (job 148821390967), attempt 1 at 01:38:33Z (test 142), retry passed |
 | Jira / GitHub | [AQP-579](https://sankumar76.atlassian.net/browse/AQP-579) (Bug; labels `ai-delivery`, `aiid-DEF-211`, `agent-qa-engineer`, `bug`, `sev-3`, `product-not-excluded`, `final-review`) / [#1087](https://github.com/sankumar76/Accucut-Quotation/issues/1087) (labels `bug`, `sev-3`, `ai-delivery`, `final-review`), cross-linked. Cites AQP-577 / #1065 (DEF-209). Searched first: JQL on `aiid-DEF-211` and `aiid-DEF-209`: only DEF-209 (closed) |
@@ -30,3 +30,15 @@ Assertion mode: **0 `Test timeout of`.** `total` is what `totalOnTheTile` return
 1. Master grades and says whether this joins DEF-209's final-review question or needs its own fix lane before G8.
 2. A cause step needs the busy element named: a test-only PR that reads the figure with a retrying assertion (`expect(figure).toHaveText(RUPEES)` then read) would close the gap in the test, but is a test change for master to order; or, if the print is wanted back, a narrowly scoped one. QA proposes no change itself.
 3. A second occurrence at any width is reported to master the same day. A both-attempts failure on a `master` push is DL-697's freeze trigger only for `:547`/`:579` (DEF-210); for this case it is graded on its own.
+
+## Readings on `28c69084` and `c16257db`; regrade to PRODUCT (DL-704, DL-707, DL-708) (10 Dec 2026 UTC; qa-engineer; test plan 0.3.339; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan: shard-width median ratio against baseline run 47597107820)
+**Grade (master, DL-707 as relayed).** DEF-211 is a PRODUCT defect, Sev-3, P2: cause QLT-G8-01 (GitHub #1089), the hide selector at `figure-tiles.tsx:62-63` hides the tile on any `aria-busy` in the review root, so a busy element elsewhere blanks the total for a moment. Fix: #1091 (not merged when read). A DEF-211-shaped failure (`toHaveValue` against an empty total) goes under this record. **The two-push count starts only after #1091's squash (DL-708); the two pushes below do not count.**
+
+| Push | Unit | [desktop] | [tablet] | [mobile] | Attempt |
+|------|------|-----------|----------|----------|---------|
+| `28c69084` | `approve.spec.ts:319` | 1.9 s (draw 0.818) | 0.87 s (0.722) | 1.4 s (0.802) | 1 at all three |
+| `28c69084` | `approve.spec.ts:587` | 4.2 s | 4.1 s | 7.4 s | 1 at all three |
+| `c16257db` | `approve.spec.ts:320` (+1 line) | 2.5 s (0.977) | 2.5 s (1.000) | 0.97 s (0.625) | 1 at all three |
+| `c16257db` | `approve.spec.ts:588` | 5.2 s | 7.0 s | 5.3 s | 1 at all three |
+
+No empty-total failure on either push. Two passing readings against a fix that is not merged say nothing about the fix.
