@@ -233,17 +233,29 @@ test.describe('the Admin', () => {
     await expect(page.locator('#insert-output-formula-error')).toContainText('depend on itself');
   });
 
-  test('AC-2, AC-10: all three steps by keyboard alone, the pair saved: a status on each step, focus on each new heading, Enter in a field previews, and the request holds no password', async ({ page }) => {
+  test('AC-2, AC-10: all three steps by keyboard alone, the pair saved: a status on each step, focus on each new heading, Enter in a field previews, and the request holds no password', async ({ page }, testInfo) => {
     const answered = await answerSave(page, { status: 200, body: SAVE_ANSWER });
     await openWizard(page);
     // Step 1: the arrow keys choose, Tab goes on (Cancel, then Next), Enter presses it.
     // The whole sequence is tried again if the first presses came before the group had taken its handlers (the arrows move to the third card; Space chooses it, a no-op when the move already did).
+    // DEF-212 (AQP-580): Radix moves the focus for an arrow key from a timer (`setTimeout` in react-roving-focus), and chooses the card it lands on only while the arrow is still held, which a press that is down and up
+    // at once never is. So each press waits for the focus it asks for: a Space sent before the focus reached the third card chooses the card the focus was leaving, and the focus then lands on the pair unchosen.
+    const pair = page.getByRole('radio', { name: 'Input and its cost column' });
     await expect(async () => {
-      await page.getByRole('radio', { name: 'Input', exact: true }).focus();
-      await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('Space');
-      await expect(page.getByRole('radio', { name: 'Input and its cost column' })).toBeChecked({ timeout: 2_000 });
+      try {
+        await page.getByRole('radio', { name: 'Input', exact: true }).focus();
+        await page.keyboard.press('ArrowDown');
+        await expect(page.getByRole('radio', { name: 'Output', exact: true })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(pair).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(pair).toBeChecked({ timeout: 2_000 });
+      } catch (error) {
+        // Print-only, to come out when DEF-212 closes: which card was chosen and which held the focus when the try failed.
+        const seen = await page.evaluate(() => `${[...document.querySelectorAll('[role="radio"]')].map((radio) => `${radio.id} checked=${String(radio.getAttribute('aria-checked'))} tabindex=${String(radio.getAttribute('tabindex'))}`).join(' | ')} | focus on ${document.activeElement?.id ?? 'nothing'}`).catch(() => 'the page could not be read');
+        process.stdout.write(`[DEF-212 insert-field radios] ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${seen}` + String.fromCharCode(10));
+        throw error;
+      }
     }).toPass();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
