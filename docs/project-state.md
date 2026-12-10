@@ -8,13 +8,67 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-12-10 ~02:15Z, pause 21, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~09:25Z, pause 20, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. **Frozen head 4a9b59d3 declared 2026-12-10.** Start at "Daily update (2026-12-10 later: the FROZEN HEAD is declared, orchestrator)", then "Daily update (2026-12-10, after the pause 21 resume, orchestrator)", then "Resume point (2026-12-10 ~02:15Z, pause 21, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~09:25Z, pause 20, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
-| Last updated       | 2026-12-10 by orchestrator, pause 21 resume point (master 88f44441; #1078, #1079, #1080, #1060, #1083 squashed; #1085 then #1084 open). Before: 2026-12-09 by orchestrator, pause 20 resume point (master 02b6422d; batches 1 and 2, #1070 and #1068 squashed; DEF-197, 198, 201 closed). Before: 2026-12-09 by orchestrator, pause 19 resume point (master bfcb4089; DEF-205 closed; CI capacity (b) merged). Before: 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
+| Last updated       | 2026-12-10 later by orchestrator: frozen head 4a9b59d3 declared (#1084, #1085, #1088, #1090, #1091, #1092 squashed). Before: 2026-12-10 by orchestrator, pause 21 resume point (master 88f44441; #1078, #1079, #1080, #1060, #1083 squashed; #1085 then #1084 open). Before: 2026-12-09 by orchestrator, pause 20 resume point (master 02b6422d; batches 1 and 2, #1070 and #1068 squashed; DEF-197, 198, 201 closed). Before: 2026-12-09 by orchestrator, pause 19 resume point (master bfcb4089; DEF-205 closed; CI capacity (b) merged). Before: 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+## Daily update (2026-12-10 later: the FROZEN HEAD is declared, orchestrator)
+
+> Newer than everything below; it wins where they differ.
+
+**FROZEN HEAD: `4a9b59d34002c73c13eff98a194b5afd3855b0c1`** (#1092's squash). Declared by the orchestrator under DL-707 (4), route (A) of DL-719 (8). The terms hold:
+- **The four final-review reports are in:** quality, standards, performance and QA (`docs/07-qa/final-review-g8.md`, c4169ab5).
+- **Every Blocker, Critical, Major and Sev-1/2 is fixed or ruled:**
+  - QLT-G8-01 was fixed by #1091.
+  - #1086 was fixed by #1092.
+  - PRF-G8-01 is FIXED on the gating medians (DL-719 (1)). #1096 closes after the artifact table, which does not hold the declaration.
+  - PRF-F-04 is ruled otherwise (DL-709 (4)).
+  - DEF-152, DEF-131, DEF-087 and DEF-163 are routed to the delivery lead's hand checks (DL-713, DL-714).
+  - DEF-171 is accepted in writing.
+- **No must-have PR is open.** #1098 (DEF-212, Sev-3 Test) is not one, and nothing waits for it.
+
+**Regression of record:** the master push CI of the frozen head, run 48483669879, plus QA's read under its §9 checklist. The release package is the Windows package run 48483669794 of the same head. QA refills section 2 of the reduced rehearsal sheet for that package.
+
+**H1 (`e441cb92`, #1091's squash) stands for the frozen head.** From H1 to 4a9b59d3 the only changes are tests, tests/support and eslint.config.mjs, none of DL-708's product paths. Railway runs e441cb92 (the delivery lead, DL-713 (1)(a)), so H-1 and H-2 are read there.
+
+**Squashes today, all on exact heads with fully green CI:**
+
+| PR | Squash commit | Change |
+|---|---|---|
+| #1084 | 28c69084 | |
+| #1085 | c16257db | |
+| #1088 | 20e0d6a4 | |
+| #1090 | cfa639c6 | |
+| #1091 | e441cb92 | H1 |
+| #1092 | 4a9b59d3 | the frozen head |
+
+**Defects and risks:**
+- DEF-210 and DEF-164 are closed.
+- DEF-211 is at 1 of 2; the frozen head's push can close it.
+- DEF-206 and DEF-204 are at tier 2, P3. Their triggers stand through the regression of record.
+- New DEF-212 (AQP-580, #1097): Sev-3 Test, fixed test-only in #1098.
+- RISK-051 is at 6.
+
+**PRF-G8-01 measurement (DL-709 to DL-712, DL-719):**
+- Runs: 48473325840 (7753cdff branch), 48479708495 (H1 branch) and 48479424231 (master Nightly at H1).
+- Decision 4 has not fired.
+- PRF-G8-05 (Minor, 500 rows) goes to decision 5's known limits and the release notes. product-manager looks for a stated estimate size first.
+- The measure branches are deleted after the artifact table is in performance.md.
+
+**Hand checks (DL-713 to DL-716):**
+- The delivery lead runs H-1 and H-2 on Railway.
+- H-3 and H-10 are waived.
+- H-6 has come back to the delivery lead.
+- The rehearsal (H-4, H-5, H-7, H-8, H-9 with e-mail ON) runs Option 1 on the frozen head's package. The sheet was amended at c86a3d18 and 9eea4b90.
+
+**After-G8 clean-up (the delivery lead's):**
+- the scratchpad folders `art-h1`, `art-7753` and `art-7753-dl` (Lighthouse artifacts, invented data);
+- Dependabot #1024 to #1029;
+- #632, #476 and #836, as ruled.
 
 ## Daily update (2026-12-10, after the pause 21 resume, orchestrator)
 
