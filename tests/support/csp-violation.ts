@@ -3,10 +3,21 @@
  * A violation is written `directive blocked-address @ document-address`, with each address cut to its origin and path: a query or a fragment can carry a reset token.
  */
 
+/** A `blob:` address is `blob:` and the address of the page that made it (`blob:http://host/<id>`): that address is cut as any other, and anything else (an opaque blob) is cut to `blob:`. */
+function blobAddress(inner: string): string {
+  try {
+    const parsed = new URL(inner);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? `blob:${parsed.origin}${parsed.pathname}` : 'blob:';
+  } catch {
+    return 'blob:';
+  }
+}
+
 /** Cuts an address to its origin and path. A word that is not an address (`inline`, `eval`) is kept as it is. An address with no origin (`data:`, `about:`) is cut to its scheme, because its path is its content. */
 export function withoutQuery(address: string): string {
   try {
     const parsed = new URL(address);
+    if (parsed.protocol === 'blob:') return blobAddress(parsed.pathname);
     return parsed.origin === 'null' ? parsed.protocol : `${parsed.origin}${parsed.pathname}`;
   } catch {
     return address;
@@ -82,4 +93,49 @@ export async function flushReports(roundTrips: ReadonlyArray<() => Promise<unkno
       }
     }),
   );
+}
+
+/**
+ * Where the reports of every context of a worker go (QLT-1085-01, #1086). A worker runs one test at a time. `begin()` starts the record of the test that is about to run and `end()` stops it;
+ * `reporter()` is called when a context is made, and gives that context its way in:
+ * - a context made while a test is running (the one Playwright makes for it, one it makes itself) belongs to that test: its reports always go to that test's record. After the verdict they
+ *   are late, printed and never counted (see `ViolationLog`);
+ * - a context made outside a test (a `beforeAll`) belongs to the group: its reports go to the test that is running, and a report that comes while no test is running (a page of a `beforeAll`
+ *   that loads before the first test, or one that is still reporting after the last test of the group) is held and given to the NEXT test of the worker, which is judged with it.
+ *   A report held when the worker ends has no test left to judge it: `takeHeld()` hands it over to be printed, and it never fails a run.
+ */
+export class ViolationSink {
+  private current: ViolationLog | undefined;
+  private held: string[] = [];
+
+  /** Starts the record of the next test, which begins with whatever was held since the last one. */
+  begin(onLate: (entry: string) => void): ViolationLog {
+    const log = new ViolationLog(onLate);
+    for (const entry of this.held) log.record(entry);
+    this.held = [];
+    this.current = log;
+    return log;
+  }
+
+  /** Stops the record of the running test. */
+  end(): void {
+    this.current = undefined;
+  }
+
+  /** The way in for one new context, decided by whether a test is running now. */
+  reporter(): (entry: string) => void {
+    const owner = this.current;
+    return (entry) => {
+      const target = owner ?? this.current;
+      if (target === undefined) this.held.push(entry);
+      else target.record(entry);
+    };
+  }
+
+  /** What is held with no test left to judge it. */
+  takeHeld(): string[] {
+    const held = this.held;
+    this.held = [];
+    return held;
+  }
 }

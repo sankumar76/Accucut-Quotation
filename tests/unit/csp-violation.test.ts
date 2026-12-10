@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeViolation, directiveOf, flushReports, judgeViolations, ViolationLog, withoutQuery } from '../support/csp-violation';
+import { describeViolation, directiveOf, flushReports, judgeViolations, ViolationLog, ViolationSink, withoutQuery } from '../support/csp-violation';
 
 /** QLT-01 (#1052, DL-664, DL-674 (B) (b)): the addresses of a recorded violation are cut so no query or fragment (a reset token) is kept, and a test is judged against the directives it expects. */
 
@@ -112,5 +112,85 @@ describe('flushReports', () => {
 
   it('does nothing for no pages', async () => {
     await expect(flushReports([])).resolves.toBeUndefined();
+  });
+});
+
+describe('withoutQuery: the addresses with most at stake (QLT-1085-05, #1086)', () => {
+  it('drops the user name and the password of an address', () => {
+    expect(withoutQuery('http://user:secret@host.example/x?token=t')).toBe('http://host.example/x');
+  });
+
+  it('cuts a javascript: address to its scheme, so its code is not kept', () => {
+    expect(withoutQuery('javascript:window.invented = 1')).toBe('javascript:');
+  });
+
+  it('cuts a blob: address to the page that made it, without a query or a fragment', () => {
+    expect(withoutQuery('blob:http://localhost:3101/6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f?x=1#y')).toBe('blob:http://localhost:3101/6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f');
+  });
+
+  it('cuts an opaque blob: address, or one that was made by a page with no origin, to blob:', () => {
+    expect(withoutQuery('blob:control-that-does-not-exist')).toBe('blob:');
+    expect(withoutQuery('blob:null/6f1c2d3e')).toBe('blob:');
+    expect(withoutQuery('blob:data:text/html,<p>invented-secret</p>')).toBe('blob:');
+  });
+});
+
+describe('ViolationSink (QLT-1085-01, #1086: every context of a worker is watched)', () => {
+  const noLate = (): void => undefined;
+
+  it('gives the report of a context made during a test to that test', () => {
+    const sink = new ViolationSink();
+    const log = sink.begin(noLate);
+    const report = sink.reporter();
+    report('form-action a @ b');
+    expect(log.close()).toEqual(['form-action a @ b']);
+  });
+
+  it('keeps the report of the own context of a test out of the next test, after the verdict', () => {
+    const sink = new ViolationSink();
+    const late: string[] = [];
+    const first = sink.begin((entry) => late.push(entry));
+    const report = sink.reporter();
+    first.close();
+    sink.end();
+    const second = sink.begin(noLate);
+    report('style-src-elem inline @ b');
+    expect(late).toEqual(['style-src-elem inline @ b']);
+    expect(second.close()).toEqual([]);
+  });
+
+  it('gives the report of a beforeAll context to the test that is running', () => {
+    const sink = new ViolationSink();
+    const report = sink.reporter();
+    const log = sink.begin(noLate);
+    report('form-action a @ b');
+    expect(log.close()).toEqual(['form-action a @ b']);
+  });
+
+  it('holds what a beforeAll context reports while no test runs, and gives it to the next test', () => {
+    const sink = new ViolationSink();
+    const report = sink.reporter();
+    report('script-src-elem inline @ b');
+    const log = sink.begin(noLate);
+    expect(log.close()).toEqual(['script-src-elem inline @ b']);
+    expect(sink.takeHeld()).toEqual([]);
+  });
+
+  it('holds a report between two tests, and the next test is judged with it', () => {
+    const sink = new ViolationSink();
+    const report = sink.reporter();
+    const first = sink.begin(noLate);
+    first.close();
+    sink.end();
+    report('form-action a @ b');
+    const second = sink.begin(noLate);
+    expect(judgeViolations(second.close(), [])).toHaveLength(1);
+  });
+
+  it('hands over what is held when the worker ends, so it can be printed and fails nothing', () => {
+    const sink = new ViolationSink();
+    sink.reporter()('form-action a @ b');
+    expect(sink.takeHeld()).toEqual(['form-action a @ b']);
+    expect(sink.takeHeld()).toEqual([]);
   });
 });

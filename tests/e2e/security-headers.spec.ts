@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_LEAD, E2E_PASSWORD, signInThroughThePage, useFreshAddress } from './support/auth';
@@ -146,6 +146,51 @@ test.describe('the control: the policy reports what it stops', () => {
     expect(seen.some((entry) => entry.startsWith('style-src-elem'))).toBe(true);
     expect(seen.some((entry) => entry.startsWith('script-src-attr'))).toBe(true);
     expect(await page.evaluate(() => Reflect.get(window, '__injected'))).toBeUndefined();
+  });
+});
+
+/**
+ * QLT-1085-02 (#1086): the watch reaches every context of the worker, not only the one Playwright makes for a test. These two controls take their pages the way a `beforeAll` group does and
+ * the way a test that makes its own browser does, each adds a style element from code (which the policy stops), and each is judged `style-src-elem`: if either context were not watched, the
+ * test would fail as "expected a violation of style-src-elem and none was reported". The recorder of this file reads the page back, so the report has left the page before the test ends.
+ */
+async function addStyleElementAndWaitForTheEvent(page: Page): Promise<void> {
+  const violations = await recordViolations(page);
+  await page.goto('/forgot-password');
+  await page.evaluate(() => {
+    const style = document.createElement('style');
+    style.textContent = 'body { outline: 5px solid red; }';
+    document.head.append(style);
+  });
+  await expect.poll(async () => (await violations()).some((entry) => entry.startsWith('style-src-elem'))).toBe(true);
+}
+
+test.describe('the control: a context that Playwright did not make for the test is watched too (QLT-1085-02)', () => {
+  test.use({ expectCspViolations: ['style-src-elem'] });
+  let groupContext: BrowserContext | undefined;
+  let groupPage: Page | undefined;
+
+  test.beforeAll(async ({ browser }) => {
+    groupContext = await browser.newContext({ baseURL: PRODUCTION_URL });
+    groupPage = await groupContext.newPage();
+  });
+
+  test.afterAll(async () => {
+    await groupContext?.close();
+  });
+
+  test('DEF-054 (control): a page made in beforeAll and used with no fixture is watched', async () => {
+    if (groupPage === undefined) throw new Error('The beforeAll page was not made.');
+    await addStyleElementAndWaitForTheEvent(groupPage);
+  });
+
+  test('DEF-054 (control): a page the test makes with browser.newPage is watched', async ({ browser }) => {
+    const page = await browser.newPage({ baseURL: PRODUCTION_URL });
+    try {
+      await addStyleElementAndWaitForTheEvent(page);
+    } finally {
+      await page.close();
+    }
   });
 });
 
