@@ -82,7 +82,7 @@ describe('GuardedForm, as a type', () => {
 });
 
 describe('SubmitButton, as a type (QLT-02, #1052)', () => {
-  it('refuses formAction, formMethod, formEncType and formTarget, which would give the button a submission of its own (checked by tsc)', () => {
+  it('refuses form, formAction, formMethod, formEncType and formTarget, which would give the button a submission of its own (checked by tsc)', () => {
     // @ts-expect-error a button that posts elsewhere is a submission the guard did not see.
     createElement(SubmitButton, { formAction: '/somewhere' });
     // @ts-expect-error the method is always post.
@@ -91,6 +91,8 @@ describe('SubmitButton, as a type (QLT-02, #1052)', () => {
     createElement(SubmitButton, { formEncType: 'text/plain' });
     // @ts-expect-error a button that opens a window posts its fields there.
     createElement(SubmitButton, { formTarget: '_blank' });
+    // @ts-expect-error a button that names another form by id submits that form without the hold (QLT-1060-01, #1081).
+    createElement(SubmitButton, { form: 'another-form' });
     expect(true).toBe(true);
   });
 });

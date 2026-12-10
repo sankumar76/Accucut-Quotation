@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 import { FormHeldContext } from './form-held-context';
 
 /** What a submit button takes: everything the shared `Button` takes, except what makes it not a submit button of a form (`type`, `asChild`). */
-export type SubmitButtonProps = Omit<Extract<ButtonProps, { readonly asChild?: false }>, 'type' | 'asChild' | 'formAction' | 'formMethod' | 'formEncType' | 'formTarget'>;
+export type SubmitButtonProps = Omit<Extract<ButtonProps, { readonly asChild?: false }>, 'type' | 'asChild' | 'form' | 'formAction' | 'formMethod' | 'formEncType' | 'formTarget'>;
 
 /**
  * The submit button of a `GuardedForm` (DEF-205, AQP-572, DL-663): the shared `Button` with `type="submit"`, drawn disabled while the form is only server HTML. A press, and Enter in a
