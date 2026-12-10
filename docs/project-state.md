@@ -16,6 +16,36 @@
 | Last updated       | 2026-12-10 by orchestrator, pause 21 resume point (master 88f44441; #1078, #1079, #1080, #1060, #1083 squashed; #1085 then #1084 open). Before: 2026-12-09 by orchestrator, pause 20 resume point (master 02b6422d; batches 1 and 2, #1070 and #1068 squashed; DEF-197, 198, 201 closed). Before: 2026-12-09 by orchestrator, pause 19 resume point (master bfcb4089; DEF-205 closed; CI capacity (b) merged). Before: 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
 
+## Daily update (2026-12-10, after the pause 21 resume, orchestrator)
+
+> Newer than the pause 21 resume point below; it wins where the two differ.
+
+**#1085's first run of record failed.**
+- Run 48451917440 (head 58dbb52e) failed only at `estimate-review-row-return.spec.ts:580` [mobile], on both attempts. That is the old QLT-811-02 case: the island opened row 1.1 after the case's own pushState.
+- Tablet and desktop passed it at attempt 1.
+- The CSP terms were met: lines came only from the three controls, and there was no "late" line.
+- Under DL-702, #1084 went first. DL-703 (master) records this run as evidence for DEF-210's diagnosis. It does not count toward the freeze, RISK-051, DEF-206 or DEF-209.
+
+**#1084 squashed as `28c69084`** (DL-703).
+- Run 48454198402 on head 0fc67f73: 7 of 7 green, and `:547` passed at attempt 1 at three widths.
+- On GitHub, the parent is 88f44441 and the tree 8404f79c matches the head's tree.
+- The first merge call was refused because the orchestrator passed a wrong full SHA. The head had not moved, and the retry used the real SHA.
+- DEF-210 is now Fixed. It is Verified after two clean master pushes and after MST-1084-01 merges.
+
+**MST-1084-01 (Minor, DL-703).** The case title and one comment sentence still name "the row's own link". A test-text-only follow-up PR is with dev938. The finding is mirrored on #1082 (issuecomment-7573890552).
+
+**#1085 now:**
+- update-branch took it to head `bbaec2d5`, a clean merge.
+- Identity holds: `git diff --numstat 28c69084 bbaec2d5` equals master's DL-702 read, 114 files with the same counts.
+- New run of record: **48464036693**. Master push 28c69084's CI is **48463994515**.
+
+**QA line (from docs/07-qa/test-plan.md 0.3.338, commit 3a029937): master 88f44441, CI 48449399058, success.**
+- One flaky line: `approve.spec.ts:319` [desktop], DEF-209's case. It failed attempt 1 in assertion mode, then passed. The total was read as empty after the toBeVisible wait.
+- QA opened it as **DEF-211** (AQP-579, GitHub #1087), citing DEF-209, which stays closed. Provisional grade: Sev-3, P2, Test; master grades it.
+- DEF-210's case passed attempt 1 at three widths.
+- DEF-206 rows were low-draw misses, so no change. DEF-177 had no skip line.
+- RISK-051's count (1 or 2 of 3) waits for master's ruling on whether 88f44441 counts.
+
 ## Resume point (2026-12-10 ~02:15Z, pause 21, delivery lead's graceful pause, orchestrator)
 
 > This section wins over everything below for anything it names. Read it first, then the pause 20 resume point below, then the decision log for DL-693 to DL-702.
