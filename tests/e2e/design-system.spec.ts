@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import {
   expectNoAxeViolations,
@@ -12,6 +12,8 @@ import {
   waitUntilAccountMenuIsLive,
   widthOf,
 } from './support/design-system';
+
+import { test } from './support/test';
 
 /**
  * STORY-10.02: /design-system (SCR-00) at 360x800, 768x1024 and 1366x768 (the three Playwright projects). AC-2 header

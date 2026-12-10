@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
@@ -9,6 +9,7 @@ import { E2E_ENGINEER, ensureCanaryCustomers } from './support/auth';
 import { deadlineHours, fillDeadlineTime } from './support/deadline-time';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-04.01 T6, T8 (AC-1, AC-3, AC-4, AC-6, AC-7): SCR-04 "Assign task", at 360x800, 768x1024 and 1366x768 on the development server, signed in as the E2E

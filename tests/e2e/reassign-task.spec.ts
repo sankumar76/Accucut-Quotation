@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_PASSWORD, signInWithoutThePage, useFreshAddress } from './support/auth';
@@ -6,6 +6,7 @@ import { deadlineHours, expectDeadlineTime, fillDeadlineTime } from './support/d
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { seedQueueTask, setEstimateStatus, type SeededQueueTask } from './support/queue';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-04.07 T6 (AC-1 to AC-3, AC-5, AC-6, AC-10): SCR-04 in edit mode, "Reassign or change deadline", and the row action that opens it, at 360x800, 768x1024 and 1366x768 on the

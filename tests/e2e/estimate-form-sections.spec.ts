@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { FIELD_ID_NAMESPACE, seedId } from '../../prisma/seed/config/seed-sections-and-stages';
 import { columnLetterToIndex } from '../../src/lib/columns';
@@ -10,6 +10,7 @@ import { ensureCanaryCustomers, ensureCanaryMaterials, makeCanaryEstimateCalcula
 import { horizontalOverflow, TOUCH_TARGET } from './support/design-system';
 import { ALPHA_MATERIAL, control, expectFormAccessible, isPatchOfInputs, isPhone, leastFieldHeight, NUMBER_RULE, nextSave, openForm, partForm, showTree, signInAsNewEngineer, tree, waitForForm } from './support/part-form';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-05.04 T7 (AC-1 to AC-8): the other sections of the part form of SCR-05 for an Engineer, at 360x800, 768x1024 and 1366x768 on the development server: cards 03 to 08 with their

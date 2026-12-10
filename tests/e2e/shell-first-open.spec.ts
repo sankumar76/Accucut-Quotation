@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { PERSISTENT_MENU_MIN_WIDTH } from '../../src/lib/design-tokens';
 
@@ -14,6 +14,7 @@ import {
   watchLayoutShift,
 } from './support/lazy-load';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-10.13 (AQP-188), what happens while the code loads: a slow or failed first open (AC-8) and a tap made before the

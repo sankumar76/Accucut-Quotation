@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import { createDisposableUser, E2E_ADMIN } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TABLET_MIN_WIDTH, TOUCH_TARGET, waitUntilHydrated, widthOf } from './support/design-system';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.04 T6 (AC-1, AC-3, AC-4, AC-5, AC-7): SCR-14 at 360x800, 768x1024 and 1366x768 on the development server, signed in

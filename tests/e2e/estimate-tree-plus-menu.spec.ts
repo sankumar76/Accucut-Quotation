@@ -1,8 +1,9 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, waitUntilHydrated } from './support/design-system';
 import { isPhone, openForm, showTree, tree } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * AQP-449 (DEF-092, option A; ux-expert ruling 2026-11-26, MENU-1 and MENU-3): the Part item of the "+" menu reads "Part" when the row holds no Part and "Sub-part" when it already holds one, and the row it adds

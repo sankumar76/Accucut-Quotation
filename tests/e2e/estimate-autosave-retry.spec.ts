@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { ChunkGate, isAutosaveChunk } from './support/chunk-gate';
 import { control, isPatchOfInputs, openForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * DEF-179 (AQP-545; DL-555 (B), DL-560): when the autosave's script cannot be fetched the page asks for it once more, and says in a danger notice that automatic saving is not working ONLY after that second try

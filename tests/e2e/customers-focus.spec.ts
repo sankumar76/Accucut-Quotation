@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 import { shortNameOf } from '../support/customer-short-name';
 
@@ -22,6 +22,7 @@ import {
   SAVED_BUT_NOT_SHOWN,
 } from './support/customers';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 import { afterOneFrame, BUSY, pressWithKeyboard, recordFocus } from './support/treatments';
 
 /**

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { shortNameOf } from '../support/customer-short-name';
@@ -9,6 +9,7 @@ import { createDisposableUser, E2E_PASSWORD, E2E_SECOND_CUSTOMER, ensureCanaryCu
 import { signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * CR-01 item 6 (AQP-390 AC-7 to AC-13; the old STORY-05.01 T7 rewritten): the customer of an estimate on SCR-05 for an Engineer (read-only: no picker, no notice, no change action, a 403 from the API) and on SCR-06 for a
