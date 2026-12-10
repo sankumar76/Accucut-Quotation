@@ -86,3 +86,6 @@ Every `leave-guard-history` unit read under 25 s raw at every width: `:268` [mob
 **Master's ruling (DL-717): back to TIER 2, P3 (Jira Medium); Sev-3 Test unchanged; DL-675 (3)'s return trigger STANDS up to and including the frozen head's regression of record.** Jira AQP-571 is set to Medium.
 
 All `leave-guard-history` units stayed under 25 s raw on both pushes. Raw seconds, [desktop] / [tablet] / [mobile]: `:268` `cfa639c6` 8.8 / 11.3 / 11.6; `e441cb92` 15.9 / 10.8 / 15.3. `:1347` 11.8 / 14.4 / 11.0 and 18.6 / 13.8 / 12.3. `:1600` 8.6 / 13.0 / 7.5 and 15.2 / 11.3 / 8.1. The highest on `e441cb92` is `:1347` [desktop] 18.6 s (shard 5 draw 1.189). Nothing timed out.
+
+## Reading on frozen head `4a9b59d3` (CI 48483669879) (10 Dec 2026 UTC; qa-engineer; test plan 0.3.342; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan)
+No return trigger fired. All `leave-guard-history` units stayed under 25 s raw, [desktop] / [tablet] / [mobile]: `:268` 13.4 / 9.5 / 11.7; `:1347` 20.6 / 13.8 / 10.0; `:1600` 10.7 / 11.4 / 6.3. The highest is `:1347` [desktop] 20.6 s. Nothing timed out. Tier 2, P3 unchanged; DL-675 (3)'s trigger stood through this regression of record.

@@ -37,3 +37,6 @@ PR #713 run 45542934720 (head `111423db`, 25 Nov 2026), `:235` [tablet], 29.4 s,
 | Diagnosis (test-only, prints under a DEF tag) | developer | | |
 | Fixed | developer | | |
 | Verified (two consecutive clean `master` pushes, `:236` attempt 1 at three widths) | qa-engineer | | |
+
+## Reading on frozen head `4a9b59d3` (CI 48483669879) (10 Dec 2026 UTC; qa-engineer; test plan 0.3.342; CI job logs read with `gh`; nothing run, no local browser (DL-233); no kill by name (DL-629 (3)); draws as in the test plan)
+`insert-field.spec.ts:236` passed attempt 1 at all three widths on `4a9b59d3`: [desktop] 5.1 s, [tablet] 7.0 s, [mobile] 4.9 s. **It does not count toward the close**: the fix (#1098, squashed as `4f1be5cd`, test-only) merged after the frozen head, so the head carries no fix. The close terms stand: a merged fix, then two consecutive clean `master` pushes with `:236` attempt 1 at three widths (and the `[DEF-212]` print lines of the fix). The count starts at the `master` push of `4f1be5cd` once master sends its run id. At the frozen-head declaration this defect is **open, Sev-3, P2**.
