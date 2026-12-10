@@ -273,12 +273,15 @@ Source abbreviations: **SPEC** = `ACCUCUT_QUOTATION_PORTAL_REQUIREMENTS.md` v1.0
 - **Owner:** Santhosh  ·  **Needed by:** G3  ·  **Jira:** —
 - **Answer (AQP-1 comment 10415 of 23:39, confirmed on the orchestrator's list wording in AQP-1 comment 10441 (g)):** assumption kept; `ASSUMPTION-23` stands. No SPEC change.
 
-### Q-24 — Volumes, user numbers and current turnaround (baseline) [ASSUMPTION KEPT, CONFIRMED ON LIST WORDING, 10441 (g)]
+### Q-24 — Volumes, user numbers and current turnaround (baseline) [CLOSED; ASSUMPTION KEPT, CONFIRMED ON LIST WORDING, 10441 (g); ESTIMATE-SIZE RANGE ANSWERED 2026-12-10, DL-721]
 - **Question:** Roughly how many Admin, Lead and Engineer users; how many estimates a month; how many parts a typical and the largest estimate holds; and how long an estimate takes today from request to approved price?
 - **Why it matters:** The inputs give no baseline, so the success measures in the brief cannot show improvement yet, and the 500-node performance figure in SPEC §12 is unverified against real use.
 - **Assumption used until answered:** `ASSUMPTION-24` Fewer than 50 users and 500 parts at most per estimate (SPEC §12); no turnaround target is set until a baseline is given.
 - **Owner:** Santhosh  ·  **Needed by:** G2  ·  **Jira:** —
-- **Answer (AQP-1 comment 10415 of 23:39, confirmed on the orchestrator's list wording in AQP-1 comment 10441 (g)):** assumption kept; `ASSUMPTION-24` stands. No SPEC change.
+- **Answer (AQP-1 comment 10415 of 23:39, confirmed on the orchestrator's list wording in AQP-1 comment 10441 (g)):** assumption kept; `ASSUMPTION-24` stands. No SPEC change. (This earlier status stays as recorded; the 2026-12-10 answer below is added to it.)
+- **Answer, estimate size only (2026-12-10, delivery lead; recorded by master in DL-721):** asked how many rows a big job's estimate has, counting every part and sub-part together, and whether any go above about 250 rows, the delivery lead selected **"All under ~250 rows"** (AskUserQuestion in the main session, 2026-12-10T06:15:54Z). **No figures were typed.** This is a range only: the record holds no typical size and no largest size, only "all under about 250". It is the delivery lead's statement of use, not a measured fact. It does not answer the other parts of Q-24 (user numbers, estimates a month, turnaround); those stay on the earlier assumption-kept answer.
+- **Effect:** `ASSUMPTION-24` / NFR-011's 500 nodes per estimate stays as written. It is the capacity ceiling the portal accepts and is tested at; the answer sits beneath that ceiling and does not lower it (DL-721 (e)). PRF-G8-05 (the Lead's review page is slow above about 250 rows) stays Minor, final, and is listed as a known limit in the release notes; it is deferred to after G8 as a `tech-debt` issue (GitHub #1099). Return trigger: if an estimate above about 250 rows is seen in use or is expected, PRF-G8-05 becomes Major and is fixed or accepted in writing (DL-721 (b)). No SPEC change.
+- **Status: CLOSED** (2026-12-10). Sources: DL-721, PRF-G8-05, PRF-F-09, GitHub #1099.
 - **Pass 2 note:** the sample has only a couple of items (Q-03). The 500-node figure stays an unverified upper bound.
 
 ### Q-25 — Historical estimates, cut-over and parallel run [ASSUMPTION KEPT, CONFIRMED ON LIST WORDING, 10441 (g)]
