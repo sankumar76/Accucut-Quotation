@@ -91,38 +91,6 @@ test.describe('DL-470 (3): a row opened again shows what was saved', () => {
   });
 });
 
-/**
- * DEF-210 (AQP-578; DL-697 (1)), print-only: the cause step for QLT-811-02 below, which failed both attempts of a master push at [mobile] in assertion mode (`#part-form-title` kept "1.1 · ..." for 15 s where "1 ·" was expected, once after
- * `page.goBack()` and once right after the case's own `history.pushState`). At each step of the case, and every 250 ms for 2 s after the `pushState`, one line tagged `[AQP-578 steps]` is printed on **every** attempt: the page address (the
- * estimate's code replaced by `:id`, then the search and the hash), the text of `#part-form-title` (cut to 60 characters; invented data), `history.length`, and whether `__NA` (the mark Next puts on the history state of an address it
- * wrote) is in `history.state`. It only reads the page: nothing is awaited but the read itself, and a read that fails prints one line and fails nothing. Remove it when DEF-210 is closed.
- */
-function rowReturnLines(page: Page, testInfo: TestInfo): { readonly step: (label: string) => Promise<void>; readonly pollAfterPush: () => void } {
-  const startedAt = Date.now();
-  const step = async (label: string): Promise<void> => {
-    if (page.isClosed()) return;
-    const head = `[AQP-578 steps] ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${label} | at +${String(Date.now() - startedAt)} ms`;
-    try {
-      const read = await page.evaluate(() => {
-        const title = document.querySelector('#part-form-title');
-        const state: unknown = window.history.state;
-        const marked = typeof state === 'object' && state !== null && '__NA' in state;
-        const path = window.location.pathname.replace(/[/]estimates[/][^/]+/, '/estimates/:id');
-        return { address: path + window.location.search + window.location.hash, title: title === null ? 'no title' : (title.textContent ?? '').trim().slice(0, 60), length: window.history.length, marked };
-      });
-      process.stdout.write(`${head} | address ${read.address} | title "${read.title}" | history.length ${String(read.length)} | __NA ${read.marked ? 'present' : 'absent'}\n`);
-    } catch (error) {
-      process.stdout.write(`${head} | the read failed: ${error instanceof Error ? error.message.split(String.fromCharCode(10))[0] ?? 'unknown' : 'unknown'}\n`);
-    }
-  };
-  return {
-    step,
-    pollAfterPush: () => {
-      for (let after = 250; after <= 2_000; after += 250) setTimeout(() => void step(`${String(after)} ms after the pushState`), after);
-    },
-  };
-}
-
 test.describe('The island follows the address and the leave guard still asks', () => {
   /** What the guard says and its two answers (the Engineer's own cases hold the words: estimate-save.spec.ts). */
   const leaveDialog = (page: Page) => page.getByRole('alertdialog', { name: 'Leave without saving?' });
@@ -576,41 +544,23 @@ test.describe('The island follows the address and the leave guard still asks', (
     await expect(notice).toHaveCount(0);
   });
 
-  test('QLT-811-02: with nothing typed, Back and Forward move the island: an address written for row 1.1 moves nothing (it is no choice of the person), then Back shows row 1, then Forward shows row 1.1', async ({ page }, testInfo) => {
+  test('QLT-811-02: with nothing typed, Back and Forward move the island: a row chosen by its link opens row 1.1, then Back shows row 1, then Forward shows row 1.1', async ({ page }, testInfo) => {
+    // DEF-210 (AQP-578; DL-699): this case used to write the address of row 1.1 itself (`history.pushState`) and expect the island to move nothing, "an address nobody chose moves nothing". The product has no such rule:
+    // `followAddress` opens the row a plain address change names (`tests/unit/review-address-follow.test.ts:75`) and holds still only for a change that comes with a refresh of the page, the leave guard's own steps or
+    // text typed and not saved (`:79`, DEF-150), so the old clause passed only when it read before the router had committed the address. The entry for row 1.1 is now made by a navigation the product follows: the row's
+    // own link, with nothing typed.
     const { code } = await assignedEstimate(page, testInfo, true);
-    const lines = rowReturnLines(page, testInfo); // [AQP-578 steps]
-    try {
-      await page.goto('/estimates/' + code + '?row=1', { waitUntil: 'domcontentloaded' });
-      await lines.step('after the goto'); // [AQP-578 steps]
-      await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-      await lines.step('title read 1'); // [AQP-578 steps]
-      await ready(page);
-      await lines.step('after ready'); // [AQP-578 steps]
-      await lines.step('before the pushState'); // [AQP-578 steps]
-      await page.evaluate(() => window.history.pushState(null, '', '?row=1.1#row-inputs'));
-      lines.pollAfterPush(); // [AQP-578 steps]
-      await lines.step('right after the pushState'); // [AQP-578 steps]
-      // A write of the address that nobody asked for (what a late refresh does) leaves the row where it is.
-      await expect(page).toHaveURL(/row=1\.1#row-inputs$/);
-      await lines.step('address read'); // [AQP-578 steps]
-      await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-      await lines.step('title read 2'); // [AQP-578 steps]
-      await expect(page.locator('form[data-part-form]')).toBeVisible();
-      await lines.step('form seen 1'); // [AQP-578 steps]
-      await page.goBack();
-      await lines.step('after goBack'); // [AQP-578 steps]
-      await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
-      await lines.step('title read 3'); // [AQP-578 steps]
-      await expect(page.locator('form[data-part-form]')).toBeVisible();
-      await lines.step('form seen 2'); // [AQP-578 steps]
-      await page.goForward();
-      await lines.step('after goForward'); // [AQP-578 steps]
-      await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
-      await lines.step('title read 4'); // [AQP-578 steps]
-      await expect(page.locator('form[data-part-form]')).toBeVisible();
-      await lines.step('form seen 3'); // [AQP-578 steps]
-    } finally {
-      await lines.step('end of the case'); // [AQP-578 steps]
-    }
+    await page.goto('/estimates/' + code + '?row=1', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+    await ready(page);
+    await chooseRow(page, '1.1');
+    await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
+    await expect(page.locator('form[data-part-form]')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
+    await expect(page.locator('form[data-part-form]')).toBeVisible();
+    await page.goForward();
+    await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
+    await expect(page.locator('form[data-part-form]')).toBeVisible();
   });
 });
