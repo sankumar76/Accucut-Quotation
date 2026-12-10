@@ -553,7 +553,8 @@ test.describe('The island follows the address and the leave guard still asks', (
     await page.goto('/estimates/' + code + '?row=1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#part-form-title')).toHaveText(/^1 ·/);
     await ready(page);
-    await chooseRow(page, '1.1');
+    // A row link on this page replaces its history entry by design (PF-23), so the entry for row 1.1 is made by the router's own push, which the product follows.
+    await page.evaluate('window.next.router.push(' + JSON.stringify('/estimates/' + code + '?row=1.1#row-inputs') + ')');
     await expect(page.locator('#part-form-title')).toHaveText(/^1\.1 ·/);
     await expect(page.locator('form[data-part-form]')).toBeVisible();
     await page.goBack();
