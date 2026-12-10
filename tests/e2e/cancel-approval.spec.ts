@@ -1,10 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { E2E_PASSWORD, readEstimateState, useFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { APPROVED_PRICE, approvedEstimate, cancelThroughTheApi, latestApprovalIdOf, readCancel, signInAsTheAdmin, unlockThroughTheApi } from './support/approved-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-06.12 (AC-1 to AC-10; FR-107, NFR-002, NFR-004, NFR-007, NFR-016 to NFR-018): Cancel approval, SCR-06 and its dialog, for the Admin at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an

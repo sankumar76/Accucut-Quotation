@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
@@ -8,6 +8,7 @@ import { APPROVED_PRICE, approvedEstimate, cancelThroughTheApi, latestApprovalId
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
 import { signedOutPage } from './support/signed-out-page';
+import { test } from './support/test';
 
 /**
  * STORY-06.13 (AC-1 to AC-8; FR-108, NFR-002, NFR-004, NFR-007, NFR-016 to NFR-018): Remove price, SCR-06 and its dialog, for the Admin at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an Engineer

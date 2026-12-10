@@ -1,8 +1,9 @@
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, tokenColour, widthOf } from './support/design-system';
 import { control, expectFormAccessible, openForm, showTree, tree, waitForForm } from './support/part-form';
+import { test } from './support/test';
 import {
   centreLineMisses,
   column,

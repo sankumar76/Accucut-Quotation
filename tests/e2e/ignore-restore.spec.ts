@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { IGNORE_REMARKS_MAX_LENGTH } from '../../src/lib/estimate/ignore-words';
 import { validateTextInput } from '../../src/lib/estimate/validation';
@@ -22,6 +22,7 @@ import { control, openForm, partForm } from './support/part-form';
 import { markQuotedThroughTheApi } from './support/quoted';
 import { openTreePanel } from './support/review-tree';
 import { traceWrites, traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
+import { test } from './support/test';
 
 /**
  * CR-01 item 7D (AQP-401; AC-1 to AC-10; FR-109, FR-102; NFR-016 to NFR-018; the ux-expert's comment 12944 and its 12 acceptance checks): Ignore and Restore on SCR-06, the Ignored tab of SCR-03, the Engineer's notice and

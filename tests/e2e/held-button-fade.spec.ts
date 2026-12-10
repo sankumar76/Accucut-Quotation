@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations, waitUntilHydrated } from './support/design-system';
 import { holdAppScripts, expectNotHydrated } from './support/hold-app-scripts';
 import { ADMIN_STATE, PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-208 (AQP-576, master's DL-669 (2)): a submit button of a `GuardedForm` is disabled in the server's HTML and released when the form is hydrated (DEF-205). The shared `Button` carries

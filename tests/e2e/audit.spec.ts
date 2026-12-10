@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { E2E_ADMIN, E2E_LEAD } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.07 T7 (AC-6, AC-8, AC-9): SCR-16 "Audit log" at 360x800, 768x1024 and 1366x768 on the development server, signed in

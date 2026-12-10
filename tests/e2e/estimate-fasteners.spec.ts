@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import { FIELD_ID_NAMESPACE, seedId } from '../../prisma/seed/config/seed-sections-and-stages';
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
@@ -9,6 +9,7 @@ import { columnLetterToIndex } from '../../src/lib/columns';
 import { ensureCanaryCustomers, ensureCanaryMaterials, setCanaryCustomer, useFreshAddress } from './support/auth';
 import { horizontalOverflow } from './support/design-system';
 import { control, expectFormAccessible, isPatchOfInputs, leastFieldHeight, nextSave, openForm, partForm, signInAsNewEngineer } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-05.05 T6 (AC-1, AC-2, AC-3, AC-6; FR-048; SPEC section 14.4) at 360x800, 768x1024 and 1366x768 on the development server: Fasteners Qty (T) and Cost (U) show only when the part has

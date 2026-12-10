@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type Request as PlaywrightRequest, type TestInfo } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page, type Request as PlaywrightRequest, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -9,6 +9,7 @@ import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './
 import { attachEngineerPageOnFailure } from './support/engineer-page-evidence';
 import { DEVELOPMENT_URL } from './support/servers';
 import { signedOutPage } from './support/signed-out-page';
+import { test } from './support/test';
 
 /**
  * STORY-06.06 (AC-1, AC-2, AC-4, AC-5, AC-8; FR-062, NFR-002, NFR-016 to NFR-018): Approve and lock, SCR-06 and SCR-08, for a Lead at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an
@@ -285,7 +286,9 @@ async function totalOnTheTile(page: Page): Promise<string> {
   const figure = tiles(page).getByText(RUPEES).first();
   // DEF-209 (AQP-577, DL-673): the figure is hidden by CSS while the review root holds a busy control (figure-tiles.tsx), and `innerText` of a hidden element is empty. No time-out argument: master approved this wait.
   await expect(figure).toBeVisible();
-  const text = await figure.innerText();
+  // DEF-211 (AQP-579, DL-704): a busy period that starts after the wait hides the figure again, so one read can be empty; read until it shows digits.
+  let text = '';
+  await expect.poll(async () => (text = await figure.innerText())).toMatch(/\d/);
   return text.replace('₹ ', '').replaceAll(',', '');
 }
 

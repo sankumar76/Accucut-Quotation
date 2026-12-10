@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
@@ -10,6 +10,7 @@ import { ignoreThroughTheApi } from './support/ignored';
 import { control, fieldIdOf, nextSave } from './support/part-form';
 import { addMainAssemblyButton, closeDrawer, columnReady, isPhoneWidth, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow, reviewTree } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-131 stage 2T, the checks of the parts tree on SCR-06 that the long Lead cases could not hold in 30 s (UX ruling `lead-admin-edit-inputs-2026-11-27.md` 4.7 (d), 4.3 item 4; ED-22, ED-25, ED-27, ED-28). **One check per case, no

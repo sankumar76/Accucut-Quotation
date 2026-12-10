@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import {
   E2E_ENGINEER,
@@ -12,6 +12,7 @@ import {
 } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilAccountMenuIsLive } from './support/design-system';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.01, T8: SCR-01 and the sign-in journey at 360x800, 768x1024 and 1366x768, against the PRODUCTION build

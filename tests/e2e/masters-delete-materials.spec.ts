@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 
@@ -7,6 +7,7 @@ import { makeCustomer, newCustomerName, openCustomers, rowOf } from './support/c
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { makeMaterial } from './support/masters';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 test.use({ storageState: ADMIN_STATE });
 

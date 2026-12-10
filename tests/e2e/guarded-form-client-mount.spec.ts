@@ -1,7 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { makeCustomer, newCustomerName, openCustomers, rowOf } from './support/customers';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-205 (AQP-572), the UX ruling's F-4, and reviewer-quality's QLT-04 (#1052): a form that the CLIENT draws (a dialog opened by a press, a page reached by a link inside the app) is never held. Only a form that is

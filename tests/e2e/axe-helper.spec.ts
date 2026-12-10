@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { AXE_TAGS, expectNoAxeViolations, waitForAnimationsToFinish } from './support/design-system';
+import { test } from './support/test';
 
 /**
  * DEF-009: the shared accessibility helper waits for CSS transitions to finish before axe scans. These tests use a

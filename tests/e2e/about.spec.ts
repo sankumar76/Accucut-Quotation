@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { ABOUT_COPYRIGHT, ABOUT_DESCRIPTION, ABOUT_TITLE, ABOUT_VERSION } from '../../src/lib/about-text';
 import { forbiddenStrings } from '../support/canary-masters';
@@ -7,6 +7,7 @@ import { describeFinding, scanResponses } from '../support/scanner';
 // `useFreshAddress` is a helper of this suite whose name starts with `use` but is not a React hook; the alias keeps the hooks rule from reading it as one.
 import { E2E_ENGINEER, E2E_PASSWORD, signInWithoutThePage, useFreshAddress as setFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, isDesktopProject, openDrawer, TOUCH_TARGET, waitUntilAccountMenuIsLive } from './support/design-system';
+import { test } from './support/test';
 
 /**
  * STORY-01.08 T2 and T3 (AC-1, AC-2, AC-3, AC-5): SCR-24 "About" at 360x800, 768x1024 and 1366x768 on the development server. Three people: the saved Lead (the
