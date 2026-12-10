@@ -1,4 +1,4 @@
-import { expect, test as setup, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { ROUTE_MANIFEST } from '../../src/server/http/route-manifest';
@@ -8,6 +8,7 @@ import { assignedEstimate } from './support/assigned-estimate';
 import { fillPath } from './support/canary-scan';
 import { waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL, PRODUCTION_URL, SIGNED_IN_STATE } from './support/servers';
+import { test as setup } from './support/test';
 
 /**
  * The set-up project: it makes sure the invented users exist, signs the Lead in on the development server, and

@@ -541,7 +541,7 @@ async function guardedRowPress(page: Page, testInfo: TestInfo): Promise<void> {
 
 /**
  * QLT-02 and QLT-05 (round 1 of #938): while the editing island's code is on its way the page is the server's first paint, and it is a whole page. The figure tiles are in view and read (nothing in the first paint says "busy":
- * the review hides its tiles behind any busy element); below 768 px a press on the "Parts tree" button is not lost, and opens the drawer when the code has come; and when the code does not come at all the tree is drawn in the page
+ * the review shows its tile skeleton only while it recalculates, data-recalculating, not for a busy element); below 768 px a press on the "Parts tree" button is not lost, and opens the drawer when the code has come; and when the code does not come at all the tree is drawn in the page
  * at every width and the two buttons that could not work are not. The island's code is found by the name of its function (the development server's bundle, as `ROW_BUTTONS`).
  */
 const ISLAND_CODE: ChunkMatcher = (text) => /function ReviewTreeEditor\(/.test(text);
@@ -558,7 +558,7 @@ test.describe('QLT-02, QLT-05: before the island\'s code arrives, and when it ne
     for (const tile of ['Total Unit Production Price', 'Tool Cost']) {
       await expect(totals.locator('[data-slot="card"]').filter({ hasText: tile }).locator('p.relative > span').first(), tile + ' tile is in view').toBeVisible();
     }
-    await expect(page.locator('[aria-busy="true"]'), 'nothing is busy: the review hides its figure tiles behind a busy element').toHaveCount(0);
+    await expect(page.locator('[aria-busy="true"]'), 'nothing is busy: the first paint is a whole page, and the figure-tile skeleton belongs to a recalculation only (data-recalculating)').toHaveCount(0);
     gate.release();
     await islandUp(page);
   });

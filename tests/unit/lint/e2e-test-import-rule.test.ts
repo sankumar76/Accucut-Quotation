@@ -21,6 +21,9 @@ const FAULTS: ReadonlyArray<readonly [string, string, string]> = [
   ['`test` alone', SPEC, "import { test } from '@playwright/test';\nexport const x = test;\n"],
   ['`test` with `expect` and a type', SPEC, "import { expect, test, type Page } from '@playwright/test';\nexport const x = [expect, test] as unknown as Page;\n"],
   ['`test` renamed', SPEC, "import { test as base } from '@playwright/test';\nexport const x = base;\n"],
+  ['`test` in double quotes', SPEC, 'import { test } from "@playwright/test";\nexport const x = test;\n'],
+  ['a namespace import (QLT-1085-04)', SPEC, "import * as pw from '@playwright/test';\nexport const x = pw.test;\n"],
+  ['`test` in the set-up file (QLT-1085-04)', 'tests/e2e/auth.setup.ts', "import { test as setup } from '@playwright/test';\nexport const x = setup;\n"],
   ['`test` in a spec of a deeper folder', 'tests/e2e/deeper/example.spec.ts', "import { test } from '@playwright/test';\nexport const x = test;\n"],
 ];
 

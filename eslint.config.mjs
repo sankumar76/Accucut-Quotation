@@ -342,7 +342,7 @@ export default defineConfig([
     // QLT-01 (#1052, DL-674): the Content Security Policy watch is in the `test` of tests/e2e/support/test.ts, so a spec that takes `test` from '@playwright/test' is a spec nobody watches.
     // `expect` and the types still come from '@playwright/test'. This block repeats the `next/image` and `next/form` entries of the general block, because a block replaces the setting it names.
     name: 'accucut/e2e-specs-use-the-watched-test',
-    files: ['tests/e2e/**/*.spec.ts'],
+    files: ['tests/e2e/**/*.{spec,setup}.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

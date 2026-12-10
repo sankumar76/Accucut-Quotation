@@ -133,7 +133,7 @@ describe('the first paint holds the place of what the column draws (DL-465: noth
     expect(text(tablet)).toBe('Hide parts tree');
   });
 
-  it('QLT-02: marks nothing busy: the review hides its figure tiles while anything in it is aria-busy, so a stand-in that says busy would hide the Totals and Tool Cost from the first paint until the column code arrives', () => {
+  it('QLT-02: marks nothing busy: the first paint is a whole page, so no stand-in says aria-busy (the review shows its figure-tile skeleton only while it recalculates, data-recalculating, not for a busy element)', () => {
     const html = firstPaint();
     expect(html).not.toMatch(/ aria-busy=/);
     for (const one of html.match(/<button[^>]*data-tree-stand-in[^>]*>/g) ?? []) expect(one).not.toMatch(/ aria-busy=/);
