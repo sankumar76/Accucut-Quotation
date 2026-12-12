@@ -322,7 +322,7 @@ Also confirmed: FR-012's "a new item is added to every customer" is delivered in
 
 ## CR-04 customer master (EPIC-14, Jira AQP-581), added 2026-12-12
 
-Built before G8 on draft PRs only; nothing merges before G8 (DL-734); no developer starts before the delivery lead confirms the UX (DL-737). Every story is critical under CLAUDE.md section 9 (2). Detail, acceptance criteria and the DoR pre-check: `epics/EPIC-14-customer-master.md`; gaps: `cr04-consistency-check.md`. Sizing: 17.5 to 27.0 developer-days, likely about 21.25 (architect r6).
+Built before G8 on draft PRs only; nothing merges before G8 (DL-734); no developer starts before the delivery lead confirms the UX (DL-737). Every story is critical under CLAUDE.md section 9 (2). Detail, acceptance criteria and the DoR pre-check: `epics/EPIC-14-customer-master.md`; gaps: `cr04-consistency-check.md`. Sizing: 18.0 to 27.75 developer-days, likely about 21.75 (architect r7). Nothing is built before the UX confirmation and nothing merges before G8. Merge order and review timing: DL-746, DL-747.
 
 | Order | Candidate | Priority | Why in this place |
 |-------|-----------|----------|-------------------|
@@ -330,7 +330,7 @@ Built before G8 on draft PRs only; nothing merges before G8 (DL-734); no develop
 | 2 | STORY-14.02 Import: read the file and preview (S2a) | Must | Largest risk (the reader, DL-645 condition, zip limits); writes nothing, so it is learned from cheaply |
 | 3 | STORY-14.03 Import: password, confirm and result (S2b) | Must | The bulk write (RISK-047); the password-first reader (R-C4-11); needs 14.02's token |
 | 4 | STORY-14.04 Download of the current list (S3) | Must (DL-735) | The way back from a wrong import and the round-trip test; stacked on 14.03; **merges straight after it** |
-| 5 | STORY-14.05 Documentation and both-set-up verification (enabler) | Must (enabler) | Follows the review; ADR-023, release note, web-host and Windows checks |
-| 6 | STORY-14.06 Download of the skipped rows | Should | Not Ready: scope open (CC4-05); optional, +0.5 to 0.75 day |
+| 5 | STORY-14.05 Documentation and both-set-up verification (enabler) | Must (enabler) | Its docs half (ADR-023, architecture, test-strategy) is a docs PR that merges **before the first CR-04 code PR** (sizing r7, section 9); the release note, the web-host and Windows checks and the NFR-037 measure follow 14.04 |
+| 6 | STORY-14.06 Download of the skipped rows | **Later (DL-748)** | Not built now, not scheduled, no Jira story; a future scope decision of the delivery lead. Outside the size (+0.5 to 0.75 day if ever built) |
 
-DoR (pre-check, 2026-12-12): 14.01 and 14.02 at 15 of 17 with tasks for the scrum-master; 14.03 and 14.04 held by CC4-03, CC4-04 and CC4-06; all four wait on the delivery lead's UX confirmation (DoR item 18).
+DoR (pre-check rerun, 2026-12-12, for sizing r7): 14.01 to 14.04 each at 16 of 17 (item 17, the tasks, is the scrum-master's); 14.05 at 16 of 17 (four items do not apply to an enabler); all wait on the delivery lead's UX confirmation (DoR item 18, DL-737). The three Major consistency items that held 14.03 and 14.04 are closed. 14.06 is Later.
