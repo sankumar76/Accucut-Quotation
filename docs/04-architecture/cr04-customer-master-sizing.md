@@ -30,7 +30,16 @@ The Must total is 13.75 to 21.5 days, likely 16.75. Issue I-9 is new (7.3).
 - **DL-741 (Q-48 B):** a spelling-only Code change is an update. New section 3.10 holds the evidence that no lookup by Code is case-sensitive.
 - **Q-49 stays out (DL-736).** The CHECK ceilings that r1 to r4 put on the new columns are **withdrawn**, so no column is bounded in the database (2.1, 2.2).
 
-**Size: 17.5 to 27.0 developer-days, likely about 21.25** (it was 13.75 to 21.5, likely 16.75; section 6) |
+**Size: 17.5 to 27.0 developer-days, likely about 21.25** (it was 13.75 to 21.5, likely 16.75; section 6).
+
+**2026-12-12 r6:** updated for DL-742 to DL-744. **No size change.**
+- **DL-742:** confirms I-10. A customer audit entry keeps the Code and the Name, before and after, and no other value (3.7). I-10 is closed.
+- **DL-743 (UXQ-3 A):** the tick box stays, so UXQ-2 is answered A. The acknowledged-counts check still runs after the password (3.5, 6.3).
+- **DL-744:** the four format facts of OQ-CR04-ARCH-2.
+  - **Changed from r5's working assumption:** every written row, the header included, has height 24.9 with a custom height; the data font is explicit `FF000000`.
+  - **Unchanged:** thin borders in automatic colour on four sides, wrap off, stored widths, now to full precision.
+  - OQ-CR04-ARCH-2 is closed, and R-C4-13 is mitigated (3.3.2, 7.1, 7.2).
+- **I-13 is closed:** the ux-expert's `8ea477b2` (ux-spec 0.44) covers it |
 
 ---
 
@@ -294,19 +303,21 @@ Trace: DL-643 (a), DL-645 (5); RISK-041; G8-C-AUDIT-UNZIPPER (DL-645 (3)); the o
 | Point | Format of record |
 |---|---|
 | Sheets | One sheet, named `Customer Master` |
-| Header | Row 1; row height **24.9** |
+| Header | Row 1 |
+| Row heights (r6, DL-744 (3)) | **Every row, the header and every data row: `ht` 24.9 with a custom height.** The sheet default is 14.4, so every written row sets 24.9 explicitly |
 | Autofilter | `A1:K<last row>` |
 | Other | No merged cells; gridlines on; no frozen panes |
-| Columns and widths | A `S.No` 5.44 · B `Customer Code` 15.11 · C `Customer Name` 53.11 · D `Customer Type` 20.11 · E `Address` 72.55 · F `State` 15.89 · G `Pincode` 11.44 · H `Country` 18.89 · I `Mobile` 38 · J `Email` 41 · K `GSTIN` 29 |
-| Header cells | Cambria 10, bold, white (`FFFFFFFF`) on a solid fill `FF4A7085`; centred horizontally and vertically; bordered |
-| Data cells | Cambria 10, black; centred horizontally and vertically; bordered |
+| Columns and widths (r6, DL-744 (5): stored `<col width>` values, full precision, each with a custom width) | A `S.No` 5.44140625 · B `Customer Code` 15.109375 · C `Customer Name` 53.109375 · D `Customer Type` 20.109375 · E `Address` 72.5546875 · F `State` 15.88671875 · G `Pincode` 11.44140625 · H `Country` 18.88671875 · I `Mobile` 38 · J `Email` 41 · K `GSTIN` 29. DL-738's two-decimal figures were these values rounded. `bestFit` is set on A, B, D, G, H, I, J and K in the original. It is recorded but **not** an exact point (DL-744) |
+| Header cells | Cambria 10, bold, white (`FFFFFFFF`) on a solid fill `FF4A7085`; centred horizontally and vertically; **thin border on all four sides, no colour set (automatic)**; wrap off |
+| Data cells (r6, DL-744 (1), (2), (4)) | Cambria 10, **explicit ARGB `FF000000`** (not automatic); centred horizontally and vertically; **thin border on all four sides, no colour set (automatic)**; wrap off |
 | Number formats | General everywhere, except five Mobile cells with `#,##0` |
 | Data shapes (counts only) | 186 rows. S.No is a number. Pincode is mostly number cells (3 are text). Mobile has 77 number cells, 11 text and 98 blank. Email has 55 filled. GSTIN has 125 filled |
 
 **(a) Output, for the download (which is also the template): an exact match.** One pure constant, `CUSTOMER_SHEET_FORMAT` in `src/lib/masters/`, holds the sheet name, the headings in order, the widths, the header height, the two cell styles and the autofilter rule. The writer (in the export thread, beside `build-workbook.ts`; ADR-012's line becomes "two ExcelJS boundaries: write and read", C4-11) applies it as follows:
 - the sheet `Customer Master`, gridlines on, no frozen pane, no merge;
-- the column widths exactly as in the table; row 1 at height 24.9;
-- header cells with the header style; **every cell A to K of every data row with the data style, empty cells included**, so the borders run unbroken as in the original;
+- the column widths to full precision, as in the table, each with a custom width. `bestFit` may be set where the original has it, if that costs nothing; the test does not require it (DL-744);
+- **every written row at height 24.9 with a custom height, the header included** (r6, DL-744 (3)). With no customers, that is the header row only;
+- header cells with the header style; **every cell A to K of every data row with the data style, empty cells included**, so the borders run unbroken as in the original. In both styles the borders are thin on four sides with no colour attribute, and wrap is off. The data font colour is set explicitly to `FF000000` (r6, DL-744 (4));
 - number format General on every cell. The download writes Mobile as text, so the five `#,##0` cells of the original have no counterpart, and that format is never written;
 - `worksheet.autoFilter` = `A1:K<n+1>` for n customers, or `A1:K1` when there are none;
 - S.No as number cells 1 to n. **Pincode and Mobile as string cells** (text), so they round-trip and a leading zero typed as text survives. Every other field as a string cell or an empty cell;
@@ -315,13 +326,7 @@ Trace: DL-643 (a), DL-645 (5); RISK-041; G8-C-AUDIT-UNZIPPER (DL-645 (3)); the o
 
 **There is no separate template file.** The download is the template. With no active customers, it is the header row only. A separate "Download empty template" control would be the same writer with zero rows, +0.25 day. It is not in the size, because no decision asks for it.
 
-**Four format facts are not in DL-738 and are needed for an exact match.** They are OQ-CR04-ARCH-2, for the orchestrator to get from the main session's format-only script, again printing no values:
-1. the border style and colour on each side (thin or another style; automatic or a set colour), for header and data cells;
-2. whether data cells wrap text, and whether data rows have a set height or the default;
-3. whether "black" is a set colour (`FF000000`) or the theme or automatic colour;
-4. whether the widths in the table are the stored `<col width>` values, as ExcelJS reports them, or Excel's displayed widths, which differ by the padding.
-
-Until the answer comes, the working assumption is: thin borders in automatic colour on all four sides; no wrap; default data row height; automatic font colour; and stored widths. The constant is the single place to change. If an answer differs, it changes the constant and the test values only, with no size change.
+**r6: OQ-CR04-ARCH-2 is answered (DL-744)** and the table above holds the answers. r5's working assumption was right on three points: thin borders in automatic colour on four sides, wrap off, and stored widths. It was **wrong on two**: data rows have height 24.9 with a custom height, not the default, and the data font is an explicit `FF000000`, not automatic. Both corrections are in the constant and the test values only, so **there is no size change**.
 
 **(b) Input: the header rule only (DL-738 (b)).** The import reads by the header rule of section 3.3 (DL-622 (6) (b) as amended by DL-624 (1)). It **never refuses a file** for its widths, fonts, fills, borders, autofilter, gridlines, frozen panes, row heights, number formats or column order, or for other sheets. A customer's copy that has lost its styling imports exactly as the styled original does.
 
@@ -334,7 +339,12 @@ Until the answer comes, the working assumption is: thin borders in automatic col
 **(d) The round-trip test (DL-735's criterion, strengthened by DL-738 (d)). An integration test in C4-13 (S3), all with invented data:**
 1. Build, at run time, an invented workbook **shaped like the record**: the exact format, S.No as numbers, Pincode mostly as number cells with some as text, and Mobile as a mix of number cells (some formatted `#,##0`), text cells holding two numbers with a separator, and blanks. Some Email cells are hyperlink cells. Some GSTINs are blank, and one text field holds a leading zero.
 2. Preview it and confirm it (all adds).
-3. Download, then **read the downloaded file back with ExcelJS** and assert every output point of (a): the sheet name, the 11 headings in A to K, every width (to 2 decimals), the header height, the header and data styles on every cell A to K of every row (empty ones included), the autofilter range, no merge, gridlines on, no frozen pane, no formula, hyperlink or rich text, and Pincode and Mobile as string cells.
+3. Download, then **read the downloaded file back with ExcelJS** and assert every output point of (a):
+   - the sheet name and the 11 headings in A to K;
+   - **every width to full precision, with a custom width** (r6, DL-744);
+   - **height 24.9 on every written row, with a custom height**;
+   - the header and data styles on every cell A to K of every row, empty ones included. That covers **thin borders on four sides with no colour set, wrap off, and the data font `FF000000`**;
+   - the autofilter range, no merge, gridlines on, no frozen pane, no formula, hyperlink or rich text, and Pincode and Mobile as string cells.
 4. **Re-import the downloaded file unchanged. The preview shows zero changes:** 0 to add, 0 to update, 0 to restore, 0 problem rows, 0 fields cleared, 0 numbers removed, and every row "no change".
 5. Delete one customer by hand, then re-import the download taken before the delete. The preview lists that customer under **"to restore"** (DL-740's chosen behaviour), and nothing else changes.
 
@@ -415,7 +425,7 @@ Until the answer comes, the working assumption is: thin borders in automatic col
 - a missing, invalid or expired token (409 `IMPORT_PREVIEW_EXPIRED`, "Preview the file again");
 - another user's token (403);
 - a file whose SHA-256 differs (409 `IMPORT_FILE_CHANGED`);
-- **acknowledged counts that do not match the token** (409 `IMPORT_PREVIEW_CHANGED`). The confirm request carries `acknowledged: { clearedFields, removedNumbers }`, the counts the Admin's tick box (UXQ-2 A, UXA-5) confirmed. When the token's totals are not both 0, the request must carry exactly the token's totals. This is the server's form of the tick box: a script or a stale page cannot confirm clears it was not shown. It holds whatever the delivery lead answers to UXQ-2; under UXQ-2 B the screen sends the counts without a tick box.
+- **acknowledged counts that do not match the token** (409 `IMPORT_PREVIEW_CHANGED`). The confirm request carries `acknowledged: { clearedFields, removedNumbers }`, the counts the Admin's tick box (UXQ-2 A, UXA-5) confirmed. When the token's totals are not both 0, the request must carry exactly the token's totals. This is the server's form of the tick box: a script or a stale page cannot confirm clears it was not shown. **r6: UXQ-2 is answered A by DL-743** (UXQ-3 A, "Keep it"). The tick box shows only when the preview clears or removes something, and it enables Import; the password dialog then opens. The server compares the acknowledged counts with the token **after** the password is verified (DL-739's order, unchanged).
 
 The browser keeps the `File` object in memory only. It never puts it in `localStorage` or IndexedDB. Closing the page discards it (BR-082).
 
@@ -513,7 +523,7 @@ One transaction, all or none:
 - **The state shape is extended, not replaced.**
   - Today's `contact: ['phone','email','address']` (`audit-events.ts:349-354` at `4f1be5cd`) becomes `details: [...]`. It names every changed field from `shortName` (the Code), `name`, `customerType`, `address`, `state`, `pincode`, `country`, `email`, `gstin` and `phones`. **r5, DL-741 (1):** a spelling-only Code change names `shortName`, shown on SCR-16 as the Code.
   - The legacy `contact` key stays readable, so old entries still render on the audit screen (SCR-16).
-  - Name and short name keep their values in the state, before and after, as today (`audit-events.ts:343-351`). They are names, not contact data, so an entry shows the old and the new spelling of the Code. **No other value is stored** (DL-735). See issue I-10 for master's confirmation of this reading of DL-741 (1).
+  - Name and short name keep their values in the state, before and after, as today (`audit-events.ts:343-351`). They are names, not contact data, so an entry shows the old and the new spelling of the Code. **No other value is stored** (DL-735). **r6: confirmed by master in DL-742.** The Code and the Name are the only values any customer entry keeps (add, edit, restore). DL-741 (1)'s wording is clarified to match.
   - An add also lists the rates at their defaults, as today's create entry does. An update or a restore lists no rate, because the import writes none.
 - **Restore by import (r5, DL-740 (2)): `master.restored`, distinct from an ordinary update.**
   - **Who:** the actor. **When:** `created_at`.
@@ -707,7 +717,8 @@ CR-04 is a §9 (2) critical area (DL-622 (5)). **C4-1, C4-3, C4-4, C4-5, C4-6, C
 | **Q-49**, field lengths | **Out (DL-736):** no column is bounded in the database (2.1) | 0 | Comes back before merge only if a developer bounds a column |
 | Q-50, label | open; A assumed ("Short name" on screens) | 0 (B would be +1.0 – 1.5) | Label only, not data (DL-736) |
 | DL-738, exact format | as ruled | Inside C4-5 and C4-13 (+0.25 each over r4's basis) | In the total |
-| UXQ-2, tick box before Import | A (drawn) | 0 | In the total |
+| UXQ-2, tick box before Import | **A, answered by DL-743** (UXQ-3 A, "Keep it") | 0 | In the total |
+| r6: DL-744, the format facts of OQ-CR04-ARCH-2 | as recorded | 0 (the format constant and the test values only) | In the total |
 | UR-065, download of the skipped rows with a reason column (Should) | not chosen | +0.5 – 0.75 | **Optional, not in the total** |
 | A separate "Download empty template" control | not asked | +0.25 | **Optional, not in the total** (3.3.2: the download is the template) |
 
@@ -733,7 +744,7 @@ CR-04 is a §9 (2) critical area (DL-622 (5)). **C4-1, C4-3, C4-4, C4-5, C4-6, C
 | R-C4-10 | **Imported customers start at default rates** (BR-093, TR-016): quotations use defaults until the Admin sets real rates | A business risk the BA raised. The list shows "All default". No architecture change | TR-016 |
 | **R-C4-11 (r5)** | **The password-first reader and the platform's multipart parser read one body differently.** For example, the first-part reader accepts a password part that the platform parser sees as something else, so the checked password is not the one the body carries | The leading part must start the body, with no preamble and no filename, within 8 KiB. After a pass, the platform parser must agree: exactly three entries in order, the password equal to the verified one, or 400 and nothing written (3.6.1). Unit tests use crafted bodies. Part of the C4-10 review | DL-739 |
 | **R-C4-12 (r5)** | **Restore by import brings back a customer someone deleted on purpose.** This was chosen knowingly against the recommendation (DL-740). An old download re-imported restores every customer deleted since it was taken | The separate "to restore" group with Code and Name before Confirm; the password; one `master.restored` entry each; the result lists them by Code; the download holds active customers only, so a fresh download never restores anything; the help text says restored customers are deleted by hand | DL-740 (1) to (4) |
-| **R-C4-13 (r5)** | **The exact format misses a point the format of record does not state** (border style, wrap, row heights, colour form, the meaning of the widths), so the download differs from the delivery lead's file, and the build no longer matches the confirmed design | OQ-CR04-ARCH-2: four format facts from the main session's format-only script before C4-13 starts. One constant holds the format, so an answer changes the constant and the test values only. The ExcelJS read-back test checks every point | DL-738; build-must-match-design rule |
+| **R-C4-13 (r5)** | **The exact format misses a point the format of record does not state** (border style, wrap, row heights, colour form, the meaning of the widths), so the download differs from the delivery lead's file, and the build no longer matches the confirmed design | **r6: mitigated.** OQ-CR04-ARCH-2 is answered by DL-744: borders, wrap, row heights, the data font colour, and widths to full precision. All of them are in the format constant and are asserted by the ExcelJS read-back test. `bestFit` is the only attribute left out, by master's ruling, because it has no visible effect. The remaining exposure is a writer bug, which the read-back test catches | DL-738; DL-744; build-must-match-design rule |
 | **R-C4-14 (r5)** | **No length bound in the database** (Q-49 kept out): a path that bypassed the application could store an over-long value | The application is the only write path: strict schemas, the shared `lib` limits on the form, API and import, and the 1 MB body cap. A developer who bounds a column flags it, and Q-49 goes to the delivery lead before merge | DL-736 |
 
 **Technical debt:** **TD-CR04-1**, the contract step: drop `customers.phone` and the dual write in the release after CR-04 has run on both set-ups (a GitHub `tech-debt` issue). **r5: no new technical debt.** The leading-part reader is a small, bounded, tested function, not a stopgap. P07 is retired, not left dangling: the catalogue owner marks it retired.
@@ -770,6 +781,14 @@ Master merged the architect's CR04-ARCH-1 and Q-43 / DL-622 (13) into **one ques
 
 These are facts about the format of the delivery lead's workbook. The main session can read them with its format-only script, printing no cell values, as it did for DL-738. **No agent opens the workbook.** Needed by: before C4-13 starts, which is after the UX confirmation (DL-737). Until then, the working assumption in 3.3.2 applies.
 
+**r6: OQ-CR04-ARCH-2 is CLOSED (DL-744).** The answers:
+1. Thin borders, automatic colour, four sides, on every header and data cell.
+2. Wrap off. Every row is 24.9 high with a custom height, the header included.
+3. The data font is explicit `FF000000`.
+4. The widths are the stored values, to full precision.
+
+Section 3.3.2 holds them. **No size change.**
+
 ### 7.3 Issues for other roles
 
 | ID | For | Issue | Status |
@@ -782,10 +801,10 @@ These are facts about the format of the delivery lead's workbook. The main sessi
 | I-6 | business-analyst | BR-082's "the file is not read again": under the stateless design the same bytes, proven by SHA-256, are read again at Confirm. Suggested wording: "Confirm uses the same file, proven unchanged; nothing is stored between the steps" | Open |
 | I-7 | master | DL-622 (6) (l) in a download: string cells rather than a `'` prefix | **Closed, DL-624 (4): confirmed with conditions.** Only string-typed or number-typed value cells, no formula, hyperlink or rich-text element; `.xlsx` only; a CSV download would need a new ruling (3.9) |
 | I-8 | product-manager | Size for the PRD and release-plan re-plan. **r5: 17.5 to 27.0 days, likely 21.25** (r4: 13.75 to 21.5, likely 16.75). It includes S3 as Must (DL-735) and every answered question (section 6.3). Two developers need about **10 to 14.5 working days, likely 12, from the UX confirmation** (DL-737). The optional extras add at most 1.0 day: the skipped-rows download and a separate empty template. CR-04 competes with H1, CR-03 and the first update for lanes (RISK-046), within DL-734 (2)'s cap of 3 agents | Open (r5 figures) |
-| **I-10 (r5)** | master | **DL-741 (1) says a spelling-only Code change is audited "as a change to the field 'Code' (field name only)".** The architect reads "field name only" as DL-735's "no values" rule for **contact** data. Today's customer entries already keep the name and the Code as values, before and after, because they are names, class Internal, and not contact data (`audit-events.ts:343-351`). DL-741 itself calls both spellings "Codes, not contact data". So the design names `shortName` in `details` **and** keeps the two spellings in the state, as a hand edit does today (3.7). If master meant that no Code value is kept, it is a one-line change to the state builder; but then a hand edit and an import would differ, and today's entries would not match new ones | Open (master to confirm the reading) |
+| **I-10 (r5)** | master | **DL-741 (1) says a spelling-only Code change is audited "as a change to the field 'Code' (field name only)".** The architect reads "field name only" as DL-735's "no values" rule for **contact** data. Today's customer entries already keep the name and the Code as values, before and after, because they are names, class Internal, and not contact data (`audit-events.ts:343-351`). DL-741 itself calls both spellings "Codes, not contact data". So the design names `shortName` in `details` **and** keeps the two spellings in the state, as a hand edit does today (3.7). If master meant that no Code value is kept, it is a one-line change to the state builder; but then a hand edit and an import would differ, and today's entries would not match new ones | **Closed (r6), DL-742: reading confirmed.** The Code and the Name are the only values a customer entry keeps, for an add, an edit and a restore. DL-741 (1)'s wording is clarified |
 | **I-11 (r5)** | business-analyst | Catalogue updates that follow r5:<br>- **P07 retired** (DL-740);<br>- P05's wording names case-only repeats (DL-741 (3));<br>- P09's "one e-mail per customer" case (DL-736);<br>- BR-090 and BR-091 against the exact headings and the number-reading rule (DL-738, 3.3 and 3.3.2);<br>- BR-098: active only, the format of record, audited (DL-735, DL-740 (3));<br>- I-6's BR-082 wording still stands | Open |
 | **I-12 (r5)** | product-owner | ACs that r5 makes testable. **S3:**<br>- the round trip, 3.3.2 (d) steps 1 to 4;<br>- the format read-back of every output point;<br>- active customers only;<br>- the audit entry with no value.<br>**S2:**<br>- the password first, with nothing parsed on a wrong password and the shared lockout;<br>- the "to restore" group, the restore entry and the restored list by Code;<br>- case-only P05;<br>- a spelling change shown in both groups;<br>- P09 for several addresses.<br>**Merge order:** S2 and S3 back to back (6.1) | Open |
-| **I-13 (r5)** | ux-expert (mock-ups, DL-737) | What the mock-ups must reflect beyond the DL texts:<br>- (a) **Confirm sends the password with the file**:<br>  - a wrong password gives the shared sentence (`STEP_UP_FAILED_MESSAGE`), a block gives `STEP_UP_LOCKED_MESSAGE`;<br>  - the preview and the selected file stay, so the Admin retypes only the password;<br>  - a block can outlast the 30-minute preview, so "Preview the file again" may follow.<br>- (b) "Download the current list" appears **on every preview**, made prominent when the preview clears, removes **or restores**.<br>- (c) The result lists **added and restored** customers by Code, with the one-line "delete by hand" help (DL-740 (4)).<br>- (d) A restore row shows Code and Name and its field changes, including a Code spelling change.<br>- (e) P09 can say "One e-mail address per customer" when a cell holds several (3.4).<br>- (f) **No separate template control**: the download is the template. With no customers, it holds the headings only.<br>- (g) The download's file name pattern is `Customer-Master-<date>-<time>.xlsx`.<br>- (h) The list-page download says "active customers" if the ux-expert finds that clearer | Open |
+| **I-13 (r5)** | ux-expert (mock-ups, DL-737) | What the mock-ups must reflect beyond the DL texts:<br>- (a) **Confirm sends the password with the file**:<br>  - a wrong password gives the shared sentence (`STEP_UP_FAILED_MESSAGE`), a block gives `STEP_UP_LOCKED_MESSAGE`;<br>  - the preview and the selected file stay, so the Admin retypes only the password;<br>  - a block can outlast the 30-minute preview, so "Preview the file again" may follow.<br>- (b) "Download the current list" appears **on every preview**, made prominent when the preview clears, removes **or restores**.<br>- (c) The result lists **added and restored** customers by Code, with the one-line "delete by hand" help (DL-740 (4)).<br>- (d) A restore row shows Code and Name and its field changes, including a Code spelling change.<br>- (e) P09 can say "One e-mail address per customer" when a cell holds several (3.4).<br>- (f) **No separate template control**: the download is the template. With no customers, it holds the headings only.<br>- (g) The download's file name pattern is `Customer-Master-<date>-<time>.xlsx`.<br>- (h) The list-page download says "active customers" if the ux-expert finds that clearer | **Closed (r6):** the ux-expert's `8ea477b2`, ux-spec 0.44, covers (a) to (g). For (h), the download card is prominent in every preview |
 | I-9 | ux-expert (SCR-28, ux-spec 0.40 item (3)) | The server refuses a confirm when its re-check would clear or remove **more** than the preview showed, or when the acknowledged counts differ from the preview (409 `IMPORT_PREVIEW_CHANGED`). **Fewer** is expected when rows became P11 since the preview: the confirm goes ahead for the good rows (BR-084, BR-096), and the result shows applied totals beside previewed totals and lists the P11 rows. A replayed confirm answers the first result marked as replayed (3.6, step 3.1a). The screens' wording for "counts differ" and for a replayed result should follow this | Open |
 
 ---
@@ -813,6 +832,9 @@ These are facts about the format of the delivery lead's workbook. The main sessi
 | r5: DL-740 (restore by import) | 1.2, 3.4, 3.5, 3.6, 3.7, 3.9 (active only); C4-3, C4-6 to C4-8 |
 | r5: DL-741 (Code spelling) | 3.4, 3.6, 3.7, 3.10; C4-6, C4-7 |
 | r5: Q-49 out (no column bounded) | 2.1, 2.2, 2.4; C4-1 |
+| r6: DL-742 (Code and Name the only values in a customer entry) | 3.7; C4-3, C4-7 |
+| r6: DL-743 (tick box kept; UXQ-2 A) | 3.5, 6.3; C4-7, C4-8 |
+| r6: DL-744 (format facts: borders, wrap, heights, data font, full-precision widths) | 3.3.2 (a), (d); C4-13. The product-owner's exact-format AC for S3 carries these values (DL-744) |
 | FR-135 (UR-069) nothing more for Lead and Engineer | 4.3; C4-9 |
 | DR-016 to DR-018 | 2.1, 2.2, 3.5, 3.7 |
 | TR-012 to TR-016 | 2.4, 5 (generated rehearsal), C4-11 (release note), 7.1 R-C4-10 |
