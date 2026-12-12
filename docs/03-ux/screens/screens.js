@@ -444,9 +444,16 @@
     });
   }
 
+  /* ---- CR-04: a button with data-goto moves the mock-up to that state (Import opens the password dialog, a download shows its progress) ---- */
+  function initGoto() {
+    doc.querySelectorAll('[data-goto]').forEach(function (btn) {
+      btn.addEventListener('click', function () { if (!btn.disabled) location.hash = btn.getAttribute('data-goto'); });
+    });
+  }
+
   function init() {
     if (params().embed) root.classList.add('is-embed');
-    initStates(); initToggles(); initTabs(); initEnterNext(); initCopy(); initPassword(); initResize(); initMulti(); initStages(); initOther(); initSticky(); initTree(); initRowLinks(); initAck();
+    initStates(); initToggles(); initTabs(); initEnterNext(); initCopy(); initPassword(); initResize(); initMulti(); initStages(); initOther(); initSticky(); initTree(); initRowLinks(); initAck(); initGoto();
     window.addEventListener('hashchange', function () {
       if (params().embed) root.classList.add('is-embed');
       applyState(params().state || states[0].key);
