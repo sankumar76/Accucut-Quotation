@@ -710,7 +710,7 @@ Only QLT-845-23: lane 3's f3e1a0e9 Firefox set classified (43 of 45 relayed; c2 
 | **Verdict** | **APPROVE WITH COMMENTS. Open at Blocker, Critical or Major: none.** QLT-845-23 closed this round |
 
 ### QLT-845-23: lane 3's final proof on 59709088
-Source: lane 3's results file `C:\Users\sanku\Documents\ffwk845-results-2026-11-28.md`. The run logs' summary lines were re-read by me. The rig was at `59709088` with no tracked change under `src` or `tests` (`next.config.ts` `turbopack.root` only), running the real `leave-guard-history.spec.ts`.
+Source: lane 3's results file `<user folder>\Documents\ffwk845-results-2026-11-28.md`. The run logs' summary lines were re-read by me. The rig was at `59709088` with no tracked change under `src` or `tests` (`next.config.ts` `turbopack.root` only), running the real `leave-guard-history.spec.ts`.
 
 | Step | Required | Result |
 |---|---|---|

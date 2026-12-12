@@ -94,7 +94,7 @@ Rule used here, as the delivery lead set it: **the built tree looks like the SCR
 | **Not a running page** | I could not run the E2E set-up: it needs the lane worktree (`aqp-398`, not mine to change) and a test database and servers, and the Playwright and Chrome servers were down. Nothing was started, so nothing needed stopping. So this is **not** the page with the sidebar, top bar, live data, sticky bars or scrolling. It shows the tree column faithfully, in its default state, hover and focus. States not rendered: Calculate blocked (triangle), drag line, "+" menu, delete dialog, read-only, the Lead's figures. |
 | The delivery lead's observations | All confirmed by the render of `master` (below). |
 
-Screenshots, all in `C:\Users\sanku\AppData\Local\Temp\claude\859e50c63dd2e28b\7796688b-a5ea-486d-ad8c-2c45e904009d\scratchpad\tree-compare\`:
+Screenshots, all in `<temp folder>\claude\859e50c63dd2e28b\7796688b-a5ea-486d-ad8c-2c45e904009d\scratchpad\tree-compare\`:
 
 | File | Shows |
 |---|---|

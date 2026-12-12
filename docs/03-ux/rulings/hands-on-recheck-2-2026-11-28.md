@@ -7,7 +7,7 @@
 | **What was built and checked (read this first)** | **#789 and #807 are merged; I checked them on `origin/master` d5e352f9.** **#800 and #812 (DEF-133) were not merged when I ran**, so I checked each **pull-request head** on its own: #800 at `6aa4dfbd` (it already contains master d5e352f9) and #812 at `0a6e7d30` (master plus DEF-133 only). The two heads were not combined (the coordinator's merge of #800 and #812 touches `part-fields.tsx` in both). What I say about #800 and DEF-133 is therefore about those heads. If either changes before it merges, the changed part needs a quick re-look |
 | How | As pass 1: a production build for each commit, a throwaway PostgreSQL 17 container with the project's migrations and registry, invented estimates (a Draft with a five-kind tree and blanks, a Prepared one, an Approved one, a Quoted one, an Ignored one, an empty one), scripted Playwright in Chromium (not the MCP), widths 360 (touch), 768 (touch), 1366 (mouse). The pointer is Playwright's, not a hand: lane 2's hand-check is mirrored by a scripted slow sweep, not done by a person |
 | Cleaned up | The container, the server, the scratch worktree and the invented passwords file are removed |
-| Screenshots | `C:\Users\sanku\AppData\Local\Temp\claude\859e50c63dd2e28b\7796688b-a5ea-486d-ad8c-2c45e904009d\scratchpad\shots2\<w360 \| w768 \| w1366>\`. The scratchpad can be cleared by a reboot: copy what QA wants to keep |
+| Screenshots | `<temp folder>\claude\859e50c63dd2e28b\7796688b-a5ea-486d-ad8c-2c45e904009d\scratchpad\shots2\<w360 \| w768 \| w1366>\`. The scratchpad can be cleared by a reboot: copy what QA wants to keep |
 
 ## 1. #789: DEF-095, DEF-110, DEF-113 (master d5e352f9)
 
