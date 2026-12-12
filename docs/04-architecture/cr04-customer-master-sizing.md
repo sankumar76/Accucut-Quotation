@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Author | solution-architect |
-| Date | 2026-12-07 (r1); **r5 2026-12-12** |
+| Date | 2026-12-07 (r1); **r5 to r7 2026-12-12** |
 | Status | Proposed. This is a sizing and design note, not yet an ADR. **ADR-023 "Customer import: stateless preview and confirm" is reserved** and is written with the first CR-04 story (ADR-022 is CR-03's). Architecture sections 5.1, 6, 8 and 10 and ADR-012's "only file that imports ExcelJS" line are updated then, not now (section 9) |
 | Decision it sizes | DL-622 (CR-04, the delivery lead's request and decisions of 2026-12-07) and the binding build terms in DL-622 (6) and (12); the business-analyst's catalogue section "Change request CR-04" (FR-123 to FR-135 proposed, BR-081 to BR-100, DR-016 to DR-018, TR-012 to TR-016, ASSUMPTION-79 to -93, AC-CR04-01 to -18) and Q-43 to Q-50 |
 | Timing | **r5: DL-734 overrides DL-622 (3).** CR-04 is prepared now, on `feat/<KEY>-...` branches with **draft** PRs only. **Nothing merges to `master` before G8.** **DL-737: no developer starts, row C4-1 included, until the delivery lead confirms the UX mock-ups in their own words.** After G8, §9 applies as normal, including the combined review before merge (DL-622 (E)). Under DL-734 (2), at most 3 agents run at once, the rehearsal lane included |
@@ -39,15 +39,30 @@ The Must total is 13.75 to 21.5 days, likely 16.75. Issue I-9 is new (7.3).
   - **Changed from r5's working assumption:** every written row, the header included, has height 24.9 with a custom height; the data font is explicit `FF000000`.
   - **Unchanged:** thin borders in automatic colour on four sides, wrap off, stored widths, now to full precision.
   - OQ-CR04-ARCH-2 is closed, and R-C4-13 is mitigated (3.3.2, 7.1, 7.2).
-- **I-13 is closed:** the ux-expert's `8ea477b2` (ux-spec 0.44) covers it |
+- **I-13 is closed:** the ux-expert's `8ea477b2` (ux-spec 0.44) covers it.
+
+**2026-12-12 r7:** answers the items of the product-owner's consistency check (`docs/05-backlog/cr04-consistency-check.md`, `a6c1083a`) and of ux-spec 0.45 (`8f55d4bd`), and applies master's DL-746 and DL-747 (`358765c1`).
+- **CC4-04 (Major): the ux-expert's design is CONFIRMED, plus one index. NO new column.**
+  - The SCR-27 origin line is read from the customer's latest audit entry. An add made by the import now carries `via: 'import'`, as the restore already does.
+  - S1's migration gains one index, `idx_audit_log_object`, so that the read is one index probe. It is still expand-only.
+  - The default-rates sentence uses the existing "All default" test.
+  - Details in the new section 4.4. +0.25 day (C4-4).
+- **SCR-16 field names:** the nine words of ux-spec 0.45 match the `details` list one to one. `name` leaves the list, because a Name change shows through its values (3.7).
+- **CC4-11:** Add is a page at `/masters/customers/new`, and the pencil opens `/masters/customers/[id]?edit=1`. `new` cannot clash with `[id]` (3.1). Row C4-4 is renamed. 0 day.
+- **CC4-07:** `architecture.md`, ADR-023 and the test-strategy section stay with story 14.05 (row C4-11). No stub (section 9). The coverage gap is closed here instead: section 8 now lists FR-136 to FR-140 and NFR-037 to NFR-041.
+- **CC4-08:** NFR-037's 10 s and 5 s are kept, but **measured on the server only**, from the route handler's start to the last byte. They are measured of record at the Windows rehearsal (C4-12). CI records the time and fails only above the 30 s budget (5.1). 0 day.
+- **DL-746 (migration order) and DL-747 (review timing)** are applied in 2.6, 6.1, 6.2 and R-C4-8. DL-747 (8)'s delta allowance at merge, 0.25 to 0.5 day, is added to C4-10.
+- **I-8 is closed** (the product-manager's PRD v0.76, `b4271a98`). **New:** I-15 (ux-expert), I-16 (product-manager, NFR-037 wording), I-17 (product-owner, ACs).
+
+**Size: 18.0 to 27.75 developer-days, likely about 21.75** (r6: 17.5 to 27.0, likely 21.25: +0.25 for CC4-04, +0.25 to 0.5 for the delta review). The critical path is 9.5 to 14.0 days, and two developers need 10.25 to 15.0 working days end to end, likely about 12.25 (section 6) |
 
 ---
 
 ## 0. Summary
 
-- **Size (r5): 17.5 to 27.0 developer-days, likely about 21.25** (8 h days, test-first, tests inside each row; section 6). It now includes S3, the download (Must, DL-735), restore by import (DL-740), the password first at Confirm (DL-739) and the exact format (DL-738). Two developers need about **10 to 14.5 working days end to end, likely about 12**, counted from the delivery lead's UX confirmation (DL-737). The critical path is the reader, the preview, the confirm and the combined review.
+- **Size (r7): 18.0 to 27.75 developer-days, likely about 21.75** (8 h days, test-first, tests inside each row; section 6). It now includes S3, the download (Must, DL-735), restore by import (DL-740), the password first at Confirm (DL-739), the exact format (DL-738), and (r7) the SCR-27 origin line and the delta review at merge (DL-747). Two developers need about **10.25 to 15.0 working days end to end, likely about 12.25**, counted from the delivery lead's UX confirmation (DL-737). The critical path is the reader, the preview, the confirm and the combined review.
 - **Every question that changes data or screens is answered** (Q-43, Q-44, Q-46, Q-47, Q-48). Q-49 stays out, because no column is bounded in the database. Q-45 and Q-50 are wording and labels only. **No open question changes the size** (section 6.3). The only optional item left is the download of the skipped rows (Should, +0.5 to 0.75).
-- **Migration:** one expand-only migration: five nullable **unbounded `TEXT`** columns on `customers`, a new `customer_phones` child table, a copy of today's phone into phone entries, and the old `phone` column kept and still written. Length limits are in the application only (Q-49 stays out, DL-736). The previous image runs on the new schema, so a release rollback needs **no** schema rollback.
+- **Migration:** one expand-only migration: five nullable **unbounded `TEXT`** columns on `customers`, a new `customer_phones` child table, a copy of today's phone into phone entries, the old `phone` column kept and still written, and (r7) one index on `audit_log` for the SCR-27 origin line (4.4). Length limits are in the application only (Q-49 stays out, DL-736). The previous image runs on the new schema, so a release rollback needs **no** schema rollback.
 - **Import:** the preview is computed on the server and **nothing is stored**. The browser keeps the file. Confirm sends the Admin's **password first**, then the same file with a signed preview token. The server verifies the password before it reads or parses anything else (DL-739). It then checks that the file is byte-identical (SHA-256) and re-reads it. Every row is re-checked against the database under the customer write locks, and all good rows, the restores included (DL-740), are written in one transaction.
 - **Format:** the download writes the workbook's format of record exactly (DL-738). The import never refuses a file for its styling. Import, download and re-import unchanged gives zero changes.
 - **One correction to a proposal:** ASSUMPTION-87's 5 MB file limit does not fit the H1 web host. Vercel Functions refuse a request body over 4.5 MB by default. **1 MB on both set-ups**, accepted by master (DL-624 (5); section 3.2).
@@ -149,6 +164,7 @@ Name: `<timestamp>_customer_master_details`. The timestamp is chosen at merge ti
    - **A legacy value that holds two numbers ("x / y") becomes two entries**, by the BA's TR-014 (3) and the import's own rule (BR-099). Master confirmed this in DL-624 (3): DL-622 (12) (i)'s "copied into the first phone entry" described the usual single-number case. `customers.phone` keeps the value as it was.
    - A legacy value that splits into more than 10 pieces, or has a piece over 30 characters, is copied **as it is**: the database does not bound it (r5, section 2.1). The form shows the limit message on that customer's next edit and **never cuts the value silently** (DL-624 (3) (b)). Legacy values are at most 30 characters, so more than 10 pieces is practically impossible.
 5. **No change** to `name`, `short_name`, `email` or `address`. The address is not split into State, Pincode and Country (ASSUMPTION-79). The new fields start NULL.
+6. **r7 (CC4-04, section 4.4):** `CREATE INDEX "idx_audit_log_object" ON "audit_log" ("object_type", "object_id", "created_at" DESC, "id" DESC);`. This is an index, not a column. It stays expand-only, and the previous image ignores it. If `audit_log` turns out to be large, how the index is built is decided before the PR is marked ready (4.4).
 
 **No uniqueness work:** the Code and the Name are already unique (section 1.1).
 
@@ -160,6 +176,7 @@ Name: `<timestamp>_customer_master_details`. The timestamp is chosen at merge ti
 - **Rolling forward again after a rollback.** Phones changed through the previous image exist only in `customers.phone`. `scripts/sql/cr04-phone-resync.sql` is idempotent and runs the migration's step 4 for customers whose `updated_at` is later than the rollback time. The runbook runs it before the new image starts. The runbook also covers a short overlap while Vercel moves traffic to the new deployment (risk R-C4-7).
 - **Schema rollback (only if the migration itself must go).** This is case 2 of architecture section 5.6, and the note's SQL ends with the `_prisma_migrations` step there:
   ```
+  DROP INDEX "idx_audit_log_object";
   DROP TABLE "customer_phones";
   ALTER TABLE "customers" DROP COLUMN "customer_type", DROP COLUMN "state", DROP COLUMN "pincode", DROP COLUMN "country", DROP COLUMN "gstin";
   DELETE FROM "_prisma_migrations" WHERE "migration_name" = '<name>';
@@ -172,7 +189,13 @@ Name: `<timestamp>_customer_master_details`. The timestamp is chosen at merge ti
 - **CR-03's migration** (the `master_snapshots` table and two columns on `config_checkpoints`) touches different tables, so the two migrations do not conflict in content. The rule is about **order**:
   - Each migration takes a timestamp later than `master`'s head **at its merge**.
   - Applied migrations are frozen by checksum, so a renamed file is safe only before its first merge.
-  - Two open migration PRs are a RISK-042 trigger. The lane plan merges them one after the other.
+  - **r7, DL-746 defines the earlier "two open migration PRs" wording.** CR-04's migration is built now, in a **draft** PR, before G8 (DL-734). A draft is not an "open" migration PR in RISK-042's sense:
+    - (1) An open migration PR is one that adds a folder under `prisma/migrations/` and is **marked ready for review**. At most **one** is open at a time across every stream (CR-03, CR-04, H1, and any first-update fix that carries a migration). Any number of drafts may carry migrations.
+    - (2) The one owner of the shared migrations (DL-530 (4) (c)) decides which PR is marked ready next, and only after the previous one has merged or gone back to draft.
+    - (3) The migration is **re-stamped** before it is marked ready, and again just before merge if any migration has reached `master` since. It merges only when it sorts last and CI is green on that name. This is the "chosen at merge time" of 2.2. The rollback SQL in 2.5 uses the final name.
+    - (4) A draft migration is **never applied to a persistent database**: not the preview site's database, not a rehearsal copy, not a customer's server. It runs only on CI's and local throwaway databases. So a re-stamp never meets a checksum already recorded.
+    - (6) It holds because CR-04's migration is **expand-only**. r7's index (4.4) is an expand step too. If the draft ever stops being expand-only (a drop, a rename, NOT NULL on existing rows, or a bounded column, which would also bring back Q-49), the owner is told before it is marked ready, and master re-examines the ruling.
+    - (7) No rehearsal of record is taken from a draft (see below).
 - **CR-03's snapshot keeps an explicit column list (binding on both CRs, DL-624 (6)).** CR-03 leaves customer identity and contact data out of its immutable snapshot (CR-03 note R-C3-7, OQ-CR03-1). If its builder selected `customers.*`, CR-04's five columns and the phone table would leak personal data into an immutable table that can never be erased. The binding terms:
   - (a) CR-03's builder lists its columns for every table it reads, never `*`, and stores customers by ID and rates only.
   - (b) **Whichever of CR-03 and CR-04 merges second adds the cross-test:** no `customers` column except the ID, and no `customer_phones` data, reaches `master_snapshots`. If CR-03 is already on `master` when CR-04 merges, CR-04's row C4-9 adds it against CR-03's builder.
@@ -191,11 +214,20 @@ Name: `<timestamp>_customer_master_details`. The timestamp is chosen at merge ti
 | Route | Method | What it does |
 |---|---|---|
 | `/masters/customers/import` | page | Upload, preview, confirm and result (the ux-expert's mock-up) |
+| **`/masters/customers/new`** (r7, CC4-11) | page | **Add customer is a page, not a dialog** (UXA-3, SCR-27 "New customer"). It saves through the existing `POST /api/v1/customers`, then goes to the new customer's page. It replaces the built `customer-form-dialog.tsx` for Add |
+| `/masters/customers/[id]` (exists) **with `?edit=1`** (r7, CC4-11) | page | The customer page, read-only by default (UXA-1). `?edit=1` opens it in the edit state, which is "same address, edit state" in ux-spec 0.11.4. The list's pencil links to it. The parameter only chooses the starting state: Edit customer reaches the same state without it, and saving goes through the existing `PATCH`. No new route |
 | `/api/v1/customers/import/preview` | POST, multipart (`file`) | Reads, checks, diffs. **Writes nothing.** Answers the preview and a preview token |
 | `/api/v1/customers/import/confirm` | POST, multipart with **three parts in this fixed order: `password`, `acknowledged`, `file`** (r5, DL-739), plus the header `Import-Preview-Token` | **Verifies the password first** (3.6.1). Then it re-checks and writes all good rows, restores included, in one transaction, and answers the result |
 | `/api/v1/customers/export` | GET | **Must (r5, DL-735).** The current list of **active** customers in the format of record (BR-098, DL-738, DL-740 (3)). Every download is audited (3.9) |
 
 Each route is added to `route-manifest.ts` with `ADMIN_ONLY`, so the existing role-matrix, manifest-completeness and "refused before lookup" tests cover it. A Lead or an Engineer gets 403 before the body is read; a signed-out caller gets 401.
+
+**`new` cannot clash with `[id]` (r7, CC4-11).**
+- In the App Router a static segment is matched before a dynamic one at the same level. The router tries an exact match on the file system first and only then the dynamic routes (Next.js `resolve-routes.ts`, `sorted-routes.ts`, read through Context7 on 2026-12-12). So `/masters/customers/new` always reaches the Add page.
+- Customer IDs are UUIDs, so `new` is never a real ID either. The `[id]` page already answers 404 for a value that is not a UUID (`selectCustomer`, `customer-repository.ts:172`, then `notFound()` in the page).
+- `/masters/customers/import` is a static segment too.
+- The manifest gets two page entries, `/masters/customers/new` and `/masters/customers/import`, both `ADMIN_ONLY`. A test asserts that `/masters/customers/new` renders the Add page and not a 404 from `[id]`.
+- Row C4-4 is renamed "Customer page and Add page". **The size does not change:** the Add form was already in C4-4, and a page instead of a dialog is the same form in a different frame.
 
 **Refusal order on Confirm (r5, DL-739).** This is master's order, and it departs on purpose from the general order "401, 403, body shape, 404, 409, 422" (arch §6, AQP-130 ruling):
 1. 401, no session;
@@ -521,10 +553,28 @@ One transaction, all or none:
 
 - **One entry per customer added (`master.created`), updated (`master.edited`) or restored (`master.restored`, r5)**, `object_type` `customer`, written by `recordMany` in the confirm transaction. A row with no change writes none (BR-097).
 - **The state shape is extended, not replaced.**
-  - Today's `contact: ['phone','email','address']` (`audit-events.ts:349-354` at `4f1be5cd`) becomes `details: [...]`. It names every changed field from `shortName` (the Code), `name`, `customerType`, `address`, `state`, `pincode`, `country`, `email`, `gstin` and `phones`. **r5, DL-741 (1):** a spelling-only Code change names `shortName`, shown on SCR-16 as the Code.
+  - Today's `contact: ['phone','email','address']` (`audit-events.ts:349-354` at `4f1be5cd`) becomes `details: [...]`. **r7: exactly nine field names**, matched one to one with the words of SCR-16 "Customer entries" (ux-spec 0.45):
+
+  | `details` value | SCR-16 word |
+  |---|---|
+  | `shortName` | Code |
+  | `customerType` | Customer type |
+  | `address` | Address |
+  | `state` | State |
+  | `pincode` | Pincode |
+  | `country` | Country |
+  | `email` | E-mail |
+  | `gstin` | GSTIN |
+  | `phones` | Phone numbers |
+
+  - **`name` is not in the list (r7, changed from r5).** A Name change shows through the state's Name values, before and after, exactly as a hand edit shows it today. The UX lists no "Name" word, and adding one would say the same thing twice.
+  - The Code is named **and** shows through its values, because DL-741 (1) and DL-742 (1) name the field "Code" in the entry.
+  - **r5, DL-741 (1):** a spelling-only Code change names `shortName`, shown on SCR-16 as the Code.
+  - The one map from these values to the SCR-16 words lives in `audit-events.ts`, beside today's `CONTACT_WORDS`. A unit test asserts that the nine pairs match this table.
   - The legacy `contact` key stays readable, so old entries still render on the audit screen (SCR-16).
   - Name and short name keep their values in the state, before and after, as today (`audit-events.ts:343-351`). They are names, not contact data, so an entry shows the old and the new spelling of the Code. **No other value is stored** (DL-735). **r6: confirmed by master in DL-742.** The Code and the Name are the only values any customer entry keeps (add, edit, restore). DL-741 (1)'s wording is clarified to match.
   - An add also lists the rates at their defaults, as today's create entry does. An update or a restore lists no rate, because the import writes none.
+  - **r7 (CC4-04): an add made by the import carries `via: 'import'` in its state**, as the restore entry does. It is an optional key, so a hand add has none, and every old entry still parses under the strict schema. It feeds the SCR-27 origin line (section 4.4).
 - **Restore by import (r5, DL-740 (2)): `master.restored`, distinct from an ordinary update.**
   - **Who:** the actor. **When:** `created_at`.
   - **The state:** the Code and the Name, as for every customer entry, and `details`, the field names the file changed (possibly empty). `via` is `'import'`.
@@ -631,6 +681,48 @@ One transaction, all or none:
 - The cost-confidentiality scan (BR-003, SPEC 14.25) and the canary test are extended to Type, Address, State, Pincode, Country, the phones, E-mail and GSTIN (AC-CR04-16).
 - **Rates and contact data on one page** is a §9 (2) review point in its own right (DL-622 (5) (b)).
 
+### 4.4 The import origin line on SCR-27 (r7, consistency check CC4-04)
+
+**Decision: CONFIRMED as the ux-expert recommends (ux-spec 0.45, SCR-27, "How long the import notices stay"), with ONE addition: an index on `audit_log`. NO new column on `customers`.** S1's migration gains one `CREATE INDEX` and nothing else. It stays expand-only (DL-746 (6)): no column, no drop, no rename, no bound, so Q-49 is not touched.
+
+**The origin line** ("Added by an import on …" or "Brought back by an import on …"):
+- **Source:** the customer's **latest** audit entry. The page reads one row:
+  ```
+  SELECT event, after, created_at FROM audit_log
+  WHERE object_type = 'customer' AND object_id = $id
+  ORDER BY created_at DESC, id DESC LIMIT 1
+  ```
+- **Shown when** that entry is a `master.created` with `via: 'import'` in its state (section 3.7, new in r7), or a `master.restored` (whose `via` is `'import'`). The date and time are the entry's `created_at`, in IST.
+- **Hidden** by any later entry for that customer: a hand edit, a reset, another import's update, or **a Process Master default change applied to that customer**. The default-propagation service writes one `master.edited` per customer whose rate it moves (`default-propagation-service.ts:30,89-91`). That counts as a change of the customer, which matches the UX rule "until the customer is next changed". The ux-expert should know that this case hides the line too (issue I-15).
+- **No new column, so no customer-side mark:**
+  - A column (`imported_at`, `origin`) would duplicate what the audit entry already holds: who, when and how. It would also need its own rule for clearing on the next change.
+  - The audit is append-only and is the record of origin, so it cannot drift from it.
+  - The `via` key is an optional key in the entry's state, not a column.
+- **Why an index is needed.**
+  - `audit_log` has only two indexes: by time, and by actor and time (`20261106090000_audit_log/migration.sql:33,36`). Neither serves "the latest entry of one object".
+  - Without an index the read walks the time index backwards until it meets that customer. For a customer changed long ago, that is most of the table, and the table grows with every estimate action.
+  - So S1's migration adds `CREATE INDEX "idx_audit_log_object" ON "audit_log" ("object_type", "object_id", "created_at" DESC, "id" DESC)`. The read is then one index probe.
+  - The index also serves any later "history of one object" view.
+- **Index cost.**
+  - Building it takes a SHARE lock on `audit_log`, which blocks inserts (and so audited writes) for the build. On Windows, `update.ps1` stops the services before `prisma migrate deploy` (architecture.md, "Deployment order"), so nothing waits on that lock. On the web host, the audited writes made during the build wait for it.
+  - At the size expected at the first CR-04 update, tens of thousands of rows, the build takes seconds. This is an assumption: no count of the live table has been taken.
+  - **Checked before the PR is marked ready (DL-746 (3)):** the owner of the shared migrations reads the row count of `audit_log` on each set-up, a count only, with no values. Above about one million rows, the owner and the architect decide how the index is built before the PR is marked ready. One candidate is `CREATE INDEX CONCURRENTLY` in its own migration file. PostgreSQL forbids that statement inside a transaction, so it must then be checked that Prisma 7.10.1's `migrate deploy` runs that file outside one. Nobody applies the draft to a persistent database to find out (DL-746 (4)).
+  - Each audit write updates one more index, which is negligible at this write rate.
+- **Who reads it.** The customer page is Admin only (4.3). The entry holds only the Code and the Name (DL-742), so the read carries no contact data, and no new confidentiality path opens. The repository selects the three columns above explicitly. The engineer-import rule already blocks the customer repository.
+
+**The default-rates sentence** ("Every rate is at the current default, …"):
+- It comes from the rates the page already loads. It shows while no rate differs from its default, the same test as the list's "All default" badge (`listCustomers`, `differ` = 0, `customer-repository.ts:219-226`).
+- It needs no audit read and no column.
+- It also shows for a hand-added customer with only default rates, as the UX intends.
+
+**Where it is built.**
+- The `via: 'import'` key is written by the confirm (C4-7, story 14.03).
+- The latest-entry read and the line belong to the page (C4-4, story 14.01). They are unit-tested there on invented audit rows that carry `via: 'import'`. The end-to-end check after a real import is 14.03 AC-10, because only an import writes such an entry.
+- The index goes in S1's migration (C4-1, story 14.01), so there is still **one CR-04 migration**.
+- Tests: a hand add shows no line; an import add shows "Added …"; a restore shows "Brought back …"; a later hand edit, reset, import update or default propagation hides it. The migration test asserts that the index exists with its exact columns. No `EXPLAIN` assertion: on a small test table the planner may rightly choose a sequential scan, so such a test would fail by chance.
+- **Size: +0.25 day**, in row C4-4 (the read, the line and their tests; section 6.1). The `via` key in C4-7 and the index line in C4-1 cost nothing measurable.
+- **The ux-expert's lifetime rule is adopted as written.** If the delivery lead prefers another lifetime, only the rule in this section changes. A fixed number of days would still need no column, because the entry's `created_at` gives the age.
+
 ---
 
 ## 5. Test-first notes (all with invented data)
@@ -647,6 +739,23 @@ One transaction, all or none:
 | **r5 E2E (three widths, in CI)** | - the password step at Confirm, with a wrong password giving the shared sentence while the preview stays;<br>- the "to restore" group and the restored list in the result;<br>- the Code spelling change shown in the preview;<br>- "Download the current list" on the list page and on the preview. |
 | **r5 round trip** (S3's AC) | Section 3.3.2 (d): import, download, read back the format with ExcelJS, re-import with zero changes, and a re-import after a hand delete shows "to restore" |
 | **First real import (TR-012)** | Done by the Admin on the live set-up, never in CI. The rehearsal uses a **generated** 186-row file shaped like the profile's counts (88 Mobile, 55 Email, 125 GSTIN filled; 45 digit-only Countries; 3 short GSTINs; one two-number Mobile cell), built by a test helper from invented values |
+| **r7 additions** (CC4-04, CC4-11) | **Unit:** the nine `details` values map to the nine SCR-16 words (3.7); a `master.created` without `via` and one with `via: 'import'` both parse under the strict schema.<br>**Integration:** the migration creates `idx_audit_log_object` with its exact columns; the latest-entry read returns the import add, the restore, or a later entry (hand edit, reset, import update, default propagation) on invented rows (4.4).<br>**E2E (three widths):** `/masters/customers/new` opens the Add page (not a 404 from `[id]`); the pencil opens the page in the edit state; the origin line shows after an import add and goes after a hand edit (14.03 AC-10). |
+
+### 5.1 NFR-037 timing: how the 10 s and 5 s are measured (r7, consistency check CC4-08)
+
+**Confirmed: 10 s and 5 s can be met by this design, and they can be measured once the clock is defined.** They are well inside the budgets: parsing is under 1 s, the confirm is set-based, the transaction budget is 30 s and the route's limit is 60 s (3.2). The PRD's wording leaves three things open, so these corrections are proposed to the product-manager (I-16). None of them changes the figures.
+1. **What the clock measures: the server's own work.** It is the route's time from its start to the last byte of the answer (the preview's streamed answer, or the confirm's result), **minus the time spent waiting for request bytes**. The body readers (`readBodyWithin`, and the leading-part reader of 3.6.1) add up that waiting time.
+   - So it excludes the upload over the Admin's own line. A 1 MB file on a slow connection can take longer than 5 s to send, and the portal cannot control that.
+   - It includes the password check at Confirm (DL-739), which takes a fraction of a second.
+   - A slow reader of the streamed preview can hold the last byte back. The measure of record is therefore taken with the browser on the same network as the server (point 2).
+   - The route logs one timing line per request: the route, the row count and the milliseconds. No value and no file name, to follow NFR-041.
+2. **Where it is measured of record: the Windows target, at the generated rehearsal (row C4-12).** A 2,000-row and a 186-row generated file are each previewed and confirmed three times. The figure is the **slowest of the three**, and each must be within 10 s and 5 s. That gives both figures on the real hardware and the real database.
+3. **What CI does: records, does not gate on 10 s.** The integration test (2,000 rows, also through PgBouncer) and the web-host package job log the same timing line. They **fail only above the 30 s transaction budget**.
+   - Shared CI runners vary too much for a 10 s assertion. It would fail by chance, and a test that is re-run until it passes proves nothing.
+   - The package job runs against CI's PostgreSQL, not the web host's database. So it cannot measure the pooled network path anyway.
+   - **The web host's own figure** is measured by the web-host import smoke (C4-12), with the same "slowest of three" rule. It runs on an H1 database that holds no customer data, never the live one, and uses the generated 2,000-row file of invented data. Until H1 has such a database, NFR-037 is verified on the Windows target only.
+
+**Size: 0.** The timing line, the three runs and the "slowest of three" check are inside C4-7 and C4-12.
 
 ---
 
@@ -654,24 +763,24 @@ One transaction, all or none:
 
 ### 6.1 Rows (8 h per developer-day; test-first; the tests are inside each row)
 
-r5 adds row C4-13 (S3, the download, now Must) and spreads the DL-738 to DL-741 work over the rows it touches. The "r5 change" column gives each row's change from r4.
+r5 adds row C4-13 (S3, the download, now Must) and spreads the DL-738 to DL-741 work over the rows it touches. The "r5 change" column gives each row's change from r4. **r7 changes two rows, marked "r7"; the table after the total gives the r7 deltas.**
 
 | Row | Scope | Critical §9 (2) | Days (range) | r5 change |
 |---|---|---|---|---|
 | C4-1 Migration and model | Section 2: columns (**unbounded `TEXT`, no length CHECK**, Q-49), `customer_phones`, grants, split copy, Prisma model, rollback note, resync script, migration tests | **Yes** (live table after G8) | 1.0 – 1.5 | 0 (the withdrawn CHECKs only simplify it) |
 | C4-2 Shared rules (`lib`) | Limits and messages for the new fields, W01 to W04, the phone split, the canonical forms, the extended `detailChangesFrom` with phones and removals, the problem/warning table; **P09's `several` detail (DL-736)**; the heading table of 3.3 | No (pure; exercised by C4-3 and C4-6) | 1.0 – 1.5 | 0 |
 | C4-3 Customer service, repository and API | Add and edit with the new fields and `phones[]`, the dual write, the `updated_at` bump, the audit shape (`details`, the Code named) and SCR-16 words, the list's Phone column, explicit selects, strict schemas; **the restore statement and `master.restored` with its SCR-16 words (DL-740)** | **Yes** (NFR-002, data integrity) | 1.5 – 2.25 | +0.25 (restore) |
-| C4-4 Customer page and Add dialog | All fields, the phone list editor, non-blocking warnings, the Code-change confirmation, row and card click with keyboard; shadcn/ui; E2E at three widths | **Yes** (Rates and contact data on one page) | 1.5 – 2.5 | 0 |
+| C4-4 Customer page and **Add page** (r7, CC4-11; was "Add dialog") | `/masters/customers/new` and `[id]?edit=1` (3.1); **r7: the SCR-27 origin line from the latest audit entry and the default-rates sentence (4.4)**; all fields, the phone list editor, non-blocking warnings, the Code-change confirmation, row and card click with keyboard; shadcn/ui; E2E at three widths | **Yes** (Rates and contact data on one page) | **r7: 1.75 – 2.75** (r5: 1.5 – 2.5) | 0; **r7 +0.25** |
 | C4-5 Workbook reader | The ExcelJS read boundary in the thread, the zip-directory pre-check, the header check against the exact headings, cell reading, row and size limits, multipart cap at 1 MB; the DL-645 reader condition (3.3.1); **DL-738 (b) and (c): never refused for styling, number cells by underlying value, a record-shaped invented generator for tests (3.3.2)** | **Yes** (input that can corrupt data) | 1.75 – 2.25 | +0.25 (DL-738) |
 | C4-6 Preview | Matching, P01 to P10 (P07 retired), W01 to W04, the diff with clears and phone removals, totals, the token, the streamed answer, the route; **the "to restore" group with Code and Name, the restore diff and count in the token (DL-740); case-only duplicates P05 and spelling changes in both groups (DL-741)** | **Yes** | 1.75 – 2.75 | +0.25 (restore) |
 | C4-7 Confirm | **The password first: the leading-part reader, `verifyStepUp` on the shared key, the parser-agreement check (3.6.1, DL-739)**; token and file checks, the acknowledged-counts check, the re-plan, the lock order, idempotency per preview, P11, the counts check (restores included), set-based writes **with the restore statement and its row-count check (DL-740)**, `recordMany` and the summary entry, the per-call transaction budget, error mapping without `detail`; the injected-failure, double-submit, wrong-password and 2,000-row tests | **Yes** (the bulk write) | 2.5 – 3.75 | +0.5 (password first), +0.25 – 0.5 (restore) |
 | C4-8 Import screen | Upload, preview (counts, per-row changes, cleared and removed markers, problems, warnings, **"to restore" group**), the UXQ-2 A tick box, **the password at Confirm with the shared step-up sentences**, Confirm disabled while in flight, Cancel, result (applied beside previewed totals, **restored listed by Code**, replayed result), expiry; E2E at three widths | No (reviewed with C4-6 and C4-7) | 1.5 – 3.0 | +0 – 0.25 (restore), +0 – 0.25 (password) |
 | C4-9 Security and confidentiality tests | Manifest and role matrix, canaries for every new field, the engineer-import rule, the no-`.xlsx` CI check, the log-redaction test; the CR-03 snapshot cross-test if CR-03 is already on `master` (DL-624 (6) (b)); **the password canary; the download route in the role matrix; active-only canary (r5)** | Part of the critical set | 1.0 – 1.25 | +0.25 |
-| C4-10 Combined security-and-quality review (§9 (2)) | One reviewer pass over C4-1, C4-3 to C4-7, C4-9 **and C4-13** (data loss, the transaction, lock order, NFR-002, personal data, the token, **the password-first reader, the restore, the bulk download of contact data**), then fixes of any Blocker or Critical finding and the re-review | — | 1.25 – 1.75 | +0.25 |
+| C4-10 Combined security-and-quality review (§9 (2)) | One reviewer pass over C4-1, C4-3 to C4-7, C4-9 **and C4-13** (data loss, the transaction, lock order, NFR-002, personal data, the token, **the password-first reader, the restore, the bulk download of contact data**), then fixes of any Blocker or Critical finding and the re-review. **r7, DL-747:** the full review may run on the finished drafts before G8 (1.25 – 1.75); **the delta review at merge is mandatory** (0.25 – 0.5, after G8), and it becomes a full re-review of the affected parts under DL-747 (6) | — | **r7: 1.5 – 2.25** (r5: 1.25 – 1.75) | +0.25; **r7 +0.25 – 0.5** |
 | C4-11 Documentation | ADR-023 (the DL-645 reader condition word for word, 3.3.1; **the password-first order, 3.6.1**); architecture 5.1, 6, 8 and 10; the ADR-012 line ("two ExcelJS boundaries: write and read"); the data-move manifest line; the release note (backup before the first import on each set-up, "a blank cell clears", "Mobile replaces all numbers", **"a deleted customer's Code restores it", "keep the downloaded copy", the leading-zero line**, TR-015); the rollback runbook | — | 0.5 – 1.0 | +0 – 0.25 |
 | C4-12 Both-set-up verification | The web-host package job's import smoke **and a download smoke**; the generated 186-row rehearsal (TR-012); the Windows install check | — | 0.5 – 1.0 | 0 |
 | **C4-13 Download of the current list (S3, Must, DL-735)** | Section 3.9 and 3.3.2 (a): `CUSTOMER_SHEET_FORMAT`, the exact-format writer in the export thread, the Admin-only route, active customers only, all phones, string cells for Pincode and Mobile, the audit entry before streaming, the dated file name; the "Download the current list" control on the list page and on the preview, and the undo text on the result; **the round-trip test with the ExcelJS read-back of every format point (3.3.2 (d))**; E2E at three widths | **Yes** (r5: the recovery path for data loss, and a bulk export of personal data) | 1.75 – 2.5 | new (r4 sized it as option B, +1.5 – 2.25; exact format +0.25) |
-| **Total (Must scope)** | | | **17.5 – 27.0, likely about 21.25** | +3.75 – 5.5 |
+| **Total (Must scope)** | | | **r7: 18.0 – 27.75, likely about 21.75** (r5 and r6: 17.5 – 27.0, likely 21.25) | r5: +3.75 – 5.5; r7: +0.5 – 0.75 |
 
 **How the total moved from r4 (13.75 to 21.5, likely 16.75).**
 
@@ -686,9 +795,23 @@ r5 adds row C4-13 (S3, the download, now Must) and spreads the DL-738 to DL-741 
 | DL-736 (one e-mail), DL-741 (spelling), Q-49 (unbounded columns) | 0 |
 | **Total** | **+3.75 – 5.5** |
 
-**Likely figure: about 21.25 days**, the same point in the range as r4's 16.75.
+**Likely figure (r5 and r6): about 21.25 days**, the same point in the range as r4's 16.75.
 
-**Critical path:** the UX confirmation (DL-737), then C4-1 → C4-2 → C4-5 → C4-6 → C4-7 → C4-10, about **9.25 to 13.5 days**. A second developer takes C4-3, C4-4, C4-8, C4-9 and C4-13 in parallel (7.25 to 11.5 days), then C4-11. C4-12 follows the review. So **two developers need about 10 to 14.5 working days end to end, likely about 12, counted from the delivery lead's UX confirmation.** C4-8 and C4-13's preview control work from the preview's answer schema, agreed in C4-6's first commit. Under DL-734 (2), two developer lanes plus the rehearsal lane is the cap of 3 agents.
+**How the total moved in r7 (from 17.5 to 27.0, likely 21.25).**
+
+| Item | Delta (days) |
+|---|---|
+| CC4-04: the SCR-27 origin line, from the latest audit entry, and its index (4.4; C4-4) | +0.25 |
+| DL-747 (8): the mandatory delta review at merge (C4-10) | +0.25 – 0.5 |
+| CC4-11: Add as a page, not a dialog (C4-4) | 0 |
+| SCR-16 field names, CC4-07 (documents stay in C4-11), CC4-08 (NFR-037 measurement, 5.1), DL-746 (migration order) | 0 |
+| **Total** | **+0.5 – 0.75** |
+
+**Likely figure (r7): about 21.75 days.**
+
+**Critical path:** the UX confirmation (DL-737), then C4-1 → C4-2 → C4-5 → C4-6 → C4-7 → C4-10, about **9.5 to 14.0 days** (r7; r5: 9.25 to 13.5). A second developer takes C4-3, C4-4, C4-8, C4-9 and C4-13 in parallel (7.5 to 11.75 days), then C4-11. C4-12 follows the review. So **two developers need about 10.25 to 15.0 working days end to end, likely about 12.25, counted from the delivery lead's UX confirmation** (r5: 10 to 14.5, likely 12).
+- **DL-747 lets the full review (1.25 to 1.75 days) run on the finished drafts before G8**, when a slot under the cap of 3 agents allows and no G8 item needs it.
+- Only the delta review (0.25 to 0.5) then stays after G8. This moves effort earlier. It does not change the total. C4-8 and C4-13's preview control work from the preview's answer schema, agreed in C4-6's first commit. Under DL-734 (2), two developer lanes plus the rehearsal lane is the cap of 3 agents.
 
 **Suggested story split for the scrum-master** (each critical one gets the §9 (2) review before merge):
 
@@ -700,9 +823,30 @@ r5 adds row C4-13 (S3, the download, now Must) and spreads the DL-738 to DL-741 
 
 **S2 and S3 merge back to back, after one combined review pass, with no release cut between them.** An import without its recovery route (DL-735) is never released. The review of S1 can be the same pass if it is ready together. Otherwise there are two passes, adding about 0.5 day. Nothing merges before G8 (DL-734 (1)).
 
+**r7: the stories as the product-owner cut them** (EPIC-14, `a6c1083a`): S1 is STORY-14.01. S2 is split into **14.02 (S2a, read and preview: C4-5, C4-6, the preview half of C4-8)** and **14.03 (S2b, password, confirm and result: C4-7, the confirm half of C4-8)**. S3 is 14.04. C4-11 and C4-12 are 14.05. The split does not change the size. **14.02, 14.03 and 14.04 are reviewed in one pass (DL-747 (2)) and merge back to back.**
+
+**r7, DL-747: when the review runs.**
+- (2) The full review starts only on a **finished** draft: every AC built, the Dev Record in the PR description, and CI fully green on the draft head. It records the commit it read and its `master` base.
+- (3) It counts in the cap of 3 agents and yields to every G8 item.
+- (4) Blocker and Critical findings are fixed before merge. A Major is fixed, or accepted by master with a `tech-debt` issue.
+- (5) **A delta review at merge is mandatory**, after the rebase and the migration's re-stamp (2.6, DL-746 (3)). It reads:
+  - the commits after the reviewed one;
+  - the range-diff of the rebase;
+  - the re-stamped migration. A name change only is a delta; any change to its content is reviewed in full;
+  - what changed on `master` in the code CR-04 calls on its critical paths. In this note that means: `step-up-service.ts` and the shared throttle (3.6.1), the role checks and `route-manifest.ts` (3.1), the audit writer and `audit-events.ts` (3.7), the customer repository (3.10), the Excel reader and writer and the thread runner (3.3), `upload.ts` (3.2), and CR-03's snapshot builder if it merged first (2.6 (c)).
+- (6) It becomes a **full re-review** of the affected parts if the delta touches, in substance, any of these:
+  - the step-up-first order (3.6.1);
+  - the lock and the single transaction (3.6);
+  - what the import can clear, overwrite or restore (3.4, 3.6);
+  - the download's Admin-only and active-only rules (3.9);
+  - what the audit keeps (3.7, including r7's `via`);
+  - the migration's content (2.2, including r7's index).
+
+  It also becomes a full re-review if the delta is larger than about a third of the reviewed diff.
+
 ### 6.2 §9 (2) flag
 
-CR-04 is a §9 (2) critical area (DL-622 (5)). **C4-1, C4-3, C4-4, C4-5, C4-6, C4-7 and C4-13 are critical** (r5 adds C4-13). The combined security-and-quality review (C4-10) runs before the merge of each critical story, and Blocker and Critical findings are fixed before merge. The full CI gate applies as for every PR: lint, type-check, unit, E2E at three widths, the secret scan and the cost-confidentiality scan.
+CR-04 is a §9 (2) critical area (DL-622 (5)). **C4-1, C4-3, C4-4, C4-5, C4-6, C4-7 and C4-13 are critical** (r5 adds C4-13). The combined security-and-quality review (C4-10) runs before the merge of each critical story, and Blocker and Critical findings are fixed before merge. **r7, DL-747:** the full review may run on the finished drafts before G8. **The delta review at merge is still mandatory** (6.1), so the head that merges is the head that was reviewed. r7 adds nothing to the critical set: the origin line sits in C4-4, and the index in C4-1, which are already critical. The full CI gate applies as for every PR: lint, type-check, unit, E2E at three widths, the secret scan and the cost-confidentiality scan.
 
 ### 6.3 Optional scope and how each question changed the size (r5: all answered)
 
@@ -719,10 +863,13 @@ CR-04 is a §9 (2) critical area (DL-622 (5)). **C4-1, C4-3, C4-4, C4-5, C4-6, C
 | DL-738, exact format | as ruled | Inside C4-5 and C4-13 (+0.25 each over r4's basis) | In the total |
 | UXQ-2, tick box before Import | **A, answered by DL-743** (UXQ-3 A, "Keep it") | 0 | In the total |
 | r6: DL-744, the format facts of OQ-CR04-ARCH-2 | as recorded | 0 (the format constant and the test values only) | In the total |
-| UR-065, download of the skipped rows with a reason column (Should) | not chosen | +0.5 – 0.75 | **Optional, not in the total** |
+| r7: CC4-04, the SCR-27 origin line | the ux-expert's recommendation confirmed, plus an index (4.4) | +0.25 | In the total |
+| r7: DL-747, the delta review at merge | as ruled | +0.25 – 0.5 | In the total |
+| r7: CC4-11, Add as a page | as drawn (UXA-3) | 0 | In the total |
+| UR-065 / FR-136, download of the skipped rows with a reason column (Should) | **r7: not built now (DL-748)**, story 14.06 left for later | (+0.5 – 0.75 if ever built) | **Not in the total** |
 | A separate "Download empty template" control | not asked | +0.25 | **Optional, not in the total** (3.3.2: the download is the template) |
 
-**No open question changes the size.** The only additions left are the two optional rows, which together add at most 1.0 day.
+**No open question changes the size.** r7: after DL-748, the only optional row left is the separate empty template, +0.25 day.
 
 ---
 
@@ -739,7 +886,7 @@ CR-04 is a §9 (2) critical area (DL-622 (5)). **C4-1, C4-3, C4-4, C4-5, C4-6, C
 | R-C4-5 | **Vercel limits**: the 4.5 MB request and response caps; the function's duration | 1 MB upload; streamed preview; `maxDuration` 60; the web-host package CI smoke | ADR-021; h1-day1-readiness.md:40-41 |
 | R-C4-6 | **CR-03's immutable snapshot picks up CR-04's personal data** if its builder selects `customers.*` | Binding on both CRs (DL-624 (6)): an explicit column list in CR-03's builder, and the cross-test added by whichever CR merges second, reviewed in its §9 (2) review | RISK-042; RISK-048; CR-03 R-C3-7; DL-624 (6) |
 | R-C4-7 | **Rollback and roll-forward drift of phones**: edits made through the previous image only reach `customers.phone` | The dual write; the idempotent resync script in the runbook; the drop of `phone` deferred to a later release (TD-CR04-1) | DL-622 (6) (a) |
-| R-C4-8 | **Migration order with CR-03 and H1**; a rehearsal of record taken too early | Timestamp after `master`'s head at merge; one migration PR open at a time; rehearsal of record after the last of the three | RISK-042; DL-622 (7) |
+| R-C4-8 | **Migration order with CR-03 and H1**; a rehearsal of record taken too early | Timestamp after `master`'s head at merge; one migration PR open at a time; rehearsal of record after the last of the three. **r7, DL-746:** "open" means ready for review, so drafts do not count; the one owner decides which is marked ready next; re-stamped before ready and again before merge; a draft migration is never applied to a persistent database; the reading holds only while the migration is expand-only (2.6) | RISK-042; DL-622 (7); DL-746 |
 | R-C4-9 | **Lock hold time:** the import holds the Process Master table lock for the confirm (seconds), blocking hand edits of customers and Process Master changes meanwhile | Set-based writes keep it short; measured at 2,000 rows; imports are rare and Admin-only | PRF-01 |
 | R-C4-10 | **Imported customers start at default rates** (BR-093, TR-016): quotations use defaults until the Admin sets real rates | A business risk the BA raised. The list shows "All default". No architecture change | TR-016 |
 | **R-C4-11 (r5)** | **The password-first reader and the platform's multipart parser read one body differently.** For example, the first-part reader accepts a password part that the platform parser sees as something else, so the checked password is not the one the body carries | The leading part must start the body, with no preamble and no filename, within 8 KiB. After a pass, the platform parser must agree: exactly three entries in order, the password equal to the verified one, or 400 and nothing written (3.6.1). Unit tests use crafted bodies. Part of the C4-10 review | DL-739 |
@@ -800,12 +947,15 @@ Section 3.3.2 holds them. **No size change.**
 | I-5 | CR-03 developer / scrum-master | CR-03's snapshot builder and CR-04's personal data | **Ruled binding, DL-624 (6):** an explicit column list in CR-03's builder; the cross-test added by whichever CR merges second (2.6, C4-9). **Open for the scrum-master:** add (a) and (b) to the CR-03 snapshot story's acceptance criteria |
 | I-6 | business-analyst | BR-082's "the file is not read again": under the stateless design the same bytes, proven by SHA-256, are read again at Confirm. Suggested wording: "Confirm uses the same file, proven unchanged; nothing is stored between the steps" | Open |
 | I-7 | master | DL-622 (6) (l) in a download: string cells rather than a `'` prefix | **Closed, DL-624 (4): confirmed with conditions.** Only string-typed or number-typed value cells, no formula, hyperlink or rich-text element; `.xlsx` only; a CSV download would need a new ruling (3.9) |
-| I-8 | product-manager | Size for the PRD and release-plan re-plan. **r5: 17.5 to 27.0 days, likely 21.25** (r4: 13.75 to 21.5, likely 16.75). It includes S3 as Must (DL-735) and every answered question (section 6.3). Two developers need about **10 to 14.5 working days, likely 12, from the UX confirmation** (DL-737). The optional extras add at most 1.0 day: the skipped-rows download and a separate empty template. CR-04 competes with H1, CR-03 and the first update for lanes (RISK-046), within DL-734 (2)'s cap of 3 agents | Open (r5 figures) |
+| I-8 | product-manager | Size for the PRD and release-plan re-plan. **r5: 17.5 to 27.0 days, likely 21.25** (r4: 13.75 to 21.5, likely 16.75). It includes S3 as Must (DL-735) and every answered question (section 6.3). Two developers need about **10 to 14.5 working days, likely 12, from the UX confirmation** (DL-737). The optional extras add at most 1.0 day: the skipped-rows download and a separate empty template. CR-04 competes with H1, CR-03 and the first update for lanes (RISK-046), within DL-734 (2)'s cap of 3 agents | **Closed (r7):** the product-manager used the r5 figures in PRD v0.76 and release plan v0.71 (`b4271a98`), and master restated RISK-046 in DL-745. **r7 moves the total by +0.5 to 0.75 day** (18.0 to 27.75, likely 21.75; end to end 10.25 to 15.0, likely 12.25; section 6.1). That is inside DL-745's band of about 39 to 58 developer-days, so the product-manager updates the figure at the next re-plan, without a new ruling. Any later change goes in a new issue |
 | **I-10 (r5)** | master | **DL-741 (1) says a spelling-only Code change is audited "as a change to the field 'Code' (field name only)".** The architect reads "field name only" as DL-735's "no values" rule for **contact** data. Today's customer entries already keep the name and the Code as values, before and after, because they are names, class Internal, and not contact data (`audit-events.ts:343-351`). DL-741 itself calls both spellings "Codes, not contact data". So the design names `shortName` in `details` **and** keeps the two spellings in the state, as a hand edit does today (3.7). If master meant that no Code value is kept, it is a one-line change to the state builder; but then a hand edit and an import would differ, and today's entries would not match new ones | **Closed (r6), DL-742: reading confirmed.** The Code and the Name are the only values a customer entry keeps, for an add, an edit and a restore. DL-741 (1)'s wording is clarified |
 | **I-11 (r5)** | business-analyst | Catalogue updates that follow r5:<br>- **P07 retired** (DL-740);<br>- P05's wording names case-only repeats (DL-741 (3));<br>- P09's "one e-mail per customer" case (DL-736);<br>- BR-090 and BR-091 against the exact headings and the number-reading rule (DL-738, 3.3 and 3.3.2);<br>- BR-098: active only, the format of record, audited (DL-735, DL-740 (3));<br>- I-6's BR-082 wording still stands | Open |
 | **I-12 (r5)** | product-owner | ACs that r5 makes testable. **S3:**<br>- the round trip, 3.3.2 (d) steps 1 to 4;<br>- the format read-back of every output point;<br>- active customers only;<br>- the audit entry with no value.<br>**S2:**<br>- the password first, with nothing parsed on a wrong password and the shared lockout;<br>- the "to restore" group, the restore entry and the restored list by Code;<br>- case-only P05;<br>- a spelling change shown in both groups;<br>- P09 for several addresses.<br>**Merge order:** S2 and S3 back to back (6.1) | Open |
 | **I-13 (r5)** | ux-expert (mock-ups, DL-737) | What the mock-ups must reflect beyond the DL texts:<br>- (a) **Confirm sends the password with the file**:<br>  - a wrong password gives the shared sentence (`STEP_UP_FAILED_MESSAGE`), a block gives `STEP_UP_LOCKED_MESSAGE`;<br>  - the preview and the selected file stay, so the Admin retypes only the password;<br>  - a block can outlast the 30-minute preview, so "Preview the file again" may follow.<br>- (b) "Download the current list" appears **on every preview**, made prominent when the preview clears, removes **or restores**.<br>- (c) The result lists **added and restored** customers by Code, with the one-line "delete by hand" help (DL-740 (4)).<br>- (d) A restore row shows Code and Name and its field changes, including a Code spelling change.<br>- (e) P09 can say "One e-mail address per customer" when a cell holds several (3.4).<br>- (f) **No separate template control**: the download is the template. With no customers, it holds the headings only.<br>- (g) The download's file name pattern is `Customer-Master-<date>-<time>.xlsx`.<br>- (h) The list-page download says "active customers" if the ux-expert finds that clearer | **Closed (r6):** the ux-expert's `8ea477b2`, ux-spec 0.44, covers (a) to (g). For (h), the download card is prominent in every preview |
 | I-9 | ux-expert (SCR-28, ux-spec 0.40 item (3)) | The server refuses a confirm when its re-check would clear or remove **more** than the preview showed, or when the acknowledged counts differ from the preview (409 `IMPORT_PREVIEW_CHANGED`). **Fewer** is expected when rows became P11 since the preview: the confirm goes ahead for the good rows (BR-084, BR-096), and the result shows applied totals beside previewed totals and lists the P11 rows. A replayed confirm answers the first result marked as replayed (3.6, step 3.1a). The screens' wording for "counts differ" and for a replayed result should follow this | Open |
+| **I-15 (r7)** | ux-expert (SCR-27, CC4-04) | The origin line goes at the customer's next audit entry. Besides a hand edit, a reset and another import, that includes **a Process Master default change that moves one of this customer's rates**, because the default-propagation service writes a `master.edited` for each customer it changes (4.4). The ux-expert's rule "until the customer is next changed" already covers it. The ux-spec may say so, so that nobody reports it as a defect | Open |
+| **I-16 (r7)** | product-manager (NFR-037, CC4-08) | Proposed wording for NFR-037's measure, figures unchanged (5.1):<br>- server time from the route handler's start to the last byte, excluding the upload over the Admin's line;<br>- measured of record on the Windows target at the generated rehearsal, as the slowest of three runs;<br>- on the web host by the import smoke, on a database without customer data;<br>- CI records the time and fails only above 30 s.<br>The qa-engineer's test plan takes the same measure (CC4-08's second owner) | Open |
+| **I-17 (r7)** | product-owner (CC4-04, CC4-11, EPIC-14) | ACs that r7 makes testable:<br>- **14.01:** `/masters/customers/new` opens the Add page; the pencil opens `[id]?edit=1`; the migration creates `idx_audit_log_object`; the nine SCR-16 field words; the origin line read from the latest entry (on invented audit rows).<br>- **14.03 AC-10:** the import add writes `via: 'import'`; the line shows after an import add or a restore, and goes after the next entry for that customer (4.4).<br>With these, CC4-04 and CC4-11 can close | Open |
 
 ---
 
@@ -836,6 +986,22 @@ Section 3.3.2 holds them. **No size change.**
 | r6: DL-743 (tick box kept; UXQ-2 A) | 3.5, 6.3; C4-7, C4-8 |
 | r6: DL-744 (format facts: borders, wrap, heights, data font, full-precision widths) | 3.3.2 (a), (d); C4-13. The product-owner's exact-format AC for S3 carries these values (DL-744) |
 | FR-135 (UR-069) nothing more for Lead and Engineer | 4.3; C4-9 |
+| r7: FR-136 (UR-065 second half) download of the problem rows | **Not built now (DL-748)**; story 14.06 stays unbuilt. If built later: 6.3 |
+| r7: FR-137 password at Confirm, checked first | 3.1, 3.6 step 0, 3.6.1; C4-7, C4-8 |
+| r7: FR-138 "to restore" group and restored list | 3.4, 3.5, 3.6, 3.7; C4-3, C4-6 to C4-8 |
+| r7: FR-139 Code spelling change shown | 3.4, 3.6, 3.10; C4-6, C4-7 |
+| r7: FR-140 round trip | 3.3.2 (d); C4-13 |
+| r7: NFR-037 timing (10 s, 5 s) | 3.2, 3.6, **5.1** (measure); C4-7, C4-12 |
+| r7: NFR-038 limits | 2.1, 2.2, 3.2; C4-2, C4-5 |
+| r7: NFR-039 all or nothing, repeat gives 0, expand-only | 2.4, 2.5, 3.6; C4-1, C4-7 |
+| r7: NFR-040 Admin only, password before the file, confidentiality | 3.1, 3.6.1, 4.3, 4.4 (the audit read); C4-9 |
+| r7: NFR-041 privacy, nothing kept | 3.5, 3.7, 3.8, 5.1 (the timing line holds no value); C4-9 |
+| r7: CC4-04 origin line on SCR-27 | 3.7 (`via`), **4.4**, 2.2 step 6 (index); C4-1, C4-4, C4-7 |
+| r7: CC4-11 Add page and edit state | 3.1; C4-4 |
+| r7: DL-745 (RISK-046 restated) | 6.1 (r7 figures); I-8 |
+| r7: DL-746 (draft migrations, re-stamp) | 2.6, 7.1 R-C4-8 |
+| r7: DL-747 (review on drafts, delta at merge) | 6.1, 6.2; C4-10 |
+| r7: DL-748 (FR-136 not now) | 6.3; no size change |
 | DR-016 to DR-018 | 2.1, 2.2, 3.5, 3.7 |
 | TR-012 to TR-016 | 2.4, 5 (generated rehearsal), C4-11 (release note), 7.1 R-C4-10 |
 | DL-622 (6) (a) to (n) | (a) 2.4, 2.5; (b) 3.3; (c) 3.4; (d) 3.4; (e) 3.4; (f) 3.6; (g) 3.6, 7.2; (h), (i) 3.8; (j) 3.5; (k) 3.1, 4.3; (l) 3.9; (m) 3.4; (n) 2.2, 3.4 |
@@ -850,3 +1016,17 @@ Section 3.3.2 holds them. **No size change.**
 - the password-first refusal order of 3.1 and 3.6.1, as a stated exception to architecture §6's general order;
 - the `master.restored` and `customer.list.downloaded` events in §8;
 - the format-of-record constant as the download's single source.
+
+**r7 (consistency check CC4-07): deferral CONFIRMED, no stub.** `architecture.md`'s CR-04 section, its coverage-matrix rows, **ADR-023** and the CR-04 section of `test-strategy.md` stay with **story 14.05 (row C4-11)**.
+- **Why no stub now.** The design moved in each of r5, r6 and r7, and the delivery lead has not yet confirmed the screens (DL-737). A stub would be a second copy of this note that drifts from it.
+- **Where the gap is closed meanwhile.**
+  - This note is the architecture of record for the CR-04 stories.
+  - Its section 8 now covers FR-123 to FR-140 and NFR-037 to NFR-041, so no CR-04 requirement lacks a design reference.
+  - Section 5 and 5.1 are the technical test notes that `test-strategy.md` will take in.
+- **Binding timing.** The docs PR that holds ADR-023 and the `architecture.md` and `test-strategy.md` sections must merge **before the first CR-04 code PR merges**. That code PR names it as a dependency (CLAUDE.md §8: a code PR merges only after the docs PR it depends on). Nothing CR-04 merges before G8 (DL-734 (1)), so this costs no time now.
+- **What ADR-023 also records (r7):**
+  - the `via` key on the import's add entry;
+  - the SCR-27 origin line read from the latest audit entry, with **no customer column**;
+  - the `idx_audit_log_object` index (4.4);
+  - the NFR-037 measure (5.1);
+  - the two pages `/masters/customers/new` and `[id]?edit=1` (3.1).
