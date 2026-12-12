@@ -319,3 +319,18 @@ Also confirmed: FR-012's "a new item is added to every customer" is delivered in
 - **qa-engineer:** test plan section 9 still gives the uniform 404 for audit and Settings; architecture v0.11 section 6 says 403 (CR-33 residual).
 - **scrum-master:** confirm the Trace corrections above; create story 10.05 in Jira when it is next in line (it is not in Jira; the row below carries the new script); the sprint plan names the way of working once the delivery lead chooses (PRD v0.12).
 - **solution-architect:** none blocking (a deleted treatment on a draft; sign-out and `session_version`; the two database roles).
+
+## CR-04 customer master (EPIC-14, Jira AQP-581), added 2026-12-12
+
+Built before G8 on draft PRs only; nothing merges before G8 (DL-734); no developer starts before the delivery lead confirms the UX (DL-737). Every story is critical under CLAUDE.md section 9 (2). Detail, acceptance criteria and the DoR pre-check: `epics/EPIC-14-customer-master.md`; gaps: `cr04-consistency-check.md`. Sizing: 17.5 to 27.0 developer-days, likely about 21.25 (architect r6).
+
+| Order | Candidate | Priority | Why in this place |
+|-------|-----------|----------|-------------------|
+| 1 | STORY-14.01 Customer record and page (S1) | Must | Enabling: the migration, the shared rules and the customer service that the import writes through; also user-visible on its own; reduces the migration risk first (RISK-042) |
+| 2 | STORY-14.02 Import: read the file and preview (S2a) | Must | Largest risk (the reader, DL-645 condition, zip limits); writes nothing, so it is learned from cheaply |
+| 3 | STORY-14.03 Import: password, confirm and result (S2b) | Must | The bulk write (RISK-047); the password-first reader (R-C4-11); needs 14.02's token |
+| 4 | STORY-14.04 Download of the current list (S3) | Must (DL-735) | The way back from a wrong import and the round-trip test; stacked on 14.03; **merges straight after it** |
+| 5 | STORY-14.05 Documentation and both-set-up verification (enabler) | Must (enabler) | Follows the review; ADR-023, release note, web-host and Windows checks |
+| 6 | STORY-14.06 Download of the skipped rows | Should | Not Ready: scope open (CC4-05); optional, +0.5 to 0.75 day |
+
+DoR (pre-check, 2026-12-12): 14.01 and 14.02 at 15 of 17 with tasks for the scrum-master; 14.03 and 14.04 held by CC4-03, CC4-04 and CC4-06; all four wait on the delivery lead's UX confirmation (DoR item 18).
