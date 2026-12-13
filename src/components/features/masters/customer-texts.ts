@@ -143,4 +143,4 @@ export const RESET_FAILED_MESSAGE = 'We could not reset the rates.';
 
 /** The second paragraph of the reset dialog, always shown: what is typed and not saved is replaced too, and the details are not (ux-spec v0.25). */
 export const RESET_TYPED_NOTE =
-  'A rate value you have typed on this page and not yet saved is replaced too. The details (name, phone, e-mail, address) stay as typed.';
+  'A rate value you have typed on this page and not yet saved is replaced too. The customer details and phone numbers stay as typed. Approved estimates are not affected.';

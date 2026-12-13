@@ -135,13 +135,24 @@ export const DATA_SCREENS: ReadonlyArray<DataScreen> = [
   },
   {
     page: '/masters/customers/[id]',
-    screen: 'SCR-12',
+    screen: 'SCR-27',
     states: {
       loading: na(READ_ON_SERVER),
       empty: na('A customer always has its rates table; there is no list to be empty.'),
       noMatch: na(NO_SEARCH),
       errorLoad: proof(`${APP}masters/customers/[id]/error.tsx`, 'RouteLoadError'),
       saved: proof(`${FEATURES}masters/customer-texts.ts`, 'customerSavedNotice'),
+    },
+  },
+  {
+    page: '/masters/customers/new',
+    screen: 'SCR-27',
+    states: {
+      loading: na('The form is the page: nothing is read before it is drawn.'),
+      empty: na('A new customer is the empty form.'),
+      noMatch: na(NO_SEARCH),
+      errorLoad: proof(`${APP}masters/customers/error.tsx`, 'RouteLoadError'),
+      saved: proof(`${FEATURES}masters/customer-texts.ts`, 'customerAddedNotice'),
     },
   },
   {

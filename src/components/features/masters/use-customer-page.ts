@@ -1,0 +1,266 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, type FormEvent, type RefObject } from 'react';
+
+import { useFocusOnRefusal } from '@/components/shared/use-focus-on-refusal';
+import { changedRateInputs, initialRateInputs, rateEditProblems, rateErrorKey, RATE_KEY_PREFIX, serverEditErrors, withoutEditError, type RateInputs } from '@/lib/masters/customer-form';
+import { recordChanges, recordFieldOrder, recordProblems, serverRecordErrors } from '@/lib/masters/customer-record-form';
+import { updateCustomer, type CustomerRow, type ResetResult } from '@/lib/masters/customers-client';
+
+import type { CustomerConfirmDialogsProps } from './customer-confirm-dialogs';
+import type { CustomerResetDialogProps } from './customer-reset-dialog';
+import { rateInputId } from './customer-rates-table';
+import { NOTHING_TO_SAVE } from './customer-record-texts';
+import { customerSavedNotice, FAILED_SAVE_CUSTOMER_MESSAGE, FAILED_WRITE_KEEPS_FORM_BODY, resetNotice } from './customer-texts';
+import { focusOpener } from './master-opener';
+import type { PageNotice } from './master-texts';
+import { controlIdOf, useCustomerRecordForm } from './use-customer-record-form';
+import { useDialogOpener } from './use-dialog-opener';
+
+/**
+ * What the customer page (SCR-27) holds and does, apart from how it looks (CR-04 story 14.01, AQP-594 and AQP-595): the customer as the server last sent it, whether the page is read-only or the form, what is typed
+ * (the nine details, the phone rows and every rate), the messages, the notice, the two confirmations (short name, leaving) and the reset dialog. The page only draws it.
+ *
+ * Read-only first: the customer opens in view mode, and `Edit customer` (or `?edit=1`, the pencil of the list) opens the form. One Save writes the details, the phone numbers and the rates in one request, which the server
+ * writes in one transaction with one audit entry (BR-097). Like the old edit page it does not read the customer again after a save or a reset: both answer with the customer as it is now, and that answer
+ * replaces what is on screen.
+ *
+ * **Focus.** After a refusal, to the first control with a message (never while a person types, DL-135); after a save, to the success notice; after Cancel, to the page's heading; after the reset dialog closes,
+ * to the Reset button.
+ */
+
+/** What a failed save says: the title, and the sentence under it. */
+export interface SaveFailure {
+  readonly title: string;
+  readonly body: string | null;
+}
+
+/** The reset dialog's code: a bare `import()` that the loader can try again after a failure. */
+const loadConfirmDialogs = () => import('./customer-confirm-dialogs').then((module) => module.CustomerConfirmDialogs);
+const loadResetDialog = () => import('./customer-reset-dialog').then((module) => module.CustomerResetDialog);
+
+/** The element id of a control by the key of its message: a detail or a phone row (`controlIdOf`), or a rate by `rate:<ID>`. */
+function controlIdFor(key: string): string {
+  return key.startsWith(RATE_KEY_PREFIX) ? rateInputId(key.slice(RATE_KEY_PREFIX.length)) : controlIdOf(key);
+}
+
+function focusHeading(): void {
+  const heading = document.querySelector('h1');
+  if (heading === null) return;
+  heading.setAttribute('tabindex', '-1');
+  heading.focus();
+}
+
+/** The two notices that take focus. The page component owns the refs (a hook's ref cannot be read while drawing), the hook focuses them. */
+export interface CustomerPageRefs {
+  readonly notice: RefObject<HTMLDivElement | null>;
+  readonly failure: RefObject<HTMLDivElement | null>;
+}
+
+export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, initialNotice: PageNotice | null, refs: CustomerPageRefs) {
+  const router = useRouter();
+  const { notice: noticeRef, failure: failureRef } = refs;
+  const [customer, setCustomer] = useState<CustomerRow>(initial);
+  const [mode, setMode] = useState<'view' | 'edit'>(startInEdit ? 'edit' : 'view');
+  const [inputs, setInputs] = useState<RateInputs>(() => initialRateInputs(initial.rates));
+  const [notice, setNotice] = useState<PageNotice | null>(initialNotice);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  /** Set once this page has saved or reset the customer: that entry is now its latest, so the origin line (read from the entry before it) no longer holds. */
+  const [changedHere, setChangedHere] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [shortNameOpen, setShortNameOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  /** Where a leave dialog opened by a link goes on "Leave without saving"; `null` when it was opened by Cancel (the page goes back to read-only). */
+  const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [noticeFocus, setNoticeFocus] = useState(0);
+  const record = useCustomerRecordForm(customer);
+  const confirmLoader = useDialogOpener<CustomerConfirmDialogsProps>({ id: 'customer-confirm-dialogs', load: loadConfirmDialogs });
+  const resetLoader = useDialogOpener<CustomerResetDialogProps>({ id: 'customer-reset-dialog', load: loadResetDialog });
+
+  const showErrors = useFocusOnRefusal<string>(
+    [...recordFieldOrder(record.entries), ...customer.rates.map((rate) => rateErrorKey(rate.processItemId))],
+    (key) => document.getElementById(controlIdFor(key))?.focus(),
+    record.setMessages,
+  );
+
+  const changes = recordChanges(customer, record.values, record.entries);
+  const rateChanges = changedRateInputs(customer.rates, inputs);
+  const dirty = mode === 'edit' && (Object.keys(changes).length > 0 || rateChanges.length > 0);
+
+  // The "was added" notice arrives as a query on the address; the address is cleaned at once so a reload does not say it again.
+  useEffect(() => {
+    if (initialNotice !== null) window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [initialNotice]);
+
+  // A page left with unsaved changes asks the browser to confirm (reload, close, a link to another site); the page's own links ask with the dialog.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (event: BeforeUnloadEvent): void => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  // After a save is accepted, focus goes to the success notice, once it is in the page; a failure without a field goes to its notice.
+  useEffect(() => {
+    if (noticeFocus > 0) noticeRef.current?.focus();
+  }, [noticeFocus, noticeRef]);
+  useEffect(() => {
+    if (failure !== null) failureRef.current?.focus();
+  }, [failure, failureRef]);
+
+  function startEdit(): void {
+    record.adopt(customer);
+    setInputs(initialRateInputs(customer.rates));
+    setNotice(null);
+    setFailure(null);
+    setAttempted(false);
+    setMode('edit');
+    requestAnimationFrame(() => document.getElementById(controlIdOf('shortName'))?.focus());
+  }
+
+  function leaveEdit(): void {
+    record.adopt(customer);
+    setInputs(initialRateInputs(customer.rates));
+    setFailure(null);
+    setAttempted(false);
+    setLeaveOpen(false);
+    setMode('view');
+    requestAnimationFrame(focusHeading);
+  }
+
+  /** A confirmation opens once its code is in the page (the first press fetches it; a second press while it loads does nothing). */
+  function openConfirm(prepare: () => void): void {
+    confirmLoader.press({ itemId: null, action: 'confirm' }, false, prepare);
+  }
+
+  /** Cancel: nothing typed leaves at once; something typed asks first. */
+  function cancel(): void {
+    if (dirty) openConfirm(() => {
+      setLeaveTarget(null);
+      setLeaveOpen(true);
+    });
+    else leaveEdit();
+  }
+
+  /** A link of the page: with unsaved changes it asks first and returns `true` (the caller stops the navigation). */
+  function askBeforeLeaving(href: string): boolean {
+    if (!dirty) return false;
+    openConfirm(() => {
+      setLeaveTarget(href);
+      setLeaveOpen(true);
+    });
+    return true;
+  }
+
+  function confirmLeave(): void {
+    if (leaveTarget === null) return leaveEdit();
+    setLeaveOpen(false);
+    router.push(leaveTarget);
+  }
+
+  /** Replaces what is on screen with the customer the server sent, and refreshes the router's cached copies of the page (QLT-02). */
+  function adopt(next: CustomerRow, keepDetails = false): void {
+    setCustomer(next);
+    setInputs(initialRateInputs(next.rates));
+    if (!keepDetails) record.adopt(next);
+    record.setMessages((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(RATE_KEY_PREFIX))));
+    router.refresh();
+  }
+
+  function setRate(processItemId: string, value: string): void {
+    setInputs((current) => ({ ...current, [processItemId]: value }));
+    record.setMessages((current) => withoutEditError(current, rateErrorKey(processItemId)));
+  }
+
+  async function send(): Promise<void> {
+    setSubmitting(true);
+    const outcome = await updateCustomer(customer.id, { ...changes, ...(rateChanges.length > 0 ? { rates: rateChanges } : {}) });
+    setSubmitting(false);
+    if (outcome.status === 'ok') {
+      setChangedHere(true);
+      adopt(outcome.value);
+      setMode('view');
+      setAttempted(false);
+      setNotice(customerSavedNotice(outcome.value.name));
+      return setNoticeFocus((count) => count + 1);
+    }
+    const fromServer =
+      outcome.status === 'refused' ? { ...serverRecordErrors(outcome.fields, record.entries), ...serverEditErrors(outcome.fields, rateChanges) } : {};
+    if (Object.keys(fromServer).length > 0) {
+      setAttempted(true);
+      return showErrors(fromServer);
+    }
+    setFailure(
+      outcome.status === 'refused' && outcome.httpStatus === 409
+        ? { title: outcome.title, body: null }
+        : { title: FAILED_SAVE_CUSTOMER_MESSAGE, body: FAILED_WRITE_KEEPS_FORM_BODY },
+    );
+  }
+
+  /** Save: the checks first, then "nothing to save", then the short-name confirmation, then the one request. */
+  async function save(event: FormEvent<HTMLFormElement>, confirmedShortName = false): Promise<void> {
+    event.preventDefault();
+    if (submitting) return;
+    setFailure(null);
+    setNotice(null);
+    const found = { ...recordProblems(record.values, record.entries), ...rateEditProblems(customer.rates, inputs) };
+    setAttempted(Object.keys(found).length > 0);
+    showErrors(found);
+    if (Object.keys(found).length > 0) return;
+    if (Object.keys(changes).length === 0 && rateChanges.length === 0) return setNotice(NOTHING_TO_SAVE);
+    if (changes.shortName !== undefined && !confirmedShortName) return openConfirm(() => setShortNameOpen(true));
+    await send();
+  }
+
+  async function confirmShortName(): Promise<void> {
+    setShortNameOpen(false);
+    await send();
+  }
+
+  function onReset(byKeyboard: boolean): void {
+    const opened = resetLoader.press({ itemId: null, action: 'reset' }, byKeyboard, () => setResetOpen(true));
+    if (!opened) return;
+    setNotice(null);
+    setFailure(null);
+  }
+
+  /** The server reset the rates: close, adopt its customer (what was typed in a rate is replaced; the details stay), and say how many were replaced. */
+  function onResetDone(result: ResetResult): void {
+    setResetOpen(false);
+    if (result.count > 0) setChangedHere(true);
+    adopt(result.customer, true);
+    setNotice(resetNotice(result.customer.name, result.count));
+  }
+
+  /** Radix returns focus only to a trigger, and this dialog has none: the opener is remembered here. */
+  function onResetCloseAutoFocus(event: Event): void {
+    event.preventDefault();
+    focusOpener(resetLoader.opener.current);
+  }
+
+  return {
+    customer,
+    mode,
+    inputs,
+    notice,
+    failure,
+    submitting,
+    attempted,
+    dirty,
+    changedHere,
+    record,
+    shortName: { open: shortNameOpen, from: customer.shortName, to: record.values.shortName.trim(), setOpen: setShortNameOpen, confirm: confirmShortName },
+    confirm: { loader: confirmLoader.loader },
+    leave: { open: leaveOpen, setOpen: setLeaveOpen, confirm: confirmLeave, ask: askBeforeLeaving },
+    reset: { open: resetOpen, setOpen: setResetOpen, loader: resetLoader.loader, pressed: resetLoader.pressed, onReset, onDone: onResetDone, onCloseAutoFocus: onResetCloseAutoFocus },
+    startEdit,
+    cancel,
+    save,
+    setRate,
+  };
+}
+
+export type CustomerPageState = ReturnType<typeof useCustomerPage>;

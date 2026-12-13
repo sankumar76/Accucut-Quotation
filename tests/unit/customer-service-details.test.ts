@@ -141,7 +141,7 @@ describe('an edit changes the list and the legacy phone together (AC-2, sizing 2
     const { world, masters, service } = build();
     const created = await service.createCustomer(CONTEXT, { ...NEW, phones: ['+99 555 0101'], state: 'Invented State' });
     const entries = world.audit.committed.length;
-    await refusal(service.updateCustomer(CONTEXT, created.id, { state: 'x'.repeat(61), phones: ['+99 555 0999'] }));
+    await refusal(service.updateCustomer(CONTEXT, created.id, { state: 'x'.repeat(61), phones: ['+99 555 0199'] }));
     expect(defined(masters.customers[0])).toMatchObject({ phones: ['+99 555 0101'], state: 'Invented State' });
     expect(world.audit.committed).toHaveLength(entries);
   });

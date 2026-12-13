@@ -25,7 +25,7 @@ describe('the reset dialog (ux-spec v0.25, ruling 2)', () => {
   });
 
   it('paragraph 2, always shown: a rate typed and not yet saved is replaced too, and the details stay as typed', () => {
-    expect(RESET_TYPED_NOTE).toBe('A rate value you have typed on this page and not yet saved is replaced too. The details (name, phone, e-mail, address) stay as typed.');
+    expect(RESET_TYPED_NOTE).toBe('A rate value you have typed on this page and not yet saved is replaced too. The customer details and phone numbers stay as typed. Approved estimates are not affected.');
   });
 });
 

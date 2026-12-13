@@ -42,13 +42,14 @@ describe('the load error of SCR-12 (ux-spec v0.24 and v0.26)', () => {
   });
 });
 
-describe('the Added notice that no flow sets (QLT-03)', () => {
-  it('no customer file reads or mentions ?added=1, useSearchParams or customerCreatedNotice', () => {
-    const files = readdirSync(MASTERS).filter((file) => /^(customer-.*\.tsx?|use-customers\.ts|use-customer-edit\.ts)$/.test(file));
+describe('the Added notice (QLT-03; CR-04 story 14.01 sets it from the New customer page only)', () => {
+  it('no customer file uses useSearchParams or customerCreatedNotice, and only the New customer page writes ?added=1', () => {
+    const files = readdirSync(MASTERS).filter((file) => /^(customer-.*\.tsx?|use-customers\.ts|use-customer-page\.ts)$/.test(file));
     expect(files.length).toBeGreaterThan(5);
     for (const file of files) {
       const source = readFileSync(join(MASTERS, file), 'utf8');
-      expect(source, file).not.toMatch(/added=1|useSearchParams|customerCreatedNotice/);
+      expect(source, file).not.toMatch(/useSearchParams|customerCreatedNotice/);
+      if (file !== 'customer-new-screen.tsx') expect(source, file).not.toMatch(/added=1/);
     }
   });
 });
