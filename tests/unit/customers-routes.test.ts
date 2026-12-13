@@ -143,7 +143,7 @@ describe('POST /api/v1/customers (AC-1, AC-6)', () => {
     ['an e-mail address with no dot after the @', { name: 'Invented Works', shortName: 'IW', email: 'name@company' }, 'email', 'Enter an e-mail address like name@company.com.'],
     ['an e-mail address with a space', { name: 'Invented Works', shortName: 'IW', email: 'na me@company.com' }, 'email', 'Enter an e-mail address like name@company.com.'],
     ['a phone number over 30 characters', { name: 'Invented Works', shortName: 'IW', phone: '9'.repeat(31) }, 'phone', 'Use 30 characters or fewer.'],
-    ['an address over 300 characters', { name: 'Invented Works', shortName: 'IW', address: 'x'.repeat(301) }, 'address', 'Use 300 characters or fewer.'],
+    ['an address over 500 characters', { name: 'Invented Works', shortName: 'IW', address: 'x'.repeat(501) }, 'address', 'Use 500 characters or fewer.'],
   ])('refuses %s with 422, names the field, and stores nothing', async (_what, body, field, message) => {
     const entries = harness.auditWorld.audit.committed.length;
     const customers = harness.masters.customers.length;

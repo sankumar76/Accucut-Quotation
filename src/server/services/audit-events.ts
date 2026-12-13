@@ -14,6 +14,7 @@ import { taskStatusOf } from '../../lib/estimate/task-status';
 import { QTY_ZERO_CODE } from '../../lib/estimate/warning-copy';
 import { FIELD_KINDS } from '../../lib/fields/types';
 import { formatRupees } from '../../lib/money';
+import { CUSTOMER_AUDIT_DETAILS, type CustomerAuditDetail } from '../../lib/masters/customer-details';
 import { CONTACT_FIELD_NAMES, type ContactFieldName } from '../../lib/masters/customers';
 import { EXCHANGE_RATE_FIELDS, EXCHANGE_RATE_LABELS } from '../../lib/masters/exchange-rates';
 import { RUPEE } from '../../lib/masters/master-rules';
@@ -341,29 +342,53 @@ const customerRateState = z.strictObject({
 });
 
 /**
- * A customer as the log keeps it. `contact` names the contact fields that were given (a create) or changed (an edit), the same list on both sides, and
- * **never their values**: the log is append-only, a phone number or an address is personal data, and erasure waits on Q-26 (data minimisation, as for the
+ * A customer as the log keeps it. `details` (CR-04, AQP-582 AC-7, sizing 3.7) names the fields that were given (a create) or changed (an edit or a restore), the same list on both sides, and **never their values**:
+ * exactly the nine names of `CUSTOMER_AUDIT_DETAILS`, each shown on SCR-16 in one word (`CUSTOMER_DETAIL_WORDS`). `name` is not one of them: it shows through the Name the entry keeps. `via: 'import'` (optional) says the
+ * entry was written by the Excel import; a hand add has none, and every entry written before CR-04 still parses. `contact` is the key of an entry written before CR-04 (`phone`, `email`, `address`): it stays readable and
+ * is never written again. In both, the log is append-only, a phone number or an address is personal data, and erasure waits on Q-26 (data minimisation, as for the
  * user events). The ID and the name label the entry; `name` is kept in the state as well, so an edit shows the old name and the new one. `shortName` (CR-01 item 6, AQP-390) is kept beside it: it is
  * class Internal and not contact data, so its value may be logged. It reads as null from an entry written before CR-01 (the key is absent there), so such an entry still reads; every entry written now has it.
  */
 const customerState = z.strictObject({
   name: z.string().min(1),
   shortName: z.string().min(1).nullable().default(null),
-  contact: z.array(z.enum(CONTACT_FIELD_NAMES)),
+  contact: z.array(z.enum(CONTACT_FIELD_NAMES)).default([]),
+  details: z.array(z.enum(CUSTOMER_AUDIT_DETAILS)).default([]),
+  via: z.literal('import').exactOptional(),
   rates: z.array(customerRateState),
 });
 
 const CONTACT_WORDS: Readonly<Record<ContactFieldName, string>> = { phone: 'Phone', email: 'E-mail', address: 'Address' };
+
+/**
+ * The one map from the nine names of `details` to the words of SCR-16 "Customer entries" (ux-spec 0.45): the Code, not "short name"; "Phone numbers", not "phones". The list is closed: a field the log does not
+ * know is a defect, not a new word, and a unit test pins the nine pairs.
+ */
+export const CUSTOMER_DETAIL_WORDS: Readonly<Record<CustomerAuditDetail, string>> = {
+  shortName: 'Code',
+  customerType: 'Customer type',
+  address: 'Address',
+  state: 'State',
+  pincode: 'Pincode',
+  country: 'Country',
+  email: 'E-mail',
+  gstin: 'GSTIN',
+  phones: 'Phone numbers',
+};
 
 /** "Cutting-Rate-per-Sec ₹ 0.50" and "OH Profit % 11.00 %": the rate and its value in the unit's own form. */
 function describeCustomerRate(rate: z.output<typeof customerRateState>): string {
   return `${rate.name} ${rate.unit === PERCENT_UNIT ? formatDefaultValue(rate.value, rate.unit) : `${RUPEE} ${rate.value}`}`;
 }
 
-/** "Brightwater Controls (BWC); Contact: Phone, E-mail; Cutting-Rate-per-Sec ₹ 0.50": the name and short name, the contact fields, and the rates the entry lists. */
+/**
+ * "Brightwater Controls (BWC). Fields changed: Address, Phone numbers; Cutting-Rate-per-Sec ₹ 0.50": the name and short name (the only values kept), the names of the fields, and the rates the entry lists. An entry written
+ * before CR-04 reads as before: "Brightwater Controls (BWC); Contact: Phone, E-mail; ...".
+ */
 function describeCustomer(state: z.output<typeof customerState>): string {
   const contact = state.contact.length === 0 ? [] : [`Contact: ${state.contact.map((field) => CONTACT_WORDS[field]).join(', ')}`];
-  const label = state.shortName === null ? state.name : `${state.name} (${state.shortName})`;
+  const base = state.shortName === null ? state.name : `${state.name} (${state.shortName})`;
+  const label = state.details.length === 0 ? base : `${base}. Fields changed: ${state.details.map((field) => CUSTOMER_DETAIL_WORDS[field]).join(', ')}`;
   return [label, ...contact, ...state.rates.map(describeCustomerRate)].join('; ');
 }
 
