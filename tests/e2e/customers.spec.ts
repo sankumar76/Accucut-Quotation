@@ -494,11 +494,11 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
   test('a phone number is removed with Undo before the save and is gone after it; at 10 numbers Add phone number is disabled and says why', async ({ page }, testInfo) => {
     const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0151', '+99 555 0152'] });
     await openCustomerForEdit(page, customer);
-    await page.getByRole('button', { name: 'Remove phone number 1' }).click();
+    await page.getByRole('button', { name: 'Remove phone number 1', exact: true }).click();
     await expect(page.getByText('Phone number 1, +99 555 0151, will be removed when you save.')).toBeVisible();
-    await page.getByRole('button', { name: 'Undo removing phone number 1' }).click();
+    await page.getByRole('button', { name: 'Undo removing phone number 1', exact: true }).click();
     await expect(phoneInput(page, 1)).toHaveValue('+99 555 0151');
-    await page.getByRole('button', { name: 'Remove phone number 1' }).click();
+    await page.getByRole('button', { name: 'Remove phone number 1', exact: true }).click();
     await saveButton(page).click();
     await expect(page.getByRole('heading', { name: 'Phone numbers (1)' })).toBeVisible();
     await expect(page.getByText('+99 555 0151')).toHaveCount(0);
@@ -516,10 +516,10 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(page.getByRole('button', { name: 'Add phone number' })).not.toHaveAttribute('aria-disabled', /.*/);
 
     // Removing a saved number and adding another leaves ten numbers and one removed row: its Undo would make eleven, so it is disabled and says why.
-    await page.getByRole('button', { name: 'Remove phone number 1' }).click();
+    await page.getByRole('button', { name: 'Remove phone number 1', exact: true }).click();
     await page.getByRole('button', { name: 'Add phone number' }).click();
-    await expect(page.getByRole('button', { name: 'Undo removing phone number 1' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Undo removing phone number 1' })).toHaveAccessibleDescription(PHONE_LIMIT);
+    await expect(page.getByRole('button', { name: 'Undo removing phone number 1', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Undo removing phone number 1', exact: true })).toHaveAccessibleDescription(PHONE_LIMIT);
   });
 
   test('a phone row holding two numbers is refused as typed (SQR-04): a message under the row on blur, the summary and Save blocked, nothing split or cut', async ({ page }, testInfo) => {
