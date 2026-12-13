@@ -145,12 +145,58 @@ test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
     await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
   });
 
+  test('Delete on a row opens only its own dialog: the address stays the list and nothing else opens (SQR-09)', async ({ page }, testInfo) => {
+    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    await openCustomers(page);
+    await rowOf(page, customer.name).getByRole('button', { name: `Delete ${customer.name}` }).click();
+    const dialog = page.getByRole('alertdialog', { name: `Delete ${customer.name}?` });
+    await expect(dialog).toBeVisible();
+    await afterOneFrame(page);
+    await expect(page).toHaveURL(/\/masters\/customers$/);
+    await expect(page.getByRole('alertdialog')).toHaveCount(1);
+    await dialog.getByRole('button', { name: 'Keep customer' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/masters\/customers$/);
+  });
+
+  test('the customer page on its way (SQR-08): after 300 ms the list is replaced by the Loading state with a hidden "Loading customer", then the page arrives', async ({ page }, testInfo) => {
+    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    await openCustomers(page);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route((url) => url.pathname === `/masters/customers/${customer.id}`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await rowOf(page, customer.name).getByRole('link', { name: customer.name }).click();
+    const loading = page.locator('main [aria-busy="true"]');
+    await expect(loading).toBeVisible();
+    await expect(page.getByText('Loading customer', { exact: false })).toBeAttached();
+    await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
+    await expect(page.locator('#customer-search')).toHaveCount(0);
+    release();
+    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
+    await expect(page.getByRole('heading', { level: 1, name: customer.name })).toBeVisible();
+  });
+
   test('the name link is the way in by keyboard: Enter on it opens the customer', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openCustomers(page);
     await rowOf(page, customer.name).getByRole('link', { name: customer.name }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
+  });
+
+  test('a customer with only a Code and a Name says Not entered for each of the seven other details and in the phone numbers card (AC-1)', async ({ page }, testInfo) => {
+    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    await openCustomer(page, customer);
+    for (const label of ['Customer type', 'Address', 'State', 'Pincode', 'Country', 'E-mail', 'GSTIN']) {
+      await expect(page.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd'), label).toHaveText(NOT_ENTERED);
+    }
+    await expect(page.getByRole('heading', { name: 'Phone numbers (0)' })).toBeVisible();
+    await expect(page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: 'Phone numbers (0)' }) }).getByText(NOT_ENTERED)).toBeVisible();
   });
 
   test('a customer with no phone number says Not entered', async ({ page }, testInfo) => {
@@ -183,6 +229,8 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
     await expect(page).toHaveURL(/\/masters\/customers\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: `${name} was added.` })).toBeVisible();
+    // Focus is on the notice that says it worked (SQR-17).
+    await expect(page.getByRole('status').filter({ hasText: `${name} was added.` }).locator('xpath=..')).toBeFocused();
     await expect(page.getByRole('heading', { name: 'Phone numbers (2)' })).toBeVisible();
 
     await openCustomers(page);
@@ -357,7 +405,10 @@ test.describe('the customer page, read-only (CR-04 AC-4)', () => {
     await expect(page.getByText('Dealer')).toBeVisible();
     await expect(page.getByText('+99 555 0121')).toBeVisible();
     await expect(page.getByText('+99 555 0122')).toBeVisible();
-    await expect(page.getByText(NOT_ENTERED).first()).toBeVisible();
+    // Every detail that is not given says so in words, each one checked on its own (AC-1): a customer type, state, pincode and country were given above, the rest were not.
+    for (const label of ['Address', 'E-mail', 'GSTIN']) {
+      await expect(page.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd'), label).toHaveText(NOT_ENTERED);
+    }
     await expectEveryRateSame(page);
     await expect(page.getByLabel('Customer name')).toHaveCount(0);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
@@ -460,6 +511,15 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     }
     await expect(page.getByRole('button', { name: 'Add phone number' })).toBeDisabled();
     await expect(page.getByText(PHONE_LIMIT).first()).toBeVisible();
+    // The reason is the button's description, and the button is not marked disabled twice (SQR-13).
+    await expect(page.getByRole('button', { name: 'Add phone number' })).toHaveAccessibleDescription(PHONE_LIMIT);
+    await expect(page.getByRole('button', { name: 'Add phone number' })).not.toHaveAttribute('aria-disabled', /.*/);
+
+    // Removing a saved number and adding another leaves ten numbers and one removed row: its Undo would make eleven, so it is disabled and says why.
+    await page.getByRole('button', { name: 'Remove phone number 1' }).click();
+    await page.getByRole('button', { name: 'Add phone number' }).click();
+    await expect(page.getByRole('button', { name: 'Undo removing phone number 1' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Undo removing phone number 1' })).toHaveAccessibleDescription(PHONE_LIMIT);
   });
 
   test('a phone row holding two numbers is refused as typed (SQR-04): a message under the row on blur, the summary and Save blocked, nothing split or cut', async ({ page }, testInfo) => {

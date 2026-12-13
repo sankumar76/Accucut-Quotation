@@ -98,10 +98,10 @@ export async function makeCustomerWith(page: Page, name: string, extra: Record<s
 }
 
 /**
- * The input of a phone number row, found by its name. Its label cannot be matched by text: a substring match also finds the row's Remove button ("Remove phone number 1"), and an exact match misses
- * a row not yet saved, whose label carries the "New" badge.
+ * The input of a phone number row, found by its accessible name: "Phone number 2" exactly (the "New" badge of a row not yet saved is hidden from the name, so a new row is "Phone number 2" too, and the
+ * Remove button, "Remove phone number 2", is not a text box). Doing it by name is also the proof that every phone input has its visible label (SCR-27 Accessibility).
  */
-export const phoneInput = (page: Page, position: number): Locator => page.locator(`main input[name="phone-${position}"]`);
+export const phoneInput = (page: Page, position: number): Locator => page.getByRole('textbox', { name: `Phone number ${position}`, exact: true });
 
 /** Sets rates of a customer through the API (decimal text by Process Master item ID), so a test starts from a customer whose rates differ. */
 export async function setRates(page: Page, customer: MadeCustomer, rates: Readonly<Record<string, string>>): Promise<void> {
