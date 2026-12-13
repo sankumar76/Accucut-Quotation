@@ -47,15 +47,25 @@ describe('AC-7: the nine names of `details` and the nine words of SCR-16', () =>
   });
 
   it('reads a hand edit as "<Name> (<Code>) to <Name> (<Code>). Fields changed: Address, Phone numbers" and shows no other value', () => {
+    // SQR-10: the names of the fields are on the after side only, as SCR-16 reads "<Name> (<Code>) → <Name> (<Code>). Fields changed: Address, Phone numbers".
     expect(WORDS('master.edited', STATE, STATE)).toEqual({
-      before: 'Example Pumps Pvt Ltd (EXPUMP). Fields changed: Address, Phone numbers',
+      before: 'Example Pumps Pvt Ltd (EXPUMP)',
       after: 'Example Pumps Pvt Ltd (EXPUMP). Fields changed: Address, Phone numbers',
     });
     const renamed = { ...STATE, name: 'Example Pumps India', shortName: 'ExPump', details: ['shortName'] };
     expect(WORDS('master.edited', { ...STATE, details: ['shortName'] }, renamed)).toEqual({
-      before: 'Example Pumps Pvt Ltd (EXPUMP). Fields changed: Code',
+      before: 'Example Pumps Pvt Ltd (EXPUMP)',
       after: 'Example Pumps India (ExPump). Fields changed: Code',
     });
+  });
+
+  it('reads an add with the fields it was given as "Fields given", not "Fields changed" (SQR-10)', () => {
+    expect(WORDS('master.created', null, STATE)).toEqual({ before: 'Not added', after: 'Example Pumps Pvt Ltd (EXPUMP). Fields given: Address, Phone numbers' });
+  });
+
+  it('reads a restore by import as "Deleted → Restored by import. Fields the file changed: ...", and with no field "Restored by import." (SQR-10, SCR-16)', () => {
+    expect(WORDS('master.restored', STATE, STATE)).toEqual({ before: 'Deleted', after: 'Restored by import. Fields the file changed: Address, Phone numbers' });
+    expect(WORDS('master.restored', { ...STATE, details: [] }, { ...STATE, details: [] })).toEqual({ before: 'Deleted', after: 'Restored by import.' });
   });
 
   it('reads an entry with no field named as the name and the Code only', () => {

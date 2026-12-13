@@ -381,14 +381,19 @@ function describeCustomerRate(rate: z.output<typeof customerRateState>): string 
   return `${rate.name} ${rate.unit === PERCENT_UNIT ? formatDefaultValue(rate.value, rate.unit) : `${RUPEE} ${rate.value}`}`;
 }
 
+/** What leads the names of the fields in a customer entry: "Fields changed" for an edit, "Fields given" for an add (a given field was not changed from anything). */
+const FIELDS_CHANGED = 'Fields changed';
+const FIELDS_GIVEN = 'Fields given';
+
 /**
  * "Brightwater Controls (BWC). Fields changed: Address, Phone numbers; Cutting-Rate-per-Sec ₹ 0.50": the name and short name (the only values kept), the names of the fields, and the rates the entry lists. An entry written
- * before CR-04 reads as before: "Brightwater Controls (BWC); Contact: Phone, E-mail; ...".
+ * before CR-04 reads as before: "Brightwater Controls (BWC); Contact: Phone, E-mail; ...". The names of the fields are on the *after* side only (SCR-16: `<Name> (<Code>) → <Name> (<Code>). Fields changed: Address`), so
+ * `fieldsLabel` is given for that side and left out for the *before* side.
  */
-function describeCustomer(state: z.output<typeof customerState>): string {
+function describeCustomer(state: z.output<typeof customerState>, fieldsLabel?: string): string {
   const contact = state.contact.length === 0 ? [] : [`Contact: ${state.contact.map((field) => CONTACT_WORDS[field]).join(', ')}`];
   const base = state.shortName === null ? state.name : `${state.name} (${state.shortName})`;
-  const label = state.details.length === 0 ? base : `${base}. Fields changed: ${state.details.map((field) => CUSTOMER_DETAIL_WORDS[field]).join(', ')}`;
+  const label = state.details.length === 0 || fieldsLabel === undefined ? base : `${base}. ${fieldsLabel}: ${state.details.map((field) => CUSTOMER_DETAIL_WORDS[field]).join(', ')}`;
   return [label, ...contact, ...state.rates.map(describeCustomerRate)].join('; ');
 }
 
@@ -437,10 +442,10 @@ function masterShapeOf(objectType: string): StoredShape | undefined {
  */
 const masterState = z.union([processItemState, materialState, exchangeRateState, treatmentState, customerState]);
 
-function wordsOf<T extends z.ZodType>(shape: T, describe: (state: z.output<T>) => string): (state: unknown) => string | null {
-  return (state) => {
+function wordsOf<T extends z.ZodType>(shape: T, describe: (state: z.output<T>, fieldsLabel?: string) => string): (state: unknown, fieldsLabel?: string) => string | null {
+  return (state, fieldsLabel) => {
     const parsed = shape.safeParse(state);
-    return parsed.success ? describe(parsed.data) : null;
+    return parsed.success ? describe(parsed.data, fieldsLabel) : null;
   };
 }
 
@@ -454,18 +459,26 @@ const MASTER_WORDS = {
   exchange_rate: wordsOf(MASTER_SHAPES.exchange_rate, describeExchangeRates),
   treatment: wordsOf(MASTER_SHAPES.treatment, (state) => state.name),
   customer: wordsOf(MASTER_SHAPES.customer, describeCustomer),
-} as const satisfies { readonly [K in keyof typeof MASTER_SHAPES]: (state: unknown) => string | null };
+} as const satisfies { readonly [K in keyof typeof MASTER_SHAPES]: (state: unknown, fieldsLabel?: string) => string | null };
 
 /** The same table as a Map, so a stored object type such as "toString" finds nothing: a Map has no inherited members (deny by default). */
-const MASTER_WORDS_BY_TYPE: ReadonlyMap<string, (state: unknown) => string | null> = new Map(Object.entries(MASTER_WORDS));
+const MASTER_WORDS_BY_TYPE: ReadonlyMap<string, (state: unknown, fieldsLabel?: string) => string | null> = new Map(Object.entries(MASTER_WORDS));
 
 /** "Not added", the master's words, or "Deleted" for one entry; `NO_DETAIL` when the object type is unknown or the state does not fit it. */
 function describeMasterChange(objectType: string, before: unknown, after: unknown): AuditChangeText {
   const words = MASTER_WORDS_BY_TYPE.get(objectType);
   if (words === undefined) return NO_DETAIL;
   const beforeWords = before === null ? 'Not added' : words(before);
-  const afterWords = after === null ? 'Deleted' : words(after);
+  // The names of the fields a customer entry carries are on the after side: "Fields given" for an add, "Fields changed" for an edit (SQR-10).
+  const afterWords = after === null ? 'Deleted' : words(after, before === null ? FIELDS_GIVEN : FIELDS_CHANGED);
   return beforeWords === null || afterWords === null ? NO_DETAIL : { before: beforeWords, after: afterWords };
+}
+
+/** "Restored by import. Fields the file changed: Address, E-mail": what a restore entry says after "Deleted →"; with no field named, "Restored by import." (SCR-16, DL-742). */
+function describeRestored(objectType: string, after: unknown): string {
+  const customer = objectType === 'customer' ? customerState.safeParse(after) : null;
+  const fields = customer?.success === true ? customer.data.details.map((field) => CUSTOMER_DETAIL_WORDS[field]) : [];
+  return fields.length === 0 ? 'Restored by import.' : `Restored by import. Fields the file changed: ${fields.join(', ')}`;
 }
 
 // With STORY-06.13 no event of Release 1 is left declared and unwired. A story that declares one for a later story adds an entry with `status: 'reserved'`, schemas that accept any JSON (`z.json()`) and
@@ -613,7 +626,7 @@ export const AUDIT_EVENTS = {
     before: masterState,
     after: masterState,
     forMasterShape: (shape) => ({ before: shape, after: shape }),
-    describe: () => ({ before: 'Deleted', after: 'Restored by import' }),
+    describe: (_before, after, objectType) => ({ before: 'Deleted', after: describeRestored(objectType, after) }),
   }),
 
   // ---- Wired in STORY-06.06: an estimate approved and locked -------------------------------------------------------------------
