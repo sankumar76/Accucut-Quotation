@@ -613,6 +613,53 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(page).toHaveURL(/\/masters\/customers$/);
   });
 
+  /** The customer opened by the pencil of its row, as a person does: the router pushes the entry, with `?edit=1` on it. */
+  async function openByPencil(page: Page, customer: MadeCustomer): Promise<void> {
+    await openCustomers(page);
+    await rowOf(page, customer.name).getByRole('button', { name: `Edit ${customer.name}` }).click();
+    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}\\?edit=1$`));
+    await waitUntilHydrated(page, 'main form', 'onSubmit');
+    await expect(saveButton(page)).toBeVisible();
+  }
+
+  test('SQR-29: after a Save, Edit again, typing and Back asks "Leave without saving?"; Keep editing keeps the text and the address has no ?edit=1; leaving goes to the list', async ({ page }, testInfo) => {
+    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    await openByPencil(page, customer);
+    await page.getByLabel('Address').fill('First address');
+    await saveButton(page).click();
+    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+    await page.getByRole('button', { name: EDIT }).click();
+    await page.getByLabel('Address').fill('Second address, typed and not saved');
+    const dialog = page.getByRole('alertdialog', { name: LEAVE_TITLE });
+
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page.getByLabel('Address')).toHaveValue('Second address, typed and not saved');
+    expect(page.url()).not.toContain('edit=1');
+
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Leave without saving' }).click();
+    await expect(page).toHaveURL(/\/masters\/customers$/);
+  });
+
+  test('SQR-29: after a Save, the side menu and then Back open the customer read-only, with no ?edit=1', async ({ page }, testInfo) => {
+    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    await openByPencil(page, customer);
+    await page.getByLabel('Address').fill('Saved address');
+    await saveButton(page).click();
+    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+
+    const menu = isDesktopProject(testInfo.project.name) ? page.getByRole('navigation', { name: 'Main' }) : (await openDrawer(page)).getByRole('navigation', { name: 'Main' });
+    await menu.locator('a[href="/masters/process"]').click();
+    await expect(page).toHaveURL(/\/masters\/process/);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
+    await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
+    await expect(page.getByText('Saved address')).toBeVisible();
+  });
+
   test('a rate with three decimals and a percent rate with three decimals are each refused under their own rate, in words, with focus on the first control with a message; accepted values save', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openCustomerForEdit(page, customer);

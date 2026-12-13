@@ -88,7 +88,7 @@ function customerPage() {
   const settle = (): void => {
     while (pending.length > 0) pending.shift()?.();
   };
-  return { log, asked, location, mark, dropEditFromAddress, win, settle, pending };
+  return { log, asked, location, mark, dropEditFromAddress, win, settle, pending, history };
 }
 
 describe('SQR-03: after a Save or Cancel the clean page shows read-only at once and is left with one press of Back', () => {
@@ -153,6 +153,22 @@ describe('SQR-03: after a Save or Cancel the clean page shows read-only at once 
     mark(true);
     expect(log).toEqual(['push']);
     expect(location.on).toBe('guard');
+  });
+});
+
+describe('SQR-29: a refresh after the Save strips the guard\'s mark from the entry state', () => {
+  it('the next change does not step the guard off its entry: no go(-1) is queued, nothing is asked, and the address stays read-only', () => {
+    const { log, asked, location, history, mark, dropEditFromAddress, settle } = customerPage();
+    mark(true);
+    dropEditFromAddress();
+    mark(false);
+    // `router.refresh()`: the router's history writer replaces the entry's state with its own and drops the guard's mark.
+    history.replaceState({ __NA: true });
+    mark(true);
+    settle();
+    expect(log).toEqual(['push']);
+    expect(asked).toEqual([]);
+    expect(location.href).toBe(READ_ONLY);
   });
 });
 
