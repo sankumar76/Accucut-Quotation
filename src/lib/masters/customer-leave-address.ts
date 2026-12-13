@@ -1,6 +1,14 @@
 import { GUARD_MARK } from '@/lib/estimates/leave-entry-mark';
 
 /**
+ * Whether the customer page opens in edit mode: the payload says so (`startInEdit`, from the `?edit=1` it was rendered for) and the address the router holds says so too. A page restored by Back or Forward
+ * is drawn from the payload its entry was first rendered for, which still says `?edit=1`, while the entry's address was made plain on arrival; it must open read-only (SQR-29, ux-spec 0.51).
+ */
+export function opensInEdit(startInEdit: boolean, editParam: string | null): boolean {
+  return startInEdit && editParam === '1';
+}
+
+/**
  * Whether the history entry the page is on is the leave guard's own extra entry (the one it pushes on top of the page's entry when something is typed): it carries the guard's mark in its state
  * (CR-04 story 14.01, SQR-03).
  */

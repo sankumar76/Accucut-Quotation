@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GUARD_MARK } from '@/lib/estimates/leave-entry-mark';
 import { installLeaveGuard, type LeaveEnv } from '@/lib/estimates/leave-guard';
 import { createSaveGate } from '@/lib/estimates/save-gate';
-import { mustTellGuardAddress, onGuardEntry } from '@/lib/masters/customer-leave-address';
+import { mustTellGuardAddress, onGuardEntry, opensInEdit } from '@/lib/masters/customer-leave-address';
 
 /**
  * CR-04 story 14.01 (AQP-582, SQR-03, SQR-29): the portal's leave guard on the customer page. The page installs it once and marks one gate part while the form differs from the customer. `?edit=1` and `?added=1` are
@@ -158,6 +158,15 @@ describe('SQR-29: a refresh after the Save strips the guard\'s mark from the ent
     expect(log).toEqual(['push']);
     expect(asked).toEqual([]);
     expect(location.href).toBe(READ_ONLY);
+  });
+});
+
+describe('SQR-29: a page restored by Back opens read-only', () => {
+  it('opens the form only when the payload and the address both say `?edit=1`: a stale payload with the plain address (Back, Forward) is read-only', () => {
+    expect(opensInEdit(true, '1')).toBe(true);
+    expect(opensInEdit(true, null)).toBe(false);
+    expect(opensInEdit(false, '1')).toBe(false);
+    expect(opensInEdit(true, '0')).toBe(false);
   });
 });
 

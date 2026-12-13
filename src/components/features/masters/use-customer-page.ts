@@ -20,6 +20,7 @@ import { focusOpener } from './master-opener';
 import type { PageNotice } from './master-texts';
 import { controlIdOf, ERROR_SUMMARY_ID, useCustomerRecordForm } from './use-customer-record-form';
 import { useDialogOpener } from './use-dialog-opener';
+import { useOpensInEdit } from './use-edit-in-address';
 
 /**
  * What the customer page (SCR-27) holds and does, apart from how it looks (CR-04 story 14.01, AQP-594 and AQP-595): the customer as the server last sent it, whether the page is read-only or the form, what is typed
@@ -59,8 +60,10 @@ export interface CustomerPageRefs {
 export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, initialNotice: PageNotice | null, refs: CustomerPageRefs) {
   const router = useRouter();
   const { notice: noticeRef, failure: failureRef } = refs;
+  // The form opens when the address the router holds says so as well as the payload: a page restored by Back is drawn from the payload of its first arrival with the plain address (SQR-29).
+  const opened = useOpensInEdit(startInEdit);
   const [customer, setCustomer] = useState<CustomerRow>(initial);
-  const [mode, setMode] = useState<'view' | 'edit'>(startInEdit ? 'edit' : 'view');
+  const [mode, setMode] = useState<'view' | 'edit'>(opened ? 'edit' : 'view');
   const [inputs, setInputs] = useState<RateInputs>(() => initialRateInputs(initial.rates));
   const [notice, setNotice] = useState<PageNotice | null>(initialNotice);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
@@ -96,9 +99,11 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
   // The "was added" notice arrives as a query on the address; the address is cleaned at once so a reload does not say it again.
   // `?edit=1` is read the same way (ux-spec 0.51, SCR-27 "The address of the page, and a reload"): an instruction to open the form, taken off the address on arrival, so the page's own history entry and the leave
   // guard's extra entry always share the one read-only address, and Back, Forward and a reload return to it (SQR-29). A reload of an open form shows the page read-only; the browser's own question still warns first.
+  // The state is `null`, never the entry's own `history.state`: Next's patched `replaceState` hands a call that carries Next's own state straight to the browser and never tells the router, so the router would keep
+  // `?edit=1` as the address of this entry (`lib/estimates/review-tree-edit.ts`, `writeRowAddress`).
   useEffect(() => {
-    if (initialNotice !== null || startInEdit) window.history.replaceState(window.history.state, '', window.location.pathname);
-  }, [initialNotice, startInEdit]);
+    if (initialNotice !== null || opened) window.history.replaceState(null, '', window.location.pathname);
+  }, [initialNotice, opened]);
 
   // Every way out of a form with unsaved changes asks (AC-5): a reload or a closed tab (the browser's own prompt), a link of the page, the side menu, the top bar, the Back button, and Sign out. The guard is the
   // portal's own, the one the estimate page uses; it holds nothing while the page is read-only or the form matches the customer.
