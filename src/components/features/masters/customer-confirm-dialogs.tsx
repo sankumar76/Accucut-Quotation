@@ -35,7 +35,7 @@ export function ShortNameChangeDialog({ open, from, to, onKeep, onChange }: Shor
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className={BREAK_LONG_NAMES}>{shortNameTitle(from, to)}</AlertDialogTitle>
-          <AlertDialogDescription className={BREAK_LONG_NAMES}>{capitalsOnly ? shortNameCapitalsBody(from, to) : shortNameBody(to)}</AlertDialogDescription>
+          <AlertDialogDescription className={BREAK_LONG_NAMES}>{capitalsOnly ? shortNameCapitalsBody(from, to) : shortNameBody(from, to)}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{KEEP_EDITING}</AlertDialogCancel>

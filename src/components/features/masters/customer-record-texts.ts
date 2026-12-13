@@ -60,6 +60,8 @@ export const RECORD_FIELD_IDS: Readonly<Record<RecordField, string>> = {
 };
 export const phoneInputId = (key: string): string => `customer-phone-${key}`;
 export const ADD_PHONE_ID = 'customer-add-phone';
+/** The sentence beside the disabled Add (and Undo) at 10 numbers: the buttons name it as their description, so a screen reader says why they do nothing (SQR-13). */
+export const PHONES_LIMIT_ID = 'customer-phones-limit';
 
 export const phoneLabel = (position: number): string => `Phone number ${position}`;
 export const ADD_PHONE = 'Add phone number';
@@ -70,7 +72,6 @@ export const NEW_BADGE = 'New';
 export const removedPhoneText = (position: number, number: string): string => `Phone number ${position}, ${number}, will be removed when you save.`;
 
 export const NOTHING_TO_SAVE: PageNotice = { tone: 'info', title: 'Nothing to save.', text: 'You have not changed any detail, phone number or rate.' };
-export const SAVED_WARNINGS_TITLE = 'Saved, with something to check.';
 
 export const SAVE_BAR_CLEAN = 'Nothing changed yet.';
 /** The status of the action bar on the New customer page (SCR-27 "New customer"). */
@@ -87,8 +88,8 @@ export const LEAVE_CONFIRM = 'Leave without saving';
 
 export const CHANGE_SHORT_NAME = 'Change short name';
 export const shortNameTitle = (from: string, to: string): string => `Change the short name from ${from} to ${to}?`;
-export const shortNameBody = (to: string): string =>
-  `Excel file names made after this start with ${to}. A later import whose file still says the old short name adds a new customer; it does not update this one.`;
+export const shortNameBody = (from: string, to: string): string =>
+  `Excel file names made after this start with ${to}. A later import whose file still says ${from} adds a new customer; it does not update this one.`;
 export const shortNameCapitalsBody = (from: string, to: string): string =>
   `Only the capital letters change. It is the same short name, so an import still finds this customer. Excel file names made after this start with ${to}; earlier files keep ${from}.`;
 

@@ -46,7 +46,9 @@ describe('titles and sentences', () => {
 
   it('asks before the Short name changes, and says what a capitals-only change means (BR-095, DL-741)', () => {
     expect(shortNameTitle('SMPL', 'SMPL2')).toBe('Change the short name from SMPL to SMPL2?');
-    expect(shortNameBody('SMPL2')).toContain('A later import whose file still says the old short name adds a new customer');
+    expect(shortNameBody('SMPL', 'SMPL2')).toBe(
+      'Excel file names made after this start with SMPL2. A later import whose file still says SMPL adds a new customer; it does not update this one.',
+    );
     expect(shortNameCapitalsBody('smpl', 'SMPL')).toContain('Only the capital letters change.');
   });
 
