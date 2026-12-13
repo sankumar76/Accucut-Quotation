@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
-import { RATES_HINT, RESET_TYPED_NOTE, resetDescription, resetNotice } from '@/components/features/masters/customer-texts';
+import { customerAddedNotice, editDescription, RATES_HINT, RESET_TYPED_NOTE, resetDescription, resetNotice } from '@/components/features/masters/customer-texts';
 
 /**
  * ux-spec v0.25, SCR-12 (AQP-142, product-owner's amended AC-2 and the Should about typed rates in the reset): the words, one assertion per row.
  * The percent rule itself (`rateProblem`) is in `customers-lib.test.ts`; the dialog's accessible description and the notices on the page are in
  * `tests/e2e/customers.spec.ts`.
  */
+
+describe('the notice after an add says what the saved rates are (SQR-06, ux-spec 0.50)', () => {
+  it.each([
+    [0, 'Invented Works was added. Every rate starts at the current default. The change is in the audit log.'],
+    [1, 'Invented Works was added. 1 rate differs from the defaults. The change is in the audit log.'],
+    [2, 'Invented Works was added. 2 rates differ from the defaults. The change is in the audit log.'],
+  ])('with %i rates that differ', (differ, text) => {
+    expect(customerAddedNotice('Invented Works', differ)).toEqual({ tone: 'success', text });
+  });
+
+  it('uses the plural rule of the page header', () => {
+    expect(editDescription(1)).toBe('1 rate differs from the defaults.');
+    expect(editDescription(2)).toBe('2 rates differ from the defaults.');
+  });
+});
 
 describe('the rates hint (ux-spec v0.25, ruling 1)', () => {
   it('says percent rates are plain numbers, with a whole and a decimal example, and no full stop', () => {

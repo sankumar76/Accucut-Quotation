@@ -4,6 +4,7 @@ import { CustomerPage } from '@/components/features/masters/customer-page';
 import { originTitle } from '@/components/features/masters/customer-record-texts';
 import { CUSTOMERS_META_DESCRIPTION, customerAddedNotice } from '@/components/features/masters/customer-texts';
 import { NotFoundError } from '@/lib/errors';
+import { differCount } from '@/lib/masters/customers';
 import { getMastersService } from '@/server/composition';
 import { authorizePage } from '@/server/http/page-access';
 import { pageMetadata } from '@/lib/page-metadata';
@@ -32,5 +33,5 @@ export default async function CustomerRoutePage({ params, searchParams }: PagePr
   });
   const found = await service.getCustomerOrigin(customer.id);
   const origin = found === null ? null : { kind: found.kind, title: originTitle(found) };
-  return <CustomerPage initial={{ ...customer, warnings: [] }} origin={origin} startInEdit={query['edit'] === '1'} initialNotice={query['added'] === '1' ? customerAddedNotice(customer.name) : null} />;
+  return <CustomerPage initial={{ ...customer, warnings: [] }} origin={origin} startInEdit={query['edit'] === '1'} initialNotice={query['added'] === '1' ? customerAddedNotice(customer.name, differCount(customer.rates)) : null} />;
 }
