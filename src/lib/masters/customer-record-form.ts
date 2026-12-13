@@ -171,7 +171,14 @@ export function recordChanges(original: RecordSource & { readonly phone?: string
 /** The server's messages for the controls this page has: a detail by name, the list by `phones`, and `phones.<index>` as the row it was in what was sent. */
 export function serverRecordErrors(fields: Readonly<Record<string, string>>, entries: ReadonlyArray<PhoneEntry>): RecordMessages {
   const found: Record<string, string> = {};
-  const sent = entries.filter((entry) => !entry.removed && entry.text.trim() !== '');
+  // The server numbers what it read: the rows in order, an empty one and a repeat of an earlier row dropped, as `keptPhones` sends them (SQR-18).
+  const seen = new Set<string>();
+  const sent = entries.filter((entry) => {
+    const number = entry.text.trim();
+    if (entry.removed || number === '' || seen.has(number)) return false;
+    seen.add(number);
+    return true;
+  });
   for (const [field, message] of Object.entries(fields)) {
     const index = /^phones\.(\d+)$/.exec(field)?.[1];
     const row = index === undefined ? undefined : sent[Number(index)];

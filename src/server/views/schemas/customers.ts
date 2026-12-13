@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
-import { canonicalPhoneList, customerDetailProblem, phoneEntryProblem, phonesProblem, type LIMITED_DETAIL_FIELDS } from '../../../lib/masters/customer-details';
+import { canonicalPhoneList, customerDetailProblem, PHONES_LIMIT_MESSAGE, PHONES_MAX_COUNT, phoneEntryProblem, phonesProblem, type LIMITED_DETAIL_FIELDS } from '../../../lib/masters/customer-details';
 import {
   addressProblem,
   canonicalCustomerName,
   CUSTOMER_NAME_MAX_LENGTH,
+  customerNameControlProblem,
   CUSTOMER_NAME_REQUIRED_MESSAGE,
   emailProblem,
   NOTHING_TO_CHANGE_CUSTOMER_MESSAGE,
@@ -28,6 +29,10 @@ import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, NAME_TOO_LONG_MESSAGE, with
 /** The name in its stored (canonical) form, and the limits are checked on that form, as the screen and the service check them (QLT-04): one rule in one place. */
 const name = z
   .string({ error: CUSTOMER_NAME_REQUIRED_MESSAGE })
+  .superRefine((value, context) => {
+    const problem = customerNameControlProblem(value);
+    if (problem !== null) context.addIssue({ code: 'custom', message: problem });
+  })
   .transform(canonicalCustomerName)
   .pipe(z.string().min(1, CUSTOMER_NAME_REQUIRED_MESSAGE).max(CUSTOMER_NAME_MAX_LENGTH, NAME_TOO_LONG_MESSAGE));
 
@@ -78,8 +83,12 @@ const gstin = newDetail('gstin');
  * The phone list as the page holds it (CR-04, sizing 4.1): the full list, in order. It is read in its stored form (each entry trimmed, blanks and exact repeats dropped), and the limits are checked on that
  * form: at most 10 numbers, each at most 30 characters. The legacy single `phone` is not a key of any body any more; the server writes it (the dual write).
  */
+/** The page sends the rows it keeps, so a list a long way over the limit is a hand-made request: refused before it is read, with the limit's own sentence (SQR-15). Blank and repeated rows still count here, hence not exactly 10. */
+const MAX_PHONE_ROWS_PER_REQUEST = PHONES_MAX_COUNT * 10;
+
 const phones = z
   .array(z.string())
+  .max(MAX_PHONE_ROWS_PER_REQUEST, PHONES_LIMIT_MESSAGE)
   .transform(canonicalPhoneList)
   .superRefine((list, context) => {
     const tooMany = phonesProblem(list);

@@ -5,7 +5,9 @@ import {
   customerDetailProblem,
   CUSTOMER_AUDIT_DETAILS,
   EMAIL_MAX_LENGTH,
+  controlCharacterMessage,
   EMAIL_SEVERAL_MESSAGE,
+  HIDDEN_OR_CONTROL,
   holdsSeveralAddresses,
   PHONE_MAX_LENGTH,
   tooLongMessage,
@@ -41,7 +43,7 @@ export const CUSTOMER_NAME_TAKEN_MESSAGE = 'A customer with this name already ex
 /** The short name's words (CR-01 item 6). The message for a taken short name names no other customer. */
 export const SHORT_NAME_REQUIRED_MESSAGE = 'Enter a short name.';
 export const SHORT_NAME_TOO_LONG_MESSAGE = `Keep the short name under ${CUSTOMER_SHORT_NAME_MAX_LENGTH} characters.`;
-export const SHORT_NAME_CONTROL_MESSAGE = 'Enter the short name without line breaks, hidden characters or other control characters.';
+export const SHORT_NAME_CONTROL_MESSAGE = controlCharacterMessage('short name');
 export const SHORT_NAME_TAKEN_MESSAGE = 'A customer with this short name already exists.';
 export const EMAIL_FORMAT_MESSAGE = 'Enter an e-mail address like name@company.com.';
 export const NOTHING_TO_CHANGE_CUSTOMER_MESSAGE = 'Change at least one of the details or a rate.';
@@ -116,11 +118,15 @@ export function contactValue(value: string | null | undefined): string | null {
 export function customerNameProblem(value: string): string | null {
   const trimmed = canonicalCustomerName(value);
   if (trimmed === '') return CUSTOMER_NAME_REQUIRED_MESSAGE;
-  return trimmed.length > CUSTOMER_NAME_MAX_LENGTH ? NAME_TOO_LONG_MESSAGE : null;
+  if (trimmed.length > CUSTOMER_NAME_MAX_LENGTH) return NAME_TOO_LONG_MESSAGE;
+  return customerNameControlProblem(value);
 }
 
-/** A line break, a tab, any other control character or a hidden format character (a zero-width space, a joiner, a bidi override): a short name is one line of visible text (assumption A-CR01-A2). A hidden character would let two short names that look alike both be stored. */
-const HIDDEN_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
+/** A name is one line of visible text. Judged on what was typed: the canonical form turns a line break or a tab into a space, so it would hide them (SQR-15). */
+export function customerNameControlProblem(value: string): string | null {
+  return HIDDEN_OR_CONTROL.test(value.trim()) ? controlCharacterMessage('customer name') : null;
+}
+
 /** Nothing a person can see: spaces, control and format characters only. */
 const NOTHING_VISIBLE = /^[\s\p{Cc}\p{Cf}]*$/u;
 
@@ -146,6 +152,7 @@ export function emailProblem(value: string): string | null {
   if (trimmed === '') return null;
   if (trimmed.length > EMAIL_MAX_LENGTH) return tooLongMessage(EMAIL_MAX_LENGTH);
   if (holdsSeveralAddresses(trimmed)) return EMAIL_SEVERAL_MESSAGE;
+  if (HIDDEN_OR_CONTROL.test(trimmed)) return EMAIL_FORMAT_MESSAGE;
   return EMAIL_PATTERN.test(trimmed) ? null : EMAIL_FORMAT_MESSAGE;
 }
 

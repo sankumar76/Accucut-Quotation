@@ -186,6 +186,23 @@ describe('POST /api/v1/customers (AC-1, AC-6)', () => {
     ['a GSTIN over 20 characters', { name: 'Invented Works', shortName: 'IW', gstin: 'x'.repeat(21) }, 'gstin', 'Use 20 characters or fewer.'],
     ['two e-mail addresses in one box', { name: 'Invented Works', shortName: 'IW', email: 'a@invented.example.test; b@invented.example.test' }, 'email', 'Enter one e-mail address. A customer has one.'],
     ['an address over 500 characters', { name: 'Invented Works', shortName: 'IW', address: 'x'.repeat(501) }, 'address', 'Use 500 characters or fewer.'],
+    // SQR-04: one phone row is one number, whatever separator it holds; the value is refused as typed and never split.
+    ['a phone row with a comma', { name: 'Invented Works', shortName: 'IW', phones: ['+99 555 0101, +99 555 0102'] }, 'phones.0', 'Enter one phone number per row. Use Add phone number for the next one.'],
+    ['a phone row with a semicolon', { name: 'Invented Works', shortName: 'IW', phones: ['+99 555 0101;+99 555 0102'] }, 'phones.0', 'Enter one phone number per row. Use Add phone number for the next one.'],
+    ['a phone row with a slash', { name: 'Invented Works', shortName: 'IW', phones: ['+99 555 0101/0102'] }, 'phones.0', 'Enter one phone number per row. Use Add phone number for the next one.'],
+    ['a phone row with a line break', { name: 'Invented Works', shortName: 'IW', phones: ['+99 555 0101', '+99 555 0102\n+99 555 0103'] }, 'phones.1', 'Enter one phone number per row. Use Add phone number for the next one.'],
+    // SQR-15: control and hidden characters are a 422 under their own field, NUL included (it is a database error, never a 500).
+    ['a NUL in a customer name', { name: 'Invented\u0000Works', shortName: 'IW' }, 'name', 'Enter the customer name without line breaks, hidden characters or other control characters.'],
+    ['a line break in a customer name', { name: 'Invented\nWorks', shortName: 'IW' }, 'name', 'Enter the customer name without line breaks, hidden characters or other control characters.'],
+    ['a NUL in a customer type', { name: 'Invented Works', shortName: 'IW', customerType: 'O\u0000EM' }, 'customerType', 'Enter the customer type without line breaks, hidden characters or other control characters.'],
+    ['a tab in a state', { name: 'Invented Works', shortName: 'IW', state: 'Invented\tState' }, 'state', 'Enter the state without line breaks, hidden characters or other control characters.'],
+    ['a zero-width space in a pincode', { name: 'Invented Works', shortName: 'IW', pincode: '00\u200b001' }, 'pincode', 'Enter the pincode without line breaks, hidden characters or other control characters.'],
+    ['a NUL in a country', { name: 'Invented Works', shortName: 'IW', country: 'Invented\u0000Land' }, 'country', 'Enter the country without line breaks, hidden characters or other control characters.'],
+    ['a NUL in a GSTIN', { name: 'Invented Works', shortName: 'IW', gstin: '00AAAAA0000A1Z\u0000' }, 'gstin', 'Enter the GSTIN without line breaks, hidden characters or other control characters.'],
+    ['a NUL in an e-mail address', { name: 'Invented Works', shortName: 'IW', email: 'na\u0000me@example.test' }, 'email', 'Enter an e-mail address like name@company.com.'],
+    ['a NUL in an address', { name: 'Invented Works', shortName: 'IW', address: 'Plot 0,\u0000Invented Road' }, 'address', 'Enter the address without hidden characters or other control characters. You can use more than one line.'],
+    ['a NUL in a phone row', { name: 'Invented Works', shortName: 'IW', phones: ['+99 555 01\u000001'] }, 'phones.0', 'Enter the phone number without hidden characters or other control characters.'],
+    ['a hand-made list of 101 phone rows', { name: 'Invented Works', shortName: 'IW', phones: Array.from({ length: 101 }, () => '') }, 'phones', 'A customer can have up to 10 phone numbers.'],
   ])('refuses %s with 422, names the field, and stores nothing', async (_what, body, field, message) => {
     const entries = harness.auditWorld.audit.committed.length;
     const customers = harness.masters.customers.length;

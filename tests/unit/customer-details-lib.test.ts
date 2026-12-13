@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,7 +20,11 @@ import {
   PHONE_MAX_LENGTH,
   PHONES_LIMIT_MESSAGE,
   PHONES_MAX_COUNT,
+  ADDRESS_CONTROL_MESSAGE,
+  controlCharacterMessage,
   phoneEntryProblem,
+  PHONE_CONTROL_MESSAGE,
+  PHONE_ONE_PER_ROW_MESSAGE,
   phonesProblem,
   phonesRemoved,
   PINCODE_MAX_LENGTH,
@@ -144,6 +150,82 @@ describe('the table of the checks: problem or warning is one line each (CR04_CHE
     for (const code of ['W01', 'W02', 'W03', 'W04'] as const) expect(CR04_CHECK_KIND[code], code).toBe('warning');
     expect(isCr04Problem('P08')).toBe(true);
     expect(isCr04Problem('W04')).toBe(false);
+  });
+});
+
+describe('SQR-04: one phone row is one number; a separator is refused as typed, never split or cut', () => {
+  it('says the approved sentence', () => {
+    expect(PHONE_ONE_PER_ROW_MESSAGE).toBe('Enter one phone number per row. Use Add phone number for the next one.');
+  });
+
+  it.each([[','], [';'], ['/'], ['\n'], ['\r'], ['\r\n']])('refuses a row that holds the separator %j, however short the row is', (separator) => {
+    expect(phoneEntryProblem(`00000 00001${separator}00000 00002`)).toBe(PHONE_ONE_PER_ROW_MESSAGE);
+    expect(phoneEntryProblem(`+99 555 01${separator}02`)).toBe(PHONE_ONE_PER_ROW_MESSAGE);
+  });
+
+  it('names the separator before the length: a long row with a slash is "one per row"', () => {
+    expect(phoneEntryProblem(`${'1'.repeat(20)} / ${'2'.repeat(20)}`)).toBe(PHONE_ONE_PER_ROW_MESSAGE);
+  });
+
+  it('keeps a space, a hyphen, a bracket, a dot and a leading + in one number (they are not separators)', () => {
+    for (const number of ['+99 555 0110', '(00000) 00-001', '00000.00000', '00000 00001 ext 5']) expect(phoneEntryProblem(number)).toBeNull();
+  });
+
+  it('refuses a control or hidden character in a row with its own sentence, and a line break with the one-per-row one', () => {
+    expect(phoneEntryProblem('+99 555 01\u000001')).toBe(PHONE_CONTROL_MESSAGE);
+    expect(phoneEntryProblem('+99 555\t0101')).toBe(PHONE_CONTROL_MESSAGE);
+    expect(phoneEntryProblem('+99 555\u200b0101')).toBe(PHONE_CONTROL_MESSAGE);
+    expect(PHONE_CONTROL_MESSAGE).toBe('Enter the phone number without hidden characters or other control characters.');
+  });
+
+  it('round trip: for every accepted row, the form list and the one split of the joined cell are the same list', () => {
+    const rows = [' +99 555 0101 ', '', '(00000) 00-001', '+99 555 0101', '00000.00000', '+99 555 0102 ext 5'];
+    expect(rows.filter((row) => phoneEntryProblem(row) !== null)).toEqual([]);
+    expect(splitPhoneList(canonicalPhoneList(rows).join(', '))).toEqual(canonicalPhoneList(rows));
+  });
+});
+
+describe('SQR-15: one control-character rule for every detail, the address allowing line breaks', () => {
+  it.each([
+    ['customerType', 'customer type'],
+    ['state', 'state'],
+    ['pincode', 'pincode'],
+    ['country', 'country'],
+    ['gstin', 'GSTIN'],
+  ] as const)('%s refuses a line break, a tab, NUL and a zero-width space in the approved words', (field, words) => {
+    expect(controlCharacterMessage(words)).toBe(`Enter the ${words} without line breaks, hidden characters or other control characters.`);
+    for (const bad of ['a\nb', 'a\tb', 'a\u0000b', 'a\u200bb', 'a\u202eb']) expect(customerDetailProblem(field, bad)).toBe(controlCharacterMessage(words));
+    expect(customerDetailProblem(field, 'a b')).toBeNull();
+  });
+
+  it('lets the address hold several lines (CR, LF) and refuses any other control or hidden character', () => {
+    expect(customerDetailProblem('address', 'Plot 0\nInvented Road\r\nInvented City')).toBeNull();
+    for (const bad of ['a\tb', 'a\u0000b', 'a\u200bb']) expect(customerDetailProblem('address', bad)).toBe(ADDRESS_CONTROL_MESSAGE);
+  });
+
+  it('judges the length first: a value that is too long says so, as before', () => {
+    expect(customerDetailProblem('state', `${'x'.repeat(60)}\n`)).toBeNull();
+    expect(customerDetailProblem('state', `${'x'.repeat(61)}\u0000`)).toBe(tooLongMessage(60));
+  });
+});
+
+describe('SQR-05: the trim of the SQL and of TypeScript is one set', () => {
+  const SPACE_CLASS = '[\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]';
+  const WHITE_SPACE = ['\t', '\n', '\v', '\f', '\r', ' ', '\u00A0', '\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF', ...Array.from({ length: 11 }, (_, index) => String.fromCharCode(0x2000 + index))];
+
+  it('String.prototype.trim removes exactly the characters the SQL class lists', () => {
+    for (const character of WHITE_SPACE) expect(`${character}1${character}`.trim(), JSON.stringify(character)).toBe('1');
+    // The characters next to the ranges are not white space, in TypeScript or in SQL: U+200B (zero width space), U+180E (Mongolian vowel separator) and U+0085 stay.
+    for (const character of ['\u200B', '\u180E', '\u0085']) expect(`${character}1`.trim()).toBe(`${character}1`);
+  });
+
+  it('the migration and the resync script write that class, in the trim and in the CHECK', () => {
+    for (const file of ['prisma/migrations/20261213100000_customer_master_details/migration.sql', 'scripts/sql/cr04-phone-resync.sql']) {
+      const text = readFileSync(file, 'utf8');
+      expect(text, file).toContain(`'^${SPACE_CLASS}+|${SPACE_CLASS}+$'`);
+      expect(text, file).not.toContain("'^\\s+|\\s+$'");
+    }
+    expect(readFileSync('prisma/migrations/20261213100000_customer_master_details/migration.sql', 'utf8')).toContain(`"number" !~ '^${SPACE_CLASS}*$'`);
   });
 });
 

@@ -22,6 +22,24 @@ export const GSTIN_MAX_LENGTH = 20;
 export const PHONE_MAX_LENGTH = 30;
 export const PHONES_MAX_COUNT = 10;
 
+/**
+ * A control character (a line break, a tab, NUL) or a hidden format character (a zero-width space, a joiner, a bidi override). One rule for the short name, every detail, the phone rows and the import's P04, so the
+ * form, the route and the import cannot drift (SQR-15). A zero-width character would make two values that look alike differ, and NUL is a database error (22021) that must be a 422 and never a 500.
+ */
+export const HIDDEN_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
+/** The same, for a value that may span lines (the address): a line break is allowed there. */
+const HIDDEN_OR_CONTROL_BESIDES_LINE_BREAKS = /[^\P{Cc}\n\r]|\p{Cf}/u;
+
+/** "Enter the state without line breaks, hidden characters or other control characters.": the one sentence of every single-line field, with the field named (ux-spec 0.50). */
+export const controlCharacterMessage = (fieldWords: string): string => `Enter the ${fieldWords} without line breaks, hidden characters or other control characters.`;
+/** The address may hold several lines, so it does not say "line breaks". */
+export const ADDRESS_CONTROL_MESSAGE = 'Enter the address without hidden characters or other control characters. You can use more than one line.';
+/** One phone row holds one number (SQR-04): a line break does not make a second number, and the form never splits or cuts what was typed. */
+export const PHONE_ONE_PER_ROW_MESSAGE = 'Enter one phone number per row. Use Add phone number for the next one.';
+export const PHONE_CONTROL_MESSAGE = 'Enter the phone number without hidden characters or other control characters.';
+/** What ends one number in a Mobile cell (`splitPhoneList`): a comma, a semicolon, a slash or a line break. A phone row that holds one is refused, so what the form saves and what the import reads cannot differ. */
+const PHONE_SEPARATOR = /[,;/\r\n]/;
+
 /** "Use 40 characters or fewer.": the one sentence of every limit of the field table. */
 export const tooLongMessage = (limit: number): string => `Use ${limit} characters or fewer.`;
 /** Beside the disabled Add button at 10 numbers, and the refusal of an eleventh from the route. */
@@ -32,6 +50,15 @@ export const EMAIL_SEVERAL_MESSAGE = 'Enter one e-mail address. A customer has o
 /** The details that have a length limit and no other rule (E-mail has its own check, `emailProblem`). */
 export const LIMITED_DETAIL_FIELDS = ['customerType', 'address', 'state', 'pincode', 'country', 'gstin'] as const;
 export type LimitedDetailField = (typeof LIMITED_DETAIL_FIELDS)[number];
+
+/** The words that name each detail in the control-character sentence. */
+const DETAIL_WORDS: Readonly<Record<Exclude<LimitedDetailField, 'address'>, string>> = {
+  customerType: 'customer type',
+  state: 'state',
+  pincode: 'pincode',
+  country: 'country',
+  gstin: 'GSTIN',
+};
 
 const DETAIL_LIMITS: Readonly<Record<LimitedDetailField, number>> = {
   customerType: CUSTOMER_TYPE_MAX_LENGTH,
@@ -47,15 +74,25 @@ export function detailLimit(field: LimitedDetailField): number {
   return DETAIL_LIMITS[field];
 }
 
-/** The message under a detail, or `null`: optional, and at most its limit in the stored (trimmed) form. The value is never cut. */
+/** The message under a detail, or `null`: optional, at most its limit in the stored (trimmed) form, and no control or hidden character. The value is never cut. */
 export function customerDetailProblem(field: LimitedDetailField, value: string): string | null {
   const limit = DETAIL_LIMITS[field];
-  return value.trim().length > limit ? tooLongMessage(limit) : null;
+  const stored = value.trim();
+  if (stored.length > limit) return tooLongMessage(limit);
+  if (field === 'address') return HIDDEN_OR_CONTROL_BESIDES_LINE_BREAKS.test(stored) ? ADDRESS_CONTROL_MESSAGE : null;
+  return HIDDEN_OR_CONTROL.test(stored) ? controlCharacterMessage(DETAIL_WORDS[field]) : null;
 }
 
-/** The message under one phone entry, or `null`: at most 30 characters; an empty row is dropped on Save without a message. */
+/**
+ * The message under one phone entry, or `null`: one number (no comma, semicolon, slash or line break, which would be several), no control or hidden character, and at most 30 characters; an empty row is dropped on
+ * Save without a message. Never splits and never cuts: a refused value stays as typed (SQR-04). The form, the route and the import use this one function, so `canonicalPhoneList(rows)` of the accepted rows equals
+ * `splitPhoneList` of the joined cell.
+ */
 export function phoneEntryProblem(value: string): string | null {
-  return value.trim().length > PHONE_MAX_LENGTH ? tooLongMessage(PHONE_MAX_LENGTH) : null;
+  const stored = value.trim();
+  if (PHONE_SEPARATOR.test(stored)) return PHONE_ONE_PER_ROW_MESSAGE;
+  if (HIDDEN_OR_CONTROL.test(stored)) return PHONE_CONTROL_MESSAGE;
+  return stored.length > PHONE_MAX_LENGTH ? tooLongMessage(PHONE_MAX_LENGTH) : null;
 }
 
 /** The message for a whole list of entries, or `null`: at most 10 numbers, counted after the empty rows are dropped. */

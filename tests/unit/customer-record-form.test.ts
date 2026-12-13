@@ -129,6 +129,12 @@ describe('the server messages', () => {
     expect(found).toEqual({ email: 'Bad e-mail', [phoneKey('c')]: 'Bad number', [PHONES_KEY]: 'Too many' });
   });
 
+  it('SQR-18: a repeat of an earlier row is not counted, as the list the server read does not have it either', () => {
+    const rows = [row('a', '+99 555 0101'), row('b', ' +99 555 0101 '), row('c', '+99 555 0103, +99 555 0104')];
+    expect(serverRecordErrors({ 'phones.1': 'Bad number' }, rows)).toEqual({ [phoneKey('c')]: 'Bad number' });
+    expect(serverRecordErrors({ 'phones.0': 'Bad number' }, rows)).toEqual({ [phoneKey('a')]: 'Bad number' });
+  });
+
   it('are cleared one at a time when the person changes that control', () => {
     expect(withoutRecordMessage({ email: 'a', name: 'b' }, 'email')).toEqual({ name: 'b' });
   });
