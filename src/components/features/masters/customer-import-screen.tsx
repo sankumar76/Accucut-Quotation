@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 import type { PreviewRefusal } from '@/lib/masters/customer-import-client';
 
 import {
@@ -104,7 +105,7 @@ export function CustomerImportScreen() {
           <CardTitle id="import-file-title">{FILE_CARD_TITLE}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-s-4">
-          <div role="group" aria-label="Customer file" className={`flex flex-wrap items-center gap-s-4 rounded-lg border border-dashed p-s-4 ${problem === null ? 'border-border' : 'border-danger'}`}>
+          <div role="group" aria-label="Customer file" className={cn('flex flex-wrap items-center gap-s-4 rounded-lg border border-dashed p-s-4', problem === null ? 'border-border' : 'border-danger')}>
             <Icon icon={FileSpreadsheet} />
             <div className="flex min-w-0 flex-1 flex-col gap-s-1">
               {showChosen ? (

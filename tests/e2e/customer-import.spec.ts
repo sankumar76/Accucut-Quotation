@@ -91,3 +91,9 @@ test('a file that is not a workbook is refused with the words for a file that ca
   await previewButton(page).click();
   await expect(page.getByRole('alert').filter({ hasText: 'We could not open the file.' })).toBeVisible();
 });
+
+test('Cancel returns to the customer list without sending anything', async ({ page }) => {
+  await openImport(page);
+  await page.getByRole('link', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/\/masters\/customers$/);
+});

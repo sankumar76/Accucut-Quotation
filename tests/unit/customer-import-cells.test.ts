@@ -23,7 +23,7 @@ describe('text cells (AC-4)', () => {
   });
 
   it('that begin with = + - or @ are stored as text and never evaluated', () => {
-    for (const typed of ['=SUM(A1:A2)', '+91 00000 00000', '-5 Example Road', '@example']) expect(readCellValue(typed)).toEqual(text(typed));
+    for (const typed of ['=SUM(A1:A2)', '+99 555 0100', '-5 Example Road', '@example']) expect(readCellValue(typed)).toEqual(text(typed));
   });
 
   it('are not changed in case: upper-casing a GSTIN is the plan\'s, not the reader\'s', () => {
