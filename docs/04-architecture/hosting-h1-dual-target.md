@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Version | 0.2 (2026-11-23; 0.2 adds the delivery lead's entry criterion and gives H1 as a duration from its start, not a date) |
+| Version | 0.3 (2026-12-13; 0.3 answers the product-manager's A-HR-2 to A-HR-4 (release plan v0.74 5.6.2; DL-753, DL-755): the hosted-route proofs H1-P1 to H1-P4 placed in the rows, new row 20 (H1-P1, DEF-163 on the web host's release job), rows 11 and 19 resized, new section 12. Total now about 23.5 developer-days (14.5 to 36.75). Earlier: 0.2 (2026-11-23) added the delivery lead's entry criterion, **since withdrawn by DL-620 (2026-12-07; see [h1-day1-readiness.md](h1-day1-readiness.md))**, and gave H1 as a duration from its start, not a date) |
 | Owner | solution-architect |
 | Status | Sizing for the delivery lead's scheduling (OQ-PM-16 (a)). It does not change G8. **H1 starts only after the customer's full sign-off of Release 1 on the Windows Server (ADR-021 entry criterion); until then H1 is design only** |
 | Decision it sizes | DL-350, AQP-1 comment 12971: G8 on Accucut's Windows Server (ADR-015), unchanged. After G8, Hosting release H1 adds a managed web host with a separate managed PostgreSQL. One codebase, two set-ups. Every fix lands in both. Data moves by export and import |
@@ -15,10 +15,11 @@
 
 ## 1. The answer in six lines
 
-1. **Effort: about 22.5 developer-days central (range 14 to 35).** The replacement sizing was 19 (12 to 29). Keeping both targets adds about **3.5 days**. The extra work is the target switch, the data-move tooling with two rehearsals, a second CI package workflow, and a regression on both targets.
+1. **Effort: about 22.5 developer-days central (range 14 to 35); 23.5 (14.5 to 36.75) since v0.3, with the hosted-route proofs (section 12).** The replacement sizing was 19 (12 to 29). Keeping both targets adds about **3.5 days**. The extra work is the target switch, the data-move tooling with two rehearsals, a second CI package workflow, and a regression on both targets.
 2. **Duration, counted from H1's start (not a calendar date):**
    - With **3 developer lanes**, about **11 calendar days** (range 7 to 15).
    - With **2 lanes**, about **15 days** (range 8 to 20).
+   - **v0.3, with the hosted-route proofs:** 3 lanes about **11.5** (7 to 16); 2 lanes about **16** (9 to 21). Section 8 shows the change.
 
    **Entry criterion (the delivery lead, 2026-11-23; ADR-021):** H1 starts only after the customer has fully signed off Release 1 on Accucut's Windows Server, which comes after the G8 sign-off and the install. Until then, H1 work is design only: this sizing, ADR-021 and the data move. The switch of targets comes after the H1 release decision and is the delivery lead's call. It needs about half a day of work and 1 to 2 hours with the portal closed ([data-move.md](data-move.md)).
 3. **One codebase.** One setting, `DEPLOY_TARGET`, chooses `accucut-server` (the default, today's behaviour) or `web-host`. All differences go through one target profile. No code checks for a provider.
@@ -82,7 +83,7 @@ Includes the tests each change needs under CLAUDE.md section 9 (test-first, full
 | 8 | Migrations as a release job on the web host (Windows unchanged) | Same | 0.5 / 1 / 1.5 |
 | 9 | Client-address source (fix 2) with Windows default unchanged; health route `X-Client-Address-Seen` and check C5 per target | +0.25 for two tested modes | 0.5 / 0.75 / 1.25 |
 | 10 | Web-host backups: provider daily backups plus the weekly neutral copy, in Windows' format and manifest, to an S3-compatible bucket | Same. `backup.ps1` is kept | 1.5 / 2 / 3 |
-| 11 | Web-host restore runbook and one timed rehearsal (Windows `restore.ps1` and JEA unchanged) | Same | 0.5 / 1 / 1.5 |
+| 11 | Web-host restore runbook and **two** timed rehearsals (Windows `restore.ps1` and JEA unchanged). **v0.3 (H1-P4):** one restore from the provider's daily backup and one from the weekly copy, each into a new database, timed against the 4-hour estimate, by the person who will restore (OQ-ARCH-H1-1). Was one rehearsal at 0.5 / 1 / 1.5 | Same, plus the second rehearsal | 0.75 / 1.5 / 2.25 |
 | 12 | **New: data move** ([data-move.md](data-move.md)): a small Node script, `scripts/data-move.ts`, shipped in both artefacts, that writes and checks the move manifest; two rehearsals (Windows to web, web to Windows) | New | 1 / 1.5 / 2.5 |
 | 13 | Observability per target (log sink, uptime monitor) | Same | 0.25 / 0.5 / 1 |
 | 14 | Mail from the web host (Microsoft 365 OAuth over 587; mail API fallback) | Same | 0.25 / 0.5 / 1 |
@@ -90,10 +91,11 @@ Includes the tests each change needs under CLAUDE.md section 9 (test-first, full
 | 16 | Environments: web staging and production (two databases, secrets, domain, TLS) | Same | 0.5 / 1 / 1.5 |
 | 17 | **H1 security review** (RISK-036, CLAUDE.md section 9 item 2) and its fixes | +0.25 for two targets | 0.75 / 1.25 / 2 |
 | 18 | Proof on the web target: NFR-008, 010, 011 load; NFR-009 Lighthouse; export AC-2 at 500 parts with pictures; argon2id timing | Same | 1 / 1.5 / 2 |
-| 19 | **New: regression on both targets.** The full E2E against the web staging; on the Windows staging VM, `update.ps1` from the G8 release to the H1 release, then a backup and a JEA restore rehearsal | New | 0.75 / 1.25 / 2 |
-| | **Total** | | **14 / 22.5 / 34.75** |
+| 19 | **New: regression on both targets.** The full E2E against the web staging. **v0.3 (A-HR-4): the Windows half is Windows CI Stage 13 (`windows-package.yml`) green on the H1 release head, not a staging VM.** The VM half (`update.ps1` from the G8 release to the H1 release, a backup and a restore rehearsal on real hardware) is deferred with the local install (DL-753, DL-755 (1)) and returns with a re-opened rehearsal. Was 0.75 / 1.25 / 2 | New | 0.5 / 0.75 / 1.5 |
+| 20 | **New in v0.3: H1-P1, DEF-163 on the web host's release job** (section 12.2): one release at a time, an interrupted migration that leaves nothing half-applied, the recovery steps written, and the proof on staging with invented data | New | 0.5 / 1 / 1.75 |
+| | **Total** | | **14.5 / 23.5 / 36.75** |
 
-Rounded: **about 22.5 developer-days (14 to 35).** If fix 1 lands before the freeze, the central figure is about 22.
+Rounded: **about 23.5 developer-days (14.5 to 36.75)** since v0.3; it was 22.5 (14 to 34.75). If fix 1 lands before the freeze, the central figure is about 23. **Rows 14 and 18 are unchanged by the proofs**: they already hold H1-P3 and H1-P2 (section 12.1).
 
 **What stays untouched:** the formula engine, role projection, immutable records, audit design, Auth.js sessions, security headers, the 768 KB request cap, images in PostgreSQL (ADR-013), every screen, and every Windows script, workflow and test.
 
@@ -161,13 +163,14 @@ This is a **G8 question for master**, separate from H1. A fix that lands before 
 | **H1 ready for its release decision** | | **about 11 days (7 to 15)** | **about 15 days (8 to 20)** |
 
 - How the build row is worked out: 18.5 developer-days central (11.5 low, 28.75 high) divided by the lanes, plus 0.5 to 1.5 days of merge-queue friction.
+- **v0.3 (section 12):** the build rows (1 to 16, plus the new row 20) become **20.0** developer-days central (12.25 low, 31.25 high): +0.5 for row 11 and +1 for row 20. The tail rows 17 to 19 become **3.5** (was 4.0): −0.5 for row 19. The tail's phases stay 2 + 2 calendar days, because the data-move rehearsals (row 12) still fill the second one. So the build phase becomes about **7.5** days at 3 lanes (5 to 12) and **11** at 2 lanes (7 to 17), and H1 is ready after about **11.5** days at 3 lanes (7 to 16) and **16** at 2 lanes (9 to 21).
 - After the duration: the H1 release decision is human, as G8 is. The switch of targets then follows [data-move.md](data-move.md), on a date the delivery lead picks: about half a day of work and 1 to 2 hours with the portal closed.
 
 **Lanes (3-lane central case).**
 
 | Lane | Days 1 to 7 (build) |
 |------|---------------------|
-| A: platform | Spike on day 1 (streamed export on the chosen host, pooler with Prisma 7 and the `pg` adapter, database API off, role SQL, a Windows copy restored), then target switch (row 3), image (4), release job (8), environments (16), CI (15) |
+| A: platform | Spike on day 1 (streamed export on the chosen host, pooler with Prisma 7 and the `pg` adapter, database API off, role SQL, a Windows copy restored), then target switch (row 3), image (4), release job (8) with its DEF-163 proof (20, v0.3), environments (16), CI (15) |
 | B: jobs and data | Jobs over HTTP (5), web-host backups (10), restore runbook (11), data-move script (12) |
 | C | Export (6), database (7), client address (9), observability (13), mail (14) |
 
@@ -204,3 +207,81 @@ Web host for 10 to 20 users: Vercel Pro plus Supabase Pro in Mumbai, about **$46
 | OQ-ARCH-H1-1 (new) | Who restores on the web host: the provider account owner, or the Admin with the `age` key (H-7 of the earlier sizing) | product-manager with the delivery lead | Before H1 row 11 |
 | OQ-ARCH-H1-2 (new) | Does the web host become the main target after H1, or stay a standby? It changes how long the old target is kept after a switch ([data-move.md](data-move.md) section 7) | delivery lead | Before the first switch |
 | RISK-036 | Owned by ADR-021's security section | solution-architect | H1 |
+
+---
+
+## 12. Hosted-route proofs: the product-manager's A-HR-2 to A-HR-4 (v0.3, 2026-12-13)
+
+**Source.** Release plan v0.74 section 5.6.2 (H1-P1 to H1-P4, A-HR-2 to A-HR-4); PRD v0.80 6.5 H1-N8; DL-753 (c4) (3), DL-755 (1). The customer's only route to go-live is now H1, so the proofs the deferred Windows rehearsal would have given are needed on the web host before H1's release decision. Code and documents read on `origin/master` `4f1be5cd`: `.github/workflows/windows-package.yml`, `deploy/windows/ci/exercise-backup.ps1`, `scripts/ensure-seed-version.ts`, [migration-transactions-note.md](migration-transactions-note.md), [railway-preview-guide.md](railway-preview-guide.md) section 9, [data-move.md](data-move.md) section 1.
+
+### 12.1 A-HR-2: are the proofs already in the rows?
+
+| Proof | Row(s) | Already held? | Change in v0.3 |
+|-------|--------|---------------|----------------|
+| H1-P1 DEF-163 on the web host's release job | Row 8 runs the migrations as a release job. It was sized on 23 Nov, before DEF-163 (1 Dec), so it holds neither the deploy lock, nor the interruption proof, nor the recovery runbook | **No** | **New row 20: 0.5 / 1 / 1.75** (12.2) |
+| H1-P2 NFR-010 export timing on the web host | Row 18 names NFR-010 and the export at 500 parts with pictures, on staging with invented data (row 16) | **Yes** | None |
+| H1-P3 a real send from the H1 host, then MAIL-1 to MAIL-4 | Row 14 (mail from the web host) and spike S-6 ([h1-day1-readiness.md](h1-day1-readiness.md) section 6). MAIL-1 to MAIL-4 are the delivery lead's own steps, recorded by QA: no developer-days | **Yes** | None. Calendar condition: H1's mailbox sign-in (D-7) must exist before the tail |
+| H1-P4 the NFR-013 counterpart, two timed restores | Rows 10 and 11. Row 11 had one timed rehearsal; H1-P4 asks for two (the provider's daily backup and the weekly copy) | **Partly** | **Row 11: +0.25 / +0.5 / +0.75** |
+| (A-HR-4) row 19's Windows half | Row 19 | — | **Row 19: −0.25 / −0.5 / −0.5** (12.4) |
+
+**Net: +1 developer-day central (14.5 / 23.5 / 36.75).** For the product-manager's arithmetic (release plan 5.6.1, A-4): the build rows become **20.0** (was 18.5) and the tail rows **3.5** (was 4.0). With three lanes shared with CR-03 and the first update, that is about **+0.5 effective day** on the build. The tail stays 2 + 2 calendar days. The zero allowance of A-HR-2 becomes about half a day. Whether that moves "ready" or "live" past the holiday is the product-manager's arithmetic, not mine.
+
+### 12.2 H1-P1 sized: DEF-163 on the web host's release job
+
+**What already holds (on `master`).** Since #901, every new migration file wraps itself in `BEGIN` and `COMMIT`, and the failing-file test runs in Stage 11. The 31 older files are not self-wrapped, and they are not edited, because they are applied with checksums ([migration-transactions-note.md](migration-transactions-note.md)). The Windows deploy lock is a file lock under the install root, which a web host does not have.
+
+**What H1 adds (target-neutral; no provider SDK, PI-2).**
+
+| Part | What | L / C / H |
+|------|------|-----------|
+| (a) One release at a time | The release job runs in the protected GitHub environment, in a `concurrency` group with `cancel-in-progress: false`. A newer release then waits and never interrupts a running one, which is the DEF-163 cause. As a second guard, the job takes a PostgreSQL session advisory lock on a **direct** connection, never through a transaction-mode pooler, before `prisma migrate deploy`. It holds the lock until `ensure-seed-version` ends. A second job that cannot take the lock stops, says that another release is running, and changes nothing. Whether Prisma 7.10.1's own migrate lock already covers this is checked in the spike, not assumed | 0.25 / 0.25 / 0.5 |
+| (b) Interruption | Add the "connection killed part-way" case to the failing-file test: end the backend after the first statement of a self-wrapped scratch file, then assert that nothing from the file remains | 0.25 / 0.25 / 0.5 |
+| (c) Recovery runbook | The web-host README gets the P3009 steps, adapted from the preview guide's section 9. It adds one rule. **The first release runs on a new, empty database (A-HR-3), so a first release that is cut off is recovered by dropping and recreating that database.** Every later release applies only self-wrapped files, so the older files' exposure ends with the first release, which holds no data | 0 / 0.25 / 0.25 |
+| (d) Proof on staging, invented data | Two release jobs started together (the second waits or stops). A scratch failing migration on a staging-only branch, never merged, leaves nothing behind. The runbook is followed once. QA records the result with no address, host name or credential | 0 / 0.25 / 0.5 |
+| | **Row 20** | **0.5 / 1 / 1.75** |
+
+It sits in lane A, after row 8. Its code is reviewed in H1's combined review (row 17), because a release job can corrupt data (CLAUDE.md section 9 item 2).
+
+### 12.3 A-HR-3: confirmed. The website starts with a new database, and no live data moves at go-live
+
+- **There is no live data anywhere to move.** No Windows install exists for the customer (DL-753), and the preview holds test data only (RISK-054).
+- **How the production database is filled.** It is created new (row 16). The first release runs every migration on it, which makes the structure and the 15 Process Master items at 0. Then `ensure-seed-version` stores configuration version 1, `bootstrap-admin` makes the first Admin (the runbook in FR-091's web column), and the Admin types the masters. The Admin can use the CR-04 import for customers if CR-04 has merged by then.
+- **Consequence 1.** RISK-042's go-live part falls away. Master re-scores it.
+- **Consequence 2.** Row 12 (the data move) stays in scope for H1-N3, the option to switch targets later. But its rehearsal of record is no longer a go-live prerequisite: it protects a later switch, not go-live. Both of its directions need a Windows side. With the local install deferred, that side is a throwaway Windows machine or a `windows-latest` runner. I keep its days in the sizing. Whether it moves after go-live is for the product-manager and master.
+- **Consequence 3 (OQ-PM-34).** The data move takes the **whole** database ([data-move.md](data-move.md) section 1). Moving the preview would bring its test users, tasks, estimates and audit log along with the masters. So a carry-over of the preview's masters only is **not** "the same export and import". It is either the Admin typing them, or a new masters-only export and import, which is not in this sizing. I size it if the delivery lead wants it.
+
+### 12.4 A-HR-4: confirmed, with one limit
+
+Row 19's Windows half is **Windows CI Stage 13** (`windows-package.yml`) green on the H1 release head. It is not a staging VM. **What Stage 13 proves:**
+- the zip is built;
+- `install.ps1` runs on `windows-latest` with PostgreSQL 17;
+- a backup and a clear run;
+- `update.ps1` updates to a second release built from the same head;
+- an update to a release that is broken on purpose rolls back;
+- `restore.ps1` runs as far as the copy list;
+- the Pester tests pass.
+
+**What it does not prove**, and what returns with a re-opened rehearsal:
+- an update from the G8 package of record to the H1 release (Stage 13 updates from a head to a copy of the same head);
+- a full restore;
+- real hardware.
+
+So row 19 drops by 0.5 developer-day central.
+
+### 12.5 Issues for other roles (their files are not edited here)
+
+- **product-manager.** These answers change text in the release plan and the PRD:
+  - Release plan 5.6.2, the H1-P1 row ("Not named in any row"): it is now **sizing row 20 (0.5 / 1 / 1.75)**, next to row 8.
+  - Release plan 5.6.2, the H1-P4 row: row 11 now has two timed rehearsals (+0.5).
+  - A-HR-2: replace the zero allowance with section 12.1's figures.
+  - A-HR-3 and A-HR-4: both confirmed.
+  - The row-19 paragraph ("I take no days off the forecast"): row 19 now drops 0.5 developer-day. It is netted in 12.1.
+  - Release plan 5.6, the "Effort" cell, and 5.6.1 A-4: 23.5 developer-days (14.5 to 36.75); about 11.5 calendar days at 3 lanes (7 to 16); about 16 at 2 lanes (9 to 21); build 20.0 and tail 3.5.
+  - OQ-PM-34's wording "the same export and import, with its own rehearsal" (release plan A-HR-3): see 12.3, consequence 3.
+  - PRD 6.5, the NFR-013 web-host cell, "to be timed in H1's rehearsal": two rehearsals.
+- **master.** Re-score RISK-042 on 12.3. Row 12's rehearsal of record is no longer a go-live prerequisite: rule on whether it moves after H1's go-live.
+- **product-owner and scrum-master.** When the H1 epic is cut, row 20 is its own story (critical under CLAUDE.md section 9 item 2), with 12.2 (a) to (d) as its acceptance criteria.
+- **qa-engineer** (adapting MAIL-1 to MAIL-4 for the web portal; [preview-email-setup-sheet.md](preview-email-setup-sheet.md)):
+  - `/api/health` turns 200 as soon as the worker runs (S4). The heartbeat does not depend on `FEATURE_EMAIL`. So the health check belongs at S4, not in MAIL-4 as DL-755 S7 places it.
+  - The assignment e-mail also needs the Settings switch **E-mail alerts** ON (BR-040).
+  - The "Forgot password" link shows only while the **web** service has `FEATURE_EMAIL=on`.
