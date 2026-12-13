@@ -25,7 +25,7 @@ import { useDialogOpener } from './use-dialog-opener';
  * What the customer page (SCR-27) holds and does, apart from how it looks (CR-04 story 14.01, AQP-594 and AQP-595): the customer as the server last sent it, whether the page is read-only or the form, what is typed
  * (the nine details, the phone rows and every rate), the messages, the notice, the two confirmations (short name, leaving) and the reset dialog. The page only draws it.
  *
- * Read-only first: the customer opens in view mode, and `Edit customer` (or `?edit=1`, the pencil of the list) opens the form. One Save writes the details, the phone numbers and the rates in one request, which the server
+ * Read-only first: the customer opens in view mode, and `Edit customer` (or `?edit=1` on arrival, the pencil of the list, which is taken off the address at once) opens the form. One Save writes the details, the phone numbers and the rates in one request, which the server
  * writes in one transaction with one audit entry (BR-097). Like the old edit page it does not read the customer again after a save or a reset: both answer with the customer as it is now, and that answer
  * replaces what is on screen.
  *
@@ -94,9 +94,11 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
   const dirty = mode === 'edit' && (Object.keys(changes).length > 0 || rateChanges.length > 0);
 
   // The "was added" notice arrives as a query on the address; the address is cleaned at once so a reload does not say it again.
+  // `?edit=1` is read the same way (ux-spec 0.51, SCR-27 "The address of the page, and a reload"): an instruction to open the form, taken off the address on arrival, so the page's own history entry and the leave
+  // guard's extra entry always share the one read-only address, and Back, Forward and a reload return to it (SQR-29). A reload of an open form shows the page read-only; the browser's own question still warns first.
   useEffect(() => {
-    if (initialNotice !== null) window.history.replaceState(window.history.state, '', window.location.pathname);
-  }, [initialNotice]);
+    if (initialNotice !== null || startInEdit) window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [initialNotice, startInEdit]);
 
   // Every way out of a form with unsaved changes asks (AC-5): a reload or a closed tab (the browser's own prompt), a link of the page, the side menu, the top bar, the Back button, and Sign out. The guard is the
   // portal's own, the one the estimate page uses; it holds nothing while the page is read-only or the form matches the customer.
@@ -123,9 +125,8 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
       guard.current = null;
     };
   }, [gate, router]);
-  // The form turning dirty: with no guard entry on top the guard first learns the address the page is on now (a Cancel took `?edit=1` off it without the router), then the gate says something is unsaved and the guard
-  // pushes its entry. It is not told when the form turns clean, or while its own entry is on top: a Save takes `?edit=1` off the address of that entry (`dropEditFromAddress`), and telling the guard would make it step
-  // off its entry and leave `?edit=1` as the address on screen until the router's write landed (see `mustTellGuardAddress`).
+  // The form turning dirty: with no guard entry on top the guard first learns the address the page is on now, then the gate says something is unsaved and the guard pushes its entry. The address no longer changes
+  // after arrival (the query is taken off at once, above), so this only re-reads the same address; it is never told when the form turns clean or while its own entry is on top (see `mustTellGuardAddress`).
   useEffect(() => {
     if (mustTellGuardAddress(dirty, window.history.state)) guard.current?.committed();
     gate.mark('customer', 'form', dirty);
@@ -149,11 +150,6 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
     requestAnimationFrame(() => document.getElementById(controlIdOf('shortName'))?.focus());
   }
 
-  /** The page is read-only again, so the address says so: a reload of `?edit=1` would open the form once more. */
-  function dropEditFromAddress(): void {
-    if (window.location.search.includes('edit=1')) window.history.replaceState(window.history.state, '', window.location.pathname);
-  }
-
   function leaveEdit(): void {
     record.adopt(customer);
     setInputs(initialRateInputs(customer.rates));
@@ -161,7 +157,6 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
     setAttempted(false);
     setLeaveRequest(null);
     setMode('view');
-    dropEditFromAddress();
     requestAnimationFrame(focusHeading);
   }
 
@@ -216,7 +211,6 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
       setChangedHere(true);
       adopt(outcome.value);
       setMode('view');
-      dropEditFromAddress();
       setAttempted(false);
       setNotice(customerSavedNotice(outcome.value.name));
       return setNoticeFocus((count) => count + 1);

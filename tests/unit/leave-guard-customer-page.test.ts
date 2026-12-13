@@ -6,15 +6,15 @@ import { createSaveGate } from '@/lib/estimates/save-gate';
 import { mustTellGuardAddress, onGuardEntry } from '@/lib/masters/customer-leave-address';
 
 /**
- * CR-04 story 14.01 (AQP-582, SQR-03): the portal's leave guard on the customer page. The page installs it once, tells it the address (`committed()`) when the form turns unsaved and no guard entry is on top, and marks
- * one gate part while the form differs from the customer. What this shows is the history after a Save or Cancel, which take `?edit=1` off the address of the entry that is current without the router: a reload at any moment
- * after it must show the page read-only (customers.spec and pre-hydration-submit), and the guard's extra entry must not cost the person a second press of Back.
- * The window is modelled with a traversal that lands LATER than the call, as a browser's does (`go(-1)` only queues; `settle()` lands it), so a step the guard makes in the background shows as pending work. The real router and
- * browser are the E2E specs in CI. Invented addresses only.
+ * CR-04 story 14.01 (AQP-582, SQR-03, SQR-29): the portal's leave guard on the customer page. The page installs it once and marks one gate part while the form differs from the customer. `?edit=1` and `?added=1` are
+ * taken off the address on arrival (ux-spec 0.51), so the page's own entry and the guard's extra entry share ONE read-only address for the life of the page: a Save writes no address, a reload at any moment shows the
+ * page read-only, and the guard never has a difference to step off for. What this shows is the history around a Save: one press of Back leaves a clean page, a second edit is guarded by the entry already on top,
+ * and a router write that strips the guard's mark (`router.refresh()`) makes no step.
+ * The window is modelled with a traversal that lands LATER than the call, as a browser's does (`go(-1)` only queues; `settle()` lands it), so a step the guard makes in the background shows as pending work. The real
+ * router and browser are the E2E specs in CI. Invented addresses only.
  */
 
 const ORIGIN = 'http://portal.test';
-const EDITING = `${ORIGIN}/masters/customers/00000000-0000-4000-8000-0000000000c1?edit=1`;
 const READ_ONLY = `${ORIGIN}/masters/customers/00000000-0000-4000-8000-0000000000c1`;
 
 function customerPage() {
@@ -25,8 +25,8 @@ function customerPage() {
   const location = {
     origin: ORIGIN,
     on: 'page' as 'page' | 'guard',
-    pageHref: EDITING,
-    guardHref: EDITING,
+    pageHref: READ_ONLY,
+    guardHref: READ_ONLY,
     get href(): string {
       return this.on === 'page' ? this.pageHref : this.guardHref;
     },
@@ -79,19 +79,14 @@ function customerPage() {
     if (mustTellGuardAddress(dirty, history.state)) handle.committed();
     gate.mark('customer', 'form', dirty);
   };
-  /** A Save or Cancel: the address loses `?edit=1` through `history.replaceState`, on the entry that is current (the guard's, once it is pushed). */
-  const dropEditFromAddress = (): void => {
-    if (location.on === 'guard') location.guardHref = READ_ONLY;
-    else location.pageHref = READ_ONLY;
-  };
   /** Everything the browser and the router still owe lands now, as it does after a moment. */
   const settle = (): void => {
     while (pending.length > 0) pending.shift()?.();
   };
-  return { log, asked, location, mark, dropEditFromAddress, win, settle, pending, history };
+  return { log, asked, location, mark, win, settle, pending, history };
 }
 
-describe('SQR-03: after a Save or Cancel the clean page shows read-only at once and is left with one press of Back', () => {
+describe('SQR-03, SQR-29: after a Save the page is read-only at once and is left with one press of Back', () => {
   it('arms on the first change: one entry is pushed, carrying the guard\'s mark, and the page is on it', () => {
     const { log, location, mark } = customerPage();
     mark(true);
@@ -99,10 +94,9 @@ describe('SQR-03: after a Save or Cancel the clean page shows read-only at once 
     expect(location.on).toBe('guard');
   });
 
-  it('after a Save the address on screen is read-only AT ONCE and nothing is in flight that could put `?edit=1` back (a reload at any moment shows the number as text)', () => {
-    const { log, asked, location, mark, dropEditFromAddress, pending } = customerPage();
+  it('after a Save no address is written and nothing is in flight that could change it (a reload at any moment shows the number as text)', () => {
+    const { log, asked, location, mark, pending } = customerPage();
     mark(true);
-    dropEditFromAddress();
     mark(false);
     expect(location.href).toBe(READ_ONLY);
     expect(log).toEqual(['push']);
@@ -111,20 +105,18 @@ describe('SQR-03: after a Save or Cancel the clean page shows read-only at once 
   });
 
   it('whatever lands later, the address stays read-only', () => {
-    const { location, mark, dropEditFromAddress, settle } = customerPage();
+    const { location, mark, settle } = customerPage();
     mark(true);
-    dropEditFromAddress();
     mark(false);
     settle();
     expect(location.href).toBe(READ_ONLY);
   });
 
   it('a Back on that clean page asks nothing and is passed on once: the person leaves with one press', () => {
-    const { log, asked, win, location, mark, dropEditFromAddress, settle } = customerPage();
+    const { log, asked, win, location, mark, settle } = customerPage();
     mark(true);
-    dropEditFromAddress();
     mark(false);
-    // Back from the guard's entry lands on the page's own entry, which still carries the address the form was opened with.
+    // Back from the guard's entry lands on the page's own entry, which has the same address.
     location.on = 'page';
     win.dispatchEvent(new Event('popstate'));
     settle();
@@ -133,9 +125,8 @@ describe('SQR-03: after a Save or Cancel the clean page shows read-only at once 
   });
 
   it('typing again after the Save needs no second entry: the guard\'s is still on top, and a Back from it asks', () => {
-    const { log, asked, location, win, mark, dropEditFromAddress, settle } = customerPage();
+    const { log, asked, location, win, mark, settle } = customerPage();
     mark(true);
-    dropEditFromAddress();
     mark(false);
     mark(true);
     settle();
@@ -146,9 +137,8 @@ describe('SQR-03: after a Save or Cancel the clean page shows read-only at once 
     expect(asked).toEqual(['ask']);
   });
 
-  it('a Cancel with nothing typed (no guard entry) takes `?edit=1` off the page\'s own entry; typing afterwards still arms, because the guard is told the address then', () => {
-    const { log, location, mark, dropEditFromAddress } = customerPage();
-    dropEditFromAddress();
+  it('typing with no guard entry on top (a Cancel, or a first edit) arms with one entry', () => {
+    const { log, location, mark } = customerPage();
     expect(location.pageHref).toBe(READ_ONLY);
     mark(true);
     expect(log).toEqual(['push']);
@@ -158,9 +148,8 @@ describe('SQR-03: after a Save or Cancel the clean page shows read-only at once 
 
 describe('SQR-29: a refresh after the Save strips the guard\'s mark from the entry state', () => {
   it('the next change does not step the guard off its entry: no go(-1) is queued, nothing is asked, and the address stays read-only', () => {
-    const { log, asked, location, history, mark, dropEditFromAddress, settle } = customerPage();
+    const { log, asked, location, history, mark, settle } = customerPage();
     mark(true);
-    dropEditFromAddress();
     mark(false);
     // `router.refresh()`: the router's history writer replaces the entry's state with its own and drops the guard's mark.
     history.replaceState({ __NA: true });

@@ -132,8 +132,9 @@ test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
     const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0104'] });
     await openCustomers(page);
     await rowOf(page, customer.name).getByRole('button', { name: `Edit ${customer.name}` }).click();
-    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}\\?edit=1$`));
     await expect(saveButton(page)).toBeVisible();
+    // `?edit=1` is an instruction to open the form: the page takes it off the address once it is open (ux-spec 0.51).
+    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
 
     await openCustomers(page);
     await rowOf(page, customer.name).getByText('+99 555 0104').dblclick();
@@ -617,10 +618,22 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
   async function openByPencil(page: Page, customer: MadeCustomer): Promise<void> {
     await openCustomers(page);
     await rowOf(page, customer.name).getByRole('button', { name: `Edit ${customer.name}` }).click();
-    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}\\?edit=1$`));
     await waitUntilHydrated(page, 'main form', 'onSubmit');
     await expect(saveButton(page)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
   }
+
+  test('SQR-29: the form opened by the pencil leaves the plain address; a reload of the open form shows the page read-only; the pencil opens the form again each time it is used', async ({ page }, testInfo) => {
+    const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0105'] });
+    await openByPencil(page, customer);
+    await page.reload();
+    await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
+    await expect(saveButton(page)).toHaveCount(0);
+    await expect(page.getByText('+99 555 0105')).toBeVisible();
+
+    await openByPencil(page, customer);
+    await expect(phoneInput(page, 1)).toHaveValue('+99 555 0105');
+  });
 
   test('SQR-29: after a Save, Edit again, typing and Back asks "Leave without saving?"; Keep editing keeps the text and the address has no ?edit=1; leaving goes to the list', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
