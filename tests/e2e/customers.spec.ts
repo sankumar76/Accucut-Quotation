@@ -11,8 +11,10 @@ import {
   EDIT,
   EMAIL_FORMAT,
   expectEveryRateSame,
+  expectSummaryFocused,
   FAILED_WITH_FORM,
   FIRST_RATE,
+  followSummaryLink,
   LEAVE_TITLE,
   makeCustomer,
   makeCustomerWith,
@@ -30,6 +32,7 @@ import {
   PERCENT_RATE,
   phoneInput,
   PHONE_LIMIT,
+  PHONE_ONE_PER_ROW,
   RATE_DECIMALS,
   rateInput,
   rateRow,
@@ -195,7 +198,8 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
     await pressWithKeyboard(submit);
     await expect(page.getByText(NAME_REQUIRED).first()).toBeVisible();
     await expect(page.getByText(SHORT_NAME_REQUIRED).first()).toBeVisible();
-    await expect(page.getByLabel('Short name')).toBeFocused();
+    await expectSummaryFocused(page, 2);
+    await followSummaryLink(page, SHORT_NAME_REQUIRED, page.getByLabel('Short name'));
 
     await page.getByLabel('Customer name').fill('E2E-never-stored');
     await page.getByLabel('Short name').fill('S'.repeat(11));
@@ -204,20 +208,23 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
     await page.getByLabel('Short name').fill(shortNameOf(existing).toUpperCase());
     await pressWithKeyboard(submit);
     await expect(page.getByText(SHORT_NAME_TAKEN).first()).toBeVisible();
-    await expect(page.getByLabel('Short name')).toBeFocused();
+    await expectSummaryFocused(page, 1);
+    await followSummaryLink(page, SHORT_NAME_TAKEN, page.getByLabel('Short name'));
     await expect(page.getByText(existing)).toHaveCount(0);
 
     await page.getByLabel('Short name').fill(shortNameOf('E2E-never-stored'));
     await page.getByLabel('E-mail').fill('not-an-address');
     await pressWithKeyboard(submit);
     await expect(page.getByText(EMAIL_FORMAT).first()).toBeVisible();
-    await expect(page.getByLabel('E-mail')).toBeFocused();
+    await expectSummaryFocused(page, 1);
+    await followSummaryLink(page, EMAIL_FORMAT, page.getByLabel('E-mail'));
 
     await page.getByLabel('E-mail').fill('buying@invented.example.test');
     await page.getByLabel('Customer name').fill(existing.toUpperCase());
     await pressWithKeyboard(submit);
     await expect(page.getByText(NAME_TAKEN).first()).toBeVisible();
-    await expect(page.getByLabel('Customer name')).toBeFocused();
+    await expectSummaryFocused(page, 1);
+    await followSummaryLink(page, NAME_TAKEN, page.getByLabel('Customer name'));
 
     await page.getByRole('link', { name: 'Cancel' }).click();
     await expect(page).toHaveURL(/\/masters\/customers$/);
@@ -275,7 +282,8 @@ test.describe('the rates card on the New customer page (DL-754)', () => {
     await first.fill('1.234');
     await pressWithKeyboard(page.getByRole('button', { name: ADD }));
     await expect(page.getByText(RATE_DECIMALS).first()).toBeVisible();
-    await expect(first).toBeFocused();
+    await expectSummaryFocused(page, 1);
+    await followSummaryLink(page, RATE_DECIMALS, first);
     await expect(page).toHaveURL(/\/masters\/customers\/new$/);
 
     await first.fill(typed);
@@ -286,6 +294,29 @@ test.describe('the rates card on the New customer page (DL-754)', () => {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(rateRow(page, FIRST_RATE).getByText(DIFFERS)).toBeVisible();
     await expect(page.getByText(DIFFERS)).toHaveCount(1);
+    await expect(page.getByRole('status').filter({ hasText: `${name} was added. 1 rate differs from the defaults. The change is in the audit log.` })).toBeVisible();
+  });
+
+  test('the notice after an add counts the rates that differ: none, one and two (a rate typed equal to its default is not one) (SQR-06)', async ({ page }, testInfo) => {
+    const none = newCustomerName(testInfo);
+    await openNewCustomer(page);
+    await page.getByLabel('Short name').fill(shortNameOf(none));
+    await page.getByLabel('Customer name').fill(none);
+    const first = rateInput(page, { name: none, id: 'new' }, FIRST_RATE);
+    // The same number, written with two decimals: typed, and equal to its default.
+    await first.fill(Number(await first.inputValue()).toFixed(2));
+    await pressWithKeyboard(page.getByRole('button', { name: ADD }));
+    await expect(page.getByRole('status').filter({ hasText: `${none} was added. Every rate starts at the current default. The change is in the audit log.` })).toBeVisible();
+
+    const two = newCustomerName(testInfo);
+    await openNewCustomer(page);
+    await page.getByLabel('Short name').fill(shortNameOf(two));
+    await page.getByLabel('Customer name').fill(two);
+    const fresh = { name: two, id: 'new' };
+    await rateInput(page, fresh, FIRST_RATE).fill(otherThan(await rateInput(page, fresh, FIRST_RATE).inputValue(), '8.5', '7.5'));
+    await rateInput(page, fresh, PERCENT_RATE).fill(otherThan(await rateInput(page, fresh, PERCENT_RATE).inputValue(), '12', '13'));
+    await pressWithKeyboard(page.getByRole('button', { name: ADD }));
+    await expect(page.getByRole('status').filter({ hasText: `${two} was added. 2 rates differ from the defaults. The change is in the audit log.` })).toBeVisible();
   });
 });
 
@@ -431,6 +462,30 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(page.getByText(PHONE_LIMIT).first()).toBeVisible();
   });
 
+  test('a phone row holding two numbers is refused as typed (SQR-04): a message under the row on blur, the summary and Save blocked, nothing split or cut', async ({ page }, testInfo) => {
+    const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0151'] });
+    await openCustomerForEdit(page, customer);
+    await page.getByRole('button', { name: 'Add phone number' }).click();
+    const second = phoneInput(page, 2);
+    const typed = '+99 555 0152, +99 555 0153';
+    await second.fill(typed);
+    await second.press('Tab');
+    await expect(page.getByText(PHONE_ONE_PER_ROW).first()).toBeVisible();
+    await expect(second).toHaveValue(typed);
+
+    await saveButton(page).click();
+    await expectSummaryFocused(page, 1);
+    await followSummaryLink(page, PHONE_ONE_PER_ROW, second);
+    await expect(second).toHaveValue(typed);
+    await expect(page.getByRole('status').filter({ hasText: 'was saved.' })).toHaveCount(0);
+
+    await second.fill('+99 555 0152');
+    await page.getByRole('button', { name: 'Add phone number' }).click();
+    await phoneInput(page, 3).fill('+99 555 0153');
+    await saveButton(page).click();
+    await expect(page.getByRole('heading', { name: 'Phone numbers (3)' })).toBeVisible();
+  });
+
   test('changing the Short name asks first; keeping the form changes nothing, confirming saves it', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openCustomerForEdit(page, customer);
@@ -504,7 +559,8 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(rateRow(page, FIRST_RATE).getByText(RATE_DECIMALS)).toBeVisible();
     await expect(rateRow(page, PERCENT_RATE).getByText(RATE_DECIMALS)).toBeVisible();
     await expect(page.getByText(EMAIL_FORMAT).first()).toBeVisible();
-    await expect(page.getByLabel('E-mail', { exact: true })).toBeFocused();
+    await expectSummaryFocused(page, 3);
+    await followSummaryLink(page, EMAIL_FORMAT, page.getByLabel('E-mail', { exact: true }));
 
     await page.getByLabel('E-mail', { exact: true }).fill('');
     await rateInput(page, customer, FIRST_RATE).fill('2.25');

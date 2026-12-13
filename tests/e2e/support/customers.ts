@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
-import { PHONES_LIMIT_MESSAGE } from '../../../src/lib/masters/customer-details';
+import { PHONE_ONE_PER_ROW_MESSAGE, PHONES_LIMIT_MESSAGE } from '../../../src/lib/masters/customer-details';
 import { shortNameOf } from '../../support/customer-short-name';
 
 import { waitUntilHydrated } from './design-system';
@@ -23,8 +23,26 @@ export const NEW_TITLE = 'New customer';
 export const NOT_ENTERED = 'Not entered';
 export const NOTHING_TO_SAVE = 'Nothing to save.';
 export const LEAVE_TITLE = 'Leave without saving?';
+/** The error summary that takes focus after a refused Add or Save (SQR-07); its links go to the fields. */
+export const errorSummary = (page: Page): Locator => page.locator('#customer-error-summary');
+
+/** After a refusal focus is on the summary, whose first line counts the things to fix; the link for a message then moves focus to its field (ux-spec SCR-27). */
+export async function expectSummaryFocused(page: Page, count: number): Promise<void> {
+  await expect(errorSummary(page)).toBeFocused();
+  await expect(errorSummary(page)).toContainText(`${count} ${count === 1 ? 'thing needs' : 'things need'} fixing.`);
+  await expect(errorSummary(page)).toHaveAttribute('role', 'alert');
+}
+
+/** The summary's link for a message, pressed: focus goes to the field the message is about. */
+export async function followSummaryLink(page: Page, message: string, field: Locator): Promise<void> {
+  await errorSummary(page).getByRole('link', { name: message }).click();
+  await expect(field).toBeFocused();
+}
+
 /** The product's own sentence (ux-spec SCR-27), so the test cannot drift from it. */
 export const PHONE_LIMIT = PHONES_LIMIT_MESSAGE;
+/** SQR-04: one phone row is one number. */
+export const PHONE_ONE_PER_ROW = PHONE_ONE_PER_ROW_MESSAGE;
 export const NAME_REQUIRED = 'Enter the customer name.';
 export const NAME_TAKEN = 'A customer with this name already exists.';
 /** CR-01 item 6 (AQP-390): the short name's words, as the story gives them. */
