@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
+import { PHONES_LIMIT_MESSAGE } from '../../../src/lib/masters/customer-details';
 import { shortNameOf } from '../../support/customer-short-name';
 
 import { waitUntilHydrated } from './design-system';
@@ -22,7 +23,8 @@ export const NEW_TITLE = 'New customer';
 export const NOT_ENTERED = 'Not entered';
 export const NOTHING_TO_SAVE = 'Nothing to save.';
 export const LEAVE_TITLE = 'Leave without saving?';
-export const PHONE_LIMIT = 'You can keep up to 10 phone numbers for one customer.';
+/** The product's own sentence (ux-spec SCR-27), so the test cannot drift from it. */
+export const PHONE_LIMIT = PHONES_LIMIT_MESSAGE;
 export const NAME_REQUIRED = 'Enter the customer name.';
 export const NAME_TAKEN = 'A customer with this name already exists.';
 /** CR-01 item 6 (AQP-390): the short name's words, as the story gives them. */
