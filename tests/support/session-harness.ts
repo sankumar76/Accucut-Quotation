@@ -226,7 +226,7 @@ export function createSessionHarness(): SessionHarness {
   // The Customer Master holds the canary customer (STORY-02.02): a route that leaked a customer's rate or contact detail to a role would send one.
   for (const canary of CUSTOMER_CANARIES) {
     const values = Object.fromEntries(canary.rates.map((rate) => [rate.processItemId, rate.value]));
-    masters.customers.push({ ...fakeCustomer(masters.records, canary.name, values, { phone: canary.phone }), id: canary.id });
+    masters.customers.push({ ...fakeCustomer(masters.records, canary.name, values, { phone: canary.phone, ...canary.details }), id: canary.id });
   }
   // The customer the recipe of `DELETE /api/v1/customers/{id}` deletes (STORY-02.07), kept apart so the canary above survives the Admin's valid call.
   masters.customers.push({ ...fakeCustomer(masters.records, CUSTOMER_DELETE_RECIPE_NAME), id: CUSTOMER_DELETE_RECIPE_ID });

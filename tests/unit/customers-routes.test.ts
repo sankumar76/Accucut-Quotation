@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { z } from 'zod';
 
 import { customerSide } from '../support/customer-audit-side';
-import { CUSTOMER_CANARIES, CUSTOMER_CANARY_PHONE, CUSTOMER_RECIPE_ID } from '../support/customer-canary';
+import { CUSTOMER_CANARIES, CUSTOMER_CANARY_DETAIL_VALUES, CUSTOMER_CANARY_PHONE, CUSTOMER_RECIPE_ID } from '../support/customer-canary';
 import { defined } from '../support/defined';
 import { fakeCustomer } from '../support/fake-customers';
 import { harness, holdSessionClock, releaseSessionClock } from '../support/session-harness';
@@ -374,6 +374,6 @@ describe('GET /api/v1/options/customers (AC-5)', () => {
     const body = record.parse(JSON.parse(text));
     expect(Object.keys(body)).toEqual(['options']);
     expect(z.array(record).parse(body['options'])).toEqual([{ id: ALPHA, name: 'Canary-Customer-Alpha' }]);
-    for (const secret of [CUSTOMER_CANARY_PHONE, '881.37', '882.37']) expect(text).not.toContain(secret);
+    for (const secret of [CUSTOMER_CANARY_PHONE, ...CUSTOMER_CANARY_DETAIL_VALUES, '881.37', '882.37']) expect(text).not.toContain(secret);
   });
 });
