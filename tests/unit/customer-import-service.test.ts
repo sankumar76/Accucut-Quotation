@@ -123,7 +123,7 @@ describe('previewing a file', () => {
     const plans = planner();
     const builder: ExportBuilder = {
       admit: () => {
-        throw new ExportBusyError(10);
+        throw new ExportBusyError();
       },
     };
     const service = createCustomerImportService({ builder, planner: plans, authSecret: SECRET, newId: () => 'x' });
