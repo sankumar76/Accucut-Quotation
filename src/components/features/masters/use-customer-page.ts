@@ -8,6 +8,7 @@ import { installLeaveGuard, type LeaveGuardHandle } from '@/lib/estimates/leave-
 import { registerLeaveGuard, type LeaveRequest } from '@/lib/estimates/leave-registry';
 import { createSaveGate } from '@/lib/estimates/save-gate';
 import { changedRateInputs, initialRateInputs, rateEditProblems, rateErrorKey, RATE_KEY_PREFIX, serverEditErrors, withoutEditError, type RateInputs } from '@/lib/masters/customer-form';
+import { mustTellGuardAddress } from '@/lib/masters/customer-leave-address';
 import { recordChanges, recordFieldOrder, recordProblems, serverRecordErrors } from '@/lib/masters/customer-record-form';
 import { updateCustomer, type CustomerRow, type ResetResult } from '@/lib/masters/customers-client';
 
@@ -122,10 +123,11 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
       guard.current = null;
     };
   }, [gate, router]);
-  // The form turning dirty: the guard first learns the address the page is on now (a save or Cancel took `?edit=1` off it without the router, and the "was added" query is cleaned at the first paint), then the gate says something is
-  // unsaved and the guard pushes its entry. The address can only be told while the guard is installed, which it is from the first paint.
+  // The form turning dirty: with no guard entry on top the guard first learns the address the page is on now (a Cancel took `?edit=1` off it without the router), then the gate says something is unsaved and the guard
+  // pushes its entry. It is not told when the form turns clean, or while its own entry is on top: a Save takes `?edit=1` off the address of that entry (`dropEditFromAddress`), and telling the guard would make it step
+  // off its entry and leave `?edit=1` as the address on screen until the router's write landed (see `mustTellGuardAddress`).
   useEffect(() => {
-    guard.current?.committed();
+    if (mustTellGuardAddress(dirty, window.history.state)) guard.current?.committed();
     gate.mark('customer', 'form', dirty);
   }, [gate, dirty]);
 
