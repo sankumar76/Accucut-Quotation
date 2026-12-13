@@ -83,7 +83,7 @@ const rowSelectorOf = (screen: Screen): string => screen.rowSelector ?? DEFAULT_
 const nameLengthOf = (screen: Screen): number => screen.nameLength ?? NAME_LENGTH;
 const firstActionOf = (screen: Screen): RegExp => screen.firstAction ?? DEFAULT_FIRST_ACTION;
 
-async function post(page: Page, path: string, data: Record<string, string>): Promise<void> {
+async function post(page: Page, path: string, data: Readonly<Record<string, string | ReadonlyArray<string>>>): Promise<void> {
   const response = await page.request.post(`${DEVELOPMENT_URL}${path}`, { headers: { origin: DEVELOPMENT_URL, 'content-type': 'application/json' }, data });
   expect(response.status()).toBe(201);
 }
@@ -141,7 +141,8 @@ const SCREENS: ReadonlyArray<Screen> = [
     title: 'Customers',
     region: 'Customers, scrollable',
     nameLink: true,
-    make: (page, name) => post(page, '/api/v1/customers', { name, shortName: shortNameOf(name) }),
+    // The ten phone numbers a customer can have (CR-04 AC-2): the row is as tall as it gets, and the Actions column still holds its width.
+    make: (page, name) => post(page, '/api/v1/customers', { name, shortName: shortNameOf(name), phones: Array.from({ length: 10 }, (_, index) => `+99 555 01${String(index).padStart(2, '0')}`) }),
   },
   {
     label: 'SCR-13 Treatment / Color',

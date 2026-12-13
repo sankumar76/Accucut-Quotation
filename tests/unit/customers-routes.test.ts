@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { logger } from '@/lib/logger';
+
 import { customerSide } from '../support/customer-audit-side';
 import { CUSTOMER_CANARIES, CUSTOMER_CANARY_DETAIL_VALUES, CUSTOMER_CANARY_PHONE, CUSTOMER_RECIPE_ID } from '../support/customer-canary';
 import { defined } from '../support/defined';
@@ -125,6 +127,28 @@ describe('POST /api/v1/customers (AC-1, AC-6)', () => {
     const entry = defined(entriesSince(before)[0]);
     expect(entry.after).toMatchObject({ details: ['state', 'email', 'gstin', 'phones'] });
     expect(JSON.stringify(entry)).not.toMatch(/555 0142|invented\.example|Invented State|00AAAAA/i);
+  });
+
+  it('puts no customer value into the log, whether the request is accepted or refused (AC-7)', async () => {
+    const canary = {
+      name: 'Canary-Log-Works',
+      shortName: 'CLOG',
+      phones: ['+99 555 0188'],
+      email: 'canary-log@example.test',
+      address: 'Canary-Log-Address',
+      state: 'Canary-Log-State',
+      gstin: 'canary-log-gstin',
+      customerType: 'Canary-Log-Type',
+      pincode: 'clogpin',
+      country: 'Canary-Log-Land',
+    };
+    for (const level of [logger.debug, logger.warn, logger.error]) vi.mocked(level).mockClear();
+    expect((await POST(request('POST', canary))).status).toBe(201);
+    const refused = { ...canary, name: 'Canary-Log-Refused', shortName: 'CLOG2', email: 'canary-log-not-an-address', phones: ['+99 555 0188, +99 555 0189'] };
+    expect((await POST(request('POST', refused))).status).toBe(422);
+    expect((await POST(request('POST', { ...canary, name: 'Canary\u0000Log' }))).status).toBe(422);
+    const logged = JSON.stringify([logger.debug, logger.warn, logger.error].flatMap((level) => vi.mocked(level).mock.calls));
+    for (const value of [...Object.values(canary).flat(), 'Canary-Log-Refused', 'canary-log-not-an-address', '555 0189']) expect(logged, value).not.toContain(value);
   });
 
   it('refuses the legacy phone field and any unknown field with 422, and stores nothing (strict schema)', async () => {
