@@ -4,10 +4,12 @@ import { useRef } from 'react';
 
 import { Notice } from '@/components/shared/notice';
 import { PageHeader } from '@/components/shared/page-header';
+import { SkeletonBlock } from '@/components/shared/states';
 import { Card } from '@/components/ui/card';
 import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
 import { AddCustomerLink } from './customer-add-link';
+import { LOADING_CUSTOMER } from './customer-record-texts';
 import { CustomerResults } from './customer-results';
 import {
   CUSTOMER_SEARCH_LABEL,
@@ -32,6 +34,8 @@ import { useCustomers } from './use-customers';
  * loading state is the list being read again.
  */
 
+const OPENING_ROWS = 4;
+
 export interface CustomerScreenProps {
   readonly initialItems: ReadonlyArray<CustomerSummaryRow>;
 }
@@ -51,17 +55,24 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
           {notice.text}
         </Notice>
       )}
-      <Card aria-busy={list.status === 'loading' || undefined}>
-        <MasterSearchBox
-          id="customer-search"
-          label={CUSTOMER_SEARCH_LABEL}
-          placeholder={CUSTOMER_SEARCH_PLACEHOLDER}
-          query={list.query}
-          onChange={list.setQuery}
-          inputRef={search}
-        />
-        <CustomerResults customers={customers} changeSaved={notice !== null} />
-      </Card>
+      {customers.opening ? (
+        // The customer page's Loading state (SCR-27), in place of the list's card until the page arrives: four skeleton rows, `aria-busy`, a hidden "Loading customer" in a polite live region, no spinner (SQR-08).
+        <Card>
+          <SkeletonBlock rows={OPENING_ROWS} delayMs={0} label={LOADING_CUSTOMER} />
+        </Card>
+      ) : (
+        <Card aria-busy={list.status === 'loading' || undefined}>
+          <MasterSearchBox
+            id="customer-search"
+            label={CUSTOMER_SEARCH_LABEL}
+            placeholder={CUSTOMER_SEARCH_PLACEHOLDER}
+            query={list.query}
+            onChange={list.setQuery}
+            inputRef={search}
+          />
+          <CustomerResults customers={customers} changeSaved={notice !== null} />
+        </Card>
+      )}
       {DeleteDialogs === null ? null : (
         <DeleteDialogs
           open={remove.open}

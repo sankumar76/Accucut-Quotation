@@ -52,9 +52,17 @@ function RatesText({ differ }: { readonly differ: number }) {
 }
 
 /** The customer's name is the one link in the row: Tab reaches it, Enter opens the page. The row click is a pointer shortcut and adds no tab stop. */
-function NameLink({ item }: { readonly item: CustomerSummaryRow }) {
+function NameLink({ item, onOpen }: { readonly item: CustomerSummaryRow; readonly onOpen: (id: string) => void }) {
   return (
-    <Link href={`/masters/customers/${encodeURIComponent(item.id)}`} className={cn('font-semibold text-ink underline-offset-2 hover:underline', BREAK_LONG_NAMES)}>
+    <Link
+      href={`/masters/customers/${encodeURIComponent(item.id)}`}
+      // A plain click (or Enter) goes through the list's own navigation, so the Loading state can show while the page is on its way; a new tab, a window or a modified click is the browser's.
+      onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onOpen(item.id);
+      }}
+      className={cn('font-semibold text-ink underline-offset-2 hover:underline', BREAK_LONG_NAMES)}>
       {item.name}
     </Link>
   );
@@ -138,9 +146,9 @@ function CustomerTable(props: CustomerListProps) {
       </TableHeader>
       <TableBody>
         {items.map((item) => (
-          <TableRow key={item.id} data-item-id={item.id} className="cursor-pointer hover:bg-surface-2 focus-within:bg-surface-2" onClick={(event) => rowClick(event, () => props.onOpen(item.id))}>
+          <TableRow key={item.id} data-item-id={item.id} className="group cursor-pointer hover:bg-surface-2 focus-within:bg-surface-2" onClick={(event) => rowClick(event, () => props.onOpen(item.id))}>
             <TableCell className={BREAK_LONG_NAMES}>
-              <NameLink item={item} />
+              <NameLink item={item} onOpen={props.onOpen} />
             </TableCell>
             <TableCell className={cn('font-mono text-ink', BREAK_LONG_NAMES)}>{item.shortName}</TableCell>
             <TableCell className={BREAK_LONG_NAMES}>
@@ -150,7 +158,8 @@ function CustomerTable(props: CustomerListProps) {
             <TableCell className="text-right tabular-nums">
               <RatesText differ={item.differ} />
             </TableCell>
-            <TableActionsCell>
+            {/* The sticky cell is opaque, so the row's highlight is given to it too: no white block at the right of a highlighted row. */}
+            <TableActionsCell className="group-hover:bg-surface-2 group-focus-within:bg-surface-2">
               <div className="flex flex-nowrap items-center justify-end gap-s-2">
                 <RowButtons {...props} item={item} compact />
               </div>
@@ -175,7 +184,7 @@ function CustomerCards(props: CustomerListProps) {
           onClick={(event) => rowClick(event, () => props.onOpen(item.id))}
         >
           <div className="flex flex-col gap-s-1">
-            <NameLink item={item} />
+            <NameLink item={item} onOpen={props.onOpen} />
             <span className={cn('font-mono text-label text-ink-2', BREAK_LONG_NAMES)}>{item.shortName}</span>
             <PhoneLines phone={item.phone} />
             <span className="text-label text-ink-2">

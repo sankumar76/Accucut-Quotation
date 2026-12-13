@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
 import { listCustomers, type CustomerSummaryRow } from '@/lib/masters/customers-client';
@@ -10,6 +9,7 @@ import { focusOpener, type Opener } from './master-opener';
 import type { PageNotice } from './master-texts';
 import { useMasterDelete } from './use-master-delete';
 import { useMasterList } from './use-master-list';
+import { usePendingOpen } from './use-pending-open';
 import { useReadAgain } from './use-read-again';
 
 /**
@@ -19,7 +19,8 @@ import { useReadAgain } from './use-read-again';
  * the dialog's code is fetched the first time the button is pressed (NFR-009), and a change reads the list again so what is on screen is the server's.
  *
  * Opening a customer to edit it is a navigation to its page (`/masters/customers/{id}`), not a dialog, so it has no opener to return to: the list is read
- * again when the person comes back, because the page that lists is rendered fresh.
+ * again when the person comes back, because the page that lists is rendered fresh. The navigation is `usePendingOpen`'s, so the screen can show the customer page's Loading
+ * state in place of the list once 300 ms have passed without the page (SQR-08, AC-4); there is still no `loading.tsx` (TD-06).
  */
 
 /** The delete dialogs' code, fetched the first time a Delete button is pressed (NFR-009). */
@@ -42,7 +43,8 @@ export function useCustomers(initialItems: ReadonlyArray<CustomerSummaryRow>) {
   const returnTo = useRef<Opener | null>(null);
   const readAgain = useReadAgain({ status: list.status, result: list.items, opener: returnTo, refresh: list.refresh });
   const remove = useMasterDelete({ id: 'customer-delete-dialogs', load: loadDeleteDialogs, returnTo, setNotice, readAgain, deletedNotice: customerDeletedNotice, goneNotice: customerGoneNotice });
-  const router = useRouter();
+  /** `pending`: a row, a name or a pencil was pressed and the customer's page has not arrived after 300 ms. */
+  const { pending: opening, open: goTo } = usePendingOpen();
 
   /** Radix returns focus only to a trigger, and the delete dialogs have none: the opener is remembered here. A list in error keeps focus on its title. */
   function onCloseAutoFocus(event: Event): void {
@@ -56,10 +58,11 @@ export function useCustomers(initialItems: ReadonlyArray<CustomerSummaryRow>) {
     notice,
     readAgain,
     onCloseAutoFocus,
+    opening,
     /** The pencil: the customer's page, already in edit mode (`?edit=1`, SCR-12 "Row"). */
-    onEdit: (id: string): void => router.push(`/masters/customers/${encodeURIComponent(id)}?edit=1`),
-    /** A click on the row: the customer's page, read-only. */
-    onOpen: (id: string): void => router.push(`/masters/customers/${encodeURIComponent(id)}`),
+    onEdit: (id: string): void => goTo(`/masters/customers/${encodeURIComponent(id)}?edit=1`),
+    /** A click on the row or on the customer's name: the customer's page, read-only. */
+    onOpen: (id: string): void => goTo(`/masters/customers/${encodeURIComponent(id)}`),
   };
 }
 
