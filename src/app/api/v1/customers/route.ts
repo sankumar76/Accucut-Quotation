@@ -1,6 +1,7 @@
+import { customerWarnings } from '@/lib/masters/customer-details';
 import { getMastersService } from '@/server/composition';
 import { withRoute } from '@/server/http/with-route';
-import { createCustomerBodySchema, customerSchema, customersResponseSchema } from '@/server/views/schemas/customers';
+import { createCustomerBodySchema, customersResponseSchema, savedCustomerSchema } from '@/server/views/schemas/customers';
 
 const CREATED = 201;
 
@@ -22,10 +23,24 @@ export const POST = withRoute({
   method: 'POST',
   status: CREATED,
   body: createCustomerBodySchema,
-  output: customerSchema,
-  handler: ({ user, requestId, body }) =>
-    getMastersService().createCustomer(
+  output: savedCustomerSchema,
+  handler: async ({ user, requestId, body }) => {
+    const customer = await getMastersService().createCustomer(
       { actorId: user.id, actorLabel: user.name, requestId },
-      { name: body.name, shortName: body.shortName, phone: body.phone ?? null, email: body.email ?? null, address: body.address ?? null },
-    ),
+      {
+        name: body.name,
+        shortName: body.shortName,
+        phone: null,
+        email: body.email ?? null,
+        address: body.address ?? null,
+        customerType: body.customerType ?? null,
+        state: body.state ?? null,
+        pincode: body.pincode ?? null,
+        country: body.country ?? null,
+        gstin: body.gstin ?? null,
+        phones: body.phones ?? [],
+      },
+    );
+    return { ...customer, warnings: customerWarnings(customer) };
+  },
 });

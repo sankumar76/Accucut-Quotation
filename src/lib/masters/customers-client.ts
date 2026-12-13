@@ -1,5 +1,6 @@
 import { ACCEPT_JSON, isRecord, JSON_HEADERS, sendJson, type Fetch, type Outcome } from '../api-client';
 
+import { splitPhoneList } from './customer-details';
 import type { CustomerDetails, CustomerRate } from './customers';
 
 /**
@@ -46,6 +47,15 @@ export interface CustomerChangesBody {
 }
 
 const CUSTOMERS_PATH = '/api/v1/customers';
+
+/**
+ * The routes take the phone numbers as a list, `phones`, and no longer a single `phone` (CR-04, sizing 4.1). The screen that still holds one phone box (until the page of story 14.01 replaces it)
+ * sends what it typed as a list, through the one split, so "a, b" is two numbers; a cleared box is an empty list.
+ */
+function withPhoneList<T extends { readonly phone?: string | null | undefined }>(body: T): Omit<T, 'phone'> & { readonly phones?: ReadonlyArray<string> } {
+  const { phone, ...rest } = body;
+  return phone === undefined ? rest : { ...rest, phones: phone === null ? [] : splitPhoneList(phone) };
+}
 
 function textOrNull(value: unknown): string | null | undefined {
   if (value === null) return null;
@@ -107,12 +117,12 @@ export function listCustomers(doFetch: Fetch = fetch): Promise<Outcome<ReadonlyA
 
 /** `POST /api/v1/customers`: the answer is the new customer with every rate at its default. */
 export function createCustomer(input: NewCustomerBody, doFetch: Fetch = fetch): Promise<Outcome<CustomerRow>> {
-  return sendJson(doFetch, CUSTOMERS_PATH, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(input) }, toCustomerRow);
+  return sendJson(doFetch, CUSTOMERS_PATH, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(withPhoneList(input)) }, toCustomerRow);
 }
 
 /** `PATCH /api/v1/customers/{id}`: the details and rates that changed. */
 export function updateCustomer(id: string, changes: CustomerChangesBody, doFetch: Fetch = fetch): Promise<Outcome<CustomerRow>> {
-  return sendJson(doFetch, pathOf(id), { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(changes) }, toCustomerRow);
+  return sendJson(doFetch, pathOf(id), { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(withPhoneList(changes)) }, toCustomerRow);
 }
 
 /** The reading of an answer that has no body (a 204): there is nothing to read, and it worked. */

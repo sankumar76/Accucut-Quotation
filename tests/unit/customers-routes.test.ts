@@ -86,6 +86,8 @@ describe('GET /api/v1/customers (AC-1)', () => {
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     const customers = z.array(record).parse(record.parse(await response.json())['customers']);
     expect(customers).toEqual([{ id: ALPHA, name: 'Canary-Customer-Alpha', shortName: 'CANARYA', phone: CUSTOMER_CANARY_PHONE, email: null, address: null, differ: 2 }]);
+    // CR-04 (sizing 4.1): the list keeps today's columns and adds no field of the new details or the phone list.
+    expect(Object.keys(defined(customers[0])).sort()).toEqual(['address', 'differ', 'email', 'id', 'name', 'phone', 'shortName']);
   });
 });
 
@@ -95,7 +97,7 @@ describe('POST /api/v1/customers (AC-1, AC-6)', () => {
     const response = await POST(request('POST', { name: '  Invented Works ', shortName: ' IW ' }));
     expect(response.status).toBe(201);
     const body = record.parse(await response.json());
-    expect(body).toMatchObject({ id: expect.any(String), name: 'Invented Works', shortName: 'IW', phone: null, email: null, address: null });
+    expect(body).toMatchObject({ id: expect.any(String), name: 'Invented Works', shortName: 'IW', phone: null, email: null, address: null, customerType: null, state: null, pincode: null, country: null, gstin: null, phones: [], warnings: [] });
     expect(z.array(record).parse(body['rates'])).toHaveLength(15);
     for (const rate of z.array(record).parse(body['rates'])) {
       expect(Object.keys(rate).sort()).toEqual(['defaultValue', 'name', 'processItemId', 'unit', 'value']);
@@ -103,17 +105,50 @@ describe('POST /api/v1/customers (AC-1, AC-6)', () => {
     }
     const entries = entriesSince(before);
     expect(entries.map((row) => [row.event, row.objectType, row.objectLabel])).toEqual([['master.created', 'customer', 'Invented Works']]);
-    expect(entries[0]).toMatchObject({ before: null, after: { name: 'Invented Works', shortName: 'IW', contact: [] } });
+    expect(entries[0]).toMatchObject({ before: null, after: { name: 'Invented Works', shortName: 'IW', details: [] } });
   });
 
-  it('keeps the contact details given and records their names in the entry and never their values', async () => {
+  it('keeps the details given and records their names in the entry and never their values', async () => {
     const before = harness.auditWorld.audit.committed.length;
-    const response = await POST(request('POST', { name: 'Invented Works', shortName: 'IW', phone: '+99 555 0142', email: 'buying@invented.example.test', address: null }));
+    const response = await POST(
+      request('POST', { name: 'Invented Works', shortName: 'IW', phones: ['+99 555 0142'], email: 'buying@invented.example.test', address: null, state: 'Invented State', gstin: '00aaaaa0000a1z0' }),
+    );
     expect(response.status).toBe(201);
-    expect(record.parse(await response.json())).toMatchObject({ phone: '+99 555 0142', email: 'buying@invented.example.test', address: null });
+    expect(record.parse(await response.json())).toMatchObject({
+      phone: '+99 555 0142',
+      phones: ['+99 555 0142'],
+      email: 'buying@invented.example.test',
+      address: null,
+      state: 'Invented State',
+      gstin: '00AAAAA0000A1Z0',
+    });
     const entry = defined(entriesSince(before)[0]);
-    expect(entry.after).toMatchObject({ contact: ['phone', 'email'] });
-    expect(JSON.stringify(entry)).not.toMatch(/555 0142|invented\.example/);
+    expect(entry.after).toMatchObject({ details: ['state', 'email', 'gstin', 'phones'] });
+    expect(JSON.stringify(entry)).not.toMatch(/555 0142|invented\.example|Invented State|00AAAAA/i);
+  });
+
+  it('refuses the legacy phone field and any unknown field with 422, and stores nothing (strict schema)', async () => {
+    const customers = harness.masters.customers.length;
+    for (const extra of [{ phone: '+99 555 0142' }, { telephone: '+99 555 0142' }]) {
+      const response = await POST(request('POST', { name: 'Invented Works', shortName: 'IW', ...extra }));
+      expect(response.status).toBe(422);
+    }
+    expect(harness.masters.customers).toHaveLength(customers);
+  });
+
+  it('answers with the warnings of what was saved, as field and code and no value: W01 to W04 never refuse (BR-089)', async () => {
+    const response = await POST(
+      request('POST', { name: 'Invented Works', shortName: 'IW', gstin: 'NOT-A-GSTIN', pincode: '12', country: '91', phones: ['+99 555 0142', 'call office'] }),
+    );
+    expect(response.status).toBe(201);
+    const body = record.parse(await response.json());
+    expect(body['warnings']).toEqual([
+      { field: 'gstin', code: 'W01' },
+      { field: 'pincode', code: 'W02' },
+      { field: 'country', code: 'W03' },
+      { field: 'phones', code: 'W04' },
+    ]);
+    expect(JSON.stringify(body['warnings'])).not.toMatch(/NOT-A-GSTIN|call office/);
   });
 
   it('checks the 100-character limit on the stored (canonical) name, as the form does: 101 characters with one double space is 100 once stored (QLT-04)', async () => {
@@ -142,7 +177,14 @@ describe('POST /api/v1/customers (AC-1, AC-6)', () => {
     ['an e-mail address with no @', { name: 'Invented Works', shortName: 'IW', email: 'not-an-address' }, 'email', 'Enter an e-mail address like name@company.com.'],
     ['an e-mail address with no dot after the @', { name: 'Invented Works', shortName: 'IW', email: 'name@company' }, 'email', 'Enter an e-mail address like name@company.com.'],
     ['an e-mail address with a space', { name: 'Invented Works', shortName: 'IW', email: 'na me@company.com' }, 'email', 'Enter an e-mail address like name@company.com.'],
-    ['a phone number over 30 characters', { name: 'Invented Works', shortName: 'IW', phone: '9'.repeat(31) }, 'phone', 'Use 30 characters or fewer.'],
+    ['a phone number over 30 characters', { name: 'Invented Works', shortName: 'IW', phones: ['9'.repeat(31)] }, 'phones.0', 'Use 30 characters or fewer.'],
+    ['an eleventh phone number', { name: 'Invented Works', shortName: 'IW', phones: Array.from({ length: 11 }, (_, index) => `+99 555 01${String(index).padStart(2, '0')}`) }, 'phones', 'A customer can have up to 10 phone numbers.'],
+    ['a customer type over 40 characters', { name: 'Invented Works', shortName: 'IW', customerType: 'x'.repeat(41) }, 'customerType', 'Use 40 characters or fewer.'],
+    ['a state over 60 characters', { name: 'Invented Works', shortName: 'IW', state: 'x'.repeat(61) }, 'state', 'Use 60 characters or fewer.'],
+    ['a pincode over 10 characters', { name: 'Invented Works', shortName: 'IW', pincode: '1'.repeat(11) }, 'pincode', 'Use 10 characters or fewer.'],
+    ['a country over 60 characters', { name: 'Invented Works', shortName: 'IW', country: 'x'.repeat(61) }, 'country', 'Use 60 characters or fewer.'],
+    ['a GSTIN over 20 characters', { name: 'Invented Works', shortName: 'IW', gstin: 'x'.repeat(21) }, 'gstin', 'Use 20 characters or fewer.'],
+    ['two e-mail addresses in one box', { name: 'Invented Works', shortName: 'IW', email: 'a@invented.example.test; b@invented.example.test' }, 'email', 'Enter one e-mail address. A customer has one.'],
     ['an address over 500 characters', { name: 'Invented Works', shortName: 'IW', address: 'x'.repeat(501) }, 'address', 'Use 500 characters or fewer.'],
   ])('refuses %s with 422, names the field, and stores nothing', async (_what, body, field, message) => {
     const entries = harness.auditWorld.audit.committed.length;
@@ -197,8 +239,8 @@ describe('PATCH /api/v1/customers/{id}: the short name (CR-01 item 6, AC-14, AC-
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       event: 'master.edited',
-      before: { name: 'Canary-Customer-Alpha', shortName: 'CANARYA', contact: [], rates: [] },
-      after: { name: 'Canary-Customer-Alpha', shortName: 'NewShort', contact: [], rates: [] },
+      before: { name: 'Canary-Customer-Alpha', shortName: 'CANARYA', details: ['shortName'], rates: [] },
+      after: { name: 'Canary-Customer-Alpha', shortName: 'NewShort', details: ['shortName'], rates: [] },
     });
   });
 
@@ -229,22 +271,28 @@ describe('PATCH /api/v1/customers/{id} (AC-2, AC-6)', () => {
     expect(rates.find((rate) => rate['processItemId'] === FIRST_ITEM)?.['value']).toBe('8.50');
     const entry = defined(entriesSince(before)[0]);
     expect(entry).toMatchObject({ event: 'master.edited', objectType: 'customer', objectLabel: 'Canary-Customer-Alpha' });
-    expect(entry.before).toMatchObject({ contact: [], rates: [{ processItemId: FIRST_ITEM, value: '881.37' }] });
-    expect(entry.after).toMatchObject({ contact: [], rates: [{ processItemId: FIRST_ITEM, value: '8.50' }] });
+    expect(entry.before).toMatchObject({ details: [], rates: [{ processItemId: FIRST_ITEM, value: '881.37' }] });
+    expect(entry.after).toMatchObject({ details: [], rates: [{ processItemId: FIRST_ITEM, value: '8.50' }] });
   });
 
-  it('changes the name and clears a contact field with null, and names the changed fields on both sides of the entry', async () => {
+  it('changes the name and clears the numbers with an empty list, and names the changed fields on both sides of the entry', async () => {
     const before = harness.auditWorld.audit.committed.length;
-    const response = await PATCH(request('PATCH', { name: 'Renamed Works', phone: null, email: 'new@invented.example.test' }), withId(ALPHA));
+    const response = await PATCH(request('PATCH', { name: 'Renamed Works', phones: [], email: 'new@invented.example.test' }), withId(ALPHA));
     expect(response.status).toBe(200);
-    expect(record.parse(await response.json())).toMatchObject({ name: 'Renamed Works', phone: null, email: 'new@invented.example.test' });
+    expect(record.parse(await response.json())).toMatchObject({ name: 'Renamed Works', phone: null, phones: [], email: 'new@invented.example.test' });
     const entry = defined(entriesSince(before)[0]);
-    expect(entry).toMatchObject({ objectLabel: 'Renamed Works', before: { name: 'Canary-Customer-Alpha', contact: ['phone', 'email'] }, after: { name: 'Renamed Works', contact: ['phone', 'email'] } });
+    expect(entry).toMatchObject({ objectLabel: 'Renamed Works', before: { name: 'Canary-Customer-Alpha', details: ['email', 'phones'] }, after: { name: 'Renamed Works', details: ['email', 'phones'] } });
+  });
+
+  it('refuses the legacy phone field on a change with 422, and changes nothing', async () => {
+    const response = await PATCH(request('PATCH', { phone: '+99 555 0142' }), withId(ALPHA));
+    expect(response.status).toBe(422);
+    expect(defined(harness.masters.customers[0]).phone).toBe(CUSTOMER_CANARY_PHONE);
   });
 
   it('writes no entry for a save that changes nothing: the same values, rates typed as stored', async () => {
     const before = harness.auditWorld.audit.committed.length;
-    const same = await PATCH(request('PATCH', { name: ' Canary-Customer-Alpha ', phone: CUSTOMER_CANARY_PHONE, rates: [{ processItemId: FIRST_ITEM, value: '881.37' }] }), withId(ALPHA));
+    const same = await PATCH(request('PATCH', { name: ' Canary-Customer-Alpha ', phones: [CUSTOMER_CANARY_PHONE], rates: [{ processItemId: FIRST_ITEM, value: '881.37' }] }), withId(ALPHA));
     expect(same.status).toBe(200);
     expect(entriesSince(before)).toEqual([]);
   });
@@ -296,7 +344,7 @@ describe('POST /api/v1/customers/{id}/reset-rates (AC-3, AC-6)', () => {
     const rates = z.array(record).parse(record.parse(body['customer'])['rates']);
     expect(rates.every((rate) => rate['value'] === rate['defaultValue'])).toBe(true);
     const entry = defined(entriesSince(before)[0]);
-    expect(entry).toMatchObject({ event: 'master.edited', objectType: 'customer', before: { contact: [] }, after: { contact: [] } });
+    expect(entry).toMatchObject({ event: 'master.edited', objectType: 'customer', before: { details: [] }, after: { details: [] } });
     expect(customerSide(entry.before).rates).toHaveLength(2);
   });
 
