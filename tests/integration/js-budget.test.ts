@@ -62,6 +62,7 @@ const healthyPages = (): Record<string, StubPage> => ({
   '/config/checkpoints': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   '/masters/customers': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   [`/masters/customers/${STUB_CUSTOMER_ID}`]: { signedIn: { status: 200, html: pageNaming('shell.js') } },
+  '/masters/customers/import': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   '/masters/materials': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   '/masters/process': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   '/design-system': { signedIn: { status: 404, html: NOT_FOUND } },

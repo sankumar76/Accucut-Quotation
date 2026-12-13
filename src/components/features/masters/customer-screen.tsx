@@ -1,6 +1,7 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { FileSpreadsheet, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useRef } from 'react';
 
 import { Icon } from '@/components/shared/icon';
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
+import { IMPORT_BUTTON } from './customer-import-texts';
 import { CustomerResults } from './customer-results';
 import {
   ADD_CUSTOMER,
@@ -60,7 +62,17 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
 
   return (
     <>
-      <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={<AddCustomerButton customers={customers} />} />
+      <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={
+          <div className="flex flex-wrap gap-s-3">
+            <Button variant="secondary" asChild>
+              <Link href="/masters/customers/import">
+                <Icon icon={FileSpreadsheet} />
+                {IMPORT_BUTTON}
+              </Link>
+            </Button>
+            <AddCustomerButton customers={customers} />
+          </div>
+        } />
       {dialog.loader.failed ? <MasterDialogsFailed title={FAILED_DIALOGS_TITLE} /> : null}
       {remove.loader.failed ? <MasterDialogsFailed title={FAILED_CONFIRMATION_TITLE} /> : null}
       {notice === null ? null : (

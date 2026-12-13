@@ -123,6 +123,9 @@ const SERVICES = {
     'config-structure-service',
     // STORY-06.03 (AC-8, NFR-002): the cost details of one row read the calculation record and answer with formulas, rate values and costs, for the Lead and the Admin only.
     'cost-details-service',
+    // STORY-14.02 (CR-04, NFR-040): the customer import reads an uploaded file and plans its changes to every customer, for the Admin only; its token key comes from `AUTH_SECRET`. No Engineer view imports either file.
+    'customer-import-service',
+    'customer-import-token',
     'customer-service',
     // STORY-02.08 (NFR-002): the changed default's reach into the customers' rates, for the Process Master's Admin routes only.
     'default-propagation-service',

@@ -70,6 +70,7 @@ export const SWEEP_ROWS: ReadonlyArray<SweepRow> = [
   { route: '/masters/process', readyCss: '[data-item-id]', screen: 'SCR-11 Process master', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Add rate' }] },
   { route: '/masters/materials', readyCss: '[data-item-id]', screen: 'SCR-13 Materials and lists', roles: ['ADMIN'], primary: [{ kind: 'css', selector: 'main button[data-action="add"]', label: 'Add (the active tab)' }] },
   { route: '/masters/customers', readyCss: '[data-item-id]', screen: 'SCR-12 Customers', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Add customer' }] },
+  { route: '/masters/customers/import', screen: 'SCR-28 Customer import', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Preview import' }] },
   { route: '/masters/customers/[id]', screen: 'SCR-12 Customer', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Save customer' }, { kind: 'button', name: 'Reset to defaults' }] },
   { route: '/config/fields', readyCss: '[data-field-id]', screen: 'SCR-17 Fields and formulas', roles: ['ADMIN', 'LEAD'], primary: [], noPrimaryActionBecause: 'the page is a list of fields; each row has its own links' },
   { route: '/config/fields/[id]/formula', screen: 'SCR-18 Formula editor', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Save formula', exact: true }] },

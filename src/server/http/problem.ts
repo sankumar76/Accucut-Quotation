@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { SESSION_ENDED_CODE } from '../../lib/auth/session-ended';
 import { STEP_UP_FAILED_MESSAGE, STEP_UP_LOCKED_MESSAGE } from '../../lib/auth/step-up';
 import { plainUse, type FieldUse } from '../../lib/fields/uses';
+import { MALFORMED_UPLOAD_CODE, type ImportRefusal } from '../../lib/masters/customer-import-preview';
 
 import {
   ActiveAdminExistsError,
@@ -16,6 +17,7 @@ import {
   FieldInUseError,
   FieldValidationError,
   ForbiddenError,
+  ImportRefusedError,
   MasterInUseError,
   ProcessItemInUseError,
   StepUpFailed,
@@ -87,6 +89,8 @@ export interface Problem {
   /** Extension members of the refusal to delete a customer or a material an open estimate uses (STORY-02.07): the first estimates, and how many there are in all. */
   readonly estimates?: ReadonlyArray<EstimateUse>;
   readonly estimateTotal?: number;
+  /** Extension member of the refusal of a whole customer file (STORY-14.02): the cause and the headings or sheet names it concerns. Never a cell value or the file's name. */
+  readonly refusal?: ImportRefusal;
 }
 
 /** Fixed words for the refusals, so a role refusal reads the same for every route and every ID asked for (CR-33). */
@@ -98,6 +102,8 @@ export const ORIGIN_REFUSED_CODE = 'ORIGIN_REFUSED';
 export const ORIGIN_REFUSED_TITLE = 'This request did not come from the portal.';
 export const MALFORMED_CODE = 'MALFORMED_REQUEST';
 export const MALFORMED_TITLE = 'The request could not be read.';
+/** The 400 of an upload the server cannot read as one file (the customer import: decision 8 of ADR-023). Its own code, so the screen can tell it from a JSON body that is malformed. */
+export const MALFORMED_UPLOAD_TITLE = 'We could not read the upload.';
 export const VALIDATION_CODE = 'VALIDATION_FAILED';
 export const VALIDATION_TITLE = 'Check the values and try again.';
 export const INTERNAL_CODE = 'INTERNAL_ERROR';
@@ -138,6 +144,11 @@ export function malformedProblem(requestId: string): Problem {
   return problem(STATUS_BAD_REQUEST, MALFORMED_CODE, MALFORMED_TITLE, requestId);
 }
 
+/** 400 `MALFORMED_UPLOAD`: a body that is not one multipart upload of one file, on a route that names its own code (the import). Fixed words; it says nothing of the contents. */
+export function malformedUploadProblem(requestId: string): Problem {
+  return problem(STATUS_BAD_REQUEST, MALFORMED_UPLOAD_CODE, MALFORMED_UPLOAD_TITLE, requestId);
+}
+
 /** A failed zod parse as a 422 with one entry per issue. Zod's messages name what was expected, never the value given. */
 export function validationProblem(error: z.ZodError, requestId: string): Problem {
   const errors = error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message }));
@@ -152,6 +163,7 @@ export function problemFromAppError(error: AppError, requestId: string): Problem
   if (error instanceof UnauthorizedError) return error.code === SESSION_ENDED_CODE ? sessionEndedProblem(requestId) : unauthorizedProblem(requestId);
   if (error instanceof ForbiddenError && error.code === FORBIDDEN_CODE) return forbiddenProblem(requestId);
   // The step-up refusals (STORY-06.14 AC-2, AC-3): fixed words and a fixed code, the same for every wrong case, whatever the message says.
+  if (error instanceof ImportRefusedError) return { ...problem(error.httpStatus, error.code, error.message, requestId), refusal: error.refusal };
   if (error instanceof StepUpFailed) return problem(error.httpStatus, error.code, STEP_UP_FAILED_MESSAGE, requestId);
   if (error instanceof StepUpLocked) return problem(error.httpStatus, error.code, STEP_UP_LOCKED_MESSAGE, requestId);
   if (error instanceof FieldValidationError) return problem(error.httpStatus, error.code, VALIDATION_TITLE, requestId, error.fields);
