@@ -6,7 +6,7 @@
 | Date | 2026-12-12 |
 | Epic | EPIC-14, Jira AQP-581 (`docs/05-backlog/epics/EPIC-14-customer-master.md`, ACs in Part B) |
 | Sources | `docs/04-architecture/cr04-customer-master-sizing.md` r7 (rows C4-1 to C4-13, 6.1, 6.2, 2.6, 5.1, I-5); `docs/05-backlog/cr04-consistency-check.md` (second pass); `docs/00-governance/decision-log.md` DL-734 to DL-748; `docs/standards/definition-of-ready.md`; CLAUDE.md sections 8 and 9 |
-| Status | Stories created in Jira as **To Do (Draft)**. **None is Ready for Dev**: item 18 (the delivery lead's UX confirmation, DL-737) is open |
+| Status | Stories created in Jira as To Do (Draft) on 2026-12-12. **Ready for Dev, 13 Dec 2026** (AQP-582 to AQP-586): item 18 is met by the delivery lead's confirmation of the UX in their own words on 13 Dec (DL-737 confirmation, 13 Dec; DL number to follow). Q-50 Option A (label "Short name" reads from "Customer Code"; ASSUMPTION-93), Q-49 (1 MB / 2,000 rows), UXQ-1 (read-only page with "Edit customer") and Add as a full page at `/masters/customers/new` are accepted as drawn. Draft PRs only; nothing merges before G8 (DL-734) |
 | Data rule | Invented data only. The customer's real workbook and its location are not opened or recorded anywhere in this note or in the Jira texts |
 
 ## 1. What exists in Jira
@@ -127,11 +127,13 @@ Hand-offs between lanes are commit hashes posted on the story: A tells B when AQ
 |----------|-------|-------|-------|-------|-------|
 | 1 to 16 (product-owner pre-check, Part C of the epic file; re-read against the stories as created) | met | met | met | met | met (10, 13, 14, 15 N/A) |
 | 17 Tasks and sub-tasks | **met** (12 sub-tasks) | **met** (13) | **met** (13) | **met** (10) | **met** (5) |
-| 18 UX confirmed by the delivery lead (DL-737) | **OPEN** | **OPEN** | **OPEN** | **OPEN** | N/A (no screen); its docs sub-task waits by choice |
-| Product-owner `READY` comment | pending | pending | pending | pending | pending |
-| Jira status | To Do | To Do | To Do | To Do | To Do |
+| 18 UX confirmed by the delivery lead (DL-737) | **met, 13 Dec 2026** | **met, 13 Dec 2026** | **met, 13 Dec 2026** | **met, 13 Dec 2026** | N/A (no screen); its docs sub-task waited by choice, now clear |
+| Product-owner verdict | READY except item 18 | READY except item 18 | READY except item 18 | READY except item 18 | READY |
+| Jira status | **Ready for Dev, 13 Dec** | **Ready for Dev, 13 Dec** | **Ready for Dev, 13 Dec** | **Ready for Dev, 13 Dec** | **Ready for Dev, 13 Dec** |
 
-**Transition rule.** I move a story to Ready for Dev only when the product-owner has posted `READY` on it **and** DL-737 is recorded. 14.05 has no item 18, so the product-owner's `READY` alone would allow it; I would still not move it before 14.01 to 14.04 are, because its docs sub-task is by choice behind DL-737. Nothing was transitioned today.
+**Transition rule.** I move a story to Ready for Dev only when the product-owner's verdict stands and DL-737 is recorded. **Done on 13 Dec 2026:** the delivery lead confirmed the UX in their own words in chat ("The screen design for customer details looks good" and the answer that "Short Name" reads from "Customer Code"); the delivery lead's confirmation is recorded as "DL-737 confirmation, 13 Dec (DL number to follow)", and this note is updated with the number when master records it. AQP-582 to AQP-586 were moved to Ready for Dev and each carries the comment "DoR item 18 met: DL-737 UX confirmed by the delivery lead 13 Dec; Ready for Dev. Draft PRs only, no merge to master before G8 (DL-734)." The sub-tasks (AQP-587 to AQP-639) were not transitioned; the developer moves them as the work starts.
+
+**Build order from 13 Dec.** (1) 14.05's docs PR (AQP-635, ADR-023, branch `docs/AQP-586-cr04-adr-023`) first, from the solution-architect, finalised against the drafts. (2) 14.01 (migration AQP-587 and shared rules AQP-589 first) and 14.02 (stacked on 14.01's branch; first commit AQP-599) in parallel. 14.02's reader, generator, header rule, cell reading and token need nothing of 14.01; its phone split, limits, check kinds and everything that touches the database wait for AQP-587 and AQP-589 on 14.01's branch (section 5). Then 14.03, 14.04, and the verification part of 14.05. Nothing merges before G8.
 
 ## 8. Facts read while preparing the stories (for the reviewers)
 
