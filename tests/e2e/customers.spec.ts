@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { shortNameOf } from '../support/customer-short-name';
+import { defined } from '../support/defined';
 
 import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import {
@@ -285,6 +286,26 @@ test.describe('the rates card on the New customer page (DL-754)', () => {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(rateRow(page, FIRST_RATE).getByText(DIFFERS)).toBeVisible();
     await expect(page.getByText(DIFFERS)).toHaveCount(1);
+  });
+});
+
+test.describe('the action bar never covers the focused field (CR-04 AC-10, WCAG 2.4.11)', () => {
+  test('at 360 px a field below the fold, reached by Tab, ends above the sticky bar (edit mode and the New customer page)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    for (const open of [() => openCustomerForEdit(page, customer), () => openNewCustomer(page)]) {
+      await open();
+      const lastRate = page.locator('tr[data-rate-id] input').last();
+      const bar = page.getByRole('region', { name: 'Customer actions' });
+      await expect(bar).toHaveAttribute('data-sticky-bar', 'bottom');
+      // Tab from the first control until the last rate input has focus: a keyboard user's own way down the page.
+      await page.getByLabel('Short name').focus();
+      for (let presses = 0; presses < 80 && !(await lastRate.evaluate((element) => element === document.activeElement)); presses += 1) await page.keyboard.press('Tab');
+      await expect(lastRate).toBeFocused();
+      const field = defined(await lastRate.boundingBox());
+      const barBox = defined(await bar.boundingBox());
+      expect(field.y + field.height, 'the focused field ends above the top of the bar').toBeLessThanOrEqual(barBox.y + 1);
+    }
   });
 });
 

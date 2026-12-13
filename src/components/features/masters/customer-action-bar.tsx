@@ -11,7 +11,7 @@ export interface CustomerActionBarProps {
 
 /**
  * The action bar of the customer form, shared by the edit page and the New customer page (SCR-27, ux-spec 0.49): the status text, Cancel and the primary button, sticky at the bottom of the window so
- * a message that appears above never moves it.
+ * a message that appears above never moves it. It is a measured bar (`data-sticky-bar`), so the page's `scroll-padding` keeps a focused field clear of it (WCAG 2.4.11).
  *
  * A mouse press on a button takes focus from the field being typed in, and that blur shows the field's format message and moves the content below it; with the bar in the flow the button was no longer
  * under the pointer when it was released, and the click was lost. The bar ignores the press that would move focus (`preventDefault` on `mousedown`): the field keeps focus, nothing moves, the click arrives,
@@ -19,7 +19,7 @@ export interface CustomerActionBarProps {
  */
 export function CustomerActionBar({ status, children }: CustomerActionBarProps) {
   return (
-    <div role="region" aria-label={CUSTOMER_ACTIONS_LABEL} className="sticky bottom-0 z-(--z-bar) flex flex-wrap items-center justify-between gap-s-3 border-t border-border bg-surface p-s-3">
+    <div role="region" aria-label={CUSTOMER_ACTIONS_LABEL} data-sticky-bar="bottom" className="sticky bottom-0 z-(--z-bar) flex flex-wrap items-center justify-between gap-s-3 border-t border-border bg-surface p-s-3">
       <p className="text-ink-2" aria-live="off">
         {status}
       </p>
