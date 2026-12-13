@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Version | 0.1 (2026-11-23) |
+| Version | 0.2 (2026-12-13, CR-04: section 5 gains the expected grants of `customer_phones`, [ADR-023](adr/ADR-023-customer-import-stateless-preview-and-confirm.md); story 14.05 AC-1). Earlier: 0.1 (2026-11-23) |
 | Owner | solution-architect |
 | Status | Design for Hosting release H1 (DL-350, PRD H1-N3). The tooling is H1 row 12 ([hosting-h1-dual-target.md](hosting-h1-dual-target.md)). Rehearsed in both directions before H1 ships |
 | Decision | [ADR-021](adr/ADR-021-deployment-targets.md): one codebase, two set-ups; data moves by database export and import |
@@ -76,6 +76,13 @@ Run by Accucut IT or the delivery lead, with the Admin for the key. "Source" and
 - The `task_sequences` rows, so the next estimate code continues without a gap or a repeat.
 - The migration head in `_prisma_migrations`, and `prisma migrate status` from the target's release, which reports "up to date".
 - Table privileges per role (`information_schema.role_table_grants`) and the **"no foreign grants" query**, which returns no rows.
+- **Expected grants of tables added after this note was written.** The manifest already covers every table in `public` (row count, ordered MD5, privileges, triggers), so a new table needs no change to the method, only its expected line here. The H1 tooling (section 9) asserts these lines on both ends, in addition to comparing source and target:
+
+  | Table | Role | Expected privileges | Added by |
+  |-------|------|---------------------|----------|
+  | `customer_phones` | `accucut_app` | **S/I/U/D**: `SELECT`, `INSERT`, `UPDATE`, `DELETE`; **no `TRUNCATE`** | CR-04, story 14.01's migration ([ADR-023](adr/ADR-023-customer-import-stateless-preview-and-confirm.md); architecture section 5.1). DELETE is needed because the Mobile cell replaces all of a customer's numbers |
+
+  `customers` keeps its grants (the runtime role still has no DELETE on it); CR-04's five new columns and the index `idx_audit_log_object` change no privilege.
 - The trigger names on every table (the forbid-change, forbid-truncate and same-estimate triggers).
 
 **Portal (step 10, smoke):**
