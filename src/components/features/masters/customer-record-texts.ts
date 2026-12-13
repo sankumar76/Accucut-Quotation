@@ -73,6 +73,10 @@ export const NOTHING_TO_SAVE: PageNotice = { tone: 'info', title: 'Nothing to sa
 export const SAVED_WARNINGS_TITLE = 'Saved, with something to check.';
 
 export const SAVE_BAR_CLEAN = 'Nothing changed yet.';
+/** The status of the action bar on the New customer page (SCR-27 "New customer"). */
+export const SAVE_BAR_NEW = 'Not saved yet.';
+/** The label of the action bar's region, on both pages (SCR-27). */
+export const CUSTOMER_ACTIONS_LABEL = 'Customer actions';
 export const SAVE_BAR_DIRTY = 'You have unsaved changes.';
 export const ERROR_SUMMARY_TITLE = (count: number): string => `${count} ${count === 1 ? 'thing needs' : 'things need'} fixing.`;
 

@@ -234,6 +234,26 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
     await page.getByRole('button', { name: ADD }).click();
     await expect(page).toHaveURL(/\/masters\/customers\/[0-9a-f-]{36}$/);
   });
+
+  // ux-spec 0.49: a press with the mouse on Add customer, while a field with a format message to show still has focus, must not lose the click. The delay is the time between pressing and releasing the mouse;
+  // without it the test never meets the fault (the message moved the button between the two).
+  test('a mouse press on Add customer, with a malformed e-mail still in focus, is not lost: the page refuses with the summary and stays open; with a valid e-mail and an odd GSTIN the same press adds', async ({ page }, testInfo) => {
+    const name = newCustomerName(testInfo);
+    await openNewCustomer(page);
+    await expect(page.getByText('Not saved yet.')).toBeVisible();
+    await page.getByLabel('Short name').fill(shortNameOf(name));
+    await page.getByLabel('Customer name').fill(name);
+    await page.getByLabel('E-mail').fill('not-an-address');
+    await page.getByRole('button', { name: ADD }).click({ delay: 150 });
+    await expect(page.getByText('1 thing needs fixing.')).toBeVisible();
+    await expect(page).toHaveURL(/\/masters\/customers\/new$/);
+
+    await page.getByLabel('E-mail').fill('buying@invented.example.test');
+    await page.getByLabel('GSTIN').fill('NOT-A-GSTIN');
+    await page.getByRole('button', { name: ADD }).click({ delay: 150 });
+    await expect(page).toHaveURL(/\/masters\/customers\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  });
 });
 
 test.describe('the customer page, read-only (CR-04 AC-4)', () => {

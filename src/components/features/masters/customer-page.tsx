@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { differCount } from '@/lib/masters/customers';
 
+import { CustomerActionBar } from './customer-action-bar';
 import { CustomerPhoneEditor } from './customer-phone-editor';
 import { CustomerRatesTable } from './customer-rates-table';
 import { CustomerRecordFields } from './customer-record-fields';
@@ -230,17 +231,12 @@ function EditMode({ page }: { readonly page: CustomerPageState }) {
         </CardHeader>
         <CustomerRatesTable customerName={customer.name} rates={customer.rates} inputs={page.inputs} errors={record.messages} onChange={page.setRate} />
       </Card>
-      <div className="sticky bottom-0 z-(--z-bar) flex flex-wrap items-center justify-between gap-s-3 border-t border-border bg-surface p-s-3">
-        <p className="text-ink-2" aria-live="off">
-          {page.dirty ? SAVE_BAR_DIRTY : SAVE_BAR_CLEAN}
-        </p>
-        <div className="flex flex-wrap gap-s-2 max-sm:w-full max-sm:[&>*]:flex-1">
-          <Button type="button" variant="secondary" onClick={page.cancel} disabled={page.submitting}>
-            {CANCEL_EDIT}
-          </Button>
-          <SubmitButton loading={page.submitting}>{page.submitting ? SAVING_CUSTOMER : SAVE_CUSTOMER}</SubmitButton>
-        </div>
-      </div>
+      <CustomerActionBar status={page.dirty ? SAVE_BAR_DIRTY : SAVE_BAR_CLEAN}>
+        <Button type="button" variant="secondary" onClick={page.cancel} disabled={page.submitting}>
+          {CANCEL_EDIT}
+        </Button>
+        <SubmitButton loading={page.submitting}>{page.submitting ? SAVING_CUSTOMER : SAVE_CUSTOMER}</SubmitButton>
+      </CustomerActionBar>
       <p role="status" aria-live="polite" className="sr-only">
         {record.announcement}
       </p>

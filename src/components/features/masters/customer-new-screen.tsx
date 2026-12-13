@@ -15,9 +15,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { newCustomerBody, recordFieldOrder, recordProblems, serverRecordErrors } from '@/lib/masters/customer-record-form';
 import { createCustomer } from '@/lib/masters/customers-client';
 
+import { CustomerActionBar } from './customer-action-bar';
 import { CustomerPhoneEditor } from './customer-phone-editor';
 import { CustomerRecordFields } from './customer-record-fields';
-import { CUSTOMER_DETAILS_TITLE, DETAILS_EDIT_HINT, ERROR_SUMMARY_TITLE, NEW_CUSTOMER_DESCRIPTION, NEW_CUSTOMER_TITLE, PHONES_CARD_ID, PHONES_EDIT_HINT, phonesTitle } from './customer-record-texts';
+import { CUSTOMER_DETAILS_TITLE, DETAILS_EDIT_HINT, ERROR_SUMMARY_TITLE, NEW_CUSTOMER_DESCRIPTION, NEW_CUSTOMER_TITLE, PHONES_CARD_ID, PHONES_EDIT_HINT, phonesTitle, SAVE_BAR_NEW } from './customer-record-texts';
 import { ADD_CUSTOMER, ADDING_CUSTOMER, BREADCRUMB_LABEL, CANCEL_EDIT, CUSTOMERS_TITLE, FAILED_ADD_CUSTOMER_MESSAGE, FAILED_WRITE_KEEPS_FORM_BODY } from './customer-texts';
 import { controlIdOf, useCustomerRecordForm } from './use-customer-record-form';
 
@@ -111,12 +112,12 @@ export function CustomerNewScreen() {
             />
           </CardContent>
         </Card>
-        <div className="flex flex-wrap justify-end gap-s-2 max-sm:[&>*]:flex-1">
+        <CustomerActionBar status={SAVE_BAR_NEW}>
           <Button variant="secondary" asChild>
             <Link href="/masters/customers">{CANCEL_EDIT}</Link>
           </Button>
           <SubmitButton loading={submitting}>{submitting ? ADDING_CUSTOMER : ADD_CUSTOMER}</SubmitButton>
-        </div>
+        </CustomerActionBar>
         <p role="status" aria-live="polite" className="sr-only">
           {record.announcement}
         </p>
