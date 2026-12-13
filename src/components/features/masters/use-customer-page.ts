@@ -10,12 +10,11 @@ import { updateCustomer, type CustomerRow, type ResetResult } from '@/lib/master
 
 import type { CustomerConfirmDialogsProps } from './customer-confirm-dialogs';
 import type { CustomerResetDialogProps } from './customer-reset-dialog';
-import { rateInputId } from './customer-rates-table';
 import { NOTHING_TO_SAVE } from './customer-record-texts';
 import { customerSavedNotice, FAILED_SAVE_CUSTOMER_MESSAGE, FAILED_WRITE_KEEPS_FORM_BODY, resetNotice } from './customer-texts';
 import { focusOpener } from './master-opener';
 import type { PageNotice } from './master-texts';
-import { controlIdOf, useCustomerRecordForm } from './use-customer-record-form';
+import { controlIdFor, controlIdOf, useCustomerRecordForm } from './use-customer-record-form';
 import { useDialogOpener } from './use-dialog-opener';
 
 /**
@@ -39,11 +38,6 @@ export interface SaveFailure {
 /** The reset dialog's code: a bare `import()` that the loader can try again after a failure. */
 const loadConfirmDialogs = () => import('./customer-confirm-dialogs').then((module) => module.CustomerConfirmDialogs);
 const loadResetDialog = () => import('./customer-reset-dialog').then((module) => module.CustomerResetDialog);
-
-/** The element id of a control by the key of its message: a detail or a phone row (`controlIdOf`), or a rate by `rate:<ID>`. */
-function controlIdFor(key: string): string {
-  return key.startsWith(RATE_KEY_PREFIX) ? rateInputId(key.slice(RATE_KEY_PREFIX.length)) : controlIdOf(key);
-}
 
 function focusHeading(): void {
   const heading = document.querySelector('h1');
@@ -121,6 +115,11 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
     requestAnimationFrame(() => document.getElementById(controlIdOf('shortName'))?.focus());
   }
 
+  /** The page is read-only again, so the address says so: a reload of `?edit=1` would open the form once more. */
+  function dropEditFromAddress(): void {
+    if (window.location.search.includes('edit=1')) window.history.replaceState(window.history.state, '', window.location.pathname);
+  }
+
   function leaveEdit(): void {
     record.adopt(customer);
     setInputs(initialRateInputs(customer.rates));
@@ -128,6 +127,7 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
     setAttempted(false);
     setLeaveOpen(false);
     setMode('view');
+    dropEditFromAddress();
     requestAnimationFrame(focusHeading);
   }
 
@@ -183,6 +183,7 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
       setChangedHere(true);
       adopt(outcome.value);
       setMode('view');
+      dropEditFromAddress();
       setAttempted(false);
       setNotice(customerSavedNotice(outcome.value.name));
       return setNoticeFocus((count) => count + 1);

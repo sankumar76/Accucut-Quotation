@@ -151,7 +151,10 @@ export const savedCustomerSchema = customerSchema.extend({ warnings: z.array(war
 /** `POST /api/v1/customers/{id}/reset-rates` (AC-3): the customer as it is now, and how many rates were replaced. */
 export const resetCustomerResponseSchema = z.strictObject({ customer: customerSchema, count: z.number().int().nonnegative() });
 
-/** `POST /api/v1/customers` (AC-1): the name and the short name are required; a contact field may be left out or null. */
+/**
+ * `POST /api/v1/customers` (AC-1): the name and the short name are required; a contact field may be left out or null. `rates` (DL-754: the New customer page draws the rates card) are the same entries
+ * as an edit's and judged by the same rules; a rate left out starts at the current default.
+ */
 export const createCustomerBodySchema = z.strictObject({
   name,
   shortName,
@@ -163,6 +166,7 @@ export const createCustomerBodySchema = z.strictObject({
   country: country.optional(),
   gstin: gstin.optional(),
   phones: phones.optional(),
+  rates: rates.optional(),
 });
 
 /** `PATCH /api/v1/customers/{id}` (AC-2): any of the details and the rates to set; at least one field. */

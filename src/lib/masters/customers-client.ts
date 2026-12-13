@@ -82,6 +82,8 @@ export interface NewCustomerFullBody {
   readonly country?: string | null | undefined;
   readonly gstin?: string | null | undefined;
   readonly phones?: ReadonlyArray<string> | undefined;
+  /** The rates typed on the page that differ from the defaults (DL-754); a rate left out starts at the current default. */
+  readonly rates?: ReadonlyArray<RateChange> | undefined;
 }
 
 const CUSTOMERS_PATH = '/api/v1/customers';

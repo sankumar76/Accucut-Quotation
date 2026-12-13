@@ -221,11 +221,60 @@ describe('POST /api/v1/customers (AC-1, AC-6)', () => {
     expect(await fieldMessages(response, 'NAME_TAKEN')).toEqual({ shortName: 'A customer with this short name already exists.' });
   });
 
-  it('refuses a key the route does not offer (a strict body), such as a rate or a deleted flag', async () => {
-    for (const extra of [{ deletedAt: '2026-01-01' }, { rates: [] }, { id: ALPHA }]) {
+  it('refuses a key the route does not offer (a strict body), such as a deleted flag or an ID', async () => {
+    for (const extra of [{ deletedAt: '2026-01-01' }, { id: ALPHA }, { rates: 'all' }]) {
       expect((await POST(request('POST', { name: 'Invented Works', shortName: 'IW', ...extra }))).status).toBe(422);
     }
     expect(harness.masters.customers).toHaveLength(1);
+  });
+});
+
+describe('POST /api/v1/customers with rates typed on the New customer page (DL-754)', () => {
+  it('stores the typed rates that differ and leaves every other rate at the default, in one master.created entry that lists the rates it was created with', async () => {
+    harness.masters.records.forEach((item, index) => (item.defaultValue = `${index + 1}.00`));
+    const before = harness.auditWorld.audit.committed.length;
+    const response = await POST(request('POST', { name: 'Invented Works', shortName: 'IW', rates: [{ processItemId: FIRST_ITEM, value: '9.5' }, { processItemId: PERCENT_ITEM, value: '12' }] }));
+    expect(response.status).toBe(201);
+    const rates = z.array(record).parse(record.parse(await response.json())['rates']);
+    expect(rates).toHaveLength(15);
+    expect(rates.find((rate) => rate['processItemId'] === FIRST_ITEM)).toMatchObject({ value: '9.50', defaultValue: '1.00' });
+    expect(rates.find((rate) => rate['processItemId'] === PERCENT_ITEM)?.['value']).toBe('12.00');
+    expect(rates.filter((rate) => rate['value'] !== rate['defaultValue'])).toHaveLength(2);
+    const entries = entriesSince(before);
+    expect(entries.map((row) => row.event)).toEqual(['master.created']);
+    const listed = customerSide(defined(entries[0]).after).rates;
+    expect(listed).toHaveLength(15);
+    expect(listed.find((rate) => rate.processItemId === FIRST_ITEM)?.value).toBe('9.50');
+  });
+
+  it('a rate typed as its default, and an empty list, store the same as no rates at all', async () => {
+    harness.masters.records.forEach((item, index) => (item.defaultValue = `${index + 1}.00`));
+    const response = await POST(request('POST', { name: 'Invented Works', shortName: 'IW', rates: [{ processItemId: FIRST_ITEM, value: '1' }] }));
+    expect(response.status).toBe(201);
+    expect(z.array(record).parse(record.parse(await response.json())['rates']).filter((rate) => rate['value'] !== rate['defaultValue'])).toHaveLength(0);
+    expect((await POST(request('POST', { name: 'Other Works', shortName: 'OW', rates: [] }))).status).toBe(201);
+  });
+
+  it.each([
+    ['three decimals', { processItemId: FIRST_ITEM, value: '1.234' }],
+    ['a negative number', { processItemId: FIRST_ITEM, value: '-1' }],
+    ['text', { processItemId: PERCENT_ITEM, value: 'many' }],
+  ])('refuses a rate with %s with 422 under the rate, and stores and audits nothing', async (_what, rate) => {
+    const entries = harness.auditWorld.audit.committed.length;
+    const response = await POST(request('POST', { name: 'Invented Works', shortName: 'IW', rates: [rate] }));
+    expect(response.status).toBe(422);
+    expect(await fieldMessages(response)).toEqual({ 'rates.0.value': 'Enter a number, 0 or more, with up to 2 decimals.' });
+    expect(harness.masters.customers).toHaveLength(1);
+    expect(harness.auditWorld.audit.committed).toHaveLength(entries);
+  });
+
+  it('answers 409 RATES_CHANGED for a rate that is no longer a Process Master item, 422 for a rate named twice or a body that is not a list, and adds nobody', async () => {
+    const gone = await POST(request('POST', { name: 'Invented Works', shortName: 'IW', rates: [{ processItemId: UNKNOWN_ID, value: '1.00' }] }));
+    expect(gone.status).toBe(409);
+    expect(record.parse(await gone.json())['code']).toBe('RATES_CHANGED');
+    const twice = [{ processItemId: FIRST_ITEM, value: '1.00' }, { processItemId: FIRST_ITEM, value: '2.00' }];
+    expect((await POST(request('POST', { name: 'Invented Works', shortName: 'IW', rates: twice }))).status).toBe(422);
+    expect((await POST(request('POST', { name: 'Invented Works', shortName: 'IW', rates: [{ processItemId: FIRST_ITEM, value: '1.00', extra: true }] }))).status).toBe(422);
   });
 });
 

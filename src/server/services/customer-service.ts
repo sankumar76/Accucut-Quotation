@@ -92,9 +92,19 @@ export interface CustomerFullRecord extends CustomerPageRecord {
   readonly phones: ReadonlyArray<string>;
 }
 
-/** What an add may carry. `phones` is the list as typed; the legacy `phone` (older callers) is read as a list through the one split. */
+/**
+ * What an add may carry. `phones` is the list as typed; the legacy `phone` (older callers) is read as a list through the one split. `rates` are the rates typed on the New customer page (SCR-27, DL-754), the
+ * same shape and rules as an edit's: only those that differ from the default need be sent, and every rate left out starts at the current default, which the server copies.
+ */
 export interface NewCustomerInput extends NewCustomer {
   readonly phones?: ReadonlyArray<string> | undefined;
+  readonly rates?: ReadonlyArray<CustomerRateValue> | undefined;
+}
+
+/** What an add writes besides the details: the numbers in typed order and the rates to set. */
+interface NewCustomerExtras {
+  readonly phones: ReadonlyArray<string>;
+  readonly rates: ReadonlyArray<CustomerRateValue> | undefined;
 }
 
 /** The answer of a reset: the customer as it is now, and how many rates were replaced. */
@@ -108,6 +118,11 @@ export interface CustomerOperations {
   listCustomers(): Promise<ReadonlyArray<CustomerSummaryRecord>>;
   /** The customers as a choice, for every role: ID and name, and no contact detail or rate (AC-5). */
   listCustomerOptions(): Promise<ReadonlyArray<CustomerOptionRecord>>;
+  /**
+   * The rates a customer added now would start with, in the Process Master's order, each at its current default (`value` is the default): the rows of the rates card of the New customer page (SCR-27, DL-754).
+   * A plain read of the Process Master; the add itself copies the defaults again, under the Process Master's lock.
+   */
+  listDefaultRates(): Promise<ReadonlyArray<CustomerRateRecord>>;
   /** One listed customer with its rates, for SCR-12's edit page. 404 for an unknown or deleted ID. */
   getCustomer(id: string): Promise<CustomerFullRecord>;
   /**
@@ -247,6 +262,14 @@ function withDetails(before: CustomerFullRecord, details: CustomerFields): Omit<
   };
 }
 
+/** The messages for the typed values of rates, before anything is written: a number of 0 or more with up to 2 decimals. Each names `rates.<index>.value`. */
+function rateValueProblems(wanted: ReadonlyArray<CustomerRateValue> | undefined): ReadonlyArray<FieldProblem> {
+  return (wanted ?? []).flatMap((entry, index) => {
+    const problem = rateProblem(entry.value);
+    return problem === null ? [] : [{ field: `rates.${index}.value`, message: problem }];
+  });
+}
+
 /** The rates to write: those whose typed value differs from the customer's, judged against the item's unit. Refuses a bad value (422) or a rate the customer lacks (409). */
 function ratesToWrite(current: ReadonlyArray<CustomerRateRecord>, wanted: ReadonlyArray<CustomerRateValue> | undefined): ReadonlyArray<CustomerRateValue> {
   const byItem = new Map(current.map((rate) => [rate.processItemId.toLowerCase(), rate]));
@@ -281,20 +304,27 @@ function changedRates(before: ReadonlyArray<CustomerRateRecord>, after: Readonly
   };
 }
 
-/** Takes the Process Master's lock (a customer added while an item is added cannot miss its rate), adds the customer with its rates, and writes its entry. */
+/**
+ * Takes the Process Master's lock (a customer added while an item is added cannot miss its rate), adds the customer with a rate for every item at its current default, sets the rates typed on the page that differ
+ * from it, and writes its entry, all in the one transaction: a rate that cannot be set (an item that is gone) refuses the add and nothing is stored. The entry lists every rate with the value it was created with, as before.
+ */
 async function add(
   { masters, audit }: CustomerDependencies,
   tx: Transaction,
   context: AuditContext,
   input: NewCustomer,
-  phones: ReadonlyArray<string>,
+  extras: NewCustomerExtras,
 ): Promise<CustomerFullRecord> {
+  const { phones } = extras;
   await masters.lockProcessItems(tx);
   const created = await masters.createCustomer({ ...input, phone: joinedPhones(phones) }, tx);
   await masters.replaceCustomerPhones(created.id, phones, tx);
-  const after = auditState(created, givenDetails(created, phones), ratesState(created.rates, (rate) => rate.value));
+  const writes = ratesToWrite(created.rates, extras.rates);
+  if (!(await masters.setCustomerRates(created.id, writes, tx))) throw new ConflictError(RATES_CHANGED_MESSAGE, { code: RATES_CHANGED_CODE });
+  const rates = withRates(created.rates, writes);
+  const after = auditState(created, givenDetails(created, phones), ratesState(rates, (rate) => rate.value));
   await audit.record(tx, { event: 'master.created', ...entryFor(context, created), before: null, after });
-  return { ...created, phones };
+  return { ...created, phones, rates };
 }
 
 /** A save that changes nothing writes no change and no entry and answers with the customer as it is. */
@@ -390,6 +420,11 @@ export function createCustomerOperations(dependencies: CustomerDependencies): Cu
     listCustomers: () => masters.listCustomers(),
     listCustomerOptions: () => masters.listCustomerOptions(),
 
+    async listDefaultRates() {
+      const items = await masters.listProcessItems();
+      return items.map((item) => ({ processItemId: item.id, name: item.name, unit: item.unit, defaultValue: item.defaultValue, value: item.defaultValue }));
+    },
+
     async getCustomer(id) {
       const customer = await masters.findCustomer(id);
       if (customer === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
@@ -403,6 +438,8 @@ export function createCustomerOperations(dependencies: CustomerDependencies): Cu
     async createCustomer(context, input) {
       const phones = wantedPhones(input) ?? [];
       assertDetails({ ...input, phones });
+      const typedRates = rateValueProblems(input.rates);
+      if (typedRates.length > 0) throw new FieldValidationError(typedRates);
       const list = canonicalPhoneList(phones);
       const customer: NewCustomer = {
         name: canonicalCustomerName(input.name),
@@ -416,7 +453,7 @@ export function createCustomerOperations(dependencies: CustomerDependencies): Cu
         country: contactValue(input.country),
         gstin: canonicalGstin(input.gstin),
       };
-      return withNameRule(() => transactions.run((tx) => add(dependencies, tx, context, customer, list)));
+      return withNameRule(() => transactions.run((tx) => add(dependencies, tx, context, customer, { phones: list, rates: input.rates })));
     },
 
     async updateCustomer(context, id, changes) {

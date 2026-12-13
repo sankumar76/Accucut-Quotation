@@ -173,3 +173,37 @@ describe('the audit entry names the fields and holds no value (AC-7, DL-742)', (
     expect(customerSide(defined(world.audit.committed.at(-1)).after).details).toEqual([]);
   });
 });
+
+describe('the rates of an add (DL-754: the New customer page draws the rates card)', () => {
+  const FIRST_ITEM = '00000000-0000-4000-8000-000400000001';
+
+  it('lists the rates a new customer would start with: every Process Master item in its order, at its current default', async () => {
+    const { masters, service } = build();
+    const listed = await service.listDefaultRates();
+    expect(listed.map((rate) => rate.processItemId)).toEqual(masters.records.map((item) => item.id));
+    for (const rate of listed) expect(rate.value).toBe(rate.defaultValue);
+    expect(defined(listed[0]).defaultValue).toBe('1.37');
+  });
+
+  it('sets the typed rates that differ in the same add, keeps the rest at the default, and writes one entry that lists the values it was created with', async () => {
+    const { world, service } = build();
+    const created = await service.createCustomer(CONTEXT, { ...NEW, rates: [{ processItemId: FIRST_ITEM, value: '9.5' }, { processItemId: defined((await service.listDefaultRates())[1]).processItemId, value: '2.37' }] });
+    expect(created.rates.filter((rate) => rate.value !== rate.defaultValue).map((rate) => [rate.processItemId, rate.value])).toEqual([[FIRST_ITEM, '9.50']]);
+    expect(world.audit.committed).toHaveLength(1);
+    expect(customerSide(defined(world.audit.committed[0]).after).rates.find((rate) => rate.processItemId === FIRST_ITEM)?.value).toBe('9.50');
+    expect((await service.getCustomer(created.id)).rates.find((rate) => rate.processItemId === FIRST_ITEM)?.value).toBe('9.50');
+  });
+
+  it('refuses a bad typed value under rates.<index>.value before anything is stored, and a rate that is no longer an item with RATES_CHANGED', async () => {
+    const { masters, world, service } = build();
+    const bad = await refusal(service.createCustomer(CONTEXT, { ...NEW, rates: [{ processItemId: FIRST_ITEM, value: '1.234' }] }));
+    expect(bad).toBeInstanceOf(FieldValidationError);
+    expect(bad).toMatchObject({ fields: [{ field: 'rates.0.value' }] });
+    expect(masters.customers).toHaveLength(0);
+    expect(world.audit.committed).toHaveLength(0);
+    const gone = await refusal(service.createCustomer(CONTEXT, { ...NEW, rates: [{ processItemId: '00000000-0000-4000-8000-00000000dead', value: '1.00' }] }));
+    expect(gone).toMatchObject({ code: 'RATES_CHANGED' });
+    // The database rolls the add back with the refused rate; the fake keeps no transaction, so only the audit (which commits with the transaction) shows it here.
+    expect(world.audit.committed).toHaveLength(0);
+  });
+});

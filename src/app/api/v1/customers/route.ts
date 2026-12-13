@@ -14,7 +14,7 @@ export const GET = withRoute({
 });
 
 /**
- * `POST /api/v1/customers` (AC-1, AC-6): adds a customer with a rate for every Process Master item at its current default, and records who did it. A name that
+ * `POST /api/v1/customers` (AC-1, AC-6): adds a customer with a rate for every Process Master item at its current default (or at the value typed for it, `rates`), and records who did it. A name that
  * is blank, too long or taken, a short name (CR-01 item 6) that is blank, too long, has a control character or is taken, or an e-mail address that does not look like one, is 422 with the
  * field named; nothing is stored.
  */
@@ -39,6 +39,7 @@ export const POST = withRoute({
         country: body.country ?? null,
         gstin: body.gstin ?? null,
         phones: body.phones ?? [],
+        rates: body.rates,
       },
     );
     return { ...customer, warnings: customerWarnings(customer) };

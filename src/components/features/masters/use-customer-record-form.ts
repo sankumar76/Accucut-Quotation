@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { RATE_KEY_PREFIX } from '@/lib/masters/customer-form';
+
+import { rateInputId } from './customer-rates-table';
 import {
   ADD_PHONE_ID,
   RECORD_FIELD_IDS,
@@ -42,6 +45,11 @@ export function controlIdOf(key: string): string {
   if (field !== undefined) return RECORD_FIELD_IDS[field];
   if (key.startsWith('phone:')) return phoneInputId(key.slice('phone:'.length));
   return ADD_PHONE_ID;
+}
+
+/** The element id of a control by the key of its message: a detail or a phone row (`controlIdOf`), or a rate by `rate:<ID>`. */
+export function controlIdFor(key: string): string {
+  return key.startsWith(RATE_KEY_PREFIX) ? rateInputId(key.slice(RATE_KEY_PREFIX.length)) : controlIdOf(key);
 }
 
 export function useCustomerRecordForm(source: RecordSource | null) {

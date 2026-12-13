@@ -185,3 +185,46 @@ describe('master.restored and the origin line (AC-4, sizing 3.7 and 4.4)', () =>
     expect(await db.mastersService.getCustomerOrigin(created.id)).toBeNull();
   });
 });
+
+describe('an add with the rates typed on the New customer page (DL-754)', () => {
+  const ratesOf = async (customerId: string) =>
+    (
+      await db.owner.query<{ process_item_id: string; value: string; default_value: string }>(
+        `SELECT cr.process_item_id::text AS process_item_id, cr.value::text AS value, pi.default_value::text AS default_value
+         FROM customer_rates cr JOIN process_items pi ON pi.id = cr.process_item_id WHERE cr.customer_id = $1::uuid`,
+        [customerId],
+      )
+    ).rows;
+  const customerCount = async () => Number(defined((await db.owner.query<{ n: string }>('SELECT count(*)::text AS n FROM customers')).rows[0]).n);
+
+  it('stores the typed rate beside the defaults copied for the rest, with one entry, so the list counts one that differs', async () => {
+    const [first] = await db.mastersService.listDefaultRates();
+    const item = defined(first);
+    const created = await db.mastersService.createCustomer(by(), { ...NEW, rates: [{ processItemId: item.processItemId, value: '99.5' }] });
+    const stored = await ratesOf(created.id);
+    expect(stored).toHaveLength((await db.mastersService.listDefaultRates()).length);
+    expect(stored.filter((row) => Number(row.value) !== Number(row.default_value)).map((row) => [row.process_item_id, Number(row.value)])).toEqual([[item.processItemId, 99.5]]);
+    expect((await entriesFor(db, created.id)).map((entry) => entry.event)).toEqual(['master.created']);
+    const listed = (await db.mastersService.listCustomers()).find((row) => row.id === created.id);
+    expect(listed?.differ).toBe(1);
+  });
+
+  it('a late failure after the rate was set stores no customer, no number, no rate and no entry', async () => {
+    const [first] = await db.mastersService.listDefaultRates();
+    const entries = await entryCount(db);
+    const failure = new Error('a failure after the entry was written');
+    const failing = db.buildMastersService({ transactions: createLateFailingRunner(createTransactionRunner(db.prisma), failure) });
+    await expect(failing.createCustomer(by(), { ...NEW, phones: ['+99 555 0101'], rates: [{ processItemId: defined(first).processItemId, value: '99.5' }] })).rejects.toThrow(failure.message);
+    expect(await customerCount()).toBe(0);
+    expect(Number(defined((await db.owner.query<{ n: string }>('SELECT count(*)::text AS n FROM customer_rates')).rows[0]).n)).toBe(0);
+    expect(await entryCount(db)).toBe(entries);
+  });
+
+  it('a rate that is no longer a Process Master item refuses the add with RATES_CHANGED and stores nothing', async () => {
+    const entries = await entryCount(db);
+    const error = await refusal(db.mastersService.createCustomer(by(), { ...NEW, rates: [{ processItemId: '00000000-0000-4000-8000-00000000dead', value: '1.00' }] }));
+    expect(error).toMatchObject({ code: 'RATES_CHANGED' });
+    expect(await customerCount()).toBe(0);
+    expect(await entryCount(db)).toBe(entries);
+  });
+});
