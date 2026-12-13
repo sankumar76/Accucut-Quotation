@@ -108,7 +108,16 @@ export function CustomerPhoneEditor({ entries, messages, warnings, disabled = fa
         </p>
       )}
       <div className="flex flex-wrap items-center gap-s-3">
-        <Button id={ADD_PHONE_ID} type="button" variant="secondary" disabled={disabled || blocked !== null} {...(blocked === null ? {} : { 'aria-describedby': PHONES_LIMIT_ID })} onClick={onAdd}>
+        <Button
+          id={ADD_PHONE_ID}
+          type="button"
+          variant="secondary"
+          disabled={disabled || blocked !== null}
+          {...(blocked === null ? {} : { 'aria-describedby': PHONES_LIMIT_ID })}
+          // A mouse press must not take focus from the row being typed in: that blur can show the row's message or take a notice away, the button moves before it is released, and the click is lost (ux-spec 0.49). The new row takes focus itself.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onAdd}
+        >
           <Icon icon={Plus} />
           {ADD_PHONE}
         </Button>

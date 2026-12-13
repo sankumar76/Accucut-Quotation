@@ -10,6 +10,7 @@ import {
   DIFFERS,
   EDIT,
   EMAIL_FORMAT,
+  errorSummary,
   expectEveryRateSame,
   expectSummaryFocused,
   FAILED_WITH_FORM,
@@ -540,7 +541,10 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(page.getByRole('status').filter({ hasText: 'was saved.' })).toHaveCount(0);
 
     await second.fill('+99 555 0152');
+    // Fixing the only message takes the summary away; the page has settled before the press.
+    await expect(errorSummary(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Add phone number' }).click();
+    await expect(phoneInput(page, 3)).toBeVisible();
     await phoneInput(page, 3).fill('+99 555 0153');
     await saveButton(page).click();
     await expect(page.getByRole('heading', { name: 'Phone numbers (3)' })).toBeVisible();
