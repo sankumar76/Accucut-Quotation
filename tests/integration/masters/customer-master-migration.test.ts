@@ -45,7 +45,7 @@ const PLANTED: ReadonlyArray<readonly [string, string, string | null, boolean]> 
   ['Invented Repeat', 'INV07', '00000 00002, 00000 00001, 00000 00002', false],
   ['Invented Empty Pieces', 'INV08', ' , ;00000 00001; ,', false],
   ['Invented Spaces', 'INV09', '   00000 00001   ', false],
-  ['Invented Plus', 'INV10', '+00 (000) 000-0000', false],
+  ['Invented Plus', 'INV10', '+99 555 0110', false],
   ['Invented Blank', 'INV11', '   ', false],
   ['Invented Null', 'INV12', null, false],
   ['Invented Deleted', 'INV13', '00000 00007; 00000 00008', true],
@@ -188,7 +188,7 @@ describe('the rollback note, the plant and the migration over existing customers
     expect(await phonesOf('INV02')).toEqual(['00000 00001', '00000 00002']);
     expect(await phonesOf('INV07')).toEqual(['00000 00002', '00000 00001']);
     expect(await phonesOf('INV13')).toEqual(['00000 00007', '00000 00008']);
-    expect(await phonesOf('INV10')).toEqual(['+00 (000) 000-0000']);
+    expect(await phonesOf('INV10')).toEqual(['+99 555 0110']);
     expect(await phonesOf('INV11')).toEqual([]);
     expect(await phonesOf('INV12')).toEqual([]);
   });

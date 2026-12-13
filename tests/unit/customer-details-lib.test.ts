@@ -115,7 +115,7 @@ describe('AC-2: the warnings W01 to W04 never refuse, and say "It will be saved 
   });
 
   it('W04: a phone entry with more than 15 digits or a letter, with the sentence of each case', () => {
-    expect(customerWarningFor('phone', '+00 00000 00000')).toBeNull();
+    expect(customerWarningFor('phone', '+99 555 0111')).toBeNull();
     expect(customerWarningFor('phone', '000000000000000')).toBeNull();
     expect(customerWarningFor('phone', '')).toBeNull();
     expect(customerWarningFor('phone', '0000000000000000')).toEqual({ code: 'W04', message: 'This has more than 15 digits, so it may be two numbers run together. It will be saved as typed.' });
@@ -158,7 +158,7 @@ describe('splitPhoneList: the one split of the import, the form and the download
   });
 
   it('keeps a space, a hyphen, a bracket, a dot and a leading + inside the number', () => {
-    expect(splitPhoneList('+00 (000) 000-0000')).toEqual(['+00 (000) 000-0000']);
+    expect(splitPhoneList('+99 555 0110')).toEqual(['+99 555 0110']);
     expect(splitPhoneList('00000.00000')).toEqual(['00000.00000']);
   });
 

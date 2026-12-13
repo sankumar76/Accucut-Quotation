@@ -603,6 +603,18 @@ export const AUDIT_EVENTS = {
     forMasterShape: (shape) => ({ before: shape, after: z.null() }),
     describe: (before, after, objectType) => describeMasterChange(objectType, before, after),
   }),
+  // CR-04 (sizing note r7, section 3.7; DL-740 (2)): a customer someone deleted, brought back by the Excel import. A kind of its own, not an ordinary update. The state is the customer's usual one (the Code and the Name,
+  // the names of the fields the file changed, `via: 'import'`); the entry holds no value, and SCR-16 reads it as "Restored by import". Written by the import's confirm step (story 14.04); registered here with its words
+  // so the customer page's origin line (section 4.4) and the audit screen already know it.
+  'master.restored': defineEvent({
+    objectType: GENERIC_MASTER_TYPE,
+    category: 'master_data',
+    status: 'wired',
+    before: masterState,
+    after: masterState,
+    forMasterShape: (shape) => ({ before: shape, after: shape }),
+    describe: () => ({ before: 'Deleted', after: 'Restored by import' }),
+  }),
 
   // ---- Wired in STORY-06.06: an estimate approved and locked -------------------------------------------------------------------
   // One entry, in the approval's own transaction (under the estimate's row lock): the price the Lead set, the calculated total (BL) it was set against, the approver's name and whether the price is an
