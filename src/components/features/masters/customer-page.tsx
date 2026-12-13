@@ -74,16 +74,10 @@ export interface CustomerPageProps {
   readonly initialNotice: PageNotice | null;
 }
 
-function Breadcrumb({ name, page }: { readonly name: string; readonly page: CustomerPageState }) {
+function Breadcrumb({ name }: { readonly name: string }) {
   return (
     <nav aria-label={BREADCRUMB_LABEL} className="flex flex-wrap items-center gap-s-2 text-body">
-      <Link
-        href="/masters/customers"
-        className="text-primary-ink underline-offset-2 hover:underline"
-        onClick={(event) => {
-          if (page.leave.ask('/masters/customers')) event.preventDefault();
-        }}
-      >
+      <Link href="/masters/customers" className="text-primary-ink underline-offset-2 hover:underline">
         {CUSTOMERS_TITLE}
       </Link>
       <span aria-hidden="true" className="text-ink-3">
@@ -256,7 +250,7 @@ export function CustomerPage({ initial, origin, startInEdit, initialNotice }: Cu
 
   return (
     <>
-      <Breadcrumb name={customer.name} page={page} />
+      <Breadcrumb name={customer.name} />
       <PageHeader title={customer.name} description={editDescription(differCount(customer.rates))} actions={<HeaderActions page={page} />} />
       <TitleBadges page={page} />
       <Notices page={page} noticeRef={noticeRef} failureRef={failureRef} />
@@ -264,7 +258,7 @@ export function CustomerPage({ initial, origin, startInEdit, initialNotice }: Cu
       {ConfirmDialogs === null ? null : (
         <ConfirmDialogs
           shortName={{ open: shortName.open, from: shortName.from, to: shortName.to, onKeep: () => shortName.setOpen(false), onChange: () => void shortName.confirm() }}
-          leave={{ open: leave.open, name: customer.name, onKeep: () => leave.setOpen(false), onLeave: leave.confirm }}
+          leave={{ open: leave.open, name: customer.name, onKeep: leave.keep, onLeave: leave.confirm }}
         />
       )}
       {ResetDialog === null ? null : (

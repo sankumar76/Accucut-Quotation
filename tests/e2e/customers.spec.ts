@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { shortNameOf } from '../support/customer-short-name';
 import { defined } from '../support/defined';
 
-import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
+import { expectNoAxeViolations, horizontalOverflow, isDesktopProject, openDrawer, ROW_TARGET, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import {
   ADD,
   addButton,
@@ -466,6 +466,32 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await dialog.getByRole('button', { name: 'Leave without saving' }).click();
     await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
     await expect(page.getByText('Typed and not saved')).toHaveCount(0);
+  });
+
+  test('leaving by the side menu or by Back with something typed asks "Leave without saving?" too; Keep editing keeps what was typed (AC-5)', async ({ page }, testInfo) => {
+    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    await openCustomers(page);
+    await openCustomerForEdit(page, customer);
+    await page.getByLabel('Address').fill('Typed and not saved');
+    const dialog = page.getByRole('alertdialog', { name: LEAVE_TITLE });
+    const here = page.url();
+
+    const menu = isDesktopProject(testInfo.project.name) ? page.getByRole('navigation', { name: 'Main' }) : (await openDrawer(page)).getByRole('navigation', { name: 'Main' });
+    await menu.locator('a[href="/masters/process"]').click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+    expect(page.url()).toBe(here);
+    await expect(page.getByLabel('Address')).toHaveValue('Typed and not saved');
+
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page.getByLabel('Address')).toHaveValue('Typed and not saved');
+
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Leave without saving' }).click();
+    await expect(page).toHaveURL(/\/masters\/customers$/);
   });
 
   test('a rate with three decimals and a percent rate with three decimals are each refused under their own rate, in words, with focus on the first control with a message; accepted values save', async ({ page }, testInfo) => {

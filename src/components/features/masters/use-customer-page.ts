@@ -1,9 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type RefObject } from 'react';
 
 import { useFocusOnRefusal } from '@/components/shared/use-focus-on-refusal';
+import { installLeaveGuard, type LeaveGuardHandle } from '@/lib/estimates/leave-guard';
+import { registerLeaveGuard, type LeaveRequest } from '@/lib/estimates/leave-registry';
+import { createSaveGate } from '@/lib/estimates/save-gate';
 import { changedRateInputs, initialRateInputs, rateEditProblems, rateErrorKey, RATE_KEY_PREFIX, serverEditErrors, withoutEditError, type RateInputs } from '@/lib/masters/customer-form';
 import { recordChanges, recordFieldOrder, recordProblems, serverRecordErrors } from '@/lib/masters/customer-record-form';
 import { updateCustomer, type CustomerRow, type ResetResult } from '@/lib/masters/customers-client';
@@ -65,9 +68,13 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
   const [changedHere, setChangedHere] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [shortNameOpen, setShortNameOpen] = useState(false);
-  const [leaveOpen, setLeaveOpen] = useState(false);
-  /** Where a leave dialog opened by a link goes on "Leave without saving"; `null` when it was opened by Cancel (the page goes back to read-only). */
-  const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
+  /** The way out the "Leave without saving?" dialog is asking about (Cancel, a link, Back, Sign out); `null` while it is closed. */
+  const [leaveRequest, setLeaveRequest] = useState<LeaveRequest | null>(null);
+  /** The portal's own leave guard (`lib/estimates/leave-guard.ts`) reads what is unsaved from a gate; this page marks it while the form differs from the customer. */
+  const [gate] = useState(createSaveGate);
+  const guard = useRef<LeaveGuardHandle | null>(null);
+  /** The request the person answered "Leave without saving": the dialog closing after that answer is not a "Keep editing". */
+  const answered = useRef<LeaveRequest | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [noticeFocus, setNoticeFocus] = useState(0);
   const record = useCustomerRecordForm(customer);
@@ -89,13 +96,31 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
     if (initialNotice !== null) window.history.replaceState(window.history.state, '', window.location.pathname);
   }, [initialNotice]);
 
-  // A page left with unsaved changes asks the browser to confirm (reload, close, a link to another site); the page's own links ask with the dialog.
+  // Every way out of a form with unsaved changes asks (AC-5): a reload or a closed tab (the browser's own prompt), a link of the page, the side menu, the top bar, the Back button, and Sign out. The guard is the
+  // portal's own, the one the estimate page uses; it holds nothing while the page is read-only or the form matches the customer.
+  useEffect(() => {
+    gate.mark('customer', 'form', dirty);
+  }, [gate, dirty]);
+  const askLeave = useEffectEvent((request: LeaveRequest): void => {
+    if (!dirty) return request.proceed();
+    openConfirm(() => setLeaveRequest(request));
+  });
   useEffect(() => {
     if (!dirty) return undefined;
-    const warn = (event: BeforeUnloadEvent): void => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+    const handle = installLeaveGuard({
+      env: { win: window, doc: document },
+      gate,
+      ask: (request) => askLeave(request),
+      navigate: (href, replace) => (replace ? router.replace(href) : router.push(href)),
+    });
+    guard.current = handle;
+    const withdraw = registerLeaveGuard((request) => askLeave(request));
+    return () => {
+      withdraw();
+      handle.remove();
+      guard.current = null;
+    };
+  }, [dirty, gate, router]);
 
   // After a save is accepted, focus goes to the success notice, once it is in the page; a failure without a field goes to its notice.
   useEffect(() => {
@@ -125,7 +150,7 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
     setInputs(initialRateInputs(customer.rates));
     setFailure(null);
     setAttempted(false);
-    setLeaveOpen(false);
+    setLeaveRequest(null);
     setMode('view');
     dropEditFromAddress();
     requestAnimationFrame(focusHeading);
@@ -136,29 +161,28 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
     confirmLoader.press({ itemId: null, action: 'confirm' }, false, prepare);
   }
 
-  /** Cancel: nothing typed leaves at once; something typed asks first. */
+  /** Cancel: nothing typed leaves at once; something typed asks first, like any other way out. */
   function cancel(): void {
-    if (dirty) openConfirm(() => {
-      setLeaveTarget(null);
-      setLeaveOpen(true);
-    });
+    if (dirty) openConfirm(() => setLeaveRequest({ proceed: leaveEdit, cancel: () => undefined, samePage: true }));
     else leaveEdit();
   }
 
-  /** A link of the page: with unsaved changes it asks first and returns `true` (the caller stops the navigation). */
-  function askBeforeLeaving(href: string): boolean {
-    if (!dirty) return false;
-    openConfirm(() => {
-      setLeaveTarget(href);
-      setLeaveOpen(true);
-    });
-    return true;
+  /** "Leave without saving": what is typed is given up and the way out the person took goes ahead (Sign out is a full load, which the browser's own prompt would question a second time). */
+  function confirmLeave(): void {
+    const request = leaveRequest;
+    if (request === null) return;
+    answered.current = request;
+    setLeaveRequest(null);
+    gate.discardUnsaved();
+    if (request.fullLoad === true) guard.current?.allowFullLoad();
+    request.proceed();
   }
 
-  function confirmLeave(): void {
-    if (leaveTarget === null) return leaveEdit();
-    setLeaveOpen(false);
-    router.push(leaveTarget);
+  /** "Keep editing": the way out is called off and what is typed stays. */
+  function keepEditing(): void {
+    if (leaveRequest === null || answered.current === leaveRequest) return;
+    leaveRequest.cancel();
+    setLeaveRequest(null);
   }
 
   /** Replaces what is on screen with the customer the server sent, and refreshes the router's cached copies of the page (QLT-02). */
@@ -255,7 +279,7 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
     record,
     shortName: { open: shortNameOpen, from: customer.shortName, to: record.values.shortName.trim(), setOpen: setShortNameOpen, confirm: confirmShortName },
     confirm: { loader: confirmLoader.loader },
-    leave: { open: leaveOpen, setOpen: setLeaveOpen, confirm: confirmLeave, ask: askBeforeLeaving },
+    leave: { open: leaveRequest !== null, keep: keepEditing, confirm: confirmLeave },
     reset: { open: resetOpen, setOpen: setResetOpen, loader: resetLoader.loader, pressed: resetLoader.pressed, onReset, onDone: onResetDone, onCloseAutoFocus: onResetCloseAutoFocus },
     startEdit,
     cancel,
