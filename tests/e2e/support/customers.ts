@@ -69,6 +69,20 @@ export async function makeCustomer(page: Page, name: string): Promise<MadeCustom
   return { name, id };
 }
 
+/** Makes a customer with details and phone numbers through the API, so a page test starts from a customer that has them. */
+export async function makeCustomerWith(page: Page, name: string, extra: Record<string, unknown>): Promise<MadeCustomer> {
+  const response = await page.request.post(API, { headers: JSON_HEADERS, data: { name, shortName: shortNameOf(name), ...extra } });
+  expect(response.status()).toBe(201);
+  const body = (await response.json()) as { readonly id: string };
+  return { name, id: body.id };
+}
+
+/**
+ * The input of a phone number row. The label is matched exactly: the Remove button of the same row is named "Remove phone number 1", and a substring
+ * match would find both (strict mode violation).
+ */
+export const phoneInput = (page: Page, position: number): Locator => page.getByLabel(`Phone number ${position}`, { exact: true });
+
 /** Sets rates of a customer through the API (decimal text by Process Master item ID), so a test starts from a customer whose rates differ. */
 export async function setRates(page: Page, customer: MadeCustomer, rates: Readonly<Record<string, string>>): Promise<void> {
   const body = { rates: Object.entries(rates).map(([processItemId, value]) => ({ processItemId, value })) };

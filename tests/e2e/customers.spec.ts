@@ -6,16 +6,15 @@ import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TOUCH_TARGET, wa
 import {
   ADD,
   addButton,
-  API,
   DIFFERS,
   EDIT,
   EMAIL_FORMAT,
   expectEveryRateSame,
   FAILED_WITH_FORM,
   FIRST_RATE,
-  JSON_HEADERS,
   LEAVE_TITLE,
   makeCustomer,
+  makeCustomerWith,
   type MadeCustomer,
   NAME_REQUIRED,
   NAME_TAKEN,
@@ -28,6 +27,7 @@ import {
   openCustomers,
   openNewCustomer,
   PERCENT_RATE,
+  phoneInput,
   PHONE_LIMIT,
   RATE_DECIMALS,
   rateInput,
@@ -63,14 +63,6 @@ const otherThan = (current: string, ...choices: string[]): string => choices.fin
 
 /** The longest name the form accepts: 100 characters in one unbroken run (DEF-031), the hyphens removed so a browser cannot break a line after one (QLT-10). */
 const longNameOf = (name: string): string => name.replaceAll('-', '').padEnd(100, 'W');
-
-/** Makes a customer with details and phone numbers through the API, so a page test starts from a customer that has them. */
-async function makeCustomerWith(page: Page, name: string, extra: Record<string, unknown>): Promise<MadeCustomer> {
-  const response = await page.request.post(API, { headers: JSON_HEADERS, data: { name, shortName: shortNameOf(name), ...extra } });
-  expect(response.status()).toBe(201);
-  const body = (await response.json()) as { readonly id: string };
-  return { name, id: body.id };
-}
 
 async function defaultOf(page: Page, rate: { readonly id: string }): Promise<string> {
   const text = (await rateRow(page, rate).getByRole('cell').nth(0).innerText()).replace(/[^\d.]/g, '');
@@ -178,9 +170,11 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
 
     await page.getByLabel('Short name').fill(`  ${shortNameOf(name)}  `);
     await page.getByLabel('Customer name').fill(`  ${name}  `);
-    await page.getByLabel('Phone number 1').fill('+99 555 0111');
+    await expect(page.getByText('No phone numbers yet.')).toBeVisible();
     await page.getByRole('button', { name: 'Add phone number' }).click();
-    await page.getByLabel('Phone number 2').fill('+99 555 0112');
+    await phoneInput(page, 1).fill('+99 555 0111');
+    await page.getByRole('button', { name: 'Add phone number' }).click();
+    await phoneInput(page, 2).fill('+99 555 0112');
     await pressWithKeyboard(page.getByRole('button', { name: ADD }));
     await expect(page).toHaveURL(/\/masters\/customers\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -197,30 +191,30 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
     await openNewCustomer(page);
     const submit = page.getByRole('button', { name: ADD });
 
-    await submit.click();
+    await pressWithKeyboard(submit);
     await expect(page.getByText(NAME_REQUIRED).first()).toBeVisible();
     await expect(page.getByText(SHORT_NAME_REQUIRED).first()).toBeVisible();
     await expect(page.getByLabel('Short name')).toBeFocused();
 
     await page.getByLabel('Customer name').fill('E2E-never-stored');
     await page.getByLabel('Short name').fill('S'.repeat(11));
-    await submit.click();
+    await pressWithKeyboard(submit);
     await expect(page.getByText(SHORT_NAME_TOO_LONG).first()).toBeVisible();
     await page.getByLabel('Short name').fill(shortNameOf(existing).toUpperCase());
-    await submit.click();
+    await pressWithKeyboard(submit);
     await expect(page.getByText(SHORT_NAME_TAKEN).first()).toBeVisible();
     await expect(page.getByLabel('Short name')).toBeFocused();
     await expect(page.getByText(existing)).toHaveCount(0);
 
     await page.getByLabel('Short name').fill(shortNameOf('E2E-never-stored'));
     await page.getByLabel('E-mail').fill('not-an-address');
-    await submit.click();
+    await pressWithKeyboard(submit);
     await expect(page.getByText(EMAIL_FORMAT).first()).toBeVisible();
     await expect(page.getByLabel('E-mail')).toBeFocused();
 
     await page.getByLabel('E-mail').fill('buying@invented.example.test');
     await page.getByLabel('Customer name').fill(existing.toUpperCase());
-    await submit.click();
+    await pressWithKeyboard(submit);
     await expect(page.getByText(NAME_TAKEN).first()).toBeVisible();
     await expect(page.getByLabel('Customer name')).toBeFocused();
 
@@ -303,7 +297,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expectEveryRateSame(page);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
-    for (const control of [saveButton(page), page.getByRole('button', { name: 'Reset to defaults' }), rateInput(page, customer, FIRST_RATE), page.getByLabel('Phone number 1')]) {
+    for (const control of [saveButton(page), page.getByRole('button', { name: 'Reset to defaults' }), rateInput(page, customer, FIRST_RATE), phoneInput(page, 1)]) {
       expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
     }
   });
@@ -316,7 +310,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await rateInput(page, customer, FIRST_RATE).fill(typed);
     await expect(rateRow(page, FIRST_RATE).getByText(DIFFERS)).toBeVisible();
     await rateInput(page, customer, PERCENT_RATE).fill(typedPercent);
-    await page.getByLabel('Phone number 1').fill('+99 555 0142');
+    await phoneInput(page, 1).fill('+99 555 0142');
     await page.getByLabel('Address').fill('1 Invented Road');
     await page.getByLabel('Customer type').fill('Dealer');
     await pressWithKeyboard(saveButton(page));
@@ -348,7 +342,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await page.getByRole('button', { name: 'Remove phone number 1' }).click();
     await expect(page.getByText('Phone number 1, +99 555 0151, will be removed when you save.')).toBeVisible();
     await page.getByRole('button', { name: 'Undo removing phone number 1' }).click();
-    await expect(page.getByLabel('Phone number 1')).toHaveValue('+99 555 0151');
+    await expect(phoneInput(page, 1)).toHaveValue('+99 555 0151');
     await page.getByRole('button', { name: 'Remove phone number 1' }).click();
     await saveButton(page).click();
     await expect(page.getByRole('heading', { name: 'Phone numbers (1)' })).toBeVisible();
@@ -358,7 +352,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await openCustomerForEdit(page, customer);
     for (let index = 2; index <= 10; index += 1) {
       await page.getByRole('button', { name: 'Add phone number' }).click();
-      await page.getByLabel(`Phone number ${index}`).fill(`+99 555 01${60 + index}`);
+      await phoneInput(page, index).fill(`+99 555 01${60 + index}`);
     }
     await expect(page.getByRole('button', { name: 'Add phone number' })).toBeDisabled();
     await expect(page.getByText(PHONE_LIMIT).first()).toBeVisible();
@@ -451,7 +445,7 @@ test.describe('reset to defaults (AC-3, AC-8)', () => {
     await expect(page.getByRole('status').filter({ hasText: `${customer.name} was reset to the defaults. 2 rates were replaced.` })).toBeVisible();
     await expectEveryRateSame(page);
     await page.reload();
-    await expect(page.getByText('All default')).toBeVisible();
+    await expectEveryRateSame(page);
   });
 
   test('a rate typed and not saved is replaced by a reset, and the details and phone numbers typed stay', async ({ page }, testInfo) => {
@@ -459,7 +453,8 @@ test.describe('reset to defaults (AC-3, AC-8)', () => {
     await openCustomerForEdit(page, customer);
     const defaultRate = await rateInput(page, customer, FIRST_RATE).inputValue();
     await rateInput(page, customer, FIRST_RATE).fill(otherThan(defaultRate, '8.5', '7.5'));
-    await page.getByLabel('Phone number 1').fill('+99 555 0142');
+    await page.getByRole('button', { name: 'Add phone number' }).click();
+    await phoneInput(page, 1).fill('+99 555 0142');
     await page.getByRole('button', { name: 'Reset to defaults' }).click();
     const dialog = page.getByRole('alertdialog', { name: `Reset ${customer.name} to defaults?` });
     await expect(dialog).toHaveAccessibleDescription(/A rate value you have typed on this page and not yet saved is replaced too\. The customer details and phone numbers stay as typed\./);
@@ -467,6 +462,6 @@ test.describe('reset to defaults (AC-3, AC-8)', () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText(`${customer.name} is already at the defaults.`)).toBeVisible();
     await expect(rateInput(page, customer, FIRST_RATE)).toHaveValue(defaultRate);
-    await expect(page.getByLabel('Phone number 1')).toHaveValue('+99 555 0142');
+    await expect(phoneInput(page, 1)).toHaveValue('+99 555 0142');
   });
 });

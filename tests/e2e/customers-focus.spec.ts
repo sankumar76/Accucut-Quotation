@@ -17,7 +17,7 @@ import {
 } from './support/customers';
 import { ADMIN_STATE } from './support/servers';
 import { test } from './support/test';
-import { afterOneFrame, recordFocus } from './support/treatments';
+import { afterOneFrame, pressWithKeyboard, recordFocus } from './support/treatments';
 
 /**
  * STORY-02.02 T7 (AC-8; DL-135, DL-150 (8), the DEF-020 guard): where focus goes on SCR-12, at 360x800, 768x1024 and 1366x768 on the development server,
@@ -38,7 +38,8 @@ test.describe('focus moves only on a refusal (DL-135)', () => {
   test('on the New customer page: after a refusal naming Short name, Customer name and E-mail, typing in the first keeps focus there and every letter; no element takes focus while typing', async ({ page }) => {
     await openNewCustomer(page);
     await page.getByLabel('E-mail').fill('not-an-address');
-    await page.getByRole('button', { name: ADD }).click();
+    // The button is pressed with the keyboard: leaving the E-mail field shows its format message (format rules run on blur), which moves the button under a pointer.
+    await pressWithKeyboard(page.getByRole('button', { name: ADD }));
     await expect(page.getByText(NAME_REQUIRED).first()).toBeVisible();
     await expect(page.getByText(EMAIL_FORMAT).first()).toBeVisible();
     await expect(page.getByLabel('Short name')).toBeFocused();

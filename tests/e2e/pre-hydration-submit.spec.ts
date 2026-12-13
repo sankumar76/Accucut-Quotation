@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { expect, type Page, type Request } from '@playwright/test';
 
 import { createDisposableUser, E2E_PASSWORD, signInWithoutThePage, useFreshAddress } from './support/auth';
-import { makeCustomer, newCustomerName } from './support/customers';
+import { makeCustomer, makeCustomerWith, newCustomerName } from './support/customers';
 import { waitUntilHydrated } from './support/design-system';
 import { expectNoFieldInAnyAddress, expectNotHydrated, holdAppScripts, watchPage, type PageWatch } from './support/hold-app-scripts';
 import { seedQueueTask } from './support/queue';
@@ -147,7 +147,7 @@ test.describe('save customer (case 4)', () => {
   test.use({ storageState: ADMIN_STATE });
 
   test('case 4: a phone typed and Save pressed (click twice, Enter) before hydration send nothing; one press after sends one save with the typed phone, and a reload shows it', async ({ page }, testInfo) => {
-    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0100'] });
     const watch = await watchPage(page);
     const held = await holdAppScripts(page);
     // CR-04: the form is the edit mode of the customer page (`?edit=1`, the pencil of the list).
@@ -159,7 +159,7 @@ test.describe('save customer (case 4)', () => {
 
     const phone = '+99 555 0199';
     const address = '1 Invented Road';
-    const phoneField = page.getByLabel('Phone number 1');
+    const phoneField = page.getByLabel('Phone number 1', { exact: true });
     await phoneField.fill(phone);
     await page.getByLabel('Address').fill(address);
     const save = page.getByRole('button', { name: 'Save customer' });
@@ -196,7 +196,8 @@ test.describe('the HTML and the policy (case 5, C-1)', () => {
     const engineer = await createDisposableUser('queue', testInfo);
     const task = await seedQueueTask(engineer.id, '2099-12-31T04:30:00.000Z', 'DRAFT', 'E2E sweep');
     const resetToken = await insertResetToken(engineer.id);
-    const authenticated = ['/account', `/masters/customers/${customer.id}`, '/config/checkpoints', '/settings', '/assign', `/assign?task=${task.id}`, '/queue'];
+    // CR-04: the customer page is read-only first and draws a form only in edit mode, so the pages that draw one are the form (?edit=1) and the New customer page.
+    const authenticated = ['/account', `/masters/customers/${customer.id}?edit=1`, '/masters/customers/new', '/config/checkpoints', '/settings', '/assign', `/assign?task=${task.id}`, '/queue'];
     const pages: Array<{ readonly path: string; readonly html: string; readonly policy: string }> = [];
     for (const path of authenticated) {
       const response = await request.get(`${DEVELOPMENT_URL}${path}`);

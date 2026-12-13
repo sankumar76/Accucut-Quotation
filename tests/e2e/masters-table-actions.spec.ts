@@ -217,7 +217,8 @@ async function openScreen(
   await page.setViewportSize({ width, height: HEIGHT });
   await page.goto(screen.path);
   await expect(page.getByRole('heading', { level: 1, name: screen.title })).toBeVisible();
-  await waitUntilHydrated(page, 'main button[data-action="add"]');
+  // Customers: Add customer is a link (CR-04), so the rows' own buttons are what shows the list is live.
+  await waitUntilHydrated(page, screen.nameLink === true ? 'main [data-item-id] button[data-action="edit"]' : 'main button[data-action="add"]');
   await screen.open?.(page);
 
   const region = page.getByRole('region', { name: screen.region });
