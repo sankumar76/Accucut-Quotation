@@ -51,6 +51,11 @@ const PLANTED: ReadonlyArray<readonly [string, string, string | null, boolean]> 
   ['Invented Deleted', 'INV13', '00000 00007; 00000 00008', true],
   ['Invented Eleven', 'INV14', ELEVEN, false],
   ['Invented Long Piece', 'INV15', '9'.repeat(40), false],
+  // SQR-05: the white space of String.prototype.trim, not only the ASCII spaces (a tab, a no-break space, a byte-order mark, an ideographic space), and a piece of nothing else.
+  ['Invented Tab', 'INV16', '\t00000 00001\t, \t', false],
+  ['Invented Nbsp', 'INV17', '\u00A000000 00001\u00A0, \u00A0\u00A0, 00000 00001, 00000 00002', false],
+  ['Invented Bom', 'INV18', '\uFEFF00000 00001\uFEFF; \uFEFF', false],
+  ['Invented Wide', 'INV19', '\u300000000 00001\u3000/\u2003 /\u200900000 00002', false],
 ];
 
 let scratch: ScratchDatabase;

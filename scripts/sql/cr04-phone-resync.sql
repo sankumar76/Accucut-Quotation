@@ -24,7 +24,7 @@ DELETE FROM "customer_phones" WHERE "customer_id" IN (SELECT "id" FROM "cr04_res
 INSERT INTO "customer_phones" ("customer_id", "position", "number")
 WITH pieces AS (
     SELECT c."id" AS "customer_id",
-           regexp_replace(p."piece", '^\s+|\s+$', '', 'g') AS "number",
+           regexp_replace(p."piece", '^[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+|[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+$', '', 'g') AS "number",
            p."ordinal" AS "ordinal"
     FROM "cr04_resync_customers" c
     CROSS JOIN LATERAL regexp_split_to_table(c."phone", '[,;/\r\n]+') WITH ORDINALITY AS p("piece", "ordinal")

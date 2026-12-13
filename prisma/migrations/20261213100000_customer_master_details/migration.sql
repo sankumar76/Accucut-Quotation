@@ -58,18 +58,18 @@ ALTER TABLE "customer_phones" ADD CONSTRAINT "fk_customer_phones_customer_id" FO
 ALTER TABLE "customer_phones" ADD CONSTRAINT "uq_customer_phones_customer_id_position" UNIQUE ("customer_id", "position");
 
 ALTER TABLE "customer_phones" ADD CONSTRAINT "ck_customer_phones_position_positive" CHECK ("position" >= 1);
-ALTER TABLE "customer_phones" ADD CONSTRAINT "ck_customer_phones_number_not_blank" CHECK (btrim("number") <> '');
+ALTER TABLE "customer_phones" ADD CONSTRAINT "ck_customer_phones_number_not_blank" CHECK ("number" !~ '^[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]*$');
 
 -- The runtime role reads, adds, changes and DELETES entries (the Excel file replaces a customer's list, and the Admin removes a number by hand); it cannot truncate the table.
 REVOKE TRUNCATE ON TABLE "customer_phones" FROM "accucut_app";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "customer_phones" TO "accucut_app";
 
--- 3. The copy of today's phone values (see the header). `regexp_split_to_table(...) WITH ORDINALITY` numbers the pieces in the order they stand in the text; the trim is the regular
--- expression's white space, as `String.prototype.trim` is for the ASCII white space of a typed phone number.
+-- 3. The copy of today's phone values (see the header). `regexp_split_to_table(...) WITH ORDINALITY` numbers the pieces in the order they stand in the text; the trim is
+-- the white space of `String.prototype.trim` (the same set, written out, so no locale decides it: a no-break space and a byte-order mark are white space here as they are there), and a piece of nothing else is dropped.
 INSERT INTO "customer_phones" ("customer_id", "position", "number")
 WITH pieces AS (
     SELECT c."id" AS "customer_id",
-           regexp_replace(p."piece", '^\s+|\s+$', '', 'g') AS "number",
+           regexp_replace(p."piece", '^[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+|[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+$', '', 'g') AS "number",
            p."ordinal" AS "ordinal"
     FROM "customers" c
     CROSS JOIN LATERAL regexp_split_to_table(c."phone", '[,;/\r\n]+') WITH ORDINALITY AS p("piece", "ordinal")
