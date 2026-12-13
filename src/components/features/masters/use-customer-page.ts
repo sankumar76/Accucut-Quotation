@@ -99,15 +99,14 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
 
   // Every way out of a form with unsaved changes asks (AC-5): a reload or a closed tab (the browser's own prompt), a link of the page, the side menu, the top bar, the Back button, and Sign out. The guard is the
   // portal's own, the one the estimate page uses; it holds nothing while the page is read-only or the form matches the customer.
-  useEffect(() => {
-    gate.mark('customer', 'form', dirty);
-  }, [gate, dirty]);
+  //
+  // It is installed once, for the life of the page, and told the address the page is on (`committed()`) as the estimate page does. Installed only when the form turns dirty, it would come after the gate's one
+  // "something is unsaved" notice, the notice that makes it push its extra history entry, so Back would leave the page and lose what was typed (SQR-03).
   const askLeave = useEffectEvent((request: LeaveRequest): void => {
     if (!dirty) return request.proceed();
     openConfirm(() => setLeaveRequest(request));
   });
   useEffect(() => {
-    if (!dirty) return undefined;
     const handle = installLeaveGuard({
       env: { win: window, doc: document },
       gate,
@@ -115,13 +114,20 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
       navigate: (href, replace) => (replace ? router.replace(href) : router.push(href)),
     });
     guard.current = handle;
+    handle.committed();
     const withdraw = registerLeaveGuard((request) => askLeave(request));
     return () => {
       withdraw();
       handle.remove();
       guard.current = null;
     };
-  }, [dirty, gate, router]);
+  }, [gate, router]);
+  // The form turning dirty: the guard first learns the address the page is on now (a save or Cancel took `?edit=1` off it without the router, and the "was added" query is cleaned at the first paint), then the gate says something is
+  // unsaved and the guard pushes its entry. The address can only be told while the guard is installed, which it is from the first paint.
+  useEffect(() => {
+    guard.current?.committed();
+    gate.mark('customer', 'form', dirty);
+  }, [gate, dirty]);
 
   // After a save is accepted, focus goes to the success notice, once it is in the page; a failure without a field goes to its notice.
   useEffect(() => {
