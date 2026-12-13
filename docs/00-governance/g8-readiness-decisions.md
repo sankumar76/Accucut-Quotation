@@ -152,6 +152,11 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 
 **Also at G8, not delivery-lead questions:** DEF-140 and DEF-144 (Sev-3 Test, load). They close on their re-read, or master accepts them in writing (DL-479). The rest are DEF-131 Row E (QA), DEF-162 (watch), DEF-164's AC-A to AC-J (QA, on #910), the DL-312 Minor list, PRF-F-03 (#574, Minor with a watch), the risk-register review (RISK-034, RISK-035, RISK-036 and RISK-043 post-G8), and DL-529 C7 (the PM and BA notes before G8).
 
+**Update, 13 Dec (DL-753, DL-755): the delivery lead answered DL-753 (c7). These statuses override the rows above where they differ.**
+- **G8-C-DEF087, DEF-173's update check, DEF-163's Windows proof (P3a, P4b, P4c), G8-C-NFR10 (b) and G8-C-ADMFB's rehearsal read-back:** "deferred with the local install, not run" (option A). The fixes are merged and Windows CI Stage 13 is green on the package of record. The Sev-2s are listed as "fix merged and CI-proven; real-hardware proof deferred", not waived. They return with a re-opened rehearsal, and the Windows package is not installed for a customer before then. **G8-C-581** stays an install-day condition, dormant with the local route.
+- **G8-C-MAILOFF:** moved by the delivery lead's word, not passed. "Real e-mail not sent at G8. The delivery lead tests it (MAIL-1 to MAIL-4) on the web portal after G8, together with the CR-04 check (DL-755). G8 is not a go-live, and no environment has e-mail on." It does not hold G8. **KG-2** reads: "E-mail is not proven by a real send at G8; it stays off on every environment until MAIL-1 to MAIL-4 pass on the web portal."
+- **Hosted-route proofs** (DEF-163 on the web host's release job, NFR-010 timing, a real send from the H1 host with SPF, DKIM and DMARC passing, and the NFR-013 counterpart) are H1 release items (DL-753 (c4) (3)). The web-portal e-mail test does not replace H1's own send.
+
 ---
 
 ## Part 4. Answers so far (3 Dec), and the mail ruling
