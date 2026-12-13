@@ -256,6 +256,38 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
   });
 });
 
+test.describe('the rates card on the New customer page (DL-754)', () => {
+  test('starts at the defaults, refuses a bad rate under it, and saves one rate typed to another value with the add while every other rate stays at the default', async ({ page }, testInfo) => {
+    const name = newCustomerName(testInfo);
+    const fresh = { name, id: 'new' };
+    await openNewCustomer(page);
+    await expect(page.getByRole('heading', { name: 'Rates for this customer' })).toBeVisible();
+    await expect(page.getByText('Percent rates are typed as plain numbers: 12 means 12%, 12.5 means 12.5%')).toBeVisible();
+    await expectEveryRateSame(page);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+
+    await page.getByLabel('Short name').fill(shortNameOf(name));
+    await page.getByLabel('Customer name').fill(name);
+    const first = rateInput(page, fresh, FIRST_RATE);
+    const typed = otherThan(await first.inputValue(), '8.5', '7.5');
+    await first.fill('1.234');
+    await pressWithKeyboard(page.getByRole('button', { name: ADD }));
+    await expect(page.getByText(RATE_DECIMALS).first()).toBeVisible();
+    await expect(first).toBeFocused();
+    await expect(page).toHaveURL(/\/masters\/customers\/new$/);
+
+    await first.fill(typed);
+    await expect(rateRow(page, FIRST_RATE).getByText(DIFFERS)).toBeVisible();
+    await expect(page.getByText(DIFFERS)).toHaveCount(1);
+    await pressWithKeyboard(page.getByRole('button', { name: ADD }));
+    await expect(page).toHaveURL(/\/masters\/customers\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(rateRow(page, FIRST_RATE).getByText(DIFFERS)).toBeVisible();
+    await expect(page.getByText(DIFFERS)).toHaveCount(1);
+  });
+});
+
 test.describe('the customer page, read-only (CR-04 AC-4)', () => {
   test('shows the three cards, "Not entered" for what is not given, the numbers in order; no sideways scroll, axe 0 violations', async ({ page }, testInfo) => {
     const customer = await makeCustomerWith(page, newCustomerName(testInfo), {

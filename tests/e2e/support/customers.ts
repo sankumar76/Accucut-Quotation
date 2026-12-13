@@ -78,10 +78,10 @@ export async function makeCustomerWith(page: Page, name: string, extra: Record<s
 }
 
 /**
- * The input of a phone number row. The label is matched exactly: the Remove button of the same row is named "Remove phone number 1", and a substring
- * match would find both (strict mode violation).
+ * The input of a phone number row, found by its name. Its label cannot be matched by text: a substring match also finds the row's Remove button ("Remove phone number 1"), and an exact match misses
+ * a row not yet saved, whose label carries the "New" badge.
  */
-export const phoneInput = (page: Page, position: number): Locator => page.getByLabel(`Phone number ${position}`, { exact: true });
+export const phoneInput = (page: Page, position: number): Locator => page.locator(`main input[name="phone-${position}"]`);
 
 /** Sets rates of a customer through the API (decimal text by Process Master item ID), so a test starts from a customer whose rates differ. */
 export async function setRates(page: Page, customer: MadeCustomer, rates: Readonly<Record<string, string>>): Promise<void> {

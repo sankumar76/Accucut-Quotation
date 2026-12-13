@@ -180,6 +180,7 @@ test.describe('save customer (case 4)', () => {
     expect(await watch.violations()).toEqual([]);
 
     await page.reload();
+    // The page went back to read-only with the save, and its address no longer says ?edit=1, so the reload shows the number as text.
     await expect(page.getByText(phone)).toBeVisible();
   });
 });
