@@ -1,4 +1,4 @@
-import { Plus, Trash2, Undo2 } from 'lucide-react';
+import { CircleAlert, Plus, Trash2, Undo2 } from 'lucide-react';
 
 import { FormField } from '@/components/shared/form-field';
 import { Icon } from '@/components/shared/icon';
@@ -15,6 +15,7 @@ import {
   NO_PHONES_YET,
   phoneInputId,
   phoneLabel,
+  PHONES_LIMIT_ID,
   removedPhoneText,
   removePhoneLabel,
   undoRemoveLabel,
@@ -40,12 +41,13 @@ export interface CustomerPhoneEditorProps {
   readonly onUndo: (key: string) => void;
 }
 
-function RemovedRow({ entry, position, onUndo, disabled }: { readonly entry: PhoneEntry; readonly position: number; readonly onUndo: () => void; readonly disabled: boolean }) {
+/** `blocked` is the 10-number limit: Undo would put an eleventh number back, so it is disabled and described by the reason, like Add (SQR-13). */
+function RemovedRow({ entry, position, onUndo, disabled, blocked }: { readonly entry: PhoneEntry; readonly position: number; readonly onUndo: () => void; readonly disabled: boolean; readonly blocked: boolean }) {
   return (
     <li data-phone-row={entry.key} data-removed="" className="flex min-h-11 flex-wrap items-center justify-between gap-s-2 rounded-md border border-dashed border-border-strong px-s-3 py-s-2">
       <span className={cn('text-ink-2 line-through', BREAK_LONG_NAMES)}>{entry.text}</span>
       <span className={cn('text-label text-ink-2', BREAK_LONG_NAMES)}>{removedPhoneText(position, entry.text)}</span>
-      <Button type="button" variant="secondary" aria-label={undoRemoveLabel(position)} disabled={disabled} onClick={onUndo}>
+      <Button type="button" variant="secondary" aria-label={undoRemoveLabel(position)} disabled={disabled || blocked} {...(blocked ? { 'aria-describedby': PHONES_LIMIT_ID } : {})} onClick={onUndo}>
         <Icon icon={Undo2} />
         {UNDO}
       </Button>
@@ -63,7 +65,7 @@ export function CustomerPhoneEditor({ entries, messages, warnings, disabled = fa
         <ul className="flex flex-col gap-s-3">
           {entries.map((entry, index) => {
             const position = index + 1;
-            if (entry.removed) return <RemovedRow key={entry.key} entry={entry} position={position} disabled={disabled} onUndo={() => onUndo(entry.key)} />;
+            if (entry.removed) return <RemovedRow key={entry.key} entry={entry} position={position} disabled={disabled} blocked={blocked !== null} onUndo={() => onUndo(entry.key)} />;
             const error = messages[phoneKey(entry.key)];
             const warning = warnings[phoneKey(entry.key)];
             return (
@@ -72,7 +74,7 @@ export function CustomerPhoneEditor({ entries, messages, warnings, disabled = fa
                   <FormField
                     id={phoneInputId(entry.key)}
                     label={phoneLabel(position)}
-                    tag={entry.saved ? undefined : <Badge tone="info" className="ml-s-2">{NEW_BADGE}</Badge>}
+                    tag={entry.saved ? undefined : <Badge tone="info" className="ml-s-2" aria-hidden="true">{NEW_BADGE}</Badge>}
                     {...(warning === undefined ? {} : { warning })}
                     {...(error === undefined ? {} : { error })}
                   >
@@ -100,16 +102,21 @@ export function CustomerPhoneEditor({ entries, messages, warnings, disabled = fa
         </ul>
       )}
       {listError === undefined ? null : (
-        <p role="alert" className="text-label font-semibold text-danger">
+        <p role="alert" className="flex items-start gap-s-1 text-label font-semibold text-danger">
+          <Icon icon={CircleAlert} size="hint" className="mt-px shrink-0" />
           {listError}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-s-3">
-        <Button id={ADD_PHONE_ID} type="button" variant="secondary" aria-disabled={blocked !== null || undefined} disabled={disabled || blocked !== null} onClick={onAdd}>
+        <Button id={ADD_PHONE_ID} type="button" variant="secondary" disabled={disabled || blocked !== null} {...(blocked === null ? {} : { 'aria-describedby': PHONES_LIMIT_ID })} onClick={onAdd}>
           <Icon icon={Plus} />
           {ADD_PHONE}
         </Button>
-        {blocked === null ? null : <span className="text-label text-ink-2">{blocked}</span>}
+        {blocked === null ? null : (
+          <span id={PHONES_LIMIT_ID} className="text-label text-ink-2">
+            {blocked}
+          </span>
+        )}
       </div>
     </div>
   );

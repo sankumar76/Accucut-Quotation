@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
+import { keptPhones } from '@/lib/masters/customer-record-form';
 import { differCount } from '@/lib/masters/customers';
 
 import { CustomerActionBar } from './customer-action-bar';
@@ -201,7 +202,7 @@ function EditMode({ page }: { readonly page: CustomerPageState }) {
       </Card>
       <Card aria-labelledby={PHONES_CARD_ID}>
         <CardHeader>
-          <CardTitle id={PHONES_CARD_ID}>{phonesTitle(record.entries.filter((entry) => !entry.removed).length)}</CardTitle>
+          <CardTitle id={PHONES_CARD_ID}>{phonesTitle(keptPhones(record.entries).length)}</CardTitle>
           <span className="ml-auto text-label text-ink-2">{PHONES_EDIT_HINT}</span>
         </CardHeader>
         <CardContent>

@@ -76,7 +76,8 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
   /** The request the person answered "Leave without saving": the dialog closing after that answer is not a "Keep editing". */
   const answered = useRef<LeaveRequest | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
-  const [noticeFocus, setNoticeFocus] = useState(0);
+  // A page opened with the "was added" notice takes focus to it, as after a save does (SQR-17): the person who pressed Add lands on the words that say it worked.
+  const [noticeFocus, setNoticeFocus] = useState(initialNotice === null ? 0 : 1);
   const record = useCustomerRecordForm(customer);
   const confirmLoader = useDialogOpener<CustomerConfirmDialogsProps>({ id: 'customer-confirm-dialogs', load: loadConfirmDialogs });
   const resetLoader = useDialogOpener<CustomerResetDialogProps>({ id: 'customer-reset-dialog', load: loadResetDialog });

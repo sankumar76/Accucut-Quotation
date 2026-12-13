@@ -13,7 +13,7 @@ import { useFocusOnRefusal } from '@/components/shared/use-focus-on-refusal';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { changedRateInputs, initialRateInputs, rateEditProblems, rateErrorKey, serverEditErrors, withoutEditError, type RateInputs } from '@/lib/masters/customer-form';
-import { newCustomerBody, recordFieldOrder, recordProblems, serverRecordErrors } from '@/lib/masters/customer-record-form';
+import { keptPhones, newCustomerBody, recordFieldOrder, recordProblems, serverRecordErrors } from '@/lib/masters/customer-record-form';
 import type { CustomerRate } from '@/lib/masters/customers';
 import { createCustomer } from '@/lib/masters/customers-client';
 
@@ -118,7 +118,7 @@ export function CustomerNewScreen({ defaultRates }: { readonly defaultRates: Rea
         </Card>
         <Card aria-labelledby={PHONES_CARD_ID}>
           <CardHeader>
-            <CardTitle id={PHONES_CARD_ID}>{phonesTitle(record.entries.length)}</CardTitle>
+            <CardTitle id={PHONES_CARD_ID}>{phonesTitle(keptPhones(record.entries).length)}</CardTitle>
             <span className="ml-auto text-label text-ink-2">{PHONES_EDIT_HINT}</span>
           </CardHeader>
           <CardContent>

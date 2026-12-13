@@ -129,6 +129,8 @@ export function useCustomerRecordForm(source: RecordSource | null) {
   }
 
   function undoRemove(key: string): void {
+    // At 10 numbers an Undo would make eleven, which Save refuses and which would leave focus on a disabled Add (SQR-13): the button is disabled then, and this is the same rule for a caller that is not the button.
+    if (addPhoneBlockedMessage(entries) !== null) return;
     setEntries((current) => current.map((entry) => (entry.key === key ? { ...entry, removed: false } : entry)));
     focusId.current = phoneInputId(key);
   }
