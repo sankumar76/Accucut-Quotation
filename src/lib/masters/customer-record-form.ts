@@ -110,6 +110,11 @@ export function recordFieldProblem(field: RecordField, value: string): string | 
   }
 }
 
+/** The message of one phone row as typed (two numbers in one row, a control character, over 30 characters), or `null`; an empty row has none. The one rule a blur and a Save both use (SQR-04). */
+export function phoneRowProblem(text: string): string | null {
+  return text.trim() === '' ? null : phoneEntryProblem(text.trim());
+}
+
 /** The messages for what was typed: each detail, and each phone row by its key; the list as a whole when it is over 10 numbers. Nothing is checked on a removed row. */
 export function recordProblems(values: RecordValues, entries: ReadonlyArray<PhoneEntry>): RecordMessages {
   const found: Record<string, string> = {};
@@ -119,7 +124,7 @@ export function recordProblems(values: RecordValues, entries: ReadonlyArray<Phon
   }
   for (const entry of entries) {
     if (entry.removed) continue;
-    const problem = entry.text.trim() === '' ? null : phoneEntryProblem(entry.text.trim());
+    const problem = phoneRowProblem(entry.text);
     if (problem !== null) found[phoneKey(entry.key)] = problem;
   }
   const tooMany = phonesProblem(keptPhones(entries));

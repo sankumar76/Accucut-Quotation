@@ -18,6 +18,7 @@ import {
   RECORD_FIELDS,
   phoneEntriesOf,
   phoneKey,
+  phoneRowProblem,
   phoneWarning,
   recordFieldProblem,
   recordFieldWarning,
@@ -104,6 +105,9 @@ export function useCustomerRecordForm(source: RecordSource | null) {
   function blurPhone(key: string, position: number): void {
     const entry = entries.find((candidate) => candidate.key === key);
     if (entry === undefined || entry.text.trim() === '') return setWarning(phoneKey(key), null, '');
+    // The format rule of a row (one number per row, no control character, 30 characters) is shown when the person leaves it, as for the details (SQR-04).
+    const problem = phoneRowProblem(entry.text);
+    if (problem !== null) setMessages((current) => ({ ...current, [phoneKey(key)]: problem }));
     setWarning(phoneKey(key), phoneWarning(entry.text)?.message ?? null, `Phone number ${position}`);
   }
 
