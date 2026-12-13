@@ -39,6 +39,9 @@ import {
  * never while a person types.
  */
 
+/** The error summary's element id: after a refusal focus goes to it (its first line says how many things need fixing), and each of its links moves focus to its field (SQR-07, ux-spec SCR-27). */
+export const ERROR_SUMMARY_ID = 'customer-error-summary';
+
 /** The element id of a control by the key of its message. */
 export function controlIdOf(key: string): string {
   const field = RECORD_FIELDS.find((name) => name === key);

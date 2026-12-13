@@ -50,7 +50,7 @@ import { CustomerDetailsView, CustomerPhonesView, CustomerRatesView } from './cu
 import { MasterDialogsFailed } from './master-dialogs-failed';
 import { isOpener } from './master-opener';
 import { BREAK_LONG_NAMES, FAILED_DIALOGS_TITLE } from './master-texts';
-import { controlIdOf } from './use-customer-record-form';
+import { controlIdOf, ERROR_SUMMARY_ID } from './use-customer-record-form';
 import { useCustomerPage, type CustomerPageState } from './use-customer-page';
 import type { CustomerRow } from '@/lib/masters/customers-client';
 import type { PageNotice } from './master-texts';
@@ -175,7 +175,7 @@ function EditSummary({ page }: { readonly page: CustomerPageState }) {
     const message = page.record.messages[key];
     return message === undefined ? [] : [{ fieldId: key.startsWith('rate:') ? `rate-${key.slice('rate:'.length)}` : controlIdOf(key), message }];
   });
-  return <ErrorSummary title={ERROR_SUMMARY_TITLE(items.length)} items={items} />;
+  return <ErrorSummary title={ERROR_SUMMARY_TITLE(items.length)} items={items} focusId={ERROR_SUMMARY_ID} />;
 }
 
 function EditMode({ page }: { readonly page: CustomerPageState }) {

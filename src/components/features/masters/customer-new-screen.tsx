@@ -23,7 +23,7 @@ import { CustomerRatesTable } from './customer-rates-table';
 import { CustomerRecordFields } from './customer-record-fields';
 import { CUSTOMER_DETAILS_TITLE, DETAILS_EDIT_HINT, ERROR_SUMMARY_TITLE, NEW_CUSTOMER_DESCRIPTION, NEW_CUSTOMER_TITLE, PHONES_CARD_ID, PHONES_EDIT_HINT, phonesTitle, SAVE_BAR_NEW } from './customer-record-texts';
 import { ADD_CUSTOMER, ADDING_CUSTOMER, BREADCRUMB_LABEL, CANCEL_EDIT, CUSTOMERS_TITLE, FAILED_ADD_CUSTOMER_MESSAGE, FAILED_WRITE_KEEPS_FORM_BODY, RATES_HINT, RATES_TITLE } from './customer-texts';
-import { controlIdFor, useCustomerRecordForm } from './use-customer-record-form';
+import { controlIdFor, ERROR_SUMMARY_ID, useCustomerRecordForm } from './use-customer-record-form';
 
 /**
  * SCR-27 "New customer" (CR-04 story 14.01, AQP-593): the page that replaces the Add customer dialog. The same nine details and phone list as the edit form, two required (Short name and Customer name), and the
@@ -44,7 +44,7 @@ export function CustomerNewScreen({ defaultRates }: { readonly defaultRates: Rea
   const failureRef = useRef<HTMLDivElement>(null);
   const showErrors = useFocusOnRefusal<string>(
     [...recordFieldOrder(record.entries), ...defaultRates.map((rate) => rateErrorKey(rate.processItemId))],
-    (key) => document.getElementById(controlIdFor(key))?.focus(),
+    () => document.getElementById(ERROR_SUMMARY_ID)?.focus(),
     record.setMessages,
   );
 
@@ -106,7 +106,7 @@ export function CustomerNewScreen({ defaultRates }: { readonly defaultRates: Rea
         </div>
       )}
       <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-5">
-        {attempted ? <ErrorSummary title={ERROR_SUMMARY_TITLE(items.length)} items={items} /> : null}
+        {attempted ? <ErrorSummary title={ERROR_SUMMARY_TITLE(items.length)} items={items} focusId={ERROR_SUMMARY_ID} /> : null}
         <Card aria-labelledby="customer-details-title">
           <CardHeader>
             <CardTitle id="customer-details-title">{CUSTOMER_DETAILS_TITLE}</CardTitle>

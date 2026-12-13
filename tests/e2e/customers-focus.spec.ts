@@ -3,7 +3,10 @@ import { expect } from '@playwright/test';
 import {
   ADD,
   EMAIL_FORMAT,
+  errorSummary,
+  expectSummaryFocused,
   FIRST_RATE,
+  followSummaryLink,
   makeCustomer,
   NAME_REQUIRED,
   newCustomerName,
@@ -14,6 +17,7 @@ import {
   rateInput,
   rateRow,
   saveButton,
+  SHORT_NAME_REQUIRED,
 } from './support/customers';
 import { ADMIN_STATE } from './support/servers';
 import { test } from './support/test';
@@ -42,7 +46,8 @@ test.describe('focus moves only on a refusal (DL-135)', () => {
     await pressWithKeyboard(page.getByRole('button', { name: ADD }));
     await expect(page.getByText(NAME_REQUIRED).first()).toBeVisible();
     await expect(page.getByText(EMAIL_FORMAT).first()).toBeVisible();
-    await expect(page.getByLabel('Short name')).toBeFocused();
+    await expectSummaryFocused(page, 3);
+    await followSummaryLink(page, SHORT_NAME_REQUIRED, page.getByLabel('Short name'));
 
     const focusLog = await recordFocus(page);
     await page.keyboard.type('abcdef');
@@ -64,6 +69,8 @@ test.describe('focus moves only on a refusal (DL-135)', () => {
     await saveButton(page).click();
     await expect(rateRow(page, FIRST_RATE).getByText(RATE_DECIMALS)).toBeVisible();
     await expect(rateRow(page, PERCENT_RATE).getByText(RATE_DECIMALS)).toBeVisible();
+    await expectSummaryFocused(page, 2);
+    await errorSummary(page).getByRole('link', { name: RATE_DECIMALS }).first().click();
     await expect(first).toBeFocused();
 
     const focusLog = await recordFocus(page);

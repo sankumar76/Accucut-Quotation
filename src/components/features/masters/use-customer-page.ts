@@ -17,7 +17,7 @@ import { NOTHING_TO_SAVE } from './customer-record-texts';
 import { customerSavedNotice, FAILED_SAVE_CUSTOMER_MESSAGE, FAILED_WRITE_KEEPS_FORM_BODY, resetNotice } from './customer-texts';
 import { focusOpener } from './master-opener';
 import type { PageNotice } from './master-texts';
-import { controlIdFor, controlIdOf, useCustomerRecordForm } from './use-customer-record-form';
+import { controlIdOf, ERROR_SUMMARY_ID, useCustomerRecordForm } from './use-customer-record-form';
 import { useDialogOpener } from './use-dialog-opener';
 
 /**
@@ -28,7 +28,7 @@ import { useDialogOpener } from './use-dialog-opener';
  * writes in one transaction with one audit entry (BR-097). Like the old edit page it does not read the customer again after a save or a reset: both answer with the customer as it is now, and that answer
  * replaces what is on screen.
  *
- * **Focus.** After a refusal, to the first control with a message (never while a person types, DL-135); after a save, to the success notice; after Cancel, to the page's heading; after the reset dialog closes,
+ * **Focus.** After a refusal, to the error summary, whose links go to each control with a message (never while a person types, DL-135); after a save, to the success notice; after Cancel, to the page's heading; after the reset dialog closes,
  * to the Reset button.
  */
 
@@ -83,7 +83,7 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
 
   const showErrors = useFocusOnRefusal<string>(
     [...recordFieldOrder(record.entries), ...customer.rates.map((rate) => rateErrorKey(rate.processItemId))],
-    (key) => document.getElementById(controlIdFor(key))?.focus(),
+    () => document.getElementById(ERROR_SUMMARY_ID)?.focus(),
     record.setMessages,
   );
 
