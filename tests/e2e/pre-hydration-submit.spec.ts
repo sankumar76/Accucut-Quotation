@@ -150,37 +150,37 @@ test.describe('save customer (case 4)', () => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     const watch = await watchPage(page);
     const held = await holdAppScripts(page);
-    const path = `/masters/customers/${customer.id}`;
+    // CR-04: the form is the edit mode of the customer page (`?edit=1`, the pencil of the list).
+    const path = `/masters/customers/${customer.id}?edit=1`;
     await page.goto(path, { waitUntil: 'commit' });
     await expect(page.getByRole('heading', { level: 1, name: customer.name })).toBeVisible();
-    await expectNotHydrated(page, 'main button[data-action="reset"]');
+    await expectNotHydrated(page, 'main form');
     const opened = { url: page.url(), navigations: watch.navigations.length };
 
     const phone = '+99 555 0199';
     const address = '1 Invented Road';
-    const phoneField = page.getByLabel('Phone');
+    const phoneField = page.getByLabel('Phone number 1');
     await phoneField.fill(phone);
     await page.getByLabel('Address').fill(address);
     const save = page.getByRole('button', { name: 'Save customer' });
     await save.click({ force: true });
     await save.click({ force: true });
     await phoneField.press('Enter');
-    await expectHeldAndNothingSent(page, watch, opened, { values: [phone, address], names: ['name', 'shortName', 'phone', 'email', 'address'] });
+    await expectHeldAndNothingSent(page, watch, opened, { values: [phone, address], names: ['name', 'shortName', 'phones', 'phone', 'email', 'address'] });
     await expect(save, 'visibly held: disabled in the server HTML').toBeDisabled();
 
     held.release();
-    await waitUntilHydrated(page, 'main button[data-action="reset"]');
+    await waitUntilHydrated(page, 'main form', 'onSubmit');
     await expect(save).toBeEnabled();
     await save.click();
     await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
     const saves = callsTo(watch, 'PATCH', `/api/v1/customers/${customer.id}`);
     expect(saves, 'one save request, however many presses came before').toHaveLength(1);
-    expect(saves[0]?.postDataJSON()).toMatchObject({ phone, address });
+    expect(saves[0]?.postDataJSON()).toMatchObject({ phones: [phone], address });
     expect(await watch.violations()).toEqual([]);
 
     await page.reload();
-    await waitUntilHydrated(page, 'main button[data-action="reset"]');
-    await expect(page.getByLabel('Phone')).toHaveValue(phone);
+    await expect(page.getByText(phone)).toBeVisible();
   });
 });
 

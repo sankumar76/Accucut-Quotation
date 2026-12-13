@@ -70,6 +70,8 @@ interface Screen {
   readonly nameLength?: number;
   /** The `data-action` of the button a Tab from the region reaches first. Default: Edit or Delete. */
   readonly firstAction?: RegExp;
+  /** CR-04: a row whose name is a link (Customers). The first Tab from the region reaches that link, and the next one the first row action. */
+  readonly nameLink?: true;
   /** The Users screen only: more checks of what it has (three buttons a row, the own row, the Tab through the long-name row, axe). */
   readonly users?: true;
   readonly make: (page: Page, name: string) => Promise<void>;
@@ -138,6 +140,7 @@ const SCREENS: ReadonlyArray<Screen> = [
     path: '/masters/customers',
     title: 'Customers',
     region: 'Customers, scrollable',
+    nameLink: true,
     make: (page, name) => post(page, '/api/v1/customers', { name, shortName: shortNameOf(name) }),
   },
   {
@@ -390,6 +393,11 @@ for (const screen of SCREENS) {
         // 3. A Tab from the region goes to the first row action, which is not under the sticky column and does not move the page sideways.
         await region.focus();
         await page.keyboard.press('Tab');
+        if (screen.nameLink === true) {
+          // The name is the one link of the row (CR-04, SCR-12 "Row, keyboard and tablet"); the pencil is the next stop.
+          await expect(page.locator(':focus')).toHaveJSProperty('tagName', 'A');
+          await page.keyboard.press('Tab');
+        }
         await expect(page.locator(':focus')).toHaveAttribute('data-action', firstActionOf(screen));
         await expectActionsInside(page, region, screen, 'forced to scroll, after Tab');
         expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);

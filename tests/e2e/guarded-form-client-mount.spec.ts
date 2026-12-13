@@ -40,17 +40,18 @@ async function insertedSubmitButtons(page: Page): Promise<boolean[]> {
 test.describe('a form the client draws is never held (F-4)', () => {
   test.use({ storageState: ADMIN_STATE });
 
-  test('the Add customer dialog, opened by a press, is drawn with its submit button enabled', async ({ page }) => {
+  test('the New customer page, reached by the Add customer link inside the app, is drawn with its submit button enabled', async ({ page }) => {
     await openCustomers(page);
     await recordInsertedSubmitButtons(page);
-    await page.locator('main button[data-action="add"]').click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.locator('main a[data-action="add"]').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'New customer' })).toBeVisible();
+    await expect(page.locator(SUBMIT_IN_A_GUARDED_FORM)).toBeVisible();
     const inserted = await insertedSubmitButtons(page);
-    expect(inserted.length, 'the dialog\'s submit button was seen when it was added').toBeGreaterThan(0);
+    expect(inserted.length, 'the page\'s submit button was seen when it was added').toBeGreaterThan(0);
     expect(inserted, 'no submit button of a client-drawn form was disabled when it was added').not.toContain(true);
   });
 
-  test('the customer page, reached by a link inside the app, is drawn with its submit button enabled', async ({ page }, testInfo) => {
+  test('the customer page in edit mode, reached by the pencil inside the app, is drawn with its submit button enabled', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openCustomers(page);
     await recordInsertedSubmitButtons(page);

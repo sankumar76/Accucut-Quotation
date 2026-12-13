@@ -17,6 +17,12 @@ import { DEVELOPMENT_URL } from './servers';
 /** UX spec SCR-12 and ux-spec v0.22, written out. */
 export const TITLE = 'Customers';
 export const ADD = 'Add customer';
+export const EDIT = 'Edit customer';
+export const NEW_TITLE = 'New customer';
+export const NOT_ENTERED = 'Not entered';
+export const NOTHING_TO_SAVE = 'Nothing to save.';
+export const LEAVE_TITLE = 'Leave without saving?';
+export const PHONE_LIMIT = 'You can keep up to 10 phone numbers for one customer.';
 export const NAME_REQUIRED = 'Enter the customer name.';
 export const NAME_TAKEN = 'A customer with this name already exists.';
 /** CR-01 item 6 (AQP-390): the short name's words, as the story gives them. */
@@ -70,25 +76,41 @@ export async function setRates(page: Page, customer: MadeCustomer, rates: Readon
   expect(response.status()).toBe(200);
 }
 
-/** The Add customer button of the page header. An empty list shows a second one in its empty state, so the first is meant. */
-export const addButton = (page: Page): Locator => page.getByRole('button', { name: ADD }).first();
+/** The Add customer link of the page header (CR-04: a link to the New customer page, not a dialog). An empty list shows a second one in its empty state, so the first is meant. */
+export const addButton = (page: Page): Locator => page.getByRole('link', { name: ADD }).first();
 
-/** Opens the list, waits for the page to be live, and waits for the Add customer button. */
+/** Opens the list and waits for the Add customer link. */
 export async function openCustomers(page: Page): Promise<void> {
   await page.goto('/masters/customers');
   await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
-  // The buttons are plain HTML until React has attached their handlers; a press before that is lost (DEF-011).
-  await waitUntilHydrated(page, 'main button[data-action="add"]');
   await expect(addButton(page)).toBeVisible();
 }
 
-/** Opens a customer's page and waits for its heading and its rates table. */
+/** Opens the New customer page and waits for its form to be live (a press before React attaches the handler is a plain form post, DEF-011, DEF-205). */
+export async function openNewCustomer(page: Page): Promise<void> {
+  await page.goto('/masters/customers/new');
+  await expect(page.getByRole('heading', { level: 1, name: NEW_TITLE })).toBeVisible();
+  await waitUntilHydrated(page, 'main form', 'onSubmit');
+}
+
+/** Opens a customer's page, read-only, and waits for its heading, the Edit customer button (live) and its rates table. */
 export async function openCustomer(page: Page, customer: MadeCustomer): Promise<void> {
   await page.goto(`/masters/customers/${customer.id}`);
   await expect(page.getByRole('heading', { level: 1, name: customer.name })).toBeVisible();
-  await waitUntilHydrated(page, 'main button[data-action="reset"]');
+  await waitUntilHydrated(page, 'main button[data-action="edit-customer"]');
   await expect(page.getByRole('region', { name: `Rates for ${customer.name}, scrollable` })).toBeVisible();
 }
+
+/** Opens a customer's page in edit mode (`?edit=1`, the pencil of the list) and waits for the form to be live. */
+export async function openCustomerForEdit(page: Page, customer: MadeCustomer): Promise<void> {
+  await page.goto(`/masters/customers/${customer.id}?edit=1`);
+  await expect(page.getByRole('heading', { level: 1, name: customer.name })).toBeVisible();
+  await waitUntilHydrated(page, 'main form', 'onSubmit');
+  await expect(page.getByRole('region', { name: `Rates for ${customer.name}, scrollable` })).toBeVisible();
+}
+
+/** The Save button of the edit page's sticky bar. */
+export const saveButton = (page: Page): Locator => page.getByRole('button', { name: 'Save customer' });
 
 /** The input of one rate on the customer's page: its accessible name holds the rate and the customer. */
 export function rateInput(page: Page, customer: MadeCustomer, rate: { readonly name: string }): Locator {
