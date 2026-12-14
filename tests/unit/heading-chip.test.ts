@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { FileLayoutHelp } from '@/components/features/masters/customer-import-file-help';
+import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { HeadingChip } from '@/components/shared/heading-chip';
 
 /**
@@ -26,6 +27,14 @@ describe('HeadingChip (0.11.15 part 2)', () => {
     expect(html).not.toMatch(/(^|[\s"])h-\S+/);
     expect(html).not.toContain('rounded-full');
     expect(html).not.toContain('rounded-pill');
+  });
+
+  it('a long heading with no space wraps at any letter and is never cut (0.56): the shared long-name class, and no max width, truncate or break-all', () => {
+    const html = chip('neutral');
+    expect(html).toContain(BREAK_LONG_NAMES);
+    expect(html).toContain('[overflow-wrap:anywhere]');
+    for (const refused of ['max-w-', 'min-w-0', 'truncate', 'break-all', 'break-words', 'text-ellipsis', 'overflow-hidden']) expect(html, refused).not.toContain(refused);
+    expect(html).not.toContain('title=');
   });
 
   it('neutral: the strong border on the surface with ink text', () => {

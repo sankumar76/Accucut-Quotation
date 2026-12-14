@@ -171,7 +171,9 @@ test('a refusal with the pair and another repeated heading names the pair once, 
 
 test('a heading missing and a column renamed: the guess is shown, before the list of the 11 headings (SQR-583-25, 29 a)', async ({ page }) => {
   await openImport(page);
-  const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'], extra: [{ heading: 'Mobile No.', values: ['9999999999'] }] });
+  // The second extra heading is one long word with no space: it must wrap inside the chip, whole, and never scroll the page sideways (ux-spec 0.56, SQR-583-34).
+  const longWord = 'CustomerAlternateReferenceNumberForLegacySystemXXXXXXXXXXXXX';
+  const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'], extra: [{ heading: 'Mobile No.', values: ['9999999999'] }, { heading: longWord, values: ['invented'] }] });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
   await previewButton(page).click();
   const guess = page.getByText('"Mobile No." may be the "Mobile" column renamed.');
@@ -182,7 +184,14 @@ test('a heading missing and a column renamed: the guess is shown, before the lis
   const guessFirst = await guess.evaluate((element, other) => Boolean(element.compareDocumentPosition(other as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await template.elementHandle());
   expect(guessFirst).toBe(true);
   // The refusal card is a named region (SQR-583-27 (e)).
-  await expect(page.getByRole('region', { name: 'What does not match' })).toBeVisible();
+  const card = page.getByRole('region', { name: 'What does not match' });
+  await expect(card).toBeVisible();
+  // The long word: the chip shows the whole word, stays inside the card, and the page has no sideways scroll.
+  const longChip = page.getByText(longWord, { exact: true });
+  await expect(longChip).toHaveText(longWord);
+  const inside = await longChip.evaluate((chip, cardElement) => chip.getBoundingClientRect().right <= (cardElement as Element).getBoundingClientRect().right + 0.5, await card.elementHandle());
+  expect(inside).toBe(true);
+  expect(await horizontalOverflow(page)).toBe(0);
 });
 
 test('a column with data and no heading is refused whole: its letter is named, the note comes before the 11 headings, and no heading in the list is marked (ux-spec 0.11.14 part 2)', async ({ page }) => {
