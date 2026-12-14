@@ -40,6 +40,14 @@ describe('a heading that appears twice, from the rule to the sentence', () => {
     expect(read && refusalSentence(read)).toBe('Row 1 has "Customer Code" more than once. Keep one column for each heading. No customer was read and nothing was changed.');
   });
 
+  it('"Customer Short Name" twice, with no "Customer Code", names the heading that is doubled, not one that is not in the file (SQR-583-18)', () => {
+    const headings = [...INVENTED_HEADINGS.filter((heading) => heading !== 'Customer Code'), 'Customer Short Name', 'customer short name'];
+    const { sent, read } = whatTheScreenReads(headings);
+    expect(sent).toEqual({ code: 'IMPORT_HEADING_TWICE', headings: ['Customer Short Name'] });
+    expect(read).toEqual(sent);
+    expect(read && refusalSentence(read)).toBe('Row 1 has "Customer Short Name" more than once. Keep one column for each heading. No customer was read and nothing was changed.');
+  });
+
   it('the pair with "Mobile" twice as well is not the pair sentence: the sentence must not hide the second fault', () => {
     const { sent, read } = whatTheScreenReads([...INVENTED_HEADINGS, 'Customer Short Name', 'Mobile']);
     expect(read).toEqual(sent);

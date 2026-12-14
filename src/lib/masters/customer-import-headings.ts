@@ -6,7 +6,7 @@ import type { ImportRefusal } from './customer-import-preview';
  *
  * All 11 headings are required, matched in any column without regard to capital letters or surrounding spaces. The one synonym, `Customer Short Name` for `Customer Code`, is accepted on input and
  * never written (ASSUMPTION-83); the list is closed. A required heading that is missing refuses the file (a renamed heading is a missing one, so a lost column can never be read as blanks that clear
- * a field for every customer); one that appears twice, the synonym counting as the heading it stands for, refuses it; a column with no heading that holds data refuses it; an extra column with its own
+ * a field for every customer); one that appears twice refuses it (the pair of the heading and its synonym counts as the heading, named once); a column with no heading that holds data refuses it; an extra column with its own
  * heading is ignored and named. Nothing here looks at a width, font, fill, border, autofilter, row height, number format, column order or another sheet (DL-738 (b)).
  */
 
@@ -126,7 +126,11 @@ export function decideHeader(cells: ReadonlyArray<HeaderCell>): HeaderDecision {
     return { ok: false, refusal: { code: 'IMPORT_HEADING_MISSING', missing, extra: ignored.map((entry) => entry.heading) } };
   }
 
-  const twice = CUSTOMER_IMPORT_HEADINGS.filter((entry) => (byHeading.get(entry.key)?.length ?? 0) > 1).map((entry) => entry.heading);
+  // A heading that is doubled is named as the file has it: when every column of the group is the synonym ("Customer Short Name" twice), the synonym is named, not a "Customer Code" that is not in the file (SQR-583-18).
+  const twice = CUSTOMER_IMPORT_HEADINGS.filter((entry) => (byHeading.get(entry.key)?.length ?? 0) > 1).map((entry) => {
+    const found = byHeading.get(entry.key) ?? [];
+    return found.every((one) => one.synonym) ? (entry.synonyms[0] ?? entry.heading) : entry.heading;
+  });
   if (twice.length > 0) {
     // The synonym counts as the heading it stands for, so the pair is named "Customer Code" once. `synonymPair` says that the file holds the heading and its synonym, which the screen words differently from one heading twice.
     const code = byHeading.get('shortName') ?? [];

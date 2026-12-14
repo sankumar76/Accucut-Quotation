@@ -129,7 +129,8 @@ export function refusalDetail(refusal: ImportRefusal): RefusalDetail {
         groups: [
           { label: `In the template, not in your file (${refusal.missing.length})`, chips: chips(refusal.missing, 'danger') },
           ...(refusal.extra.length === 0 ? [] : [{ label: `In your file, not in the template (${refusal.extra.length}). These are ignored.`, chips: chips(refusal.extra, 'neutral') }]),
-          { label: 'The 11 headings of the template', chips: TEMPLATE_HEADINGS.map((text) => ({ text, tone: refusal.missing.includes(text) ? ('danger' as const) : ('neutral' as const) })) },
+          // The missing heading is marked by words as well as by colour: a colour alone is not a mark (SQR-583-20).
+          { label: 'The 11 headings of the template', chips: TEMPLATE_HEADINGS.map((text) => (refusal.missing.includes(text) ? { text: `${text} (missing)`, tone: 'danger' as const } : { text, tone: 'neutral' as const })) },
         ],
         note: 'Capitals and spaces around a heading do not matter, and the columns can be in any order. A missing column is never read as empty cells, so a file with a column lost can never clear the data of your customers.',
       };

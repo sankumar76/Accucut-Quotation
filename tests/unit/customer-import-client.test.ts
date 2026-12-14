@@ -142,7 +142,9 @@ describe('what the screen shows besides the sentence (SCR-28 chips, SQR-583-05)'
     expect(detail.groups[0]?.chips).toEqual([{ text: 'Mobile', tone: 'danger' }]);
     expect(detail.groups[1]?.chips).toEqual([{ text: 'Mobile No.', tone: 'neutral' }, { text: 'Region', tone: 'neutral' }]);
     expect(detail.groups[2]?.chips).toHaveLength(11);
-    expect(detail.groups[2]?.chips.filter((chip) => chip.tone === 'danger')).toEqual([{ text: 'Mobile', tone: 'danger' }]);
+    // The missing one is marked by words as well as colour (SQR-583-20): the spec forbids colour as the only mark.
+    expect(detail.groups[2]?.chips.filter((chip) => chip.tone === 'danger')).toEqual([{ text: 'Mobile (missing)', tone: 'danger' }]);
+    expect(detail.groups[2]?.chips.filter((chip) => chip.tone === 'neutral').every((chip) => !chip.text.includes('missing'))).toBe(true);
     expect(detail.note).toContain('A missing column is never read as empty cells');
   });
 

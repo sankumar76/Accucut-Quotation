@@ -86,6 +86,8 @@ test('a workbook with a heading missing is refused whole, naming the heading, an
   await expect(notice).toBeFocused();
   await expect(page.getByText('In the template, not in your file (1)')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: /^Mobile$/ }).first()).toBeVisible();
+  // In the list of the 11 headings the missing one is marked by words too, not by colour alone (SQR-583-20).
+  await expect(page.getByText('Mobile (missing)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
   expect(await horizontalOverflow(page)).toBe(0);
   await expectNoAxeViolations(page);

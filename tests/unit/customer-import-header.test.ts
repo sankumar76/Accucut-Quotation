@@ -91,6 +91,11 @@ describe('a file that is refused (AC-3)', () => {
     expect(decideHeader(row(...all(), 'Customer Short Name'))).toEqual({ ok: false, refusal: { code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code'], synonymPair: true } });
   });
 
+  it('has "Customer Short Name" twice: the doubled heading is named as it is in the file, not "Customer Code" (SQR-583-18)', () => {
+    const withoutCode = all().filter((heading) => heading !== 'Customer Code');
+    expect(decideHeader(row(...withoutCode, 'Customer Short Name', 'customer short name'))).toEqual({ ok: false, refusal: { code: 'IMPORT_HEADING_TWICE', headings: ['Customer Short Name'] } });
+  });
+
   it('has a heading twice in any other way, the capitals ignored', () => {
     expect(decideHeader(row(...all(), 'EMAIL'))).toEqual({ ok: false, refusal: { code: 'IMPORT_HEADING_TWICE', headings: ['Email'] } });
     expect(decideHeader(row(...all(), 'Email', 'GSTIN'))).toEqual({ ok: false, refusal: { code: 'IMPORT_HEADING_TWICE', headings: ['Email', 'GSTIN'] } });

@@ -152,6 +152,18 @@ describe('a file that is refused whole (AC-2, AC-3)', () => {
     expect(await readCustomerWorkbook(await buildCustomerWorkbook(rows, options as never))).toEqual({ outcome: 'refused', refusal });
   });
 
+  // SQR-583-10 (a): when a file has two faults the earlier step of the order (ADR-023 11.3) is the one named, so the refusal does not depend on which fault the reader meets first.
+  it('no "Mobile" heading and no data rows: the missing heading is named, not "no customers" (step 7a before 7b)', async () => {
+    expect(await readCustomerWorkbook(await buildCustomerWorkbook([], { omit: ['Mobile'] }))).toEqual({ outcome: 'refused', refusal: { code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: [] } });
+  });
+
+  it('2,413 rows and a column with data and no heading: the unnamed column is named, not the row count (step 7c before 8)', async () => {
+    expect(await readCustomerWorkbook(await buildCustomerWorkbook(recordShapedRows(2_413), { styled: false, extra: [{ heading: null, values: ['x'] }] }))).toEqual({
+      outcome: 'refused',
+      refusal: { code: 'IMPORT_COLUMN_UNNAMED', columns: ['L'] },
+    });
+  }, 60_000);
+
   it('a sheet with headings and no customer', async () => {
     expect(await readCustomerWorkbook(await buildCustomerWorkbook([]))).toEqual({ outcome: 'refused', refusal: { code: 'IMPORT_NO_ROWS' } });
     expect(await readCustomerWorkbook(await buildCustomerWorkbook([{ sNo: 1 }, {}]))).toEqual({ outcome: 'refused', refusal: { code: 'IMPORT_NO_ROWS' } });
