@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GUARD_MARK } from '@/lib/estimates/leave-entry-mark';
 import { installLeaveGuard, type LeaveEnv } from '@/lib/estimates/leave-guard';
 import { createSaveGate } from '@/lib/estimates/save-gate';
-import { mustTellGuardAddress, onGuardEntry, opensInEdit } from '@/lib/masters/customer-leave-address';
+import { arrivalNotice, mustTellGuardAddress, onGuardEntry, opensInEdit } from '@/lib/masters/customer-leave-address';
 
 /**
  * CR-04 story 14.01 (AQP-582, SQR-03, SQR-29): the portal's leave guard on the customer page. The page installs it once and marks one gate part while the form differs from the customer. `?edit=1` and `?added=1` are
@@ -167,6 +167,20 @@ describe('SQR-29: a page restored by Back opens read-only', () => {
     expect(opensInEdit(true, null)).toBe(false);
     expect(opensInEdit(false, '1')).toBe(false);
     expect(opensInEdit(true, '0')).toBe(false);
+  });
+});
+
+describe('SQR-32: the "was added" notice shows once, on the arrival after the Add', () => {
+  const notice = { tone: 'success', text: 'Sample was added.' };
+
+  it('a payload that carries a notice with a plain router address (Back, Forward, a reload) gives no notice and no notice focus', () => {
+    expect(arrivalNotice(notice, null)).toEqual({ notice: null, noticeFocus: 0 });
+    expect(arrivalNotice(notice, '0')).toEqual({ notice: null, noticeFocus: 0 });
+  });
+
+  it('on the arrival after the Add the payload\'s notice shows and takes focus; an address alone never creates one', () => {
+    expect(arrivalNotice(notice, '1')).toEqual({ notice, noticeFocus: 1 });
+    expect(arrivalNotice(null, '1')).toEqual({ notice: null, noticeFocus: 0 });
   });
 });
 

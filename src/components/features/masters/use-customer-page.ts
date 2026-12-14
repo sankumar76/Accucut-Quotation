@@ -20,7 +20,7 @@ import { focusOpener } from './master-opener';
 import type { PageNotice } from './master-texts';
 import { controlIdOf, ERROR_SUMMARY_ID, useCustomerRecordForm } from './use-customer-record-form';
 import { useDialogOpener } from './use-dialog-opener';
-import { useOpensInEdit } from './use-edit-in-address';
+import { useArrival } from './use-edit-in-address';
 
 /**
  * What the customer page (SCR-27) holds and does, apart from how it looks (CR-04 story 14.01, AQP-594 and AQP-595): the customer as the server last sent it, whether the page is read-only or the form, what is typed
@@ -61,11 +61,12 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
   const router = useRouter();
   const { notice: noticeRef, failure: failureRef } = refs;
   // The form opens when the address the router holds says so as well as the payload: a page restored by Back is drawn from the payload of its first arrival with the plain address (SQR-29).
-  const opened = useOpensInEdit(startInEdit);
+  const arrival = useArrival(startInEdit, initialNotice);
+  const opened = arrival.opened;
   const [customer, setCustomer] = useState<CustomerRow>(initial);
   const [mode, setMode] = useState<'view' | 'edit'>(opened ? 'edit' : 'view');
   const [inputs, setInputs] = useState<RateInputs>(() => initialRateInputs(initial.rates));
-  const [notice, setNotice] = useState<PageNotice | null>(initialNotice);
+  const [notice, setNotice] = useState<PageNotice | null>(arrival.notice);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
   const [submitting, setSubmitting] = useState(false);
   /** Set once this page has saved or reset the customer: that entry is now its latest, so the origin line (read from the entry before it) no longer holds. */
@@ -81,7 +82,7 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
   const answered = useRef<LeaveRequest | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   // A page opened with the "was added" notice takes focus to it, as after a save does (SQR-17): the person who pressed Add lands on the words that say it worked.
-  const [noticeFocus, setNoticeFocus] = useState(initialNotice === null ? 0 : 1);
+  const [noticeFocus, setNoticeFocus] = useState<number>(arrival.noticeFocus);
   const record = useCustomerRecordForm(customer);
   const confirmLoader = useDialogOpener<CustomerConfirmDialogsProps>({ id: 'customer-confirm-dialogs', load: loadConfirmDialogs });
   const resetLoader = useDialogOpener<CustomerResetDialogProps>({ id: 'customer-reset-dialog', load: loadResetDialog });
@@ -101,10 +102,10 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
   // guard's extra entry always share the one read-only address, and Back, Forward and a reload return to it (SQR-29). A reload of an open form shows the page read-only; the browser's own question still warns first.
   // The entry's own `history.state` is passed on, so Next's patched `replaceState` hands the call straight to the browser and the router is not told: it keeps `?edit=1` until the next traversal. That is deliberate. A call
   // with no state makes the router restore its tree for the new address, and after it Back with typed text reloaded the page on a tablet width (CI run 49180298381, customers.spec.ts "Keep editing"). What the router holds
-  // is read only at arrival and after a traversal (`useOpensInEdit`), and a traversal gives it the address of the entry, which is the plain one.
+  // is read only at arrival and after a traversal (`useArrival`), and a traversal gives it the address of the entry, which is the plain one.
   useEffect(() => {
-    if (initialNotice !== null || opened) window.history.replaceState(window.history.state, '', window.location.pathname);
-  }, [initialNotice, opened]);
+    if (arrival.notice !== null || opened) window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [arrival.notice, opened]);
 
   // Every way out of a form with unsaved changes asks (AC-5): a reload or a closed tab (the browser's own prompt), a link of the page, the side menu, the top bar, the Back button, and Sign out. The guard is the
   // portal's own, the one the estimate page uses; it holds nothing while the page is read-only or the form matches the customer.

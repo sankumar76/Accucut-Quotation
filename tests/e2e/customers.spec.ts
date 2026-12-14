@@ -69,6 +69,12 @@ const otherThan = (current: string, ...choices: string[]): string => choices.fin
 /** The longest name the form accepts: 100 characters in one unbroken run (DEF-031), the hyphens removed so a browser cannot break a line after one (QLT-10). */
 const longNameOf = (name: string): string => name.replaceAll('-', '').padEnd(100, 'W');
 
+/** A link of the side menu, at any width: the persistent menu at 1024 px and over, the drawer below it. */
+async function chooseMenuLink(page: Page, projectName: string, href: string): Promise<void> {
+  const menu = isDesktopProject(projectName) ? page.getByRole('navigation', { name: 'Main' }) : (await openDrawer(page)).getByRole('navigation', { name: 'Main' });
+  await menu.locator(`a[href="${href}"]`).click();
+}
+
 async function defaultOf(page: Page, rate: { readonly id: string }): Promise<string> {
   const text = (await rateRow(page, rate).getByRole('cell').nth(0).innerText()).replace(/[^\d.]/g, '');
   return text === '' ? '0' : text;
@@ -311,6 +317,39 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
     await page.getByRole('button', { name: ADD }).click({ delay: 150 });
     await expect(page).toHaveURL(/\/masters\/customers\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  });
+});
+
+test.describe('the "was added" notice shows once (SQR-32, ux-spec 0.52)', () => {
+  test('it shows on the arrival after the Add and holds focus; after the side menu and Back, and after Forward and Back again, the page is plain and read-only with no notice and focus on the title', async ({ page }, testInfo) => {
+    const name = newCustomerName(testInfo);
+    await openNewCustomer(page);
+    await page.getByLabel('Short name').fill(shortNameOf(name));
+    await page.getByLabel('Customer name').fill(name);
+    await pressWithKeyboard(page.getByRole('button', { name: ADD }));
+    const added = page.getByRole('status').filter({ hasText: `${name} was added.` });
+    await expect(added).toBeVisible();
+    await expect(added.locator('xpath=..')).toBeFocused();
+    const plainAddress = /\/masters\/customers\/[0-9a-f-]{36}$/;
+    await expect(page).toHaveURL(plainAddress);
+
+    const readOnlyWithNoNotice = async (): Promise<void> => {
+      await expect(page).toHaveURL(plainAddress);
+      await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+      await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
+      await expect(page.getByText('was added')).toHaveCount(0);
+      await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
+    };
+
+    await chooseMenuLink(page, testInfo.project.name, '/masters/process');
+    await expect(page).toHaveURL(/\/masters\/process/);
+    await page.goBack();
+    await readOnlyWithNoNotice();
+
+    await page.goForward();
+    await expect(page).toHaveURL(/\/masters\/process/);
+    await page.goBack();
+    await readOnlyWithNoNotice();
   });
 });
 

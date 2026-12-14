@@ -9,6 +9,14 @@ export function opensInEdit(startInEdit: boolean, editParam: string | null): boo
 }
 
 /**
+ * The notice a page arrived with and the focus it starts with: the payload's notice only when the address the router holds also says `added` (SQR-32, ux-spec 0.52). A page restored by Back or Forward is drawn from the
+ * payload of its first arrival with the plain address, and it is the plain read-only page: no notice, nothing announced, and no notice focus pending (focus is the title's, as after any route change).
+ */
+export function arrivalNotice<T>(payloadNotice: T | null, addedParam: string | null): { readonly notice: T | null; readonly noticeFocus: 0 | 1 } {
+  return payloadNotice !== null && addedParam === '1' ? { notice: payloadNotice, noticeFocus: 1 } : { notice: null, noticeFocus: 0 };
+}
+
+/**
  * Whether the history entry the page is on is the leave guard's own extra entry (the one it pushes on top of the page's entry when something is typed): it carries the guard's mark in its state
  * (CR-04 story 14.01, SQR-03).
  */
