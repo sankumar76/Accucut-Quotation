@@ -19,7 +19,7 @@ export const UPLOAD_FIELD = 'file';
 /** The file as it was sent: its name as the browser gave it (not yet safe to show) and its bytes. */
 export interface UploadedFile {
   readonly name: string;
-  readonly bytes: Uint8Array;
+  readonly bytes: Uint8Array<ArrayBuffer>;
 }
 
 /** The body is not one multipart upload of one file: not multipart, no boundary, cut short, another field, or no file. The wrapper answers 400. */

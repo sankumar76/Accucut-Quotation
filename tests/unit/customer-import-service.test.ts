@@ -95,7 +95,7 @@ describe('previewing a file', () => {
   });
 
   it('a refusal from the reader keeps its own code and its details', async () => {
-    const refusal = { code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: [] } as const;
+    const refusal: { code: 'IMPORT_HEADING_MISSING'; missing: string[]; extra: string[] } = { code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: [] };
     const { builder, released } = fakePlace(() => Promise.resolve({ outcome: 'refused', refusal }));
     const plans = planner();
     const service = createCustomerImportService({ builder, planner: plans, authSecret: SECRET, newId: () => 'x' });

@@ -10,7 +10,7 @@ import { buildCustomerWorkbook, INVENTED_HEADINGS, inventedRow, recordShapedRows
 
 async function load(bytes: Uint8Array<ArrayBuffer>): Promise<ExcelJS.Workbook> {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(bytes);
+  await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0]);
   return workbook;
 }
 
@@ -62,7 +62,7 @@ describe('the invented workbook generator: rows shaped like the profile (AQP-599
   it('for 186 rows has the counts of the profile: 88 Mobile (77 numbers, 11 text), 55 Email, 125 GSTIN, 45 digit-only Countries, 3 short GSTINs, one two-number Mobile cell', () => {
     const rows = recordShapedRows(186);
     const mobile = rows.map((row) => row.mobile).filter((cell) => cell !== undefined && cell !== null);
-    const valueOf = (cell: unknown): unknown => (typeof cell === 'object' && cell !== null && 'numFmt' in cell ? (cell as { value: unknown }).value : cell);
+    const valueOf = (cell: unknown): unknown => (typeof cell === 'object' && cell !== null && 'numFmt' in cell ? (cell as unknown as { value: unknown }).value : cell);
     expect(mobile).toHaveLength(88);
     expect(mobile.filter((cell) => typeof valueOf(cell) === 'number')).toHaveLength(77);
     expect(mobile.filter((cell) => typeof valueOf(cell) === 'string')).toHaveLength(11);

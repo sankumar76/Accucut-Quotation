@@ -1,6 +1,6 @@
 import { inflateRawSync } from 'node:zlib';
 
-import { entryDataStart, listZipEntries } from '../../lib/masters/customer-import-zip';
+import { listZipEntries } from '../../lib/masters/customer-import-zip';
 import { CUSTOMER_IMPORT_MAX_UNCOMPRESSED_BYTES } from '../../lib/masters/customer-import-preview';
 
 /**
@@ -10,7 +10,8 @@ import { CUSTOMER_IMPORT_MAX_UNCOMPRESSED_BYTES } from '../../lib/masters/custom
  *
  * The output is thrown away: this is a check, and ExcelJS inflates the same entries again when the check has passed (a second pass over at most 20 MB in a thread that is already bounded in heap and time).
  * It uses Node's own `zlib` and no archive library, **extracts nothing and writes nothing**: there is no `Extract`, no path and no temporary file (DL-645 (5)). Entry names are not read.
- * A method other than "stored" and "deflated", an entry that points outside the file, and a damaged entry all fail the check, and the caller answers "cannot be opened" for each.
+ * The entries come from the one strict listing (`listZipEntries`), so this cap and the directory check read the same archive. A method other than "stored" and "deflated" and a damaged entry fail the check, as does any
+ * layout the listing refuses, and the caller answers "cannot be opened" for each.
  */
 
 export type InflateVerdict = { readonly ok: true; readonly totalBytes: number } | { readonly ok: false };
@@ -25,10 +26,8 @@ export function inflateWithinBudget(bytes: Uint8Array, budget: number = CUSTOMER
 
   let total = 0;
   for (const entry of listed.entries) {
-    const start = entryDataStart(bytes, entry);
-    const finish = start + entry.compressedSize;
-    if (start < 0 || finish > listed.directoryOffset) return refuse;
-    const compressed = bytes.subarray(start, finish);
+    // The strict listing has already checked that this entry's bytes lie inside the file, before the directory, and overlap no other entry's.
+    const compressed = bytes.subarray(entry.dataStart, entry.dataEnd);
 
     let produced: number;
     if (entry.method === STORED) {

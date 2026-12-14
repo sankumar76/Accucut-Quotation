@@ -48,8 +48,8 @@ export async function readCustomerWorkbook(bytes: Uint8Array): Promise<WorkbookR
   if (!inflateWithinBudget(bytes).ok) return unreadable;
   const workbook = new ExcelJS.Workbook();
   try {
-    // A view over the same bytes, not a copy: ExcelJS wants a Buffer, and the thread's memory is bounded.
-    await workbook.xlsx.load(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    // ExcelJS types its input as an `ArrayBuffer`-shaped `Buffer` and hands it to JSZip, which takes an ArrayBuffer. The upload is under 1 MB, so the one exact-length copy `slice()` makes is cheap.
+    await workbook.xlsx.load(bytes.slice().buffer);
   } catch {
     // Not an `.xlsx`, damaged, or protected with a password: one answer, and no detail of why (it could hold a name from the file).
     return unreadable;

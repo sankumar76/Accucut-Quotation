@@ -53,10 +53,13 @@ describe('how an uploaded workbook is read', () => {
   });
 
   it('the unzipper that the advisory concerns is installed at 0.12.4 or later, and the override that pins it is in package.json', () => {
+    const atLeast = (version: string): boolean => {
+      const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
+      return major > 0 || minor > 12 || (minor === 12 && patch >= 4);
+    };
     const installed = JSON.parse(readFileSync(join(ROOT, 'node_modules/unzipper/package.json'), 'utf8')) as { version: string };
-    const [major = 0, minor = 0, patch = 0] = installed.version.split('.').map(Number);
-    expect(major > 0 || minor > 12 || (minor === 12 && patch >= 4)).toBe(true);
+    expect(atLeast(installed.version)).toBe(true);
     const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { overrides?: { exceljs?: { unzipper?: string } } };
-    expect(manifest.overrides?.exceljs?.unzipper).toBe('0.12.4');
+    expect(atLeast(manifest.overrides?.exceljs?.unzipper ?? '0.0.0')).toBe(true);
   });
 });

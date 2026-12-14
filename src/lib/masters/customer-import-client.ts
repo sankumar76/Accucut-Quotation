@@ -1,6 +1,6 @@
 import { ACCEPT_JSON, isRecord, sendJson, type Fetch, type Outcome } from '../api-client';
 
-import type { CustomerImportPreview, ImportRefusal } from './customer-import-preview';
+import { CUSTOMER_IMPORT_MAX_ROWS, type CustomerImportPreview, type ImportRefusal } from './customer-import-preview';
 
 /**
  * The browser's side of the customer import's preview (STORY-14.02, SCR-28; `POST /api/v1/customers/import/preview`): send the file and read the answer. Nothing here decides anything: the file's
@@ -38,7 +38,7 @@ export function toImportRefusal(value: unknown): ImportRefusal | null {
     case 'IMPORT_NO_ROWS':
       return { code: value['code'] };
     case 'IMPORT_TOO_MANY_ROWS':
-      return typeof value['rows'] === 'number' && typeof value['limit'] === 'number' ? { code: 'IMPORT_TOO_MANY_ROWS', rows: value['rows'], limit: value['limit'] } : null;
+      return typeof value['rows'] === 'number' && value['limit'] === CUSTOMER_IMPORT_MAX_ROWS ? { code: 'IMPORT_TOO_MANY_ROWS', rows: value['rows'], limit: CUSTOMER_IMPORT_MAX_ROWS } : null;
     case 'IMPORT_SHEET_MISSING':
       return isStrings(value['sheetNames']) ? { code: 'IMPORT_SHEET_MISSING', sheetNames: value['sheetNames'] } : null;
     case 'IMPORT_HEADING_MISSING':
