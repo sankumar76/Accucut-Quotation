@@ -86,8 +86,13 @@ test('a workbook with a heading missing is refused whole, naming the heading, an
   await expect(notice).toBeFocused();
   await expect(page.getByText('In the template, not in your file (1)')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: /^Mobile$/ }).first()).toBeVisible();
-  // In the list of the 11 headings the missing one is marked by words too, not by colour alone (SQR-583-20).
+  // In the list of the 11 headings the missing one is marked by words too, not by colour alone (SQR-583-20); the group labels are h3 headings (ux-spec 0.11.14 part 2).
   await expect(page.getByText('Mobile (missing)')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'The 11 headings, in the template' })).toBeVisible();
+  // The refusal page (0.11.14 part 3): no file box, no "How this import works", and "Choose another file" alone, as the primary button.
+  await expect(page.getByRole('heading', { name: 'Choose the file' })).toHaveCount(0);
+  await expect(page.getByText('How this import works')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
   expect(await horizontalOverflow(page)).toBe(0);
   await expectNoAxeViolations(page);
@@ -130,4 +135,81 @@ test('Cancel returns to the customer list without sending anything', async ({ pa
   await openImport(page);
   await page.getByRole('link', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(/\/masters\/customers$/);
+});
+
+test('"Choose another file" returns to the Choose state with focus on "Choose file", and does not open the file dialog (ux-spec 0.11.14 part 3)', async ({ page }) => {
+  await openImport(page);
+  const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'] });
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+  await previewButton(page).click();
+  await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
+  let dialogOpened = false;
+  page.on('filechooser', () => {
+    dialogOpened = true;
+  });
+  await page.getByRole('button', { name: 'Choose another file' }).click();
+  await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
+  await expect(previewButton(page)).toBeDisabled();
+  await expect(page.getByText('Choose a file first.')).toBeVisible();
+  await expect(page.getByText('How this import works')).toBeVisible();
+  expect(dialogOpened).toBe(false);
+});
+
+test('a refusal with the pair and another repeated heading names the pair once, and the repeated headings are marked in words (ux-spec 0.11.14 parts 2 and 4)', async ({ page }) => {
+  await openImport(page);
+  const bytes = await buildCustomerWorkbook([inventedRow()], { duplicate: { 'Customer Code': 'Customer Short Name', Mobile: 'Mobile' } });
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+  await previewButton(page).click();
+  const notice = page.getByRole('alert').filter({ hasText: 'This file cannot be imported.' });
+  await expect(notice).toContainText('Row 1 has "Customer Code or Customer Short Name" and "Mobile" more than once. Keep one column for each heading.');
+  await expect(page.getByRole('heading', { level: 3, name: 'Headings that appear more than once (2)' })).toBeVisible();
+  await expect(page.getByText('Mobile (repeated)')).toBeVisible();
+  await expect(page.getByText('The portal accepts "Customer Short Name" in place of "Customer Code", but not both.')).toBeVisible();
+});
+
+test('"Could not check" keeps the file and Preview import enabled, so pressing it again is the retry (ux-spec 0.11.14 part 5)', async ({ page }) => {
+  await openImport(page);
+  await page.route(PREVIEW_ROUTE, (route) => route.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Something failed.', status: 500, code: 'INTERNAL' }) }));
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('invented') });
+  await previewButton(page).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'We could not check the file.' })).toBeFocused();
+  await expect(previewButton(page)).toBeEnabled();
+  // The file line shows the name and the size, and nothing about when it was chosen.
+  await expect(page.getByText('example-customers.xlsx', { exact: true }).and(page.locator(':not(.sr-only)'))).toBeVisible();
+  await expect(page.getByText(/chosen just now/i)).toHaveCount(0);
+});
+
+test('the disabled Preview import is tied to "Choose a file first." and the buttons carry their icons (ux-spec 0.11.14 part 6)', async ({ page }) => {
+  await openImport(page);
+  const why = page.getByText('Choose a file first.');
+  await expect(why).toBeVisible();
+  const describedBy = await previewButton(page).getAttribute('aria-describedby');
+  expect(describedBy).toBeTruthy();
+  await expect(page.locator(`[id="${describedBy}"]`)).toHaveText('Choose a file first.');
+  for (const name of ['Choose file', 'Preview import']) await expect(page.getByRole('button', { name }).locator('svg')).toHaveCount(1);
+});
+
+test.describe('What the file must look like (AQP-583 AC-11)', () => {
+  test('is a closed details with the paragraph and the table of the 11 headings, keyboard-operable, scrolling inside its own region, and no download control', async ({ page }) => {
+    await openImport(page);
+    const details = page.locator('details').filter({ has: page.getByText('What the file must look like', { exact: true }) });
+    await expect(details).not.toHaveAttribute('open', '');
+    await details.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(details).toHaveAttribute('open', '');
+    await expect(details.getByText('Row 1 holds these 11 headings, each once, in columns A to K.')).toBeVisible();
+    const region = details.getByRole('region', { name: 'The 11 headings of the file, scrollable' });
+    await expect(region).toBeVisible();
+    await expect(region.getByRole('columnheader')).toHaveText(['Heading', 'What it holds', 'Value required']);
+    await expect(region.getByRole('row')).toHaveCount(12);
+    await expect(region.getByRole('row', { name: /Email/ })).toContainText('One e-mail address. A cell with more than one address is a problem row.');
+    await expect(region.getByRole('row', { name: /^Customer Code/ })).toContainText('Yes');
+    await expect(region.getByRole('row', { name: /^Mobile/ })).toContainText('No');
+    await expect(details.getByRole('button', { name: /download/i })).toHaveCount(0);
+    await expect(details).not.toContainText('also the template');
+    await region.focus();
+    await expect(region).toBeFocused();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+  });
 });

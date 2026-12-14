@@ -73,8 +73,9 @@ export function useCustomerImport(): CustomerImportState {
         if (outcome.status === 'ok') setPhase({ step: 'preview', preview: outcome.value });
         else if (outcome.status === 'refused') {
           const refusal = previewRefusalOf(outcome.code, outcome.title, outcome.body);
-          // The upload itself was refused (over 1 MB, or not one upload): the same file would be refused again, so it is cleared and Preview import is off (ux-spec 0.11.8, "File rejected: type or size").
-          if (refusal.kind === 'too-large' || refusal.kind === 'malformed-upload') setFile(null);
+          // A refused upload (over 1 MB, or not one upload) and a refused file (its layout or its size of sheet) would be refused again if sent again, so the file is dropped from memory and Preview import is off
+          // (ux-spec 0.11.8 "File rejected: type or size"; 0.11.14 part 3). A busy portal, a failure and an answer with no words keep it: pressing Preview import again is the retry the notice asks for (part 5).
+          if (refusal.kind === 'too-large' || refusal.kind === 'malformed-upload' || refusal.kind === 'file') setFile(null);
           setPhase({ step: 'refused', refusal });
         }
         else setPhase({ step: 'failed' });

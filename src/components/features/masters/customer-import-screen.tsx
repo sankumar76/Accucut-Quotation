@@ -1,12 +1,13 @@
 'use client';
 
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet, Folder, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { PageHeader } from '@/components/shared/page-header';
+import { useAfterDelay } from '@/components/shared/use-after-delay';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,11 +17,13 @@ import type { PreviewRefusal } from '@/lib/masters/customer-import-client';
 import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
 import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-limits';
 
+import { FileLayoutHelp } from './customer-import-file-help';
 import {
   BUSY_TEXT,
   BUSY_TITLE,
   CANCEL,
   CHECKING_BUTTON,
+  CHECKING_SPINNER_DELAY_MS,
   CHECKING_TEXT,
   CHECKING_TITLE,
   CHOOSE_ANOTHER_FILE,
@@ -47,8 +50,10 @@ import {
 import { fileSizeText, useCustomerImport, type ImportPhase } from './use-customer-import';
 
 /**
- * SCR-28 "Customer import", the first step (STORY-14.02 AC-1, AC-2; ux-spec 0.11.8): choose an `.xlsx`, press Preview import and read what the portal made of it. It sends the file to the preview route and shows the
- * answer; it decides nothing and saves nothing (the confirm is story 14.03). The page is the Admin's alone: the route and the page both refuse another role before this screen is built.
+ * SCR-28 "Customer import", the first step (STORY-14.02 AC-1, AC-2; ux-spec 0.11.8 and 0.11.14): choose an `.xlsx`, press Preview import and read what the portal made of it. It sends the file to the preview route and
+ * shows the answer; it decides nothing and saves nothing (the confirm is story 14.03). The page is the Admin's alone: the route and the page both refuse another role before this screen is built.
+ *
+ * A whole-file refusal replaces the file box and "How this import works" with the refusal page: the step list, the notice, the card "What does not match" where one is drawn, and "Choose another file" (0.11.14 part 3).
  */
 
 const stepIndex = (phase: ImportPhase): number => (phase.step === 'preview' ? 1 : 0);
@@ -94,44 +99,53 @@ function refusalNotice(refusal: PreviewRefusal) {
   return null;
 }
 
-/** The headings, sheets and columns a refusal points at, as chips (red is what is wrong, plain is only named), with the sentence that explains them and the way on: choose another file. */
-function RefusalDetails({ refusal, onChooseAnother }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void }) {
-  const detail = refusalDetail(refusal);
-  const groups = (
-    <div className="flex flex-col gap-s-4">
-      {detail.groups.map((group) => (
-        <div key={group.label || 'chips'} className="flex flex-col gap-s-2">
-          {group.label === '' ? null : <p className="font-semibold">{group.label}</p>}
-          <ul className="flex flex-wrap gap-s-2">
-            {group.chips.map((chip, position) => (
-              <li key={`${position}-${chip.text}`}>
-                <Badge tone={chip.tone === 'danger' ? 'danger' : 'neutral'}>{chip.text}</Badge>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-      {detail.note === null ? null : <p className="text-ink-2">{detail.note}</p>}
-    </div>
-  );
+/** The refusals whose card carries the primary button in its foot (the three header refusals, as drawn); the others have it in a row under the card (or alone). */
+const HEADER_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_MISSING', 'IMPORT_HEADING_TWICE', 'IMPORT_COLUMN_UNNAMED'];
+
+function ChooseAnotherButton({ onClick }: { readonly onClick: () => void }) {
   return (
-    <div className="flex flex-col gap-s-4">
-      {detail.groups.length === 0 ? null : detail.title === null ? (
-        groups
-      ) : (
+    <Button onClick={onClick}>
+      <Icon icon={Folder} />
+      {CHOOSE_ANOTHER_FILE}
+    </Button>
+  );
+}
+
+/**
+ * The page of a whole-file refusal below the notice: the card "What does not match" with its groups (each label an `h3`) and the paragraph, and "Choose another file" as the primary button, in the card's foot for the
+ * three header refusals and in a row under the card, or alone, for the others. No file box, no "How this import works", no download control and no placeholder for one (0.11.14 part 3; the download is story 14.04's).
+ */
+function RefusalPage({ refusal, onChooseAnother }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void }) {
+  const detail = refusalDetail(refusal);
+  const inFoot = HEADER_REFUSALS.includes(refusal.code);
+  const button = <ChooseAnotherButton onClick={onChooseAnother} />;
+  return (
+    <>
+      {detail.title === null ? null : (
         <Card>
           <CardHeader>
             <CardTitle>{detail.title}</CardTitle>
           </CardHeader>
-          <CardContent>{groups}</CardContent>
+          <CardContent className="flex flex-col gap-s-4">
+            {detail.groups.map((group) => (
+              <div key={group.label} className="flex flex-col gap-s-2">
+                <h3 className="text-body font-semibold text-ink">{group.label}</h3>
+                <ul className="flex flex-wrap gap-s-2">
+                  {group.chips.map((chip, position) => (
+                    <li key={`${position}-${chip.text}`}>
+                      <Badge tone={chip.tone === 'danger' ? 'danger' : 'neutral'}>{chip.text}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {detail.note === null ? null : <p>{detail.note}</p>}
+          </CardContent>
+          {inFoot ? <CardFooter>{button}</CardFooter> : null}
         </Card>
       )}
-      <div>
-        <Button variant="secondary" onClick={onChooseAnother}>
-          {CHOOSE_ANOTHER_FILE}
-        </Button>
-      </div>
-    </div>
+      {inFoot ? null : <div className="flex flex-wrap gap-s-3">{button}</div>}
+    </>
   );
 }
 
@@ -146,15 +160,26 @@ function uploadProblem(phase: ImportPhase): string | null {
 export function CustomerImportScreen() {
   const { phase, file, choose, remove, preview } = useCustomerImport();
   const input = useRef<HTMLInputElement>(null);
+  const chooseButton = useRef<HTMLButtonElement>(null);
+  const focusChoose = useRef(false);
   const hintId = useId();
+  const whyDisabledId = useId();
   const problem = uploadProblem(phase);
   const reading = phase.step === 'reading';
+  // The spinner of the checking button shows only when the check takes longer than 300 ms (SQR-583-11).
+  const checkingSlow = useAfterDelay(reading, CHECKING_SPINNER_DELAY_MS);
   const showChosen = file !== null && problem === null;
+  const refusedFile = phase.step === 'refused' && phase.refusal.kind === 'file' ? phase.refusal.refusal : null;
   const noticeShows = phase.step === 'failed' || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
 
   // Focus goes to the notice when a check ends without a preview, once for each answer: the phase is a new object for each one, and nothing here runs while the Admin types or chooses.
+  // After "Choose another file" the Choose state is back and focus goes to "Choose file"; the file dialog is not opened by itself (0.11.14 part 3).
   useEffect(() => {
     if (noticeShows) document.getElementById(NOTICE_ID)?.focus();
+    else if (focusChoose.current && phase.step === 'choose') {
+      focusChoose.current = false;
+      chooseButton.current?.focus();
+    }
   }, [phase, noticeShows]);
 
   return (
@@ -167,82 +192,93 @@ export function CustomerImportScreen() {
         </Notice>
       ) : null}
       {phase.step === 'refused' ? refusalNotice(phase.refusal) : null}
-      {phase.step === 'refused' && phase.refusal.kind === 'file' ? (
-        <RefusalDetails
-          refusal={phase.refusal.refusal}
+      {refusedFile === null ? (
+        <>
+          <Notice tone="warn" title={HOW_IT_WORKS_TITLE}>
+            <ul className="list-disc pl-s-5">
+              {HOW_IT_WORKS.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </Notice>
+          <Card aria-labelledby="import-file-title">
+            <CardHeader>
+              <CardTitle id="import-file-title">{FILE_CARD_TITLE}</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-s-4">
+              <div role="group" aria-label="Customer file" className={cn('flex flex-wrap items-center gap-s-4 rounded-lg border border-dashed p-s-4', problem === null ? 'border-border' : 'border-danger')}>
+                <Icon icon={FileSpreadsheet} />
+                <div className="flex min-w-0 flex-1 flex-col gap-s-1">
+                  {showChosen ? (
+                    <>
+                      <span className="font-semibold [overflow-wrap:anywhere]">{file.name}</span>
+                      <span className="text-label text-ink-2">{fileSizeText(file.size)}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-semibold">{problem === null ? DROP_TITLE : null}</span>
+                      {problem === null ? null : (
+                        <span id={hintId} role="alert" className="text-danger [overflow-wrap:anywhere]">
+                          {problem}
+                        </span>
+                      )}
+                      <span className="text-label text-ink-2">{problem === null ? DROP_HINT : SHORT_HINT}</span>
+                    </>
+                  )}
+                </div>
+                <input
+                  ref={input}
+                  type="file"
+                  className="sr-only"
+                  tabIndex={-1}
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  aria-label="Customer file"
+                  onChange={(event) => {
+                    choose(event.target.files?.[0] ?? null);
+                    event.target.value = '';
+                  }}
+                />
+                {showChosen ? (
+                  <Button variant="secondary" disabled={reading} onClick={remove}>
+                    <Icon icon={X} />
+                    {REMOVE_FILE}
+                    <span className="sr-only"> {file.name}</span>
+                  </Button>
+                ) : (
+                  <Button ref={chooseButton} variant="secondary" onClick={() => input.current?.click()}>
+                    <Icon icon={Folder} />
+                    {CHOOSE_FILE}
+                  </Button>
+                )}
+              </div>
+              <FileLayoutHelp />
+            </CardContent>
+            <CardFooter>
+              <Button variant="secondary" asChild>
+                <Link href="/masters/customers">{CANCEL}</Link>
+              </Button>
+              <span className="flex-1" />
+              {file === null ? (
+                <span id={whyDisabledId} className="text-label text-ink-2">
+                  {CHOOSE_FIRST}
+                </span>
+              ) : null}
+              <Button disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
+                {reading ? null : <Icon icon={Search} />}
+                {reading ? CHECKING_BUTTON : PREVIEW_BUTTON}
+              </Button>
+            </CardFooter>
+          </Card>
+        </>
+      ) : (
+        <RefusalPage
+          refusal={refusedFile}
           onChooseAnother={() => {
+            focusChoose.current = true;
             remove();
-            input.current?.click();
           }}
         />
-      ) : null}
-      <Notice tone="warn" title={HOW_IT_WORKS_TITLE}>
-        <ul className="list-disc pl-s-5">
-          {HOW_IT_WORKS.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </Notice>
-      <Card aria-labelledby="import-file-title">
-        <CardHeader>
-          <CardTitle id="import-file-title">{FILE_CARD_TITLE}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-s-4">
-          <div role="group" aria-label="Customer file" className={cn('flex flex-wrap items-center gap-s-4 rounded-lg border border-dashed p-s-4', problem === null ? 'border-border' : 'border-danger')}>
-            <Icon icon={FileSpreadsheet} />
-            <div className="flex min-w-0 flex-1 flex-col gap-s-1">
-              {showChosen ? (
-                <>
-                  <span className="font-semibold [overflow-wrap:anywhere]">{file.name}</span>
-                  <span className="text-label text-ink-2">{fileSizeText(file.size)}</span>
-                </>
-              ) : (
-                <>
-                  <span className="font-semibold">{problem === null ? DROP_TITLE : null}</span>
-                  {problem === null ? null : (
-                    <span id={hintId} role="alert" className="text-danger [overflow-wrap:anywhere]">
-                      {problem}
-                    </span>
-                  )}
-                  <span className="text-label text-ink-2">{problem === null ? DROP_HINT : SHORT_HINT}</span>
-                </>
-              )}
-            </div>
-            <input
-              ref={input}
-              type="file"
-              className="sr-only"
-              tabIndex={-1}
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              aria-label="Customer file"
-              onChange={(event) => {
-                choose(event.target.files?.[0] ?? null);
-                event.target.value = '';
-              }}
-            />
-            {showChosen ? (
-              <Button variant="secondary" disabled={reading} onClick={remove}>
-                {REMOVE_FILE}
-                <span className="sr-only"> {file.name}</span>
-              </Button>
-            ) : (
-              <Button variant="secondary" onClick={() => input.current?.click()}>
-                {CHOOSE_FILE}
-              </Button>
-            )}
-          </div>
-        </CardContent>
-        <CardFooter>
-          <Button variant="secondary" asChild>
-            <Link href="/masters/customers">{CANCEL}</Link>
-          </Button>
-          <span className="flex-1" />
-          {file === null ? <span className="text-label text-ink-2">{CHOOSE_FIRST}</span> : null}
-          <Button disabled={file === null || reading} {...(reading ? { 'aria-busy': true } : {})} onClick={preview}>
-            {reading ? CHECKING_BUTTON : PREVIEW_BUTTON}
-          </Button>
-        </CardFooter>
-      </Card>
+      )}
       {reading ? (
         <div aria-busy="true" className="flex flex-col gap-s-4">
           <p className="sr-only" role="status">
