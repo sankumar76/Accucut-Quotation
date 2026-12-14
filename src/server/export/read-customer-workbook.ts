@@ -15,6 +15,8 @@ import {
 import { CUSTOMER_IMPORT_MAX_ROWS, type ImportRefusal } from '../../lib/masters/customer-import-preview';
 import type { RawImportRow, WorkbookReading } from '../../lib/masters/customer-import-reading';
 
+import { inflateWithinBudget } from './inflate-within-budget';
+
 /**
  * The reading boundary of ExcelJS (STORY-14.02; ADR-012 amended: "two ExcelJS boundaries: write (`build-workbook.ts`) and read (this file)"). It runs **in the export thread** (`thread-protocol.ts`),
  * with a ceiling on its heap and its time, so a hostile archive whose directory lies ends only that thread (sizing 3.2, R-C4-3).
@@ -42,6 +44,8 @@ function headingText(cell: ImportCell, column: number): string | null {
 }
 
 export async function readCustomerWorkbook(bytes: Uint8Array): Promise<WorkbookReading> {
+  // The archive's directory is its own claim and may lie, so every entry is inflated under a running cap before ExcelJS sees the bytes: a bomb is refused here, as a file that cannot be opened.
+  if (!inflateWithinBudget(bytes).ok) return unreadable;
   const workbook = new ExcelJS.Workbook();
   try {
     // A view over the same bytes, not a copy: ExcelJS wants a Buffer, and the thread's memory is bounded.

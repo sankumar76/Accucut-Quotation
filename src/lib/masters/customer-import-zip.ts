@@ -67,3 +67,52 @@ export function checkZipDirectory(bytes: Uint8Array): ZipVerdict {
   }
   return { ok: true, entries, declaredBytes: declared };
 }
+
+/** One entry of the archive as the central directory describes it, with where its compressed bytes start. Names are never read. */
+export interface ZipEntryRecord {
+  readonly method: number;
+  readonly compressedSize: number;
+  /** Where the local header of the entry starts. */
+  readonly localOffset: number;
+}
+
+export type ZipEntryList = { readonly ok: true; readonly entries: ReadonlyArray<ZipEntryRecord>; readonly directoryOffset: number } | { readonly ok: false };
+
+const LOCAL_SIGNATURE = 0x04034b50;
+const LOCAL_FIXED_LENGTH = 30;
+
+/**
+ * The entries of the archive, read from the central directory the same way `checkZipDirectory` reads it (the end record, then the directory; no name is read and nothing is opened). It is for the running
+ * inflate cap (`inflate-within-budget.ts`), which must find each entry's compressed bytes. The sizes it returns are the directory's claims about the **compressed** bytes, which are bounded by the file
+ * (at most 1 MB), so a lie there can only point inside the file: it is checked against the file's length before it is used.
+ */
+export function listZipEntries(bytes: Uint8Array): ZipEntryList {
+  if (bytes.byteLength < END_RECORD_LENGTH) return { ok: false };
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = findEndRecord(view);
+  if (end < 0) return { ok: false };
+  const count = view.getUint16(end + 10, true);
+  const directorySize = view.getUint32(end + 12, true);
+  const directoryOffset = view.getUint32(end + 16, true);
+  if (count === ZIP64_16 || directorySize === ZIP64_32 || directoryOffset === ZIP64_32 || count > CUSTOMER_IMPORT_MAX_ZIP_ENTRIES || directoryOffset + directorySize > end) return { ok: false };
+
+  const entries: ZipEntryRecord[] = [];
+  let at = directoryOffset;
+  for (let index = 0; index < count; index += 1) {
+    if (at + ENTRY_FIXED_LENGTH > end || view.getUint32(at, true) !== ENTRY_SIGNATURE) return { ok: false };
+    const compressedSize = view.getUint32(at + 20, true);
+    const localOffset = view.getUint32(at + 42, true);
+    if (compressedSize === ZIP64_32 || localOffset === ZIP64_32) return { ok: false };
+    entries.push({ method: view.getUint16(at + 10, true), compressedSize, localOffset });
+    at += ENTRY_FIXED_LENGTH + view.getUint16(at + 28, true) + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return { ok: true, entries, directoryOffset };
+}
+
+/** Where the compressed bytes of an entry start, from its local header (whose own name and extra lengths may differ from the directory's), or `-1` when the header is not there. */
+export function entryDataStart(bytes: Uint8Array, entry: ZipEntryRecord): number {
+  if (entry.localOffset + LOCAL_FIXED_LENGTH > bytes.byteLength) return -1;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(entry.localOffset, true) !== LOCAL_SIGNATURE) return -1;
+  return entry.localOffset + LOCAL_FIXED_LENGTH + view.getUint16(entry.localOffset + 26, true) + view.getUint16(entry.localOffset + 28, true);
+}

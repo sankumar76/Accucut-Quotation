@@ -71,7 +71,7 @@ describe('the read task, run for real from the thread\'s bundle', () => {
     expect(inThread.outcome === 'read' ? inThread.rows : []).toHaveLength(25);
   }, 60_000);
 
-  it('starts the thread with a heap of 256 MB by default and the heap it is given when it is given one (sizing 3.2)', async () => {
+  it('starts the thread with a heap of 256 MB by default, the heap it is given when it is given one, and a young generation and a stack that are bounded as well (sizing 3.2)', async () => {
     const seen: WorkerOptions[] = [];
     const startThread: StartThread = (entry, given) => {
       seen.push(given);
@@ -80,7 +80,10 @@ describe('the read task, run for real from the thread\'s bundle', () => {
     const bytes = await buildCustomerWorkbook(recordShapedRows(2));
     await readOnce(createThreadBuilder({ entry: bundle, startThread }), bytes);
     await readOnce(createThreadBuilder({ entry: bundle, startThread, readHeapLimitMb: 128 }), bytes);
-    expect(seen.map((given) => given.resourceLimits)).toEqual([{ maxOldGenerationSizeMb: 256 }, { maxOldGenerationSizeMb: 128 }]);
+    expect(seen.map((given) => given.resourceLimits)).toEqual([
+      { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+      { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+    ]);
     // The thread is given the bytes and never a path, and nothing is transferred away from the caller.
     expect(seen[0]?.workerData).toMatchObject({ task: READ_CUSTOMER_WORKBOOK_TASK });
     expect(seen[0]?.transferList).toEqual([]);
@@ -123,10 +126,11 @@ describe('the read task, run for real from the thread\'s bundle', () => {
   }, 60_000);
 
   it('ends a thread that outgrows its heap on an archive that lies about its directory, as that thread\'s failure alone, and the process goes on (R-C4-3)', async () => {
-    const bomb = lyingBomb(600_000);
-    // It passes the cheap check, because the directory lies: only the thread's ceilings can stop it.
+    // About 17 MB of sheet XML: under the 20 MB cap of the inflate check, so only the thread's own heap ceiling can stop it.
+    const bomb = lyingBomb(88_000);
+    // It passes the cheap check, because the directory lies.
     expect(checkZipDirectory(bomb).ok).toBe(true);
-    const builder = createThreadBuilder({ entry: bundle, readHeapLimitMb: 32, readTimeoutMs: 25_000 });
+    const builder = createThreadBuilder({ entry: bundle, readHeapLimitMb: 16, readTimeoutMs: 25_000 });
     const outcome = await readOnce(builder, bomb).catch((error: unknown) => error);
     expect(outcome).toBeInstanceOf(ExportThreadError);
     expect(['failed', 'timeout']).toContain((outcome as ExportThreadError).reason);
@@ -134,6 +138,13 @@ describe('the read task, run for real from the thread\'s bundle', () => {
     const honest = await readOnce(builder, minimalWorkbook({ rows: 3 }));
     expect(honest.outcome).toBe('read');
   }, 90_000);
+
+  it('a bomb past the 20 MB cap is refused by the inflate check inside the thread: the same answer as a file that cannot be opened, and no thread failure', async () => {
+    const builder = createThreadBuilder({ entry: bundle });
+    const reading = await readOnce(builder, lyingBomb(600_000));
+    expect(reading).toEqual({ outcome: 'refused', refusal: { code: 'IMPORT_FILE_UNREADABLE' } });
+    expect((await readOnce(builder, minimalWorkbook({ rows: 2 }))).outcome).toBe('read');
+  }, 60_000);
 
   it('stops a read that takes longer than its time, and gives the place back', async () => {
     const builder = createThreadBuilder({ entry: bundle, readTimeoutMs: 1, maxThreads: 1 });

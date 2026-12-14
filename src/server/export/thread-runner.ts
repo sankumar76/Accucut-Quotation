@@ -83,6 +83,9 @@ export const LARGE_EXPORT_PARTS = 100;
 const DEFAULT_MAX_LARGE = 1;
 /** The ceilings of reading an uploaded workbook (sizing 3.2): a lying zip directory ends only the thread. */
 const DEFAULT_READ_HEAP_LIMIT_MB = 256;
+/** Defence in depth for the read thread (security finding on STORY-14.02): its young generation and its stack are bounded too, not only the old generation. The stack is Node's default, stated. */
+const READ_YOUNG_GENERATION_LIMIT_MB = 32;
+const READ_STACK_LIMIT_MB = 4;
 const DEFAULT_READ_TIMEOUT_MS = 30_000;
 
 /** Starts a thread. The real one is `new Worker`; a test passes its own to see the options a thread is started with. */
@@ -139,7 +142,7 @@ export function createThreadBuilder({
   const runThread = <Result>(
     workerData: unknown,
     transferList: TransferListItem[],
-    limits: { readonly heapMb: number; readonly timeoutMs: number },
+    limits: { readonly heapMb: number; readonly timeoutMs: number; readonly youngMb?: number; readonly stackMb?: number },
     accept: (message: ThreadMessage) => Result | undefined,
   ): Promise<Result> =>
     new Promise((resolve, reject) => {
@@ -149,7 +152,15 @@ export function createThreadBuilder({
       }
       let thread: Worker;
       try {
-        thread = startThread(entry, { workerData, transferList, resourceLimits: { maxOldGenerationSizeMb: limits.heapMb } });
+        thread = startThread(entry, {
+          workerData,
+          transferList,
+          resourceLimits: {
+            maxOldGenerationSizeMb: limits.heapMb,
+            ...(limits.youngMb === undefined ? {} : { maxYoungGenerationSizeMb: limits.youngMb }),
+            ...(limits.stackMb === undefined ? {} : { stackSizeMb: limits.stackMb }),
+          },
+        });
       } catch {
         // The constructor can throw at once (a model that cannot be cloned, or no memory or handle for a thread). No thread was started (review QS-12).
         reject(new ExportThreadError('failed'));
@@ -182,7 +193,7 @@ export function createThreadBuilder({
     runThread(model, transferablesOf(model), { heapMb: heapLimitMb, timeoutMs }, (message) => (message.ok && 'bytes' in message ? message.bytes : undefined));
 
   const runRead = (bytes: Uint8Array<ArrayBuffer>): Promise<WorkbookReading> =>
-    runThread({ task: READ_CUSTOMER_WORKBOOK_TASK, bytes }, [], { heapMb: readHeapLimitMb, timeoutMs: readTimeoutMs }, (message) =>
+    runThread({ task: READ_CUSTOMER_WORKBOOK_TASK, bytes }, [], { heapMb: readHeapLimitMb, timeoutMs: readTimeoutMs, youngMb: READ_YOUNG_GENERATION_LIMIT_MB, stackMb: READ_STACK_LIMIT_MB }, (message) =>
       message.ok && 'reading' in message ? message.reading : undefined,
     );
 
