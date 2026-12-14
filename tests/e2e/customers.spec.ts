@@ -673,6 +673,47 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(page.getByText('Saved address')).toBeVisible();
   });
 
+  test('SQR-31: after a Save, once the refresh has landed, the address is still plain, the guard\'s entry still carries its mark, and a reload shows the page read-only', async ({ page }, testInfo) => {
+    const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0106'] });
+    await openByPencil(page, customer);
+    await page.getByLabel('Address').fill('Refresh address');
+    // The refresh after a Save asks the server for the page again (a GET of the page with the RSC header, not a prefetch).
+    const refreshed = page.waitForResponse((response) => {
+      const request = response.request();
+      const headers = request.headers();
+      return request.method() === 'GET' && new URL(response.url()).pathname === `/masters/customers/${customer.id}` && headers['rsc'] === '1' && headers['next-router-prefetch'] === undefined;
+    });
+    await saveButton(page).click();
+    await refreshed;
+    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+    await afterOneFrame(page);
+    await afterOneFrame(page);
+    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
+    // The mark the leave guard puts in the state of its own entry (`GUARD_MARK`, lib/estimates/leave-entry-mark.ts).
+    expect(await page.evaluate(() => typeof history.state === 'object' && history.state !== null && typeof Reflect.get(history.state, 'leaveGuardEntryAbove') === 'string')).toBe(true);
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
+    await expect(saveButton(page)).toHaveCount(0);
+    await expect(page.getByText('Refresh address')).toBeVisible();
+  });
+
+  test('SQR-34: leaving a dirty form through the menu drawer and choosing "Leave without saving" puts focus on the new page\'s title, not on the menu button (QLT-02)', async ({ page }, testInfo) => {
+    test.skip(isDesktopProject(testInfo.project.name), 'the menu is a drawer below 1024 px; the side menu is not');
+    const customer = await makeCustomer(page, newCustomerName(testInfo));
+    await openByPencil(page, customer);
+    await page.getByLabel('Address').fill('Typed and not saved');
+    const drawer = await openDrawer(page);
+    await drawer.getByRole('navigation', { name: 'Main' }).locator('a[href="/masters/process"]').click();
+    const dialog = page.getByRole('alertdialog', { name: LEAVE_TITLE });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Leave without saving' }).click();
+    await expect(page).toHaveURL(/\/masters\/process/);
+    await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Open menu' })).not.toBeFocused();
+  });
+
   test('a rate with three decimals and a percent rate with three decimals are each refused under their own rate, in words, with focus on the first control with a message; accepted values save', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openCustomerForEdit(page, customer);
