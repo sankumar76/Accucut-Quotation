@@ -30,8 +30,6 @@ export const CHOOSE_FILE = 'Choose file';
 export const REMOVE_FILE = 'Remove file';
 export const PREVIEW_BUTTON = 'Preview import';
 export const CHECKING_BUTTON = 'Checking the file';
-/** The spinner of the checking button shows once the check has run this long (ux-spec 0.11.8 "Interactions" and the Loading rule of section 6.0: from 300 ms; SQR-583-11). */
-export const CHECKING_SPINNER_DELAY_MS = 300;
 export const CHOOSE_FIRST = 'Choose a file first.';
 export const CANCEL = 'Cancel';
 export const CHECKING_TITLE = 'Checking the file.';

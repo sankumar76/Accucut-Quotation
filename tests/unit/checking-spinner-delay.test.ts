@@ -1,16 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CHECKING_SPINNER_DELAY_MS } from '@/components/features/masters/customer-import-texts';
-
 import { renderHook } from '../support/hook-harness';
 
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('../support/hook-harness')).reactHooks }));
 
-const { useAfterDelay } = await import('@/components/shared/use-after-delay');
+const { SPINNER_DELAY_MS, useDelayedSpinner } = await import('@/components/shared/use-delayed-spinner');
 
 /**
  * The checking spinner of the import's Preview button shows from 300 ms (SQR-583-11; ux-spec 0.11.8 "Interactions": "a spinner shows from 300 ms", and the Loading rule of section 6.0). The screen uses the shared
- * `useAfterDelay` with `CHECKING_SPINNER_DELAY_MS` and the `reading` state, so this is that wiring under fake timers: off at once, on after 300 ms of reading, never shown for a check that answers sooner, and off
+ * `useDelayedSpinner` (the delay of a button's spinner, over the shared `useAfterDelay`) with the `reading` state, so this is that wiring under fake timers: off at once, on after 300 ms of reading, never shown for a check that answers sooner, and off
  * again when the check ends.
  */
 
@@ -26,14 +24,14 @@ afterEach(() => {
 
 describe('the delay of the checking spinner', () => {
   it('is 300 ms', () => {
-    expect(CHECKING_SPINNER_DELAY_MS).toBe(300);
+    expect(SPINNER_DELAY_MS).toBe(300);
   });
 
   it('is off at once, on after 300 ms of reading, and off again when the reading ends', () => {
     const props = { reading: true };
-    const hook = renderHook(({ reading }: { reading: boolean }) => useAfterDelay(reading, CHECKING_SPINNER_DELAY_MS), props);
+    const hook = renderHook(({ reading }: { reading: boolean }) => useDelayedSpinner(reading), props);
     expect(hook.render()).toBe(false);
-    vi.advanceTimersByTime(CHECKING_SPINNER_DELAY_MS - 1);
+    vi.advanceTimersByTime(SPINNER_DELAY_MS - 1);
     expect(hook.render()).toBe(false);
     vi.advanceTimersByTime(1);
     expect(hook.render()).toBe(true);
@@ -43,7 +41,7 @@ describe('the delay of the checking spinner', () => {
 
   it('a check that answers inside 300 ms never shows it, and no timer is left running', () => {
     const props = { reading: true };
-    const hook = renderHook(({ reading }: { reading: boolean }) => useAfterDelay(reading, CHECKING_SPINNER_DELAY_MS), props);
+    const hook = renderHook(({ reading }: { reading: boolean }) => useDelayedSpinner(reading), props);
     hook.render();
     vi.advanceTimersByTime(100);
     props.reading = false;
@@ -54,7 +52,7 @@ describe('the delay of the checking spinner', () => {
   });
 
   it('leaving the screen while reading clears the timer', () => {
-    const hook = renderHook(({ reading }: { reading: boolean }) => useAfterDelay(reading, CHECKING_SPINNER_DELAY_MS), { reading: true });
+    const hook = renderHook(({ reading }: { reading: boolean }) => useDelayedSpinner(reading), { reading: true });
     hook.render();
     expect(vi.getTimerCount()).toBe(1);
     hook.unmount();

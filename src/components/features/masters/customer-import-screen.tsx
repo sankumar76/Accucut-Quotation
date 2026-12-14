@@ -7,7 +7,7 @@ import { useEffect, useId, useRef } from 'react';
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { PageHeader } from '@/components/shared/page-header';
-import { useAfterDelay } from '@/components/shared/use-after-delay';
+import { useDelayedSpinner } from '@/components/shared/use-delayed-spinner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,7 +23,6 @@ import {
   BUSY_TITLE,
   CANCEL,
   CHECKING_BUTTON,
-  CHECKING_SPINNER_DELAY_MS,
   CHECKING_TEXT,
   CHECKING_TITLE,
   CHOOSE_ANOTHER_FILE,
@@ -167,7 +166,7 @@ export function CustomerImportScreen() {
   const problem = uploadProblem(phase);
   const reading = phase.step === 'reading';
   // The spinner of the checking button shows only when the check takes longer than 300 ms (SQR-583-11).
-  const checkingSlow = useAfterDelay(reading, CHECKING_SPINNER_DELAY_MS);
+  const checkingSlow = useDelayedSpinner(reading);
   const showChosen = file !== null && problem === null;
   const refusedFile = phase.step === 'refused' && phase.refusal.kind === 'file' ? phase.refusal.refusal : null;
   const noticeShows = phase.step === 'failed' || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
