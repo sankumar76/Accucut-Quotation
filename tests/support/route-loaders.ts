@@ -104,4 +104,5 @@ export const PAGE_LOADERS: Readonly<Record<string, Loader>> = {
   '/masters/customers': () => import('@/app/(portal)/masters/customers/page'),
   '/masters/customers/[id]': () => import('@/app/(portal)/masters/customers/[id]/page'),
   '/masters/customers/import': () => import('@/app/(portal)/masters/customers/import/page'),
+  '/masters/customers/new': () => import('@/app/(portal)/masters/customers/new/page'),
 };

@@ -150,9 +150,14 @@ function treatmentCall(method: HttpMethod, path: string): ValidCall | undefined 
 function customerCall(method: HttpMethod, path: string): ValidCall | undefined {
   switch (`${method} ${path}`) {
     case 'POST /api/v1/customers':
-      return { id: NO_RECIPE_ID, body: { name: 'Invented-customer-Z', shortName: 'INVZ' }, status: 201 };
+      // CR-04 (AC-9): the strict schema takes the five details and `phones`; every one of them is also sent, so a field that a role could write is exercised.
+      return {
+        id: NO_RECIPE_ID,
+        body: { name: 'Invented-customer-Z', shortName: 'INVZ', customerType: 'Invented type', state: 'Invented State', pincode: '999002', country: 'Invented Land', gstin: null, phones: ['+99 555 0143'] },
+        status: 201,
+      };
     case 'PATCH /api/v1/customers/[id]':
-      return { id: CUSTOMER_RECIPE_ID, body: { phone: '+99 555 0142' }, status: 200 };
+      return { id: CUSTOMER_RECIPE_ID, body: { phones: ['+99 555 0142'] }, status: 200 };
     case 'POST /api/v1/customers/[id]/reset-rates':
       return { id: CUSTOMER_RECIPE_ID, status: 200 };
     // STORY-02.07: the delete of the allowed role really deletes, so it names a customer of its own, not the canary the pages and the scan keep reading.

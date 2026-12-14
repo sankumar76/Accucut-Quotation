@@ -148,17 +148,17 @@ async function warmTreatmentRoutes(page: Page, headers: Record<string, string>):
 }
 
 /**
- * The Customers list, the customer's page and their routes (STORY-02.02), compiled for the same reason, with the chunks of the Add customer dialog and
- * the reset dialog, which are fetched when a button first opens them. A customer of the set-up's own is added (a name that is taken is 422 and is read from
+ * The Customers list, the customer's page and their routes (STORY-02.02), compiled for the same reason, with the New customer page and
+ * the reset dialog, whose chunk is fetched when a button first opens it. A customer of the set-up's own is added (a name that is taken is 422 and is read from
  * the list instead), so the page of one customer can be opened. Nothing else is stored (an empty body is 422, an ID no customer has is 404).
  */
 async function warmCustomerRoutes(page: Page, headers: Record<string, string>): Promise<void> {
   await page.goto(`${DEVELOPMENT_URL}/masters/customers`);
   await expect(page.getByRole('heading', { level: 1, name: 'Customers' })).toBeVisible({ timeout: COMPILE_TIMEOUT });
-  await waitUntilHydrated(page, 'main button[data-action="add"]');
-  await page.getByRole('button', { name: 'Add customer' }).first().click();
-  await expect(page.getByRole('dialog', { name: 'Add customer' })).toBeVisible({ timeout: COMPILE_TIMEOUT });
-  await page.keyboard.press('Escape');
+  // CR-04: Add customer is a link to the New customer page; the page is compiled here.
+  await page.getByRole('link', { name: 'Add customer' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'New customer' })).toBeVisible({ timeout: COMPILE_TIMEOUT });
+  await waitUntilHydrated(page, 'main form', 'onSubmit');
   expect((await page.request.post(`${DEVELOPMENT_URL}/api/v1/customers`, { headers, data: {} })).status()).toBe(422);
   expect((await page.request.post(`${DEVELOPMENT_URL}/api/v1/customers`, { headers, data: { name: 'E2E set-up customer', shortName: 'E2ESETUP' } })).status()).toBeLessThan(500);
   const list: unknown = await (await page.request.get(`${DEVELOPMENT_URL}/api/v1/customers`)).json();
@@ -167,6 +167,8 @@ async function warmCustomerRoutes(page: Page, headers: Record<string, string>): 
   if (ours === undefined) throw new Error('The set-up customer is not in the list.');
   await page.goto(`${DEVELOPMENT_URL}/masters/customers/${ours.id}`);
   await expect(page.getByRole('heading', { level: 1, name: ours.name })).toBeVisible({ timeout: COMPILE_TIMEOUT });
+  await waitUntilHydrated(page, 'main button[data-action="edit-customer"]');
+  await page.getByRole('button', { name: 'Edit customer' }).click();
   await waitUntilHydrated(page, 'main button[data-action="reset"]');
   await page.getByRole('button', { name: 'Reset to defaults' }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible({ timeout: COMPILE_TIMEOUT });

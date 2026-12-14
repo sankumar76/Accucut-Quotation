@@ -116,6 +116,7 @@ describe('pageRoutesFromManifest (the route manifest of STORY-01.02)', () => {
       { pattern: '/masters/customers', roles: ['ADMIN'] },
       { pattern: '/masters/customers/[id]', roles: ['ADMIN'] },
       { pattern: '/masters/customers/import', roles: ['ADMIN'] },
+      { pattern: '/masters/customers/new', roles: ['ADMIN'] },
       { pattern: '/masters/materials', roles: ['ADMIN'] },
       { pattern: '/masters/process', roles: ['ADMIN'] },
       { pattern: '/queue', roles: ['ADMIN'] },
@@ -130,7 +131,7 @@ describe('pageRoutesFromManifest (the route manifest of STORY-01.02)', () => {
     const { routes, problems } = pageRoutesFromManifest(ROUTE_MANIFEST, () => false);
     // The public pages need no sign-in: the sign-in page and, from STORY-09.07, the two pages of the reset by link.
     expect(routes.map((route) => route.pattern)).toEqual(['/forgot-password', '/reset-password', '/sign-in']);
-    expect(problems).toHaveLength(21);
+    expect(problems).toHaveLength(22);
   });
 });
 

@@ -14,8 +14,9 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/estimates/[code]/export': ['ADMIN', 'LEAD'], // Excel export (FR-070)
   '/masters/process': ['ADMIN'], // Masters
   '/masters/customers': ['ADMIN'],
-  '/masters/customers/[id]': ['ADMIN'], // SCR-12, the edit page
+  '/masters/customers/[id]': ['ADMIN'], // SCR-27, the customer page
   '/masters/customers/import': ['ADMIN'], // SCR-28, the customer import (CR-04, STORY-14.02): the Admin's alone (BR-094)
+  '/masters/customers/new': ['ADMIN'], // SCR-27, the New customer page (CR-04 story 14.01)
   '/masters/materials': ['ADMIN'],
   '/config/fields': ['ADMIN', 'LEAD'], // Field and formula configuration: Admin edits, Lead views
   '/config/fields/[id]/formula': ['ADMIN'], // SCR-18, the formula editor: the Admin edits (STORY-08.02, NFR-001)
