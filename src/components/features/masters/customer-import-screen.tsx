@@ -237,8 +237,9 @@ export function CustomerImportScreen() {
                     </>
                   ) : (
                     <>
-                      <span className="font-semibold">{problem === null ? DROP_TITLE : null}</span>
-                      {problem === null ? null : (
+                      {problem === null ? (
+                        <span className="font-semibold">{DROP_TITLE}</span>
+                      ) : (
                         <span id={hintId} role="alert" className="flex items-start gap-s-1 text-label font-semibold text-danger">
                           <Icon icon={CircleAlert} size="hint" className="mt-px shrink-0" />
                           <span className="[overflow-wrap:anywhere]">{problem}</span>

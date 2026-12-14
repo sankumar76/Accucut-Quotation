@@ -246,20 +246,22 @@ test('the Choose card: the thumb and the problem message carry their icons (SQR-
     box.evaluate((element) => {
       const computed = getComputedStyle(element);
       const thumbFrame = element.firstElementChild?.getBoundingClientRect();
-      return { style: computed.borderTopStyle, background: computed.backgroundColor, thumb: thumbFrame === undefined ? null : Math.round(thumbFrame.width) };
+      return { style: computed.borderTopStyle, width: computed.borderTopWidth, colour: computed.borderTopColor, background: computed.backgroundColor, thumb: thumbFrame === undefined ? null : Math.round(thumbFrame.width) };
     });
   const empty = await drawing();
   expect(has(empty, 'lucide-upload')).toBe(true);
-  expect(await frame()).toEqual({ style: 'dashed', background: await tokenColour(page, '--surface'), thumb: 64 });
+  expect(await frame()).toEqual({ style: 'dashed', width: '2px', colour: await tokenColour(page, '--border-strong'), background: await tokenColour(page, '--surface'), thumb: 64 });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('invented') });
   await expect(page.getByText('example-customers.xlsx', { exact: true }).and(page.locator(':not(.sr-only)'))).toBeVisible();
   expect(has(await drawing(), 'lucide-file')).toBe(true);
-  expect(await frame()).toEqual({ style: 'solid', background: await tokenColour(page, '--surface-2'), thumb: 64 });
+  expect(await frame()).toEqual({ style: 'solid', width: '2px', colour: await tokenColour(page, '--border-strong'), background: await tokenColour(page, '--surface-2'), thumb: 64 });
   await chooser(page).setInputFiles({ name: 'old-customers.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('invented') });
   const message = page.getByRole('alert').filter({ hasText: '"old-customers.xls" is an older Excel format' });
   await expect(message).toBeVisible();
   expect(has(await drawing(), 'lucide-x')).toBe(true);
-  expect(await frame()).toEqual({ style: 'solid', background: await tokenColour(page, '--danger-soft'), thumb: 64 });
+  expect(await frame()).toEqual({ style: 'solid', width: '2px', colour: await tokenColour(page, '--danger'), background: await tokenColour(page, '--danger-soft'), thumb: 64 });
+  // The alert is the first element of the text column: no empty title above it, so no 4 px the mock-up does not draw (SQR-583-38).
+  expect(await message.evaluate((element) => element.parentElement?.firstElementChild === element)).toBe(true);
   await expect(message.locator('svg')).toHaveCount(1);
   // The message is the portal's field error (SQR-583-32): 12 px, semibold, with a 14 px icon.
   expect(await message.evaluate((element) => ({ size: getComputedStyle(element).fontSize, weight: getComputedStyle(element).fontWeight }))).toEqual({ size: '12px', weight: '600' });
