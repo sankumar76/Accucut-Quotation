@@ -82,7 +82,15 @@ function MenuButton({ open, first, buttonRef }: MenuButtonProps) {
 export function AppShell({ navGroups, bell, account, withMenu = true, children }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const titleFocus = useFocusTitleAfterNavigation(usePathname());
+  const pathname = usePathname();
+  const titleFocus = useFocusTitleAfterNavigation(pathname);
+  // A route change closes the drawer, whichever way the link was taken. The link's own handler (`chooseLink`) closes it, but a leave guard that takes the click (a form with something unsaved, or its extra history
+  // entry on top) stops it before React sees it, and the drawer then stayed open over the next page and over the page Back returned to (customers.spec.ts, SQR-29, phone and tablet widths).
+  const [drawerPath, setDrawerPath] = useState(pathname);
+  if (drawerPath !== pathname) {
+    setDrawerPath(pathname);
+    setMenuOpen(false);
+  }
   const drawer = useFirstOpen<MenuDrawerProps>({ id: 'menu', load: loadMenuDrawer, onOpen: () => setMenuOpen(true) });
   useStickyOffsets();
   // Widening to 1024 px or more closes the drawer, and also cancels an open that is still waiting for its code: otherwise

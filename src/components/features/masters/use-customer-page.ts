@@ -99,10 +99,11 @@ export function useCustomerPage(initial: CustomerRow, startInEdit: boolean, init
   // The "was added" notice arrives as a query on the address; the address is cleaned at once so a reload does not say it again.
   // `?edit=1` is read the same way (ux-spec 0.51, SCR-27 "The address of the page, and a reload"): an instruction to open the form, taken off the address on arrival, so the page's own history entry and the leave
   // guard's extra entry always share the one read-only address, and Back, Forward and a reload return to it (SQR-29). A reload of an open form shows the page read-only; the browser's own question still warns first.
-  // The state is `null`, never the entry's own `history.state`: Next's patched `replaceState` hands a call that carries Next's own state straight to the browser and never tells the router, so the router would keep
-  // `?edit=1` as the address of this entry (`lib/estimates/review-tree-edit.ts`, `writeRowAddress`).
+  // The entry's own `history.state` is passed on, so Next's patched `replaceState` hands the call straight to the browser and the router is not told: it keeps `?edit=1` until the next traversal. That is deliberate. A call
+  // with no state makes the router restore its tree for the new address, and after it Back with typed text reloaded the page on a tablet width (CI run 49180298381, customers.spec.ts "Keep editing"). What the router holds
+  // is read only at arrival and after a traversal (`useOpensInEdit`), and a traversal gives it the address of the entry, which is the plain one.
   useEffect(() => {
-    if (initialNotice !== null || opened) window.history.replaceState(null, '', window.location.pathname);
+    if (initialNotice !== null || opened) window.history.replaceState(window.history.state, '', window.location.pathname);
   }, [initialNotice, opened]);
 
   // Every way out of a form with unsaved changes asks (AC-5): a reload or a closed tab (the browser's own prompt), a link of the page, the side menu, the top bar, the Back button, and Sign out. The guard is the
