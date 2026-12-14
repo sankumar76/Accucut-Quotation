@@ -74,7 +74,8 @@ test('a workbook with a heading missing is refused whole, naming the heading, an
   await openImport(page);
   const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'] });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
-  await expect(page.getByText('example-customers.xlsx')).toBeVisible();
+  // The name is also in the Remove button's screen-reader label (an `sr-only` span), so the match is the one element that is not that label.
+  await expect(page.getByText('example-customers.xlsx', { exact: true }).and(page.locator(':not(.sr-only)'))).toBeVisible();
   await expect(previewButton(page)).toBeEnabled();
   await previewButton(page).click();
   const notice = page.getByRole('alert').filter({ hasText: 'This file cannot be imported.' });
