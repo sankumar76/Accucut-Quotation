@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Status | **Proposed (draft; finalise against the 14.01 to 14.04 drafts; merges first after G8)** |
-| Date | 2026-12-13 |
+| Date | 2026-12-13; finalise item 8 closed 2026-12-14 (decision 11) |
 | Deciders | solution-architect (+ Santhosh, the delivery lead, through DL-735 to DL-741, DL-743, DL-744, DL-748 and DL-754; master's rulings DL-624, DL-645 (5), DL-742, DL-746, DL-747) |
 | Related | FR-123 to FR-140 (FR-136 Later); NFR-037 to NFR-041; NFR-002, NFR-004, NFR-005; ADR-008, ADR-009, ADR-012, ADR-017, ADR-018, ADR-021; CR-04, EPIC-14 (Jira AQP-581), story 14.05 (AQP-586, sub-task AQP-635) |
 
@@ -89,7 +89,7 @@ How the design meets it (the architect's reading of exceljs 4.4.0; **to be confi
 The reader's other rules:
 
 - **Parse in the existing export thread** (ADR-017's pool of 2 places), as a new task kind "read customer workbook", with a heap of 256 MB and a timeout of 30 s. A zip bomb whose directory lies ends only that thread, never the portal process. A busy pool answers 503 with `Retry-After`, as an export does.
-- **Whole-file checks, in order, each refusing the whole file before any preview:** not an `.xlsx` by content (`.xls`, `.xlsm`, `.csv` refused); over a size limit (1 MB body; the zip directory's declared uncompressed total at most 20 MB and at most 64 entries); no sheet `Customer Master` (compared without regard to capital letters or surrounding spaces); the header rule below; no data row, or more than 2,000.
+- **Whole-file checks, each refusing the whole file before any preview:** the 1 MB body; not a zip archive by content (a `.csv` or an `.xls` sent past the browser); the zip layout (strict) and its directory (at most 20 MB declared uncompressed and 64 entries); the running inflate cap (at most 20 MB really inflated); a workbook that does not open; no sheet `Customer Master` (compared without regard to capital letters or surrounding spaces); the header rule below; no data row, or more than 2,000. **The order, the codes and the words are decision 11.3**, which governs where this line and the sizing differ.
 - **The header rule (BR-091 with DL-624 (1)'s two additions; DL-622 (6) (b) as amended).** All 11 headings are required, matched in any column without regard to capital letters or surrounding spaces. A missing or duplicated required heading refuses the file. A column without a heading that holds data refuses the file. An extra headed column is ignored and named in the preview. The only synonym is `Customer Short Name` for `Customer Code`, on input only.
 - **Cells are read from `cell.value`, never from the displayed text (DL-738 (c)).** A number cell becomes whole-number text (`String(n)` for a safe integer), so a `#,##0` cell gives no commas. A negative, fractional or unsafe number in Pincode or Mobile is problem row P10. A text cell is kept as typed, leading zeros included. A hyperlink cell gives its text, never its `mailto:` target. A formula cell gives its stored result, or P10 without one; the portal never calculates.
 - **The import never refuses a file for its styling (DL-738 (b)):** widths, fonts, fills, borders, autofilter, gridlines, frozen panes, row heights, number formats, column order or other sheets.
@@ -102,7 +102,7 @@ The reader's other rules:
 
 1. 401, no session;
 2. 403, not the Admin (`withRoute` and the route manifest, before any byte of the body is read);
-3. 400 `MALFORMED_UPLOAD` (the code's name is finalised against the drafts, item 8 below) if the body does not begin with a well-formed `password` part, or 413 if the declared length is over 1 MB; **no step-up attempt is counted**;
+3. 400 `MALFORMED_UPLOAD` (decision 11.1) if the body does not begin with a well-formed `password` part, or 413 if the declared length is over 1 MB; **no step-up attempt is counted**;
 4. the step-up: 422 `STEP_UP_FAILED` or 429 `STEP_UP_LOCKED`, the same answers, the same shared `stepup` key and the same lockout (5 failures, then a block) as every other step-up action;
 5. only then the rest: the rest of the body, the token, the file's SHA-256, the acknowledged counts, the parse and the re-check (409 `IMPORT_PREVIEW_EXPIRED`, 403 for another Admin's token, 409 `IMPORT_FILE_CHANGED`, 409 `IMPORT_PREVIEW_CHANGED`, 409 `IMPORT_CONFLICT`).
 
@@ -124,7 +124,7 @@ After the password and the token, file and counts checks, the file is re-read an
 2. **Idempotency.** Under the lock, look for this preview's summary entry: `event = 'customer.import.confirmed' AND object_id = previewId AND actor_id = $actor AND created_at >= previewedAt` (served by `idx_audit_log_actor_id`). If it exists, nothing is written and the first result is answered again, rebuilt from that entry, with `replayed: true`. No preview table and no idempotency table are added.
 3. **Re-check every good row against the database as it is now (BR-096).** A row whose customer was deleted, restored or changed (`updated_at` later than `previewedAt`), or an add whose Code or Name has been taken, moves to the skipped list as **P11**. Any phone change bumps `customers.updated_at` in the same transaction, which this check relies on.
 4. **The counts check.** The plan's totals of fields cleared, numbers removed and customers restored must not **exceed** the token's, and every cleared field must be one the preview showed for that row; otherwise 409 `IMPORT_PREVIEW_CHANGED` and nothing is written. Lower totals are expected when rows became P11 and do not refuse. The request's `acknowledged` counts (the tick box of DL-743) must equal the token's when they are not both 0.
-5. **Set-based writes,** about eight statements whatever the row count: inserts for adds and their default rates; one update for active customers (with the legacy `phone` dual write); **one restore statement** (`SET deleted_at = NULL, …` where `deleted_at IS NOT NULL`), whose row count must equal the restore rows or the whole transaction rolls back with 409 `IMPORT_CONFLICT`; a delete and insert of `customer_phones` for the changed owners; `recordMany` for the audit (ADR-018). Rates are never written by an update or a restore.
+5. **Set-based writes,** about eight statements whatever the row count: inserts for adds and their default rates (decision 11.2); one update for active customers (with the legacy `phone` dual write); **one restore statement** (`SET deleted_at = NULL, …` where `deleted_at IS NOT NULL`), whose row count must equal the restore rows or the whole transaction rolls back with 409 `IMPORT_CONFLICT`; a delete and insert of `customer_phones` for the changed owners; `recordMany` for the audit (ADR-018). Rates are never written by an update or a restore.
 6. **Commit, or roll back on any error.** Database errors map to fixed codes, and PostgreSQL's `detail`, which quotes key values, is dropped.
 
 ### 5. Audit events (sizing 3.7; DL-735, DL-740, DL-742)
@@ -190,7 +190,7 @@ The customer page shows "Added by an import on …" or "Brought back by an impor
 | Limit | Value | Why |
 |-------|-------|-----|
 | Upload body | 1 MB, enforced while reading (`readBodyWithin`); 413 with a message that gives the limit and says to split the file | The web host refuses bodies over 4.5 MB; one limit and one message serve both set-ups (DL-624 (5)) |
-| Declared uncompressed size | At most 20 MB in total and 64 entries in the zip directory | A cheap pre-check before ExcelJS reads anything; no new dependency |
+| Declared uncompressed size | At most 20 MB in total and 64 entries in the zip directory | A cheap pre-check before ExcelJS reads anything, behind a strict layout check, with the running inflate cap after it (decision 11.3, steps 3 and 4); no new dependency |
 | Parse | The export thread, heap 256 MB, timeout 30 s | A lying zip directory ends the thread, not the process |
 | Data rows | 2,000; over it the whole file is refused | Bounds the preview, the confirm and the audit batch |
 | Preview answer | Streamed JSON, `Cache-Control: no-store`, never logged | A 2,000-row preview with old and new values could pass the web host's 4.5 MB response cap; streamed answers are exempt |
@@ -213,6 +213,123 @@ The figures stay **10 s for 2,000 rows and 5 s for the 186-row first import**, f
 - **The migration order** follows DL-746: a draft PR that carries a migration is not "open"; it is never applied to a persistent database; it is re-stamped before it is marked ready and again just before merge.
 - **Pages.** `/masters/customers/new` (the Add page) and `/masters/customers/[id]?edit=1` (the existing page, opened in its edit state); a static segment wins over `[id]`, and IDs are UUIDs. `/masters/customers/import` is a static page too. All are `ADMIN_ONLY` in the route manifest.
 
+### 11. Finalise item 8: the malformed upload, the rates of an add, and the preview's refusal order (2026-12-14)
+
+Read from the 14.02 draft (AQP-583) at `aadd1be7`: the preview route, `src/server/http/upload.ts`, `with-route.ts`, `problem.ts`, `src/lib/masters/customer-import-zip.ts`, `src/server/export/inflate-within-budget.ts`, `read-customer-workbook.ts` and the import service. The words are ux-spec 0.48 (SCR-28, sections 0.11.8 and 0.11.13, on the records branch); the state names are the mock-up's (`SCR-28.html#state=<name>`).
+
+#### 11.1 400 `MALFORMED_UPLOAD`
+
+- **Mechanism: one flag on the shared upload reader.** `withRoute`'s `upload` option gains `malformedIsUpload: true`. With it, a `MalformedUploadError` from `readUpload` is answered **400 `MALFORMED_UPLOAD`**, title `We could not read the upload.` (`malformedUploadProblem` in `problem.ts`). Without it the answer stays 400 `MALFORMED_REQUEST`, so the picture upload (STORY-05.07) is unchanged. **Only the two import routes set it.** No other route needs its own code, and one that does comes to the architect first.
+- **At Confirm (story 14.03)** the three-part body is read by `readLeadingTextPart`, and then the agreement check runs (decision 3). Both throw the same `MalformedUploadError`, and the route answers it with the same `malformedUploadProblem`. 14.03 can reach that problem through the flag or by calling the builder directly. Either way, **no `MalformedUploadError` on an import route is ever answered `MALFORMED_REQUEST`**, and a 400 at Confirm counts no step-up attempt (decision 3, step 3).
+- **What it means.** The request is not one well-formed multipart upload. Any of these gives 400:
+  - the content type is not `multipart/form-data`;
+  - `Content-Length` is not a plain number;
+  - the body is cut short or does not parse;
+  - the form holds anything other than exactly one file part named `file`. At Confirm, anything other than `password`, `acknowledged` and `file`, in that order.
+
+  At that point the server has taken no file out of the body, so nothing of the file has been examined.
+- **How it differs from `IMPORT_FILE_UNREADABLE`:**
+
+| | 400 `MALFORMED_UPLOAD` | 422 `IMPORT_FILE_UNREADABLE` |
+|---|---|---|
+| What failed | The **request**: no single file could be taken out of the body | The **file**: one file arrived whole and within 1 MB, but it cannot be opened as a workbook |
+| Usual cause | A browser, proxy or crafted client. The portal's own page builds the form, so a real Admin almost never sees it | The file is not a zip, has an ambiguous or damaged zip layout, is over 20 MB unpacked or has more than 64 entries, is protected with a password or has no worksheet, or the reading thread ran out of heap or time |
+| Raised by | `readUpload` (at Confirm, `readLeadingTextPart` and the agreement check), inside `withRoute`, before the handler | The import service and the thread's reader (`customer-import-zip.ts`, `inflate-within-budget.ts`, `read-customer-workbook.ts`) |
+| Status class | 400: the request's shape (architecture section 6) | 422: a well-formed request whose file is refused |
+| Body | Fixed title; no `refusal` member | `refusal: { code: 'IMPORT_FILE_UNREADABLE' }` and nothing else |
+| Screen | State `malformed` ("Upload not readable"): `We could not read the upload. Choose the file again, then press Preview import.` The file is cleared. At Confirm: `Import failed` | State `rejopen` ("File rejected: could not open"): `This file cannot be imported.` `We could not open the file. It may be damaged or protected with a password. Save a copy without a password and choose it again. No customer was read and nothing was changed.` |
+| Says which cause? | No | No. One sentence covers every cause; it never names the cause or a limit |
+
+Neither answer carries a cell value, a file name or a password (NFR-041).
+
+#### 11.2 The rates of a customer the import adds
+
+- **The file has no rate column, and the import never reads, sets or changes a rate.** Each customer the confirm adds gets **one `customer_rates` row per Process Master item, at that item's `default_value`**. This is the hand Add's rule (SPEC section 4.2 rule 1; `createCustomer` in `customer-repository.ts`).
+- **The defaults are read at the confirm, never at the preview.** They are read inside the confirm's transaction, after the Process Master table lock (decision 4, step 1).
+  - A default changed between the preview and the confirm reaches the added customers at its value at the confirm. That is neither a P11 nor a 409, because the preview never shows a rate.
+  - The lock makes an item added, or a default changed, during the confirm wait, so an add cannot miss an item's rate. The hand Add takes the same lock for the same reason.
+- **One set-based statement for all adds** (one of decision 4's "about eight"), not one hand Add per row:
+  ```sql
+  INSERT INTO customer_rates (customer_id, process_item_id, value)
+  SELECT a.id, pi.id, pi.default_value
+  FROM unnest($1::uuid[]) AS a(id) CROSS JOIN process_items pi
+  ```
+  Its row count must equal the number of adds times the number of items, which the lock holds still. Otherwise the transaction rolls back with 409 `IMPORT_CONFLICT`.
+- **Updates and restores write no rate** (decision 4, step 5).
+  - A restored customer keeps the rates it had when it was deleted ("as they were", DL-740; SCR-28's "Customers brought back" card).
+  - It already has a rate for every current item. Adding a Process Master item gives a rate to every customer row, deleted ones included (`addProcessItemToCustomers` has no `deleted_at` filter), and deleting an item removes its rates from all.
+  - The confirm's tests assert this for every restored customer: its rate count equals the item count. The confirm does not repair it.
+- **Audit.** The add's `master.created` entry, with `via: 'import'`, lists the rates it was created with, in the same shape as a hand Add's (decision 5). No new shape.
+- **Who sees rates.** No rate goes into the preview answer, the token, the confirm's result, the download or a log line (NFR-002, NFR-041). The Admin sees "Added by import: all default rates" on SCR-27, and "Each starts at the current default rates." on the result. Quoting on default rates is a business risk, R-C4-10. Its control is the list's "All default" badge, not this design.
+
+#### 11.3 The preview's refusal order
+
+**The rule.** Each step runs only if every step before it passed. The first step that fails gives the one answer, and nothing after it runs. A test that feeds a file with two faults expects the code of the earlier step.
+
+**Before step 1**, `withRoute`'s own order applies (architecture section 6), before any byte of the body is read:
+1. 403 `ORIGIN_REFUSED` for a cross-origin POST;
+2. 401 with no session;
+3. 403 for anyone but the Admin.
+
+All three show SCR-26.
+
+| # | Step | What is checked, and where | Answer and code | SCR-28 state | Words (ux-spec 0.48) |
+|---|------|----------------------------|-----------------|--------------|----------------------|
+| 1a | Size: the upload's headers | `readUpload`, in `withRoute`, before the handler. The content type is not `multipart/form-data`, or `Content-Length` is not a plain number | 400 `MALFORMED_UPLOAD` | `malformed` | `We could not read the upload. Choose the file again, then press Preview import.` |
+| 1b | Size | The same reader. `Content-Length` is over 1,048,576, or more bytes than that arrive (counted while reading; the stream is cancelled) | 413 `IMPORT_FILE_TOO_LARGE` | `toobig` (the server's line) | `The file is too large. The limit is 1 MB. Split the file and import each part.` |
+| 1c | Size: the upload's framing | The same reader, on the bytes read within the cap. The body does not parse as multipart, or does not hold exactly one file part named `file` | 400 `MALFORMED_UPLOAD` | `malformed` | as 1a |
+| 2 | Type, by content | `listZipEntries` (`customer-import-zip.ts`), in the request: no end-of-central-directory record in the file's last 65,557 bytes (a `.csv`, an `.xls`, anything that is not a zip) | 422 `IMPORT_FILE_UNREADABLE` | `rejopen` | `This file cannot be imported.` `We could not open the file. It may be damaged or protected with a password. Save a copy without a password and choose it again. No customer was read and nothing was changed.` |
+| 3 | Zip layout: the strict check (the parser differential) | `checkZipDirectory` through the same `listZipEntries`, in the request. Refused: zip64 markers; more than 64 entries; more than one disk; a comment that does not reach exactly to the end of the file; a directory that does not end exactly where the end record starts; a directory with more or fewer entries than counted; a first local header not at offset 0; local data that overlaps or shares an offset; any size or header outside the file. Then the declared uncompressed total over 20 MB. The file's SHA-256 is computed after this step and refuses nothing | 422 `IMPORT_FILE_UNREADABLE` | `rejopen` | as 2 |
+| 3a | A place in the thread pool | `builder.admit` (ADR-017). Not a refusal of the file: the file stays chosen and Preview import stays enabled | 503 `EXPORT_BUSY` with `Retry-After` | `busy` | `The portal is busy with other files.` `Wait a moment and press Preview import again. Nothing was changed.` |
+| 4 | Inflate budget: the zip bomb cap | `inflateWithinBudget`, the first thing done in the thread. Each entry from the same strict listing is inflated with `maxOutputLength` set to what is left of 20 MB. Refused: a method other than stored or deflated; deflate data that is not valid; a real total over 20 MB. From this step to step 8, the thread's ceilings apply (heap 256 MB, 30 s). A thread they end is this same answer. An `ExportThreadError` of kind `missing` is an install fault and stays a 500 | 422 `IMPORT_FILE_UNREADABLE` | `rejopen` | as 2 |
+| 5 | Workbook open | `workbook.xlsx.load` (JSZip inside ExcelJS) throws: damaged, protected with a password, or not a workbook. Or the workbook has no worksheet at all | 422 `IMPORT_FILE_UNREADABLE` | `rejopen` | as 2 |
+| 6 | Sheet | No sheet named `Customer Master`, ignoring capitals and surrounding spaces | 422 `IMPORT_SHEET_MISSING` (`sheetNames`) | `rejsheet` | `This file cannot be imported.` `The workbook has no sheet named "Customer Master". Its sheets are "Sheet1" and "Data". Rename the sheet that holds your customers to Customer Master and choose the file again. No customer was read and nothing was changed.` (one sheet: `Its only sheet is "Sheet1".`) |
+| 7a | Header: missing | One or more of the 11 headings is not in row 1 | 422 `IMPORT_HEADING_MISSING` (`missing`, `extra`) | `rejected` | `Row 1 of the sheet "Customer Master" has no column headed "Mobile". All 11 headings of the template must be in row 1, in any order. No customer was read and nothing was changed.` and the drawn chips |
+| 7b | Header: twice | A heading appears more than once. The synonym counts as the heading it stands for | 422 `IMPORT_HEADING_TWICE` (`headings`) | `rejdup` | `Row 1 has both "Customer Code" and "Customer Short Name". They mean the same column, so the portal cannot tell which one to read. Keep one of them. No customer was read and nothing was changed.` |
+| 7c | Header: unnamed column | A column without a heading holds data in any row. It is found during the row scan, but answered **before** step 8 | 422 `IMPORT_COLUMN_UNNAMED` (`columns`) | `rejnohead` | `Column L holds data but has no heading in row 1. Give it a heading (the portal then ignores the column) or delete it. No customer was read and nothing was changed.` |
+| 8a | Row count: none | No customer row. A row whose ten data cells are all empty is not one (BR-090) | 422 `IMPORT_NO_ROWS` | `rejnone` | `This file cannot be imported.` `The sheet "Customer Master" has headings but no customers. Add your customers under the headings and choose the file again. Nothing was changed.` |
+| 8b | Row count: too many | More than 2,000 customer rows. Rows past the limit are counted and not kept | 422 `IMPORT_TOO_MANY_ROWS` (`rows`, `limit`) | `rejmany` | `This file cannot be imported.` `The sheet "Customer Master" has 2,413 customers. The limit is 2,000. Split the file and import each part. No customer was read and nothing was changed.` |
+| 9 | Rows | Not a refusal of the file. The planner checks each row against the shared rules and the portal's customers. Problem rows P01 to P10 and warnings W01 to W04 are listed. P11 is raised only at Confirm. If every row is "no change", the answer is "Nothing to import" | 200, the streamed preview and its token | `padd`, `pupdate`, `prest`, `pprob`, `pwarn`, `psame`; `nothing` | SCR-28's closed lists P01 to P11 and W01 to W04. `Nothing to import.` `Every row already matches the portal, so there is nothing to add or change. Nothing was changed.` |
+
+**Cases with two faults, for the tests (all files invented):**
+
+| File | Answer | Why |
+|---|---|---|
+| A 1.2 MB `.csv` sent past the browser | 413 | Step 1 comes before step 2 |
+| A zip with 70 entries and no `Customer Master` sheet | `IMPORT_FILE_UNREADABLE` | Step 3 comes before step 6 |
+| A damaged zip sent while both thread places are taken | 422, not 503 | Step 3 comes before step 3a |
+| A sheet with no "Mobile" heading and no data rows | `IMPORT_HEADING_MISSING` | Step 7a comes before step 8a |
+| 2,413 rows and an unnamed column that holds data | `IMPORT_COLUMN_UNNAMED` | Step 7c comes before step 8b |
+
+**The browser's own checks** (`use-customer-import.ts`) run when the file is chosen, before anything is sent, and **check type before size**:
+1. A name ending `.xls`: `"<name>" is an older Excel format. Save it as an Excel Workbook (.xlsx) and choose it again.` (state `badfile`).
+2. Any other name not ending `.xlsx`: `"<name>" is not an Excel Workbook (.xlsx). Save it as an Excel Workbook (.xlsx) and choose it again.` (state `badfile`).
+3. Over 1 MB: `"<name>" is 1.4 MB. The limit is 1 MB. Split the file and import each part.` (state `toobig`).
+
+These checks are a convenience, and the server repeats them in its own way.
+
+**Why the browser and the server use different orders.** Before sending, the browser knows both facts, and the type is the more useful fix. The server cannot look at any byte until it has counted the bytes. So **the route's tests follow steps 1 to 9, and the screen's tests follow the browser's order.**
+
+**What the server does not check.** It reads no file name and no declared MIME type. A macro-enabled workbook renamed `.xlsx` is not refused for its type: no macro runs, ExcelJS reads cell values only, and the portal never calculates. If ExcelJS cannot open it, step 5 refuses it. This replaces the ".xlsm refused by content" of the sizing.
+
+**At Confirm** (story 14.03), decision 3 governs up to and including the SHA-256 check. The re-read then runs steps 2 to 8 in this same order, on a file proven unchanged. So a refusal there can only be a thread that ended or a busy pool, and the screen shows `Import failed`.
+
+**As built at `aadd1be7`, one string differs.** `IMPORT_FILE_TOO_LARGE_MESSAGE` in `customer-import-preview.ts`, and the inline copy at `customer-import-screen.tsx:73`, still read `The file is over 1 MB. …`. ux-spec 0.48 corrected this to the step 1b words above. The code and the status are right. The developer of 14.02 changes the constant and makes the screen use it.
+
+#### 11.4 The zip decisions (note)
+
+- **The 14.02 developer chose option (a): a strict zip layout check in our own code** (`listZipEntries`). One listing feeds both the directory check (step 3) and the running inflate cap (step 4), so the two read the same entries. Any layout where our listing and JSZip could see different entries is refused. This answers the security finding on `2dfdc91a`, "a parser differential defeats the cap". The rejected option was **(b): enforce the cap through JSZip itself**. It would make `jszip` a direct dependency of the portal; today it is a dependency of exceljs only (exceljs 4.4.0 asks for `^3.10.1`, and 3.10.2 is installed, licence `MIT OR GPL-3.0-or-later`). That goes against this ADR's "no new dependency" driver, and a new dependency needs an architect's decision.
+- **The architect's view, as input only: (b) is not worth a decision now.** The combined review on PR #1106 rules on it. The reasons:
+  1. **(a) already closes the differential, and it errs on the safe side.** In the installed JSZip, the end record is the last signature in the file (`lastIndexOfSignature`), the same rule `findEndRecord` uses. JSZip tolerates bytes before or inside the archive (its "extra bytes" path), and (a) refuses them. Where the two could differ, (a) refuses. The only cost is a false "could not open" for an oddly laid-out file, and no mainstream tool writes one.
+  2. **(b) would not make one parser.** exceljs's `xlsx.load` calls `JSZip.loadAsync(buffer)` itself, so with (b) the archive is still parsed twice. The two parses are the same code only while npm dedupes the direct `jszip` to exceljs's copy. A drift in either range would reopen the differential silently, so (b) would need a lockfile test of its own.
+  3. **(b) adds a direct dependency to track and audit, and (a) needs none.** Both still need the thread's heap and time ceilings.
+- **When (b), or a successor, becomes worth a decision:**
+  - an exceljs upgrade that changes or drops its zip reader. The strict check must then be proven again against the new reader. `tests/security/customer-import-reader-rules.test.ts` already reads the installed exceljs, so it should fail on such a change;
+  - an honest workbook from a mainstream tool refused as "could not open" by the strict check;
+  - a security finding against the strict check itself.
+
+  These are triggers to revisit, not a pending decision.
+
 ## Consequences
 
 - **Positive:**
@@ -231,9 +348,13 @@ The figures stay **10 s for 2,000 rows and 5 s for the 186-row first import**, f
   - Restore by import can bring back a customer someone deleted on purpose, by the delivery lead's choice (DL-740, R-C4-12). The preview's "to restore" group, the password and the result's list by Code are the controls.
   - Re-importing an earlier download does not remove customers a wrong file added or restored; the Admin deletes them by hand.
   - `audit_log` gains one index, so each audit write updates one more index. This is negligible at the portal's write rate.
+  - The strict zip layout check (decision 11.4) can refuse an honest file with an unusual layout as "could not open". This is accepted in exchange for closing the parser differential without a new dependency.
+  - An added customer starts at the defaults as they are at the confirm, which can differ from the defaults when the preview was made (decision 11.2). The preview shows no rate, so nothing shown to the Admin changes.
 - **Follow-up actions (with owners):**
   - **solution-architect:** finalise this ADR against the 14.01 to 14.04 drafts (the list below), then mark it Accepted. It merges first, before any CR-04 code PR (14.05 AC-1).
   - **developer (C4-5):** confirm in the reader's first commit that `workbook.xlsx.load` uses JSZip and not unzipper in the installed exceljs; update the comment at the top of `build-workbook.ts`, which says it is "the only file that imports ExcelJS".
+  - **developer (14.02, AQP-583):** make `IMPORT_FILE_TOO_LARGE_MESSAGE` read as in ux-spec 0.48, and have `customer-import-screen.tsx` use it rather than an inline copy (decision 11.3). Write the route tests in the order of 11.3.
+  - **developer (14.03):** answer every `MalformedUploadError` of the confirm with 400 `MALFORMED_UPLOAD`. Add the rates of new customers with the single statement of 11.2.
   - **developer (C4-1):** add the static rule that no `src` file imports `unzipper` or uses `stream.xlsx.WorkbookReader`.
   - **owner of the shared migrations:** read the `audit_log` row count on each set-up before the migration PR is marked ready (decision 6).
   - **business-analyst:** BR-082's wording, "the same file, proven unchanged" (sizing I-6).
@@ -250,12 +371,24 @@ Each item is checked against the code of the finished drafts, and this ADR or th
 5. The JSZip reading of decision 2, against the installed exceljs.
 6. The audit state shapes as built in `audit-events.ts`.
 7. Whether `bestFit` was set by the writer (allowed, not required).
-8. **The code of a malformed upload.** The sizing and SCR-28 (ux-spec 0.47) name it 400 `MALFORMED_UPLOAD`. On `master` at `4f1be5cd`, `with-route.ts:189` maps `MalformedUploadError` to 400 with the code `MALFORMED_REQUEST` (`problem.ts:99`). Either 14.02 adds `MALFORMED_UPLOAD` for the import routes, or SCR-28's table follows the existing code. The screen keys on the status and the state, so the words do not change either way; the developer of AQP-599 picks one and the ux-expert's table matches it.
+8. ~~**The code of a malformed upload.**~~ **Closed 2026-12-14 by decision 11.** It is 400 `MALFORMED_UPLOAD` on the import routes only, through `upload.malformedIsUpload` (11.1). The picture upload keeps `MALFORMED_REQUEST`, and ux-spec 0.48 section 0.11.13 matches. Decision 11 also records the rates of an add (11.2), the preview's refusal order with a code and words for every step (11.3), and the zip decisions (11.4). The original question: the sizing and SCR-28 (ux-spec 0.47) named the code 400 `MALFORMED_UPLOAD`, while `master` at `4f1be5cd` mapped `MalformedUploadError` to 400 `MALFORMED_REQUEST`.
 
 ## Verification
 
 - **Reader condition (DL-645 (5)):** a static import rule (no `unzipper` import and no `stream.xlsx.WorkbookReader` in `src`); a test with an archive built at test time holding a `../` entry name and a sibling-prefix entry name (invented names), read or refused with no file written outside memory; Stage 7 green on the import PR's own run; `npm ls unzipper` showing 0.12.4 or later on every path, in the PR body.
 - **Password first (DL-739):** an integration test with a wrong password: the stream is cancelled, the token is never verified, the thread runner is never called, nothing is written, and the shared `stepup` count rises by one; after five failures every step-up action is blocked. Unit tests of the leading-part reader on crafted bodies (a preamble, a filename on the password part, the password not first, a part over 8 KiB, bytes that are not UTF-8: each 400 with no attempt counted). A canary password, wrong and right, appears in no log line, answer, audit row or error.
+- **Refusal order (decision 11.3):**
+  - route tests, one per step 1a to 8b, each asserting the status, the code and the `refusal` members;
+  - the five two-fault cases of 11.3, each expecting the earlier step;
+  - a test that a picture-upload route still answers `MALFORMED_REQUEST` for the same malformed body that gets `MALFORMED_UPLOAD` on an import route;
+  - screen tests in the browser's order (type, then size), and one per answer state of SCR-28.
+
+  Every test file is generated at test time from invented data.
+- **Rates of an add (decision 11.2):**
+  - an integration test that the import adds customers with one rate per item at the defaults as read under the lock;
+  - a default changed between the preview and the confirm reaches the add at its new value, with no 409;
+  - updates and restores leave every rate row unchanged;
+  - every restored customer's rate count equals the item count.
 - **All or none (NFR-039):** a failure injected after each statement of the confirm leaves every customer, phone, rate and audit row identical; two concurrent confirms of one preview write once and the second answers `replayed: true`; a repeat of the same file previews all "no change".
 - **Origin line:** the migration test asserts `idx_audit_log_object` with its exact columns; the latest-entry read on invented audit rows returns the import add, the restore, or a later entry that hides the line. No `EXPLAIN` assertion, because on a small test table the planner may rightly choose a sequential scan.
 - **Format of record:** the round-trip test reads the downloaded file back with ExcelJS and asserts every point of decision 7, then re-imports it with zero changes.
