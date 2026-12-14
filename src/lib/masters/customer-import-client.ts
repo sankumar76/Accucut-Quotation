@@ -1,4 +1,4 @@
-import { ACCEPT_JSON, isRecord, sendJson, type Fetch, type Outcome } from '../api-client';
+import { ACCEPT_JSON, isRecord, sendJson, type Fetch, type Outcome, type Refusal } from '../api-client';
 
 import { CUSTOMER_IMPORT_MAX_ROWS } from './customer-import-limits';
 import type { CustomerImportPreview, ImportRefusal } from './customer-import-preview';
@@ -45,7 +45,7 @@ export function toImportRefusal(value: unknown): ImportRefusal | null {
     case 'IMPORT_HEADING_MISSING':
       return isStrings(value['missing']) && isStrings(value['extra']) ? { code: 'IMPORT_HEADING_MISSING', missing: value['missing'], extra: value['extra'] } : null;
     case 'IMPORT_HEADING_TWICE':
-      return isStrings(value['headings']) ? { code: 'IMPORT_HEADING_TWICE', headings: value['headings'] } : null;
+      return isStrings(value['headings']) ? { code: 'IMPORT_HEADING_TWICE', headings: value['headings'], ...(value['synonymPair'] === true ? { synonymPair: true as const } : {}) } : null;
     case 'IMPORT_COLUMN_UNNAMED':
       return isStrings(value['columns']) ? { code: 'IMPORT_COLUMN_UNNAMED', columns: value['columns'] } : null;
     default:
@@ -75,9 +75,29 @@ export function previewRefusalOf(code: string, title: string, body: Readonly<Rec
   return refusal === null ? { kind: 'other', title } : { kind: 'file', refusal };
 }
 
-/** `POST /api/v1/customers/import/preview`: the one file as a multipart form under the name `file`. The browser sets the content type, its boundary and its own `Origin`. */
-export function sendImportPreview(file: File, doFetch: Fetch = fetch): Promise<Outcome<CustomerImportPreview>> {
+const SERVICE_UNAVAILABLE = 503;
+const BUSY_CODE = 'EXPORT_BUSY';
+
+/**
+ * `POST /api/v1/customers/import/preview`: the one file as a multipart form under the name `file`. The browser sets the content type, its boundary and its own `Origin`.
+ *
+ * The shared `sendJson` reads every 5xx but 502 as a failure, which is right for a fault and wrong for the one 503 that is a refusal: both places of the export pool are in use (`EXPORT_BUSY`, with `Retry-After`,
+ * SQR-583-01). So this call watches the answers passing through `fetch`, and when a 503 carries that code it returns it as a refusal; every other answer is `sendJson`'s own, including the end of a session.
+ */
+export async function sendImportPreview(file: File, doFetch: Fetch = fetch): Promise<Outcome<CustomerImportPreview>> {
   const form = new FormData();
   form.append('file', file);
-  return sendJson(doFetch, CUSTOMER_IMPORT_PREVIEW_PATH, { method: 'POST', headers: ACCEPT_JSON, body: form }, (body) => (isPreview(body) ? body : null));
+  const seen: { busy: Refusal | null } = { busy: null };
+  const watching: Fetch = async (input, init) => {
+    const response = await doFetch(input, init);
+    if (response.status === SERVICE_UNAVAILABLE) {
+      const body: unknown = await response.clone().json().catch(() => undefined);
+      if (isRecord(body) && body['code'] === BUSY_CODE && typeof body['title'] === 'string') {
+        seen.busy = { status: 'refused', httpStatus: SERVICE_UNAVAILABLE, code: BUSY_CODE, title: body['title'], fields: {}, body };
+      }
+    }
+    return response;
+  };
+  const outcome = await sendJson(watching, CUSTOMER_IMPORT_PREVIEW_PATH, { method: 'POST', headers: ACCEPT_JSON, body: form }, (body) => (isPreview(body) ? body : null));
+  return outcome.status === 'failed' && seen.busy !== null ? seen.busy : outcome;
 }

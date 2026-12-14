@@ -223,7 +223,7 @@ export type CustomerImportPreview = z.infer<typeof customerImportPreviewSchema>;
  *  - `IMPORT_SHEET_MISSING` (422): no sheet "Customer Master". `sheetNames` are the sheets the workbook has (the Admin's own sheet names).
  *  - `IMPORT_NO_ROWS` (422): the sheet has headings and no customers.
  *  - `IMPORT_HEADING_MISSING` (422): `missing` are the template headings the file lacks, `extra` the headed columns that are not in the template; `renamedFrom` is never guessed here.
- *  - `IMPORT_HEADING_TWICE` (422): `headings` are the headings that appear more than once, the synonym counted as the heading it stands for (`Customer Code` with `Customer Short Name` is one pair).
+ *  - `IMPORT_HEADING_TWICE` (422): `headings` are the headings that appear more than once, the synonym counted as the heading it stands for; `synonymPair: true` says that `Customer Code` and `Customer Short Name` are both in the file, so the screen can say so (a heading twice any other way has no such member).
  *  - `IMPORT_COLUMN_UNNAMED` (422): `columns` are the letters of the columns that hold data and have no heading.
  *  - `IMPORT_FILE_TOO_LARGE` (413) and the 400 `MALFORMED_UPLOAD` are the upload's own refusals and carry no member.
  */
@@ -248,7 +248,7 @@ export const importRefusalSchema = z.discriminatedUnion('code', [
   z.strictObject({ code: z.literal('IMPORT_SHEET_MISSING'), sheetNames: z.array(text) }),
   z.strictObject({ code: z.literal('IMPORT_NO_ROWS') }),
   z.strictObject({ code: z.literal('IMPORT_HEADING_MISSING'), missing: z.array(text).min(1), extra: z.array(text) }),
-  z.strictObject({ code: z.literal('IMPORT_HEADING_TWICE'), headings: z.array(text).min(1) }),
+  z.strictObject({ code: z.literal('IMPORT_HEADING_TWICE'), headings: z.array(text).min(1), synonymPair: z.literal(true).optional() }),
   z.strictObject({ code: z.literal('IMPORT_COLUMN_UNNAMED'), columns: z.array(z.string().regex(/^[A-Z]{1,3}$/)).min(1) }),
 ]);
 export type ImportRefusal = z.infer<typeof importRefusalSchema>;

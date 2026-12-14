@@ -144,7 +144,7 @@ describe('a file that is refused whole (AC-2, AC-3)', () => {
   it.each([
     ['a missing heading', { omit: ['Mobile'] }, { code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: [] }],
     ['a renamed heading', { rename: { Email: 'E-mail' } }, { code: 'IMPORT_HEADING_MISSING', missing: ['Email'], extra: ['E-mail'] }],
-    ['"Customer Code" together with "Customer Short Name"', { duplicate: { 'Customer Code': 'Customer Short Name' } }, { code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code'] }],
+    ['"Customer Code" together with "Customer Short Name"', { duplicate: { 'Customer Code': 'Customer Short Name' } }, { code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code'], synonymPair: true }],
     ['a heading twice', { duplicate: { Email: 'Email' } }, { code: 'IMPORT_HEADING_TWICE', headings: ['Email'] }],
     ['a column with no heading that holds data', { extra: [{ heading: null, values: ['x'] }] }, { code: 'IMPORT_COLUMN_UNNAMED', columns: ['L'] }],
     ['no sheet "Customer Master"', { sheetName: 'Sheet1', otherSheets: ['Notes'] }, { code: 'IMPORT_SHEET_MISSING', sheetNames: ['Notes', 'Sheet1'] }],

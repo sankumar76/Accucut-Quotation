@@ -82,8 +82,39 @@ test('a workbook with a heading missing is refused whole, naming the heading, an
   await expect(notice).toBeVisible();
   await expect(notice).toContainText('no column headed "Mobile"');
   await expect(notice).toContainText('No customer was read and nothing was changed.');
+  // Focus is on the notice (AC-10), the headings are shown as chips (AC-3), and the way on is a button.
+  await expect(notice).toBeFocused();
+  await expect(page.getByText('In the template, not in your file (1)')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: /^Mobile$/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
   expect(await horizontalOverflow(page)).toBe(0);
   await expectNoAxeViolations(page);
+});
+
+const PREVIEW_ROUTE = '**/api/v1/customers/import/preview';
+const problem = (status: number, code: string, title: string) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title, status, code }) });
+
+test('a busy portal shows the busy state, and the file stays chosen so the Admin can press again (SQR-583-01)', async ({ page }) => {
+  await openImport(page);
+  await page.route(PREVIEW_ROUTE, (route) => route.fulfill({ ...problem(503, 'EXPORT_BUSY', 'The portal is busy.'), headers: { 'retry-after': '10' } }));
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('invented') });
+  await previewButton(page).click();
+  const busy = page.getByRole('status').filter({ hasText: 'The portal is busy with other files.' });
+  await expect(busy).toBeVisible();
+  await expect(busy).toContainText('Wait a moment and press Preview import again. Nothing was changed.');
+  await expect(busy).toBeFocused();
+  await expect(previewButton(page)).toBeEnabled();
+  await expect(page.getByText('example-customers.xlsx', { exact: true }).and(page.locator(':not(.sr-only)'))).toBeVisible();
+});
+
+test('an upload the server cannot read clears the file and turns Preview import off (SQR-583-03)', async ({ page }) => {
+  await openImport(page);
+  await page.route(PREVIEW_ROUTE, (route) => route.fulfill(problem(400, 'MALFORMED_UPLOAD', 'The upload could not be read.')));
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('invented') });
+  await previewButton(page).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'We could not read the upload. Choose the file again, then press Preview import.' })).toBeVisible();
+  await expect(previewButton(page)).toBeDisabled();
+  await expect(page.getByText('Choose a file first.')).toBeVisible();
 });
 
 test('a file that is not a workbook is refused with the words for a file that cannot be opened', async ({ page }) => {

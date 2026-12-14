@@ -127,7 +127,12 @@ export function decideHeader(cells: ReadonlyArray<HeaderCell>): HeaderDecision {
   }
 
   const twice = CUSTOMER_IMPORT_HEADINGS.filter((entry) => (byHeading.get(entry.key)?.length ?? 0) > 1).map((entry) => entry.heading);
-  if (twice.length > 0) return { ok: false, refusal: { code: 'IMPORT_HEADING_TWICE', headings: twice } };
+  if (twice.length > 0) {
+    // The synonym counts as the heading it stands for, so the pair is named "Customer Code" once. `synonymPair` says that the file holds the heading and its synonym, which the screen words differently from one heading twice.
+    const code = byHeading.get('shortName') ?? [];
+    const synonymPair = code.some((entry) => entry.synonym) && code.some((entry) => !entry.synonym);
+    return { ok: false, refusal: { code: 'IMPORT_HEADING_TWICE', headings: twice, ...(synonymPair ? { synonymPair: true as const } : {}) } };
+  }
 
   return { ok: true, columns, ignored, unnamedColumns, synonymUsed };
 }

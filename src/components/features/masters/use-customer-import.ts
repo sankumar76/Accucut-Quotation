@@ -71,7 +71,12 @@ export function useCustomerImport(): CustomerImportState {
     void sendImportPreview(file)
       .then((outcome) => {
         if (outcome.status === 'ok') setPhase({ step: 'preview', preview: outcome.value });
-        else if (outcome.status === 'refused') setPhase({ step: 'refused', refusal: previewRefusalOf(outcome.code, outcome.title, outcome.body) });
+        else if (outcome.status === 'refused') {
+          const refusal = previewRefusalOf(outcome.code, outcome.title, outcome.body);
+          // The upload itself was refused (over 1 MB, or not one upload): the same file would be refused again, so it is cleared and Preview import is off (ux-spec 0.11.8, "File rejected: type or size").
+          if (refusal.kind === 'too-large' || refusal.kind === 'malformed-upload') setFile(null);
+          setPhase({ step: 'refused', refusal });
+        }
         else setPhase({ step: 'failed' });
       })
       .finally(() => {

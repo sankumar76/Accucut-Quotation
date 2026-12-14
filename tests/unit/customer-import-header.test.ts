@@ -88,7 +88,7 @@ describe('a file that is refused (AC-3)', () => {
   });
 
   it('has "Customer Code" together with "Customer Short Name": one pair, the portal does not pick', () => {
-    expect(decideHeader(row(...all(), 'Customer Short Name'))).toEqual({ ok: false, refusal: { code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code'] } });
+    expect(decideHeader(row(...all(), 'Customer Short Name'))).toEqual({ ok: false, refusal: { code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code'], synonymPair: true } });
   });
 
   it('has a heading twice in any other way, the capitals ignored', () => {

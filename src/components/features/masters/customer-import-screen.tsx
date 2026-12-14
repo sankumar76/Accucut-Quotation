@@ -2,16 +2,18 @@
 
 import { FileSpreadsheet } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { PageHeader } from '@/components/shared/page-header';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import type { PreviewRefusal } from '@/lib/masters/customer-import-client';
+import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
 import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-limits';
 
 import {
@@ -21,6 +23,7 @@ import {
   CHECKING_BUTTON,
   CHECKING_TEXT,
   CHECKING_TITLE,
+  CHOOSE_ANOTHER_FILE,
   CHOOSE_FILE,
   CHOOSE_FIRST,
   COULD_NOT_CHECK_TEXT,
@@ -38,6 +41,7 @@ import {
   REFUSED_TITLE,
   REMOVE_FILE,
   SHORT_HINT,
+  refusalDetail,
   refusalSentence,
 } from './customer-import-texts';
 import { fileSizeText, useCustomerImport, type ImportPhase } from './use-customer-import';
@@ -61,11 +65,74 @@ function Steps({ current }: { readonly current: number }) {
   );
 }
 
+/** The id of the notice that says why the check did not give a preview: focus moves to it when it appears, so a keyboard or screen-reader user is taken to the reason (AC-10). */
+const NOTICE_ID = 'import-check-notice';
+
 function refusalNotice(refusal: PreviewRefusal) {
-  if (refusal.kind === 'busy') return <Notice tone="info" title={BUSY_TITLE} role="status">{BUSY_TEXT}</Notice>;
-  if (refusal.kind === 'file') return <Notice tone="danger" title={REFUSED_TITLE}>{refusalSentence(refusal.refusal)}</Notice>;
-  if (refusal.kind === 'other') return <Notice tone="danger" title={COULD_NOT_CHECK_TITLE}>{refusal.title}</Notice>;
+  if (refusal.kind === 'busy') {
+    return (
+      <Notice tone="info" title={BUSY_TITLE} role="status" focusId={NOTICE_ID}>
+        {BUSY_TEXT}
+      </Notice>
+    );
+  }
+  if (refusal.kind === 'file') {
+    return (
+      <Notice tone="danger" title={REFUSED_TITLE} focusId={NOTICE_ID}>
+        {refusalSentence(refusal.refusal)}
+      </Notice>
+    );
+  }
+  // Any other refusal (a code the screen has no words for) is said in the spec's one sentence, never in the server's title.
+  if (refusal.kind === 'other') {
+    return (
+      <Notice tone="danger" title={COULD_NOT_CHECK_TITLE} focusId={NOTICE_ID}>
+        {COULD_NOT_CHECK_TEXT}
+      </Notice>
+    );
+  }
   return null;
+}
+
+/** The headings, sheets and columns a refusal points at, as chips (red is what is wrong, plain is only named), with the sentence that explains them and the way on: choose another file. */
+function RefusalDetails({ refusal, onChooseAnother }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void }) {
+  const detail = refusalDetail(refusal);
+  const groups = (
+    <div className="flex flex-col gap-s-4">
+      {detail.groups.map((group) => (
+        <div key={group.label || 'chips'} className="flex flex-col gap-s-2">
+          {group.label === '' ? null : <p className="font-semibold">{group.label}</p>}
+          <ul className="flex flex-wrap gap-s-2">
+            {group.chips.map((chip, position) => (
+              <li key={`${position}-${chip.text}`}>
+                <Badge tone={chip.tone === 'danger' ? 'danger' : 'neutral'}>{chip.text}</Badge>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {detail.note === null ? null : <p className="text-ink-2">{detail.note}</p>}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-s-4">
+      {detail.groups.length === 0 ? null : detail.title === null ? (
+        groups
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>{detail.title}</CardTitle>
+          </CardHeader>
+          <CardContent>{groups}</CardContent>
+        </Card>
+      )}
+      <div>
+        <Button variant="secondary" onClick={onChooseAnother}>
+          {CHOOSE_ANOTHER_FILE}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** The text under the drop zone when the server refused the upload itself (too large, or not readable as an upload); the file card shows it as the field's error. */
@@ -83,17 +150,32 @@ export function CustomerImportScreen() {
   const problem = uploadProblem(phase);
   const reading = phase.step === 'reading';
   const showChosen = file !== null && problem === null;
+  const noticeShows = phase.step === 'failed' || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
+
+  // Focus goes to the notice when a check ends without a preview, once for each answer: the phase is a new object for each one, and nothing here runs while the Admin types or chooses.
+  useEffect(() => {
+    if (noticeShows) document.getElementById(NOTICE_ID)?.focus();
+  }, [phase, noticeShows]);
 
   return (
     <>
       <PageHeader title={IMPORT_TITLE} description={IMPORT_DESCRIPTION} />
       <Steps current={stepIndex(phase)} />
       {phase.step === 'failed' ? (
-        <Notice tone="danger" title={COULD_NOT_CHECK_TITLE}>
+        <Notice tone="danger" title={COULD_NOT_CHECK_TITLE} focusId={NOTICE_ID}>
           {COULD_NOT_CHECK_TEXT}
         </Notice>
       ) : null}
       {phase.step === 'refused' ? refusalNotice(phase.refusal) : null}
+      {phase.step === 'refused' && phase.refusal.kind === 'file' ? (
+        <RefusalDetails
+          refusal={phase.refusal.refusal}
+          onChooseAnother={() => {
+            remove();
+            input.current?.click();
+          }}
+        />
+      ) : null}
       <Notice tone="warn" title={HOW_IT_WORKS_TITLE}>
         <ul className="list-disc pl-s-5">
           {HOW_IT_WORKS.map((line) => (
