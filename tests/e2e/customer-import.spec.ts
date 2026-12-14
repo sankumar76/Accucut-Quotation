@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { buildCustomerWorkbook, inventedRow } from '../support/customer-workbook';
 
-import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET } from './support/design-system';
+import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, tokenColour } from './support/design-system';
 import { ADMIN_STATE } from './support/servers';
 import { test } from './support/test';
 
@@ -185,12 +185,20 @@ test('a heading missing and a column renamed: the guess is shown, before the lis
   await expect(page.getByRole('region', { name: 'What does not match' })).toBeVisible();
 });
 
-test('"Customer Short Name" twice and no "Customer Code": the template entry says which heading it stands for (ux-spec 0.55 0.11.15 part 1)', async ({ page }) => {
+test('a column with data and no heading is refused whole: its letter is named, the note comes before the 11 headings, and no heading in the list is marked (ux-spec 0.11.14 part 2)', async ({ page }) => {
   await openImport(page);
-  const bytes = await buildCustomerWorkbook([inventedRow()], { rename: { 'Customer Code': 'Customer Short Name' }, duplicate: { 'Customer Code': 'Customer Short Name' } });
+  const bytes = await buildCustomerWorkbook([inventedRow()], { extra: [{ heading: null, values: ['invented'] }] });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
   await previewButton(page).click();
-  await expect(page.getByText('Customer Code (repeated as Customer Short Name)')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Columns without a heading that hold data (1)' })).toBeVisible();
+  await expect(page.getByText('Column L', { exact: true })).toBeVisible();
+  const note = page.getByText('A column with data and no heading could be a column whose heading was lost, so it is not guessed at.');
+  await expect(note).toBeVisible();
+  const template = page.getByRole('heading', { level: 3, name: 'The 11 headings, in the template' });
+  await expect(template).toBeVisible();
+  const noteFirst = await note.evaluate((element, other) => Boolean(element.compareDocumentPosition(other as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await template.elementHandle());
+  expect(noteFirst).toBe(true);
+  await expect(page.getByText(/\((missing|repeated)/)).toHaveCount(0);
 });
 
 test('the heading chips are small mono tags, not status pills, and wrap with no sideways scroll at the longest entry (ux-spec 0.55 0.11.15 part 2)', async ({ page }) => {
@@ -222,17 +230,31 @@ test('the Choose card: the thumb and the problem message carry their icons (SQR-
   const thumb = box.locator('svg').first();
   // A different drawing for each state: an upload arrow when empty, a file when chosen, an X for a refused file.
   const drawing = async () => thumb.evaluate((svg) => svg.getAttribute('class') ?? '');
+  // The class token exactly: `lucide-file` must not pass for `lucide-file-spreadsheet` (SQR-583-35 (b)).
+  const has = (classes: string, name: string) => classes.split(/\s+/).includes(name);
+  // The three states of the box, as drawn in the mock-up (SQR-583-33): dashed on white, solid on the grey surface, solid red on the red surface; the thumb is a 64 px frame.
+  const frame = async () =>
+    box.evaluate((element) => {
+      const computed = getComputedStyle(element);
+      const thumbFrame = element.firstElementChild?.getBoundingClientRect();
+      return { style: computed.borderTopStyle, background: computed.backgroundColor, thumb: thumbFrame === undefined ? null : Math.round(thumbFrame.width) };
+    });
   const empty = await drawing();
-  expect(empty).toContain('lucide-upload');
+  expect(has(empty, 'lucide-upload')).toBe(true);
+  expect(await frame()).toEqual({ style: 'dashed', background: await tokenColour(page, '--surface'), thumb: 64 });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('invented') });
   await expect(page.getByText('example-customers.xlsx', { exact: true }).and(page.locator(':not(.sr-only)'))).toBeVisible();
-  expect(await drawing()).toContain('lucide-file');
-  expect(await drawing()).not.toContain('lucide-upload');
+  expect(has(await drawing(), 'lucide-file')).toBe(true);
+  expect(await frame()).toEqual({ style: 'solid', background: await tokenColour(page, '--surface-2'), thumb: 64 });
   await chooser(page).setInputFiles({ name: 'old-customers.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('invented') });
   const message = page.getByRole('alert').filter({ hasText: '"old-customers.xls" is an older Excel format' });
   await expect(message).toBeVisible();
-  expect(await drawing()).toContain('lucide-x');
+  expect(has(await drawing(), 'lucide-x')).toBe(true);
+  expect(await frame()).toEqual({ style: 'solid', background: await tokenColour(page, '--danger-soft'), thumb: 64 });
   await expect(message.locator('svg')).toHaveCount(1);
+  // The message is the portal's field error (SQR-583-32): 12 px, semibold, with a 14 px icon.
+  expect(await message.evaluate((element) => ({ size: getComputedStyle(element).fontSize, weight: getComputedStyle(element).fontWeight }))).toEqual({ size: '12px', weight: '600' });
+  expect(await message.locator('svg').getAttribute('width')).toBe('14');
 });
 
 test('"Choose a file first." follows the Preview import button in the document, as in the mock-up (SQR-583-27 (c))', async ({ page }) => {
