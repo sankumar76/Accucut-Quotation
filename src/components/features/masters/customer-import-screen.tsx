@@ -12,7 +12,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import type { PreviewRefusal } from '@/lib/masters/customer-import-client';
-import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-preview';
+import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-limits';
 
 import {
   BUSY_TEXT,

@@ -1,6 +1,7 @@
 import { ACCEPT_JSON, isRecord, sendJson, type Fetch, type Outcome } from '../api-client';
 
-import { CUSTOMER_IMPORT_MAX_ROWS, type CustomerImportPreview, type ImportRefusal } from './customer-import-preview';
+import { CUSTOMER_IMPORT_MAX_ROWS } from './customer-import-limits';
+import type { CustomerImportPreview, ImportRefusal } from './customer-import-preview';
 
 /**
  * The browser's side of the customer import's preview (STORY-14.02, SCR-28; `POST /api/v1/customers/import/preview`): send the file and read the answer. Nothing here decides anything: the file's

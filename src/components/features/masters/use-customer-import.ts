@@ -3,7 +3,8 @@
 import { useCallback, useRef, useState } from 'react';
 
 import { previewRefusalOf, sendImportPreview, type PreviewRefusal } from '@/lib/masters/customer-import-client';
-import { CUSTOMER_IMPORT_MAX_FILE_BYTES, type CustomerImportPreview } from '@/lib/masters/customer-import-preview';
+import { CUSTOMER_IMPORT_MAX_FILE_BYTES } from '@/lib/masters/customer-import-limits';
+import type { CustomerImportPreview } from '@/lib/masters/customer-import-preview';
 
 import { NOT_XLSX_AFTER, OLD_XLS_AFTER } from './customer-import-texts';
 

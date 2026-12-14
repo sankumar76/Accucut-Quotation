@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+import { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, IMPORT_FILE_TOO_LARGE_MESSAGE } from './customer-import-limits';
+
+// Written in `customer-import-limits.ts`, which has no import, so the page's client code can read them without zod; re-exported so every other file reads them from here as before.
+export { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, IMPORT_FILE_TOO_LARGE_MESSAGE };
+
 /**
  * The answer of `POST /api/v1/customers/import/preview` (STORY-14.02, AQP-599; sizing r7 sections 3.3 to 3.5; ux-spec 0.47 SCR-28): the one shape the import screen (14.02), the confirm
  * screens (14.03) and the download card (14.04) are all built against, agreed in this story's first commit so that they can proceed in parallel.
@@ -15,9 +20,6 @@ export const CUSTOMER_IMPORT_PREVIEW_VERSION = 1;
 /** The fixed life of a preview: 30 minutes from the moment it was made (ASSUMPTION-84, NFR-041). */
 export const CUSTOMER_IMPORT_PREVIEW_LIFE_MINUTES = 30;
 
-/** The limits of one import file (ASSUMPTION-87, DL-624 (5), NFR-038). The same numbers on both set-ups. */
-export const CUSTOMER_IMPORT_MAX_FILE_BYTES = 1_048_576;
-export const CUSTOMER_IMPORT_MAX_ROWS = 2_000;
 /** The zip directory's declared limits, checked before the workbook reader is given the file (sizing 3.2). */
 export const CUSTOMER_IMPORT_MAX_UNCOMPRESSED_BYTES = 20 * 1_048_576;
 export const CUSTOMER_IMPORT_MAX_ZIP_ENTRIES = 64;
@@ -256,4 +258,3 @@ export const IMPORT_REFUSAL_STATUS = 422;
 
 /** The words of the refusals that are not made of the file's own facts. Each ends the way the spec says. */
 export const IMPORT_FILE_UNREADABLE_MESSAGE = 'We could not open the file. It may be damaged or protected with a password. Save a copy without a password and choose it again.';
-export const IMPORT_FILE_TOO_LARGE_MESSAGE = 'The file is too large. The limit is 1 MB. Split the file and import each part.';
