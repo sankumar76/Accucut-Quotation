@@ -112,7 +112,7 @@ const ONE_WIDTH_TESTS: ReadonlyArray<string> = [
   'metadata.spec.ts > AC-6 (AC-1 to AC-4) and AC-2: every page of the app, signed in as the Admin, has the right tags, and the app serves no sitemap and no robots file',
   'metadata.spec.ts > AC-6 (AC-1 to AC-4): the page that refuses a role (SCR-26 "no access", HTTP 403) has the right tags',
   'metadata.spec.ts > AC-6 (AC-1 to AC-4) and AC-2: the sign-in page, signed out, has the right tags and says "do not index"',
-  // AQP-583 (delta-1 SQR-583-19; coordinator's option (b), pending the architect's ruling in test strategy section 10.5): the deliberate red guard against the 501 placeholder planner reads the files of src/ and
+  // AQP-583 (delta-1 SQR-583-19; coordinator's option (b); allowed with one width and retries 0 in test strategy 0.49 section 10.5): the deliberate red guard against the 501 placeholder planner reads the files of src/ and
   // no layout, takes no page and no request, and is red on purpose until the planner story lands; one width, no retry. It is removed, with its entry here, when the planner story lands.
   'customer-import-planner-guard.spec.ts > SQR-583-06: the placeholder planner (501 IMPORT_PLAN_NOT_BUILT) is not in src/ (red on purpose; remove when the planner story lands)',
 ];
