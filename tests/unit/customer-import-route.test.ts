@@ -135,7 +135,7 @@ describe('what is refused about the upload', () => {
     );
     expect(at).toBeLessThan(bytes.byteLength);
     expect(response.status).toBe(413);
-    expect(record.parse(await response.json())).toMatchObject({ code: 'IMPORT_FILE_TOO_LARGE', status: 413, title: expect.stringContaining('1 MB') });
+    expect(record.parse(await response.json())).toMatchObject({ code: 'IMPORT_FILE_TOO_LARGE', status: 413, title: 'The file is too large. The limit is 1 MB. Split the file and import each part.' });
     expect(mocks.preview).not.toHaveBeenCalled();
   });
 

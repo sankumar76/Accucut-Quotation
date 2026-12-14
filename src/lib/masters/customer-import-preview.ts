@@ -256,4 +256,4 @@ export const IMPORT_REFUSAL_STATUS = 422;
 
 /** The words of the refusals that are not made of the file's own facts. Each ends the way the spec says. */
 export const IMPORT_FILE_UNREADABLE_MESSAGE = 'We could not open the file. It may be damaged or protected with a password. Save a copy without a password and choose it again.';
-export const IMPORT_FILE_TOO_LARGE_MESSAGE = 'The file is over 1 MB. The limit is 1 MB. Split the file and import each part.';
+export const IMPORT_FILE_TOO_LARGE_MESSAGE = 'The file is too large. The limit is 1 MB. Split the file and import each part.';

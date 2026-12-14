@@ -12,6 +12,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import type { PreviewRefusal } from '@/lib/masters/customer-import-client';
+import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-preview';
 
 import {
   BUSY_TEXT,
@@ -70,7 +71,7 @@ function refusalNotice(refusal: PreviewRefusal) {
 /** The text under the drop zone when the server refused the upload itself (too large, or not readable as an upload); the file card shows it as the field's error. */
 function uploadProblem(phase: ImportPhase): string | null {
   if (phase.step === 'choose') return phase.problem;
-  if (phase.step === 'refused' && phase.refusal.kind === 'too-large') return 'The file is over 1 MB. The limit is 1 MB. Split the file and import each part.';
+  if (phase.step === 'refused' && phase.refusal.kind === 'too-large') return IMPORT_FILE_TOO_LARGE_MESSAGE;
   if (phase.step === 'refused' && phase.refusal.kind === 'malformed-upload') return MALFORMED_UPLOAD_TEXT;
   return null;
 }
