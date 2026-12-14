@@ -134,8 +134,9 @@ describe('the read task, run for real from the thread\'s bundle', () => {
     const outcome = await readOnce(builder, bomb).catch((error: unknown) => error);
     expect(outcome).toBeInstanceOf(ExportThreadError);
     expect(['failed', 'timeout']).toContain((outcome as ExportThreadError).reason);
-    // The process is alive, and the next honest file is read.
-    const honest = await readOnce(builder, minimalWorkbook({ rows: 3 }));
+    // The process is alive, and the next honest file is read. It is read with the default ceiling, not the 16 MB one: a three-row workbook needs most of 16 MB for the reader's own modules (a probe read it down to 12 MB here and
+    // failed at 8), so on a machine whose runtime starts a little larger the honest read ran out of heap, and CI failed on that and not on the bomb. The ceiling is the bomb's alone.
+    const honest = await readOnce(createThreadBuilder({ entry: bundle }), minimalWorkbook({ rows: 3 }));
     expect(honest.outcome).toBe('read');
   }, 90_000);
 
