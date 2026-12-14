@@ -163,7 +163,7 @@ describe('the rollback note, the plant and the migration over existing customers
   });
 
   it('creates customer_phones with its foreign key, UNIQUE (customer_id, position), position >= 1 and a non-blank number', async () => {
-    const names = (await rows<{ conname: string; contype: string }>(`SELECT conname, contype FROM pg_constraint WHERE conrelid = 'customer_phones'::regclass ORDER BY conname`)).map((row) => `${row.contype}:${row.conname}`);
+    const names = (await rows<{ conname: string; contype: string }>(`SELECT conname, contype FROM pg_constraint WHERE conrelid = 'customer_phones'::regclass`)).map((row) => `${row.contype}:${row.conname}`).sort();
     expect(names).toEqual([
       'c:ck_customer_phones_number_not_blank',
       'c:ck_customer_phones_position_positive',
