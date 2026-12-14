@@ -48,6 +48,38 @@ export function normaliseHeading(text: string): string {
   return text.trim().toLowerCase();
 }
 
+/** A heading squashed for the rename guess: lower case, with everything that is not a letter or a digit taken out (spaces, dots, hyphens, underscores, slashes). */
+function squashHeading(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+export interface RenameGuess {
+  /** The heading of the template that is missing. */
+  readonly missing: string;
+  /** The extra heading of the file, as the file has it, that may be that heading renamed. */
+  readonly extra: string;
+}
+
+/**
+ * Which extra heading of the file may be a missing heading renamed (ux-spec 0.11.14 part 1, SQR-583-05). An extra heading E may be a rename of the missing heading M when its squashed text equals M's, or M's followed
+ * by exactly `no` or `number`. Nothing else counts (no prefix, abbreviation or synonym). The missing headings are taken in template order; one matching extra heading gives one guess, none or two or more give none
+ * for that heading, since the screen never chooses between candidates (two columns with the same text are two candidates). Words only: it never changes what `decideHeader` accepts, so it can never make a file
+ * acceptable or read a lost column as empty cells.
+ */
+export function renameGuesses(missing: ReadonlyArray<string>, extra: ReadonlyArray<string>): RenameGuess[] {
+  const guesses: RenameGuess[] = [];
+  for (const heading of CUSTOMER_IMPORT_HEADINGS.map((entry) => entry.heading).filter((one) => missing.includes(one))) {
+    const wanted = squashHeading(heading);
+    const candidates = extra.filter((one) => {
+      const squashed = squashHeading(one);
+      return squashed === wanted || squashed === `${wanted}no` || squashed === `${wanted}number`;
+    });
+    const [only] = candidates;
+    if (candidates.length === 1 && only !== undefined) guesses.push({ missing: heading, extra: only });
+  }
+  return guesses;
+}
+
 /** The letters of a column number: 1 is A, 11 is K, 12 is L, 27 is AA. */
 export function columnLetters(column: number): string {
   let rest = column;
@@ -90,7 +122,7 @@ export function hasEveryKey<K extends string, V>(keys: ReadonlyArray<K>, record:
 
 /**
  * Decides row 1. Missing headings are checked first, then headings that appear twice (a file that has lost a column and doubled another says what is missing, which is the one thing that could
- * clear data). The refusals carry the headings concerned and nothing else: the template's own spelling for a missing one, the file's own spelling for an extra or a repeated one.
+ * clear data). The refusals carry the headings concerned and nothing else: the template's own spelling for a missing or a repeated one (a synonym that is repeated alone is named as the synonym; the heading with its synonym is one pair, flagged `synonymPair`), the file's own spelling for an extra one.
  */
 export function decideHeader(cells: ReadonlyArray<HeaderCell>): HeaderDecision {
   const byHeading = new Map<ImportColumnKey, Array<{ column: number; synonym: boolean }>>();

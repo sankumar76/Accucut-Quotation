@@ -53,7 +53,8 @@ describe('a heading that appears twice, from the rule to the sentence', () => {
     expect(read).toEqual(sent);
     const sentence = read ? refusalSentence(read) : '';
     expect(sentence).not.toBe(PAIR_SENTENCE);
-    expect(sentence).toBe('Row 1 has "Customer Code" and "Mobile" more than once. Keep one column for each heading. No customer was read and nothing was changed.');
+    // The pair is named once, as one entry (ux-spec 0.11.14 part 4).
+    expect(sentence).toBe('Row 1 has "Customer Code or Customer Short Name" and "Mobile" more than once. Keep one column for each heading. No customer was read and nothing was changed.');
   });
 
   it('two plain headings twice are listed with "and"', () => {

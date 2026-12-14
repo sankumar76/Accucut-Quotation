@@ -131,51 +131,115 @@ describe('the words of a refused file (SCR-28, ux-spec 0.48 section 0.11.13)', (
   });
 });
 
-describe('what the screen shows besides the sentence (SCR-28 chips, SQR-583-05)', () => {
-  it('missing heading: the headings the template needs and the file lacks, the extra headings that are ignored, and the 11 of the template with the missing one marked', () => {
+describe('what the screen shows besides the sentence (SCR-28 chips, ux-spec 0.11.14 part 2)', () => {
+  const TEMPLATE = 'The 11 headings, in the template';
+  const REPEATED_PAIR_NOTE = 'The portal accepts "Customer Short Name" in place of "Customer Code", but not both. Delete one of the two columns, or rename one, and choose the file again. A heading that appears twice in any other way is refused for the same reason.';
+  const KEEP_NOTE = 'Capitals and spaces around a heading do not matter, and the columns can be in any order. A missing column is never read as empty cells, so a file with a column lost can never clear the data of your customers.';
+  const marked = (detail: ReturnType<typeof refusalDetail>) => detail.groups.find((group) => group.label === TEMPLATE)?.chips.filter((chip) => chip.tone === 'danger').map((chip) => chip.text);
+
+  it('missing heading: the card, the groups in the order of the spec, the 11 of the template with the missing one in red and marked in words', () => {
     const detail = refusalDetail({ code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: ['Mobile No.', 'Region'] });
-    expect(detail.groups.map((group) => group.label)).toEqual([
-      'In the template, not in your file (1)',
-      'In your file, not in the template (2). These are ignored.',
-      'The 11 headings of the template',
-    ]);
+    expect(detail.title).toBe('What does not match');
+    expect(detail.groups.map((group) => group.label)).toEqual(['In the template, not in your file (1)', 'In your file, not in the template (2). These are ignored.', TEMPLATE]);
     expect(detail.groups[0]?.chips).toEqual([{ text: 'Mobile', tone: 'danger' }]);
     expect(detail.groups[1]?.chips).toEqual([{ text: 'Mobile No.', tone: 'neutral' }, { text: 'Region', tone: 'neutral' }]);
     expect(detail.groups[2]?.chips).toHaveLength(11);
     // The missing one is marked by words as well as colour (SQR-583-20): the spec forbids colour as the only mark.
-    expect(detail.groups[2]?.chips.filter((chip) => chip.tone === 'danger')).toEqual([{ text: 'Mobile (missing)', tone: 'danger' }]);
-    expect(detail.groups[2]?.chips.filter((chip) => chip.tone === 'neutral').every((chip) => !chip.text.includes('missing'))).toBe(true);
-    expect(detail.note).toContain('A missing column is never read as empty cells');
+    expect(marked(detail)).toEqual(['Mobile (missing)']);
+    expect(detail.groups[2]?.chips.filter((chip) => chip.tone === 'neutral').every((chip) => !chip.text.includes('('))).toBe(true);
   });
 
-  it('no extra headings: that group is left out', () => {
-    expect(refusalDetail({ code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: [] }).groups.map((group) => group.label)).toEqual(['In the template, not in your file (1)', 'The 11 headings of the template']);
+  it('missing heading: the rename guess comes first in the paragraph, then the note unchanged', () => {
+    expect(refusalDetail({ code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: ['Mobile No.', 'Remarks'] }).note).toBe(
+      `"Mobile No." may be the "Mobile" column renamed. Rename it back and choose the file again. ${KEEP_NOTE}`,
+    );
+    expect(refusalDetail({ code: 'IMPORT_HEADING_MISSING', missing: ['Mobile', 'Email'], extra: ['Mobile No.', 'E-mail'] }).note).toBe(
+      `"Mobile No." may be the "Mobile" column renamed. "E-mail" may be the "Email" column renamed. Rename them back and choose the file again. ${KEEP_NOTE}`,
+    );
   });
 
-  it('the pair: one chip pair under "Headings that mean the same column (1 pair)"', () => {
+  it('missing heading: with no guess the paragraph holds only the note, and no extra heading leaves that group out', () => {
+    const detail = refusalDetail({ code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: [] });
+    expect(detail.note).toBe(KEEP_NOTE);
+    expect(detail.groups.map((group) => group.label)).toEqual(['In the template, not in your file (1)', TEMPLATE]);
+    expect(refusalDetail({ code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: ['Phone', 'Mobile Nos.'] }).note).toBe(KEEP_NOTE);
+  });
+
+  it('the pair: the pair chips, the template list with Customer Code marked, the pair note', () => {
     const detail = refusalDetail({ code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code'], synonymPair: true });
-    expect(detail.groups).toEqual([{ label: 'Headings that mean the same column (1 pair)', chips: [{ text: 'Customer Code', tone: 'danger' }, { text: 'Customer Short Name', tone: 'danger' }] }]);
-    expect(detail.note).toContain('The portal accepts "Customer Short Name" in place of "Customer Code", but not both.');
+    expect(detail.title).toBe('What does not match');
+    expect(detail.groups[0]).toEqual({ label: 'Headings that mean the same column (1 pair)', chips: [{ text: 'Customer Code', tone: 'danger' }, { text: 'Customer Short Name', tone: 'danger' }] });
+    expect(marked(detail)).toEqual(['Customer Code (repeated)']);
+    expect(detail.note).toBe(REPEATED_PAIR_NOTE);
   });
 
-  it('unnamed column: a chip "Column L" for each', () => {
-    expect(refusalDetail({ code: 'IMPORT_COLUMN_UNNAMED', columns: ['L', 'M'] }).groups[0]?.chips).toEqual([{ text: 'Column L', tone: 'danger' }, { text: 'Column M', tone: 'danger' }]);
+  it('a heading twice, any other: the count of headings, the repeated headings in red in both groups, and no note', () => {
+    const detail = refusalDetail({ code: 'IMPORT_HEADING_TWICE', headings: ['Email', 'Mobile'] });
+    expect(detail.groups.map((group) => group.label)).toEqual(['Headings that appear more than once (2)', TEMPLATE]);
+    expect(detail.groups[0]?.chips).toEqual([{ text: 'Email', tone: 'danger' }, { text: 'Mobile', tone: 'danger' }]);
+    expect(marked(detail)).toEqual(['Mobile (repeated)', 'Email (repeated)']);
+    expect(detail.note).toBeNull();
   });
 
-  it('sheet missing: the card "What does not match" with the sheet the portal needs and the sheets in the file', () => {
+  it('the pair with another heading twice (item 11): one entry "Customer Code or Customer Short Name" in the chips and the count, the pair note under the chips', () => {
+    const detail = refusalDetail({ code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code', 'Mobile'], synonymPair: true });
+    expect(detail.groups[0]).toEqual({
+      label: 'Headings that appear more than once (2)',
+      chips: [{ text: 'Customer Code or Customer Short Name', tone: 'danger' }, { text: 'Mobile', tone: 'danger' }],
+    });
+    expect(marked(detail)).toEqual(['Customer Code (repeated)', 'Mobile (repeated)']);
+    expect(detail.note).toBe(REPEATED_PAIR_NOTE);
+  });
+
+  it('"Customer Short Name" twice: that heading is the red chip, and the template entry it stands for is marked', () => {
+    const detail = refusalDetail({ code: 'IMPORT_HEADING_TWICE', headings: ['Customer Short Name'] });
+    expect(detail.groups[0]?.chips).toEqual([{ text: 'Customer Short Name', tone: 'danger' }]);
+    expect(marked(detail)).toEqual(['Customer Code (repeated)']);
+    expect(detail.note).toBeNull();
+  });
+
+  it('unnamed column: a chip "Column L" for each under the spec label, the template list with nothing in red, and the note', () => {
+    const detail = refusalDetail({ code: 'IMPORT_COLUMN_UNNAMED', columns: ['L', 'M'] });
+    expect(detail.title).toBe('What does not match');
+    expect(detail.groups[0]).toEqual({ label: 'Columns without a heading that hold data (2)', chips: [{ text: 'Column L', tone: 'danger' }, { text: 'Column M', tone: 'danger' }] });
+    expect(detail.groups[1]?.label).toBe(TEMPLATE);
+    expect(marked(detail)).toEqual([]);
+    expect(detail.note).toContain('A column with data and no heading could be a column whose heading was lost, so it is not guessed at.');
+  });
+
+  it('sheet missing: the card with the sheet the portal needs and the sheets in the file, and the second group left out when the server sends none', () => {
     const detail = refusalDetail({ code: 'IMPORT_SHEET_MISSING', sheetNames: ['Sheet1', 'Data'] });
     expect(detail.title).toBe('What does not match');
     expect(detail.groups).toEqual([
       { label: 'The sheet the portal needs (1)', chips: [{ text: 'Customer Master', tone: 'danger' }] },
       { label: 'The sheets in your file (2). These are ignored.', chips: [{ text: 'Sheet1', tone: 'neutral' }, { text: 'Data', tone: 'neutral' }] },
     ]);
+    expect(refusalDetail({ code: 'IMPORT_SHEET_MISSING', sheetNames: [] }).groups.map((group) => group.label)).toEqual(['The sheet the portal needs (1)']);
   });
 
-  it('the refusals with nothing to point at have no chips', () => {
+  it('the refusals with nothing to point at have no card', () => {
     const bare: ImportRefusal[] = [{ code: 'IMPORT_NO_ROWS' }, { code: 'IMPORT_FILE_UNREADABLE' }, { code: 'IMPORT_TOO_MANY_ROWS', rows: 2001, limit: 2000 }];
     for (const refusal of bare) {
       expect(refusalDetail(refusal)).toEqual({ title: null, groups: [], note: null });
     }
+  });
+});
+
+describe('the sentences that name headings, in the plural and with the pair (ux-spec 0.11.13, 0.11.14 parts 2 and 4)', () => {
+  const END = 'No customer was read and nothing was changed.';
+
+  it('one missing heading is "no column headed", two or more are "no columns headed"', () => {
+    expect(refusalSentence({ code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: [] })).toContain('has no column headed "Mobile".');
+    expect(refusalSentence({ code: 'IMPORT_HEADING_MISSING', missing: ['Email', 'Mobile'], extra: [] })).toBe(
+      `Row 1 of the sheet "Customer Master" has no columns headed "Email" and "Mobile". All 11 headings of the template must be in row 1, in any order. ${END}`,
+    );
+    expect(refusalSentence({ code: 'IMPORT_HEADING_MISSING', missing: ['Email', 'Mobile', 'GSTIN'], extra: [] })).toContain('has no columns headed "Email", "Mobile" and "GSTIN".');
+  });
+
+  it('the pair with another heading names the pair once, as one entry', () => {
+    expect(refusalSentence({ code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code', 'Mobile'], synonymPair: true })).toBe(
+      `Row 1 has "Customer Code or Customer Short Name" and "Mobile" more than once. Keep one column for each heading. ${END}`,
+    );
   });
 });
 

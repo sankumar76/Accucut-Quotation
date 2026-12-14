@@ -1,4 +1,4 @@
-import { CUSTOMER_IMPORT_HEADINGS } from '@/lib/masters/customer-import-headings';
+import { CUSTOMER_IMPORT_HEADINGS, renameGuesses, type ImportColumnKey } from '@/lib/masters/customer-import-headings';
 import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
 
 /**
@@ -30,6 +30,8 @@ export const CHOOSE_FILE = 'Choose file';
 export const REMOVE_FILE = 'Remove file';
 export const PREVIEW_BUTTON = 'Preview import';
 export const CHECKING_BUTTON = 'Checking the file';
+/** The spinner of the checking button shows once the check has run this long (ux-spec 0.11.8 "Interactions" and the Loading rule of section 6.0: from 300 ms; SQR-583-11). */
+export const CHECKING_SPINNER_DELAY_MS = 300;
 export const CHOOSE_FIRST = 'Choose a file first.';
 export const CANCEL = 'Cancel';
 export const CHECKING_TITLE = 'Checking the file.';
@@ -67,6 +69,16 @@ const countText = (count: number): string => count.toLocaleString('en-US');
 
 const SHEET_FIX = 'Rename the sheet that holds your customers to Customer Master and choose the file again.';
 
+const PAIR_ENTRY = 'Customer Code or Customer Short Name';
+
+/**
+ * The headings that appear more than once, as the sentence, the chips and the count name them. When the pair `Customer Code` and `Customer Short Name` is present together with another repeated heading, the pair
+ * is one entry, `Customer Code or Customer Short Name`, where the server's `Customer Code` stands (ux-spec 0.11.14 part 4). With the pair alone the screen uses the pair sentence and does not come here.
+ */
+function repeatedHeadings(refusal: Extract<ImportRefusal, { code: 'IMPORT_HEADING_TWICE' }>): string[] {
+  return refusal.synonymPair === true ? refusal.headings.map((heading) => (heading === 'Customer Code' ? PAIR_ENTRY : heading)) : [...refusal.headings];
+}
+
 /** The sentence that says why a whole file was refused, from the facts the server sent (ux-spec 0.11.13: the cause, the next step, the end sentence). */
 export function refusalSentence(refusal: ImportRefusal): string {
   switch (refusal.code) {
@@ -82,11 +94,11 @@ export function refusalSentence(refusal: ImportRefusal): string {
     case 'IMPORT_NO_ROWS':
       return 'The sheet "Customer Master" has headings but no customers. Add your customers under the headings and choose the file again. Nothing was changed.';
     case 'IMPORT_HEADING_MISSING':
-      return `Row 1 of the sheet "Customer Master" has no column headed ${namesList(refusal.missing)}. All 11 headings of the template must be in row 1, in any order. ${REFUSED_END}`;
+      return `Row 1 of the sheet "Customer Master" has no ${refusal.missing.length === 1 ? 'column' : 'columns'} headed ${namesList(refusal.missing)}. All 11 headings of the template must be in row 1, in any order. ${REFUSED_END}`;
     case 'IMPORT_HEADING_TWICE':
       return refusal.synonymPair === true && refusal.headings.length === 1
         ? `Row 1 has both "Customer Code" and "Customer Short Name". They mean the same column, so the portal cannot tell which one to read. Keep one of them. ${REFUSED_END}`
-        : `Row 1 has ${namesList(refusal.headings)} more than once. Keep one column for each heading. ${REFUSED_END}`;
+        : `Row 1 has ${namesList(repeatedHeadings(refusal))} more than once. Keep one column for each heading. ${REFUSED_END}`;
     case 'IMPORT_COLUMN_UNNAMED': {
       const one = refusal.columns.length === 1;
       const letters = namesList(refusal.columns, false);
@@ -110,7 +122,7 @@ export interface RefusalDetail {
   /** The title of the card the groups sit in, when the spec draws one (`What does not match`). */
   readonly title: string | null;
   readonly groups: ReadonlyArray<RefusalGroup>;
-  /** The sentence of explanation under the chips. */
+  /** The paragraph of explanation under the chips. */
   readonly note: string | null;
 }
 
@@ -119,34 +131,65 @@ const chips = (names: ReadonlyArray<string>, tone: RefusalChip['tone']): Refusal
 
 /** The 11 headings of the template, as the spec's chips list them. */
 const TEMPLATE_HEADINGS: ReadonlyArray<string> = CUSTOMER_IMPORT_HEADINGS.map((entry) => entry.heading);
+const TEMPLATE_LABEL = 'The 11 headings, in the template';
 
-/** The headings, sheets and columns the screen shows as chips under a refusal, from the same facts as the sentence (ux-spec 0.11.8, the three drawn header refusals and the sheet card). */
+/**
+ * The 11 headings of the template with the faulty ones in red and marked in words (`(missing)`, `(repeated)`): a colour is never the only mark (ux-spec principle 4; SQR-583-20). The server's `Customer Code` stands for the
+ * pair, so it is the heading marked when the pair is repeated.
+ */
+function templateGroup(faulty: ReadonlyArray<string>, mark: string): RefusalGroup {
+  return { label: TEMPLATE_LABEL, chips: TEMPLATE_HEADINGS.map((heading) => (faulty.includes(heading) ? { text: `${heading} (${mark})`, tone: 'danger' as const } : { text: heading, tone: 'neutral' as const })) };
+}
+
+const KEEP_NOTE =
+  'Capitals and spaces around a heading do not matter, and the columns can be in any order. A missing column is never read as empty cells, so a file with a column lost can never clear the data of your customers.';
+const PAIR_NOTE =
+  'The portal accepts "Customer Short Name" in place of "Customer Code", but not both. Delete one of the two columns, or rename one, and choose the file again. A heading that appears twice in any other way is refused for the same reason.';
+const UNNAMED_NOTE = 'A column with data and no heading could be a column whose heading was lost, so it is not guessed at. A column with its own heading that is not in the template is fine: it is ignored.';
+
+/** The rename guess, in the words of the spec (0.11.14 part 1), or an empty string when the rule finds none. */
+export function renameGuessSentence(missing: ReadonlyArray<string>, extra: ReadonlyArray<string>): string {
+  const guesses = renameGuesses(missing, extra);
+  if (guesses.length === 0) return '';
+  const each = guesses.map((guess) => `"${guess.extra}" may be the "${guess.missing}" column renamed.`).join(' ');
+  return `${each} Rename ${guesses.length === 1 ? 'it' : 'them'} back and choose the file again.`;
+}
+
+/** The headings, sheets and columns the screen shows as chips under a refusal, from the same facts as the sentence (ux-spec 0.11.8 and 0.11.14 part 2: the card `What does not match`). */
 export function refusalDetail(refusal: ImportRefusal): RefusalDetail {
   switch (refusal.code) {
-    case 'IMPORT_HEADING_MISSING':
+    case 'IMPORT_HEADING_MISSING': {
+      const guess = renameGuessSentence(refusal.missing, refusal.extra);
       return {
-        title: null,
+        title: WHAT_DOES_NOT_MATCH,
         groups: [
           { label: `In the template, not in your file (${refusal.missing.length})`, chips: chips(refusal.missing, 'danger') },
           ...(refusal.extra.length === 0 ? [] : [{ label: `In your file, not in the template (${refusal.extra.length}). These are ignored.`, chips: chips(refusal.extra, 'neutral') }]),
-          // The missing heading is marked by words as well as by colour: a colour alone is not a mark (SQR-583-20).
-          { label: 'The 11 headings of the template', chips: TEMPLATE_HEADINGS.map((text) => (refusal.missing.includes(text) ? { text: `${text} (missing)`, tone: 'danger' as const } : { text, tone: 'neutral' as const })) },
+          templateGroup(refusal.missing, 'missing'),
         ],
-        note: 'Capitals and spaces around a heading do not matter, and the columns can be in any order. A missing column is never read as empty cells, so a file with a column lost can never clear the data of your customers.',
+        note: guess === '' ? KEEP_NOTE : `${guess} ${KEEP_NOTE}`,
       };
-    case 'IMPORT_HEADING_TWICE':
-      return refusal.synonymPair === true && refusal.headings.length === 1
-        ? {
-            title: null,
-            groups: [{ label: 'Headings that mean the same column (1 pair)', chips: chips(['Customer Code', 'Customer Short Name'], 'danger') }],
-            note: 'The portal accepts "Customer Short Name" in place of "Customer Code", but not both. Delete one of the two columns, or rename one, and choose the file again. A heading that appears twice in any other way is refused for the same reason.',
-          }
-        : { title: null, groups: [{ label: `Headings that appear more than once (${refusal.headings.length})`, chips: chips(refusal.headings, 'danger') }], note: null };
+    }
+    case 'IMPORT_HEADING_TWICE': {
+      const pairAlone = refusal.synonymPair === true && refusal.headings.length === 1;
+      const named = repeatedHeadings(refusal);
+      return {
+        title: WHAT_DOES_NOT_MATCH,
+        groups: [
+          pairAlone
+            ? { label: 'Headings that mean the same column (1 pair)', chips: chips(['Customer Code', 'Customer Short Name'], 'danger') }
+            : { label: `Headings that appear more than once (${named.length})`, chips: chips(named, 'danger') },
+          // The template lists "Customer Code", so a file with "Customer Short Name" twice marks that entry.
+          templateGroup(refusal.headings.map((heading) => (heading === 'Customer Short Name' ? 'Customer Code' : heading)), 'repeated'),
+        ],
+        note: refusal.synonymPair === true ? PAIR_NOTE : null,
+      };
+    }
     case 'IMPORT_COLUMN_UNNAMED':
       return {
-        title: null,
-        groups: [{ label: '', chips: refusal.columns.map((letter) => ({ text: `Column ${letter}`, tone: 'danger' as const })) }],
-        note: 'A column with data and no heading could be a column whose heading was lost, so it is not guessed at. A column with its own heading that is not in the template is fine: it is ignored.',
+        title: WHAT_DOES_NOT_MATCH,
+        groups: [{ label: `Columns without a heading that hold data (${refusal.columns.length})`, chips: refusal.columns.map((letter) => ({ text: `Column ${letter}`, tone: 'danger' as const })) }, templateGroup([], 'missing')],
+        note: UNNAMED_NOTE,
       };
     case 'IMPORT_SHEET_MISSING':
       return {
@@ -162,4 +205,45 @@ export function refusalDetail(refusal: ImportRefusal): RefusalDetail {
     case 'IMPORT_TOO_MANY_ROWS':
       return NO_DETAIL;
   }
+}
+
+/**
+ * The static help "What the file must look like" (AQP-583 AC-11; ux-spec 0.11.8 "The file layout", 0.11.14 part 7), in the words of the SCR-28 mock-up. The paragraph is in three pieces so that the sheet's name is
+ * set in bold. The download button and the sentences about the template are story 14.04's (AQP-585 AC-8) and are not here.
+ */
+export const FILE_HELP_SUMMARY = 'What the file must look like';
+export const FILE_HELP_TABLE_TITLE = 'The 11 headings of the file';
+export const FILE_HELP_PARAGRAPH: readonly [string, string, string] = [
+  'One sheet named ',
+  'Customer Master',
+  '. Row 1 holds these 11 headings, each once, in columns A to K. Capitals and spaces around a heading do not matter, and the columns can be in any order. "Customer Short Name" is accepted in place of "Customer Code". Every heading must be there, even when its cells are empty; only Customer Code and Customer Name need a value. A column of your own, with its own heading, is ignored. A column with data and no heading is not accepted. Every other row is one customer. Fonts, widths and colours do not matter.',
+];
+
+/** What each column holds, by its key: a record, so that a column added to the template cannot be left without words. */
+const FILE_HELP_HOLDS: Readonly<Record<ImportColumnKey, string>> = {
+  sNo: 'A row number. It is ignored.',
+  shortName: "The Short name. It finds the customer: a known code updates it, a new code adds one, and the code of a deleted customer brings it back. Capital letters do not matter; the file's spelling is kept.",
+  name: 'The name.',
+  customerType: 'Any text.',
+  address: 'The address.',
+  state: 'Any text.',
+  pincode: 'Stored as text, so a leading zero is kept.',
+  country: 'Any text.',
+  mobile: 'One or more phone numbers. Separate them with a comma, a semicolon, a slash or a line break.',
+  email: 'One e-mail address. A cell with more than one address is a problem row.',
+  gstin: 'Saved in capital letters.',
+};
+
+/** Only these two columns need a value (ux-spec 0.11.8 "The file layout": Customer Code and Customer Name only). */
+const VALUE_REQUIRED: ReadonlyArray<ImportColumnKey> = ['shortName', 'name'];
+
+export interface FileLayoutRow {
+  readonly heading: string;
+  readonly holds: string;
+  readonly valueRequired: 'Yes' | 'No';
+}
+
+/** The 11 rows of the help table, from `CUSTOMER_IMPORT_HEADINGS` in the order of columns A to K. */
+export function fileLayoutRows(): FileLayoutRow[] {
+  return CUSTOMER_IMPORT_HEADINGS.map((entry) => ({ heading: entry.heading, holds: FILE_HELP_HOLDS[entry.key], valueRequired: VALUE_REQUIRED.includes(entry.key) ? 'Yes' : 'No' }));
 }

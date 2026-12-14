@@ -223,7 +223,7 @@ export type CustomerImportPreview = z.infer<typeof customerImportPreviewSchema>;
  *  - `IMPORT_SHEET_MISSING` (422): no sheet "Customer Master". `sheetNames` are the sheets the workbook has (the Admin's own sheet names).
  *  - `IMPORT_NO_ROWS` (422): the sheet has headings and no customers.
  *  - `IMPORT_HEADING_MISSING` (422): `missing` are the template headings the file lacks, `extra` the headed columns that are not in the template; `renamedFrom` is never guessed here.
- *  - `IMPORT_HEADING_TWICE` (422): `headings` are the headings that appear more than once, the synonym counted as the heading it stands for; `synonymPair: true` says that `Customer Code` and `Customer Short Name` are both in the file, so the screen can say so (a heading twice any other way has no such member).
+ *  - `IMPORT_HEADING_TWICE` (422): `headings` are the headings that appear more than once, each by the template's spelling, except that a synonym that stands alone (`Customer Short Name` twice, with no `Customer Code`) is named as it is, since `Customer Code` is not in the file (SQR-583-18). When the heading and its synonym are both in the file, the pair is named once, as `Customer Code`, and `synonymPair: true` says so, so the screen can word it as the pair (a heading twice any other way carries no such flag).
  *  - `IMPORT_COLUMN_UNNAMED` (422): `columns` are the letters of the columns that hold data and have no heading.
  *  - `IMPORT_FILE_TOO_LARGE` (413) and the 400 `MALFORMED_UPLOAD` are the upload's own refusals and carry no member.
  */
