@@ -1,7 +1,11 @@
 import { useAfterDelay } from './use-after-delay';
+import { SKELETON_DELAY_MS } from './states';
 
-/** A button that starts work shows its spinner only when the work takes longer than this (UX spec section 6.0 "Loading": 300 ms; the import's checking button, SQR-583-11). */
-export const SPINNER_DELAY_MS = 300;
+/**
+ * A button that starts work shows its spinner only when the work takes longer than this: the same 300 ms as the loading skeleton, one rule of UX spec section 6.0 "Loading", so it is the skeleton's constant
+ * and not a second number (SQR-583-30).
+ */
+export const SPINNER_DELAY_MS = SKELETON_DELAY_MS;
 
 /**
  * True once `busy` has been true for `SPINNER_DELAY_MS` without a break: the answer that comes sooner never flashes a spinner. It is the delay of a button's spinner, not the delayed skeleton of a list body

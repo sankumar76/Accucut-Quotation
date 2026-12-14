@@ -120,11 +120,13 @@ export interface RefusalDetail {
   /** The title of the card the groups sit in, when the spec draws one (`What does not match`). */
   readonly title: string | null;
   readonly groups: ReadonlyArray<RefusalGroup>;
-  /** The paragraph of explanation under the chips. */
+  /** The paragraph of explanation under the groups: the rename guess and the note. It comes before the template list (the mock-up and 0.11.8; SQR-583-25). */
   readonly note: string | null;
+  /** The 11 headings of the template, drawn last, after the paragraph (the three header refusals only). */
+  readonly template: RefusalGroup | null;
 }
 
-const NO_DETAIL: RefusalDetail = { title: null, groups: [], note: null };
+const NO_DETAIL: RefusalDetail = { title: null, groups: [], template: null, note: null };
 const chips = (names: ReadonlyArray<string>, tone: RefusalChip['tone']): RefusalChip[] => names.map((text) => ({ text, tone }));
 
 /** The 11 headings of the template, as the spec's chips list them. */
@@ -135,8 +137,21 @@ const TEMPLATE_LABEL = 'The 11 headings, in the template';
  * The 11 headings of the template with the faulty ones in red and marked in words (`(missing)`, `(repeated)`): a colour is never the only mark (ux-spec principle 4; SQR-583-20). The server's `Customer Code` stands for the
  * pair, so it is the heading marked when the pair is repeated.
  */
-function templateGroup(faulty: ReadonlyArray<string>, mark: string): RefusalGroup {
-  return { label: TEMPLATE_LABEL, chips: TEMPLATE_HEADINGS.map((heading) => (faulty.includes(heading) ? { text: `${heading} (${mark})`, tone: 'danger' as const } : { text: heading, tone: 'neutral' as const })) };
+function templateGroup(marks: ReadonlyMap<string, string>): RefusalGroup {
+  return { label: TEMPLATE_LABEL, chips: TEMPLATE_HEADINGS.map((heading) => (marks.has(heading) ? { text: `${heading} (${marks.get(heading)})`, tone: 'danger' as const } : { text: heading, tone: 'neutral' as const })) };
+}
+
+/** The faulty entries of the template list, each with the word that marks it (0.11.15 part 1). The heading twice case is below. */
+function markAll(headings: ReadonlyArray<string>, mark: string): ReadonlyMap<string, string> {
+  return new Map(headings.map((heading) => [heading, mark]));
+}
+
+/**
+ * Heading twice (0.11.15 part 1): the template has no "Customer Short Name" entry, so "Customer Short Name" doubled stands for the "Customer Code" entry and says so, because the file has no "Customer Code" and a
+ * plain "(repeated)" would say what the file does not hold. The pair (both names, or "Customer Code" twice) is "Customer Code (repeated)".
+ */
+function repeatedMarks(refusal: Extract<ImportRefusal, { code: 'IMPORT_HEADING_TWICE' }>): ReadonlyMap<string, string> {
+  return new Map(refusal.headings.map((heading) => (heading === 'Customer Short Name' ? ['Customer Code', 'repeated as Customer Short Name'] : [heading, 'repeated'])));
 }
 
 const KEEP_NOTE =
@@ -163,8 +178,8 @@ export function refusalDetail(refusal: ImportRefusal): RefusalDetail {
         groups: [
           { label: `In the template, not in your file (${refusal.missing.length})`, chips: chips(refusal.missing, 'danger') },
           ...(refusal.extra.length === 0 ? [] : [{ label: `In your file, not in the template (${refusal.extra.length}). These are ignored.`, chips: chips(refusal.extra, 'neutral') }]),
-          templateGroup(refusal.missing, 'missing'),
         ],
+        template: templateGroup(markAll(refusal.missing, 'missing')),
         note: guess === '' ? KEEP_NOTE : `${guess} ${KEEP_NOTE}`,
       };
     }
@@ -177,16 +192,16 @@ export function refusalDetail(refusal: ImportRefusal): RefusalDetail {
           pairAlone
             ? { label: 'Headings that mean the same column (1 pair)', chips: chips(['Customer Code', 'Customer Short Name'], 'danger') }
             : { label: `Headings that appear more than once (${named.length})`, chips: chips(named, 'danger') },
-          // The template lists "Customer Code", so a file with "Customer Short Name" twice marks that entry.
-          templateGroup(refusal.headings.map((heading) => (heading === 'Customer Short Name' ? 'Customer Code' : heading)), 'repeated'),
         ],
+        template: templateGroup(repeatedMarks(refusal)),
         note: refusal.synonymPair === true ? PAIR_NOTE : null,
       };
     }
     case 'IMPORT_COLUMN_UNNAMED':
       return {
         title: WHAT_DOES_NOT_MATCH,
-        groups: [{ label: `Columns without a heading that hold data (${refusal.columns.length})`, chips: refusal.columns.map((letter) => ({ text: `Column ${letter}`, tone: 'danger' as const })) }, templateGroup([], 'missing')],
+        groups: [{ label: `Columns without a heading that hold data (${refusal.columns.length})`, chips: refusal.columns.map((letter) => ({ text: `Column ${letter}`, tone: 'danger' as const })) }],
+        template: templateGroup(new Map()),
         note: UNNAMED_NOTE,
       };
     case 'IMPORT_SHEET_MISSING':
@@ -196,6 +211,7 @@ export function refusalDetail(refusal: ImportRefusal): RefusalDetail {
           { label: 'The sheet the portal needs (1)', chips: chips(['Customer Master'], 'danger') },
           ...(refusal.sheetNames.length === 0 ? [] : [{ label: `The sheets in your file (${refusal.sheetNames.length}). These are ignored.`, chips: chips(refusal.sheetNames, 'neutral') }]),
         ],
+        template: null,
         note: null,
       };
     case 'IMPORT_FILE_UNREADABLE':

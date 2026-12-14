@@ -1,14 +1,14 @@
 'use client';
 
-import { FileSpreadsheet, Folder, Search, X } from 'lucide-react';
+import { CircleAlert, File, Folder, Search, Upload, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 
+import { HeadingChip } from '@/components/shared/heading-chip';
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { PageHeader } from '@/components/shared/page-header';
 import { useDelayedSpinner } from '@/components/shared/use-delayed-spinner';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -45,6 +45,7 @@ import {
   SHORT_HINT,
   refusalDetail,
   refusalSentence,
+  type RefusalGroup,
 } from './customer-import-texts';
 import { fileSizeText, useCustomerImport, type ImportPhase } from './use-customer-import';
 
@@ -114,31 +115,40 @@ function ChooseAnotherButton({ onClick }: { readonly onClick: () => void }) {
  * The page of a whole-file refusal below the notice: the card "What does not match" with its groups (each label an `h3`) and the paragraph, and "Choose another file" as the primary button, in the card's foot for the
  * three header refusals and in a row under the card, or alone, for the others. No file box, no "How this import works", no download control and no placeholder for one (0.11.14 part 3; the download is story 14.04's).
  */
+function ChipGroup({ group }: { readonly group: RefusalGroup }) {
+  return (
+    <div className="flex flex-col gap-s-2">
+      <h3 className="text-body font-semibold text-ink">{group.label}</h3>
+      <ul className="flex flex-wrap gap-s-2">
+        {group.chips.map((chip, position) => (
+          <li key={`${position}-${chip.text}`}>
+            <HeadingChip tone={chip.tone}>{chip.text}</HeadingChip>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function RefusalPage({ refusal, onChooseAnother }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void }) {
   const detail = refusalDetail(refusal);
   const inFoot = HEADER_REFUSALS.includes(refusal.code);
+  const titleId = useId();
   const button = <ChooseAnotherButton onClick={onChooseAnother} />;
   return (
     <>
       {detail.title === null ? null : (
-        <Card>
+        <Card role="region" aria-labelledby={titleId}>
           <CardHeader>
-            <CardTitle>{detail.title}</CardTitle>
+            <CardTitle id={titleId}>{detail.title}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-s-4">
             {detail.groups.map((group) => (
-              <div key={group.label} className="flex flex-col gap-s-2">
-                <h3 className="text-body font-semibold text-ink">{group.label}</h3>
-                <ul className="flex flex-wrap gap-s-2">
-                  {group.chips.map((chip, position) => (
-                    <li key={`${position}-${chip.text}`}>
-                      <Badge tone={chip.tone === 'danger' ? 'danger' : 'neutral'}>{chip.text}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <ChipGroup key={group.label} group={group} />
             ))}
+            {/* The paragraph (the rename guess and the note) comes before the template list, as in the mock-up and 0.11.8 (SQR-583-25). */}
             {detail.note === null ? null : <p>{detail.note}</p>}
+            {detail.template === null ? null : <ChipGroup group={detail.template} />}
           </CardContent>
           {inFoot ? <CardFooter>{button}</CardFooter> : null}
         </Card>
@@ -200,13 +210,14 @@ export function CustomerImportScreen() {
               ))}
             </ul>
           </Notice>
-          <Card aria-labelledby="import-file-title">
+          <Card role="region" aria-labelledby="import-file-title">
             <CardHeader>
               <CardTitle id="import-file-title">{FILE_CARD_TITLE}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-s-4">
               <div role="group" aria-label="Customer file" className={cn('flex flex-wrap items-center gap-s-4 rounded-lg border border-dashed p-s-4', problem === null ? 'border-border' : 'border-danger')}>
-                <Icon icon={FileSpreadsheet} />
+                {/* The thumb follows the state, as in the mock-up: an upload arrow when empty, a file when chosen, an X for a refused file (SQR-583-27 (a)). */}
+                <Icon icon={showChosen ? File : problem === null ? Upload : X} />
                 <div className="flex min-w-0 flex-1 flex-col gap-s-1">
                   {showChosen ? (
                     <>
@@ -217,8 +228,9 @@ export function CustomerImportScreen() {
                     <>
                       <span className="font-semibold">{problem === null ? DROP_TITLE : null}</span>
                       {problem === null ? null : (
-                        <span id={hintId} role="alert" className="text-danger [overflow-wrap:anywhere]">
-                          {problem}
+                        <span id={hintId} role="alert" className="flex items-start gap-s-2 text-danger">
+                          <Icon icon={CircleAlert} className="mt-s-1 shrink-0" />
+                          <span className="[overflow-wrap:anywhere]">{problem}</span>
                         </span>
                       )}
                       <span className="text-label text-ink-2">{problem === null ? DROP_HINT : SHORT_HINT}</span>
@@ -257,15 +269,16 @@ export function CustomerImportScreen() {
                 <Link href="/masters/customers">{CANCEL}</Link>
               </Button>
               <span className="flex-1" />
+              <Button disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
+                {reading ? null : <Icon icon={Search} />}
+                {reading ? CHECKING_BUTTON : PREVIEW_BUTTON}
+              </Button>
+              {/* After the button, as in the mock-up; the button names it as its description while it is disabled. */}
               {file === null ? (
                 <span id={whyDisabledId} className="text-label text-ink-2">
                   {CHOOSE_FIRST}
                 </span>
               ) : null}
-              <Button disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
-                {reading ? null : <Icon icon={Search} />}
-                {reading ? CHECKING_BUTTON : PREVIEW_BUTTON}
-              </Button>
             </CardFooter>
           </Card>
         </>
