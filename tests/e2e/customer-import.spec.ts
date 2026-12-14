@@ -152,6 +152,8 @@ test('"Choose another file" returns to the Choose state with focus on "Choose fi
   await expect(previewButton(page)).toBeDisabled();
   await expect(page.getByText('Choose a file first.')).toBeVisible();
   await expect(page.getByText('How this import works')).toBeVisible();
+  // This guards the future: on the refusal page the hidden input is unmounted, so the old `input.current?.click()` could not open a dialog here either. The listener is armed only after the refusal page is up, and it fails
+  // for any later effect that opens the chooser (the page returning to Choose and clicking the input for the person).
   expect(dialogOpened).toBe(false);
 });
 
@@ -165,6 +167,97 @@ test('a refusal with the pair and another repeated heading names the pair once, 
   await expect(page.getByRole('heading', { level: 3, name: 'Headings that appear more than once (2)' })).toBeVisible();
   await expect(page.getByText('Mobile (repeated)')).toBeVisible();
   await expect(page.getByText('The portal accepts "Customer Short Name" in place of "Customer Code", but not both.')).toBeVisible();
+});
+
+test('a heading missing and a column renamed: the guess is shown, before the list of the 11 headings (SQR-583-25, 29 a)', async ({ page }) => {
+  await openImport(page);
+  const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'], extra: [{ heading: 'Mobile No.', values: ['9999999999'] }] });
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+  await previewButton(page).click();
+  const guess = page.getByText('"Mobile No." may be the "Mobile" column renamed.');
+  await expect(guess).toBeVisible();
+  const template = page.getByRole('heading', { level: 3, name: 'The 11 headings, in the template' });
+  await expect(template).toBeVisible();
+  // Document order: the paragraph that explains the chips comes before the list of the 11 headings (the mock-up and 0.11.8), on a phone too.
+  const guessFirst = await guess.evaluate((element, other) => Boolean(element.compareDocumentPosition(other as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await template.elementHandle());
+  expect(guessFirst).toBe(true);
+  // The refusal card is a named region (SQR-583-27 (e)).
+  await expect(page.getByRole('region', { name: 'What does not match' })).toBeVisible();
+});
+
+test('"Customer Short Name" twice and no "Customer Code": the template entry says which heading it stands for (ux-spec 0.55 0.11.15 part 1)', async ({ page }) => {
+  await openImport(page);
+  const bytes = await buildCustomerWorkbook([inventedRow()], { rename: { 'Customer Code': 'Customer Short Name' }, duplicate: { 'Customer Code': 'Customer Short Name' } });
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+  await previewButton(page).click();
+  await expect(page.getByText('Customer Code (repeated as Customer Short Name)')).toBeVisible();
+});
+
+test('the heading chips are small mono tags, not status pills, and wrap with no sideways scroll at the longest entry (ux-spec 0.55 0.11.15 part 2)', async ({ page }) => {
+  await openImport(page);
+  const bytes = await buildCustomerWorkbook([inventedRow()], { rename: { 'Customer Code': 'Customer Short Name' }, duplicate: { 'Customer Code': 'Customer Short Name' } });
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+  await previewButton(page).click();
+  // The longest entry, a danger chip, and a plain one.
+  for (const text of ['Customer Code (repeated as Customer Short Name)', 'Customer Name']) {
+    const chip = page.getByText(text, { exact: true });
+    await expect(chip).toBeVisible();
+    const style = await chip.evaluate((element) => {
+      const computed = getComputedStyle(element);
+      return { family: computed.fontFamily, radius: computed.borderTopLeftRadius, height: element.getBoundingClientRect().height, fontSize: computed.fontSize };
+    });
+    expect(style.family).toMatch(/mono|consolas|courier/i);
+    expect(style.radius).toBe('4px');
+    expect(style.height).toBeGreaterThanOrEqual(28);
+    expect(style.fontSize).toBe('12px');
+  }
+  expect(await horizontalOverflow(page)).toBe(0);
+});
+
+test('the Choose card: the thumb and the problem message carry their icons (SQR-583-27 (a), (b), (e))', async ({ page }) => {
+  await openImport(page);
+  const card = page.getByRole('region', { name: 'Choose the file' });
+  await expect(card).toBeVisible();
+  const box = card.getByRole('group', { name: 'Customer file' });
+  const thumb = box.locator('svg').first();
+  // A different drawing for each state: an upload arrow when empty, a file when chosen, an X for a refused file.
+  const drawing = async () => thumb.evaluate((svg) => svg.getAttribute('class') ?? '');
+  const empty = await drawing();
+  expect(empty).toContain('lucide-upload');
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('invented') });
+  await expect(page.getByText('example-customers.xlsx', { exact: true }).and(page.locator(':not(.sr-only)'))).toBeVisible();
+  expect(await drawing()).toContain('lucide-file');
+  expect(await drawing()).not.toContain('lucide-upload');
+  await chooser(page).setInputFiles({ name: 'old-customers.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('invented') });
+  const message = page.getByRole('alert').filter({ hasText: '"old-customers.xls" is an older Excel format' });
+  await expect(message).toBeVisible();
+  expect(await drawing()).toContain('lucide-x');
+  await expect(message.locator('svg')).toHaveCount(1);
+});
+
+test('"Choose a file first." follows the Preview import button in the document, as in the mock-up (SQR-583-27 (c))', async ({ page }) => {
+  await openImport(page);
+  const why = page.getByText('Choose a file first.');
+  await expect(why).toBeVisible();
+  const afterButton = await previewButton(page).evaluate((button, other) => Boolean(button.compareDocumentPosition(other as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await why.elementHandle());
+  expect(afterButton).toBe(true);
+});
+
+test('the Preview import button shows its spinner and aria-busy only when the answer takes longer than 300 ms (SQR-583-29 (c))', async ({ page }) => {
+  await openImport(page);
+  await page.route(PREVIEW_ROUTE, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill(problem(503, 'EXPORT_BUSY', 'The portal is busy.'));
+  });
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('invented') });
+  await previewButton(page).click();
+  const checking = page.getByRole('button', { name: 'Checking the file' });
+  await expect(checking).toBeDisabled();
+  await expect(checking).toHaveAttribute('aria-busy', 'true');
+  await expect(checking.locator('svg.animate-spin')).toHaveCount(1);
+  // The answer comes: the spinner goes and the file stays chosen.
+  await expect(page.getByRole('status').filter({ hasText: 'The portal is busy with other files.' })).toBeVisible();
+  await expect(previewButton(page)).toBeEnabled();
 });
 
 test('"Could not check" keeps the file and Preview import enabled, so pressing it again is the retry (ux-spec 0.11.14 part 5)', async ({ page }) => {
@@ -209,6 +302,9 @@ test.describe('What the file must look like (AQP-583 AC-11)', () => {
     await expect(details).not.toContainText('also the template');
     await region.focus();
     await expect(region).toBeFocused();
+    // No box of its own (ux-spec 0.55 0.11.15 part 3): the border width of the details is 0, and the summary shows its native marker (SQR-583-26).
+    expect(await details.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('0px');
+    expect(await details.locator('summary').evaluate((element) => getComputedStyle(element).display)).toBe('list-item');
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
   });
