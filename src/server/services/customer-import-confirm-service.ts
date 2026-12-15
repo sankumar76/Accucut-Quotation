@@ -21,11 +21,11 @@ import {
   type ImportPreviewed,
 } from '../../lib/masters/customer-import-result';
 import { writesOf, type ChangeWrite } from '../../lib/masters/customer-import-writes';
-import type { CustomerImportTokenClaims } from '../../lib/masters/customer-import-token';
+import { kindsOfIntents, previewedOfClaims, type CustomerImportTokenClaims } from '../../lib/masters/customer-import-token';
 import type { Clock } from '../../lib/time';
 import type { ExportBuilder } from '../export/thread-runner';
 import type { CustomerImportMethods, ImportAdd, ImportDefaultRate } from '../repositories/customer-import-repository';
-import { IMPORT_TRANSACTION_BUDGET, type Transaction, type TransactionRunner } from '../repositories/transaction';
+import { CUSTOMER_IMPORT_CHANGE_MARGIN_MS, IMPORT_TRANSACTION_BUDGET, type Transaction, type TransactionRunner } from '../repositories/transaction';
 
 import type { AnyAuditEntryInput, AuditContext, AuditService } from './audit-service';
 import { readImportWorkbook } from './customer-import-service';
@@ -40,9 +40,10 @@ import { sha256Hex, verifyImportToken } from './customer-import-token';
  *   3. the transaction, with the budget of the import (5 s to wait, 30 s to run and per statement):
  *        3.1 the **Process Master table lock first** (the order of every customer writer, PRF-01), and under it the search for the first confirm of this preview (**3.1a**: a repeat writes nothing and answers the first
  *            result, `replayed: true`, so it can never report P11 for rows the first confirm wrote);
- *        3.2 every customer read again **in this transaction**, with the flag of a change after the preview, and the file planned against them: a row that would write to a customer that changed since is **P11** and is
- *            skipped, the others are written (BR-096). The rows to write are locked in ID order (`FOR UPDATE`; the table lock already keeps every other customer writer out);
- *        3.2a the counts check: the plan may never clear, remove or restore **more** than the token showed (409 `IMPORT_PREVIEW_CHANGED`); fewer is the normal case of a P11 row and shows as `Lower`;
+ *        3.2 every customer read again **in this transaction**, with the flag of a change after the preview (counted from the preview's time less the margin of 12.2.6), and the file planned against them: each row gets one
+ *            outcome in the order of ADR-023 12.2.3 (taken, action changed, changed or deleted, or its natural action), and a **P11** row is skipped, the others are written (BR-096). The rows to write are locked in ID order (`FOR UPDATE`; the table lock already keeps every other customer writer out);
+ *        3.2a the counts check, kept as a **tripwire** (12.2.3): the plan may never clear, remove or restore **more** than the token showed (409 `IMPORT_PREVIEW_CHANGED`); it fires only if a writer broke the rule that every customer
+ *            change bumps `updated_at`. Fewer is the normal case of a P11 row and shows as `Lower`;
  *        3.3 the set-based writes (`customer-import-repository.ts`), the entry of each customer added, updated or restored and the one summary entry, all in this transaction (ADR-018: `recordMany`).
  *
  * Nothing here logs. A cell value is in the answer (the screen needs it) and in the database; it is in no error and no log line (NFR-041).
@@ -114,7 +115,8 @@ function parsedByRow(reading: Read): ReadonlyMap<number, ParsedImportRow> {
   return new Map(reading.rows.map((row) => [row.excelRow, checkImportRow(row)] as const));
 }
 
-const previewedOf = (claims: CustomerImportTokenClaims): ImportPreviewed => ({ restored: claims.restored, clearedFields: claims.clearedFields, removedNumbers: claims.removedNumbers });
+/** The seven previewed totals, derived from the verified token: nothing previewed is taken from the browser (ADR-023 12.1, 12.2.5). */
+const previewedOf = (claims: CustomerImportTokenClaims): ImportPreviewed => previewedOfClaims(claims);
 
 /** The summary entry's after side, from the plan: counts, the Codes written, and each skipped row with its reasons and no value. */
 function summaryOf(plan: ImportPlan, fileName: string): CustomerImportSummaryAfter {
@@ -206,8 +208,10 @@ export function createCustomerImportConfirmer({ builder, transactions, customers
       return resultOf(claims.previewId, before.data, after.data, file, true);
     }
 
-    const { customers: stored } = await customers.readAllForImport({ tx, since: previewedAt });
-    const plan = planImport(reading.rows, stored);
+    // A customer written in the margin before the preview may have been invisible to it (ADR-023 12.2.6), so "changed" is counted from `previewedAt` less the margin; the search for the first confirm above keeps `previewedAt` itself.
+    const since = new Date(previewedAt.getTime() - CUSTOMER_IMPORT_CHANGE_MARGIN_MS);
+    const { customers: stored } = await customers.readAllForImport({ tx, since });
+    const plan = planImport(reading.rows, stored, kindsOfIntents(claims.intents));
     const { totals } = plan;
     if (totals.clearedFields > claims.clearedFields || totals.removedNumbers > claims.removedNumbers || totals.toRestore > claims.restored) throw changed();
 
@@ -241,6 +245,8 @@ export function createCustomerImportConfirmer({ builder, transactions, customers
       if (!acknowledgedMatches(claims, input.acknowledged)) throw changed();
 
       const reading = await readImportWorkbook(builder, input.bytes);
+      // One letter per data row (ADR-023 12.2.3 step 1). Only a change to the reader's rules could make the counts differ, and `v` should already have refused the token.
+      if (claims.intents.length !== reading.rows.length) throw changed();
       const file = parsedByRow(reading);
       const fileName = safeImportFileName(input.fileName);
       return transactions.run(

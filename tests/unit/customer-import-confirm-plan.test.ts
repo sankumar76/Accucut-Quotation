@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ImportCell } from '@/lib/masters/customer-import-cells';
 import { IMPORT_DATA_KEYS, type ImportDataKey } from '@/lib/masters/customer-import-headings';
 import { planImport, type StoredCustomer } from '@/lib/masters/customer-import-plan';
+import type { ImportPreviewRowKind } from '@/lib/masters/customer-import-preview';
 import type { RawImportRow } from '@/lib/masters/customer-import-reading';
 import { writesOf, type AddWrite, type ChangeWrite } from '@/lib/masters/customer-import-writes';
 
@@ -48,10 +49,11 @@ describe('P11, a customer that changed since the preview (AC-6, BR-096)', () => 
     expect(planImport(rows, [{ ...PUMP, changedSincePreview: true }]).rows[0]).toMatchObject({ kind: 'noChange' });
   });
 
-  it('an add whose Code was taken since by a customer added after the preview is P11 "taken"', () => {
+  it('a Code is never "taken": a row whose Code now belongs to a customer added since is that customer\'s own row, and without the preview\'s letters it is the plain P11 of a changed customer', () => {
     const rows = [file(2, { shortName: 'EXPUMP', name: 'Example Pumps Renamed Ltd' })];
-    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true, createdSincePreview: true }]);
-    expect(plan.rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P11', taken: true }] });
+    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }]);
+    expect(plan.rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P11' }] });
+    expect(JSON.stringify(plan.rows[0])).not.toContain('taken');
   });
 
   it('an add whose Name is held now by a customer changed since is P11 "taken"; a holder that did not change is the preview\'s own P06', () => {
@@ -65,6 +67,84 @@ describe('P11, a customer that changed since the preview (AC-6, BR-096)', () => 
     const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }]);
     expect(plan.rows.map((row) => row.kind)).toEqual(['add', 'problem']);
     expect(plan.totals).toMatchObject({ toAdd: 1, problemRows: 1 });
+  });
+});
+
+/** The kinds the preview showed, as the token's letters give them (ADR-023 12.2.1). */
+const shown = (...kinds: ReadonlyArray<ImportPreviewRowKind>): ReadonlyArray<ImportPreviewRowKind> => kinds;
+
+describe('a row bound to the action the preview showed (ADR-023 12.2.3, ux-spec 0.61 part 2)', () => {
+  const reasonOf = (kind: ReadonlyArray<ImportPreviewRowKind>, rows: ReadonlyArray<RawImportRow>, customers: ReadonlyArray<StoredCustomer>) => {
+    const row = planImport(rows, customers, kind).rows[0];
+    return row?.kind === 'problem' ? row.reasons : [];
+  };
+
+  it('a problem row that would now be written (its Name was held by a customer that was renamed) is P11 with was "problem" and now "update"', () => {
+    const rows = [file(2, { shortName: 'EXPUMP', name: 'Example Valves Ltd' })];
+    const holder = stored('b', 'EXBOLT', 'Example Valves Ltd');
+    expect(planImport(rows, [PUMP, holder]).rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P06' }] });
+    const renamed = { ...holder, name: 'Example Bolts Ltd', changedSincePreview: true };
+    expect(reasonOf(shown('problem'), rows, [PUMP, renamed])).toEqual([{ code: 'P11', column: 'Customer Code', was: 'problem', now: 'update' }]);
+  });
+
+  it('a problem row with no holder left and no customer is now an add: was "problem", now "add"', () => {
+    const rows = [file(2, { shortName: 'EXNEW', name: 'Example News Ltd' })];
+    expect(reasonOf(shown('problem'), rows, [])).toEqual([{ code: 'P11', column: 'Customer Code', was: 'problem', now: 'add' }]);
+  });
+
+  it('a row to update whose customer was deleted since would now be brought back: was "update", now "restore"', () => {
+    const rows = [file(2, { shortName: 'EXOLD', name: OLD.name })];
+    expect(reasonOf(shown('update'), rows, [{ ...OLD, changedSincePreview: true }])).toEqual([{ code: 'P11', column: 'Customer Code', was: 'update', now: 'restore' }]);
+  });
+
+  it('a row to add whose Code now belongs to a customer would now be updated: was "add", now "update", and no "taken"', () => {
+    const rows = [file(2, { shortName: 'EXPUMP', name: 'Example Pumps Renamed Ltd' })];
+    expect(reasonOf(shown('add'), rows, [{ ...PUMP, changedSincePreview: true }])).toEqual([{ code: 'P11', column: 'Customer Code', was: 'add', now: 'update' }]);
+  });
+
+  it('a row that showed as no change and now differs would be updated: was "noChange", now "update"', () => {
+    const rows = [file(2, { shortName: 'EXPUMP', name: PUMP.name, state: 'Other State', mobile: '00000 00001, 00000 00002' })];
+    expect(reasonOf(shown('noChange'), rows, [{ ...PUMP, changedSincePreview: true }])).toEqual([{ code: 'P11', column: 'Customer Code', was: 'noChange', now: 'update' }]);
+  });
+
+  it('a row to update that a hand edit has made equal to the file now matches the portal: was "update", now "noChange"', () => {
+    const rows = [file(2, { shortName: 'EXPUMP', name: PUMP.name, state: 'Example State', mobile: '00000 00001, 00000 00002' })];
+    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }], shown('update'));
+    expect(plan.rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P11', was: 'update', now: 'noChange' }] });
+    expect(plan.matches.size).toBe(0);
+  });
+
+  it('rule 1 comes before rule 2: a Code that now matches a customer and a Name held by another customer changed since give "taken" and no was or now', () => {
+    const holder = stored('h', 'EXHOLD', 'Example Holds Ltd', { changedSincePreview: true });
+    const rows = [file(2, { shortName: 'EXPUMP', name: 'Example Holds Ltd' })];
+    const reasons = reasonOf(shown('add'), rows, [{ ...PUMP, changedSincePreview: true }, holder]);
+    expect(reasons).toEqual([{ code: 'P11', column: 'Customer Name', taken: true }]);
+  });
+
+  it('a row whose action is the same as at the preview never gets was or now: an unchanged customer is written, a changed one is the plain P11', () => {
+    const rows = [file(2, { shortName: 'EXPUMP', name: PUMP.name, state: 'Other State' })];
+    expect(planImport(rows, [PUMP], shown('update')).rows[0]).toMatchObject({ kind: 'update' });
+    const skipped = planImport(rows, [{ ...PUMP, changedSincePreview: true }], shown('update')).rows[0];
+    expect(skipped).toEqual({ kind: 'problem', excelRow: 2, shortName: 'EXPUMP', name: PUMP.name, reasons: [{ code: 'P11', column: 'Customer Code' }] });
+    expect(planImport([file(2, { shortName: 'EXNEW', name: 'Example News Ltd' })], [], shown('add')).rows[0]).toMatchObject({ kind: 'add' });
+  });
+
+  it('a problem row of the file keeps its own reasons, and a row that was a problem and still is stays a problem', () => {
+    const rows = [file(2, { shortName: 'EXBAD' })];
+    const plan = planImport(rows, [], shown('problem'));
+    expect(plan.rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P02' }] });
+    expect(JSON.stringify(plan.rows[0])).not.toContain('"was"');
+  });
+
+  it('the swap of the gap it closes: a problem row that would clear the same totals as another is not written in its place', () => {
+    // Row 2 was P06 (B held its Name) and row 3 an update that clears a field. B is renamed and the customer of row 3 edited, so row 3 is skipped and row 2 must not be written in its place.
+    const other = stored('c', 'EXGEAR', 'Example Gears', { address: '2 Example Road' });
+    const holder = stored('b', 'EXBOLT', 'Example Valves Ltd');
+    const rows = [file(2, { shortName: 'EXPUMP', name: 'Example Valves Ltd' }), file(3, { shortName: 'EXGEAR', name: 'Example Gears' })];
+    const plan = planImport(rows, [PUMP, { ...holder, name: 'Example Bolts Ltd', changedSincePreview: true }, { ...other, changedSincePreview: true }], shown('problem', 'update'));
+    expect(plan.rows.map((row) => row.kind)).toEqual(['problem', 'problem']);
+    expect(plan.matches.size).toBe(0);
+    expect(plan.totals).toMatchObject({ toUpdate: 0, clearedFields: 0, removedNumbers: 0, problemRows: 2 });
   });
 });
 

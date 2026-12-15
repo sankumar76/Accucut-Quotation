@@ -123,7 +123,7 @@ const ratesOf = async (id: string): Promise<ReadonlyArray<string>> =>
   (await db.owner.query<{ value: string }>('SELECT value::text AS value FROM customer_rates WHERE customer_id = $1::uuid ORDER BY process_item_id', [id])).rows.map((row) => row.value);
 
 describe('the read with the clock of the preview (AC-6)', () => {
-  it('flags a customer changed after the preview and a customer made after it, and no other', async () => {
+  it('flags a customer changed after the preview and a customer made after it (one flag: changed), and no other', async () => {
     const before = await seed({ shortName: 'EXOLDER', name: 'Example Olders Ltd' });
     const { readAt } = await repo.readAllForImport();
     const edited = await seed({ shortName: 'EXEDIT', name: 'Example Edits Ltd' });
@@ -132,16 +132,16 @@ describe('the read with the clock of the preview (AC-6)', () => {
     const created = await seed({ shortName: 'EXMADE', name: 'Example Mades Ltd' });
 
     const read = await db.transactions.run((tx) => repo.readAllForImport({ tx, since: readAt }));
-    const flags = new Map(read.customers.map((customer) => [customer.id, [customer.changedSincePreview, customer.createdSincePreview]]));
-    expect(flags.get(before)).toEqual([false, false]);
-    expect(flags.get(edited)).toEqual([true, false]);
-    expect(flags.get(created)).toEqual([true, true]);
+    const flags = new Map(read.customers.map((customer) => [customer.id, customer.changedSincePreview]));
+    expect(flags.get(before)).toBe(false);
+    expect(flags.get(edited)).toBe(true);
+    expect(flags.get(created)).toBe(true);
   });
 
   it('sets no flag when no clock is given (the preview)', async () => {
     await seed({ shortName: 'EXONE', name: 'Example Ones Ltd' });
     const read = await repo.readAllForImport();
-    expect(read.customers.every((customer) => customer.changedSincePreview === undefined && customer.createdSincePreview === undefined)).toBe(true);
+    expect(read.customers.every((customer) => customer.changedSincePreview === undefined)).toBe(true);
   });
 });
 

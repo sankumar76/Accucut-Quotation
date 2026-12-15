@@ -54,7 +54,7 @@ const RESULT = {
   replayed: false,
   previewId: '0b8bb0a6-4a42-4f1c-8a2e-6d0a3f1b9c10',
   fileName: 'example.xlsx',
-  previewed: { restored: 0, clearedFields: 0, removedNumbers: 0 },
+  previewed: { toAdd: 1, toUpdate: 0, restored: 0, noChange: 0, problemRows: 0, clearedFields: 0, removedNumbers: 0 },
   applied: { added: 1, updated: 0, restored: 0, noChange: 0, skipped: 0, clearedFields: 0, removedNumbers: 0, rowsWithWarnings: 0 },
   added: [{ excelRow: 2, shortName: 'EXPUMP', name: 'Example Pumps Pvt Ltd' }],
   restored: [],

@@ -13,7 +13,7 @@ import { createFakeAuditWorld } from '../support/fake-audit';
 const WORDS = (event: 'customer.import.confirmed' | 'master.restored' | 'master.created' | 'master.edited', before: unknown, after: unknown, objectType?: string) =>
   AUDIT_EVENTS[event].describeStored(before, after, objectType);
 
-const PREVIEWED = { restored: 2, clearedFields: 4, removedNumbers: 4 };
+const PREVIEWED = { toAdd: 5, toUpdate: 5, restored: 2, noChange: 3, problemRows: 7, clearedFields: 4, removedNumbers: 4 };
 const APPLIED = { added: 5, updated: 4, restored: 2, noChange: 2, skipped: 1, clearedFields: 2, removedNumbers: 3, rowsWithWarnings: 0 };
 const SUMMARY = {
   fileName: 'example-customers.xlsx',
@@ -34,7 +34,7 @@ describe('the summary entry (AC-9)', () => {
 
   it('reads the previewed counts to the applied counts, the restored Codes and each skipped row, as SCR-16 draws it', () => {
     expect(WORDS('customer.import.confirmed', PREVIEWED, SUMMARY)).toEqual({
-      before: 'Previewed 2 to restore, 4 fields to clear, 4 numbers to remove',
+      before: 'Previewed 5 to add, 5 to update, 2 to restore, 4 fields to clear, 4 numbers to remove',
       after: 'Applied 5 added, 4 updated, 2 restored, 2 fields cleared, 3 numbers removed. Restored: EXSPRING. Skipped 1: row 9 EXBOLT, changed after the preview',
     });
   });

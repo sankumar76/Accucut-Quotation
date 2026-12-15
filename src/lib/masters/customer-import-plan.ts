@@ -5,6 +5,7 @@ import type {
   ImportFieldChange,
   ImportPhoneList,
   ImportPreviewRow,
+  ImportPreviewRowKind,
   ImportPreviewTotals,
   ImportReason,
   ImportSpellingChange,
@@ -46,11 +47,10 @@ export interface StoredCustomer {
   readonly deleted: boolean;
   readonly ratesDiffer: number;
   /**
-   * Set only by the confirm (STORY-14.03 AC-6): the customer's `updated_at` is later than the preview's `previewedAt` (a hand edit, a delete or a restore since, and any phone change bumps it). The preview never sets it.
-   * `createdSincePreview` says it was added after the preview, so a row that was an add then reads "taken".
+   * Set only by the confirm (STORY-14.03 AC-6): the customer's `updated_at` or `created_at` is later than the preview's `previewedAt` less the margin of ADR-023 12.2.6 (a hand edit, a delete or a restore since, an add since,
+   * and any phone change bumps `updated_at`). The preview never sets it.
    */
   readonly changedSincePreview?: boolean;
-  readonly createdSincePreview?: boolean;
 }
 
 export interface ImportPlan {
@@ -103,7 +103,7 @@ function crossReasons(
     const holders = (storedByName.get(key) ?? []).filter((holder) => holder !== matched);
     const holder = holders.find((one) => !one.deleted) ?? holders[0];
     if (holder?.changedSincePreview === true) {
-      // The confirm only (BR-096): the holder was added, renamed or deleted after the preview, so the name was taken in the meantime.
+      // The confirm only (BR-096; ADR-023 12.2.3 rule 1): the holder was added, renamed or deleted after the preview, so the name was taken in the meantime. Only a Name can be taken: a Code is how a row finds its own customer.
       found.push({ code: 'P11', column: HEADING_OF.name, taken: true });
     } else if (holder !== undefined) {
       found.push({
@@ -235,10 +235,19 @@ function totalsOf(rows: ReadonlyArray<ImportPreviewRow>): ImportPreviewTotals {
 }
 
 /**
- * Plans a file against every stored customer. The preview gives customers with no `changedSincePreview`; the confirm gives it, and a row that would write to a customer that changed since the preview (an update or a
- * restore), or an add whose Code or Name is now taken by a customer added or changed since, is **P11** (BR-096) and is skipped like any problem row.
+ * Plans a file against every stored customer. The preview gives customers with no `changedSincePreview` and no `previewed`. The confirm gives both, and each row then gets **one** outcome, in the order of ux-spec 0.61
+ * (section 0.11.20 part 2) and ADR-023 12.2.3, after working out its **natural action**: the action it would have if nothing had changed since the preview.
+ *
+ *  1. **Taken.** The Name is held by another customer that was added or changed since: P11 with `taken`.
+ *  2. **Action changed.** Otherwise, a natural action that is not a problem and is not the one the preview showed (`previewed`, one kind per row in file order): P11 with `was` and `now`. A natural no change against anything else
+ *     is skipped this way too.
+ *  3. **Changed or deleted.** Otherwise, a natural update or restore whose customer changed since: P11 with neither member.
+ *  4. Otherwise the natural action stands: a problem row keeps the reasons of the file, a no change stays, a write is written.
+ *
+ * A Code is never "taken": a Code that now belongs to a customer added since is that row's own customer, so its action is now an update and rule 2 says so. Every row written therefore has the action the preview showed, a
+ * customer unchanged since, the same bytes and the same rules, so its diff is the one the preview showed (12.2.3).
  */
-export function planImport(file: ReadonlyArray<RawImportRow>, customers: ReadonlyArray<StoredCustomer>): ImportPlan {
+export function planImport(file: ReadonlyArray<RawImportRow>, customers: ReadonlyArray<StoredCustomer>, previewed?: ReadonlyArray<ImportPreviewRowKind>): ImportPlan {
   const parsed = file.map(checkImportRow);
   const codeGroups = groupIndexes(parsed, (row) => (row.shortName === null ? null : codeKey(row.shortName)));
   const nameGroups = groupIndexes(parsed, (row) => (row.name === null ? null : nameKey(row.name)));
@@ -255,14 +264,17 @@ export function planImport(file: ReadonlyArray<RawImportRow>, customers: Readonl
     const matched = row.shortName === null ? undefined : byCode.get(codeKey(row.shortName));
     const reasons = [...row.reasons, ...crossReasons(row, index, parsed, codeGroups, nameGroups, matched, storedByName)];
     if (reasons.length > 0) return problemRow(row, reasons);
-    if (matched === undefined) return addRow(row, row.warnings);
-    const planned = matchedRow(row, matched);
-    // A row with nothing to write stays "no change" whatever happened to the customer since; one that would write to a changed customer is P11.
-    if (matched.changedSincePreview === true && planned.kind !== 'noChange') {
-      return problemRow(row, [{ code: 'P11', column: HEADING_OF.shortName, ...(matched.createdSincePreview === true ? { taken: true as const } : {}) }]);
+    const natural = matched === undefined ? addRow(row, row.warnings) : matchedRow(row, matched);
+    const shown = previewed?.[index];
+    if (shown !== undefined && natural.kind !== 'problem' && natural.kind !== shown) {
+      return problemRow(row, [{ code: 'P11', column: HEADING_OF.shortName, was: shown, now: natural.kind }]);
     }
-    if (planned.kind === 'update' || planned.kind === 'restore') matches.set(row.excelRow, matched.id);
-    return planned;
+    // A row with nothing to write stays "no change" whatever happened to the customer since; one that would write to a changed customer is P11.
+    if (matched?.changedSincePreview === true && (natural.kind === 'update' || natural.kind === 'restore')) {
+      return problemRow(row, [{ code: 'P11', column: HEADING_OF.shortName }]);
+    }
+    if (matched !== undefined && (natural.kind === 'update' || natural.kind === 'restore')) matches.set(row.excelRow, matched.id);
+    return natural;
   });
   return { rows, totals: totalsOf(rows), matches };
 }

@@ -56,6 +56,13 @@ export const IMPORT_TRANSACTION_BUDGET: TransactionBudget = {
   statementTimeoutMilliseconds: 30_000,
 };
 
+/**
+ * How long before a preview's `previewedAt` a customer write still counts as "changed since the preview" (ADR-023 12.2.6, risk R-C4-15). A customer write sets `updated_at` to the start of its own transaction, so a writer that
+ * began before the preview and committed after the preview had read is invisible to the preview and looks older than it. Such a write lasts at most the import's own transaction budget, and this margin **is** that budget, so
+ * the two cannot drift: a customer writer whose transaction can run longer must raise the budget, and with it the margin.
+ */
+export const CUSTOMER_IMPORT_CHANGE_MARGIN_MS = IMPORT_TRANSACTION_BUDGET.timeoutMilliseconds;
+
 export interface TransactionRunner {
   /**
    * Runs `work` in one transaction: committed if it resolves, rolled back (and the error rethrown unchanged) if it rejects.

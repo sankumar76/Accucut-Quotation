@@ -277,6 +277,10 @@ describe('sending the file', () => {
 
     const bad = await sendImportPreview(FILE('example.xlsx', 5), () => Promise.resolve(new Response(JSON.stringify({ nope: true }), { status: 200 })));
     expect(bad.status).toBe('failed');
+
+    // An answer of another version (a release before ADR-023 12.2 made the token carry each row's action) is a failure, never read as this release's shape.
+    const old = await sendImportPreview(FILE('example.xlsx', 5), () => Promise.resolve(new Response(JSON.stringify({ ...good, version: 1 }), { status: 200 })));
+    expect(old.status).toBe('failed');
   });
 
   it('a 503 EXPORT_BUSY is a refusal the screen reads as busy, and any other 5xx is still a failure (SQR-583-01)', async () => {

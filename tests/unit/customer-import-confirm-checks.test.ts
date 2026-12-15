@@ -83,6 +83,22 @@ describe('the file (AC-3)', () => {
   });
 });
 
+describe('the intents of the token (ADR-023 12.2.3 step 1)', () => {
+  it.each([
+    ['more letters than the file has rows', 'au'],
+    ['more letters than rows, by one problem row', 'ap'],
+  ])('a token with %s is 409 IMPORT_PREVIEW_CHANGED after the file is read, and the database is not touched', async (_what, intents) => {
+    const { confirmer, builder, input, token } = await world();
+    await expect(confirmer.confirm(CALLER, input({ token: token({ intents }) }))).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_CHANGED', httpStatus: 409 });
+    expect(builder.admitted).toHaveLength(1);
+  });
+
+  it('a token with one letter for the file\'s one row passes the check, and the transaction is the next step', async () => {
+    const { confirmer, input } = await world();
+    await expect(confirmer.confirm(CALLER, input())).rejects.toThrow('The database was touched');
+  });
+});
+
 describe('the acknowledged counts (AC-1)', () => {
   it.each([
     ['carry less than the token', { clearedFields: 1, removedNumbers: 3 }],

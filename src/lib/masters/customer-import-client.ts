@@ -1,6 +1,6 @@
 import { ACCEPT_JSON, isRecord, sendJson, type Fetch, type Outcome, type Refusal } from '../api-client';
 
-import { CUSTOMER_IMPORT_MAX_ROWS } from './customer-import-limits';
+import { CUSTOMER_IMPORT_MAX_ROWS, CUSTOMER_IMPORT_PREVIEW_VERSION } from './customer-import-limits';
 import type { CustomerImportPreview, ImportRefusal } from './customer-import-preview';
 import type { CustomerImportResult } from './customer-import-result';
 
@@ -57,7 +57,7 @@ export function toImportRefusal(value: unknown): ImportRefusal | null {
 function isPreview(body: unknown): body is CustomerImportPreview {
   return (
     isRecord(body) &&
-    body['version'] === 1 &&
+    body['version'] === CUSTOMER_IMPORT_PREVIEW_VERSION &&
     typeof body['token'] === 'string' &&
     typeof body['previewId'] === 'string' &&
     typeof body['expiresAt'] === 'string' &&
@@ -114,7 +114,7 @@ export function confirmRefusalOf(httpStatus: number, code: string): ConfirmRefus
 function isResult(body: unknown): body is CustomerImportResult {
   return (
     isRecord(body) &&
-    body['version'] === 1 &&
+    body['version'] === CUSTOMER_IMPORT_PREVIEW_VERSION &&
     typeof body['replayed'] === 'boolean' &&
     typeof body['previewId'] === 'string' &&
     typeof body['fileName'] === 'string' &&

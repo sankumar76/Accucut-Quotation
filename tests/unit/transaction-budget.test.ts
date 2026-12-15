@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PrismaClient } from '@/server/repositories/prisma-client';
-import { createTransactionRunner, IMPORT_TRANSACTION_BUDGET } from '@/server/repositories/transaction';
+import { createTransactionRunner, CUSTOMER_IMPORT_CHANGE_MARGIN_MS, IMPORT_TRANSACTION_BUDGET } from '@/server/repositories/transaction';
 
 /**
  * STORY-14.03 AC-4 (AQP-615; sizing r7 3.2): the transaction runner takes an optional **per-call budget**: the wait for a connection, the time the transaction may take and the statement limit of that one
@@ -45,6 +45,11 @@ describe('the per-call transaction budget (AC-4)', () => {
     expect(IMPORT_TRANSACTION_BUDGET).toEqual({ maxWaitMilliseconds: 5_000, timeoutMilliseconds: 30_000, statementTimeoutMilliseconds: 30_000 });
     expect(seen.options).toMatchObject({ maxWait: 5_000, timeout: 30_000 });
     expect(seen.statements).toEqual(['SET LOCAL statement_timeout = 30000']);
+  });
+
+  it('has a change margin that equals the import\'s transaction timeout, 30 s, so a customer write that the preview could not see is still flagged (ADR-023 12.2.6, R-C4-15)', () => {
+    expect(CUSTOMER_IMPORT_CHANGE_MARGIN_MS).toBe(IMPORT_TRANSACTION_BUDGET.timeoutMilliseconds);
+    expect(CUSTOMER_IMPORT_CHANGE_MARGIN_MS).toBe(30_000);
   });
 
   it('sets the statement limit before the work runs, and refuses a budget that is not whole milliseconds', async () => {

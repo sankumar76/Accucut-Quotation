@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { UNREADABLE_WHY } from './customer-import-cells';
-import { CUSTOMER_IMPORT_PREVIEW_VERSION, IMPORT_PROBLEM_CODES, IMPORT_WARNING_CODES, type ImportReason } from './customer-import-preview';
+import { CUSTOMER_IMPORT_PREVIEW_VERSION, IMPORT_NOW_ACTIONS, IMPORT_PROBLEM_CODES, IMPORT_WAS_ACTIONS, IMPORT_WARNING_CODES, type ImportReason } from './customer-import-preview';
 
 /**
  * The answer of `POST /api/v1/customers/import/confirm` and what the import's summary audit entry keeps (STORY-14.03, AQP-584; sizing r7 3.6, 3.7; ADR-023 decisions 4 to 7; ux-spec 0.45 "Customer entries", SCR-28
@@ -29,10 +29,10 @@ const count = z.number().int().min(0);
 const excelRow = z.number().int().min(2);
 
 /**
- * The totals the token proves the Admin was shown (`customer-import-token.ts`: ADR-023 decision 1 fixes its claims at these three counts), as the result and the summary repeat them. The other previewed totals (to add, to
- * update, rows with a problem) are the screen's own, from the preview it holds; the server does not know them and the audit entry does not claim them.
+ * The seven previewed totals (ADR-023 12.1, 12.2.5): every one is derived by the server from the verified token (`previewedOfClaims`), the counts of its `intents` letters and its three counts, and nothing comes from
+ * the browser. They are the summary entry's before side and the result's `previewed`, which the card "Applied and previewed" shows in all six of its rows.
  */
-export const importPreviewedSchema = z.strictObject({ restored: count, clearedFields: count, removedNumbers: count });
+export const importPreviewedSchema = z.strictObject({ toAdd: count, toUpdate: count, restored: count, noChange: count, problemRows: count, clearedFields: count, removedNumbers: count });
 export type ImportPreviewed = z.infer<typeof importPreviewedSchema>;
 
 /** What was written. `skipped` includes the rows that changed after the preview (P11). */
@@ -69,6 +69,8 @@ export const storedReasonSchema = z.strictObject({
   why: z.enum(UNREADABLE_WHY).exactOptional(),
   restoring: z.literal(true).exactOptional(),
   taken: z.literal(true).exactOptional(),
+  was: z.enum(IMPORT_WAS_ACTIONS).exactOptional(),
+  now: z.enum(IMPORT_NOW_ACTIONS).exactOptional(),
 });
 export type StoredReason = z.infer<typeof storedReasonSchema>;
 
@@ -142,11 +144,10 @@ export function safeImportFileName(raw: string): string {
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /**
- * "Previewed 2 to restore, 4 fields to clear, 4 numbers to remove". SCR-16 draws "Previewed 5 to add, 5 to update, 2 to restore, ...", but the token (ADR-023 decision 1) holds only these three counts, so the entry says what the server
- * can prove (a deviation of the mock-up, recorded in the Dev Record of STORY-14.03).
+ * "Previewed 5 to add, 5 to update, 2 to restore, 4 fields to clear, 4 numbers to remove", in the order and words of SCR-16 (ADR-023 12.2.5). The token holds each row's action, so the entry can say all of it.
  */
 export function previewedWords(previewed: ImportPreviewed): string {
-  return `Previewed ${previewed.restored} to restore, ${plural(previewed.clearedFields, 'field to clear', 'fields to clear')}, ${plural(previewed.removedNumbers, 'number to remove', 'numbers to remove')}`;
+  return `Previewed ${previewed.toAdd} to add, ${previewed.toUpdate} to update, ${previewed.restored} to restore, ${plural(previewed.clearedFields, 'field to clear', 'fields to clear')}, ${plural(previewed.removedNumbers, 'number to remove', 'numbers to remove')}`;
 }
 
 /** The reason in the short words of the audit log: the code stands for a sentence of the preview, and no value is in it. */

@@ -49,7 +49,7 @@ export interface ImportDefaultRate {
 export interface ReadForImportOptions {
   /** The confirm reads in its transaction. Without it the read is the preview's: on its own. */
   readonly tx?: Transaction;
-  /** The preview's `previewedAt`: a customer whose `updated_at` (or `created_at`) is later is flagged `changedSincePreview` (`createdSincePreview`). Without it no flag is set. */
+  /** The preview's `previewedAt` less the margin of ADR-023 12.2.6: a customer whose `updated_at` or `created_at` is later is flagged `changedSincePreview`. Without it no flag is set. */
   readonly since?: Date;
 }
 
@@ -96,9 +96,7 @@ const CUSTOMER_ROWS = z.array(
   }),
 );
 
-const FLAGGED_ROWS = z.array(
-  CUSTOMER_ROWS.element.extend({ changed: z.boolean(), created: z.boolean() }),
-);
+const FLAGGED_ROWS = z.array(CUSTOMER_ROWS.element.extend({ changed: z.boolean() }));
 
 const RATE_ROWS = z.array(z.strictObject({ processItemId: z.string(), name: z.string(), unit: z.string(), value: z.string() }));
 
@@ -203,14 +201,13 @@ export function createCustomerImportMethods(db: PrismaClient): CustomerImportMet
                  (c.deleted_at IS NOT NULL) AS "deleted",
                  COALESCE((SELECT array_agg(p.number ORDER BY p.position) FROM customer_phones p WHERE p.customer_id = c.id), ARRAY[]::text[]) AS "phones",
                  (SELECT count(*) FROM customer_rates cr JOIN process_items pi ON pi.id = cr.process_item_id WHERE cr.customer_id = c.id AND cr.value <> pi.default_value)::int AS "differ",
-                 COALESCE(c.updated_at > ${clock}::timestamptz, false) AS "changed",
-                 COALESCE(c.created_at > ${clock}::timestamptz, false) AS "created"
+                 COALESCE(c.updated_at > ${clock}::timestamptz OR c.created_at > ${clock}::timestamptz, false) AS "changed"
           FROM customers c
           ORDER BY c.id`;
-        const customers = FLAGGED_ROWS.parse(rows).map(({ differ, changed, created, ...rest }): StoredCustomer => ({
+        const customers = FLAGGED_ROWS.parse(rows).map(({ differ, changed, ...rest }): StoredCustomer => ({
           ...rest,
           ratesDiffer: differ,
-          ...(since === undefined ? {} : { changedSincePreview: changed, createdSincePreview: created }),
+          ...(since === undefined ? {} : { changedSincePreview: changed }),
         }));
         return { readAt, customers };
       }),

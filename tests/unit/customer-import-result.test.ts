@@ -54,9 +54,9 @@ describe('the words of the import summary on SCR-16 (AC-9, ux-spec 0.45)', () =>
     );
   });
 
-  it('reads the previewed side with the three counts the token proves', () => {
-    expect(previewedWords({ restored: 2, clearedFields: 4, removedNumbers: 4 })).toBe('Previewed 2 to restore, 4 fields to clear, 4 numbers to remove');
-    expect(previewedWords({ restored: 1, clearedFields: 1, removedNumbers: 1 })).toBe('Previewed 1 to restore, 1 field to clear, 1 number to remove');
+  it('reads the previewed side with the seven totals the token proves, in the words and order of SCR-16', () => {
+    expect(previewedWords({ toAdd: 5, toUpdate: 5, restored: 2, noChange: 1, problemRows: 3, clearedFields: 4, removedNumbers: 4 })).toBe('Previewed 5 to add, 5 to update, 2 to restore, 4 fields to clear, 4 numbers to remove');
+    expect(previewedWords({ toAdd: 1, toUpdate: 0, restored: 1, noChange: 0, problemRows: 0, clearedFields: 1, removedNumbers: 1 })).toBe('Previewed 1 to add, 0 to update, 1 to restore, 1 field to clear, 1 number to remove');
   });
 
   it('gives every reason code of the catalogue words, and the P09 words depend on the several-addresses fact', () => {
@@ -95,7 +95,7 @@ describe('the shapes (AC-8, AC-9)', () => {
       replayed: false,
       previewId: '0b8bb0a6-4a42-4f1c-8a2e-6d0a3f1b9c10',
       fileName: 'example-customers.xlsx',
-      previewed: { restored: 2, clearedFields: 4, removedNumbers: 4 },
+      previewed: { toAdd: 5, toUpdate: 5, restored: 2, noChange: 4, problemRows: 7, clearedFields: 4, removedNumbers: 4 },
       applied,
       added: [{ excelRow: 3, shortName: 'EXGEAR', name: 'Example Gears Pvt Ltd' }],
       restored: [],
