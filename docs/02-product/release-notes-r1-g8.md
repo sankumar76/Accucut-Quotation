@@ -108,14 +108,12 @@ new surprise. "First update" means the update that follows go-live (release plan
 
 | ID | Issue (plain words) | Workaround | Planned fix |
 |----|---------------------|-----------|-------------|
-| **KG-2** | **E-mail is not proven by a real send at G8; it stays off on every environment until MAIL-1 to MAIL-4 pass on the web portal.** This includes the password reset link, so no e-mail of any kind is sent in this release | Late tasks are seen on the Overdue tab. A forgotten password is reset by the Admin (Users, Reset password), and the person chooses a new one at the next sign-in. Do not use the "Forgot your password?" page (see KG-2b) | The delivery lead runs MAIL-1 to MAIL-4 on the web portal after G8; then the switch is turned on by the delivery lead or Accucut IT. H1's own go-live still needs a test send from the H1 host |
-| **KG-2b** | The "Forgot your password?" page, if someone types its address, says a reset link is on its way, but no e-mail is sent while the switch is off. Nothing in the portal links to the page | Ask the Admin to reset the password. `<<KG-2b: confirm with QA whether the page fix merged before N; if it did, drop this line>>` | A small fix to the page's words |
+| **KG-2** | **E-mail is not proven by a real send at G8; it stays off on every environment until MAIL-1 to MAIL-4 pass on the web portal.** This includes the password reset link, so no e-mail of any kind is sent in this release | Late tasks are seen on the Overdue tab. A forgotten password is reset by the Admin (Users, Reset password), and the person chooses a new one at the next sign-in. | The delivery lead runs MAIL-1 to MAIL-4 on the web portal after G8; then the switch is turned on by the delivery lead or Accucut IT. H1's own go-live still needs a test send from the H1 host |
 | **KG-7** | The largest estimates take longer to download as Excel. Up to 50 parts with 50 pictures downloads within 10 seconds. The largest the portal allows (500 parts, up to 500 pictures) takes up to about a minute (14 to 67 seconds on the delivery PC). A known limit, not a fault | Wait for the file. If a very large export fails, tell the Admin | None scheduled. The timing is taken on the web host (H1) |
 | **KG-8** | **The rates are not pre-filled on a new install.** The Process Master and Material Master start with names and units and no values. A rate left empty prices at 0 | Before creating the first customer, the Admin types the 15 Process Master rates and the three materials (price per kg, specific gravity, scrap rate) and the two exchange rates from the delivery lead's sheet, and a second person reads each value back. **Order matters:** a customer copies the rates when it is created, so a customer created first starts at 0 | None. Pre-filled rates are parked (FR-114) |
 | **KG-9** | **A checkpoint covers fields and formulas only, not master data.** Every change to a rate, material price, exchange rate or list is in the audit record with the old and new value, but a checkpoint cannot restore them | To undo a wrong rate, type the old value back; the audit record shows it. Save a checkpoint before changing fields or formulas | CR-03, after G8. It will be carried by the website's first deploy |
 | **KG-10** (PRF-G8-05, Minor) | **Very large estimates make the Lead's and Admin's review page busy for longer.** Above about 250 rows (parts and sub-parts together) the page reacts more slowly to taps and clicks while it is first shown. At 500 rows, the most the portal allows, it is busy for about 0.4 seconds after it loads (360 to 415 ms against a target of 200 ms). At 1 and 53 rows it is well within the target. The 250-row point is a straight-line estimate. The delivery lead said on 10 December that all of Accucut's estimates stay under about 250 rows, so this is not expected to be seen. It is a known limit and not a fault, and it is not new in this release | Nothing to do. Very large estimates still open and work | After the release: GitHub #1099. No date. **It becomes Major** if an estimate above about 250 rows is expected or seen in use |
-| **DEF-171** (Sev-2, AQP-537, #929) | If an estimate is changed, ignored, unlocked, sent back, approved again or has its approval cancelled in another window while the Approve and lock, Cancel approval, Remove price or Mark as quoted box is open, keyboard focus can return to the top of the page. Nothing is lost and no price or data is affected | Press Tab to reach the page again | **Moves to the first update.** No product fix can merge before G8 (DL-780 (c)(iv)). The earlier "by 11 December" date no longer applies |
-| **PRF-811-04** (Major, accepted on the delivery lead's 28 November choice) | The Lead's review page is busy for a short time after it loads, because of the editor accepted on 28 November. `<<confirm on N's Lighthouse reading: the 10 Dec reference reading was within the limit (decision 4, not fired); keep or drop this line>>` | None needed | The first update |
+| **DEF-171** (Sev-2, AQP-537, #929) | If an estimate is changed, ignored, unlocked, sent back, approved again or has its approval cancelled in another window while the Approve and lock, Cancel approval, Remove price or Mark as quoted box is open, keyboard focus can return to the top of the page. Nothing is lost and no price or data is affected | Press Tab to reach the page again | **Fixed in the first update after G8.** No product fix can merge before G8 (DL-780 (c)(iv)) |
 | **UX-DEV-1** (G8-C-ENGGHOST) | The Engineer's first wait on the estimate screen shows three grey bars, not the cards drawn in the SCR-05 mock-up. A design deviation, open at the freeze | None needed; the screen works | After G8 (#836 is parked until then) |
 | **SCR07FIG** (G8-C-SCR07FIG, DEF-136, Sev-4) | On SCR-07 the tree rows show no count or figure. The Lead reads them on the cost review (SCR-06) | Use SCR-06 | Not scheduled |
 | **RISK-016** (red, score 16) | **The whole-order count is typed by hand on every row, and the portal cannot check it.** An assembly's count must be the count for the whole order (2 frames, 3 pipes on each frame, 4 lids on each pipe are typed 2, 6 and 24) | Engineers and Leads check the counts; the quantity warning catches a 0 | None; a business risk the delivery lead holds |
@@ -128,7 +126,7 @@ re-opened install trial.
 | ID | Issue (plain words) | Workaround | Planned fix |
 |----|---------------------|-----------|-------------|
 | **KG-3** (RISK-018, score 10, accepted) | **The Admin needs full Windows administrator access on the server to restore a backup or clear old copies.** A person with that access can reach the database, the portal's secret settings, the audit log and every backup. A restore also rolls the audit log back to the date of the copy. The Admin holds the backup key and the server rights together, and no second person checks them. A limited account was planned; its check on a real server failed, and the delivery lead chose full administrator access (24 November 2026) | Accucut IT gives the full administrator account to the Admin only, keeps the server's own sign-in records, and removes the access when the Admin changes | None scheduled. A limited account could be tried again only if the delivery lead asks |
-| **KG-12** | **The Windows package is built and passed the automatic checks, but was never install-tested end to end.** The package that installs the portal on a Windows server is built and CI-proven (Stage 13), but the full install, update, backup and restore have not been tried on a clean computer. A trial on the 10 December package passed its first four steps and stopped for lack of disk space on the test computer; **the package of record has not been installed on a PC** (DL-753 (c3)(i), DL-780 (b3)) | None needed for the website | The trial is run from the start if the customer chooses a local install. The Windows package is not installed for a customer before it passes |
+| **KG-12** | **The Windows install package has not been installed on a PC.** The package that installs the portal on a Windows server is built and CI-proven (Stage 13), but the full install, update, backup and restore have not been tried end to end on a clean computer. The one trial that was run used the 10 December package, which is void: it passed its first four steps and failed the fifth because of the test computer's disk. **The package of record has not been installed.** The install test is deferred with the local install (DL-753, DL-794 (2)), together with H-4, H-5 and H-8 | None needed for the website | The install test is run from the start if the customer chooses a local install. The Windows package is not installed for a customer before it passes |
 | **KG-2a** (RISK-037) | If the Admin forgets their own password while e-mail is off, there is no way back in from the portal screens. | A server administrator runs the Admin password-reset command (FR-113). Nobody edits the database by hand | None |
 
 ### Limits of the automatic tests (not of the portal)
@@ -137,13 +135,12 @@ re-opened install trial.
 |----|---------------------|-----------|-------------|
 | **KG-4** (DEF-053, Sev-3, type Test) | One automatic check of the Users screen runs close to its time limit when run against the large amount of test data we load (about 400 people). On some runs it is marked failed, then run again. Customers are not affected at Accucut's size (fewer than 50 users: about 5 seconds against a limit of 30) | Nothing for Accucut to do. The test team re-runs it once | After the release (GitHub #545), in the first update |
 | **KG-6** (DEF-085, Sev-3, test server) | On the test server, which compiles each page the first time it is opened, the first estimate screens of a test run can take too long to appear in about half of the runs. On a real build the portal is as fast with the resizable tree as without it (3.1 s against 3.2 s on a slow mobile connection). A failure of the final test run on both attempts goes to the delivery lead the same day | Nothing for Accucut to do | A test-server fix after the release (GitHub #545), in the first update |
-| RISK-031 | Intermittent test time-outs under CI load. `<<include only if RISK-031 is still open at G8 (DL-485); otherwise delete this row>>` | None | None |
 
 ### Engineering and process items the delivery lead also accepts
 
 | ID | Item | Planned fix |
 |----|------|-------------|
-| **STD-F-03** (#577, a waived Major) | Some functions are longer than the 40-line coding rule. Count: **recounted on N** (175 on the 10 December version): `<<count on N>>` | The split is after G8 |
+| **STD-F-03** (#577, a waived Major) | Some functions are longer than the 40-line coding rule. Count: **196, recounted on N** (154 when it was waived; DL-796 (b)) | The split is after G8 |
 | **G8-C-CI** | The automatic checks take too long to give feedback (the 95th percentile was about 31 minutes against a target of 10) | Rebalance after G8 (#865) |
 | G8-C-PRF811-PRESS53 (information) | The first row press on a 53-row estimate is 29 ms slower than before; accepted in writing (DL-515) | None |
 | Dependency updates | Eight library and update pull requests are not merged before G8 (decision 3) | The first update |
@@ -169,8 +166,19 @@ customer is on the website):
   copy named in security notice GHSA-2756-j7rr-9464; the portal cannot reach the flaw, but the package is void.
 - **Prerequisites.** E-mail stays off (KG-2). For a Windows install: the server's free disk space is more than 20 % and
   about 1.1 times the database size before the install, or the first backup fails.
-- **Rollback plan:** `<<ROLLBACK STATEMENT: to be written by the solution-architect and linked here; exact steps and
-  data considerations. Not drafted by the product-manager.>>`
+- **Rollback plan.** Written by the solution-architect for the Windows install, the only G8 target:
+  `docs/04-architecture/architecture.md` section 9.7.1 (commit `bacc5c0a`). Read that section for the steps. In short:
+  - **G8 is a first install**, so there is no earlier version to go back to. Its rollback is not going live: quoting
+    carries on as before the portal. A failed install is cleared with the README's "Start over after a failed install".
+  - **For later updates there are two kinds.** R-A is code only: the previous package is put back and the data entered
+    since is kept. R-B is code plus data: the previous package first, then the backup the update took just before it;
+    work entered since that backup is lost and typed in again.
+  - **Migrations only go forward.** Nothing is migrated down. A later release with a migration that does not only add
+    must carry its own rollback runbook and say so in its notes.
+  - **The delivery lead decides** a rollback. Accucut IT and the Admin carry it out.
+  - **Limits.** The package of record has not been installed on a PC (KG-12), and the real-hardware proof of the restore
+    and of an interrupted update (H-4, H-5) is deferred with the local install. The hosted preview and the website
+    release (H1) are not covered: H1 has its own rollback.
 
 ## Deferred Scope
 
@@ -194,22 +202,18 @@ customer is on the website):
 | Windows package and hash | `<<package zip name + SHA-256>>` |
 | NFR-009 and NFR-010 reading on N | `<<run ID and result>>` |
 | DEF-200 | `<<DEF-200 line: pass at frozen head, n of 2 Nightlies — or known item>>` |
-| Rollback statement | `<<link to the solution-architect's rollback statement>>` |
+| Rollback statement | `docs/04-architecture/architecture.md` section 9.7.1 (`bacc5c0a`) |
 
 ## Issues for other roles
 
-1. **master.** Decision 5 still reads KG-2 in its older conditional form on one line (`g8-readiness-decisions.md` line
-   95, "only if the rehearsal's real-mail check fails") while line 158 carries the DL-755 wording. This draft follows the
-   DL-755 (2)(d) wording. Please align line 95. Also: decision 4 is "NOT FIRED" (the reference reading is within the
-   limit), yet decision 5 still lists PRF-811-04 as an accepted Major. I kept the line with a placeholder; please rule
-   whether it stands on N.
-2. **master / qa-engineer.** The release plan's KG-11 (unzipper) is dropped here as the list asks (N's package holds the
-   fixed library); the rule that `b5136464` and anything built from `4a9b59d3` is never installed stays, as a plain
-   line in "Deployment & Rollback" and in the scope section. Release plan 5.5 itself still carries KG-11 and the old
-   KG-12 wording; the release plan restatement of DL-780 (b2) is mine and not yet made in this commit.
-3. **qa-engineer.** KG-2b: I cannot see from the records whether the "Forgot your password?" page fix merged. Please
-   confirm. Also confirm whether RISK-031 is still open, and give the recounted STD-F-03 count on N.
-4. **solution-architect.** The rollback statement and the web-host wording for the e-mail switch are yours; this file
-   only points to them.
-5. **scrum-master.** KG-8's "typed on a new install" and UP-1 are written for the Windows route; the website's new
+1. **master.** Decision 5 was corrected on 15 December (DL-796): KG-2 reads DL-755 (2)(d), PRF-811-04 left the list, DEF-171
+   carries no date, KG-12 is added, and STD-F-03 is 196. This draft follows it. **KG-11 is left out** of these notes, as
+   DL-796 (e) directs once N is ruled; if master does not rule N the frozen head, the release plan's KG-11 row goes back in.
+   PRF-811-04 returns only if N's Lighthouse reading misses on `/estimates/[code]` (DL-780 (a4)).
+2. **qa-engineer (answers received, ec1d8811).** KG-2b is dropped: the forgot-password page fix merged in #715 (squash
+   `810da064`, an ancestor of `master` `4ccfe42c`, checked). RISK-031 is closed (8 December, DL-662) and is left out.
+   STD-F-03 is 196, recounted on N by reviewer-standards. The release plan's KG-2b row still carries its conditional
+   "drop this line" wording; it is not changed here.
+3. **scrum-master.** KG-8's "typed on a new install" and UP-1 are written for the Windows route; the website's new
    database needs the same typing step (H1's own notes should repeat KG-8).
+4. **solution-architect.** The web-host wording for the e-mail switch is yours; this file only points to it.
