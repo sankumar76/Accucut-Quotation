@@ -244,7 +244,7 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
     if ((page.viewportSize()?.width ?? 0) >= 1024) {
       const box = await page.locator('[data-cost-tree]').boundingBox();
       expect(Math.round(box?.width ?? 0)).toBe(Number.parseInt(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tree-w')), 10));
-      // AQP-491 (DEF-136, ruling scr07-layout L7-3, L7-4): two columns, the tree 320 px and the right column 710 px (+-2), the box above the first stage and as wide as the stage cards, no stage card under 600 px; the
+      // AQP-491 (DEF-136, ruling scr07-layout L7-3, L7-4): two columns, the tree 320 px and the right column 710 px (+-2, less any reserved scrollbar at 1366 px), the box above the first stage and as wide as the stage cards, no stage card under 600 px; the
       // number and the name of a row have a visible gap.
       expect(Math.round(box?.width ?? 0)).toBe(320);
       const [column, boxCard, firstStage, lastStage] = await Promise.all([
@@ -254,7 +254,12 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
         stage(page, 6).boundingBox(),
       ]);
       if (column === null || boxCard === null || firstStage === null || lastStage === null) throw new Error('a box is missing');
-      if ((page.viewportSize()?.width ?? 0) === 1366) expect(Math.abs(column.width - 710)).toBeLessThanOrEqual(2);
+      // L7-3 as amended 2026-12-15 (DL-785, SQR-567-10): 710 px (+-2) is measured against the content width after any reserved scrollbar, so the expected width is 710 less the scrollbar the page keeps (15 px in a classic-scrollbar
+      // Chromium, 0 with overlay scrollbars).
+      if ((page.viewportSize()?.width ?? 0) === 1366) {
+        const scrollbarWidth = await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth);
+        expect(Math.abs(column.width - (710 - scrollbarWidth))).toBeLessThanOrEqual(2);
+      }
       expect(boxCard.y + boxCard.height).toBeLessThanOrEqual(firstStage.y + 1);
       expect(Math.abs(boxCard.width - firstStage.width)).toBeLessThanOrEqual(2);
       expect(Math.min(firstStage.width, lastStage.width)).toBeGreaterThanOrEqual(600);
