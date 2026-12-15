@@ -59,4 +59,3 @@ export function NodeKindIcon({ kind, label, className }: NodeKindIconProps) {
     </span>
   );
 }
-

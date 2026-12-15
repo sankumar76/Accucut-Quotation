@@ -1,3 +1,5 @@
+import 'server-only';
+
 import type { LucideIcon } from 'lucide-react';
 import { createElement, type ReactNode, type SVGProps } from 'react';
 
@@ -7,7 +9,7 @@ import { ICON_SIZE, type IconSize } from '@/lib/design-tokens';
  * Icons that a long list repeats, drawn from a sprite (AQP-567, DEF-200). `lucide-react` draws an icon with a client component and gives it its shapes as a prop, so a list of 500 rows carried 500 copies of the
  * shapes in the page, the same again in the server-component payload, and made React run the component 500 times while it hydrated the list. Here the shapes are written once, in an `IconSprite`, and each
  * row has only an `svg` that points at them with `<use>`: the same lines, at the same size, in the same colour (`currentColor`), with no component for React to run on the client. A page that has a list of this
- * kind draws one `IconSprite` before it; the IDs are the page's own, so a page has only one sprite.
+ * kind draws one `IconSprite` before it; the IDs are the page's own, so a page has only one sprite. For server code alone (`server-only`): a list that runs in the browser keeps its `Icon`.
  */
 
 /** What a shape is made from: the ID a row points at, the lucide icon that has the lines and the width of its stroke. */

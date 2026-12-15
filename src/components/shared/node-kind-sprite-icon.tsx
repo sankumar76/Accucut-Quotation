@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { type ResolvedSpriteShape, SpriteIcon, spriteShapes } from '@/components/shared/icon-sprite';
 import { NODE_KIND_ICON, NODE_KIND_STROKE_WIDTH, NODE_KIND_TILE, NODE_KIND_TINT } from '@/components/shared/node-kind-icon';
 import { cn } from '@/lib/cn';

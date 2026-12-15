@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { ChevronDown, Package } from 'lucide-react';
 import { createElement, forwardRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -62,5 +64,12 @@ describe('SQR-567-02: a sprite icon is hidden from assistive technology unless i
   it('keeps the size of its role and lets the caller decide: an explicit aria-hidden wins', () => {
     expect(renderToStaticMarkup(createElement(SpriteIcon, { shape: 'x', size: 'small' }))).toContain('width="16" height="16"');
     expect(renderToStaticMarkup(createElement(SpriteIcon, { shape: 'x', 'aria-hidden': false }))).toContain('aria-hidden="false"');
+  });
+});
+
+describe('SRS-567-04: the sprite files are for server code alone, and the build says so', () => {
+  it.each(['icon-sprite.tsx', 'node-kind-sprite-icon.tsx'])('%s starts with import \'server-only\', so a client component that imports it fails the build', (name) => {
+    const source = readFileSync(new URL(`../../src/components/shared/${name}`, import.meta.url), 'utf8');
+    expect(source.startsWith("import 'server-only';")).toBe(true);
   });
 });
