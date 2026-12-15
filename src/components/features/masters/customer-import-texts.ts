@@ -1,5 +1,5 @@
 import { CUSTOMER_IMPORT_HEADINGS, renameGuesses, type ImportColumnKey } from '@/lib/masters/customer-import-headings';
-import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
+import type { ImportPreviewTotals, ImportRefusal } from '@/lib/masters/customer-import-preview';
 
 /**
  * The words of SCR-28 "Customer import" that the screen files share (ux-spec 0.11.8; DL-754: build what is drawn). A refusal is written from the facts the server sent (headings, column letters, sheet names, counts)
@@ -260,4 +260,22 @@ export interface FileLayoutRow {
 /** The 11 rows of the help table, from `CUSTOMER_IMPORT_HEADINGS` in the order of columns A to K. */
 export function fileLayoutRows(): FileLayoutRow[] {
   return CUSTOMER_IMPORT_HEADINGS.map((entry) => ({ heading: entry.heading, holds: FILE_HELP_HOLDS[entry.key], valueRequired: VALUE_REQUIRED.includes(entry.key) ? 'Yes' : 'No' }));
+}
+
+/** The words of the Choose step when the Admin is back after a preview (SCR-28). Here, not with the preview's words, so the page's first load does not carry the lazy chunk's texts. */
+export const CANCELLED_TEXT = 'The import was cancelled. Nothing was changed.';
+export const EXPIRED_TITLE = 'This preview has expired.';
+export const EXPIRED_TEXT = 'Previews are kept for 30 minutes and then discarded, so customer details do not stay in the portal. Nothing was changed. Choose the file again to check it.';
+
+export const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+
+/** The polite announcement when the preview appears: `Preview ready: 5 to add, 4 to update, 2 problem rows.` Groups with no rows are left out; the problem rows come last, and the rows with no change are not announced. */
+export function announcement(totals: ImportPreviewTotals): string {
+  const parts = [
+    totals.toAdd > 0 ? `${totals.toAdd} to add` : null,
+    totals.toUpdate > 0 ? `${totals.toUpdate} to update` : null,
+    totals.toRestore > 0 ? `${totals.toRestore} to restore` : null,
+    totals.problemRows > 0 ? plural(totals.problemRows, 'problem row', 'problem rows') : null,
+  ].filter((part): part is string => part !== null);
+  return `Preview ready: ${parts.length === 0 ? 'no rows' : parts.join(', ')}.`;
 }

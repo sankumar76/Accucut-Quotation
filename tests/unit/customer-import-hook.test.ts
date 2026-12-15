@@ -85,3 +85,67 @@ describe('the file after any other answer', () => {
     expect(state.file).toBe(FILE);
   });
 });
+
+const TOTALS = { rowsRead: 1, toAdd: 1, toUpdate: 0, toRestore: 0, noChange: 0, problemRows: 0, rowsWithWarnings: 0, clearedFields: 0, customersWithClearedFields: 0, removedNumbers: 0, customersWithRemovedNumbers: 0, spellingChanges: 0 };
+const previewOf = (expiresAt: string): CustomerImportPreview => ({
+  version: 1,
+  token: 'invented.token',
+  previewId: '22222222-2222-4222-8222-222222222222',
+  previewedAt: '2026-12-14T10:00:00.000Z',
+  expiresAt,
+  totals: TOTALS,
+  howRead: { ignoredColumns: [], shortNameReadAsCode: false },
+  rows: [],
+});
+
+describe('the preview step (AC-10)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function previewWith(expiresAt: string) {
+    mocks.send.mockResolvedValueOnce({ status: 'ok', value: previewOf(expiresAt) });
+    const hook = renderHook(useCustomerImport, undefined);
+    hook.render().choose(FILE);
+    hook.render().preview();
+    await vi.waitFor(() => expect(hook.render().phase.step).toBe('preview'));
+    return hook;
+  }
+
+  it('"Cancel import" goes back to Choose with the file dropped and "The import was cancelled." to say', async () => {
+    const hook = await previewWith('2999-01-01T00:00:00.000Z');
+    hook.render().cancel();
+    expect(hook.render()).toMatchObject({ phase: { step: 'choose', problem: null, notice: 'cancelled' }, file: null });
+  });
+
+  it('"Choose another file" and a new choice clear the notice', async () => {
+    const hook = await previewWith('2999-01-01T00:00:00.000Z');
+    hook.render().cancel();
+    hook.render().choose(FILE);
+    expect(hook.render().phase).toEqual({ step: 'chosen' });
+    hook.render().remove();
+    expect(hook.render().phase).toEqual({ step: 'choose', problem: null });
+  });
+
+  it('a preview that is past its time goes back to Choose with "This preview has expired." and the file dropped', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-14T10:00:00.000Z'));
+    const hook = await previewWith('2026-12-14T10:30:00.000Z');
+    vi.advanceTimersByTime(30 * 60 * 1000 + 1);
+    expect(hook.render()).toMatchObject({ phase: { step: 'choose', notice: 'expired' }, file: null });
+  });
+
+  it('a preview that is already past its time on arrival expires at once', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-14T11:00:00.000Z'));
+    const hook = await previewWith('2026-12-14T10:30:00.000Z');
+    vi.advanceTimersByTime(1);
+    expect(hook.render().phase).toMatchObject({ step: 'choose', notice: 'expired' });
+  });
+
+  it('leaving the screen clears the timer', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-14T10:00:00.000Z'));
+    const hook = await previewWith('2026-12-14T10:30:00.000Z');
+    hook.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

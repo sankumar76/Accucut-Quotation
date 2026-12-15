@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { previewRefusalOf, sendImportPreview, type PreviewRefusal } from '@/lib/masters/customer-import-client';
 import { CUSTOMER_IMPORT_MAX_FILE_BYTES } from '@/lib/masters/customer-import-limits';
@@ -14,8 +14,10 @@ import { NOT_XLSX_AFTER, OLD_XLS_AFTER } from './customer-import-texts';
  * at once, and again by the server, which decides.
  */
 
+export type ImportNotice = 'cancelled' | 'expired';
+
 export type ImportPhase =
-  | { readonly step: 'choose'; readonly problem: string | null }
+  | { readonly step: 'choose'; readonly problem: string | null; /** Why the Admin is back at Choose after a preview: they cancelled it, or its 30 minutes ran out (SCR-28). */ readonly notice?: ImportNotice }
   | { readonly step: 'chosen' }
   | { readonly step: 'reading' }
   | { readonly step: 'refused'; readonly refusal: PreviewRefusal }
@@ -45,12 +47,25 @@ export interface CustomerImportState {
   readonly choose: (file: File | null) => void;
   readonly remove: () => void;
   readonly preview: () => void;
+  /** "Cancel import" on the preview: back to Choose with the file and the preview dropped. Nothing was sent to be saved, so nothing is undone. */
+  readonly cancel: () => void;
 }
 
 export function useCustomerImport(): CustomerImportState {
   const [phase, setPhase] = useState<ImportPhase>({ step: 'choose', problem: null });
   const [file, setFile] = useState<File | null>(null);
   const running = useRef(false);
+  const previewExpiresAt = phase.step === 'preview' ? phase.preview.expiresAt : null;
+
+  // A preview is kept for 30 minutes and then discarded (ADR-023, NFR-041): when the time is up the screen drops it and says so, so the Admin chooses the file again. The server checks the time of the token too.
+  useEffect(() => {
+    if (previewExpiresAt === null) return;
+    const timer = setTimeout(() => {
+      setFile(null);
+      setPhase({ step: 'choose', problem: null, notice: 'expired' });
+    }, Math.max(0, new Date(previewExpiresAt).getTime() - Date.now()));
+    return () => clearTimeout(timer);
+  }, [previewExpiresAt]);
 
   const choose = useCallback((chosen: File | null) => {
     if (chosen === null) return;
@@ -62,6 +77,11 @@ export function useCustomerImport(): CustomerImportState {
   const remove = useCallback(() => {
     setFile(null);
     setPhase({ step: 'choose', problem: null });
+  }, []);
+
+  const cancel = useCallback(() => {
+    setFile(null);
+    setPhase({ step: 'choose', problem: null, notice: 'cancelled' });
   }, []);
 
   const preview = useCallback(() => {
@@ -85,5 +105,5 @@ export function useCustomerImport(): CustomerImportState {
       });
   }, [file]);
 
-  return { phase, file, choose, remove, preview };
+  return { phase, file, choose, remove, preview, cancel };
 }

@@ -2,7 +2,9 @@
 
 import { CircleAlert, File, Folder, Search, Upload, X } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ComponentType } from 'react';
+
+import { useLazyComponent } from '@/components/features/estimate-workspace/use-lazy-component';
 
 import { HeadingChip } from '@/components/shared/heading-chip';
 import { Icon } from '@/components/shared/icon';
@@ -19,7 +21,9 @@ import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-lim
 
 import { FileLayoutHelp } from './customer-import-file-help';
 import {
+  announcement,
   BUSY_TEXT,
+  CANCELLED_TEXT,
   BUSY_TITLE,
   CANCEL,
   CHECKING_BUTTON,
@@ -32,6 +36,8 @@ import {
   COULD_NOT_CHECK_TITLE,
   DROP_HINT,
   DROP_TITLE,
+  EXPIRED_TEXT,
+  EXPIRED_TITLE,
   FILE_CARD_TITLE,
   HOW_IT_WORKS,
   HOW_IT_WORKS_TITLE,
@@ -47,6 +53,7 @@ import {
   refusalSentence,
   type RefusalGroup,
 } from './customer-import-texts';
+import type { PreviewViewProps } from './customer-import-preview-view';
 import { fileSizeText, useCustomerImport, type ImportPhase } from './use-customer-import';
 
 /**
@@ -55,6 +62,9 @@ import { fileSizeText, useCustomerImport, type ImportPhase } from './use-custome
  *
  * A whole-file refusal replaces the file box and "How this import works" with the refusal page: the step list, the notice, the card "What does not match" where one is drawn, and "Choose another file" (0.11.14 part 3).
  */
+
+/** The preview step's code is fetched after the page is up, by a bare `import()` (NFR-009: the page is held to 200 KB of first-load JavaScript, and the Choose step needs none of the six tabs). */
+const loadPreviewView = (): Promise<ComponentType<PreviewViewProps>> => import('./customer-import-preview-view').then((module) => module.CustomerImportPreviewView);
 
 const stepIndex = (phase: ImportPhase): number => (phase.step === 'preview' ? 1 : 0);
 
@@ -168,7 +178,8 @@ function uploadProblem(phase: ImportPhase): string | null {
 }
 
 export function CustomerImportScreen() {
-  const { phase, file, choose, remove, preview } = useCustomerImport();
+  const { phase, file, choose, remove, preview, cancel } = useCustomerImport();
+  const { Component: PreviewView, failed: previewViewFailed } = useLazyComponent<PreviewViewProps>(loadPreviewView, phase.step === 'preview');
   const input = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
   const focusChoose = useRef(false);
@@ -186,7 +197,7 @@ export function CustomerImportScreen() {
   // After "Choose another file" the Choose state is back and focus goes to "Choose file"; the file dialog is not opened by itself (0.11.14 part 3).
   useEffect(() => {
     if (noticeShows) document.getElementById(NOTICE_ID)?.focus();
-    else if (focusChoose.current && phase.step === 'choose') {
+    else if (phase.step === 'choose' && (focusChoose.current || phase.notice === 'cancelled')) {
       focusChoose.current = false;
       chooseButton.current?.focus();
     }
@@ -196,13 +207,49 @@ export function CustomerImportScreen() {
     <>
       <PageHeader title={IMPORT_TITLE} description={IMPORT_DESCRIPTION} />
       <Steps current={stepIndex(phase)} />
+      {/* One polite live region for the whole page, drawn from the first render so that what it says when the preview appears is announced (0.11.8). */}
+      <p role="status" className="sr-only">
+        {phase.step === 'preview' ? announcement(phase.preview.totals) : ''}
+      </p>
+      {phase.step === 'choose' && phase.notice === 'cancelled' ? (
+        <Notice tone="info" role="status">
+          {CANCELLED_TEXT}
+        </Notice>
+      ) : null}
+      {phase.step === 'choose' && phase.notice === 'expired' ? (
+        <Notice tone="info" title={EXPIRED_TITLE} role="status">
+          {EXPIRED_TEXT}
+        </Notice>
+      ) : null}
       {phase.step === 'failed' ? (
         <Notice tone="danger" title={COULD_NOT_CHECK_TITLE} focusId={NOTICE_ID}>
           {COULD_NOT_CHECK_TEXT}
         </Notice>
       ) : null}
       {phase.step === 'refused' ? refusalNotice(phase.refusal) : null}
-      {refusedFile === null ? (
+      {phase.step === 'preview' ? (
+        PreviewView === null ? (
+          <div aria-busy="true" className="flex flex-col gap-s-4">
+            {previewViewFailed ? (
+              <Notice tone="danger" title={COULD_NOT_CHECK_TITLE}>
+                {COULD_NOT_CHECK_TEXT}
+              </Notice>
+            ) : (
+              <Card className="flex flex-col gap-s-3 p-s-4">
+                <Skeleton className="h-s-4 w-full" />
+                <Skeleton className="h-s-4 w-full" />
+              </Card>
+            )}
+          </div>
+        ) : (
+          <PreviewView preview={phase.preview} fileName={file?.name ?? 'the file'} fileSize={file === null ? '' : fileSizeText(file.size)} onCancel={cancel}
+            onChooseAnother={() => {
+              focusChoose.current = true;
+              remove();
+            }}
+          />
+        )
+      ) : refusedFile === null ? (
         <>
           <Notice tone="warn" title={HOW_IT_WORKS_TITLE}>
             <ul className="list-disc pl-s-5">
