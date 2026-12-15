@@ -192,6 +192,9 @@ describe('the panels', () => {
 /** The markup of one panel (the panels are what the tabs hold; the tab buttons themselves are Radix's). */
 const panel = (tab: Parameters<typeof PreviewPanel>[0]['tab'], rows: ReadonlyArray<ImportPreviewRow>) => renderToStaticMarkup(createElement(PreviewPanel, { tab, rows: [...rows] }));
 
+/** The table of a panel, from its `<table` to the `</table>`: the Add table's own cells, apart from the card list that holds the same rows. */
+const tableOf = (markup: string): string => markup.slice(markup.indexOf('<table'), markup.indexOf('</table>') + '</table>'.length);
+
 /** The part of the markup that is the card list of the given name: from its `<ul` to the `</ul>` that closes it. */
 const cardList = (markup: string, name: string): string => {
   const start = markup.search(new RegExp(`<ul[^>]*aria-label="${name}"`));
@@ -240,11 +243,23 @@ describe('below 768 px the Add, Problems and Warnings tabs are card lists, and t
   });
 
   it('Add table, from 768 px: "Not entered" for an empty cell and the places joined by a comma and a space', () => {
-    const markup = panel('add', [noPhone]);
+    const markup = tableOf(panel('add', [noPhone]));
     expect(markup).toContain('Example State, 123457, India');
     expect(markup).not.toContain(' / ');
     expect(markup).not.toMatch(/>Empty</);
     expect(markup).toContain('Not entered');
+  });
+
+  it('Add table: every column of a full row holds its own value, in the table and not only in the cards (SQR-583-49)', () => {
+    const cells = [...tableOf(panel('add', [full])).matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((cell) => (cell[1] ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
+    expect(cells).toEqual(['2', 'EXADD2', 'Example Add 2 Ltd OEM', '00000 00001 sales@example.invalid', 'Example State, 123456', 'Not entered']);
+  });
+
+  it('Add table: a row with a warning is followed by a full-width row that says "Warning, row 5, EXADD5." and the sentence (SQR-583-48, mock-up row-note)', () => {
+    const markup = tableOf(panel('add', [noPhone, full]));
+    expect(markup).toMatch(/<td[^>]*colSpan="6"[^>]*>.*Warning, row 5, EXADD5\..*Pincode is not 6 digits\. It is imported as typed\./);
+    // Only the row that has a warning gets one.
+    expect(markup.split('Warning, row').length - 1).toBe(1);
   });
 
   it('Problems: the table is hidden below 768 px; the card says "No code" and "No name", the row, and every reason in a list named "Why it is skipped"', () => {

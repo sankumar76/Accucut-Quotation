@@ -1,4 +1,5 @@
 import { checkImportRow, HEADING_OF, type ParsedImportRow } from './customer-import-checks';
+import { phonesRemoved } from './customer-details';
 import type {
   ImportField,
   ImportFieldChange,
@@ -118,13 +119,13 @@ function phoneListOf(before: ReadonlyArray<string>, after: ReadonlyArray<string>
   const same = before.length === after.length && before.every((number, position) => number === after[position]);
   if (same) return { changed: false, stored: [], entries: [], removedCount: 0, allRemoved: false };
   const kept = new Set(before);
-  const wanted = new Set(after);
+  // The one rule for "a number is removed" is the shared `phonesRemoved` (BR-092, BR-100), so this count and the re-check at Confirm cannot disagree.
+  const removed = phonesRemoved(before, after);
   const entries = [
     ...after.map((number) => ({ number, status: kept.has(number) ? ('kept' as const) : ('new' as const) })),
-    ...before.filter((number) => !wanted.has(number)).map((number) => ({ number, status: 'removed' as const })),
+    ...removed.map((number) => ({ number, status: 'removed' as const })),
   ];
-  const removedCount = entries.filter((entry) => entry.status === 'removed').length;
-  return { changed: true, stored: [...before], entries, removedCount, allRemoved: after.length === 0 && before.length > 0 };
+  return { changed: true, stored: [...before], entries, removedCount: removed.length, allRemoved: after.length === 0 && before.length > 0 };
 }
 
 function fieldChangesOf(before: StoredCustomer, row: ParsedImportRow): { changes: ImportFieldChange[]; phones: ImportPhoneList } {

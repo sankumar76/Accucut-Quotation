@@ -1,7 +1,7 @@
 'use client';
 
 import { Minus, Pencil, Plus, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import Link from 'next/link';
 
@@ -179,20 +179,29 @@ function AddTable({ rows }: { readonly rows: ReadonlyArray<Row<'add'>> }) {
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
-          <TableRow key={row.excelRow}>
-            <TableCell className="font-mono">{row.excelRow}</TableCell>
-            <TableCell className="font-mono">{row.shortName}</TableCell>
-            <TableCell>
-              <div className={cn('font-semibold', WRAP)}>{row.name}</div>
-              <div className="text-label text-ink-2">{row.fields.customerType ?? 'No type'}</div>
-            </TableCell>
-            <TableCell>
-              <div>{row.phones.length === 0 ? NOT_ENTERED : row.phones.join(', ')}</div>
-              <div className={cn('text-label', WRAP)}>{row.fields.email ?? NOT_ENTERED}</div>
-            </TableCell>
-            <TableCell>{placesOf(row.fields) ?? NOT_ENTERED}</TableCell>
-            <TableCell className="font-mono">{row.fields.gstin ?? NOT_ENTERED}</TableCell>
-          </TableRow>
+          <Fragment key={row.excelRow}>
+            <TableRow>
+              <TableCell className="font-mono">{row.excelRow}</TableCell>
+              <TableCell className="font-mono">{row.shortName}</TableCell>
+              <TableCell>
+                <div className={cn('font-semibold', WRAP)}>{row.name}</div>
+                <div className="text-label text-ink-2">{row.fields.customerType ?? 'No type'}</div>
+              </TableCell>
+              <TableCell>
+                <div>{row.phones.length === 0 ? NOT_ENTERED : row.phones.join(', ')}</div>
+                <div className={cn('text-label', WRAP)}>{row.fields.email ?? NOT_ENTERED}</div>
+              </TableCell>
+              <TableCell>{placesOf(row.fields) ?? NOT_ENTERED}</TableCell>
+              <TableCell className="font-mono">{row.fields.gstin ?? NOT_ENTERED}</TableCell>
+            </TableRow>
+            {row.warnings.length === 0 ? null : (
+              <TableRow>
+                <TableCell colSpan={6}>
+                  <WarningNotes row={row} />
+                </TableCell>
+              </TableRow>
+            )}
+          </Fragment>
         ))}
       </TableBody>
     </Table>

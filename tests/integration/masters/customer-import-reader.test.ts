@@ -150,7 +150,7 @@ describe('a file of 2,000 rows (NFR-037)', () => {
     const answer = await preview(file);
     const ms = Math.round(performance.now() - started);
     expect(answer.totals).toMatchObject({ rowsRead: 2_000, toUpdate: 200, noChange: 1_800, problemRows: 0 });
-    // A wide margin: the point is that the work is one read and one pass, not a query per row.
-    expect(ms, `2,000 rows against 2,000 customers took ${ms} ms`).toBeLessThan(15_000);
+    // The agreed budget is 30 s (AC-10, test strategy): the measured time is in the message, and a slow runner is not a false red below it.
+    expect(ms, `2,000 rows against 2,000 customers took ${ms} ms`).toBeLessThan(30_000);
   });
 });

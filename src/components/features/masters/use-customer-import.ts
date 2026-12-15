@@ -55,17 +55,21 @@ export function useCustomerImport(): CustomerImportState {
   const [phase, setPhase] = useState<ImportPhase>({ step: 'choose', problem: null });
   const [file, setFile] = useState<File | null>(null);
   const running = useRef(false);
-  const previewExpiresAt = phase.step === 'preview' ? phase.preview.expiresAt : null;
+  const shown = phase.step === 'preview' ? phase.preview : null;
+  const previewedAt = shown?.previewedAt ?? null;
+  const previewExpiresAt = shown?.expiresAt ?? null;
 
   // A preview is kept for 30 minutes and then discarded (ADR-023, NFR-041): when the time is up the screen drops it and says so, so the Admin chooses the file again. The server checks the time of the token too.
+  // The delay is the server's own interval (`expiresAt` less `previewedAt`) counted from the moment the answer is shown, never against this browser's clock, which may be wrong by hours.
   useEffect(() => {
-    if (previewExpiresAt === null) return;
+    if (previewedAt === null || previewExpiresAt === null) return;
+    const life = Math.max(0, new Date(previewExpiresAt).getTime() - new Date(previewedAt).getTime());
     const timer = setTimeout(() => {
       setFile(null);
       setPhase({ step: 'choose', problem: null, notice: 'expired' });
-    }, Math.max(0, new Date(previewExpiresAt).getTime() - Date.now()));
+    }, life);
     return () => clearTimeout(timer);
-  }, [previewExpiresAt]);
+  }, [previewedAt, previewExpiresAt]);
 
   const choose = useCallback((chosen: File | null) => {
     if (chosen === null) return;
