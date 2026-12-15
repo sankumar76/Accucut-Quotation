@@ -1,10 +1,12 @@
+import { randomUUID } from 'node:crypto';
+
 import type { NextAuthOptions } from 'next-auth';
 
 import { loadAppEnv, loadEmailFeature, loadExportEnv, loadOriginEnv } from '../lib/env';
 import { MILLISECONDS_PER_SECOND, systemClock } from '../lib/time';
 
 import { buildAuthOptions } from './auth/options';
-import { createThreadBuilder, exportThreadFile } from './export/thread-runner';
+import { createThreadBuilder, exportThreadFile, type ExportBuilder } from './export/thread-runner';
 import { passwordHasher } from './auth/password-hasher';
 import { createSessionCookieIssuer, type SessionCookieIssuer } from './auth/session-cookie';
 import { createApprovalRepository } from './repositories/approval-repository';
@@ -12,6 +14,7 @@ import { createAuditRepository } from './repositories/audit-repository';
 import { createCalculationRepository } from './repositories/calculation-repository';
 import { createConfigCheckpointRepository } from './repositories/config-checkpoint-repository';
 import { createConfigRepository } from './repositories/config-repository';
+import { createCustomerImportMethods } from './repositories/customer-import-repository';
 import { createDownloadRepository } from './repositories/download-repository';
 import { createEstimateNodeRepository } from './repositories/estimate-node-repository';
 import { createEstimateRepository } from './repositories/estimate-repository';
@@ -47,6 +50,8 @@ import { createMailService, type MailService } from './mail/mail-service';
 import { createMailer } from './mail/send';
 import { createMailTransport } from './mail/transport';
 import { createDownloadMarkerService, type DownloadMarkerService } from './services/download-marker-service';
+import { createPreviewPlanner } from './services/customer-import-planner';
+import { createCustomerImportService, type CustomerImportService } from './services/customer-import-service';
 import { createExportService, type ExportService } from './services/export-service';
 import { createMastersService, type MastersService } from './services/masters-service';
 import { createPasswordResetService, type PasswordResetService } from './services/password-reset-service';
@@ -91,6 +96,8 @@ let cancelApprovalService: CancelApprovalService | undefined;
 let removePriceService: RemovePriceService | undefined;
 let costDetailsService: CostDetailsService | undefined;
 let exportService: ExportService | undefined;
+let exportBuilder: ExportBuilder | undefined;
+let customerImportService: CustomerImportService | undefined;
 let downloadMarkerService: DownloadMarkerService | undefined;
 let settingsService: SettingsService | undefined;
 let mailService: MailService | undefined;
@@ -511,6 +518,15 @@ export function getCostDetailsService(): CostDetailsService {
  * The Excel export (STORY-07.01): the summary of SCR-10 and the `.xlsx`, for the Lead and the Admin. The file is built in a `worker_threads` thread from the bundle `scripts/build-export-worker.ts` makes at
  * `.next/export-worker.mjs` under the folder the server runs in (ADR-012). Restricted (NFR-002): only the two export routes and the export page ask for it here, all for the Lead and the Admin alone.
  */
+/**
+ * The one pool of places for the export thread (ADR-017: 2 places). **The Excel export and the customer import's reading share it**, so an import competes with exports for the same two places and a busy pool is
+ * 503 `EXPORT_BUSY` with `Retry-After` for both (STORY-14.02, sizing r7 3.2). Made once, so the count is one for the process.
+ */
+function getExportBuilder(): ExportBuilder {
+  exportBuilder ??= createThreadBuilder({ entry: exportThreadFile(process.cwd()), timeoutMs: loadExportEnv().EXPORT_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND });
+  return exportBuilder;
+}
+
 export function getExportService(): ExportService {
   if (exportService === undefined) {
     const configurations = createConfigRepository(runtimeClient());
@@ -523,11 +539,25 @@ export function getExportService(): ExportService {
       images: createImageRepository(runtimeClient()),
       configuration: { current: () => getCurrentVersion(configurations), byId: (id) => getVersionById(configurations, id) },
       transactions: createTransactionRunner(runtimeClient()),
-      builder: createThreadBuilder({ entry: exportThreadFile(process.cwd()), timeoutMs: loadExportEnv().EXPORT_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND }),
+      builder: getExportBuilder(),
       clock: systemClock,
     });
   }
   return exportService;
+}
+
+/**
+ * The customer import's preview (STORY-14.02): Admin only, reads and checks a file and writes nothing. The file is read in the export thread's pool (`getExportBuilder`), and the preview token is signed with a key
+ * derived from `AUTH_SECRET`, so there is no new secret.
+ */
+export function getCustomerImportService(): CustomerImportService {
+  customerImportService ??= createCustomerImportService({
+    builder: getExportBuilder(),
+    planner: createPreviewPlanner(createCustomerImportMethods(runtimeClient())),
+    authSecret: loadAppEnv().AUTH_SECRET,
+    newId: randomUUID,
+  });
+  return customerImportService;
 }
 
 /**

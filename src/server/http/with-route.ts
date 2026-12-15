@@ -11,6 +11,7 @@ import { isSameOriginRequest } from './origin-check';
 import {
   internalProblem,
   malformedProblem,
+  malformedUploadProblem,
   newRequestId,
   NO_STORE,
   originRefusedProblem,
@@ -22,7 +23,8 @@ import {
 import { allowsRole, findRoute, isStateChanging, type HttpMethod } from './route-manifest';
 import { fileResponse, STORED_FILE_SHAPE } from './file-response';
 import { serializeSessionCookie, type ResponseCookie } from './set-cookie';
-import { MalformedUploadError, readUpload, type UploadedFile } from './upload';
+import { streamedJsonBody } from './streamed-json';
+import { MalformedUploadError, readUpload, type TooLarge, type UploadedFile } from './upload';
 
 /**
  * The only way to declare an API handler (STORY-01.02 AC-1; architecture sections 4.1, 6 and 8). Every handler in
@@ -82,11 +84,23 @@ export interface RouteOptions<Output extends z.ZodType, Query extends z.ZodType,
   /** Path parameters of a dynamic route. */
   readonly params?: Params;
   /** One uploaded file in a multipart body (STORY-05.07), read within `maxBodyBytes` in all, framing included. Not with `body`. */
-  readonly upload?: { readonly maxBodyBytes: number };
+  readonly upload?: {
+    readonly maxBodyBytes: number;
+    /** The 413 of a body over the cap, with the route's own words (the customer import names its limit and says to split the file). Default: the picture upload's. */
+    readonly tooLarge?: TooLarge;
+    /** A body that is not one upload is 400 `MALFORMED_UPLOAD` (the customer import, ADR-023 decision 8) and not the 400 `MALFORMED_REQUEST` of the picture upload. */
+    readonly malformedIsUpload?: true;
+  };
   /** The answer is a stored file, not JSON: the handler returns `{ mime, bytes }`, `output` holds its schema, and the answer carries the fixed headers of `file-response.ts`. */
   readonly download?: true;
   /** The answer. Use `z.strictObject` so an unknown key is an error. */
   readonly output: Output;
+  /**
+   * The answer is JSON **sent as a stream** in chunks of 1 MiB (the customer import's preview: a 2,000-row answer can pass the web host's cap on a non-streamed response). The answer is still parsed with its
+   * strict schema first. `onLastByte` is called when the last chunk has been handed over, with the time the handler started and the time the last byte was given (`performance.now()`), for the timing line of NFR-037.
+   * It is given the parsed answer so a line can say how many rows it held; it must never log the answer itself.
+   */
+  readonly stream?: { readonly onLastByte?: (event: { readonly answer: z.output<Output>; readonly startedAt: number; readonly finishedAt: number }) => void };
   /** Default 200. With 204 the answer has no body: the output schema is `z.undefined()` and the handler returns nothing. */
   readonly status?: number;
   handler(context: HandlerContext<z.output<Query>, z.output<Body>, z.output<Params>>): z.input<Output> | Promise<z.input<Output>>;
@@ -182,11 +196,11 @@ async function bodyOf(request: Request, requestId: string, optional: boolean): P
 }
 
 /** The one file of an upload, or the 400 of a body that is not one (a body over the cap is the 413 of `readUpload`). */
-async function uploadOf(request: Request, maxBodyBytes: number, requestId: string): Promise<UploadedFile> {
+async function uploadOf(request: Request, upload: NonNullable<RouteOptions<z.ZodType, z.ZodType, z.ZodType, z.ZodType>['upload']>, requestId: string): Promise<UploadedFile> {
   try {
-    return await readUpload(request, maxBodyBytes);
+    return await readUpload(request, upload.maxBodyBytes, upload.tooLarge);
   } catch (error) {
-    if (error instanceof MalformedUploadError) throw new InputRefused(problemResponse(malformedProblem(requestId)));
+    if (error instanceof MalformedUploadError) throw new InputRefused(problemResponse(upload.malformedIsUpload === true ? malformedUploadProblem(requestId) : malformedProblem(requestId)));
     throw error;
   }
 }
@@ -230,10 +244,11 @@ export function withRoute(options: RouteOptions<z.ZodType, z.ZodType, z.ZodType,
       options.badBodyIs400 === true ? 'malformed' : 'validation',
     );
 
-    const upload = options.upload === undefined ? undefined : await uploadOf(request, options.upload.maxBodyBytes, requestId);
+    const upload = options.upload === undefined ? undefined : await uploadOf(request, options.upload, requestId);
 
     const cookies: string[] = [];
     const setSessionCookie = (cookie: ResponseCookie): void => void cookies.push(serializeSessionCookie(cookie));
+    const startedAt = performance.now();
     const result = await options.handler({ user, query, body, params, requestId, request, setSessionCookie, upload });
     const answer = options.output.safeParse(result);
     if (!answer.success) throw new ResponseSchemaError(options.route, answer.error.issues.map((issue) => issue.path.join('.')));
@@ -247,6 +262,13 @@ export function withRoute(options: RouteOptions<z.ZodType, z.ZodType, z.ZodType,
       // A 204 has no body: whatever the handler returned would be dropped, so returning anything is a mistake in the code.
       if (answer.data !== undefined) throw new ResponseSchemaError(options.route, []);
       return noContentResponse(requestId, cookies);
+    }
+    if (options.stream !== undefined) {
+      const { onLastByte } = options.stream;
+      const headers = answerHeaders(requestId, cookies);
+      headers.set('Content-Type', 'application/json');
+      const body = streamedJsonBody(answer.data, onLastByte === undefined ? undefined : () => onLastByte({ answer: answer.data, startedAt, finishedAt: performance.now() }));
+      return new Response(body, { status, headers });
     }
     return jsonResponse(answer.data, status, requestId, cookies);
   }

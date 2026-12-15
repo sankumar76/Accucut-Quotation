@@ -150,9 +150,14 @@ function treatmentCall(method: HttpMethod, path: string): ValidCall | undefined 
 function customerCall(method: HttpMethod, path: string): ValidCall | undefined {
   switch (`${method} ${path}`) {
     case 'POST /api/v1/customers':
-      return { id: NO_RECIPE_ID, body: { name: 'Invented-customer-Z', shortName: 'INVZ' }, status: 201 };
+      // CR-04 (AC-9): the strict schema takes the five details and `phones`; every one of them is also sent, so a field that a role could write is exercised.
+      return {
+        id: NO_RECIPE_ID,
+        body: { name: 'Invented-customer-Z', shortName: 'INVZ', customerType: 'Invented type', state: 'Invented State', pincode: '999002', country: 'Invented Land', gstin: null, phones: ['+99 555 0143'] },
+        status: 201,
+      };
     case 'PATCH /api/v1/customers/[id]':
-      return { id: CUSTOMER_RECIPE_ID, body: { phone: '+99 555 0142' }, status: 200 };
+      return { id: CUSTOMER_RECIPE_ID, body: { phones: ['+99 555 0142'] }, status: 200 };
     case 'POST /api/v1/customers/[id]/reset-rates':
       return { id: CUSTOMER_RECIPE_ID, status: 200 };
     // STORY-02.07: the delete of the allowed role really deletes, so it names a customer of its own, not the canary the pages and the scan keep reading.
@@ -280,6 +285,9 @@ function estimateCall(method: HttpMethod, path: string, context: CallContext): V
     // of the upload is a text file called a picture: it passes the role, the estimate, the state and the part, and is refused by its content, 415, which changes nothing and repeats
     // at any state. The success path (a stored picture, the revisions, the same file again) is tested against the service and against PostgreSQL. Removing a picture the part
     // does not have changes nothing and answers 200. The picture the route serves is the canary's own (its ID is the estimate's too), a file and not JSON.
+    // STORY-14.02: the customer import's preview. The valid call is a text file called a workbook: it passes the role and is refused by its content (422 IMPORT_FILE_UNREADABLE) before a place is taken or a customer is read, so the role matrix needs no workbook and no database for it.
+    case 'POST /api/v1/customers/import/preview':
+      return { id, upload: { fileName: 'invented-customers.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: PLAIN_TEXT }, status: 422 };
     case 'PUT /api/v1/estimates/[id]/nodes/[nodeId]/image':
       return { id, upload: { fileName: 'invented-notes.png', type: 'image/png', bytes: PLAIN_TEXT }, status: 415 };
     case 'DELETE /api/v1/estimates/[id]/nodes/[nodeId]/image':

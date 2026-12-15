@@ -19,7 +19,7 @@ export const UPLOAD_FIELD = 'file';
 /** The file as it was sent: its name as the browser gave it (not yet safe to show) and its bytes. */
 export interface UploadedFile {
   readonly name: string;
-  readonly bytes: Uint8Array;
+  readonly bytes: Uint8Array<ArrayBuffer>;
 }
 
 /** The body is not one multipart upload of one file: not multipart, no boundary, cut short, another field, or no file. The wrapper answers 400. */
@@ -33,7 +33,12 @@ export class MalformedUploadError extends Error {
 const MULTIPART_TYPE = /^multipart\/form-data\s*;/i;
 const DIGITS_ONLY = /^\d{1,15}$/;
 
-const tooLarge = (): PayloadTooLargeError => new PayloadTooLargeError(UPLOAD_TOO_LARGE_MESSAGE, { code: PICTURE_TOO_LARGE_CODE });
+const pictureTooLarge = (): PayloadTooLargeError => new PayloadTooLargeError(UPLOAD_TOO_LARGE_MESSAGE, { code: PICTURE_TOO_LARGE_CODE });
+
+/**
+ * Makes the 413 of a body over the cap. The picture upload's words are the default; another upload (the customer import, STORY-14.02) gives its own, because its message must name its own limit and say what to do.
+ */
+export type TooLarge = () => PayloadTooLargeError;
 
 /** Joins the chunks that were read into one array of exactly `total` bytes. */
 function joined(chunks: ReadonlyArray<Uint8Array>, total: number): Uint8Array<ArrayBuffer> {
@@ -50,7 +55,7 @@ function joined(chunks: ReadonlyArray<Uint8Array>, total: number): Uint8Array<Ar
  * Reads a body as a stream and stops, with a 413, as soon as more than `maxBytes` bytes have arrived. The stream is cancelled, so the remainder is not read. A request with no body
  * is read as empty.
  */
-export async function readBodyWithin(body: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBodyWithin(body: ReadableStream<Uint8Array> | null, maxBytes: number, tooLarge: TooLarge = pictureTooLarge): Promise<Uint8Array<ArrayBuffer>> {
   if (body === null) return new Uint8Array(0);
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
@@ -70,7 +75,7 @@ export async function readBodyWithin(body: ReadableStream<Uint8Array> | null, ma
 }
 
 /** The declared length, when there is one: a header that is not a plain number is malformed, one over the cap is refused before a byte is read. */
-function checkDeclaredLength(request: Request, maxBytes: number): void {
+function checkDeclaredLength(request: Request, maxBytes: number, tooLarge: TooLarge): void {
   const declared = request.headers.get('content-length');
   if (declared === null) return;
   if (!DIGITS_ONLY.test(declared.trim())) throw new MalformedUploadError();
@@ -94,9 +99,9 @@ async function fileOf(bytes: Uint8Array<ArrayBuffer>, contentType: string): Prom
  * The one file of a multipart request, read within `maxBodyBytes` (the whole body, the framing included). Throws `PayloadTooLargeError` (413) over the cap and
  * `MalformedUploadError` for a body that is not one file.
  */
-export async function readUpload(request: Request, maxBodyBytes: number): Promise<UploadedFile> {
+export async function readUpload(request: Request, maxBodyBytes: number, tooLarge: TooLarge = pictureTooLarge): Promise<UploadedFile> {
   const contentType = request.headers.get('content-type') ?? '';
   if (!MULTIPART_TYPE.test(contentType)) throw new MalformedUploadError();
-  checkDeclaredLength(request, maxBodyBytes);
-  return fileOf(await readBodyWithin(request.body, maxBodyBytes), contentType);
+  checkDeclaredLength(request, maxBodyBytes, tooLarge);
+  return fileOf(await readBodyWithin(request.body, maxBodyBytes, tooLarge), contentType);
 }

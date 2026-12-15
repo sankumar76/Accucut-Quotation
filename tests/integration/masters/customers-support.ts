@@ -28,6 +28,7 @@ function defaultFor(index: number, unit: string): string {
 /** Removes every customer and every item a test added, and gives the 15 seed items a known default. */
 export async function resetCustomerTables(db: AuditDatabase): Promise<void> {
   await db.owner.query('DELETE FROM customer_rates');
+  await db.owner.query('DELETE FROM customer_phones');
   await db.owner.query('DELETE FROM customers');
   await db.owner.query('DELETE FROM process_items WHERE id <> ALL($1::uuid[])', [itemIds()]);
 }

@@ -24,6 +24,11 @@ const INSERT_CUSTOMER = 'INSERT INTO customers (id, name, short_name, phone) VAL
 const INSERT_RATES = `INSERT INTO customer_rates (customer_id, process_item_id, value)
   SELECT $1::uuid, id, default_value FROM process_items ON CONFLICT DO NOTHING`;
 
+/** CR-04 story 14.01: the five details and the one phone number as its row in `customer_phones` (the legacy `phone` text above stays the same number, as the product's dual write keeps it). */
+const UPDATE_DETAILS = 'UPDATE customers SET customer_type = $2, state = $3, pincode = $4, country = $5, gstin = $6 WHERE id = $1::uuid';
+const INSERT_PHONE = `INSERT INTO customer_phones (customer_id, position, number)
+  SELECT $1::uuid, 1, $2 WHERE NOT EXISTS (SELECT 1 FROM customer_phones WHERE customer_id = $1::uuid AND position = 1)`;
+
 const UPDATE_RATE = 'UPDATE customer_rates SET value = $3 WHERE customer_id = $1::uuid AND process_item_id = $2::uuid';
 
 const LOCK_PROCESS_ITEMS = 'LOCK TABLE process_items IN SHARE ROW EXCLUSIVE MODE';
@@ -36,6 +41,9 @@ export async function loadCanaryCustomers(connection: QueryableConnection): Prom
       await connection.query(INSERT_CUSTOMER, [customer.id, customer.name, customer.phone]);
       await connection.query(INSERT_RATES, [customer.id]);
       for (const rate of customer.rates) await connection.query(UPDATE_RATE, [customer.id, rate.processItemId, rate.value]);
+      const { customerType, state, pincode, country, gstin } = customer.details;
+      await connection.query(UPDATE_DETAILS, [customer.id, customerType, state, pincode, country, gstin]);
+      await connection.query(INSERT_PHONE, [customer.id, customer.phone]);
     }
     await connection.query('COMMIT');
   } catch (error) {

@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import {
   MasterConstraintError,
+  type CustomerAuditStamp,
   type CustomerDetailChanges,
-  type CustomerDetailRecord,
   type CustomerMethods,
+  type CustomerPageRecord,
+  type CustomerPhoneMethods,
   type CustomerRateRecord,
   type CustomerRateValue,
   type CustomerRecord,
@@ -14,6 +16,7 @@ import {
 } from '../../src/server/repositories/master-repository';
 import { ESTIMATE_USE_LIMIT, type EstimateUses } from '../../src/server/repositories/estimate-use';
 import type { EstimateUse } from '../../src/lib/errors';
+import { splitPhoneList } from '../../src/lib/masters/customer-details';
 
 /**
  * The customer half of the in-memory master repository (`fake-masters.ts`), for unit tests of the rules (no database). It keeps the behaviour the
@@ -31,6 +34,16 @@ export interface FakeCustomer {
   phone: string | null;
   email: string | null;
   address: string | null;
+  /** CR-04: the five new details, each `null` until given. */
+  customerType: string | null;
+  state: string | null;
+  pincode: string | null;
+  country: string | null;
+  gstin: string | null;
+  /** CR-04: the phone numbers in saved order (the table `customer_phones`); `phone` is the legacy joined text a test sets as before. */
+  phones: string[];
+  /** CR-04: the customer's latest audit entry, for the origin line. A test sets it; `null` is a customer with no entry. */
+  latestAudit: CustomerAuditStamp | null;
   /** Set by story 02.07's delete; the fake lists no deleted customer. */
   deleted: boolean;
   /** The Draft and Prepared estimates that have this customer, in the order of their task code (STORY-02.07). A test pushes to it to make the customer "in use". */
@@ -52,14 +65,32 @@ export function fakeCustomer(
   records: ReadonlyArray<ProcessItemRecord>,
   name: string,
   values: Readonly<Record<string, string>> = {},
-  contact: Partial<Pick<FakeCustomer, 'phone' | 'email' | 'address' | 'shortName'>> = {},
+  contact: Partial<Pick<FakeCustomer, 'phone' | 'email' | 'address' | 'shortName' | 'customerType' | 'state' | 'pincode' | 'country' | 'gstin' | 'phones'>> = {},
 ): FakeCustomer {
   const own = new Map(records.map((record) => [record.id, record.defaultValue]));
   for (const [itemId, value] of Object.entries(values)) own.set(itemId, value);
-  return { id: randomUUID(), name, shortName: contact.shortName ?? nextShortName(), phone: contact.phone ?? null, email: contact.email ?? null, address: contact.address ?? null, deleted: false, openEstimates: [], values: own };
+  return {
+    id: randomUUID(),
+    name,
+    shortName: contact.shortName ?? nextShortName(),
+    phone: contact.phone ?? null,
+    email: contact.email ?? null,
+    address: contact.address ?? null,
+    customerType: contact.customerType ?? null,
+    state: contact.state ?? null,
+    pincode: contact.pincode ?? null,
+    country: contact.country ?? null,
+    gstin: contact.gstin ?? null,
+    // As the migration's copy does: a customer made with a legacy `phone` text holds the numbers it splits into.
+    phones: contact.phones ?? splitPhoneList(contact.phone ?? ''),
+    latestAudit: null,
+    deleted: false,
+    openEstimates: [],
+    values: own,
+  };
 }
 
-export function createFakeCustomerMethods(records: ReadonlyArray<ProcessItemRecord>, customers: FakeCustomer[]): CustomerMethods {
+export function createFakeCustomerMethods(records: ReadonlyArray<ProcessItemRecord>, customers: FakeCustomer[]): CustomerMethods & CustomerPhoneMethods {
   const listed = (): FakeCustomer[] => customers.filter((customer) => !customer.deleted);
   const find = (id: string): FakeCustomer | undefined => listed().find((customer) => sameId(customer.id, id));
   const taken = (name: string, exceptId?: string): boolean =>
@@ -79,7 +110,15 @@ export function createFakeCustomerMethods(records: ReadonlyArray<ProcessItemReco
     email: customer.email,
     address: customer.address,
   });
-  const detail = (customer: FakeCustomer): CustomerDetailRecord => ({ ...record(customer), rates: ratesOf(customer) });
+  const detail = (customer: FakeCustomer): CustomerPageRecord => ({
+    ...record(customer),
+    customerType: customer.customerType,
+    state: customer.state,
+    pincode: customer.pincode,
+    country: customer.country,
+    gstin: customer.gstin,
+    rates: ratesOf(customer),
+  });
   const byName = (a: FakeCustomer, b: FakeCustomer): number => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.name.localeCompare(b.name);
 
   return {
@@ -94,13 +133,23 @@ export function createFakeCustomerMethods(records: ReadonlyArray<ProcessItemReco
     findCustomerForCalculation(id: string) {
       const found = customers.find((customer) => sameId(customer.id, id));
       if (found === undefined) return Promise.resolve(null);
-      return Promise.resolve(found.deleted ? { deleted: true as const, id: found.id, name: found.name } : { deleted: false as const, customer: detail(found) });
+      return Promise.resolve(found.deleted ? { deleted: true as const, id: found.id, name: found.name } : { deleted: false as const, customer: { ...record(found), rates: ratesOf(found) } });
     },
 
     createCustomer(input: NewCustomer) {
       if (taken(input.name)) return Promise.reject(duplicate());
       if (shortNameTaken(input.shortName)) return Promise.reject(duplicateShortName());
-      const created = fakeCustomer(records, input.name, {}, input);
+      const created = fakeCustomer(records, input.name, {}, {
+        shortName: input.shortName,
+        phone: input.phone,
+        email: input.email,
+        address: input.address,
+        customerType: input.customerType ?? null,
+        state: input.state ?? null,
+        pincode: input.pincode ?? null,
+        country: input.country ?? null,
+        gstin: input.gstin ?? null,
+      });
       customers.push(created);
       return Promise.resolve(detail(created));
     },
@@ -115,7 +164,22 @@ export function createFakeCustomerMethods(records: ReadonlyArray<ProcessItemReco
       if (changes.phone !== undefined) found.phone = changes.phone;
       if (changes.email !== undefined) found.email = changes.email;
       if (changes.address !== undefined) found.address = changes.address;
+      if (changes.customerType !== undefined) found.customerType = changes.customerType;
+      if (changes.state !== undefined) found.state = changes.state;
+      if (changes.pincode !== undefined) found.pincode = changes.pincode;
+      if (changes.country !== undefined) found.country = changes.country;
+      if (changes.gstin !== undefined) found.gstin = changes.gstin;
       return Promise.resolve(true);
+    },
+
+    latestAuditEntryOfCustomer: (customerId: string) => Promise.resolve(customers.find((customer) => sameId(customer.id, customerId))?.latestAudit ?? null),
+
+    phonesOfCustomer: (customerId: string) => Promise.resolve([...(customers.find((customer) => sameId(customer.id, customerId))?.phones ?? [])]),
+
+    replaceCustomerPhones(customerId: string, numbers: ReadonlyArray<string>) {
+      const found = customers.find((customer) => sameId(customer.id, customerId));
+      if (found !== undefined) found.phones = [...numbers];
+      return Promise.resolve();
     },
 
     setCustomerRates(customerId: string, values: ReadonlyArray<CustomerRateValue>) {

@@ -4,8 +4,10 @@ import { Worker, type TransferListItem, type WorkerOptions } from 'node:worker_t
 
 import { AppError, ExportBusyError } from '../../lib/errors';
 
+import type { WorkbookReading } from '../../lib/masters/customer-import-reading';
+
 import type { ExportModel } from './export-model';
-import type { ThreadMessage } from './thread-protocol';
+import { READ_CUSTOMER_WORKBOOK_TASK, type ThreadMessage } from './thread-protocol';
 
 /**
  * Runs the workbook build in a `node:worker_threads` thread, so the event loop stays free for the other people using the portal (ADR-012; STORY-07.01 AC-5; NFR-010).
@@ -21,6 +23,9 @@ import type { ThreadMessage } from './thread-protocol';
  * is the whole of the gate. Each thread also has a ceiling on its heap (`resourceLimits`), so a build that outgrows it ends only its own thread and the portal goes on. The counters belong to the builder;
  * the composition makes one, so they are one for the process.
  *
+ * **A second task: reading an uploaded customer workbook** (STORY-14.02, sizing r7 3.2). It is the same thread bundle and the same places (an import competes with exports for the 2 places, ADR-017; a busy pool is 503 with
+ * `Retry-After`), with its own ceilings: **heap 256 MB and 30 s**, because a zip bomb whose directory lies must end only its thread, never the portal process. The thread is given the bytes, never a path.
+ *
  * What passes to the thread is the plain `ExportModel` (structured clone), and the bytes of its pictures are **moved** to it, not copied, where the model owns them whole (`transferablesOf`). What
  * comes back is the file's bytes, or the kind of a failure and nothing else (`thread-protocol.ts`).
  */
@@ -29,6 +34,8 @@ import type { ThreadMessage } from './thread-protocol';
 export interface ExportPlace {
   /** Builds the file in a thread. Call it once. */
   build(model: ExportModel): Promise<Uint8Array<ArrayBuffer>>;
+  /** Reads an uploaded customer workbook in a thread (heap 256 MB, 30 s). Call it once, instead of `build`. A refusal of the file is an answer; a thread that ended is an `ExportThreadError`. */
+  read(bytes: Uint8Array<ArrayBuffer>): Promise<WorkbookReading>;
   /** Gives the place back. Safe to call more than once. */
   release(): void;
 }
@@ -74,6 +81,12 @@ const DEFAULT_HEAP_LIMIT_MB = 512;
 export const LARGE_EXPORT_PARTS = 100;
 /** Large builds at once: one at a time. */
 const DEFAULT_MAX_LARGE = 1;
+/** The ceilings of reading an uploaded workbook (sizing 3.2): a lying zip directory ends only the thread. */
+const DEFAULT_READ_HEAP_LIMIT_MB = 256;
+/** Defence in depth for the read thread (security finding on STORY-14.02): its young generation and its stack are bounded too, not only the old generation. The stack is Node's default, stated. */
+const READ_YOUNG_GENERATION_LIMIT_MB = 32;
+const READ_STACK_LIMIT_MB = 4;
+const DEFAULT_READ_TIMEOUT_MS = 30_000;
 
 /** Starts a thread. The real one is `new Worker`; a test passes its own to see the options a thread is started with. */
 export type StartThread = (entry: string, options: WorkerOptions) => Worker;
@@ -90,6 +103,9 @@ export interface ThreadBuilderOptions {
   /** An estimate with more parts than this is large. */
   readonly largeAboveParts?: number;
   readonly heapLimitMb?: number;
+  /** The ceilings of the read task (a test passes small ones). */
+  readonly readHeapLimitMb?: number;
+  readonly readTimeoutMs?: number;
   readonly startThread?: StartThread;
 }
 
@@ -112,12 +128,23 @@ export function createThreadBuilder({
   maxLarge = DEFAULT_MAX_LARGE,
   largeAboveParts = LARGE_EXPORT_PARTS,
   heapLimitMb = DEFAULT_HEAP_LIMIT_MB,
+  readHeapLimitMb = DEFAULT_READ_HEAP_LIMIT_MB,
+  readTimeoutMs = DEFAULT_READ_TIMEOUT_MS,
   startThread = startWorker,
 }: ThreadBuilderOptions): ExportBuilder {
   let taken = 0;
   let takenByLarge = 0;
 
-  const run = (model: ExportModel): Promise<Uint8Array<ArrayBuffer>> =>
+  /**
+   * One thread for one task: starts it with `workerData`, waits for its one message, and always ends it. `accept` takes the thread's answer and returns what the task gives, or `undefined` when the thread
+   * reported a failure. Only the **kind** of a failure is kept, never an error's text (coding standards section 4).
+   */
+  const runThread = <Result>(
+    workerData: unknown,
+    transferList: TransferListItem[],
+    limits: { readonly heapMb: number; readonly timeoutMs: number; readonly youngMb?: number; readonly stackMb?: number },
+    accept: (message: ThreadMessage) => Result | undefined,
+  ): Promise<Result> =>
     new Promise((resolve, reject) => {
       if (!existsSync(entry)) {
         reject(new ExportThreadError('missing'));
@@ -125,7 +152,15 @@ export function createThreadBuilder({
       }
       let thread: Worker;
       try {
-        thread = startThread(entry, { workerData: model, transferList: transferablesOf(model), resourceLimits: { maxOldGenerationSizeMb: heapLimitMb } });
+        thread = startThread(entry, {
+          workerData,
+          transferList,
+          resourceLimits: {
+            maxOldGenerationSizeMb: limits.heapMb,
+            ...(limits.youngMb === undefined ? {} : { maxYoungGenerationSizeMb: limits.youngMb }),
+            ...(limits.stackMb === undefined ? {} : { stackSizeMb: limits.stackMb }),
+          },
+        });
       } catch {
         // The constructor can throw at once (a model that cannot be cloned, or no memory or handle for a thread). No thread was started (review QS-12).
         reject(new ExportThreadError('failed'));
@@ -141,14 +176,26 @@ export function createThreadBuilder({
       const timer = setTimeout(() => {
         settle(() => reject(new ExportThreadError('timeout')));
         void thread.terminate();
-      }, timeoutMs);
+      }, limits.timeoutMs);
       thread.once('message', (message: ThreadMessage) => {
-        settle(() => (message.ok ? resolve(message.bytes) : reject(new ExportThreadError('failed'))));
+        settle(() => {
+          const result = accept(message);
+          if (result === undefined) reject(new ExportThreadError('failed'));
+          else resolve(result);
+        });
         void thread.terminate();
       });
       thread.once('error', () => settle(() => reject(new ExportThreadError('failed'))));
       thread.once('exit', () => settle(() => reject(new ExportThreadError('exited'))));
     });
+
+  const run = (model: ExportModel): Promise<Uint8Array<ArrayBuffer>> =>
+    runThread(model, transferablesOf(model), { heapMb: heapLimitMb, timeoutMs }, (message) => (message.ok && 'bytes' in message ? message.bytes : undefined));
+
+  const runRead = (bytes: Uint8Array<ArrayBuffer>): Promise<WorkbookReading> =>
+    runThread({ task: READ_CUSTOMER_WORKBOOK_TASK, bytes }, [], { heapMb: readHeapLimitMb, timeoutMs: readTimeoutMs, youngMb: READ_YOUNG_GENERATION_LIMIT_MB, stackMb: READ_STACK_LIMIT_MB }, (message) =>
+      message.ok && 'reading' in message ? message.reading : undefined,
+    );
 
   return {
     admit(partCount) {
@@ -164,6 +211,11 @@ export function createThreadBuilder({
           if (released || built) return Promise.reject(new Error('This place has been released or already used.'));
           built = true;
           return run(model);
+        },
+        read: (bytes) => {
+          if (released || built) return Promise.reject(new Error('This place has been released or already used.'));
+          built = true;
+          return runRead(bytes);
         },
         release() {
           if (released) return;

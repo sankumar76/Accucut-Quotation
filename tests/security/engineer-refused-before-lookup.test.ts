@@ -61,6 +61,7 @@ vi.mock('@/server/composition', async () => {
     getAdminHandoverService: () => shared.adminHandoverService,
     getCostDetailsService: () => shared.costDetailsService,
     getExportService: () => shared.exportService,
+    getCustomerImportService: () => shared.customerImportService,
     getAccountService: () => shared.accountService,
     getSessionCookieIssuer: () => shared.sessionCookieIssuer,
   };
