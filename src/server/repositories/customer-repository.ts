@@ -54,6 +54,18 @@ export interface CustomerDetailRecord extends CustomerRecord {
   readonly rates: ReadonlyArray<CustomerRateRecord>;
 }
 
+/**
+ * A customer as its page reads it (CR-04, AQP-590): the details and the rates, and the five new details (Type, State, Pincode, Country, GSTIN), each `null` when it was not given. The phone numbers are the
+ * phone repository's (`customer-phone-repository.ts`), and the list and the calculation do not carry these five at all. Class Confidential: never selected by Engineer-facing code.
+ */
+export interface CustomerPageRecord extends CustomerDetailRecord {
+  readonly customerType: string | null;
+  readonly state: string | null;
+  readonly pincode: string | null;
+  readonly country: string | null;
+  readonly gstin: string | null;
+}
+
 /** A customer as a calculation reads it: the customer with its rates, or a customer the Admin has deleted since the estimate chose it (no rates are read for it). */
 export type CustomerCalculationRecord = { readonly deleted: false; readonly customer: CustomerDetailRecord } | { readonly deleted: true; readonly id: string; readonly name: string };
 
@@ -71,9 +83,16 @@ export interface CustomerOptionRecord {
 export interface NewCustomer {
   readonly name: string;
   readonly shortName: string;
+  /** The legacy joined text of the phone list (the dual write): `customers.phone` is written as the numbers joined with ", ". */
   readonly phone: string | null;
   readonly email: string | null;
   readonly address: string | null;
+  /** CR-04: left out means not given (`null`). */
+  readonly customerType?: string | null | undefined;
+  readonly state?: string | null | undefined;
+  readonly pincode?: string | null | undefined;
+  readonly country?: string | null | undefined;
+  readonly gstin?: string | null | undefined;
 }
 
 /** The details a change sets. A field that is left out is not written; a contact field given as `null` is cleared. */
@@ -83,6 +102,18 @@ export interface CustomerDetailChanges {
   readonly phone?: string | null | undefined;
   readonly email?: string | null | undefined;
   readonly address?: string | null | undefined;
+  readonly customerType?: string | null | undefined;
+  readonly state?: string | null | undefined;
+  readonly pincode?: string | null | undefined;
+  readonly country?: string | null | undefined;
+  readonly gstin?: string | null | undefined;
+}
+
+/** The latest audit entry of a customer, three columns and nothing else (CR-04, sizing 4.4): what the page's origin line is read from. `after` is the entry's state as stored. */
+export interface CustomerAuditStamp {
+  readonly event: string;
+  readonly after: unknown;
+  readonly createdAt: Date;
 }
 
 /** One rate to set: the Process Master item and the value as decimal text. */
@@ -97,9 +128,9 @@ export interface CustomerMethods {
   /** Every listed customer as a choice: ID and name. */
   listCustomerOptions(): Promise<ReadonlyArray<CustomerOptionRecord>>;
   /** The listed customer with this ID and its rates, or null (unknown, deleted or not an ID alike). A plain read. */
-  findCustomer(id: string): Promise<CustomerDetailRecord | null>;
+  findCustomer(id: string): Promise<CustomerPageRecord | null>;
   /** The same, **with the customer's row locked** until the transaction ends, so `before` is the state replaced. */
-  findCustomerForUpdate(id: string, tx: Transaction): Promise<CustomerDetailRecord | null>;
+  findCustomerForUpdate(id: string, tx: Transaction): Promise<CustomerPageRecord | null>;
   /**
    * The customer with this ID and its rates for a calculation (STORY-05.09), or null (unknown, or not an ID alike). Unlike `findCustomer` it **finds a deleted customer** and says so
    * (`deleted`, with no rates read), so Calculate answers the specific 409 and not "not found" (A-13: the row stays under the soft delete). Pass `tx` to read inside the caller's
@@ -110,9 +141,14 @@ export interface CustomerMethods {
    * Adds a customer and one rate per Process Master item at the item's current default (SPEC section 4.2 rule 1), in the caller's transaction, and
    * returns it with its rates. Throws `MasterConstraintError` (`'customer-name'` or `'customer-short-name'`) for a name or a short name that is taken.
    */
-  createCustomer(customer: NewCustomer, tx: Transaction): Promise<CustomerDetailRecord>;
+  createCustomer(customer: NewCustomer, tx: Transaction): Promise<CustomerPageRecord>;
   /** Writes the details given to a listed customer; false if there is none with this ID. Throws `MasterConstraintError` for a name or a short name that is taken. */
   updateCustomerDetails(id: string, changes: CustomerDetailChanges, tx: Transaction): Promise<boolean>;
+  /**
+   * The customer's **latest** audit entry, or null when it has none (CR-04, sizing 4.4): one read on `object_type`, `object_id`, newest first (`idx_audit_log_object`), limit 1, selecting the event, the state
+   * after and the time, and nothing else. A plain read. The entry holds only the Code and the Name (DL-742), so no contact data is read.
+   */
+  latestAuditEntryOfCustomer(customerId: string): Promise<CustomerAuditStamp | null>;
   /** Sets these rates of a listed customer; true only if every one of them is a rate that customer has, and then all are set. One statement. */
   setCustomerRates(customerId: string, values: ReadonlyArray<CustomerRateValue>, tx: Transaction): Promise<boolean>;
   /** A new Process Master item: one rate row for **every** customer at the item's current default (SPEC section 4.2 rule 3). One statement. Returns the rows added. */
@@ -146,9 +182,20 @@ const CUSTOMER_ROW = z.strictObject({
   address: z.string().nullable(),
 });
 
-const CUSTOMER_ROWS = z.array(CUSTOMER_ROW);
+/** The page's row: the six columns of the list and the five CR-04 details. */
+const PAGE_ROW = CUSTOMER_ROW.extend({
+  customerType: z.string().nullable(),
+  state: z.string().nullable(),
+  pincode: z.string().nullable(),
+  country: z.string().nullable(),
+  gstin: z.string().nullable(),
+});
+
+const PAGE_ROWS = z.array(PAGE_ROW);
 const SUMMARY_ROWS = z.array(CUSTOMER_ROW.extend({ differ: z.number().int().nonnegative() }));
 const OPTION_ROWS = z.array(z.strictObject({ id: z.string(), name: z.string() }));
+
+const AUDIT_STAMP_ROWS = z.array(z.strictObject({ event: z.string(), after: z.unknown(), createdAt: z.date() }));
 
 const isUuid = (id: string): boolean => z.uuid().safeParse(id).success;
 
@@ -163,19 +210,19 @@ async function ratesOf(db: PrismaClient, customerId: string, tx?: Transaction): 
   return RATE_ROWS.parse(rows).map((row) => ({ ...row, defaultValue: trimDecimalText(row.defaultValue), value: trimDecimalText(row.value) }));
 }
 
-async function detailOf(db: PrismaClient, customer: CustomerRecord, tx?: Transaction): Promise<CustomerDetailRecord> {
+async function detailOf<T extends CustomerRecord>(db: PrismaClient, customer: T, tx?: Transaction): Promise<T & { readonly rates: ReadonlyArray<CustomerRateRecord> }> {
   return { ...customer, rates: await ratesOf(db, customer.id, tx) };
 }
 
-async function selectCustomer(db: PrismaClient, id: string, lock: boolean, tx?: Transaction): Promise<CustomerRecord | null> {
+async function selectCustomer(db: PrismaClient, id: string, lock: boolean, tx?: Transaction): Promise<z.output<typeof PAGE_ROW> | null> {
   // PostgreSQL would refuse a text that is not a UUID with an error; a customer that is asked for by one is not found.
   if (!isUuid(id)) return null;
   const client = clientFor(db, tx);
   // Prisma has no row lock, so the locking read is a raw statement: the ID is a bound parameter. The default filter applies (A-13).
   const rows = lock
-    ? await client.$queryRaw`SELECT id::text AS "id", name, short_name AS "shortName", phone, email, address FROM customers WHERE id = ${id}::uuid AND deleted_at IS NULL FOR UPDATE`
-    : await client.$queryRaw`SELECT id::text AS "id", name, short_name AS "shortName", phone, email, address FROM customers WHERE id = ${id}::uuid AND deleted_at IS NULL`;
-  return CUSTOMER_ROWS.parse(rows)[0] ?? null;
+    ? await client.$queryRaw`SELECT id::text AS "id", name, short_name AS "shortName", phone, email, address, customer_type AS "customerType", state, pincode, country, gstin FROM customers WHERE id = ${id}::uuid AND deleted_at IS NULL FOR UPDATE`
+    : await client.$queryRaw`SELECT id::text AS "id", name, short_name AS "shortName", phone, email, address, customer_type AS "customerType", state, pincode, country, gstin FROM customers WHERE id = ${id}::uuid AND deleted_at IS NULL`;
+  return PAGE_ROWS.parse(rows)[0] ?? null;
 }
 
 async function readCustomerForCalculation(db: PrismaClient, id: string, tx?: Transaction): Promise<CustomerCalculationRecord | null> {
@@ -187,9 +234,23 @@ async function readCustomerForCalculation(db: PrismaClient, id: string, tx?: Tra
   return { deleted: false, customer: await detailOf(db, customer, tx) };
 }
 
-async function insertCustomer(db: PrismaClient, customer: NewCustomer, tx: Transaction): Promise<CustomerDetailRecord> {
+async function insertCustomer(db: PrismaClient, customer: NewCustomer, tx: Transaction): Promise<CustomerPageRecord> {
   const client = clientFor(db, tx);
-  const created = await client.customer.create({ data: customer, select: { id: true, name: true, shortName: true, phone: true, email: true, address: true } });
+  const created = await client.customer.create({
+    data: {
+      name: customer.name,
+      shortName: customer.shortName,
+      phone: customer.phone,
+      email: customer.email,
+      address: customer.address,
+      customerType: customer.customerType ?? null,
+      state: customer.state ?? null,
+      pincode: customer.pincode ?? null,
+      country: customer.country ?? null,
+      gstin: customer.gstin ?? null,
+    },
+    select: { id: true, name: true, shortName: true, phone: true, email: true, address: true, customerType: true, state: true, pincode: true, country: true, gstin: true },
+  });
   // SPEC section 4.2 rule 1: one rate per Process Master item at its current default, in one statement.
   await client.$executeRaw`
     INSERT INTO customer_rates (customer_id, process_item_id, value)
@@ -262,11 +323,26 @@ export function createCustomerMethods(db: PrismaClient): CustomerMethods {
               ...(changes.phone === undefined ? {} : { phone: changes.phone }),
               ...(changes.email === undefined ? {} : { email: changes.email }),
               ...(changes.address === undefined ? {} : { address: changes.address }),
+              ...(changes.customerType === undefined ? {} : { customerType: changes.customerType }),
+              ...(changes.state === undefined ? {} : { state: changes.state }),
+              ...(changes.pincode === undefined ? {} : { pincode: changes.pincode }),
+              ...(changes.country === undefined ? {} : { country: changes.country }),
+              ...(changes.gstin === undefined ? {} : { gstin: changes.gstin }),
             },
           });
           return count === 1;
         }),
       ),
+
+    latestAuditEntryOfCustomer: (customerId) =>
+      withDatabaseErrors(async () => {
+        if (!isUuid(customerId)) return null;
+        const rows = await db.$queryRaw`
+          SELECT event, after, created_at AS "createdAt" FROM audit_log
+          WHERE object_type = 'customer' AND object_id = ${customerId}::uuid
+          ORDER BY created_at DESC, id DESC LIMIT 1`;
+        return AUDIT_STAMP_ROWS.parse(rows)[0] ?? null;
+      }),
 
     setCustomerRates: (customerId, values, tx) => withDatabaseErrors(() => setRates(db, customerId, values, tx)),
 

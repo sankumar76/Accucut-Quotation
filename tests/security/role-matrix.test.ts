@@ -63,6 +63,8 @@ vi.mock('@/server/composition', async () => {
     getAdminHandoverService: () => shared.adminHandoverService,
     getCostDetailsService: () => shared.costDetailsService,
     getExportService: () => shared.exportService,
+    getCustomerImportService: () => shared.customerImportService,
+    getCustomerDownloadService: () => shared.customerDownloadService,
     getAccountService: () => shared.accountService,
     getSessionCookieIssuer: () => shared.sessionCookieIssuer,
   };
@@ -121,6 +123,8 @@ const RETURN_AFTER_STALE_SESSION: Readonly<Record<string, string>> = {
   '/masters/materials': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fmaterials',
   '/masters/customers': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers',
   '/masters/customers/[id]': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2F%5Bid%5D',
+  '/masters/customers/import': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2Fimport',
+  '/masters/customers/new': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2Fnew',
 };
 
 /** The ID an allowed role opens a page with: a page with a dynamic segment needs a record that exists (an invented ID is SCR-26 "not found"); the others take any text. */
