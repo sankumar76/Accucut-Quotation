@@ -56,7 +56,7 @@ export const customerImportTokenClaimsSchema = z.strictObject({
   actorId: z.string().min(1),
   /** The SHA-256 of the file's bytes, in lower-case hex. The confirm re-reads the same bytes and refuses a file whose hash differs. */
   fileSha256: z.string().regex(/^[0-9a-f]{64}$/),
-  /** The database's `now()` at the preview, so the comparison with `customers.updated_at` uses one clock. */
+  /** The database's `now()` at the preview (the hand paths write the application's clock; ADR-023 12.2.6). */
   previewedAt: z.iso.datetime(),
   /** `previewedAt` plus 30 minutes, fixed from the preview (ASSUMPTION-84). */
   expiresAt: z.iso.datetime(),
