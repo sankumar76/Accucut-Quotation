@@ -572,6 +572,8 @@ export function CustomerImportPreviewView({ preview, fileName, fileSize, onCance
   const summary = summaryLines(preview);
   const read = howReadLines(preview.howRead);
   const nothing = nothingToImport(preview.totals);
+  // The card of the current list stands only where a row is written (ux-spec 0.62, 0.11.21 part 2): not in "Nothing to import", and not in a preview of problem rows only, which writes nothing either.
+  const writes = preview.totals.toAdd + preview.totals.toUpdate + preview.totals.toRestore > 0;
 
   // Focus goes to the heading when the preview appears, so a keyboard or screen-reader user starts at the top of step 2 (0.11.8).
   useEffect(() => {
@@ -628,7 +630,7 @@ export function CustomerImportPreviewView({ preview, fileName, fileSize, onCance
           </ul>
         </Notice>
       ) : null}
-      {nothing ? null : <CustomerImportDownloadCard totals={preview.totals} download={download} />}
+      {writes ? <CustomerImportDownloadCard totals={preview.totals} download={download} /> : null}
       {nothing ? (
         <div className="flex flex-wrap gap-s-3">
           <Button asChild>
