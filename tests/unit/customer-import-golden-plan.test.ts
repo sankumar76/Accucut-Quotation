@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ImportCell } from '@/lib/masters/customer-import-cells';
 import { IMPORT_DATA_KEYS, type ImportDataKey } from '@/lib/masters/customer-import-headings';
 import { planImport, type StoredCustomer } from '@/lib/masters/customer-import-plan';
-import { CUSTOMER_IMPORT_PREVIEW_VERSION } from '@/lib/masters/customer-import-preview';
+import { CUSTOMER_IMPORT_PREVIEW_VERSION, IMPORT_PROBLEM_CODES, IMPORT_WARNING_CODES } from '@/lib/masters/customer-import-preview';
 import type { RawImportRow } from '@/lib/masters/customer-import-reading';
 import { intentsOf, kindsOfIntents } from '@/lib/masters/customer-import-token';
 
@@ -25,7 +25,7 @@ import { expectDigestFor } from '../support/golden-digests';
  */
 const FIRST_GOLDEN_VERSION = 2;
 const PLAN_DIGESTS: Readonly<Record<number, string>> = {
-  2: 'b85416d1f0ecf807394805456e424457c3d5fcae7a6fb1b1ce23c79ef2f2000e',
+  2: 'c4d6ae5218837c6721ab03f131e549c21058794324005f47c6c7d3d16b1b80a2',
 };
 
 const EMPTY: ImportCell = { kind: 'empty' };
@@ -50,6 +50,9 @@ const CUSTOMERS: ReadonlyArray<StoredCustomer> = [
   stored('o', 'EXOLD', 'Example Olds Ltd', { deleted: true, ratesDiffer: 2, email: 'info@example.invalid' }),
   stored('g', 'EXGEAR', 'Example Gears Ltd', { address: '2 Example Road', phones: ['00000 00003'] }),
   stored('t', 'EXOTHER', 'Example Others Ltd'),
+  stored('s', 'EXSEAL', 'Example Seals Ltd', { state: 'Old State', phones: ['+99 555 0151', '+99 555 0152'] }),
+  stored('x', 'EXGONE', 'Example Gones Ltd', { deleted: true }),
+  stored('h', 'EXHOLD', 'Example Holders Ltd'),
 ];
 
 /** The file, one row of each action and each kind of problem: add with two warnings, no change, an update that clears a field and removes a number, a spelling-only update, a restore, P05 (twice), P06, P01 and P09. */
@@ -64,11 +67,21 @@ const FILE: ReadonlyArray<RawImportRow> = [
   file(9, { shortName: 'EXHELD', name: 'Example Others Ltd' }),
   file(10, { name: 'Example Nameless Code Ltd' }),
   file(11, { shortName: 'EXMAIL', name: 'Example Mails Ltd', email: 'a@example.invalid;b@example.invalid' }),
+  // Rows 12 to 20 added for coverage (SQR-583-67): P02, P03, P04, P08 twice, P10, W01 with W04, a replaced value with a new number and a new order, and P06 on a restore.
+  file(12, { shortName: 'EXNONAME' }),
+  file(13, { shortName: 'EXLONGCODE1', name: 'Example Longs Ltd' }),
+  file(14, { shortName: 'EX\u200bHID', name: 'Example Hiddens Ltd' }),
+  file(15, { shortName: 'EXMANY', name: 'Example Many Phones Ltd', mobile: Array.from({ length: 11 }, (_, index) => `+99 555 01${String(index + 20)}`).join(', ') }),
+  file(16, { shortName: 'EXBIGNAME', name: 'N'.repeat(101) }),
+  file(17, { shortName: 'EXFRACT', name: 'Example Fractions Ltd', pincode: { kind: 'unreadable', why: 'fraction' } }),
+  file(18, { shortName: 'EXWARN', name: 'Example Warns Ltd', gstin: 'notagstin', mobile: '+99 555 0142 ext' }),
+  file(19, { shortName: 'EXSEAL', name: 'Example Seals Ltd', state: 'New State', mobile: '+99 555 0152, +99 555 0151, +99 555 0153' }),
+  file(20, { shortName: 'EXGONE', name: 'Example Holders Ltd' }),
 ];
 
 /** What the rules of version 2 make of the file above. Written out in full on purpose: it is the contract the confirm relies on. */
-const EXPECTED_INTENTS = 'anuurppppp';
-const EXPECTED_TOTALS = { rowsRead: 10, toAdd: 1, toUpdate: 2, toRestore: 1, noChange: 1, problemRows: 5, rowsWithWarnings: 1, clearedFields: 1, customersWithClearedFields: 1, removedNumbers: 1, customersWithRemovedNumbers: 1, spellingChanges: 1 };
+const EXPECTED_INTENTS = 'anuurpppppppppppaup';
+const EXPECTED_TOTALS = { rowsRead: 19, toAdd: 2, toUpdate: 3, toRestore: 1, noChange: 1, problemRows: 12, rowsWithWarnings: 2, clearedFields: 1, customersWithClearedFields: 1, removedNumbers: 1, customersWithRemovedNumbers: 1, spellingChanges: 1 };
 const EXPECTED_ROWS = [
     { kind: 'add', excelRow: 2, shortName: 'EXNEW', name: 'Example News Ltd', warnings: [{ code: 'W02', column: 'Pincode' }, { code: 'W03', column: 'Country' }], fields: { customerType: null, address: null, state: null, pincode: '6543', country: '91', email: null, gstin: '00BBBBB0000B1Z0' }, phones: ['00000 00031'] },
     { kind: 'noChange', excelRow: 3, shortName: 'EXPUMP', name: 'Example Pumps Ltd', warnings: [] },
@@ -80,6 +93,15 @@ const EXPECTED_ROWS = [
     { kind: 'problem', excelRow: 9, shortName: 'EXHELD', name: 'Example Others Ltd', reasons: [{ code: 'P06', column: 'Customer Name', holderCode: 'EXOTHER' }] },
     {kind: 'problem', excelRow: 10, shortName: null, name: 'Example Nameless Code Ltd', reasons: [{code: 'P01', column: 'Customer Code'}]},
     {kind: 'problem', excelRow: 11, shortName: 'EXMAIL', name: 'Example Mails Ltd', reasons: [{code: 'P09', column: 'Email', several: true}], emailCell: 'a@example.invalid;b@example.invalid'},
+    { kind: 'problem', excelRow: 12, shortName: 'EXNONAME', name: null, reasons: [{ code: 'P02', column: 'Customer Name' }] },
+    { kind: 'problem', excelRow: 13, shortName: 'EXLONGCODE1', name: 'Example Longs Ltd', reasons: [{ code: 'P03', column: 'Customer Code', limit: 10 }] },
+    { kind: 'problem', excelRow: 14, shortName: 'EX\u200bHID', name: 'Example Hiddens Ltd', reasons: [{ code: 'P04', column: 'Customer Code' }] },
+    { kind: 'problem', excelRow: 15, shortName: 'EXMANY', name: 'Example Many Phones Ltd', reasons: [{ code: 'P08', column: 'Mobile', limit: 10, numbers: 11 }] },
+    { kind: 'problem', excelRow: 16, shortName: 'EXBIGNAME', name: 'N'.repeat(101), reasons: [{ code: 'P08', column: 'Customer Name', limit: 100 }] },
+    { kind: 'problem', excelRow: 17, shortName: 'EXFRACT', name: 'Example Fractions Ltd', reasons: [{ code: 'P10', column: 'Pincode', why: 'fraction' }] },
+    { kind: 'add', excelRow: 18, shortName: 'EXWARN', name: 'Example Warns Ltd', warnings: [{ code: 'W04', column: 'Mobile' }, { code: 'W01', column: 'GSTIN' }], fields: { customerType: null, address: null, state: null, pincode: null, country: null, email: null, gstin: 'NOTAGSTIN' }, phones: ['+99 555 0142 ext'] },
+    { kind: 'update', excelRow: 19, shortName: 'EXSEAL', name: 'Example Seals Ltd', warnings: [], spellingChange: null, changes: [{ field: 'state', before: 'Old State', after: 'New State', cleared: false }], phones: { changed: true, stored: ['+99 555 0151', '+99 555 0152'], entries: [{ number: '+99 555 0152', status: 'kept' }, { number: '+99 555 0151', status: 'kept' }, { number: '+99 555 0153', status: 'new' }], removedCount: 0, allRemoved: false }, clearedFields: 0 },
+    { kind: 'problem', excelRow: 20, shortName: 'EXGONE', name: 'Example Holders Ltd', reasons: [{ code: 'P06', column: 'Customer Name', holderCode: 'EXHOLD', restoring: true }] },
 ];
 
 describe('the golden plan (ADR-023 12.2.2)', () => {
@@ -94,10 +116,22 @@ describe('the golden plan (ADR-023 12.2.2)', () => {
     expect(plan.rows).toEqual(EXPECTED_ROWS);
   });
 
+  it('the fixed file shows every reason and every warning code of the preview at least once, so no rule goes unpinned (SQR-583-67)', () => {
+    const plan = planImport(FILE, CUSTOMERS);
+    const shown = new Set<string>();
+    for (const row of plan.rows) {
+      if (row.kind === 'problem') row.reasons.forEach((reason) => shown.add(reason.code));
+      if (row.kind !== 'problem' && row.kind !== 'noChange') row.warnings.forEach((warning) => shown.add(warning.code));
+    }
+    // P07 is retired and never re-used (DL-740); P11 is the problem of the confirm and cannot appear in a preview.
+    const expected = [...IMPORT_PROBLEM_CODES.filter((code) => code !== 'P11'), ...IMPORT_WARNING_CODES];
+    expect([...shown].sort()).toEqual([...expected].sort());
+  });
+
   it('the intents of the plan are the letters the token will carry, one per row, in the order of the file', () => {
     const plan = planImport(FILE, CUSTOMERS);
     expect(intentsOf(plan.rows)).toBe(EXPECTED_INTENTS);
     expect(kindsOfIntents(EXPECTED_INTENTS)).toEqual(plan.rows.map((row) => row.kind));
-    expect(plan.rows.map((row) => row.excelRow)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(plan.rows.map((row) => row.excelRow)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
   });
 });
