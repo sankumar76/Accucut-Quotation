@@ -116,6 +116,14 @@ Issues opened today: #1113, #1114 (composition conditions), #1116, #1117, #1118,
 
 Nothing is needed before resume. Delivery lead housekeeping as usual: Dependabot PRs are left until after G8, and deleting the remote branch `fix/AQP-583-secret-scan-baseline-master` stays with the delivery lead.
 
+## Master's rulings, 2026-12-15 (DL-803 to DL-805): N is the frozen head of record
+
+- **N = `eadb32e024554aa4d8ecf13b15314374f9d3a213`** is the frozen head of record and the one G8 head (DL-803). Regression of record: CI 49601252772 (2,931 passed, 98 skipped, 0 failed, 0 flaky; clean). Package of record: run 49601252752, `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`. `4a9b59d3` is replaced; `b5136464` is void and never installed. Stage 11b and Stage 7 green; G8-C-AUDIT-UNZIPPER and G8-C-NFR9 Met; H-2 not affected; H-12 closed; KG-11 drops. DEF-200: "fix merged, pass at the frozen head, 0 of 2 Nightlies".
+- **STD-F-03 is 200 on N**, not 196 (DL-804). The release notes (`:143`, `:215`) go to the product-manager.
+- **#1124 waits until after the G8 sign-off, and so does the PR for #1121** (DL-805): a new head would get a new zip name and SHA-256 (the package is not reproducible) and a changed test suite. Docs-only merges continue; the G8 head is N by SHA.
+- **RISK-058:** the package of record's CI copy expires on 29 Dec and cannot be rebuilt.
+- **Before the recommendation:** the orchestrator declares N (DL-707 (4)); release notes and release plan lines (product-manager); rollback statement and SRS-567-13 (solution-architect); test plan and DEF-200 (QA); the hand checks as DL-793 to DL-795 set them, with their results read by QA (delivery lead); the risk review and the G8 record (master).
+
 ## Master's ruling, 2026-12-15 (DL-801, DL-802): #1115 merge GO
 
 - **Clearance:** the coordinator moved the Nightly clearance from `b10bd933` to `eeff1357` on the same terms (DL-801). `b10bd933` was red at `cost-details.spec.ts:261` (a reserved gutter is not in `clientWidth`); `eeff1357` tests the L7-3 relation with 320 px and 693 to 712 px guards (DL-792).

@@ -7837,3 +7837,44 @@ Refs #346
 **Rationale:** every pre-merge condition was read on the head that merges, from the run logs and the review files. The branch is not behind, so N's tree equals `eeff1357`'s, and the pre-merge Nightly is also N's reading. The two ⚠️ rows are not DL-780 (c) (4) terms; one is a body edit before the squash, the other is owed before G8.
 
 **Posted:** nothing (the brief said not to post); the orchestrator posts.
+
+## N ruling: `eadb32e0` the frozen head of record; STD-F-03 = 200; #1124 waits — 2026-12-15, master, DL-803 to DL-805
+
+**Not a gate decision, and not the G8 record.** A pre-G8 note, asked for by the coordinator: master's ruling on QA's read of N (DL-780 (b2), DL-802 (F) (2)), a record correction, and the #1124 question. The G8 record is still written at the G8 decision with `docs/templates/gate-record.md`, naming N, the SHA-256 and the run IDs.
+
+- **Ruling:** N = `eadb32e024554aa4d8ecf13b15314374f9d3a213` is the frozen head of record (DL-803). Regression of record: CI 49601252772. Package of record: run 49601252752, `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`. `4a9b59d3` is replaced; `b5136464` is void and never installed.
+- **STD-F-03:** 200 on N, not 196 (DL-804).
+- **#1124:** waits until after the G8 sign-off, as does the PR for #1121; the G8 head is N alone (DL-805).
+- **Decided by:** master · **Human override:** none
+- **Evidence read:** `gh api` (commit N, runs 49601252772 and 49601252752, the artifact list, compare N...`2491d91b`); `gh run view --log` for the 8 jobs; `gh pr view 1124 --json files`; `git show eadb32e0:` `windows-package.yml`, `scripts/package-windows.ps1`, `package.json`; `git merge-base --is-ancestor 92c7de1c eadb32e0`; `docs/07-qa/N-eadb32e0-read.md` (`d8f4215d`); `docs/06-reviews/AQP-567/standards-delta-2.md` (`92ca75aa`)
+
+| # | Check | Result | Evidence |
+|---|-------|--------|----------|
+| 1 | N's identity: one parent, tree equal to the PR head's | ✅ | parent `4ccfe42c`; tree `7cc9d59e` = `eeff1357^{tree}` |
+| 2 | Regression of record clean (DL-660, DL-799), all seven jobs | ✅ | 49601252772 attempt 1; 2,931 passed, 98 skipped; 0 `retry #`, `✘`, `Test timeout of` |
+| 3 | Package built, named, hashed and "matches" (DL-780 (a2), DL-722 (3)) | ✅ | job 152744885296: `Package:` line 17:25:53Z; "matches" 17:27:13Z, 17:37:44Z; Pester 639 / 0 / 0 |
+| 4 | Stage 11b green, hand figures equal to the PR run (DL-780 (a3)) | ✅ | 196,933 / 169,040 / 170,609 B; all 24 rows within limit |
+| 5 | Stage 7 green; N contains `92c7de1c` | ✅ | 5 moderate, 0 high or critical; ancestor check |
+| 6 | Lighthouse and NFR-010 reading at N (DL-780 (a4)) | ✅ | Nightly 49592047468, tree-equal to N; every route at most 200 ms |
+| 7 | DL-793 cases attempt 1 at every width; H-2 not affected | ✅ | QA read section 5, incl. `:270`; ruled in DL-803 (a) |
+| 8 | H-12: 98 skips by design | ✅ | 96 width, pointer or project gates; 2 measurement-only |
+| 9 | CSP lines from controls only | ✅ | 18 lines: 1, 6, 5, 1, 5 by shard |
+| 10 | Standards delta read `0a168346..eeff1357` (DL-802 (F) (4)) | ✅ | delta-2: no Blocker, Critical or Major |
+| 11 | DEF-200 closing rule | ⚠️ open by design | "fix merged, pass at the frozen head, 0 of 2 Nightlies"; G8 does not wait |
+| 12 | Package of record kept and reproducible | ⚠️ | not reproducible (`release.json` `builtAt`); artifact expires 2026-12-29T17:48:04Z; RISK-058 |
+| 13 | #1124 could merge without moving the G8 head's evidence | ❌ (so it waits) | new zip name and SHA-256 by construction; the test suite changes (DL-805) |
+
+**Conditions and next steps**
+
+| # | Owner agent | Artefact | Required change | Due |
+|---|-------------|----------|-----------------|-----|
+| 1 | orchestrator | `docs/project-state.md`, Jira AQP-1, AQP-567 | Declare N the frozen head under DL-707 (4); post DL-803 to DL-805 | Now |
+| 2 | orchestrator | PR #1124, issue #1121 | Hold both until after the sign-off; comment DL-805 on each | Now |
+| 3 | product-manager | `docs/02-product/release-notes-r1-g8.md:143, :215`; release plan lines | STD-F-03 200 (DL-804); N's SHA, zip name, SHA-256, DEF-200 line (DL-780 (b2), DL-802 (F) (5)) | Before the recommendation |
+| 4 | solution-architect | Windows rollback statement; SRS-567-13 as-built row | DL-800, DL-802 (F) (5) | Before the recommendation |
+| 5 | qa-engineer | test plan, DEF-200, rehearsal sheet section 2 | N's readings; DEF-200 "0 of 2" and later legs | Before the recommendation |
+| 6 | master | gate log | The G8 record with the template, the risk review, the recommendation | After 3 to 5 and the hand checks |
+
+**Risks registered:** RISK-058 (6, green): the package of record cannot be rebuilt and its CI copy expires on 29 Dec.
+
+**Posted:** nothing (the brief said not to post); the orchestrator posts.
