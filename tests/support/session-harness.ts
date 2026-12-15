@@ -32,7 +32,8 @@ import { buildWorkbook } from '../../src/server/export/build-workbook';
 import type { DownloadRepository } from '../../src/server/repositories/download-repository';
 import type { ExportRepository } from '../../src/server/repositories/export-repository';
 import { createDownloadMarkerService, type DownloadMarkerService } from '../../src/server/services/download-marker-service';
-import { createCustomerImportService, unplannedImport, type CustomerImportService } from '../../src/server/services/customer-import-service';
+import { createPreviewPlanner } from '../../src/server/services/customer-import-planner';
+import { createCustomerImportService, type CustomerImportService } from '../../src/server/services/customer-import-service';
 import { createExportService, type ExportService } from '../../src/server/services/export-service';
 import { createTaskService, type TaskService } from '../../src/server/services/task-service';
 import { createUserService, type UserService } from '../../src/server/services/user-service';
@@ -422,7 +423,8 @@ export function createSessionHarness(): SessionHarness {
 
   const customerImportService = createCustomerImportService({
     builder: inProcessBuilder(buildWorkbook),
-    planner: unplannedImport,
+    // The real planner over a portal that holds no customer: the rules are the product's own, and the read is the harness's.
+    planner: createPreviewPlanner({ readAllForImport: () => Promise.resolve({ readAt: new Date('2026-11-14T12:00:00.000Z'), customers: [] }) }),
     // Joined from parts, so no long quoted token sits in the file for a secret scanner to take for a key (an invented value, the same one as before).
     authSecret: ['invented', 'harness', 'secret', '0123456789', 'abcdef'].join('-'),
     newId: () => '00000000-0000-4000-8000-000000000001',

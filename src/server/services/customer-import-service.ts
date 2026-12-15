@@ -1,4 +1,4 @@
-import { AppError, ImportRefusedError } from '../../lib/errors';
+import { ImportRefusedError } from '../../lib/errors';
 import {
   CUSTOMER_IMPORT_PREVIEW_VERSION,
   customerImportPreviewSchema,
@@ -35,18 +35,10 @@ export interface PreviewPlan {
   readonly previewedAt: Date;
 }
 
-/** Checks the rows read from the file against the shared rules and the portal's customers (14.02 T5 to T7). A read, never a write. */
+/** Checks the rows read from the file against the shared rules and the portal's customers (`customer-import-planner.ts`). A read, never a write. */
 export interface PreviewPlanner {
   plan(reading: Extract<WorkbookReading, { outcome: 'read' }>): Promise<PreviewPlan>;
 }
-
-/**
- * The planner until the checks and the matching are wired in (STORY-14.02 tasks T5 to T7, which need the shared rules of 14.01 and the one read of all customers). It refuses with a fixed 501 and **reads
- * nothing**, so a file that passes the reader is never previewed from a half-built plan. It is replaced in the commit that builds the planner, and no release carries it.
- */
-export const unplannedImport: PreviewPlanner = {
-  plan: () => Promise.reject(new AppError('IMPORT_PLAN_NOT_BUILT', 501, 'The import check is not built yet.')),
-};
 
 export interface CustomerImportDependencies {
   readonly builder: ExportBuilder;

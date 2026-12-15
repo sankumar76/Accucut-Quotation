@@ -9,8 +9,8 @@ import { forEachSpec, listPlaywrightSuites } from '../support/playwright-list';
 /**
  * AQP-199 AC-3 (STORY-10.14; test strategy section 10.5): a test that reads no layout may be tagged `@one-width`, which
  * runs it in the desktop project only. The tag hides a test from the mobile and tablet projects, so it is allowed in
- * exactly fourteen spec files, ruled one by one in section 10.5 (four from AQP-199, two from AQP-65, one from its G7, two from AQP-74, two from the
- * ruling of 2026-11-08, one from AQP-81, three from AQP-308, one from AQP-583), and on exactly the 57 tests pinned below. Tagging a test anywhere else, or tagging another test in one of the fourteen files (for example inside a block that the ruling keeps at
+ * exactly thirteen spec files, ruled one by one in section 10.5 (four from AQP-199, two from AQP-65, one from its G7, two from AQP-74, two from the
+ * ruling of 2026-11-08, one from AQP-81, three from AQP-308), and on exactly the 56 tests pinned below. Tagging a test anywhere else, or tagging another test in one of the thirteen files (for example inside a block that the ruling keeps at
  * three widths), fails here until the ruling and this list are both changed. The E2E suite cannot run in a unit test, so
  * this reads the text of the specs and of the Playwright configuration, and asks Playwright itself to list the tests.
  */
@@ -19,7 +19,7 @@ const TAG = '@one-width';
 const E2E_DIRECTORY = fileURLToPath(new URL('../e2e/', import.meta.url));
 const WIDTH_PROJECTS = ['mobile', 'tablet', 'desktop'] as const;
 
-/** The fourteen files section 10.5 rules on. Paths are relative to `tests/e2e`, with forward slashes. */
+/** The thirteen files section 10.5 rules on. Paths are relative to `tests/e2e`, with forward slashes. */
 const RULED_FILES: ReadonlyArray<string> = [
   'aqp-38-qa.spec.ts',
   'axe-helper.spec.ts',
@@ -34,11 +34,10 @@ const RULED_FILES: ReadonlyArray<string> = [
   'materials.spec.ts',
   'account.spec.ts',
   'metadata.spec.ts',
-  'customer-import-planner-guard.spec.ts',
 ];
 
 /**
- * The 57 tests ruled to run at one width, as `file > blocks > title`: 22 from AQP-199, 12 from AQP-65, 1 from its G7, 12 from AQP-74 (all of
+ * The 56 tests ruled to run at one width, as `file > blocks > title`: 22 from AQP-199, 12 from AQP-65, 1 from its G7, 12 from AQP-74 (all of
  * users-production.spec.ts, and seven in users.spec.ts) and 5 from the ruling of 2026-11-08 (three in process-master.spec.ts, two in materials.spec.ts). Everything else keeps three widths, in particular
  * "SCR-01 at this width (AC-8)" and the account-menu test in sign-in.spec.ts, the AC-8 keyboard and screen-reader
  * block and the locked and "could not be checked" states in aqp-38-qa.spec.ts, and in users.spec.ts the list (scroll and
@@ -112,9 +111,6 @@ const ONE_WIDTH_TESTS: ReadonlyArray<string> = [
   'metadata.spec.ts > AC-6 (AC-1 to AC-4) and AC-2: every page of the app, signed in as the Admin, has the right tags, and the app serves no sitemap and no robots file',
   'metadata.spec.ts > AC-6 (AC-1 to AC-4): the page that refuses a role (SCR-26 "no access", HTTP 403) has the right tags',
   'metadata.spec.ts > AC-6 (AC-1 to AC-4) and AC-2: the sign-in page, signed out, has the right tags and says "do not index"',
-  // AQP-583 (delta-1 SQR-583-19; coordinator's option (b); allowed with one width and retries 0 in test strategy 0.49 section 10.5): the deliberate red guard against the 501 placeholder planner reads the files of src/ and
-  // no layout, takes no page and no request, and is red on purpose until the planner story lands; one width, no retry. It is removed, with its entry here, when the planner story lands.
-  'customer-import-planner-guard.spec.ts > SQR-583-06: the placeholder planner (501 IMPORT_PLAN_NOT_BUILT) is not in src/ (red on purpose; remove when the planner story lands)',
 ];
 
 // A Windows checkout with Git's default autocrlf writes CRLF; the checks below expect LF (DEF-002).
@@ -132,7 +128,7 @@ describe('@one-width allow-list (AQP-199 AC-3)', () => {
     for (const file of RULED_FILES) expect(E2E_FILES).toContain(file);
   });
 
-  it('appears in no file of tests/e2e except the fourteen ruled in test strategy section 10.5', () => {
+  it('appears in no file of tests/e2e except the thirteen ruled in test strategy section 10.5', () => {
     const tagged = E2E_FILES.filter((file) => read(`${E2E_DIRECTORY}${file}`).includes(TAG));
     expect(tagged.filter((file) => !RULED_FILES.includes(file))).toEqual([]);
   });
@@ -173,10 +169,10 @@ describe('the tests that carry @one-width, as Playwright lists them (AQP-199 AC-
     listed = await listTests();
   });
 
-  it('are exactly the 57 tests ruled in test strategy section 10.5, by title', () => {
+  it('are exactly the 56 tests ruled in test strategy section 10.5, by title', () => {
     const tagged = listed.filter((test) => test.tagged).map((test) => test.key).sort();
     expect(tagged).toEqual([...ONE_WIDTH_TESTS].sort());
-    expect(ONE_WIDTH_TESTS).toHaveLength(57);
+    expect(ONE_WIDTH_TESTS).toHaveLength(56);
   });
 
   it('run in the desktop project only, and every other test runs in all three width projects, except the own-width files, which run in desktop only (AQP-244)', () => {

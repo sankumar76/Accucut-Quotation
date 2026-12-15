@@ -5,7 +5,7 @@ import { customerImportPreviewSchema, type ImportPreviewTotals } from '@/lib/mas
 import type { WorkbookReading } from '@/lib/masters/customer-import-reading';
 import { ExportBusyError } from '@/lib/errors';
 import { ExportThreadError, type ExportBuilder, type ExportPlace } from '@/server/export/thread-runner';
-import { createCustomerImportService, unplannedImport, type PreviewPlanner } from '@/server/services/customer-import-service';
+import { createCustomerImportService, type PreviewPlanner } from '@/server/services/customer-import-service';
 import { verifyImportToken } from '@/server/services/customer-import-token';
 
 import { buildCustomerWorkbook, recordShapedRows } from '../support/customer-workbook';
@@ -137,9 +137,5 @@ describe('previewing a file', () => {
     const service = createCustomerImportService({ builder, planner: failing, authSecret: SECRET, newId: () => 'x' });
     await expect(service.preview({ actorId: ACTOR }, await validFile())).rejects.toThrow('database is down');
     expect(released()).toBe(1);
-  });
-
-  it('the placeholder planner refuses with a fixed 501 and reads nothing', async () => {
-    await expect(unplannedImport.plan(READ)).rejects.toMatchObject({ code: 'IMPORT_PLAN_NOT_BUILT', httpStatus: 501 });
   });
 });

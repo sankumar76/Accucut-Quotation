@@ -14,6 +14,7 @@ import { createAuditRepository } from './repositories/audit-repository';
 import { createCalculationRepository } from './repositories/calculation-repository';
 import { createConfigCheckpointRepository } from './repositories/config-checkpoint-repository';
 import { createConfigRepository } from './repositories/config-repository';
+import { createCustomerImportMethods } from './repositories/customer-import-repository';
 import { createDownloadRepository } from './repositories/download-repository';
 import { createEstimateNodeRepository } from './repositories/estimate-node-repository';
 import { createEstimateRepository } from './repositories/estimate-repository';
@@ -49,7 +50,8 @@ import { createMailService, type MailService } from './mail/mail-service';
 import { createMailer } from './mail/send';
 import { createMailTransport } from './mail/transport';
 import { createDownloadMarkerService, type DownloadMarkerService } from './services/download-marker-service';
-import { createCustomerImportService, unplannedImport, type CustomerImportService } from './services/customer-import-service';
+import { createPreviewPlanner } from './services/customer-import-planner';
+import { createCustomerImportService, type CustomerImportService } from './services/customer-import-service';
 import { createExportService, type ExportService } from './services/export-service';
 import { createMastersService, type MastersService } from './services/masters-service';
 import { createPasswordResetService, type PasswordResetService } from './services/password-reset-service';
@@ -551,7 +553,7 @@ export function getExportService(): ExportService {
 export function getCustomerImportService(): CustomerImportService {
   customerImportService ??= createCustomerImportService({
     builder: getExportBuilder(),
-    planner: unplannedImport,
+    planner: createPreviewPlanner(createCustomerImportMethods(runtimeClient())),
     authSecret: loadAppEnv().AUTH_SECRET,
     newId: randomUUID,
   });
