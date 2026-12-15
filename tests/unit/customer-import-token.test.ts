@@ -150,8 +150,8 @@ describe('the intents of a preview (ADR-023 12.2.1; AQP-583)', () => {
     expect(kindsOfIntents(intentsOf([...rows, ...rows.slice().reverse()]))).toEqual([...KINDS, ...KINDS.slice().reverse()]);
   });
 
-  it('reads no letter that is not one of the five', () => {
-    expect(() => kindsOfIntents('aux')).toThrow();
+  it('reads a letter that is not one of the five as a problem row, which the confirm never writes (the schema\'s pattern keeps one out of a verified token)', () => {
+    expect(kindsOfIntents('axq')).toEqual(['add', 'problem', 'problem']);
   });
 
   it('gives every previewed total from the verified token: the counts of the letters, and the three claims', () => {

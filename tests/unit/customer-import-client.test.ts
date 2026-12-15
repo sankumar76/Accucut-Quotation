@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { namesList, refusalDetail, refusalSentence } from '@/components/features/masters/customer-import-texts';
 import { problemWithChosenFile } from '@/components/features/masters/use-customer-import';
 import { previewRefusalOf, sendImportPreview, toImportRefusal } from '@/lib/masters/customer-import-client';
-import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
+import { CUSTOMER_IMPORT_PREVIEW_VERSION, type ImportRefusal } from '@/lib/masters/customer-import-preview';
 
 /**
  * The browser's side of the customer import's first step (STORY-14.02 AC-1, AC-2; SCR-28): how an answer is read, which words a refusal gets and what is refused on the spot. The server decides
@@ -277,6 +277,14 @@ describe('sending the file', () => {
 
     const bad = await sendImportPreview(FILE('example.xlsx', 5), () => Promise.resolve(new Response(JSON.stringify({ nope: true }), { status: 200 })));
     expect(bad.status).toBe('failed');
+  });
+
+  it('accepts the version the server answers with and no other: the client\'s number is the preview module\'s (ADR-023 12.2.2)', async () => {
+    const answerOf = (version: number): Promise<Response> =>
+      Promise.resolve(new Response(JSON.stringify({ version, token: 't.s', previewId: 'p', expiresAt: '2026-12-13T10:30:00.000Z', totals: {}, howRead: {}, rows: [] }), { status: 200 }));
+    expect((await sendImportPreview(FILE('example.xlsx', 5), () => answerOf(CUSTOMER_IMPORT_PREVIEW_VERSION))).status).toBe('ok');
+    expect((await sendImportPreview(FILE('example.xlsx', 5), () => answerOf(CUSTOMER_IMPORT_PREVIEW_VERSION - 1))).status).toBe('failed');
+    expect((await sendImportPreview(FILE('example.xlsx', 5), () => answerOf(CUSTOMER_IMPORT_PREVIEW_VERSION + 1))).status).toBe('failed');
   });
 
   it('a 503 EXPORT_BUSY is a refusal the screen reads as busy, and any other 5xx is still a failure (SQR-583-01)', async () => {

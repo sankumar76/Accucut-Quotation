@@ -118,7 +118,7 @@ describe('the preview answer schema (AQP-599)', () => {
 
   it('a problem row has at least one reason, and the version is pinned', () => {
     expect(importPreviewRowSchema.safeParse({ kind: 'problem', excelRow: 3, shortName: null, name: null, reasons: [] }).success).toBe(false);
-    expect(customerImportPreviewSchema.safeParse({ ...preview, version: 3 }).success).toBe(false);
+    expect(customerImportPreviewSchema.safeParse({ ...preview, version: 1 }).success).toBe(false);
   });
 
   it('a row starts at Excel row 2 (row 1 is the headings), and a count is never negative', () => {
@@ -171,10 +171,10 @@ describe('the token claims (AQP-599, AC-9)', () => {
     clearedFields: 4,
     removedNumbers: 4,
     restored: 2,
-    intents: 'aurrnpa',
+    intents: 'aurruunnpp',
   };
 
-  it('has exactly the ten claims of ADR-023 (12.2.1) and no member that holds a customer value', () => {
+  it('has exactly the ten claims of ADR-023 and no member that holds a customer value', () => {
     expect(Object.keys(customerImportTokenClaimsSchema.shape).sort()).toEqual(['actorId', 'clearedFields', 'expiresAt', 'fileSha256', 'intents', 'previewId', 'previewedAt', 'removedNumbers', 'restored', 'v']);
     expect(customerImportTokenClaimsSchema.parse(claims)).toEqual(claims);
   });
@@ -185,7 +185,7 @@ describe('the token claims (AQP-599, AC-9)', () => {
     expect(customerImportTokenClaimsSchema.safeParse({ ...claims, fileSha256: 'a'.repeat(63) }).success).toBe(false);
     expect(customerImportTokenClaimsSchema.safeParse({ ...claims, previewId: 'not-a-uuid' }).success).toBe(false);
     expect(customerImportTokenClaimsSchema.safeParse({ ...claims, restored: -1 }).success).toBe(false);
-    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, v: 3 }).success).toBe(false);
+    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, v: 1 }).success).toBe(false);
   });
 
   it('lives a fixed 30 minutes from the preview', () => {

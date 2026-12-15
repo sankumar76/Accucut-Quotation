@@ -1,6 +1,6 @@
 import { ACCEPT_JSON, isRecord, sendJson, type Fetch, type Outcome, type Refusal } from '../api-client';
 
-import { CUSTOMER_IMPORT_MAX_ROWS, CUSTOMER_IMPORT_PREVIEW_VERSION } from './customer-import-limits';
+import { CUSTOMER_IMPORT_MAX_ROWS } from './customer-import-limits';
 import type { CustomerImportPreview, ImportRefusal } from './customer-import-preview';
 
 /**
@@ -56,7 +56,8 @@ export function toImportRefusal(value: unknown): ImportRefusal | null {
 function isPreview(body: unknown): body is CustomerImportPreview {
   return (
     isRecord(body) &&
-    body['version'] === CUSTOMER_IMPORT_PREVIEW_VERSION &&
+    // The version of the answer (`CUSTOMER_IMPORT_PREVIEW_VERSION`, in the preview module that builds zod and so is not imported here): `tests/unit/customer-import-client.test.ts` fails if the two differ.
+    body['version'] === 2 &&
     typeof body['token'] === 'string' &&
     typeof body['previewId'] === 'string' &&
     typeof body['expiresAt'] === 'string' &&

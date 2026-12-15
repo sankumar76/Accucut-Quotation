@@ -4,12 +4,6 @@
  * them, so the server code and the tests read the same names, and `tests/unit/customer-import-client-graph.test.ts` fails if a client file reaches zod again.
  */
 
-/**
- * Bumped when the shape of the answer or of the token changes, so a screen and a server of two releases never read each other's shape as their own. **2** since ADR-023 decision 12.2 (2026-12-15): the token
- * gained `intents`. Here, with no import, because the page's client code checks the answer's `version` with it (a literal in the client would drift from the server's number).
- */
-export const CUSTOMER_IMPORT_PREVIEW_VERSION = 2;
-
 /** The limits of one import file (ASSUMPTION-87, DL-624 (5), NFR-038). The same numbers on both set-ups. */
 export const CUSTOMER_IMPORT_MAX_FILE_BYTES = 1_048_576;
 export const CUSTOMER_IMPORT_MAX_ROWS = 2_000;

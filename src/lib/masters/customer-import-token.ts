@@ -11,15 +11,44 @@ import { CUSTOMER_IMPORT_PREVIEW_LIFE_MINUTES, CUSTOMER_IMPORT_PREVIEW_VERSION, 
  * derived by HKDF from the existing `AUTH_SECRET` under the label below, so there is no new secret on either set-up.
  */
 
-/**
- * Version 2 (ADR-023 decision 12.2, 2026-12-15): the claims gain `intents`, one letter per data row naming the action the preview showed, so the confirm can bind each row it writes to the action the Admin was shown. The
- * version is the one number of the answer and of the token (`CUSTOMER_IMPORT_PREVIEW_VERSION`): a version-1 token has no `intents` and fails the strict schema, so it is `invalid` and the screen says `Preview expired`.
- */
+/** The letter of each kind of row in the token's `intents` claim (ADR-023 12.2.1). */
+export const IMPORT_INTENT_OF_KIND = { add: 'a', update: 'u', restore: 'r', noChange: 'n', problem: 'p' } as const satisfies Record<ImportPreviewRowKind, string>;
+
+const KIND_OF_INTENT: Readonly<Record<string, ImportPreviewRowKind>> = { a: 'add', u: 'update', r: 'restore', n: 'noChange', p: 'problem' };
+
+/** The `intents` claim of a plan: one letter per row, in the order of the rows. */
+export const intentsOf = (rows: ReadonlyArray<{ readonly kind: ImportPreviewRowKind }>): string => rows.map((row) => IMPORT_INTENT_OF_KIND[row.kind]).join('');
+
+/** The kind of each row the preview showed, in the order of the rows, read back from the `intents` claim. A letter outside the five is never in a token that passed the schema. */
+export const kindsOfIntents = (text: string): ReadonlyArray<ImportPreviewRowKind> => Array.from(text, (letter) => KIND_OF_INTENT[letter] ?? 'problem');
+
+/** The seven previewed totals of ADR-023 12.1, derived from the verified token: the counts of the letters, and the claims that stand on their own. Nothing here comes from the browser. */
+export function previewedOfClaims(claims: Pick<CustomerImportTokenClaims, 'intents' | 'restored' | 'clearedFields' | 'removedNumbers'>): {
+  readonly toAdd: number;
+  readonly toUpdate: number;
+  readonly restored: number;
+  readonly noChange: number;
+  readonly problemRows: number;
+  readonly clearedFields: number;
+  readonly removedNumbers: number;
+} {
+  const kinds = kindsOfIntents(claims.intents);
+  const count = (kind: ImportPreviewRowKind): number => kinds.filter((one) => one === kind).length;
+  return {
+    toAdd: count('add'),
+    toUpdate: count('update'),
+    restored: claims.restored,
+    noChange: count('noChange'),
+    problemRows: count('problem'),
+    clearedFields: claims.clearedFields,
+    removedNumbers: claims.removedNumbers,
+  };
+}
 
 /** The HKDF label of the key. A new use of `AUTH_SECRET` gets a new label, so a token of one use can never be read as a token of another. */
 export const CUSTOMER_IMPORT_TOKEN_KEY_LABEL = 'accucut/cr04-import-preview';
 
-const claimsShape = z.strictObject({
+export const customerImportTokenClaimsSchema = z.strictObject({
   v: z.literal(CUSTOMER_IMPORT_PREVIEW_VERSION),
   /** A random UUID made at the preview. It is the confirm's idempotency key (14.03, 3.6 step 3.1a). */
   previewId: z.uuid(),
@@ -36,67 +65,18 @@ const claimsShape = z.strictObject({
   removedNumbers: z.number().int().min(0),
   restored: z.number().int().min(0),
   /**
-   * One letter per data row, in the order of the reading's rows (the Excel row order, which is also the order `planImport` returns): `a` add, `u` update, `r` restore, `n` no change, `p` problem row. A letter names
-   * an action and nothing else, so it holds no customer value (NFR-041). At 2,000 rows the token is about 3.3 KB.
+   * One letter per data row of the file, in the order of the reading's rows (the Excel row order, which is also the order `planImport` returns): the action the preview showed for it. `a` add, `u` update,
+   * `r` restore, `n` no change, `p` problem row (ADR-023 12.2.1). A letter names an action and holds no customer value (NFR-041). The confirm skips any row whose action would now be a different one.
    */
   intents: z.string().regex(/^[aurnp]{1,2000}$/),
-});
-
-/** The strict claims, and the one rule that ties two claims together: `restored` is the number of `r` letters, so a token whose two disagree is `invalid`. */
-export const customerImportTokenClaimsSchema = claimsShape.superRefine((claims, ctx) => {
-  if (claims.restored !== countOf(claims.intents, 'r')) ctx.addIssue({ code: 'custom', path: ['restored'], message: 'restored must be the number of r letters in intents' });
-});
-export type CustomerImportTokenClaims = z.infer<typeof customerImportTokenClaimsSchema>;
-
-/** The letter of each kind of row in `intents` (ADR-023 12.2.1). Written here, and read by the confirm (14.03), so both sides use the same five letters. */
-export const IMPORT_INTENT_OF_KIND = { add: 'a', update: 'u', restore: 'r', noChange: 'n', problem: 'p' } as const satisfies Record<ImportPreviewRowKind, string>;
-export type ImportIntentLetter = (typeof IMPORT_INTENT_OF_KIND)[ImportPreviewRowKind];
-
-const ROW_KINDS: ReadonlyArray<ImportPreviewRowKind> = ['add', 'update', 'restore', 'noChange', 'problem'];
-const KIND_OF_INTENT: ReadonlyMap<string, ImportPreviewRowKind> = new Map(ROW_KINDS.map((kind) => [IMPORT_INTENT_OF_KIND[kind], kind]));
-
-function countOf(text: string, letter: ImportIntentLetter): number {
-  let count = 0;
-  for (const each of text) if (each === letter) count += 1;
-  return count;
-}
-
-/** The `intents` of a plan: one letter per row, in the order of the rows. */
-export function intentsOf(rows: ReadonlyArray<{ readonly kind: ImportPreviewRowKind }>): string {
-  return rows.map((row) => IMPORT_INTENT_OF_KIND[row.kind]).join('');
-}
-
-/** The kinds of the rows an `intents` text names, in order. A letter that is not one of the five throws: a verified token cannot hold one (the schema's pattern). */
-export function kindsOfIntents(text: string): ImportPreviewRowKind[] {
-  return Array.from(text, (letter) => {
-    const kind = KIND_OF_INTENT.get(letter);
-    if (kind === undefined) throw new RangeError('Not an intent letter.');
-    return kind;
+})
+  // `restored` is the number of `r` letters, so the one count the confirm checks cannot disagree with the letters (ADR-023 12.2.1).
+  .superRefine((claims, context) => {
+    if (kindsOfIntents(claims.intents).filter((kind) => kind === 'restore').length !== claims.restored) {
+      context.addIssue({ code: 'custom', path: ['restored'], message: 'restored must equal the number of r letters in intents' });
+    }
   });
-}
-
-/** The seven totals the preview showed, as the verified token proves them (ADR-023 12.1, 12.2.5): the first four are the counts of the letters, the other three are claims of their own. */
-export interface ImportPreviewed {
-  readonly toAdd: number;
-  readonly toUpdate: number;
-  readonly restored: number;
-  readonly noChange: number;
-  readonly problemRows: number;
-  readonly clearedFields: number;
-  readonly removedNumbers: number;
-}
-
-export function previewedOfClaims(claims: Pick<CustomerImportTokenClaims, 'intents' | 'restored' | 'clearedFields' | 'removedNumbers'>): ImportPreviewed {
-  return {
-    toAdd: countOf(claims.intents, 'a'),
-    toUpdate: countOf(claims.intents, 'u'),
-    restored: claims.restored,
-    noChange: countOf(claims.intents, 'n'),
-    problemRows: countOf(claims.intents, 'p'),
-    clearedFields: claims.clearedFields,
-    removedNumbers: claims.removedNumbers,
-  };
-}
+export type CustomerImportTokenClaims = z.infer<typeof customerImportTokenClaimsSchema>;
 
 /** The header the confirm sends the token in (14.03). Named here so the preview's screen and the confirm's route agree on one spelling. */
 export const CUSTOMER_IMPORT_TOKEN_HEADER = 'Import-Preview-Token';
