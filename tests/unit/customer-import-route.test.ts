@@ -79,12 +79,37 @@ describe('the Admin gets the preview', () => {
 
   it('logs one timing line with the route, the row count and the milliseconds, and nothing else (NFR-037, NFR-041)', async () => {
     await (await send(workbookForm())).text();
-    expect(mocks.info).toHaveBeenCalledTimes(1);
-    const [fields, message] = mocks.info.mock.calls[0] ?? [];
+    const timing = mocks.info.mock.calls.filter(([, message]) => message === 'customer import preview timing');
+    expect(timing).toHaveLength(1);
+    const [fields, message] = timing[0] ?? [];
     expect(Object.keys(fields).sort()).toEqual(['ms', 'route', 'rows']);
     expect(fields).toMatchObject({ route: '/api/v1/customers/import/preview', rows: 3 });
     expect(fields.ms).toBeGreaterThanOrEqual(0);
     expect(JSON.stringify([fields, message])).not.toMatch(/example-customers|invented\.token|u-admin/);
+  });
+
+  it('logs one summary line with the route, the request ID, the actor, the counts and the reason codes with their counts, and no value (AC-9, NFR-041)', async () => {
+    mocks.preview.mockResolvedValue({
+      ...PREVIEW,
+      rows: [
+        { kind: 'problem', excelRow: 5, shortName: 'CANARY-CODE-5', name: 'CANARY NAME 5', reasons: [{ code: 'P03', column: 'Customer Code', limit: 10 }, { code: 'P08', column: 'Address', limit: 100 }] },
+        { kind: 'problem', excelRow: 6, shortName: 'CANARY-CODE-6', name: 'CANARY NAME 6', reasons: [{ code: 'P03', column: 'Customer Code', limit: 10 }] },
+        { kind: 'add', excelRow: 7, shortName: 'EXOK', name: 'Example Ok', warnings: [{ code: 'W02', column: 'Pincode' }], fields: { customerType: null, address: null, state: null, pincode: 'CANARY-PIN-7', country: null, email: null, gstin: null }, phones: [] },
+      ],
+    });
+    const response = await send(workbookForm());
+    await response.text();
+    const summary = mocks.info.mock.calls.filter(([, message]) => message === 'customer import preview summary');
+    expect(summary).toHaveLength(1);
+    const [fields, message] = summary[0] ?? [];
+    expect(fields).toEqual({
+      route: '/api/v1/customers/import/preview',
+      requestId: response.headers.get('X-Request-Id'),
+      actorId: 'u-admin',
+      totals: PREVIEW.totals,
+      reasonCodes: { P03: 2, P08: 1, W02: 1 },
+    });
+    expect(JSON.stringify([fields, message])).not.toMatch(/CANARY|example-customers|invented\.token/);
   });
 });
 

@@ -243,3 +243,16 @@ export function planImport(file: ReadonlyArray<RawImportRow>, customers: Readonl
   });
   return { rows, totals: totalsOf(rows) };
 }
+
+/** How often each reason and warning code occurs in the answer, for the one summary log line: counts of codes (P03: 2), never a value, a name or a Code (NFR-041). */
+export function reasonCodeCounts(rows: ReadonlyArray<ImportPreviewRow>): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const add = (code: string): void => {
+    counts[code] = (counts[code] ?? 0) + 1;
+  };
+  for (const row of rows) {
+    if (row.kind === 'problem') row.reasons.forEach((reason) => add(reason.code));
+    else row.warnings.forEach((warning) => add(warning.code));
+  }
+  return counts;
+}
