@@ -16,6 +16,16 @@ export const thousands = (count: number): string => count.toLocaleString('en-US'
 export const DOWNLOAD_NOTE_ID = 'customer-download-note';
 export const EMPTY_NOTE_ID = 'customer-download-empty-note';
 
+/**
+ * The note that describes the header button, or none when neither note is in the page, so the button never points at an id that does not exist (WCAG 4.1.2; SQR-585-09). The line under the Search box is drawn by the screen
+ * whenever the list has a customer, unless the customer page is opening (its skeleton replaces the whole card). The empty card's note is drawn only when the list shows its empty state: not its load error, not its skeleton.
+ */
+export function downloadNoteId(page: { readonly hasCustomers: boolean; readonly opening: boolean; readonly failed: boolean; readonly skeleton: boolean }): string | undefined {
+  if (page.opening) return undefined;
+  if (page.hasCustomers) return DOWNLOAD_NOTE_ID;
+  return page.failed || page.skeleton ? undefined : EMPTY_NOTE_ID;
+}
+
 /** What the file holds, in words, after "It holds ": the customers when there are some, the headings only when there are none, and no number when the answer carried none. */
 export function heldText(count: number | null): string {
   if (count === null) return 'your active customers';
