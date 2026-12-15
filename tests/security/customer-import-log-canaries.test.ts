@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AuthenticatedUser } from '@/server/auth/session';
@@ -35,7 +37,10 @@ const mark = (what: string): string => ['CANARY', what, TAG].join('_');
 const code = (what: string): string => ['CY', what, TAG].join('');
 /** A value that fits the Pincode (10) and the GSTIN (20) limits, so a row that is meant to be good is good. */
 const short = (prefix: string, what: string): string => [prefix, what, TAG].join('');
-const digits = (tail: string): string => ['0000', '9', tail].join('');
+/** The run's own digits, so a digit canary is unique to this run and no real number can be mistaken for it. */
+const RUN_DIGITS = String(randomInt(1_000, 10_000));
+/** A phone number or a Country made of digits: ten digits, under the 15 of the phone warning (W04), and no value of six characters or fewer, which a search of the logs could not tell from a count (SQR-583-60). */
+const digits = (tail: string): string => ['0000', '9', RUN_DIGITS, tail].join('');
 const email = (what: string): string => [mark(what).toLowerCase(), '@example.invalid'].join('');
 
 const CANARY_HEADING = mark('HEADING');
@@ -93,9 +98,15 @@ const EVERY_KIND: ReadonlyArray<InventedRow> = [
   canaryRow('L', { shortName: [code('L'), mark('LONG')].join('') }),
 ];
 
+/** Every cell of a canary row, whole and part by part: each phone number and each address of a joined cell is a canary of its own, however it is logged (SQR-583-60). */
+const valuesOf = (row: InventedRow): string[] =>
+  Object.values(row)
+    .filter((value): value is string => typeof value === 'string' && value !== '')
+    .flatMap((value) => [value, ...value.split(', ')]);
+
 const EVERY_CANARY: ReadonlyArray<string> = [
   ...PORTAL.flatMap((one) => [one.shortName, one.name, one.email ?? '', one.address ?? '', one.state ?? '', one.pincode ?? '', one.gstin ?? '', ...one.phones]),
-  ...EVERY_KIND.flatMap((row) => Object.values(row).filter((value): value is string => typeof value === 'string' && value.length > 6 && value !== '00000 00000')),
+  ...EVERY_KIND.flatMap(valuesOf),
   CANARY_HEADING,
   CANARY_FILE,
   CANARY_PLANNER,
@@ -152,6 +163,8 @@ describe('no value of the file or of the portal reaches a log (AC-9, NFR-041)', 
     expect(answer).toContain(mark('A_NAME'));
     expect(answer).toContain(UPDATED.name);
     expect(answer).toContain(CANARY_HEADING);
+    // The short canaries too: an add row's two phone numbers, one by one, and its Country are in the answer, so a log line that held one would have found it.
+    for (const own of [digits('3'), digits('4'), digits('7')]) expect(answer).toContain(own);
     const parsed: { totals: unknown; rows: Array<{ kind: string; reasons?: Array<{ code: string }> }> } = JSON.parse(answer);
     expect(parsed.rows.map((row) => row.kind), 'kinds in the answer').toEqual(expect.arrayContaining(['add', 'update', 'restore', 'problem']));
     const codes = parsed.rows.flatMap((row) => row.reasons?.map((reason) => reason.code) ?? []);
