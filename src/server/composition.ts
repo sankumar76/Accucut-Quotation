@@ -14,6 +14,7 @@ import { createAuditRepository } from './repositories/audit-repository';
 import { createCalculationRepository } from './repositories/calculation-repository';
 import { createConfigCheckpointRepository } from './repositories/config-checkpoint-repository';
 import { createConfigRepository } from './repositories/config-repository';
+import { createCustomerDownloadMethods } from './repositories/customer-download-repository';
 import { createCustomerImportMethods } from './repositories/customer-import-repository';
 import { createDownloadRepository } from './repositories/download-repository';
 import { createEstimateNodeRepository } from './repositories/estimate-node-repository';
@@ -51,6 +52,7 @@ import { createMailer } from './mail/send';
 import { createMailTransport } from './mail/transport';
 import { createDownloadMarkerService, type DownloadMarkerService } from './services/download-marker-service';
 import { createPreviewPlanner } from './services/customer-import-planner';
+import { createCustomerDownloadService, type CustomerDownloadService } from './services/customer-download-service';
 import { createCustomerImportService, type CustomerImportService } from './services/customer-import-service';
 import { createExportService, type ExportService } from './services/export-service';
 import { createMastersService, type MastersService } from './services/masters-service';
@@ -98,6 +100,7 @@ let costDetailsService: CostDetailsService | undefined;
 let exportService: ExportService | undefined;
 let exportBuilder: ExportBuilder | undefined;
 let customerImportService: CustomerImportService | undefined;
+let customerDownloadService: CustomerDownloadService | undefined;
 let downloadMarkerService: DownloadMarkerService | undefined;
 let settingsService: SettingsService | undefined;
 let mailService: MailService | undefined;
@@ -558,6 +561,22 @@ export function getCustomerImportService(): CustomerImportService {
     newId: randomUUID,
   });
   return customerImportService;
+}
+
+/**
+ * The customer list's download (STORY-14.04, AQP-585): one read of the active customers, the file built in the export thread (the same two places as an export and the import's reader), and the audit entry in its own
+ * short transaction before the file leaves. Admin only: the route's manifest row refuses every other role before this is reached.
+ */
+export function getCustomerDownloadService(): CustomerDownloadService {
+  customerDownloadService ??= createCustomerDownloadService({
+    customers: createCustomerDownloadMethods(runtimeClient()),
+    builder: getExportBuilder(),
+    audit: getAuditService(),
+    transactions: createTransactionRunner(runtimeClient()),
+    clock: systemClock,
+    newId: randomUUID,
+  });
+  return customerDownloadService;
 }
 
 /**

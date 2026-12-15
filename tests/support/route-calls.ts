@@ -288,6 +288,9 @@ function estimateCall(method: HttpMethod, path: string, context: CallContext): V
     // STORY-14.02: the customer import's preview. The valid call is a text file called a workbook: it passes the role and is refused by its content (422 IMPORT_FILE_UNREADABLE) before a place is taken or a customer is read, so the role matrix needs no workbook and no database for it.
     case 'POST /api/v1/customers/import/preview':
       return { id, upload: { fileName: 'invented-customers.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: PLAIN_TEXT }, status: 422 };
+    // STORY-14.04: the customer list's download. The valid call is a plain GET: the harness's portal holds no customer, so the file holds the headings only, and the entry is the harness's own.
+    case 'GET /api/v1/customers/export':
+      return { id, status: 200 };
     case 'PUT /api/v1/estimates/[id]/nodes/[nodeId]/image':
       return { id, upload: { fileName: 'invented-notes.png', type: 'image/png', bytes: PLAIN_TEXT }, status: 415 };
     case 'DELETE /api/v1/estimates/[id]/nodes/[nodeId]/image':
