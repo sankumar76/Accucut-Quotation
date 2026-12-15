@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { BASELINE_KEYS, fingerprintOf, inconsistentEntries, toBaseline } from '../../scripts/lib/gitleaks-baseline';
 
 /**
- * AC-5 / delivery lead's decision of 2026-11-02: the baseline accepts exactly seven findings and stores
- * no matched text. The seven are pinned by fingerprint, which holds the commit as well as the place
+ * AC-5 / delivery lead's decision of 2026-11-02: the baseline accepts exactly eight findings and stores
+ * no matched text. The eight are pinned by fingerprint, which holds the commit as well as the place
  * (QLT-11): an entry pointed at another commit, file or line fails here.
  */
 
@@ -22,7 +22,13 @@ const ACCEPTED_FINGERPRINTS = [
   // Added by the delivery lead's decision of 2026-11-02: a README line in a commit already pushed.
   'b51364378d9a49a20f2cfa7b1db75e0f8321abf2:README.md:generic-api-key:74',
   'c7576f0e536abd9e8581c6e9b3c73bc760661a2c:ACCUCUT_QUOTATION_PORTAL_REQUIREMENTS.md:generic-api-key:35',
+  // The eighth, and the only one that is not documentation: an invented test value in a test helper, in the commit that added it (AQP-583). Delivery lead's decision, option A, 2026-12-14, PR #1106: the entry
+  // accepts the old commit, and the line was reworded in a later commit so the tip adds no finding.
+  '169691217a3ae5aeab3d654368168fa70d6d1973:tests/support/session-harness.ts:generic-api-key:426',
 ];
+
+/** The one accepted finding that is not in a `.md` file (the eighth, above). */
+const ACCEPTED_NON_DOCUMENT = 'tests/support/session-harness.ts';
 
 const rawEntry = {
   RuleID: 'generic-api-key',
@@ -86,7 +92,7 @@ describe('inconsistentEntries (QLT-11, negative control)', () => {
 describe('the committed baseline', () => {
   const entries = toBaseline(JSON.parse(readFileSync(BASELINE_FILE, 'utf8')));
 
-  it('holds exactly the seven accepted fingerprints', () => {
+  it('holds exactly the eight accepted fingerprints', () => {
     expect(entries.map((entry) => entry.Fingerprint)).toEqual([...ACCEPTED_FINGERPRINTS].sort());
   });
 
@@ -94,9 +100,13 @@ describe('the committed baseline', () => {
     expect(inconsistentEntries(entries)).toEqual([]);
   });
 
-  it('accepts only documentation findings of one rule', () => {
+  it('accepts only documentation findings of one rule, and the one invented test value', () => {
     expect(new Set(entries.map((entry) => entry.RuleID))).toEqual(new Set(['generic-api-key']));
-    for (const entry of entries) expect(entry.File).toMatch(/\.md$/);
+    for (const entry of entries) {
+      if (entry.File === ACCEPTED_NON_DOCUMENT) continue;
+      expect(entry.File).toMatch(/\.md$/);
+    }
+    expect(entries.filter((entry) => entry.File === ACCEPTED_NON_DOCUMENT)).toHaveLength(1);
   });
 
   it('stores no matched text', () => {
