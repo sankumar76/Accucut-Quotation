@@ -116,6 +116,14 @@ Issues opened today: #1113, #1114 (composition conditions), #1116, #1117, #1118,
 
 Nothing is needed before resume. Delivery lead housekeeping as usual: Dependabot PRs are left until after G8, and deleting the remote branch `fix/AQP-583-secret-scan-baseline-master` stays with the delivery lead.
 
+## Master's ruling, 2026-12-15 (DL-801, DL-802): #1115 merge GO
+
+- **Clearance:** the coordinator moved the Nightly clearance from `b10bd933` to `eeff1357` on the same terms (DL-801). `b10bd933` was red at `cost-details.spec.ts:261` (a reserved gutter is not in `clientWidth`); `eeff1357` tests the L7-3 relation with 320 px and 693 to 712 px guards (DL-792).
+- **GO for the squash of #1115 at `eeff1357`** (DL-802): CI 49586923961 green (0 flaky, 98 skipped); Nightly 49592047468 at `eeff1357`, cost view TBT 83 ms, every route at most 200 ms, CLS 0.000 in 10 of 10 (as relayed); `/estimates/[code]` 196,933 B; no open Blocker, Critical or Major in the eight AQP-567 reviews. Before the squash, the orchestrator refreshes the PR body and writes the squash body (no closing keyword); after it, N's tree must equal `eeff1357`'s.
+- **N** (the squash commit) is the measurement head and is frozen for product code; it becomes the head of record when master rules on QA's read. Test-only merges after it (#1124, the #1121 PR) do not move it.
+- **QA on N's push:** the regression of record (DL-660, DL-799, DL-798), the Windows package name and SHA-256, Stage 11b and Stage 7, the DL-793 cases, DEF-200 (this read plus two `master` Nightlies), H-12's 98 skips.
+- **Before G8:** master's N ruling; reviewer-standards reads `0a168346..eeff1357`; SRS-567-13; release notes and rollback statement (DL-800); hand checks per DL-793 to DL-795; the risk review and the G8 record.
+
 ## Master's rulings, 2026-12-15 (DL-791 to DL-800; no gate)
 
 - **#1115:** the Nightly clearance is for `b10bd933` only, one dispatch once its CI is green (DL-791). L7-3 is measured after any reserved scrollbar (DL-792, ux `8dcf29ab`).

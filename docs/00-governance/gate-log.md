@@ -7792,3 +7792,48 @@ Refs #346
 **Rationale:** see DL-208.
 
 **Posted:** Jira AQP-81 comment 11799; PR #341 comment 6846037875; #346 comment 6846039002 (O-1). DL-209 and DL-210 are on AQP-1, comment 11800.
+
+---
+
+## PR #1115 (AQP-567, DEF-200's fix): merge ruling at head eeff1357, base `master` 4ccfe42c — 2026-12-15, master, DL-801 and DL-802
+
+**Not a gate decision, and not the G8 record.** This is master's ruling on the merge conditions DL-780 (c) (4), DL-781 and DL-785 set for #1115, asked for by the coordinator. Since the fast track, per-story merges go on fully green CI (CLAUDE.md §9 (1)); this PR moves the release head, so its terms were set in DL-780. The G8 record that DL-780 (b2) names is still written at the G8 decision, with the template, naming N, the package SHA-256 and the run IDs.
+
+- **Ruling:** GO for the squash-merge at `eeff13577ddb49af9a18d8d9ee7b0550f7ffb000` (DL-802). The squash commit is N: the measurement head from the squash, and frozen for product code under DL-780 (c) (4) (iv). It becomes the frozen head of record, with its push CI and package of record, when master rules on QA's read of N (DL-780 (b)).
+- **Clearance note:** the coordinator moved the Nightly clearance from `b10bd933` to `eeff1357` on the same terms (DL-801).
+- **Decided by:** master · **Human override:** none
+- **Evidence read:** `git ls-remote`, `git diff` (`4ccfe42c..eeff1357`, `57933196..eeff1357`); `gh pr view 1115`; CI 49586923961 (jobs API and shard logs); CI 49545931120 and 49560144751 (the red heads); Nightly 49592047468 (jobs and the Lighthouse job log); `docs/06-reviews/AQP-567/` (8 files, `2c1803e3`)
+
+| # | Check | Result | Evidence |
+|---|-------|--------|----------|
+| 1 | Exact head, not behind, no product-code merge on `master` since DL-780 (c) (4) (iv) | ✅ | PR head = branch = `eeff1357`; `master` `4ccfe42c`; `mergeStateStatus` CLEAN |
+| 2 | Scope stays outside §9 (2) (DL-780 (c) (3)) | ✅ | 15 files: 8 `src/components` and `globals.css`, 7 `tests/`; no page, service, prisma, public, package, config, Docker or deploy file |
+| 3 | Fully green CI on the exact head | ✅ | 49586923961, attempt 1: 7 of 7 `success` incl. `Stages 1 to 11`; E2E 2,931 passed, 98 skipped, 0 failed, 0 flaky |
+| 4 | Stage 11b figures read by hand (DL-780 (c) (4) (iii)) | ✅ | `/estimates/[code]` 196,933 B (ceiling 197,000, DL-613); `costs/[slNo]` 169,040; `export` 170,609 |
+| 5 | One Nightly read on the head that merges, after its CI is green (DL-781, DL-801) | ✅ | 49592047468, `workflow_dispatch`, head `eeff1357`, created 16:39:24Z after the fan-in at 16:38:09Z |
+| 6 | Cost view at most 200 ms TBT, median of 5, comparable runner (DL-780 (c) (4) (ii)) | ✅ | 83 ms Wi-Fi, 105 ms Slow 4G; benchmarkIndex 2,741 and 2,709 (floor 1,946) |
+| 7 | Every other Lighthouse route at most 200 ms; capacity and sweep jobs green (DL-780 (a4)) | ✅ | `/masters/customers` 91, workspace 38, `/queue` 17, `/assign` 0, `/about` 0; only "CI feedback time" red (DL-762 (b)) |
+| 8 | CLS at most 0.1 on every cost-view report (coordinator's term) | ✅ | 0.000 in 10 of 10, from the `lighthouse-reports` artifact as relayed; medians in the job log agree |
+| 9 | reviewer-performance's check posted, no open Blocker, Critical or Major (DL-780 (c) (4) (i)) | ✅ | `performance-delta-1.md` APPROVE WITH COMMENTS; PRF-567-01 closed |
+| 10 | No open Blocker or Critical across all reviews | ✅ | all 8 files; open: Minor PRF-567-02, SRS-567-07, -16, -17; Info only otherwise |
+| 11 | No closing keyword in commits or body | ✅ | 12 commit messages and the body read |
+| 12 | Standards read of the last product delta (DL-780 (a5) (i)) | ⚠️ not a merge term | `standards-delta-1.md` stops at `0a168346`; `globals.css` +7 lines read by quality and performance only. Before G8 (DL-802 (F) (4)) |
+| 13 | PR body current | ⚠️ pre-squash | Gates lines still at `878121f2`; no rows for `57933196`, `b10bd933`, `eeff1357`; the SQR-567-11 line DL-786 placed is missing (DL-802 (A2)) |
+
+**Conditions and next steps**
+
+| # | Owner agent | Artefact | Required change | Due |
+|---|-------------|----------|-----------------|-----|
+| A1 | orchestrator | PR #1115 | Re-read `master` and the head; squash with `--match-head-commit eeff1357...`; if `master` moved, update-branch, green CI, and the Nightly stands only if no DL-706 (2) (e) path changed | Squash |
+| A2 | orchestrator (developer edits) | PR #1115 body | Rows for `57933196`, `b10bd933`, `eeff1357`; SQR-567-11 line; Gates lines; Nightly 49592047468 | Before the squash |
+| A3 | orchestrator | squash body | Written by the orchestrator, no closing keyword, attribution line | Squash |
+| A4 | orchestrator | N | One parent `4ccfe42c`, N's tree = `eeff1357`'s; post N's full SHA on #1115, AQP-567, AQP-1 | After the squash |
+| C | qa-engineer | N's push runs | DL-802 (C) (i) to (vii): regression of record (DL-660, DL-799, DL-798), Windows package name and SHA-256, Stage 11b and Stage 7, DL-793 cases, DEF-200 legs, H-12 98 skipped, CSP lines | Before master's N ruling |
+| F4 | reviewer-standards | `0a168346..eeff1357` | Delta read in its area; a Blocker, Critical or Major moves N | Before G8 |
+| N | master | decision log, `g8-readiness-decisions.md` | N ruling on QA's read (DL-780 (b2)) | After C |
+
+**Risks registered:** none new. RISK-051 follows DL-798 (2) on N's push.
+
+**Rationale:** every pre-merge condition was read on the head that merges, from the run logs and the review files. The branch is not behind, so N's tree equals `eeff1357`'s, and the pre-merge Nightly is also N's reading. The two ⚠️ rows are not DL-780 (c) (4) terms; one is a body edit before the squash, the other is owed before G8.
+
+**Posted:** nothing (the brief said not to post); the orchestrator posts.
