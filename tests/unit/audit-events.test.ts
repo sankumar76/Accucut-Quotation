@@ -39,7 +39,9 @@ const WIRED_CONFIG: ReadonlyArray<AuditEventName> = ['config.formula_changed', '
 const WIRED_TASK: ReadonlyArray<AuditEventName> = ['estimate.customer_changed', 'estimate.quoted', 'estimate.ignored', 'estimate.restored', 'estimate.returned', 'task.reassigned'];
 /** DEF-131 stage 2: a Lead's or an Admin's change of inputs (and the Part Model picture) and of the tree. Registry order puts them last. */
 const WIRED_INPUT: ReadonlyArray<AuditEventName> = ['estimate.inputs_changed', 'estimate.part_added', 'estimate.part_moved', 'estimate.part_deleted'];
-const WIRED: ReadonlyArray<AuditEventName> = [...WIRED_USER, ...WIRED_MASTER, ...WIRED_APPROVAL, ...WIRED_CONFIG, ...WIRED_CALCULATION, ...WIRED_TASK, ...WIRED_INPUT];
+/** STORY-14.04 (CR-04): the one entry of every download of the customer list. */
+const WIRED_DOWNLOAD: ReadonlyArray<AuditEventName> = ['customer.list.downloaded'];
+const WIRED: ReadonlyArray<AuditEventName> = [...WIRED_USER, ...WIRED_MASTER, ...WIRED_APPROVAL, ...WIRED_CONFIG, ...WIRED_CALCULATION, ...WIRED_TASK, ...WIRED_INPUT, ...WIRED_DOWNLOAD];
 /** With STORY-06.13 no event is declared and left unwired. */
 const RESERVED: ReadonlyArray<AuditEventName> = [];
 
@@ -77,6 +79,8 @@ describe('AC-3: every event has a subject and a category the filter offers', () 
   it('puts the user events (the hand-over, AQP-356, too) under "User change" and the others each under their own', () => {
     expect(eventsInCategory('user_change')).toEqual(WIRED_USER);
     expect(eventsInCategory('master_data')).toEqual(WIRED_MASTER);
+    expect(eventsInCategory('customer_download')).toEqual(WIRED_DOWNLOAD);
+    expect(auditCategoryLabel('customer_download')).toBe('Customer download');
     expect(eventsInCategory('price_override')).toEqual(['approval.price_overridden']);
     expect(eventsInCategory('approval_cancelled')).toEqual(['approval.cancelled']);
     expect(eventsInCategory('price_removed')).toEqual(['approval.price_removed']);
@@ -99,6 +103,7 @@ describe('AC-3: every event has a subject and a category the filter offers', () 
       'Price removed',
       'Quantity warning',
       'Master data edit',
+      'Customer download',
       'User change',
       'Task change',
       'Configuration change',

@@ -9,6 +9,9 @@ import { istIsoDateOf, istTimeInputOf } from '../time';
 const STEM = 'Customer-Master';
 const EXTENSION = '.xlsx';
 
+/** A name `customerListFileName` makes, and no other: the audit entry keeps only a name of this shape, so no customer value can be put there (STORY-14.04 AC-3). */
+export const CUSTOMER_LIST_FILE_NAME = /^Customer-Master-\d{4}-\d{2}-\d{2}-\d{4}\.xlsx$/u;
+
 export function customerListFileName(now: Date): string {
   // Both helpers throw a RangeError for an invalid date: a mistake in the code.
   const time = istTimeInputOf(now).replace(':', '');
