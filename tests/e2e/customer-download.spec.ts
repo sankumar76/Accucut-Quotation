@@ -112,6 +112,12 @@ test.describe('SCR-28 (AQP-585 AC-8)', () => {
     const line = details.getByRole('status').filter({ hasText: 'Use it as the template for your file.' });
     await expect(line).toHaveText(templateLineFor((sheet?.rowCount ?? 1) - 1));
     await expect(page.getByText(`${name} was downloaded.`)).toHaveCount(0);
+    // The line stands above the sentence "The current list is also the template." (AC-8 (e)).
+    const lineBox = await line.boundingBox();
+    const sentenceBox = await details.locator('p').filter({ hasText: 'The current list is also the template.' }).boundingBox();
+    expect(lineBox).not.toBeNull();
+    expect(sentenceBox).not.toBeNull();
+    expect(lineBox?.y ?? Number.MAX_SAFE_INTEGER).toBeLessThan(sentenceBox?.y ?? 0);
   });
 
   test('the preview has the card "Download the current list first", and a press there says what the copy holds', async ({ page }) => {
@@ -126,6 +132,13 @@ test.describe('SCR-28 (AQP-585 AC-8)', () => {
     const line = card.getByRole('status').filter({ hasText: `${name} was downloaded.` });
     await expect(line).toBeVisible();
     await expect(line).toContainText('Keep it until you have checked the import.');
+    // A preview of problem rows only writes nothing, so it has no card: nothing to go back from (AC-8 (d); ux-spec 0.62, 0.11.21 part 2; SQR-585-02).
+    await page.getByRole('button', { name: 'Choose another file' }).click();
+    const problemsOnly = await buildCustomerWorkbook([inventedRow({ shortName: '', name: 'Example Download Problem Ltd' })]);
+    await page.locator('input[type="file"]').setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(problemsOnly) });
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Check the preview' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Download the current list first' })).toHaveCount(0);
   });
 
   test('a refusal for a missing heading has the button beside "Choose another file", and a press there says what the list holds', async ({ page }) => {
@@ -144,6 +157,8 @@ test.describe('SCR-28 (AQP-585 AC-8)', () => {
     expect(name).toMatch(FILE_NAME);
     await expect(page.getByRole('status').filter({ hasText: 'Use it as the template for your file.' })).toHaveText(templateLineFor((sheet?.rowCount ?? 1) - 1));
     await expect(page.getByText(`${name} was downloaded.`)).toHaveCount(0);
+    // Focus is back on the button once the list is ready: a disabled button loses it (ux-spec 0.11.18 part 1 (c)).
+    await expect(downloadButton(page)).toBeFocused();
     await expect(downloadButton(page)).toBeEnabled();
     await expectNoAxeViolations(page);
     // The line belongs to the page it was made on: "Choose another file" clears it, and a second refusal opens without it (ux-spec 0.11.18 part 1, Lifetime).
@@ -156,7 +171,7 @@ test.describe('SCR-28 (AQP-585 AC-8)', () => {
     await expect(page.getByRole('status').filter({ hasText: 'It holds' })).toHaveCount(0);
   });
 
-  test('the refusals "too many rows" and "cannot be opened" have no download button', async ({ page }) => {
+  test('the refusal "cannot be opened" has no download button (the unit test has "too many rows" too)', async ({ page }) => {
     await openImport(page);
     await page.locator('input[type="file"]').setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('Customer Code;Customer Name\nEXDLNB;Example\n') });
     await page.getByRole('button', { name: 'Preview import' }).click();
