@@ -10,7 +10,7 @@ export const IMPORT_FAILED_TEXT =
   'Check your connection and try again in a moment. Importing is all or nothing. If the first try did go through, pressing Import again shows its result and does not apply it twice. Your preview is kept for 30 minutes.';
 export const OUT_OF_DATE_TITLE = 'The file or the data changed since the preview.';
 export const OUT_OF_DATE_TEXT =
-  'Nothing was changed. A customer may have been edited, added, deleted or given a name or short name that is now taken, since you previewed or while the import ran. Preview the file again to see what it would do now.';
+  'Nothing was changed. A customer may have been edited, added, deleted or given a name that is now taken, since you previewed or while the import ran. Preview the file again to see what it would do now.';
 export const OUT_OF_DATE_BAR = 'This preview is out of date, so Import is not available.';
 export const PREVIEW_AGAIN = 'Preview again';
 

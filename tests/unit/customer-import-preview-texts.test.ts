@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { OUT_OF_DATE_TEXT } from '@/components/features/masters/customer-import-confirm-texts';
+
 import {
   P11_CHANGED_OR_DELETED,
   P11_TAKEN,
@@ -414,5 +416,14 @@ describe('the badges of an update card', () => {
     expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 1, allRemoved: false } })).map((badge) => badge.text)).toEqual(['Removes 1 phone number']);
     expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 2, allRemoved: true } })).map((badge) => badge.text)).toEqual(['Removes 2 phone numbers']);
     expect(cardBadges(update({ spellingChange: { from: 'EXPUMP', to: 'ExPump' } })).map((badge) => badge.text)).toEqual(['Short name spelling changes']);
+  });
+});
+
+describe('the body of the Preview out of date notice (ux-spec 0.62 part 1, 0.11.8)', () => {
+  it('names a name that is now taken, and no short name: under ADR-023 12.2 only a name can be taken', () => {
+    expect(OUT_OF_DATE_TEXT).toBe(
+      'Nothing was changed. A customer may have been edited, added, deleted or given a name that is now taken, since you previewed or while the import ran. Preview the file again to see what it would do now.',
+    );
+    expect(OUT_OF_DATE_TEXT).not.toContain('short name');
   });
 });
