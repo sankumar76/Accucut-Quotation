@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Status | **Proposed: design final (2026-12-15).** Every decision is made and finalise items 1, 3, 5, 7, 8 and 9 are closed. It becomes **Accepted** when the finished drafts and their delta reviews show items 2, 4 and 6 (see "What is finalised against the drafts"). It merges first after G8 |
-| Date | 2026-12-13; finalise item 8 closed 2026-12-14 (decision 11); 2026-12-15 decision 12 (the confirm's previewed totals, AQP-584 assumption 1: 12.1 decided, 12.2 proposed); 2026-12-15 later: 12.2 decided as option A by the delivery lead, 12.1 revised, design final |
+| Date | 2026-12-13; finalise item 8 closed 2026-12-14 (decision 11); 2026-12-15 decision 12 (the confirm's previewed totals, AQP-584 assumption 1: 12.1 decided, 12.2 proposed); 2026-12-15 later: 12.2 decided as option A by the delivery lead, 12.1 revised, design final; 2026-12-15, third: decision 12.3, three rulings on the 14.03 and 14.04 reviews (SQR-585-04 the download entry's transaction, SQR-584-05 the two clocks, SQR-584-06 a row the preview showed as a problem), with decisions 1, 5, 12.2.3 and 12.2.6 amended in place |
 | Deciders | solution-architect (+ Santhosh, the delivery lead, through DL-735 to DL-741, DL-743, DL-744, DL-748 and DL-754, and the delivery lead's decision of 2026-12-15 on 12.2, relayed by the coordinator; master's rulings DL-624, DL-645 (5), DL-742, DL-746, DL-747) |
 | Related | FR-123 to FR-140 (FR-136 Later); NFR-037 to NFR-041; NFR-002, NFR-004, NFR-005; ADR-008, ADR-009, ADR-012, ADR-017, ADR-018, ADR-021; CR-04, EPIC-14 (Jira AQP-581), story 14.05 (AQP-586, sub-task AQP-635) |
 
@@ -69,7 +69,7 @@ The main decision is where the preview lives between the two steps.
 - HMAC-SHA-256 over `{ v: 1, previewId, actorId, fileSha256, previewedAt, expiresAt, clearedFields, removedNumbers, restored }`.
 - The key is derived with HKDF from the existing `AUTH_SECRET`, label `accucut/cr04-import-preview`. **No new secret** on either set-up.
 - `previewId` is a random UUID made at the preview. It is the confirm's **idempotency key**.
-- `previewedAt` is the **database's** `now()` at the preview, so the comparison with `customers.updated_at` uses one clock. `expiresAt` is `previewedAt` plus 30 minutes (ASSUMPTION-84, NFR-041).
+- `previewedAt` is the **database's** `now()` at the preview. **(Amended 2026-12-15, decision 12.3.2: this does not make the comparison with `customers.updated_at` one clock. The import, the soft delete and the audit write the database's clock, but the hand edit and the hand add write the application's, because Prisma fills `@updatedAt` and `@default(now())` on its own writes. The margin of 12.2.6 absorbs the difference within a stated bound.)** `expiresAt` is `previewedAt` plus 30 minutes (ASSUMPTION-84, NFR-041).
 - `clearedFields`, `removedNumbers` and `restored` are the preview's totals, so the server, not the browser, holds what the Admin was shown.
 - The token is integrity, not secrecy, and holds no customer value. The browser keeps the `File` in memory only, never in `localStorage` or IndexedDB.
 - **Amended 2026-12-15 (decision 12.2):** the claims gain `intents`, one letter per row naming the action the preview showed, and `v` becomes 2. The token is then at most 4 KB at 2,000 rows. The previewed totals of 12.1 are derived from it.
@@ -136,7 +136,7 @@ The event registry (`src/server/services/audit-events.ts`; architecture section 
 |-------|----------------------------|------------|-------|
 | **`master.restored`** | `customer`, the customer's ID | The confirm, one per restored customer, in its transaction | The Code and the Name, `details` (the field names the file changed, possibly empty), `via: 'import'`. SCR-16 words "Restored by import" |
 | **`customer.import.confirmed`** | `customer-import`, the token's `previewId` | The confirm, one per run, in its transaction | The file name (path stripped, control characters removed, at most 100 characters); the counts, restored included; the previewed and applied totals of fields cleared and numbers removed; the Codes of the restored customers; per skipped row the row number, the Code and the reason codes. It is the idempotency record of decision 4. **Its "previewed" part is every previewed total, from the verified token (decisions 12.1 and 12.2.5; from 2026-12-15 morning until 12.2 was decided, it was the three counts only)** |
-| **`customer.list.downloaded`** | `customer-list`, a fresh UUID per download | The download, in its own short transaction **before** the file is streamed; a failure to write is 503 and no file goes out | Who (the actor), when (`created_at`), the row count and the file name (date and time only). No Code, name or other value |
+| **`customer.list.downloaded`** | `customer-list`, a fresh UUID per download | The download, **in the transaction of the read it describes**, committed before the file is returned. The transaction stays open while the export thread builds the file. A failure of the entry or of the commit is 503 with `Retry-After`, with no entry and no file. **(Amended 2026-12-15, decision 12.3.1; until then this cell said "in its own short transaction", which architecture section 6 and its static check do not allow)** | Who (the actor), when (`created_at`), the row count and the file name (date and time only). No Code, name or other value |
 
 The existing customer events change shape, not name: `master.created` and `master.edited` replace today's `contact: [...]` with `details: [...]`, exactly nine field names (`shortName`, `customerType`, `address`, `state`, `pincode`, `country`, `email`, `gstin`, `phones`) mapped one to one to the SCR-16 words. The legacy `contact` key stays readable. An add made by the import carries the optional key `via: 'import'`. Not audited: a preview (it writes nothing) and a failed password.
 
@@ -342,6 +342,10 @@ Read from the 14.03 draft (AQP-584, PR #1112) at `f8d44ce7`: `customer-import-to
 - **2026-12-15, this version: the delivery lead chose option A** (the delivery lead's decision of 2026-12-15, relayed by the coordinator).
   - 12.2 is decided and specified below, and 12.1 is revised to match.
   - Option B is withdrawn, and with it the residual risk it would have registered.
+- **2026-12-15, third version: decision 12.3**, three rulings on the reviews of 14.03 (delta 1, `b49e9b95`) and 14.04 (combined review, `1316f6b6`), read against `e7c439ef` (14.03) and `841dea48` (14.04):
+  - 12.3.1 (SQR-585-04): the download's entry is in the read's transaction. Decision 5's row is amended.
+  - 12.3.2 (SQR-584-05): the hand paths write the application's clock. The margin absorbs a bounded lag, stated in 12.2.6. Decision 1 is amended. No build change.
+  - 12.3.3 (SQR-584-06): rule 1 (taken) does not apply to a row the preview showed as a problem row. 12.2.3 is amended, and 14.03 changes one condition.
 
 #### 12.1 The previewed totals (revised)
 
@@ -403,7 +407,7 @@ These steps run after the token, SHA-256 and acknowledged-counts checks (unchang
 1. **`intents` must have exactly one letter per data row read.** Otherwise 409 `IMPORT_PREVIEW_CHANGED`. Only a change to the reader's rules could cause this, and `v` should already have refused the token.
 2. **The planner reads the stored customers with `since` = `previewedAt` minus 30 seconds** (12.2.6).
 3. **For each row, in file order, the planner first works out its natural action:** the action it would have if nothing had changed since the preview. That is add, update, restore, no change, or a problem from the file's own reasons. It then picks **one** outcome, in the order fixed by ux-spec 0.61, section 0.11.20, part 2:
-   1. **Taken.** The row's Name is held by **another** customer (not the one the row matches) that was added or changed since. The outcome is P11 with `taken: true`, as built (`crossReasons`), and the row cannot be written.
+   1. **Taken.** The preview did **not** show the row as a problem row (its letter is `a`, `u`, `r` or `n`), and the row's Name is held by **another** customer (not the one the row matches) that was added or changed since. The outcome is P11 with `taken: true`, as built (`crossReasons`), and the row cannot be written. **(Amended 2026-12-15, decision 12.3.3: the first condition is new. A row whose letter is `p` never gets `taken`; it goes on to rule 2 or rule 4.)**
    2. **Action changed.** Otherwise, if the natural action is not a problem and differs from the preview's letter, the outcome is P11 with two members:
       - `was`, the preview's action: `add`, `update`, `restore`, `noChange` or `problem`;
       - `now`: `add`, `update`, `restore` or `noChange`.
@@ -411,7 +415,7 @@ These steps run after the token, SHA-256 and acknowledged-counts checks (unchang
       A natural `noChange` against a preview that showed anything else is skipped this way too (the ux-spec's "Now matches" form), and nothing is written for it.
    3. **Changed or deleted.** Otherwise, if the natural action is update or restore and the matched customer was changed since, the outcome is P11 with neither member, as built.
    4. **Otherwise the natural action stands:**
-      - a problem row keeps its own reasons, which depend on the file only and so are the preview's;
+      - a problem row is skipped with its reasons as they are at the confirm: the file's own, which are the preview's, and P05 or P06 worked out against the customers as they are now (a P06 names the Name's holder now, with `holderDeleted` when that holder is deleted). It never gets a P11 (12.3.3);
       - a no-change row stays no change;
       - a write is written.
 
@@ -457,7 +461,12 @@ These steps run after the token, SHA-256 and acknowledged-counts checks (unchang
   - A customer writer whose transaction can run longer must raise the budget, and with it the margin.
   - The idempotency search (decision 4, step 2) keeps `created_at >= previewedAt`.
 - **The cost.** A row whose customer was written in the 30 seconds before the preview, and which the file updates or restores, is skipped at the confirm under rule 3. That is the safe direction: the row is skipped, not written. The result says why, and a new preview imports it.
-- **Risk R-C4-15 (new).** The margin assumes every customer-write transaction fits inside the import's budget. Controls: the shared constant, and a test that asserts the margin equals the import's transaction timeout.
+- **The two clocks (added 2026-12-15, decision 12.3.2).** `previewedAt`, the import's own writes, the soft delete and the audit's `created_at` come from the database's clock. The hand edit and the hand add (`updateCustomerDetails` with `updateMany`, `insertCustomer` with `create`) write `updated_at` and `created_at` from the **application's** clock, because Prisma fills `@updatedAt` and `@default(now())` itself. So the margin must absorb two things, which add up only for an application-clock writer:
+  - **a long database-clock writer** (another import): its transaction runs up to the import's 30 s budget, and its `updated_at` is its transaction's start. The margin covers it exactly;
+  - **an application-clock writer** (a hand edit or add): its transaction runs up to the default 10 s (`timeout`), **plus** however far the application's clock is behind the database's.
+
+  **The bounded assumption:** the application's clock is at most **20 s behind** the database's (the 30 s margin less the default 10 s transaction). A clock **ahead** of the database's only flags more customers as changed, which skips rows: the safe direction. On the Windows set-up the portal and PostgreSQL run on one host with one clock (architecture 0.43), so the lag is zero. On the web host (ADR-021) the application and the managed database are separate hosts. The assumption is that both keep NTP time, as hosted platforms do, so the lag is well under a second: this is checked once at H1's release, with the hosted-route proofs. Past the bound, a hand edit made just after the preview can go unflagged, with the same outcome as R-C4-15 below: the row is written with the diff the preview showed, on a customer that changed, and the totals tripwire still refuses the confirm if that would clear or remove more. The token's expiry is also checked on the application's clock against a database-clock `expiresAt`; a lag of seconds moves a 30-minute window by seconds, which needs no rule.
+- **Risk R-C4-15 (new; widened 2026-12-15 by 12.3.2).** The margin assumes every customer-write transaction fits inside the import's budget, and that an application-clock writer's transaction plus the application clock's lag behind the database fits inside it too (20 s of lag at the default 10 s transaction). Controls: the shared constant, a test that asserts the margin equals the import's transaction timeout, one host on the Windows set-up, and NTP time on both web hosts, checked at H1.
 
 ##### 12.2.7 The work on each draft
 
@@ -538,6 +547,61 @@ Then confirm with the right password and `acknowledged = { clearedFields: 2, rem
 - rule 1 comes before rule 2, in the combined case of 12.2.3;
 - a row whose action is the same as at the preview never gets `was` or `now`.
 
+#### 12.3 Rulings on the 14.03 and 14.04 reviews (2026-12-15, third version)
+
+Read from `origin/docs/AQP-1-records-u` (`docs/06-reviews/AQP-585/combined-security-quality.md`, `docs/06-reviews/AQP-584/delta-1.md`, the risk register's RISK-056) and the code at `e7c439ef` (14.03) and `841dea48` (14.04).
+
+##### 12.3.1 The download's audit entry is in the transaction of the read (SQR-585-04)
+
+- **What changed in the build.** 14.04 writes `customer.list.downloaded` in the same `transactions.run` as the read of the active customers, after the export thread has built the file and before the bytes are returned (`customer-download-service.ts`).
+- **Why that is right, and the old wording was not.** Architecture section 6: an entry commits with its change, or not at all, and its static check (STORY-10.18) requires another repository call with the same transaction on the chain. An entry alone in its own transaction fails that check. A download changes no data, so **the read it records is its "change"**. The entry commits with the read, and its absence on any failure is what makes "no entry, no file" true.
+- **The ruling, as decision 5's row now reads.** In the transaction of the read it describes, committed before the file is returned. The transaction stays open while the thread builds. A failure of the read keeps its own answer. A failure of the build, the entry or the commit sends no file and writes no entry, and a failure of the entry or the commit is 503 `EXPORT_BUSY` with `Retry-After` (as built at `841dea48`, the `workDone` path, which also settles SQR-585-05 (a)).
+- **The open transaction is accepted, bounded.** It holds one connection and no row lock while the build runs (about a second at 2,000 customers), at most two at a time (the export pool's two places) out of the pool of 10. It runs under the default 10 s budget. A build past that makes the entry or the commit fail on the expired transaction, which is 503 and no file: a safe outcome. Whether the web host needs its own budget for this transaction is SQR-585-11, for reviewer-performance; it does not change this ruling.
+- **No other way is simpler.** Writing the entry first and building after it would leave an entry for a file that was never sent when the build fails. Two transactions would need a second read only to satisfy the check.
+- **Documents.** Architecture section 6 gains the audited-read form, and section 8's line follows (architecture 0.76). Test strategy 13.6 names the failure cases (0.53). The product-owner aligns AQP-585 AC-3 and its Dev Context. The developer of 14.04 corrects the comment at `composition.ts:567-568`.
+
+##### 12.3.2 The two clocks behind the 30 s margin (SQR-584-05)
+
+- **Where each timestamp comes from** (read at `e7c439ef`):
+
+  | Timestamp | Clock |
+  |-----------|-------|
+  | `previewedAt` (`SELECT now()` before the preview reads, `customer-import-repository.ts`) | database |
+  | The import's own `updated_at = now()` and the soft delete's `deleted_at = now(), updated_at = now()` | database (the transaction's start) |
+  | `audit_log.created_at`, which the idempotency search compares with `previewedAt` | database (`clock_timestamp()`, the column default) |
+  | A hand edit's `updated_at`, including a phone change (`updateMany`, `@updatedAt`) | **application** |
+  | A hand add's `created_at` and `updated_at` (`create`, `@default(now())`, which Prisma 7 fills itself) | **application** |
+  | The token's expiry check (`clock.now()` against `expiresAt`) | application against database |
+
+- **Can they skew?** On the Windows set-up, no: one host, one clock. On the web host, yes in principle, because the application and the managed database run on separate hosts; with NTP on both the lag is well under a second.
+- **What the margin must absorb.** For a database-clock writer, its transaction's length (up to 30 s for another import). For an application-clock writer, its transaction's length (up to the default 10 s) **plus** the application clock's lag behind the database. With the margin at 30 s, the lag may be up to 20 s. A clock ahead only skips more rows.
+- **The ruling: state the bound, change no code.** The bound is written into 12.2.6 and R-C4-15, and it is checked once at H1's release with the hosted-route proofs (both hosts keep NTP time). The idempotency search compares two database times and needs nothing.
+- **Options not taken:**
+  - **Take both from the database** (a trigger that sets `updated_at = now()`, or raw SQL on the hand paths). It removes the assumption, but it needs a migration in the CR-04 migration that DL-746 re-stamps, or a rewrite of the hand-edit statement, for a lag that needs a clock fault of tens of seconds. It becomes the remedy if the bound is ever in doubt (a host without time sync, or a margin or default timeout change that leaves less than 10 s of room), and it is recorded as the revisit trigger below.
+  - **A skew guard in the confirm** (compare `SELECT now()` with `clock.now()` and widen `since` or refuse). It adds a moving part and a test for a fault the H1 check covers.
+- **Comments in the code.** `customer-import-token.ts:59` and `customer-import-service.ts:35` still say "uses one clock". The 14.03 developer changes both to "the database's `now()` at the preview (the hand paths write the application's clock; ADR-023 12.2.6)". This is a comment, not a build change.
+
+##### 12.3.3 A row the preview showed as a problem row is never "taken" (SQR-584-06)
+
+- **The case.** A row is P06 at the preview because customer B holds its Name (letter `p`). Before the confirm, B is edited without a rename (its State, say) or deleted. B is flagged as changed, so the build's `crossReasons` gives the row P11 `taken`: `this name was taken by another customer in the meantime`. The Name was already held at the preview, and the Admin saw the row as a problem then. Nothing is written either way, but the sentence names a false cause.
+- **The ruling.** Rule 1 applies only to a row the preview did **not** show as a problem row (12.2.3, amended). For a row whose letter is `p`:
+  - if it still has a reason at the confirm, it is a problem row with its reasons as they are now: the file's own, and P05 or P06 against the customers as they are now. In the case above it is **P06 naming B** (with `holderDeleted` when B was deleted). The Admin reads the same kind of reason as at the preview;
+  - if B was renamed away and no other customer holds the Name, the row has no reason, and rule 2 gives `was: problem` with its `now` (unchanged, as built and as 12.2.8 tests);
+  - if B was renamed away and another customer D took the Name since, the row is P06 naming D. It was a problem row and is still one, for the same kind of reason, so a P11 would add nothing.
+- **Why the condition is on the letter, not on the holder.** For a row whose letter is `a`, `u`, `r` or `n`, the preview found no other holder of its Name (or it would have been `p`), so any holder at the confirm came after the preview, and `taken` is true. For a row whose letter is `p`, the row was never to be written, and a P11 is meant for a row whose outcome the Admin expected to differ. The letter is already in the confirm's hands, and no holder history is needed.
+- **The words.** None change. P06 and its forms are the preview's sentences (ux-spec 0.11.8), shown in the result's Skipped rows card as for any problem row. The order of ux-spec 0.11.20 part 2 is unchanged, because it orders P11 sentences, and this row has no P11. **For the ux-expert:** a clarification, not a new ruling. Rule 1 of 0.11.20 part 2 ("a name that is now held by another customer") applies to a row the preview did not show as a problem row. A row it showed as a problem row keeps its problem sentence. One line in 0.11.20 part 2, at the next ux-spec edit.
+- **What 14.03 must change** (`src/lib/masters/customer-import-plan.ts`):
+  1. Pass the row's preview letter into `crossReasons` (it is `previewed?.[index]` in `planImport`).
+  2. Give `taken` only when `holder?.changedSincePreview === true && shown !== undefined && shown !== 'problem'`. Otherwise fall through to the existing P06 branch, so the row gets P06 with `holderCode`, `holderDeleted` and `restoring` as built.
+  3. Update the docstring of `planImport` (rule 1) to say "a row the preview did not show as a problem row".
+- **Its tests** (planner unit tests, invented data):
+  - letter `p`, holder B unrenamed but `changedSincePreview: true`: P06 with `holderCode` B, no P11, no `taken`;
+  - letter `p`, holder B deleted since: P06 with `holderDeleted`, no `taken`;
+  - letter `p` for a file reason (P03, say), and a new holder D added since: P03 and P06 naming D, no P11;
+  - letter `u`, a holder added or renamed to the Name since: P11 `taken` (unchanged);
+  - the 12.2.8 integration test unchanged (row 2: `was: problem`, `now: update`, no `taken`).
+- **Not a new finalise item.** The reason shapes do not change (P06 and its members already exist), so items 2 and 6 are unaffected. The change is checked by 14.03's next delta review.
+
 ## Consequences
 
 - **Positive:**
@@ -561,6 +625,8 @@ Then confirm with the right password and `acknowledged = { clearedFields: 2, rem
   - The token grows to about 3.3 KB at 2,000 rows, still in a header (decision 12.2.1; a test holds it at 4 KB or less).
   - A row whose customer was written in the 30 seconds before the preview is skipped at the confirm (decision 12.2.6). This is the safe direction, and a new preview imports it.
   - A change to the reader's or the planner's rules must bump `v`, and the golden plan test enforces this (decision 12.2.2).
+  - The 30 s margin relies on the application's clock being at most 20 s behind the database's on the web host (decision 12.3.2). It is not checked at run time. **Revisit trigger:** a host without time sync, or a change to the margin or the default transaction timeout that leaves less room. The remedy then is to take the hand paths' timestamps from the database.
+  - The download holds one connection, with no row lock, while its file is built, under the default 10 s budget (decision 12.3.1).
 - **Follow-up actions (with owners):**
   - **solution-architect:** finalise this ADR against the 14.01 to 14.04 drafts (the list below), then mark it Accepted. It merges first, before any CR-04 code PR (14.05 AC-1).
   - **developer (C4-5):** confirm in the reader's first commit that `workbook.xlsx.load` uses JSZip and not unzipper in the installed exceljs; update the comment at the top of `build-workbook.ts`, which says it is "the only file that imports ExcelJS".
@@ -574,6 +640,12 @@ Then confirm with the right password and `acknowledged = { clearedFields: 2, rem
   - **developer (14.03, AQP-584):** the confirm side of decision 12.2 (12.2.7, second list), including the integration test of 12.2.8.
   - **ux-expert:** check that the 0.60 taken sentence still fits now that only a Name can be taken (decision 12.2.3). Draw the new P11 sentence in the SCR-28 mock-up at the next generator run (ux-spec 0.61, part 5).
   - **solution-architect, story 14.05 AC-4:** add R-C4-15 (decision 12.2.6) to the `architecture` issues.
+  - **developer (14.03, AQP-584):** the rule 1 condition of decision 12.3.3 and its four planner tests; the two "one clock" comments of 12.3.2.
+  - **developer (14.04, AQP-585):** the comment at `composition.ts:567-568` to match decision 12.3.1 ("in the read's transaction, before the file is returned").
+  - **product-owner:** AQP-585 AC-3 and its Dev Context ("own short transaction", twice) to match decision 12.3.1.
+  - **ux-expert:** the one-line clarification of ux-spec 0.11.20 part 2, rule 1 (decision 12.3.3).
+  - **master:** RISK-056's text, with the clock bound of 12.3.2 (the architect supplies it).
+  - **H1 release (product-manager's plan):** confirm that the web host's application and database keep NTP time (decision 12.3.2).
   - The first version of decision 12 asked the 14.03 developer to fix three rows of the card, the ux-expert to correct the SCR-16 line and the delivery lead to answer 12.2. All three are withdrawn or done.
 
 ### What is finalised against the drafts before this ADR is Accepted
@@ -604,6 +676,8 @@ Status on 2026-12-15, read at `f8d44ce7` (14.03, which carries 14.01 and 14.02) 
 8. ~~**The code of a malformed upload.**~~ **Closed 2026-12-14 by decision 11.** It is 400 `MALFORMED_UPLOAD` on the import routes only, through `upload.malformedIsUpload` (11.1). The picture upload keeps `MALFORMED_REQUEST`, and ux-spec 0.48 section 0.11.13 matches. Decision 11 also records the rates of an add (11.2), the preview's refusal order with a code and words for every step (11.3), and the zip decisions (11.4). The original question: the sizing and SCR-28 (ux-spec 0.47) named the code 400 `MALFORMED_UPLOAD`, while `master` at `4f1be5cd` mapped `MalformedUploadError` to 400 `MALFORMED_REQUEST`.
 9. **Closed 2026-12-15.** Decision 12.2: the delivery lead chose option A, binding each written row to the preview. It is specified in 12.2.1 to 12.2.8.
 
+**Decision 12.3 (2026-12-15) adds no item and closes none.** 12.3.1 and 12.3.2 change the text only. 12.3.3 changes one condition in 14.03 but no audit or reason shape, so it is checked by 14.03's next delta review, the same review that closes items 2 and 6.
+
 **What remains before Accepted:** items 2, 4 and 6. Each needs the build and its delta review, not a decision. When the three are shown, the architect marks this ADR Accepted with the final migration name.
 
 ## Verification
@@ -628,7 +702,9 @@ Status on 2026-12-15, read at `f8d44ce7` (14.03, which carries 14.01 and 14.02) 
   - the 14.02 unit tests of 12.2.7 (the letters, the token round trip and its size of 4 KB or less, the MAC over `intents`, the `restored` rule, version 1 refused);
   - the golden plan test (12.2.2);
   - the planner's unit tests of the P11 order (12.2.8);
-  - a view test that all six Previewed figures of "Applied and previewed" come from `result.previewed`.
+  - a view test that all six Previewed figures of "Applied and previewed" come from `result.previewed`;
+  - the four planner tests of decision 12.3.3 (a row shown as a problem row is never `taken`).
+- **The download's entry (decision 12.3.1):** the unit and integration tests at `841dea48`: one entry, in the read's transaction, before the return; no entry and no file when the read, the build, the entry or the commit fails, and 503 for the entry and the commit.
 - **Origin line:** the migration test asserts `idx_audit_log_object` with its exact columns; the latest-entry read on invented audit rows returns the import add, the restore, or a later entry that hides the line. No `EXPLAIN` assertion, because on a small test table the planner may rightly choose a sequential scan.
 - **Format of record:** the round-trip test reads the downloaded file back with ExcelJS and asserts every point of decision 7, then re-imports it with zero changes.
 - **NFR-037:** the timing line in CI (fails only above 30 s) and the slowest of three runs at the Windows rehearsal (14.05 AC-3), as in decision 9.
