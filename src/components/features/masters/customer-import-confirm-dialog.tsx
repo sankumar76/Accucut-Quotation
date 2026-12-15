@@ -1,0 +1,107 @@
+'use client';
+
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+
+import { FormField } from '@/components/shared/form-field';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { PasswordInput } from '@/components/shared/password-input';
+import { SubmitButton } from '@/components/shared/submit-button';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
+import { DIALOG_CANCEL, DIALOG_TITLE, dialogIntro, importButtonText, IMPORTING, importingStatus, LOCKED_HINT, PASSWORD_LABEL } from './customer-import-confirm-texts';
+import type { ConfirmState } from './use-customer-import';
+
+/**
+ * "Confirm the import with your password" (SCR-28; STORY-14.03 AC-3, AC-8; ux-spec 0.45): the dialog the Admin meets after Import. It holds the password box and nothing about the file; the server judges the password
+ * before it reads anything else of the request (DL-739), so a wrong password says nothing about the file or the preview.
+ *
+ * **States.** Default (the box, "Cancel" and "Import N customers"); **Wrong password** (the box is emptied, takes focus and says "That password is not correct. Try again." in an alert); **Too many wrong passwords** (the
+ * box is off, with the 15-minute sentence and a muted line about the preview's 30 minutes; only "Cancel" is left); **Importing** (the box and "Cancel" are off, the button is busy, "Importing 12 customers. Please wait.").
+ * Escape and a click outside close it, except while importing: the request cannot be recalled. Focus goes to the box when the dialog opens and returns to Import when it closes (the dialog's own focus scope).
+ *
+ * The password is in the box and in the one request. The form is drawn again (so the box is empty) each time the answer changes what the dialog says, and the password is never put in the page, a link, storage or a log line from here.
+ */
+
+export interface ConfirmDialogProps {
+  readonly state: ConfirmState;
+  /** What the import does, in the preview's own numbers (the sentence under the title, and the button). */
+  readonly totals: { readonly toAdd: number; readonly toUpdate: number; readonly toRestore: number; readonly clearedFields: number; readonly removedNumbers: number };
+  readonly onSubmit: (password: string) => void;
+  readonly onClose: () => void;
+}
+
+export function PasswordForm({ state, totals, onSubmit, onClose }: ConfirmDialogProps) {
+  const importing = state.dialog === 'importing';
+  const customers = totals.toAdd + totals.toUpdate + totals.toRestore;
+  const [password, setPassword] = useState('');
+  const box = useRef<HTMLInputElement>(null);
+  const boxId = useId();
+  const error = state.passwordError;
+
+  // The form is new for each state of the dialog, so the box is empty; it takes focus when it can be typed in (a lockout turns it off).
+  useEffect(() => {
+    if (!importing && !state.locked) box.current?.focus();
+  }, [importing, state.locked]);
+
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    onSubmit(password);
+  };
+
+  return (
+    <GuardedForm noValidate onSubmit={submit} className="flex flex-col gap-s-4">
+      <DialogHeader>
+        <DialogTitle>{DIALOG_TITLE}</DialogTitle>
+        <DialogDescription>{dialogIntro(totals.toAdd, totals.toUpdate, totals.toRestore, totals.clearedFields, totals.removedNumbers)}</DialogDescription>
+      </DialogHeader>
+      <FormField id={boxId} label={PASSWORD_LABEL} {...(error === null ? {} : { error })}>
+        {(control) => (
+          <PasswordInput
+            {...control}
+            ref={box}
+            name="password"
+            autoComplete="current-password"
+            disabled={importing || state.locked}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        )}
+      </FormField>
+      {state.locked ? <span className="text-label text-ink-2">{LOCKED_HINT}</span> : null}
+      {importing ? (
+        <span role="status" className="text-label text-ink-2">
+          {importingStatus(customers)}
+        </span>
+      ) : null}
+      <DialogFooter>
+        <Button type="button" variant="secondary" disabled={importing} onClick={onClose}>
+          {DIALOG_CANCEL}
+        </Button>
+        {state.locked ? null : (
+          <SubmitButton loading={importing} {...(importing ? { 'aria-busy': true } : {})}>
+            {importing ? IMPORTING : importButtonText(customers)}
+          </SubmitButton>
+        )}
+      </DialogFooter>
+    </GuardedForm>
+  );
+}
+
+export function CustomerImportConfirmDialog(props: ConfirmDialogProps) {
+  const { state, onClose } = props;
+  const importing = state.dialog === 'importing';
+  return (
+    <Dialog open={state.dialog !== 'closed'} onOpenChange={(next) => (next || importing ? undefined : onClose())}>
+      <DialogContent
+        onEscapeKeyDown={(event) => importing && event.preventDefault()}
+        onInteractOutside={(event) => importing && event.preventDefault()}
+        // Focus goes to the password box (the form's own effect), not to the first control of the panel.
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        {/* A new form for each state, so the password box is empty after every answer. */}
+        <PasswordForm key={`${state.dialog}|${state.passwordError ?? ''}|${String(state.locked)}`} {...props} />
+      </DialogContent>
+    </Dialog>
+  );
+}
