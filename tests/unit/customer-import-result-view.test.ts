@@ -61,7 +61,7 @@ const RESULT: CustomerImportResult = {
   replayed: false,
   previewId: PREVIEW.previewId,
   fileName: 'example-customers.xlsx',
-  previewed: { restored: 2, clearedFields: 4, removedNumbers: 4 },
+  previewed: { toAdd: 5, toUpdate: 5, restored: 2, noChange: 2, problemRows: 6, clearedFields: 4, removedNumbers: 4 },
   applied: APPLIED,
   added: [{ excelRow: 2, shortName: 'EXGEAR', name: 'Example Gears Pvt Ltd' }],
   restored: [
@@ -120,6 +120,26 @@ describe('the result step', () => {
     expect(markup.match(/Higher/g)).toHaveLength(1);
   });
 
+  it('takes all six previewed figures from the server answer and none from the preview the page holds (ADR-023 12.1)', () => {
+    const wrong = { ...PREVIEW, totals: { ...TOTALS, toAdd: 901, toUpdate: 902, toRestore: 903, clearedFields: 904, removedNumbers: 905, problemRows: 906 } };
+    const answer = { ...RESULT, previewed: { toAdd: 11, toUpdate: 12, restored: 13, noChange: 0, problemRows: 16, clearedFields: 14, removedNumbers: 15 } };
+    const shown = renderToStaticMarkup(createElement(CustomerImportResultView, { result: answer, preview: wrong, onChooseAnother: () => undefined }));
+    for (const figure of [11, 12, 13, 14, 15, 16]) expect(shown).toMatch(new RegExp(`font-mono[^>]*>${String(figure)}</td>`));
+    for (const figure of [901, 902, 903, 904, 905, 906]) expect(shown).not.toContain(String(figure));
+  });
+
+  it('draws the three P11 sentences in the Skipped rows card, one for each kind of change after the preview (ux-spec 0.60, 0.61)', () => {
+    const skipped = [
+      { excelRow: 9, shortName: 'EXBOLT', name: 'Example Bolts Co', reasons: [{ code: 'P11' as const, column: 'Customer Name', taken: true as const }] },
+      { excelRow: 10, shortName: 'EXPUMP', name: 'Example Pumps Co', reasons: [{ code: 'P11' as const, column: 'Customer Code', was: 'problem' as const, now: 'add' as const }] },
+      { excelRow: 11, shortName: 'EXGEAR', name: 'Example Gears Co', reasons: [{ code: 'P11' as const, column: 'Customer Code' }] },
+    ];
+    const shown = html({ ...RESULT, skipped });
+    expect(shown).toContain('this name was taken by another customer in the meantime. Check the Customers list and import this row again.');
+    expect(shown).toContain('this row was to be skipped, and it would now be added. Preview the file again and import this row.');
+    expect(shown).toContain('this customer was changed or deleted in the meantime. Check the Customers list and import this row again.');
+  });
+
   it('lists the customers added and brought back by their short names, with the rates and the spelling of a restore', () => {
     expect(markup).toContain('Customers added (1)');
     expect(markup).toContain('Each starts at the current default rates. Each is in the audit log.');
@@ -138,7 +158,7 @@ describe('the result step', () => {
     expect(markup).toContain('Skipped rows');
     expect(markup).toContain('Fix these rows in your file and import it again. Rows that are already saved will show as no change.');
     expect(markup).toContain('Why it was skipped');
-    expect(markup).toContain('Changed after the preview: this customer was changed or deleted in the meantime. Check its page and import this row again.');
+    expect(markup).toContain('Changed after the preview: this customer was changed or deleted in the meantime. Check the Customers list and import this row again.');
     expect(markup).toContain('Customer Code is empty.');
     expect(markup).toContain('Email has more than one e-mail address (&quot;sales@example.invalid; stores@example.invalid&quot;).');
     expect(markup).toContain('>Empty<');
@@ -195,6 +215,28 @@ describe("the password dialog's form (AC-3)", () => {
     expect(markup).toMatch(/autoComplete="current-password"/i);
     expect(markup).toContain('Import 12 customers');
     expect(markup).toContain('Cancel');
+  });
+
+  it('an empty password says "Enter your password.": the box is invalid, described by that sentence, and the sentence has no role (ux-spec 0.60 part 3, 0.61 part 4)', () => {
+    const markup = form({ ...STATE, passwordError: 'Enter your password.' });
+    const input = /<input[^>]*type="password"[^>]*>/.exec(markup)?.[0] ?? '';
+    expect(input).toContain('aria-invalid="true"');
+    const describedBy = /aria-describedby="([^"]+)"/.exec(input)?.[1] ?? '';
+    expect(describedBy).not.toBe('');
+    const message = new RegExp(`<p id="${describedBy}"([^>]*)>(.*?)</p>`, 's').exec(markup);
+    expect(message?.[2]).toContain('Enter your password.');
+    expect(message?.[2]?.replace(/<[^>]+>/g, '')).toBe('Enter your password.');
+    // The message is not an alert: the form is drawn again for each answer, so focus on the box reads its description (the other step-up dialogs work the same way).
+    expect(message?.[1]).not.toContain('role=');
+    expect(markup).not.toContain('role="alert"');
+  });
+
+  it('the wrong-password message is described the same way and has no role either', () => {
+    const markup = form({ ...STATE, passwordError: 'That password is not correct. Try again.' });
+    const describedBy = /<input[^>]*aria-describedby="([^"]+)"/.exec(markup)?.[1] ?? '';
+    expect(describedBy).not.toBe('');
+    expect(markup).toMatch(new RegExp(`<p id="${describedBy}"[^>]*>(?:<svg.*?</svg>)?That password is not correct. Try again.</p>`, 's'));
+    expect(markup).not.toContain('role="alert"');
   });
 
   it('a wrong password has its sentence under the box, marks it invalid and leaves the box empty', () => {

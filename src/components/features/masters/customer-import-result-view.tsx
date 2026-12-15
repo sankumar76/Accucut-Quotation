@@ -79,16 +79,16 @@ function countryOfRow(preview: CustomerImportPreview, excelRow: number): string 
   return null;
 }
 
-function CompareTable({ result, preview }: Pick<ResultViewProps, 'result' | 'preview'>) {
-  const { totals } = preview;
-  const { applied } = result;
+/** All six previewed figures come from the server's answer (`result.previewed`, derived from the verified token), never from the preview this page holds: nothing previewed is taken from the browser (ADR-023 12.1). A replay shows the first confirm's figures. */
+function CompareTable({ result }: Pick<ResultViewProps, 'result'>) {
+  const { applied, previewed } = result;
   const rows: ReadonlyArray<readonly [number, number]> = [
-    [totals.toAdd, applied.added],
-    [totals.toUpdate, applied.updated],
-    [totals.toRestore, applied.restored],
-    [totals.clearedFields, applied.clearedFields],
-    [totals.removedNumbers, applied.removedNumbers],
-    [totals.problemRows, applied.skipped],
+    [previewed.toAdd, applied.added],
+    [previewed.toUpdate, applied.updated],
+    [previewed.restored, applied.restored],
+    [previewed.clearedFields, applied.clearedFields],
+    [previewed.removedNumbers, applied.removedNumbers],
+    [previewed.problemRows, applied.skipped],
   ];
   return (
     <Card role="region" aria-labelledby="import-compare-title">
@@ -343,7 +343,7 @@ export function CustomerImportResultView({ result, preview, downloadedFileName =
           </Card>
         ))}
       </dl>
-      <CompareTable result={result} preview={preview} />
+      <CompareTable result={result} />
       {result.added.length > 0 ? <AddedCard result={result} /> : null}
       {result.restored.length > 0 ? <RestoredCard result={result} preview={preview} /> : null}
       {result.added.length + result.restored.length > 0 ? (
