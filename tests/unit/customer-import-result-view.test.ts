@@ -263,10 +263,48 @@ describe("the password dialog's form (AC-3)", () => {
     const id = /id="([^"]+)"/.exec(alerts[0]?.[1] ?? '')?.[1] ?? '';
     expect(id).not.toBe('');
     expect(markup).toMatch(new RegExp(`<input[^>]*aria-describedby="${id}"`));
-    expect(markup).toContain('aria-invalid="true"');
     // Neither of the other two messages has the role, so a screen reader hears each one once.
     expect(form({ ...STATE, passwordError: 'That password is not correct. Try again.' })).not.toContain('role="alert"');
     expect(form({ ...STATE, passwordError: 'Enter your password.' })).not.toContain('role="alert"');
+  });
+
+  it('the lockout sits in the one field as SCR-28 "pwlocked" draws it: the sentence under the box with the lock icon, the muted 30-minute line in the same field, and no aria-invalid on the disabled box (SQR-584-11)', () => {
+    const markup = form({ ...STATE, passwordError: 'Too many wrong passwords. Try again in 15 minutes.', locked: true });
+    // The field is the column that encloses the sentence: it is found by walking back over the divs before the alert, and it must be the form-field column (gap s-2) that also holds the label and the box.
+    const alertAt = markup.indexOf('role="alert"');
+    let depth = 0;
+    let fieldAt = -1;
+    for (const tag of [...markup.slice(0, alertAt).matchAll(/<div[\s>]|<\/div>/g)].reverse()) {
+      depth += tag[0] === '</div>' ? 1 : -1;
+      if (depth < 0) {
+        fieldAt = tag.index;
+        break;
+      }
+    }
+    expect(fieldAt).toBeGreaterThanOrEqual(0);
+    expect(markup.slice(fieldAt)).toMatch(/^<div class="flex min-w-0 flex-col gap-s-2">/);
+    let end = fieldAt;
+    depth = 0;
+    for (const tag of markup.slice(fieldAt).matchAll(/<div[\s>]|<\/div>/g)) {
+      depth += tag[0] === '</div>' ? -1 : 1;
+      if (depth === 0) {
+        end = fieldAt + tag.index + tag[0].length;
+        break;
+      }
+    }
+    const field = markup.slice(fieldAt, end);
+    expect(field).toContain('<label');
+    const input = /<input[^>]*type="password"[^>]*>/.exec(field)?.[0] ?? '';
+    expect(input).toContain('disabled=""');
+    expect(input).toContain('aria-describedby=');
+    expect(markup).not.toMatch(/aria-invalid=/);
+    // The alert, with the lock icon, and the muted line are in that field, after the box.
+    const alert = /<p [^>]*role="alert"[^>]*>(.*?)<\/p>/s.exec(field);
+    expect(alert?.[1]).toContain('lucide-lock');
+    expect(alert?.[1]).not.toContain('lucide-circle-alert');
+    expect(field.indexOf('role="alert"')).toBeGreaterThan(field.indexOf('<input'));
+    expect(field).toContain('The preview is kept for 30 minutes. If it has run out when you can try again, preview the file again.');
+    expect(markup.match(/role="alert"/g)).toHaveLength(1);
   });
 
   it('importing turns the box and Cancel off, says it is working and names the button "Importing"', () => {

@@ -1,9 +1,10 @@
 'use client';
 
-import { CircleAlert } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { FormField } from '@/components/shared/form-field';
+import { FIELD_BOX } from '@/components/shared/form-layout';
 import { GuardedForm } from '@/components/shared/guarded-form';
 import { Icon } from '@/components/shared/icon';
 import { PasswordInput } from '@/components/shared/password-input';
@@ -72,27 +73,31 @@ export function PasswordForm({ state, totals, onSubmit, onClose }: ConfirmDialog
         <DialogTitle>{DIALOG_TITLE}</DialogTitle>
         <DialogDescription>{dialogIntro(totals.toAdd, totals.toUpdate, totals.toRestore, totals.clearedFields, totals.removedNumbers)}</DialogDescription>
       </DialogHeader>
-      <FormField id={boxId} label={PASSWORD_LABEL} {...(error === null || state.locked ? {} : { error })}>
-        {(control) => (
-          <PasswordInput
-            {...control}
-            {...(state.locked && error !== null ? { 'aria-describedby': lockedId, 'aria-invalid': true } : {})}
-            ref={box}
-            name="password"
-            autoComplete="current-password"
-            disabled={importing || state.locked}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        )}
-      </FormField>
-      {state.locked && error !== null ? (
-        <p id={lockedId} role="alert" className="flex items-start gap-s-1 text-label font-semibold text-danger">
-          <Icon icon={CircleAlert} size="hint" className="mt-px shrink-0" />
-          {error}
-        </p>
-      ) : null}
-      {state.locked ? <span className="text-label text-ink-2">{LOCKED_HINT}</span> : null}
+      {/* One field, as SCR-28 "pwlocked" draws it: the sentence and the muted line sit under the box with the field's own gap (s-2), not as two more rows of the form. */}
+      <div className={FIELD_BOX}>
+        <FormField id={boxId} label={PASSWORD_LABEL} {...(error === null || state.locked ? {} : { error })}>
+          {(control) => (
+            <PasswordInput
+              {...control}
+              // The box is off, so it is described by the sentence but not marked invalid (the mock-up states no aria-invalid).
+              {...(state.locked && error !== null ? { 'aria-describedby': lockedId } : {})}
+              ref={box}
+              name="password"
+              autoComplete="current-password"
+              disabled={importing || state.locked}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          )}
+        </FormField>
+        {state.locked && error !== null ? (
+          <p id={lockedId} role="alert" className="flex items-start gap-s-1 text-label font-semibold text-danger">
+            <Icon icon={Lock} size="hint" className="mt-px shrink-0" />
+            {error}
+          </p>
+        ) : null}
+        {state.locked ? <span className="text-label text-ink-2">{LOCKED_HINT}</span> : null}
+      </div>
       {importing ? (
         <span role="status" className="text-label text-ink-2">
           {importingStatus(customers)}
