@@ -32,7 +32,7 @@ import { claimsFor, sha256Hex, signImportToken } from './customer-import-token';
 export interface PreviewPlan {
   readonly rows: ReadonlyArray<ImportPreviewRow>;
   readonly totals: ImportPreviewTotals;
-  /** The database's `now()` at the preview, so the comparison with `customers.updated_at` at the confirm uses one clock. */
+  /** The database's `now()` at the preview (the hand paths write the application's clock; ADR-023 12.2.6). */
   readonly previewedAt: Date;
 }
 
