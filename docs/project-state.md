@@ -20,6 +20,47 @@
 
 **2026-12-13 (master, DL-757):** the delivery lead answered OQ-PM-32 with B, "Customer import first" (a question-tool pick, 2026-12-14T01:01:31Z UTC). After G8, CR-04 (14.01 to 14.05) is finished first, then H1, which is about 2 working days later (an estimate, re-dated from the count of CR-04 developer-days left at G8; no date adopted, DL-706). OQ-PM-32 is closed. Unchanged: CR-04 stays draft with no merge before G8 (DL-734), and its migration is re-stamped at merge (DL-746). Risks: RISK-042 9 to 4, RISK-043 12 to 9, RISK-046 stays 12 until the G8 count. The data-move rehearsal of record leaves H1's go-live path (DL-757 (4)). DL-755 S7's health line is corrected to S4. The frozen head `4a9b59d3` and the package of record are unchanged. The product-manager updates the release plan and the PRD (DL-757 (6)).
 
+## Daily update (2026-12-14, CR-04 14.02 review rounds, orchestrator)
+
+> Newer than everything below; it wins where they differ. CR-04 work is on DRAFT PRs labelled `do-not-merge`; nothing merges to `master` before G8 (DL-734).
+
+**14.02 (AQP-583, PR #1106), head `f535ad36`: green under test-strategy 0.51 section 10.5 on all workflows.**
+- CI run 49402823013: stages 1 to 11b green; changed-code coverage 97.1 %; import page 180,070 B gzip. E2E: the only failure is the planner guard (SQR-583-06), exactly once, at desktop.
+- Nightly run 49402822951: Sweep, Lighthouse and Capacity green. "CI feedback time" is red, which 0.51 allows.
+- Windows package run 49402823008: green.
+- Reviews: combined security and quality review, then delta reviews 1 to 5. Delta 5 is APPROVE WITH COMMENTS, with nothing open at Blocker, Critical or Major.
+- SQR-583-38, 40 and 42 are closed at `f535ad36` (CI run 49402823013; coordinator, no delta 6). SQR-583-38 and 40 are proven by the new E2E assertions. For 42, estimate-tree-width and the Lighthouse total blocking time did not recur, so no defect.
+- Still open: SQR-583-39 (Info, the drop-zone text column; post-G8 step 4a), SQR-583-41 (Info, a shared FieldError; follow-up after G8) and SQR-583-36 (Info, #1107).
+- Unbuilt, as the PR body says: the planner (14.03; the 501 placeholder and its red guard stay until it lands), row checks, preview tabs and "Download the current list" (14.04).
+
+**Rulings recorded today:**
+- ux-spec 0.53 to 0.56.
+- test-strategy 0.49 to 0.51 (section 10.5: the guard at one width; only the guard's own SQR-583-06 failure is allowed, exactly once; "CI feedback time" is the only other allowed red while CLAUDE.md section 9 (4) holds).
+- release plan 0.78 (step 4a: the ux-expert checks the running import screen against SCR-28 on the hosted preview after G8).
+- Follow-up #1107 (the shard-balance rule, after G8).
+
+**G8 known item (new):** the Nightly "CI feedback time" job is red on `master` in every scheduled run from 2026-12-10 to 2026-12-14 (latest 49324189426) and on every branch. It measures the CI-speed work frozen by CLAUDE.md section 9 (4); it is not a product check (coordinator, 2026-12-14; SQR-583-37; test-strategy 0.51).
+
+**Secret scan on other branches (open, in hand):**
+- The scan reads every branch on origin.
+- The option A baseline entry for 14.02's commit 169691217a is only on the 14.02 branch, so Stage 2 fails on every other branch: #1101 and #1100 since 2026-12-14 13:05Z.
+- The delivery lead chose B: a small PR to `master` with the byte-identical baseline change. The delivery lead merges it.
+- After it merges, #1101 and #1100 are updated from `master` with GitHub's update-branch.
+
+**14.01 (#1101), head `315c1ffe`:**
+- The Nightly Sweep is green after the SCR-12 row fix (SQR-583-37; the same one-row edit is on 14.02 as `771650fe`).
+- Stage 2 is red for the known cause above.
+
+**Process deviations (2026-12-14):**
+1. While ruling on SQR-583-34, the ux-expert opened a Chromium session through the Playwright browser tool. This broke the coordinator's "no local browser tests" limit. My brief had not repeated that limit.
+   - It was closed with the close tool, and a read-only process list then showed no Playwright browser processes. Nothing was killed.
+   - Every brief now says "no local browser use of any kind".
+   - Resuming that agent to close the browser briefly made 4 agents, against the limit of 3.
+2. My CI reports covered only the CI workflow. So the Nightly checks on #1106 and Stage 2 on #1100 were missed for several pushes. Every CI report now covers all workflows on the PR.
+3. For a short time two background CI watches ran, against the limit of one.
+
+**Delivery-lead clean-ups added:** reviewer and CI logs `run-*.log` and `pr1106-body.md` in the session scratchpad (no secret values).
+
 ## Daily update (2026-12-10, afternoon: regression of record clean, rehearsal ready, orchestrator)
 
 > Newer than everything below; it wins where they differ.
