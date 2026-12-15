@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Status | **Proposed (draft; finalise against the 14.01 to 14.04 drafts; merges first after G8)** |
-| Date | 2026-12-13; finalise item 8 closed 2026-12-14 (decision 11) |
+| Date | 2026-12-13; finalise item 8 closed 2026-12-14 (decision 11); 2026-12-15 decision 12 (the confirm's previewed totals, AQP-584 assumption 1: 12.1 decided, 12.2 **PROPOSED**, waiting for the delivery lead) |
 | Deciders | solution-architect (+ Santhosh, the delivery lead, through DL-735 to DL-741, DL-743, DL-744, DL-748 and DL-754; master's rulings DL-624, DL-645 (5), DL-742, DL-746, DL-747) |
 | Related | FR-123 to FR-140 (FR-136 Later); NFR-037 to NFR-041; NFR-002, NFR-004, NFR-005; ADR-008, ADR-009, ADR-012, ADR-017, ADR-018, ADR-021; CR-04, EPIC-14 (Jira AQP-581), story 14.05 (AQP-586, sub-task AQP-635) |
 
@@ -123,7 +123,7 @@ After the password and the token, file and counts checks, the file is re-read an
 1. **Locks in the order every customer writer uses (PRF-01):** the Process Master table lock first, then `SELECT … WHERE id = ANY($1) ORDER BY id FOR UPDATE` on the matched customers. The lock query does not filter on `deleted_at`, so restore rows are locked too.
 2. **Idempotency.** Under the lock, look for this preview's summary entry: `event = 'customer.import.confirmed' AND object_id = previewId AND actor_id = $actor AND created_at >= previewedAt` (served by `idx_audit_log_actor_id`). If it exists, nothing is written and the first result is answered again, rebuilt from that entry, with `replayed: true`. No preview table and no idempotency table are added.
 3. **Re-check every good row against the database as it is now (BR-096).** A row whose customer was deleted, restored or changed (`updated_at` later than `previewedAt`), or an add whose Code or Name has been taken, moves to the skipped list as **P11**. Any phone change bumps `customers.updated_at` in the same transaction, which this check relies on.
-4. **The counts check.** The plan's totals of fields cleared, numbers removed and customers restored must not **exceed** the token's, and every cleared field must be one the preview showed for that row; otherwise 409 `IMPORT_PREVIEW_CHANGED` and nothing is written. Lower totals are expected when rows became P11 and do not refuse. The request's `acknowledged` counts (the tick box of DL-743) must equal the token's when they are not both 0.
+4. **The counts check.** The plan's totals of fields cleared, numbers removed and customers restored must not **exceed** the token's, and every cleared field must be one the preview showed for that row; otherwise 409 `IMPORT_PREVIEW_CHANGED` and nothing is written. Lower totals are expected when rows became P11 and do not refuse. The request's `acknowledged` counts (the tick box of DL-743) must equal the token's when they are not both 0. **(2026-12-15: the clause "every cleared field must be one the preview showed for that row" cannot be checked with the claims of decision 1 and is not built at `f8d44ce7`; only the totals are checked. See 12.2, PROPOSED.)**
 5. **Set-based writes,** about eight statements whatever the row count: inserts for adds and their default rates (decision 11.2); one update for active customers (with the legacy `phone` dual write); **one restore statement** (`SET deleted_at = NULL, …` where `deleted_at IS NOT NULL`), whose row count must equal the restore rows or the whole transaction rolls back with 409 `IMPORT_CONFLICT`; a delete and insert of `customer_phones` for the changed owners; `recordMany` for the audit (ADR-018). Rates are never written by an update or a restore.
 6. **Commit, or roll back on any error.** Database errors map to fixed codes, and PostgreSQL's `detail`, which quotes key values, is dropped.
 
@@ -134,7 +134,7 @@ The event registry (`src/server/services/audit-events.ts`; architecture section 
 | Event | `object_type`, `object_id` | Written by | State |
 |-------|----------------------------|------------|-------|
 | **`master.restored`** | `customer`, the customer's ID | The confirm, one per restored customer, in its transaction | The Code and the Name, `details` (the field names the file changed, possibly empty), `via: 'import'`. SCR-16 words "Restored by import" |
-| **`customer.import.confirmed`** | `customer-import`, the token's `previewId` | The confirm, one per run, in its transaction | The file name (path stripped, control characters removed, at most 100 characters); the counts, restored included; the previewed and applied totals of fields cleared and numbers removed; the Codes of the restored customers; per skipped row the row number, the Code and the reason codes. It is the idempotency record of decision 4 |
+| **`customer.import.confirmed`** | `customer-import`, the token's `previewId` | The confirm, one per run, in its transaction | The file name (path stripped, control characters removed, at most 100 characters); the counts, restored included; the previewed and applied totals of fields cleared and numbers removed; the Codes of the restored customers; per skipped row the row number, the Code and the reason codes. It is the idempotency record of decision 4. **Its "previewed" part is the token's three counts only (restored, fields cleared, numbers removed; decision 12.1)** |
 | **`customer.list.downloaded`** | `customer-list`, a fresh UUID per download | The download, in its own short transaction **before** the file is streamed; a failure to write is 503 and no file goes out | Who (the actor), when (`created_at`), the row count and the file name (date and time only). No Code, name or other value |
 
 The existing customer events change shape, not name: `master.created` and `master.edited` replace today's `contact: [...]` with `details: [...]`, exactly nine field names (`shortName`, `customerType`, `address`, `state`, `pincode`, `country`, `email`, `gstin`, `phones`) mapped one to one to the SCR-16 words. The legacy `contact` key stays readable. An add made by the import carries the optional key `via: 'import'`. Not audited: a preview (it writes nothing) and a failed password.
@@ -330,6 +330,82 @@ These checks are a convenience, and the server repeats them in its own way.
 
   These are triggers to revisit, not a pending decision.
 
+### 12. The confirm's previewed totals (AQP-584 assumption 1; 2026-12-15)
+
+Read from the 14.03 draft (AQP-584, PR #1112) at `f8d44ce7`: `customer-import-token.ts` (both), `customer-import-confirm-service.ts`, `customer-import-result.ts`, `customer-import-plan.ts`, `use-customer-import.ts` and `customer-import-result-view.tsx`.
+
+**The question.** The token carries three of the preview's totals (decision 1). So the summary entry `customer.import.confirmed` keeps only those three as "Previewed". SCR-28's card "Applied and previewed" takes the other previewed figures (to add, to update, rows skipped) from the preview the browser holds. Is that acceptable, or must the server attest every previewed total?
+
+#### 12.1 Decided: the other previewed figures are display-only
+
+**As built, and accepted:**
+
+- The summary entry's before side is `{ restored, clearedFields, removedNumbers }`, taken from the **verified token**, never from the request. Its after side, the applied counts, comes from the plan made inside the transaction.
+- The card's Previewed column comes from the preview the page holds. The hook keeps that same preview (`held`) next to the result.
+
+**Why it is acceptable:**
+
+1. **The audit's integrity is not affected.** Every figure in the entry comes from the server: the previewed part from the signed token, the applied part from the re-plan under the lock. The browser sends only two things that reach the check or the entry:
+   - the acknowledged counts, which must equal the token's (decision 4, step 4);
+   - the file name, cleaned by `safeImportFileName`.
+
+   A tampered browser cannot put a false figure in the audit.
+2. **The display is not stale.** The held preview is the server's own answer for this Admin and this exact file (the SHA-256 is checked). It lives in the page's memory only. A replay of the result (a double press, or a retry after a lost answer) can only come from the same page with the same preview, because nothing survives leaving the page.
+3. **A signed total would not protect the display.** A script that could rewrite the page's state (an injected script, a hostile browser extension) could just as well rewrite the preview before Confirm, or the result itself. What the page draws is only as trustworthy as the page.
+4. **No write depends on these figures.** Every write is bounded by three things: the file (its SHA-256), the re-plan under the lock (P11), and the token's capped totals of clears, removals and restores.
+5. **The records are complete without them.** DR-018 and BR-097 ask for the **applied** counts: rows read, added, updated, restored, unchanged, skipped and with warnings. The after side holds them, and rows read is their sum. 14.03 AC-9 asks for the previewed and applied totals of cleared fields and removed numbers, and the entry holds those, plus the restored count. No requirement asks for previewed adds or updates.
+
+**The rules:**
+
+- **To add, to update and rows skipped, in the Previewed column, are display-only.** They are drawn from the held preview. They are never sent to the server, written to the audit or logged.
+- **The audit's "Previewed" part is exactly the three attested counts.** SCR-16 reads `Previewed 2 to restore, 4 fields to clear, 4 numbers to remove → Applied 5 added, 4 updated, 2 restored, 2 fields cleared, 3 numbers removed. …` (`previewedWords` as built). ux-spec section "Customer entries" draws `Previewed 5 to add, 5 to update, …`, so its sample line must be corrected by the ux-expert, unless 12.2 option A is chosen.
+- **The three attested rows of the card should show `result.previewed`, not the held preview** (minor, 14.03): brought back, fields cleared and numbers removed. The screen and the audit then show the same attested figure, and a replay shows the first confirm's stored figures. At `f8d44ce7`, `CompareTable` takes all six rows from `preview.totals`. For an honest page the figures are equal.
+
+**Security posture: unchanged.** The token, its claims, the checks and the audit shape stay as in decisions 1, 4 and 5.
+
+#### 12.2 PROPOSED, waiting for the delivery lead: binding each written row to the preview
+
+**What the re-plan does not catch.** This was found while answering 12.1, in `crossReasons` and `planImport` at `f8d44ce7`.
+
+- **How a problem row gets written.** A row is P06 at the preview because another customer, B, holds its Name. If B is renamed before the confirm, B no longer holds that Name, so the row has no problem at the confirm. Its own customer, A, is unchanged, so it is not P11. It is written as an update, or as an add when its Code matches nobody. The Admin was shown it as a problem row, not as a write.
+- **How it can clear fields the Admin never saw.** The counts check (decision 4, step 4) caps only the **totals**. Suppose another row that would have cleared fields becomes P11 in the same window. Then the new row's clears fit inside the token's totals and are applied: fields are cleared on a customer whose clearing the preview never showed. The per-row clause of decision 4, step 4, would forbid this, but it is not built and the claims of decision 1 cannot support it.
+- **Likelihood: low.** It needs an Admin to rename the clashing customer between the preview and the confirm (at most 30 minutes). For clears to pass, it also needs an edit of another customer in the file.
+- **Impact.** One or more customers changed, possibly with fields or numbers cleared, without being shown. The result shows `Higher` for updates. The `master.edited` entry records the change truthfully. It is put right by importing the copy downloaded first (DL-735).
+
+**Option A (the architect's recommendation): the token also binds each row's kind.**
+
+- **Two new claims.**
+  - `rows`: one 2-bit code per data row, in the file's order. 0 means not written (no change, or a problem); 1 add; 2 update; 3 restore. Packed and base64url, so at most 500 bytes at 2,000 rows.
+  - `problemRows`: a count.
+- **The confirm's new check.** A planned add, update or restore whose code at the preview is not the same kind is skipped as **P11**. It is not refused with a 409, in line with BR-096.
+- **Why that closes the gap.** The file is identical (SHA-256), and an update or restore row's customer is unchanged since `previewedAt` (or the row is already P11). So every row that passes has the diff the preview showed, and the per-row clause of decision 4, step 4, holds. The totals check stays as defence in depth.
+- **What it also gives.** The server knows every previewed total. To add, to update and to restore come from `rows`, and rows skipped from `problemRows`. So:
+  - the summary's before side holds all six figures, and SCR-16 matches the ux-spec as drawn;
+  - the card takes every Previewed figure from `result.previewed`;
+  - 12.1's display-only rule then covers nothing.
+- **What does not change.** The token still holds no customer value (kinds and counts only; NFR-041), and it stays about 1 KB in the `Import-Preview-Token` header. `v` stays 1, because no token has been issued outside a test; it becomes 2 if a CR-04 build has been deployed anywhere before the change.
+- **Cost: about half a developer-day** across the 14.02 and 14.03 drafts:
+  - the preview builds the codes;
+  - the claims schema;
+  - the confirm's check;
+  - the summary's before side;
+  - tests for the rename case and the swap case.
+
+  Both are critical stories, so each needs a delta review (CLAUDE.md section 9 (2); DL-747).
+
+**Option B: accept the build as it is.**
+
+- Decision 4, step 4, becomes totals-only, and its per-row clause is struck.
+- The case above is recorded as residual risk R-C4-15. Its controls are Download first, the `Higher` badge and the audit.
+- 12.1 stands as decided.
+- Cost: none.
+
+**The effect on the security posture.** Both options change ADR-023. A keeps the posture as written and makes the build meet it. B lowers the written posture to what is built. So the delivery lead decides. Until then:
+
+- decision 1's claims stay as built;
+- 14.03 is not marked ready;
+- the clause of decision 4, step 4, carries the note above.
+
 ## Consequences
 
 - **Positive:**
@@ -359,6 +435,9 @@ These checks are a convenience, and the server repeats them in its own way.
   - **owner of the shared migrations:** read the `audit_log` row count on each set-up before the migration PR is marked ready (decision 6).
   - **business-analyst:** BR-082's wording, "the same file, proven unchanged" (sizing I-6).
   - **solution-architect, story 14.05 AC-4:** the `architecture` issues for R-C4-1 to R-C4-14 and the `tech-debt` issue TD-CR04-1.
+  - **developer (14.03, AQP-584):** draw the three attested rows of "Applied and previewed" from `result.previewed` (decision 12.1).
+  - **ux-expert:** unless 12.2 option A is chosen, correct the SCR-16 sample line of the import summary to the three attested previewed counts (decision 12.1).
+  - **delivery lead:** answer 12.2 (option A or B). On A, the developers of 14.02 and 14.03 build it, and the architect marks 12.2 decided. On B, the architect strikes the per-row clause of decision 4, step 4, and adds R-C4-15.
 
 ### What is finalised against the drafts before this ADR is Accepted
 
@@ -372,6 +451,7 @@ Each item is checked against the code of the finished drafts, and this ADR or th
 6. The audit state shapes as built in `audit-events.ts`.
 7. Whether `bestFit` was set by the writer (allowed, not required).
 8. ~~**The code of a malformed upload.**~~ **Closed 2026-12-14 by decision 11.** It is 400 `MALFORMED_UPLOAD` on the import routes only, through `upload.malformedIsUpload` (11.1). The picture upload keeps `MALFORMED_REQUEST`, and ux-spec 0.48 section 0.11.13 matches. Decision 11 also records the rates of an add (11.2), the preview's refusal order with a code and words for every step (11.3), and the zip decisions (11.4). The original question: the sizing and SCR-28 (ux-spec 0.47) named the code 400 `MALFORMED_UPLOAD`, while `master` at `4f1be5cd` mapped `MalformedUploadError` to 400 `MALFORMED_REQUEST`.
+9. **Decision 12.2 (PROPOSED, 2026-12-15):** the delivery lead's answer, A or B, on binding each written row to the preview. This ADR is not marked Accepted before that answer.
 
 ## Verification
 
@@ -390,6 +470,13 @@ Each item is checked against the code of the finished drafts, and this ADR or th
   - updates and restores leave every rate row unchanged;
   - every restored customer's rate count equals the item count.
 - **All or none (NFR-039):** a failure injected after each statement of the confirm leaves every customer, phone, rate and audit row identical; two concurrent confirms of one preview write once and the second answers `replayed: true`; a repeat of the same file previews all "no change".
+- **Previewed totals (decision 12.1):**
+  - a unit test that the summary's before side equals the verified token's three counts, whatever `acknowledged` and the held preview say;
+  - a view test that the three attested rows of "Applied and previewed" show `result.previewed`.
+- **Rows bound to the preview (decision 12.2, only if option A is chosen):**
+  - the rename case: a row that is P06 at the preview against customer B is P11 at the confirm after B is renamed;
+  - the swap case: one update row that clears fields becomes P11, and a P06 row becomes writable with the same number of clears. The second row is P11, and no field outside the preview is cleared;
+  - the token codec: 2,000 rows round-trip, and a changed `rows` claim fails the MAC.
 - **Origin line:** the migration test asserts `idx_audit_log_object` with its exact columns; the latest-entry read on invented audit rows returns the import add, the restore, or a later entry that hides the line. No `EXPLAIN` assertion, because on a small test table the planner may rightly choose a sequential scan.
 - **Format of record:** the round-trip test reads the downloaded file back with ExcelJS and asserts every point of decision 7, then re-imports it with zero changes.
 - **NFR-037:** the timing line in CI (fails only above 30 s) and the slowest of three runs at the Windows rehearsal (14.05 AC-3), as in decision 9.
