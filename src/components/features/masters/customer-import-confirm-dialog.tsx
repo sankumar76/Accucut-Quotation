@@ -1,9 +1,11 @@
 'use client';
 
+import { CircleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { FormField } from '@/components/shared/form-field';
 import { GuardedForm } from '@/components/shared/guarded-form';
+import { Icon } from '@/components/shared/icon';
 import { PasswordInput } from '@/components/shared/password-input';
 import { SubmitButton } from '@/components/shared/submit-button';
 import { Button } from '@/components/ui/button';
@@ -16,8 +18,8 @@ import type { ConfirmState } from './use-customer-import';
  * "Confirm the import with your password" (SCR-28; STORY-14.03 AC-3, AC-8; ux-spec 0.45): the dialog the Admin meets after Import. It holds the password box and nothing about the file; the server judges the password
  * before it reads anything else of the request (DL-739), so a wrong password says nothing about the file or the preview.
  *
- * **States.** Default (the box, "Cancel" and "Import N customers"); **Wrong password** (the box is emptied, takes focus and says "That password is not correct. Try again." in an alert); **Too many wrong passwords** (the
- * box is off, with the 15-minute sentence and a muted line about the preview's 30 minutes; only "Cancel" is left); **Importing** (the box and "Cancel" are off, the button is busy, "Importing 12 customers. Please wait.").
+ * **States.** Default (the box, "Cancel" and "Import N customers"); **Wrong password** (the box is emptied, takes focus and says "That password is not correct. Try again." under it, as its description; no role, ux-spec 0.60 part 3); **Too many wrong passwords** (the
+ * box is off, with the 15-minute sentence in an alert (`role="alert"`: the box is off and cannot take focus, so nothing else would read it; AC-2, ux-spec 0.62 part 3) and a muted line about the preview's 30 minutes; only "Cancel" is left); **Importing** (the box and "Cancel" are off, the button is busy, "Importing 12 customers. Please wait.").
  * Escape and a click outside close it, except while importing: the request cannot be recalled. Focus goes to the box when the dialog opens and returns to Import when it closes. The dialog has no trigger element and the
  * action bar is held (every button off) while it is open, so Radix's own return would find a button that was off when the dialog opened and leave focus on the page: `focusImportButton` places it by the button's ID.
  *
@@ -47,6 +49,7 @@ export function PasswordForm({ state, totals, onSubmit, onClose }: ConfirmDialog
   const [password, setPassword] = useState('');
   const box = useRef<HTMLInputElement>(null);
   const boxId = useId();
+  const lockedId = `${boxId}-locked`;
   const error = state.passwordError;
 
   // The form is new for each state of the dialog, so the box is empty; it takes focus when it can be typed in (a lockout turns it off).
@@ -69,10 +72,11 @@ export function PasswordForm({ state, totals, onSubmit, onClose }: ConfirmDialog
         <DialogTitle>{DIALOG_TITLE}</DialogTitle>
         <DialogDescription>{dialogIntro(totals.toAdd, totals.toUpdate, totals.toRestore, totals.clearedFields, totals.removedNumbers)}</DialogDescription>
       </DialogHeader>
-      <FormField id={boxId} label={PASSWORD_LABEL} {...(error === null ? {} : { error })}>
+      <FormField id={boxId} label={PASSWORD_LABEL} {...(error === null || state.locked ? {} : { error })}>
         {(control) => (
           <PasswordInput
             {...control}
+            {...(state.locked && error !== null ? { 'aria-describedby': lockedId, 'aria-invalid': true } : {})}
             ref={box}
             name="password"
             autoComplete="current-password"
@@ -82,6 +86,12 @@ export function PasswordForm({ state, totals, onSubmit, onClose }: ConfirmDialog
           />
         )}
       </FormField>
+      {state.locked && error !== null ? (
+        <p id={lockedId} role="alert" className="flex items-start gap-s-1 text-label font-semibold text-danger">
+          <Icon icon={CircleAlert} size="hint" className="mt-px shrink-0" />
+          {error}
+        </p>
+      ) : null}
       {state.locked ? <span className="text-label text-ink-2">{LOCKED_HINT}</span> : null}
       {importing ? (
         <span role="status" className="text-label text-ink-2">

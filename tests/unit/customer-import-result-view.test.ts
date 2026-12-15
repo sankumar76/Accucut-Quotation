@@ -254,6 +254,21 @@ describe("the password dialog's form (AC-3)", () => {
     expect(markup).not.toContain('Import 12 customers');
   });
 
+  it('the lockout message is the one message that keeps role="alert" (AC-2; ux-spec 0.62 part 3, DL-766): the box is off and cannot take focus, so nothing else would read it', () => {
+    const markup = form({ ...STATE, passwordError: 'Too many wrong passwords. Try again in 15 minutes.', locked: true });
+    const alerts = [...markup.matchAll(/<[a-z]+ ([^>]*role="alert"[^>]*)>(.*?)<\/p>/gs)];
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.[2]?.replace(/<[^>]+>/g, '')).toBe('Too many wrong passwords. Try again in 15 minutes.');
+    // The disabled box is still described by it.
+    const id = /id="([^"]+)"/.exec(alerts[0]?.[1] ?? '')?.[1] ?? '';
+    expect(id).not.toBe('');
+    expect(markup).toMatch(new RegExp(`<input[^>]*aria-describedby="${id}"`));
+    expect(markup).toContain('aria-invalid="true"');
+    // Neither of the other two messages has the role, so a screen reader hears each one once.
+    expect(form({ ...STATE, passwordError: 'That password is not correct. Try again.' })).not.toContain('role="alert"');
+    expect(form({ ...STATE, passwordError: 'Enter your password.' })).not.toContain('role="alert"');
+  });
+
   it('importing turns the box and Cancel off, says it is working and names the button "Importing"', () => {
     const markup = form({ ...STATE, dialog: 'importing' });
     expect(markup).toContain('Importing 12 customers. Please wait.');
