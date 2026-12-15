@@ -133,7 +133,8 @@ test.describe('SCR-28 (AQP-585 AC-8)', () => {
     await expect(line).toBeVisible();
     await expect(line).toContainText('Keep it until you have checked the import.');
     // A preview of problem rows only writes nothing, so it has no card: nothing to go back from (AC-8 (d); ux-spec 0.62, 0.11.21 part 2; SQR-585-02).
-    await page.getByRole('button', { name: 'Choose another file' }).click();
+    // The preview above has a row to add, so it does not draw "Choose another file" (only "Nothing to import" does): a fresh import starts the next one (SQR-585-15).
+    await openImport(page);
     const problemsOnly = await buildCustomerWorkbook([inventedRow({ shortName: '', name: 'Example Download Problem Ltd' })]);
     await page.locator('input[type="file"]').setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(problemsOnly) });
     await page.getByRole('button', { name: 'Preview import' }).click();
