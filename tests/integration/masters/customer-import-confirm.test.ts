@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { reasonSentence } from '@/components/features/masters/customer-import-preview-texts';
 import { customerOriginFrom } from '@/lib/masters/customer-origin';
 import type { CustomerImportPreview } from '@/lib/masters/customer-import-preview';
 import type { CustomerImportResult } from '@/lib/masters/customer-import-result';
@@ -10,6 +11,7 @@ import { createCustomerImportMethods, type CustomerImportMethods } from '@/serve
 import type { PrismaClient } from '@/server/repositories/prisma-client';
 import { clientFor, createTransactionRunner, type TransactionRunner } from '@/server/repositories/transaction';
 import { createAuditService } from '@/server/services/audit-service';
+import { createCustomerOperations, type CustomerOperations } from '@/server/services/customer-service';
 import { createCustomerImportConfirmer, type ConfirmCaller, type CustomerImportConfirmer } from '@/server/services/customer-import-confirm-service';
 import { createPreviewPlanner } from '@/server/services/customer-import-planner';
 import { createCustomerImportService, type CustomerImportService } from '@/server/services/customer-import-service';
@@ -81,6 +83,8 @@ interface Seed {
   readonly shortName: string;
   readonly name: string;
   readonly state?: string;
+  readonly address?: string;
+  readonly gstin?: string;
   readonly email?: string;
   readonly phones?: ReadonlyArray<string>;
   readonly deleted?: boolean;
@@ -89,9 +93,9 @@ interface Seed {
 /** One customer with its rate rows, made an hour ago so that nothing about it is "after the preview". */
 async function seed(customer: Seed): Promise<string> {
   const { rows } = await db.owner.query<{ id: string }>(
-    `INSERT INTO customers (name, short_name, state, email, phone, deleted_at, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN now() - interval '1 hour' END, now() - interval '1 hour', now() - interval '1 hour') RETURNING id::text AS id`,
-    [customer.name, customer.shortName, customer.state ?? null, customer.email ?? null, (customer.phones ?? []).join(', ') || null, customer.deleted === true],
+    `INSERT INTO customers (name, short_name, state, email, phone, address, gstin, deleted_at, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $7, $8, CASE WHEN $6::boolean THEN now() - interval '1 hour' END, now() - interval '1 hour', now() - interval '1 hour') RETURNING id::text AS id`,
+    [customer.name, customer.shortName, customer.state ?? null, customer.email ?? null, (customer.phones ?? []).join(', ') || null, customer.deleted === true, customer.address ?? null, customer.gstin ?? null],
   );
   const id = defined(rows[0]).id;
   for (const [index, number] of (customer.phones ?? []).entries()) {
@@ -198,7 +202,7 @@ describe('a good file of adds, updates and restores (AC-4, AC-5, AC-8)', () => {
       replayed: false,
       previewId: previewed.answer.previewId,
       fileName: 'example-customers.xlsx',
-      previewed: { restored: 1, clearedFields: 1, removedNumbers: 2 },
+      previewed: { toAdd: 1, toUpdate: 2, restored: 1, noChange: 1, problemRows: 0, clearedFields: 1, removedNumbers: 2 },
       applied: { added: 1, updated: 2, restored: 1, noChange: 1, skipped: 0, clearedFields: 1, removedNumbers: 2 },
     });
     expect(result.added).toEqual([{ excelRow: 2, shortName: 'EXNEW', name: 'Example News Ltd' }]);
@@ -230,7 +234,7 @@ describe('a good file of adds, updates and restores (AC-4, AC-5, AC-8)', () => {
     expect(rows.map((row) => row.event).sort()).toEqual(['customer.import.confirmed', 'master.created', 'master.edited', 'master.edited', 'master.restored']);
     const summary = defined(rows.find((row) => row.event === 'customer.import.confirmed'));
     expect(summary).toMatchObject({ object_type: 'customer-import', object_id: previewed.answer.previewId, object_label: 'Customer import, example-customers.xlsx' });
-    expect(summary.before).toEqual({ restored: 1, clearedFields: 1, removedNumbers: 2 });
+    expect(summary.before).toEqual({ toAdd: 1, toUpdate: 2, restored: 1, noChange: 1, problemRows: 0, clearedFields: 1, removedNumbers: 2 });
     expect(summary.after).toMatchObject({ fileName: 'example-customers.xlsx', applied: { added: 1, updated: 2, restored: 1 }, restored: [{ excelRow: 4, shortName: 'EXOLD' }] });
 
     const created = defined(rows.find((row) => row.event === 'master.created'));
@@ -288,7 +292,12 @@ describe('a customer changed after the preview (AC-6)', () => {
       [5, 'ExLathe', ['P11']],
       [7, 'EXTAKEN', ['P11']],
     ]);
-    expect(result.skipped.find((row) => row.excelRow === 7)?.reasons[0]).toMatchObject({ taken: true });
+    // The three sentences of ux-spec 0.61: a customer changed (neither member), a customer deleted (it would now be brought back), and a Code that now belongs to a customer (it would now be updated, never "taken").
+    expect(result.skipped.map((row) => row.reasons[0])).toEqual([
+      { code: 'P11', column: 'Customer Code' },
+      { code: 'P11', column: 'Customer Code', was: 'update', now: 'restore' },
+      { code: 'P11', column: 'Customer Code', was: 'add', now: 'update' },
+    ]);
     expect(result.applied).toMatchObject({ added: 1, updated: 0, restored: 1, skipped: 3, clearedFields: 0, removedNumbers: 0 });
     // The edited customer keeps its edit and its numbers; the others were written.
     expect(await customerByCode('EXVALVE')).toMatchObject({ state: 'Hand Edit', email: 'old@example.invalid' });
@@ -308,16 +317,150 @@ describe('a customer changed after the preview (AC-6)', () => {
 
   it('refuses the confirm when a writer that did not bump updated_at made the plan clear more than the token showed (409, nothing written)', async () => {
     await seed({ shortName: 'EXVALVE', name: 'Example Valves Ltd', email: 'old@example.invalid' });
-    const quiet = await seed({ shortName: 'EXQUIET', name: 'Example Quiets Ltd' });
+    const quiet = await seed({ shortName: 'EXQUIET', name: 'Example Quiets Ltd', state: 'Quiet State' });
+    // Both rows are updates at the preview: EXVALVE clears its e-mail address and EXQUIET its state, so 2 fields.
     const previewed = await previewOf([
       { shortName: 'EXVALVE', name: 'Example Valves Ltd' },
       { shortName: 'EXQUIET', name: 'Example Quiets Ltd' },
     ]);
-    expect(previewed.answer.totals.clearedFields).toBe(1);
-    // A buggy writer: it gave EXQUIET an e-mail address after the preview and did not touch `updated_at`.
+    expect(previewed.answer.totals.clearedFields).toBe(2);
+    // A buggy writer: it gave EXQUIET an e-mail address after the preview and did not touch `updated_at`, so the row is still an update, with one more field to clear than the token showed. The totals check is the tripwire.
+    // (A writer that changes the action, say an add of the Code, is skipped as P11 by the planner and never reaches the tripwire.)
     await db.owner.query("UPDATE customers SET email = 'late@example.invalid' WHERE id = $1::uuid", [quiet]);
     const before = await snapshot();
 
+    await expect(confirm(previewed)).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_CHANGED', httpStatus: 409 });
+    expect(await snapshot()).toBe(before);
+  });
+});
+
+/**
+ * ADR-023 12.2.8 (STORY-14.03, AQP-584): each row written is bound to the action the preview showed. The swap the totals check could not see: row 2 was a problem row (its Name was held by another customer) and would
+ * clear the same totals as row 3, an update. The holder is renamed and the customer of row 3 is edited before the confirm: row 3 is skipped, and row 2 must NOT be written in its place. The hand edits go through the
+ * customer service, the path that bumps `updated_at` as in production.
+ */
+describe('a row is bound to the action the preview showed (ADR-023 12.2.8)', () => {
+  let customerService: CustomerOperations;
+  beforeAll(() => {
+    customerService = createCustomerOperations({ masters: db.masterRepository, transactions: db.transactions, audit: db.audit });
+  });
+
+  const A_ADDRESS = '1 Example Road';
+  const A_GSTIN = '00AAAAA0000A0Z0';
+  const A_PHONE = '00000 00001';
+  const C_ADDRESS = '2 Example Road';
+  const C_EMAIL = 'gears@example.invalid';
+  const C_PHONE = '00000 00003';
+  const PROBLEM_THEN_UPDATE = { code: 'P11', column: 'Customer Code', was: 'problem', now: 'update' };
+
+  async function setUp() {
+    const a = await seed({ shortName: 'EXPUMP', name: 'Example Pumps', address: A_ADDRESS, gstin: A_GSTIN, phones: [A_PHONE] });
+    const b = await seed({ shortName: 'EXBOLT', name: 'Example Valves Ltd' });
+    const c = await seed({ shortName: 'EXGEAR', name: 'Example Gears', address: C_ADDRESS, email: C_EMAIL, phones: [C_PHONE] });
+    // Row 2 is P06 at the preview (B holds the Name). Row 3 clears 2 fields and removes 1 number. Row 4 is an add.
+    const previewed = await previewOf([
+      { shortName: 'EXPUMP', name: 'Example Valves Ltd' },
+      { shortName: 'EXGEAR', name: 'Example Gears' },
+      { shortName: 'EXNEW', name: 'Example New Co' },
+    ]);
+    return { a, b, c, previewed };
+  }
+
+  const renameB = (id: string) => customerService.updateCustomer(caller, id, { name: 'Example Bolts Ltd' });
+  const editCState = (id: string) => customerService.updateCustomer(caller, id, { state: 'Example State' });
+
+  it('at the preview the token holds "pua", 2 fields to clear, 1 number to remove and no restore: the swap the totals check could not see', async () => {
+    const { previewed } = await setUp();
+    expect(previewed.answer.rows.map((row) => row.kind)).toEqual(['problem', 'update', 'add']);
+    expect(previewed.answer.totals).toMatchObject({ toAdd: 1, toUpdate: 1, toRestore: 0, noChange: 0, problemRows: 1, clearedFields: 2, removedNumbers: 1 });
+    const claims: unknown = JSON.parse(Buffer.from(previewed.answer.token.split('.')[0] ?? '', 'base64url').toString('utf8'));
+    expect(claims).toMatchObject({ v: 2, intents: 'pua', clearedFields: 2, removedNumbers: 1, restored: 0 });
+  });
+
+  it('skips the problem row whose holder was renamed AND the update whose customer was edited, and clears nothing that was not previewed (assertions 1 to 5)', async () => {
+    const { a, b, c, previewed } = await setUp();
+    await renameB(b);
+    await editCState(c);
+    const result = await confirm(previewed);
+
+    // 1. Zero unpreviewed clears.
+    expect(await customerByCode('EXPUMP')).toMatchObject({ name: 'Example Pumps', phone: A_PHONE });
+    expect((await db.owner.query<{ address: string | null; gstin: string | null }>('SELECT address, gstin FROM customers WHERE id = $1::uuid', [a])).rows[0]).toEqual({ address: A_ADDRESS, gstin: A_GSTIN });
+    expect(await phonesOf(a)).toEqual([A_PHONE]);
+    expect((await db.owner.query<{ address: string | null; email: string | null; state: string | null }>('SELECT address, email, state FROM customers WHERE id = $1::uuid', [c])).rows[0]).toEqual({ address: C_ADDRESS, email: C_EMAIL, state: 'Example State' });
+    expect(await phonesOf(c)).toEqual([C_PHONE]);
+    const viaImport = (row: AuditRow): boolean => typeof row.after === 'object' && row.after !== null && 'via' in row.after && row.after.via === 'import';
+    const imported = (await auditRows()).filter((row) => row.event.startsWith('master.') && viaImport(row));
+    expect(imported.map((row) => row.event)).toEqual(['master.created']);
+    expect(imported.some((row) => [a, c].includes(row.object_id))).toBe(false);
+
+    // 2. The skipped rows are reported, with exactly one reason each.
+    expect(result.skipped.map((row) => [row.excelRow, row.shortName, row.reasons])).toEqual([
+      [2, 'EXPUMP', [PROBLEM_THEN_UPDATE]],
+      [3, 'EXGEAR', [{ code: 'P11', column: 'Customer Code' }]],
+    ]);
+    const first = defined(result.skipped[0]?.reasons[0]);
+    expect(first).not.toHaveProperty('taken');
+    expect(reasonSentence(first, {})).toBe('Changed after the preview: this row was to be skipped, and it would now be updated. Preview the file again and import this row.');
+
+    // 3. The applied totals, and the added customer at the default rates.
+    expect(result.applied).toEqual({ added: 1, updated: 0, restored: 0, noChange: 0, skipped: 2, clearedFields: 0, removedNumbers: 0, rowsWithWarnings: 0 });
+    const created = await customerByCode('EXNEW');
+    const defaults = (await db.owner.query<{ value: string }>('SELECT default_value::text AS value FROM process_items ORDER BY id')).rows.map((row) => row.value);
+    expect(await ratesOf(created.id)).toEqual(defaults);
+
+    // 4. The audit totals: all seven previewed, the applied side as the answer, the skipped rows with their reasons, and no value of A or C anywhere.
+    const rows = await auditRows();
+    const summary = defined(rows.find((row) => row.event === 'customer.import.confirmed'));
+    expect(summary.before).toEqual({ toAdd: 1, toUpdate: 1, restored: 0, noChange: 0, problemRows: 1, clearedFields: 2, removedNumbers: 1 });
+    expect(summary.after).toMatchObject({
+      applied: result.applied,
+      skipped: [
+        { excelRow: 2, shortName: 'EXPUMP', reasons: [PROBLEM_THEN_UPDATE] },
+        { excelRow: 3, shortName: 'EXGEAR', reasons: [{ code: 'P11', column: 'Customer Code' }] },
+      ],
+    });
+    const text = JSON.stringify(rows);
+    for (const canary of [A_ADDRESS, A_GSTIN, A_PHONE, C_ADDRESS, C_EMAIL, C_PHONE]) expect(text, canary).not.toContain(canary);
+
+    // 5. A replay answers the first result and writes nothing.
+    const before = await snapshot();
+    const again = await confirm(previewed);
+    expect(again.replayed).toBe(true);
+    expect({ ...again, replayed: false }).toEqual(result);
+    expect(again.previewed).toEqual({ toAdd: 1, toUpdate: 1, restored: 0, noChange: 0, problemRows: 1, clearedFields: 2, removedNumbers: 1 });
+    expect(await snapshot()).toBe(before);
+  });
+
+  it('the rename alone: row 2 is skipped as before, and row 3 is written with exactly the previewed clears', async () => {
+    const { a, b, c, previewed } = await setUp();
+    await renameB(b);
+    const result = await confirm(previewed);
+
+    expect(result.skipped.map((row) => [row.excelRow, row.reasons])).toEqual([[2, [PROBLEM_THEN_UPDATE]]]);
+    expect(result.applied).toMatchObject({ added: 1, updated: 1, skipped: 1, clearedFields: 2, removedNumbers: 1 });
+    expect((await db.owner.query<{ address: string | null; email: string | null }>('SELECT address, email FROM customers WHERE id = $1::uuid', [c])).rows[0]).toEqual({ address: null, email: null });
+    expect(await phonesOf(c)).toEqual([]);
+    // A was never written: the swap would have cleared its address and GSTIN and removed its number.
+    expect((await db.owner.query<{ address: string | null; gstin: string | null }>('SELECT address, gstin FROM customers WHERE id = $1::uuid', [a])).rows[0]).toEqual({ address: A_ADDRESS, gstin: A_GSTIN });
+    expect(await phonesOf(a)).toEqual([A_PHONE]);
+  });
+
+  it('the margin: a customer written 10 s before the preview time, by a writer that was still running when the preview read, is skipped as changed (R-C4-15)', async () => {
+    const { c, previewed } = await setUp();
+    // The writer started 10 s before `previewedAt` and committed after the preview had read: its `updated_at` is earlier than `previewedAt`, and the preview did not see it.
+    await db.owner.query("UPDATE customers SET state = 'Hand Edit', updated_at = $2::timestamptz - interval '10 seconds' WHERE id = $1::uuid", [c, previewed.answer.previewedAt]);
+    const result = await confirm(previewed);
+    expect(result.skipped.find((row) => row.excelRow === 3)?.reasons).toEqual([{ code: 'P11', column: 'Customer Code' }]);
+    expect((await db.owner.query<{ address: string | null; state: string | null }>('SELECT address, state FROM customers WHERE id = $1::uuid', [c])).rows[0]).toEqual({ address: C_ADDRESS, state: 'Hand Edit' });
+    expect(result.applied).toMatchObject({ clearedFields: 0, removedNumbers: 0 });
+  });
+
+  it('a customer written more than the margin before the preview is not flagged: that is the limit of what the margin catches, and the totals tripwire is the last guard', async () => {
+    const { c, previewed } = await setUp();
+    await db.owner.query("UPDATE customers SET state = 'Hand Edit', updated_at = $2::timestamptz - interval '31 seconds' WHERE id = $1::uuid", [c, previewed.answer.previewedAt]);
+    // The row is still an update (its action is the one the preview showed) and now clears the State too, which the token never showed: the totals tripwire refuses the whole confirm, nothing written.
+    const before = await snapshot();
     await expect(confirm(previewed)).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_CHANGED', httpStatus: 409 });
     expect(await snapshot()).toBe(before);
   });
