@@ -9,7 +9,7 @@
 | Priority | **P3** (Jira Medium). **Not a required check: it does not hold any squash and is not part of DL-608 (5)** |
 | Type | **Performance (NFR-009), product not excluded** |
 | Owner | **reviewer-performance**, who measures NFR-009 at the frozen head under DL-251 (G8-C-NFR9). Any fix is a developer's hardening-window item. **Raising the limit needs the delivery lead's word** |
-| Status | **New / Open (2026-12-08)** |
+| Status | **Open (opened 2026-12-08). 2026-12-15: fix merged as N `eadb32e0` (#1115, DL-802); pass at the frozen head read (Nightly 49592047468, cost view TBT median 83 ms); next two scheduled `master` Nightlies: 0 of 2 so far. Not closed.** |
 | Jira / GitHub | [AQP-567](https://sankumar76.atlassian.net/browse/AQP-567) / [#1033](https://github.com/sankumar76/Accucut-Quotation/issues/1033), cross-linked (relates to AQP-1; labels `ai-delivery`, `aiid-DEF-200`, `agent-qa-engineer`, `bug`, `sev-3`, `performance`, `nfr-009`, `g8-c-nfr9`, `hardening-window`, `final-review`; GitHub `bug`, `sev-3`, `ai-delivery`, `final-review`) |
 
 ## Evidence
@@ -59,3 +59,14 @@ Same assertion on `/masters/customers` (a second route, same class of page): 4 D
 2. **If the delivery lead wants the route to have margin before G8: A and B together, then one Nightly read** (reviewer-performance's closing rule below stays). C only with a UX ruling.
 3. **Do not widen the closing rule's reading to the CR-04 stories.** Their red Lighthouse runs show the same pattern as `master`'s and are not shown to be caused by them. The Nightly on a PR branch is not a required check.
 4. **Flag to the delivery lead / master: this is a G8 known item** (the master Nightly has failed it on 8 Dec; the same assertion failed on `/masters/customers` on 4 Dec). Suggest recording `/masters/customers` (3.7 MB document, 500 customers) in the same item or a sibling DEF; it was not split here.
+
+## Closing-rule read at N, 2026-12-15 (qa-engineer; DL-802 (C) (v), DL-780 (a4); read only, nothing run or re-run)
+Detail: `docs/07-qa/N-eadb32e0-read.md`, section 8.
+
+| Term of DL-652 (6) / DL-780 (a4) | Evidence | State |
+|---|---|---|
+| Fix merged | #1115 (AQP-567) squashed on `master` as **N `eadb32e024554aa4d8ecf13b15314374f9d3a213`**: one parent `4ccfe42c`, tree `7cc9d59e...` equal to `eeff1357`'s. Option A (the `Suspense` boundary around `CostTree`) and option B (shorter rows, one sprite) as built; no closing keyword was used in the squash, so GitHub did not close anything | Met |
+| Leg 1: a pass at the frozen head (cost view TBT median of 5 at most 200 ms on a comparable runner; CLS no worse) | Nightly **49592047468** (`workflow_dispatch`, head `eeff1357`, tree-equal to N, attempt 1), Lighthouse job 152711853250, Wi-Fi: `/estimates/Q-2099-0002/costs/1.1.1` **TBT median 83 ms** (LCP 321 ms), median benchmarkIndex 2,741 (5.7 % from B0 2,595, comparable); Slow 4G 105 ms at 2,709. Reading: the job log (QA read the table itself). **CLS 0.000 in 10 of 10 cost-view reports**: as relayed by the orchestrator from the `lighthouse-reports` artifact; QA did not re-read the artifact. The red "CI feedback time" job is the one allowed red (DL-762 (b)) | Met |
+| Legs 2 and 3: the next two scheduled `master` Nightlies after N | N was pushed 2026-12-15 17:21Z. The newest scheduled `master` Nightly is 49324189426 (14 Dec, head `92c7de1c`), which precedes N and does not count | **n of 2 Nightlies: 0 so far** |
+
+**DEF-200 stays open.** At G8 it reads "fix merged, pass at the frozen head, 0 of 2 Nightlies" (more if the next two have run by then); G8 does not wait for them (DL-780 (a4)). QA reads each scheduled `master` Nightly after N as it arrives, under DL-781 (iv)'s revert rule, and counts it here: a cost-view TBT median at or under 200 ms on a comparable runner counts 1; a miss comes to master the same day. Owner for the pass: reviewer-performance (DL-251); QA records the count. Severity and priority unchanged (Sev-3, P3).
