@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/shared/submit-button';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-import { DIALOG_CANCEL, DIALOG_TITLE, dialogIntro, importButtonText, IMPORTING, importingStatus, LOCKED_HINT, PASSWORD_LABEL } from './customer-import-confirm-texts';
+import { DIALOG_CANCEL, DIALOG_TITLE, dialogIntro, importButtonText, IMPORT_BUTTON_ID, IMPORTING, importingStatus, LOCKED_HINT, PASSWORD_LABEL } from './customer-import-confirm-texts';
 import type { ConfirmState } from './use-customer-import';
 
 /**
@@ -18,7 +18,8 @@ import type { ConfirmState } from './use-customer-import';
  *
  * **States.** Default (the box, "Cancel" and "Import N customers"); **Wrong password** (the box is emptied, takes focus and says "That password is not correct. Try again." in an alert); **Too many wrong passwords** (the
  * box is off, with the 15-minute sentence and a muted line about the preview's 30 minutes; only "Cancel" is left); **Importing** (the box and "Cancel" are off, the button is busy, "Importing 12 customers. Please wait.").
- * Escape and a click outside close it, except while importing: the request cannot be recalled. Focus goes to the box when the dialog opens and returns to Import when it closes (the dialog's own focus scope).
+ * Escape and a click outside close it, except while importing: the request cannot be recalled. Focus goes to the box when the dialog opens and returns to Import when it closes. The dialog has no trigger element and the
+ * action bar is held (every button off) while it is open, so Radix's own return would find a button that was off when the dialog opened and leave focus on the page: `focusImportButton` places it by the button's ID.
  *
  * The password is in the box and in the one request. The form is drawn again (so the box is empty) each time the answer changes what the dialog says, and the password is never put in the page, a link, storage or a log line from here.
  */
@@ -29,6 +30,15 @@ export interface ConfirmDialogProps {
   readonly totals: { readonly toAdd: number; readonly toUpdate: number; readonly toRestore: number; readonly clearedFields: number; readonly removedNumbers: number };
   readonly onSubmit: (password: string) => void;
   readonly onClose: () => void;
+}
+
+/**
+ * `onCloseAutoFocus` of the dialog (ux-spec 0.45; AC-8): focus goes to the Import button, found by its ID once the bar is drawn again. When there is no such button (the import finished and the result took focus, or the
+ * preview is out of date) nothing is focused here, so the focus the page chose is left alone. `find` is the document's lookup; a test gives its own.
+ */
+export function focusImportButton(event: Event, find: (id: string) => { focus: () => void } | null = (id) => document.getElementById(id)): void {
+  event.preventDefault();
+  find(IMPORT_BUTTON_ID)?.focus();
 }
 
 export function PasswordForm({ state, totals, onSubmit, onClose }: ConfirmDialogProps) {
@@ -102,6 +112,7 @@ export function CustomerImportConfirmDialog(props: ConfirmDialogProps) {
         onInteractOutside={(event) => importing && event.preventDefault()}
         // Focus goes to the password box (the form's own effect), not to the first control of the panel.
         onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => focusImportButton(event)}
       >
         {/* A new form for each state, so the password box is empty after every answer. */}
         <PasswordForm key={`${state.dialog}|${state.passwordError ?? ''}|${String(state.locked)}`} {...props} />

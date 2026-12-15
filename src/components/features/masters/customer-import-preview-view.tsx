@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
 import type { CustomerImportPreview, ImportPreviewRow } from '@/lib/masters/customer-import-preview';
 
-import { barSummary, importButtonText, NOTHING_TO_WRITE, OUT_OF_DATE_BAR, PREVIEW_AGAIN, TICK_TO_CONTINUE, tickBoxText } from './customer-import-confirm-texts';
+import { barSummary, IMPORT_BUTTON_ID, importButtonText, NOTHING_TO_WRITE, OUT_OF_DATE_BAR, PREVIEW_AGAIN, TICK_TO_CONTINUE, tickBoxText } from './customer-import-confirm-texts';
 import { CHOOSE_ANOTHER_FILE } from './customer-import-texts';
 import type { ConfirmState } from './use-customer-import';
 import {
@@ -683,7 +683,7 @@ function ImportBar({ preview, confirm, onCancel, onImport, onPreviewAgain }: Pic
         <Icon icon={X} />
         {CANCEL_IMPORT}
       </Button>
-      <Button disabled={blocked} onClick={onImport} {...(describedBy === undefined || held ? {} : { 'aria-describedby': describedBy })}>
+      <Button id={IMPORT_BUTTON_ID} disabled={blocked} onClick={onImport} {...(describedBy === undefined || held ? {} : { 'aria-describedby': describedBy })}>
         <Icon icon={Lock} />
         {importButtonText(customers)}
       </Button>

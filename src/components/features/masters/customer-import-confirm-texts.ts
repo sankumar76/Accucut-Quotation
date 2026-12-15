@@ -19,6 +19,9 @@ export const tickBoxText = (clearedFields: number, removedNumbers: number): stri
   `I have checked the ${plural(clearedFields, 'field', 'fields')} and ${plural(removedNumbers, 'phone number', 'phone numbers')} that will be cleared or removed.`;
 export const TICK_TO_CONTINUE = 'Tick the box to continue.';
 
+/** The ID of the action bar's Import button: the password dialog puts focus back on it when it closes (it has no trigger element of its own). */
+export const IMPORT_BUTTON_ID = 'customer-import-import-button';
+
 export const importButtonText = (customers: number): string => `Import ${plural(customers, 'customer', 'customers')}`;
 /** The status line of the action bar while the dialog is open: what the import does, in the preview's own numbers. */
 export const barSummary = (add: number, update: number, restore: number, skipped: number): string => `Adds ${add}, updates ${update}, brings back ${restore}, skips ${skipped}.`;

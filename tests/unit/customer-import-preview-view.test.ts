@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { IMPORT_BUTTON_ID } from '@/components/features/masters/customer-import-confirm-texts';
 import { CustomerImportPreviewView, PreviewPanel } from '@/components/features/masters/customer-import-preview-view';
 import type { ConfirmState } from '@/components/features/masters/use-customer-import';
 import type { CustomerImportPreview, ImportPreviewRow, ImportPreviewTotals } from '@/lib/masters/customer-import-preview';
@@ -150,6 +151,12 @@ describe('the action bar (STORY-14.03 AC-3; the mock-up "Import actions")', () =
     const button = /<button[^>]*>(?:(?!<button).)*?Import 2 customers<\/button>/s.exec(markup)?.[0] ?? '';
     expect(button).not.toBe('');
     expect(button).not.toContain('disabled=""');
+  });
+
+  it('gives the Import button the ID the password dialog returns focus to when it closes (AC-8)', () => {
+    const markup = html(previewOf([add(2), add(3)]));
+    const button = /<button[^>]*>(?:(?!<button).)*?Import 2 customers<\/button>/s.exec(markup)?.[0] ?? '';
+    expect(button).toContain(`id="${IMPORT_BUTTON_ID}"`);
   });
 
   it('says "Import 1 customer" for one', () => {
