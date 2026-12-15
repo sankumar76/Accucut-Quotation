@@ -7884,10 +7884,21 @@ Refs #346
 > **DRAFT. NOT DECIDED. This is not a gate decision and nobody may cite it as one.** Pre-drafted by master on
 > 2026-12-15 (DL-806 (x), DL-807) so that the G8 record can follow QA's read of the hand checks within the hour. Every
 > field still open is marked `<<...>>`. What remains: the hand-check outcomes (H-1, H-2, H-6, H-7), QA's read of them,
-> G8-C-UX05 (open, the delivery lead to decide), the items in "Owed before the verdict" below, the sign-off date and
-> master's verdict. **At the verdict** master fills the `<<...>>` fields of this entry in place and replaces this banner
-> with the decision line, in one commit that names the change; nothing else in the entry changes without a dated note.
+> the items in "Owed before the verdict" below, the sign-off date and master's verdict. **At the verdict** master fills
+> the `<<...>>` fields of this entry in place and replaces this banner with the decision line, in one commit that names
+> the change; nothing else in the entry changes without a dated note.
 > This keeps one G8 record in the log, not a draft and a copy.
+>
+> **Dated note, 2026-12-15 (DL-808), still not a decision:** (1) G8-C-UX05 is answered: the delivery lead chose "open,
+> fix after G8"; it is recorded open with a post-G8 follow-up (#1127), and O3 is done. (2) RISK-039: the leave-guard
+> code is identical at `4ccfe42c` and N, so a clean H-1 counts as the WebKit pass for the leave guard at N; Firefox is
+> not covered at N and RISK-039 carries it as a stated residual. Rows changed: G8-C-UX05, O3, O4, RISK-039, post-G8
+> step 7 and the Rationale's pre-read.
+>
+> **Dated note, 2026-12-15 (DL-809), still not a decision:** master's rulings on QA's four reads (`N-eadb32e0-read.md`
+> section 11, `049263fd`): RISK-040 re-weighed to 8, item 2's chain a stated residual; G8-C-DEF145CLS and
+> G8-C-DEF150-PROD count as met for G8 as they stand, each with the age of its evidence stated; RISK-039 as DL-808.
+> O4 is done. Rows changed: G8-C-DEF145CLS / G8-C-DEF150-PROD, O4, RISK-040.
 
 - **Decision:** `<<GO / CONDITIONAL GO / NO-GO>>` (master **recommends**; the human delivery lead, Santhosh, **approves**. G8 is a human approval point, CLAUDE.md §1a and §3)
 - **Decided by:** master (recommendation) · **Human approval:** `<<APPROVED / CHANGES: … on <date>, with the source of the answer checked under DL-007>>` · **Human override:** `<<none / …>>`
@@ -7927,7 +7938,8 @@ Refs #346
 | G8-C-DEF053, G8-C-DEF085 | Met with a regression rule / accepted (KG-4, KG-6) | No T1 or T2 trigger on CI 49601252772 (DL-803) |
 | G8-C-DEF069, G8-C-DEF084 | Met | DL-335; DEF-084 closed 25 Nov |
 | G8-C-DEF087 | Deferred with the local install (DL-753 (c7)) | "Fix merged and CI-proven; real-hardware proof deferred"; Stage 13 green on N's package run |
-| G8-C-DEF145CLS, G8-C-DEF150-PROD | `<<QA / final review states the outcome>>` | DL-473; DL-486 (QA's regression summary section 7 recorded a permission denial for DEF150-PROD: `<<run, or the delivery lead's written waiver>>`) |
+| G8-C-DEF145CLS | **Met for G8 as it stands (DL-809); evidence age stated** | A required report, not a close term (DL-473 (B)): reported as CLS 0.000 on every run, Draft and Prepared, at 1 and 53 rows, H1 run 48479708495, standing at `4a9b59d3` (`docs/06-reviews/final-g8/performance.md:345`, `:293`; DL-719 (4)); no referral to master. **Not re-measured at N.** N's one product commit after `4a9b59d3` (#1115) changes `parts-tree-list.tsx`, which the Lead's trees share (`review-tree.tsx`, `review-tree-editor.tsx`). Master read that diff: for those read-only trees it changes a leaf's empty arrow cell to a class of the same size and drops the nested list's `id`; `readOnlyArrow` is passed only by `cost-tree.tsx`; the `globals.css` rule applies only under `[data-cost-tree]`. No box size or load timing on the Lead's page changes. DEF-145's gated 8 px move check passes at N (`partform-placeholder.spec.ts` 7 / 7 / 7; QA 11.4) |
+| G8-C-DEF150-PROD | **Met for G8 as it stands (DL-536 (10), DL-809); evidence age stated** | Met on CI run 47147279653 (#921's spec, production build, 360 and 1366 px, six of six on attempt 1, base `e2483eb6`; QA re-read the job logs, 11.4). The condition has no head clause. **Not re-proved on N's production build:** the leave guard and the Lead's island changed after `e2483eb6` (#952, #966, DEF-174 slices; 18 files). At N the related cases pass on attempt 1 at three widths (development server): `leave-guard-history` 51 / 51 / 51, `estimate-review-row-return` 21 / 21 / 21, `estimate-leave-loading` 10 / 10 / 10. By the coordinator's ruling there is no #921 run at N, and #921 stays a draft until after G8. DEF-150 stays closed. (QA's regression summary section 7 denial is superseded by this read) |
 | G8-C-DEF152-IOS | `<<Met on H-1 PASS / FAIL>>` | One device passing meets it (DL-795); H-1 at `4ccfe42c` or later counts for N (DL-793) |
 | G8-C-ENGGHOST | Not met; open and named (UX-DEV-1) | DL-474 (c) |
 | G8-C-FIRSTLOAD-194, G8-C-LEADVALUES | Post-G8 items | DL-468, DL-474 (a) |
@@ -7942,7 +7954,7 @@ Refs #346
 | G8-C-PRF811-PRESS53 | Met (accepted by master, DL-515); read out for information | |
 | G8-C-R018 | Delivery lead (5); KG-3 and UP-3 **met in substance** (master's check, 15 Dec) | KG-3 does not name A-35 or DL-362: condition C2 |
 | G8-C-SCR07FIG | Delivery lead (5) | DEF-136 Sev-4 |
-| **G8-C-UX05** | **Open, delivery lead to decide** (the coordinator is asking) | Scope (DL-378 (7)): SCR-05 and ux-spec for DEF-081 items 8, 10, 11, 14, 15, with DL-412, DL-414, DL-418's hand-over items. **Records conflict:** QA's `g8-regression-summary.md:311` and `final-review-g8.md:373` record it MET on 4 Dec by docs PR #919 (`dc385045`); DL-806 (ix) and Part 3 record uncommitted SCR-05 and ux-spec edits in the main checkout, which belong to the CR-01 UX session. At the verdict master reads whether those edits fall inside the scope above and records the delivery lead's word: `<<…>>` |
+| **G8-C-UX05** | **Open by the delivery lead's word (2026-12-15: "open, fix after G8"; DL-808). Post-G8 follow-up, not a G8 condition; nothing waits for it** | Scope (DL-378 (7)): SCR-05 and ux-spec for DEF-081 items 8, 10, 11, 14, 15, with DL-412, DL-414, DL-418's hand-over items. **Post-G8:** the CR-01 UX session commits the SCR-05 and ux-spec edits as one docs-only PR after the sign-off (GitHub #1127). **Records conflict, resolved (DL-808):** #919 (`dc385045`, 4 Dec, DEF-166) covered the earlier scope, which QA's `g8-regression-summary.md:311` and `final-review-g8.md:373` record as met; the remaining SCR-05 and ux-spec edits (DL-806 (ix), Part 3) are the open part |
 
 **Decision 5, read out at sign-off** (`g8-readiness-decisions.md` Part 2 as corrected by DL-796 and DL-804; the delivery lead accepts in writing): G8-C-CI; G8-C-R018 (RISK-018 at 10, A-35 not met); STD-F-03 (200 on N); DEF-171 (Sev-2, lists A and B, first update); test limitations DEF-053 (KG-4) and DEF-085 (KG-6); design deviations UX-DEV-1, G8-C-SCR07FIG `<<and any QA adds>>`; G8-C-PRF811-PRESS53 (information); PRF-G8-05 (KG-10); RISK-016 (16); KG-2; **KG-12, which also covers: the real-hardware restore (H-4, DEF-087), the interrupted update (H-5, DEF-163, DEF-173), H-8, and NFR-013's 4-hour RTO, unmeasured on real hardware (DL-807 (2), gap 4 (a), (b))**; DEF-200 (information, `<<n>>` of 2). **Also stated in the record, accepted earlier:** RISK-011 (backups on the same disk, DL-211; gap 4 (c)); RISK-006 (DL-008); RISK-001. **The delivery lead's own decision at sign-off:** RISK-058, keep the package of record (copy it before 2026-12-29T17:48:04Z) or let it expire. **A statement, not an acceptance:** the 10 Dec package `b5136464`, and anything built from `4a9b59d3`, is never installed or deployed for anyone.
 
@@ -7981,8 +7993,8 @@ Refs #346
 | RISK-035 | 12 🟡 | developer (DEF-065 fix); qa-engineer (DEF-038 classification, verification); master … | Carried; the first update touches `use-part-form.ts` (STD-F-03 split) |
 | RISK-036 | 12 🟡 | solution-architect (ADR-021 and its security section) | Post-G8 (H1) |
 | RISK-037 | 8 🟡 | delivery lead (the choice, DL-379 (2)); solution-architect (GitHub #710) | Accept at sign-off as KG-2a; B merged (#715), not run on hardware |
-| RISK-039 | 8 | developer (lane 1); qa-engineer for the device check | Open to H-1: closes on an H-1 PASS plus QA's pointer to DL-516's one-off record |
-| RISK-040 | 12 🟡 | orchestrator (merge order); reviewer-quality (the combined review, DL-520 (3) (a) to … | Accept at sign-off at 12 unless QA states N's regression read the five CR-02 items at three widths |
+| RISK-039 | 8 🟡 | developer (lane 1); qa-engineer for the device check | Open to H-1 (DL-808). QA's pointer is in: DL-516's Firefox and WebKit one-off is at `ea14f694` (30 Nov, #868's u5 cases; `test-plan.md:690`, `:2003`; DEF-156), before `leave-guard.ts` changed in `21466bd7` (#952, DEF-178) and `255e1566` (#966, DEF-180), neither with a Firefox or WebKit record; the Nightly browser sweep has no leave-guard case. The leave-guard code is identical at `4ccfe42c` and N, so **a clean H-1 (Safari on a real iPhone or iPad) counts as the WebKit pass for the leave guard at N**. **Firefox is not covered at N:** on an H-1 PASS the risk does not close; it is carried after G8 at 8 as a stated residual (register). An H-1 FAIL is a Sev-1 and comes to master the same hour |
+| RISK-040 | 8 🟡 (was 12; DL-809) | orchestrator (merge order); reviewer-quality (the combined review, DL-520 (3) (a) to … | Not an acceptance at 12: QA states N's regression read items 1, 3, 4 and 5 and item 2's "+" menu at three widths (14 cases, 42 of 42 on attempt 1; 11.2). **Stated residual:** item 2's chain, 10-level cap and message have unit and service tests only (DL-520 (3)). Carried after G8 at 8; the recommendation names CR-02's testing override and A1 to A5's status, as the row's mitigation says |
 | RISK-041 | 9 🟡 | orchestrator (the merge and the diff check); developer lane 2 (the minimal bump) … | Carried through the release (watch); Stage 7 green at N |
 | RISK-042 | 4 🟢 | orchestrator (lane order; names one owner for the shared parts); solution-architect … | Post-G8 (CR-03, H1) |
 | RISK-043 | 9 🟡 | product-manager (CR-03 release notes, C1; KG-9, C4); qa-engineer (customer … | Post-G8 (CR-03) |
@@ -8007,8 +8019,8 @@ Refs #346
 |---|-------------|----------|-----------------|-----|
 | O1 | delivery lead; qa-engineer | `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md`, QA's read | H-1 (one device), H-2, H-6, H-7 done on the preview at `4ccfe42c` or later with the commit; QA grades and records; a FAIL comes to master the same hour | Before the verdict (critical path, DL-806 (2)) |
 | O2 | scrum-master | Jira AQP-312, AQP-355, AQP-582 to AQP-586 | AQP-312's outcome recorded (Done on DL-362, or Deferred with the reason); a deferral comment citing the DL on AQP-355 (DL-374) and AQP-582 to AQP-586 (DL-734, DL-757) | Before the verdict (check 1) |
-| O3 | delivery lead (via the coordinator) | G8-C-UX05 | Their word on G8-C-UX05; master reads the scope question above | Before the verdict |
-| O4 | qa-engineer | QA's read | RISK-040: whether N's regression read the five CR-02 items at three widths; RISK-039: the record of DL-516's Firefox and WebKit one-off; G8-C-DEF145CLS and G8-C-DEF150-PROD outcomes | With the hand-check read |
+| O3 | delivery lead (via the coordinator) | G8-C-UX05 | ~~Their word on G8-C-UX05; master reads the scope question above~~ **Done 2026-12-15 (DL-808):** "open, fix after G8"; post-G8 follow-up #1127 | ~~Before the verdict~~ Done |
+| O4 | qa-engineer | QA's read | ~~RISK-040: whether N's regression read the five CR-02 items at three widths; RISK-039: the record of DL-516's Firefox and WebKit one-off; G8-C-DEF145CLS and G8-C-DEF150-PROD outcomes~~ **Done 2026-12-15:** `docs/07-qa/N-eadb32e0-read.md` section 11 (`049263fd`); master's rulings DL-808 (RISK-039) and DL-809 (the other three) | ~~With the hand-check read~~ Done |
 | O5 | scrum-master | count for RISK-046 | CR-04 developer-days left (DL-745 (3)) | Before the verdict |
 | C1 | product-manager | `docs/02-product/release-notes-r1-g8.md` KG-12 row | Add one clause: "NFR-013's 4-hour restore time is not measured on real hardware" (gap 4 (b)). If not added, master reads it out at sign-off | Before sign-off |
 | C2 | product-manager | same file, KG-3 row | Add "(A-35 not met; DL-362)" (DL-362 (4) (b)) | Before sign-off |
@@ -8023,9 +8035,10 @@ Refs #346
 4. **Re-opened rehearsal (if a local install is chosen):** re-specify the update row with a base package built at re-open from a named older commit, so the update applies at least one migration, named by its own run and SHA-256 (a fresh build of `4921cea0` qualifies, as a new artifact); baseline B's 10 Dec artifact (expires 19 Dec) is not kept. Section 3 rows R12, R14 (b), R17 and R19 are re-pointed then (QA, `98e6e810`). DL-807 (5)
 5. **DEF-200's two closing Nightlies** are counted on DEF-200 by QA; a miss goes to the coordinator and the delivery lead the same day; only a new regression caused by the fix is a revert ground (DL-806 (1)).
 6. **RISK-058:** the delivery lead's keep-or-expire decision is carried out before 2026-12-29T17:48:04Z.
+7. **G8-C-UX05 (DL-808):** after the sign-off, the CR-01 UX session commits the remaining SCR-05 and ux-spec edits as one docs-only PR (GitHub #1127). Nothing waits for it.
 
-**Risks registered:** RISK-059 (new, DL-807). RISK-033, RISK-044, RISK-045 closed; RISK-051 confirmed closed.
+**Risks registered:** RISK-059 (new, DL-807). RISK-033, RISK-044, RISK-045 closed; RISK-051 confirmed closed. RISK-039 re-weighed 15 Dec (DL-808): stays at 8, with Firefox at N as its stated residual. RISK-040 re-weighed 15 Dec (DL-809): 12 to 8, with item 2's chain as its stated residual.
 
-**Rationale:** `<<2–3 sentences at the verdict. Pre-read, master's position on the evidence so far: every mandatory item that does not depend on the hand checks is met (release notes present; rollback plan stated and checked; risk register reviewed). Check 1 needs AQP-312's outcome recorded, and check 2 turns on H-1 and H-2. If the hand checks pass and O2 to O5 are done, the evidence supports a GO recommendation on N alone; a FAIL of H-1, H-2 or H-7 is a NO-GO with a fix route; G8-C-UX05 is the delivery lead's word either way.>>`
+**Rationale:** `<<2–3 sentences at the verdict. Pre-read, master's position on the evidence so far: every mandatory item that does not depend on the hand checks is met (release notes present; rollback plan stated and checked; risk register reviewed). Check 1 needs AQP-312's outcome recorded, and check 2 turns on H-1 and H-2. If the hand checks pass and O2 to O5 are done, the evidence supports a GO recommendation on N alone; a FAIL of H-1, H-2 or H-7 is a NO-GO with a fix route; G8-C-UX05 is open by the delivery lead's word, fixed after G8 (#1127, DL-808); RISK-039's Firefox residual is stated, not a condition (DL-808).>>`
 
 **Posted:** nothing yet (draft). At the verdict, the orchestrator posts the decision on Jira AQP-1 under playbook 3.3, with the human-approval request (3.4).
