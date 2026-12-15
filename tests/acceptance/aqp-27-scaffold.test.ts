@@ -259,9 +259,11 @@ describe('[AQP-27 AC-5] the data-file check and the secret-scan baseline', () =>
     expect(result.stderr).toContain('QA-Masters.Xlsx');
   }, SLOW);
 
-  it('[AQP-27 AC-5] the secret-scan baseline accepts exactly 7 findings and stores no matched text', () => {
+  it('[AQP-27 AC-5] the secret-scan baseline accepts exactly 8 findings and stores no matched text', () => {
     const baseline = JSON.parse(read('.gitleaks-baseline.json')) as Array<Record<string, unknown>>;
-    expect(baseline).toHaveLength(7);
+    // Seven documentation findings (delivery lead, 2026-11-02) and the eighth, an invented test value in tests/support/session-harness.ts in one commit of the customer import branch (AQP-583): delivery lead's
+    // decision, option A, 2026-12-14, PR #1106. The same count is pinned, by fingerprint, in tests/unit/gitleaks-baseline.test.ts.
+    expect(baseline).toHaveLength(8);
     for (const entry of baseline) {
       expect(Object.keys(entry)).not.toContain('Match');
       expect(Object.keys(entry)).not.toContain('Secret');
