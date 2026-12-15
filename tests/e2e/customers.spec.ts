@@ -662,6 +662,24 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
   }
 
+  /**
+   * Presses Save and returns once the refresh the page asks for after a Save has landed and been drawn (DEF-213). The page calls `router.refresh()` in the same tick as the notice, a GET of the page with the RSC header
+   * (not a prefetch). A step that follows the notice at once (Edit, typing, Back) reaches the router while that refresh may still be in flight on a slow runner, which is not what the check after it is about: the same Back check
+   * with no Save before it never failed, and this one failed about one run in five at the tablet width. The two frames let React draw what the refresh brought, as the SQR-31 check below does.
+   */
+  async function saveAndAwaitRefresh(page: Page, customer: MadeCustomer): Promise<void> {
+    const refreshed = page.waitForResponse((response) => {
+      const request = response.request();
+      const headers = request.headers();
+      return request.method() === 'GET' && new URL(response.url()).pathname === `/masters/customers/${customer.id}` && headers['rsc'] === '1' && headers['next-router-prefetch'] === undefined;
+    });
+    await saveButton(page).click();
+    await refreshed;
+    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+    await afterOneFrame(page);
+    await afterOneFrame(page);
+  }
+
   test('SQR-29: the form opened by the pencil leaves the plain address; a reload of the open form shows the page read-only; the pencil opens the form again each time it is used', async ({ page }, testInfo) => {
     const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0105'] });
     await openByPencil(page, customer);
@@ -678,8 +696,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openByPencil(page, customer);
     await page.getByLabel('Address').fill('First address');
-    await saveButton(page).click();
-    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+    await saveAndAwaitRefresh(page, customer);
     await page.getByRole('button', { name: EDIT }).click();
     await page.getByLabel('Address').fill('Second address, typed and not saved');
     const dialog = page.getByRole('alertdialog', { name: LEAVE_TITLE });
@@ -716,17 +733,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0106'] });
     await openByPencil(page, customer);
     await page.getByLabel('Address').fill('Refresh address');
-    // The refresh after a Save asks the server for the page again (a GET of the page with the RSC header, not a prefetch).
-    const refreshed = page.waitForResponse((response) => {
-      const request = response.request();
-      const headers = request.headers();
-      return request.method() === 'GET' && new URL(response.url()).pathname === `/masters/customers/${customer.id}` && headers['rsc'] === '1' && headers['next-router-prefetch'] === undefined;
-    });
-    await saveButton(page).click();
-    await refreshed;
-    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
-    await afterOneFrame(page);
-    await afterOneFrame(page);
+    await saveAndAwaitRefresh(page, customer);
     await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
     // The mark the leave guard puts in the state of its own entry (`GUARD_MARK`, lib/estimates/leave-entry-mark.ts).
     expect(await page.evaluate(() => typeof history.state === 'object' && history.state !== null && typeof Reflect.get(history.state, 'leaveGuardEntryAbove') === 'string')).toBe(true);
