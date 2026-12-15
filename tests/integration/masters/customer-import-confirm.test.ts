@@ -332,6 +332,19 @@ describe('a customer changed after the preview (AC-6)', () => {
     await expect(confirm(previewed)).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_CHANGED', httpStatus: 409 });
     expect(await snapshot()).toBe(before);
   });
+
+  it('refuses the confirm when a writer that did not bump updated_at made the plan remove more numbers than the token showed (409, nothing written; SQR-584-16)', async () => {
+    const valve = await seed({ shortName: 'EXVALVE', name: 'Example Valves Ltd', phones: ['+99 555 0101', '+99 555 0102'] });
+    // The row is an update that keeps one number: it removes 1 number and clears no field.
+    const previewed = await previewOf([{ shortName: 'EXVALVE', name: 'Example Valves Ltd', mobile: '+99 555 0101' }]);
+    expect(previewed.answer.totals).toMatchObject({ toUpdate: 1, clearedFields: 0, removedNumbers: 1 });
+    // A buggy writer: it added a third number after the preview and did not touch `updated_at`, so the row is still an update, now removing 2 numbers. Only the numbers leg of the totals check can see it.
+    await db.owner.query("INSERT INTO customer_phones (customer_id, position, number) VALUES ($1::uuid, 3, '+99 555 0103')", [valve]);
+    const before = await snapshot();
+
+    await expect(confirm(previewed)).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_CHANGED', httpStatus: 409 });
+    expect(await snapshot()).toBe(before);
+  });
 });
 
 /**
