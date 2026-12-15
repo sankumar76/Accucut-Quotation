@@ -8,7 +8,7 @@ import { CUSTOMER_COUNT_HEADER, CUSTOMER_LIST_DOWNLOAD_PATH } from './customer-l
 /**
  * The browser's side of the customer list's download (STORY-14.04, AQP-585 AC-8; ux-spec 0.11.6 and 0.11.8): one request, then the file is offered to the browser under the name the server gave. Nothing here decides
  * anything: who may download is the server's (the manifest row), and the file is built there. It ends in one of three ways the page draws: **ok** (the file was offered, with its name and the number of customers it
- * holds), **busy** (503 `EXPORT_BUSY`, which the server also answers when its audit entry could not be written, so no file was sent: "The portal is busy with other files"), or **failed** (anything else: "We could
+ * holds), **busy** (503 `EXPORT_BUSY`, which the server also answers when its audit entry could not be written or its transaction could not be committed, and 503 `DATABASE_BUSY`, when the database did not answer in time; no file was sent: "The portal is busy with other files"), or **failed** (anything else: "We could
  * not prepare the list"). It is fetched by a bare `import()` when a button is first pressed, so the page does not carry it (NFR-009).
  */
 
@@ -18,7 +18,8 @@ export type CustomerListOutcome =
   | { readonly status: 'failed' };
 
 const BUSY_STATUS = 503;
-const BUSY_CODE = 'EXPORT_BUSY';
+/** The two 503 answers that mean "busy": the export pool is full or the entry could not be written (`EXPORT_BUSY`), and the database did not answer in time (`DATABASE_BUSY`). No file was sent in either. */
+const BUSY_CODES: ReadonlySet<string> = new Set(['EXPORT_BUSY', 'DATABASE_BUSY']);
 const DIGITS = /^\d{1,7}$/u;
 
 /** The code of a problem answer, or an empty text; the session-ended rule is applied to it on the way. */
@@ -43,7 +44,7 @@ export async function downloadCustomerList(doFetch: Fetch = fetch, save: SaveFil
   }
   if (!response.ok) {
     const code = await codeOf(response);
-    return response.status === BUSY_STATUS && code === BUSY_CODE ? { status: 'busy' } : { status: 'failed' };
+    return response.status === BUSY_STATUS && BUSY_CODES.has(code) ? { status: 'busy' } : { status: 'failed' };
   }
   const fileName = fileNameFrom(response.headers.get('Content-Disposition')) ?? customerListFileName(now());
   const header = response.headers.get(CUSTOMER_COUNT_HEADER) ?? '';
