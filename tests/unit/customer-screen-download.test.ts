@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
+import { closure } from '../support/import-closure';
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
   usePathname: () => '/masters/customers',
@@ -14,6 +16,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const { CustomerScreen } = await import('@/components/features/masters/customer-screen');
+const { downloadNoteId } = await import('@/components/features/masters/customer-list-download-texts');
 
 /**
  * SCR-12 and the current list (STORY-14.04, AQP-585 AC-8; ux-spec 0.11.6; mock-up SCR-12.html), rendered to markup: the header's buttons in the order Download the current list, Import from Excel, Add customer;
@@ -97,14 +100,57 @@ describe('with no customer yet', () => {
   });
 });
 
+describe('the header button is described only by a note that is in the page (WCAG 4.1.2; ux-spec 0.11.18 part 2 (d); SQR-585-09)', () => {
+  const NOTE = 'customer-download-note';
+  const EMPTY = 'customer-download-empty-note';
+  const settled = { hasCustomers: false, opening: false, failed: false, skeleton: false };
+
+  it('with customers it is the line under the Search box, which the screen draws whatever the list is doing, unless the customer page is opening', () => {
+    expect(downloadNoteId({ ...settled, hasCustomers: true })).toBe(NOTE);
+    expect(downloadNoteId({ ...settled, hasCustomers: true, failed: true })).toBe(NOTE);
+    expect(downloadNoteId({ ...settled, hasCustomers: true, skeleton: true })).toBe(NOTE);
+  });
+
+  it('with none it is the note of the empty card, which is drawn only when the list shows its empty state', () => {
+    expect(downloadNoteId(settled)).toBe(EMPTY);
+  });
+
+  it.each([
+    ['the list shows its load error', { ...settled, failed: true }],
+    ['the list shows its skeleton', { ...settled, skeleton: true }],
+    ['the customer page is opening, and its skeleton replaces the whole card', { ...settled, opening: true }],
+    ['the page is opening and there are customers', { ...settled, hasCustomers: true, opening: true }],
+  ])('it describes nothing while %s: neither note is in the page', (_state, state) => {
+    expect(downloadNoteId(state)).toBeUndefined();
+  });
+
+  it('the screen draws the notes the id names: the empty card for no customer, the line under the Search box for some', () => {
+    expect(render([])).toContain(`id="${EMPTY}"`);
+    expect(render([ROW])).toContain(`id="${NOTE}"`);
+  });
+});
+
 describe('the list page carries only what it says (NFR-009: /masters/customers is held to 200 KB of first-load JavaScript; AQP-585 Nightly, total blocking time)', () => {
   const FEATURES = fileURLToPath(new URL('../../src/components/features/masters/', import.meta.url));
   const read = (file: string): string => readFileSync(`${FEATURES}${file}`, 'utf8');
   /** The files the list page loads for the download. */
   const LIST_PAGE_FILES = ['customer-screen.tsx', 'customer-results.tsx', 'customer-list-download-view.tsx', 'customer-list-download-texts.ts', 'use-customer-list-download.ts'];
+  /** What a module reached from the list page may never be: the import screen and its client, the card, the file help and refusal views and words, the preview, the download client (a bare `import()` on the first press). */
+  const FORBIDDEN_FILE = /customer-import-(screen|client|download|preview)|use-customer-import\.|customer-list-client/u;
+  const FORBIDDEN_PACKAGE = /^(exceljs|zod)(\/|$)/u;
 
   it('imports nothing of the import screen\'s words or views: the card, the file help and the refusal page words stay out of its first load', () => {
     for (const file of LIST_PAGE_FILES) expect(read(file), file).not.toMatch(/from\s+['"][^'"]*customer-import-download/u);
+  });
+
+  it('reaches none of the import screen\'s words or views, the preview, the download client, exceljs or zod through any chain of imports, however deep (SQR-585-06)', () => {
+    const reached = closure(['src/components/features/masters/customer-screen.tsx']);
+    const files = [...reached.keys()];
+    // A scan that read nothing cannot pass: it follows the page into the results and the download's own view.
+    expect(files).toContain('src/components/features/masters/customer-results.tsx');
+    expect(files).toContain('src/components/features/masters/customer-list-download-view.tsx');
+    expect(files.filter((file) => FORBIDDEN_FILE.test(file))).toEqual([]);
+    expect([...reached].flatMap(([file, packages]) => packages.filter((name) => FORBIDDEN_PACKAGE.test(name)).map((name) => `${file} imports ${name}`))).toEqual([]);
   });
 
   it('the words only the import screen draws are not in the list page\'s texts', () => {
