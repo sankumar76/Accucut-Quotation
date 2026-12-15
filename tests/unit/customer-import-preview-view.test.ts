@@ -94,8 +94,12 @@ function previewOf(rows: ReadonlyArray<ImportPreviewRow>, totals: Partial<Import
   };
 }
 
+const IDLE_DOWNLOAD = { state: { step: 'idle' }, press: () => undefined } as const;
+
 const html = (preview: CustomerImportPreview) =>
-  renderToStaticMarkup(createElement(CustomerImportPreviewView, { preview, fileName: 'example-customers.xlsx', fileSize: '48 KB', onCancel: () => undefined, onChooseAnother: () => undefined }));
+  renderToStaticMarkup(
+    createElement(CustomerImportPreviewView, { preview, fileName: 'example-customers.xlsx', fileSize: '48 KB', onCancel: () => undefined, onChooseAnother: () => undefined, download: IDLE_DOWNLOAD }),
+  );
 
 describe('the head of the step', () => {
   const markup = html(previewOf([add(2), update, problem], { clearedFields: 1, customersWithClearedFields: 1, removedNumbers: 1, customersWithRemovedNumbers: 1, spellingChanges: 1, rowsWithWarnings: 1 }));
@@ -120,12 +124,14 @@ describe('the head of the step', () => {
     expect(markup).toContain('1 row has a warning. It is imported as typed.');
   });
 
-  it('holds "Cancel import" alone in the action bar: no Import button, no password, no download (AC-5, DL-748)', () => {
+  it('holds "Cancel import" alone in the action bar: no Import button, no password, no download of rows (AC-5, DL-748)', () => {
     expect(markup).toContain('aria-label="Import actions"');
     expect(markup).toContain('Cancel import');
     expect(markup).not.toMatch(/>\s*Import\s*</);
     expect(markup).not.toMatch(/type="password"/);
-    expect(markup).not.toMatch(/Download/i);
+    // The one download of the page is the card of the current list (story 14.04), above the tabs and not in the action bar.
+    const bar = markup.slice(markup.indexOf('aria-label="Import actions"'));
+    expect(bar).not.toMatch(/Download/i);
   });
 });
 
@@ -361,12 +367,59 @@ describe('How your file was read', () => {
   });
 });
 
+describe('the card "Download the current list first" (STORY-14.04, AQP-585 AC-8)', () => {
+  const withWork = previewOf([add(2), update, restore], { clearedFields: 1, customersWithClearedFields: 1, removedNumbers: 1, customersWithRemovedNumbers: 1, toRestore: 1 });
+
+  it('is in every preview that has something to import, after "How your file was read" and before the tabs, and names what that import does', () => {
+    const preview = { ...withWork, howRead: { ignoredColumns: ['Notes'], shortNameReadAsCode: false } };
+    const markup = html(preview);
+    const read = markup.indexOf('How your file was read');
+    const card = markup.indexOf('Download the current list first');
+    const tabs = markup.indexOf('role="tablist"');
+    expect(read).toBeGreaterThan(-1);
+    expect(card).toBeGreaterThan(read);
+    expect(tabs).toBeGreaterThan(card);
+    expect(markup).toContain('This import clears 1 field, removes 1 phone number and brings back 1 deleted customer.');
+    expect(markup).toContain('>Download the current list</button>');
+  });
+
+  it('is there for a preview that only adds, and then names nothing that is cleared, removed or brought back', () => {
+    const markup = html(previewOf([add(2), add(3)]));
+    expect(markup).toContain('Download the current list first');
+    expect(markup).toContain('Keep a copy of your customers as they are now, before you confirm. If it turns out wrong, import this copy');
+    expect(markup).not.toContain('This import');
+  });
+
+  it('is not in "Nothing to import": nothing is written, so there is nothing to go back from', () => {
+    const markup = html(previewOf([quiet]));
+    expect(markup).toContain('Nothing to import.');
+    expect(markup).not.toContain('Download the current list');
+  });
+
+  it('shows the state of the download it is given: Downloaded with its name, and Download again', () => {
+    const markup = renderToStaticMarkup(
+      createElement(CustomerImportPreviewView, {
+        preview: withWork,
+        fileName: 'example-customers.xlsx',
+        fileSize: '48 KB',
+        onCancel: () => undefined,
+        onChooseAnother: () => undefined,
+        download: { state: { step: 'downloaded', fileName: 'Customer-Master-2026-12-12-1430.xlsx', count: 7 }, press: () => undefined },
+      }),
+    );
+    expect(markup).toContain('Customer-Master-2026-12-12-1430.xlsx was downloaded.');
+    expect(markup).toContain('>Download again</button>');
+  });
+});
+
 describe('what the lazy view must not do', () => {
   const ROOT = fileURLToPath(new URL('../../', import.meta.url));
   // Without its comments: a sentence that says there is no download is not a download.
   const source = readFileSync(`${ROOT}src/components/features/masters/customer-import-preview-view.tsx`, 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
+    .replace(/^\s*\/\/.*$/gm, '')
+    // The card of the current list (story 14.04) is the one download the page has, and its names are the only ones that may hold the word.
+    .replace(/CustomerImportDownloadCard|customer-import-download-card|CustomerListDownloadState|use-customer-list-download|readonly download:|download=\{download\}|download,|download \}/g, '');
 
   it('has no control that downloads the problem rows, and no export of what the Admin sees (DL-748)', () => {
     expect(source).not.toMatch(/download|\.csv|Blob|createObjectURL/i);

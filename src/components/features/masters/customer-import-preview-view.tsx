@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
 import type { CustomerImportPreview, ImportPreviewRow } from '@/lib/masters/customer-import-preview';
 
+import { CustomerImportDownloadCard } from './customer-import-download-card';
 import { CHOOSE_ANOTHER_FILE } from './customer-import-texts';
 import {
   ACTIONS_REGION,
@@ -51,6 +52,7 @@ import {
   warningSentence,
   type PreviewTab,
 } from './customer-import-preview-texts';
+import type { CustomerListDownloadState } from './use-customer-list-download';
 
 /**
  * SCR-28's second step, "Check the preview" (STORY-14.02 AC-5 to AC-8, AC-10; ux-spec 0.11.8; the mock-up SCR-28.html): the tiles, the summary notice, "How your file was read" and the six tabs. It shows the answer
@@ -560,9 +562,11 @@ export interface PreviewViewProps {
   readonly onCancel: () => void;
   /** "Choose another file" of the Nothing to import state: the same step as Cancel import, with no notice. */
   readonly onChooseAnother: () => void;
+  /** The screen's one download of the current list (story 14.04), for the card above the tabs. */
+  readonly download: CustomerListDownloadState;
 }
 
-export function CustomerImportPreviewView({ preview, fileName, fileSize, onCancel, onChooseAnother }: PreviewViewProps) {
+export function CustomerImportPreviewView({ preview, fileName, fileSize, onCancel, onChooseAnother, download }: PreviewViewProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [tab, setTab] = useState<PreviewTab>(() => firstTab(preview.totals));
   const summary = summaryLines(preview);
@@ -624,6 +628,7 @@ export function CustomerImportPreviewView({ preview, fileName, fileSize, onCance
           </ul>
         </Notice>
       ) : null}
+      {nothing ? null : <CustomerImportDownloadCard totals={preview.totals} download={download} />}
       {nothing ? (
         <div className="flex flex-wrap gap-s-3">
           <Button asChild>
