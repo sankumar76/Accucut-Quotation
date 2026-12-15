@@ -385,8 +385,8 @@ interface ChangeWorld {
   readonly rows: Readonly<Record<'clearsEmail' | 'emptiesMobile' | 'changesPincode' | 'reorders' | 'respells' | 'restored', InventedRow>>;
 }
 
-const ONE = '+99 555 0201';
-const TWO = '+99 555 0202';
+const ONE = '+99 555 0161';
+const TWO = '+99 555 0162';
 
 /** A row of the file that holds the customer as the portal has it, every cell not named left empty, so the change under test is the only one. */
 const emptyRow = (shortName: string, name: string, more: InventedRow = {}): InventedRow =>
@@ -458,8 +458,9 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     const empties = changeCard(page, world.emptiesMobile.name);
     await expect(empties.getByText('Removes 2 phone numbers')).toBeVisible();
     await expect(empties.getByText('All phone numbers will be removed')).toBeVisible();
-    await expect(empties.getByText('Will be removed')).toHaveCount(2);
-    await expect(empties.getByText('+99 555 0201')).toHaveCSS('text-decoration-line', 'line-through');
+    // Exact: `getByText` ignores case, so a plain 'Will be removed' also finds the After cell's 'All phone numbers will be removed' (a count of 3).
+    await expect(empties.getByText('Will be removed', { exact: true })).toHaveCount(2);
+    await expect(empties.getByText(ONE)).toHaveCSS('text-decoration-line', 'line-through');
     await expect(changeCard(page, world.reorders.name).getByText('Same numbers, new order')).toBeVisible();
     await expect(changeCard(page, world.changesPincode.name).getByText('No field is cleared')).toBeVisible();
     // The amber edge (a 4 px inset shadow, beside the card's own drop shadow) belongs to the two cards that lose data, and to no other.

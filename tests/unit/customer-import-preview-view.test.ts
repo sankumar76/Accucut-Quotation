@@ -388,6 +388,9 @@ describe('the markers of what is cleared and removed (AC-6, ux-spec accessibilit
     expect(markup).toMatch(iconBadge('warn', 'Removes 2 phone numbers'));
     expect(markup).toMatch(iconBadge('warn', 'All phone numbers will be removed'));
     expect(markup).not.toContain('Removes all phone numbers');
+    // One "Will be removed" badge for each of the two numbers, and the After cell's own badge is a different one: three badges hold those words, two of them exactly.
+    expect(markup.split('>Will be removed<').length - 1).toBe(2);
+    expect(markup.split('>All phone numbers will be removed<').length - 1).toBe(1);
   });
 
   it('the header badges carry an icon: the amber ones, the spelling change and the restore (mock-up: edit and undo)', () => {
