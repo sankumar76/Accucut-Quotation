@@ -34,6 +34,22 @@
   {
     "RuleID": "generic-api-key",
     "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+    "StartLine": 426,
+    "EndLine": 426,
+    "StartColumn": 6,
+    "EndColumn": 60,
+    "File": "tests/support/session-harness.ts",
+    "Commit": "169691217a3ae5aeab3d654368168fa70d6d1973",
+    "Author": "sankumar76",
+    "Email": "sankumar76@gmail.com",
+    "Date": "2026-12-13T18:32:48Z",
+    "Message": "feat(customers): import preview route, reader thread task, header rule, cell reading, token and the SCR-28 first step [AQP-583]\n\nThe Admin-only POST /api/v1/customers/import/preview reads a workbook in the export\nthread (JSZip through ExcelJS load, never unzipper, nothing written to disk), applies\nthe header rule and reads cells from their values, and signs a preview token. The\nplanner that checks rows against the shared rules and the portal's customers is a\nplaceholder (501) until it is built on the 14.01 rules. The page and its choose-file\nstep are added; item 8 of ADR-023 is MALFORMED_UPLOAD for the import routes only.\n\nClaude-Session: https://claude.ai/code/session_0117Pv9pfMmFwjnf2npWRM7R",
+    "Entropy": 4.308295,
+    "Fingerprint": "169691217a3ae5aeab3d654368168fa70d6d1973:tests/support/session-harness.ts:generic-api-key:426"
+  },
+  {
+    "RuleID": "generic-api-key",
+    "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
     "StartLine": 224,
     "EndLine": 224,
     "StartColumn": 263,
