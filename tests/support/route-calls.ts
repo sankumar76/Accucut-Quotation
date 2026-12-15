@@ -40,6 +40,10 @@ export interface UploadRecipe {
   readonly fileName: string;
   readonly type: string;
   readonly bytes: Uint8Array;
+  /** Text parts sent before the file, in order (the customer import's confirm: `password`, then `acknowledged`). */
+  readonly fields?: ReadonlyArray<readonly [name: string, value: string]>;
+  /** Headers the call carries beside the form's own (the confirm's token header). */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export interface CallContext {
@@ -288,6 +292,14 @@ function estimateCall(method: HttpMethod, path: string, context: CallContext): V
     // STORY-14.02: the customer import's preview. The valid call is a text file called a workbook: it passes the role and is refused by its content (422 IMPORT_FILE_UNREADABLE) before a place is taken or a customer is read, so the role matrix needs no workbook and no database for it.
     case 'POST /api/v1/customers/import/preview':
       return { id, upload: { fileName: 'invented-customers.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: PLAIN_TEXT }, status: 422 };
+    // STORY-14.03: the customer import's confirm. The valid call is the Admin's own right password (`HARNESS_PASSWORD`, so the step-up passes and clears its count), no token and a text file: it is refused 409 IMPORT_PREVIEW_EXPIRED
+    // by the token before the file is read or the database is touched, so the role matrix needs no workbook and no database for it.
+    case 'POST /api/v1/customers/import/confirm':
+      return {
+        id,
+        upload: { fileName: 'invented-customers.xlsx', type: 'application/octet-stream', bytes: PLAIN_TEXT, fields: [['password', HARNESS_PASSWORD], ['acknowledged', '']] },
+        status: 409,
+      };
     case 'PUT /api/v1/estimates/[id]/nodes/[nodeId]/image':
       return { id, upload: { fileName: 'invented-notes.png', type: 'image/png', bytes: PLAIN_TEXT }, status: 415 };
     case 'DELETE /api/v1/estimates/[id]/nodes/[nodeId]/image':
