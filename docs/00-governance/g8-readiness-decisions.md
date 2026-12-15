@@ -174,6 +174,16 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 - **Reviewer-standards' delta read** of `0a168346..eeff1357` (DL-802 (F) (4)): no Blocker, Critical or Major, so N does not move. **STD-F-03 is 200 on N** (DL-804).
 - **#1124 (DEF-161 finding 1, test-only) waits until after the delivery lead's G8 sign-off, and so does the PR for #1121** (DL-805): a later head cannot take over N's package or regression without its own reads. Docs-only merges continue (F4); the G8 head is N by full SHA, not the tip of `master`, and no later push's package is of record.
 
+**Update, 15 Dec (DL-807): master's own checks, the rollback check and the risk review, done before the hand checks. These statuses override the rows above where they differ.**
+- **G8-C-PICNAME: Met.** (b-ii) confirmed: run 46336314952 (attempt 1, `success`) logs PF-21c passing at [mobile], [tablet] and [desktop].
+- **G8-C-OQ15: Met.** The release notes hold no KG-1.
+- **G8-C-R018:** KG-3 and UP-3 meet DL-362 (4) (b) in substance; the product-manager adds "(A-35 not met; DL-362)" to KG-3 before sign-off.
+- **G8-C-AC8:** the record says "closed by the fallback, not met by a pass".
+- **Rollback statement (DL-800): meets G8's mandatory item** for the Windows install at N. Gap 4 joins decision 5 under KG-12 (the real-hardware restore, and NFR-013's 4-hour RTO unmeasured on real hardware) and RISK-011 is stated; gaps 1 and 2 are post-G8 (RISK-059); gap 3 is closed.
+- **Risk review at N:** RISK-033, RISK-044 and RISK-045 closed; RISK-051 confirmed closed; RISK-058 confirmed at 6 (the delivery lead keeps the zip or lets it expire on 2026-12-29T17:48:04Z); RISK-059 new. The per-risk table is in the G8 draft at the end of `gate-log.md`.
+- **G8-C-UX05:** open, the delivery lead to decide (the coordinator is asking). QA's records say Met on 4 Dec (#919, `dc385045`); master reads the scope question at the verdict.
+- **The G8 record is pre-drafted** at the end of `gate-log.md`, marked DRAFT, NOT DECIDED.
+
 ### 3.1 CR-04 release unit: items for its G8-or-later record (added 2026-12-15)
 
 CR-04 does not merge before G8 (DL-734), so nothing here is a condition of this G8. These items belong to the CR-04 release unit's record at G8 or later (the unit composed under #1114). Wording is the reviewer's, verbatim, by the coordinator's ruling of 2026-12-15.

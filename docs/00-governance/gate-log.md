@@ -7878,3 +7878,154 @@ Refs #346
 **Risks registered:** RISK-058 (6, green): the package of record cannot be rebuilt and its CI copy expires on 29 Dec.
 
 **Posted:** nothing (the brief said not to post); the orchestrator posts.
+
+## G8 – Release Readiness — Release 1 at N `eadb32e0` — `<<sign-off date, YYYY-MM-DD>>` — DRAFT, NOT DECIDED
+
+> **DRAFT. NOT DECIDED. This is not a gate decision and nobody may cite it as one.** Pre-drafted by master on
+> 2026-12-15 (DL-806 (x), DL-807) so that the G8 record can follow QA's read of the hand checks within the hour. Every
+> field still open is marked `<<...>>`. What remains: the hand-check outcomes (H-1, H-2, H-6, H-7), QA's read of them,
+> G8-C-UX05 (open, the delivery lead to decide), the items in "Owed before the verdict" below, the sign-off date and
+> master's verdict. **At the verdict** master fills the `<<...>>` fields of this entry in place and replaces this banner
+> with the decision line, in one commit that names the change; nothing else in the entry changes without a dated note.
+> This keeps one G8 record in the log, not a draft and a copy.
+
+- **Decision:** `<<GO / CONDITIONAL GO / NO-GO>>` (master **recommends**; the human delivery lead, Santhosh, **approves**. G8 is a human approval point, CLAUDE.md §1a and §3)
+- **Decided by:** master (recommendation) · **Human approval:** `<<APPROVED / CHANGES: … on <date>, with the source of the answer checked under DL-007>>` · **Human override:** `<<none / …>>`
+- **Attempt:** 1
+- **What G8 approves:** the product at N. **Not a go-live, not a deployment** (DL-753 (c4)). The customer goes live on the hosted website, Hosting release H1, with its own decision. The Windows install is the one G8 target for the rollback statement, and it is dormant while the customer goes hosted.
+- **Head and evidence of record** (DL-803, DL-805 (g)):
+  - Frozen head N: `eadb32e024554aa4d8ecf13b15314374f9d3a213` (one parent `4ccfe42c`; tree `7cc9d59e` = `eeff1357^{tree}`)
+  - Regression of record: CI 49601252772 (N's push, attempt 1): 7 of 7 jobs `success`; 2,931 passed, 98 skipped (all by-design gates, H-12), 0 failed, 0 flaky, 0 retries; clean under DL-660 and DL-799
+  - Package of record: Windows package run 49601252752 (job 152744885296), `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`; "matches" twice; Pester 639 / 0 / 0; built and CI-proven, **not rehearsed** (KG-12). Not reproducible; CI copy expires 2026-12-29T17:48:04Z (RISK-058)
+  - NFR-009 / NFR-010 reading at N: Nightly 49592047468 (tree-equal to N): every Lighthouse route at most 200 ms TBT (cost view 83 ms), CLS 0.000 on the cost view; Capacity and latency green. Stage 11b at N: `/estimates/[code]` 196,933 B (ceiling 197,000), `costs/[slNo]` 169,040 B, `export` 170,609 B. Stage 7 green (0 high or critical)
+  - DEF-200 (Sev-3): fix merged at N; pass at the frozen head (Nightly 49592047468); **`<<n>>` of 2** closing Nightlies on the day of the verdict (DL-806 (1) (c), (d): a leg counts at a later tip only if N is its ancestor and `git diff N..<head>` touches no DL-706 (2) (e) path and no `nightly.yml` measuring path)
+- **Artefacts evaluated (at this draft):** `docs/02-product/release-notes-r1-g8.md` (`ee0dfdfa`); `docs/02-product/release-plan.md` 0.80 (5.5, 5.6 pointer at :977); `docs/04-architecture/architecture.md` 9.7.1 (`bacc5c0a`; SRS-567-13 row restated at N in `7ac9e887`); `docs/00-governance/g8-readiness-decisions.md` (Parts 2 and 3); `docs/00-governance/risk-register.md` (DL-807); `docs/07-qa/N-eadb32e0-read.md` (`d8f4215d`); `docs/07-qa/g8-regression-summary.md`; `docs/07-qa/final-review-g8.md`; `docs/07-qa/rehearsal-step-sheet-reduced-2026-12-07.md` section 2 (`98e6e810`); `docs/06-reviews/AQP-567/` (incl. `standards-delta-2.md`, `92ca75aa`); Jira AQP (Stories and Bugs not Done, read 2026-12-15); `deploy/windows/*` and `scripts/package-windows.ps1` at N. **At the verdict, add:** `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` with the results `<<commit>>`; QA's read `<<path, commit>>`
+
+| # | Check | Mandatory | Result | Evidence |
+|---|-------|-----------|--------|----------|
+| 1 | All sprint stories Done or formally Deferred | ✱ | `<<✅ / ❌>>` | Jira, Stories not Done on 15 Dec: AQP-312 (STORY-10.11, In Review: AC-8 closed by the fallback, DL-362; G8-C-ADMFB met), AQP-355 (STORY-09.08, To Do: deferred, DL-374, e-mail off), AQP-582 to AQP-586 (CR-04: after G8, DL-734, DL-757). The site has no Deferred status, so "formally Deferred" = a Jira comment citing the DL. **Owed:** scrum-master records AQP-312's outcome (Done on DL-362, or Deferred with the reason) and a deferral comment on AQP-355 and AQP-582 to AQP-586. Re-read Jira at the verdict |
+| 2 | No open Sev-1 / Sev-2 defects (without the delivery lead's written word, CLAUDE.md §9 (3)) | ✱ | `<<✅ / ❌>>` | Jira on 15 Dec: **AQP-508 DEF-152, Sev-1**: closes on an H-1 PASS (E1 and E2 on one real iPhone or iPad, DL-795) `<<H-1 result>>`. **AQP-488 DEF-131, Sev-2**: Row E closes on an H-2 PASS (G8-C-FR064) `<<H-2 result>>`. **AQP-443 DEF-087, Sev-2**, with DEF-163 and DEF-173 (Done in Jira; their files keep the rehearsal half open): "fix merged and CI-proven; real-hardware proof deferred with the local install", the delivery lead's DL-753 (c7) answer, not a waiver. **AQP-537 DEF-171, Sev-2**: accepted in writing (DL-544, DL-545), read out with decision 5. A FAIL of H-1 is Sev-1; of H-2 or H-7, Sev-2 (DL-806 (2) (ii)): any of them makes this ❌ |
+| 3 | Release notes present | ✱ | ✅ (pre-checked; final read `<<at the verdict>>`) | `docs/02-product/release-notes-r1-g8.md` (`ee0dfdfa`): N, the package of record and its SHA-256, the regression of record, the DEF-200 line with its closure condition and miss rule (DL-806), KG-11 dropped, no KG-1 (G8-C-OQ15), decision 5's list as DL-796 and DL-804 state it. Placeholders left: the sign-off date and this record's reference. Two wording items before sign-off (conditions C1, C2) |
+| 4 | Rollback plan stated | ✱ | ✅ | **DL-807 (1):** architecture 9.7.1 (`bacc5c0a`) for the Windows install meets DL-800's three tests at N: only routes in the package of record (`update.ps1`, `backup.ps1 -Reason release`, `restore.ps1` with its `newer-release` stop, README "Update" :345, "P3009" :402, "Start over after a failed install" :548, "Restore a backup" :656; `git diff 4ccfe42c eadb32e0 -- deploy scripts prisma` empty); no rehearsed restore claimed; the DEF-087 / H-4 and DEF-163 / DEF-173 / H-5 deferrals stated. G8 is a first install: its rollback is not going live. Release notes "Deployment & Rollback" and release plan 5.6 point to it. Gaps: 3 closed; 4 accepted at sign-off; 1 and 2 post-G8 (RISK-059) |
+| 5 | Risk register reviewed | | ✅ (DL-807) | 59 rows: 11 closed (RISK-033, RISK-044, RISK-045 closed at N; RISK-051 confirmed closed), 48 open with score and owner confirmed at N; table below. `<<re-read RISK-039, RISK-040, RISK-046 at the verdict>>` |
+| 6 | Final review: no open Blocker, Critical or Major without the delivery lead's word (CLAUDE.md §9 (3)) | | `<<✅>>` | `docs/07-qa/final-review-g8.md`; the delta reads on #1115 (`docs/06-reviews/AQP-567/`: performance delta-1, quality, standards delta-2 to `eeff1357`): no Blocker, Critical or Major open. STD-F-03 (a waived Major, 200 on N, DL-804) is read out with decision 5 |
+| 7 | Hand checks read by QA (DL-806 (2)) | | `<<…>>` | H-1 `<<PASS / FAIL, device, commit>>`; H-2 `<<…>>`; H-6 `<<grade>>`; H-7 `<<…>>`; on the hosted preview at `4ccfe42c` or later, commit written down (DL-793, DL-794). H-3 waived (DL-714 (a)); H-4, H-5, H-8 deferred with the install test (DL-753, DL-794 (2)); H-12 closed on N |
+| 8 | Master recommends; the delivery lead approves | | `<<…>>` | Stated in the Rationale. The recommendation names exactly one head: N, by full SHA (DL-805) |
+
+**Part 3 conditions at N** (`g8-readiness-decisions.md` Part 3 with its 13 Dec and 15 Dec updates; master's own checks done 15 Dec, DL-807 (4))
+
+| Condition | Status at this draft | Evidence or what remains |
+|---|---|---|
+| G8-C-581 | Install-day condition; not met at G8, dormant with the local install | DL-602 note (3), DL-753. Named in the recommendation as not met at G8 |
+| G8-C-831 | Post-G8 item | #831 first after G8 (DL-478) |
+| G8-C-AC8 | **Closed by the fallback, not met by a pass** | DL-362 (4), in those words |
+| G8-C-ADMFB | Met | #681 (`9e3111c0`), #699; rehearsal read-back deferred with the install test (DL-753) |
+| G8-C-AUDIT-CROSS-SPAWN | Met | #895 (`58a81e5c`) |
+| G8-C-AUDIT-UNZIPPER | Met at N | DL-803: N contains `92c7de1c`; Stage 7 green on CI 49601252772. KG-11 dropped; the never-install statement for `b5136464` and anything built from `4a9b59d3` stays |
+| G8-C-CI | Delivery lead (5) | Written acceptance at sign-off (RISK-023) |
+| G8-C-CI-JOB-40 | Post-G8 item | #865 (DL-633) |
+| G8-C-DEF053, G8-C-DEF085 | Met with a regression rule / accepted (KG-4, KG-6) | No T1 or T2 trigger on CI 49601252772 (DL-803) |
+| G8-C-DEF069, G8-C-DEF084 | Met | DL-335; DEF-084 closed 25 Nov |
+| G8-C-DEF087 | Deferred with the local install (DL-753 (c7)) | "Fix merged and CI-proven; real-hardware proof deferred"; Stage 13 green on N's package run |
+| G8-C-DEF145CLS, G8-C-DEF150-PROD | `<<QA / final review states the outcome>>` | DL-473; DL-486 (QA's regression summary section 7 recorded a permission denial for DEF150-PROD: `<<run, or the delivery lead's written waiver>>`) |
+| G8-C-DEF152-IOS | `<<Met on H-1 PASS / FAIL>>` | One device passing meets it (DL-795); H-1 at `4ccfe42c` or later counts for N (DL-793) |
+| G8-C-ENGGHOST | Not met; open and named (UX-DEV-1) | DL-474 (c) |
+| G8-C-FIRSTLOAD-194, G8-C-LEADVALUES | Post-G8 items | DL-468, DL-474 (a) |
+| G8-C-FR064 | `<<Met on H-2 PASS>>` | DEF-131 Row E: ED-4, ED-6, ED-9 verified 4 Dec; ED-32 by hand = H-2 |
+| G8-C-MAILOFF | Moved by the delivery lead's word (DL-755), not passed | KG-2; e-mail off on every environment |
+| G8-C-NEXTADV | Met | Next.js unchanged since the check (DL-780 (b3)) |
+| G8-C-NFR10 | (a) Met; (b) deferred with the local install | DL-407; DL-753 |
+| G8-C-NFR9 | Met at N | DL-803 |
+| G8-C-OQ15 | **Met** (master's check, 15 Dec) | The release notes hold no KG-1 (`grep`) |
+| G8-C-PICNAME | **Met** (master's check, 15 Dec) | Run 46336314952 (attempt 1, `success`): PF-21c passes at [mobile] (job 141577351876), [tablet] (141577351975), [desktop] (141577351867) |
+| G8-C-PRF811-NFR9 | Met at H1; decision 4 not fired | DL-719 (2); N's reading within limits |
+| G8-C-PRF811-PRESS53 | Met (accepted by master, DL-515); read out for information | |
+| G8-C-R018 | Delivery lead (5); KG-3 and UP-3 **met in substance** (master's check, 15 Dec) | KG-3 does not name A-35 or DL-362: condition C2 |
+| G8-C-SCR07FIG | Delivery lead (5) | DEF-136 Sev-4 |
+| **G8-C-UX05** | **Open, delivery lead to decide** (the coordinator is asking) | Scope (DL-378 (7)): SCR-05 and ux-spec for DEF-081 items 8, 10, 11, 14, 15, with DL-412, DL-414, DL-418's hand-over items. **Records conflict:** QA's `g8-regression-summary.md:311` and `final-review-g8.md:373` record it MET on 4 Dec by docs PR #919 (`dc385045`); DL-806 (ix) and Part 3 record uncommitted SCR-05 and ux-spec edits in the main checkout, which belong to the CR-01 UX session. At the verdict master reads whether those edits fall inside the scope above and records the delivery lead's word: `<<…>>` |
+
+**Decision 5, read out at sign-off** (`g8-readiness-decisions.md` Part 2 as corrected by DL-796 and DL-804; the delivery lead accepts in writing): G8-C-CI; G8-C-R018 (RISK-018 at 10, A-35 not met); STD-F-03 (200 on N); DEF-171 (Sev-2, lists A and B, first update); test limitations DEF-053 (KG-4) and DEF-085 (KG-6); design deviations UX-DEV-1, G8-C-SCR07FIG `<<and any QA adds>>`; G8-C-PRF811-PRESS53 (information); PRF-G8-05 (KG-10); RISK-016 (16); KG-2; **KG-12, which also covers: the real-hardware restore (H-4, DEF-087), the interrupted update (H-5, DEF-163, DEF-173), H-8, and NFR-013's 4-hour RTO, unmeasured on real hardware (DL-807 (2), gap 4 (a), (b))**; DEF-200 (information, `<<n>>` of 2). **Also stated in the record, accepted earlier:** RISK-011 (backups on the same disk, DL-211; gap 4 (c)); RISK-006 (DL-008); RISK-001. **The delivery lead's own decision at sign-off:** RISK-058, keep the package of record (copy it before 2026-12-29T17:48:04Z) or let it expire. **A statement, not an acceptance:** the 10 Dec package `b5136464`, and anything built from `4a9b59d3`, is never installed or deployed for anyone.
+
+**Risk-register review at N** (DL-807; open risks only, score and owner as in the register on 15 Dec)
+
+| Risk | Score | Owner | Disposition at G8 |
+|---|---|---|---|
+| RISK-001 | 10 🟡 | Santhosh | Accept at sign-off (stated): every sign-off answer is checked against the session log (DL-007) |
+| RISK-002 | 5 🟢 | Santhosh | Carried after G8; closes on the first parallel run with nested quantities |
+| RISK-003 | 10 🟡 | Santhosh | Closes at the sign-off (the G8 date it measures) |
+| RISK-004 | 8 🟡 | Santhosh | Carried; offline is a later release (FR-092) |
+| RISK-006 | 12 🟡 | Santhosh | Accept at sign-off (stated; DL-008): repository public |
+| RISK-007 | 12 🟡 | product-manager; scrum-master | Closes at the sign-off |
+| RISK-008 | 9 🟡 | Santhosh; product-manager; orchestrator | Closes at the sign-off; RISK-046 carries the after-G8 lanes |
+| RISK-010 | 4 🟢 | solution-architect | Accept at sign-off as KG-7; G8-C-NFR10 (b) deferred with the local install |
+| RISK-011 | 10 🟡 | Santhosh | Accept at sign-off (accepted 13 Nov, DL-211): one disk holds data and backups; rollback statement gap 4 (c) |
+| RISK-013 | 6 🟢 | Santhosh | Carried |
+| RISK-014 | 6 🟢 | Santhosh; Accucut IT | Accept at sign-off as KG-2 (e-mail off) |
+| RISK-015 | 6 🟢 | qa-engineer; product-manager | Carried |
+| RISK-016 | 16 🔴 | Santhosh; product-manager | Accept at sign-off (decision 5) |
+| RISK-017 | 9 🟡 | Santhosh; Accucut IT | Dormant with the local install |
+| RISK-018 | 10 🟡 | Santhosh; Accucut IT | Accept at sign-off as G8-C-R018 (KG-3, UP-3) |
+| RISK-019 | 8 🟡 | Santhosh | Carried (process) |
+| RISK-020 | 6 🟢 | product-manager; solution-architect; reviewer-performance (G8-C-NFR9) | Carried: N reads 196,933 B on `/estimates/[code]`, under the 198,000 B trigger; G8-C-FIRSTLOAD-194 after G8 |
+| RISK-021 | 8 🟡 | solution-architect; developer (10.04) | Dormant with the local install |
+| RISK-023 | 8 🟡 | solution-architect (approach); scrum-master (story); developer | Accept at sign-off as G8-C-CI |
+| RISK-024 | 8 🟡 | solution-architect (rule, display form); product-owner (AC lines); developer of each … | Carried |
+| RISK-025 | 6 🟢 | orchestrator (merge preconditions); master (every pre-merge condition named in the … | Carried (process) |
+| RISK-026 | 6 🟢 | orchestrator (tracking); master (each pre-G8 condition gets an issue or a named record) | Closes with the G8 record |
+| RISK-027 | 12 🟡 | developer (pre-push scan, plain fixtures); delivery lead (branch deletion, standards item) | Carried (process) |
+| RISK-028 | 8 🟡 | developer (shared components wrap by default); qa-engineer (longest-name test at three … | Carried |
+| RISK-029 | 9 🟡 | solution-architect; Accucut IT | Dormant with the local install |
+| RISK-030 | 8 🟡 | orchestrator (lane order, briefs); delivery lead (the allow rule, branch clean-up) | Carried (process) |
+| RISK-032 | 6 🟢 | solution-architect | Dormant (Compose stack) |
+| RISK-034 | 12 🟡 | qa-engineer (rehearsal record); solution-architect (install-check list); Santhosh and … | Accept at sign-off as KG-12; dormant with the local install |
+| RISK-035 | 12 🟡 | developer (DEF-065 fix); qa-engineer (DEF-038 classification, verification); master … | Carried; the first update touches `use-part-form.ts` (STD-F-03 split) |
+| RISK-036 | 12 🟡 | solution-architect (ADR-021 and its security section) | Post-G8 (H1) |
+| RISK-037 | 8 🟡 | delivery lead (the choice, DL-379 (2)); solution-architect (GitHub #710) | Accept at sign-off as KG-2a; B merged (#715), not run on hardware |
+| RISK-039 | 8 | developer (lane 1); qa-engineer for the device check | Open to H-1: closes on an H-1 PASS plus QA's pointer to DL-516's one-off record |
+| RISK-040 | 12 🟡 | orchestrator (merge order); reviewer-quality (the combined review, DL-520 (3) (a) to … | Accept at sign-off at 12 unless QA states N's regression read the five CR-02 items at three widths |
+| RISK-041 | 9 🟡 | orchestrator (the merge and the diff check); developer lane 2 (the minimal bump) … | Carried through the release (watch); Stage 7 green at N |
+| RISK-042 | 4 🟢 | orchestrator (lane order; names one owner for the shared parts); solution-architect … | Post-G8 (CR-03, H1) |
+| RISK-043 | 9 🟡 | product-manager (CR-03 release notes, C1; KG-9, C4); qa-engineer (customer … | Post-G8 (CR-03) |
+| RISK-046 | 12 🟡 | orchestrator (the G8 lane plan and the priority order); product-manager (release order … | Re-read at G8 on the scrum-master's CR-04 count (DL-745 (3)); post-G8 |
+| RISK-047 | 12 🟡 | solution-architect (migration and import design); developer (build, test-first) … | Post-G8 (CR-04) |
+| RISK-048 | 8 🟡 | solution-architect (data handling in the import design); developer; master (the §9 (2) … | Post-G8 (CR-04) |
+| RISK-049 | 9 🟡 | every agent; orchestrator (relays the rule in each brief); the delivery lead (settings) | Carried (process) |
+| RISK-052 | 4 🟢 | Santhosh | Carried (housekeeping) |
+| RISK-053 | 8 🟡 | Santhosh (install day); solution-architect (guide fix) | Dormant with the local install |
+| RISK-054 | 8 🟡 | Santhosh (what the customer uses until H1); product-manager (H1 plan and the interim … | Post-G8 (H1) |
+| RISK-055 | 6 🟢 | Santhosh | Post-G8 (e-mail test) |
+| RISK-056 | 4 🟢 | solution-architect (the rule); developer, 14.03 AQP-584 (the build and test) | Post-G8 (CR-04) |
+| RISK-057 | 12 🟡 | solution-architect (the deploy rule, `hosting-h1-dual-target.md` section 13) … | Post-G8 (H1) |
+| RISK-058 | 6 🟢 | Santhosh (keep or let expire); orchestrator (states it at the recommendation) | Delivery lead at sign-off: keep the zip, or let it expire on 2026-12-29T17:48:04Z |
+| RISK-059 | 6 🟢 | solution-architect (the R-A and R-B case, the add-only check); qa-engineer (the … | New (DL-807); post-G8, dormant with the local install |
+
+**Closed at N (DL-807):** RISK-033 and RISK-045 (watches "to G8", no trigger on CI 49601252772); RISK-044 (#938 merged 7 Dec as `97869b2e`, an ancestor of N; a record correction). **Confirmed closed:** RISK-051 (DL-722's reopen condition not met, DL-803). Closed earlier: RISK-005, RISK-009, RISK-012, RISK-022, RISK-031, RISK-038, RISK-050. **New:** RISK-059 (6), the rollback statement's gaps 1 and 2. **At the verdict, close:** RISK-003, RISK-007, RISK-008 (at the sign-off) and RISK-026 (with this record).
+
+**Conditions and owed items** (`<<re-read at the verdict; a mandatory item still ❌ then makes the decision NO-GO>>`)
+
+| # | Owner agent | Artefact | Required change | Due |
+|---|-------------|----------|-----------------|-----|
+| O1 | delivery lead; qa-engineer | `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md`, QA's read | H-1 (one device), H-2, H-6, H-7 done on the preview at `4ccfe42c` or later with the commit; QA grades and records; a FAIL comes to master the same hour | Before the verdict (critical path, DL-806 (2)) |
+| O2 | scrum-master | Jira AQP-312, AQP-355, AQP-582 to AQP-586 | AQP-312's outcome recorded (Done on DL-362, or Deferred with the reason); a deferral comment citing the DL on AQP-355 (DL-374) and AQP-582 to AQP-586 (DL-734, DL-757) | Before the verdict (check 1) |
+| O3 | delivery lead (via the coordinator) | G8-C-UX05 | Their word on G8-C-UX05; master reads the scope question above | Before the verdict |
+| O4 | qa-engineer | QA's read | RISK-040: whether N's regression read the five CR-02 items at three widths; RISK-039: the record of DL-516's Firefox and WebKit one-off; G8-C-DEF145CLS and G8-C-DEF150-PROD outcomes | With the hand-check read |
+| O5 | scrum-master | count for RISK-046 | CR-04 developer-days left (DL-745 (3)) | Before the verdict |
+| C1 | product-manager | `docs/02-product/release-notes-r1-g8.md` KG-12 row | Add one clause: "NFR-013's 4-hour restore time is not measured on real hardware" (gap 4 (b)). If not added, master reads it out at sign-off | Before sign-off |
+| C2 | product-manager | same file, KG-3 row | Add "(A-35 not met; DL-362)" (DL-362 (4) (b)) | Before sign-off |
+| C3 | product-manager | same file | Fill the sign-off date and this record's reference; DEF-200's `<<n>>` of 2 | At the verdict |
+| C4 | orchestrator | Jira AQP-1, `docs/project-state.md` | Post the decision; state RISK-058 at the recommendation; daily update | At the verdict |
+
+**Post-G8 steps named in this record (not G8 conditions)**
+
+1. **The records branch (the coordinator's ruling, DL-807 (7)).** Nothing is merged into `docs/AQP-1-records-u` before the sign-off. After it, the delivery lead runs `git merge origin/master` into records-u, and master reads the PR's file list: only `docs/**`, plus the requirements file if master rules it docs. `tsconfig.json` and any `deploy/` path come to master first, because `deploy/windows` files go into the zip (DL-805 (2)); any product-path change needs its own PR. The coordinator opened the follow-up issue.
+2. **#1124 and the PR for #1121** wait until after the sign-off (DL-805 (b), (c)); then update-branch and fully green CI on the exact head.
+3. **RISK-059 (gaps 1 and 2).** No Windows update that carries a migration is installed for a customer before one R-A and one R-B across a migration have passed (re-opened rehearsal or Stage 13). The solution-architect opens an `architecture` issue for a CI check that flags a migration that does not only add (it may join #629).
+4. **Re-opened rehearsal (if a local install is chosen):** re-specify the update row with a base package built at re-open from a named older commit, so the update applies at least one migration, named by its own run and SHA-256 (a fresh build of `4921cea0` qualifies, as a new artifact); baseline B's 10 Dec artifact (expires 19 Dec) is not kept. Section 3 rows R12, R14 (b), R17 and R19 are re-pointed then (QA, `98e6e810`). DL-807 (5)
+5. **DEF-200's two closing Nightlies** are counted on DEF-200 by QA; a miss goes to the coordinator and the delivery lead the same day; only a new regression caused by the fix is a revert ground (DL-806 (1)).
+6. **RISK-058:** the delivery lead's keep-or-expire decision is carried out before 2026-12-29T17:48:04Z.
+
+**Risks registered:** RISK-059 (new, DL-807). RISK-033, RISK-044, RISK-045 closed; RISK-051 confirmed closed.
+
+**Rationale:** `<<2–3 sentences at the verdict. Pre-read, master's position on the evidence so far: every mandatory item that does not depend on the hand checks is met (release notes present; rollback plan stated and checked; risk register reviewed). Check 1 needs AQP-312's outcome recorded, and check 2 turns on H-1 and H-2. If the hand checks pass and O2 to O5 are done, the evidence supports a GO recommendation on N alone; a FAIL of H-1, H-2 or H-7 is a NO-GO with a fix route; G8-C-UX05 is the delivery lead's word either way.>>`
+
+**Posted:** nothing yet (draft). At the verdict, the orchestrator posts the decision on Jira AQP-1 under playbook 3.3, with the human-approval request (3.4).
