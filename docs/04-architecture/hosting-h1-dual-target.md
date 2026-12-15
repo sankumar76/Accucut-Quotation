@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Version | 0.3 (2026-12-13; 0.3 answers the product-manager's A-HR-2 to A-HR-4 (release plan v0.74 5.6.2; DL-753, DL-755): the hosted-route proofs H1-P1 to H1-P4 placed in the rows, new row 20 (H1-P1, DEF-163 on the web host's release job), rows 11 and 19 resized, new section 12. Total now about 23.5 developer-days (14.5 to 36.75). Earlier: 0.2 (2026-11-23) added the delivery lead's entry criterion, **since withdrawn by DL-620 (2026-12-07; see [h1-day1-readiness.md](h1-day1-readiness.md))**, and gave H1 as a duration from its start, not a date) |
+| Version | 0.4 (2026-12-15; 0.4 adds section 13, connection poolers and the two database time limits, after the 14.03 developer's local PgBouncer run found that a transaction-mode PgBouncer **refuses** the portal's connection, not that it drops the parameters. It corrects section 6 fix 4 and the section 5 Web host package row, gives the deploy rule and the role settings, and recommends the code form of fix 4 for H1. No change to the effort. Earlier: 0.3 (2026-12-13; 0.3 answers the product-manager's A-HR-2 to A-HR-4 (release plan v0.74 5.6.2; DL-753, DL-755): the hosted-route proofs H1-P1 to H1-P4 placed in the rows, new row 20 (H1-P1, DEF-163 on the web host's release job), rows 11 and 19 resized, new section 12. Total now about 23.5 developer-days (14.5 to 36.75). Earlier: 0.2 (2026-11-23) added the delivery lead's entry criterion, **since withdrawn by DL-620 (2026-12-07; see [h1-day1-readiness.md](h1-day1-readiness.md))**, and gave H1 as a duration from its start, not a date) |
 | Owner | solution-architect |
 | Status | Sizing for the delivery lead's scheduling (OQ-PM-16 (a)). It does not change G8. **H1 starts only after the customer's full sign-off of Release 1 on the Windows Server (ADR-021 entry criterion); until then H1 is design only** |
 | Decision it sizes | DL-350, AQP-1 comment 12971: G8 on Accucut's Windows Server (ADR-015), unchanged. After G8, Hosting release H1 adds a managed web host with a separate managed PostgreSQL. One codebase, two set-ups. Every fix lands in both. Data moves by export and import |
@@ -106,7 +106,7 @@ Rounded: **about 23.5 developer-days (14.5 to 36.75)** since v0.3; it was 22.5 (
 | Job | Where | Runs on | Required? | Wall time (estimate) | Runner minutes |
 |-----|-------|---------|-----------|----------------------|----------------|
 | Per-target unit tests: profile completeness for both values; client-address modes; job endpoint secret and 404 on Windows; streamed body identity | Inside `Stages 1 to 11` (Vitest) | ubuntu | Yes (the existing check, name unchanged) | + under 10 s | ~0 |
-| **Web host package** (new `web-host-package.yml`): build the image; start PostgreSQL 17 behind PgBouncer in **transaction** mode (the hardest pooler case); run the release job; start the container with `DEPLOY_TARGET=web-host`; smoke `/api/health`, sign-in, an export over 4.5 MB through the streamed path, a job endpoint with and without the secret | Own workflow, same triggers as `windows-package.yml`: PRs touching `deploy/**`, `Dockerfile`, `prisma/**`, `package*.json`, `next.config.ts`, `src/worker/**`, `src/app/api/health/**`, `src/app/api/internal/**`, `src/server/config/**`, `src/server/http/file-response.ts`, `src/server/auth/client-address.ts`, `.env.example`; every `master` push; nightly | ubuntu-latest | No at first. Master may make it required once it is stable for 2 weeks | 10 to 12 min, parallel to the required check | ~12 per run |
+| **Web host package** (new `web-host-package.yml`): build the image; start PostgreSQL 17 behind PgBouncer in **transaction** mode (the hardest pooler case), configured as section 13.3 (a), since master's code is refused by a default transaction-mode PgBouncer (v0.4); run the release job; start the container with `DEPLOY_TARGET=web-host`; smoke `/api/health`, sign-in, an export over 4.5 MB through the streamed path, a job endpoint with and without the secret | Own workflow, same triggers as `windows-package.yml`: PRs touching `deploy/**`, `Dockerfile`, `prisma/**`, `package*.json`, `next.config.ts`, `src/worker/**`, `src/app/api/health/**`, `src/app/api/internal/**`, `src/server/config/**`, `src/server/http/file-response.ts`, `src/server/auth/client-address.ts`, `.env.example`; every `master` push; nightly | ubuntu-latest | No at first. Master may make it required once it is stable for 2 weeks | 10 to 12 min, parallel to the required check | ~12 per run |
 | `windows-package.yml` (stage 13) | Unchanged | windows-latest | Unchanged | ~18 min (measured 23 Nov: 17:43, 18:07, 18:37) | Unchanged |
 | **Nightly web-host E2E**: the Playwright suite at three widths against the web-host container behind the pooler | `nightly.yml`, new job | ubuntu-latest | No (report; failures raise a defect) | 25 to 30 min | ~30 a night |
 
@@ -123,7 +123,7 @@ Rounded: **about 23.5 developer-days (14.5 to 36.75)** since v0.3; it was 22.5 (
 | 1 | **Stream the Excel export** (Vercel refuses a buffered response over 4.5 MB; 500 parts with pictures is about 97.5 MB) | In `fileResponse`, the body becomes a `ReadableStream` that enqueues `subarray` views of the built bytes in 1 MiB chunks (no copy). `Content-Length` and every header stay as they are. One code path for both targets and both file routes (export and part pictures). Unknown until the H1 spike: whether a function host counts a stream that has `Content-Length` as streamed. If it does not, H1 drops `Content-Length` on both targets and re-runs the Windows regression | None: same bytes, same headers |
 | 2 | **Configurable client-address source** | `CLIENT_ADDRESS_SOURCE`: `forwarded-last` (default, today's rule), `forwarded-hops:<n>` (the entry n from the end, for hosts that append their own addresses), or `header:<name>` (a platform header that holds the client address). Same rules: a well-formed IP or nothing. The web-host profile has **no default**, so a missing value stops start-up. The health route reports the address seen under the configured rule (check C5 per target) | None by default |
 | 3 | **Supabase Data API off** | **Not a code change.** It is a provider setting plus a neutral check: a SQL query, run in the go-live list and in the data-move check, that **no role outside `accucut_owner`, `accucut_app` and `accucut_backup` holds a privilege on any table in `public`**. It passes trivially on Windows. A `REVOKE … FROM anon` migration is rejected: those roles do not exist on Windows, so the migration would fail there | None |
-| 4 | **Database timeouts in database settings** | **First choice: no code change.** On a container host, use a direct connection; on a serverless host, use the provider's session-mode pooler. Both keep start-up parameters. **Only if a transaction-mode pooler is unavoidable:** `ALTER ROLE accucut_app SET statement_timeout = '10s', idle_in_transaction_session_timeout = '30s'` in `create-roles.psql`, the same values as today, on both targets. The worker's longer 30 s goes in `SET LOCAL` inside its job transactions, because app and worker share the role. Start-up parameters are left out only when the profile says `pooler: 'transaction'` | None in the first choice. In the fallback, the role SQL changes, so it also needs the Windows `install.ps1` and Pester tests |
+| 4 | **Database timeouts in database settings** | **First choice: no code change.** On a container host, use a direct connection; on a serverless host, use the provider's session-mode pooler. Both keep start-up parameters. **Only if a transaction-mode pooler is unavoidable:** `ALTER ROLE accucut_app SET statement_timeout = '10s', idle_in_transaction_session_timeout = '30s'` in `create-roles.psql`, the same values as today, on both targets. The worker's longer 30 s goes in `SET LOCAL` inside its job transactions, because app and worker share the role. Start-up parameters are left out only when the profile says `pooler: 'transaction'`. **Corrected in v0.4 (section 13):** a transaction-mode PgBouncer refuses these parameters (`08P01`) by default; it drops them only when told to, and then the limits are gone unless the role settings exist. The role settings are now recommended on every target as a floor (13.4) | None in the first choice. In the fallback, the role SQL changes, so it also needs the Windows `install.ps1` and Pester tests |
 
 ---
 
@@ -185,7 +185,7 @@ The replacement sizing would take about 10 calendar days at 2.5 lanes from the s
 | ID | Question | Pass |
 |----|----------|------|
 | S-1 | Does the chosen host deliver a 97.5 MB streamed `.xlsx` with `Content-Length` set? | The file downloads whole at 500 parts with pictures, inside the function's memory (2 GB, or 4 GB on Pro if tight) |
-| S-2 | Do Prisma 7 and `@prisma/adapter-pg` work through the provider's **session** pooler with start-up parameters (`statement_timeout` visible in `SHOW`)? | Yes means fix 4 is not needed |
+| S-2 | Do Prisma 7 and `@prisma/adapter-pg` work through the provider's **session** pooler with start-up parameters (`statement_timeout` visible in `SHOW`)? Also (v0.4): what the provider's **transaction-mode** string does with them, refused or dropped (section 13.2) | Yes means fix 4 items 1 and 3 are not needed (13.4) |
 | S-3 | Can the role SQL run without a superuser (no `ALTER SCHEMA public OWNER`)? | `migrate deploy` as `accucut_owner` succeeds |
 | S-4 | Is the database API off, and does the "no foreign grants" query return no rows after the migrations? | Both |
 | S-5 | Does a Windows backup copy restore into the managed database by [data-move.md](data-move.md) steps 6 to 8? | Every check in step 9 passes |
@@ -285,3 +285,88 @@ So row 19 drops by 0.5 developer-day central.
   - `/api/health` turns 200 as soon as the worker runs (S4). The heartbeat does not depend on `FEATURE_EMAIL`. So the health check belongs at S4, not in MAIL-4 as DL-755 S7 places it.
   - The assignment e-mail also needs the Settings switch **E-mail alerts** ON (BR-040).
   - The "Forgot password" link shows only while the **web** service has `FEATURE_EMAIL=on`.
+
+---
+
+## 13. Connection poolers and the two database time limits (v0.4, 2026-12-15)
+
+### 13.1 What was found
+
+- **The finding.** The 14.03 developer's local run (2026-12-15; throwaway containers, invented data; PgBouncer 1.26 in **transaction** mode; the evidence goes in #1112's body) showed:
+  - `master`'s `poolConfigFor` (`src/server/repositories/prisma-client.ts:74-85`) sends `statement_timeout` and `idle_in_transaction_session_timeout` as **start-up parameters**, with the values of `POOL_SETTINGS` (`:40-66`): app 10 s and 30 s; worker and scripts 30 s and 30 s.
+  - PgBouncer **refuses** that connection: `08P01 unsupported startup parameter: statement_timeout`. It accepts it only when `ignore_startup_parameters` lists both names.
+  - With both listed, PgBouncer drops them. The two limits must then come from the database, for example `ALTER ROLE ... SET`.
+  - The CR-04 confirm's `SET LOCAL` 30 s limit (branch 14.03, not on `master`) works through the pooler.
+- **What this corrects.** ADR-021 context item 4 and section 6 fix 4 said a transaction-mode pooler "drops" the parameters. By default it refuses the connection, so the portal cannot start. Dropping is opt-in, and then the limits are gone **silently** unless the database sets them.
+- **PgBouncer's own documentation** (`doc/config.md` and `NEWS.md`, read 2026-12-15):
+  - `ignore_startup_parameters`: only parameters PgBouncer can track are allowed in start-up packets. All others raise an error unless listed.
+  - `track_extra_parameters`: for a tracked parameter that PostgreSQL does not report back, PgBouncer applies the client's **start-up value** to the server connection whenever that client becomes active. Neither time limit is reported by PostgreSQL. The documentation does not name the version that brought this behaviour, so it is **to be proved** (13.3 (a)).
+  - 1.26.1 fixes CVE-2026-107349, which can stop PgBouncer 1.20.0 to 1.26.0, but only when `ignore_startup_parameters` is not empty. It also makes `ignore_startup_parameters` win over a tracked parameter.
+
+### 13.2 Where it applies
+
+| Path | Pooler in the path? | Evidence | Effect today |
+|------|---------------------|----------|--------------|
+| G8, the Windows target (ADR-015) | **No.** The app and the worker connect straight to PostgreSQL on the same machine | Section 2 above; architecture section 3, `db` row; `deploy/windows/install.ps1:92, 821` (`127.0.0.1`) | None |
+| The hosted preview (temporary, not H1) | **No, as documented.** A direct connection over the provider's private network to its plain PostgreSQL template, port 5432 | `railway-preview-guide.md:14, 46` on `master` (that file is not on the records branch). The preview has run `master` code since 2 Dec. A refusing pooler would have stopped every connection | None, unless a pooler is put in front of it |
+| H1, the web host | **Unknown.** The pair is not chosen (h1-day1-readiness Q-1). The plan is the provider's **session-mode** pooler (h1-day1-readiness section 1), not yet proved (S-2). A serverless host is often pointed at the transaction-mode string to save connections. The alternative pair's managed pools are PgBouncer, mode not checked | ADR-021 context item 4 and decision 4; section 2 "Timeouts" row; section 6 fix 4 | **The portal fails at its first connection** if `DATABASE_URL` is a transaction-mode string |
+| H1's Web host package job (section 5) | **Yes, by design** | Section 5, row 1 | Fails unless configured as 13.3 (a) |
+| CR-04 AC-4, pooler half (#1118, after G8) | **Yes** | EPIC-14, story 14.03 AC-4; cr04-customer-master-sizing.md section 5 | Needs 13.3 (a) |
+
+### 13.3 The deploy rule, until fix 4 lands
+
+1. **`DATABASE_URL`**: a direct connection or a **session-mode** pooler. Never a transaction-mode string. On a managed database, the connect page names the mode; a separate pooler port is often the transaction-mode one. Check the word "transaction" on the page; do not go by the port.
+2. **`MIGRATE_DATABASE_URL`**: a direct connection. Use a session-mode pooler only if a direct connection is not available. Never transaction mode: `prisma migrate deploy` needs one session from start to end.
+3. **Check after the first deploy:** the app log has no `08P01` line, and sign-in works. In the spike (S-2), the team also confirms the values with a one-off script, in `spikes/`, that builds a client with `poolConfigFor('app', …)` and runs `SHOW statement_timeout` and `SHOW idle_in_transaction_session_timeout` (expected `10s` and `30s`).
+
+Transaction mode is allowed only in one of these forms:
+
+- **(a) A PgBouncer we run ourselves** (the H1 CI job, #1118, a container host). Use **version 1.26.1 or later**.
+  - First choice: `track_extra_parameters = statement_timeout, idle_in_transaction_session_timeout`. This keeps each kind's own values (app 10 s; worker and scripts 30 s), with no role settings needed. **Prove it before relying on it:** an app client and a worker client through the pooler read `10s` and `30s` with `SHOW`, in that order and then reversed, on the same server connection (`default_pool_size = 1`).
+  - Otherwise: `ignore_startup_parameters = statement_timeout, idle_in_transaction_session_timeout`, **always with the role settings in (c)**.
+  - Never list a name in both settings. From 1.26.1, `ignore_startup_parameters` wins, and the limits are gone again.
+- **(b) A managed transaction-mode pooler** (no pooler settings to change): only after fix 4 lands (13.4), and with the role settings in (c).
+- **(c) Role settings.** Run once per database, as the role that created the portal's roles (on a managed database, the provider's admin user):
+
+  ```sql
+  ALTER ROLE accucut_app IN DATABASE <database> SET statement_timeout = '10s';
+  ALTER ROLE accucut_app IN DATABASE <database> SET idle_in_transaction_session_timeout = '30s';
+  -- Check: one row, holding both settings.
+  SELECT r.rolname, s.setconfig
+  FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
+  WHERE r.rolname = 'accucut_app';
+  ```
+
+  - The values are `POOL_SETTINGS.app` (`prisma-client.ts:42-49`), the strictest of the kinds that share `accucut_app`.
+  - **Not on `accucut_owner`.** It runs the migrations and `ensure-seed-version`, which must not be cut off at 10 s. It always connects directly (rule 2), so its start-up parameters arrive.
+  - **Not on `accucut_backup`.** `pg_dump` runs long.
+  - **Safe on every target.** A start-up parameter overrides a role setting. Where the app's parameters arrive (a direct or session-mode connection), nothing changes. The role setting is only the floor when a pooler drops them.
+  - **Cost.** Through a pooler that drops the parameters, the worker and the scripts that use `accucut_app` (`bootstrap-admin`, the Admin password reset) get 10 s instead of 30 s. Their statements are small: heartbeat, outbox-send, overdue-scan, daily-digest, backup-watch and log-prune on `master`. A transaction that needs longer sets `SET LOCAL statement_timeout` inside itself, as the CR-04 confirm does.
+
+**Two things not to do:**
+- `ignore_startup_parameters` **without** the role settings. It removes ruling R4's limits silently. A hung statement then holds a connection for ever, and an abandoned transaction keeps its locks. RISK-056's margin also assumes a hand edit's writer is bounded.
+- A session `SET` after connecting (the pool's `connect` event). In transaction mode, the `SET` lands on whichever server connection serves that one transaction. It leaks to other clients and is gone for the next transaction.
+
+### 13.4 Code change: the architect's recommendation (the code is the developer's)
+
+- **Before G8: no change.** Neither G8's Windows path nor the preview has a pooler (13.2). The head is frozen (4a9b59d3). The change would touch `create-roles.psql`, which `install.ps1` runs, and its Pester tests, so it fails DL-350 (3) H-a and H-b (section 7).
+- **In H1, sizing row 7** (effort unchanged, 1 / 1.75 / 2.75), fix 4 in this form:
+  1. Profile `pooler: 'none' | 'session' | 'transaction'`. For `'transaction'`, `poolConfigFor` leaves out the two time limits and still sends `application_name`, which PgBouncer tracks. The values stay constants (R4, STD-15).
+  2. The role settings of 13.3 (c) go into `create-roles.psql` on **both** targets, as the floor. They change nothing where the start-up parameters arrive. The Pester tests are updated.
+  3. A worker or script transaction that needs more than 10 s uses `SET LOCAL statement_timeout`. None is known on `master` today.
+  4. A test connects through PgBouncer in transaction mode and asserts the two `SHOW` values per kind. This is the #1118 CI job.
+- If S-2 passes on the provider's session-mode pooler and H1 uses it, items 1 and 3 can wait. **Item 2 is still recommended,** because it turns a silent loss of the limits into a bounded one.
+- **Rejected:** a session `SET` after connecting (13.3), and `SET LOCAL` in every transaction alone (it does not cover statements outside a transaction, which are most reads).
+
+### 13.5 What it means for G8 and H1
+
+- **G8:** not blocked. No G8 path, and not the preview, has a pooler. G8 is not a go-live approval for any environment (RISK-054).
+- **H1:** a real risk. If H1 is set up with a transaction-mode string, the portal fails at its first connection. If someone then "fixes" it with `ignore_startup_parameters` alone, the limits are lost silently. Proposed to master as a new risk (the architect's hand-off of 2026-12-15).
+- **The delivery lead's H1 steps:** take the direct or session-mode string, never the transaction-mode one (h1-day1-readiness section 2).
+
+### 13.6 Issues for other roles (their files are not edited here)
+
+- **master:** record the new risk; note against ADR-021 that context item 4 is corrected.
+- **developer (14.03, #1112):** put the run's evidence in the PR body: the PgBouncer version and the two settings used. The CI job #1118 uses 13.3 (a).
+- **scrum-master and product-owner:** when H1 is cut, the row 7 story carries 13.4 items 1 to 4 as acceptance criteria. It is critical under CLAUDE.md section 9 item 2 (database access).
+- **orchestrator:** pass the H1 rule to the delivery lead with Q-1.

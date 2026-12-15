@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Version | 0.1 (2026-12-07) |
+| Version | 0.2 (2026-12-15; 0.2 adds the database connection rule under account 2 in section 2, a note in section 1 and the transaction-mode check in S-2, after a transaction-mode pooler was found to refuse the portal's connection: [hosting-h1-dual-target.md](hosting-h1-dual-target.md) section 13. Earlier: 0.1 (2026-12-07)) |
 | Owner | solution-architect |
 | For | The delivery lead (plain-language list of what must be in place before the H1 build starts) |
 | Status | Documentation only. Before G8 only no-code preparation is allowed: no code, no infrastructure change and no account sign-up by an agent |
@@ -67,7 +67,7 @@ Either gap would need a check on day 1.
 
 **What I could not check:**
 - Bucket and monitor prices.
-- Supabase connection limits, the Micro size and whether a direct connection needs a paid IPv4 add-on. The plan is to use the session pooler, which avoids it.
+- Supabase connection limits, the Micro size and whether a direct connection needs a paid IPv4 add-on. The plan is to use the session pooler, which avoids it. **Not the transaction pooler:** today's code cannot connect through it (added 2026-12-15; section 2, account 2).
 - Whether Vercel's Hobby plan may be used commercially. Assume it may not, and use Pro.
 - DigitalOcean's request time limit and outbound mail rule on App Platform.
 - Whether `do-connecting-ip` can be forged.
@@ -86,7 +86,7 @@ Every account belongs to **the company, not a person**:
 | # | Account | What it is for | Owner | Notes |
 |---|---------|----------------|-------|-------|
 | 1 | Host (Vercel team, Pro) | Runs the portal and its scheduled jobs; holds the runtime secrets | Company | One paid developer seat; others can be viewers |
-| 2 | Database (Supabase organisation, Pro, project in Mumbai) | The portal's data and the provider's daily backups | Company | **Turn the Data API off before the first table exists** (SEC-3, PI-5) |
+| 2 | Database (Supabase organisation, Pro, project in Mumbai) | The portal's data and the provider's daily backups | Company | **Turn the Data API off before the first table exists** (SEC-3, PI-5). **When you copy the database's connection strings (added 2026-12-15):** take the **direct** one, or the **session**-mode pooler one, for both the app and the migrations. **Never the transaction-mode one.** The portal cannot connect through it today, and the usual workaround silently removes two safety limits ([hosting-h1-dual-target.md](hosting-h1-dual-target.md) section 13.3). The connect page names the mode. Go by the word "session" or "transaction", not by the port number |
 | 3 | Mail sending (Microsoft 365) | Alerts and password-reset mail from a mailbox such as `quotes@<company-domain>` | Company IT (tenant administrator) | The tenant administrator creates an app sign-in for that mailbox (the `oauth2-client-credentials` mode that is already built). **Use a different client secret from the Windows server's** (SEC-4) |
 | 4 | Domain registrar and DNS | The sub-domain and the mail records | Company IT (already exists) | Make sure it is in the company's name, renews automatically, has MFA on and has registrar lock on |
 | 5 | Backup bucket (a second provider) | The weekly encrypted copy kept away from the database provider | Company | Its key may **write only**. The decryption key stays with the Admin and never reaches the host (SEC-4) |
@@ -172,7 +172,7 @@ The spike is code, so it runs on H1's day 1, after G8. It uses invented data onl
 | ID | Question | Pass |
 |----|----------|------|
 | S-1 | Does the host deliver a streamed export of 97.5 MB (500 parts with pictures)? | The whole file downloads, inside the time and memory limits |
-| S-2 | Do Prisma 7 and the `pg` adapter work through Supabase's **session** pooler, keeping the start-up time limits? | Yes means fix 4 is not needed |
+| S-2 | Do Prisma 7 and the `pg` adapter work through Supabase's **session** pooler, keeping the start-up time limits? Also: does the **transaction** pooler refuse or drop them (added 2026-12-15)? | Yes means fix 4 items 1 and 3 are not needed ([hosting-h1-dual-target.md](hosting-h1-dual-target.md) 13.4) |
 | S-3 | Can the role SQL run without a superuser? | `migrate deploy` as `accucut_owner` succeeds |
 | S-4 | Is the Data API off, and does the "no foreign grants" query return no rows? | Both |
 | S-5 | Does a Windows backup restore into the managed database ([data-move.md](data-move.md) steps 6 to 8)? | Every step-9 check passes |

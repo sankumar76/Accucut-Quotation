@@ -2,8 +2,8 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** as the target model (2026-11-23; the decision is the delivery lead's, DL-350, AQP-1 comment 12971; for `master` to log). The provider-independence rules (PI) and the security controls (SEC) are **Proposed** until the H1 spike ([hosting-h1-dual-target.md](../hosting-h1-dual-target.md) section 9) confirms them. **Amended 2026-12-07 for DL-620:** the entry criterion (the customer's Release 1 sign-off) is withdrawn; the H1 build starts after G8; follow-ups 2 and 4 and verification bullet 1 are restated; the target model, PI and SEC are unchanged. The provider recommendation is in [h1-day1-readiness.md](../h1-day1-readiness.md) |
-| Date | 2026-11-23 (amended 2026-12-07) |
+| Status | **Accepted** as the target model (2026-11-23; the decision is the delivery lead's, DL-350, AQP-1 comment 12971; for `master` to log). The provider-independence rules (PI) and the security controls (SEC) are **Proposed** until the H1 spike ([hosting-h1-dual-target.md](../hosting-h1-dual-target.md) section 9) confirms them. **Amended 2026-12-07 for DL-620:** the entry criterion (the customer's Release 1 sign-off) is withdrawn; the H1 build starts after G8; follow-ups 2 and 4 and verification bullet 1 are restated; the target model, PI and SEC are unchanged. The provider recommendation is in [h1-day1-readiness.md](../h1-day1-readiness.md). **Amended 2026-12-15:** context item 4 corrected (a transaction-mode PgBouncer refuses the start-up time limits; it does not drop them by default). Decision 4 stands: a direct connection or a session-mode pooler first, role settings only with a transaction-mode pooler |
+| Date | 2026-11-23 (amended 2026-12-07, 2026-12-15) |
 | Deciders | solution-architect (+ Santhosh, delivery lead: the target model; H1 release decision) |
 | Related | PRD 6.5 (H1-N1 to H1-N6), OQ-PM-16; FR-091, FR-105, NFR-002, NFR-003, NFR-006, NFR-007, NFR-012, NFR-013, NFR-024, NFR-030; RISK-006, RISK-011, **RISK-036** (owned here); ADR-002, **ADR-015 (stays in force for the Windows target)**, ADR-011, ADR-012, ADR-013, ADR-017; DL-350; [data-move.md](../data-move.md); [hosting-h1-dual-target.md](../hosting-h1-dual-target.md) |
 
@@ -18,7 +18,7 @@
   1. The export answers one buffer (`file-response.ts`). About 97.5 MB at 500 parts with pictures is over a function host's 4.5 MB buffered-response cap.
   2. The throttle trusts the last `X-Forwarded-For` entry (`client-address.ts`). That is right behind our own proxy, but wrong where the platform appends its own address.
   3. A managed database can expose its own data API. Supabase serves `public` over REST by default, and the portal's tables are in `public` with no row-level security.
-  4. Pool timeouts are start-up parameters (`prisma-client.ts`), which a transaction-mode pooler drops.
+  4. Pool timeouts are start-up parameters (`prisma-client.ts`). **Corrected 2026-12-15:** a transaction-mode PgBouncer **refuses** them (`08P01`) by default, so the portal cannot connect. It drops them only when `ignore_startup_parameters` lists them, and then the limits are lost unless the database sets them. The deploy rule and role settings are in [hosting-h1-dual-target.md](../hosting-h1-dual-target.md) section 13.
 
 ## Decision Drivers
 
