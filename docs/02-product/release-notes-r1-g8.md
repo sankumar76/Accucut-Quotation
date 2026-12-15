@@ -1,0 +1,215 @@
+# Release Notes — Accucut RFQ Portal, Release 1 (G8 draft)
+
+> **DRAFT. Not final.** Written from the release plan (section 5.5 and later), the PRD, master's G8 readiness decisions
+> (decision 5) and the decision log (DL-753, DL-755, DL-758, DL-776, DL-780, DL-785). Every line marked `<<...>>` is a
+> placeholder that must be filled from the G8 record before this file is final. Nothing in it is a promise of a date.
+> Written for the delivery lead and the customer's managing director. No cost figures, no personal data, no addresses.
+
+| Field | Value |
+|-------|-------|
+| Product and version | Accucut RFQ Portal, Release 1 (the About page reads "Version No: 1.0") |
+| Release date | `<<G8 sign-off date, YYYY-MM-DD>>` (there is no go-live date in this file; see "What G8 does and does not approve") |
+| Owner | product-manager |
+| G8 decision | `<<gate-log ref for the G8 record>>` · Human approver: Santhosh (delivery lead) |
+| Frozen head (N) | `<<N SHA>>` (the commit that merged the DEF-200 fix, PR #1115, on `master`) |
+| Package of record | `<<package zip name + SHA-256>>` (the Windows install package built from N; the zip's own hash, not the artifact's) |
+| Regression of record | `<<N's push CI run ID>>` (read by QA, ruled on by master) |
+
+## What G8 does and does not approve
+
+**G8 does not approve go-live anywhere.** It signs off the product at the commit named above. The customer goes live on
+the hosted website, which is its own release (Hosting release H1) with its own decision: master recommends and the
+delivery lead approves (DL-753 (c4), release plan 5.6). The temporary hosted preview is not a delivery target: it is
+where the customer tests, and it has no background worker, so it sends no e-mail, takes no backups and runs no
+scheduled jobs.
+
+**Rule that does not change: the 10 December Windows package (`b5136464`), and anything built from the older frozen
+commit `4a9b59d3`, is never installed or deployed for anyone.** It is replaced by the package of record above.
+
+## Highlights
+
+1. **Estimates, from request to Excel, in one place.** A Lead or Admin assigns an estimate to an Engineer. The Engineer
+   fills in a guided form for each part and presses Calculate, and never sees a cost. The Lead or Admin checks the
+   figures and the formulas, approves and locks a price, and downloads an Excel file that follows the worksheet's own
+   layout.
+2. **Costs stay with the people who may see them.** Engineers never receive a cost, a rate or a formula, on any screen,
+   in any download or in any response from the server. The Admin has an audit record of approvals, unlocks, price
+   overrides, master-data edits and password steps.
+3. **The Admin controls the rules.** The Admin changes fields and formulas with Excel-style re-lettering, with versions,
+   named checkpoints, a change history and a password check before the risky steps.
+4. **Works on a phone, a tablet and a desktop**, in the "Red Leads" brand, to the WCAG 2.2 AA accessibility target.
+
+## New Features
+
+What shipped, in the order a user meets it. Source: PRD section 4 and the release plan (section 5 and 5.10). The right
+column names the requirement numbers so that each line can be checked. Nothing here is listed unless it is in the PRD
+as in scope for Release 1.
+
+| Area | What a user can do | Requirements |
+|------|--------------------|--------------|
+| Sign-in and accounts | Sign in and out; change your own password (10 to 128 characters, with a number and a symbol); sessions end after 12 hours. The Admin creates, edits and deactivates users, sets roles, and resets passwords (the person must choose a new one at the next sign-in). There is exactly one Admin at a time, and the Admin can hand the role to another user in one confirmed step that asks for the password again | FR-001, 002, 004, 005, 006, 098, 099 |
+| Roles and confidentiality | Every screen and every server route is limited to what the role allows. Engineers never receive a calculated value, a rate or a formula | FR-007, 008, 051 |
+| Audit record | The Admin reads who did what and when: approvals, unlocks, price overrides, quantity warnings, master-data edits, cancelled approvals and removed prices | FR-011 |
+| Masters and settings | The Admin keeps the Process Master, Customers (name, short name and a rate for every process item), Material Master, the exchange rates and the Treatment / Color list. Settings show when the last weekly backup ran, with a "Backup late" notice after 8 days and a "Disk nearly full" notice | FR-012, 013, 014, 015, 016, 017, 018, 105 |
+| Calculation | A formula engine calculates every cost column from the master data, as the worksheet does, on the server, in dependency order, with the rates and master values used recorded for each calculation. A divide by zero shows a dash and never stops a calculation | FR-020 to FR-031 |
+| Tasks and queues | A Lead or Admin assigns a task to an Engineer with a customer, a subject, a title, a folder path (shown as a link with a Copy path button) and a deadline. Open, Overdue, Closed and Ignored tabs, overdue marked by colour, icon and words, a bell with the overdue count, search and filters, reassigning and changing a deadline, a Lead's default "Assigned by me" filter | FR-032 to FR-042, 102 |
+| Estimate workspace (Engineer) | A parts tree of five kinds of row (Main Assembly, Sub-Assembly, Part, Sub-part, Fastener), Sub-Assemblies nesting to 10 levels, a guided form in the worksheet's eight sections, Enter moves to the next field, an optional part picture (paste, drop or camera), Save at any time with a warning before leaving unsaved work, an automatic save every 30 seconds, a count of complete inputs, a warning if a row has a quantity of 0, and a parts-tree panel whose width you can drag or set with a button | FR-043 to FR-057, 104, 112, 117, 118 |
+| Cost review (Lead and Admin) | See every input the Engineer typed next to the outputs; see every calculated field in six stages with its formula (View Cost Details); edit the inputs and the parts tree of a Draft or Prepared estimate; recalculate; the total is hidden, and approval is blocked, until the figures are current. A "Tool Cost" tile shows the total Tool Cost | FR-058 to FR-061, 100, 101, 115, 116, 121 |
+| Approval | Approve and lock with an Approved Quote Price (pre-filled, editable, an optional reason); unlock with a reason; a notice if rates or the configuration changed since the last calculation; "Send back to Engineer" with a reason; set an RFQ to Ignored with remarks; "Mark as quoted"; a "Downloaded" marker on the Excel file. The status runs Draft, Prepared, Approved, Quoted, plus Ignored | FR-062 to FR-065, 103, 106, 109, 110, 111, 122 |
+| Admin controls on approvals | The Admin cancels an approval (reason and password) and, as a separate step, removes its price (password again). The price then reads "Not set yet" everywhere | FR-107, 108 |
+| Excel export | An .xlsx in the worksheet layout (columns A to BO, one row per part in depth-first order, the picture in column C, one total and the total Tool Cost). Two tabs, "Quotation" (values) and "With formulas". Only while a calculation is current. Named `<Customer Short Name>_<Subject>_<DD-MM-YYYY>.xlsx` | FR-066 to FR-071, 119 |
+| Admin: fields and formulas (Release 2 part) | The worksheet as a column list; a formula editor with autocomplete, live check and a preview; add an input, an output, or an input with its cost column; automatic re-lettering; delete a field only when no formula uses it; an immutable version for every change; named checkpoints with revert; a change history; a password check before formula save, field delete and checkpoint revert | FR-072 to FR-080 |
+| E-mail features (built, switched off) | Assignment e-mail, overdue e-mail within 5 minutes, the 11:00 IST daily digest, no duplicate sends, a log with retries, the alert switch and a test e-mail, and the e-mailed password reset link. **All of this is built and tested against a test mail server, and is off.** See KG-2 | FR-003, 019, 081 to 084 |
+| Look and feel | Mobile, tablet and desktop layouts; the "Red Leads" brand; loading, empty and error states; every date as dd/mm/yyyy in IST; room beside the form reserved for a future drawing | FR-085 to FR-089, 120 |
+| Install and update (Windows) | Install and update on a Windows Server from a release package, with the web service and the worker as Windows services | FR-091 (built and CI-proven; see KG-12) |
+| Admin's own forgotten password | If the Admin forgets their own password while e-mail is off, a server administrator runs an emergency command on the server that sets a temporary password, and the Admin must choose a new one at once. There is no web page or route for it | FR-113 (Windows install only) |
+
+## Improvements (the customer's own change requests, built before G8)
+
+**Changes the customer asked for on 17 November (CR-01).** The portal is named "RFQ Portal" on its pages, tags, About
+page and e-mails (FR-009, 010, 089). The input and result screens are more compact (NFR-031). A task takes the customer
+from the Customer master, a subject and a short name, set by the Lead or Admin (FR-032, 042, 013). The Excel file name
+starts with the customer's short name (FR-071). The parts tree has five kinds of row and a resizable panel (FR-043,
+112). Statuses were reworked, with Ignored, Mark as quoted and the Downloaded marker (FR-102, 109 to 111).
+
+**Five changes from the customer's review of 30 November (CR-02), confirmed by the customer on 5 December 2026:**
+assemblies and sub-assemblies show eight fields; a Sub-Assembly can hold Sub-Assemblies (10 levels at most); the Excel
+file has a "Quotation" tab and a "With formulas" tab; dates read dd/mm/yyyy; and the Lead's and Admin's tile reads
+"Tool Cost". (The customer did not answer one further sentence, "part calculations and totals are unchanged"; the
+delivery lead closed it on their own word, DL-602 (4). It is not written here as a customer-confirmed line.)
+
+Three notes that go with CR-02: the date in the Excel file name is written with hyphens; **the "With formulas" tab shows
+rates, exchange rates and material figures to anyone the file is forwarded to, and the customer will delete that tab
+before forwarding**; and an estimate calculated before CR-02 keeps its assembly figures until it is recalculated.
+
+**Design note: the cost view's right column (the L7-3 amendment; ux-spec 0.65, commit `8dcf29ab`, DL-785).** On the
+Lead's and Admin's cost view, from 1024 px wide, the page keeps room for a scrollbar on every page, short or long. The
+layout ruling's right-column width of 710 px (plus or minus 2) at 1366 px is therefore **measured after any reserved
+scrollbar**: 710 px with no scrollbar, and **695 px (plus or minus 2) with a classic 15 px scrollbar**. Both pass. This
+is a clarification of the ruled number, not a design change.
+
+## Fixed Issues
+
+The full list of defects closed in the final review and the regression is in QA's G8 regression summary
+(`docs/07-qa/g8-regression-summary.md`). The lines below are the ones the customer or the delivery lead should know.
+
+| Defect | Summary |
+|--------|---------|
+| DEF-200 (AQP-567, #1033) | The Lead's and Admin's cost view sometimes missed its 200 ms page-speed limit by a little on slower test machines. The fix loads the parts tree on that page in slices just after the first paint. `<<DEF-200 line: pass at frozen head, n of 2 Nightlies — or known item>>` |
+| DEF-087, DEF-163, DEF-173 (three Sev-2 defects on the Windows route: backup restore, safe database updates, the update from a folder path) | The fixes are merged and proven by the Windows automatic checks (Stage 13). **Real-hardware proof is deferred with the local install** (DL-753, DL-755). They are not waived as defects. DEF-163's and NFR-010's proof on the website is an H1 release item |
+| Other closed defects | See QA's G8 regression summary |
+
+## Known Issues & Workarounds
+
+The delivery lead accepts these in writing at the G8 sign-off (decision 5). Each is a decision already taken. None is a
+new surprise. "First update" means the update that follows go-live (release plan 5.7); no date is set for it here.
+
+### Product limits
+
+| ID | Issue (plain words) | Workaround | Planned fix |
+|----|---------------------|-----------|-------------|
+| **KG-2** | **E-mail is not proven by a real send at G8; it stays off on every environment until MAIL-1 to MAIL-4 pass on the web portal.** This includes the password reset link, so no e-mail of any kind is sent in this release | Late tasks are seen on the Overdue tab. A forgotten password is reset by the Admin (Users, Reset password), and the person chooses a new one at the next sign-in. Do not use the "Forgot your password?" page (see KG-2b) | The delivery lead runs MAIL-1 to MAIL-4 on the web portal after G8; then the switch is turned on by the delivery lead or Accucut IT. H1's own go-live still needs a test send from the H1 host |
+| **KG-2b** | The "Forgot your password?" page, if someone types its address, says a reset link is on its way, but no e-mail is sent while the switch is off. Nothing in the portal links to the page | Ask the Admin to reset the password. `<<KG-2b: confirm with QA whether the page fix merged before N; if it did, drop this line>>` | A small fix to the page's words |
+| **KG-7** | The largest estimates take longer to download as Excel. Up to 50 parts with 50 pictures downloads within 10 seconds. The largest the portal allows (500 parts, up to 500 pictures) takes up to about a minute (14 to 67 seconds on the delivery PC). A known limit, not a fault | Wait for the file. If a very large export fails, tell the Admin | None scheduled. The timing is taken on the web host (H1) |
+| **KG-8** | **The rates are not pre-filled on a new install.** The Process Master and Material Master start with names and units and no values. A rate left empty prices at 0 | Before creating the first customer, the Admin types the 15 Process Master rates and the three materials (price per kg, specific gravity, scrap rate) and the two exchange rates from the delivery lead's sheet, and a second person reads each value back. **Order matters:** a customer copies the rates when it is created, so a customer created first starts at 0 | None. Pre-filled rates are parked (FR-114) |
+| **KG-9** | **A checkpoint covers fields and formulas only, not master data.** Every change to a rate, material price, exchange rate or list is in the audit record with the old and new value, but a checkpoint cannot restore them | To undo a wrong rate, type the old value back; the audit record shows it. Save a checkpoint before changing fields or formulas | CR-03, after G8. It will be carried by the website's first deploy |
+| **KG-10** (PRF-G8-05, Minor) | **Very large estimates make the Lead's and Admin's review page busy for longer.** Above about 250 rows (parts and sub-parts together) the page reacts more slowly to taps and clicks while it is first shown. At 500 rows, the most the portal allows, it is busy for about 0.4 seconds after it loads (360 to 415 ms against a target of 200 ms). At 1 and 53 rows it is well within the target. The 250-row point is a straight-line estimate. The delivery lead said on 10 December that all of Accucut's estimates stay under about 250 rows, so this is not expected to be seen. It is a known limit and not a fault, and it is not new in this release | Nothing to do. Very large estimates still open and work | After the release: GitHub #1099. No date. **It becomes Major** if an estimate above about 250 rows is expected or seen in use |
+| **DEF-171** (Sev-2, AQP-537, #929) | If an estimate is changed, ignored, unlocked, sent back, approved again or has its approval cancelled in another window while the Approve and lock, Cancel approval, Remove price or Mark as quoted box is open, keyboard focus can return to the top of the page. Nothing is lost and no price or data is affected | Press Tab to reach the page again | **Moves to the first update.** No product fix can merge before G8 (DL-780 (c)(iv)). The earlier "by 11 December" date no longer applies |
+| **PRF-811-04** (Major, accepted on the delivery lead's 28 November choice) | The Lead's review page is busy for a short time after it loads, because of the editor accepted on 28 November. `<<confirm on N's Lighthouse reading: the 10 Dec reference reading was within the limit (decision 4, not fired); keep or drop this line>>` | None needed | The first update |
+| **UX-DEV-1** (G8-C-ENGGHOST) | The Engineer's first wait on the estimate screen shows three grey bars, not the cards drawn in the SCR-05 mock-up. A design deviation, open at the freeze | None needed; the screen works | After G8 (#836 is parked until then) |
+| **SCR07FIG** (G8-C-SCR07FIG, DEF-136, Sev-4) | On SCR-07 the tree rows show no count or figure. The Lead reads them on the cost review (SCR-06) | Use SCR-06 | Not scheduled |
+| **RISK-016** (red, score 16) | **The whole-order count is typed by hand on every row, and the portal cannot check it.** An assembly's count must be the count for the whole order (2 frames, 3 pipes on each frame, 4 lids on each pipe are typed 2, 6 and 24) | Engineers and Leads check the counts; the quantity warning catches a 0 | None; a business risk the delivery lead holds |
+
+### Windows install only (not used for the current go-live)
+
+The customer goes live on the website, so these are dormant until a local install is chosen. They come back with a
+re-opened install trial.
+
+| ID | Issue (plain words) | Workaround | Planned fix |
+|----|---------------------|-----------|-------------|
+| **KG-3** (RISK-018, score 10, accepted) | **The Admin needs full Windows administrator access on the server to restore a backup or clear old copies.** A person with that access can reach the database, the portal's secret settings, the audit log and every backup. A restore also rolls the audit log back to the date of the copy. The Admin holds the backup key and the server rights together, and no second person checks them. A limited account was planned; its check on a real server failed, and the delivery lead chose full administrator access (24 November 2026) | Accucut IT gives the full administrator account to the Admin only, keeps the server's own sign-in records, and removes the access when the Admin changes | None scheduled. A limited account could be tried again only if the delivery lead asks |
+| **KG-12** | **The Windows package is built and passed the automatic checks, but was never install-tested end to end.** The package that installs the portal on a Windows server is built and CI-proven (Stage 13), but the full install, update, backup and restore have not been tried on a clean computer. A trial on the 10 December package passed its first four steps and stopped for lack of disk space on the test computer; **the package of record has not been installed on a PC** (DL-753 (c3)(i), DL-780 (b3)) | None needed for the website | The trial is run from the start if the customer chooses a local install. The Windows package is not installed for a customer before it passes |
+| **KG-2a** (RISK-037) | If the Admin forgets their own password while e-mail is off, there is no way back in from the portal screens. | A server administrator runs the Admin password-reset command (FR-113). Nobody edits the database by hand | None |
+
+### Limits of the automatic tests (not of the portal)
+
+| ID | Issue (plain words) | Workaround | Planned fix |
+|----|---------------------|-----------|-------------|
+| **KG-4** (DEF-053, Sev-3, type Test) | One automatic check of the Users screen runs close to its time limit when run against the large amount of test data we load (about 400 people). On some runs it is marked failed, then run again. Customers are not affected at Accucut's size (fewer than 50 users: about 5 seconds against a limit of 30) | Nothing for Accucut to do. The test team re-runs it once | After the release (GitHub #545), in the first update |
+| **KG-6** (DEF-085, Sev-3, test server) | On the test server, which compiles each page the first time it is opened, the first estimate screens of a test run can take too long to appear in about half of the runs. On a real build the portal is as fast with the resizable tree as without it (3.1 s against 3.2 s on a slow mobile connection). A failure of the final test run on both attempts goes to the delivery lead the same day | Nothing for Accucut to do | A test-server fix after the release (GitHub #545), in the first update |
+| RISK-031 | Intermittent test time-outs under CI load. `<<include only if RISK-031 is still open at G8 (DL-485); otherwise delete this row>>` | None | None |
+
+### Engineering and process items the delivery lead also accepts
+
+| ID | Item | Planned fix |
+|----|------|-------------|
+| **STD-F-03** (#577, a waived Major) | Some functions are longer than the 40-line coding rule. Count: **recounted on N** (175 on the 10 December version): `<<count on N>>` | The split is after G8 |
+| **G8-C-CI** | The automatic checks take too long to give feedback (the 95th percentile was about 31 minutes against a target of 10) | Rebalance after G8 (#865) |
+| G8-C-PRF811-PRESS53 (information) | The first row press on a 53-row estimate is 29 ms slower than before; accepted in writing (DL-515) | None |
+| Dependency updates | Eight library and update pull requests are not merged before G8 (decision 3) | The first update |
+
+## Breaking Changes / Migration Steps
+
+There is no migration from an earlier release: this is Release 1. For anyone who installs on Windows (dormant while the
+customer is on the website):
+
+| ID | Note | Action |
+|----|------|--------|
+| **UP-1** | After an upgrade of an existing install, every customer in the Customer master gets a generated Short Name (for example a name starting "Invented customer 0370" becomes INVENTEDC2). No customer is renamed. The short name is the first part of the Excel file name. **Does not apply to the website's new database**, which has no existing customers | The Admin checks and corrects the short names on the Customers screen before the first Excel export |
+| **UP-2** | The display names of the two Windows services and the install guides' titles still say "Accucut Quotation Portal". The service names are unchanged, so nothing breaks | Accucut IT looks for the names as the install guide writes them. No rename is scheduled |
+| **UP-3** | The install no longer sets up a limited restore account. The Admin's Windows account is given full administrator rights and the Admin runs restore and clearing from an elevated PowerShell (see KG-3) | Accucut IT follows the install guide's step for the Admin's account |
+
+## Deployment & Rollback
+
+- **Where this goes.** G8 approves the product at N, not a deployment (see the scope line above). The website's first
+  deploy (H1) carries this release plus CR-03 and CR-04, and is decided on its own.
+- **The package.** `<<package zip name + SHA-256>>`. It is the Windows package built from N. It holds the fixed copy of
+  the zip library (unzipper 0.12.5 or later) and passes the automatic security check (Stage 7). **Never install or
+  deploy the 10 December package `b5136464`, or anything built from `4a9b59d3`.** That package holds the older library
+  copy named in security notice GHSA-2756-j7rr-9464; the portal cannot reach the flaw, but the package is void.
+- **Prerequisites.** E-mail stays off (KG-2). For a Windows install: the server's free disk space is more than 20 % and
+  about 1.1 times the database size before the install, or the first backup fails.
+- **Rollback plan:** `<<ROLLBACK STATEMENT: to be written by the solution-architect and linked here; exact steps and
+  data considerations. Not drafted by the product-manager.>>`
+
+## Deferred Scope
+
+| Item | Reason | Target release |
+|------|--------|----------------|
+| Customer master with all customer details, a page for each customer, and an Excel import (CR-04) | Built on draft branches; nothing of it merges before G8 (DL-734) | After G8, finished first, then carried in the website's first deploy (DL-757). No date |
+| Checkpoints that include master data (CR-03; closes KG-9) | A release of its own, after G8 | After G8, carried in the website's first deploy. No date |
+| Hosting release H1 (the website, the customer's route to go-live) | Its own release decision | After G8 and CR-04. A forecast, not a date (release plan 5.6.1) |
+| Real mailbox send and switching e-mail on (STORY-09.08, AQP-355) | The go-live mailbox is to be decided later (DL-374); the delivery lead tests MAIL-1 to MAIL-4 on the web portal after G8 (DL-755) | When a mailbox is chosen: one real send, then the switch is turned on |
+| The first update: DEF-171, the test-limit fixes (#545), the dependency batch, CI rebalance (#865), the first-load recovery and the trim item | Not fixable before G8 under the freeze | The first update (release plan 5.7). No date |
+| Pre-filled rates (FR-114) | Parked by the delivery lead (OQ-PM-18); the customer types the values | In no release |
+| Dark mode (FR-090), use without internet (FR-092, the next release), drawing input, plating cost calculation (BC-01) | Outside scope A, or open | Later; not scheduled |
+| A Windows go-live (the install trial from the start) | The customer chose the website for now | Only if the customer chooses a local install (DL-753) |
+
+## Evidence for this release (to fill at G8)
+
+| Item | Value |
+|------|-------|
+| Final review (three reviewers) and QA's regression summary | `docs/07-qa/final-review-g8.md`, `docs/07-qa/g8-regression-summary.md` |
+| Regression of record | `<<N's push CI run ID and read>>` |
+| Windows package and hash | `<<package zip name + SHA-256>>` |
+| NFR-009 and NFR-010 reading on N | `<<run ID and result>>` |
+| DEF-200 | `<<DEF-200 line: pass at frozen head, n of 2 Nightlies — or known item>>` |
+| Rollback statement | `<<link to the solution-architect's rollback statement>>` |
+
+## Issues for other roles
+
+1. **master.** Decision 5 still reads KG-2 in its older conditional form on one line (`g8-readiness-decisions.md` line
+   95, "only if the rehearsal's real-mail check fails") while line 158 carries the DL-755 wording. This draft follows the
+   DL-755 (2)(d) wording. Please align line 95. Also: decision 4 is "NOT FIRED" (the reference reading is within the
+   limit), yet decision 5 still lists PRF-811-04 as an accepted Major. I kept the line with a placeholder; please rule
+   whether it stands on N.
+2. **master / qa-engineer.** The release plan's KG-11 (unzipper) is dropped here as the list asks (N's package holds the
+   fixed library); the rule that `b5136464` and anything built from `4a9b59d3` is never installed stays, as a plain
+   line in "Deployment & Rollback" and in the scope section. Release plan 5.5 itself still carries KG-11 and the old
+   KG-12 wording; the release plan restatement of DL-780 (b2) is mine and not yet made in this commit.
+3. **qa-engineer.** KG-2b: I cannot see from the records whether the "Forgot your password?" page fix merged. Please
+   confirm. Also confirm whether RISK-031 is still open, and give the recounted STD-F-03 count on N.
+4. **solution-architect.** The rollback statement and the web-host wording for the e-mail switch are yours; this file
+   only points to them.
+5. **scrum-master.** KG-8's "typed on a new install" and UP-1 are written for the Windows route; the website's new
+   database needs the same typing step (H1's own notes should repeat KG-8).
