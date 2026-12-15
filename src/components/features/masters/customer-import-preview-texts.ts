@@ -1,3 +1,5 @@
+import type { StoredReason } from '@/lib/masters/customer-import-result';
+
 import { plural } from './customer-import-texts';
 import type {
   CustomerImportPreview,
@@ -216,7 +218,7 @@ export const FIELD_LABEL: Readonly<Record<ImportField, string>> = {
 };
 
 /** The sentence of one reason (P01 to P10). `row` is the problem row it is on, which carries the one cell the spec quotes (the Email cell of P09). */
-export function reasonSentence(reason: ImportReason, row: Extract<ImportPreviewRow, { kind: 'problem' }>): string {
+export function reasonSentence(reason: ImportReason | StoredReason, row: { readonly emailCell?: string | null | undefined }): string {
   const column = reason.column ?? 'This cell';
   switch (reason.code) {
     case 'P01':
@@ -243,8 +245,12 @@ export function reasonSentence(reason: ImportReason, row: Extract<ImportPreviewR
       if (reason.why === 'fraction') return `${column} has digits after the decimal point.`;
       if (reason.why === 'negative' || reason.why === 'unsafe') return `${column} holds a negative number or a number that is too large to be kept exactly. Format the cell as Text and type it again.`;
       return `${column} holds a date, a true or false value or an error. Enter text or a number.`;
+    case 'P11':
+      // The confirm's own problem (a row that changed after the preview): it never comes in a preview, and the result screen draws it (STORY-14.03).
+      return reason.taken === true
+        ? 'Changed after the preview: this Customer Code or name was taken by another customer in the meantime. Check the customers list and import this row again.'
+        : 'Changed after the preview: this customer was changed or deleted in the meantime. Check its page and import this row again.';
     default:
-      // P11 is the confirm's problem (a row that changed after the preview) and never comes in a preview.
       return `${column} has a problem.`;
   }
 }

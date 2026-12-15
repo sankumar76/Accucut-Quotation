@@ -63,6 +63,13 @@ describe('the reasons (AC-8), in the spec\'s sentences', () => {
     expect(say({ code: 'P04', column: 'Address' })).toBe('Address has a character that cannot be printed (a hidden or control character).');
   });
 
+  it('P11 says the customer changed after the preview and where to look (STORY-14.03, SCR-28 "Skipped rows")', () => {
+    expect(say({ code: 'P11', column: 'Customer Code' })).toBe('Changed after the preview: this customer was changed or deleted in the meantime. Check its page and import this row again.');
+    expect(say({ code: 'P11', column: 'Customer Code', taken: true })).toBe(
+      'Changed after the preview: this Customer Code or name was taken by another customer in the meantime. Check the customers list and import this row again.',
+    );
+  });
+
   it('P05 names the other row and its Code, and says both rows are skipped', () => {
     expect(say({ code: 'P05', column: 'Customer Code', otherRow: 20, otherCode: 'EXNUT' })).toBe('This Customer Code is also on row 20, as EXNUT. Capital letters do not make a different code. Both rows are skipped.');
   });
