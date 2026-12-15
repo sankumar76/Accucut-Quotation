@@ -116,6 +116,15 @@ Issues opened today: #1113, #1114 (composition conditions), #1116, #1117, #1118,
 
 Nothing is needed before resume. Delivery lead housekeeping as usual: Dependabot PRs are left until after G8, and deleting the remote branch `fix/AQP-583-secret-scan-baseline-master` stays with the delivery lead.
 
+## Master's rulings, 2026-12-15 (DL-791 to DL-800; no gate)
+
+- **#1115:** the Nightly clearance is for `b10bd933` only, one dispatch once its CI is green (DL-791). L7-3 is measured after any reserved scrollbar (DL-792, ux `8dcf29ab`).
+- **Hand checks:** #1115 does not affect H-1 or H-2, so preview checks at `4ccfe42c` or later count for N. H-3 was waived by the delivery lead (DL-793). H-7 may use a preview download; H-8 goes with the deferred install test (DL-794). H-1 needs one device, iPhone or iPad (DL-795).
+- **Decision 5:** DEF-171 "first update after G8"; STD-F-03 196 functions, recounted on N; KG-2 in DL-755's wording; KG-12 added; KG-11 drops when N is ruled; PRF-811-04 removed. The release plan's KG table goes to the product-manager (DL-796).
+- **DEF-214:** close terms met; QA closes it Verified and drops `product-not-excluded` (DL-797).
+- **DEF-215** folds into DEF-085 (`estimate-calculate.spec.ts` joins narrowly). A DEF-085 head-of-shard time-out on N's push gets one re-run with a person's word; if that is clean, N reads clean and RISK-051 reopens at 9 without holding G8 (DL-798). An assertion-mode DEF-161 flake on N is clean (DL-799).
+- **G8 items:** release notes by the product-manager; rollback statement for the Windows install by the solution-architect; master checks both at the recommendation (DL-800).
+
 ## Daily update (2026-12-15, after the pause 22 resume, orchestrator)
 
 **Way of working.** Accucut has priority; three agents run in parallel again, with one heavy local process per agent and no local browser (delivery lead, 2026-12-15). The coordinator checks that a worktree is fresh before each brief; developer briefs carry no fetch or merge steps (DL-779).
