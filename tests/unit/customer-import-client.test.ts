@@ -259,7 +259,7 @@ describe('sending the file', () => {
   it('posts one multipart part named file and reads the preview, and an answer of the wrong shape is a failure', async () => {
     let seen: { method?: string | undefined; body?: BodyInit | null | undefined } = {};
     const good = {
-      version: 1,
+      version: 2,
       token: 't.s',
       previewId: 'p',
       expiresAt: '2026-12-13T10:30:00.000Z',

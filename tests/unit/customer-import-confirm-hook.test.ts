@@ -28,7 +28,7 @@ const { CONFIRM_TOKEN_HEADER, confirmRefusalOf } = await import('@/lib/masters/c
 const FILE = new File([new Uint8Array(10)], 'example-customers.xlsx');
 const TOTALS = { rowsRead: 12, toAdd: 5, toUpdate: 5, toRestore: 2, noChange: 0, problemRows: 0, rowsWithWarnings: 0, clearedFields: 4, customersWithClearedFields: 2, removedNumbers: 4, customersWithRemovedNumbers: 2, spellingChanges: 0 };
 const PREVIEW: CustomerImportPreview = {
-  version: 1,
+  version: 2,
   token: 'invented.token',
   previewId: '22222222-2222-4222-8222-222222222222',
   previewedAt: '2026-12-14T10:00:00.000Z',
@@ -38,7 +38,7 @@ const PREVIEW: CustomerImportPreview = {
   rows: [],
 };
 const RESULT: CustomerImportResult = {
-  version: 1,
+  version: 2,
   replayed: false,
   previewId: PREVIEW.previewId,
   fileName: 'example-customers.xlsx',

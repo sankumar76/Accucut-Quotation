@@ -45,7 +45,7 @@ const restoreRow = (excelRow: number, shortName: string, ratesDiffer: number, sp
 });
 
 const PREVIEW: CustomerImportPreview = {
-  version: 1,
+  version: 2,
   token: 'invented.token',
   previewId: '22222222-2222-4222-8222-222222222222',
   previewedAt: '2026-12-14T10:00:00.000Z',
@@ -57,7 +57,7 @@ const PREVIEW: CustomerImportPreview = {
 
 const APPLIED = { added: 5, updated: 4, restored: 2, noChange: 2, skipped: 7, clearedFields: 2, removedNumbers: 3, rowsWithWarnings: 1 };
 const RESULT: CustomerImportResult = {
-  version: 1,
+  version: 2,
   replayed: false,
   previewId: PREVIEW.previewId,
   fileName: 'example-customers.xlsx',

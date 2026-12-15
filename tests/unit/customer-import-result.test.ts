@@ -91,7 +91,7 @@ describe('the shapes (AC-8, AC-9)', () => {
 
   it('accept an answer with names and an e-mail cell beside a skipped row, and refuse a missing replayed flag', () => {
     const answer = {
-      version: 1,
+      version: 2,
       replayed: false,
       previewId: '0b8bb0a6-4a42-4f1c-8a2e-6d0a3f1b9c10',
       fileName: 'example-customers.xlsx',

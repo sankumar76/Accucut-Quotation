@@ -39,7 +39,7 @@ async function world() {
     clock: { now: () => new Date(PREVIEWED.getTime() + 5 * 60_000) },
   });
   const token = (more: Partial<Parameters<typeof claimsFor>[0]> = {}) =>
-    signImportToken(claimsFor({ previewId: PREVIEW_ID, actorId: ACTOR, fileSha256: sha256Hex(bytes), previewedAt: PREVIEWED, clearedFields: 2, removedNumbers: 3, restored: 0, ...more }), SECRET);
+    signImportToken(claimsFor({ previewId: PREVIEW_ID, actorId: ACTOR, fileSha256: sha256Hex(bytes), previewedAt: PREVIEWED, clearedFields: 2, removedNumbers: 3, restored: 0, intents: 'a', ...more }), SECRET);
   const input = (more: Partial<ConfirmInput> = {}): ConfirmInput => ({ token: token(), acknowledged: JSON.stringify({ clearedFields: 2, removedNumbers: 3 }), fileName: 'example.xlsx', bytes, ...more });
   return { confirmer, builder, bytes, token, input };
 }

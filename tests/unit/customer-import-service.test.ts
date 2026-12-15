@@ -45,7 +45,7 @@ function fakePlace(read: ExportPlace['read']): { builder: ExportBuilder; release
 }
 
 const planner = (): PreviewPlanner & { plan: ReturnType<typeof vi.fn> } => ({
-  plan: vi.fn(() => Promise.resolve({ rows: [], totals: TOTALS, previewedAt: NOW })),
+  plan: vi.fn(() => Promise.resolve({ rows: [{ kind: 'noChange' as const, excelRow: 2, shortName: 'EXPUMP', name: 'Example Pumps', warnings: [] }], totals: TOTALS, previewedAt: NOW })),
 });
 
 async function validFile(): Promise<Uint8Array<ArrayBuffer>> {
@@ -64,7 +64,7 @@ describe('previewing a file', () => {
     expect(released()).toBe(1);
     expect(answer.previewId).toBe('22222222-2222-4222-8222-222222222222');
     const checked = verifyImportToken(answer.token, SECRET, ACTOR, new Date(NOW.getTime() + 60_000));
-    expect(checked).toMatchObject({ ok: true, claims: { clearedFields: 2, removedNumbers: 1, restored: 0, actorId: ACTOR } });
+    expect(checked).toMatchObject({ ok: true, claims: { clearedFields: 2, removedNumbers: 1, restored: 0, intents: 'n', actorId: ACTOR } });
     expect(answer.expiresAt).toBe(new Date(NOW.getTime() + 30 * 60_000).toISOString());
   });
 

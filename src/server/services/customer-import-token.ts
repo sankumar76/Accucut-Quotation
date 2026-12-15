@@ -48,6 +48,8 @@ export interface TokenInput {
   readonly clearedFields: number;
   readonly removedNumbers: number;
   readonly restored: number;
+  /** One letter per row: the action the preview showed (`intentsOf(plan.rows)`). */
+  readonly intents: string;
 }
 
 /** The claims of a preview: `expiresAt` is `previewedAt` plus 30 minutes, fixed from the preview and never moved. */
@@ -62,6 +64,7 @@ export function claimsFor(input: TokenInput): CustomerImportTokenClaims {
     clearedFields: input.clearedFields,
     removedNumbers: input.removedNumbers,
     restored: input.restored,
+    intents: input.intents,
   });
 }
 

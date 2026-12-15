@@ -20,6 +20,7 @@ const input: TokenInput = {
   clearedFields: 4,
   removedNumbers: 3,
   restored: 2,
+  intents: 'aurruunp',
 };
 const at = (minutes: number): Date => new Date(PREVIEWED.getTime() + minutes * 60_000);
 
@@ -32,7 +33,7 @@ describe('the claims of a preview (AC-9)', () => {
 
   it('hold the three totals and the hash, and nothing else that is about a customer', () => {
     expect(claimsFor(input)).toEqual({
-      v: 1,
+      v: 2,
       previewId: input.previewId,
       actorId: 'actor-1',
       fileSha256: input.fileSha256,
@@ -41,6 +42,7 @@ describe('the claims of a preview (AC-9)', () => {
       clearedFields: 4,
       removedNumbers: 3,
       restored: 2,
+      intents: 'aurruunp',
     });
   });
 
@@ -103,13 +105,14 @@ describe('signing and checking a token (AC-9)', () => {
     expect(verifyImportToken(`${notJson}.${notJsonMac}`, SECRET, 'actor-1', at(5))).toEqual({ ok: false, reason: 'invalid' });
   });
 
-  it('holds no customer value: the signed payload names only the nine claims', () => {
+  it('holds no customer value: the signed payload names only the ten claims', () => {
     const [payload] = token.split('.') as [string];
     expect(Object.keys(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as object).sort()).toEqual([
       'actorId',
       'clearedFields',
       'expiresAt',
       'fileSha256',
+      'intents',
       'previewId',
       'previewedAt',
       'removedNumbers',

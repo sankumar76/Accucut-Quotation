@@ -16,7 +16,7 @@ export { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, IMPORT_FILE_T
  */
 
 /** Bumped when the shape of the answer or of the token changes, so a screen and a server of two releases never read each other's shape as their own. */
-export const CUSTOMER_IMPORT_PREVIEW_VERSION = 1;
+export const CUSTOMER_IMPORT_PREVIEW_VERSION = 2;
 
 /** The fixed life of a preview: 30 minutes from the moment it was made (ASSUMPTION-84, NFR-041). */
 export const CUSTOMER_IMPORT_PREVIEW_LIFE_MINUTES = 30;
