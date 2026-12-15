@@ -158,6 +158,14 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 - **G8-C-MAILOFF:** moved by the delivery lead's word, not passed. "Real e-mail not sent at G8. The delivery lead tests it (MAIL-1 to MAIL-4) on the web portal after G8, together with the CR-04 check (DL-755). G8 is not a go-live, and no environment has e-mail on." It does not hold G8. **KG-2** reads: "E-mail is not proven by a real send at G8; it stays off on every environment until MAIL-1 to MAIL-4 pass on the web portal."
 - **Hosted-route proofs** (DEF-163 on the web host's release job, NFR-010 timing, a real send from the H1 host with SPF, DKIM and DMARC passing, and the NFR-013 counterpart) are H1 release items (DL-753 (c4) (3)). The web-portal e-mail test does not replace H1's own send.
 
+### 3.1 CR-04 release unit: items for its G8-or-later record (added 2026-12-15)
+
+CR-04 does not merge before G8 (DL-734), so nothing here is a condition of this G8. These items belong to the CR-04 release unit's record at G8 or later (the unit composed under #1114). Wording is the reviewer's, verbatim, by the coordinator's ruling of 2026-12-15.
+
+| Item | Status | Evidence, or what closes it |
+|---|---|---|
+| CR04-AQP-584-AC4-POOLER (STORY-14.03, AQP-584, AC-4's pooler clause) | **"met by manual evidence; CI job #1118 after G8"** | Source: reviewer-quality, AQP-584 delta-3 (`docs/06-reviews/AQP-584/delta-3.md`, section 6, line 111; SQR-584-15 closed). Evidence: three runs of the 2,000-row confirm test through PgBouncer 1.26.1 in transaction mode (2,447 / 1,604 / 2,251 ms; #1112 body). AC-4 is not fully automated: the direct-connection half runs in CI, the pooler half is manual until #1118. Cross-references: RISK-057 and DL-782 (the pooler configuration), and #1114, where it is recorded as a composition condition. |
+
 ---
 
 ## Part 4. Answers so far (3 Dec), and the mail ruling
