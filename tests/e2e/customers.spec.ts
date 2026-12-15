@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request as PageRequest } from '@playwright/test';
 
 import { shortNameOf } from '../support/customer-short-name';
 import { defined } from '../support/defined';
@@ -105,6 +105,26 @@ async function failASaveThenSaveAgain(page: Page, customer: MadeCustomer): Promi
   await pressWithKeyboard(save);
   await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
   await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
+}
+
+/** A GET of the customer's page with the RSC header that is not a prefetch: the refresh the page asks for after a Save (`router.refresh()`). */
+function isPostSaveRefresh(request: PageRequest, customer: MadeCustomer): boolean {
+  const headers = request.headers();
+  return request.method() === 'GET' && new URL(request.url()).pathname === `/masters/customers/${customer.id}` && headers['rsc'] === '1' && headers['next-router-prefetch'] === undefined;
+}
+
+/**
+ * Presses Save (by click unless `press` says otherwise) and returns once the refresh the page asks for after a Save has landed and been drawn (DEF-213). The page calls `router.refresh()` in the same tick as the notice, a GET of
+ * the page with the RSC header (not a prefetch). A step that follows the notice at once (Edit, typing, Back, a reload) reaches the router while that refresh may still be in flight on a slow runner, which is not what the check
+ * after it is about: the same Back check with no Save before it never failed, and this one failed about one run in five at the tablet width. The two frames let React draw what the refresh brought, as the SQR-31 check does.
+ */
+async function saveAndAwaitRefresh(page: Page, customer: MadeCustomer, press: (button: Locator) => Promise<void> = (button) => button.click()): Promise<void> {
+  const refreshed = page.waitForResponse((response) => isPostSaveRefresh(response.request(), customer));
+  await press(saveButton(page));
+  await refreshed;
+  await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+  await afterOneFrame(page);
+  await afterOneFrame(page);
 }
 
 test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
@@ -509,10 +529,13 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await phoneInput(page, 1).fill('+99 555 0142');
     await page.getByLabel('Address').fill('1 Invented Road');
     await page.getByLabel('Customer type').fill('Dealer');
-    await pressWithKeyboard(saveButton(page));
-    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+    // The page was opened with `?edit=1`, so the router's own address keeps it after the page took it off the address bar (SQR-29). The refresh of the Save has landed before the reload here, and the address must still be plain
+    // then: were it written back with `?edit=1`, the reload below would open the form, where a number is an input's value and no text. Two runs in CI lost the text after this reload (49449433855, 49449707235; AQP-582).
+    await saveAndAwaitRefresh(page, customer, pressWithKeyboard);
     await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
     await expect(page.getByText('+99 555 0142')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
+    expect(page.url()).not.toContain('edit=1');
 
     await page.reload();
     await expect(page.getByText('+99 555 0142')).toBeVisible();
@@ -530,6 +553,42 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     expect(patches).toBe(0);
 
     await failASaveThenSaveAgain(page, customer);
+
+    // The same Save and reload with the refresh of the Save still in flight (the shape of the two CI failures: the reload came before the refresh landed). The refresh is held at the browser, the notice shows, and the reload comes
+    // while the router waits for it. The page was opened with `?edit=1` again, and the reloaded page must still be the read-only page with what was saved. This fails if the saved address is not what the server sends after the reload,
+    // if the reload opens the form, or if the page does not come back at all; the held request is let go in the end.
+    await openCustomerForEdit(page, customer);
+    await page.getByLabel('Address').fill('3 Invented Road');
+    let holding = false;
+    let letThrough: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      letThrough = resolve;
+    });
+    let heldNow: () => void = () => undefined;
+    const refreshHeld = new Promise<void>((resolve) => {
+      heldNow = resolve;
+    });
+    await page.route((url) => url.pathname === `/masters/customers/${customer.id}`, async (route) => {
+      if (!holding || !isPostSaveRefresh(route.request(), customer)) return route.fallback();
+      holding = false;
+      heldNow();
+      await released;
+      // The reload abandons the held request: there is nothing left to continue, and that is expected.
+      await route.continue().catch(() => undefined);
+    });
+    try {
+      holding = true;
+      await pressWithKeyboard(saveButton(page));
+      await refreshHeld;
+      await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
+      await expect(saveButton(page)).toHaveCount(0);
+      await expect(page.getByText('3 Invented Road')).toBeVisible();
+      expect(page.url()).not.toContain('edit=1');
+    } finally {
+      letThrough();
+    }
   });
 
   test('a phone number is removed with Undo before the save and is gone after it; at 10 numbers Add phone number is disabled and says why', async ({ page }, testInfo) => {
@@ -678,8 +737,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openByPencil(page, customer);
     await page.getByLabel('Address').fill('First address');
-    await saveButton(page).click();
-    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+    await saveAndAwaitRefresh(page, customer);
     await page.getByRole('button', { name: EDIT }).click();
     await page.getByLabel('Address').fill('Second address, typed and not saved');
     const dialog = page.getByRole('alertdialog', { name: LEAVE_TITLE });
@@ -694,14 +752,57 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Leave without saving' }).click();
     await expect(page).toHaveURL(/\/masters\/customers$/);
+
+    // DEF-213, the same steps with the refresh of the Save still in flight: the request is held at the browser until the end, so Edit, the typing and Back all come while the router waits for it. Back must still ask,
+    // and Keep editing must still give back what was typed, then and after the refresh is let through. Only the first RSC GET of the page after `holding` is set is held; every other request goes on.
+    await openByPencil(page, customer);
+    await page.getByLabel('Address').fill('Third address');
+    let holding = false;
+    let letThrough: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      letThrough = resolve;
+    });
+    let heldNow: () => void = () => undefined;
+    const refreshHeld = new Promise<void>((resolve) => {
+      heldNow = resolve;
+    });
+    await page.route((url) => url.pathname === `/masters/customers/${customer.id}`, async (route) => {
+      const request = route.request();
+      const headers = request.headers();
+      if (!holding || request.method() !== 'GET' || headers['rsc'] !== '1' || headers['next-router-prefetch'] !== undefined) return route.fallback();
+      holding = false;
+      heldNow();
+      await released;
+      // A refresh the router dropped when Back came is gone from the page, and there is nothing left to continue: that answer is expected, not a failure of the check.
+      await route.continue().catch(() => undefined);
+    });
+    const typed = 'Fourth address, typed while the refresh is held';
+    try {
+      holding = true;
+      await saveButton(page).click();
+      await refreshHeld;
+      await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+      await page.getByRole('button', { name: EDIT }).click();
+      await page.getByLabel('Address').fill(typed);
+      await page.goBack();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(page.getByLabel('Address')).toHaveValue(typed);
+    } finally {
+      letThrough();
+    }
+    await afterOneFrame(page);
+    await afterOneFrame(page);
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel('Address')).toHaveValue(typed);
+    expect(page.url()).not.toContain('edit=1');
   });
 
   test('SQR-29: after a Save, the side menu and then Back open the customer read-only, with no ?edit=1', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openByPencil(page, customer);
     await page.getByLabel('Address').fill('Saved address');
-    await saveButton(page).click();
-    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+    await saveAndAwaitRefresh(page, customer);
 
     const menu = isDesktopProject(testInfo.project.name) ? page.getByRole('navigation', { name: 'Main' }) : (await openDrawer(page)).getByRole('navigation', { name: 'Main' });
     await menu.locator('a[href="/masters/process"]').click();
@@ -716,17 +817,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0106'] });
     await openByPencil(page, customer);
     await page.getByLabel('Address').fill('Refresh address');
-    // The refresh after a Save asks the server for the page again (a GET of the page with the RSC header, not a prefetch).
-    const refreshed = page.waitForResponse((response) => {
-      const request = response.request();
-      const headers = request.headers();
-      return request.method() === 'GET' && new URL(response.url()).pathname === `/masters/customers/${customer.id}` && headers['rsc'] === '1' && headers['next-router-prefetch'] === undefined;
-    });
-    await saveButton(page).click();
-    await refreshed;
-    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
-    await afterOneFrame(page);
-    await afterOneFrame(page);
+    await saveAndAwaitRefresh(page, customer);
     await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
     // The mark the leave guard puts in the state of its own entry (`GUARD_MARK`, lib/estimates/leave-entry-mark.ts).
     expect(await page.evaluate(() => typeof history.state === 'object' && history.state !== null && typeof Reflect.get(history.state, 'leaveGuardEntryAbove') === 'string')).toBe(true);
