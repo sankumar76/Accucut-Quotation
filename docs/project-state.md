@@ -127,6 +127,8 @@ Alongside that queue:
 
 ### Pending delivery-lead items
 
+**Rehearsal-PC clean-up complete (2026-12-15, reported by the delivery lead):** A6 done (the AccucutBackup profile was removed and the read-back printed nothing); the local `postgres` account is absent, so nothing needed removing; RISK-053 was already settled for this PC. Recorded by QA in docs/07-qa/rehearsal-step-sheet-reduced-2026-12-07.md section 7 part D (b5f9708c). No clean-up item is left open.
+
 **Update after the pause 22 resume (2026-12-15, coordinator relay):** the delivery lead ran the clean-up, and it completed. Removed: the scratchpad `aqp583-9ea81c7b` (junction first; the main checkout's node_modules is intact, 514 entries), the gitleaks files and reports, the `def213/` and `def501/` folders, `cr04-s2/zz-size.mjs` and `cr04-s3/.next`. These items are **struck** from the list below and from the worktree table above. Still open: #1108, the #1106 option A agreement, and the remaining scratchpad files (`run-*.log`, `r49449433855.log`, `j1404.log`, and the PR body `.md` files).
 
 
