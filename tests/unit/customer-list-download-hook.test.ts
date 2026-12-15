@@ -98,6 +98,28 @@ describe('useCustomerListDownload', () => {
     expect(hook.render().state).toEqual({ step: 'downloaded', fileName: NAME, count: 2 });
   });
 
+  it('an old answer that arrives while a new press is in flight is dropped: still Preparing, then the new answer is the one shown (SQR-585-08)', async () => {
+    const finish: Array<(outcome: CustomerListOutcome) => void> = [];
+    const pending = () => new Promise<CustomerListOutcome>((resolve) => finish.push(resolve));
+    mocks.download.mockReturnValueOnce(pending()).mockReturnValueOnce(pending());
+    const hook = renderHook(useCustomerListDownload, undefined);
+    hook.render().press();
+    await vi.waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(1));
+    hook.render().reset();
+    hook.render().press();
+    expect(hook.render().state).toEqual({ step: 'preparing' });
+    await vi.waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(2));
+    // The first request answers now: it belongs to the page that was left, so it changes nothing and does not free the new press's place.
+    finish[0]?.({ status: 'ok', fileName: NAME, count: 7 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(hook.render().state).toEqual({ step: 'preparing' });
+    hook.render().press();
+    expect(mocks.download).toHaveBeenCalledTimes(2);
+    finish[1]?.({ status: 'ok', fileName: 'Customer-Master-2026-12-12-1431.xlsx', count: 2 });
+    await vi.waitFor(() => expect(hook.render().state.step).toBe('downloaded'));
+    expect(hook.render().state).toEqual({ step: 'downloaded', fileName: 'Customer-Master-2026-12-12-1431.xlsx', count: 2 });
+  });
+
   it('resetBefore(reset, action) resets first and then runs the action with its arguments', () => {
     const calls: string[] = [];
     const wrapped = resetBefore(() => calls.push('reset'), (a: number, b: string) => calls.push(`action ${a} ${b}`));
