@@ -10,7 +10,7 @@ import { ICON_SIZE, type IconSize } from '@/lib/design-tokens';
  * kind draws one `IconSprite` before it; the IDs are the page's own, so a page has only one sprite.
  */
 
-/** One shape of the sprite: the ID a row points at, the lucide icon that has the lines and the width of its stroke. */
+/** What a shape is made from: the ID a row points at, the lucide icon that has the lines and the width of its stroke. */
 export interface SpriteShape {
   readonly id: string;
   readonly icon: LucideIcon;
@@ -20,30 +20,45 @@ export interface SpriteShape {
 
 type IconNode = ReadonlyArray<readonly [string, Readonly<Record<string, string | number>>]>;
 
+/** A shape of the sprite with its lines already read: what `IconSprite` draws, and nothing is read from lucide while it does. */
+export interface ResolvedSpriteShape {
+  readonly id: string;
+  readonly node: IconNode;
+  readonly strokeWidth: number;
+}
+
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null;
 
 /**
  * The lines of a lucide icon, as lucide has them (`[tag, attributes]` for each one). Every lucide icon is a forwardRef whose `render` makes the shared `Icon` element with the icon's data as a prop, so the data is read
  * from that element and nothing is copied into this project. `tests/unit/cost-tree-payload.test.ts` holds this to the markup lucide itself draws; if a lucide upgrade ever changes the shape, this says so at once.
  */
-export function iconNodeOf(icon: LucideIcon): IconNode {
+function iconNodeOf(icon: LucideIcon): IconNode {
   const render: unknown = 'render' in icon ? icon.render : undefined;
   const element: unknown = typeof render === 'function' ? Reflect.apply(render, icon, [{}, null]) : undefined;
   const props = isRecord(element) ? element['props'] : undefined;
   const data = isRecord(props) ? props['icon'] : undefined;
   const node = isRecord(data) ? data['node'] : undefined;
-  if (!Array.isArray(node)) throw new Error('A lucide icon no longer has its lines where icon-sprite reads them.');
+  if (!Array.isArray(node)) throw new Error(`${icon.displayName ?? 'A lucide icon'} no longer has its lines where icon-sprite reads them.`);
   return node;
 }
 
+/**
+ * The shapes of a sprite with their lines read from lucide. Call it once, at module scope, and keep the result in a constant: lucide's private structure is then read when the module loads, so a lucide upgrade that
+ * changes it fails on import (the unit tests, and `next build` while it collects the page data) and never on a request that is drawing the page (AQP-567, SQR-567-01).
+ */
+export function spriteShapes(shapes: ReadonlyArray<SpriteShape>): ReadonlyArray<ResolvedSpriteShape> {
+  return shapes.map(({ id, icon, strokeWidth }) => ({ id, node: iconNodeOf(icon), strokeWidth }));
+}
+
 /** The shapes, written once and out of sight: it takes no room and is not read out. */
-export function IconSprite({ shapes }: { readonly shapes: ReadonlyArray<SpriteShape> }) {
+export function IconSprite({ shapes }: { readonly shapes: ReadonlyArray<ResolvedSpriteShape> }) {
   return (
     <svg aria-hidden="true" width={0} height={0} className="absolute">
       <defs>
-        {shapes.map(({ id, icon, strokeWidth }) => (
+        {shapes.map(({ id, node, strokeWidth }) => (
           <g key={id} id={id} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
-            {iconNodeOf(icon).map(([tag, attributes]) => createElement(tag, attributes))}
+            {node.map(([tag, attributes]) => createElement(tag, attributes))}
           </g>
         ))}
       </defs>

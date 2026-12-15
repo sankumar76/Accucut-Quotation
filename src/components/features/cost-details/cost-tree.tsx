@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import { Suspense } from 'react';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
-import { IconSprite, SpriteIcon, type SpriteShape } from '@/components/shared/icon-sprite';
+import { IconSprite, type ResolvedSpriteShape, SpriteIcon, spriteShapes } from '@/components/shared/icon-sprite';
 import { NODE_KIND_SHAPES, NodeKindSpriteIcon } from '@/components/shared/node-kind-sprite-icon';
 import { PartsTreeList } from '@/components/shared/parts-tree-list';
 import { RowName } from '@/components/shared/row-name';
@@ -41,8 +41,8 @@ const OPEN_ROW = 'bg-surface font-semibold shadow-[inset_4px_0_0_var(--primary)]
 /** The arrow of a branch row: one shape of the page's sprite (every branch of this tree is open), at the size of the lucide chevron it replaces. */
 const CHEVRON_SHAPE = 'cost-tree-chevron';
 
-/** What the tree's rows point at: the four kinds and the chevron, written once for the page (`IconSprite`). */
-const COST_TREE_SHAPES: ReadonlyArray<SpriteShape> = [...NODE_KIND_SHAPES, { id: CHEVRON_SHAPE, icon: ChevronDown, strokeWidth: 2 }];
+/** What the tree's rows point at: the four kinds and the chevron, written once for the page (`IconSprite`). Their lines are read from lucide here, when the module loads, and not on each request (SQR-567-01). */
+const COST_TREE_SHAPES: ReadonlyArray<ResolvedSpriteShape> = [...NODE_KIND_SHAPES, ...spriteShapes([{ id: CHEVRON_SHAPE, icon: ChevronDown, strokeWidth: 2 }])];
 
 /** The address of SCR-07 for a row: the task code and the row's Sl. No. */
 const costDetailsHref = (code: string, slNo: string): string => `/estimates/${encodeURIComponent(code)}/costs/${encodeURIComponent(slNo)}`;

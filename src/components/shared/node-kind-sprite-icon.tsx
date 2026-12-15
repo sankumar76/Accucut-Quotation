@@ -1,4 +1,4 @@
-import { SpriteIcon, type SpriteShape } from '@/components/shared/icon-sprite';
+import { type ResolvedSpriteShape, SpriteIcon, spriteShapes } from '@/components/shared/icon-sprite';
 import { NODE_KIND_ICON, NODE_KIND_STROKE_WIDTH, NODE_KIND_TILE, NODE_KIND_TINT } from '@/components/shared/node-kind-icon';
 import { cn } from '@/lib/cn';
 import { NODE_KINDS, type NodeKind } from '@/lib/estimate/node-kinds';
@@ -11,7 +11,7 @@ import { NODE_KINDS, type NodeKind } from '@/lib/estimate/node-kinds';
 const kindShapeId = (kind: NodeKind): string => `node-kind-${kind}`;
 
 /** The shapes of the four kinds for an `IconSprite`: a page that draws `NodeKindSpriteIcon` rows draws this sprite once before them. */
-export const NODE_KIND_SHAPES: ReadonlyArray<SpriteShape> = NODE_KINDS.map((kind) => ({ id: kindShapeId(kind), icon: NODE_KIND_ICON[kind], strokeWidth: NODE_KIND_STROKE_WIDTH }));
+export const NODE_KIND_SHAPES: ReadonlyArray<ResolvedSpriteShape> = spriteShapes(NODE_KINDS.map((kind) => ({ id: kindShapeId(kind), icon: NODE_KIND_ICON[kind], strokeWidth: NODE_KIND_STROKE_WIDTH })));
 
 /** The icon of a row's kind on its tile. It always has a name: a row of a list says its kind (`nodeKindLabel`). */
 export function NodeKindSpriteIcon({ kind, label }: { readonly kind: NodeKind; readonly label: string }) {

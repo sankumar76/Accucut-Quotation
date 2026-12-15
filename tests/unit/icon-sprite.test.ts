@@ -1,0 +1,47 @@
+import { ChevronDown, Package } from 'lucide-react';
+import { createElement, forwardRef } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+
+import { IconSprite, spriteShapes } from '@/components/shared/icon-sprite';
+import { NODE_KIND_SHAPES } from '@/components/shared/node-kind-sprite-icon';
+
+/**
+ * AQP-567 (DEF-200), the sprite of icons a long server list repeats (`icon-sprite.tsx`). SQR-567-01: the lines of a lucide icon are read from lucide's private structure, so they are read once, when the module
+ * loads, and never while a request is drawn. Every name is invented.
+ */
+
+describe('SQR-567-01: the sprite reads lucide once, at module scope', () => {
+  it('resolves each shape\'s lines when the shapes are made, with the id and stroke it was given', () => {
+    const [shape] = spriteShapes([{ id: 'invented-chevron', icon: ChevronDown, strokeWidth: 2 }]);
+    expect(shape?.id).toBe('invented-chevron');
+    expect(shape?.strokeWidth).toBe(2);
+    expect(shape?.node.length).toBeGreaterThan(0);
+  });
+
+  it('has the node kinds\' shapes resolved already when the file is imported', () => {
+    expect(NODE_KIND_SHAPES.length).toBeGreaterThan(0);
+    for (const shape of NODE_KIND_SHAPES) expect(shape.node.length).toBeGreaterThan(0);
+  });
+
+  it('does not touch lucide while it draws: a lucide that changed its shape would fail on import, never on a request', () => {
+    const shapes = spriteShapes([{ id: 'invented-package', icon: Package, strokeWidth: 2 }]);
+    // `render` is the forwardRef's own function: lucide's data is read through it, so a call to it while drawing is a read of lucide.
+    const original: unknown = Reflect.get(Package, 'render');
+    const render = vi.fn();
+    Reflect.set(Package, 'render', render);
+    const first = renderToStaticMarkup(createElement(IconSprite, { shapes }));
+    const second = renderToStaticMarkup(createElement(IconSprite, { shapes }));
+    expect(render).not.toHaveBeenCalled();
+    expect(first).toBe(second);
+    expect(first).toContain('<g id="invented-package"');
+    Reflect.set(Package, 'render', original);
+  });
+
+  it('says so, when the shapes are made, if an icon no longer has its lines where the sprite reads them', () => {
+    const unlike = forwardRef<SVGSVGElement>(function Unlike() {
+      return null;
+    });
+    expect(() => spriteShapes([{ id: 'invented-unlike', icon: unlike, strokeWidth: 2 }])).toThrow(/no longer has its lines/);
+  });
+});
