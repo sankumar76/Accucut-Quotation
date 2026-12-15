@@ -8,7 +8,7 @@
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. **Frozen head 4a9b59d3 declared 2026-12-10; regression of record clean (DL-722); rehearsal ready.** Start at "Daily update (2026-12-10, afternoon: regression of record clean, rehearsal ready, orchestrator)", then "Daily update (2026-12-10 later: the FROZEN HEAD is declared, orchestrator)", then "Daily update (2026-12-10, after the pause 21 resume, orchestrator)", then "Resume point (2026-12-10 ~02:15Z, pause 21, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~09:25Z, pause 20, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. **PAUSED 2026-12-15 (pause 22): start at "Resume point (2026-12-15 ~03:40Z, pause 22, delivery lead's graceful pause, orchestrator)".** **Frozen head 4a9b59d3 declared 2026-12-10; regression of record clean (DL-722); rehearsal ready.** Start at "Daily update (2026-12-10, afternoon: regression of record clean, rehearsal ready, orchestrator)", then "Daily update (2026-12-10 later: the FROZEN HEAD is declared, orchestrator)", then "Daily update (2026-12-10, after the pause 21 resume, orchestrator)", then "Resume point (2026-12-10 ~02:15Z, pause 21, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~09:25Z, pause 20, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
 | Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
@@ -19,6 +19,169 @@
 **2026-12-13 (master, DL-758):** the delivery lead answered DL-756 with A, "Pin the fix (Recommended)" (a question-tool pick, 2026-12-14T01:15:27Z UTC). #1102 squashed as `92c7de1c` (unzipper 0.12.5 under exceljs only); Stage 7 green on the next `master` push. G8-C-AUDIT-UNZIPPER is closed on `master`; for the frozen head `4a9b59d3` (unchanged, package of record holds 0.12.4) it is known limit KG-11 for written acceptance at sign-off (decision 5). RISK-041 12 to 9. CR-04 drafts pass Stage 7 once they contain `92c7de1c`; the 14.02 rebase named in the pick was denied at the permission prompt and waits for the delivery lead (DL-758 (5)).
 
 **2026-12-13 (master, DL-757):** the delivery lead answered OQ-PM-32 with B, "Customer import first" (a question-tool pick, 2026-12-14T01:01:31Z UTC). After G8, CR-04 (14.01 to 14.05) is finished first, then H1, which is about 2 working days later (an estimate, re-dated from the count of CR-04 developer-days left at G8; no date adopted, DL-706). OQ-PM-32 is closed. Unchanged: CR-04 stays draft with no merge before G8 (DL-734), and its migration is re-stamped at merge (DL-746). Risks: RISK-042 9 to 4, RISK-043 12 to 9, RISK-046 stays 12 until the G8 count. The data-move rehearsal of record leaves H1's go-live path (DL-757 (4)). DL-755 S7's health line is corrected to S4. The frozen head `4a9b59d3` and the package of record are unchanged. The product-manager updates the release plan and the PRD (DL-757 (6)).
+
+## Resume point (2026-12-15 ~03:40Z, pause 22, delivery lead's graceful pause, orchestrator)
+
+**Start here when resuming.** Paused on the delivery lead's instruction, relayed by the coordinator. The three running agents (the 14.03 developer, the 14.02 developer and the :501 developer) stopped at a safe point. None has a half-applied edit. No new agents or CI watches were started after the pause. Nothing merged.
+
+### Worktrees (all under `.claude/worktrees/`)
+
+| Worktree | Branch | HEAD | Pushed? | Uncommitted |
+|---|---|---|---|---|
+| cr04-s1 | `feat/AQP-582-customer-record-page` (14.01, #1101) | `1d090964` | yes | none |
+| cr04-s2 | `feat/AQP-583-customer-import-preview` (14.02, #1106) | `717c3bb5` | yes (after the pause; every local guard green) | `zz-size.mjs` (untracked, the delivery lead's clean-up item; leave it) |
+| cr04-s3 | `feat/AQP-585-customer-list-download` (14.04, #1110) | `18de274e` | yes | none (git-ignored `.next` left; `rm` was denied) |
+| cr04-s4 | `feat/AQP-584-customer-import-confirm` (14.03, no PR yet) | `b9135576` | **no, local only** (the guards were not run before the pause) | none |
+| records-u | `docs/AQP-1-records-u` | this commit | yes | `.claude/agent-memory/` (never committed) |
+| cr04-adr | `docs/AQP-586-cr04-adr-023` (#1100) | `c2889fcf` | yes | none |
+| aqp583-baseline | `fix/AQP-583-secret-scan-baseline-master` (#1108) | `85fc514a` | yes | none; remove this worktree after #1108 merges |
+
+**cr04-s4, the 14.03 local commits:**
+- `b8758810` (AQP-612): password-first body reader `readLeadingTextPart` in `src/server/http/upload.ts`, with 21 tests seen red first.
+- `b9135576` (AQP-616, the planner part): P11 changed-since-preview re-check, plus `src/lib/masters/customer-import-writes.ts`.
+  - The tests were not run red first. The evidence is a planted defect (4 failures), afterwards restored.
+- tsc, eslint and the targeted unit tests are green. The guards were **not** run, so run every guard (privacy-fixtures included) before the first push.
+
+### PRs
+
+| PR | Head | Last CI | Open |
+|---|---|---|---|
+| #1100 ADR-023 (draft, do-not-merge) | `c2889fcf` | only Stage 2 Gitleaks red, the known baseline cause | merge after G8 with CR-04; update-branch after #1108 merges |
+| #1101 14.01 (draft, do-not-merge) | `1d090964` | CI 49449707235: only Stage 2 red (known), all 5 E2E shards green, the DEF-213 probe passed at 3 widths; `:501` tablet flaky. Nightly: only "CI feedback time" red (allowed). Windows green | `:501` investigation (below); update-branch after #1108 merges; re-stamp and delta at merge (DL-746, DL-747) |
+| #1106 14.02 (draft, do-not-merge) | `717c3bb5` | CI 49455376200, Nightly 49455376270, Windows 49455376277 **in progress at the pause, not watched**. The previous head `7f4c3805` (run 49449433855) failed privacy-fixtures and E2E `:439`; `717c3bb5` fixes both (see below) | read all three workflows on `717c3bb5`; steps after line 461 of the preview E2E have never run in CI; the SQR-583-58 (b) to (f) and 59 round; the delivery lead's agreement on option A (issuecomment-7700985097) |
+| #1108 secret-scan baseline to master (ready, security-gate, awaiting-human-merge) | `85fc514a` | CI 49425331072 fully green | **human merge only**: the delivery lead agrees in their own words (issuecomment-7718178340) and merges; then `gh pr update-branch` #1101 and #1100 and report all workflows |
+| #1110 14.04 (draft, do-not-merge) | `18de274e` | CI 49454321382: **Stage 6 (unit tests) failed**, cause not yet read (the log wasn't available while the run was in progress; check privacy-fixtures first, because this developer did not run it); E2E shards were in progress. Nightly 49454321263 and Windows 49454321254 in progress | read all three workflows; the ux 0.59 change round; then the combined review |
+
+### What was decided or found this session (since the 2026-12-14 daily update)
+
+- **DEF-213 (AQP-640, #1109):** closed as a test race, Sev-3 (coordinator, 2026-12-14).
+  - The fix: `8781c3c4` (`saveAndAwaitRefresh`).
+  - The probe: `1d090964`, which holds the post-Save refresh and then does Edit, typing and Back. It passed at three widths and stays as a regression check.
+  - Reopen if `:677` or `:699` fails. The identical change goes on 14.02 as a plain commit, with no cherry-pick (still to do).
+- **`:501` flake** (`customers.spec.ts:501`, flaky on 14.01 tablet and on 14.02 desktop; fails at `:518`, "+99 555 0142" not found after `page.reload()`):
+  - Read-only diagnosis: the saved notice cannot come before the commit (Prisma's transaction resolves after COMMIT), there is no cache in the read path, and the keyboard and click Save paths are the same.
+  - Leading hypothesis, unproven: the reload opens the page in edit mode. The router's canonical URL may still hold `?edit=1` after the post-Save refresh.
+  - Provisional low severity, no data loss.
+  - Next: a probe phase in the existing `:501` test (no new test block), then either fix `use-customer-page.ts` test-first or use `saveAndAwaitRefresh`. Logs are in the scratchpad folder `def501/`.
+- **14.02 at `7f4c3805`** (review-2 fixes: SQR-583-43 to 52 and ux 0.58):
+  - Delta review 6: APPROVE WITH COMMENTS. 0 Blocker, 0 Critical, 0 Major, 5 Minor, 4 Info. Report `docs/06-reviews/AQP-583/delta-6.md` (`ba8351b8`).
+  - Open Minors: SQR-583-58 to 62. Info: SQR-583-63 to 66.
+  - `717c3bb5` fixes the CI failures:
+    - The phone numbers are now +99 555 0161/0162.
+    - `:439` saw 3, not 2, because the `getByText('Will be removed')` locator matched case-insensitive substrings. The design does render three, so the locator is now exact and a view test pins the count.
+- **14.04 success line:** delivery lead decision, 2026-12-14.
+  - Shown on the refusal page and in the file help as "It holds your N active customers. Use it as the template for your file." with singular "your 1 active customer".
+  - When there are no customers: "It holds the headings only. Use it as the template for your file." (confirmed by the delivery lead).
+  - Fallback with no count: "your active customers", with no digit.
+  - Built in `18de274e`.
+- **ux-spec 0.59** (`c58a2a03`, §0.11.18):
+  - The success line, written into the spec.
+  - A defect in 14.04: the success line never resets. Reset on five events.
+  - The persistent status wrapper.
+  - The 14.04 empty card changes to "Add the first customer, or import your customer list from Excel." with both buttons.
+  - The thousands comma.
+  - SQR-583-58: (a) the build is right; (b) to (f) the mock-up is right.
+  - SQR-583-59: below 768 px the tables become stacked lists.
+  - SQR-583-65: UXA-6 fixed.
+  - SQR-583-65 is verified in Jira AQP-583 AC-6.
+- **14.04 combined review:** the coordinator ruled 14.04 is §9.2-adjacent (an Admin export of all customer data), so it gets the full combined security-and-quality review before merge.
+- **14.03** is critical under §9.2.
+
+### Slot queue (agreed order; at most 3 agents)
+
+1. The 14.04 developer on ux 0.59, with failing tests first:
+   - the reset on five events;
+   - the persistent status wrapper, with no nested status;
+   - the empty card, with both buttons, the note and the header `aria-describedby`;
+   - the thousands comma;
+   - also fix whatever failed Stage 6 on `18de274e`;
+   - run every guard, privacy-fixtures included.
+2. The 14.04 combined security-and-quality review, plus the wording items.
+3. The product-owner:
+   - AQP-585 AC-8, for the success line and the zero-customer line;
+   - the epic Part B sync: AC-11, the widened AC-8, AC-6 0.58, 14.04 AC-8.
+4. The 14.02 round:
+   - SQR-583-58 (b) to (f) and 59 (stacked lists and their E2E assertions), plus the 64 (a) test;
+   - SQR-583-60 to 62;
+   - the DEF-213 plain commit on 14.02.
+5. The ux-expert generator run:
+   - `s6.cjs` 58 (a);
+   - SCR-16 dash and arrow;
+   - SCR-28 drawing the success line;
+   - mark the zero-customer line "confirmed 2026-12-14".
+6. master: the decision-log entries below.
+
+Alongside that queue:
+- **14.03 developer** (resume in cr04-s4), next steps:
+  - the transaction runner budget;
+  - `readAllForImport(tx, since)`;
+  - the writes repository;
+  - the confirm service;
+  - the route with step-up;
+  - audit and replay;
+  - the UI and result screen;
+  - the E2E.
+  - Its notes are in `.claude/agent-memory/developer/aqp584-confirm-pause.md`.
+  - The throwaway database recipe: `MSYS_NO_PATHCONV=1`, mounts `docker/postgres-init` and `deploy/db`, bound to 127.0.0.1.
+- **`:501` developer** (resume in cr04-s1), with the next step above.
+
+### Pending delivery-lead items
+
+- **#1108:** agree in your own words and merge it (a human merge).
+- **#1106:** agree to option A (issuecomment-7700985097).
+- **Scratchpad clean-up:**
+  - first remove the junction inside `aqp583-9ea81c7b`, then the folder;
+  - the gitleaks files, the `run-*.log` files and `r49449433855.log`;
+  - `pr1106-body.md`, `pr-baseline-body.md`, `pr1404-body.md` and `def213-body.md`;
+  - the `def501/` and `def213/` folders and `j1404.log`.
+- **`zz-size.mjs`** in cr04-s2: untracked, yours to remove.
+- **`.next` build output** in cr04-s3: git-ignored, yours to remove.
+- **Dependabot** PRs untouched until after G8.
+
+### Decisions to record in the decision log (master, one batch)
+
+- **The success line** (2026-12-14):
+  - the N, singular and no-digit fallback wording;
+  - a polite live region;
+  - the zero-customer line, confirmed.
+- **Option A on #1106**, once the delivery lead agrees, and the AQP-583 11-AC waiver.
+- **Coordinator decisions of 2026-12-14:**
+  - the test-strategy 10.5 tightening, then the guard's retirement (0.52);
+  - "CI feedback time" is the only other allowed red while §9(4) holds; it is a G8 known item;
+  - secret-scan option B (#1108, a human merge);
+  - AQP-609 item 3, option (b);
+  - the UX running-build check moves to after G8 (release plan step 4a);
+  - DEF-213 closed as a test race;
+  - 14.04 gets the full combined review.
+- **Corrections:** SQR-583-55's run list is wrong; run 49381459749 was not an occurrence.
+
+### Containers and processes
+
+A read-only `docker ps -a` at the pause lists only `nutrelia-db` and `accucut-demo-db`. Neither was touched.
+
+The throwaway containers this session were all removed by the agents that started them:
+- `cr04-s3-pg` (14.04);
+- `cr04-s4-pg-584` (14.03).
+
+No agent processes are left running. C: had 25 GB free.
+
+### How to resume
+
+1. Read this section, then the "Daily update (2026-12-14, CR-04 14.02 review rounds, orchestrator)" below it.
+2. Run `git worktree list` and check each HEAD against the table above.
+3. Read every workflow on #1106 `717c3bb5`, #1110 `18de274e` and #1101 `1d090964` with `gh run list --commit <sha>`, and report each one by name.
+4. Check #1108. If it merged, `gh pr update-branch` #1101 and #1100 and report all workflows.
+5. Start the slot queue in order: no more than 3 agents and one background CI watch. Every brief carries the standing rules:
+   - no local browser use of any kind;
+   - test-first;
+   - commits by path;
+   - no rm, merge, rebase or cherry-pick workarounds;
+   - no real customer data;
+   - kill only PIDs you started yourself;
+   - never suppress a destructive command's output;
+   - stop and report if a command is denied;
+   - throwaway containers only.
+6. CR-04 stays draft and do-not-merge until G8 (DL-734).
 
 ## Daily update (2026-12-14, CR-04 14.02 review rounds, orchestrator)
 
