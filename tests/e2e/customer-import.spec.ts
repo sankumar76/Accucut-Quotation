@@ -342,3 +342,45 @@ test.describe('What the file must look like (AQP-583 AC-11)', () => {
     await expectNoAxeViolations(page);
   });
 });
+
+/** A file of two new customers with invented Codes the E2E database does not hold, and one row with no Customer Code (a problem row). */
+async function chooseFileOfThree(page: Page): Promise<void> {
+  const bytes = await buildCustomerWorkbook([
+    inventedRow({ shortName: 'EXPRVA', name: 'Example Preview Alpha Ltd', mobile: '00000 00001' }),
+    inventedRow({ shortName: 'EXPRVB', name: 'Example Preview Beta Ltd', mobile: '00000 00002' }),
+    inventedRow({ shortName: '', name: 'Example Preview Gamma Ltd' }),
+  ]);
+  await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+  await previewButton(page).click();
+}
+
+test.describe('The preview (AQP-583 AC-5, AC-8, AC-10)', () => {
+  test('shows the heading with focus, the tiles, the six tabs with their counts, the add table and the problem rows with their reasons, and no download or Import control', async ({ page }) => {
+    await openImport(page);
+    await chooseFileOfThree(page);
+    const heading = page.getByRole('heading', { level: 2, name: 'Check the preview' });
+    await expect(heading).toBeFocused();
+    await expect(page.getByText('File example-customers.xlsx')).toContainText('The preview is kept for 30 minutes.');
+    await expect(page.getByRole('status').filter({ hasText: 'Preview ready: 2 to add, 1 problem row.' })).toHaveCount(1);
+    await expect(page.getByRole('tab', { name: 'To add 2' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Problems 1' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'To restore 0' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'To add 2' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('row', { name: /EXPRVA/ })).toBeVisible();
+    await page.getByRole('tab', { name: 'Problems 1' }).click();
+    await expect(page.getByText('Customer Code is empty.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Import$/ })).toHaveCount(0);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('"Cancel import" returns to Choose with the file dropped, "The import was cancelled. Nothing was changed." and focus on "Choose file"', async ({ page }) => {
+    await openImport(page);
+    await chooseFileOfThree(page);
+    await page.getByRole('button', { name: 'Cancel import' }).click();
+    await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
+    await expect(previewButton(page)).toBeDisabled();
+  });
+});
