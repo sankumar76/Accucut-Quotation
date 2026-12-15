@@ -90,6 +90,7 @@ function crossReasons(
   nameGroups: ReadonlyMap<string, ReadonlyArray<number>>,
   matched: StoredCustomer | undefined,
   storedByName: ReadonlyMap<string, ReadonlyArray<StoredCustomer>>,
+  shown: ImportPreviewRowKind | undefined,
 ): ImportReason[] {
   const found: ImportReason[] = [];
   if (row.shortName !== null) {
@@ -102,8 +103,8 @@ function crossReasons(
     // Another customer of the portal, active or deleted, that holds the name (a customer is never its own other).
     const holders = (storedByName.get(key) ?? []).filter((holder) => holder !== matched);
     const holder = holders.find((one) => !one.deleted) ?? holders[0];
-    if (holder?.changedSincePreview === true) {
-      // The confirm only (BR-096; ADR-023 12.2.3 rule 1): the holder was added, renamed or deleted after the preview, so the name was taken in the meantime. Only a Name can be taken: a Code is how a row finds its own customer.
+    if (holder?.changedSincePreview === true && shown !== undefined && shown !== 'problem') {
+      // The confirm only (BR-096; ADR-023 12.2.3 rule 1, 12.3.3): the preview did not show this row as a problem row, so no other customer held its Name then; the holder was added, renamed or deleted after the preview, so the name was taken in the meantime. A row the preview showed as a problem row falls through to P06 against the customers as they are now. Only a Name can be taken: a Code is how a row finds its own customer.
       found.push({ code: 'P11', column: HEADING_OF.name, taken: true });
     } else if (holder !== undefined) {
       found.push({
@@ -238,7 +239,8 @@ function totalsOf(rows: ReadonlyArray<ImportPreviewRow>): ImportPreviewTotals {
  * Plans a file against every stored customer. The preview gives customers with no `changedSincePreview` and no `previewed`. The confirm gives both, and each row then gets **one** outcome, in the order of ux-spec 0.61
  * (section 0.11.20 part 2) and ADR-023 12.2.3, after working out its **natural action**: the action it would have if nothing had changed since the preview.
  *
- *  1. **Taken.** The Name is held by another customer that was added or changed since: P11 with `taken`.
+ *  1. **Taken.** The preview did not show the row as a problem row, and its Name is held by another customer that was added or changed since: P11 with `taken`. A row the preview showed as a problem row never gets `taken` (12.3.3):
+ *     it keeps its reasons as they are now (the file's own, and P05 or P06 against the customers as they are now), or goes on to rule 2.
  *  2. **Action changed.** Otherwise, a natural action that is not a problem and is not the one the preview showed (`previewed`, one kind per row in file order): P11 with `was` and `now`. A natural no change against anything else
  *     is skipped this way too.
  *  3. **Changed or deleted.** Otherwise, a natural update or restore whose customer changed since: P11 with neither member.
@@ -264,7 +266,7 @@ export function planImport(file: ReadonlyArray<RawImportRow>, customers: Readonl
   const matches = new Map<number, string>();
   const rows = parsed.map((row, index): ImportPreviewRow => {
     const matched = row.shortName === null ? undefined : byCode.get(codeKey(row.shortName));
-    const reasons = [...row.reasons, ...crossReasons(row, index, parsed, codeGroups, nameGroups, matched, storedByName)];
+    const reasons = [...row.reasons, ...crossReasons(row, index, parsed, codeGroups, nameGroups, matched, storedByName, previewed?.[index])];
     if (reasons.length > 0) return problemRow(row, reasons);
     const natural = matched === undefined ? addRow(row, row.warnings) : matchedRow(row, matched);
     const shown = previewed?.[index];
