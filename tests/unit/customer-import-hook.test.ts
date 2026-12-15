@@ -88,7 +88,7 @@ describe('the file after any other answer', () => {
 
 const TOTALS = { rowsRead: 1, toAdd: 1, toUpdate: 0, toRestore: 0, noChange: 0, problemRows: 0, rowsWithWarnings: 0, clearedFields: 0, customersWithClearedFields: 0, removedNumbers: 0, customersWithRemovedNumbers: 0, spellingChanges: 0 };
 const previewOf = (expiresAt: string): CustomerImportPreview => ({
-  version: 1,
+  version: 2,
   token: 'invented.token',
   previewId: '22222222-2222-4222-8222-222222222222',
   previewedAt: '2026-12-14T10:00:00.000Z',

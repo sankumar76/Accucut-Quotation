@@ -7,6 +7,7 @@ import {
   type ImportPreviewTotals,
 } from '../../lib/masters/customer-import-preview';
 import type { WorkbookReading } from '../../lib/masters/customer-import-reading';
+import { intentsOf } from '../../lib/masters/customer-import-token';
 import { checkZipDirectory } from '../../lib/masters/customer-import-zip';
 import { ExportThreadError, type ExportBuilder } from '../export/thread-runner';
 
@@ -89,6 +90,7 @@ export function createCustomerImportService({ builder, planner, authSecret, newI
         clearedFields: plan.totals.clearedFields,
         removedNumbers: plan.totals.removedNumbers,
         restored: plan.totals.toRestore,
+        intents: intentsOf(plan.rows),
       });
       return customerImportPreviewSchema.parse({
         version: CUSTOMER_IMPORT_PREVIEW_VERSION,
