@@ -50,8 +50,15 @@ describe('downloadCustomerList', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('a database that did not answer in time (503 DATABASE_BUSY, the pool\'s wait ran out before the read) is "busy" too, and saves nothing (AC-3, SQR-585-05)', async () => {
+    const save = vi.fn<SaveFile>();
+    const answer = await downloadCustomerList(vi.fn<typeof fetch>().mockResolvedValue(problem(503, { code: 'DATABASE_BUSY', title: 'The service is busy. Try again in a moment.' })), save, () => NOW);
+    expect(answer).toEqual({ status: 'busy' });
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it.each([
-    ['another 503', problem(503, { code: 'DATABASE_BUSY', title: 'busy' })],
+    ['a 503 with a code the page does not know', problem(503, { code: 'SOMETHING_ELSE', title: 'busy' })],
     ['a server fault', problem(500, { code: 'INTERNAL', title: 'Something went wrong' })],
     ['a refusal of the role', problem(403, { code: 'FORBIDDEN', title: 'You do not have access to this.' })],
     ['an answer that is not JSON', new Response('<html>', { status: 502 })],

@@ -11,6 +11,7 @@ import type { TransactionRunner } from '@/server/repositories/transaction';
 import { assertCustomerListFormat } from '../support/customer-list-readback';
 import { createFakeAuditWorld } from '../support/fake-audit';
 import { inProcessBuilder } from '../support/in-process-builder';
+import { createLateFailingRunner } from '../support/late-failure-runner';
 
 /**
  * STORY-14.04 (AQP-585) AC-1 and AC-3 (T2, T3): the customer list's download service with in-memory stand-ins. (The Admin-only rule is the route's, from the manifest, and `customer-download-route.test.ts` has it.) A busy pool is 503 before the read; one
@@ -38,13 +39,14 @@ const customer = (shortName: string, name: string, overrides: Partial<CustomerLi
   ...overrides,
 });
 
-function world(options: { customers?: ReadonlyArray<CustomerListRow>; refuse?: () => Error | null; failAudit?: boolean; failBuild?: boolean } = {}) {
+function world(options: { customers?: ReadonlyArray<CustomerListRow>; refuse?: () => Error | null; failAudit?: boolean; failBuild?: boolean; failCommit?: boolean } = {}) {
   const fakeAudit = createFakeAuditWorld();
   // A failing audit write: the append of the entry is refused, the read and the build before it are not.
   const audit = createAuditService({ audit: options.failAudit === true ? { ...fakeAudit.audit, append: () => Promise.reject(new Error('the database is down')) } : fakeAudit.audit });
   const builder = inProcessBuilder(undefined, options.refuse === undefined ? undefined : () => options.refuse?.() ?? null);
   const reads = vi.fn<CustomerDownloadMethods['readActiveForDownload']>(() => Promise.resolve(options.customers ?? [customer('EXPUMP', 'Example Pumps Pvt Ltd'), customer('EXVALVE', 'Example Valves Ltd')]));
-  const transactions: TransactionRunner = fakeAudit.transactions;
+  // A failing commit: the shared late-failure runner (#130) throws from the outermost transaction after its work has finished, which rolls it back.
+  const transactions: TransactionRunner = options.failCommit === true ? createLateFailingRunner(fakeAudit.transactions, new Error('the connection was lost at the commit')) : fakeAudit.transactions;
   const place = builder.admit.bind(builder);
   if (options.failBuild === true) {
     builder.admit = (count) => {
@@ -188,6 +190,17 @@ describe('AC-3: every download is audited, with no value', () => {
     );
     expect(outcome).not.toHaveProperty('file');
     expect(outcome).toMatchObject({ error: { code: 'EXPORT_BUSY', httpStatus: 503, retryAfterSeconds: 10 } });
+  });
+
+  it('when the transaction fails at its commit, after the read, the build and the entry, the answer is 503 EXPORT_BUSY with a Retry-After, no file leaves and no entry is kept (AC-3, SQR-585-05)', async () => {
+    const { service, fakeAudit } = world({ failCommit: true });
+    const outcome = await service.download(ADMIN).then(
+      (file) => ({ file }),
+      (error: unknown) => ({ error }),
+    );
+    expect(outcome).not.toHaveProperty('file');
+    expect(outcome).toMatchObject({ error: { code: 'EXPORT_BUSY', httpStatus: 503, retryAfterSeconds: 10 } });
+    expect(fakeAudit.audit.committed).toHaveLength(0);
   });
 
   it('when the build fails no entry is written: there was no download', async () => {

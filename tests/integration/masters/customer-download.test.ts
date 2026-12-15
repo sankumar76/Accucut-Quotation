@@ -187,7 +187,8 @@ describe('AC-1, AC-3: the file and its entry', () => {
       (error: unknown) => ({ error }),
     );
     expect(outcome).not.toHaveProperty('file');
-    expect(outcome).toEqual({ error: failure });
+    // A fault at the commit is "the portal is busy" (AC-3: the entry could not be written), not a bare server fault: 503 with a Retry-After, as for an insert that fails (SQR-585-05).
+    expect(outcome).toMatchObject({ error: { code: 'EXPORT_BUSY', httpStatus: 503, retryAfterSeconds: 10 } });
     expect((await downloadEntries()).length).toBe(downloadsBefore);
   });
 });
