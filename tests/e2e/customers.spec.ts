@@ -767,9 +767,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
       heldNow = resolve;
     });
     await page.route((url) => url.pathname === `/masters/customers/${customer.id}`, async (route) => {
-      const request = route.request();
-      const headers = request.headers();
-      if (!holding || request.method() !== 'GET' || headers['rsc'] !== '1' || headers['next-router-prefetch'] !== undefined) return route.fallback();
+      if (!holding || !isPostSaveRefresh(route.request(), customer)) return route.fallback();
       holding = false;
       heldNow();
       await released;
