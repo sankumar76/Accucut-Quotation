@@ -20,7 +20,7 @@ import {
   LIST_FAILED_BODY,
   listDownloadedBody,
   PREPARING_LABEL,
-  SUCCESS_LINE_SHOWN,
+  templateLine,
   TRY_AGAIN,
   type DownloadPlace,
 } from './customer-list-download-texts';
@@ -76,10 +76,19 @@ export interface CustomerListDownloadNoticeProps {
   readonly place: DownloadPlace;
 }
 
-/** The notice of a finished download, or nothing: Downloaded (a polite status, where the place says it), Failed (an alert) and Portal busy (an info status, the server's 503 with Retry-After). */
+/**
+ * The notice of a finished download, or nothing: Downloaded (a polite status: on the list page and the preview's card the file's name and what it holds; on the refusal page and in the file help only the line that says what
+ * it holds and that it is the template, with no title), Failed (an alert) and Portal busy (an info status, the server's 503 with Retry-After).
+ */
 export function CustomerListDownloadNotice({ state, place }: CustomerListDownloadNoticeProps) {
   if (state.step === 'downloaded') {
-    if (!SUCCESS_LINE_SHOWN[place]) return null;
+    if (place === 'help' || place === 'refusal') {
+      return (
+        <Notice tone="success" role="status">
+          {templateLine(state.count)}
+        </Notice>
+      );
+    }
     return (
       <Notice tone="success" title={downloadedTitle(state.fileName)} role="status">
         {place === 'card' ? cardDownloadedBody(state.count) : listDownloadedBody(state.count)}

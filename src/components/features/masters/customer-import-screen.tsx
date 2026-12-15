@@ -148,7 +148,7 @@ function ChipGroup({ group }: { readonly group: RefusalGroup }) {
 /**
  * The page of a whole-file refusal below the notice: the card "What does not match" with its groups (each label an `h3`) and the paragraph, and "Choose another file" as the primary button, in the card's foot for the
  * three header refusals and in a row under the card, or alone, for the others. No file box and no "How this import works" (0.11.14 part 3). In five refusals "Download the current list" is beside the primary button, with
- * the same words and states as elsewhere and **no success line** (the open question of 0.11.14 part 8: `SUCCESS_LINE_SHOWN.refusal`).
+ * the same words and states as elsewhere, and after a download the one line of what the list holds and that it is the template (0.11.14 part 8).
  */
 export function RefusalPage({ refusal, onChooseAnother, download }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void; readonly download: CustomerListDownloadState }) {
   const detail = refusalDetail(refusal);

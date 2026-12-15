@@ -9,7 +9,7 @@ import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
 /**
  * The whole-file refusal page of SCR-28 and the current list (STORY-14.04, AQP-585 AC-8; ux-spec 0.11.14 part 8): the control beside "Choose another file" in **five** refusals only (a heading missing, a heading twice, a
  * column with no heading, the sheet missing, no rows), in the card's foot for the three header refusals and in the row under the card for the other two; never on "too many rows" or "cannot be opened". Same words,
- * Preparing, Failed and Portal busy as elsewhere. **No success line** on this page (open question to the delivery lead). Every name is invented.
+ * Preparing, Failed and Portal busy as elsewhere. After a download the one line of ux-spec 0.11.14 part 8 (the delivery lead's answer): what the list holds and that it is the template, in a polite status. Every name is invented.
  */
 
 const press = () => undefined;
@@ -61,9 +61,15 @@ describe('what the page says about the download', () => {
     expect(page(header, { step: 'busy' })).toContain('The portal is busy with other files.');
   });
 
-  it('OPEN QUESTION: says no success line after a download', () => {
+  it('says what the list holds and that it is the template, in a polite status, and not the file name line of the list page', () => {
     const markup = page(header, { step: 'downloaded', fileName: 'Customer-Master-2026-12-12-1430.xlsx', count: 7 });
+    expect(markup).toContain('It holds your 7 active customers. Use it as the template for your file.');
+    expect(markup).toMatch(/role="status"[^]*It holds your 7 active customers\./u);
     expect(markup).not.toContain('was downloaded');
-    expect(markup).not.toContain('It holds');
+  });
+
+  it('says the singular, and without a number when the count did not come', () => {
+    expect(page(header, { step: 'downloaded', fileName: 'Customer-Master-2026-12-12-1430.xlsx', count: 1 })).toContain('It holds your 1 active customer. Use it as the template for your file.');
+    expect(page(header, { step: 'downloaded', fileName: 'Customer-Master-2026-12-12-1430.xlsx', count: null })).toContain('It holds your active customers. Use it as the template for your file.');
   });
 });

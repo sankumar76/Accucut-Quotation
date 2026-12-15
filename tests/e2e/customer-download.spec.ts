@@ -16,7 +16,7 @@ import { test } from './support/test';
  *   - SCR-12: the button first in the header, before "Import from Excel" and "Add customer", a 44 px target; one press gives a file named `Customer-Master-<date>-<time>.xlsx` with the 11 headings and the
  *     customer the test made, and a line that names it; a busy portal and a failed download say so in words and leave the button usable again;
  *   - SCR-28: the file-help details holds the button and the template line; the preview has the card "Download the current list first" and, after the press, says what the copy holds; a refusal that
- *     names a missing heading has the button beside "Choose another file" and, after the press, **no success line** (the open question of ux-spec 0.11.14 part 8).
+ *     names a missing heading has the button beside "Choose another file" and, after the press, the one line "It holds your N active customers. Use it as the template for your file." in a polite status (ux-spec 0.11.14 part 8).
  * The build of the file takes the one turn at the export that the specs share (`withExportTurn`), as `export.spec.ts` does.
  */
 
@@ -30,6 +30,10 @@ const HEADINGS = ['S.No', 'Customer Code', 'Customer Name', 'Mobile', 'Email', '
 
 const downloadButton = (page: Page) => page.getByRole('button', { name: DOWNLOAD, exact: true });
 const problem = (status: number, code: string, title: string) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title, status, code }) });
+
+/** The line the refusal page and the file help say after a download: N is the file's own count of customers (the header and the rows come from the one request). */
+const templateLineFor = (customers: number): string =>
+  `It holds ${customers === 0 ? 'the headings only' : `your ${customers} active ${customers === 1 ? 'customer' : 'customers'}`}. Use it as the template for your file.`;
 
 /** Presses the button once, takes the turn at the export and returns the file it gave. */
 async function pressAndRead(page: Page, press: () => Promise<void>) {
@@ -92,13 +96,15 @@ test.describe('SCR-12 (AQP-585 AC-1, AC-8)', () => {
 });
 
 test.describe('SCR-28 (AQP-585 AC-8)', () => {
-  test('the file-help details holds the button and the template line, and a press there gives the file with no success line', async ({ page }) => {
+  test('the file-help details holds the button and the template line, and a press there gives the file and the line of what it holds', async ({ page }) => {
     await openImport(page);
     const details = page.locator('details').filter({ has: page.getByText('What the file must look like', { exact: true }) });
     await details.locator('summary').click();
     await expect(details).toContainText('The current list is also the template.');
-    const { name } = await pressAndRead(page, () => details.getByRole('button', { name: DOWNLOAD, exact: true }).click());
+    const { name, sheet } = await pressAndRead(page, () => details.getByRole('button', { name: DOWNLOAD, exact: true }).click());
     expect(name).toMatch(FILE_NAME);
+    const line = details.getByRole('status').filter({ hasText: 'Use it as the template for your file.' });
+    await expect(line).toHaveText(templateLineFor((sheet?.rowCount ?? 1) - 1));
     await expect(page.getByText(`${name} was downloaded.`)).toHaveCount(0);
   });
 
@@ -116,7 +122,7 @@ test.describe('SCR-28 (AQP-585 AC-8)', () => {
     await expect(line).toContainText('Keep it until you have checked the import.');
   });
 
-  test('a refusal for a missing heading has the button beside "Choose another file", and a press there shows no success line', async ({ page }) => {
+  test('a refusal for a missing heading has the button beside "Choose another file", and a press there says what the list holds', async ({ page }) => {
     await openImport(page);
     const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'] });
     await page.locator('input[type="file"]').setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
@@ -128,8 +134,9 @@ test.describe('SCR-28 (AQP-585 AC-8)', () => {
     expect(downloadBox?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
     // Beside it: after it in the reading order, and on the same row from 768 px.
     if ((page.viewportSize()?.width ?? 1366) >= 768) expect(Math.abs((downloadBox?.y ?? 0) - (chooseBox?.y ?? 100))).toBeLessThan(TOUCH_TARGET);
-    const { name } = await pressAndRead(page, () => downloadButton(page).click());
+    const { name, sheet } = await pressAndRead(page, () => downloadButton(page).click());
     expect(name).toMatch(FILE_NAME);
+    await expect(page.getByRole('status').filter({ hasText: 'Use it as the template for your file.' })).toHaveText(templateLineFor((sheet?.rowCount ?? 1) - 1));
     await expect(page.getByText(`${name} was downloaded.`)).toHaveCount(0);
     await expect(downloadButton(page)).toBeEnabled();
     await expectNoAxeViolations(page);

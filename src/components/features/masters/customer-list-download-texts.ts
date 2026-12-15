@@ -11,14 +11,6 @@ export const TRY_AGAIN = 'Try again';
 /** Where a download control is drawn, which decides its words: the list's header (SCR-12), the card of every preview (SCR-28), the file help's details, and the whole-file refusal page. */
 export type DownloadPlace = 'list' | 'card' | 'help' | 'refusal';
 
-/**
- * Whether a place says that the file was downloaded. SCR-12 and the preview card do (ux-spec 0.11.6, 0.11.8). **OPEN QUESTION to the delivery lead (ux-spec 0.11.14 part 8): the refusal page and the file help
- * have no success line drawn**, so they say none until it is answered; the button then returns to its own label and the browser's own download bar is the only sign. Flip a place here, and add its words to
- * `customer-list-download-notice.tsx`, when the answer is given.
- * TODO(AQP-585, ux-spec 0.11.14 part 8): ask the delivery lead whether the refusal page and the file help show the success line.
- */
-export const SUCCESS_LINE_SHOWN: Readonly<Record<DownloadPlace, boolean>> = { list: true, card: true, help: false, refusal: false };
-
 /** "was downloaded." with the file's name, as the title of the success notice. */
 export const downloadedTitle = (fileName: string): string => `${fileName} was downloaded.`;
 
@@ -28,6 +20,12 @@ export function heldText(count: number | null): string {
   if (count === 0) return 'the headings only';
   return `your ${count} active ${count === 1 ? 'customer' : 'customers'}`;
 }
+
+/**
+ * The one line the refusal page and the file help say after a download (the delivery lead's answer to ux-spec 0.11.14 part 8): what the list holds and that it is the template. The count is the real one of the
+ * `X-Customer-Count` header, singular and plural; when the header is missing or not a count, `count` is `null` and the line names no number ("your active customers"), so a wrong number is never shown.
+ */
+export const templateLine = (count: number | null): string => `It holds ${heldText(count)}. Use it as the template for your file.`;
 
 export const listDownloadedBody = (count: number | null): string => `It holds ${heldText(count)}, in the same columns as the import file. Deleted customers are not in it. The download is in the audit log.`;
 export const cardDownloadedBody = (count: number | null): string => `It holds ${heldText(count)}. Keep it until you have checked the import.`;

@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest';
 
 import { CustomerImportDownloadCard } from '@/components/features/masters/customer-import-download-card';
 import { CustomerListDownloadButton, CustomerListDownloadNotice, CustomerListHelpDownload } from '@/components/features/masters/customer-list-download-view';
-import { cardIntro, heldText, SUCCESS_LINE_SHOWN, type DownloadPlace } from '@/components/features/masters/customer-list-download-texts';
+import { cardIntro, heldText, type DownloadPlace } from '@/components/features/masters/customer-list-download-texts';
 import type { CustomerListDownload } from '@/components/features/masters/use-customer-list-download';
 
 /**
  * The customer list's download control and its notices (STORY-14.04, AQP-585 AC-8, AC-9; ux-spec 0.11.6 and 0.11.8; mock-ups SCR-12.html and SCR-28.html), rendered to markup: the button's four labels (Download the current
- * list, Preparing the list, and on the preview's card Download again and Try again), its busy state, the three notices in the roles the spec gives them, and the places that say nothing after a download (the
- * refusal page and the file help, until the delivery lead answers the open question of ux-spec 0.11.14 part 8). Every name is invented.
+ * list, Preparing the list, and on the preview's card Download again and Try again), its busy state, the three notices in the roles the spec gives them, and the one line the refusal page and the file help
+ * say after a download (the delivery lead's answer to ux-spec 0.11.14 part 8). Every name is invented.
  */
 
 const NAME = 'Customer-Master-2026-12-12-1430.xlsx';
@@ -90,12 +90,23 @@ describe('the notices', () => {
     }
   });
 
-  it('OPEN QUESTION (ux-spec 0.11.14 part 8): the refusal page and the file help show no success line, and a failure or a busy portal is still said there', () => {
-    expect(SUCCESS_LINE_SHOWN).toEqual({ list: true, card: true, help: false, refusal: false });
+  it('ux-spec 0.11.14 part 8: the refusal page and the file help say what the list holds and that it is the template, in one polite status with no title, and a failure or a busy portal is still said there', () => {
     for (const place of ['help', 'refusal'] as const) {
-      expect(notice(DOWNLOADED, place), place).toBe('');
+      const markup = notice(DOWNLOADED, place);
+      expect(text(markup), place).toBe('It holds your 7 active customers. Use it as the template for your file.');
+      expect(markup, place).toContain('role="status"');
+      expect(text(markup), place).not.toContain('was downloaded');
       expect(text(notice({ step: 'failed' }, place)), place).toContain('We could not prepare the list.');
     }
+  });
+
+  it('says the count in the singular and the plural, the headings only for none, and never a number it was not given (header missing or unparseable)', () => {
+    const line = (count: number | null) => text(notice({ step: 'downloaded', fileName: NAME, count }, 'refusal'));
+    expect(line(1)).toBe('It holds your 1 active customer. Use it as the template for your file.');
+    expect(line(2)).toBe('It holds your 2 active customers. Use it as the template for your file.');
+    expect(line(0)).toBe('It holds the headings only. Use it as the template for your file.');
+    expect(line(null)).toBe('It holds your active customers. Use it as the template for your file.');
+    expect(line(null)).not.toMatch(/\d/u);
   });
 
   it('says what the file holds without a number when the answer carried none, and as the headings only when it holds none', () => {
@@ -164,9 +175,12 @@ describe('the file help\'s button and the refusal page\'s button', () => {
     );
   });
 
-  it('says a failure and a busy portal in the details, and no success line (open question)', () => {
+  it('says a failure and a busy portal in the details, and after a download the line of what the list holds, before the template sentence', () => {
     expect(text(help({ step: 'failed' }))).toContain('We could not prepare the list.');
     expect(text(help({ step: 'busy' }))).toContain('The portal is busy with other files.');
-    expect(text(help(DOWNLOADED))).not.toContain('was downloaded');
+    const done = help(DOWNLOADED);
+    expect(text(done)).toContain('It holds your 7 active customers. Use it as the template for your file.');
+    expect(text(done)).not.toContain('was downloaded');
+    expect(done.indexOf('Use it as the template for your file.')).toBeLessThan(done.indexOf('The current list is also the template.'));
   });
 });
