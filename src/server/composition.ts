@@ -564,8 +564,9 @@ export function getCustomerImportService(): CustomerImportService {
 }
 
 /**
- * The customer list's download (STORY-14.04, AQP-585): one read of the active customers, the file built in the export thread (the same two places as an export and the import's reader), and the audit entry in its own
- * short transaction before the file leaves. Admin only: the route's manifest row refuses every other role before this is reached.
+ * The customer list's download (STORY-14.04, AQP-585): one read of the active customers, the file built in the export thread (the same two places as an export and the import's reader), and the audit entry written in
+ * the transaction of the read it describes, which commits before the file is returned (ADR-023 decision 12.3.1; architecture section 6). That transaction stays open while the thread builds; a failure of the entry or of the
+ * commit is 503 with no entry and no file. Admin only: the route's manifest row refuses every other role before this is reached.
  */
 export function getCustomerDownloadService(): CustomerDownloadService {
   customerDownloadService ??= createCustomerDownloadService({
