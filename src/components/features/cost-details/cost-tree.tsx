@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react';
+import { Suspense } from 'react';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { IconSprite, SpriteIcon, type SpriteShape } from '@/components/shared/icon-sprite';
@@ -14,7 +15,7 @@ import { rowNameOf } from '@/lib/estimates/row-name';
 import { COST_TREE_TITLE } from './cost-details-texts';
 
 /**
- * The parts tree column of SCR-07 (AQP-452, DEF-113; UX spec SCR-07 "Layout" and "Responsive"): the estimate's rows in the width of the SCR-05 tree, sticky with a scroll of its own from 1024 px and a foldable panel
+ * The parts tree column of SCR-07 (AQP-469, DEF-113; UX spec SCR-07 "Layout" and "Responsive"): the estimate's rows in the width of the SCR-05 tree, sticky with a scroll of its own from 1024 px and a foldable panel
  * below it, as SCR-06's (`TREE_COLUMN_PANEL`). It holds names and kinds and **no figure**: each row is the way to that row's own cost details, and the row that is open is `aria-current`. A server component with no
  * hook, so it ships no script. Lead and Admin only, like the screen it is in.
  */
@@ -33,7 +34,7 @@ export interface CostTreeNode {
 
 /**
  * The row's own look while it is the one that is open: the fill, the weight and the 4 px bar. It is written on that row alone, and not as `aria-[current=page]:` variants on every row of a tree of 500, of which only one
- * can ever be open (AQP-567, DEF-200): the same look on the same row, in about 150 fewer bytes on each of the others.
+ * can ever be open (AQP-567, DEF-200): the same look on the same row, in about 120 fewer bytes on each of the others.
  */
 const OPEN_ROW = 'bg-surface font-semibold shadow-[inset_4px_0_0_var(--primary)]';
 
@@ -94,9 +95,16 @@ export interface CostTreeProps {
 export function CostTree({ code, nodes, openSlNo, withoutDetails = [] }: CostTreeProps) {
   const open = nodes.find((node) => node.slNo === openSlNo);
   const openName = open === undefined ? '' : `${open.slNo} ${rowNameOf(open.label, nodeKindLabel(open, nodes))}`;
-  // Below 1024 px the panel is before the row heading and closed: the Lead came to read one row, whose name is in the summary (AQP-491, DEF-137; UX ruling `scr07-layout-2026-11-28.md`, which withdraws the
+  // Below 1024 px the panel is before the row heading and closed: the Lead came to read one row, whose name is in the summary (AQP-494, DEF-137; UX ruling `scr07-layout-2026-11-28.md`, which withdraws the
   // "stages first" of QLT-789-04). From 1024 px it is the column and shows its content whatever the attribute says (`::details-content`, `TREE_COLUMN_PANEL`). The sprite is before the panel and out of the way
   // (it takes no room and is not read out), and not in it: the shapes must be there when the panel is closed too.
+  // The list alone is a Suspense boundary (AQP-567, DEF-200; NFR-009). It holds up to 500 rows and React hydrates them all in one task, which took the page's total blocking time over 200 ms. The page has already
+  // read the tree, so the boundary never suspends on the server: the list is written between boundary markers, and while hydrating, React leaves a complete boundary's markup alone, finishes the rest of the page
+  // (the row's heading and stages, which are what a person came for), and then hydrates the list afterwards in slices of a few milliseconds that the browser can interrupt. The list has no script of its own, so
+  // nothing is lost by this: it has no handler to wait for. A boundary of 500 rows is larger than React's chunk size, so React sets it aside: the shell is sent first, with the sprite, the panel and its summary
+  // (closed below 1024 px, the column from 1024 px) in their places and the boundary's place in the panel empty, and the list follows with its own script. The panel is not in the boundary (PRF-567-01, SQR-567-09):
+  // it is the layout's first child, so from 1024 px it holds the first column and the body stays in the second, and below 1024 px the summary, with its wrapped name, is in the first paint at its own height, so
+  // nothing but the list is late and nothing has a height copied from the panel.
   return (
     <>
       <IconSprite shapes={COST_TREE_SHAPES} />
@@ -106,12 +114,14 @@ export function CostTree({ code, nodes, openSlNo, withoutDetails = [] }: CostTre
           {openName === '' ? null : <span className="ml-s-2 min-w-0 font-normal text-ink-2 min-[1024px]:hidden">{`· ${openName}`}</span>}
         </summary>
         <div className="px-s-4 pb-s-4">
-          <PartsTreeList
-            label={COST_TREE_TITLE}
-            nodes={nodes}
-            readOnlyArrow={<SpriteIcon shape={CHEVRON_SHAPE} size="small" />}
-            renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} code={code} openSlNo={openSlNo} linked={!withoutDetails.includes(node.slNo)} />}
-          />
+          <Suspense fallback={null}>
+            <PartsTreeList
+              label={COST_TREE_TITLE}
+              nodes={nodes}
+              readOnlyArrow={<SpriteIcon shape={CHEVRON_SHAPE} size="small" />}
+              renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} code={code} openSlNo={openSlNo} linked={!withoutDetails.includes(node.slNo)} />}
+            />
+          </Suspense>
         </div>
       </details>
     </>

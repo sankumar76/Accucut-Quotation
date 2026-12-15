@@ -15,7 +15,7 @@ import { COST_ESTIMATE_ID, COST_FIRST_NODE_ID, createCostWorld } from '../suppor
 /**
  * AQP-567 (DEF-200; NFR-009): total blocking time on `/estimates/<code>/costs/1.1.1` went over 200 ms because the page draws all 500 rows of the parts tree and React hydrates them in one task. Two changes, each
  * with its tests here, and no browser:
- *   A. the tree is its own Suspense boundary, so React leaves its markup alone in the first pass and hydrates it afterwards in time slices (react-dom, `updateSuspenseComponent`: a complete boundary found while
+ *   A. the tree's list (not its panel or summary) is its own Suspense boundary, so React leaves its markup alone in the first pass and hydrates it afterwards in time slices (react-dom, `updateSuspenseComponent`: a complete boundary found while
  *      hydrating is given the offscreen lane, `536870912`, and its children are skipped);
  *   B. the bytes of each row, in the page's HTML and in the server-component payload (the same tree again as `self.__next_f` data), are cut, with every visible value and behaviour kept.
  * The measured sizes of the real payload are in the Dev Record; this file pins the shape that makes them small. Every name is invented.
@@ -54,7 +54,7 @@ async function costDetails(tree: ReadonlyArray<CostTreeNode>) {
 
 const pageHtml = async (): Promise<string> => renderToString(await costDetails(TREE.slice(0, 6)));
 
-describe('AQP-567 A: the parts tree is a Suspense boundary of its own', () => {
+describe('AQP-567 A: the list of the parts tree is a Suspense boundary of its own', () => {
   it('is written between a boundary start and a boundary end, which is what lets React hydrate it on its own after the rest of the page', async () => {
     const page = await pageHtml();
     const start = page.indexOf('<!--$-->');
@@ -62,10 +62,13 @@ describe('AQP-567 A: the parts tree is a Suspense boundary of its own', () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const inside = page.slice(start, end);
-    expect(inside.includes('data-cost-tree')).toBe(true);
-    expect(inside.includes('Parts tree')).toBe(true);
-    // The tree and only the tree: the row's heading and stages are outside, so they hydrate with the page and their buttons work at once.
-    expect(inside.includes('data-cost-body')).toBe(false);
+    // The list and only the list: its rows are in the boundary, and the panel, its summary and the sprite are not (SQR-567-09).
+    expect(inside.includes('<nav aria-label="Parts tree"')).toBe(true);
+    expect(inside.includes('data-part-row')).toBe(true);
+    for (const outside of ['data-cost-tree', '<summary', '<defs>', 'data-cost-body']) expect(inside.includes(outside)).toBe(false);
+    // The panel and its summary open before the boundary and the row's heading and stages follow it, so they hydrate with the page and their buttons work at once.
+    expect(page.indexOf('data-cost-tree')).toBeLessThan(start);
+    expect(page.indexOf('<summary')).toBeLessThan(start);
     expect(page.indexOf('data-cost-body')).toBeGreaterThan(end);
   });
 
@@ -77,48 +80,66 @@ describe('AQP-567 A: the parts tree is a Suspense boundary of its own', () => {
   });
 });
 
+/** The Sl. No of the row the cost world opens: its first row. */
+const FIRST_SL_NO = '1';
+/** The tree of 500 rows, with the name of the row the cost world opens (its first row, 1) as long as a phone's summary line can hold twice over: it wraps there. */
+const LONG_NAME = 'Invented bracket assembly with a deliberately long description that cannot fit on one line at a phone width';
+const longNameTree = (): ReadonlyArray<CostTreeNode> => TREE.map((node) => (node.slNo === FIRST_SL_NO ? { ...node, label: LONG_NAME } : node));
+
 describe('AQP-567 A, as the server streams it', () => {
-  it('sends the 500 rows after the rest of the page, as a boundary that completes by itself (React sets a boundary larger than its chunk size aside and fills it in with its own script)', async () => {
-    const page = await new Response(await renderToReadableStream(await costDetails(TREE))).text();
-    const aside = page.indexOf('<div hidden id="S:');
-    expect(aside).toBeGreaterThan(-1);
-    const shell = page.slice(0, aside);
+  const streamed = async (): Promise<{ readonly shell: string; readonly aside: string }> => {
+    const page = await new Response(await renderToReadableStream(await costDetails(longNameTree()))).text();
+    const at = page.indexOf('<div hidden id="S:');
+    expect(at).toBeGreaterThan(-1);
+    return { shell: page.slice(0, at), aside: page.slice(at) };
+  };
+
+  it('sends the rows of the list after the rest of the page, as a boundary that completes by itself (React sets a boundary larger than its chunk size aside and fills it in with its own script)', async () => {
+    const { shell, aside } = await streamed();
     expect(shell.includes('<!--$?-->')).toBe(true);
-    expect(shell.includes('data-cost-tree')).toBe(false);
-    // What the Lead came for is in the first part, and the tree follows it.
+    // The shell has no row of the list, and what the Lead came for is in it.
+    expect(shell.includes('<nav aria-label="Parts tree"')).toBe(false);
+    expect(shell.includes('data-part-row')).toBe(false);
     expect(shell.includes('data-cost-body')).toBe(true);
     expect(shell.includes('Cost details for one row')).toBe(true);
-    expect(page.slice(aside).includes('data-cost-tree')).toBe(true);
-    expect(page.slice(aside).includes('$RC("B:')).toBe(true);
+    expect(aside.includes('<nav aria-label="Parts tree"')).toBe(true);
+    expect(aside.includes('data-part-row')).toBe(true);
+    expect(aside.includes('$RC("B:')).toBe(true);
   });
 
-  it('holds the tree\'s place in the shell while the tree streams: the fallback is a hidden placeholder in the tree\'s own grid area, so the row\'s body does not move when the tree arrives (PRF-567-01)', async () => {
-    const page = await new Response(await renderToReadableStream(await costDetails(TREE))).text();
-    const shell = page.slice(0, page.indexOf('<div hidden id="S:'));
-    // The boundary is open in the shell, and what stands in it is one element, between the boundary's start and end and before the row's body.
-    const boundary = /<!--\$\?--><template id="B:\d+"><\/template>(<div [^>]*><\/div>)<!--\/\$-->(<div data-cost-body)/.exec(shell);
-    expect(boundary).not.toBeNull();
-    const placeholder = boundary?.[1] ?? '';
-    // It is hidden from assistive technology and empty: it reads as nothing and is not a second tree.
-    expect(placeholder.startsWith('<div aria-hidden="true" ')).toBe(true);
-    expect(placeholder.includes('data-cost-tree')).toBe(false);
-    // It holds the height of the panel's summary line (the closed panel below 1024 px), and nothing in its classes moves it out of the order the tree is placed by.
-    expect(/class="[^"]*\bmin-h-\[calc\(var\(--control-h\)\+2px\)\]/.test(placeholder)).toBe(true);
-    // The place: a direct child of the layout the tree is a direct child of (a stack below 1024 px; from 1024 px a grid of the tree's column and the rest), written before the body, as the tree is.
-    expect(shell.includes(`<div class="${TREE_COLUMN_LAYOUT}"><!--$?-->`)).toBe(true);
-    // The tree is placed by order alone: it names no grid column or row. So the placeholder, which is first in the same order, lands in the first column of the first row from 1024 px and the body in the second column
-    // beside it, and neither names a column, a row, an order, a span or an absolute position that would put it elsewhere at a width.
+  it('has the closed panel and its summary, with the open row\'s long name, in the shell, so a phone does not move when the list arrives; only the list is set aside (SQR-567-09)', async () => {
+    const { shell, aside } = await streamed();
+    // The panel, its summary line (the title, and the open row's number and name) and the sprite are in the first paint, before the row's body.
+    const panel = /<details data-cost-tree="" class="[^"]*">(<summary[^>]*>[\s\S]*?<\/summary>)<div class="[^"]*"><!--\$\?--><template id="B:\d+"><\/template><!--\/\$--><\/div><\/details>/.exec(shell);
+    expect(panel).not.toBeNull();
+    const summary = panel?.[1] ?? '';
+    expect(summary.includes('Parts tree')).toBe(true);
+    expect(summary).toContain(`· ${FIRST_SL_NO} ${LONG_NAME}`);
+    expect(shell.includes('<defs>')).toBe(true);
+    expect(shell.indexOf('<summary')).toBeLessThan(shell.indexOf('data-cost-body'));
+    // Nothing of the panel is in the aside but the list: the boundary is the list's alone, and has no fallback of its own to hold a height (there is no copied height to go out of date).
+    expect(aside.includes('data-cost-tree')).toBe(false);
+    expect(aside.includes('<summary')).toBe(false);
+    expect(aside.includes('<defs>')).toBe(false);
+    expect(shell.includes('min-h-[calc(var(--control-h)+2px)]')).toBe(false);
+  });
+
+  it('keeps the row\'s body in its grid column while the list streams: from 1024 px the panel is the first and only thing in column 1, and the body, which follows it, is in column 2 (PRF-567-01)', async () => {
+    const { shell } = await streamed();
+    // The layout's children, in order, as the shell has them: the sprite (absolute, so out of the grid's placement), then the panel, then the body. There is no placeholder and no boundary mark between them.
+    const layout = new RegExp(`<div class="${TREE_COLUMN_LAYOUT.replace(/[[\]()$.|*+?{}^\\]/g, '\\$&')}"><svg aria-hidden="true" width="0" height="0" class="absolute"><defs>[\\s\\S]*?</defs></svg><details data-cost-tree="" class="([^"]*)">[\\s\\S]*?</details><div data-cost-body`).exec(shell);
+    expect(layout).not.toBeNull();
+    // The tree is placed by order alone: it names no grid column or row. So it lands in the first column of the first row from 1024 px and the body in the second column beside it, and neither names a column, a row,
+    // an order, a span or an absolute position that would put it elsewhere at a width.
     const placement = /(^|[\s:])(col-|row-|order-|absolute|fixed|float-|self-|justify-self|place-self)/;
-    const tree = renderToStaticMarkup(createElement(CostTree, { code: CODE, nodes: TREE.slice(0, 6), openSlNo: OPEN_SL_NO }));
-    const panelClasses = /<details data-cost-tree="" class="([^"]*)"/.exec(tree)?.[1] ?? '';
+    const panelClasses = layout?.[1] ?? '';
     expect(panelClasses).not.toBe('');
     expect(placement.test(panelClasses)).toBe(false);
-    expect(placement.test(placeholder.match(/class="([^"]*)"/)?.[1] ?? '')).toBe(false);
-    // The layout's columns are the grid the two share from 1024 px.
+    // The layout's columns are the grid the two share from 1024 px, and the panel's own breakpoint classes stay on the panel (sticky, with a height of its own).
     expect(TREE_COLUMN_LAYOUT.includes('min-[1024px]:grid-cols-[var(--tree-w)_minmax(0,1fr)]')).toBe(true);
-    // The panel's own breakpoint classes stay on the panel (sticky, with a height of its own); the placeholder is not sticky and takes no height of its own beyond the summary line.
     expect(panelClasses.includes('min-[1024px]:sticky')).toBe(true);
-    expect(placeholder.includes('sticky')).toBe(false);
+    // No other element stands before the body in the layout: nothing but the sprite and the panel is written ahead of it.
+    expect(shell.includes('<div aria-hidden="true" class="min-h-')).toBe(false);
   });
 });
 
