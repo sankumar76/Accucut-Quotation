@@ -1,10 +1,13 @@
+import { ChevronDown } from 'lucide-react';
 import { createElement } from 'react';
 import { renderToReadableStream, renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { CostDetails } from '@/components/features/cost-details/cost-details';
 import { CostTree, type CostTreeNode } from '@/components/features/cost-details/cost-tree';
-import { NODE_KIND_ICON } from '@/components/shared/node-kind-icon';
+import { Icon } from '@/components/shared/icon';
+import { NODE_KIND_ICON, NodeKindIcon } from '@/components/shared/node-kind-icon';
+import { NodeKindSpriteIcon } from '@/components/shared/node-kind-sprite-icon';
 import { TREE_COLUMN_LAYOUT } from '@/components/shared/tree-column-panel';
 import { NODE_KINDS, nodeKindLabel } from '@/lib/estimate/node-kinds';
 import type { NodeCostsView } from '@/server/views/schemas/node-costs';
@@ -214,6 +217,49 @@ describe('AQP-567 B: what each row of the tree costs', () => {
     for (const word of ['width="18"', 'height="18"', 'viewBox="0 0 24 24"', 'role="img"']) expect(svg.includes(word)).toBe(true);
     expect(/<g id="cost-tree-chevron"[^>]*stroke-width="2"/.test(html)).toBe(true);
     expect(/<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#cost-tree-chevron"><\/use><\/svg>/.test(html)).toBe(true);
+  });
+
+  it('gives the arrow of an open branch the lines lucide draws for ChevronDown, at the size and stroke of the arrow it replaces (SQR-567-03 (a))', () => {
+    const lucide = renderToStaticMarkup(createElement(Icon, { icon: ChevronDown, size: 'small' }));
+    const shape = /<g id="cost-tree-chevron"[^>]*>([\s\S]*?)<\/g>/.exec(html)?.[1] ?? '';
+    expect(shape).not.toBe('');
+    // The very lines lucide draws, between its svg tags; and the stroke, size and box of its svg on the arrow's.
+    expect(shape).toBe(lucide.slice(lucide.indexOf('>') + 1, lucide.lastIndexOf('</svg>')));
+    const group = /<g id="cost-tree-chevron"[^>]*>/.exec(html)?.[0] ?? '';
+    for (const word of ['stroke-width="2"', 'stroke="currentColor"', 'fill="none"', 'stroke-linecap="round"', 'stroke-linejoin="round"']) {
+      expect(group).toContain(word);
+      expect(lucide).toContain(word);
+    }
+    const arrow = /<svg[^>]*><use href="#cost-tree-chevron">/.exec(html)?.[0] ?? '';
+    for (const word of ['width="16"', 'height="16"', 'viewBox="0 0 24 24"']) {
+      expect(arrow).toContain(word);
+      expect(lucide).toContain(word);
+    }
+  });
+
+  it('draws a row\'s kind icon as NodeKindIcon does on SCR-05 and SCR-06: the same tile, the same name and tooltip, the same size, stroke and lines (SRS-567-05)', () => {
+    const attribute = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+    for (const kind of NODE_KINDS) {
+      const label = `An invented ${kind.toLowerCase()} label`;
+      const own = renderToStaticMarkup(createElement(NodeKindIcon, { kind, label }));
+      const sprite = renderToStaticMarkup(createElement(NodeKindSpriteIcon, { kind, label }));
+      // The tile: the same span, with the same classes.
+      expect(/^<span class="[^"]*">/.exec(sprite)?.[0]).toBe(/^<span class="[^"]*">/.exec(own)?.[0]);
+      const ownSvg = /<svg[^>]*>/.exec(own)?.[0] ?? '';
+      const spriteSvg = /<svg[^>]*>/.exec(sprite)?.[0] ?? '';
+      for (const name of ['width', 'height', 'viewBox', 'role', 'aria-label', 'data-node-kind']) {
+        expect(attribute(spriteSvg, name)).toBeDefined();
+        expect(attribute(spriteSvg, name)).toBe(attribute(ownSvg, name));
+      }
+      expect(spriteSvg.includes('aria-hidden')).toBe(false);
+      expect(ownSvg.includes('aria-hidden')).toBe(false);
+      expect(sprite.includes(`<title>${label}</title>`)).toBe(true);
+      expect(own.includes(`<title>${label}</title>`)).toBe(true);
+      // The stroke and the lines: the sprite's shape has the stroke the icon has, and the lines of its own markup.
+      const group = new RegExp(`<g id="node-kind-${kind}"[^>]*>([\\s\\S]*?)</g>`).exec(html);
+      expect(group?.[0]).toContain(`stroke-width="${attribute(ownSvg, 'stroke-width')}"`);
+      expect(group?.[1]).toBe(own.slice(own.indexOf('>', own.indexOf('<svg')) + 1, own.lastIndexOf('</svg>')).replace(/<title>[^<]*<\/title>$/, ''));
+    }
   });
 
   it('keeps the sprite out of the way: it takes no room, is not read out and is not inside the foldable panel', () => {

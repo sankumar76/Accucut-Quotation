@@ -276,3 +276,26 @@ describe('item 10: in the workspace the tree card sits beside the form card, not
     expect(formCard).not.toContain('Parts tree</h2>');
   });
 });
+
+describe('AQP-567 SQR-567-03 (b): the id of a nested list belongs to the arrow button that opens it', () => {
+  const list = (props: { readonly closed?: ReadonlySet<string>; readonly onToggle?: () => void }): string =>
+    renderToStaticMarkup(createElement(PartsTreeList<PartItem>, { nodes: NODES, label: 'Parts tree', renderRow: (node: PartItem) => node.slNo, ...props }));
+
+  it('names, with every aria-controls of an interactive tree, a ul that is there, and every nested list is the one a button controls', () => {
+    const html = list({ closed: new Set<string>(), onToggle: noop });
+    const controls = [...html.matchAll(/aria-controls="([^"]+)"/g)].map((match) => match[1] ?? '');
+    const ids = [...html.matchAll(/<ul id="([^"]+)"/g)].map((match) => match[1] ?? '');
+    expect(controls.length).toBeGreaterThan(0);
+    for (const id of controls) expect(ids).toContain(id);
+    expect([...new Set(ids)].sort()).toEqual([...new Set(controls)].sort());
+  });
+
+  it('writes no list id and no aria-controls in a read-only tree, whether it has neither of closed and onToggle or only one of them', () => {
+    for (const html of [list({}), list({ closed: new Set<string>() }), list({ onToggle: noop })]) {
+      expect(html).toContain('<ul');
+      expect(html).not.toMatch(/<ul[^>]*\sid=/);
+      expect(html).not.toContain('parts-tree-branch-');
+      expect(html).not.toContain('aria-controls');
+    }
+  });
+});
