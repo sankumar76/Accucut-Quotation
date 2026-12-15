@@ -44,11 +44,14 @@ describe('the previewed actions must fit the file (SQR-584-04)', () => {
   });
 });
 
+/** The kinds the preview showed, as the token's letters give them (ADR-023 12.2.1). The real confirm always passes them (`confirm-service.ts`), so the P11 tests below do too. */
+const shown = (...kinds: ReadonlyArray<ImportPreviewRowKind>): ReadonlyArray<ImportPreviewRowKind> => kinds;
+
 describe('P11, a customer that changed since the preview (AC-6, BR-096)', () => {
   it('an update row whose customer changed since the preview is P11 and nothing is matched for it', () => {
     const rows = [file(2, { shortName: 'EXPUMP', name: PUMP.name, state: 'Other State' })];
     expect(planImport(rows, [PUMP]).rows[0]).toMatchObject({ kind: 'update' });
-    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }]);
+    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }], shown('update'));
     expect(plan.rows[0]).toEqual({ kind: 'problem', excelRow: 2, shortName: 'EXPUMP', name: PUMP.name, reasons: [{ code: 'P11', column: 'Customer Code' }] });
     expect(plan.matches.size).toBe(0);
     expect(plan.totals).toMatchObject({ toUpdate: 0, problemRows: 1 });
@@ -57,19 +60,19 @@ describe('P11, a customer that changed since the preview (AC-6, BR-096)', () => 
   it('a restore row whose customer was changed since (or is no longer deleted) is P11, and a restore of an unchanged customer is not', () => {
     const rows = [file(2, { shortName: 'EXOLD', name: OLD.name })];
     expect(planImport(rows, [OLD]).rows[0]).toMatchObject({ kind: 'restore' });
-    expect(planImport(rows, [{ ...OLD, changedSincePreview: true }]).rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P11' }] });
-    expect(planImport(rows, [{ ...OLD, changedSincePreview: false }]).rows[0]).toMatchObject({ kind: 'restore' });
+    expect(planImport(rows, [{ ...OLD, changedSincePreview: true }], shown('restore')).rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P11' }] });
+    expect(planImport(rows, [{ ...OLD, changedSincePreview: false }], shown('restore')).rows[0]).toMatchObject({ kind: 'restore' });
   });
 
   it('a row that writes nothing stays "no change" however the customer changed', () => {
     const rows = [file(2, { shortName: 'EXPUMP', name: PUMP.name, state: 'Example State', mobile: '00000 00001, 00000 00002' })];
-    expect(planImport(rows, [{ ...PUMP, changedSincePreview: true }]).rows[0]).toMatchObject({ kind: 'noChange' });
+    expect(planImport(rows, [{ ...PUMP, changedSincePreview: true }], shown('noChange')).rows[0]).toMatchObject({ kind: 'noChange' });
   });
 
-  it('a Code is never "taken": a row whose Code now belongs to a customer added since is that customer\'s own row, and without the preview\'s letters it is the plain P11 of a changed customer', () => {
+  it('a Code is never "taken": a row to add whose Code now belongs to a customer added since is that customer\'s own row, so it is P11 for the changed action (was "add", now "update")', () => {
     const rows = [file(2, { shortName: 'EXPUMP', name: 'Example Pumps Renamed Ltd' })];
-    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }]);
-    expect(plan.rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P11' }] });
+    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }], shown('add'));
+    expect(plan.rows[0]).toMatchObject({ kind: 'problem', reasons: [{ code: 'P11', column: 'Customer Code', was: 'add', now: 'update' }] });
     expect(JSON.stringify(plan.rows[0])).not.toContain('taken');
   });
 
@@ -81,14 +84,11 @@ describe('P11, a customer that changed since the preview (AC-6, BR-096)', () => 
 
   it('the other good rows are still planned: one P11 does not hold the file up (BR-084)', () => {
     const rows = [file(2, { shortName: 'EXNEW', name: 'Example News Ltd' }), file(3, { shortName: 'EXPUMP', name: PUMP.name, state: 'Other State' })];
-    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }]);
+    const plan = planImport(rows, [{ ...PUMP, changedSincePreview: true }], shown('add', 'update'));
     expect(plan.rows.map((row) => row.kind)).toEqual(['add', 'problem']);
     expect(plan.totals).toMatchObject({ toAdd: 1, problemRows: 1 });
   });
 });
-
-/** The kinds the preview showed, as the token's letters give them (ADR-023 12.2.1). */
-const shown = (...kinds: ReadonlyArray<ImportPreviewRowKind>): ReadonlyArray<ImportPreviewRowKind> => kinds;
 
 describe('a row the preview showed as a problem row is never "taken" (ADR-023 12.3.3, SQR-584-06)', () => {
   const reasonsOf = (rows: ReadonlyArray<RawImportRow>, customers: ReadonlyArray<StoredCustomer>, kind: ImportPreviewRowKind) => {
@@ -123,6 +123,18 @@ describe('a row the preview showed as a problem row is never "taken" (ADR-023 12
     const own = stored('o', 'EXOWN', 'Example Owns Ltd');
     const moved = [file(2, { shortName: 'EXOWN', name: HOLDER.name })];
     expect(reasonsOf(moved, [own, { ...HOLDER, changedSincePreview: true }], 'update')).toEqual([{ code: 'P11', column: 'Customer Name', taken: true }]);
+  });
+
+  // Rule 1 is "taken unless the preview showed a problem": one case for each other letter, so a rule written for `a` and `u` alone (`shown === 'add' || shown === 'update'`) turns two of them red (SQR-584-13 (b)).
+  it.each([
+    ['a', 'add'],
+    ['u', 'update'],
+    ['r', 'restore'],
+    ['n', 'noChange'],
+  ] as const)('(e) letter %s (%s): a Name held now by a customer changed since is P11 "taken"', (_letter, kind) => {
+    const own = stored('o', 'EXOWN', 'Example Owns Ltd', { deleted: kind === 'restore' });
+    const moved = [file(2, { shortName: 'EXOWN', name: HOLDER.name })];
+    expect(reasonsOf(moved, [own, { ...HOLDER, changedSincePreview: true }], kind)).toEqual([{ code: 'P11', column: 'Customer Name', taken: true }]);
   });
 });
 
