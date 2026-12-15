@@ -512,7 +512,26 @@ describe('one press, one result (AC-7)', () => {
     expect((await auditRows()).filter((row) => row.event === 'master.created')).toHaveLength(1);
   });
 
-  it('does not answer the result of another Admin\'s preview or of another preview of the same file', async () => {
+  it('does not answer the result recorded for the same preview by another Admin: it writes, and answers its own result (the actor filter, SQR-584-19)', async () => {
+    await seedWorld();
+    const previewed = await previewOf(worldRows());
+    // A former Admin's summary of this very preview (only one Admin is active at a time), written after it (the token binds a preview to its Admin, so this cannot happen through the routes; the filter by actor is defence in depth for the day it could).
+    const other = await insertPersonAsOwner(db, 'Other Admin', 'ADMIN', false);
+    await db.owner.query(
+      `INSERT INTO audit_log (actor_id, actor_label, event, object_type, object_id, object_label, before, after, request_id)
+       VALUES ($1::uuid, 'Invented Other Admin', 'customer.import.confirmed', 'customer-import', $2::uuid, 'Customer import, other.xlsx', NULL, NULL, $3)`,
+      [other, previewed.answer.previewId, AUDIT_REQUEST_ID],
+    );
+
+    const result = await confirm(previewed);
+
+    expect(result.replayed).toBe(false);
+    expect(result.applied).toMatchObject({ added: 1, updated: 2, restored: 1 });
+    expect(await customerByCode('EXNEW')).toMatchObject({ deleted: false });
+    expect((await auditRows()).filter((row) => row.event === 'customer.import.confirmed' && row.object_id === previewed.answer.previewId)).toHaveLength(2);
+  });
+
+  it('does not answer the result of another preview of the same file', async () => {
     await seedWorld();
     const first = await previewOf(worldRows());
     await confirm(first);
