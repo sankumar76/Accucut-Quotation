@@ -26,8 +26,8 @@ const untouched = (): never => {
 const NO_TRANSACTIONS: TransactionRunner = { run: untouched };
 const NO_REPOSITORY = new Proxy({}, { get: untouched }) as CustomerImportMethods;
 
-async function world() {
-  const bytes = await buildCustomerWorkbook([{ shortName: 'EXPUMP', name: 'Example Pumps Pvt Ltd' }]);
+async function world(rows: ReadonlyArray<{ shortName: string; name: string }> = [{ shortName: 'EXPUMP', name: 'Example Pumps Pvt Ltd' }]) {
+  const bytes = await buildCustomerWorkbook(rows);
   const builder = inProcessBuilder();
   const confirmer = createCustomerImportConfirmer({
     builder,
@@ -90,6 +90,15 @@ describe('the intents of the token (ADR-023 12.2.3 step 1)', () => {
   ])('a token with %s is 409 IMPORT_PREVIEW_CHANGED after the file is read, and the database is not touched', async (_what, intents) => {
     const { confirmer, builder, input, token } = await world();
     await expect(confirmer.confirm(CALLER, input({ token: token({ intents }) }))).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_CHANGED', httpStatus: 409 });
+    expect(builder.admitted).toHaveLength(1);
+  });
+
+  it('a token with FEWER letters than the file has rows is 409 too: the row left over would be written with no action to bind it (SQR-584-04)', async () => {
+    const { confirmer, builder, input, token } = await world([
+      { shortName: 'EXPUMP', name: 'Example Pumps Pvt Ltd' },
+      { shortName: 'EXBOLT', name: 'Example Bolts Ltd' },
+    ]);
+    await expect(confirmer.confirm(CALLER, input({ token: token({ intents: 'a' }) }))).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_CHANGED', httpStatus: 409 });
     expect(builder.admitted).toHaveLength(1);
   });
 

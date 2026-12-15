@@ -27,6 +27,23 @@ function stored(id: string, shortName: string, name: string, more: Partial<Store
 const PUMP = stored('p', 'EXPUMP', 'Example Pumps Pvt Ltd', { state: 'Example State', phones: ['00000 00001', '00000 00002'] });
 const OLD = stored('o', 'EXOLD', 'Example Olds Ltd', { deleted: true, ratesDiffer: 2, email: 'info@example.invalid' });
 
+describe('the previewed actions must fit the file (SQR-584-04)', () => {
+  const rows = [file(2, { shortName: 'EXPUMP', name: PUMP.name }), file(3, { shortName: 'EXNEW', name: 'Example New Ltd' })];
+
+  it.each([
+    ['fewer', ['update'] as const],
+    ['more', ['update', 'add', 'add'] as const],
+  ] as const)('%s previewed actions than rows is refused, not read as "no binding" for the rows left over', (_what, previewed) => {
+    expect(() => planImport(rows, [PUMP], previewed)).toThrow('previewed does not fit the file');
+  });
+
+  it('one action for each row is the binding, and none at all (the preview) is no binding', () => {
+    expect(planImport(rows, [PUMP], ['update', 'add']).rows.map((row) => row.kind)).toEqual(['update', 'add']);
+    expect(planImport(rows, [PUMP], ['noChange', 'add']).rows.map((row) => row.kind)).toEqual(['problem', 'add']);
+    expect(() => planImport(rows, [PUMP])).not.toThrow();
+  });
+});
+
 describe('P11, a customer that changed since the preview (AC-6, BR-096)', () => {
   it('an update row whose customer changed since the preview is P11 and nothing is matched for it', () => {
     const rows = [file(2, { shortName: 'EXPUMP', name: PUMP.name, state: 'Other State' })];

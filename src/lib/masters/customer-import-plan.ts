@@ -248,6 +248,8 @@ function totalsOf(rows: ReadonlyArray<ImportPreviewRow>): ImportPreviewTotals {
  * customer unchanged since, the same bytes and the same rules, so its diff is the one the preview showed (12.2.3).
  */
 export function planImport(file: ReadonlyArray<RawImportRow>, customers: ReadonlyArray<StoredCustomer>, previewed?: ReadonlyArray<ImportPreviewRowKind>): ImportPlan {
+  // The binding is one action for each row: a list of another length would leave the rows beyond it unbound (written whatever they now are). The confirm answers 409 before it gets here; this is the planner's own defence.
+  if (previewed !== undefined && previewed.length !== file.length) throw new Error('previewed does not fit the file');
   const parsed = file.map(checkImportRow);
   const codeGroups = groupIndexes(parsed, (row) => (row.shortName === null ? null : codeKey(row.shortName)));
   const nameGroups = groupIndexes(parsed, (row) => (row.name === null ? null : nameKey(row.name)));
