@@ -45,12 +45,20 @@ export interface StoredCustomer {
   readonly phones: ReadonlyArray<string>;
   readonly deleted: boolean;
   readonly ratesDiffer: number;
+  /**
+   * Set only by the confirm (STORY-14.03 AC-6): the customer's `updated_at` is later than the preview's `previewedAt` (a hand edit, a delete or a restore since, and any phone change bumps it). The preview never sets it.
+   * `createdSincePreview` says it was added after the preview, so a row that was an add then reads "taken".
+   */
+  readonly changedSincePreview?: boolean;
+  readonly createdSincePreview?: boolean;
 }
 
 export interface ImportPlan {
   /** Every row that was read, in the order of the file. */
   readonly rows: ReadonlyArray<ImportPreviewRow>;
   readonly totals: ImportPreviewTotals;
+  /** The stored customer each update or restore row was matched to, by Excel row. The confirm writes to these IDs and to no other. */
+  readonly matches: ReadonlyMap<number, string>;
 }
 
 const DIFF_FIELDS: ReadonlyArray<Exclude<ImportField, 'shortName'>> = ['name', 'customerType', 'address', 'state', 'pincode', 'country', 'email', 'gstin'];
@@ -94,7 +102,10 @@ function crossReasons(
     // Another customer of the portal, active or deleted, that holds the name (a customer is never its own other).
     const holders = (storedByName.get(key) ?? []).filter((holder) => holder !== matched);
     const holder = holders.find((one) => !one.deleted) ?? holders[0];
-    if (holder !== undefined) {
+    if (holder?.changedSincePreview === true) {
+      // The confirm only (BR-096): the holder was added, renamed or deleted after the preview, so the name was taken in the meantime.
+      found.push({ code: 'P11', column: HEADING_OF.name, taken: true });
+    } else if (holder !== undefined) {
       found.push({
         code: 'P06',
         column: HEADING_OF.name,
@@ -223,7 +234,10 @@ function totalsOf(rows: ReadonlyArray<ImportPreviewRow>): ImportPreviewTotals {
   };
 }
 
-/** Plans the preview of a file against every stored customer. */
+/**
+ * Plans a file against every stored customer. The preview gives customers with no `changedSincePreview`; the confirm gives it, and a row that would write to a customer that changed since the preview (an update or a
+ * restore), or an add whose Code or Name is now taken by a customer added or changed since, is **P11** (BR-096) and is skipped like any problem row.
+ */
 export function planImport(file: ReadonlyArray<RawImportRow>, customers: ReadonlyArray<StoredCustomer>): ImportPlan {
   const parsed = file.map(checkImportRow);
   const codeGroups = groupIndexes(parsed, (row) => (row.shortName === null ? null : codeKey(row.shortName)));
@@ -236,13 +250,21 @@ export function planImport(file: ReadonlyArray<RawImportRow>, customers: Readonl
     storedByName.set(key, [...(storedByName.get(key) ?? []), customer]);
   }
 
+  const matches = new Map<number, string>();
   const rows = parsed.map((row, index): ImportPreviewRow => {
     const matched = row.shortName === null ? undefined : byCode.get(codeKey(row.shortName));
     const reasons = [...row.reasons, ...crossReasons(row, index, parsed, codeGroups, nameGroups, matched, storedByName)];
     if (reasons.length > 0) return problemRow(row, reasons);
-    return matched === undefined ? addRow(row, row.warnings) : matchedRow(row, matched);
+    if (matched === undefined) return addRow(row, row.warnings);
+    const planned = matchedRow(row, matched);
+    // A row with nothing to write stays "no change" whatever happened to the customer since; one that would write to a changed customer is P11.
+    if (matched.changedSincePreview === true && planned.kind !== 'noChange') {
+      return problemRow(row, [{ code: 'P11', column: HEADING_OF.shortName, ...(matched.createdSincePreview === true ? { taken: true as const } : {}) }]);
+    }
+    if (planned.kind === 'update' || planned.kind === 'restore') matches.set(row.excelRow, matched.id);
+    return planned;
   });
-  return { rows, totals: totalsOf(rows) };
+  return { rows, totals: totalsOf(rows), matches };
 }
 
 /** How often each reason and warning code occurs in the answer, for the one summary log line: counts of codes (P03: 2), never a value, a name or a Code (NFR-041). */

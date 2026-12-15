@@ -65,6 +65,8 @@ export const importReasonSchema = z.strictObject({
   why: z.enum(UNREADABLE_WHY).optional(),
   /** P06 on a row that would bring a deleted customer back: the sentence says that this deleted customer is not brought back. */
   restoring: z.literal(true).optional(),
+  /** P11 on a row that was an add: the Code or the Name was taken after the preview. Without it, a customer the row would change was changed or deleted. Only the confirm makes a P11 (STORY-14.03). */
+  taken: z.literal(true).optional(),
 });
 export type ImportReason = z.infer<typeof importReasonSchema>;
 
