@@ -711,14 +711,57 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Leave without saving' }).click();
     await expect(page).toHaveURL(/\/masters\/customers$/);
+
+    // DEF-213, the same steps with the refresh of the Save still in flight: the request is held at the browser until the end, so Edit, the typing and Back all come while the router waits for it. Back must still ask,
+    // and Keep editing must still give back what was typed, then and after the refresh is let through. Only the first RSC GET of the page after `holding` is set is held; every other request goes on.
+    await openByPencil(page, customer);
+    await page.getByLabel('Address').fill('Third address');
+    let holding = false;
+    let letThrough: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      letThrough = resolve;
+    });
+    let heldNow: () => void = () => undefined;
+    const refreshHeld = new Promise<void>((resolve) => {
+      heldNow = resolve;
+    });
+    await page.route((url) => url.pathname === `/masters/customers/${customer.id}`, async (route) => {
+      const request = route.request();
+      const headers = request.headers();
+      if (!holding || request.method() !== 'GET' || headers['rsc'] !== '1' || headers['next-router-prefetch'] !== undefined) return route.fallback();
+      holding = false;
+      heldNow();
+      await released;
+      // A refresh the router dropped when Back came is gone from the page, and there is nothing left to continue: that answer is expected, not a failure of the check.
+      await route.continue().catch(() => undefined);
+    });
+    const typed = 'Fourth address, typed while the refresh is held';
+    try {
+      holding = true;
+      await saveButton(page).click();
+      await refreshHeld;
+      await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+      await page.getByRole('button', { name: EDIT }).click();
+      await page.getByLabel('Address').fill(typed);
+      await page.goBack();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(page.getByLabel('Address')).toHaveValue(typed);
+    } finally {
+      letThrough();
+    }
+    await afterOneFrame(page);
+    await afterOneFrame(page);
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel('Address')).toHaveValue(typed);
+    expect(page.url()).not.toContain('edit=1');
   });
 
   test('SQR-29: after a Save, the side menu and then Back open the customer read-only, with no ?edit=1', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     await openByPencil(page, customer);
     await page.getByLabel('Address').fill('Saved address');
-    await saveButton(page).click();
-    await expect(page.getByRole('status').filter({ hasText: `${customer.name} was saved.` })).toBeVisible();
+    await saveAndAwaitRefresh(page, customer);
 
     const menu = isDesktopProject(testInfo.project.name) ? page.getByRole('navigation', { name: 'Main' }) : (await openDrawer(page)).getByRole('navigation', { name: 'Main' });
     await menu.locator('a[href="/masters/process"]').click();
