@@ -1,5 +1,8 @@
+import { ChevronDown } from 'lucide-react';
+
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
-import { NodeKindIcon } from '@/components/shared/node-kind-icon';
+import { IconSprite, SpriteIcon, type SpriteShape } from '@/components/shared/icon-sprite';
+import { NODE_KIND_SHAPES, NodeKindSpriteIcon } from '@/components/shared/node-kind-sprite-icon';
 import { PartsTreeList } from '@/components/shared/parts-tree-list';
 import { RowName } from '@/components/shared/row-name';
 import { TREE_COLUMN_PANEL, TREE_COLUMN_SUMMARY } from '@/components/shared/tree-column-panel';
@@ -28,6 +31,18 @@ export interface CostTreeNode {
   readonly label: string;
 }
 
+/**
+ * The row's own look while it is the one that is open: the fill, the weight and the 4 px bar. It is written on that row alone, and not as `aria-[current=page]:` variants on every row of a tree of 500, of which only one
+ * can ever be open (AQP-567, DEF-200): the same look on the same row, in about 150 fewer bytes on each of the others.
+ */
+const OPEN_ROW = 'bg-surface font-semibold shadow-[inset_4px_0_0_var(--primary)]';
+
+/** The arrow of a branch row: one shape of the page's sprite (every branch of this tree is open), at the size of the lucide chevron it replaces. */
+const CHEVRON_SHAPE = 'cost-tree-chevron';
+
+/** What the tree's rows point at: the four kinds and the chevron, written once for the page (`IconSprite`). */
+const COST_TREE_SHAPES: ReadonlyArray<SpriteShape> = [...NODE_KIND_SHAPES, { id: CHEVRON_SHAPE, icon: ChevronDown, strokeWidth: 2 }];
+
 /** The address of SCR-07 for a row: the task code and the row's Sl. No. */
 const costDetailsHref = (code: string, slNo: string): string => `/estimates/${encodeURIComponent(code)}/costs/${encodeURIComponent(slNo)}`;
 
@@ -46,13 +61,10 @@ function TreeRow({
   readonly linked: boolean;
 }) {
   const open = node.slNo === openSlNo;
-  const className = cn(
-    'flex min-h-(--control-h) w-full items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline fine-wide:min-h-0 aria-[current=page]:bg-surface aria-[current=page]:font-semibold aria-[current=page]:shadow-[inset_4px_0_0_var(--primary)]',
-    linked && 'hover:bg-surface',
-  );
+  const className = cn('flex min-h-(--control-h) w-full items-center gap-s-2 rounded-md py-s-1 pr-s-2 pl-s-1 text-body text-ink no-underline fine-wide:min-h-0', linked && 'hover:bg-surface', open && linked && OPEN_ROW);
   const content = (
     <>
-      <NodeKindIcon kind={node.nodeKind} label={kindLabel} />
+      <NodeKindSpriteIcon kind={node.nodeKind} label={kindLabel} />
       <span data-sl-no="" className={TREE_ROW_NUMBER}>
         {node.slNo}
       </span>{' '}
@@ -82,17 +94,26 @@ export interface CostTreeProps {
 export function CostTree({ code, nodes, openSlNo, withoutDetails = [] }: CostTreeProps) {
   const open = nodes.find((node) => node.slNo === openSlNo);
   const openName = open === undefined ? '' : `${open.slNo} ${rowNameOf(open.label, nodeKindLabel(open, nodes))}`;
+  // Below 1024 px the panel is before the row heading and closed: the Lead came to read one row, whose name is in the summary (AQP-491, DEF-137; UX ruling `scr07-layout-2026-11-28.md`, which withdraws the
+  // "stages first" of QLT-789-04). From 1024 px it is the column and shows its content whatever the attribute says (`::details-content`, `TREE_COLUMN_PANEL`). The sprite is before the panel and out of the way
+  // (it takes no room and is not read out), and not in it: the shapes must be there when the panel is closed too.
   return (
-    // Below 1024 px the panel is before the row heading and closed: the Lead came to read one row, whose name is in the summary (AQP-491, DEF-137; UX ruling `scr07-layout-2026-11-28.md`, which withdraws the
-    // "stages first" of QLT-789-04). From 1024 px it is the column and shows its content whatever the attribute says (`::details-content`, `TREE_COLUMN_PANEL`).
-    <details data-cost-tree="" className={TREE_COLUMN_PANEL}>
-      <summary className={TREE_COLUMN_SUMMARY}>
-        {COST_TREE_TITLE}{' '}
-        {openName === '' ? null : <span className="ml-s-2 min-w-0 font-normal text-ink-2 min-[1024px]:hidden">{`· ${openName}`}</span>}
-      </summary>
-      <div className="px-s-4 pb-s-4">
-        <PartsTreeList label={COST_TREE_TITLE} nodes={nodes} renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} code={code} openSlNo={openSlNo} linked={!withoutDetails.includes(node.slNo)} />} />
-      </div>
-    </details>
+    <>
+      <IconSprite shapes={COST_TREE_SHAPES} />
+      <details data-cost-tree="" className={TREE_COLUMN_PANEL}>
+        <summary className={TREE_COLUMN_SUMMARY}>
+          {COST_TREE_TITLE}{' '}
+          {openName === '' ? null : <span className="ml-s-2 min-w-0 font-normal text-ink-2 min-[1024px]:hidden">{`· ${openName}`}</span>}
+        </summary>
+        <div className="px-s-4 pb-s-4">
+          <PartsTreeList
+            label={COST_TREE_TITLE}
+            nodes={nodes}
+            readOnlyArrow={<SpriteIcon shape={CHEVRON_SHAPE} size="small" />}
+            renderRow={(node, kindLabel) => <TreeRow node={node} kindLabel={kindLabel} code={code} openSlNo={openSlNo} linked={!withoutDetails.includes(node.slNo)} />}
+          />
+        </div>
+      </details>
+    </>
   );
 }
