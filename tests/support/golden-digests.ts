@@ -5,7 +5,7 @@ import { expect } from 'vitest';
 /**
  * The append-only record of the golden tests (ADR-023 12.2.2; SQR-583-67). A golden test keeps one SHA-256 of what the rules produce for its fixed input **for each version of the preview**. A rule change
  * alters the digest of the current version, and the only ways to make the test pass are to add a digest under a **new** version (which raises `CUSTOMER_IMPORT_PREVIEW_VERSION`, so a token made under the old
- * rules is refused as `Preview expired`), or to edit a past entry, which is a visible change in review and fails the second check below. Editing the expectation alone cannot make the test green.
+ * rules is refused as `Preview expired`). Editing the expectation alone cannot make the test green. **Not caught by any test:** changing a version's expectation and its digest in the same edit, because the check compares with the value it is given. Review catches that, and a released version's digest is never edited.
  */
 
 /** The digest of a value, taken over its JSON text (keys in the order the code builds them, which the test fixes). */
