@@ -77,14 +77,23 @@ export function createCustomerDownloadService({ customers, builder, audit, trans
   return {
     async download(caller) {
       const place = builder.admit(0);
+      // Set only when the read, the build and the entry all finished inside the transaction, so a failure after that point can only be the commit's.
+      let workDone = false;
       try {
         return await transactions.run(async (tx) => {
           const rows: ReadonlyArray<CustomerListRow> = await customers.readActiveForDownload(tx);
           const bytes = await place.buildCustomerList({ customers: [...rows] });
           const fileName = customerListFileName(clock.now());
           await record(tx, caller, rows.length, fileName);
+          workDone = true;
           return { mime: XLSX_MIME, bytes, fileName, count: rows.length };
         });
+      } catch (error) {
+        // A failure at the commit (a lost connection, the 10 s limit of the transaction): the entry did not commit, so no file leaves, and the person is told the portal is busy, as for an entry that cannot be written (AC-3).
+        // A failure of the read or the build keeps its own answer.
+        if (!workDone) throw error;
+        logger.error({ requestId: caller.requestId, failure: error instanceof Error ? error.name : 'NonError' }, 'customer list download: the transaction could not be committed');
+        throw new ExportBusyError();
       } finally {
         place.release();
       }
