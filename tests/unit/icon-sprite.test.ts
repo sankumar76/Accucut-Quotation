@@ -3,7 +3,7 @@ import { createElement, forwardRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-import { IconSprite, spriteShapes } from '@/components/shared/icon-sprite';
+import { IconSprite, SpriteIcon, spriteShapes } from '@/components/shared/icon-sprite';
 import { NODE_KIND_SHAPES } from '@/components/shared/node-kind-sprite-icon';
 
 /**
@@ -43,5 +43,24 @@ describe('SQR-567-01: the sprite reads lucide once, at module scope', () => {
       return null;
     });
     expect(() => spriteShapes([{ id: 'invented-unlike', icon: unlike, strokeWidth: 2 }])).toThrow(/no longer has its lines/);
+  });
+});
+
+describe('SQR-567-02: a sprite icon is hidden from assistive technology unless it has a name, as Icon is', () => {
+  it('is aria-hidden by default, so a mark beside words is read as the words alone', () => {
+    const markup = renderToStaticMarkup(createElement(SpriteIcon, { shape: 'invented-shape' }));
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain('<use href="#invented-shape">');
+  });
+
+  it('is not hidden when it has a name of its own: aria-label, aria-labelledby or a title', () => {
+    expect(renderToStaticMarkup(createElement(SpriteIcon, { shape: 'x', role: 'img', 'aria-label': 'An invented name' }))).not.toContain('aria-hidden');
+    expect(renderToStaticMarkup(createElement(SpriteIcon, { shape: 'x', role: 'img', 'aria-labelledby': 'invented-label' }))).not.toContain('aria-hidden');
+    expect(renderToStaticMarkup(createElement(SpriteIcon, { shape: 'x', role: 'img' }, createElement('title', null, 'An invented title')))).not.toContain('aria-hidden');
+  });
+
+  it('keeps the size of its role and lets the caller decide: an explicit aria-hidden wins', () => {
+    expect(renderToStaticMarkup(createElement(SpriteIcon, { shape: 'x', size: 'small' }))).toContain('width="16" height="16"');
+    expect(renderToStaticMarkup(createElement(SpriteIcon, { shape: 'x', 'aria-hidden': false }))).toContain('aria-hidden="false"');
   });
 });

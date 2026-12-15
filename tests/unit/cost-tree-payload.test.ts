@@ -213,7 +213,7 @@ describe('AQP-567 B: what each row of the tree costs', () => {
     const svg = /<svg[^>]*data-node-kind[^>]*>/.exec(row.inner)?.[0] ?? '';
     for (const word of ['width="18"', 'height="18"', 'viewBox="0 0 24 24"', 'role="img"']) expect(svg.includes(word)).toBe(true);
     expect(/<g id="cost-tree-chevron"[^>]*stroke-width="2"/.test(html)).toBe(true);
-    expect(/<svg width="16" height="16" viewBox="0 0 24 24"><use href="#cost-tree-chevron"><\/use><\/svg>/.test(html)).toBe(true);
+    expect(/<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#cost-tree-chevron"><\/use><\/svg>/.test(html)).toBe(true);
   });
 
   it('keeps the sprite out of the way: it takes no room, is not read out and is not inside the foldable panel', () => {

@@ -75,11 +75,15 @@ export interface SpriteIconProps extends Omit<SVGProps<SVGSVGElement>, 'width' |
   readonly children?: ReactNode;
 }
 
-/** An icon of the sprite at a role-based size. With no accessible name of its own it sits inside something that is already hidden or named, as `Icon` does for a mark beside words. */
+/**
+ * An icon of the sprite at a role-based size. As `Icon` does (STD-08), it is hidden from assistive technology unless it has a name of its own: `aria-label`, `aria-labelledby` or a `<title>` child. So a mark beside
+ * words is read as the words alone, and a caller that gives a name is not hidden. An `aria-hidden` the caller writes is kept (SQR-567-02).
+ */
 export function SpriteIcon({ shape, size = 'default', children, ...props }: SpriteIconProps) {
   const pixels = ICON_SIZE[size];
+  const named = children !== undefined || props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined;
   return (
-    <svg width={pixels} height={pixels} viewBox="0 0 24 24" {...props}>
+    <svg width={pixels} height={pixels} viewBox="0 0 24 24" {...(named ? {} : { 'aria-hidden': true })} {...props}>
       {children}
       <use href={`#${shape}`} />
     </svg>
