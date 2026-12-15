@@ -29,6 +29,8 @@ const WIRED_USER: ReadonlyArray<AuditEventName> = [
 ];
 /** STORY-02.01: the three events of the Process Master. */
 const WIRED_MASTER: ReadonlyArray<AuditEventName> = ['master.created', 'master.edited', 'master.deleted', 'master.restored'];
+/** CR-04 story 14.03: one summary entry for each import that was applied. Registry order puts it after the restore. */
+const WIRED_CUSTOMER_IMPORT: ReadonlyArray<AuditEventName> = ['customer.import.confirmed'];
 /** STORY-05.12: a Calculate that went ahead past a warning. */
 const WIRED_CALCULATION: ReadonlyArray<AuditEventName> = ['calculation.warning_acknowledged'];
 /** STORY-06.06: an estimate approved and locked; STORY-06.07: a price that differs from the calculated total; STORY-06.08: an approved estimate unlocked; STORY-06.12: an approval cancelled; STORY-06.13: the price of a cancelled approval removed. Registry order puts them before the quantity warning. */
@@ -39,7 +41,7 @@ const WIRED_CONFIG: ReadonlyArray<AuditEventName> = ['config.formula_changed', '
 const WIRED_TASK: ReadonlyArray<AuditEventName> = ['estimate.customer_changed', 'estimate.quoted', 'estimate.ignored', 'estimate.restored', 'estimate.returned', 'task.reassigned'];
 /** DEF-131 stage 2: a Lead's or an Admin's change of inputs (and the Part Model picture) and of the tree. Registry order puts them last. */
 const WIRED_INPUT: ReadonlyArray<AuditEventName> = ['estimate.inputs_changed', 'estimate.part_added', 'estimate.part_moved', 'estimate.part_deleted'];
-const WIRED: ReadonlyArray<AuditEventName> = [...WIRED_USER, ...WIRED_MASTER, ...WIRED_APPROVAL, ...WIRED_CONFIG, ...WIRED_CALCULATION, ...WIRED_TASK, ...WIRED_INPUT];
+const WIRED: ReadonlyArray<AuditEventName> = [...WIRED_USER, ...WIRED_MASTER, ...WIRED_CUSTOMER_IMPORT, ...WIRED_APPROVAL, ...WIRED_CONFIG, ...WIRED_CALCULATION, ...WIRED_TASK, ...WIRED_INPUT];
 /** With STORY-06.13 no event is declared and left unwired. */
 const RESERVED: ReadonlyArray<AuditEventName> = [];
 
@@ -77,6 +79,8 @@ describe('AC-3: every event has a subject and a category the filter offers', () 
   it('puts the user events (the hand-over, AQP-356, too) under "User change" and the others each under their own', () => {
     expect(eventsInCategory('user_change')).toEqual(WIRED_USER);
     expect(eventsInCategory('master_data')).toEqual(WIRED_MASTER);
+    expect(eventsInCategory('customer_import')).toEqual(WIRED_CUSTOMER_IMPORT);
+    expect(auditCategoryLabel('customer_import')).toBe('Customer import');
     expect(eventsInCategory('price_override')).toEqual(['approval.price_overridden']);
     expect(eventsInCategory('approval_cancelled')).toEqual(['approval.cancelled']);
     expect(eventsInCategory('price_removed')).toEqual(['approval.price_removed']);
@@ -99,6 +103,7 @@ describe('AC-3: every event has a subject and a category the filter offers', () 
       'Price removed',
       'Quantity warning',
       'Master data edit',
+      'Customer import',
       'User change',
       'Task change',
       'Configuration change',

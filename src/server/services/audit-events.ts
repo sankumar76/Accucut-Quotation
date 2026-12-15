@@ -15,6 +15,7 @@ import { QTY_ZERO_CODE } from '../../lib/estimate/warning-copy';
 import { FIELD_KINDS } from '../../lib/fields/types';
 import { formatRupees } from '../../lib/money';
 import { CUSTOMER_AUDIT_DETAILS, type CustomerAuditDetail } from '../../lib/masters/customer-details';
+import { appliedWords, customerImportSummaryAfterSchema, importPreviewedSchema, previewedWords } from '../../lib/masters/customer-import-result';
 import { CONTACT_FIELD_NAMES, type ContactFieldName } from '../../lib/masters/customers';
 import { EXCHANGE_RATE_FIELDS, EXCHANGE_RATE_LABELS } from '../../lib/masters/exchange-rates';
 import { RUPEE } from '../../lib/masters/master-rules';
@@ -481,6 +482,20 @@ function describeRestored(objectType: string, after: unknown): string {
   return fields.length === 0 ? 'Restored by import.' : `Restored by import. Fields the file changed: ${fields.join(', ')}`;
 }
 
+/**
+ * A restore entry's words (SCR-16, ux-spec 0.45): `Deleted → Restored by import. Fields the file changed: ...`. When the same import changed the spelling of the Code, the before side is the customer as it was
+ * deleted, `<Name> (EXLATHE)`, and the after side reads `<Name> (ExLathe). Restored by import. Fields the file changed: Code, ...`: the old and the new spelling are the only values shown.
+ */
+function describeRestoreChange(objectType: string, before: unknown, after: unknown): AuditChangeText {
+  const restored = describeRestored(objectType, after);
+  const was = objectType === 'customer' ? customerState.safeParse(before) : null;
+  const now = objectType === 'customer' ? customerState.safeParse(after) : null;
+  if (was?.success === true && now?.success === true && was.data.shortName !== now.data.shortName) {
+    return { before: describeCustomer({ ...was.data, details: [], rates: [] }), after: `${describeCustomer({ ...now.data, details: [], rates: [] })}. ${restored}` };
+  }
+  return { before: 'Deleted', after: restored };
+}
+
 // With STORY-06.13 no event of Release 1 is left declared and unwired. A story that declares one for a later story adds an entry with `status: 'reserved'`, schemas that accept any JSON (`z.json()`) and
 // `describe: () => NO_DETAIL`, and the story that wires it gives it its own shapes, words and test.
 
@@ -626,7 +641,18 @@ export const AUDIT_EVENTS = {
     before: masterState,
     after: masterState,
     forMasterShape: (shape) => ({ before: shape, after: shape }),
-    describe: (_before, after, objectType) => ({ before: 'Deleted', after: describeRestored(objectType, after) }),
+    describe: (before, after, objectType) => describeRestoreChange(objectType, before, after),
+  }),
+  // CR-04 story 14.03 (AQP-617; sizing r7 3.7; ux-spec 0.45 "Customer entries"): one summary entry for each import that was applied, written in the confirm's own transaction beside the entries of the customers. Its `object_id`
+  // is the preview's ID, which is what makes it the idempotency record of a repeated confirm (sizing 3.6 step 3.1a). Before: the totals the preview showed and the token proves. After: the file name (path and control
+  // characters removed, at most 100 characters), the counts written, the Codes of the customers added and restored, and each skipped row with its Excel row, its Code and its reason codes. **No cell value has a key to sit in.**
+  'customer.import.confirmed': defineEvent({
+    objectType: 'customer-import',
+    category: 'customer_import',
+    status: 'wired',
+    before: importPreviewedSchema,
+    after: customerImportSummaryAfterSchema,
+    describe: (before, after) => ({ before: previewedWords(before), after: appliedWords(after) }),
   }),
 
   // ---- Wired in STORY-06.06: an estimate approved and locked -------------------------------------------------------------------
