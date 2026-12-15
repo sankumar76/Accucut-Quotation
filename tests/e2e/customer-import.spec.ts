@@ -386,8 +386,8 @@ interface ChangeWorld {
   readonly rows: Readonly<Record<'clearsEmail' | 'emptiesMobile' | 'changesPincode' | 'reorders' | 'respells' | 'restored', InventedRow>>;
 }
 
-const ONE = '+99 555 0111';
-const TWO = '+99 555 0112';
+const ONE = '+99 555 0161';
+const TWO = '+99 555 0162';
 
 /** A row of the file that holds the customer as the portal has it, every cell not named left empty, so the change under test is the only one. */
 const emptyRow = (shortName: string, name: string, more: InventedRow = {}): InventedRow =>
@@ -459,8 +459,9 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     const empties = changeCard(page, world.emptiesMobile.name);
     await expect(empties.getByText('Removes 2 phone numbers')).toBeVisible();
     await expect(empties.getByText('All phone numbers will be removed')).toBeVisible();
-    await expect(empties.getByText('Will be removed')).toHaveCount(2);
-    await expect(empties.getByText('+99 555 0111')).toHaveCSS('text-decoration-line', 'line-through');
+    // Exact: `getByText` ignores case, so a plain 'Will be removed' also finds the After cell's 'All phone numbers will be removed' (a count of 3).
+    await expect(empties.getByText('Will be removed', { exact: true })).toHaveCount(2);
+    await expect(empties.getByText(ONE)).toHaveCSS('text-decoration-line', 'line-through');
     await expect(changeCard(page, world.reorders.name).getByText('Same numbers, new order')).toBeVisible();
     await expect(changeCard(page, world.changesPincode.name).getByText('No field is cleared')).toBeVisible();
     // The amber edge (a 4 px inset shadow, beside the card's own drop shadow) belongs to the two cards that lose data, and to no other.
@@ -601,19 +602,26 @@ test.describe('The confirm and the result (AQP-584 AC-3, AC-8; ux-spec 0.45)', (
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
 
-    // An empty box sends nothing and says the password is needed (no attempt is counted).
+    // An empty box sends nothing and says the password is needed (no attempt is counted). The message is not an alert (ux-spec 0.60 part 3): the box is invalid and described by it, and focus stays in the box.
     let sent = 0;
     page.on('request', (request) => {
       if (request.url().includes('/api/v1/customers/import/confirm')) sent += 1;
     });
     await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
-    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(dialog.getByText('Enter your password.', { exact: true })).toBeVisible();
+    await expect(passwordBox(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(passwordBox(page)).toHaveAccessibleDescription('Enter your password.');
+    await expect(passwordBox(page)).toBeFocused();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
     expect(sent).toBe(0);
 
-    // A wrong password: the alert, an empty box that has focus, and the dialog stays open.
+    // A wrong password: the message under the box (described by it, not an alert), an empty box that has focus, and the dialog stays open.
     await passwordBox(page).fill(`${E2E_PASSWORD}-wrong`);
     await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
-    await expect(dialog.getByRole('alert')).toContainText('That password is not correct. Try again.');
+    await expect(dialog.getByText('That password is not correct. Try again.', { exact: true })).toBeVisible();
+    await expect(passwordBox(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(passwordBox(page)).toHaveAccessibleDescription('That password is not correct. Try again.');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
     await expect(passwordBox(page)).toHaveValue('');
     await expect(passwordBox(page)).toBeFocused();
 
@@ -654,6 +662,27 @@ test.describe('The confirm and the result (AQP-584 AC-3, AC-8; ux-spec 0.45)', (
     await expect(importButton(page, 2)).toBeEnabled();
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
+
+    // The confirm answers that the preview is out of date (ux-spec 0.60 part 4): "Preview again" returns to the chosen file with focus on "Preview import", and nothing is read until that is pressed.
+    await page.route('**/api/v1/customers/import/confirm', (route) => route.fulfill(problem(409, 'IMPORT_PREVIEW_CHANGED', 'The file or the data changed since the preview.')));
+    let previews = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/customers/import/preview')) previews += 1;
+    });
+    await importButton(page, 2).click();
+    await passwordBox(page).fill(E2E_PASSWORD);
+    await page.getByRole('dialog', { name: 'Confirm the import with your password' }).getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(page.getByText('This preview is out of date, so Import is not available.')).toBeVisible();
+    await page.getByRole('button', { name: 'Preview again' }).click();
+    await expect(previewButton(page)).toBeFocused();
+    await expect(previewButton(page)).toBeEnabled();
+    await expect(page.getByText('example-customers.xlsx').first()).toBeVisible();
+    await expect(page.getByText('This preview is out of date, so Import is not available.')).toHaveCount(0);
+    expect(previews).toBe(0);
+    await previewButton(page).click();
+    await expect(tick).toBeVisible();
+    expect(previews).toBe(1);
+
     await page.getByRole('button', { name: 'Cancel import' }).click();
     await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
   });
