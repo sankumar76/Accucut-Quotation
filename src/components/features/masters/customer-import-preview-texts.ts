@@ -23,7 +23,15 @@ export const SUMMARY_TITLE = 'Check these before you confirm.';
 export const HOW_READ_TITLE = 'How your file was read';
 export const SHOW_MORE = 'Show 50 more';
 export const PAGE_SIZE = 50;
-export const CLEAR_FILTER = 'Show only rows that clear data';
+export const CLEAR_FILTER = 'Show only rows that clear or remove data';
+/** Beside the box when it is disabled: no row of To update loses data. */
+export const NO_ROW_LOSES_DATA = 'No row here clears or removes data.';
+
+/**
+ * Whether a row of To update or To restore loses data: it clears a field or removes a phone number (R-C4-1). The one test behind the amber edge, the filter, the box's enabled state and the opening tab (ux-spec 0.58 part 1).
+ * It lives here, and not beside the answer's schemas, because those build zod and the lazy preview chunk must stay free of it.
+ */
+export const losesData = (row: { readonly clearedFields: number; readonly phones: { readonly removedCount: number } }): boolean => row.clearedFields > 0 || row.phones.removedCount > 0;
 export const ACTIONS_REGION = 'Import actions';
 
 export type PreviewTab = 'add' | 'update' | 'restore' | 'problems' | 'warnings' | 'noChange';
@@ -81,9 +89,18 @@ export function tiles(totals: ImportPreviewTotals): ReadonlyArray<{ readonly lab
 export const tabCount = (tab: PreviewTab, totals: ImportPreviewTotals): number =>
   ({ add: totals.toAdd, update: totals.toUpdate, restore: totals.toRestore, problems: totals.problemRows, warnings: totals.rowsWithWarnings, noChange: totals.noChange })[tab];
 
-/** The tab the preview opens on: the first one that has rows, so the Admin never opens on an empty panel. */
-export function firstTab(totals: ImportPreviewTotals): PreviewTab {
-  return TAB_ORDER.find((tab) => tabCount(tab, totals) > 0) ?? 'noChange';
+/**
+ * The tab the preview opens on (AC-6, UXA-13): the rows that lose or skip something come first, because a wrong file that empties fields is the main risk of the feature (R-C4-1).
+ * To update when a row clears a field or removes a number, then To restore, then Problems, then To add, then To update; No change when nothing else has rows.
+ */
+export function firstTab(preview: { readonly totals: ImportPreviewTotals; readonly rows: ReadonlyArray<ImportPreviewRow> }): PreviewTab {
+  const { totals, rows } = preview;
+  if (rows.some((row) => row.kind === 'update' && losesData(row))) return 'update';
+  if (totals.toRestore > 0) return 'restore';
+  if (totals.problemRows > 0) return 'problems';
+  if (totals.toAdd > 0) return 'add';
+  if (totals.toUpdate > 0) return 'update';
+  return 'noChange';
 }
 
 /** True when nothing would be written and nothing is wrong: every row matches the portal. */
@@ -255,15 +272,27 @@ export function warningSentence(warning: ImportWarning, row: ImportPreviewRow): 
   }
 }
 
-/** The badges on the header of an update or restore card. */
-export function cardBadges(row: Extract<ImportPreviewRow, { kind: 'update' | 'restore' }>): ReadonlyArray<{ readonly text: string; readonly tone: 'warn' | 'info' | 'neutral' }> {
-  const badges: Array<{ text: string; tone: 'warn' | 'info' | 'neutral' }> = [];
-  if (row.kind === 'restore') badges.push({ text: 'Deleted customer, comes back', tone: 'info' });
-  if (row.clearedFields > 0) badges.push({ text: plural(row.clearedFields, 'field cleared', 'fields cleared'), tone: 'warn' });
-  if (row.phones.removedCount > 0) badges.push({ text: row.phones.allRemoved ? 'Removes all phone numbers' : `Removes ${plural(row.phones.removedCount, 'phone number', 'phone numbers')}`, tone: 'warn' });
-  if (row.spellingChange !== null) badges.push({ text: 'Short name spelling changes', tone: 'neutral' });
+/** The icon a badge draws before its words (the view maps each name to a lucide icon): an alert, a minus, a pencil and an undo arrow, as in the mock-up. */
+export type CardBadgeIcon = 'alert' | 'minus' | 'edit' | 'undo';
+
+export interface CardBadge {
+  readonly text: string;
+  readonly tone: 'warn' | 'info';
+  readonly icon: CardBadgeIcon;
+}
+
+/** The badges on the header of an update or restore card (AC-6). The count of removed numbers is always said, also when every number goes ("Removes 2 phone numbers"); the After cell says "All phone numbers will be removed". */
+export function cardBadges(row: Extract<ImportPreviewRow, { kind: 'update' | 'restore' }>): ReadonlyArray<CardBadge> {
+  const badges: CardBadge[] = [];
+  if (row.kind === 'restore') badges.push({ text: 'Deleted customer, comes back', tone: 'info', icon: 'undo' });
+  if (row.clearedFields > 0) badges.push({ text: plural(row.clearedFields, 'field cleared', 'fields cleared'), tone: 'warn', icon: 'alert' });
+  if (row.phones.removedCount > 0) badges.push({ text: `Removes ${plural(row.phones.removedCount, 'phone number', 'phone numbers')}`, tone: 'warn', icon: 'minus' });
+  if (row.spellingChange !== null) badges.push({ text: 'Short name spelling changes', tone: 'info', icon: 'edit' });
   return badges;
 }
+
+/** The muted label in the header of a card that clears no field and removes no number. */
+export const NO_FIELD_CLEARED = 'No field is cleared';
 
 export const SPELLING_FOOT = (from: string, to: string): string => `Excel file names made after this import start with ${to}. Earlier files keep ${from}.`;
 export const RATES_FOOT = (differ: number): string =>

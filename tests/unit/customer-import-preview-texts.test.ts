@@ -5,6 +5,7 @@ import {
   cardBadges,
   firstTab,
   howReadLines,
+  losesData,
   nothingToImport,
   reasonSentence,
   summaryLines,
@@ -125,6 +126,23 @@ describe('the warnings (AC-8)', () => {
   });
 });
 
+describe('which rows lose data (ux-spec 0.58 part 1; SQR-583-47)', () => {
+  const phones = (removedCount: number, entries: Array<{ number: string; status: 'kept' | 'new' | 'removed' }> = []) => ({ changed: removedCount > 0 || entries.length > 0, stored: [], entries, removedCount, allRemoved: false });
+
+  it('is true for a cleared field, for a removed number, for a swap of one number for another, and for both', () => {
+    expect(losesData({ clearedFields: 1, phones: phones(0) })).toBe(true);
+    expect(losesData({ clearedFields: 0, phones: phones(2) })).toBe(true);
+    expect(losesData({ clearedFields: 0, phones: phones(1, [{ number: '00000 00002', status: 'new' }, { number: '00000 00001', status: 'removed' }]) })).toBe(true);
+    expect(losesData({ clearedFields: 3, phones: phones(1) })).toBe(true);
+  });
+
+  it('is false for an added number, for the same numbers in a new order, and for a change that clears nothing (a spelling or a value)', () => {
+    expect(losesData({ clearedFields: 0, phones: phones(0, [{ number: '00000 00001', status: 'kept' }, { number: '00000 00002', status: 'new' }]) })).toBe(false);
+    expect(losesData({ clearedFields: 0, phones: phones(0, [{ number: '00000 00002', status: 'kept' }, { number: '00000 00001', status: 'kept' }]) })).toBe(false);
+    expect(losesData({ clearedFields: 0, phones: phones(0) })).toBe(false);
+  });
+});
+
 describe('the tiles, the tabs and the summary', () => {
   it('the tiles are the six numbers of the mock-up, in its order', () => {
     expect(tiles(TOTALS).map((tile) => [tile.label, tile.value])).toEqual([
@@ -142,10 +160,53 @@ describe('the tiles, the tabs and the summary', () => {
     expect(tabCount('problems', TOTALS)).toBe(2);
   });
 
-  it('opens on the first tab that has rows', () => {
-    expect(firstTab(TOTALS)).toBe('add');
-    expect(firstTab({ ...TOTALS, toAdd: 0, toUpdate: 0 })).toBe('problems');
-    expect(firstTab({ ...TOTALS, toAdd: 0, toUpdate: 0, problemRows: 0, noChange: 0 })).toBe('noChange');
+  describe('the tab the preview opens on (AC-6, UXA-13, R-C4-1): To update when a row clears or removes, then To restore, then Problems, then To add, then To update', () => {
+    const rows = (...list: ImportPreviewRow[]) => ({ rows: list });
+    const updateRow = (more: Partial<Extract<ImportPreviewRow, { kind: 'update' }>> = {}): Extract<ImportPreviewRow, { kind: 'update' }> => ({
+      kind: 'update',
+      excelRow: 4,
+      shortName: 'EXPUMP',
+      name: 'Example',
+      warnings: [],
+      spellingChange: null,
+      changes: [],
+      phones: { changed: false, stored: [], entries: [], removedCount: 0, allRemoved: false },
+      clearedFields: 0,
+      ...more,
+    });
+    const removing = { changed: true, stored: ['00000 00001', '00000 00002'], entries: [], removedCount: 1, allRemoved: false };
+
+    it('opens on To update when an update clears a field, ahead of everything else', () => {
+      expect(firstTab({ totals: { ...TOTALS, toRestore: 1 }, ...rows(updateRow({ clearedFields: 1 })) })).toBe('update');
+    });
+
+    it('opens on To update when an update removes a phone number, even with no field cleared', () => {
+      expect(firstTab({ totals: TOTALS, ...rows(updateRow({ phones: removing })) })).toBe('update');
+    });
+
+    it('does not open on To update for an update that only changes a value: five adds, four such updates and two problems open on Problems', () => {
+      expect(firstTab({ totals: TOTALS, ...rows(updateRow()) })).toBe('problems');
+    });
+
+    it('opens on To restore, before Problems and To add', () => {
+      expect(firstTab({ totals: { ...TOTALS, toRestore: 1 }, ...rows() })).toBe('restore');
+    });
+
+    it('opens on Problems when there are problem rows and nothing to restore, before To add', () => {
+      expect(firstTab({ totals: { ...TOTALS, toUpdate: 0 }, ...rows() })).toBe('problems');
+    });
+
+    it('opens on To add when there are adds and no problem, no restore and no clearing update', () => {
+      expect(firstTab({ totals: { ...TOTALS, toUpdate: 0, problemRows: 0 }, ...rows() })).toBe('add');
+    });
+
+    it('opens on To update when the updates only change values and there is nothing else to look at', () => {
+      expect(firstTab({ totals: { ...TOTALS, toAdd: 0, problemRows: 0 }, ...rows(updateRow()) })).toBe('update');
+    });
+
+    it('opens on No change when nothing else has rows', () => {
+      expect(firstTab({ totals: { ...ZERO, noChange: 3 }, ...rows() })).toBe('noChange');
+    });
   });
 
   it('is "nothing to import" only when no row would be written and none is a problem', () => {
@@ -302,7 +363,7 @@ describe('the badges of an update card', () => {
     expect(cardBadges(update())).toEqual([]);
     expect(cardBadges(update({ clearedFields: 2 })).map((badge) => badge.text)).toEqual(['2 fields cleared']);
     expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 1, allRemoved: false } })).map((badge) => badge.text)).toEqual(['Removes 1 phone number']);
-    expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 2, allRemoved: true } })).map((badge) => badge.text)).toEqual(['Removes all phone numbers']);
+    expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 2, allRemoved: true } })).map((badge) => badge.text)).toEqual(['Removes 2 phone numbers']);
     expect(cardBadges(update({ spellingChange: { from: 'EXPUMP', to: 'ExPump' } })).map((badge) => badge.text)).toEqual(['Short name spelling changes']);
   });
 });

@@ -151,7 +151,7 @@ describe('the panels', () => {
     expect(markup).toContain('Mobile (phone numbers)');
     expect(markup).toContain('2 now, 2 after');
     expect(markup).toContain('In the portal now');
-    expect(markup).toContain('Show only rows that clear data');
+    expect(markup).toContain('Show only rows that clear or remove data');
     expect(markup).toContain('Warning, row 7, EXPUMP.');
     expect(markup).toContain('Pincode is not 6 digits. It is imported as typed.');
     expect(markup).toContain('Excel file names made after this import start with ExPump. Earlier files keep EXPUMP.');
@@ -318,12 +318,138 @@ describe('reordered phone numbers (ux-spec 0.57 part 8)', () => {
     expect(markup).not.toContain('Will be removed');
     expect(markup).not.toContain('>New<');
     expect(markup).not.toContain('Removes');
-    expect(markup).not.toContain('border-l-accent-line');
+    expect(markup).not.toContain('shadow-[inset_4px_0_0_var(--accent)]');
     const left = markup.indexOf('00000 00001');
     const right = markup.indexOf('00000 00002');
     expect(left).toBeGreaterThan(-1);
     expect(left).toBeLessThan(right);
     expect(markup.lastIndexOf('00000 00002')).toBeLessThan(markup.lastIndexOf('00000 00001'));
+  });
+});
+
+describe('the markers of what is cleared and removed (AC-6, ux-spec accessibility, mock-up changeCards; SQR-583-44)', () => {
+  const TONE = { warn: 'bg-accent-soft', info: 'bg-info-soft' } as const;
+  /** A badge of the given tone that has an icon (an svg) before its words. */
+  const iconBadge = (tone: keyof typeof TONE, words: string) => new RegExp(`<span data-slot="badge" class="[^"]*${TONE[tone]}[^"]*"><svg[^>]*>(?:(?!</svg>).)*</svg>${words}</span>`);
+  const struck = (value: string) => new RegExp(`<span class="[^"]*line-through[^"]*">${value}</span>`);
+  const everyNumberGoes: ImportPreviewRow = {
+    ...(update as Extract<ImportPreviewRow, { kind: 'update' }>),
+    warnings: [],
+    spellingChange: null,
+    changes: [{ field: 'email', before: 'old@example.invalid', after: null, cleared: true }],
+    clearedFields: 1,
+    phones: {
+      changed: true,
+      allRemoved: true,
+      stored: ['00000 00001', '00000 00002'],
+      removedCount: 2,
+      entries: [
+        { number: '00000 00001', status: 'removed' },
+        { number: '00000 00002', status: 'removed' },
+      ],
+    },
+  };
+
+  it('a cleared field shows its old value struck through and "Will be cleared" in an amber badge with an icon', () => {
+    const markup = panel('update', [update]);
+    expect(markup).toMatch(struck('old@example.invalid'));
+    expect(markup).toMatch(iconBadge('warn', 'Will be cleared'));
+    expect(markup).not.toMatch(/bg-danger-soft/);
+  });
+
+  it('a removed number is struck through and marked "Will be removed" in an amber badge with an icon; a kept number is not struck', () => {
+    const markup = panel('update', [update]);
+    expect(markup).toMatch(struck('00000 00002'));
+    expect(markup).not.toMatch(struck('00000 00001'));
+    expect(markup).toMatch(iconBadge('warn', 'Will be removed'));
+  });
+
+  it('a value that appears for the first time is marked "New" in an information badge with an icon', () => {
+    expect(panel('update', [update])).toMatch(iconBadge('info', 'New'));
+  });
+
+  it('when every number goes the header says "Removes 2 phone numbers" and the After cell says "All phone numbers will be removed", both amber with an icon', () => {
+    const markup = panel('update', [everyNumberGoes]);
+    expect(markup).toMatch(iconBadge('warn', 'Removes 2 phone numbers'));
+    expect(markup).toMatch(iconBadge('warn', 'All phone numbers will be removed'));
+    expect(markup).not.toContain('Removes all phone numbers');
+  });
+
+  it('the header badges carry an icon: the amber ones, the spelling change and the restore (mock-up: edit and undo)', () => {
+    expect(panel('update', [update])).toMatch(iconBadge('warn', '1 field cleared'));
+    expect(panel('update', [update])).toMatch(iconBadge('info', 'Short name spelling changes'));
+    expect(panel('restore', [restore])).toMatch(iconBadge('info', 'Deleted customer, comes back'));
+  });
+
+  it('a card that clears and removes nothing says "No field is cleared" in its header; a card that clears does not', () => {
+    const quietUpdate: ImportPreviewRow = { ...(update as Extract<ImportPreviewRow, { kind: 'update' }>), changes: [{ field: 'state', before: null, after: 'Example State', cleared: false }], clearedFields: 0, phones: { changed: false, stored: [], entries: [], removedCount: 0, allRemoved: false } };
+    expect(panel('update', [quietUpdate])).toContain('No field is cleared');
+    expect(panel('update', [update])).not.toContain('No field is cleared');
+    expect(panel('update', [everyNumberGoes])).not.toContain('No field is cleared');
+  });
+
+  it('a card that clears or removes has the amber edge in the accent colour; one that does not has none', () => {
+    expect(panel('update', [update])).toContain('shadow-[inset_4px_0_0_var(--accent)]');
+    expect(panel('restore', [restore])).not.toContain('shadow-[inset_4px_0_0_var(--accent)]');
+  });
+});
+
+describe('the filter on To update (ux-spec 0.58, 0.11.17; AC-6; SQR-583-47)', () => {
+  const base = update as Extract<ImportPreviewRow, { kind: 'update' }>;
+  const none = { changed: false, stored: [], entries: [], removedCount: 0, allRemoved: false };
+  const onlyRemoves: ImportPreviewRow = { ...base, excelRow: 20, spellingChange: null, warnings: [], changes: [], clearedFields: 0, phones: { changed: true, allRemoved: false, stored: ['00000 00001', '00000 00002'], removedCount: 1, entries: [{ number: '00000 00001', status: 'kept' }, { number: '00000 00002', status: 'removed' }] } };
+  const onlyClears: ImportPreviewRow = { ...base, excelRow: 21, spellingChange: null, warnings: [], changes: [{ field: 'email', before: 'old@example.invalid', after: null, cleared: true }], clearedFields: 1, phones: none };
+  const reorders: ImportPreviewRow = { ...base, excelRow: 22, spellingChange: null, warnings: [], changes: [], clearedFields: 0, phones: { changed: true, allRemoved: false, stored: ['00000 00001', '00000 00002'], removedCount: 0, entries: [{ number: '00000 00002', status: 'kept' }, { number: '00000 00001', status: 'kept' }] } };
+  const addsNumber: ImportPreviewRow = { ...base, excelRow: 23, spellingChange: null, warnings: [], changes: [], clearedFields: 0, phones: { changed: true, allRemoved: false, stored: ['00000 00001'], removedCount: 0, entries: [{ number: '00000 00001', status: 'kept' }, { number: '00000 00003', status: 'new' }] } };
+  const respells: ImportPreviewRow = { ...base, excelRow: 24, changes: [], clearedFields: 0, warnings: [], phones: none };
+  const NEW_LABEL = 'Show only rows that clear or remove data';
+  const REASON = 'No row here clears or removes data.';
+  const box = (markup: string) => markup.match(/<button[^>]*role="checkbox"[^>]*>/)?.[0] ?? '';
+  /** The native attribute, not the `disabled:` utility class in the box's styles. */
+  const isDisabled = (tag: string) => / disabled=""/.test(tag);
+
+  it('a row that only removes a phone number gives the box, enabled, with the new label and no reason', () => {
+    const markup = panel('update', [onlyRemoves]);
+    expect(markup).toContain(NEW_LABEL);
+    expect(box(markup)).not.toBe('');
+    expect(isDisabled(box(markup))).toBe(false);
+    expect(markup).not.toContain(REASON);
+  });
+
+  it('a row that only clears a field gives the box, enabled, with no reason', () => {
+    const markup = panel('update', [onlyClears]);
+    expect(markup).toContain(NEW_LABEL);
+    expect(isDisabled(box(markup))).toBe(false);
+    expect(markup).not.toContain(REASON);
+  });
+
+  it('rows that only reorder, add a number or change a spelling give a disabled box, the reason named by aria-describedby, and no amber edge', () => {
+    const markup = panel('update', [reorders, addsNumber, respells]);
+    expect(markup).toContain(NEW_LABEL);
+    expect(isDisabled(box(markup))).toBe(true);
+    const described = box(markup).match(/aria-describedby="([^"]+)"/)?.[1];
+    expect(described).toBeTruthy();
+    expect(markup).toMatch(new RegExp(`<[^>]*id="${described}"[^>]*>${REASON}</`));
+    expect(markup).not.toContain('shadow-[inset_4px_0_0_var(--accent)]');
+  });
+
+  it('a box that is enabled has no aria-describedby of the reason', () => {
+    expect(box(panel('update', [onlyClears]))).not.toContain('aria-describedby');
+  });
+
+  it('no row on the tab gives no box', () => {
+    const markup = panel('update', []);
+    expect(box(markup)).toBe('');
+    expect(markup).not.toContain(REASON);
+  });
+
+  it('To restore has no filter', () => {
+    expect(box(panel('restore', [restore]))).toBe('');
+    expect(panel('restore', [restore])).not.toContain(NEW_LABEL);
+  });
+
+  it('the old label is gone', () => {
+    expect(panel('update', [onlyClears])).not.toContain('Show only rows that clear data');
   });
 });
 

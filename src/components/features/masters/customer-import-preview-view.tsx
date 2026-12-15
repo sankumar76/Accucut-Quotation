@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, X } from 'lucide-react';
+import { Minus, Pencil, Plus, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import Link from 'next/link';
@@ -25,6 +25,8 @@ import {
   EMPTY_PANEL,
   FIELD_LABEL,
   HOW_READ_TITLE,
+  NO_FIELD_CLEARED,
+  NO_ROW_LOSES_DATA,
   NOTHING_TEXT,
   NOTHING_TITLE,
   PAGE_SIZE,
@@ -41,6 +43,7 @@ import {
   fileLine,
   firstTab,
   howReadLines,
+  losesData,
   moreShownText,
   nothingToImport,
   reasonSentence,
@@ -49,6 +52,7 @@ import {
   tabCount,
   tiles,
   warningSentence,
+  type CardBadgeIcon,
   type PreviewTab,
 } from './customer-import-preview-texts';
 
@@ -120,6 +124,16 @@ const WRAP = '[overflow-wrap:anywhere]';
 
 /** State, Pincode and Country that have a value, joined by a comma and a space; `null` when none has. */
 const placesOf = (fields: Row<'add'>['fields']): string | null => [fields.state, fields.pincode, fields.country].filter((part) => part !== null).join(', ') || null;
+
+/** The old value of a cleared field or a removed number: struck through, in the muted ink, so it is not read as what stays (not by colour alone; mock-up `.val-old`). */
+function Old({ children }: { readonly children: ReactNode }) {
+  return <span className={cn('text-ink-2 line-through decoration-1', WRAP)}>{children}</span>;
+}
+
+/** A badge whose words are long ("All phone numbers will be removed") may take two lines in a card 300 px wide, instead of clipping. */
+const WRAP_BADGE = 'h-auto min-h-s-5 py-s-1 whitespace-normal';
+
+const BADGE_ICON: Readonly<Record<CardBadgeIcon, LucideIcon>> = { alert: TriangleAlert, minus: Minus, edit: Pencil, undo: Undo2 };
 
 /** A table from 768 px and the same rows as cards below it: the table is `display: none` on a phone (not hidden by sight alone), so a screen reader hears one of the two (ux-spec 0.57 part 10). */
 function TableAndCards({ table, cards }: { readonly table: ReactNode; readonly cards: ReactNode }) {
@@ -250,9 +264,10 @@ function PhoneRow({ row }: { readonly row: Row<'update' | 'restore'> }) {
         <ul className="flex flex-col gap-s-1">
           {row.phones.stored.map((number) => (
             <li key={`now-${number}`}>
-              {number}
+              {removed.has(number) ? <Old>{number}</Old> : number}
               {removed.has(number) ? (
-                <Badge tone="danger" className="ml-s-2">
+                <Badge tone="warn" className="ml-s-2">
+                  <Icon icon={Minus} size="hint" />
                   Will be removed
                 </Badge>
               ) : null}
@@ -263,14 +278,18 @@ function PhoneRow({ row }: { readonly row: Row<'update' | 'restore'> }) {
       </TableCell>
       <TableCell>
         {row.phones.allRemoved ? (
-          <Badge tone="danger">All phone numbers will be removed</Badge>
+          <Badge tone="warn" className={WRAP_BADGE}>
+            <Icon icon={Minus} size="hint" />
+            All phone numbers will be removed
+          </Badge>
         ) : (
           <ul className="flex flex-col gap-s-1">
             {after.map((entry) => (
               <li key={`after-${entry.number}`}>
                 {entry.number}
                 {entry.status === 'new' ? (
-                  <Badge tone="success" className="ml-s-2">
+                  <Badge tone="info" className="ml-s-2">
+                    <Icon icon={Plus} size="hint" />
                     New
                   </Badge>
                 ) : null}
@@ -288,8 +307,9 @@ function ChangeCard({ row }: { readonly row: Row<'update' | 'restore'> }) {
   const titleId = useId();
   const restore = row.kind === 'restore';
   const nothing = row.changes.length === 0 && !row.phones.changed && row.spellingChange === null;
+  const damages = losesData(row);
   return (
-    <Card role="group" aria-labelledby={titleId} className={row.clearedFields > 0 || row.phones.removedCount > 0 ? 'border-l-4 border-l-accent-line' : undefined}>
+    <Card role="group" aria-labelledby={titleId} className={damages ? 'border-accent-line shadow-[inset_4px_0_0_var(--accent)]' : undefined}>
       <CardHeader className="flex flex-wrap items-center gap-s-2">
         <CardTitle as="h3" id={titleId} className="[overflow-wrap:anywhere]">
           {row.name}
@@ -300,10 +320,11 @@ function ChangeCard({ row }: { readonly row: Row<'update' | 'restore'> }) {
         <span className="text-label text-ink-2">Excel row {row.excelRow}</span>
         {cardBadges(row).map((badge) => (
           <Badge key={badge.text} tone={badge.tone}>
-            {badge.tone === 'warn' ? <Icon icon={CircleAlert} size="hint" /> : null}
+            <Icon icon={BADGE_ICON[badge.icon]} size="hint" />
             {badge.text}
           </Badge>
         ))}
+        {damages ? null : <span className="text-label text-ink-2">{NO_FIELD_CLEARED}</span>}
       </CardHeader>
       <CardContent className="flex flex-col gap-s-3">
         {nothing ? (
@@ -333,10 +354,22 @@ function ChangeCard({ row }: { readonly row: Row<'update' | 'restore'> }) {
               {row.changes.map((change) => (
                 <TableRow key={change.field}>
                   <TableCell className="font-semibold">{FIELD_LABEL[change.field]}</TableCell>
-                  <TableCell>{valueOf(change.before)}</TableCell>
+                  <TableCell>{change.cleared ? <Old>{change.before}</Old> : valueOf(change.before)}</TableCell>
                   <TableCell>
-                    {change.cleared ? <Badge tone="danger">Will be cleared</Badge> : valueOf(change.after)}
-                    {change.before === null && change.after !== null ? <Badge tone="success" className="ml-s-2">New</Badge> : null}
+                    {change.cleared ? (
+                      <Badge tone="warn">
+                        <Icon icon={TriangleAlert} size="hint" />
+                        Will be cleared
+                      </Badge>
+                    ) : (
+                      valueOf(change.after)
+                    )}
+                    {change.before === null && change.after !== null ? (
+                      <Badge tone="info" className="ml-s-2">
+                        <Icon icon={Plus} size="hint" />
+                        New
+                      </Badge>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))}
@@ -507,7 +540,8 @@ export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly
   const [onlyClears, setOnlyClears] = useState(false);
   const adds = rows.filter((row): row is Row<'add'> => row.kind === 'add');
   const changes = rows.filter((row): row is Row<'update' | 'restore'> => row.kind === 'update' || row.kind === 'restore');
-  const visibleChanges = tab === 'update' && onlyClears ? changes.filter((row) => row.clearedFields > 0) : changes;
+  const anyLoses = changes.some(losesData);
+  const visibleChanges = tab === 'update' && onlyClears ? changes.filter(losesData) : changes;
   const problems = rows.filter((row): row is Row<'problem'> => row.kind === 'problem');
   const warned = rows.filter((row): row is Exclude<ImportPreviewRow, Row<'problem'> | Row<'noChange'>> => row.kind !== 'problem' && row.kind !== 'noChange' && row.warnings.length > 0);
   const quiet = rows.filter((row): row is Row<'noChange'> => row.kind === 'noChange');
@@ -517,10 +551,21 @@ export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly
         {PANEL_HEADING[tab]}
       </h3>
       <p className="text-ink-2">{PANEL_LINE[tab]}</p>
-      {tab === 'update' && changes.some((row) => row.clearedFields > 0) ? (
-        <div className="flex items-center gap-s-2">
-          <Checkbox id={filterId} checked={onlyClears} onCheckedChange={(next) => setOnlyClears(next === true)} />
+      {tab === 'update' && changes.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-s-2">
+          <Checkbox
+            id={filterId}
+            checked={onlyClears}
+            disabled={!anyLoses}
+            aria-describedby={anyLoses ? undefined : `${filterId}-why`}
+            onCheckedChange={(next) => setOnlyClears(next === true)}
+          />
           <label htmlFor={filterId}>{CLEAR_FILTER}</label>
+          {anyLoses ? null : (
+            <span id={`${filterId}-why`} className="text-label text-ink-2">
+              {NO_ROW_LOSES_DATA}
+            </span>
+          )}
           <span role="status" className="sr-only">
             {onlyClears ? showingText(visibleChanges.length, changes.length) : ''}
           </span>
@@ -564,7 +609,7 @@ export interface PreviewViewProps {
 
 export function CustomerImportPreviewView({ preview, fileName, fileSize, onCancel, onChooseAnother }: PreviewViewProps) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const [tab, setTab] = useState<PreviewTab>(() => firstTab(preview.totals));
+  const [tab, setTab] = useState<PreviewTab>(() => firstTab(preview));
   const summary = summaryLines(preview);
   const read = howReadLines(preview.howRead);
   const nothing = nothingToImport(preview.totals);
