@@ -366,6 +366,13 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
   display: none;
 }
 
+/* The cost view alone keeps the room of the document's scrollbar (AQP-567, SQR-567-10): from 1024 px its parts tree is a column that fills when the list streams in, so on a short row the page had no scrollbar at first and got one when the list arrived, and with classic scrollbars the whole page moved sideways by the bar's width. The document is what scrolls (the app shell has no scroll container of its own), and `data-cost-tree` is the mark of the tree's panel, which is in the first paint. From 1024 px only (SQR-567-13): the bug is only from there, and below it the menu drawer locks the page's scrolling and adds the bar's width as a margin, so the room would be taken twice. No other page asks for this. */
+@media (min-width: 1024px) {
+  html:has([data-cost-tree]) {
+    scrollbar-gutter: stable;
+  }
+}
+
 /* The loading shimmer of the Skeleton component. */
 @layer components {
   /*

@@ -244,7 +244,7 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
     if ((page.viewportSize()?.width ?? 0) >= 1024) {
       const box = await page.locator('[data-cost-tree]').boundingBox();
       expect(Math.round(box?.width ?? 0)).toBe(Number.parseInt(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tree-w')), 10));
-      // AQP-491 (DEF-136, ruling scr07-layout L7-3, L7-4): two columns, the tree 320 px and the right column 710 px (+-2), the box above the first stage and as wide as the stage cards, no stage card under 600 px; the
+      // AQP-491 (DEF-136, ruling scr07-layout L7-3, L7-4): two columns, the tree 320 px and the right column 710 px (+-2, less any reserved scrollbar at 1366 px), the box above the first stage and as wide as the stage cards, no stage card under 600 px; the
       // number and the name of a row have a visible gap.
       expect(Math.round(box?.width ?? 0)).toBe(320);
       const [column, boxCard, firstStage, lastStage] = await Promise.all([
@@ -254,7 +254,25 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
         stage(page, 6).boundingBox(),
       ]);
       if (column === null || boxCard === null || firstStage === null || lastStage === null) throw new Error('a box is missing');
-      if ((page.viewportSize()?.width ?? 0) === 1366) expect(Math.abs(column.width - 710)).toBeLessThanOrEqual(2);
+      // L7-3 as amended 2026-12-15 (DL-792, DL-785, SQR-567-10): the right column is 710 px (+-2) at 1366 px, measured after any scrollbar the page keeps, so it is 695 px with a classic 15 px bar. The test does not read the bar (a reserved
+      // but empty `scrollbar-gutter: stable` gutter is not in `clientWidth`); it reads the layout relation, which holds either way: the column is what the grid's container leaves after the tree and the gap. The two absolute
+      // guards keep the relation from passing anything: the tree is 320 px (the check above) and the column is between 693 px (695 with a 15 px reserve, less 2) and 712 px (710 with none, plus 2).
+      if ((page.viewportSize()?.width ?? 0) === 1366) {
+        const grid = await page.locator('[data-cost-body]').evaluate((element) => {
+          const container = element.parentElement;
+          if (container === null) throw new Error('the cost body has no grid container');
+          const style = getComputedStyle(container);
+          const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
+          const contentWidth = container.getBoundingClientRect().width - edges.reduce((sum, edge) => sum + Number.parseFloat(style[edge]), 0);
+          return { contentWidth, columnGap: Number.parseFloat(style.columnGap) };
+        });
+        const treeWidth = box?.width ?? 0;
+        const expectedWidth = grid.contentWidth - treeWidth - grid.columnGap;
+        const figures = `grid container ${grid.contentWidth}, tree ${treeWidth}, column gap ${grid.columnGap}, right column ${column.width}, expected ${expectedWidth}`;
+        expect(Math.abs(column.width - expectedWidth), `the right column is the container less the tree and the gap (${figures})`).toBeLessThanOrEqual(2);
+        expect(column.width, `the right column is 693 to 712 px at 1366 px (${figures})`).toBeGreaterThanOrEqual(693);
+        expect(column.width, `the right column is 693 to 712 px at 1366 px (${figures})`).toBeLessThanOrEqual(712);
+      }
       expect(boxCard.y + boxCard.height).toBeLessThanOrEqual(firstStage.y + 1);
       expect(Math.abs(boxCard.width - firstStage.width)).toBeLessThanOrEqual(2);
       expect(Math.min(firstStage.width, lastStage.width)).toBeGreaterThanOrEqual(600);

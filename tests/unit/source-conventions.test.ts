@@ -35,6 +35,10 @@ describe('icons (STD-08)', () => {
     expect(offences(/focusable="false"|<[A-Z]\w* aria-hidden="true" /)).toEqual([]);
   });
 
+  it('no screen writes an svg of its own: an icon is drawn by Icon, or by SpriteIcon in a long server list (icon-sprite.tsx, which hides an unnamed one itself)', () => {
+    expect(offences(/<svg[\s>]/, ['src/components/shared/icon-sprite.tsx'])).toEqual([]);
+  });
+
   it('no icon has a bare pixel size: sizes are named roles in ICON_SIZE (src/lib/design-tokens.ts)', () => {
     expect(offences(/\bsize=\{\d+\}/)).toEqual([]);
   });

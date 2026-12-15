@@ -198,6 +198,7 @@ export function CostDetails({ view, code, calculatedAt, tree }: CostDetailsProps
         body
       ) : (
         <div className={TREE_COLUMN_LAYOUT}>
+          {/* The tree's list is its own Suspense boundary, inside `CostTree` (AQP-567, DEF-200): the panel and its summary are the tree's first paint and the body is in its column beside it. */}
           <CostTree code={code} nodes={tree} openSlNo={view.row.slNo} {...(view.rowsWithoutDetails === undefined ? {} : { withoutDetails: view.rowsWithoutDetails })} />
           {body}
         </div>
