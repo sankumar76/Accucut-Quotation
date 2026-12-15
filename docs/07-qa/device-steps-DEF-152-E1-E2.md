@@ -1,12 +1,12 @@
 # Device check E1 and E2 (DEF-152, G8-C-DEF152-IOS): steps for the delivery lead
 
-Use invented data only. No real customer, rate or price. Do this once on the iPhone (Safari) and once on the iPad (Safari), **after Railway carries commit `97869b2e` or a later one** (#938, the new phone drawer).
+Use invented data only. No real customer, rate or price. Do this once, on **an iPhone or an iPad** (Safari). One device passing E1 and E2 meets the condition (master's DL-795); a second device is extra evidence, and a fail on any device that is run binds G8. If you use only one, master advises the iPhone (the drawer steps exist only on the phone). Run it on the hosted preview at a commit that carries #938 (`97869b2e` or later); the commit and the current step sheet are in `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md`.
 
 > **Updated 7 Dec 2026 (QA, for the re-run after #938; ux-spec 0.44, DL-605).** Steps 2 to 7 of E1 and all of E2 now describe the phone drawer: it **closes at the press** of a row, **unless the leave dialog is asking** (then it stays open); **Keep editing** keeps it open; **Leave without saving** closes it. E1 step 1 is unchanged and already passed on the iPhone.
 
 > **When to run it: go ahead now (7 Dec 2026, master's DL-619).** No more waiting for the traced run: do the re-run now, on the deployed build (`202c3633` and `97869b2e` have the same code; confirm Railway's commit first, below). **What the trace bears on:** only E1 steps 4 to 7 and E2 step 5 (the Back and Forward steps), through the title-versus-address observation already on this sheet. The other finding of that run (the "+" menu's first item not highlighted) bears on **no step of E1 or E2**. If a fix on the Back/Forward path lands later, only the **Back and Forward rows of E1** are repeated.
 
-**Before anything else, please confirm Railway's deployed commit:** in the Railway project, open the service's latest deployment and read the commit it was built from. It must be **`97869b2e`** or a later commit. If it is older, wait for the deploy and tell me, and do not run the steps. (Do not send the site address.)
+**Before anything else, please confirm the deployed commit.** The old instruction to wait for `97869b2e` is superseded: follow section 0 of `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` (expected `4ccfe42c`; any `master` commit from `e441cb92` on counts, DL-713 (1) (a)). If the deployed commit is older, stop and tell the orchestrator, and do not run the steps. (Do not send the site address.)
 
 > **Corrected 7 Dec 2026 (QA): E1 step 1 said "the draft saved line"; that line belongs to the Engineer's page. On the Lead's review page the product shows the "Last saved" line and the figures read "Cleared". The delivery lead's report of 7 Dec ("I see the total estimate costs showing Cleared") is the expected result; see DEF-152's file. The other steps are unchanged.**
 
@@ -44,7 +44,7 @@ A dialog does not appear; typed words disappear; a leave choice does not leave t
 
 ## Send back
 - For every Back or Forward in E1 and E2: **did the title match the address's row, at once, within 5 s, or not (and which rows)?**
-- If everything held on both devices: **"E1 and E2 passed on iPhone and iPad"**, with the device models and iOS versions, and the date and time you ran it.
+- If everything held on the device you ran (iPhone or iPad; DL-795): **"E1 and E2 passed on the iPhone"** (or "on the iPad", or on both if you ran both), with the device model and iOS version, and the date and time you ran it.
 - If anything failed: the **step number** (for example "E1 step 5, iPhone") and a **screenshot** of that moment (invented data only). Say which device it was.
 
 ## Results received (QA records them; the delivery lead sends nothing else)
@@ -52,4 +52,4 @@ A dialog does not appear; typed words disappear; a leave choice does not leave t
 |---|---|---|---|---|
 | E1 step 1 | iPhone 17 Pro, iOS version not given, Railway preview | **PASS** | 2026-12-07 | save survived reload; the expected clear shown; **the "Last saved" line is shown under the row 1.1 form title (delivery lead, relayed): both halves device-evidenced** |
 | E1 steps 2 to 7, E2 | iPhone | not reported; **now due, on Railway at `97869b2e` or later** (#938 merged 7 Dec 2026; wording updated for the phone drawer) | | the re-run after #938 is deployed is the one that counts |
-| E1 and E2, all steps | iPad | not reported; **now due, on Railway at `97869b2e` or later** | | the re-run after #938 is deployed is the one that counts |
+| E1 and E2, all steps | iPad | not reported; **optional extra evidence** (DL-795: one device, iPhone or iPad, meets the condition; a fail on any device that is run binds G8) | | the re-run after #938 is deployed is the one that counts |

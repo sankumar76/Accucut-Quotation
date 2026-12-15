@@ -15,7 +15,7 @@
 2. Make one invented **Prepared** estimate as the Test Lead with **at least 6 rows** (for example row 1 with sub-rows 1.1, 1.2, 1.3 and a row 2 with sub-rows 2.1, 2.2), calculated, and with one small invented picture on one part. H-1, H-2 and H-7 all use it.
 3. Write the model and OS version of every device, and the browser version (Settings, General, About on an iPhone or iPad; the browser's "About" page on the PC).
 
-**Two devices for H-1 (master's ruling "iPhone or iPad, or both" is pending).** Use **Device A** (required): one iPhone **or** one iPad. **Device B** is an optional extra column. The coordinator's reading is that one device passing E1 and E2 meets the check and a second device is extra evidence. If master rules "both", Device B becomes required, and this sheet does not change.
+**Devices for H-1 (master's DL-795).** E1 and E2 passing on **one** real device, an iPhone **or** an iPad, in Safari, meets the condition. Use **Device A** (required). **Device B** is an optional extra column: a second device is extra evidence. **A fail on any device that is run binds G8** (typed text lost is Sev-1). Master advises the **iPhone** if only one device is used: since #938 the tree is a drawer on the phone, and its close-at-press and stay-open-while-asking steps exist only there. Write the device, iOS and Safari versions, the date and the deployed commit.
 
 ## 1. Sev rule, and what to do if a step fails
 
@@ -30,6 +30,8 @@
 1. **Stop** at that step. Do not retry it more than once, and do not work around it.
 2. **Note the step number** (for example "H-1 E1 step 5, iPhone"), the device, and what you saw in one sentence. A screenshot helps (invented data only; do not send the site address).
 3. **Tell the orchestrator the same hour.** Carry on with the other checks only if they are independent (H-6 and H-7 do not depend on H-1 or H-2).
+
+**Condition on H-1 and H-2 counting for N (DL-793).** Checks done on the preview at `4ccfe42c`, or any `master` commit from `e441cb92` on, count for N, provided N is the squash of `b10bd933` (or of a later head whose shared-code delta master has read). H-3 needs no evidence (waived, DL-714 (a)). QA reads these three geometry tests by name on N's push CI; each must pass attempt 1 at every width it runs: `estimate-tree.spec.ts` "a leaf keeps the space", `estimate-tree-names.spec.ts` TS-9 ("moves nothing") and `estimate-review-tree-area.spec.ts` LT-5. **If any of them fails on N (either attempt), H-2 counts as affected and is redone on a preview at N or later.**
 
 ## 2. H-1: typed text is not lost on iPhone or iPad (DEF-152, E1 and E2)
 
@@ -102,7 +104,7 @@ On the hosted preview at the commit written above, a **new download made now** (
    - (h) Total Tool Cost matches the tile on the page.
 3. Close the file without saving.
 
-**H-7 passes** when (a) to (h) all hold. **Any prompt, or any changed value, format or formula, is a Sev-2.** Tell the orchestrator the same hour. (Whether a preview download counts in place of the rehearsal download in DL-714 (b) is master's ruling. Do the check either way.)
+**H-7 passes** when (a) to (h) all hold. **Any prompt, or any changed value, format or formula, is a Sev-2.** Tell the orchestrator the same hour. (A download from the hosted preview counts, on terms (DL-794 (1)): the deployed commit is written down and is `4ccfe42c` or later (a `master` commit from `e441cb92` on, with `git diff <that commit>..<frozen head>` touching none of `src/server/`, `src/lib/`, `src/app/api/`, `prisma/`, `package.json`, `package-lock.json`); the download is new, made at the check from the invented estimate; you run it, because it needs desktop Excel. If the download fails for an environment reason on the preview (an error page, a 503), that is not a product verdict: tell the orchestrator, and master places H-7 with the rehearsal.)
 
 ## 6. Record table
 
