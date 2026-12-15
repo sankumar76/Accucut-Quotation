@@ -89,33 +89,93 @@ export function firstTab(totals: ImportPreviewTotals): PreviewTab {
 /** True when nothing would be written and nothing is wrong: every row matches the portal. */
 export const nothingToImport = (totals: ImportPreviewTotals): boolean => totals.toAdd + totals.toUpdate + totals.toRestore === 0 && totals.problemRows === 0;
 
-export interface SummaryLine {
-  readonly text: string;
-  /** The tab the line links to. */
+export interface SummaryLink {
   readonly tab: PreviewTab;
+  /** `See the rows to update`; a second link of the same line is written without the word See (`the rows to restore`). */
+  readonly label: string;
 }
 
-/** The bullets of "Check these before you confirm." (the notice is drawn only when there is at least one). */
-export function summaryLines(totals: ImportPreviewTotals): ReadonlyArray<SummaryLine> {
+/** One line of the summary notice: the bold lead clause (`null` for the warnings line, which has none), the rest of the sentence, and the links to the groups it counts (ux-spec 0.57 part 5). */
+export interface SummaryLine {
+  readonly lead: string | null;
+  readonly rest: string;
+  readonly links: ReadonlyArray<SummaryLink>;
+}
+
+const LINK_TEXT: Readonly<Record<PreviewTab, string>> = {
+  add: 'the rows to add',
+  update: 'the rows to update',
+  restore: 'the rows to restore',
+  problems: 'the problem rows',
+  warnings: 'the warnings',
+  noChange: 'the rows with no change',
+};
+
+const linksTo = (tabs: ReadonlyArray<PreviewTab>): ReadonlyArray<SummaryLink> => tabs.map((tab, index) => ({ tab, label: index === 0 ? `See ${LINK_TEXT[tab]}` : LINK_TEXT[tab] }));
+
+/** The bullets of "Check these before you confirm.", in the drawn order and the future tense (the preview writes nothing). A line shows only when its count is above 0; the links go to each group that holds a row the line counts. */
+export function summaryLines(preview: Pick<CustomerImportPreview, 'totals' | 'rows'>): ReadonlyArray<SummaryLine> {
+  const { totals, rows } = preview;
+  const changed = rows.filter((row): row is Extract<ImportPreviewRow, { kind: 'update' | 'restore' }> => row.kind === 'update' || row.kind === 'restore');
+  const groupsOf = (counts: (row: Extract<ImportPreviewRow, { kind: 'update' | 'restore' }>) => boolean): ReadonlyArray<PreviewTab> =>
+    (['update', 'restore'] as const).filter((kind) => changed.some((row) => row.kind === kind && counts(row)));
   const lines: SummaryLine[] = [];
-  if (totals.problemRows > 0) lines.push({ tab: 'problems', text: `${plural(totals.problemRows, 'row is a problem and is', 'rows are problems and are')} skipped.` });
-  if (totals.toRestore > 0) lines.push({ tab: 'restore', text: `${plural(totals.toRestore, 'deleted customer comes', 'deleted customers come')} back.` });
   if (totals.clearedFields > 0) {
-    lines.push({ tab: 'update', text: `${plural(totals.clearedFields, 'field is', 'fields are')} cleared on ${plural(totals.customersWithClearedFields, 'customer', 'customers')}, because the cell is empty.` });
+    const fields = totals.clearedFields;
+    lines.push({
+      lead: `${plural(fields, 'field', 'fields')} will be cleared on ${plural(totals.customersWithClearedFields, 'customer', 'customers')},`,
+      rest: fields === 1 ? ' because its cell in the file is empty.' : ' because their cells in the file are empty.',
+      links: linksTo(groupsOf((row) => row.clearedFields > 0)),
+    });
   }
   if (totals.removedNumbers > 0) {
-    lines.push({ tab: 'update', text: `${plural(totals.removedNumbers, 'phone number is', 'phone numbers are')} removed from ${plural(totals.customersWithRemovedNumbers, 'customer', 'customers')}.` });
+    lines.push({
+      lead: `${plural(totals.removedNumbers, 'phone number', 'phone numbers')} will be removed from ${plural(totals.customersWithRemovedNumbers, 'customer', 'customers')}.`,
+      rest: ' The Mobile cell replaces every number the portal holds, including numbers added by hand.',
+      links: linksTo(groupsOf((row) => row.phones.removedCount > 0)),
+    });
   }
-  if (totals.spellingChanges > 0) lines.push({ tab: 'update', text: `${plural(totals.spellingChanges, 'Customer Code changes', 'Customer Codes change')} in capital letters only.` });
-  if (totals.rowsWithWarnings > 0) lines.push({ tab: 'warnings', text: `${plural(totals.rowsWithWarnings, 'row has a warning', 'rows have warnings')}. They are imported as typed.` });
+  if (totals.toRestore > 0) {
+    const one = totals.toRestore === 1;
+    lines.push({
+      lead: `${plural(totals.toRestore, 'deleted customer', 'deleted customers')} will be brought back,`,
+      rest: ` with the rates ${one ? 'it' : 'they'} had, and updated from the file.`,
+      links: linksTo(['restore']),
+    });
+  }
+  if (totals.spellingChanges > 0) {
+    lines.push({
+      lead: `${totals.spellingChanges === 1 ? '1 short name changes' : `${totals.spellingChanges} short names change`} in capital letters only.`,
+      rest: " It is the same customer; the file's spelling is kept.",
+      links: linksTo(groupsOf((row) => row.spellingChange !== null)),
+    });
+  }
+  if (totals.problemRows > 0) {
+    lines.push({ lead: `${plural(totals.problemRows, 'problem row', 'problem rows')} will be skipped.`, rest: ' The other rows are imported.', links: linksTo(['problems']) });
+  }
+  if (totals.rowsWithWarnings > 0) {
+    const one = totals.rowsWithWarnings === 1;
+    lines.push({ lead: null, rest: `${one ? '1 row has a warning. It is' : `${totals.rowsWithWarnings} rows have a warning. They are`} imported as typed.`, links: linksTo(['warnings']) });
+  }
   return lines;
 }
 
-/** The lines of "How your file was read" (the notice is drawn only when there is at least one). */
+const NAMES_SHOWN = 5;
+
+/** The lines of "How your file was read" (the notice is drawn only when there is at least one): the ignored columns first, named as the file spells them (no quotation marks, the first five and then `and N more`), then the synonym (ux-spec 0.57 part 4). */
 export function howReadLines(howRead: CustomerImportPreview['howRead']): ReadonlyArray<string> {
   const lines: string[] = [];
+  const ignored = howRead.ignoredColumns;
+  if (ignored.length > 0) {
+    const shown = ignored.slice(0, NAMES_SHOWN).join(', ');
+    const names = ignored.length > NAMES_SHOWN ? `${shown} and ${ignored.length - NAMES_SHOWN} more` : shown;
+    lines.push(
+      ignored.length === 1
+        ? `1 column is not in the template and was ignored: ${names}. Nothing from it is saved.`
+        : `${ignored.length} columns are not in the template and were ignored: ${names}. Nothing from them is saved.`,
+    );
+  }
   if (howRead.shortNameReadAsCode) lines.push('The column "Customer Short Name" was read as Customer Code.');
-  if (howRead.ignoredColumns.length > 0) lines.push(`${howRead.ignoredColumns.length === 1 ? 'This column is' : 'These columns are'} not part of the import and ${howRead.ignoredColumns.length === 1 ? 'was' : 'were'} ignored: ${howRead.ignoredColumns.map((heading) => `"${heading}"`).join(', ')}.`);
   return lines;
 }
 
@@ -154,18 +214,17 @@ export function reasonSentence(reason: ImportReason, row: Extract<ImportPreviewR
       return `This Customer Code is also on row ${reason.otherRow ?? '?'}, as ${reason.otherCode ?? ''}. Capital letters do not make a different code. Both rows are skipped.`;
     case 'P06':
       if (reason.otherRow !== undefined) return `The name is already used by row ${reason.otherRow} of this file (${reason.otherCode ?? ''}).`;
-      if (reason.restoring === true) return `The name is already used by the customer with short name ${reason.holderCode ?? ''}, so this deleted customer is not brought back.`;
-      return `The name is already used by the customer with short name ${reason.holderCode ?? ''}${reason.holderDeleted === true ? ' (deleted)' : ''}.`;
+      return `The name is already used by the ${reason.holderDeleted === true ? 'deleted customer' : 'customer'} with short name ${reason.holderCode ?? ''}${reason.restoring === true ? ', so this deleted customer is not brought back' : ''}.`;
     case 'P08':
       if (reason.numbers !== undefined) return `This row has ${reason.numbers} phone numbers. A customer can have up to ${reason.limit ?? 10}.`;
-      if (column === 'Mobile') return `A number in Mobile is longer than ${reason.limit ?? 30} characters.`;
+      if (column === 'Mobile') return `A phone number in Mobile is longer than ${reason.limit ?? 30} characters. If the cell holds more than one number, separate them with a comma, a semicolon or a line break.`;
       return `${column} is longer than ${reason.limit ?? 100} characters.`;
     case 'P09':
       if (reason.several === true) return `Email has more than one e-mail address ("${row.emailCell ?? ''}"). One e-mail address per customer. Keep one address in the cell.`;
       return 'Email is not an e-mail address.';
     case 'P10':
       if (reason.why === 'fraction') return `${column} has digits after the decimal point.`;
-      if (reason.why === 'negative' || reason.why === 'unsafe') return `${column} holds a negative number or one that is too large. Enter it as text.`;
+      if (reason.why === 'negative' || reason.why === 'unsafe') return `${column} holds a negative number or a number that is too large to be kept exactly. Format the cell as Text and type it again.`;
       return `${column} holds a date, a true or false value or an error. Enter text or a number.`;
     default:
       // P11 is the confirm's problem (a row that changed after the preview) and never comes in a preview.
@@ -206,6 +265,6 @@ export function cardBadges(row: Extract<ImportPreviewRow, { kind: 'update' | 're
   return badges;
 }
 
-export const SPELLING_FOOT = (to: string): string => `Excel file names made after this import start with ${to}. Earlier files keep the old spelling.`;
+export const SPELLING_FOOT = (from: string, to: string): string => `Excel file names made after this import start with ${to}. Earlier files keep ${from}.`;
 export const RATES_FOOT = (differ: number): string =>
   differ === 0 ? 'Comes back with the rates it had: every rate is at its default. An import never changes rates.' : `Comes back with the rates it had: ${plural(differ, 'rate differs', 'rates differ')} from the defaults. An import never changes rates.`;

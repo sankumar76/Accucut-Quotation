@@ -271,11 +271,13 @@ export const plural = (count: number, one: string, many: string): string => `${c
 
 /** The polite announcement when the preview appears: `Preview ready: 5 to add, 4 to update, 2 problem rows.` Groups with no rows are left out; the problem rows come last, and the rows with no change are not announced. */
 export function announcement(totals: ImportPreviewTotals): string {
+  // Nothing would be written and nothing is skipped: every row already matches the portal (the "Nothing to import" state).
+  if (totals.toAdd + totals.toUpdate + totals.toRestore + totals.problemRows === 0) return 'Preview ready: nothing to import.';
   const parts = [
     totals.toAdd > 0 ? `${totals.toAdd} to add` : null,
     totals.toUpdate > 0 ? `${totals.toUpdate} to update` : null,
     totals.toRestore > 0 ? `${totals.toRestore} to restore` : null,
     totals.problemRows > 0 ? plural(totals.problemRows, 'problem row', 'problem rows') : null,
   ].filter((part): part is string => part !== null);
-  return `Preview ready: ${parts.length === 0 ? 'no rows' : parts.join(', ')}.`;
+  return `Preview ready: ${parts.join(', ')}.`;
 }

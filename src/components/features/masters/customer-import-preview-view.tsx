@@ -13,6 +13,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/cn';
 import type { CustomerImportPreview, ImportPreviewRow } from '@/lib/masters/customer-import-preview';
 
 import { CHOOSE_ANOTHER_FILE } from './customer-import-texts';
@@ -62,6 +63,7 @@ import {
 type Row<K extends ImportPreviewRow['kind']> = Extract<ImportPreviewRow, { kind: K }>;
 
 const EMPTY_CELL = <span className="text-ink-2">Empty</span>;
+const NOT_ENTERED = <span className="text-ink-2">Not entered</span>;
 const valueOf = (value: string | null): ReactNode => (value === null || value === '' ? EMPTY_CELL : <span className="[overflow-wrap:anywhere]">{value}</span>);
 
 /** A list of rows in pages of 50: "Show 50 more" shows the next page and tells a screen reader how many rows came. */
@@ -113,6 +115,41 @@ function WarningNotes({ row }: { readonly row: Exclude<ImportPreviewRow, Row<'pr
   );
 }
 
+/** The one place a value of the file's own wrapping rule lives: names, Codes, headings and sentences wrap at any letter (WCAG 1.4.10, 360 px). */
+const WRAP = '[overflow-wrap:anywhere]';
+
+/** State, Pincode and Country that have a value, joined by a comma and a space; `null` when none has. */
+const placesOf = (fields: Row<'add'>['fields']): string | null => [fields.state, fields.pincode, fields.country].filter((part) => part !== null).join(', ') || null;
+
+/** A table from 768 px and the same rows as cards below it: the table is `display: none` on a phone (not hidden by sight alone), so a screen reader hears one of the two (ux-spec 0.57 part 10). */
+function TableAndCards({ table, cards }: { readonly table: ReactNode; readonly cards: ReactNode }) {
+  return (
+    <>
+      <div className="max-md:hidden">{table}</div>
+      {cards}
+    </>
+  );
+}
+
+/** The card list: an `ul` named like the table's caption, one `li` with the shared Card for each row, 16 px between them; shown below 768 px only. */
+function CardList({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <ul role="list" aria-label={label} className="flex list-none flex-col gap-s-4 p-0 md:hidden">
+      {children}
+    </ul>
+  );
+}
+
+/** A value of a card line with its visually hidden label, so a value is never read with no name. */
+function Line({ label, children, className }: { readonly label: string; readonly children: ReactNode; readonly className?: string }) {
+  return (
+    <div className={cn(WRAP, className)}>
+      <span className="sr-only">{label}</span>
+      {children}
+    </div>
+  );
+}
+
 function AddTable({ rows }: { readonly rows: ReadonlyArray<Row<'add'>> }) {
   return (
     <Table regionLabel="Rows to add" caption="Customers the file adds">
@@ -132,15 +169,15 @@ function AddTable({ rows }: { readonly rows: ReadonlyArray<Row<'add'>> }) {
             <TableCell className="font-mono">{row.excelRow}</TableCell>
             <TableCell className="font-mono">{row.shortName}</TableCell>
             <TableCell>
-              <div className="font-semibold [overflow-wrap:anywhere]">{row.name}</div>
+              <div className={cn('font-semibold', WRAP)}>{row.name}</div>
               <div className="text-label text-ink-2">{row.fields.customerType ?? 'No type'}</div>
             </TableCell>
             <TableCell>
-              <div>{row.phones.length === 0 ? EMPTY_CELL : row.phones.join(', ')}</div>
-              <div className="text-label [overflow-wrap:anywhere]">{valueOf(row.fields.email)}</div>
+              <div>{row.phones.length === 0 ? NOT_ENTERED : row.phones.join(', ')}</div>
+              <div className={cn('text-label', WRAP)}>{row.fields.email ?? NOT_ENTERED}</div>
             </TableCell>
-            <TableCell>{[row.fields.state, row.fields.pincode, row.fields.country].filter((part) => part !== null).join(' / ') || EMPTY_CELL}</TableCell>
-            <TableCell className="font-mono">{valueOf(row.fields.gstin)}</TableCell>
+            <TableCell>{placesOf(row.fields) ?? NOT_ENTERED}</TableCell>
+            <TableCell className="font-mono">{row.fields.gstin ?? NOT_ENTERED}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -148,27 +185,80 @@ function AddTable({ rows }: { readonly rows: ReadonlyArray<Row<'add'>> }) {
   );
 }
 
+function AddCards({ rows }: { readonly rows: ReadonlyArray<Row<'add'>> }) {
+  return (
+    <CardList label="Customers the file adds">
+      {rows.map((row) => {
+        const places = placesOf(row.fields);
+        return (
+          <li key={row.excelRow}>
+            <Card className="flex flex-col gap-s-3 p-s-4">
+              <div className="flex items-start justify-between gap-s-2">
+                <span className={cn('font-semibold', WRAP)}>{row.name}</span>
+                <Badge tone="neutral" className="shrink-0 font-mono">
+                  {row.shortName}
+                </Badge>
+              </div>
+              <div className="text-label text-ink-2">
+                Excel row {row.excelRow} · {row.fields.customerType ?? 'No type'}
+              </div>
+              <Line label="Mobile" className="font-mono">
+                {row.phones.length === 0 ? (
+                  NOT_ENTERED
+                ) : (
+                  <ul role="list" className="list-none p-0">
+                    {row.phones.map((number) => (
+                      <li key={number}>{number}</li>
+                    ))}
+                  </ul>
+                )}
+              </Line>
+              {row.fields.email === null ? null : <Line label="Email">{row.fields.email}</Line>}
+              {places === null ? null : <Line label="State, Pincode and Country">{places}</Line>}
+              {row.fields.gstin === null ? null : (
+                <Line label="GSTIN" className="font-mono">
+                  {row.fields.gstin}
+                </Line>
+              )}
+              {row.warnings.map((warning) => (
+                <Notice key={warning.code} tone="warn">
+                  <strong>Warning.</strong> {warningSentence(warning, row)}
+                </Notice>
+              ))}
+            </Card>
+          </li>
+        );
+      })}
+    </CardList>
+  );
+}
+
 /** The phone row of a card: the numbers now (the removed ones marked) and after (the new ones marked), or "All phone numbers will be removed". */
 function PhoneRow({ row }: { readonly row: Row<'update' | 'restore'> }) {
-  const now = row.phones.entries.filter((entry) => entry.status !== 'new');
+  const removed = new Set(row.phones.entries.filter((entry) => entry.status === 'removed').map((entry) => entry.number));
+  const fresh = new Set(row.phones.entries.filter((entry) => entry.status === 'new').map((entry) => entry.number));
   const after = row.phones.entries.filter((entry) => entry.status !== 'removed');
+  // Only the order differs: the same numbers, none new and none removed (the import saves the order, so the card appears, and says so).
+  const orderOnly = removed.size === 0 && fresh.size === 0;
   return (
     <TableRow>
       <TableCell>
         <div className="font-semibold">Mobile (phone numbers)</div>
-        <div className="text-label text-ink-2">
-          {now.length} now, {after.length} after
-        </div>
+        <div className="text-label text-ink-2">{orderOnly ? 'Same numbers, new order' : `${row.phones.stored.length} now, ${after.length} after`}</div>
       </TableCell>
       <TableCell>
         <ul className="flex flex-col gap-s-1">
-          {now.map((entry) => (
-            <li key={`now-${entry.number}`}>
-              {entry.number}
-              {entry.status === 'removed' ? <Badge tone="danger" className="ml-s-2">Will be removed</Badge> : null}
+          {row.phones.stored.map((number) => (
+            <li key={`now-${number}`}>
+              {number}
+              {removed.has(number) ? (
+                <Badge tone="danger" className="ml-s-2">
+                  Will be removed
+                </Badge>
+              ) : null}
             </li>
           ))}
-          {now.length === 0 ? <li>{EMPTY_CELL}</li> : null}
+          {row.phones.stored.length === 0 ? <li>{EMPTY_CELL}</li> : null}
         </ul>
       </TableCell>
       <TableCell>
@@ -179,7 +269,11 @@ function PhoneRow({ row }: { readonly row: Row<'update' | 'restore'> }) {
             {after.map((entry) => (
               <li key={`after-${entry.number}`}>
                 {entry.number}
-                {entry.status === 'new' ? <Badge tone="success" className="ml-s-2">New</Badge> : null}
+                {entry.status === 'new' ? (
+                  <Badge tone="success" className="ml-s-2">
+                    New
+                  </Badge>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -255,7 +349,7 @@ function ChangeCard({ row }: { readonly row: Row<'update' | 'restore'> }) {
       {restore || row.spellingChange !== null ? (
         <CardFooter className="flex-col items-start gap-s-1 text-label text-ink-2">
           {row.kind === 'restore' ? <p>{RATES_FOOT(row.ratesDiffer)}</p> : null}
-          {row.spellingChange === null ? null : <p>{SPELLING_FOOT(row.spellingChange.to)}</p>}
+          {row.spellingChange === null ? null : <p>{SPELLING_FOOT(row.spellingChange.from, row.spellingChange.to)}</p>}
         </CardFooter>
       ) : null}
     </Card>
@@ -282,7 +376,7 @@ function ProblemTable({ rows }: { readonly rows: ReadonlyArray<Row<'problem'>> }
             <TableCell>
               <ul className="flex flex-col gap-s-1">
                 {row.reasons.map((reason, index) => (
-                  <li key={`${reason.code}-${index}`} className="[overflow-wrap:anywhere]">
+                  <li key={`${reason.code}-${index}`} className={WRAP}>
                     {reasonSentence(reason, row)}
                   </li>
                 ))}
@@ -295,9 +389,38 @@ function ProblemTable({ rows }: { readonly rows: ReadonlyArray<Row<'problem'>> }
   );
 }
 
+function ProblemCards({ rows }: { readonly rows: ReadonlyArray<Row<'problem'>> }) {
+  return (
+    <CardList label="Rows that are skipped, and why">
+      {rows.map((row) => (
+        <li key={row.excelRow}>
+          <Card className="flex flex-col gap-s-3 p-s-4">
+            <div className="flex items-start justify-between gap-s-2">
+              {row.name === null ? <span className="text-ink-2">No name</span> : <span className={cn('font-semibold', WRAP)}>{row.name}</span>}
+              <Badge tone="neutral" className={cn('shrink-0', row.shortName === null ? undefined : 'font-mono')}>
+                {row.shortName ?? 'No code'}
+              </Badge>
+            </div>
+            <div className="text-label text-ink-2">Excel row {row.excelRow}</div>
+            <ul aria-label="Why it is skipped" className="list-disc pl-s-5">
+              {row.reasons.map((reason, index) => (
+                <li key={`${reason.code}-${index}`} className={WRAP}>
+                  {reasonSentence(reason, row)}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </li>
+      ))}
+    </CardList>
+  );
+}
+
 const GROUP_BADGE: Readonly<Record<'add' | 'update' | 'restore', string>> = { add: 'To add', update: 'To update', restore: 'To restore' };
 
-function WarningTable({ rows }: { readonly rows: ReadonlyArray<Exclude<ImportPreviewRow, Row<'problem'> | Row<'noChange'>>> }) {
+type Warned = Exclude<ImportPreviewRow, Row<'problem'> | Row<'noChange'>>;
+
+function WarningTable({ rows }: { readonly rows: ReadonlyArray<Warned> }) {
   return (
     <Table regionLabel="Warnings" caption="Rows that are imported with a warning">
       <TableHeader>
@@ -316,7 +439,7 @@ function WarningTable({ rows }: { readonly rows: ReadonlyArray<Exclude<ImportPre
               <TableCell className="font-mono">{row.excelRow}</TableCell>
               <TableCell className="font-mono">{row.shortName}</TableCell>
               <TableCell>{warning.column}</TableCell>
-              <TableCell className="[overflow-wrap:anywhere]">{warningSentence(warning, row)}</TableCell>
+              <TableCell className={WRAP}>{warningSentence(warning, row)}</TableCell>
               <TableCell>
                 <Badge tone="neutral">{GROUP_BADGE[row.kind]}</Badge>
               </TableCell>
@@ -328,6 +451,33 @@ function WarningTable({ rows }: { readonly rows: ReadonlyArray<Exclude<ImportPre
   );
 }
 
+/** A card for each warning of a row: a row with two warnings has two cards, as the table has two rows. */
+function WarningCards({ rows }: { readonly rows: ReadonlyArray<Warned> }) {
+  return (
+    <CardList label="Rows that are imported with a warning">
+      {rows.flatMap((row) =>
+        row.warnings.map((warning) => (
+          <li key={`${row.excelRow}-${warning.code}`}>
+            <Card className="flex flex-col gap-s-3 p-s-4">
+              <div className="flex items-start justify-between gap-s-2">
+                <span className={cn('font-mono font-semibold', WRAP)}>{row.shortName}</span>
+                <Badge tone="neutral" className="shrink-0">
+                  {GROUP_BADGE[row.kind]}
+                </Badge>
+              </div>
+              <div className="text-label text-ink-2">
+                Excel row {row.excelRow} · column {warning.column}
+              </div>
+              <p className={WRAP}>{warningSentence(warning, row)}</p>
+            </Card>
+          </li>
+        )),
+      )}
+    </CardList>
+  );
+}
+
+/** No change is a table at every width, as drawn: three short columns, and the Short name and the name wrap at any letter, so it needs no sideways scroll. */
 function NoChangeTable({ rows }: { readonly rows: ReadonlyArray<Row<'noChange'>> }) {
   return (
     <Table regionLabel="Rows with no change" caption="Rows that already match the portal">
@@ -342,8 +492,8 @@ function NoChangeTable({ rows }: { readonly rows: ReadonlyArray<Row<'noChange'>>
         {rows.map((row) => (
           <TableRow key={row.excelRow}>
             <TableCell className="font-mono">{row.excelRow}</TableCell>
-            <TableCell className="font-mono">{row.shortName}</TableCell>
-            <TableCell className="[overflow-wrap:anywhere]">{row.name}</TableCell>
+            <TableCell className={cn('font-mono', WRAP)}>{row.shortName}</TableCell>
+            <TableCell className={WRAP}>{row.name}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -376,7 +526,7 @@ export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly
           </span>
         </div>
       ) : null}
-      {tab === 'add' ? <Paged items={adds} label="rows to add">{(shown) => <AddTable rows={shown} />}</Paged> : null}
+      {tab === 'add' ? <Paged items={adds} label="rows to add">{(shown) => <TableAndCards table={<AddTable rows={shown} />} cards={<AddCards rows={shown} />} />}</Paged> : null}
       {tab === 'update' || tab === 'restore' ? (
         <Paged key={String(onlyClears)} items={visibleChanges} label={PANEL_HEADING[tab].toLowerCase()}>
           {(shown) => (
@@ -388,8 +538,8 @@ export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly
           )}
         </Paged>
       ) : null}
-      {tab === 'problems' ? <Paged items={problems} label="problem rows">{(shown) => <ProblemTable rows={shown} />}</Paged> : null}
-      {tab === 'warnings' ? <Paged items={warned} label="warnings">{(shown) => <WarningTable rows={shown} />}</Paged> : null}
+      {tab === 'problems' ? <Paged items={problems} label="problem rows">{(shown) => <TableAndCards table={<ProblemTable rows={shown} />} cards={<ProblemCards rows={shown} />} />}</Paged> : null}
+      {tab === 'warnings' ? <Paged items={warned} label="warnings">{(shown) => <TableAndCards table={<WarningTable rows={shown} />} cards={<WarningCards rows={shown} />} />}</Paged> : null}
       {tab === 'noChange' ? <Paged items={quiet} label="rows with no change">{(shown) => <NoChangeTable rows={shown} />}</Paged> : null}
       {rows.length === 0 ? <p>{EMPTY_PANEL[tab]}</p> : null}
     </section>
@@ -415,7 +565,7 @@ export interface PreviewViewProps {
 export function CustomerImportPreviewView({ preview, fileName, fileSize, onCancel, onChooseAnother }: PreviewViewProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [tab, setTab] = useState<PreviewTab>(() => firstTab(preview.totals));
-  const summary = summaryLines(preview.totals);
+  const summary = summaryLines(preview);
   const read = howReadLines(preview.howRead);
   const nothing = nothingToImport(preview.totals);
 
@@ -439,42 +589,50 @@ export function CustomerImportPreviewView({ preview, fileName, fileSize, onCance
         ))}
       </dl>
       {nothing ? (
-        <>
-          <Notice tone="info" title={NOTHING_TITLE} role="status">
-            {NOTHING_TEXT}
-          </Notice>
-          <div className="flex flex-wrap gap-s-3">
-            <Button asChild>
-              <Link href="/masters/customers">{BACK_TO_CUSTOMERS}</Link>
-            </Button>
-            <Button variant="secondary" onClick={onChooseAnother}>
-              {CHOOSE_ANOTHER_FILE}
-            </Button>
-          </div>
-        </>
-      ) : null}
-      {nothing ? null : summary.length > 0 ? (
+        // No `role` of its own: the page's polite region already says "Preview ready: nothing to import." (ux-spec 0.57 part 9).
+        <Notice tone="info" title={NOTHING_TITLE}>
+          {NOTHING_TEXT}
+        </Notice>
+      ) : summary.length > 0 ? (
         <Notice tone="warn" title={SUMMARY_TITLE}>
           <ul className="list-disc pl-s-5">
             {summary.map((line) => (
-              <li key={line.text}>
-                {line.text}{' '}
-                <button type="button" className="font-semibold underline" onClick={() => setTab(line.tab)}>
-                  See {TAB_LABEL[line.tab].toLowerCase()}
-                </button>
+              <li key={(line.lead ?? '') + line.rest}>
+                {line.lead === null ? null : <strong>{line.lead}</strong>}
+                {line.rest}{' '}
+                {line.links.map((link, index) => (
+                  <span key={link.tab}>
+                    {index === 0 ? null : ', '}
+                    <button type="button" className="cursor-pointer font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setTab(link.tab)}>
+                      {link.label}
+                    </button>
+                  </span>
+                ))}
               </li>
             ))}
           </ul>
         </Notice>
       ) : null}
-      {read.length > 0 && !nothing ? (
+      {read.length > 0 ? (
         <Notice tone="info" title={HOW_READ_TITLE}>
           <ul className="list-disc pl-s-5">
             {read.map((line) => (
-              <li key={line}>{line}</li>
+              <li key={line} className={WRAP}>
+                {line}
+              </li>
             ))}
           </ul>
         </Notice>
+      ) : null}
+      {nothing ? (
+        <div className="flex flex-wrap gap-s-3">
+          <Button asChild>
+            <Link href="/masters/customers">{BACK_TO_CUSTOMERS}</Link>
+          </Button>
+          <Button variant="secondary" onClick={onChooseAnother}>
+            {CHOOSE_ANOTHER_FILE}
+          </Button>
+        </div>
       ) : null}
       {nothing ? null : (
       <Tabs value={tab} onValueChange={(next) => setTab(TAB_ORDER.find((one) => one === next) ?? tab)}>

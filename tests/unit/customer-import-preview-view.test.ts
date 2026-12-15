@@ -52,6 +52,7 @@ const update: ImportPreviewRow = {
   phones: {
     changed: true,
     allRemoved: false,
+    stored: ['00000 00001', '00000 00002'],
     removedCount: 1,
     entries: [
       { number: '00000 00001', status: 'kept' },
@@ -70,7 +71,7 @@ const restore: ImportPreviewRow = {
   warnings: [],
   spellingChange: null,
   changes: [],
-  phones: { changed: false, entries: [], removedCount: 0, allRemoved: false },
+  phones: { changed: false, stored: [], entries: [], removedCount: 0, allRemoved: false },
   clearedFields: 0,
   storedName: 'Example Olds Ltd',
   ratesDiffer: 2,
@@ -111,8 +112,12 @@ describe('the head of the step', () => {
 
   it('says what to check in a warning notice, with a link to each group', () => {
     expect(markup).toContain('Check these before you confirm.');
-    expect(markup).toContain('1 field is cleared on 1 customer, because the cell is empty.');
-    expect(markup).toContain('See problems');
+    expect(markup).toMatch(/<strong[^>]*>1 field will be cleared on 1 customer,<\/strong> because its cell in the file is empty\./);
+    expect(markup).toMatch(/<strong[^>]*>1 problem row will be skipped\.<\/strong> The other rows are imported\./);
+    expect(markup).toContain('See the problem rows');
+    expect(markup).toContain('See the rows to update');
+    expect(markup).toContain('See the warnings');
+    expect(markup).toContain('1 row has a warning. It is imported as typed.');
   });
 
   it('holds "Cancel import" alone in the action bar: no Import button, no password, no download (AC-5, DL-748)', () => {
@@ -149,7 +154,7 @@ describe('the panels', () => {
     expect(markup).toContain('Show only rows that clear data');
     expect(markup).toContain('Warning, row 7, EXPUMP.');
     expect(markup).toContain('Pincode is not 6 digits. It is imported as typed.');
-    expect(markup).toContain('Excel file names made after this import start with ExPump.');
+    expect(markup).toContain('Excel file names made after this import start with ExPump. Earlier files keep EXPUMP.');
   });
 
   it('To restore: the column "Held for the deleted customer" and the rates foot', () => {
@@ -183,11 +188,153 @@ describe('the panels', () => {
   });
 });
 
+
+/** The markup of one panel (the panels are what the tabs hold; the tab buttons themselves are Radix's). */
+const panel = (tab: Parameters<typeof PreviewPanel>[0]['tab'], rows: ReadonlyArray<ImportPreviewRow>) => renderToStaticMarkup(createElement(PreviewPanel, { tab, rows: [...rows] }));
+
+/** The part of the markup that is the card list of the given name: from its `<ul` to the `</ul>` that closes it. */
+const cardList = (markup: string, name: string): string => {
+  const start = markup.search(new RegExp(`<ul[^>]*aria-label="${name}"`));
+  expect(start, `a card list named "${name}"`).toBeGreaterThanOrEqual(0);
+  // The matching close, counting the lists inside the cards.
+  let depth = 0;
+  for (const tag of markup.slice(start).matchAll(/<ul[ >]|<\/ul>/g)) {
+    depth += tag[0] === '</ul>' ? -1 : 1;
+    if (depth === 0) return markup.slice(start, start + tag.index + tag[0].length);
+  }
+  return markup.slice(start);
+};
+
+describe('below 768 px the Add, Problems and Warnings tabs are card lists, and the tables are display:none (ux-spec 0.57 part 10)', () => {
+  const noPhone: ImportPreviewRow = { ...(add(5) as Extract<ImportPreviewRow, { kind: 'add' }>), phones: [], fields: { customerType: null, address: null, state: 'Example State', pincode: '123457', country: 'India', email: null, gstin: null }, warnings: [{ code: 'W02', column: 'Pincode' }] };
+  const full = add(2);
+
+  it('Add: the table is hidden below 768 px and shown from it, and the card list is the other way', () => {
+    const markup = panel('add', [full]);
+    expect(markup).toMatch(/<div class="[^"]*max-md:hidden[^"]*"[^>]*><div[^>]*data-slot="table-container"/);
+    expect(markup).toMatch(/<ul[^>]*aria-label="Customers the file adds"[^>]*class="[^"]*md:hidden/);
+  });
+
+  it('Add card: the name and the Short name badge, "Excel row 2 · OEM", the numbers in mono, the e-mail, the places and the GSTIN, with visually hidden labels', () => {
+    const list = cardList(panel('add', [{ ...(full as Extract<ImportPreviewRow, { kind: 'add' }>), fields: { ...(full as Extract<ImportPreviewRow, { kind: 'add' }>).fields, country: 'India', gstin: '22EXPMP0001A1Z5' } }]), 'Customers the file adds');
+    expect(list).toContain('Example Add 2 Ltd');
+    expect(list).toContain('EXADD2');
+    expect(list).toContain('Excel row 2 · OEM');
+    expect(list).toContain('00000 00001');
+    expect(list).toContain('sales@example.invalid');
+    expect(list).toContain('Example State, 123456, India');
+    expect(list).toContain('22EXPMP0001A1Z5');
+    for (const label of ['Mobile', 'Email', 'State, Pincode and Country', 'GSTIN']) expect(list).toMatch(new RegExp(`<span class="sr-only">${label}</span>`));
+  });
+
+  it('Add card: "No type" for no type, "Not entered" for no phone, no e-mail line and no GSTIN line when there are none, and the warning with its bold word', () => {
+    const list = cardList(panel('add', [{ ...(noPhone as Extract<ImportPreviewRow, { kind: 'add' }>), fields: { ...(noPhone as Extract<ImportPreviewRow, { kind: 'add' }>).fields } }]), 'Customers the file adds');
+    expect(list).toContain('Excel row 5 · No type');
+    expect(list).toContain('Not entered');
+    expect(list).not.toContain('>Email<');
+    expect(list).not.toContain('>GSTIN<');
+    expect(list).toContain('Example State, 123457, India');
+    expect(list).toMatch(/<strong[^>]*>Warning\.<\/strong>/);
+    expect(list).toContain('Pincode is not 6 digits. It is imported as typed.');
+    expect(list).not.toContain('Warning, row');
+  });
+
+  it('Add table, from 768 px: "Not entered" for an empty cell and the places joined by a comma and a space', () => {
+    const markup = panel('add', [noPhone]);
+    expect(markup).toContain('Example State, 123457, India');
+    expect(markup).not.toContain(' / ');
+    expect(markup).not.toMatch(/>Empty</);
+    expect(markup).toContain('Not entered');
+  });
+
+  it('Problems: the table is hidden below 768 px; the card says "No code" and "No name", the row, and every reason in a list named "Why it is skipped"', () => {
+    const noName: ImportPreviewRow = { kind: 'problem', excelRow: 16, shortName: null, name: null, reasons: [{ code: 'P01', column: 'Customer Code' }, { code: 'P02', column: 'Customer Name' }] };
+    const markup = panel('problems', [noName, problem]);
+    expect(markup).toMatch(/<div class="[^"]*max-md:hidden/);
+    const list = cardList(markup, 'Rows that are skipped, and why');
+    expect(list).toContain('No code');
+    expect(list).toContain('No name');
+    expect(list).toContain('Excel row 16');
+    expect(list).toContain('aria-label="Why it is skipped"');
+    expect(list).toContain('Customer Code is empty.');
+    expect(list).toContain('Customer Name is empty.');
+    expect(list).toContain('Pincode has digits after the decimal point.');
+    // The table keeps "Empty", as drawn.
+    expect(markup).toContain('>Empty<');
+  });
+
+  it('Warnings: a card per warning, "Excel row 3 · column Country", the group badge and the sentence; a row with two warnings has two cards', () => {
+    const two: ImportPreviewRow = { ...(add(3) as Extract<ImportPreviewRow, { kind: 'add' }>), warnings: [{ code: 'W02', column: 'Pincode' }, { code: 'W03', column: 'Country' }], fields: { ...(add(3) as Extract<ImportPreviewRow, { kind: 'add' }>).fields, country: '123456' } };
+    const markup = panel('warnings', [two]);
+    expect(markup).toMatch(/<div class="[^"]*max-md:hidden/);
+    const list = cardList(markup, 'Rows that are imported with a warning');
+    expect(list).toContain('Excel row 3 · column Pincode');
+    expect(list).toContain('Excel row 3 · column Country');
+    expect(list).toContain('To add');
+    expect(list).toContain('Country is only digits (123456). Check that it is a country and not a pincode. It is imported as typed.');
+    expect(list.split('Excel row ').length - 1).toBe(2);
+  });
+
+  it('No change stays a three-column table at every width: no card list, and the cells wrap at any letter', () => {
+    const markup = panel('noChange', [quiet]);
+    expect(markup).not.toContain('max-md:hidden');
+    expect(markup).not.toMatch(/<ul[^>]*aria-label="Rows/);
+    expect(markup).toContain('Customer name');
+    expect(markup.match(/<th /g)).toHaveLength(3);
+    expect(markup.split('[overflow-wrap:anywhere]').length - 1).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows 50 cards and "Show 50 more" with the same live count as the table (ux-spec 0.57 part 10)', () => {
+    const markup = panel('add', Array.from({ length: 60 }, (_, index) => add(index + 2)));
+    // One "Excel row" line for each card (the card holds lists of its own, so `li` would count them too).
+    expect(cardList(markup, 'Customers the file adds').split('Excel row ').length - 1).toBe(50);
+    expect(markup).toContain('Show 50 more');
+  });
+});
+
+describe('reordered phone numbers (ux-spec 0.57 part 8)', () => {
+  const reordered: ImportPreviewRow = {
+    ...(update as Extract<ImportPreviewRow, { kind: 'update' }>),
+    spellingChange: null,
+    changes: [],
+    clearedFields: 0,
+    warnings: [],
+    phones: {
+      changed: true,
+      stored: ['00000 00001', '00000 00002'],
+      allRemoved: false,
+      removedCount: 0,
+      entries: [
+        { number: '00000 00002', status: 'kept' },
+        { number: '00000 00001', status: 'kept' },
+      ],
+    },
+  };
+
+  it('says "Same numbers, new order", lists the portal\'s order on the left and the file\'s on the right, and has no badge', () => {
+    const markup = panel('update', [reordered]);
+    expect(markup).toContain('Same numbers, new order');
+    expect(markup).not.toContain('2 now, 2 after');
+    expect(markup).not.toContain('Will be removed');
+    expect(markup).not.toContain('>New<');
+    expect(markup).not.toContain('Removes');
+    expect(markup).not.toContain('border-l-accent-line');
+    const left = markup.indexOf('00000 00001');
+    const right = markup.indexOf('00000 00002');
+    expect(left).toBeGreaterThan(-1);
+    expect(left).toBeLessThan(right);
+    expect(markup.lastIndexOf('00000 00002')).toBeLessThan(markup.lastIndexOf('00000 00001'));
+  });
+});
+
 describe('Nothing to import (AC-10)', () => {
   const markup = html(previewOf([quiet, { ...quiet, excelRow: 13 }]));
 
-  it('says it in a status notice, keeps the tiles, and offers "Back to customers" and "Choose another file" and no Import button', () => {
+  it('says it in an information notice with no role of its own, keeps the tiles, and offers "Back to customers" and "Choose another file" and no Import button', () => {
     expect(markup).toContain('Nothing to import.');
+    // The page's polite region already says it, so the notice has no role of its own (ux-spec 0.57 part 9).
+    expect(markup).not.toMatch(/role="status"[^>]*>[^<]*<[^>]*>[^<]*<[^>]*>[^<]*Nothing to import/);
+    expect(markup).not.toContain('role="status"');
     expect(markup).toContain('Every row already matches the portal, so there is nothing to add or change. Nothing was changed.');
     expect(markup).toContain('Back to customers');
     expect(markup).toContain('Choose another file');
@@ -198,11 +345,19 @@ describe('Nothing to import (AC-10)', () => {
 });
 
 describe('How your file was read', () => {
+  it('shows in Nothing to import too (ux-spec 0.57 part 4)', () => {
+    const preview = { ...previewOf([quiet]), howRead: { ignoredColumns: ['Remarks', 'Region'], shortNameReadAsCode: false } };
+    const markup = html(preview);
+    expect(markup).toContain('Nothing to import.');
+    expect(markup).toContain('2 columns are not in the template and were ignored: Remarks, Region. Nothing from them is saved.');
+  });
+
   it('shows the ignored columns of the answer', () => {
     const preview = { ...previewOf([add(2)]), howRead: { ignoredColumns: ['Notes'], shortNameReadAsCode: true } };
     const markup = html(preview);
     expect(markup).toContain('How your file was read');
-    expect(markup).toContain('&quot;Notes&quot;');
+    expect(markup).toContain('1 column is not in the template and was ignored: Notes. Nothing from it is saved.');
+    expect(markup).not.toContain('&quot;Notes&quot;');
   });
 });
 

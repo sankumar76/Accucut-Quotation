@@ -343,41 +343,88 @@ test.describe('What the file must look like (AQP-583 AC-11)', () => {
   });
 });
 
-/** A file of two new customers with invented Codes the E2E database does not hold, and one row with no Customer Code (a problem row). */
-async function chooseFileOfThree(page: Page): Promise<void> {
+/** The words the rows below are named by: a 60-letter name with no space, a row of two warnings, a row with no Customer Code and a row with no Customer Name. */
+const LONG_NAME = `Example${'A'.repeat(53)}`;
+
+/** A file of two new customers (one with a name of 60 letters and no space, one with two warnings) and two problem rows (no Customer Code, and no Customer Name). Excel rows 2 to 5. */
+async function chooseFileOfFour(page: Page): Promise<void> {
   const bytes = await buildCustomerWorkbook([
-    inventedRow({ shortName: 'EXPRVA', name: 'Example Preview Alpha Ltd', mobile: '00000 00001' }),
-    inventedRow({ shortName: 'EXPRVB', name: 'Example Preview Beta Ltd', mobile: '00000 00002' }),
+    inventedRow({ shortName: 'EXPRVA', name: LONG_NAME, mobile: '' }),
+    inventedRow({ shortName: 'EXPRVB', name: 'Example Preview Beta Ltd', mobile: '00000 00002', pincode: '12345', country: '123456' }),
     inventedRow({ shortName: '', name: 'Example Preview Gamma Ltd' }),
+    inventedRow({ shortName: 'EXPRVD', name: '' }),
   ]);
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
   await previewButton(page).click();
 }
 
-test.describe('The preview (AQP-583 AC-5, AC-8, AC-10)', () => {
-  test('shows the heading with focus, the tiles, the six tabs with their counts, the add table and the problem rows with their reasons, and no download or Import control', async ({ page }) => {
+/** Below 768 px the Add, Problems and Warnings tabs are cards and their tables are `display: none`; from 768 px it is the other way (ux-spec 0.57 part 10). */
+const isNarrow = (page: Page): boolean => (page.viewportSize()?.width ?? 1366) < 768;
+const tableNamed = (page: Page, caption: string) => page.locator('table').filter({ has: page.locator('caption', { hasText: caption }) });
+const cardsNamed = (page: Page, name: string) => page.getByRole('list', { name, exact: true });
+
+test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', () => {
+  test('shows the heading with focus, the tiles, the six tabs with their counts, and on each of the three tabs the table from 768 px and the cards below it, with no sideways scroll and no download or Import control', async ({ page }) => {
     await openImport(page);
-    await chooseFileOfThree(page);
-    const heading = page.getByRole('heading', { level: 2, name: 'Check the preview' });
-    await expect(heading).toBeFocused();
+    await chooseFileOfFour(page);
+    await expect(page.getByRole('heading', { level: 2, name: 'Check the preview' })).toBeFocused();
     await expect(page.getByText('File example-customers.xlsx')).toContainText('The preview is kept for 30 minutes.');
-    await expect(page.getByRole('status').filter({ hasText: 'Preview ready: 2 to add, 1 problem row.' })).toHaveCount(1);
-    await expect(page.getByRole('tab', { name: 'To add 2' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Problems 1' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'To restore 0' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Preview ready: 2 to add, 2 problem rows.' })).toHaveCount(1);
     await expect(page.getByRole('tab', { name: 'To add 2' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('row', { name: /EXPRVA/ })).toBeVisible();
-    await page.getByRole('tab', { name: 'Problems 1' }).click();
-    await expect(page.getByText('Customer Code is empty.')).toBeVisible();
+    for (const tab of ['Problems 2', 'Warnings 1', 'To restore 0']) await expect(page.getByRole('tab', { name: tab })).toBeVisible();
     await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Import$/ })).toHaveCount(0);
+
+    // To add: the long name wraps and the page does not scroll sideways; a customer with no phone says "Not entered".
+    if (isNarrow(page)) {
+      await expect(tableNamed(page, 'Customers the file adds')).toBeHidden();
+      const cards = cardsNamed(page, 'Customers the file adds');
+      await expect(cards).toBeVisible();
+      await expect(cards.getByText(LONG_NAME)).toBeVisible();
+      await expect(cards.getByText('Excel row 2 · Direct')).toBeVisible();
+      await expect(cards.getByText('Not entered')).toBeVisible();
+    } else {
+      await expect(cardsNamed(page, 'Customers the file adds')).toBeHidden();
+      await expect(tableNamed(page, 'Customers the file adds').getByRole('row', { name: /EXPRVA/ })).toBeVisible();
+    }
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+
+    // Problems: a missing Code and a missing Name, in the words of each width.
+    await page.getByRole('tab', { name: 'Problems 2' }).click();
+    if (isNarrow(page)) {
+      await expect(tableNamed(page, 'Rows that are skipped, and why')).toBeHidden();
+      const cards = cardsNamed(page, 'Rows that are skipped, and why');
+      await expect(cards.getByText('No code')).toBeVisible();
+      await expect(cards.getByText('No name')).toBeVisible();
+      await expect(cards.getByText('Excel row 4')).toBeVisible();
+    } else {
+      await expect(cardsNamed(page, 'Rows that are skipped, and why')).toBeHidden();
+      await expect(tableNamed(page, 'Rows that are skipped, and why').getByText('Empty').first()).toBeVisible();
+    }
+    await expect(page.getByText('Customer Code is empty.').locator('visible=true')).toBeVisible();
+    await expect(page.getByText('Customer Name is empty.').locator('visible=true')).toBeVisible();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+
+    // Warnings: a row with two warnings is two cards, or two table rows.
+    await page.getByRole('tab', { name: 'Warnings 1' }).click();
+    if (isNarrow(page)) {
+      await expect(tableNamed(page, 'Rows that are imported with a warning')).toBeHidden();
+      const cards = cardsNamed(page, 'Rows that are imported with a warning');
+      await expect(cards.getByText('Excel row 3 · column Pincode')).toBeVisible();
+      await expect(cards.getByText('Excel row 3 · column Country')).toBeVisible();
+    } else {
+      await expect(cardsNamed(page, 'Rows that are imported with a warning')).toBeHidden();
+      await expect(tableNamed(page, 'Rows that are imported with a warning').getByRole('row')).toHaveCount(3);
+    }
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
   });
 
   test('"Cancel import" returns to Choose with the file dropped, "The import was cancelled. Nothing was changed." and focus on "Choose file"', async ({ page }) => {
     await openImport(page);
-    await chooseFileOfThree(page);
+    await chooseFileOfFour(page);
     await page.getByRole('button', { name: 'Cancel import' }).click();
     await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
