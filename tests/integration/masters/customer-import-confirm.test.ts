@@ -469,6 +469,15 @@ describe('a row is bound to the action the preview showed (ADR-023 12.2.8)', () 
     expect(result.applied).toMatchObject({ clearedFields: 0, removedNumbers: 0 });
   });
 
+  it('the margin is the whole 30 s: a customer written 25 s before the preview time is skipped as changed, so a margin cut in the service is seen (R-C4-15, SQR-584-17)', async () => {
+    const { c, previewed } = await setUp();
+    await db.owner.query("UPDATE customers SET state = 'Hand Edit', updated_at = $2::timestamptz - interval '25 seconds' WHERE id = $1::uuid", [c, previewed.answer.previewedAt]);
+    const result = await confirm(previewed);
+    expect(result.skipped.find((row) => row.excelRow === 3)?.reasons).toEqual([{ code: 'P11', column: 'Customer Code' }]);
+    expect((await db.owner.query<{ address: string | null; state: string | null }>('SELECT address, state FROM customers WHERE id = $1::uuid', [c])).rows[0]).toEqual({ address: C_ADDRESS, state: 'Hand Edit' });
+    expect(result.applied).toMatchObject({ clearedFields: 0, removedNumbers: 0 });
+  });
+
   it('a customer written more than the margin before the preview is not flagged: that is the limit of what the margin catches, and the totals tripwire is the last guard', async () => {
     const { c, previewed } = await setUp();
     await db.owner.query("UPDATE customers SET state = 'Hand Edit', updated_at = $2::timestamptz - interval '31 seconds' WHERE id = $1::uuid", [c, previewed.answer.previewedAt]);
