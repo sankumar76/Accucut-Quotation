@@ -10,7 +10,7 @@ import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
 import { AddCustomerLink } from './customer-add-link';
 import { ImportCustomersLink } from './customer-import-link';
-import { DOWNLOAD_NOTE_ID, EMPTY_NOTE_ID, LIST_NOTE, SELECT_NOTE } from './customer-list-download-texts';
+import { DOWNLOAD_NOTE_ID, downloadNoteId, LIST_NOTE, SELECT_NOTE } from './customer-list-download-texts';
 import { CustomerListDownloadButton, CustomerListDownloadNotice, LIST_WORDS } from './customer-list-download-view';
 import { LOADING_CUSTOMER } from './customer-record-texts';
 import { CustomerResults } from './customer-results';
@@ -50,6 +50,8 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
   const { list, remove, notice } = customers;
   // The two muted lines are about the customers there are: with none, the empty state says what the download is for.
   const hasCustomers = list.items.length > 0;
+  // The button names a note as its description only while that note is in the page (the error, the skeleton and the opening skeleton draw neither).
+  const describedBy = downloadNoteId({ hasCustomers, opening: customers.opening, failed: list.status === 'error', skeleton: list.showSkeleton });
   const search = useRef<HTMLInputElement>(null);
   const DeleteDialogs = remove.loader.shown ? remove.loader.Overlay : null;
 
@@ -57,7 +59,7 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
     <>
       <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={
           <div className="flex flex-wrap gap-s-3">
-            <CustomerListDownloadButton download={download} describedBy={hasCustomers ? DOWNLOAD_NOTE_ID : EMPTY_NOTE_ID} />
+            <CustomerListDownloadButton download={download} {...(describedBy === undefined ? {} : { describedBy })} />
             <ImportCustomersLink />
             <AddCustomerLink />
           </div>
