@@ -7,18 +7,26 @@ import { CUSTOMER_IMPORT_PREVIEW_VERSION } from '@/lib/masters/customer-import-p
 import type { RawImportRow } from '@/lib/masters/customer-import-reading';
 import { intentsOf, kindsOfIntents } from '@/lib/masters/customer-import-token';
 
+import { expectDigestFor } from '../support/golden-digests';
+
 /**
  * The golden plan test (ADR-023 decision 12.2.2; AQP-583). The confirm (14.03) binds every row it writes to the action the preview showed, and it relies on the **same rules** at the preview and at the confirm. A
  * release can land inside the 30 minutes a preview lives, so any change to the reader's or the planner's rules that can change a row's action or diff must also bump `CUSTOMER_IMPORT_PREVIEW_VERSION`: a token of
  * the old version is then refused as `Preview expired` and no row is written under rules the Admin did not see.
  *
- * This test plans one fixed invented file against one fixed invented set of stored customers and compares the plan with the expectation below **and** with the version number, written here as a literal. A rule
- * change makes it fail, and the only way to make it pass is to edit the expectation and the version together, in the same commit. **Do not "fix" it by editing the expectation alone**: if the plan's rows or totals
- * changed, bump `CUSTOMER_IMPORT_PREVIEW_VERSION` (in `customer-import-limits.ts`) and the version here. Every name, Code and number is invented.
+ * This test plans one fixed invented file against one fixed invented set of stored customers and compares the plan with the expectation below **and** with the digest recorded for the current version
+ * (SQR-583-67). A rule change makes it fail, and the only way to make it pass is a **new** digest under a raised `CUSTOMER_IMPORT_PREVIEW_VERSION` (in `customer-import-limits.ts`), added in the same commit: the old
+ * digests stay, so editing the expectation alone leaves the test red. The reader's rules are pinned the same way in `customer-import-golden-reader.test.ts`. Every name, Code and number is invented.
  */
 
-/** The version the expectation below was made under. Raise it together with `CUSTOMER_IMPORT_PREVIEW_VERSION`, and only for a rule change. */
-const VERSION_OF_THE_EXPECTATION = 2;
+/**
+ * The digest of the plan (`totals` and `rows`) under each version of the preview, first to current, append-only (`tests/support/golden-digests.ts`). A rule change that alters the plan needs a **new** key, which
+ * is `CUSTOMER_IMPORT_PREVIEW_VERSION` raised by one; the old keys stay, so the test fails if the version was not raised, and fails if a past entry was edited away.
+ */
+const FIRST_GOLDEN_VERSION = 2;
+const PLAN_DIGESTS: Readonly<Record<number, string>> = {
+  2: 'b85416d1f0ecf807394805456e424457c3d5fcae7a6fb1b1ce23c79ef2f2000e',
+};
 
 const EMPTY: ImportCell = { kind: 'empty' };
 
@@ -75,8 +83,9 @@ const EXPECTED_ROWS = [
 ];
 
 describe('the golden plan (ADR-023 12.2.2)', () => {
-  it('the expectation and the version number were made together: a rule change must raise both', () => {
-    expect(CUSTOMER_IMPORT_PREVIEW_VERSION).toBe(VERSION_OF_THE_EXPECTATION);
+  it('the plan of the fixed file has the digest recorded for this version, and no past version\'s digest was dropped: a rule change must raise the version (SQR-583-67)', () => {
+    const plan = planImport(FILE, CUSTOMERS);
+    expectDigestFor(PLAN_DIGESTS, FIRST_GOLDEN_VERSION, CUSTOMER_IMPORT_PREVIEW_VERSION, { totals: plan.totals, rows: plan.rows });
   });
 
   it('plans the fixed file against the fixed customers exactly as the stored expectation says', () => {
