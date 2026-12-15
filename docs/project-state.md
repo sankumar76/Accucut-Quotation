@@ -116,6 +116,14 @@ Issues opened today: #1113, #1114 (composition conditions), #1116, #1117, #1118,
 
 Nothing is needed before resume. Delivery lead housekeeping as usual: Dependabot PRs are left until after G8, and deleting the remote branch `fix/AQP-583-secret-scan-baseline-master` stays with the delivery lead.
 
+## Master's rulings, 2026-12-15 (DL-806): DEF-200's Nightlies and the earliest G8 recommendation
+
+- **DEF-200:** G8 is recommended with DEF-200 at "fix merged, pass at the frozen head, n of 2 Nightlies", with its closure condition written in the recommendation and the release notes. G8 does not wait for the two Nightlies. A later miss is a revert ground only if it shows a new regression caused by the fix (DL-781 (iv)), and the revert is always a new PR. A cost-view miss alone keeps DEF-200 open and goes to the delivery lead.
+- **Nightly schedule:** `cron: '17 1 * * *'` (01:17 UTC). There is no push trigger, so docs-only merges start nothing; they only change which commit the next scheduled run checks out. A run at a docs-only or test-only tip after N counts for DEF-200 if `git diff N..<head>` avoids DL-706 (2) (e)'s paths and the Nightly's own measuring files. In practice GitHub starts these runs 8.5 to 15 hours late, and the 15 Dec slot had not started by 18:12Z. Expected legs: 16 and 17 Dec (UTC).
+- **Earliest G8 recommendation:** the same day QA reads the hand checks (H-1 on one device, H-2, H-6, H-7), if they are clean. **Critical path:** the delivery lead's hand checks, then QA's read, then master's G8 record (about an hour).
+- **To finish before the hand checks come in:** the release notes miss sentence at `:102` (product-manager); master's rollback check (architecture 9.7.1) and the risk review; N's frozen-head declaration (orchestrator; the Summary still names `4a9b59d3`); the SRS-567-13 as-built row restated at N (solution-architect); rehearsal sheet section 2 (QA); G8-C-UX05 merged as docs-only, or listed as open.
+- **Records PR:** before it squashes, the orchestrator brings `master` into this branch so the PR's file list is docs only. The three-dot diff currently shows `tsconfig.json` and `deploy/windows/README.md`. **Ceiling:** RISK-058, the package of record's CI copy expires 2026-12-29T17:48:04Z.
+
 ## Master's rulings, 2026-12-15 (DL-803 to DL-805): N is the frozen head of record
 
 - **N = `eadb32e024554aa4d8ecf13b15314374f9d3a213`** is the frozen head of record and the one G8 head (DL-803). Regression of record: CI 49601252772 (2,931 passed, 98 skipped, 0 failed, 0 flaky; clean). Package of record: run 49601252752, `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`. `4a9b59d3` is replaced; `b5136464` is void and never installed. Stage 11b and Stage 7 green; G8-C-AUDIT-UNZIPPER and G8-C-NFR9 Met; H-2 not affected; H-12 closed; KG-11 drops. DEF-200: "fix merged, pass at the frozen head, 0 of 2 Nightlies".
