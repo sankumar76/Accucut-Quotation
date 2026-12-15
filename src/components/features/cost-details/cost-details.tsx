@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { ColumnTag } from '@/components/shared/column-tag';
@@ -198,7 +199,15 @@ export function CostDetails({ view, code, calculatedAt, tree }: CostDetailsProps
         body
       ) : (
         <div className={TREE_COLUMN_LAYOUT}>
-          <CostTree code={code} nodes={tree} openSlNo={view.row.slNo} {...(view.rowsWithoutDetails === undefined ? {} : { withoutDetails: view.rowsWithoutDetails })} />
+          {/*
+            The tree is its own Suspense boundary (AQP-567, DEF-200; NFR-009). It holds up to 500 rows and React hydrates them all in one task, which took the page's total blocking time over 200 ms. The page has
+            already read the tree, so the boundary never suspends and its fallback is never drawn: the server writes the tree between boundary markers, and while hydrating, React leaves a complete boundary's
+            markup alone, finishes the rest of the page (the row's heading and stages, which are what a person came for), and then hydrates the tree afterwards in slices of a few milliseconds that the browser can
+            interrupt. The tree has no script of its own, so nothing is lost by this: it has no handler to wait for.
+          */}
+          <Suspense fallback={null}>
+            <CostTree code={code} nodes={tree} openSlNo={view.row.slNo} {...(view.rowsWithoutDetails === undefined ? {} : { withoutDetails: view.rowsWithoutDetails })} />
+          </Suspense>
           {body}
         </div>
       )}
