@@ -1,8 +1,10 @@
 # Release Notes — Accucut RFQ Portal, Release 1 (G8 draft)
 
 > **DRAFT. Not final.** Written from the release plan (section 5.5 and later), the PRD, master's G8 readiness decisions
-> (decision 5) and the decision log (DL-753, DL-755, DL-758, DL-776, DL-780, DL-785). Every line marked `<<...>>` is a
-> placeholder that must be filled from the G8 record before this file is final. Nothing in it is a promise of a date.
+> (decision 5) and the decision log (DL-753, DL-755, DL-758, DL-776, DL-780, DL-785, DL-803, DL-804, DL-805). The frozen
+> head N, the package of record, the regression of record and the readings are filled in (15 December 2026, DL-803).
+> Two lines marked `<<...>>` are still placeholders, the G8 sign-off date and the gate-log reference, and must be filled
+> from the G8 record before this file is final. Nothing in it is a promise of a date.
 > Written for the delivery lead and the customer's managing director. No cost figures, no personal data, no addresses.
 
 | Field | Value |
@@ -11,9 +13,9 @@
 | Release date | `<<G8 sign-off date, YYYY-MM-DD>>` (there is no go-live date in this file; see "What G8 does and does not approve") |
 | Owner | product-manager |
 | G8 decision | `<<gate-log ref for the G8 record>>` · Human approver: Santhosh (delivery lead) |
-| Frozen head (N) | `<<N SHA>>` (the commit that merged the DEF-200 fix, PR #1115, on `master`) |
-| Package of record | `<<package zip name + SHA-256>>` (the Windows install package built from N; the zip's own hash, not the artifact's) |
-| Regression of record | `<<N's push CI run ID>>` (read by QA, ruled on by master) |
+| Frozen head (N) | `eadb32e024554aa4d8ecf13b15314374f9d3a213` (the commit that merged the DEF-200 fix, PR #1115, on `master`; ruled the frozen head of record, DL-803) |
+| Package of record | `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124` (the Windows install package built from N, run 49601252752; the zip's own hash, not the artifact's). **Keep this exact file: it cannot be rebuilt byte-identical, and its CI copy expires on 2026-12-29 (RISK-058).** See "Deployment & Rollback" |
+| Regression of record | CI run 49601252772, N's push run: 2,931 passed, 98 skipped, 0 failed, 0 flaky (read by QA, ruled on by master, DL-803) |
 
 ## What G8 does and does not approve
 
@@ -24,7 +26,9 @@ where the customer tests, and it has no background worker, so it sends no e-mail
 scheduled jobs.
 
 **Rule that does not change: the 10 December Windows package (`b5136464`), and anything built from the older frozen
-commit `4a9b59d3`, is never installed or deployed for anyone.** It is replaced by the package of record above.
+commit `4a9b59d3`, is never installed or deployed for anyone.** The older frozen commit is replaced by N, and its package
+by the package of record above. This is a statement, not an item the delivery lead accepts: the unzipper limit that once
+came with it (KG-11) is closed, because N holds the fixed library copy.
 
 ## Highlights
 
@@ -95,7 +99,7 @@ The full list of defects closed in the final review and the regression is in QA'
 
 | Defect | Summary |
 |--------|---------|
-| DEF-200 (AQP-567, #1033) | The Lead's and Admin's cost view sometimes missed its 200 ms page-speed limit by a little on slower test machines. The fix loads the parts tree on that page in slices just after the first paint. `<<DEF-200 line: pass at frozen head, n of 2 Nightlies — or known item>>` |
+| DEF-200 (AQP-567, #1033) | The Lead's and Admin's cost view sometimes missed its 200 ms page-speed limit by a little on slower test machines. The fix loads the parts tree on that page in slices just after the first paint. **Fix merged, pass at the frozen head, 0 of 2 Nightlies.** The count updates as the next two scheduled `master` Nightlies land; G8 does not wait for them |
 | DEF-087, DEF-163, DEF-173 (three Sev-2 defects on the Windows route: backup restore, safe database updates, the update from a folder path) | The fixes are merged and proven by the Windows automatic checks (Stage 13). **Real-hardware proof is deferred with the local install** (DL-753, DL-755). They are not waived as defects. DEF-163's and NFR-010's proof on the website is an H1 release item |
 | Other closed defects | See QA's G8 regression summary |
 
@@ -140,7 +144,7 @@ re-opened install trial.
 
 | ID | Item | Planned fix |
 |----|------|-------------|
-| **STD-F-03** (#577, a waived Major) | Some functions are longer than the 40-line coding rule. Count: **196, recounted on N** (154 when it was waived; DL-796 (b)) | The split is after G8 |
+| **STD-F-03** (#577, a waived Major) | Some functions are longer than the 40-line coding rule. Count: **200, recounted on N** (154 when it was waived; DL-804) | The split is after G8 |
 | **G8-C-CI** | The automatic checks take too long to give feedback (the 95th percentile was about 31 minutes against a target of 10) | Rebalance after G8 (#865) |
 | G8-C-PRF811-PRESS53 (information) | The first row press on a 53-row estimate is 29 ms slower than before; accepted in writing (DL-515) | None |
 | Dependency updates | Eight library and update pull requests are not merged before G8 (decision 3) | The first update |
@@ -160,10 +164,18 @@ customer is on the website):
 
 - **Where this goes.** G8 approves the product at N, not a deployment (see the scope line above). The website's first
   deploy (H1) carries this release plus CR-03 and CR-04, and is decided on its own.
-- **The package.** `<<package zip name + SHA-256>>`. It is the Windows package built from N. It holds the fixed copy of
-  the zip library (unzipper 0.12.5 or later) and passes the automatic security check (Stage 7). **Never install or
-  deploy the 10 December package `b5136464`, or anything built from `4a9b59d3`.** That package holds the older library
-  copy named in security notice GHSA-2756-j7rr-9464; the portal cannot reach the flaw, but the package is void.
+- **The package.** `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256
+  `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`, from Windows package run 49601252752. It is the
+  Windows package built from N. It holds the fixed copy of the zip library (unzipper 0.12.5 or later) and passes the
+  automatic security check (Stage 7). It is built and CI-proven, not rehearsed (KG-12). **Never install or deploy the
+  10 December package `b5136464`, or anything built from `4a9b59d3`.** That package holds the older library copy named
+  in security notice GHSA-2756-j7rr-9464; the portal cannot reach the flaw, but the package is void.
+- **Keep the package of record (RISK-058).** The zip cannot be rebuilt byte-identical: each build writes the time it was
+  built into the package, so a later build, even of N, has a different SHA-256. This exact file must be kept. Its copy in
+  the automatic checks expires on 2026-12-29, so it must be copied to a safe place before then. Every later `master` build
+  makes a package with another name and hash; none of them is the package of record, and none is installed or deployed
+  on that basis (DL-805). When the install test runs, it uses the package of the head it is run on, read under its own
+  run and named by its own SHA-256.
 - **Prerequisites.** E-mail stays off (KG-2). For a Windows install: the server's free disk space is more than 20 % and
   about 1.1 times the database size before the install, or the first backup fails.
 - **Rollback plan.** Written by the solution-architect for the Windows install, the only G8 target:
@@ -198,22 +210,27 @@ customer is on the website):
 | Item | Value |
 |------|-------|
 | Final review (three reviewers) and QA's regression summary | `docs/07-qa/final-review-g8.md`, `docs/07-qa/g8-regression-summary.md` |
-| Regression of record | `<<N's push CI run ID and read>>` |
-| Windows package and hash | `<<package zip name + SHA-256>>` |
-| NFR-009 and NFR-010 reading on N | `<<run ID and result>>` |
-| DEF-200 | `<<DEF-200 line: pass at frozen head, n of 2 Nightlies — or known item>>` |
+| Frozen head N | `eadb32e024554aa4d8ecf13b15314374f9d3a213` (DL-803) |
+| Regression of record | CI run 49601252772 (N's push, attempt 1): 2,931 passed, 98 skipped, 0 failed, 0 flaky. All 98 skips are by-design gates (96 width, pointer or project; 2 measurement-only) |
+| Windows package and hash | `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`, run 49601252752. Cannot be rebuilt byte-identical; keep this file, its CI copy expires 2026-12-29 (RISK-058) |
+| NFR-009 reading on N | Nightly 49592047468 (its head has the same tree as N, DL-803). Lighthouse, Wi-Fi profile: cost view TBT median 83 ms against 200 ms; every route within 200 ms; CLS 0.000 in 10 of 10 cost-view reports (as relayed, DL-802 (4)) |
+| NFR-010 reading on N | The same Nightly, job "Capacity and latency (NFR-010, NFR-011)", green: 25 users, 0 errors on every line. Page reads and the part save: p95 12 to 44 ms against the 500 ms line. With a 500-part export running: p95 up to 340 ms against 500 ms. (The same run's separate "CI feedback time" job is red; that is the G8-C-CI item listed above) |
+| DEF-200 | Fix merged, pass at the frozen head, 0 of 2 Nightlies |
 | Rollback statement | `docs/04-architecture/architecture.md` section 9.7.1 (`bacc5c0a`) |
 
 ## Issues for other roles
 
 1. **master.** Decision 5 was corrected on 15 December (DL-796): KG-2 reads DL-755 (2)(d), PRF-811-04 left the list, DEF-171
-   carries no date, KG-12 is added, and STD-F-03 is 196. This draft follows it. **KG-11 is left out** of these notes, as
-   DL-796 (e) directs once N is ruled; if master does not rule N the frozen head, the release plan's KG-11 row goes back in.
-   PRF-811-04 returns only if N's Lighthouse reading misses on `/estimates/[code]` (DL-780 (a4)).
+   carries no date and KG-12 is added; STD-F-03 was corrected to 200 by DL-804 (it read 196). This draft follows it.
+   **KG-11 is left out** of these notes: master ruled N the frozen head of record (DL-803), so the drop DL-796 (e) planned
+   applies; the never-install statement stays. PRF-811-04 returns only if N's Lighthouse reading misses on
+   `/estimates/[code]` (DL-780 (a4)); the reading on N (Nightly 49592047468) is within the limits, so it does not.
+   **The two remaining placeholders** (the G8 sign-off date and the gate-log reference) are filled when the G8 record is
+   written.
 2. **qa-engineer (answers received, ec1d8811).** KG-2b is dropped: the forgot-password page fix merged in #715 (squash
    `810da064`, an ancestor of `master` `4ccfe42c`, checked). RISK-031 is closed (8 December, DL-662) and is left out.
-   STD-F-03 is 196, recounted on N by reviewer-standards. The release plan's KG-2b row still carries its conditional
-   "drop this line" wording; it is not changed here.
+   STD-F-03 is 200, recounted on N by reviewer-standards (DL-804). The release plan's KG-2b row still carries its
+   conditional "drop this line" wording; it is not changed here.
 3. **scrum-master.** KG-8's "typed on a new install" and UP-1 are written for the Windows route; the website's new
    database needs the same typing step (H1's own notes should repeat KG-8).
 4. **solution-architect.** The web-host wording for the e-mail switch is yours; this file only points to it.
