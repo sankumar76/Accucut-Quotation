@@ -23,7 +23,7 @@ const press = () => undefined;
 type DownloadPlace = 'list' | 'card' | 'help' | 'refusal';
 const button = (state: CustomerListDownload, place: DownloadPlace, describedBy?: string): string =>
   renderToStaticMarkup(
-    createElement(CustomerListDownloadButton, { download: { state, press }, ...(place === 'card' ? { labels: AGAIN_LABELS } : {}), ...(describedBy === undefined ? {} : { describedBy }) }),
+    createElement(CustomerListDownloadButton, { download: { state, press, reset: () => undefined }, ...(place === 'card' ? { labels: AGAIN_LABELS } : {}), ...(describedBy === undefined ? {} : { describedBy }) }),
   );
 const notice = (state: CustomerListDownload, place: DownloadPlace): string =>
   renderToStaticMarkup(place === 'list' ? createElement(CustomerListDownloadNotice, { state, words: LIST_WORDS }) : createElement(CustomerImportDownloadNotice, { state, place }));
@@ -62,11 +62,23 @@ describe('the button', () => {
   });
 });
 
+/** The wrapper of ux-spec 0.11.18 part 1: one polite status that is in the page before the press and is empty until a line arrives. */
+const EMPTY_STATUS = /^<div role="status"[^>]*><\/div>$/u;
+const statusElements = (markup: string): number => markup.split('role="status"').length - 1;
+
 describe('the notices', () => {
   it('on SCR-12 a download says the file\'s name, what it holds and that the download is in the audit log, as a polite status', () => {
     const markup = notice(DOWNLOADED, 'list');
     expect(text(markup)).toBe(`${NAME} was downloaded. It holds your 7 active customers, in the same columns as the import file. Deleted customers are not in it. The download is in the audit log.`);
     expect(markup).toContain('role="status"');
+  });
+
+  it('keeps the success notice inside the one polite status that was in the page before the press, with no status of its own inside it (ux-spec 0.11.18 part 1 (a), (c))', () => {
+    for (const place of ['list', 'card', 'help', 'refusal'] as const) {
+      expect(statusElements(notice(DOWNLOADED, place)), place).toBe(1);
+      expect(notice(DOWNLOADED, place), place).toMatch(/^<div role="status"[^>]*><div[^>]*>[^]*<\/div><\/div>$/u);
+      expect(notice({ step: 'idle' }, place), place).toMatch(EMPTY_STATUS);
+    }
   });
 
   it('on the preview\'s card a download says to keep the copy until the import is checked', () => {
@@ -82,6 +94,15 @@ describe('the notices', () => {
     expect(notice({ step: 'failed' }, 'card')).toContain('role="alert"');
   });
 
+  it('a failure and a busy portal stay outside the wrapper, which is empty, as built (ux-spec 0.11.18 part 1 (d))', () => {
+    for (const place of ['list', 'card', 'help', 'refusal'] as const) {
+      const failed = notice({ step: 'failed' }, place);
+      expect(failed, place).toMatch(/^<div role="status"[^>]*><\/div><div[^>]*role="alert"/u);
+      const busy = notice({ step: 'busy' }, place);
+      expect(busy, place).toMatch(/^<div role="status"[^>]*><\/div><div[^>]*role="status"/u);
+    }
+  });
+
   it('a busy portal is an info status with the words of the spec, in every place', () => {
     for (const place of ['list', 'card', 'help', 'refusal'] as const) {
       const markup = notice({ step: 'busy' }, place);
@@ -92,8 +113,9 @@ describe('the notices', () => {
 
   it('says nothing while the list is idle or being prepared', () => {
     for (const place of ['list', 'card', 'help', 'refusal'] as const) {
-      expect(notice({ step: 'idle' }, place)).toBe('');
-      expect(notice({ step: 'preparing' }, place)).toBe('');
+      expect(text(notice({ step: 'idle' }, place))).toBe('');
+      expect(text(notice({ step: 'preparing' }, place))).toBe('');
+      expect(notice({ step: 'preparing' }, place)).toMatch(EMPTY_STATUS);
     }
   });
 
@@ -101,7 +123,9 @@ describe('the notices', () => {
     for (const place of ['help', 'refusal'] as const) {
       const markup = notice(DOWNLOADED, place);
       expect(text(markup), place).toBe('It holds your 7 active customers. Use it as the template for your file.');
-      expect(markup, place).toContain('role="status"');
+      expect(statusElements(markup), place).toBe(1);
+      expect(markup, place).not.toContain('<strong');
+      expect(text(markup), place).not.toContain('.xlsx');
       expect(text(markup), place).not.toContain('was downloaded');
       expect(text(notice({ step: 'failed' }, place)), place).toContain('We could not prepare the list.');
     }
@@ -114,6 +138,16 @@ describe('the notices', () => {
     expect(line(0)).toBe('It holds the headings only. Use it as the template for your file.');
     expect(line(null)).toBe('It holds your active customers. Use it as the template for your file.');
     expect(line(null)).not.toMatch(/\d/u);
+  });
+
+  it('writes a count of 1,000 or more with its thousands comma, in the list\'s line, the card\'s line and the new line (ux-spec 0.11.18 part 2 (a))', () => {
+    expect(heldText(1240)).toBe('your 1,240 active customers');
+    expect(heldText(999)).toBe('your 999 active customers');
+    expect(heldText(1000)).toBe('your 1,000 active customers');
+    expect(text(notice({ step: 'downloaded', fileName: NAME, count: 1240 }, 'list'))).toContain('It holds your 1,240 active customers, in the same columns');
+    expect(text(notice({ step: 'downloaded', fileName: NAME, count: 1240 }, 'card'))).toContain('It holds your 1,240 active customers. Keep it');
+    expect(text(notice({ step: 'downloaded', fileName: NAME, count: 1240 }, 'refusal'))).toBe('It holds your 1,240 active customers. Use it as the template for your file.');
+    expect(cardIntro({ clearedFields: 1240, removedNumbers: 2, toRestore: 0 })).toContain('This import clears 1,240 fields and removes 2 phone numbers.');
   });
 
   it('says what the file holds without a number when the answer carried none, and as the headings only when it holds none', () => {
@@ -145,7 +179,7 @@ describe('the card\'s first sentence names only what applies', () => {
 
 describe('the card of every preview', () => {
   const totals = { clearedFields: 4, removedNumbers: 4, toRestore: 2 };
-  const card = (state: CustomerListDownload): string => renderToStaticMarkup(createElement(CustomerImportDownloadCard, { totals, download: { state, press } }));
+  const card = (state: CustomerListDownload): string => renderToStaticMarkup(createElement(CustomerImportDownloadCard, { totals, download: { state, press, reset: () => undefined } }));
 
   it('is a region named by its title, with the primary top rule, the sentence of what applies, the note and the button', () => {
     const markup = card({ step: 'idle' });
@@ -172,7 +206,7 @@ describe('the card of every preview', () => {
 });
 
 describe('the file help\'s button and the refusal page\'s button', () => {
-  const help = (state: CustomerListDownload): string => renderToStaticMarkup(createElement(CustomerListHelpDownload, { download: { state, press } }));
+  const help = (state: CustomerListDownload): string => renderToStaticMarkup(createElement(CustomerListHelpDownload, { download: { state, press, reset: () => undefined } }));
 
   it('the details hold the button and then the line about the template, in the words of the mock-up', () => {
     const markup = help({ step: 'idle' });

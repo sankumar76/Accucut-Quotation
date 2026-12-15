@@ -204,6 +204,9 @@ describe('AC-3: every download is audited, with no value', () => {
     expect(event.describe(null, { customers: 7, fileName: 'Customer-Master-2026-12-12-1430.xlsx' }, 'customer-list')).toEqual({ before: '—', after: 'Downloaded 7 active customers as Customer-Master-2026-12-12-1430.xlsx' });
     expect(event.describe(null, { customers: 1, fileName: 'Customer-Master-2026-12-12-1430.xlsx' }, 'customer-list').after).toBe('Downloaded 1 active customer as Customer-Master-2026-12-12-1430.xlsx');
     expect(event.describe(null, { customers: 0, fileName: 'Customer-Master-2026-12-12-1430.xlsx' }, 'customer-list').after).toBe('Downloaded 0 active customers as Customer-Master-2026-12-12-1430.xlsx');
+    // A count of 1,000 or more has its thousands comma (ux-spec 0.11.18 part 2 (a), (e)).
+    expect(event.describe(null, { customers: 1240, fileName: 'Customer-Master-2026-12-12-1430.xlsx' }, 'customer-list').after).toBe('Downloaded 1,240 active customers as Customer-Master-2026-12-12-1430.xlsx');
+    expect(event.describe(null, { customers: 999, fileName: 'Customer-Master-2026-12-12-1430.xlsx' }, 'customer-list').after).toBe('Downloaded 999 active customers as Customer-Master-2026-12-12-1430.xlsx');
   });
 
   it('refuses an entry whose file name is anything but the dated name, so no customer value can be put into it', () => {

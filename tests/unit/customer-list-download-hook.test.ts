@@ -9,7 +9,7 @@ vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof im
 const mocks = vi.hoisted(() => ({ download: vi.fn() }));
 vi.mock('@/lib/masters/customer-list-client', () => ({ downloadCustomerList: mocks.download }));
 
-const { useCustomerListDownload } = await import('@/components/features/masters/use-customer-list-download');
+const { resetBefore, useCustomerListDownload } = await import('@/components/features/masters/use-customer-list-download');
 
 /**
  * The state of the customer list's download (STORY-14.04, AQP-585 AC-8; ux-spec 0.11.6, 0.11.8): idle, preparing, downloaded (with the file's name and the number of customers, which the import screen keeps for
@@ -67,6 +67,42 @@ describe('useCustomerListDownload', () => {
     finish({ status: 'ok', fileName: NAME, count: 2 });
     await vi.waitFor(() => expect(hook.render().state.step).toBe('downloaded'));
     expect(mocks.download).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['downloaded', { status: 'ok', fileName: NAME, count: 7 } as const],
+    ['failed', { status: 'failed' } as const],
+    ['busy', { status: 'busy' } as const],
+  ])('reset() returns a %s state to idle: the line belongs to the page it was made on (ux-spec 0.11.18 part 1, Lifetime)', async (_name, outcome) => {
+    answer(outcome);
+    const hook = await pressOnce();
+    expect(hook.render().state.step).not.toBe('idle');
+    hook.render().reset();
+    expect(hook.render().state).toEqual({ step: 'idle' });
+  });
+
+  it('reset() while the list is being prepared drops the answer that comes late, and the next press starts again', async () => {
+    let finish: (outcome: CustomerListOutcome) => void = () => undefined;
+    mocks.download.mockReturnValueOnce(new Promise<CustomerListOutcome>((resolve) => (finish = resolve)));
+    const hook = renderHook(useCustomerListDownload, undefined);
+    hook.render().press();
+    await vi.waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(1));
+    hook.render().reset();
+    expect(hook.render().state).toEqual({ step: 'idle' });
+    finish({ status: 'ok', fileName: NAME, count: 7 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(hook.render().state).toEqual({ step: 'idle' });
+    answer({ status: 'ok', fileName: NAME, count: 2 });
+    hook.render().press();
+    await vi.waitFor(() => expect(hook.render().state.step).toBe('downloaded'));
+    expect(hook.render().state).toEqual({ step: 'downloaded', fileName: NAME, count: 2 });
+  });
+
+  it('resetBefore(reset, action) resets first and then runs the action with its arguments', () => {
+    const calls: string[] = [];
+    const wrapped = resetBefore(() => calls.push('reset'), (a: number, b: string) => calls.push(`action ${a} ${b}`));
+    wrapped(3, 'x');
+    expect(calls).toEqual(['reset', 'action 3 x']);
   });
 
   it('after a download a new press is Preparing again and replaces the old answer', async () => {

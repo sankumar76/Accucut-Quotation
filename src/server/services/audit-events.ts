@@ -877,7 +877,7 @@ export const AUDIT_EVENTS = {
     status: 'wired',
     before: z.null(),
     after: z.strictObject({ customers: z.number().int().nonnegative(), fileName: z.string().regex(CUSTOMER_LIST_FILE_NAME) }),
-    describe: (_before, after) => ({ before: NO_DETAIL.before, after: `Downloaded ${after.customers} active customer${after.customers === 1 ? '' : 's'} as ${after.fileName}` }),
+    describe: (_before, after) => ({ before: NO_DETAIL.before, after: `Downloaded ${after.customers.toLocaleString('en-US')} active customer${after.customers === 1 ? '' : 's'} as ${after.fileName}` }),
   }),
 } as const;
 

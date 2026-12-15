@@ -62,9 +62,34 @@ describe('with no customer yet', () => {
     expect(markup).toContain('No customers yet');
     expect(markup).toContain('>Download the current list</button>');
     expect(text(markup)).toContain('With no customers yet, Download the current list gives the headings only. Use it as your template.');
-    // The two lines under the Search box are about customers there are, and the button has no line to be described by.
+    // The two lines under the Search box are about customers there are.
     expect(text(markup)).not.toContain('Select a customer to see all of its details');
-    expect(markup).not.toContain('aria-describedby');
+  });
+
+  it('the empty card says "Add the first customer, or import your customer list from Excel." and has both buttons, Import from Excel and Add customer, then the note (ux-spec 0.11.18 part 2 (d))', () => {
+    const markup = render([]);
+    const t = text(markup);
+    expect(t).toContain('Add the first customer, or import your customer list from Excel.');
+    expect(t).not.toContain('It starts with every default rate');
+    const card = markup.slice(markup.indexOf('No customers yet'));
+    const importAt = card.indexOf('Import from Excel');
+    const addAt = card.indexOf('Add customer');
+    const noteAt = card.indexOf('With no customers yet, Download the current list');
+    expect(importAt).toBeGreaterThan(-1);
+    expect(addAt).toBeGreaterThan(importAt);
+    expect(noteAt).toBeGreaterThan(addAt);
+    expect(card).toMatch(/href="\/masters\/customers\/import"/u);
+    expect(card).toMatch(/href="\/masters\/customers\/new"/u);
+    // Both are also in the header: two Import from Excel links and two Add customer links on an empty list.
+    expect(markup.split('href="/masters/customers/import"')).toHaveLength(3);
+    expect(markup.split('href="/masters/customers/new"')).toHaveLength(3);
+  });
+
+  it('the header button is described by the note of the empty card, because the line under the Search box is not shown then', () => {
+    const markup = render([]);
+    const match = /<button[^>]*aria-describedby="([^"]+)"[^>]*>[^]*?Download the current list/u.exec(markup);
+    expect(match?.[1]).toBeDefined();
+    expect(markup).toMatch(new RegExp(`<p[^>]*id="${match?.[1] ?? ''}"[^>]*>With no customers yet, Download the current list gives the headings only. Use it as your template.</p>`, 'u'));
   });
 
   it('does not say it when there are customers', () => {

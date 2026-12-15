@@ -94,7 +94,7 @@ function previewOf(rows: ReadonlyArray<ImportPreviewRow>, totals: Partial<Import
   };
 }
 
-const IDLE_DOWNLOAD = { state: { step: 'idle' }, press: () => undefined } as const;
+const IDLE_DOWNLOAD = { state: { step: 'idle' }, press: () => undefined, reset: () => undefined } as const;
 
 const html = (preview: CustomerImportPreview) =>
   renderToStaticMarkup(
@@ -404,7 +404,7 @@ describe('the card "Download the current list first" (STORY-14.04, AQP-585 AC-8)
         fileSize: '48 KB',
         onCancel: () => undefined,
         onChooseAnother: () => undefined,
-        download: { state: { step: 'downloaded', fileName: 'Customer-Master-2026-12-12-1430.xlsx', count: 7 }, press: () => undefined },
+        download: { state: { step: 'downloaded', fileName: 'Customer-Master-2026-12-12-1430.xlsx', count: 7 }, press: () => undefined, reset: () => undefined },
       }),
     );
     expect(markup).toContain('Customer-Master-2026-12-12-1430.xlsx was downloaded.');

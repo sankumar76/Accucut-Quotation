@@ -91,31 +91,31 @@ export interface CustomerListDownloadNoticeProps {
 }
 
 /**
- * The notice of a finished download, or nothing: Downloaded (a polite status: on the list page and the preview's card the file's name and what it holds; on the refusal page and in the file help only the line that says what
- * it holds and that it is the template, with no title), Failed (an alert) and Portal busy (an info status, the server's 503 with Retry-After).
+ * The notices of a finished download: Downloaded (inside the one polite status that is always in the page: on the list page and the preview's card the file's name and what it holds; on the refusal page and in the
+ * file help only the line that says what it holds and that it is the template, with no title), Failed (an alert, outside the status) and Portal busy (an info status, the server's 503 with Retry-After, outside it).
  */
 export function CustomerListDownloadNotice({ state, words }: CustomerListDownloadNoticeProps) {
-  if (state.step === 'downloaded') {
-    const { title, body } = words.downloaded(state.fileName, state.count);
-    return (
-      <Notice tone="success" role="status" {...(title === undefined ? {} : { title })}>
-        {body}
-      </Notice>
-    );
-  }
-  if (state.step === 'failed') {
-    return (
-      <Notice tone="danger" title={FAILED_TITLE} role="alert">
-        {words.failedBody}
-      </Notice>
-    );
-  }
-  if (state.step === 'busy') {
-    return (
-      <Notice tone="info" title={BUSY_TITLE} role="status">
-        {BUSY_BODY}
-      </Notice>
-    );
-  }
-  return null;
+  const done = state.step === 'downloaded' ? words.downloaded(state.fileName, state.count) : null;
+  return (
+    <>
+      {/* One polite status, in the page from the first render and empty until a line arrives: a status that is inserted together with its text is announced unreliably (ux-spec 0.11.18 part 1 (a); QLT-03). The notice inside has no role of its own, so a reader does not say it twice. Nothing here takes focus: the button keeps it. */}
+      <div role="status">
+        {done === null ? null : (
+          <Notice tone="success" role="none" {...(done.title === undefined ? {} : { title: done.title })}>
+            {done.body}
+          </Notice>
+        )}
+      </div>
+      {state.step === 'failed' ? (
+        <Notice tone="danger" title={FAILED_TITLE} role="alert">
+          {words.failedBody}
+        </Notice>
+      ) : null}
+      {state.step === 'busy' ? (
+        <Notice tone="info" title={BUSY_TITLE} role="status">
+          {BUSY_BODY}
+        </Notice>
+      ) : null}
+    </>
+  );
 }

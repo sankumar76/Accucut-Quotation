@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +27,29 @@ const refusals: ReadonlyArray<readonly [ImportRefusal, boolean, 'foot' | 'row']>
 ];
 
 const page = (refusal: ImportRefusal, state: CustomerListDownload = { step: 'idle' }): string =>
-  renderToStaticMarkup(createElement(RefusalPage, { refusal, onChooseAnother: () => undefined, download: { state, press } }));
+  renderToStaticMarkup(createElement(RefusalPage, { refusal, onChooseAnother: () => undefined, download: { state, press, reset: () => undefined } }));
+
+describe('the line belongs to the page it was made on: five events reset the download (ux-spec 0.11.18 part 1, Lifetime)', () => {
+  const source = readFileSync(fileURLToPath(new URL('../../src/components/features/masters/customer-import-screen.tsx', import.meta.url)), 'utf8');
+
+  it.each([
+    ['a file chosen or replaced', 'chooseFile'],
+    ['a file removed, and "Choose another file"', 'removeFile'],
+    ['Preview import', 'previewFile'],
+    ['Cancel import (the preview\'s own)', 'cancelImport'],
+  ])('%s goes through resetBefore(download.reset, ...)', (_event, action) => {
+    expect(source).toMatch(new RegExp(`resetBefore\\(download\\.reset, ${action}\\)`, 'u'));
+  });
+
+  it('Back to customers (the Cancel link of the Choose page) resets it too', () => {
+    expect(source).toMatch(/<Link href="\/masters\/customers" onClick=\{download\.reset\}>/u);
+  });
+
+  it('the screen has one download state, and no action of the import hook reaches the page without the reset', () => {
+    expect(source.match(/useCustomerListDownload\(\)/gu)).toHaveLength(1);
+    expect(source).toMatch(/const \{ phase, file, choose: chooseFile, remove: removeFile, preview: previewFile, cancel: cancelImport \} = useCustomerImport\(\)/u);
+  });
+});
 
 describe('which refusals offer the current list', () => {
   it.each(refusals)('%j: the button is %s', (refusal, offered) => {

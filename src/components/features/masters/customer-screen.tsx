@@ -10,7 +10,7 @@ import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
 import { AddCustomerLink } from './customer-add-link';
 import { ImportCustomersLink } from './customer-import-link';
-import { LIST_NOTE, SELECT_NOTE } from './customer-list-download-texts';
+import { DOWNLOAD_NOTE_ID, EMPTY_NOTE_ID, LIST_NOTE, SELECT_NOTE } from './customer-list-download-texts';
 import { CustomerListDownloadButton, CustomerListDownloadNotice, LIST_WORDS } from './customer-list-download-view';
 import { LOADING_CUSTOMER } from './customer-record-texts';
 import { CustomerResults } from './customer-results';
@@ -40,9 +40,6 @@ import { useCustomers } from './use-customers';
 
 const OPENING_ROWS = 4;
 
-/** The line under the Search box that describes the download button (the mock-up's `dl-note`). */
-const DOWNLOAD_NOTE_ID = 'customer-download-note';
-
 export interface CustomerScreenProps {
   readonly initialItems: ReadonlyArray<CustomerSummaryRow>;
 }
@@ -60,7 +57,7 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
     <>
       <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={
           <div className="flex flex-wrap gap-s-3">
-            <CustomerListDownloadButton download={download} {...(hasCustomers ? { describedBy: DOWNLOAD_NOTE_ID } : {})} />
+            <CustomerListDownloadButton download={download} describedBy={hasCustomers ? DOWNLOAD_NOTE_ID : EMPTY_NOTE_ID} />
             <ImportCustomersLink />
             <AddCustomerLink />
           </div>

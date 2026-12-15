@@ -9,11 +9,18 @@ export const PREPARING_LABEL = 'Preparing the list';
 /** "was downloaded." with the file's name, as the title of the success notice. */
 export const downloadedTitle = (fileName: string): string => `${fileName} was downloaded.`;
 
+/** A count of 1,000 or more is written with its thousands comma ("1,240"), as the over-2,000 refusal writes its numbers (ux-spec 0.11.18 part 2 (a)). */
+export const thousands = (count: number): string => count.toLocaleString('en-US');
+
+/** The ids of the two notes that describe the header button: under the Search box when the list has a customer, in the empty card when it has none (ux-spec 0.11.18 part 2 (d)). */
+export const DOWNLOAD_NOTE_ID = 'customer-download-note';
+export const EMPTY_NOTE_ID = 'customer-download-empty-note';
+
 /** What the file holds, in words, after "It holds ": the customers when there are some, the headings only when there are none, and no number when the answer carried none. */
 export function heldText(count: number | null): string {
   if (count === null) return 'your active customers';
   if (count === 0) return 'the headings only';
-  return `your ${count} active ${count === 1 ? 'customer' : 'customers'}`;
+  return `your ${thousands(count)} active ${count === 1 ? 'customer' : 'customers'}`;
 }
 
 export const listDownloadedBody = (count: number | null): string => `It holds ${heldText(count)}, in the same columns as the import file. Deleted customers are not in it. The download is in the audit log.`;

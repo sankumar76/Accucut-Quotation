@@ -1,4 +1,4 @@
-import { heldText } from './customer-list-download-texts';
+import { heldText, thousands } from './customer-list-download-texts';
 
 /**
  * The words that only the import screen (SCR-28) draws for the customer list's download (STORY-14.04, AQP-585 AC-8; ux-spec 0.11.8 and 0.11.14): the card of a preview, the file help's details and the whole-file
@@ -36,7 +36,7 @@ export interface CardTotals {
   readonly toRestore: number;
 }
 
-const counted = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+const counted = (count: number, one: string, many: string): string => `${thousands(count)} ${count === 1 ? one : many}`;
 
 /** The first paragraph of the card: the sentence about what the import does is there only when something applies, and names only what applies. */
 export function cardIntro(totals: CardTotals): string {

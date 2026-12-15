@@ -22,7 +22,7 @@ import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-lim
 import { FileLayoutHelp } from './customer-import-file-help';
 import { CustomerImportDownloadNotice, CustomerListHelpDownload } from './customer-import-download-view';
 import { CustomerListDownloadButton } from './customer-list-download-view';
-import { useCustomerListDownload, type CustomerListDownloadState } from './use-customer-list-download';
+import { resetBefore, useCustomerListDownload, type CustomerListDownloadState } from './use-customer-list-download';
 import {
   announcement,
   BUSY_TEXT,
@@ -194,9 +194,15 @@ function uploadProblem(phase: ImportPhase): string | null {
 }
 
 export function CustomerImportScreen() {
-  const { phase, file, choose, remove, preview, cancel } = useCustomerImport();
+  const { phase, file, choose: chooseFile, remove: removeFile, preview: previewFile, cancel: cancelImport } = useCustomerImport();
   // One download of the current list for the whole screen: the file help, the preview's card and the refusal page share it, so what one did is what the others show (story 14.04).
   const download = useCustomerListDownload();
+  // The line belongs to the page on which the button was pressed (ux-spec 0.11.18 part 1, Lifetime): it goes back to idle when "Choose another file" is pressed (it removes the file), when a file is chosen, replaced or
+  // removed, when Preview import is pressed, and when Cancel import or Back to customers is pressed. A refusal or a preview that comes later never opens with a line, a failure or a busy notice of an earlier page.
+  const choose = resetBefore(download.reset, chooseFile);
+  const remove = resetBefore(download.reset, removeFile);
+  const preview = resetBefore(download.reset, previewFile);
+  const cancel = resetBefore(download.reset, cancelImport);
   const { Component: PreviewView, failed: previewViewFailed } = useLazyComponent<PreviewViewProps>(loadPreviewView, phase.step === 'preview');
   const input = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
@@ -345,7 +351,9 @@ export function CustomerImportScreen() {
             </CardContent>
             <CardFooter>
               <Button variant="secondary" asChild>
-                <Link href="/masters/customers">{CANCEL}</Link>
+                <Link href="/masters/customers" onClick={download.reset}>
+                  {CANCEL}
+                </Link>
               </Button>
               <span className="flex-1" />
               <Button disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>

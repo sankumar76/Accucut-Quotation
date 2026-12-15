@@ -62,6 +62,8 @@ test.describe('SCR-12 (AQP-585 AC-1, AC-8)', () => {
     if (!narrow) expect(before).toBeLessThan(importLink);
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
+    // The polite status is in the page before the press and is empty (ux-spec 0.11.18 part 1 (a)).
+    await expect(page.getByRole('status').filter({ hasText: 'was downloaded.' })).toHaveCount(0);
 
     const { name, sheet } = await pressAndRead(page, () => downloadButton(page).click());
     expect(name).toMatch(FILE_NAME);
@@ -72,6 +74,9 @@ test.describe('SCR-12 (AQP-585 AC-1, AC-8)', () => {
     const line = page.getByRole('status').filter({ hasText: `${name} was downloaded.` });
     await expect(line).toBeVisible();
     await expect(line).toContainText('The download is in the audit log.');
+    // The line is in the one status, not in a second one inside it, and focus stays on the button (ux-spec 0.11.18 part 1 (b), (c)).
+    await expect(page.getByRole('status').filter({ hasText: 'The download is in the audit log.' })).toHaveCount(1);
+    await expect(downloadButton(page)).toBeFocused();
     await expect(downloadButton(page)).toBeEnabled();
   });
 
@@ -141,6 +146,14 @@ test.describe('SCR-28 (AQP-585 AC-8)', () => {
     await expect(page.getByText(`${name} was downloaded.`)).toHaveCount(0);
     await expect(downloadButton(page)).toBeEnabled();
     await expectNoAxeViolations(page);
+    // The line belongs to the page it was made on: "Choose another file" clears it, and a second refusal opens without it (ux-spec 0.11.18 part 1, Lifetime).
+    await choose.click();
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
+    await expect(page.getByRole('status').filter({ hasText: 'It holds' })).toHaveCount(0);
+    await page.locator('input[type="file"]').setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'It holds' })).toHaveCount(0);
   });
 
   test('the refusals "too many rows" and "cannot be opened" have no download button', async ({ page }) => {
