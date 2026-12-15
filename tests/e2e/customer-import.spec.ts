@@ -6,6 +6,7 @@ import { buildCustomerWorkbook, inventedRow, type InventedRow } from '../support
 
 import { API, JSON_HEADERS, makeCustomerWith } from './support/customers';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, tokenColour } from './support/design-system';
+import { E2E_PASSWORD } from './support/auth';
 import { ADMIN_STATE } from './support/servers';
 import { test } from './support/test';
 
@@ -385,8 +386,8 @@ interface ChangeWorld {
   readonly rows: Readonly<Record<'clearsEmail' | 'emptiesMobile' | 'changesPincode' | 'reorders' | 'respells' | 'restored', InventedRow>>;
 }
 
-const ONE = '+99 555 0201';
-const TWO = '+99 555 0202';
+const ONE = '+99 555 0111';
+const TWO = '+99 555 0112';
 
 /** A row of the file that holds the customer as the portal has it, every cell not named left empty, so the change under test is the only one. */
 const emptyRow = (shortName: string, name: string, more: InventedRow = {}): InventedRow =>
@@ -436,7 +437,7 @@ const tableNamed = (page: Page, caption: string) => page.locator('table').filter
 const cardsNamed = (page: Page, name: string) => page.getByRole('list', { name, exact: true });
 
 test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', () => {
-  test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll and no download or Import control', async ({ page }) => {
+  test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll, no download control and no password box in the page', async ({ page }) => {
     test.slow();
     const world = await makeChangeWorld(page);
     await openImport(page);
@@ -448,7 +449,7 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(page.getByRole('tab', { name: 'To update 4' })).toHaveAttribute('aria-selected', 'true');
     for (const tab of ['To add 2', 'Problems 2', 'Warnings 1', 'To restore 1']) await expect(page.getByRole('tab', { name: tab })).toBeVisible();
     await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Import$/ })).toHaveCount(0);
+    await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
 
     // To update: the markers of what is cleared and removed, in words, by icon and by strike-through, in amber (AC-6).
     const clears = changeCard(page, world.clearsEmail.name);
@@ -459,7 +460,7 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(empties.getByText('Removes 2 phone numbers')).toBeVisible();
     await expect(empties.getByText('All phone numbers will be removed')).toBeVisible();
     await expect(empties.getByText('Will be removed')).toHaveCount(2);
-    await expect(empties.getByText('+99 555 0201')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(empties.getByText('+99 555 0111')).toHaveCSS('text-decoration-line', 'line-through');
     await expect(changeCard(page, world.reorders.name).getByText('Same numbers, new order')).toBeVisible();
     await expect(changeCard(page, world.changesPincode.name).getByText('No field is cleared')).toBeVisible();
     // The amber edge (a 4 px inset shadow, beside the card's own drop shadow) belongs to the two cards that lose data, and to no other.
@@ -569,5 +570,91 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
     await expect(previewButton(page)).toBeDisabled();
+  });
+});
+
+test.describe('The confirm and the result (AQP-584 AC-3, AC-8; ux-spec 0.45)', () => {
+  const importButton = (page: Page, customers: number): Locator => page.getByRole('button', { name: customers === 1 ? 'Import 1 customer' : `Import ${customers} customers` });
+  const passwordBox = (page: Page): Locator => page.getByLabel('Your password', { exact: true });
+
+  /** Two new customers with a Code and a name no other run has (the three screen sizes and the retries never meet). */
+  const twoNewRows = (): { readonly rows: ReadonlyArray<InventedRow>; readonly codes: readonly [string, string] } => {
+    const tag = randomBytes(3).toString('hex').toUpperCase();
+    const codes: readonly [string, string] = [`EXCA${tag}`, `EXCB${tag}`];
+    return { codes, rows: codes.map((code, index) => inventedRow({ shortName: code, name: `Example Confirm ${index === 0 ? 'Alpha' : 'Beta'} ${tag} Ltd`, mobile: '' })) };
+  };
+
+  test('a wrong password says so and saves nothing, the right one saves, and the result names what was added', async ({ page }) => {
+    await openImport(page);
+    const { rows, codes } = twoNewRows();
+    await chooseRows(page, rows);
+    // Nothing is cleared or removed, so there is no tick box and Import is on.
+    await expect(page.getByText('I have checked')).toHaveCount(0);
+    await expect(importButton(page, 2)).toBeEnabled();
+    await importButton(page, 2).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Confirm the import with your password' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('This import adds 2, updates 0 and brings back 0 customers')).toBeVisible();
+    await expect(page.getByText('Adds 2, updates 0, brings back 0, skips 0.')).toBeVisible();
+    await expect(passwordBox(page)).toBeFocused();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+
+    // An empty box sends nothing and says the password is needed (no attempt is counted).
+    let sent = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/customers/import/confirm')) sent += 1;
+    });
+    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    expect(sent).toBe(0);
+
+    // A wrong password: the alert, an empty box that has focus, and the dialog stays open.
+    await passwordBox(page).fill(`${E2E_PASSWORD}-wrong`);
+    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('That password is not correct. Try again.');
+    await expect(passwordBox(page)).toHaveValue('');
+    await expect(passwordBox(page)).toBeFocused();
+
+    // Escape closes the dialog and focus returns to Import.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(importButton(page, 2)).toBeFocused();
+
+    // The right password: the result.
+    await importButton(page, 2).click();
+    await passwordBox(page).fill(E2E_PASSWORD);
+    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(page.getByText('Import finished.')).toBeVisible();
+    await expect(page.getByText('2 customers were saved: 2 added, 0 updated and 0 brought back.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Result' })).toBeFocused();
+    await expect(page.getByText('Customers added (2)')).toBeVisible();
+    for (const code of codes) await expect(page.getByText(code, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Applied and previewed')).toBeVisible();
+    // The password is nowhere in the page.
+    expect(await page.content()).not.toContain(E2E_PASSWORD);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: 'Import another file' }).click();
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
+  });
+
+  test('a preview that clears a field or removes a number holds Import off until the box is ticked', async ({ page }) => {
+    await openImport(page);
+    const world = await makeChangeWorld(page);
+    await chooseRows(page, [world.rows.clearsEmail, world.rows.emptiesMobile]);
+    const tick = page.getByRole('checkbox', { name: 'I have checked the 1 field and 2 phone numbers that will be cleared or removed.' });
+    await expect(tick).toBeVisible();
+    await expect(importButton(page, 2)).toBeDisabled();
+    await expect(page.getByText('Tick the box to continue.')).toBeVisible();
+    await expect(importButton(page, 2)).toHaveAccessibleDescription('Tick the box to continue.');
+    await tick.check();
+    await expect(importButton(page, 2)).toBeEnabled();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Cancel import' }).click();
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
   });
 });

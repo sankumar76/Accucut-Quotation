@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { customerOriginFrom } from '@/lib/masters/customer-origin';
 import type { CustomerImportPreview } from '@/lib/masters/customer-import-preview';
 import type { CustomerImportResult } from '@/lib/masters/customer-import-result';
 import { createAuditRepository } from '@/server/repositories/audit-repository';
@@ -240,6 +241,11 @@ describe('a good file of adds, updates and restores (AC-4, AC-5, AC-8)', () => {
     const lathe = defined(rows.find((row) => row.event === 'master.edited' && (row.after as { shortName: string }).shortName === 'ExLathe'));
     expect(lathe.before).toMatchObject({ shortName: 'EXLATHE' });
     expect(lathe.after).toMatchObject({ shortName: 'ExLathe', details: ['shortName'] });
+
+    // The customer page's origin line (SCR-27, AQP-594) reads these two entries as written: added by import, and restored by import; the edit of an existing customer shows no line.
+    expect(customerOriginFrom({ event: created.event, after: created.after, createdAt: new Date() })).toMatchObject({ kind: 'added' });
+    expect(customerOriginFrom({ event: restored.event, after: restored.after, createdAt: new Date() })).toMatchObject({ kind: 'restored' });
+    expect(customerOriginFrom({ event: lathe.event, after: lathe.after, createdAt: new Date() })).toBeNull();
 
     // No contact value of any customer is in any entry (DL-735, DL-742).
     const text = JSON.stringify(rows);

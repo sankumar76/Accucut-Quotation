@@ -46,7 +46,11 @@ export function PasswordForm({ state, totals, onSubmit, onClose }: ConfirmDialog
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    // An empty box sends nothing (the screen says so); focus goes back to it so the Admin can type.
+    if (password === '') box.current?.focus();
     onSubmit(password);
+    // The password has gone in the one request: it is not kept in the page.
+    setPassword('');
   };
 
   return (
