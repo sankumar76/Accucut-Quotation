@@ -51,6 +51,11 @@ describe('SQR-567-10: the cost view keeps the room of the scrollbar, so the page
     expect(declarations).toMatch(/^scrollbar-gutter:\s*stable;?$/);
   });
 
+  it('asks for it from 1024 px only: the menu drawer below it locks the page\'s scrolling and adds the bar\'s width as a margin, so the room would be taken twice (SQR-567-13)', () => {
+    const plain = read('src/app/globals.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(plain).toMatch(/@media \(min-width: 1024px\) \{\s*html:has\(\[data-cost-tree\]\) \{\s*scrollbar-gutter: stable;\s*\}\s*\}/);
+  });
+
   it('is asked for nowhere else: no other stylesheet, and no script or component writes scrollbar-gutter', () => {
     const others = sourceFiles(join(ROOT, 'src'))
       .map((path) => relative(ROOT, path).replaceAll('\\', '/'))
@@ -58,7 +63,8 @@ describe('SQR-567-10: the cost view keeps the room of the scrollbar, so the page
     expect(others).toEqual([]);
   });
 
-  it('has the mark in the cost view\'s first paint: the tree\'s panel is written by the shell, a direct child of the page layout', async () => {
+  // That the panel is in the streamed shell, and so in the first paint, is pinned by cost-tree-payload.test.ts ("has the closed panel and its summary ... in the shell"); this renderer does not stream.
+  it('marks the cost view\'s tree panel once when the page has a tree and not at all when it has none (SQR-567-14)', async () => {
     const view: NodeCostsView = await createCostWorld({}).service.getNodeCosts(LEAD, COST_ESTIMATE_ID, COST_FIRST_NODE_ID);
     const tree = [{ id: '00000000-0000-4000-8000-000000000001', parentId: null, slNo: '1', nodeKind: 'MAIN_ASSEMBLY', label: 'Invented assembly' }] as const;
     const withTree = renderToStaticMarkup(createElement(CostDetails, { view, code: 'Q-2026-0318', calculatedAt: '05/11/2026, 10:42 IST', tree }));
