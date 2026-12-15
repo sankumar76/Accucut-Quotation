@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
+import { customerWarnings } from '@/lib/masters/customer-details';
 import { getMastersService } from '@/server/composition';
 import { withRoute } from '@/server/http/with-route';
-import { customerIdParamsSchema, customerSchema, updateCustomerBodySchema } from '@/server/views/schemas/customers';
+import { customerIdParamsSchema, savedCustomerSchema, updateCustomerBodySchema } from '@/server/views/schemas/customers';
 
 const NO_CONTENT = 204;
 
@@ -16,9 +17,11 @@ export const PATCH = withRoute({
   method: 'PATCH',
   params: customerIdParamsSchema,
   body: updateCustomerBodySchema,
-  output: customerSchema,
-  handler: ({ user, requestId, params, body }) =>
-    getMastersService().updateCustomer({ actorId: user.id, actorLabel: user.name, requestId }, params.id, body),
+  output: savedCustomerSchema,
+  handler: async ({ user, requestId, params, body }) => {
+    const customer = await getMastersService().updateCustomer({ actorId: user.id, actorLabel: user.name, requestId }, params.id, body);
+    return { ...customer, warnings: customerWarnings(customer) };
+  },
 });
 
 /**

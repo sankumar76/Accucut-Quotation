@@ -84,7 +84,9 @@ describe('no second copy of the number sits next to the words of the field', () 
     'src/server/views/schemas/customers.ts',
     'src/server/services/customer-service.ts',
     'src/components/features/masters/customer-texts.ts',
-    'src/components/features/masters/customer-details-fields.tsx',
+    'src/components/features/masters/customer-record-fields.tsx',
+    'src/components/features/masters/customer-record-texts.ts',
+    'src/lib/masters/customer-record-form.ts',
   ];
 
   it.each(SUBJECT_FILES)('%s repeats no 80 beside "subject"', (path) => {
