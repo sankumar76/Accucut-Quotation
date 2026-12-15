@@ -81,3 +81,7 @@ On #1073's run of record 48266216080 (head `add878ad`, a PR run; the PR changes 
 ---
 ## No second sighting on `88f44441` (CI 48449399058) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.338; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 `partform-placeholder.spec.ts:86` passed at three widths ([mobile] 7.7 / 8.0 s, [tablet] 13.3 / 9.2 s, [desktop] 7.7 / 9.0 s). The DEF stays closed.
+
+---
+## G8-C-DEF145CLS read at N `eadb32e0` (15 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.348; clean job logs of CI 49601252772 read, nothing run, no local browser (DL-233))
+The defect stays closed. DEF-145's own check at N: `partform-placeholder.spec.ts` 7 / 7 / 7 and `rates-changed.spec.ts` 4 / 4 / 4 `✓` on attempt 1 ([mobile] / [tablet] / [desktop]). **G8-C-DEF145CLS** (reviewer-performance's report, DL-473 (B)): MET as reported, CLS 0.000 on every run at H1 (`performance.md:345`, standing at `4a9b59d3`); not re-read at N, whose one product delta (#1115) touches `parts-tree-list.tsx`, a file the Lead's tree shares. Details in `N-eadb32e0-read.md` section 11.4.
