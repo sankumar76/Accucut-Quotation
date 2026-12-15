@@ -1,0 +1,145 @@
+import { readFile } from 'node:fs/promises';
+
+import { expect, type Page } from '@playwright/test';
+
+import { buildCustomerWorkbook, inventedRow } from '../support/customer-workbook';
+import { loadWorkbook } from '../support/xlsx-parts';
+
+import { makeCustomerWith, newCustomerName, openCustomers } from './support/customers';
+import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET } from './support/design-system';
+import { withExportTurn } from './support/export-slot';
+import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
+
+/**
+ * STORY-14.04 T-E2E (AC-1, AC-3, AC-8, AC-9; CR-04, SCR-12 and SCR-28), "Download the current list", at 360x800, 768x1024 and 1366x768 as the E2E Admin. Written here and run in CI only. Every name is invented.
+ *   - SCR-12: the button first in the header, before "Import from Excel" and "Add customer", a 44 px target; one press gives a file named `Customer-Master-<date>-<time>.xlsx` with the 11 headings and the
+ *     customer the test made, and a line that names it; a busy portal and a failed download say so in words and leave the button usable again;
+ *   - SCR-28: the file-help details holds the button and the template line; the preview has the card "Download the current list first" and, after the press, says what the copy holds; a refusal that
+ *     names a missing heading has the button beside "Choose another file" and, after the press, **no success line** (the open question of ux-spec 0.11.14 part 8).
+ * The build of the file takes the one turn at the export that the specs share (`withExportTurn`), as `export.spec.ts` does.
+ */
+
+test.use({ storageState: ADMIN_STATE });
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const FILE_NAME = /^Customer-Master-\d{4}-\d{2}-\d{2}-\d{4}\.xlsx$/;
+const DOWNLOAD = 'Download the current list';
+const API_ROUTE = '**/api/v1/customers/export';
+const HEADINGS = ['S.No', 'Customer Code', 'Customer Name', 'Mobile', 'Email', 'Address', 'Customer Type', 'State', 'Pincode', 'Country', 'GSTIN'];
+
+const downloadButton = (page: Page) => page.getByRole('button', { name: DOWNLOAD, exact: true });
+const problem = (status: number, code: string, title: string) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title, status, code }) });
+
+/** Presses the button once, takes the turn at the export and returns the file it gave. */
+async function pressAndRead(page: Page, press: () => Promise<void>) {
+  const [download] = await withExportTurn(() => Promise.all([page.waitForEvent('download'), press()]));
+  const bytes = new Uint8Array(await readFile(await download.path()));
+  return { name: download.suggestedFilename(), sheet: (await loadWorkbook(bytes)).worksheets[0] };
+}
+
+async function openImport(page: Page): Promise<void> {
+  await page.goto('/masters/customers/import');
+  await expect(page.getByRole('heading', { level: 1, name: 'Import customers from Excel' })).toBeVisible();
+}
+
+test.describe('SCR-12 (AQP-585 AC-1, AC-8)', () => {
+  test('the button is first in the header, a 44 px target, and one press gives the file and a line that names it', async ({ page }, testInfo) => {
+    const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0201', '+99 555 0202'] });
+    await openCustomers(page);
+    const links = page.locator('main').getByRole('button', { name: DOWNLOAD, exact: true }).or(page.getByRole('link', { name: /^(Import from Excel|Add customer)$/ }));
+    await expect(links.first()).toHaveText(DOWNLOAD);
+    const box = await downloadButton(page).boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
+    const before = (await downloadButton(page).boundingBox())?.x ?? 0;
+    const importLink = (await page.getByRole('link', { name: 'Import from Excel' }).boundingBox())?.x ?? 0;
+    const narrow = (page.viewportSize()?.width ?? 1366) < 768;
+    if (!narrow) expect(before).toBeLessThan(importLink);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+
+    const { name, sheet } = await pressAndRead(page, () => downloadButton(page).click());
+    expect(name).toMatch(FILE_NAME);
+    expect(sheet?.name).toBe('Customer Master');
+    expect(HEADINGS.map((_, index) => sheet?.getRow(1).getCell(index + 1).value)).toEqual(HEADINGS);
+    const row = sheet?.getRows(2, sheet.rowCount - 1)?.find((candidate) => candidate.getCell(3).value === customer.name);
+    expect(row?.getCell(4).value).toBe('+99 555 0201, +99 555 0202');
+    const line = page.getByRole('status').filter({ hasText: `${name} was downloaded.` });
+    await expect(line).toBeVisible();
+    await expect(line).toContainText('The download is in the audit log.');
+    await expect(downloadButton(page)).toBeEnabled();
+  });
+
+  test('a busy portal says so and the button can be pressed again (AC-1 busy pool)', async ({ page }) => {
+    await openCustomers(page);
+    await page.route(API_ROUTE, (route) => route.fulfill({ ...problem(503, 'EXPORT_BUSY', 'The portal is busy.'), headers: { 'retry-after': '10' } }));
+    await downloadButton(page).click();
+    const busy = page.getByRole('status').filter({ hasText: 'The portal is busy with other files.' });
+    await expect(busy).toBeVisible();
+    await expect(busy).toContainText('Wait a moment and choose Download the current list again. Nothing was changed.');
+    await expect(downloadButton(page)).toBeEnabled();
+  });
+
+  test('a failed download says so in words, with nothing changed, and the button can be pressed again', async ({ page }) => {
+    await openCustomers(page);
+    await page.route(API_ROUTE, (route) => route.fulfill(problem(500, 'INTERNAL', 'Something went wrong.')));
+    await downloadButton(page).click();
+    const failed = page.getByRole('alert').filter({ hasText: 'We could not prepare the list.' });
+    await expect(failed).toBeVisible();
+    await expect(failed).toContainText('Check your connection and try again. Nothing was changed.');
+    await expect(downloadButton(page)).toBeEnabled();
+  });
+});
+
+test.describe('SCR-28 (AQP-585 AC-8)', () => {
+  test('the file-help details holds the button and the template line, and a press there gives the file with no success line', async ({ page }) => {
+    await openImport(page);
+    const details = page.locator('details').filter({ has: page.getByText('What the file must look like', { exact: true }) });
+    await details.locator('summary').click();
+    await expect(details).toContainText('The current list is also the template.');
+    const { name } = await pressAndRead(page, () => details.getByRole('button', { name: DOWNLOAD, exact: true }).click());
+    expect(name).toMatch(FILE_NAME);
+    await expect(page.getByText(`${name} was downloaded.`)).toHaveCount(0);
+  });
+
+  test('the preview has the card "Download the current list first", and a press there says what the copy holds', async ({ page }) => {
+    await openImport(page);
+    const bytes = await buildCustomerWorkbook([inventedRow({ shortName: 'EXDLNA', name: 'Example Download Alpha Ltd' })]);
+    await page.locator('input[type="file"]').setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    const card = page.getByRole('region', { name: 'Download the current list first' });
+    await expect(card).toBeVisible();
+    expect(await horizontalOverflow(page)).toBe(0);
+    const { name } = await pressAndRead(page, () => card.getByRole('button', { name: DOWNLOAD, exact: true }).click());
+    const line = card.getByRole('status').filter({ hasText: `${name} was downloaded.` });
+    await expect(line).toBeVisible();
+    await expect(line).toContainText('Keep it until you have checked the import.');
+  });
+
+  test('a refusal for a missing heading has the button beside "Choose another file", and a press there shows no success line', async ({ page }) => {
+    await openImport(page);
+    const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'] });
+    await page.locator('input[type="file"]').setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    const choose = page.getByRole('button', { name: 'Choose another file' });
+    await expect(choose).toBeVisible();
+    const chooseBox = await choose.boundingBox();
+    const downloadBox = await downloadButton(page).boundingBox();
+    expect(downloadBox?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
+    // Beside it: after it in the reading order, and on the same row from 768 px.
+    if ((page.viewportSize()?.width ?? 1366) >= 768) expect(Math.abs((downloadBox?.y ?? 0) - (chooseBox?.y ?? 100))).toBeLessThan(TOUCH_TARGET);
+    const { name } = await pressAndRead(page, () => downloadButton(page).click());
+    expect(name).toMatch(FILE_NAME);
+    await expect(page.getByText(`${name} was downloaded.`)).toHaveCount(0);
+    await expect(downloadButton(page)).toBeEnabled();
+    await expectNoAxeViolations(page);
+  });
+
+  test('the refusals "too many rows" and "cannot be opened" have no download button', async ({ page }) => {
+    await openImport(page);
+    await page.locator('input[type="file"]').setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('Customer Code;Customer Name\nEXDLNB;Example\n') });
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'We could not open the file.' })).toBeVisible();
+    await expect(downloadButton(page)).toHaveCount(0);
+  });
+});

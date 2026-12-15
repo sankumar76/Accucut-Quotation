@@ -89,10 +89,10 @@ test('a workbook with a heading missing is refused whole, naming the heading, an
   // In the list of the 11 headings the missing one is marked by words too, not by colour alone (SQR-583-20); the group labels are h3 headings (ux-spec 0.11.14 part 2).
   await expect(page.getByText('Mobile (missing)')).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'The 11 headings, in the template' })).toBeVisible();
-  // The refusal page (0.11.14 part 3): no file box, no "How this import works", and "Choose another file" alone, as the primary button.
+  // The refusal page (0.11.14 part 3): no file box, no "How this import works", and "Choose another file" as the primary button, with "Download the current list" beside it (story 14.04: a heading missing is one of the five refusals that offer the template).
   await expect(page.getByRole('heading', { name: 'Choose the file' })).toHaveCount(0);
   await expect(page.getByText('How this import works')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download the current list' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
   expect(await horizontalOverflow(page)).toBe(0);
   await expectNoAxeViolations(page);
@@ -316,7 +316,7 @@ test('the disabled Preview import is tied to "Choose a file first." and the butt
 });
 
 test.describe('What the file must look like (AQP-583 AC-11)', () => {
-  test('is a closed details with the paragraph and the table of the 11 headings, keyboard-operable, scrolling inside its own region, and no download control', async ({ page }) => {
+  test('is a closed details with the paragraph and the table of the 11 headings, keyboard-operable, scrolling inside its own region, and the button and template line of the current list after it (story 14.04)', async ({ page }) => {
     await openImport(page);
     const details = page.locator('details').filter({ has: page.getByText('What the file must look like', { exact: true }) });
     await expect(details).not.toHaveAttribute('open', '');
@@ -331,8 +331,8 @@ test.describe('What the file must look like (AQP-583 AC-11)', () => {
     await expect(region.getByRole('row', { name: /Email/ })).toContainText('One e-mail address. A cell with more than one address is a problem row.');
     await expect(region.getByRole('row', { name: /^Customer Code/ })).toContainText('Yes');
     await expect(region.getByRole('row', { name: /^Mobile/ })).toContainText('No');
-    await expect(details.getByRole('button', { name: /download/i })).toHaveCount(0);
-    await expect(details).not.toContainText('also the template');
+    await expect(details.getByRole('button', { name: 'Download the current list' })).toBeVisible();
+    await expect(details).toContainText('The current list is also the template.');
     await region.focus();
     await expect(region).toBeFocused();
     // No box of its own (ux-spec 0.55 0.11.15 part 3): the border width of the details is 0, and the summary shows its native marker (SQR-583-26).
@@ -364,7 +364,7 @@ const tableNamed = (page: Page, caption: string) => page.locator('table').filter
 const cardsNamed = (page: Page, name: string) => page.getByRole('list', { name, exact: true });
 
 test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', () => {
-  test('shows the heading with focus, the tiles, the six tabs with their counts, and on each of the three tabs the table from 768 px and the cards below it, with no sideways scroll and no download or Import control', async ({ page }) => {
+  test('shows the heading with focus, the tiles, the six tabs with their counts, and on each of the three tabs the table from 768 px and the cards below it, with no sideways scroll, the card "Download the current list first" and no Import control', async ({ page }) => {
     await openImport(page);
     await chooseFileOfFour(page);
     await expect(page.getByRole('heading', { level: 2, name: 'Check the preview' })).toBeFocused();
@@ -372,7 +372,8 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(page.getByRole('status').filter({ hasText: 'Preview ready: 2 to add, 2 problem rows.' })).toHaveCount(1);
     await expect(page.getByRole('tab', { name: 'To add 2' })).toHaveAttribute('aria-selected', 'true');
     for (const tab of ['Problems 2', 'Warnings 1', 'To restore 0']) await expect(page.getByRole('tab', { name: tab })).toBeVisible();
-    await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Download the current list first' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Download the current list' })).toHaveCount(1);
     await expect(page.getByRole('button', { name: /^Import$/ })).toHaveCount(0);
 
     // To add: the long name wraps and the page does not scroll sideways; a customer with no phone says "Not entered".
