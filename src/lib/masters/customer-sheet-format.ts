@@ -1,3 +1,5 @@
+import { COMPANY_AND_PRODUCT_NAME } from '../product-name';
+
 import { CUSTOMER_IMPORT_HEADINGS, CUSTOMER_IMPORT_SHEET_NAME, type ImportColumnKey } from './customer-import-headings';
 
 /**
@@ -72,7 +74,7 @@ export const CUSTOMER_SHEET_FORMAT = deepFreeze({
   /** Every cell. */
   numberFormat: 'General',
   /** The workbook's creator and last-modified-by: a fixed product name, never a person's. */
-  author: 'Accucut Quotation Portal',
+  author: COMPANY_AND_PRODUCT_NAME,
   /** The autofilter of a sheet with `customers` data rows: `A1:K<n+1>`, and `A1:K1` with none. */
   autoFilterOf: (customers: number): string => `A1:${LAST_COLUMN_LETTER}${customers + 1}`,
 });

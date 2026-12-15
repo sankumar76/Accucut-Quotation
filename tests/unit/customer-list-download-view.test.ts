@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { CustomerImportDownloadCard } from '@/components/features/masters/customer-import-download-card';
-import { CustomerListDownloadButton, CustomerListDownloadNotice, CustomerListHelpDownload } from '@/components/features/masters/customer-list-download-view';
-import { cardIntro, heldText, type DownloadPlace } from '@/components/features/masters/customer-list-download-texts';
+import { AGAIN_LABELS, CustomerImportDownloadNotice, CustomerListHelpDownload } from '@/components/features/masters/customer-import-download-view';
+import { cardIntro } from '@/components/features/masters/customer-import-download-texts';
+import { CustomerListDownloadButton, CustomerListDownloadNotice, LIST_WORDS } from '@/components/features/masters/customer-list-download-view';
+import { heldText } from '@/components/features/masters/customer-list-download-texts';
 import type { CustomerListDownload } from '@/components/features/masters/use-customer-list-download';
 
 /**
@@ -17,9 +19,14 @@ const NAME = 'Customer-Master-2026-12-12-1430.xlsx';
 const DOWNLOADED: CustomerListDownload = { step: 'downloaded', fileName: NAME, count: 7 };
 const press = () => undefined;
 
+/** The four places a download is drawn: the list's header (SCR-12) and, on SCR-28, the card of a preview, the file help and the refusal page. Only the card changes the button's words (`AGAIN_LABELS`). */
+type DownloadPlace = 'list' | 'card' | 'help' | 'refusal';
 const button = (state: CustomerListDownload, place: DownloadPlace, describedBy?: string): string =>
-  renderToStaticMarkup(createElement(CustomerListDownloadButton, { download: { state, press }, place, ...(describedBy === undefined ? {} : { describedBy }) }));
-const notice = (state: CustomerListDownload, place: DownloadPlace): string => renderToStaticMarkup(createElement(CustomerListDownloadNotice, { state, place }));
+  renderToStaticMarkup(
+    createElement(CustomerListDownloadButton, { download: { state, press }, ...(place === 'card' ? { labels: AGAIN_LABELS } : {}), ...(describedBy === undefined ? {} : { describedBy }) }),
+  );
+const notice = (state: CustomerListDownload, place: DownloadPlace): string =>
+  renderToStaticMarkup(place === 'list' ? createElement(CustomerListDownloadNotice, { state, words: LIST_WORDS }) : createElement(CustomerImportDownloadNotice, { state, place }));
 const text = (markup: string): string => markup.replace(/<[^>]*>/gu, ' ').replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replace(/\s+/gu, ' ').trim();
 
 describe('the button', () => {

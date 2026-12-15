@@ -26,7 +26,8 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const FILE_NAME = /^Customer-Master-\d{4}-\d{2}-\d{2}-\d{4}\.xlsx$/;
 const DOWNLOAD = 'Download the current list';
 const API_ROUTE = '**/api/v1/customers/export';
-const HEADINGS = ['S.No', 'Customer Code', 'Customer Name', 'Mobile', 'Email', 'Address', 'Customer Type', 'State', 'Pincode', 'Country', 'GSTIN'];
+/** AQP-585 AC-5: row 1 holds the 11 headings in A to K, in the order of the format of record (the import's own order). */
+const HEADINGS = ['S.No', 'Customer Code', 'Customer Name', 'Customer Type', 'Address', 'State', 'Pincode', 'Country', 'Mobile', 'Email', 'GSTIN'];
 
 const downloadButton = (page: Page) => page.getByRole('button', { name: DOWNLOAD, exact: true });
 const problem = (status: number, code: string, title: string) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title, status, code }) });
@@ -49,7 +50,7 @@ async function openImport(page: Page): Promise<void> {
 
 test.describe('SCR-12 (AQP-585 AC-1, AC-8)', () => {
   test('the button is first in the header, a 44 px target, and one press gives the file and a line that names it', async ({ page }, testInfo) => {
-    const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0201', '+99 555 0202'] });
+    const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0134', '+99 555 0135'] });
     await openCustomers(page);
     const links = page.locator('main').getByRole('button', { name: DOWNLOAD, exact: true }).or(page.getByRole('link', { name: /^(Import from Excel|Add customer)$/ }));
     await expect(links.first()).toHaveText(DOWNLOAD);
@@ -67,7 +68,7 @@ test.describe('SCR-12 (AQP-585 AC-1, AC-8)', () => {
     expect(sheet?.name).toBe('Customer Master');
     expect(HEADINGS.map((_, index) => sheet?.getRow(1).getCell(index + 1).value)).toEqual(HEADINGS);
     const row = sheet?.getRows(2, sheet.rowCount - 1)?.find((candidate) => candidate.getCell(3).value === customer.name);
-    expect(row?.getCell(4).value).toBe('+99 555 0201, +99 555 0202');
+    expect(row?.getCell(9).value).toBe('+99 555 0134, +99 555 0135');
     const line = page.getByRole('status').filter({ hasText: `${name} was downloaded.` });
     await expect(line).toBeVisible();
     await expect(line).toContainText('The download is in the audit log.');

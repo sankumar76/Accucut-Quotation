@@ -4,8 +4,9 @@ import { useId } from 'react';
 
 import { Card } from '@/components/ui/card';
 
-import { CARD_NOTE, CARD_TITLE, cardIntro, type CardTotals } from './customer-list-download-texts';
-import { CustomerListDownloadButton, CustomerListDownloadNotice } from './customer-list-download-view';
+import { AGAIN_LABELS, CustomerImportDownloadNotice } from './customer-import-download-view';
+import { CARD_NOTE, CARD_TITLE, cardIntro, type CardTotals } from './customer-import-download-texts';
+import { CustomerListDownloadButton } from './customer-list-download-view';
 import type { CustomerListDownloadState } from './use-customer-list-download';
 
 /**
@@ -30,10 +31,10 @@ export function CustomerImportDownloadCard({ totals, download }: CustomerImportD
             {CARD_TITLE}
           </h2>
           <p>{cardIntro(totals)}</p>
-          <CustomerListDownloadNotice state={download.state} place="card" />
+          <CustomerImportDownloadNotice state={download.state} place="card" />
           <p className="text-label text-ink-2">{CARD_NOTE}</p>
         </div>
-        <CustomerListDownloadButton download={download} place="card" />
+        <CustomerListDownloadButton download={download} labels={AGAIN_LABELS} />
       </div>
     </Card>
   );

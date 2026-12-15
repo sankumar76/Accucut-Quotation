@@ -20,7 +20,8 @@ import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
 import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-limits';
 
 import { FileLayoutHelp } from './customer-import-file-help';
-import { CustomerListDownloadButton, CustomerListDownloadNotice, CustomerListHelpDownload } from './customer-list-download-view';
+import { CustomerImportDownloadNotice, CustomerListHelpDownload } from './customer-import-download-view';
+import { CustomerListDownloadButton } from './customer-list-download-view';
 import { useCustomerListDownload, type CustomerListDownloadState } from './use-customer-list-download';
 import {
   announcement,
@@ -157,7 +158,7 @@ export function RefusalPage({ refusal, onChooseAnother, download }: { readonly r
   const buttons = (
     <>
       <ChooseAnotherButton onClick={onChooseAnother} />
-      {TEMPLATE_REFUSALS.includes(refusal.code) ? <CustomerListDownloadButton download={download} place="refusal" /> : null}
+      {TEMPLATE_REFUSALS.includes(refusal.code) ? <CustomerListDownloadButton download={download} /> : null}
     </>
   );
   return (
@@ -179,7 +180,7 @@ export function RefusalPage({ refusal, onChooseAnother, download }: { readonly r
         </Card>
       )}
       {inFoot ? null : <div className="flex flex-wrap gap-s-3">{buttons}</div>}
-      <CustomerListDownloadNotice state={download.state} place="refusal" />
+      <CustomerImportDownloadNotice state={download.state} place="refusal" />
     </>
   );
 }

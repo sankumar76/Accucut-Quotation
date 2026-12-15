@@ -4,6 +4,7 @@ import type { CustomerListRow } from '../../lib/masters/customer-sheet-format';
 
 import { withDatabaseErrors } from './database-errors';
 import type { PrismaClient } from './prisma-client';
+import { clientFor, type Transaction } from './transaction';
 
 /**
  * The one read of the customer list's download (STORY-14.04, AQP-585 AC-1; sizing r7 3.9): **the active customers** (`deleted_at IS NULL`), with the nine details of the import's columns and the phone numbers in
@@ -14,7 +15,8 @@ import type { PrismaClient } from './prisma-client';
  */
 
 export interface CustomerDownloadMethods {
-  readActiveForDownload(): Promise<ReadonlyArray<CustomerListRow>>;
+  /** In the caller's transaction when one is given: the download's audit entry commits with the read it describes. */
+  readActiveForDownload(tx?: Transaction): Promise<ReadonlyArray<CustomerListRow>>;
 }
 
 const ROWS = z.array(
@@ -35,9 +37,9 @@ const ROWS = z.array(
 /** Builds the download's read over a Prisma client. A pool or statement timeout becomes `DatabaseBusyError`. */
 export function createCustomerDownloadMethods(db: PrismaClient): CustomerDownloadMethods {
   return {
-    readActiveForDownload: () =>
+    readActiveForDownload: (tx) =>
       withDatabaseErrors(async () => {
-        const rows = await db.$queryRaw`
+        const rows = await clientFor(db, tx).$queryRaw`
           SELECT c.short_name AS "shortName", c.name, c.customer_type AS "customerType", c.address, c.state, c.pincode, c.country, c.email, c.gstin,
                  COALESCE((SELECT array_agg(p.number ORDER BY p.position) FROM customer_phones p WHERE p.customer_id = c.id), ARRAY[]::text[]) AS "phones"
           FROM customers c

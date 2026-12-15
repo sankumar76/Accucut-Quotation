@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -66,5 +69,26 @@ describe('with no customer yet', () => {
 
   it('does not say it when there are customers', () => {
     expect(text(render([ROW]))).not.toContain('With no customers yet');
+  });
+});
+
+describe('the list page carries only what it says (NFR-009: /masters/customers is held to 200 KB of first-load JavaScript; AQP-585 Nightly, total blocking time)', () => {
+  const FEATURES = fileURLToPath(new URL('../../src/components/features/masters/', import.meta.url));
+  const read = (file: string): string => readFileSync(`${FEATURES}${file}`, 'utf8');
+  /** The files the list page loads for the download. */
+  const LIST_PAGE_FILES = ['customer-screen.tsx', 'customer-results.tsx', 'customer-list-download-view.tsx', 'customer-list-download-texts.ts', 'use-customer-list-download.ts'];
+
+  it('imports nothing of the import screen\'s words or views: the card, the file help and the refusal page words stay out of its first load', () => {
+    for (const file of LIST_PAGE_FILES) expect(read(file), file).not.toMatch(/from\s+['"][^'"]*customer-import-download/u);
+  });
+
+  it('the words only the import screen draws are not in the list page\'s texts', () => {
+    const texts = read('customer-list-download-texts.ts');
+    for (const word of ['Download again', 'Try again', 'Download the current list first', 'The current list is also the template', 'Use it as the template for your file']) expect(texts, word).not.toContain(word);
+  });
+
+  it('the download client is fetched on the first press, never at load', () => {
+    expect(read('use-customer-list-download.ts')).toMatch(/import\('@\/lib\/masters\/customer-list-client'\)/u);
+    for (const file of LIST_PAGE_FILES) expect(read(file), file).not.toMatch(/^import[^\n]*customer-list-client/mu);
   });
 });

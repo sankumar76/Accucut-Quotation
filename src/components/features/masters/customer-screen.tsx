@@ -11,7 +11,7 @@ import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 import { AddCustomerLink } from './customer-add-link';
 import { ImportCustomersLink } from './customer-import-link';
 import { LIST_NOTE, SELECT_NOTE } from './customer-list-download-texts';
-import { CustomerListDownloadButton, CustomerListDownloadNotice } from './customer-list-download-view';
+import { CustomerListDownloadButton, CustomerListDownloadNotice, LIST_WORDS } from './customer-list-download-view';
 import { LOADING_CUSTOMER } from './customer-record-texts';
 import { CustomerResults } from './customer-results';
 import {
@@ -60,13 +60,13 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
     <>
       <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={
           <div className="flex flex-wrap gap-s-3">
-            <CustomerListDownloadButton download={download} place="list" {...(hasCustomers ? { describedBy: DOWNLOAD_NOTE_ID } : {})} />
+            <CustomerListDownloadButton download={download} {...(hasCustomers ? { describedBy: DOWNLOAD_NOTE_ID } : {})} />
             <ImportCustomersLink />
             <AddCustomerLink />
           </div>
         }
       />
-      <CustomerListDownloadNotice state={download.state} place="list" />
+      <CustomerListDownloadNotice state={download.state} words={LIST_WORDS} />
       {remove.loader.failed ? <MasterDialogsFailed title={FAILED_CONFIRMATION_TITLE} /> : null}
       {notice === null ? null : (
         <Notice tone={notice.tone} role="status" className={BREAK_LONG_NAMES} {...(notice.title === undefined ? {} : { title: notice.title })}>

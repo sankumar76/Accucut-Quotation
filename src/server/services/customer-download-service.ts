@@ -6,7 +6,7 @@ import type { Clock } from '../../lib/time';
 import { XLSX_MIME } from '../export/export-model';
 import type { ExportBuilder } from '../export/thread-runner';
 import type { CustomerDownloadMethods } from '../repositories/customer-download-repository';
-import type { TransactionRunner } from '../repositories/transaction';
+import type { Transaction, TransactionRunner } from '../repositories/transaction';
 
 import type { AuditService } from './audit-service';
 
@@ -15,8 +15,10 @@ import type { AuditService } from './audit-service';
  *   1. **a place of the export pool** (`ExportBuilder.admit`): a busy pool is 503 `EXPORT_BUSY` with `Retry-After`, **before anything is read**, and the place is given back in a `finally`;
  *   2. **one read** of the active customers (`customer-download-repository.ts`), never a rate;
  *   3. **the file, built in the export thread** (`ExportPlace.buildCustomerList`): the request thread never runs ExcelJS for it;
- *   4. **one audit entry, `customer.list.downloaded`, in its own short transaction, before the file is given back** (AC-3). It holds who, when (the entry's own time), how many customers and the file's name, and **no
- *      Code, name or value**. An entry that cannot be written is 503 `EXPORT_BUSY` with `Retry-After` and **no file leaves**: nothing was downloaded, so nothing is said to have been. A build that failed writes no entry.
+ *   4. **one audit entry, `customer.list.downloaded`, in the transaction of the read it describes, before the file is given back** (AC-3; architecture section 6: an entry commits with its change, or not at all, and
+ *      the read, the build and the entry are the one unit). It holds who, when (the entry's own time), how many customers and the file's name, and **no Code, name or value**. An entry that cannot be written is 503
+ *      `EXPORT_BUSY` with `Retry-After` and **no file leaves**: nothing was downloaded, so nothing is said to have been. A build that failed writes no entry, because the transaction is rolled back with it.
+ * The transaction is open while the thread builds (a second or so at 2,000 customers, against the runner's limit of 10 s), and the pool admits two builds at a time, so at most two connections are held this way.
  * Who may ask is the route's: Admin only, from the manifest, refused before this service is reached (AC-2).
  *
  * Nothing here logs a value: the one log line is the failure's name and the request ID.
@@ -37,7 +39,7 @@ export interface CustomerListFile {
 }
 
 export interface CustomerDownloadDependencies {
-  readonly customers: Pick<CustomerDownloadMethods, 'readActiveForDownload'>;
+  readonly customers: CustomerDownloadMethods;
   readonly builder: ExportBuilder;
   readonly audit: AuditService;
   readonly transactions: TransactionRunner;
@@ -54,19 +56,17 @@ export interface CustomerDownloadService {
 const OBJECT_LABEL = 'Customer list';
 
 export function createCustomerDownloadService({ customers, builder, audit, transactions, clock, newId }: CustomerDownloadDependencies): CustomerDownloadService {
-  async function record(caller: DownloadCaller, count: number, fileName: string): Promise<void> {
+  async function record(tx: Transaction, caller: DownloadCaller, count: number, fileName: string): Promise<void> {
     try {
-      await transactions.run((tx) =>
-        audit.record(tx, {
-          event: 'customer.list.downloaded',
-          actorId: caller.actorId,
-          actorLabel: caller.actorLabel,
-          requestId: caller.requestId,
-          object: { id: newId(), label: OBJECT_LABEL },
-          before: null,
-          after: { customers: count, fileName },
-        }),
-      );
+      await audit.record(tx, {
+        event: 'customer.list.downloaded',
+        actorId: caller.actorId,
+        actorLabel: caller.actorLabel,
+        requestId: caller.requestId,
+        object: { id: newId(), label: OBJECT_LABEL },
+        before: null,
+        after: { customers: count, fileName },
+      });
     } catch (error) {
       // No entry, no file (AC-3): the person is told to try again, and nothing was changed. The name of the failure and the request are logged, never a value.
       logger.error({ requestId: caller.requestId, failure: error instanceof Error ? error.name : 'NonError' }, 'customer list download: the audit entry could not be written');
@@ -78,11 +78,13 @@ export function createCustomerDownloadService({ customers, builder, audit, trans
     async download(caller) {
       const place = builder.admit(0);
       try {
-        const rows: ReadonlyArray<CustomerListRow> = await customers.readActiveForDownload();
-        const bytes = await place.buildCustomerList({ customers: [...rows] });
-        const fileName = customerListFileName(clock.now());
-        await record(caller, rows.length, fileName);
-        return { mime: XLSX_MIME, bytes, fileName, count: rows.length };
+        return await transactions.run(async (tx) => {
+          const rows: ReadonlyArray<CustomerListRow> = await customers.readActiveForDownload(tx);
+          const bytes = await place.buildCustomerList({ customers: [...rows] });
+          const fileName = customerListFileName(clock.now());
+          await record(tx, caller, rows.length, fileName);
+          return { mime: XLSX_MIME, bytes, fileName, count: rows.length };
+        });
       } finally {
         place.release();
       }

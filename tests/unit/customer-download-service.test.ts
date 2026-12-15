@@ -5,6 +5,7 @@ import type { CustomerListRow } from '@/lib/masters/customer-sheet-format';
 import { createCustomerDownloadService, type DownloadCaller } from '@/server/services/customer-download-service';
 import { createAuditService } from '@/server/services/audit-service';
 import { AUDIT_EVENTS } from '@/server/services/audit-events';
+import type { CustomerDownloadMethods } from '@/server/repositories/customer-download-repository';
 import type { TransactionRunner } from '@/server/repositories/transaction';
 
 import { assertCustomerListFormat } from '../support/customer-list-readback';
@@ -13,7 +14,8 @@ import { inProcessBuilder } from '../support/in-process-builder';
 
 /**
  * STORY-14.04 (AQP-585) AC-1 and AC-3 (T2, T3): the customer list's download service with in-memory stand-ins. (The Admin-only rule is the route's, from the manifest, and `customer-download-route.test.ts` has it.) A busy pool is 503 before the read; one
- * audit entry **before** the file is handed back, in its own transaction, with no customer value; an entry that cannot be written is 503 and **no file leaves**; a failed build writes no entry. Every name is invented.
+ * audit entry **before** the file is handed back, in **the transaction of the read it describes** (architecture section 6, STORY-10.18: the entry commits with its change, or not at all), with no customer value; an entry that
+ * cannot be written is 503 and **no file leaves**; a failed build writes no entry. Every name is invented.
  */
 
 // The one log line (an audit entry that could not be written) is checked by the integration test; here it would only be noise.
@@ -38,10 +40,11 @@ const customer = (shortName: string, name: string, overrides: Partial<CustomerLi
 
 function world(options: { customers?: ReadonlyArray<CustomerListRow>; refuse?: () => Error | null; failAudit?: boolean; failBuild?: boolean } = {}) {
   const fakeAudit = createFakeAuditWorld();
-  const audit = createAuditService({ audit: fakeAudit.audit });
+  // A failing audit write: the append of the entry is refused, the read and the build before it are not.
+  const audit = createAuditService({ audit: options.failAudit === true ? { ...fakeAudit.audit, append: () => Promise.reject(new Error('the database is down')) } : fakeAudit.audit });
   const builder = inProcessBuilder(undefined, options.refuse === undefined ? undefined : () => options.refuse?.() ?? null);
-  const reads = vi.fn(() => Promise.resolve(options.customers ?? [customer('EXPUMP', 'Example Pumps Pvt Ltd'), customer('EXVALVE', 'Example Valves Ltd')]));
-  const transactions: TransactionRunner = options.failAudit === true ? { run: () => Promise.reject(new Error('the database is down')) } : fakeAudit.transactions;
+  const reads = vi.fn<CustomerDownloadMethods['readActiveForDownload']>(() => Promise.resolve(options.customers ?? [customer('EXPUMP', 'Example Pumps Pvt Ltd'), customer('EXVALVE', 'Example Valves Ltd')]));
+  const transactions: TransactionRunner = fakeAudit.transactions;
   const place = builder.admit.bind(builder);
   if (options.failBuild === true) {
     builder.admit = (count) => {
@@ -130,7 +133,7 @@ describe('AC-3: every download is audited, with no value', () => {
     expect(fakeAudit.audit.committed.map((row) => row.objectId)).toEqual(['00000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000f2']);
   });
 
-  it('writes the entry in a transaction of its own, after the file is built and before the file is given back', async () => {
+  it('reads, builds and writes the entry in the one transaction, and the file is given back only after it commits', async () => {
     const order: string[] = [];
     const fakeAudit = createFakeAuditWorld();
     const builder = inProcessBuilder();
@@ -146,7 +149,12 @@ describe('AC-3: every download is audited, with no value', () => {
       };
     };
     const service = createCustomerDownloadService({
-      customers: { readActiveForDownload: () => Promise.resolve([customer('EXPUMP', 'Example Pumps Pvt Ltd')]) },
+      customers: {
+        readActiveForDownload: (tx) => {
+          order.push(tx === undefined ? 'read outside a transaction' : 'read');
+          return Promise.resolve([customer('EXPUMP', 'Example Pumps Pvt Ltd')]);
+        },
+      },
       builder,
       audit: createAuditService({ audit: fakeAudit.audit }),
       transactions: {
@@ -162,7 +170,14 @@ describe('AC-3: every download is audited, with no value', () => {
     });
     await service.download(ADMIN);
     order.push('file given back');
-    expect(order).toEqual(['build', 'transaction opens', 'transaction commits', 'file given back']);
+    expect(order).toEqual(['transaction opens', 'read', 'build', 'transaction commits', 'file given back']);
+  });
+
+  it('hands the transaction it opened to the read, so the entry describes the snapshot the file was built from', async () => {
+    const { service, reads } = world();
+    await service.download(ADMIN);
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads.mock.calls[0]?.[0]).toEqual({ kind: 'database-transaction' });
   });
 
   it('when the entry cannot be written the answer is 503 EXPORT_BUSY with a Retry-After and no file leaves', async () => {

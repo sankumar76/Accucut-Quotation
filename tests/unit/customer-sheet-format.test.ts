@@ -4,6 +4,7 @@ import { customerListFileName } from '@/lib/export/customer-list-file-name';
 import { isExportFileName } from '@/lib/export/file-name';
 import { CUSTOMER_IMPORT_HEADINGS } from '@/lib/masters/customer-import-headings';
 import { CUSTOMER_SHEET_FORMAT, customerSheetCells, type CustomerListRow } from '@/lib/masters/customer-sheet-format';
+import { COMPANY_AND_PRODUCT_NAME } from '@/lib/product-name';
 
 /**
  * STORY-14.04 (AQP-585) AC-4, AC-5: the one constant that is the source of every value of the download's format (ADR-023 decision 7, DL-738, DL-744), pinned here to the numbers of the story, and the file name
@@ -44,7 +45,9 @@ describe('AC-5: CUSTOMER_SHEET_FORMAT holds the format of record', () => {
     expect(CUSTOMER_SHEET_FORMAT.autoFilterOf(0)).toBe('A1:K1');
     expect(CUSTOMER_SHEET_FORMAT.autoFilterOf(1)).toBe('A1:K2');
     expect(CUSTOMER_SHEET_FORMAT.autoFilterOf(186)).toBe('A1:K187');
-    expect(CUSTOMER_SHEET_FORMAT.author).toBe('Accucut Quotation Portal');
+    // A fixed product name, never a person's: the current name of the product, read from the one place that writes it (AQP-389), so a rename needs no edit here.
+    expect(CUSTOMER_SHEET_FORMAT.author).toBe(COMPANY_AND_PRODUCT_NAME);
+    expect(CUSTOMER_SHEET_FORMAT.author).toBe('Accucut RFQ Portal');
   });
 
   it('is deeply read-only: a writer cannot change a value that a test then reads back', () => {

@@ -2,10 +2,9 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { ExportBusyError } from '@/lib/errors';
 import { createCustomerDownloadMethods } from '@/server/repositories/customer-download-repository';
 import { createCustomerImportMethods } from '@/server/repositories/customer-import-repository';
-import type { TransactionRunner } from '@/server/repositories/transaction';
+import { createTransactionRunner, type TransactionRunner } from '@/server/repositories/transaction';
 import { createCustomerDownloadService, type CustomerDownloadService, type CustomerListFile } from '@/server/services/customer-download-service';
 import { createPreviewPlanner } from '@/server/services/customer-import-planner';
 import { createCustomerImportService, type CustomerImportService } from '@/server/services/customer-import-service';
@@ -15,6 +14,7 @@ import { assertCustomerListFormat } from '../../support/customer-list-readback';
 import { buildCustomerWorkbook, recordShapedRows, type InventedRow } from '../../support/customer-workbook';
 import { defined } from '../../support/defined';
 import { inProcessBuilder } from '../../support/in-process-builder';
+import { createLateFailingRunner } from '../../support/late-failure-runner';
 
 import { openCustomerDefaults, resetCustomerTables } from './customers-support';
 
@@ -177,16 +177,17 @@ describe('AC-1, AC-3: the file and its entry', () => {
     expect((await downloadEntries()).slice(downloadsBefore).map((row) => row.after)).toEqual([{ customers: 0, fileName: FILE_NAME }]);
   });
 
-  it('when the entry cannot be written there is no file and no entry: 503 EXPORT_BUSY with a Retry-After', async () => {
+  it('when the transaction fails after its work (the late failure of the shared runner, #130) there is no file and no entry: the entry commits with the read, or not at all', async () => {
     await seed({ shortName: 'EXALPHA', name: 'Alpha Example Ltd' });
     const downloadsBefore = (await downloadEntries()).length;
-    const failing: TransactionRunner = { run: () => Promise.reject(new Error('the connection was lost')) };
+    const failure = new Error('the connection was lost at the commit');
+    const failing = createLateFailingRunner(createTransactionRunner(db.prisma), failure);
     const outcome = await downloader({ transactions: failing }).download(caller()).then(
       (file: CustomerListFile) => ({ file }),
       (error: unknown) => ({ error }),
     );
     expect(outcome).not.toHaveProperty('file');
-    expect(outcome).toMatchObject({ error: expect.any(ExportBusyError) });
+    expect(outcome).toEqual({ error: failure });
     expect((await downloadEntries()).length).toBe(downloadsBefore);
   });
 });
