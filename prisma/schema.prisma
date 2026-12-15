@@ -142,6 +142,8 @@ model AuditLog {
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "idx_audit_log_created_at")
   @@index([actorId, createdAt(sort: Desc), id(sort: Desc)], map: "idx_audit_log_actor_id")
+  /// CR-04 (AQP-587, sizing 4.4): the latest entry of one object, for the customer page's origin line.
+  @@index([objectType, objectId, createdAt(sort: Desc), id(sort: Desc)], map: "idx_audit_log_object")
   @@map("audit_log")
 }
 
@@ -233,21 +235,44 @@ model Treatment {
 /// duplicate. CR-01 item 6 (AQP-390): `shortName` is required, at most 20 characters in the database (the code limit is lower), and unique ignoring letter case over every row,
 /// soft-deleted included (`uq_customers_short_name_lower` and the two CHECKs are hand-written in the migration). Class Internal, not contact data. Class Confidential: contact details are personal data and never reach an Engineer; `/options/customers` sends the ID and the name only.
 model Customer {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String
-  shortName String    @map("short_name")
-  phone     String?
-  email     String?
-  address   String?
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  shortName    String    @map("short_name")
+  /// Legacy (CR-04, TD-CR04-1): the phone numbers as one text. The numbers live in `customer_phones`; the new code still writes this column as the list joined with ", " on every phone change (the dual write), so the previous image shows every number after a rollback.
+  phone        String?
+  email        String?
+  address      String?
+  /// CR-04 (AQP-587): five details, all nullable and unbounded TEXT. The limits are constants in `src/lib/masters/customer-details.ts`, never a CHECK (Q-49, DL-736). Class Confidential, like the other contact data.
+  customerType String?   @map("customer_type")
+  state        String?
+  pincode      String?
+  country      String?
+  gstin        String?
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   rates     CustomerRate[]
   estimates Estimate[]
+  phones    CustomerPhone[]
 
   @@unique([name], map: "uq_customers_name")
   @@map("customers")
+}
+
+/// One phone number of a customer, in the order the Admin typed them (CR-04, AQP-587, DR-017). `position` is 1-based and unique per customer; the number is unbounded text (the limits of 10 numbers and 30 characters are code
+/// constants, Q-49). The CHECKs (position >= 1, a number that is not blank) are hand-written in the migration. Class Confidential: never selected by Engineer-facing code (the engineer-import rule).
+model CustomerPhone {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  position   Int      @db.SmallInt
+  number     String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_customer_phones_customer_id")
+
+  @@unique([customerId, position], map: "uq_customer_phones_customer_id_position")
+  @@map("customer_phones")
 }
 
 /// One customer's own value for one Process Master item (STORY-02.02, FR-012, FR-013; architecture section 5.1): normalised, one row per customer and item, so the

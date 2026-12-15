@@ -11,6 +11,7 @@ import { isSameOriginRequest } from './origin-check';
 import {
   internalProblem,
   malformedProblem,
+  malformedUploadProblem,
   newRequestId,
   NO_STORE,
   originRefusedProblem,
@@ -22,7 +23,8 @@ import {
 import { allowsRole, findRoute, isStateChanging, type HttpMethod } from './route-manifest';
 import { fileResponse, STORED_FILE_SHAPE } from './file-response';
 import { serializeSessionCookie, type ResponseCookie } from './set-cookie';
-import { MalformedUploadError, readUpload, type UploadedFile } from './upload';
+import { streamedJsonBody } from './streamed-json';
+import { boundaryOf, checkDeclaredBodyLength, confirmFormOf, MalformedUploadError, readLeadingTextPart, readUpload, type TooLarge, type UploadedFile } from './upload';
 
 /**
  * The only way to declare an API handler (STORY-01.02 AC-1; architecture sections 4.1, 6 and 8). Every handler in
@@ -57,9 +59,14 @@ export interface HandlerContext<Query, Body, Params> {
   readonly request: Request;
   /** Puts a session cookie on the answer (STORY-01.05 AC-3: the fresh session after a password change). Sent with the success answer only. */
   readonly setSessionCookie: (cookie: ResponseCookie) => void;
-  /** The one file of a route declared with `upload`, read within its cap; undefined for every other route. */
+  /** The one file of a route declared with `upload` or `passwordFirstUpload`, read within its cap; undefined for every other route. */
   readonly upload: UploadedFile | undefined;
+  /** The text of the `acknowledged` part of a route declared with `passwordFirstUpload`; undefined for every other route. */
+  readonly acknowledged: string | undefined;
 }
+
+/** The first part of a body is a password, at most this many bytes with its framing (a password is at most 1,024 characters, up to four bytes each, plus the boundary line and the header). */
+const PASSWORD_PART_WINDOW_BYTES = 4_096 + 512;
 
 export interface RouteOptions<Output extends z.ZodType, Query extends z.ZodType, Body extends z.ZodType, Params extends z.ZodType> {
   /** The route's path as written in the manifest, for example `/api/v1/me`. */
@@ -82,11 +89,35 @@ export interface RouteOptions<Output extends z.ZodType, Query extends z.ZodType,
   /** Path parameters of a dynamic route. */
   readonly params?: Params;
   /** One uploaded file in a multipart body (STORY-05.07), read within `maxBodyBytes` in all, framing included. Not with `body`. */
-  readonly upload?: { readonly maxBodyBytes: number };
+  readonly upload?: {
+    readonly maxBodyBytes: number;
+    /** The 413 of a body over the cap, with the route's own words (the customer import names its limit and says to split the file). Default: the picture upload's. */
+    readonly tooLarge?: TooLarge;
+    /** A body that is not one upload is 400 `MALFORMED_UPLOAD` (the customer import, ADR-023 decision 8) and not the 400 `MALFORMED_REQUEST` of the picture upload. */
+    readonly malformedIsUpload?: true;
+  };
+  /**
+   * A multipart body of three parts in a fixed order, `password`, `acknowledged`, `file` (the customer import's confirm; STORY-14.03 AC-2, DL-739, ADR-023 decision 3). **The password is read from the first part and checked
+   * before any other byte of the body is taken from the connection**: a wrong password is answered (422 or 429) and the stream is cancelled. A body that does not begin with that part is 400 `MALFORMED_UPLOAD` and no attempt
+   * is counted. Only after the password does the rest of the body come in, within `maxBodyBytes` counted from the first byte, and the platform's own parser must agree with the first reading. The handler gets the file as
+   * `upload` and the second part as `acknowledged`. Not with `body` or `upload`.
+   */
+  readonly passwordFirstUpload?: {
+    readonly maxBodyBytes: number;
+    readonly tooLarge: TooLarge;
+    /** Checks the password of the signed-in person (the shared step-up check): resolves when it is right, throws `StepUpFailed` or `StepUpLocked` when it is not. */
+    readonly verifyPassword: (who: { readonly user: AuthenticatedUser; readonly requestId: string }, password: string) => Promise<void>;
+  };
   /** The answer is a stored file, not JSON: the handler returns `{ mime, bytes }`, `output` holds its schema, and the answer carries the fixed headers of `file-response.ts`. */
   readonly download?: true;
   /** The answer. Use `z.strictObject` so an unknown key is an error. */
   readonly output: Output;
+  /**
+   * The answer is JSON **sent as a stream** in chunks of 1 MiB (the customer import's preview: a 2,000-row answer can pass the web host's cap on a non-streamed response). The answer is still parsed with its
+   * strict schema first. `onLastByte` is called when the last chunk has been handed over, with the time the handler started and the time the last byte was given (`performance.now()`), for the timing line of NFR-037.
+   * It is given the parsed answer so a line can say how many rows it held; it must never log the answer itself.
+   */
+  readonly stream?: { readonly onLastByte?: (event: { readonly answer: z.output<Output>; readonly startedAt: number; readonly finishedAt: number }) => void };
   /** Default 200. With 204 the answer has no body: the output schema is `z.undefined()` and the handler returns nothing. */
   readonly status?: number;
   handler(context: HandlerContext<z.output<Query>, z.output<Body>, z.output<Params>>): z.input<Output> | Promise<z.input<Output>>;
@@ -182,11 +213,40 @@ async function bodyOf(request: Request, requestId: string, optional: boolean): P
 }
 
 /** The one file of an upload, or the 400 of a body that is not one (a body over the cap is the 413 of `readUpload`). */
-async function uploadOf(request: Request, maxBodyBytes: number, requestId: string): Promise<UploadedFile> {
+async function uploadOf(request: Request, upload: NonNullable<RouteOptions<z.ZodType, z.ZodType, z.ZodType, z.ZodType>['upload']>, requestId: string): Promise<UploadedFile> {
   try {
-    return await readUpload(request, maxBodyBytes);
+    return await readUpload(request, upload.maxBodyBytes, upload.tooLarge);
   } catch (error) {
-    if (error instanceof MalformedUploadError) throw new InputRefused(problemResponse(malformedProblem(requestId)));
+    if (error instanceof MalformedUploadError) throw new InputRefused(problemResponse(upload.malformedIsUpload === true ? malformedUploadProblem(requestId) : malformedProblem(requestId)));
+    throw error;
+  }
+}
+
+/** The body of a `passwordFirstUpload` route: the password first, then (only if it was right) the rest. */
+async function passwordFirstOf(
+  request: Request,
+  options: NonNullable<RouteOptions<z.ZodType, z.ZodType, z.ZodType, z.ZodType>['passwordFirstUpload']>,
+  user: AuthenticatedUser,
+  requestId: string,
+): Promise<{ readonly file: UploadedFile; readonly acknowledged: string }> {
+  const malformed = (): InputRefused => new InputRefused(problemResponse(malformedUploadProblem(requestId)));
+  const contentType = request.headers.get('content-type') ?? '';
+  const boundary = boundaryOf(contentType);
+  if (boundary === null) throw malformed();
+  try {
+    checkDeclaredBodyLength(request, options.maxBodyBytes, options.tooLarge);
+    const leading = await readLeadingTextPart(request.body, boundary, { name: 'password', maxBytes: PASSWORD_PART_WINDOW_BYTES });
+    try {
+      await options.verifyPassword({ user, requestId }, leading.value);
+    } catch (error) {
+      await leading.cancel();
+      throw error;
+    }
+    const bytes = await leading.readWhole(options.maxBodyBytes, options.tooLarge);
+    const form = await confirmFormOf(bytes, contentType, leading.value);
+    return { file: form.file, acknowledged: form.acknowledged };
+  } catch (error) {
+    if (error instanceof MalformedUploadError) throw malformed();
     throw error;
   }
 }
@@ -230,11 +290,13 @@ export function withRoute(options: RouteOptions<z.ZodType, z.ZodType, z.ZodType,
       options.badBodyIs400 === true ? 'malformed' : 'validation',
     );
 
-    const upload = options.upload === undefined ? undefined : await uploadOf(request, options.upload.maxBodyBytes, requestId);
+    const first = options.passwordFirstUpload === undefined ? undefined : await passwordFirstOf(request, options.passwordFirstUpload, user, requestId);
+    const upload = first?.file ?? (options.upload === undefined ? undefined : await uploadOf(request, options.upload, requestId));
 
     const cookies: string[] = [];
     const setSessionCookie = (cookie: ResponseCookie): void => void cookies.push(serializeSessionCookie(cookie));
-    const result = await options.handler({ user, query, body, params, requestId, request, setSessionCookie, upload });
+    const startedAt = performance.now();
+    const result = await options.handler({ user, query, body, params, requestId, request, setSessionCookie, upload, acknowledged: first?.acknowledged });
     const answer = options.output.safeParse(result);
     if (!answer.success) throw new ResponseSchemaError(options.route, answer.error.issues.map((issue) => issue.path.join('.')));
     if (options.download === true) {
@@ -247,6 +309,13 @@ export function withRoute(options: RouteOptions<z.ZodType, z.ZodType, z.ZodType,
       // A 204 has no body: whatever the handler returned would be dropped, so returning anything is a mistake in the code.
       if (answer.data !== undefined) throw new ResponseSchemaError(options.route, []);
       return noContentResponse(requestId, cookies);
+    }
+    if (options.stream !== undefined) {
+      const { onLastByte } = options.stream;
+      const headers = answerHeaders(requestId, cookies);
+      headers.set('Content-Type', 'application/json');
+      const body = streamedJsonBody(answer.data, onLastByte === undefined ? undefined : () => onLastByte({ answer: answer.data, startedAt, finishedAt: performance.now() }));
+      return new Response(body, { status, headers });
     }
     return jsonResponse(answer.data, status, requestId, cookies);
   }

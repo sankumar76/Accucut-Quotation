@@ -212,10 +212,17 @@ const ROWS: ReadonlyArray<RouteRow> = [
     screen: 'SCR-12',
     nav: { group: 'Masters', label: 'Customers', order: 20, icon: 'users-round' },
   },
-  { path: '/masters/customers/[id]', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-12' },
+  // CR-04 story 14.01 (AQP-593, AQP-594): the customer page and the New customer page are SCR-27 (the page that replaces the Add customer dialog); the Admin only, refused before anything is read.
+  { path: '/masters/customers/[id]', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-27' },
+  { path: '/masters/customers/new', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-27' },
   { path: '/api/v1/customers', kind: 'api', methods: ['GET', 'POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/customers/[id]', kind: 'api', methods: ['PATCH', 'DELETE'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/customers/[id]/reset-rates', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
+  // STORY-14.02 (CR-04, SCR-28). The customer import's page and its preview route: the Admin only, and the route is refused before a byte of the body is read (BR-094, NFR-040). The confirm route is story 14.03's.
+  { path: '/masters/customers/import', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-28' },
+  { path: '/api/v1/customers/import/preview', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
+  // STORY-14.03 (CR-04, AQP-613): the confirm. The Admin only, refused before a byte of the body is read; the password is the first part of the body and is checked with the shared step-up check before the rest is read (DL-739).
+  { path: '/api/v1/customers/import/confirm', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/options/customers', kind: 'api', methods: ['GET'], roles: ALL_ROLES, status: 'implemented', stage: 'R1' },
   // STORY-04.01 (SCR-04). A Lead and an Admin assign (BR-004); an Engineer is refused on all three, with 403 for the routes and SCR-26 for the page (AC-5). The
   // options route is for the same two roles, so it is in no Engineer's list and the cost scan never calls it as an Engineer. Reassign (`PATCH /tasks/{id}`) is story 04.07's, below.

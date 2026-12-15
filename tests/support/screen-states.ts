@@ -134,14 +134,37 @@ export const DATA_SCREENS: ReadonlyArray<DataScreen> = [
     },
   },
   {
-    page: '/masters/customers/[id]',
-    screen: 'SCR-12',
+    page: '/masters/customers/import',
+    screen: 'SCR-28',
     states: {
-      loading: na(READ_ON_SERVER),
+      loading: proof(`${FEATURES}masters/customer-import-texts.ts`, 'CHECKING_TITLE'),
+      empty: na('The page is the form to choose a file; it holds no list that could be empty. An empty file is a refusal, "Nothing to import".'),
+      noMatch: na(NO_SEARCH),
+      errorLoad: proof(`${FEATURES}masters/customer-import-texts.ts`, 'COULD_NOT_CHECK_TITLE'),
+      saved: na('The preview saves nothing; the result of the import is story 14.03.'),
+    },
+  },
+  {
+    page: '/masters/customers/[id]',
+    screen: 'SCR-27',
+    states: {
+      // The page is read on the server, so its Loading state is the pending state on the list that opens it (SQR-08, ux-spec 0.50).
+      loading: proof(`${FEATURES}masters/customer-screen.tsx`, 'LOADING_CUSTOMER'),
       empty: na('A customer always has its rates table; there is no list to be empty.'),
       noMatch: na(NO_SEARCH),
       errorLoad: proof(`${APP}masters/customers/[id]/error.tsx`, 'RouteLoadError'),
       saved: proof(`${FEATURES}masters/customer-texts.ts`, 'customerSavedNotice'),
+    },
+  },
+  {
+    page: '/masters/customers/new',
+    screen: 'SCR-27',
+    states: {
+      loading: na('The form is the page: nothing is read before it is drawn.'),
+      empty: na('A new customer is the empty form.'),
+      noMatch: na(NO_SEARCH),
+      errorLoad: proof(`${APP}masters/customers/error.tsx`, 'RouteLoadError'),
+      saved: proof(`${FEATURES}masters/customer-texts.ts`, 'customerAddedNotice'),
     },
   },
   {

@@ -128,8 +128,10 @@ export const CANARY_PICTURE_HASH = sha256Hex(smallPng());
 export const blobOf = (bytes: Uint8Array, type = ''): Blob => new Blob([new Uint8Array(bytes)], { type });
 
 /** One multipart form with one file, as a browser sends it, for a request body. */
-export function uploadForm(bytes: Uint8Array, fileName = 'invented-part.png', type = 'image/png', field = 'file'): FormData {
+export function uploadForm(bytes: Uint8Array, fileName = 'invented-part.png', type = 'image/png', field = 'file', before: ReadonlyArray<readonly [string, string]> = []): FormData {
   const form = new FormData();
+  // Text parts that come first, in order (the customer import's confirm puts `password` and `acknowledged` before the file).
+  for (const [name, value] of before) form.append(name, value);
   form.append(field, new File([new Uint8Array(bytes)], fileName, { type }));
   return form;
 }

@@ -82,8 +82,26 @@ function MenuButton({ open, first, buttonRef }: MenuButtonProps) {
 export function AppShell({ navGroups, bell, account, withMenu = true, children }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const titleFocus = useFocusTitleAfterNavigation(usePathname());
-  const drawer = useFirstOpen<MenuDrawerProps>({ id: 'menu', load: loadMenuDrawer, onOpen: () => setMenuOpen(true) });
+  const pathname = usePathname();
+  const titleFocus = useFocusTitleAfterNavigation(pathname);
+  // A route change closes the drawer, whichever way the link was taken. The link's own handler (`chooseLink`) closes it, but a leave guard that takes the click (a form with something unsaved, or its extra history
+  // entry on top) stops it before React sees it, and the drawer then stayed open over the next page and over the page Back returned to (customers.spec.ts, SQR-29, phone and tablet widths).
+  // The drawer closed this way leaves focus where the route effect put it, on the new page's title (QLT-02): the link's handler never ran, so it could not say that the page was being left (SQR-34).
+  const [drawerPath, setDrawerPath] = useState(pathname);
+  const [closedByRoute, setClosedByRoute] = useState(false);
+  if (drawerPath !== pathname) {
+    setDrawerPath(pathname);
+    if (menuOpen) setClosedByRoute(true);
+    setMenuOpen(false);
+  }
+  const drawer = useFirstOpen<MenuDrawerProps>({
+    id: 'menu',
+    load: loadMenuDrawer,
+    onOpen: () => {
+      setClosedByRoute(false);
+      setMenuOpen(true);
+    },
+  });
   useStickyOffsets();
   // Widening to 1024 px or more closes the drawer, and also cancels an open that is still waiting for its code: otherwise
   // the drawer would open over the persistent side menu when the code arrived (QLT-56, AC-5 with AC-8).
@@ -101,6 +119,11 @@ export function AppShell({ navGroups, bell, account, withMenu = true, children }
 
   // Radix has no trigger to return focus to, so the button gets it back here unless a page was chosen (QLT-02).
   const returnFocusToMenuButton = (event: Event): void => {
+    if (closedByRoute) {
+      setClosedByRoute(false);
+      event.preventDefault();
+      return;
+    }
     titleFocus.onCloseAutoFocus(event);
     if (event.defaultPrevented) return;
     event.preventDefault();

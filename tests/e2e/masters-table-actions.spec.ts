@@ -70,6 +70,8 @@ interface Screen {
   readonly nameLength?: number;
   /** The `data-action` of the button a Tab from the region reaches first. Default: Edit or Delete. */
   readonly firstAction?: RegExp;
+  /** CR-04: a row whose name is a link (Customers). The first Tab from the region reaches that link, and the next one the first row action. */
+  readonly nameLink?: true;
   /** The Users screen only: more checks of what it has (three buttons a row, the own row, the Tab through the long-name row, axe). */
   readonly users?: true;
   readonly make: (page: Page, name: string) => Promise<void>;
@@ -81,7 +83,7 @@ const rowSelectorOf = (screen: Screen): string => screen.rowSelector ?? DEFAULT_
 const nameLengthOf = (screen: Screen): number => screen.nameLength ?? NAME_LENGTH;
 const firstActionOf = (screen: Screen): RegExp => screen.firstAction ?? DEFAULT_FIRST_ACTION;
 
-async function post(page: Page, path: string, data: Record<string, string>): Promise<void> {
+async function post(page: Page, path: string, data: Readonly<Record<string, string | ReadonlyArray<string>>>): Promise<void> {
   const response = await page.request.post(`${DEVELOPMENT_URL}${path}`, { headers: { origin: DEVELOPMENT_URL, 'content-type': 'application/json' }, data });
   expect(response.status()).toBe(201);
 }
@@ -138,7 +140,9 @@ const SCREENS: ReadonlyArray<Screen> = [
     path: '/masters/customers',
     title: 'Customers',
     region: 'Customers, scrollable',
-    make: (page, name) => post(page, '/api/v1/customers', { name, shortName: shortNameOf(name) }),
+    nameLink: true,
+    // The ten phone numbers a customer can have (CR-04 AC-2): the row is as tall as it gets, and the Actions column still holds its width.
+    make: (page, name) => post(page, '/api/v1/customers', { name, shortName: shortNameOf(name), phones: Array.from({ length: 10 }, (_, index) => `+99 555 01${String(index).padStart(2, '0')}`) }),
   },
   {
     label: 'SCR-13 Treatment / Color',
@@ -214,7 +218,8 @@ async function openScreen(
   await page.setViewportSize({ width, height: HEIGHT });
   await page.goto(screen.path);
   await expect(page.getByRole('heading', { level: 1, name: screen.title })).toBeVisible();
-  await waitUntilHydrated(page, 'main button[data-action="add"]');
+  // Customers: Add customer is a link (CR-04), so the rows' own buttons are what shows the list is live.
+  await waitUntilHydrated(page, screen.nameLink === true ? 'main [data-item-id] button[data-action="edit"]' : 'main button[data-action="add"]');
   await screen.open?.(page);
 
   const region = page.getByRole('region', { name: screen.region });
@@ -390,6 +395,11 @@ for (const screen of SCREENS) {
         // 3. A Tab from the region goes to the first row action, which is not under the sticky column and does not move the page sideways.
         await region.focus();
         await page.keyboard.press('Tab');
+        if (screen.nameLink === true) {
+          // The name is the one link of the row (CR-04, SCR-12 "Row, keyboard and tablet"); the pencil is the next stop.
+          await expect(page.locator(':focus')).toHaveJSProperty('tagName', 'A');
+          await page.keyboard.press('Tab');
+        }
         await expect(page.locator(':focus')).toHaveAttribute('data-action', firstActionOf(screen));
         await expectActionsInside(page, region, screen, 'forced to scroll, after Tab');
         expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
