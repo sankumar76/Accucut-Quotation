@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { namesList, refusalDetail, refusalSentence } from '@/components/features/masters/customer-import-texts';
 import { problemWithChosenFile } from '@/components/features/masters/use-customer-import';
 import { previewRefusalOf, sendImportPreview, toImportRefusal } from '@/lib/masters/customer-import-client';
+import { CUSTOMER_IMPORT_PREVIEW_VERSION as LIMITS_VERSION } from '@/lib/masters/customer-import-limits';
 import { CUSTOMER_IMPORT_PREVIEW_VERSION, type ImportRefusal } from '@/lib/masters/customer-import-preview';
 
 /**
@@ -279,7 +280,8 @@ describe('sending the file', () => {
     expect(bad.status).toBe('failed');
   });
 
-  it('accepts the version the server answers with and no other: the client\'s number is the preview module\'s (ADR-023 12.2.2)', async () => {
+  it('accepts the version the server answers with and no other; the preview module re-exports the number the client reads (ADR-023 12.2.2)', async () => {
+    expect(CUSTOMER_IMPORT_PREVIEW_VERSION).toBe(LIMITS_VERSION);
     const answerOf = (version: number): Promise<Response> =>
       Promise.resolve(new Response(JSON.stringify({ version, token: 't.s', previewId: 'p', expiresAt: '2026-12-13T10:30:00.000Z', totals: {}, howRead: {}, rows: [] }), { status: 200 }));
     expect((await sendImportPreview(FILE('example.xlsx', 5), () => answerOf(CUSTOMER_IMPORT_PREVIEW_VERSION))).status).toBe('ok');

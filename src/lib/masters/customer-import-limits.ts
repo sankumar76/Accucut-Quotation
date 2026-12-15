@@ -4,6 +4,12 @@
  * them, so the server code and the tests read the same names, and `tests/unit/customer-import-client-graph.test.ts` fails if a client file reaches zod again.
  */
 
+/**
+ * The version of the preview's answer, of the confirm's answer and of the token (ADR-023 12.2.2): bumped when the shape of any of them, or a rule of the reader or the planner that can change a row's action or diff,
+ * changes. It lives here because the page's client code checks it on every answer, and a client file may not import the preview module (zod). The preview module re-exports it.
+ */
+export const CUSTOMER_IMPORT_PREVIEW_VERSION = 2;
+
 /** The limits of one import file (ASSUMPTION-87, DL-624 (5), NFR-038). The same numbers on both set-ups. */
 export const CUSTOMER_IMPORT_MAX_FILE_BYTES = 1_048_576;
 export const CUSTOMER_IMPORT_MAX_ROWS = 2_000;
