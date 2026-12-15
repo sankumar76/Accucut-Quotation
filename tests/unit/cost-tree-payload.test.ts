@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CostDetails } from '@/components/features/cost-details/cost-details';
 import { CostTree, type CostTreeNode } from '@/components/features/cost-details/cost-tree';
 import { NODE_KIND_ICON } from '@/components/shared/node-kind-icon';
+import { TREE_COLUMN_LAYOUT } from '@/components/shared/tree-column-panel';
 import { NODE_KINDS, nodeKindLabel } from '@/lib/estimate/node-kinds';
 import type { NodeCostsView } from '@/server/views/schemas/node-costs';
 
@@ -89,6 +90,35 @@ describe('AQP-567 A, as the server streams it', () => {
     expect(shell.includes('Cost details for one row')).toBe(true);
     expect(page.slice(aside).includes('data-cost-tree')).toBe(true);
     expect(page.slice(aside).includes('$RC("B:')).toBe(true);
+  });
+
+  it('holds the tree\'s place in the shell while the tree streams: the fallback is a hidden placeholder in the tree\'s own grid area, so the row\'s body does not move when the tree arrives (PRF-567-01)', async () => {
+    const page = await new Response(await renderToReadableStream(await costDetails(TREE))).text();
+    const shell = page.slice(0, page.indexOf('<div hidden id="S:'));
+    // The boundary is open in the shell, and what stands in it is one element, between the boundary's start and end and before the row's body.
+    const boundary = /<!--\$\?--><template id="B:\d+"><\/template>(<div [^>]*><\/div>)<!--\/\$-->(<div data-cost-body)/.exec(shell);
+    expect(boundary).not.toBeNull();
+    const placeholder = boundary?.[1] ?? '';
+    // It is hidden from assistive technology and empty: it reads as nothing and is not a second tree.
+    expect(placeholder.startsWith('<div aria-hidden="true" ')).toBe(true);
+    expect(placeholder.includes('data-cost-tree')).toBe(false);
+    // It holds the height of the panel's summary line (the closed panel below 1024 px), and nothing in its classes moves it out of the order the tree is placed by.
+    expect(/class="[^"]*\bmin-h-\[calc\(var\(--control-h\)\+2px\)\]/.test(placeholder)).toBe(true);
+    // The place: a direct child of the layout the tree is a direct child of (a stack below 1024 px; from 1024 px a grid of the tree's column and the rest), written before the body, as the tree is.
+    expect(shell.includes(`<div class="${TREE_COLUMN_LAYOUT}"><!--$?-->`)).toBe(true);
+    // The tree is placed by order alone: it names no grid column or row. So the placeholder, which is first in the same order, lands in the first column of the first row from 1024 px and the body in the second column
+    // beside it, and neither names a column, a row, an order, a span or an absolute position that would put it elsewhere at a width.
+    const placement = /(^|[\s:])(col-|row-|order-|absolute|fixed|float-|self-|justify-self|place-self)/;
+    const tree = renderToStaticMarkup(createElement(CostTree, { code: CODE, nodes: TREE.slice(0, 6), openSlNo: OPEN_SL_NO }));
+    const panelClasses = /<details data-cost-tree="" class="([^"]*)"/.exec(tree)?.[1] ?? '';
+    expect(panelClasses).not.toBe('');
+    expect(placement.test(panelClasses)).toBe(false);
+    expect(placement.test(placeholder.match(/class="([^"]*)"/)?.[1] ?? '')).toBe(false);
+    // The layout's columns are the grid the two share from 1024 px.
+    expect(TREE_COLUMN_LAYOUT.includes('min-[1024px]:grid-cols-[var(--tree-w)_minmax(0,1fr)]')).toBe(true);
+    // The panel's own breakpoint classes stay on the panel (sticky, with a height of its own); the placeholder is not sticky and takes no height of its own beyond the summary line.
+    expect(panelClasses.includes('min-[1024px]:sticky')).toBe(true);
+    expect(placeholder.includes('sticky')).toBe(false);
   });
 });
 

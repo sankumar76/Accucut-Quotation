@@ -201,11 +201,15 @@ export function CostDetails({ view, code, calculatedAt, tree }: CostDetailsProps
         <div className={TREE_COLUMN_LAYOUT}>
           {/*
             The tree is its own Suspense boundary (AQP-567, DEF-200; NFR-009). It holds up to 500 rows and React hydrates them all in one task, which took the page's total blocking time over 200 ms. The page has
-            already read the tree, so the boundary never suspends and its fallback is never drawn: the server writes the tree between boundary markers, and while hydrating, React leaves a complete boundary's
-            markup alone, finishes the rest of the page (the row's heading and stages, which are what a person came for), and then hydrates the tree afterwards in slices of a few milliseconds that the browser can
-            interrupt. The tree has no script of its own, so nothing is lost by this: it has no handler to wait for.
+            already read the tree, so the boundary never suspends on the server: the tree is written between boundary markers, and while hydrating, React leaves a complete boundary's markup alone, finishes the
+            rest of the page (the row's heading and stages, which are what a person came for), and then hydrates the tree afterwards in slices of a few milliseconds that the browser can interrupt. The tree has no
+            script of its own, so nothing is lost by this: it has no handler to wait for.
+            A boundary of 500 rows is larger than React's chunk size, so React sets it aside: the shell, with the fallback in the boundary's place, is sent first and the tree follows with its own script. The fallback
+            therefore is drawn, and it must hold the tree's place (AQP-567, PRF-567-01): an empty hidden element, a direct child of the layout and first, as the tree is, so that from 1024 px it is the grid's first
+            column and the body stays in the second, and below 1024 px it is as high as the closed panel's summary line (the panel's border and the summary's minimum height). With `null` there, the body took the
+            first column and moved when the tree arrived.
           */}
-          <Suspense fallback={null}>
+          <Suspense fallback={<div aria-hidden="true" className="min-h-[calc(var(--control-h)+2px)]" />}>
             <CostTree code={code} nodes={tree} openSlNo={view.row.slNo} {...(view.rowsWithoutDetails === undefined ? {} : { withoutDetails: view.rowsWithoutDetails })} />
           </Suspense>
           {body}
