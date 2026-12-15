@@ -1,4 +1,4 @@
-# DEF-214: `customer-import.spec.ts` flakes on the CR-04 drafts (`:143`, `:176`, `:200`, `:201`, `:213`, `:602`; first seen as `:140` and `:163`): after "Preview import" nothing shows for 15 s on attempt 1 and the retry passes; nine attempt-1 failures in eight runs; Sev-3, class Test, product NOT excluded, P3, fixed before the release unit is composed (Jira AQP-641, GitHub #1120)
+# DEF-214: `customer-import.spec.ts` flakes on the CR-04 drafts (`:143`, `:176`, `:200`, `:201`, `:213`, `:602`; first seen as `:140` and `:163`): after "Preview import" nothing shows for 15 s on attempt 1 and the retry passes; ten attempt-1 failures in nine runs (the tenth added 2026-12-15, below); Sev-3, class Test, product NOT excluded, P3, fixed before the release unit is composed (Jira AQP-641, GitHub #1120)
 
 > **Logged 2026-12-15 UTC by qa-engineer** on the coordinator's ruling (one Sev-3 defect for the customer-import retry flakes on the CR-04 drafts). Read only: CI job logs of 15 pull-request runs on the three drafts read with `gh` (streamed, none saved), local git refs. Nothing run or re-run, no local browser (DL-233), no kill by name (DL-629 (3)). **Invented data only.** The number was confirmed free: no `docs/07-qa/defects/DEF-214-*` file, no Jira issue with the label `aiid-DEF-214`, no GitHub issue named DEF-214.
 
@@ -14,7 +14,7 @@
 | Environment | GitHub-hosted runner, `Stage 12: E2E`, Playwright Chromium, `desktop`, `tablet`, `mobile` |
 
 ## What failed
-In every one of the nine, the page shows nothing after the press on "Preview import" (`previewButton(page).click()` after `setInputFiles`): the expected result is "element(s) not found" for the full 15 s expect time-out, so attempt 1 takes 16.1 to 17.1 s. The retry shows the same result 1.7 to 4.0 s after it starts (`:602` is a longer test: 10.9 s). Expected results seen missing: the heading "Columns without a heading that hold data (1)", the guess text '"Mobile No." may be the "Mobile" column renamed.', the alert "This file cannot be imported." with its row-1 sentence, the button "Choose another file", the text "Customer Code (repeated as Customer Short Name)", and on the confirm card the button "Import 2 customers" (`toBeEnabled`).
+In every one of the ten, the page shows nothing after the press on "Preview import" (`previewButton(page).click()` after `setInputFiles`): the expected result is "element(s) not found" for the full 15 s expect time-out, so attempt 1 takes 16.1 to 17.1 s. The retry shows the same result 1.7 to 4.0 s after it starts (`:602` is a longer test: 10.9 s). Expected results seen missing: the heading "Columns without a heading that hold data (1)", the guess text '"Mobile No." may be the "Mobile" column renamed.', the alert "This file cannot be imported." with its row-1 sentence, the button "Choose another file", the text "Customer Code (repeated as Customer Short Name)", and on the confirm card the button "Import 2 customers" (`toBeEnabled`).
 
 | # | Test (line on that head) | Width | Run, PR / branch, head | Attempt 1 | Retry |
 |---|---|---|---|---|---|
@@ -27,8 +27,11 @@ In every one of the nine, the page shows nothing after the press on "Preview imp
 | 7 | `:201` (test 4) | tablet | 49521702402, #1112 (14.03), `2cb6d77c` | 16.7 s | 3.7 s |
 | 8 | `:602` a wrong password says so and saves nothing, the right one saves | mobile | 49521702402, #1112 (14.03), `2cb6d77c` | 17.1 s | 10.9 s |
 | 9 | `:213` the heading chips are small mono tags | mobile | 49503747022, #1110 (14.04), `841dea48` | 16.1 s | 2.5 s |
+| 10 | `:602` a wrong password says so and saves nothing, the right one saves (added later 2026-12-15) | desktop | 49537686580, #1112 (14.03), `a13a1096` (the head that carries the fixed `customers.spec.ts`) | 16.9 s | 11.1 s |
 
-By width: mobile 5, desktop 2, tablet 2. By branch: 14.02 four, 14.03 four, 14.04 one. None on `master` (the file is not there). Lines move between branches: the same tests sit at `:143`, `:163`, `:175`, `:200` and `:216` on 14.02, one line further on 14.03, and a few lines earlier on 14.04. The coordinator's `:176` and `:213` are tests 6 and 9; they were found in the logs (the earlier runs' lines are those of 14.03 and 14.04).
+Test 10: the same failure as test 8: `expect(getByRole('button', { name: 'Import 2 customers' })).toBeEnabled()` at `customer-import.spec.ts:608`, "element(s) not found" after 15 s; the retry passed. The run was green (1 flaky). It is the first sighting on a head that already has DEF-213's fix, so the two defects are independent: `customers.spec.ts` passed there. The 14.04 run on `f8aaf306` (49537723061) had no failure and no flaky test.
+
+By width (ten): mobile 5, desktop 3, tablet 2. By branch: 14.02 four, 14.03 five, 14.04 one. None on `master` (the file is not there). Lines move between branches: the same tests sit at `:143`, `:163`, `:175`, `:200` and `:216` on 14.02, one line further on 14.03, and a few lines earlier on 14.04. The coordinator's `:176` and `:213` are tests 6 and 9; they were found in the logs (the earlier runs' lines are those of 14.03 and 14.04).
 
 **Runs checked** (all `pull_request`; heads in the table above): 14.02 `49517562993`, `49492641119`, `49455376200`, `49449433855`, `49437208898`, `49433269215`; 14.03 `49513206314`, `49508311773`, `49495219248`, `49489610251`, `49476452715`, and `49521702402`; 14.04 `49510368705`, `49503747022`, `49492976769`, `49454321382` and `49521541432` (no `customer-import` failure on the last). Runs not scanned: cancelled ones and runs before 2026-12-15 00:50Z.
 

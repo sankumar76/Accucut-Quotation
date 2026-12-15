@@ -67,3 +67,17 @@ The same two runs also had `customer-import.spec.ts` retry flakes (14.03 :201 [t
 | **Reopened:** red on 14.03 (#1112) and flaky on 14.04 (#1110), both on the pre-fix blob | qa-engineer | 2026-12-15 | runs 49521702402, 49521541432 |
 | Fixed blob applied to 14.03 and 14.04, four blobs equal to `7d41162802e3` | developer | 2026-12-15 | **Checked by qa-engineer later the same day on the local remote-tracking refs (no fetch by QA; another agent had refreshed them):** `git rev-parse origin/<branch>:tests/e2e/customers.spec.ts` prints `7d41162802e3adc38547d809949473dffde4e437` for all four: 14.01 `a79a1d72`, 14.02 `67a5d54c`, 14.03 `a13a1096`, 14.04 `f8aaf306`. CI on `a13a1096` and `f8aaf306` is not read yet |
 | Verified (proposed; master rules): `:677` and `:699` pass attempt 1 at three widths on the next run of 14.03 and of 14.04 after the blob lands, and on the release unit's run; no failure of the fixed blob anywhere | qa-engineer | | |
+
+## 14.03 and 14.04 part of the close rule: MET (15 Dec 2026 UTC; qa-engineer; CI job logs of both runs read with `gh`, streamed, none saved; nothing run or re-run, no local browser (DL-233); no kill by name (DL-629 (3)))
+**The close rule (coordinator, 2026-12-15; QA closes, no master gate):** first-attempt passes of the two tests at all three widths on 14.03 and on 14.04, and again on the release unit's run.
+
+**Test mapping.** The fixed blob `7d41162802e3` moved the lines. The old `:677` ("SQR-29: after a Save, Edit again, typing and Back asks 'Leave without saving?'...") is now **`:736`**; the old `:699` ("SQR-29: after a Save, the side menu and then Back open the customer read-only, with no ?edit=1") is now **`:801`** (`git show 7d41162802e3` lists the `test(` lines at 736 and 801). The coordinator's first guess of `:670` and `:689` is not these tests: they are not in the blob's test list. Neighbours in the same run: `:724` (SQR-29, the pencil opens the plain address) and `:816` (SQR-31); all passed too.
+
+| Run | Branch, head | `:736` | `:801` | Run result |
+|-----|--------------|--------|--------|------------|
+| CI 49537686580 | 14.03 (#1112), `a13a1096` | [mobile] 11.9 s, [tablet] 8.0 s, [desktop] 15.1 s | [mobile] 6.5 s, [tablet] 6.1 s, [desktop] 9.9 s | all 7 jobs `success`; 1 flaky (`customer-import:602` [desktop], DEF-214) |
+| CI 49537723061 | 14.04 (#1110), `f8aaf306` | [mobile] 7.1 s, [tablet] 10.5 s, [desktop] 11.3 s | [mobile] 5.0 s, [tablet] 5.6 s, [desktop] 5.9 s | all `success`; 0 failed, 0 flaky; shards 605 / 632 / 617 / 615 / 614 passed |
+
+All twelve readings are a plain `✓` with **no `(retry #1)`**, so each passed attempt 1; there is no `✘` line for either test in either run. **Met on both branches at all three widths.**
+
+**What stays open:** the release unit's own run (the rule's second part). DEF-213 is **not closed**: status **Reopened, 14.03 and 14.04 part met 2026-12-15; closes on the release unit's first-attempt passes of `:736` and `:801` at three widths** (the numbers will have moved again if the unit's blob differs from `7d41162802e3`; the blob check on the four branches stands). Priority: the condition for P2 (the fixed blob on 14.03 and 14.04) is met, so QA proposes P3 (Jira Medium) again; the coordinator may keep it P2 until the release unit.
