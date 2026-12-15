@@ -14,7 +14,8 @@
  * What the reason of an unreadable cell is for: the row check names the heading and the sentence (`Pincode has digits after the decimal point.`). **It never holds the value.**
  */
 
-export type UnreadableWhy = 'date' | 'boolean' | 'error' | 'fraction' | 'negative' | 'unsafe' | 'noResult' | 'other';
+export const UNREADABLE_WHY = ['date', 'boolean', 'error', 'fraction', 'negative', 'unsafe', 'noResult', 'other'] as const;
+export type UnreadableWhy = (typeof UNREADABLE_WHY)[number];
 
 export type ImportCell =
   | { readonly kind: 'empty' }

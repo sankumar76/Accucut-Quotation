@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { UNREADABLE_WHY } from './customer-import-cells';
 import { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, IMPORT_FILE_TOO_LARGE_MESSAGE } from './customer-import-limits';
 
 // Written in `customer-import-limits.ts`, which has no import, so the page's client code can read them without zod; re-exported so every other file reads them from here as before.
@@ -60,6 +61,10 @@ export const importReasonSchema = z.strictObject({
   holderCode: text.optional(),
   holderDeleted: z.literal(true).optional(),
   numbers: count.optional(),
+  /** P10: why the cell could not be read, so the screen can say `has digits after the decimal point` for a fraction and the general sentence for the rest. Never the value. */
+  why: z.enum(UNREADABLE_WHY).optional(),
+  /** P06 on a row that would bring a deleted customer back: the sentence says that this deleted customer is not brought back. */
+  restoring: z.literal(true).optional(),
 });
 export type ImportReason = z.infer<typeof importReasonSchema>;
 

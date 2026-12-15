@@ -74,13 +74,19 @@ export function detailLimit(field: LimitedDetailField): number {
   return DETAIL_LIMITS[field];
 }
 
+/** Does the value hold a control or hidden character? A line break is allowed in an address and nowhere else. The form, the route and the import (P04) all ask this. */
+export function hasHiddenOrControlCharacter(field: LimitedDetailField, value: string): boolean {
+  const stored = value.trim();
+  return field === 'address' ? HIDDEN_OR_CONTROL_BESIDES_LINE_BREAKS.test(stored) : HIDDEN_OR_CONTROL.test(stored);
+}
+
 /** The message under a detail, or `null`: optional, at most its limit in the stored (trimmed) form, and no control or hidden character. The value is never cut. */
 export function customerDetailProblem(field: LimitedDetailField, value: string): string | null {
   const limit = DETAIL_LIMITS[field];
   const stored = value.trim();
   if (stored.length > limit) return tooLongMessage(limit);
-  if (field === 'address') return HIDDEN_OR_CONTROL_BESIDES_LINE_BREAKS.test(stored) ? ADDRESS_CONTROL_MESSAGE : null;
-  return HIDDEN_OR_CONTROL.test(stored) ? controlCharacterMessage(DETAIL_WORDS[field]) : null;
+  if (!hasHiddenOrControlCharacter(field, stored)) return null;
+  return field === 'address' ? ADDRESS_CONTROL_MESSAGE : controlCharacterMessage(DETAIL_WORDS[field]);
 }
 
 /**
