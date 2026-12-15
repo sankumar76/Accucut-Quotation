@@ -6,7 +6,7 @@ import { defined } from '../support/defined';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 
 import { connectToTestDatabase, ensureCanaryCustomers, setCanaryCustomer } from './support/auth';
-import { AXE_TAGS, expectNoAxeViolations, waitUntilHydrated, widthOf } from './support/design-system';
+import { AXE_TAGS, expectNoAxeViolations, waitForAnimationsToFinish, waitUntilHydrated, widthOf } from './support/design-system';
 import { control, fieldIdOf, isPhone, nextSave, signInAsNewEngineer, tree } from './support/part-form';
 import { test } from './support/test';
 
@@ -142,6 +142,9 @@ function startLaps(testInfo: TestInfo): Laps {
  * rules are the suite's (`AXE_TAGS`), violations only, and the failure names the nodes and the neighbours they were compared with, as `expectNoAxeViolations` does. The whole page is scanned too, from the top, as everywhere.
  */
 async function expectRegionAccessible(target: Page, selector: string): Promise<void> {
+  // DEF-161: the delete dialog and its backdrop fade in over 200 ms and `toBeVisible()` passes at opacity 0, so a scan made at once reads the half-faded colours as the colours of the page (the DEF-009 mechanism). Wait for
+  // the animations to finish first, as `expectNoAxeViolations` does for the whole page: the browser's own `Animation.finished`, no timeout of its own, no rule left out.
+  await test.step(`wait for animations and transitions to finish before the axe scan on ${selector}`, () => waitForAnimationsToFinish(target));
   const results = await new AxeBuilder({ page: target }).include(selector).options({ resultTypes: ['violations'] }).withTags(AXE_TAGS).analyze();
   const summary = results.violations.map((violation) => ({
     id: violation.id,
