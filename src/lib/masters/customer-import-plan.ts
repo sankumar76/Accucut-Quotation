@@ -116,7 +116,7 @@ function crossReasons(
 /** The phone list of an update or a restore: what stays, what is new and what is removed (BR-099, BR-100). */
 function phoneListOf(before: ReadonlyArray<string>, after: ReadonlyArray<string>): ImportPhoneList {
   const same = before.length === after.length && before.every((number, position) => number === after[position]);
-  if (same) return { changed: false, entries: [], removedCount: 0, allRemoved: false };
+  if (same) return { changed: false, stored: [], entries: [], removedCount: 0, allRemoved: false };
   const kept = new Set(before);
   const wanted = new Set(after);
   const entries = [
@@ -124,7 +124,7 @@ function phoneListOf(before: ReadonlyArray<string>, after: ReadonlyArray<string>
     ...before.filter((number) => !wanted.has(number)).map((number) => ({ number, status: 'removed' as const })),
   ];
   const removedCount = entries.filter((entry) => entry.status === 'removed').length;
-  return { changed: true, entries, removedCount, allRemoved: after.length === 0 && before.length > 0 };
+  return { changed: true, stored: [...before], entries, removedCount, allRemoved: after.length === 0 && before.length > 0 };
 }
 
 function fieldChangesOf(before: StoredCustomer, row: ParsedImportRow): { changes: ImportFieldChange[]; phones: ImportPhoneList } {

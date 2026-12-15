@@ -160,6 +160,14 @@ describe('the diff of an update (AC-5, AC-6)', () => {
     expect(totals.removedNumbers).toBe(0);
   });
 
+  it('carries the portal\'s list in the order the portal holds it, so a change of order can be shown (ux-spec 0.57 part 8)', () => {
+    const { rows } = planImport([file(2, { shortName: 'EXPUMP', name: PUMP.name, customerType: 'Primary', state: 'Example State', pincode: '123456', mobile: '00000 00002, 00000 00001' })], [PUMP]);
+    expect(rows[0]).toMatchObject({ kind: 'update', phones: { changed: true, stored: ['00000 00001', '00000 00002'], entries: [{ number: '00000 00002', status: 'kept' }, { number: '00000 00001', status: 'kept' }] } });
+    // An unchanged list carries nothing.
+    const same = planImport([file(2, { shortName: 'EXOLD', name: OLD.name, email: 'info@example.invalid' })], [{ ...OLD, phones: [] }]);
+    expect(same.rows[0]).toMatchObject({ kind: 'restore', phones: { changed: false, stored: [] } });
+  });
+
   it('adding a number only is a change that removes nothing', () => {
     const { rows } = planImport([file(2, { shortName: 'EXPUMP', name: PUMP.name, customerType: 'Primary', state: 'Example State', pincode: '123456', mobile: '00000 00001, 00000 00002, 00000 00003' })], [PUMP]);
     expect(rows[0]).toMatchObject({ kind: 'update', phones: { changed: true, removedCount: 0, entries: [{ status: 'kept' }, { status: 'kept' }, { number: '00000 00003', status: 'new' }] } });

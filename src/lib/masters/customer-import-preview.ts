@@ -94,6 +94,8 @@ export type ImportPhone = z.infer<typeof importPhoneSchema>;
 /** The phone list of a row that is updated or restored. `changed` is false when the cell's list equals the stored list, order included. `allRemoved` is an empty cell over a non-empty list. */
 export const importPhoneListSchema = z.strictObject({
   changed: z.boolean(),
+  /** The portal's numbers in the order it holds them, when the list changed (empty otherwise): the left column of the card, and the only way to show a change of order alone (ux-spec 0.57 part 8). */
+  stored: z.array(z.string()),
   entries: z.array(importPhoneSchema),
   removedCount: count,
   allRemoved: z.boolean(),
