@@ -435,9 +435,42 @@ const isNarrow = (page: Page): boolean => (page.viewportSize()?.width ?? 1366) <
 const tableNamed = (page: Page, caption: string) => page.locator('table').filter({ has: page.locator('caption', { hasText: caption }) });
 const cardsNamed = (page: Page, name: string) => page.getByRole('list', { name, exact: true });
 
+/**
+ * The text of a card as it is drawn at the width of the page. An update or restore card holds its changes twice, as a table from 768 px and as a stacked list below it, and one of the two is `display: none`
+ * (ux-spec 0.59, SQR-583-59), so a plain `getByText` finds the words twice and Playwright refuses it.
+ */
+const shown = (scope: Locator, text: string | RegExp, exact = false): Locator => scope.getByText(text, { exact }).locator('visible=true');
+
+/**
+ * The layout of the changes of one update or restore card at this width (SQR-583-59; ux-spec 0.59, 0.11.18 part 4). Below 768 px the table is hidden and the stacked list is shown, every badge named is drawn inside the
+ * screen (what `toBeVisible` cannot tell for a value pushed off to the right inside a scroll region), and no element of the card scrolls sideways. From 768 px the table is shown, the list is hidden, and the table's
+ * region has nothing to scroll.
+ */
+async function expectChangeLayout(page: Page, card: Locator, badges: ReadonlyArray<string>): Promise<void> {
+  const list = card.locator('ul[aria-label^="What changes for"]');
+  if (isNarrow(page)) {
+    const width = page.viewportSize()?.width ?? 0;
+    await expect(card.locator('table')).toBeHidden();
+    await expect(list).toBeVisible();
+    for (const badge of badges) {
+      const box = await shown(list, badge, true).boundingBox();
+      expect(box, `the badge "${badge}" is drawn`).not.toBeNull();
+      expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(width);
+    }
+    expect(await card.evaluate((element) => [...element.querySelectorAll('*')].filter((inner) => getComputedStyle(inner).overflowX !== 'visible' && inner.scrollWidth > inner.clientWidth + 1).length)).toBe(0);
+  } else {
+    await expect(card.locator('table')).toBeVisible();
+    await expect(list).toBeHidden();
+    expect(await card.getByRole('region').evaluate((region) => region.scrollWidth - region.clientWidth)).toBeLessThanOrEqual(0);
+  }
+}
+
 test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', () => {
   test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll and no download or Import control', async ({ page }) => {
-    test.slow();
+    // A measured reason (DL-229 (4)(b)): this one test makes six customers through the API, uploads two files and scans the page with axe about ten times. In CI run 49455376200 (head 717c3bb5) it took 9.4 s at 360 px,
+    // 10.8 s at 1366 px and 14.2 s at 768 px, against the 30 s default, and the layout checks added for SQR-583-59 take a second or two more. 60 s is four times the slowest width; the three times of `test.slow()` was more than it needs.
+    test.setTimeout(60_000);
     const world = await makeChangeWorld(page);
     await openImport(page);
     await chooseFileOfFour(page, [world.rows.clearsEmail, world.rows.emptiesMobile, world.rows.changesPincode, world.rows.reorders, world.rows.restored]);
@@ -453,15 +486,15 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     // To update: the markers of what is cleared and removed, in words, by icon and by strike-through, in amber (AC-6).
     const clears = changeCard(page, world.clearsEmail.name);
     await expect(clears.getByText('1 field cleared')).toBeVisible();
-    await expect(clears.getByText('Will be cleared')).toBeVisible();
-    await expect(clears.getByText(world.clearsEmail.email)).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(shown(clears, 'Will be cleared')).toBeVisible();
+    await expect(shown(clears, world.clearsEmail.email)).toHaveCSS('text-decoration-line', 'line-through');
     const empties = changeCard(page, world.emptiesMobile.name);
     await expect(empties.getByText('Removes 2 phone numbers')).toBeVisible();
-    await expect(empties.getByText('All phone numbers will be removed')).toBeVisible();
+    await expect(shown(empties, 'All phone numbers will be removed')).toBeVisible();
     // Exact: `getByText` ignores case, so a plain 'Will be removed' also finds the After cell's 'All phone numbers will be removed' (a count of 3).
-    await expect(empties.getByText('Will be removed', { exact: true })).toHaveCount(2);
-    await expect(empties.getByText(ONE)).toHaveCSS('text-decoration-line', 'line-through');
-    await expect(changeCard(page, world.reorders.name).getByText('Same numbers, new order')).toBeVisible();
+    await expect(shown(empties, 'Will be removed', true)).toHaveCount(2);
+    await expect(shown(empties, ONE)).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(shown(changeCard(page, world.reorders.name), 'Same numbers, new order')).toBeVisible();
     await expect(changeCard(page, world.changesPincode.name).getByText('No field is cleared')).toBeVisible();
     // The amber edge (a 4 px inset shadow, beside the card's own drop shadow) belongs to the two cards that lose data, and to no other.
     const hasEdge = (card: Locator) => card.evaluate((element) => getComputedStyle(element).boxShadow.includes('inset'));
@@ -469,6 +502,9 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     expect(await hasEdge(empties)).toBe(true);
     expect(await hasEdge(changeCard(page, world.changesPincode.name))).toBe(false);
     expect(await hasEdge(changeCard(page, world.reorders.name))).toBe(false);
+    // Below 768 px the changes are a stacked list, so the After column is never off screen; from 768 px they are the table, with nothing to scroll (SQR-583-59).
+    await expectChangeLayout(page, clears, ['Will be cleared']);
+    await expectChangeLayout(page, empties, ['All phone numbers will be removed']);
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
 
@@ -494,9 +530,19 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await page.getByRole('tab', { name: 'To restore 1' }).click();
     const back = changeCard(page, world.restored.name);
     await expect(back.getByText('Deleted customer, comes back')).toBeVisible();
-    await expect(back.getByRole('columnheader', { name: 'Held for the deleted customer' })).toBeVisible();
-    await expect(back.getByText('Will be cleared')).toBeVisible();
+    // The column of the table from 768 px, the label of the stacked list below it.
+    if (isNarrow(page)) await expect(shown(back, 'Held for the deleted customer', true)).toBeVisible();
+    else await expect(back.getByRole('columnheader', { name: 'Held for the deleted customer' })).toBeVisible();
+    await expect(shown(back, 'Will be cleared')).toBeVisible();
     await expect(back.getByText(/^Comes back with the rates it had/)).toBeVisible();
+    await expectChangeLayout(page, back, ['Will be cleared']);
+    if (!isNarrow(page)) {
+      // The narrowest region of the table is at 1024 px (710 px), and the restore card is the widest table (about 506 px): it must still have nothing to scroll there.
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 1024, height: size?.height ?? 768 });
+      await expectChangeLayout(page, back, []);
+      if (size !== null) await page.setViewportSize(size);
+    }
     await expect(lossFilter(page)).toHaveCount(0);
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
