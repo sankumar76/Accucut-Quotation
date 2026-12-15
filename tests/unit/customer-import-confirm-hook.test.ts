@@ -42,7 +42,7 @@ const RESULT: CustomerImportResult = {
   replayed: false,
   previewId: PREVIEW.previewId,
   fileName: 'example-customers.xlsx',
-  previewed: { restored: 2, clearedFields: 4, removedNumbers: 4 },
+  previewed: { toAdd: 5, toUpdate: 5, restored: 2, noChange: 0, problemRows: 0, clearedFields: 4, removedNumbers: 4 },
   applied: { added: 5, updated: 5, restored: 2, noChange: 0, skipped: 0, clearedFields: 4, removedNumbers: 4, rowsWithWarnings: 0 },
   added: [],
   restored: [],
@@ -135,12 +135,22 @@ describe('Import and the password (AC-3)', () => {
     expect(hook.render().confirm.dialog).toBe('importing');
   });
 
-  it('an empty password is answered at once: "Enter your password to continue.", nothing is sent, no attempt is counted', async () => {
+  it('an empty password is answered at once: "Enter your password.", nothing is sent, no attempt is counted, and the dialog is not in the Importing state (ux-spec 0.60 part 3)', async () => {
     const hook = await atPreview();
     hook.render().openConfirm();
     hook.render().confirmImport('');
     expect(mocks.confirm).not.toHaveBeenCalled();
-    expect(hook.render().confirm).toMatchObject({ dialog: 'password', passwordError: 'Enter your password to continue.' });
+    expect(hook.render().confirm).toMatchObject({ dialog: 'password', passwordError: 'Enter your password.', locked: false, failed: false, outOfDate: false });
+  });
+
+  it('a password of spaces is a password: it is not trimmed and it is sent', async () => {
+    const hook = await atPreview();
+    mocks.confirm.mockResolvedValueOnce({ status: 'ok', value: RESULT });
+    hook.render().openConfirm();
+    hook.render().confirmImport(' ');
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ password: ' ' }));
+    await vi.waitFor(() => expect(hook.render().phase.step).toBe('result'));
   });
 
   it('a wrong password keeps the dialog open with "That password is not correct. Try again." and the preview as it was', async () => {
@@ -173,6 +183,9 @@ describe('the answers of the confirm (AC-8)', () => {
     expect(hook.render()).toMatchObject({ phase: { step: 'preview' }, confirm: { dialog: 'closed', outOfDate: true, failed: false } });
     hook.render().previewAgain();
     expect(hook.render()).toMatchObject({ phase: { step: 'chosen' }, file: FILE, confirm: { outOfDate: false, dialog: 'closed' } });
+    // It reads nothing by itself: the file is read when Preview import is pressed (ux-spec 0.60 part 4).
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
   });
 
   it.each([

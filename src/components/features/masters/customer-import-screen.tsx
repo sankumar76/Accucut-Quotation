@@ -191,7 +191,9 @@ export function CustomerImportScreen() {
   const { Component: ResultView, failed: resultViewFailed } = useLazyComponent<ResultViewProps>(loadResultView, phase.step === 'result');
   const input = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
   const focusChoose = useRef(false);
+  const focusPreviewButton = useRef(false);
   const hintId = useId();
   const whyDisabledId = useId();
   const problem = uploadProblem(phase);
@@ -210,6 +212,10 @@ export function CustomerImportScreen() {
     else if (phase.step === 'choose' && (focusChoose.current || phase.notice === 'cancelled')) {
       focusChoose.current = false;
       chooseButton.current?.focus();
+    } else if (phase.step === 'chosen' && focusPreviewButton.current) {
+      // After "Preview again" the button that was pressed is gone: focus goes to "Preview import", the next thing the Admin presses (ux-spec 0.60 part 4).
+      focusPreviewButton.current = false;
+      previewButton.current?.focus();
     }
   }, [phase, noticeShows, confirm.failed, confirm.outOfDate]);
 
@@ -290,7 +296,10 @@ export function CustomerImportScreen() {
           <PreviewView preview={phase.preview} fileName={file?.name ?? 'the file'} fileSize={file === null ? '' : fileSizeText(file.size)} onCancel={cancel}
             confirm={confirm}
             onImport={openConfirm}
-            onPreviewAgain={previewAgain}
+            onPreviewAgain={() => {
+              focusPreviewButton.current = true;
+              previewAgain();
+            }}
             onChooseAnother={() => {
               focusChoose.current = true;
               remove();
@@ -376,7 +385,7 @@ export function CustomerImportScreen() {
                 <Link href="/masters/customers">{CANCEL}</Link>
               </Button>
               <span className="flex-1" />
-              <Button disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
+              <Button ref={previewButton} disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
                 {reading ? null : <Icon icon={Search} />}
                 {reading ? CHECKING_BUTTON : PREVIEW_BUTTON}
               </Button>

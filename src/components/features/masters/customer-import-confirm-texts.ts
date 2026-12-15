@@ -22,8 +22,8 @@ export const TICK_TO_CONTINUE = 'Tick the box to continue.';
 export const importButtonText = (customers: number): string => `Import ${plural(customers, 'customer', 'customers')}`;
 /** The status line of the action bar while the dialog is open: what the import does, in the preview's own numbers. */
 export const barSummary = (add: number, update: number, restore: number, skipped: number): string => `Adds ${add}, updates ${update}, brings back ${restore}, skips ${skipped}.`;
-/** A preview whose rows are all problems or all unchanged writes nothing, so there is no import to press (an assumption of the build: the mock-up draws the button only with customers to import). */
-export const NOTHING_TO_WRITE = 'No row can be imported. Fix the skipped rows in your file and choose it again.';
+/** A preview whose rows are all problems writes nothing: the button stays, off, and this is its reason. It names the control that does the work, Cancel import (ux-spec 0.60 part 2). */
+export const NOTHING_TO_WRITE = 'No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.';
 
 export const DIALOG_TITLE = 'Confirm the import with your password';
 export const dialogIntro = (add: number, update: number, restore: number, clearedFields: number, removedNumbers: number): string =>
@@ -32,7 +32,6 @@ export const PASSWORD_LABEL = 'Your password';
 export const WRONG_PASSWORD = 'That password is not correct. Try again.';
 export const LOCKED_PASSWORD = 'Too many wrong passwords. Try again in 15 minutes.';
 export const LOCKED_HINT = 'The preview is kept for 30 minutes. If it has run out when you can try again, preview the file again.';
-export const PASSWORD_REQUIRED = 'Enter your password to continue.';
 export const DIALOG_CANCEL = 'Cancel';
 export const IMPORTING = 'Importing';
 export const importingStatus = (customers: number): string => `Importing ${plural(customers, 'customer', 'customers')}. Please wait.`;

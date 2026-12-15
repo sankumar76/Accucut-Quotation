@@ -158,7 +158,13 @@ describe('the action bar (STORY-14.03 AC-3; the mock-up "Import actions")', () =
 
   it('with every row a problem there is nothing to import: the button is off and says why', () => {
     const markup = html(previewOf([problem]));
-    expect(markup).toContain('No row can be imported. Fix the skipped rows in your file and choose it again.');
+    expect(markup).toContain('No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.');
+    expect(markup).not.toContain('Fix the skipped rows');
+    expect(markup).not.toContain('type="checkbox"');
+    // The button names the sentence as its description, so a screen reader reads why it is off.
+    const id = /<span id="([^"]+)"[^>]*>No row can be imported/.exec(markup)?.[1];
+    expect(id).toBeDefined();
+    expect(markup).toContain(`aria-describedby="${id ?? ''}"`);
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>(?:<svg.*?<\/svg>)?Import 0 customers<\/button>/s);
   });
 
@@ -437,6 +443,9 @@ describe('the markers of what is cleared and removed (AC-6, ux-spec accessibilit
     expect(markup).toMatch(iconBadge('warn', 'Removes 2 phone numbers'));
     expect(markup).toMatch(iconBadge('warn', 'All phone numbers will be removed'));
     expect(markup).not.toContain('Removes all phone numbers');
+    // One "Will be removed" badge for each of the two numbers, and the After cell's own badge is a different one: three badges hold those words, two of them exactly.
+    expect(markup.split('>Will be removed<').length - 1).toBe(2);
+    expect(markup.split('>All phone numbers will be removed<').length - 1).toBe(1);
   });
 
   it('the header badges carry an icon: the amber ones, the spelling change and the restore (mock-up: edit and undo)', () => {

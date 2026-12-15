@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { PASSWORD_REQUIRED_MESSAGE } from '@/lib/auth/sign-in-validation';
 import { confirmRefusalOf, sendImportConfirm, previewRefusalOf, sendImportPreview, type PreviewRefusal } from '@/lib/masters/customer-import-client';
 import { CUSTOMER_IMPORT_MAX_FILE_BYTES } from '@/lib/masters/customer-import-limits';
 import type { CustomerImportPreview } from '@/lib/masters/customer-import-preview';
 import type { CustomerImportResult } from '@/lib/masters/customer-import-result';
 
-import { LOCKED_PASSWORD, PASSWORD_REQUIRED, WRONG_PASSWORD } from './customer-import-confirm-texts';
+import { LOCKED_PASSWORD, WRONG_PASSWORD } from './customer-import-confirm-texts';
 import { NOT_XLSX_AFTER, OLD_XLS_AFTER } from './customer-import-texts';
 
 /**
@@ -151,7 +152,7 @@ export function useCustomerImport(options: CustomerImportOptions = {}): Customer
       if (importing.current || file === null || phase.step !== 'preview') return;
       if (password === '') {
         // Nothing is sent: the server would count an empty password as a failed attempt.
-        setConfirm((current) => ({ ...current, passwordError: PASSWORD_REQUIRED }));
+        setConfirm((current) => ({ ...current, passwordError: PASSWORD_REQUIRED_MESSAGE }));
         return;
       }
       importing.current = true;
