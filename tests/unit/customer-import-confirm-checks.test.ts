@@ -48,11 +48,20 @@ describe('the token (AC-3)', () => {
   it.each([
     ['missing', null],
     ['not a token', 'garbage'],
-    ['signed with another key', 'e30.AAAA'],
   ])('a token that is %s is 409 IMPORT_PREVIEW_EXPIRED and nothing is read', async (_what, token) => {
     const { confirmer, builder, input } = await world();
     await expect(confirmer.confirm(CALLER, input({ token }))).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_EXPIRED', httpStatus: 409, message: 'This preview has expired.' });
     expect(builder.admitted).toEqual([]);
+  });
+
+  it('a token with every claim valid, signed with another key, is 409 IMPORT_PREVIEW_EXPIRED and nothing is read (the MAC, not the schema, refuses it; SQR-584-21)', async () => {
+    const { confirmer, builder, bytes, input } = await world();
+    const claims = claimsFor({ previewId: PREVIEW_ID, actorId: ACTOR, fileSha256: sha256Hex(bytes), previewedAt: PREVIEWED, clearedFields: 2, removedNumbers: 3, restored: 0, intents: 'a' });
+    const forged = signImportToken(claims, 'another-secret-of-at-least-thirty-two-characters!');
+    await expect(confirmer.confirm(CALLER, input({ token: forged }))).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_EXPIRED', httpStatus: 409, message: 'This preview has expired.' });
+    expect(builder.admitted).toEqual([]);
+    // The same claims signed with the right key pass every check and reach the transaction (which throws here), so only the key separates the two.
+    await expect(confirmer.confirm(CALLER, input({ token: signImportToken(claims, SECRET) }))).rejects.toThrow('The database was touched before the checks passed.');
   });
 
   it('a token past its 30 minutes is 409 IMPORT_PREVIEW_EXPIRED', async () => {
