@@ -281,13 +281,13 @@ export interface CardBadge {
   readonly icon: CardBadgeIcon;
 }
 
-/** The badges on the header of an update or restore card (AC-6). The count of removed numbers is always said, also when every number goes ("Removes 2 phone numbers"); the After cell says "All phone numbers will be removed". */
+/** The badges on the header of an update or restore card (AC-6), in the order of the mock-up: restore, spelling, fields cleared, numbers removed (ux-spec 0.59, SQR-583-58 (b)). The count of removed numbers is always said, also when every number goes ("Removes 2 phone numbers"); the After cell says "All phone numbers will be removed". */
 export function cardBadges(row: Extract<ImportPreviewRow, { kind: 'update' | 'restore' }>): ReadonlyArray<CardBadge> {
   const badges: CardBadge[] = [];
   if (row.kind === 'restore') badges.push({ text: 'Deleted customer, comes back', tone: 'info', icon: 'undo' });
+  if (row.spellingChange !== null) badges.push({ text: 'Short name spelling changes', tone: 'info', icon: 'edit' });
   if (row.clearedFields > 0) badges.push({ text: plural(row.clearedFields, 'field cleared', 'fields cleared'), tone: 'warn', icon: 'alert' });
   if (row.phones.removedCount > 0) badges.push({ text: `Removes ${plural(row.phones.removedCount, 'phone number', 'phone numbers')}`, tone: 'warn', icon: 'minus' });
-  if (row.spellingChange !== null) badges.push({ text: 'Short name spelling changes', tone: 'info', icon: 'edit' });
   return badges;
 }
 

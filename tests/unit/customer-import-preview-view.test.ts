@@ -255,11 +255,19 @@ describe('below 768 px the Add, Problems and Warnings tabs are card lists, and t
     expect(cells).toEqual(['2', 'EXADD2', 'Example Add 2 Ltd OEM', '00000 00001 sales@example.invalid', 'Example State, 123456', 'Not entered']);
   });
 
-  it('Add table: a row with a warning is followed by a full-width row that says "Warning, row 5, EXADD5." and the sentence (SQR-583-48, mock-up row-note)', () => {
+  it('Add table: a row with a warning is followed by a note row with an empty first cell and a cell of colSpan 5 that says "Warning, row 5, EXADD5." and the sentence (SQR-583-48, 58 (e); mock-up row-note)', () => {
     const markup = tableOf(panel('add', [noPhone, full]));
-    expect(markup).toMatch(/<td[^>]*colSpan="6"[^>]*>.*Warning, row 5, EXADD5\..*Pincode is not 6 digits\. It is imported as typed\./);
+    expect(markup).toMatch(/<td[^>]*><\/td><td[^>]*colSpan="5"[^>]*>.*Warning, row 5, EXADD5\..*Pincode is not 6 digits\. It is imported as typed\./);
+    expect(markup).not.toContain('colSpan="6"');
     // Only the row that has a warning gets one.
     expect(markup.split('Warning, row').length - 1).toBe(1);
+  });
+
+  it('Add table: a row with two warnings gets two note rows, each against its own row with no top padding (SQR-583-58 (e))', () => {
+    const twoWarnings: ImportPreviewRow = { ...(noPhone as Extract<ImportPreviewRow, { kind: 'add' }>), warnings: [{ code: 'W02', column: 'Pincode' }, { code: 'W03', column: 'Country' }] };
+    const markup = tableOf(panel('add', [twoWarnings]));
+    expect(markup.split('Warning, row 5, EXADD5.').length - 1).toBe(2);
+    expect([...markup.matchAll(/<td[^>]*><\/td><td[^>]*class="[^"]*\bpt-0\b[^"]*"[^>]*colSpan="5"/g)]).toHaveLength(2);
   });
 
   it('Problems: the table is hidden below 768 px; the card says "No code" and "No name", the row, and every reason in a list named "Why it is skipped"', () => {
@@ -342,6 +350,9 @@ describe('reordered phone numbers (ux-spec 0.57 part 8)', () => {
   });
 });
 
+/** A badge of the given tone with an icon (an svg) before its words, anywhere in the text. */
+const iconBadgeIn = (tone: 'warn' | 'info', words: string): RegExp => new RegExp(`<span data-slot="badge" class="[^"]*${tone === 'warn' ? 'bg-accent-soft' : 'bg-info-soft'}[^"]*"><svg[^>]*>(?:(?!</svg>).)*</svg>${words}</span>`);
+
 describe('the markers of what is cleared and removed (AC-6, ux-spec accessibility, mock-up changeCards; SQR-583-44)', () => {
   const TONE = { warn: 'bg-accent-soft', info: 'bg-info-soft' } as const;
   /** A badge of the given tone that has an icon (an svg) before its words. */
@@ -389,8 +400,8 @@ describe('the markers of what is cleared and removed (AC-6, ux-spec accessibilit
     expect(markup).toMatch(iconBadge('warn', 'All phone numbers will be removed'));
     expect(markup).not.toContain('Removes all phone numbers');
     // One "Will be removed" badge for each of the two numbers, and the After cell's own badge is a different one: three badges hold those words, two of them exactly.
-    expect(markup.split('>Will be removed<').length - 1).toBe(2);
-    expect(markup.split('>All phone numbers will be removed<').length - 1).toBe(1);
+    expect(tableOf(markup).split('>Will be removed<').length - 1).toBe(2);
+    expect(tableOf(markup).split('>All phone numbers will be removed<').length - 1).toBe(1);
   });
 
   it('the header badges carry an icon: the amber ones, the spelling change and the restore (mock-up: edit and undo)', () => {
@@ -404,6 +415,38 @@ describe('the markers of what is cleared and removed (AC-6, ux-spec accessibilit
     expect(panel('update', [quietUpdate])).toContain('No field is cleared');
     expect(panel('update', [update])).not.toContain('No field is cleared');
     expect(panel('update', [everyNumberGoes])).not.toContain('No field is cleared');
+  });
+
+  it('"No field is cleared" follows the one rule losesData: not with a cleared field, not with only a removed number, and with a restore that changes nothing (SQR-583-58 (a); ux-spec 0.59)', () => {
+    const onlyRemoves: ImportPreviewRow = { ...(update as Extract<ImportPreviewRow, { kind: 'update' }>), spellingChange: null, changes: [], clearedFields: 0, phones: { changed: true, stored: ['00000 00001', '00000 00002'], entries: [{ number: '00000 00001', status: 'kept' }, { number: '00000 00002', status: 'removed' }], removedCount: 1, allRemoved: false } };
+    expect(panel('update', [onlyRemoves])).not.toContain('No field is cleared');
+    expect(panel('update', [update])).not.toContain('No field is cleared');
+    // A restore that changes nothing: the badge of the restore is there, and so is the reassurance, beside it.
+    expect(panel('restore', [restore])).toContain('Deleted customer, comes back');
+    expect(panel('restore', [restore])).toContain('No field is cleared');
+  });
+
+  it('the After badge "All phone numbers will be removed" has the alert icon of "Will be cleared", not the minus (SQR-583-58 (c))', () => {
+    const afterBadge = tableOf(panel('update', [everyNumberGoes])).match(/<span data-slot="badge"[^>]*><svg([^>]*)>(?:(?!<\/svg>).)*<\/svg>All phone numbers will be removed<\/span>/);
+    expect(afterBadge?.[1]).toContain('lucide-triangle-alert');
+    const clearedBadge = tableOf(panel('update', [everyNumberGoes])).match(/<span data-slot="badge"[^>]*><svg([^>]*)>(?:(?!<\/svg>).)*<\/svg>Will be cleared<\/span>/);
+    expect(clearedBadge?.[1]).toContain('lucide-triangle-alert');
+    // The single removed number keeps the minus.
+    const removedBadge = tableOf(panel('update', [everyNumberGoes])).match(/<span data-slot="badge"[^>]*><svg([^>]*)>(?:(?!<\/svg>).)*<\/svg>Will be removed<\/span>/);
+    expect(removedBadge?.[1]).toContain('lucide-minus');
+  });
+
+  it('"Capital letters only" is an information badge with the pencil icon, the pair of "Short name spelling changes" (SQR-583-58 (d); UXA-15)', () => {
+    expect(tableOf(panel('update', [update]))).toMatch(iconBadge('info', 'Capital letters only'));
+    const badge = tableOf(panel('update', [update])).match(/<span data-slot="badge"[^>]*><svg([^>]*)>(?:(?!<\/svg>).)*<\/svg>Capital letters only<\/span>/);
+    expect(badge?.[1]).toContain('lucide-pencil');
+  });
+
+  it('a spacer sits between "Excel row N" and the badges, hidden from assistive technology, so the badges end the row at the right edge (SQR-583-58 (f))', () => {
+    expect(panel('update', [update])).toMatch(/Excel row 7<\/span><span aria-hidden="true" class="flex-auto"><\/span><span data-slot="badge"/);
+    // On a card with no badge the reassurance follows the spacer, in the place of the badges.
+    const quietUpdate: ImportPreviewRow = { ...(update as Extract<ImportPreviewRow, { kind: 'update' }>), spellingChange: null, changes: [{ field: 'state', before: null, after: 'Example State', cleared: false }], clearedFields: 0, phones: { changed: false, stored: [], entries: [], removedCount: 0, allRemoved: false } };
+    expect(panel('update', [quietUpdate])).toMatch(/Excel row 7<\/span><span aria-hidden="true" class="flex-auto"><\/span><span class="[^"]*">No field is cleared<\/span>/);
   });
 
   it('a card that clears or removes has the amber edge in the accent colour; one that does not has none', () => {
@@ -514,5 +557,84 @@ describe('what the lazy view must not do', () => {
 
   it('has no control that downloads the problem rows, and no export of what the Admin sees (DL-748)', () => {
     expect(source).not.toMatch(/download|\.csv|Blob|createObjectURL/i);
+  });
+});
+
+describe('below 768 px the update and restore cards are a stacked list and the table is display:none (SQR-583-59; ux-spec 0.59, 0.11.18 part 4)', () => {
+  const restoreThatClears: ImportPreviewRow = {
+    ...(restore as Extract<ImportPreviewRow, { kind: 'restore' }>),
+    changes: [{ field: 'email', before: 'held@example.invalid', after: null, cleared: true }],
+    clearedFields: 1,
+    phones: { changed: true, allRemoved: true, stored: ['00000 00005', '00000 00006'], removedCount: 2, entries: [{ number: '00000 00005', status: 'removed' }, { number: '00000 00006', status: 'removed' }] },
+  };
+  const caption = (name: string): string => `What changes for ${name}`;
+  /** The top-level items of a list: the `li` that carry the field, not the `li` of the numbers inside one. */
+  const itemsOf = (list: string): string[] => list.split('<li data-slot="change-item"').slice(1);
+  const fieldOf = (item: string): string => (item.match(/<p [^>]*>(.*?)<\/p>/)?.[1] ?? '').replace(/<[^>]*>/g, '');
+  const termsOf = (item: string): string[] => [...item.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((term) => (term[1] ?? '').replace(/<[^>]*>/g, ''));
+
+  it('the list is named like the table\'s caption and is md:hidden, and the table sits in a wrapper that is hidden below 768 px and shown from it, so a screen reader hears one of the two', () => {
+    for (const [tab, row] of [['update', update], ['restore', restoreThatClears]] as const) {
+      const markup = panel(tab, [row]);
+      const name = row.name;
+      expect(markup).toContain(`<caption class="sr-only">${caption(name)}</caption>`);
+      expect(markup).toMatch(new RegExp(`<ul[^>]*aria-label="${caption(name)}"[^>]*class="[^"]*\\bmd:hidden\\b`));
+      expect(markup).toMatch(/<div class="[^"]*\bhidden md:block\b[^"]*"><div[^>]*data-slot="table-container"/);
+    }
+  });
+
+  it('has one item for each row of the table, in its order, with the field name and the two terms "In the portal now" and "After the import"', () => {
+    const markup = panel('update', [update]);
+    const list = cardList(markup, caption('Example Pumps Ltd'));
+    const tableRows = [...tableOf(markup).matchAll(/<tr[^>]*>(?:(?!<\/tr>).)*<td/g)];
+    expect(itemsOf(list)).toHaveLength(tableRows.length);
+    expect(itemsOf(list).map(fieldOf)).toEqual(['Short name', 'Email', 'State', 'Mobile (phone numbers)']);
+    for (const item of itemsOf(list)) expect(termsOf(item)).toEqual(['In the portal now', 'After the import']);
+  });
+
+  it('a restore card names its first term "Held for the deleted customer"', () => {
+    const list = cardList(panel('restore', [restoreThatClears]), caption('Example Olds Ltd'));
+    expect(itemsOf(list).map(fieldOf)).toEqual(['Email', 'Mobile (phone numbers)']);
+    for (const item of itemsOf(list)) expect(termsOf(item)).toEqual(['Held for the deleted customer', 'After the import']);
+  });
+
+  it('says in the list what the table says: the old value struck through under "Will be cleared", each number on a line, the sub-labels and the badges of the phone item', () => {
+    const list = cardList(panel('update', [update]), caption('Example Pumps Ltd'));
+    const [spelling, email, , phones] = itemsOf(list) as [string, string, string, string];
+    expect(spelling).toContain('Customer Code in your file');
+    expect(spelling).toContain('ExPump');
+    expect(spelling).toMatch(iconBadgeIn('info', 'Capital letters only'));
+    expect(email).toMatch(/<span class="[^"]*line-through[^"]*">old@example\.invalid<\/span>/);
+    expect(email).toMatch(iconBadgeIn('warn', 'Will be cleared'));
+    expect(phones).toContain('2 now, 2 after');
+    expect(phones).toMatch(iconBadgeIn('warn', 'Will be removed'));
+    expect(phones).toMatch(iconBadgeIn('info', 'New'));
+    expect(phones.split('<li>').length - 1).toBeGreaterThanOrEqual(4);
+  });
+
+  it('a restore that clears everything says "All phone numbers will be removed" in the list too, as a badge that may wrap', () => {
+    const list = cardList(panel('restore', [restoreThatClears]), caption('Example Olds Ltd'));
+    expect(list).toMatch(iconBadgeIn('warn', 'All phone numbers will be removed'));
+    expect(list).toMatch(/<span data-slot="badge" class="[^"]*whitespace-normal[^"]*"><svg[^>]*>(?:(?!<\/svg>).)*<\/svg>All phone numbers will be removed/);
+  });
+
+  it('has no whitespace-nowrap outside a badge, and values wrap at any letter', () => {
+    for (const [tab, row] of [['update', update], ['restore', restoreThatClears]] as const) {
+      const name = row.name;
+      const list = cardList(panel(tab, [row]), caption(name));
+      expect(list.replace(/<span data-slot="badge".*?<\/span>/g, '')).not.toContain('whitespace-nowrap');
+      expect(list).toContain('[overflow-wrap:anywhere]');
+    }
+  });
+
+  it('has no control and no scroll region: nothing to focus, no tabindex, no button', () => {
+    const list = cardList(panel('update', [update]), caption('Example Pumps Ltd'));
+    expect(list).not.toMatch(/tabindex|<button|<a |role="region"|overflow-x-auto/);
+  });
+
+  it('a restore that changes nothing has neither a table nor a list', () => {
+    const markup = panel('restore', [restore]);
+    expect(markup).toContain('No field changes. The customer comes back as it was.');
+    expect(markup).not.toContain('What changes for');
   });
 });

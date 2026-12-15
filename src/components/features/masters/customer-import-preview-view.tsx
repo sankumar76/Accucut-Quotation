@@ -14,7 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
-import type { CustomerImportPreview, ImportPreviewRow } from '@/lib/masters/customer-import-preview';
+import type { CustomerImportPreview, ImportPreviewRow, ImportWarning } from '@/lib/masters/customer-import-preview';
 
 import { CHOOSE_ANOTHER_FILE } from './customer-import-texts';
 import {
@@ -104,16 +104,22 @@ function Paged<T>({ items, children, label }: { readonly items: ReadonlyArray<T>
   );
 }
 
+function WarningNote({ row, warning }: { readonly row: Exclude<ImportPreviewRow, Row<'problem'>>; readonly warning: ImportWarning }) {
+  return (
+    <Notice tone="warn">
+      <span className="font-semibold">
+        Warning, row {row.excelRow}, {row.shortName}.
+      </span>{' '}
+      {warningSentence(warning, row)}
+    </Notice>
+  );
+}
+
 function WarningNotes({ row }: { readonly row: Exclude<ImportPreviewRow, Row<'problem'>> }) {
   return (
     <>
       {row.warnings.map((warning) => (
-        <Notice key={warning.code} tone="warn">
-          <span className="font-semibold">
-            Warning, row {row.excelRow}, {row.shortName}.
-          </span>{' '}
-          {warningSentence(warning, row)}
-        </Notice>
+        <WarningNote key={warning.code} row={row} warning={warning} />
       ))}
     </>
   );
@@ -180,7 +186,7 @@ function AddTable({ rows }: { readonly rows: ReadonlyArray<Row<'add'>> }) {
       <TableBody>
         {rows.map((row) => (
           <Fragment key={row.excelRow}>
-            <TableRow>
+            <TableRow className={row.warnings.length > 0 ? 'border-b-0' : undefined}>
               <TableCell className="font-mono">{row.excelRow}</TableCell>
               <TableCell className="font-mono">{row.shortName}</TableCell>
               <TableCell>
@@ -194,13 +200,15 @@ function AddTable({ rows }: { readonly rows: ReadonlyArray<Row<'add'>> }) {
               <TableCell>{placesOf(row.fields) ?? NOT_ENTERED}</TableCell>
               <TableCell className="font-mono">{row.fields.gstin ?? NOT_ENTERED}</TableCell>
             </TableRow>
-            {row.warnings.length === 0 ? null : (
-              <TableRow>
-                <TableCell colSpan={6}>
-                  <WarningNotes row={row} />
+            {/* One note row for each warning, against its own row: an empty first cell, then the notice under the Short name column, with no top padding and no line above it (mock-up `row-note`, SQR-583-58 (e)). */}
+            {row.warnings.map((warning, index) => (
+              <TableRow key={warning.code} className={index < row.warnings.length - 1 ? 'border-b-0' : undefined}>
+                <TableCell />
+                <TableCell colSpan={5} className="pt-0">
+                  <WarningNote row={row} warning={warning} />
                 </TableCell>
               </TableRow>
-            )}
+            ))}
           </Fragment>
         ))}
       </TableBody>
@@ -256,67 +264,186 @@ function AddCards({ rows }: { readonly rows: ReadonlyArray<Row<'add'>> }) {
   );
 }
 
-/** The phone row of a card: the numbers now (the removed ones marked) and after (the new ones marked), or "All phone numbers will be removed". */
-function PhoneRow({ row }: { readonly row: Row<'update' | 'restore'> }) {
+/** One line of what changes in an update or a restore: the field, the value now, and the value after. The table's rows and the stacked list's items are both made from these, so the two cannot say different things. */
+interface ChangeLine {
+  readonly key: string;
+  readonly name: string;
+  readonly sub: string | null;
+  readonly now: ReactNode;
+  readonly after: ReactNode;
+}
+
+/** The phone line of a card: the numbers now (the removed ones marked) and after (the new ones marked), or "All phone numbers will be removed". */
+function phoneLine(row: Row<'update' | 'restore'>): ChangeLine {
   const removed = new Set(row.phones.entries.filter((entry) => entry.status === 'removed').map((entry) => entry.number));
-  const fresh = new Set(row.phones.entries.filter((entry) => entry.status === 'new').map((entry) => entry.number));
   const after = row.phones.entries.filter((entry) => entry.status !== 'removed');
+  const fresh = row.phones.entries.some((entry) => entry.status === 'new');
   // Only the order differs: the same numbers, none new and none removed (the import saves the order, so the card appears, and says so).
-  const orderOnly = removed.size === 0 && fresh.size === 0;
-  return (
-    <TableRow>
-      <TableCell>
-        <div className="font-semibold">Mobile (phone numbers)</div>
-        <div className="text-label text-ink-2">{orderOnly ? 'Same numbers, new order' : `${row.phones.stored.length} now, ${after.length} after`}</div>
-      </TableCell>
-      <TableCell>
-        <ul className="flex flex-col gap-s-1">
-          {row.phones.stored.map((number) => (
-            <li key={`now-${number}`}>
-              {removed.has(number) ? <Old>{number}</Old> : number}
-              {removed.has(number) ? (
-                <Badge tone="warn" className="ml-s-2">
-                  <Icon icon={Minus} size="hint" />
-                  Will be removed
-                </Badge>
-              ) : null}
-            </li>
-          ))}
-          {row.phones.stored.length === 0 ? <li>{EMPTY_CELL}</li> : null}
-        </ul>
-      </TableCell>
-      <TableCell>
-        {row.phones.allRemoved ? (
-          <Badge tone="warn" className={WRAP_BADGE}>
-            <Icon icon={Minus} size="hint" />
-            All phone numbers will be removed
+  const orderOnly = removed.size === 0 && !fresh;
+  return {
+    key: 'phones',
+    name: 'Mobile (phone numbers)',
+    sub: orderOnly ? 'Same numbers, new order' : `${row.phones.stored.length} now, ${after.length} after`,
+    now: (
+      <ul className="flex flex-col gap-s-1">
+        {row.phones.stored.map((number) => (
+          <li key={`now-${number}`}>
+            {removed.has(number) ? <Old>{number}</Old> : number}
+            {removed.has(number) ? (
+              <Badge tone="warn" className="ml-s-2">
+                <Icon icon={Minus} size="hint" />
+                Will be removed
+              </Badge>
+            ) : null}
+          </li>
+        ))}
+        {row.phones.stored.length === 0 ? <li>{EMPTY_CELL}</li> : null}
+      </ul>
+    ),
+    after: row.phones.allRemoved ? (
+      <Badge tone="warn" className={WRAP_BADGE}>
+        <Icon icon={TriangleAlert} size="hint" />
+        All phone numbers will be removed
+      </Badge>
+    ) : (
+      <ul className="flex flex-col gap-s-1">
+        {after.map((entry) => (
+          <li key={`after-${entry.number}`}>
+            {entry.number}
+            {entry.status === 'new' ? (
+              <Badge tone="info" className="ml-s-2">
+                <Icon icon={Plus} size="hint" />
+                New
+              </Badge>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    ),
+  };
+}
+
+/** The lines of a card in the order of the table: the spelling of the Code, each changed field, then the phone numbers. */
+function changeLines(row: Row<'update' | 'restore'>): ReadonlyArray<ChangeLine> {
+  const lines: ChangeLine[] = [];
+  if (row.spellingChange !== null) {
+    lines.push({
+      key: 'spelling',
+      name: 'Short name',
+      sub: 'Customer Code in your file',
+      now: <span className="font-mono">{row.spellingChange.from}</span>,
+      after: (
+        <>
+          <span className="font-mono">{row.spellingChange.to}</span>{' '}
+          <Badge tone="info">
+            <Icon icon={Pencil} size="hint" />
+            Capital letters only
           </Badge>
-        ) : (
-          <ul className="flex flex-col gap-s-1">
-            {after.map((entry) => (
-              <li key={`after-${entry.number}`}>
-                {entry.number}
-                {entry.status === 'new' ? (
-                  <Badge tone="info" className="ml-s-2">
-                    <Icon icon={Plus} size="hint" />
-                    New
-                  </Badge>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </TableCell>
-    </TableRow>
+        </>
+      ),
+    });
+  }
+  for (const change of row.changes) {
+    lines.push({
+      key: change.field,
+      name: FIELD_LABEL[change.field],
+      sub: null,
+      now: change.cleared ? <Old>{change.before}</Old> : valueOf(change.before),
+      after: (
+        <>
+          {change.cleared ? (
+            <Badge tone="warn">
+              <Icon icon={TriangleAlert} size="hint" />
+              Will be cleared
+            </Badge>
+          ) : (
+            valueOf(change.after)
+          )}
+          {change.before === null && change.after !== null ? (
+            <Badge tone="info" className="ml-s-2">
+              <Icon icon={Plus} size="hint" />
+              New
+            </Badge>
+          ) : null}
+        </>
+      ),
+    });
+  }
+  if (row.phones.changed) lines.push(phoneLine(row));
+  return lines;
+}
+
+/**
+ * The table of what changes, from 768 px: three columns, the headings on one line (506 px at most, in a region of 710 px at the narrowest). It sits in a wrapper that is `display: none` below 768 px, so a screen reader hears
+ * the table or the list and never both (ux-spec 0.59, 0.11.18 part 4).
+ */
+function ChangeTable({ row, lines, caption, nowHeading }: { readonly row: Row<'update' | 'restore'>; readonly lines: ReadonlyArray<ChangeLine>; readonly caption: string; readonly nowHeading: string }) {
+  return (
+    <div className="hidden md:block">
+      <Table regionLabel={`Changes for ${row.name}`} caption={caption}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Field</TableHead>
+            <TableHead>{nowHeading}</TableHead>
+            <TableHead>After the import</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {lines.map((line) => (
+            <TableRow key={line.key}>
+              <TableCell>
+                <div className="font-semibold">{line.name}</div>
+                {line.sub === null ? null : <div className="text-label text-ink-2">{line.sub}</div>}
+              </TableCell>
+              <TableCell>{line.now}</TableCell>
+              <TableCell>{line.after}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
-/** One update or restore: a card with its header, the table of what changes and the foot. */
+/**
+ * The same lines as a stacked list below 768 px (SQR-583-59; ux-spec 0.59, 0.11.18 part 4): the field name, then each value under its own label, so the After column, which holds the cell the Admin must read, never starts
+ * off screen. One item for each line, in the table's order; no control, no scroll region, every text wraps at any letter. The text is as wide as the card less the content's 16 px on each side (278 px at 360).
+ */
+function ChangeList({ lines, caption, nowHeading }: { readonly lines: ReadonlyArray<ChangeLine>; readonly caption: string; readonly nowHeading: string }) {
+  return (
+    <ul role="list" aria-label={caption} className="list-none p-0 md:hidden">
+      {lines.map((line) => (
+        <li key={line.key} data-slot="change-item" className="flex flex-col gap-s-2 border-t border-border py-s-3 first:border-t-0 first:pt-0">
+          <div>
+            <p className={cn('font-semibold', WRAP)}>{line.name}</p>
+            {line.sub === null ? null : <p className={cn('text-label text-ink-2', WRAP)}>{line.sub}</p>}
+          </div>
+          <dl className="flex flex-col gap-s-2">
+            <div>
+              <dt className="text-label font-semibold text-ink-2">{nowHeading}</dt>
+              <dd className={WRAP}>{line.now}</dd>
+            </div>
+            <div>
+              <dt className="text-label font-semibold text-ink-2">After the import</dt>
+              <dd className={WRAP}>{line.after}</dd>
+            </div>
+          </dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One update or restore: a card with its header, the table (from 768 px) or the list (below it) of what changes, and the foot. */
 function ChangeCard({ row }: { readonly row: Row<'update' | 'restore'> }) {
   const titleId = useId();
   const restore = row.kind === 'restore';
+  const lines = changeLines(row);
   const nothing = row.changes.length === 0 && !row.phones.changed && row.spellingChange === null;
   const damages = losesData(row);
+  const badges = cardBadges(row);
+  const caption = `What changes for ${row.name}`;
+  const nowHeading = restore ? 'Held for the deleted customer' : 'In the portal now';
   return (
     <Card role="group" aria-labelledby={titleId} className={damages ? 'border-accent-line shadow-[inset_4px_0_0_var(--accent)]' : undefined}>
       <CardHeader className="flex flex-wrap items-center gap-s-2">
@@ -327,7 +454,9 @@ function ChangeCard({ row }: { readonly row: Row<'update' | 'restore'> }) {
           {row.shortName}
         </Badge>
         <span className="text-label text-ink-2">Excel row {row.excelRow}</span>
-        {cardBadges(row).map((badge) => (
+        {/* From 768 px the badges sit at the right edge of the row, and the amber cards are easy to find in a long list; below it they wrap under the name (mock-up `.spacer`, SQR-583-58 (f)). */}
+        <span aria-hidden className="flex-auto" />
+        {badges.map((badge) => (
           <Badge key={badge.text} tone={badge.tone}>
             <Icon icon={BADGE_ICON[badge.icon]} size="hint" />
             {badge.text}
@@ -339,52 +468,10 @@ function ChangeCard({ row }: { readonly row: Row<'update' | 'restore'> }) {
         {nothing ? (
           <p>No field changes. The customer comes back as it was.</p>
         ) : (
-          <Table regionLabel={`Changes for ${row.name}`} caption={`What changes for ${row.name}`}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Field</TableHead>
-                <TableHead>{restore ? 'Held for the deleted customer' : 'In the portal now'}</TableHead>
-                <TableHead>After the import</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {row.spellingChange === null ? null : (
-                <TableRow>
-                  <TableCell>
-                    <div className="font-semibold">Short name</div>
-                    <div className="text-label text-ink-2">Customer Code in your file</div>
-                  </TableCell>
-                  <TableCell className="font-mono">{row.spellingChange.from}</TableCell>
-                  <TableCell>
-                    <span className="font-mono">{row.spellingChange.to}</span> <Badge tone="neutral">Capital letters only</Badge>
-                  </TableCell>
-                </TableRow>
-              )}
-              {row.changes.map((change) => (
-                <TableRow key={change.field}>
-                  <TableCell className="font-semibold">{FIELD_LABEL[change.field]}</TableCell>
-                  <TableCell>{change.cleared ? <Old>{change.before}</Old> : valueOf(change.before)}</TableCell>
-                  <TableCell>
-                    {change.cleared ? (
-                      <Badge tone="warn">
-                        <Icon icon={TriangleAlert} size="hint" />
-                        Will be cleared
-                      </Badge>
-                    ) : (
-                      valueOf(change.after)
-                    )}
-                    {change.before === null && change.after !== null ? (
-                      <Badge tone="info" className="ml-s-2">
-                        <Icon icon={Plus} size="hint" />
-                        New
-                      </Badge>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {row.phones.changed ? <PhoneRow row={row} /> : null}
-            </TableBody>
-          </Table>
+          <>
+            <ChangeTable row={row} lines={lines} caption={caption} nowHeading={nowHeading} />
+            <ChangeList lines={lines} caption={caption} nowHeading={nowHeading} />
+          </>
         )}
         <WarningNotes row={row} />
       </CardContent>

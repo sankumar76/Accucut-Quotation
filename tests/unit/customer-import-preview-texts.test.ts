@@ -204,6 +204,11 @@ describe('the tiles, the tabs and the summary', () => {
       expect(firstTab({ totals: { ...TOTALS, toAdd: 0, problemRows: 0 }, ...rows(updateRow()) })).toBe('update');
     });
 
+    it('opens on To restore, not To update, for a restore row that clears data when no update row does (SQR-583-64 (a); ux-spec 0.59)', () => {
+      const restoreThatClears: ImportPreviewRow = { ...updateRow({ clearedFields: 1 }), kind: 'restore', storedName: 'Example', ratesDiffer: 0 };
+      expect(firstTab({ totals: { ...TOTALS, toUpdate: 0, toRestore: 1 }, ...rows(restoreThatClears) })).toBe('restore');
+    });
+
     it('opens on No change when nothing else has rows', () => {
       expect(firstTab({ totals: { ...ZERO, noChange: 3 }, ...rows() })).toBe('noChange');
     });
@@ -365,5 +370,11 @@ describe('the badges of an update card', () => {
     expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 1, allRemoved: false } })).map((badge) => badge.text)).toEqual(['Removes 1 phone number']);
     expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 2, allRemoved: true } })).map((badge) => badge.text)).toEqual(['Removes 2 phone numbers']);
     expect(cardBadges(update({ spellingChange: { from: 'EXPUMP', to: 'ExPump' } })).map((badge) => badge.text)).toEqual(['Short name spelling changes']);
+  });
+
+  it('come in the order of the mock-up: the restore, the spelling change, the fields cleared, the numbers removed (SQR-583-58 (b); ux-spec 0.59)', () => {
+    const restore = { ...update({ clearedFields: 2, spellingChange: { from: 'EXOLD', to: 'ExOld' }, phones: { changed: true, stored: [], entries: [], removedCount: 1, allRemoved: false } }), kind: 'restore', storedName: 'Example', ratesDiffer: 0 } as const;
+    expect(cardBadges(restore).map((badge) => badge.text)).toEqual(['Deleted customer, comes back', 'Short name spelling changes', '2 fields cleared', 'Removes 1 phone number']);
+    expect(cardBadges(update({ clearedFields: 1, spellingChange: { from: 'EXPUMP', to: 'ExPump' } })).map((badge) => badge.text)).toEqual(['Short name spelling changes', '1 field cleared']);
   });
 });
