@@ -92,7 +92,7 @@ export async function assertCustomerListFormat(bytes: Uint8Array, customers: Rea
   // The autofilter, no merged cell, gridlines on, no frozen pane.
   const filter = sheet.autoFilter;
   expect(typeof filter === 'string' ? filter : `${filter?.from}:${filter?.to}`.replace(/[{}]/gu, '')).toBe(format.autoFilterOf(count));
-  expect(Object.keys((sheet.model as { merges?: Record<string, unknown> }).merges ?? {})).toEqual([]);
+  expect(sheet.model.merges).toEqual([]);
   expect(sheet.views).toHaveLength(1);
   expect(sheet.views[0]?.showGridLines).not.toBe(false);
   expect(sheet.views[0]?.state === undefined || sheet.views[0].state === 'normal').toBe(true);
