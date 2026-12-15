@@ -20,6 +20,8 @@ import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
 import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-limits';
 
 import { FileLayoutHelp } from './customer-import-file-help';
+import { CustomerListDownloadButton, CustomerListDownloadNotice, CustomerListHelpDownload } from './customer-list-download-view';
+import { useCustomerListDownload, type CustomerListDownloadState } from './use-customer-list-download';
 import {
   announcement,
   BUSY_TEXT,
@@ -112,6 +114,12 @@ function refusalNotice(refusal: PreviewRefusal) {
 /** The refusals whose card carries the primary button in its foot (the three header refusals, as drawn); the others have it in a row under the card (or alone). */
 const HEADER_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_MISSING', 'IMPORT_HEADING_TWICE', 'IMPORT_COLUMN_UNNAMED'];
 
+/**
+ * The refusals that offer the current list beside "Choose another file" (ux-spec 0.11.14 part 8; AQP-585 AC-8): the file's own layout is what is wrong, and the current list is the template that has the right one. Not "too many
+ * rows" or "cannot be opened": the template does not help there.
+ */
+const TEMPLATE_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_MISSING', 'IMPORT_HEADING_TWICE', 'IMPORT_COLUMN_UNNAMED', 'IMPORT_SHEET_MISSING', 'IMPORT_NO_ROWS'];
+
 function ChooseAnotherButton({ onClick }: { readonly onClick: () => void }) {
   return (
     <Button onClick={onClick}>
@@ -139,13 +147,19 @@ function ChipGroup({ group }: { readonly group: RefusalGroup }) {
 
 /**
  * The page of a whole-file refusal below the notice: the card "What does not match" with its groups (each label an `h3`) and the paragraph, and "Choose another file" as the primary button, in the card's foot for the
- * three header refusals and in a row under the card, or alone, for the others. No file box, no "How this import works", no download control and no placeholder for one (0.11.14 part 3; the download is story 14.04's).
+ * three header refusals and in a row under the card, or alone, for the others. No file box and no "How this import works" (0.11.14 part 3). In five refusals "Download the current list" is beside the primary button, with
+ * the same words and states as elsewhere and **no success line** (the open question of 0.11.14 part 8: `SUCCESS_LINE_SHOWN.refusal`).
  */
-function RefusalPage({ refusal, onChooseAnother }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void }) {
+export function RefusalPage({ refusal, onChooseAnother, download }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void; readonly download: CustomerListDownloadState }) {
   const detail = refusalDetail(refusal);
   const inFoot = HEADER_REFUSALS.includes(refusal.code);
   const titleId = useId();
-  const button = <ChooseAnotherButton onClick={onChooseAnother} />;
+  const buttons = (
+    <>
+      <ChooseAnotherButton onClick={onChooseAnother} />
+      {TEMPLATE_REFUSALS.includes(refusal.code) ? <CustomerListDownloadButton download={download} place="refusal" /> : null}
+    </>
+  );
   return (
     <>
       {detail.title === null ? null : (
@@ -161,10 +175,11 @@ function RefusalPage({ refusal, onChooseAnother }: { readonly refusal: ImportRef
             {detail.note === null ? null : <p>{detail.note}</p>}
             {detail.template === null ? null : <ChipGroup group={detail.template} />}
           </CardContent>
-          {inFoot ? <CardFooter>{button}</CardFooter> : null}
+          {inFoot ? <CardFooter>{buttons}</CardFooter> : null}
         </Card>
       )}
-      {inFoot ? null : <div className="flex flex-wrap gap-s-3">{button}</div>}
+      {inFoot ? null : <div className="flex flex-wrap gap-s-3">{buttons}</div>}
+      <CustomerListDownloadNotice state={download.state} place="refusal" />
     </>
   );
 }
@@ -179,6 +194,8 @@ function uploadProblem(phase: ImportPhase): string | null {
 
 export function CustomerImportScreen() {
   const { phase, file, choose, remove, preview, cancel } = useCustomerImport();
+  // One download of the current list for the whole screen: the file help, the preview's card and the refusal page share it, so what one did is what the others show (story 14.04).
+  const download = useCustomerListDownload();
   const { Component: PreviewView, failed: previewViewFailed } = useLazyComponent<PreviewViewProps>(loadPreviewView, phase.step === 'preview');
   const input = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
@@ -242,7 +259,7 @@ export function CustomerImportScreen() {
             )}
           </div>
         ) : (
-          <PreviewView preview={phase.preview} fileName={file?.name ?? 'the file'} fileSize={file === null ? '' : fileSizeText(file.size)} onCancel={cancel}
+          <PreviewView preview={phase.preview} fileName={file?.name ?? 'the file'} fileSize={file === null ? '' : fileSizeText(file.size)} onCancel={cancel} download={download}
             onChooseAnother={() => {
               focusChoose.current = true;
               remove();
@@ -321,7 +338,9 @@ export function CustomerImportScreen() {
                   </Button>
                 )}
               </div>
-              <FileLayoutHelp />
+              <FileLayoutHelp>
+                <CustomerListHelpDownload download={download} />
+              </FileLayoutHelp>
             </CardContent>
             <CardFooter>
               <Button variant="secondary" asChild>
@@ -344,6 +363,7 @@ export function CustomerImportScreen() {
       ) : (
         <RefusalPage
           refusal={refusedFile}
+          download={download}
           onChooseAnother={() => {
             focusChoose.current = true;
             remove();
