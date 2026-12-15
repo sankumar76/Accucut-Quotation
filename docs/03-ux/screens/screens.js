@@ -62,7 +62,8 @@
     });
     /* A details element that is open in some states only (SCR-25: the account menu is open in its default state, closed while the first-open states are shown). */
     doc.querySelectorAll('[data-open-in]').forEach(function (el) {
-      el.open = el.getAttribute('data-open-in').split(/\s+/).indexOf(name) !== -1;
+      var o = el.getAttribute('data-open-in').split(/\s+/);
+      el.open = o.indexOf(name) !== -1 || o.indexOf(overlay) !== -1; // an overlay state can open it too (SCR-28 helpdl)
     });
     /* A menu button whose menu is drawn open in some states only (CR-01: the "+" of a parts-tree row, state "addmenu"). */
     doc.querySelectorAll('[data-expanded-in]').forEach(function (el) {

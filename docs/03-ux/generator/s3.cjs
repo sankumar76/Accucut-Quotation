@@ -189,11 +189,11 @@ const AUD_RAW = [
 ];
 /* CR-04 entries (ux-spec SCR-16, "Customer entries"): the Code and the Name label an entry and are the only customer values it keeps (DL-742); every other change is named by its field, never shown (DL-735). */
 const AUD_CR04_RAW = [
-  ['12/12/2026, 14:36', 'Meera Iyer', 'Customer import', 'Customer import, example-customers.xlsx', 'Previewed 5 to add, 5 to update, 2 to restore, 4 fields to clear, 4 numbers to remove → Applied 5 added, 4 updated, 2 restored, 2 fields cleared, 3 numbers removed. Restored: EXSPRING, ExLathe. Skipped 7: row 9 EXBOLT, changed after the preview; row 16, Customer Code empty; row 17 EXOTHER, name already used; row 18 EXRELAY, more than one e-mail address; rows 19 and 20, the same Code in different capitals; row 21 EXOLD, name already used', false],
+  ['12/12/2026, 14:36', 'Meera Iyer', 'Customer import', 'Customer import, example-customers.xlsx', 'Previewed 5 to add, 5 to update, 2 to restore, 4 fields to clear, 4 numbers to remove → Applied 5 added, 4 updated, 2 restored, 2 fields cleared, 3 numbers removed. Restored: EXSPRING, ExLathe. Skipped 7: row 9 EXBOLT, changed after the preview; row 16, Customer Code empty; row 17 EXOTHER, changed after the preview; row 18 EXRELAY, more than one e-mail address; rows 19 and 20, the same Code in different capitals; row 21 EXOLD, name already used', false],
   ['12/12/2026, 14:36', 'Meera Iyer', 'Master data edit', 'Customer, Example Springs Ltd (EXSPRING)', 'Deleted → Restored by import. Fields the file changed: Address, E-mail, GSTIN, Phone numbers', false],
   ['12/12/2026, 14:36', 'Meera Iyer', 'Master data edit', 'Customer, Example Lathes Pvt Ltd (ExLathe)', 'Example Lathes Pvt Ltd (EXLATHE) → Example Lathes Pvt Ltd (ExLathe). Restored by import. Fields the file changed: Code, Customer type', false],
   ['12/12/2026, 14:36', 'Meera Iyer', 'Master data edit', 'Customer, Example Drills Ltd (ExDrill)', 'Example Drills Ltd (EXDRILL) → Example Drills Ltd (ExDrill). Fields changed: Code', false],
-  ['12/12/2026, 14:30', 'Meera Iyer', 'Customer download', 'Customer list', 'Downloaded 7 active customers as Customer-Master-2026-12-12-1430.xlsx', false],
+  ['12/12/2026, 14:30', 'Meera Iyer', 'Customer download', 'Customer list', '— → Downloaded 7 active customers as Customer-Master-2026-12-12-1430.xlsx', false],
 ];
 const AUD_CR04 = AUD_CR04_RAW.map((r) => [r[0] + ' IST', ...r.slice(1)]);
 const AUD = AUD_RAW.map((r) => [r[0] + ' IST', ...r.slice(1)]);

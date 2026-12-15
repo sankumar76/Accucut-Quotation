@@ -742,3 +742,8 @@ html[data-overlay="drag"] .tree-row[data-dragging] > .tree-item { outline: 1px d
 }
 .phone-removed > .ic { flex: 0 0 auto; }
 .phone-removed > span { flex: 1 1 180px; min-width: 0; }
+
+/* SCR-28: the polite status element of the download line (ux-spec 0.11.18 part 1). It is in the page before the button is pressed and is empty until the line arrives.
+   While it is empty it must add no gap to its flex parent, so the parent's gap (set as --dl-gap) is taken back; with the line in it, it sits one gap below the button. */
+.dl-status { margin-top: calc(-1 * var(--dl-gap, var(--s-4))); }
+.dl-status:has(> :not([hidden])) { margin-top: 0; }
