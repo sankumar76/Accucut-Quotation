@@ -8,6 +8,7 @@ import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
 import { AddCustomerLink } from './customer-add-link';
 import { CustomerList } from './customer-list';
+import { EMPTY_LIST_NOTE } from './customer-list-download-texts';
 import {
   CUSTOMERS_EMPTY_DESCRIPTION,
   CUSTOMERS_EMPTY_TITLE,
@@ -54,7 +55,13 @@ export function CustomerResults({ customers, changeSaved }: CustomerResultsProps
           icon={<Icon icon={Users} size="state" />}
           title={CUSTOMERS_EMPTY_TITLE}
           description={CUSTOMERS_EMPTY_DESCRIPTION}
-          action={<AddCustomerLink />}
+          action={
+            <>
+              <AddCustomerLink />
+              {/* The download stays in the header and gives the headings only: it is the template (AQP-585 AC-8). */}
+              <p className="max-w-prose text-label text-ink-2">{EMPTY_LIST_NOTE}</p>
+            </>
+          }
         />
       </div>
     );

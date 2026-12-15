@@ -10,6 +10,8 @@ import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
 import { AddCustomerLink } from './customer-add-link';
 import { ImportCustomersLink } from './customer-import-link';
+import { LIST_NOTE, SELECT_NOTE } from './customer-list-download-texts';
+import { CustomerListDownloadButton, CustomerListDownloadNotice } from './customer-list-download-view';
 import { LOADING_CUSTOMER } from './customer-record-texts';
 import { CustomerResults } from './customer-results';
 import {
@@ -21,6 +23,7 @@ import {
 import { MasterDialogsFailed } from './master-dialogs-failed';
 import { MasterSearchBox } from './master-search-box';
 import { BREAK_LONG_NAMES, FAILED_CONFIRMATION_TITLE } from './master-texts';
+import { useCustomerListDownload } from './use-customer-list-download';
 import { useCustomers } from './use-customers';
 
 /**
@@ -37,13 +40,19 @@ import { useCustomers } from './use-customers';
 
 const OPENING_ROWS = 4;
 
+/** The line under the Search box that describes the download button (the mock-up's `dl-note`). */
+const DOWNLOAD_NOTE_ID = 'customer-download-note';
+
 export interface CustomerScreenProps {
   readonly initialItems: ReadonlyArray<CustomerSummaryRow>;
 }
 
 export function CustomerScreen({ initialItems }: CustomerScreenProps) {
   const customers = useCustomers(initialItems);
+  const download = useCustomerListDownload();
   const { list, remove, notice } = customers;
+  // The two muted lines are about the customers there are: with none, the empty state says what the download is for.
+  const hasCustomers = list.items.length > 0;
   const search = useRef<HTMLInputElement>(null);
   const DeleteDialogs = remove.loader.shown ? remove.loader.Overlay : null;
 
@@ -51,11 +60,13 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
     <>
       <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={
           <div className="flex flex-wrap gap-s-3">
+            <CustomerListDownloadButton download={download} place="list" {...(hasCustomers ? { describedBy: DOWNLOAD_NOTE_ID } : {})} />
             <ImportCustomersLink />
             <AddCustomerLink />
           </div>
         }
       />
+      <CustomerListDownloadNotice state={download.state} place="list" />
       {remove.loader.failed ? <MasterDialogsFailed title={FAILED_CONFIRMATION_TITLE} /> : null}
       {notice === null ? null : (
         <Notice tone={notice.tone} role="status" className={BREAK_LONG_NAMES} {...(notice.title === undefined ? {} : { title: notice.title })}>
@@ -77,6 +88,12 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
             onChange={list.setQuery}
             inputRef={search}
           />
+          {hasCustomers ? (
+            <div className="flex flex-col gap-s-1 px-s-4 pt-s-3 text-label text-ink-2 md:px-s-5">
+              <p>{SELECT_NOTE}</p>
+              <p id={DOWNLOAD_NOTE_ID}>{LIST_NOTE}</p>
+            </div>
+          ) : null}
           <CustomerResults customers={customers} changeSaved={notice !== null} />
         </Card>
       )}
