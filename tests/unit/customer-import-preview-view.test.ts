@@ -396,6 +396,19 @@ describe('the card "Download the current list first" (STORY-14.04, AQP-585 AC-8)
     expect(markup).not.toContain('Download the current list');
   });
 
+  it('is not in a preview with problem rows only, with or without No change rows: no row is written, so there is nothing to go back from (ux-spec 0.62, 0.11.21 part 2)', () => {
+    for (const rows of [[problem], [problem, quiet]]) {
+      const markup = html(previewOf(rows));
+      expect(markup).not.toContain('Download the current list');
+      expect(markup).toContain('role="tablist"');
+    }
+  });
+
+  it('is there for a preview with one row to add and one problem row: a row is written', () => {
+    const markup = html(previewOf([add(2), problem]));
+    expect(markup).toContain('Download the current list first');
+  });
+
   it('shows the state of the download it is given: Downloaded with its name, and Download again', () => {
     const markup = renderToStaticMarkup(
       createElement(CustomerImportPreviewView, {
