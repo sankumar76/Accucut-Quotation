@@ -213,6 +213,8 @@ export function createCustomerImportConfirmer({ builder, transactions, customers
     const { customers: stored } = await customers.readAllForImport({ tx, since });
     const plan = planImport(reading.rows, stored, kindsOfIntents(claims.intents));
     const { totals } = plan;
+    // The tripwire: the plan may clear, remove or restore no more than the token showed. The `toRestore` leg cannot be reached while rule 2 holds (ADR-023 12.2.3): a restore needs the preview's `r` letter, and `restored`
+    // is the count of those letters, so the plan never restores more than the token says. It stays as defence in depth and no test pins it (SQR-584-16); the two legs before it are pinned.
     if (totals.clearedFields > claims.clearedFields || totals.removedNumbers > claims.removedNumbers || totals.toRestore > claims.restored) throw changed();
 
     const planned = writesOf(plan.rows, (excelRow) => plan.matches.get(excelRow));
