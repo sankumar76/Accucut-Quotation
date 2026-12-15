@@ -32,6 +32,44 @@ async function openImport(page: Page): Promise<void> {
 const chooser = (page: Page) => page.locator('input[type="file"]');
 const previewButton = (page: Page) => page.getByRole('button', { name: 'Preview import' });
 
+const PREVIEW_PATH = '/api/v1/customers/import/preview';
+const IMPORT_ANSWER_PATHS: ReadonlyArray<string> = [PREVIEW_PATH, '/api/v1/customers/import/confirm'];
+/** A busy answer is pressed again once, after the wait it names. */
+const MOST_PRESSES = 2;
+/** The wait when a busy answer names none (`EXPORT_RETRY_AFTER_SECONDS` is 10), and the longest wait taken. */
+const RETRY_AFTER_FALLBACK_SECONDS = 10;
+const RETRY_AFTER_CEILING_SECONDS = 15;
+
+/**
+ * DEF-214, print only: every answer of the import's two POSTs (preview and confirm), with its status, its `Retry-After` and its time, one line each, in the job log. The next CI run shows whether the attempt-1 failures
+ * were a 503 EXPORT_BUSY (the pool has two places), a 200 the page did not draw, or no answer at all. It changes no test, and it also prints the answers a test mocks.
+ */
+test.beforeEach(({ page }, testInfo) => {
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname;
+    if (response.request().method() !== 'POST' || !IMPORT_ANSWER_PATHS.includes(path)) return;
+    const retryAfter = response.headers()['retry-after'] ?? 'none';
+    const took = Math.round(response.request().timing().responseEnd);
+    process.stdout.write(`[DEF-214 import answers] ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${path.split('/').pop() ?? path} | ${String(response.status())} | retry-after ${retryAfter} | ${String(took)} ms | ${testInfo.title}\n`);
+  });
+});
+
+/**
+ * Presses "Preview import" and returns once the server has answered. The preview takes one of the two places of the export pool (ADR-017), and a busy pool answers 503 EXPORT_BUSY with `Retry-After`, never a queue:
+ * the screen then tells the person to press again, and so does this (DEF-214: customer-import tests of one shard run side by side, and three can ask at once). It presses again once, after the wait the answer names; any
+ * other answer, and a busy one after the second press, is left for the test to judge. A test that mocks the answer presses the button itself.
+ */
+async function pressPreview(page: Page): Promise<void> {
+  for (let press = 1; press <= MOST_PRESSES; press += 1) {
+    const answered = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === PREVIEW_PATH);
+    await previewButton(page).click();
+    const response = await answered;
+    if (response.status() !== 503 || press === MOST_PRESSES) return;
+    const named = Number(response.headers()['retry-after']);
+    await page.waitForTimeout(1_000 * (Number.isFinite(named) && named > 0 ? Math.min(named, RETRY_AFTER_CEILING_SECONDS) : RETRY_AFTER_FALLBACK_SECONDS));
+  }
+}
+
 test('opens from the Import from Excel button of the customer list, with the page in order', async ({ page }) => {
   await page.goto('/masters/customers');
   await page.getByRole('link', { name: 'Import from Excel' }).click();
@@ -80,7 +118,7 @@ test('a workbook with a heading missing is refused whole, naming the heading, an
   // The name is also in the Remove button's screen-reader label (an `sr-only` span), so the match is the one element that is not that label.
   await expect(page.getByText('example-customers.xlsx', { exact: true }).and(page.locator(':not(.sr-only)'))).toBeVisible();
   await expect(previewButton(page)).toBeEnabled();
-  await previewButton(page).click();
+  await pressPreview(page);
   const notice = page.getByRole('alert').filter({ hasText: 'This file cannot be imported.' });
   await expect(notice).toBeVisible();
   await expect(notice).toContainText('no column headed "Mobile"');
@@ -130,7 +168,7 @@ test('an upload the server cannot read clears the file and turns Preview import 
 test('a file that is not a workbook is refused with the words for a file that cannot be opened', async ({ page }) => {
   await openImport(page);
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from('Customer Code;Customer Name\nEXPUMP;Example\n') });
-  await previewButton(page).click();
+  await pressPreview(page);
   await expect(page.getByRole('alert').filter({ hasText: 'We could not open the file.' })).toBeVisible();
 });
 
@@ -144,7 +182,7 @@ test('"Choose another file" returns to the Choose state with focus on "Choose fi
   await openImport(page);
   const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'] });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
-  await previewButton(page).click();
+  await pressPreview(page);
   await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
   let dialogOpened = false;
   page.on('filechooser', () => {
@@ -164,7 +202,7 @@ test('a refusal with the pair and another repeated heading names the pair once, 
   await openImport(page);
   const bytes = await buildCustomerWorkbook([inventedRow()], { duplicate: { 'Customer Code': 'Customer Short Name', Mobile: 'Mobile' } });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
-  await previewButton(page).click();
+  await pressPreview(page);
   const notice = page.getByRole('alert').filter({ hasText: 'This file cannot be imported.' });
   await expect(notice).toContainText('Row 1 has "Customer Code or Customer Short Name" and "Mobile" more than once. Keep one column for each heading.');
   await expect(page.getByRole('heading', { level: 3, name: 'Headings that appear more than once (2)' })).toBeVisible();
@@ -178,7 +216,7 @@ test('a heading missing and a column renamed: the guess is shown, before the lis
   const longWord = 'CustomerAlternateReferenceNumberForLegacySystemXXXXXXXXXXXXX';
   const bytes = await buildCustomerWorkbook([inventedRow()], { omit: ['Mobile'], extra: [{ heading: 'Mobile No.', values: ['9999999999'] }, { heading: longWord, values: ['invented'] }] });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
-  await previewButton(page).click();
+  await pressPreview(page);
   const guess = page.getByText('"Mobile No." may be the "Mobile" column renamed.');
   await expect(guess).toBeVisible();
   const template = page.getByRole('heading', { level: 3, name: 'The 11 headings, in the template' });
@@ -201,7 +239,7 @@ test('a column with data and no heading is refused whole: its letter is named, t
   await openImport(page);
   const bytes = await buildCustomerWorkbook([inventedRow()], { extra: [{ heading: null, values: ['invented'] }] });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
-  await previewButton(page).click();
+  await pressPreview(page);
   await expect(page.getByRole('heading', { level: 3, name: 'Columns without a heading that hold data (1)' })).toBeVisible();
   await expect(page.getByText('Column L', { exact: true })).toBeVisible();
   const note = page.getByText('A column with data and no heading could be a column whose heading was lost, so it is not guessed at.');
@@ -217,7 +255,7 @@ test('the heading chips are small mono tags, not status pills, and wrap with no 
   await openImport(page);
   const bytes = await buildCustomerWorkbook([inventedRow()], { rename: { 'Customer Code': 'Customer Short Name' }, duplicate: { 'Customer Code': 'Customer Short Name' } });
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
-  await previewButton(page).click();
+  await pressPreview(page);
   // The longest entry, a danger chip, and a plain one.
   for (const text of ['Customer Code (repeated as Customer Short Name)', 'Customer Name']) {
     const chip = page.getByText(text, { exact: true });
@@ -364,7 +402,7 @@ async function chooseFileOfFour(page: Page, more: ReadonlyArray<InventedRow> = [
 async function chooseRows(page: Page, rows: ReadonlyArray<InventedRow>): Promise<void> {
   const bytes = await buildCustomerWorkbook([...rows]);
   await chooser(page).setInputFiles({ name: 'example-customers.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(bytes) });
-  await previewButton(page).click();
+  await pressPreview(page);
 }
 
 /** The invented portal customers the update and restore cards are made from (SQR-583-46), each with a Code and a name no other run has, and the rows of the file that change them. */
