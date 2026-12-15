@@ -571,6 +571,20 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
     await expect(previewButton(page)).toBeDisabled();
+
+    // A file whose every row fails (no Customer Code, P01) has nothing to import (ux-spec 0.60 part 2): the summary says no other row is imported, Import 0 customers is off and says why, there is no tick box, and Cancel import is the way back.
+    await chooseRows(page, [inventedRow({ shortName: '', name: 'Example Problem Alpha Ltd' }), inventedRow({ shortName: '', name: 'Example Problem Beta Ltd' }), inventedRow({ shortName: '', name: 'Example Problem Gamma Ltd' })]);
+    await expect(page.getByText('No other row is imported.')).toBeVisible();
+    const nothing = page.getByRole('button', { name: 'Import 0 customers' });
+    await expect(nothing).toBeDisabled();
+    await expect(nothing).toHaveAccessibleDescription('No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.');
+    await expect(page.getByText('No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /I have checked/ })).toHaveCount(0);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Cancel import' }).click();
+    await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
   });
 });
 
@@ -638,7 +652,8 @@ test.describe('The confirm and the result (AQP-584 AC-3, AC-8; ux-spec 0.45)', (
     await expect(page.getByText('2 customers were saved: 2 added, 0 updated and 0 brought back.')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Result' })).toBeFocused();
     await expect(page.getByText('Customers added (2)')).toBeVisible();
-    for (const code of codes) await expect(page.getByText(code, { exact: true }).first()).toBeVisible();
+    // The Added card draws each Short name twice, in the table (from 768 px) and in the phone card (below it); only the one the width shows counts, and exactly one of them is shown.
+    for (const code of codes) await expect(page.getByText(code, { exact: true }).filter({ visible: true })).toHaveCount(1);
     await expect(page.getByText('Applied and previewed')).toBeVisible();
     // The password is nowhere in the page.
     expect(await page.content()).not.toContain(E2E_PASSWORD);
@@ -683,7 +698,41 @@ test.describe('The confirm and the result (AQP-584 AC-3, AC-8; ux-spec 0.45)', (
     await expect(tick).toBeVisible();
     expect(previews).toBe(1);
 
-    await page.getByRole('button', { name: 'Cancel import' }).click();
+    // The confirm answers (through the test server) with a row whose action changed after the preview (ux-spec 0.60 part 1): the Skipped rows card holds the sentence of the pair, and "Rows skipped" is higher than previewed.
+    // The audit words of the same case are asserted against the real database in tests/integration/masters/customer-import-confirm.test.ts (ADR-023 12.2.8).
+    await page.unroute('**/api/v1/customers/import/confirm');
+    const changed = { code: 'P11', column: 'Customer Code', was: 'problem', now: 'add' };
+    await page.route('**/api/v1/customers/import/confirm', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          version: 2,
+          replayed: false,
+          previewId: '0b8bb0a6-4a42-4f1c-8a2e-6d0a3f1b9c10',
+          fileName: 'example-customers.xlsx',
+          previewed: { toAdd: 0, toUpdate: 2, restored: 0, noChange: 0, problemRows: 0, clearedFields: 1, removedNumbers: 2 },
+          applied: { added: 0, updated: 1, restored: 0, noChange: 0, skipped: 1, clearedFields: 0, removedNumbers: 0, rowsWithWarnings: 0 },
+          added: [],
+          restored: [],
+          skipped: [{ excelRow: 3, shortName: 'EXCHGD', name: 'Example Changed Ltd', reasons: [changed] }],
+          warnings: [],
+        }),
+      }),
+    );
+    await tick.check();
+    await importButton(page, 2).click();
+    await passwordBox(page).fill(E2E_PASSWORD);
+    await page.getByRole('dialog', { name: 'Confirm the import with your password' }).getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Result' })).toBeFocused();
+    const sentence = 'Changed after the preview: this row was to be skipped, and it would now be added. Preview the file again and import this row.';
+    await expect(page.getByText(sentence, { exact: true }).filter({ visible: true })).toHaveCount(1);
+    const compare = page.getByRole('region', { name: 'Applied and previewed' });
+    await expect(compare.getByRole('row', { name: /Rows skipped/ })).toContainText('Higher');
+    await expect(compare.getByRole('row', { name: /Fields cleared/ })).toContainText('Lower');
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Import another file' }).click();
     await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
   });
 });
