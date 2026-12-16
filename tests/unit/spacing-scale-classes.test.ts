@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { blocksOf, customProperties } from '../support/css-tokens';
+
 /**
  * AQP-644 (DEF-217, the conformance run's C-03 and C-04; follow-up to #395): the theme replaces the spacing scale (`--spacing-*: initial` in `globals.css`), so only `0`, `px` and `s-1` to `s-7` exist.
  * A class of the default scale, such as `max-w-120`, `max-h-60`, `min-h-30` or `md:w-24`, is a class Tailwind does not generate: it draws nothing and nothing says so. Dialogs spanned the whole window, lists had no height
@@ -119,5 +121,28 @@ describe('no source file asks for a class of the default spacing scale, which th
 
   it('finds none (use a named token such as max-w-(--dialog-w), or a value in brackets such as min-h-[52px])', () => {
     expect(found).toEqual([]);
+  });
+});
+
+describe('the sizes that replace them are tokens of the token file, and the components read them', () => {
+  const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8').replaceAll('\r\n', '\n');
+  const tokens = customProperties(blocksOf(read('src/app/globals.css'), ':root')[0] ?? '');
+
+  it('names the dialog panel (the .modal of the design, 560 px), the narrow page (760 px), the system card (696 px) and the list height (240 px)', () => {
+    expect(tokens.get('--dialog-w')).toBe('560px');
+    expect(tokens.get('--page-narrow-w')).toBe('760px');
+    expect(tokens.get('--system-card-w')).toBe('696px');
+    expect(tokens.get('--list-max-h')).toBe('240px');
+  });
+
+  it.each([
+    ['src/components/ui/dialog.tsx', 'max-w-(--dialog-w)'],
+    ['src/components/features/system-pages/system-page-frame.tsx', 'max-w-(--page-narrow-w)'],
+    ['src/components/features/system-pages/system-page.tsx', 'max-w-(--system-card-w)'],
+    ['src/components/features/config/insert-field-letters.tsx', 'max-h-(--list-max-h)'],
+    ['src/components/features/config/suggestions.tsx', 'max-h-(--list-max-h)'],
+    ['src/components/features/masters/customer-reset-dialog.tsx', 'max-h-(--list-max-h)'],
+  ])('%s reads its size from the token (%s)', (path, utility) => {
+    expect(read(path)).toContain(utility);
   });
 });

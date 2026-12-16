@@ -63,6 +63,13 @@
   --menu-w: 264px;
   /* The width of the column of the pages a signed-out person uses (SCR-01, SCR-02, SCR-04: the design's `.auth-card`, 440 px; AQP-459, AQP-510): the heading and the form, centred in the main region from 768 px up. The page's 16 px gutters come on top of it. A named token, as the spacing scale is replaced (`--spacing-*: initial`) and `max-w-120` draws nothing (#395). */
   --column-w: 440px;
+  /* The width of a dialog's panel: the design's `.modal` (560 px; the mock-up's `max-width`). The panel is the whole window less a 16 px gutter on each side up to it. A named token, as the spacing scale is replaced (`--spacing-*: initial`) and a size such as `max-w-120` draws nothing (AQP-644). */
+  --dialog-w: 560px;
+  /* The narrow page of the design (`.page.is-narrow`, 760 px): the width of the plain frame round a system page, and (less the page's own 2 x 32 px padding) of the system card inside it, centred. */
+  --page-narrow-w: 760px;
+  --system-card-w: 696px;
+  /* The tallest a list in a panel or a dialog grows before it scrolls (the letters of the insert-field step, the suggestions of the formula editor, the rates a reset replaces): 240 px, about eight lines. */
+  --list-max-h: 240px;
   --switch-w: 52px;
   --switch-travel: 20px;
   --logo-size: 56px;

@@ -39,7 +39,7 @@ export interface FieldsTableProps {
 }
 
 /** The size of a row's icon button: 44 px, and 36 px from 1024 px with a fine pointer (the mock-up's 36 px; NFR-017). */
-const ICON_BUTTON = 'fine-wide:size-9';
+const ICON_BUTTON = 'fine-wide:size-(--control-h-row)';
 
 const KIND_GLYPH: Readonly<Record<FieldKind, LucideIcon>> = { input: PenLine, auto: ArrowDownToLine, output: Calculator };
 
