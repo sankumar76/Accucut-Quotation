@@ -3,6 +3,26 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-16, conformance fix set approved, orchestrator)
+
+- **What happened:** on the hosted preview, the delivery lead (as Test Lead) found stray dashes and a gap in SCR-06's parts tree. That is DEF-216 (AQP-643, #1128), graded Sev-3, P2. The G8 hand checks were paused.
+- **Conformance run:** the ux-expert's run at N listed 27 differences (`docs/03-ux/conformance-run-N-2026-12-16.md`). Master triaged them in DL-810.
+- **The delivery lead's answers (in chat, 2026-12-16, relayed by the main session; master records them in its next batch):**
+  - (a) DL-810 is **APPROVED** ("Approve (Recommended)").
+  - (b) C-08: **"Keep in first update (Recommended)"**. It stays Sev-4 in the first update, as in DL-417.
+- **Fix set before G8, and its Jira Bugs:**
+  - Tree: C-01, C-02, C-05. AQP-643 (DEF-216), after the ux-expert's tree-look ruling.
+  - Widths: C-03, C-04. AQP-644 (DEF-217).
+  - Queue folder path: C-09. AQP-645 (DEF-218).
+  - Action bar: C-06. AQP-646 (DEF-219), after the tree PR.
+- **Rules:**
+  - At most 3 agents.
+  - Gate: fully green CI, work test-first, squash-merged by the orchestrator.
+  - Every PR states its `/estimates/[code]` first-load JS bytes (RISK-060: 196,933 of 197,000 at N). A PR over the ceiling does not merge.
+  - If the ruling has to undo DL-409 (C) or change the Engineer's tree, one question goes to the delivery lead before the tree PR.
+- **N's evidence stays untouched.** After the last fix: freeze N-prime, then take again the regression of record, the package of record and its SHA-256, Stage 11b and the DEF-200 legs (DL-806).
+- **Before any check sheet goes to the delivery lead:** the ux-expert re-checks N-prime hands-on at DL-810 (8) depth, including the empty and not-calculated states.
+
 ## Resume point (2026-12-15, pause 24, delivery lead's graceful pause, orchestrator)
 
 Nothing is running: no agent, no project container, no CI watch. records-u head is this commit.
