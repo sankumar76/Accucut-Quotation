@@ -128,21 +128,34 @@ describe('the sizes that replace them are tokens of the token file, and the comp
   const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8').replaceAll('\r\n', '\n');
   const tokens = customProperties(blocksOf(read('src/app/globals.css'), ':root')[0] ?? '');
 
-  it('names the dialog panel (the .modal of the design, 560 px), the narrow page (760 px), the system card (696 px) and the list height (240 px)', () => {
+  it('names the dialog panel (the .modal of the design, 560 px), the narrow page (760 px) and the list height (240 px)', () => {
     expect(tokens.get('--dialog-w')).toBe('560px');
     expect(tokens.get('--page-narrow-w')).toBe('760px');
-    expect(tokens.get('--system-card-w')).toBe('696px');
     expect(tokens.get('--list-max-h')).toBe('240px');
   });
 
   it.each([
     ['src/components/ui/dialog.tsx', 'max-w-(--dialog-w)'],
     ['src/components/features/system-pages/system-page-frame.tsx', 'max-w-(--page-narrow-w)'],
-    ['src/components/features/system-pages/system-page.tsx', 'max-w-(--system-card-w)'],
     ['src/components/features/config/insert-field-letters.tsx', 'max-h-(--list-max-h)'],
     ['src/components/features/config/suggestions.tsx', 'max-h-(--list-max-h)'],
     ['src/components/features/masters/customer-reset-dialog.tsx', 'max-h-(--list-max-h)'],
   ])('%s reads its size from the token (%s)', (path, utility) => {
     expect(read(path)).toContain(utility);
+  });
+});
+
+describe('AQP-644 (C-04): the system card is as wide as the design draws it', () => {
+  const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8').replaceAll('\r\n', '\n');
+
+  // SCR-26: the card is the one child of `.page.is-narrow`, which is 760 px at most (`max-width: 760px`) with padding on both sides: 16 px up to 767 px, 24 px up to 1023 px, 32 px from 1024 px (screens.css `.page`, `.page.is-narrow`).
+  // The portal's `main` has the same paddings at the same widths (p-s-4, md:p-s-5, lg:p-s-6), so the card is centred and capped at 760 less twice the padding: 728, 712 and 696 px.
+  it('is capped at the narrow page less its own padding, at each of the three paddings of the design, and centred', () => {
+    const card = read('src/components/features/system-pages/system-page.tsx');
+    expect(card).toContain('mx-auto w-full max-w-[calc(var(--page-narrow-w)-2*var(--s-4))] md:max-w-[calc(var(--page-narrow-w)-2*var(--s-5))] lg:max-w-[calc(var(--page-narrow-w)-2*var(--s-6))]');
+  });
+
+  it('has the paddings of the page frame the cap assumes', () => {
+    expect(read('src/components/shared/app-shell.tsx')).toContain('p-s-4 outline-none md:gap-s-5 md:p-s-5 lg:p-s-6');
   });
 });

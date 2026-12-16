@@ -99,7 +99,7 @@ function KindIcon({ kind }: Pick<SystemPageCardProps, 'kind'>) {
 
 export function SystemPageCard({ kind, action, reference, hasMenu, signInPath }: SystemPageCardProps) {
   const card = (
-    <Card className="mx-auto w-full max-w-(--system-card-w)">
+    <Card className="mx-auto w-full max-w-[calc(var(--page-narrow-w)-2*var(--s-4))] md:max-w-[calc(var(--page-narrow-w)-2*var(--s-5))] lg:max-w-[calc(var(--page-narrow-w)-2*var(--s-6))]">
       <div className="flex flex-col items-center gap-s-3 px-s-5 py-s-7 text-center">
         {kind === 'session-ended' ? <FocusMainHeading /> : null}
         <span aria-hidden="true" className="flex h-s-7 w-s-7 items-center justify-center rounded-full bg-surface-2 text-ink-2">
