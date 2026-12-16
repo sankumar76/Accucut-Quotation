@@ -130,7 +130,7 @@ No "late, after the verdict" line, no fixture or teardown error line in any shar
 |---|---|---|
 | Fix merged | #1115 squashed as N, one parent `4ccfe42c`, tree equal to `eeff1357` | **Met** |
 | Leg 1: the pass at the frozen head | Nightly **49592047468** (`workflow_dispatch`, head `eeff13577ddb`, tree-equal to N, attempt 1). Lighthouse job 152711853250, Wi-Fi, median of 5: **cost view `/estimates/Q-2099-0002/costs/1.1.1` TBT 83 ms** (LCP 321 ms), median benchmarkIndex 2,741 ("5.7 % from B0 2595: comparable"); Slow 4G 105 ms at 2,709. The other routes are 0 to 91 ms Wi-Fi (`/masters/customers` 91, `/estimates/Q-2099-0001` 38, `/queue` 17, `/assign` 0, `/about` 0). I read the medians and benchmarkIndex in the job log myself. **CLS 0.000 in 10 of 10 cost-view reports** is **as relayed by the orchestrator** from the `lighthouse-reports` artifact; I did not download or re-read the artifact, and the job log has no CLS line | **Met** (CLS term relayed, not independently read) |
-| Legs 2 and 3: the next two scheduled `master` Nightlies after N | None yet. The newest scheduled `master` Nightly in `gh run list` is 49324189426 (14 Dec, head `92c7de1c`), which **precedes N** and does not count. N was pushed on 15 Dec at 17:21Z | **n of 2 Nightlies: 0 so far** |
+| Legs 2 and 3: the next two scheduled `master` Nightlies after N | None yet. The newest scheduled `master` Nightly in `gh run list` is 49324189426 (14 Dec, head `92c7de1c`), which **precedes N** and does not count. N was pushed on 15 Dec at 17:21Z | **n of 2 Nightlies: 0 so far** at the time of writing; **updated later on 15 Dec: 1 of 2, see section 12** (Nightly 49637919158) |
 
 DEF-200 **stays open**. At G8 it reads "fix merged, pass at the frozen head, n of 2 Nightlies" (DL-780 (a4), DL-802 (C) (v)); G8 does not wait. The two legs are read under DL-781 (iv)'s revert rule: a miss at or above 200 ms on the cost view, or the revert condition, comes to master the same day. The `/masters/customers` figure (91 ms Wi-Fi, 64 ms Slow 4G at this tree) is read under DL-802 (E) and does not count against #1115.
 
@@ -209,3 +209,52 @@ All 14 cases: 42 of 42 results `✓`, attempt 1, none skipped, none retried. The
 - **Info (process):** the stale-file trap (11.1); I own it and the rules above stand.
 - **For master:** (1) RISK-040: item 2's chain is unit-level only (11.2). (2) RISK-039: no Firefox or WebKit leave-guard pass at N's tree; the H-1 real-device check is the only engine proof at N (11.3). (3) G8-C-DEF145CLS: reported 0.000 at `4a9b59d3`, not re-read at N, one shared file touched by #1115 (11.4). (4) G8-C-DEF150-PROD: met on `e2483eb6`, not re-proved at N, whose island and leave-guard code changed (11.4).
 - **Holds G8?** Nothing here is a failure at N, and none of these four is a Sev-1 or Sev-2 finding. Items (2), (3) and (4) are evidence-age questions for master's reading, not defects.
+
+## 12. DEF-200 Nightly "1 of 2" at N: run 49637919158 (added 2026-12-15, test plan 0.3.349)
+
+> **Added by qa-engineer.** Read only. Nothing was run, re-run, built or opened in a browser; no `.env*` or `.xlsx` file was opened; no process was killed. The `lighthouse-reports` and `capacity-report` artifacts were downloaded with `gh run download` into one new, empty, uniquely named scratch folder; the Lighthouse job's log was saved into the same folder by job ID (152876566869). The 60 JSON reports were parsed by a script kept outside that folder (paths passed as arguments); the HTML reports were not opened. Master rules on the counting question below.
+
+### 12.1 Identity and conclusion
+
+| Fact | Value | Evidence |
+|---|---|---|
+| Run | 49637919158, workflow "Nightly", event `schedule`, attempt 1, created 2026-12-15T20:18:52Z | `gh run view 49637919158 --json ...` |
+| Head | `eadb32e024554aa4d8ecf13b15314374f9d3a213` = N; the job log's checkout fetches the same SHA | API `headSha`; log lines 220 to 238 |
+| First scheduled `master` Nightly after N | Yes: N was pushed at 17:21Z; the earlier scheduled one (49324189426, 14 Dec, `92c7de1c`) precedes N | section 8 |
+| Jobs | "Warm the Playwright cache" 152876566573 `success`; "Sweep, keyboard flows and browsers (NFR-016, NFR-018, NFR-019)" 152876566852 `success`; "Lighthouse reference run" 152876566869 `success`; "Capacity and latency (NFR-010, NFR-011)" 152876567074 `success`; "CI feedback time" 152876566874 `failure` | API `jobs` |
+| Run conclusion | `failure` only through "CI feedback time", the frozen, allowed red (DL-762 (b), DL-286) | API |
+
+### 12.2 The four criteria
+
+1. **benchmarkIndex at least 1,946 on every report: met.** 60 of 60 reports (30 Wi-Fi, 30 Slow 4G): minimum 2,012.5, maximum 2,275.5, median 2,210.8; none below 1,946. The job log: Wi-Fi "Median benchmarkIndex 2213, 14.7 % from B0 2595: comparable", Slow 4G 2210, 14.8 %. The run is read.
+2. **Cost view (`/estimates/Q-2099-0002/costs/1.1.1`) TBT at most 200 ms on every Wi-Fi run.**
+
+| Wi-Fi run | Fetched (UTC) | benchmarkIndex | TBT (ms) | LCP (ms) | CLS |
+|---|---|---:|---:|---:|---:|
+| 1 | 20:23:54 | 2,222 | 95.0 | 330 | 0.000 |
+| 2 | 20:24:05 | 2,182 | 83.0 | 328 | 0.000 |
+| 3 | 20:24:15 | 2,216 | **226.0** | 341 | 0.000 |
+| 4 | 20:24:26 | 2,203 | 104.5 | 292 | 0.000 |
+| 5 | 20:24:36 | 2,158 | 116.5 | 292 | 0.000 |
+| **Median** | | 2,203 | **104.5** | 328 | 0.000 |
+
+   The job log's table reads 105 ms (rounded), LCP 328 ms. **The median is under 200 ms and is the figure the CI assertion, DL-652 (6) and section 8's counting rule read. One run, the third, is 226.0 ms: by the brief's wording "every Wi-Fi run" the criterion is not met, by the median rule it is.** Slow 4G, for information: 193.5, 121.5, 172.5, 187.0, 95.0 ms, median 172.5 ms (LCP median 988 ms; benchmarkIndex 2,072 to 2,136).
+3. **CLS on every cost-view report at most 0.1: met, read by QA.** 10 of 10 cost-view reports (5 Wi-Fi, 5 Slow 4G): `audits.cumulative-layout-shift.numericValue` 0 in each. Across all 60 reports the highest is 0.0107 (`/estimates/Q-2099-0001`, 10 of 10, the Engineer's workspace). This closes the gap in section 8, where the earlier Nightly's CLS was a relay.
+4. **`/masters/customers`, for information.** Wi-Fi 91.5, 74.0, 175.5, 172.0, 115.0 ms, **median 115.0 ms** (log: 115). Slow 4G 82.5, 237.8, 195.0, 143.8, 226.3 ms, median 195.0 ms. Other Wi-Fi medians: `/estimates/Q-2099-0001` 60.2, `/queue` 32.0, `/assign` 7.5, `/about` 0.0.
+
+### 12.3 Comparison with the earlier Nightly 49592047468 (`eeff1357`, tree-equal to N, `workflow_dispatch`)
+
+| Reading | 49592047468 | 49637919158 |
+|---|---:|---:|
+| Cost view Wi-Fi TBT median (ms) | 83 | 104.5 |
+| Cost view CLS | 0.000 in 10 of 10 (relayed) | 0.000 in 10 of 10 (read by QA) |
+| `/masters/customers` Wi-Fi TBT median (ms) | 91 | 115.0 |
+| Median benchmarkIndex (Wi-Fi) | 2,741 | 2,213 |
+
+The runner was about 19 % slower this time and still inside the 25 % band; the medians rose by 21 ms and 24 ms and stay far under 200 ms and under the 206.8 ms that opened DEF-200.
+
+### 12.4 Reading and open point
+
+- **DEF-200: leg "1 of 2" counted on the median rule** (a cost-view TBT median at or under 200 ms on a comparable runner counts 1, as written in the defect file). Fix merged, pass at the frozen head and 1 of 2 Nightlies; DEF-200 stays open; G8 does not wait (DL-780 (a4)). Severity and priority unchanged (Sev-3, P3).
+- **For master (DL-781 (iv), the same-day rule):** Wi-Fi run 3 of the cost view reads 226.0 ms at a normal benchmarkIndex (2,216). The median rule counts the leg; the brief's per-run wording does not. QA does not pick between them. If master wants a per-run reading, it also affects how the earlier Nightly's leg 1 is read (that log shows medians only; its single runs were not read by QA).
+- No new defect: DEF-200 is the only defect for this route and covers the reading. Nothing posted to GitHub; Jira AQP-567 gets one comment.
