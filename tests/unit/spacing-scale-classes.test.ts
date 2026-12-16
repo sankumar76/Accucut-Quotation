@@ -1,0 +1,123 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { beforeAll, describe, expect, it } from 'vitest';
+
+/**
+ * AQP-644 (DEF-217, the conformance run's C-03 and C-04; follow-up to #395): the theme replaces the spacing scale (`--spacing-*: initial` in `globals.css`), so only `0`, `px` and `s-1` to `s-7` exist.
+ * A class of the default scale, such as `max-w-120`, `max-h-60`, `min-h-30` or `md:w-24`, is a class Tailwind does not generate: it draws nothing and nothing says so. Dialogs spanned the whole window, lists had no height
+ * cap and three earlier guards (`sign-in-column`, `textarea-height`) pinned one file each. This one reads every source file under `src/`, so a new file or a new class is caught. A size that is not on the scale is a named token
+ * (`max-w-(--dialog-w)`) or a value in brackets (`size-[28px]`). Fractions (`w-1/2`) and `0` are not spacing keys and draw. Comments are not read. Every name is invented.
+ */
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+/** The utilities whose number is a key of the spacing scale (Tailwind 4: `calc(var(--spacing) * N)`), which this theme has not got. */
+const SCALE_UTILITIES =
+  'max-w|min-w|max-h|min-h|w|h|size|p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y|inset|inset-x|inset-y|top|right|bottom|left|start|end|basis|translate-x|translate-y|scroll-m|scroll-mx|scroll-my|scroll-mt|scroll-mr|scroll-mb|scroll-ml|scroll-p|scroll-px|scroll-py|scroll-pt|scroll-pr|scroll-pb|scroll-pl|indent|leading|border-spacing|border-spacing-x|border-spacing-y';
+
+/** A number that is not 0 (`0` is a key of the replaced scale), or a name `s-N` that the replaced scale does not have (`s-1` to `s-7` exist). */
+const OFF_SCALE = new RegExp(`^-?(?:${SCALE_UTILITIES})-(?:(?!0$)\\d+(?:\\.\\d+)?|s-(?:0|[89]|\\d{2,}))$`);
+
+/** The words of a source file that could be a class: split at quotes, spaces and the marks of JSX and template strings, the variants (`md:`, `data-[state=open]:`) and a leading or trailing `!` taken off. */
+function wordsOf(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[\s;{(,])\/\/.*$/gm, '$1');
+  return code
+    .split(/[\s"'`{}<>,;=|]+/)
+    .map((word) => (word.split(':').pop() ?? '').replace(/^!|!$/g, ''))
+    .filter((word) => word !== '');
+}
+
+/** The classes of a source text that the replaced spacing scale draws nothing for. */
+function classesThatDrawNothing(source: string): string[] {
+  return [...new Set(wordsOf(source).filter((word) => OFF_SCALE.test(word)))];
+}
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory).flatMap((name) => {
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return /\.(?:tsx?|css|mdx?)$/.test(name) ? [path] : [];
+  });
+}
+
+describe('the scanner reads a class as the theme does', () => {
+  it.each([
+    'max-w-120',
+    'max-h-60',
+    'min-h-30',
+    'md:w-24',
+    'fine-wide:size-9',
+    'data-[state=open]:min-w-44',
+    '-start-3',
+    'p-5',
+    'gap-x-2',
+    'w-0.5',
+    'h-13!',
+    'p-s-8',
+    'mt-s-0',
+  ])('flags %s', (word) => {
+    expect(classesThatDrawNothing(`<div className="flex ${word} flex-col" />`)).toEqual([word.replace(/^.*:/, '').replace(/!$/, '')]);
+  });
+
+  it.each([
+    'w-1/2',
+    'top-1/2',
+    '-translate-y-1/2',
+    'min-w-0',
+    'pt-0',
+    'h-px',
+    'p-s-4',
+    '-mt-s-1',
+    'gap-x-s-3',
+    'max-w-(--dialog-w)',
+    'min-h-(--textarea-min-h)',
+    'size-[28px]',
+    'w-[calc(100%-2*var(--s-4))]',
+    'max-w-3xl',
+    'col-start-1',
+    'row-span-2',
+    'grid-cols-2',
+    'z-10',
+    'opacity-50',
+    'duration-150',
+    'border-2',
+    'text-label',
+  ])('does not flag %s (it draws, or it is not a size)', (word) => {
+    expect(classesThatDrawNothing(`<div className="flex ${word} flex-col" />`)).toEqual([]);
+  });
+
+  it('reads a class in cn(...), in a template string and in a constant, and not in a comment or a block comment', () => {
+    const source = [
+      "const A = 'max-w-120';",
+      'const b = cn(`flex ${open ? "min-h-30" : ""}`, ready && "p-s-4");',
+      '// a note on max-h-60',
+      '/* and min-w-44 */',
+      '{/* md:w-24 */}',
+      'const url = "https://example.test/w-24";',
+    ].join('\n');
+    expect(classesThatDrawNothing(source)).toEqual(['max-w-120', 'min-h-30']);
+  });
+});
+
+describe('no source file asks for a class of the default spacing scale, which this theme does not have', () => {
+  const found: string[] = [];
+  let theme = '';
+
+  // The walk reads the whole source tree, which took longer than a test's own 5 s on a loaded machine (the same trap as tests/unit/tokens.test.ts): it runs in a hook (120 s limit).
+  beforeAll(() => {
+    theme = readFileSync(join(ROOT, 'src/app/globals.css'), 'utf8');
+    for (const path of sourceFiles(join(ROOT, 'src'))) {
+      for (const word of classesThatDrawNothing(readFileSync(path, 'utf8'))) found.push(`${relative(ROOT, path).replaceAll('\\', '/')}: ${word}`);
+    }
+  }, 120_000);
+
+  it('still replaces the scale, so that the rule above is the right one (if the scale is restored, retire this guard)', () => {
+    expect(theme).toContain('--spacing-*: initial;');
+  });
+
+  it('finds none (use a named token such as max-w-(--dialog-w), or a value in brackets such as min-h-[52px])', () => {
+    expect(found).toEqual([]);
+  });
+});
