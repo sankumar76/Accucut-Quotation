@@ -15,7 +15,11 @@ Nothing is running: no agent, no project container, no CI watch. records-u head 
   3. Master writes the verdict.
 
   O2, O3 and O4 are done. G8-C-UX05 is open as a post-G8 follow-up (DL-808). RISK-039 and RISK-040 are at 8 (DL-808, DL-809).
-- **DEF-200:** 0 of 2 Nightlies. This does not hold G8 (DL-806).
+- **DEF-200:** **1 of 2** Nightlies. Nightly 49637919158 (schedule, 15 Dec 20:18Z, at N): cost view Wi-Fi TBT median 104.5 ms, CLS 0.000 in 10 of 10; QA commit 3e03e40c. This does not hold G8 (DL-806).
+  - **Main session's ruling (2026-12-15):** a DEF-200 leg counts on the pre-stated rule, the median of 5 (CI assertion, DL-652 (6), DEF-200 file). The brief's "every Wi-Fi run" wording was the coordinator's error, not a new criterion. Leg 1 of 2 counts.
+  - (1) The 226.0 ms single run and the median shift from 83 to 104.5 ms stay recorded in DEF-200 as an observation.
+  - (2) At leg 2, QA reports the per-run spread too. If a single Wi-Fi run is over 200 ms again, or the median is over 150 ms, QA flags it to the coordinator as a watch note, not a fail.
+  - Master records this ruling with a one-line note in its next batch (at the G8 verdict), quoting it as the main session's.
 - **Held until after G8:** #1124 and #1121 (DL-805).
 - **Post-G8 items:** #1126 (records-branch merge) and #1127 (G8-C-UX05 docs-only PR). After G8, CR-04 needs about 5 developer-days (range 3 to 7; `docs/05-backlog/cr04-status-2026-12-15.md`), then H1.
 - **Disk:** C: has about 18 GB free, below the 20 GB floor, so nothing heavy runs. The def200 worktree was removed. The `aqp-507` worktree has uncommitted work (PR #847 closed) and is kept for the delivery lead. Folders under `.claude/worktrees` that are not real worktrees are listed for the delivery lead.
