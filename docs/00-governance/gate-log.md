@@ -7899,6 +7899,19 @@ Refs #346
 > section 11, `049263fd`): RISK-040 re-weighed to 8, item 2's chain a stated residual; G8-C-DEF145CLS and
 > G8-C-DEF150-PROD count as met for G8 as they stand, each with the age of its evidence stated; RISK-039 as DL-808.
 > O4 is done. Rows changed: G8-C-DEF145CLS / G8-C-DEF150-PROD, O4, RISK-040.
+>
+> **Dated note, 2026-12-16 (DL-810), still not a decision: the hand checks are paused.** The delivery lead, acting as
+> Test Lead, found stray dashes and a gap in SCR-06's parts tree (DEF-216, AQP-643, #1128) and paused H-1, H-2, H-6 and
+> H-7. The ux-expert's full conformance run at N (`docs/03-ux/conformance-run-N-2026-12-16.md`) found 27 differences
+> (Sev-2 0, Sev-3 9, Sev-4 18). Master's triage (DL-810): C-01 (DEF-216, Sev-3), C-02, C-05, C-03 with C-04, C-06 and
+> C-09 are fixed before G8; C-08 and every Sev-4 go to the first update (DL-417), each listed for acceptance at
+> sign-off; C-07 is not a build defect (the mock-up follows the ux-spec 0.31 ruling). **The G8 recommendation now waits
+> on this fix set**, and the fix set waits on the delivery lead's answer through the coordinator. Because the fixes
+> change product code, N stops being the release head: the evidence in this entry (head, regression of record, package
+> of record, Nightly and DEF-200's legs, Stage 11b, G8-C-DEF145CLS, the delta reads) is taken again at a new frozen head
+> N-prime (DL-810 (6)), and the hand checks run on N-prime. Forecast (estimate, no date adopted, DL-706): the hand
+> checks resume about 22 Dec (range 21 to 24 Dec). New risk RISK-060. Rows changed: O6 added. Every line below that
+> names N is re-read at N-prime before the verdict.
 
 - **Decision:** `<<GO / CONDITIONAL GO / NO-GO>>` (master **recommends**; the human delivery lead, Santhosh, **approves**. G8 is a human approval point, CLAUDE.md §1a and §3)
 - **Decided by:** master (recommendation) · **Human approval:** `<<APPROVED / CHANGES: … on <date>, with the source of the answer checked under DL-007>>` · **Human override:** `<<none / …>>`
@@ -8022,6 +8035,7 @@ Refs #346
 | O3 | delivery lead (via the coordinator) | G8-C-UX05 | ~~Their word on G8-C-UX05; master reads the scope question above~~ **Done 2026-12-15 (DL-808):** "open, fix after G8"; post-G8 follow-up #1127 | ~~Before the verdict~~ Done |
 | O4 | qa-engineer | QA's read | ~~RISK-040: whether N's regression read the five CR-02 items at three widths; RISK-039: the record of DL-516's Firefox and WebKit one-off; G8-C-DEF145CLS and G8-C-DEF150-PROD outcomes~~ **Done 2026-12-15:** `docs/07-qa/N-eadb32e0-read.md` section 11 (`049263fd`); master's rulings DL-808 (RISK-039) and DL-809 (the other three) | ~~With the hand-check read~~ Done |
 | O5 | scrum-master | count for RISK-046 | CR-04 developer-days left (DL-745 (3)) | Before the verdict |
+| O6 | delivery lead (answer, via the coordinator); ux-expert; developer; qa-engineer; orchestrator; master | DL-810 fix set; N-prime | The delivery lead answers on DL-810's list. Then: the tree ruling and PR (C-01, C-02, C-05) first, the width-class PR (C-03, C-04), the queue PR (C-09), then the action bar PR (C-06); QA verifies each and the ux-expert re-checks the DL-810 (8) scope; the orchestrator names N-prime; master moves this entry's evidence to N-prime (DL-810 (6)); then O1 on N-prime | Before O1 resumes (added 2026-12-16, DL-810) |
 | C1 | product-manager | `docs/02-product/release-notes-r1-g8.md` KG-12 row | Add one clause: "NFR-013's 4-hour restore time is not measured on real hardware" (gap 4 (b)). If not added, master reads it out at sign-off | Before sign-off |
 | C2 | product-manager | same file, KG-3 row | Add "(A-35 not met; DL-362)" (DL-362 (4) (b)) | Before sign-off |
 | C3 | product-manager | same file | Fill the sign-off date and this record's reference; DEF-200's `<<n>>` of 2 | At the verdict |
