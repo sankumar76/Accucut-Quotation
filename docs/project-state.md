@@ -9,6 +9,7 @@ Nothing is running: no agent, no project container, no CI watch. records-u head 
 
 - **Frozen head:** N = `eadb32e024554aa4d8ecf13b15314374f9d3a213` (DL-803). Regression of record CI 49601252772 is clean.
 - **Package of record:** `accucut-0.1.0-eadb32e-win-x64.zip` (run 49601252752), SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`. Its CI copy expires 2026-12-29T17:48Z (RISK-058).
+  - **RISK-058 fact for master's verdict batch (main session, 2026-12-15):** the delivery lead downloaded the `accucut-windows-package` artifact from run 49601252752 and holds a copy. The main session verified it. The artifact file's SHA-256 is `5aa4e5ed971009adb03034be9582eb9e09ed10dd4aab6f5c9a7f091cac523ee1`, which matches GitHub's artifact digest. The inner `accucut-0.1.0-eadb32e-win-x64.zip` is `97e804ce…bc124`, which matches the record. Mitigation: a copy is held. The "keep / let expire" choice is still made at sign-off.
 - **G8:** the draft is at the end of `docs/00-governance/gate-log.md` as of 3e57bf2a, still NOT DECIDED. It waits only on:
   1. The delivery lead's hand checks H-1 (one iPhone or iPad), H-2, H-6 and H-7 on the hosted preview at 4ccfe42c or later (sheet: `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md`).
   2. QA grades them.
