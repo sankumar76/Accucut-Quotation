@@ -20,6 +20,7 @@
   - Gate: fully green CI, work test-first, squash-merged by the orchestrator.
   - Every PR states its `/estimates/[code]` first-load JS bytes (RISK-060: 196,933 of 197,000 at N). A PR over the ceiling does not merge.
   - If the ruling has to undo DL-409 (C) or change the Engineer's tree, one question goes to the delivery lead before the tree PR.
+- **C-04, partial deferral (main session's ruling, 2026-12-16, option C):** the unknown-address 404 (root `not-found`) and the 401 page (`unauthorized`) keep no side navigation. That item goes to the first update as Sev-4, so routing and auth stay unchanged at the freeze. The system card width is still fixed now. The in-portal 403/404 navigation is fixed now only if its cause is small, with no auth or routing change; otherwise it goes back to the main session. Master records this under DL-810 in its next batch and lists it among the G8 known limits.
 - **N's evidence stays untouched.** After the last fix: freeze N-prime, then take again the regression of record, the package of record and its SHA-256, Stage 11b and the DEF-200 legs (DL-806).
 - **Before any check sheet goes to the delivery lead:** the ux-expert re-checks N-prime hands-on at DL-810 (8) depth, including the empty and not-calculated states.
 
