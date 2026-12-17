@@ -816,3 +816,62 @@ Written for `src/app/globals.css`, **unlayered** (the utilities layer would beat
 - **ux-expert (me), next:** the mock-up and ux-spec text updated to the decided look (DL-819 (9)), then a conformance read of the three trees at 320, 360, 768, 1024 and 1366 px after the fix. Not done in this amendment.
 
 *Pointer added with Amendment 5:* A4.11's statement that the rules are keyed on `[data-review-tree]` and change nothing SCR-05 shares is **superseded by A5.9**; its name columns carry the +2.0 px of A5.0.
+
+---
+
+## A5 addendum (2026-12-17): F-1 closed by the delivery lead; PAUSED - incomplete
+
+**Status: PAUSED - incomplete.** The delivery lead asked for a graceful pause while this addendum was being written. What follows is what is decided and what was worked out and read from `origin/master`; the parts marked "not done" were not started. Nothing here is measured in a browser.
+
+### A5.12 The decision
+
+The delivery lead decided F-1 on 2026-12-17: **"Min 300 px on touch."** With a coarse pointer from 1024 px (the `(width >= 1024px) and (not (pointer: fine))` context of look M), the parts tree card is at least 300 px wide. With a mouse the minimum stays 240 px. The maximum stays 400 px for both. This closes F-1 of A5.7 and the "Main session" line in A5.11.
+
+### A5.13 Arithmetic at 300 px with touch (look M; model of A5.2)
+
+Card content = 300 - 50 = 250 px. Link column at levels 1 to 4: 206 / 181 / 176 / 171 px (arrow cell 44 px, step 25 px at the 5 px nesting of M is already inside these figures as in A5.3).
+
+| Item (SCR-06 and SCR-05, 12 px type) | Level 3 | Level 4 |
+|---|---|---|
+| Room beside the number | 88.0 px | 68.6 px |
+| Name column | 62.0 px | 42.6 px |
+| Short figure (39.6 px) | fits | fits |
+| Usual figure (75.6 px) | fits (12.4 px spare) | hangs left by 7.0 px (limit 94.4 not reached; H applies) |
+| 10-digit figure (86.4 px) | fits (1.6 px spare) | hangs left by 17.8 px (inside the 94.4 px hang limit) |
+| Count "12.5 nos" (47.1 px) | fits | fits (21.5 px spare) |
+| T10, "Invented text" (69.4 px at 12 px) | 2 lines | 2 lines ("Invent" / "ed text", second line about 37 px) |
+| SCR-05 toolbar slot (about 138 px needed) | slot 176 px, spare 38 px | slot 171 px, spare 33 px |
+
+Every row above passes the terms of A5.3 and A5.8 at 300 px: no figure is clipped, T10 stays within two lines, and the toolbar fits. The only reading that changes against 320 px is that the level-4 name column is 42.6 px instead of 62.6 px, so a long unbroken name takes more lines (A4.10's limits for the long invented name are met: three lines at level 3, four at level 4).
+
+SCR-07 follows SCR-06's rule (confirmed by the main session). Its column is the foldable panel at `--tree-w` and it has no status icon, so its name column is 26 px wider than SCR-06's at the same width; it passes wherever SCR-06 passes. Its figures were not re-derived at 300 px beyond that comparison: **not done** (see below).
+
+### A5.14 Where the minimum is set, and what it costs
+
+Read at `origin/master`: the minimum is a **JavaScript constant**, `TREE_WIDTH_MIN = 240` in `src/lib/ui/tree-width.ts`, and it is not CSS. It is read by `treeWidthCeiling`, `clampTreeWidth` and `parseStoredTreeWidth` (a stored number is accepted only from 240 to 400), by `tree-resize-handle.tsx` (`aria-valuemin`), by `tree-width-gestures.ts` (the Home key sets the minimum) and by `tree-width-menu.tsx` (presets, "Narrow" is 256 px, so the touch minimum of 300 changes what "Narrow" gives on a touch device). `use-tree-width.ts` writes the result to `--tree-w`. The review page uses the same hook (`review-tree-column.tsx`, `useTreeWidth(userId)`), so SCR-05 and SCR-06 share the one constant; SCR-07 does not resize.
+
+- **Byte effect if done in JS:** a pointer-dependent minimum (a media query read, a second constant, the `aria-valuemin` value, the clamp reading it) is estimated at about 100 B gzip in code that is in the first load of the tree column. RISK-060 has 37 B of room (Stage 11b, `/estimates/[code]`: 196,963 B against the 200,000 B limit, headroom 3,037 B, run 50024070922). **That does not fit without the DL-811 (5) recovery.** This is an estimate, not a measurement.
+- **CSS alternative, 0 B of JS:** a floor on the consumer of the width, not on the property, because `use-tree-width.ts` sets `--tree-w` inline and an inline custom property beats a stylesheet override. For example, inside `@media (width >= 1024px) and (not (pointer: fine))`, `grid-template-columns: max(var(--tree-w), 300px) minmax(0, 1fr)` on the layout in `tree-column-panel.ts`, and the same floor on the column and the drawing region that read `--tree-w`. The stored number is unchanged (the clamp shows, it never stores), so a person who moves to a mouse sees their stored width again. Costs: `aria-valuemin` still says 240 and the Home key and the "Narrow" preset still ask for numbers below 300, so on touch they appear to do nothing. That is a visible inconsistency for the handle and the developer must decide whether it is acceptable or whether the JS route is worth the bytes. **This choice is not made here.**
+
+### A5.15 Test values (proposed, not run)
+
+| Context | Stored or requested width | Shown width |
+|---|---|---|
+| Touch, 1024 px or wider | 299 | 300 |
+| Touch | 300 | 300 |
+| Touch | 301 | 301 |
+| Touch | 240 (the old minimum, Home key) | 300 |
+| Touch | 400 | 400 |
+| Mouse, 1024 px or wider | 239 | 240 (existing clamp) |
+| Mouse | 240 | 240 |
+| Mouse | 241 | 241 |
+| Touch or mouse | stored number cleared | 320 (default) |
+
+At 300 px on touch the tests of A5.8 for T10 (at most two lines), the 10-digit figure at level 4 (hang of 17.8 px, no clipping) and the SCR-05 toolbar at level 4 hold, with the room and name-column values of A5.13.
+
+### Not done (left for the next run)
+
+1. Exact SCR-07 arithmetic at 300 px (only compared with SCR-06 above).
+2. A decision on the JS or CSS route and the handle's `aria-valuemin`, Home key and preset behaviour on touch (an issue for the solution-architect and developer, not decided here).
+3. **DL-819 (9):** the mock-up screens and `docs/03-ux/ux-spec.md` text updated to the decided look, with the ux-spec version bump. Not started.
+4. The conformance read of the three trees at 320, 360, 768, 1024 and 1366 px after the fix.
