@@ -307,6 +307,14 @@ describe('C-05: the tree card is a maximum height with a scroll of its own, neve
     for (const name of classes) expect(name, name).not.toMatch(FIXED_OR_CLIP);
   });
 
+  // CI run 49939004993, TL-10: scrollHeight 620 against clientHeight 616 at 1366 x 768. `--sticky-top` is the top bar plus the form's section strip (sticky in the other column), so a card that used it lost about 70 px.
+  it('the sticky card counts the top bar alone for its top and its maximum height: `--sticky-top` holds the section strip of the form column, which is beside the card', () => {
+    const [top, maxHeight] = [TREE_CARD_STICKY.split(/\s+/).find((name) => name.startsWith('min-[1024px]:top-')), TREE_CARD_STICKY.split(/\s+/).find((name) => name.startsWith('min-[1024px]:max-h-'))];
+    expect(top).toBe('min-[1024px]:top-(--topbar-h)');
+    expect(maxHeight).toContain('100dvh-var(--topbar-h)');
+    expect(maxHeight).not.toContain('--sticky-top');
+  });
+
   it('the card\'s frame and its foot fix no height and clip nothing', () => {
     const frame = read('src/components/features/estimate-review/review-tree.tsx');
     expect(frame.match(/className=("[^"]*"|\{[^}]*\})/g)?.filter((attribute) => FIXED_OR_CLIP.test(attribute)) ?? []).toEqual([]);

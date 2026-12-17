@@ -85,6 +85,8 @@ interface Band {
   /** R-0: no second line; R-1: sub-line 1 only; R-2: both sub-lines. */
   readonly kind: 'R-0' | 'R-1' | 'R-2';
   readonly height: number;
+  /** The height of sub-line 1 (0 when the row has none). */
+  readonly line1: number;
   readonly selected: boolean;
 }
 
@@ -97,6 +99,7 @@ function bandsOf(page: Page): Promise<Band[]> {
         slNo: box.querySelector('[data-sl-no]')?.textContent?.trim() ?? '',
         kind: box.querySelector('[data-tree-cost-link]') !== null ? ('R-2' as const) : box.querySelector('[data-tree-fig]') !== null ? ('R-1' as const) : ('R-0' as const),
         height: box.getBoundingClientRect().height,
+        line1: box.querySelector('[data-tree-fig]')?.getBoundingClientRect().height ?? 0,
         selected: box.querySelector('a[aria-current="true"]') !== null,
       })),
     );
@@ -106,9 +109,16 @@ interface PointerOf {
   /** The pointer hovers and points finely (`mouse:`, globals.css). */
   readonly mouse: boolean;
   readonly wide: boolean;
+  /** Below 768 px: the tree is the drawer, 288 px wide with 16 px of padding, so 256 px for a row (`--drawer-w`; the ruling's 316 px is not the drawer's width). */
+  readonly phone: boolean;
 }
 
-const pointerOf = (page: Page): Promise<PointerOf> => page.evaluate(() => ({ mouse: window.matchMedia('(hover: hover) and (pointer: fine)').matches, wide: window.matchMedia('(min-width: 1024px)').matches }));
+const pointerOf = (page: Page): Promise<PointerOf> =>
+  page.evaluate(() => ({ mouse: window.matchMedia('(hover: hover) and (pointer: fine)').matches, wide: window.matchMedia('(min-width: 1024px)').matches, phone: window.matchMedia('(max-width: 767px)').matches }));
+
+/** Sub-line 1 is one line of 24 px (the ruling's table). In the phone's drawer (256 px for a row) it may wrap once, as section 3 rule 1 says: the figure then drops to a line of its own and the line is two lines tall. */
+const SUB_LINE_1 = 24;
+const wrapOf = (band: Band, pointer: PointerOf): number => (pointer.phone && band.line1 > SUB_LINE_1 + 2 ? band.line1 - SUB_LINE_1 : 0);
 
 /** The table of section 2 of the ruling. */
 function expectedRowHeight(kind: Band['kind'], pointer: PointerOf, selected: boolean): number {
@@ -122,9 +132,31 @@ function expectedRowHeight(kind: Band['kind'], pointer: PointerOf, selected: boo
 
 function expectBandsOfTheRuling(bands: ReadonlyArray<Band>, pointer: PointerOf): void {
   for (const band of bands) {
-    const expected = expectedRowHeight(band.kind, pointer, band.selected);
-    expect(Math.abs(band.height - expected), `row ${band.slNo} (${band.kind}${band.selected ? ', the open row' : ''}) is ${band.height} px high, the ruling says ${expected} px`).toBeLessThanOrEqual(2);
+    const wrap = wrapOf(band, pointer);
+    expect(band.line1, `row ${band.slNo}: sub-line 1 is one line of 24 px, or at most two lines in the phone's drawer`).toBeLessThanOrEqual(wrap > 0 ? 2 * SUB_LINE_1 + 4 : SUB_LINE_1 + 2);
+    const expected = expectedRowHeight(band.kind, pointer, band.selected) + wrap;
+    expect(Math.abs(band.height - expected), `row ${band.slNo} (${band.kind}${band.selected ? ', the open row' : ''}) is ${band.height} px high, the ruling says ${expected} px (sub-line 1 is ${band.line1} px)`).toBeLessThanOrEqual(2);
   }
+}
+
+/**
+ * WCAG 2.4.11 for a two-column page: the focused control is not under a sticky bar that is over it. `expectFocusedClearOfStickyBars` compares heights only, and the form's section strip is a sticky bar in the other column (CI run
+ * 49939004993: the focused toolbar button at 462 to 498 px and the strip at 493 to 547 px, side by side), so a bar counts here only when it also overlaps the control from left to right.
+ */
+async function expectFocusClearOfBarsAbove(page: Page): Promise<void> {
+  const covered = await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) return null;
+    const box = focused.getBoundingClientRect();
+    for (const bar of document.querySelectorAll('[data-sticky-bar]')) {
+      const rect = bar.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      const over = box.bottom > rect.top && box.top < rect.bottom && box.right > rect.left && box.left < rect.right;
+      if (over) return `the focused control (${Math.round(box.top)} to ${Math.round(box.bottom)} px) lies under the ${bar.getAttribute('data-sticky-bar') ?? 'unnamed'} sticky bar (${Math.round(rect.top)} to ${Math.round(rect.bottom)} px)`;
+    }
+    return null;
+  });
+  expect(covered, 'the focused control is clear of every sticky bar over it').toBeNull();
 }
 
 /** The dashes the tree draws outside a figure cell: text that is only a dash. The ruling allows none (TL-7). */
@@ -470,13 +502,14 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await openTreePanel(page);
 
     const bands = await bandsOf(page);
-    expect(bands.some((entry) => entry.kind === 'R-2'), 'a figured row with current figures has both sub-lines').toBe(true);
-    expectBandsOfTheRuling(bands, await pointerOf(page));
     const pointer = await pointerOf(page);
+    expect(bands.some((entry) => entry.kind === 'R-2'), 'a figured row with current figures has both sub-lines').toBe(true);
+    expectBandsOfTheRuling(bands, pointer);
     const wideMouse = pointer.mouse && pointer.wide;
     const figured = reviewTree(page).locator('[data-review-row]').filter({ has: page.locator('[data-tree-cost-link]') }).first();
     const [line1, line2, link, figure] = await Promise.all([figured.locator('[data-tree-fig]').boundingBox(), figured.locator('[data-tree-cost-link]').boundingBox(), figured.locator('[data-tree-cost-link] a').boundingBox(), figured.locator('[data-tree-figure]').boundingBox()]);
-    expect(Math.abs(defined(line1).height - 24), 'sub-line 1 is one line of 24 px').toBeLessThanOrEqual(2);
+    expect(defined(line1).height, 'sub-line 1 is one line of 24 px (in the phone\'s drawer it may wrap once)').toBeLessThanOrEqual(pointer.phone ? 2 * SUB_LINE_1 + 4 : SUB_LINE_1 + 2);
+    expect(defined(line1).height, 'and at least 24 px').toBeGreaterThanOrEqual(SUB_LINE_1 - 2);
     expect(Math.abs(defined(line2).height - (wideMouse ? 24 : 44)), wideMouse ? 'sub-line 2 is 24 px with a mouse from 1024 px' : 'sub-line 2 is 44 px for a finger and below 1024 px').toBeLessThanOrEqual(2);
     expect(defined(line2).y, 'the link is on a line of its own, under sub-line 1').toBeGreaterThanOrEqual(defined(line1).y + defined(line1).height - 1);
     expect(defined(link).height, 'the link is a target of its least size').toBeGreaterThanOrEqual(wideMouse ? 24 : 44);
@@ -505,10 +538,10 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await figured.locator('a[data-row-link]').focus();
     await page.keyboard.press('Tab');
     await expect(figured.locator('[data-tree-cost-link] a')).toBeFocused();
-    await expectFocusedClearOfStickyBars(page);
+    await expectFocusClearOfBarsAbove(page);
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.activeElement?.closest('[data-row-toolbar]') !== null), 'the next stop is in the row\'s toolbar').toBe(true);
-    await expectFocusedClearOfStickyBars(page);
+    await expectFocusClearOfBarsAbove(page);
   });
 
   // TL-9 (DEF-216; the no-shift rule of the 27 Nov ruling): a row never changes height when the pointer comes onto it or goes to its toolbar. Mouse only: a finger has no hover.

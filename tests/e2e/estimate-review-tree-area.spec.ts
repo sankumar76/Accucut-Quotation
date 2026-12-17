@@ -680,10 +680,12 @@ function expectEvenRows(states: readonly EvenRowsState[]): void {
   const [first, ...others] = states;
   const part = (state: EvenRowsState): RowBox => defined(state.boxes['1.1']);
   const assembly = (state: EvenRowsState): RowBox => defined(state.boxes['1']);
-  // Rows of one kind AND one state (ruling of 16 Dec 2026): a cleared Part has no cost-details sub-line, so it is shorter than a calculated one by that line (44 px: a finger, below 1024 px). An assembly is the same in every state.
+  // Rows of one kind AND one state (ruling of 16 Dec 2026): a cleared Part has no cost-details sub-line, so it is shorter than a calculated one by that line (44 px: a finger, below 1024 px) and by whatever sub-line 1 differs: the drawer is 256 px
+  // wide for a row (288 px with 16 px of padding), so a calculated Part's count and figure may wrap once (section 3 rule 1: the figure drops to a line of its own), which a cleared one's short word does not (CI run 49939004993: 134 and 72 px, the
+  // 18 px being 16 + 4 + 22 less 24). An assembly is the same in every state.
   const isCleared = (state: EvenRowsState): boolean => state.name.startsWith('cleared');
   for (const state of others) {
-    const expected = part(defined(first)).height - (isCleared(state) ? 44 : 0);
+    const expected = part(defined(first)).height - (isCleared(state) ? 44 + (part(defined(first)).line - part(state).line) : 0);
     expect(Math.abs(part(state).height - expected), `a Part row is ${expected} px high (as in "${defined(first).name}"${isCleared(state) ? ', less the link\'s sub-line' : ''}): ${state.name}`).toBeLessThanOrEqual(isCleared(state) ? 2 : 1);
     expect(Math.abs(assembly(state).height - assembly(defined(first)).height), `an assembly row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
   }

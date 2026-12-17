@@ -12,6 +12,10 @@ export const TREE_COLUMN_SUMMARY = 'flex min-h-(--control-h) cursor-pointer item
 /** The page that has the column: a stack below 1024 px, the tree's column and the rest from there. */
 export const TREE_COLUMN_LAYOUT = 'flex flex-col gap-s-4 md:gap-s-5 min-[1024px]:grid min-[1024px]:grid-cols-[var(--tree-w)_minmax(0,1fr)] min-[1024px]:items-start';
 
-/** The card of the review's parts tree from 1024 px (DEF-174 slice 3b, ux-spec 0.41 LT-6): sticky below the top bar, as high as the window leaves it with a scroll of its own; its scroll margin is the bar's height, as the panel's above. */
+/**
+ * The card of the review's parts tree from 1024 px (DEF-174 slice 3b, ux-spec 0.41 LT-6): sticky below the top bar, as high as the window leaves it with a scroll of its own; its scroll margin is the bar's height, as the panel's above.
+ * **Its top and its maximum height count the top bar alone (`--topbar-h`), not `--sticky-top`** (DEF-216, C-05; UX ruling of 16 Dec 2026, section 4): `--sticky-top` also holds the form's section strip, which is sticky in the
+ * other column and lies beside this card, never over it, so it took about 70 px from a card that was 4 px too short for the two-row Draft. The card is a maximum height, never a height. Only the review draws it (SCR-05's tree has its own panel).
+ */
 export const TREE_CARD_STICKY =
-  'scroll-mt-[var(--sticky-top,var(--topbar-h))] min-[1024px]:sticky min-[1024px]:top-[var(--sticky-top,var(--topbar-h))] min-[1024px]:max-h-[calc(100dvh-var(--sticky-top,var(--topbar-h))-var(--sticky-bottom,0px)-var(--s-4))] min-[1024px]:overflow-y-auto';
+  'scroll-mt-[var(--sticky-top,var(--topbar-h))] min-[1024px]:sticky min-[1024px]:top-(--topbar-h) min-[1024px]:max-h-[calc(100dvh-var(--topbar-h)-var(--sticky-bottom,0px)-var(--s-4))] min-[1024px]:overflow-y-auto';
