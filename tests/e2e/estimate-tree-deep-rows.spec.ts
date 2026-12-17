@@ -114,10 +114,15 @@ function expectFigures(rows: ReadonlyArray<RowReading>, setting: Setting, look: 
       print(`[A5.23] ${where}: row ${row.slNo} (level ${row.level}): the count is ${countWidth.toFixed(1)} px, the figure ${row.figure.width.toFixed(1)} px, the room ${room.toFixed(1)} px, they need ${need.toFixed(1)} px, sub-line 1 is ${row.line1.height.toFixed(1)} px (${wrapped ? 'wrapped' : 'one line'})`);
       if (Math.abs(need - room) > 1) expect(wrapped, `${where}: row ${row.slNo}: the count (${countWidth.toFixed(1)} px) and the figure (${row.figure.width.toFixed(1)} px) need ${need.toFixed(1)} px of a room of ${room.toFixed(1)} px, so sub-line 1 is ${need > room ? 'wrapped' : 'one line'} and it is ${row.line1.height.toFixed(1)} px`).toBe(need > room);
     }
-    // The cost-details line is 24 px a line with a mouse from 1024 px and its words wrap in a deep row's narrow room (24 px for each line: 48 px for two), and at least 44 px otherwise (NFR-017). Its own height is read and bounded here, and then it is a part of the row's height below.
+    // The cost-details line (DL-825 (4), DL-821 (5), DEF-224 / LV-5b): never more than two lines, and its height is read, bounded and then summed into the row's height below. With a mouse from 1024 px the link is inline text of a 24 px line (`fine-wide:leading-[24px]`, no minimum height): one line is 24 px and two are 48 px, and the line is 90 px wide at level 4 in a tree of 320 px (A5.23), narrower than its label, so a level 4 row is two lines (48 px) and every other row is one (24 px). Otherwise (a finger, or below 1024 px) the link is `TOUCH_LINK`: inline-flex with a minimum height of 44 px (`--control-h`) and the label's line of 16 px (`--lh-label`), so one line and two lines both read 44 px and three lines read 48 px: at least 44 and at most 44 + 2 px (two lines of 16 px are inside the 44 px box).
     if (row.costLinkHeight !== null) {
-      const lines = row.costLinkHeight / 24;
-      expect(wideMouse ? Math.abs(lines - Math.round(lines)) * 24 <= 2 && lines >= 0.9 : row.costLinkHeight >= 43, `${where}: the cost-details line of ${row.slNo} is ${row.costLinkHeight.toFixed(1)} px, ${wideMouse ? 'whole lines of 24 px' : 'at least 44 px'}`).toBe(true);
+      if (wideMouse) {
+        const expectedHeight = row.level === 4 ? 48 : 24;
+        expect(near(row.costLinkHeight, expectedHeight), `${where}: the cost-details line of ${row.slNo} (level ${row.level}) is ${row.costLinkHeight.toFixed(1)} px, the ruling says ${expectedHeight} px (${expectedHeight / 24} line${expectedHeight > 24 ? 's' : ''} of 24 px; DL-825 (4))`).toBe(true);
+      } else {
+        expect(row.costLinkHeight, `${where}: the cost-details line of ${row.slNo} is ${row.costLinkHeight.toFixed(1)} px, at least 44 px (NFR-017)`).toBeGreaterThanOrEqual(43);
+        expect(row.costLinkHeight, `${where}: the cost-details line of ${row.slNo} is ${row.costLinkHeight.toFixed(1)} px, at most two lines (44 px: two lines of 16 px are inside the minimum height; three would be 48 px; DL-821 (5))`).toBeLessThanOrEqual(46);
+      }
     }
     // The row's height by its parts (T6): the link, sub-line 1, the cost-details line (as it is read: a wrapped line makes the row 24 px higher, the same as on master), the row's 4 px and the toolbar's line (a mouse; the open row for a finger).
     if (row.line1 !== null || row.hasCostLink) {

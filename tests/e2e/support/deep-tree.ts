@@ -250,9 +250,13 @@ export function sidewaysScroll(page: Page): Promise<Record<string, number>> {
  * (`overflow-x` other than visible), by more than 1 px, so some of it cannot be seen; the ancestors an absolutely placed box escapes (those between it and its containing block) are not counted. (2) A row's own box
  * whose content is wider than it is (`scrollWidth - clientWidth` over 1): the row, its link, its figures line, and the containers the old probe read (the panel, the card, the cost panel, the dialog, each nav). (3) Anything
  * visible in the tree's column, outside the resize handle, that ends past the column's right edge by over 1 px. Each entry names the element so the run says which.
+ *
+ * `costLinkException` is the one named exception of DL-825 (5), for DEF-224 (the "View cost details" line is too narrow in a deep row with a mouse: its longest word hangs out of the row's box by 4 px at a tree of 248 to 251 px). The caller says it holds (the Lead's tree, a mouse, a tree
+ * width of 248 to 251 px); here, a row's `li` or a nav of the tree that is wider than itself by 3 to 5 px is let go when, and only when, every box inside it that lies past its edge (by over 1 px; a nested row's own list is not counted for
+ * a row) is the `a` inside a `[data-tree-cost-link]`. Anything else (a box other than that link, another size, a clipped box, the column's edge) is a problem as before. Remove the parameter when DEF-224 is fixed.
  */
-export function treeBoxProblems(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+export function treeBoxProblems(page: Page, costLinkException = false): Promise<string[]> {
+  return page.evaluate((excepted) => {
     const describe = (element: Element): string => {
       const marks = element.getAttributeNames().filter((name) => name.startsWith('data-') || name === 'role').slice(0, 3).map((name) => `[${name}${element.getAttribute(name) === '' ? '' : `=${element.getAttribute(name)}`}]`);
       return `${element.tagName.toLowerCase()}${element.id === '' ? '' : `#${element.id}`}${marks.join('')} "${(element.textContent ?? '').trim().slice(0, 24)}"`;
@@ -307,6 +311,15 @@ export function treeBoxProblems(page: Page): Promise<string[]> {
     for (const element of wide) {
       const excess = element.scrollWidth - element.clientWidth;
       if (excess <= 1) continue;
+      if (excepted && excess >= 3 && excess <= 5 && (element.matches('li[data-part-row]') || element.matches('nav[aria-label="Parts tree"]'))) {
+        const limit = element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
+        const past = Array.from(element.querySelectorAll('*')).filter((inner) => {
+          if (inner.closest('.sr-only') !== null || (element.matches('li') && inner.closest('ul')?.closest('li') === element)) return false;
+          const innerBox = inner.getBoundingClientRect();
+          return innerBox.width > 0 && innerBox.height > 0 && innerBox.right > limit + 1;
+        });
+        if (past.length > 0 && past.every((inner) => inner.matches('a') && inner.closest('[data-tree-cost-link]') !== null && (!element.matches('li') || inner.closest('li[data-part-row]') === element))) continue;
+      }
       // The box that reaches furthest to the right inside it (its own nested rows are not counted for a row's own box), so the run names what overhangs.
       const edge = element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
       let furthest: Element | null = null;
@@ -323,18 +336,22 @@ export function treeBoxProblems(page: Page): Promise<string[]> {
       problems.push(`wider than itself by ${excess} px: ${describe(element)} (client ${element.clientWidth}, scroll ${element.scrollWidth}); furthest right inside: ${furthest === null ? 'nothing' : `${describe(furthest)} ends at ${furthestRight.toFixed(1)}, the edge is ${edge.toFixed(1)}`}`);
     }
     return problems;
-  });
+  }, costLinkException);
 }
 
-/** T1, T-6, DL-822: nothing the person can scroll sideways, and nothing of the tree or its handle cut by an ancestor. `where` names the case. */
-export async function expectTreeIntact(page: Page, where: string): Promise<Record<string, number>> {
+/**
+ * T1, T-6, DL-822: nothing the person can scroll sideways, and nothing of the tree or its handle cut by an ancestor. `where` names the case.
+ * `costLinkException` is DL-825 (5) and holds only for the Lead's tree with a mouse at a tree width of 248 to 251 px: then (and only then) the 4 px of the cost-details link past a row's box are let go (see `treeBoxProblems`), and the card's scroller, the page and the body must read 0, as the exception's conditions say.
+ */
+export async function expectTreeIntact(page: Page, where: string, costLinkException = false): Promise<Record<string, number>> {
   const scrolls = await sidewaysScroll(page);
   for (const [name, value] of Object.entries(scrolls)) {
     if (name === 'text boxes') continue;
-    expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual(1);
+    expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual(costLinkException && (name === 'page' || name === 'body' || name.includes('[data-review-tree]')) ? 0 : 1);
   }
-  const problems = await treeBoxProblems(page);
-  expect(problems, `${where}: something of the tree is cut or wider than its box (${JSON.stringify(scrolls)})`).toEqual([]);
+  const problems = await treeBoxProblems(page, costLinkException);
+  const exception = costLinkException ? ' (the one exception, DL-825 (5), DEF-224: only the cost-details link of a row, 3 to 5 px, with a mouse at 248 to 251 px on the Lead\'s tree; it is removed when DEF-224 is fixed)' : '';
+  expect(problems, `${where}: something of the tree is cut or wider than its box${exception} (${JSON.stringify(scrolls)})`).toEqual([]);
   return scrolls;
 }
 

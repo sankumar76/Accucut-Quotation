@@ -299,7 +299,7 @@ test('E-6, DEF-227 (b): with a mouse the least width is 248 px (a stored 240 to 
     await group.getByRole('radio', { name: 'Narrow (256 px)' }).click();
     await expectWidth(page, 256);
     await expect(page.getByRole('status').filter({ hasText: 'Parts tree width' })).toHaveText('Parts tree width: narrow, 256 pixels.');
-    await expectRoomForTheMouse(page, view);
+    await expectRoomForTheMouse(page, view, view === lead);
   }
 
 });
@@ -321,7 +321,7 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 280 and 290 px the c
     const card = await page.locator('[data-review-tree]').evaluate((element) => element.scrollWidth - element.clientWidth);
     print(`[DEF-227] with a mouse at ${value} px: card scrollWidth - clientWidth = ${card}, page = ${scrolls['page']}, all = ${JSON.stringify(scrolls)}`);
     print(`[DEF-227] SCR-06 with a mouse at ${value} px: boxes cut or wider than themselves = ${JSON.stringify(await treeBoxProblems(page))}`);
-    await expectTreeIntact(page, `SCR-06 at ${value} px with a mouse`);
+    await expectTreeIntact(page, `SCR-06 at ${value} px with a mouse`, Number(value) >= 248 && Number(value) <= 251);
 
     // (a): the count-only row at level 4 (1.1.1.4) and level 3 (1.1.1): the count is inside its row; where it does not fit it hangs left and its right edge is the room's right edge.
     const levelFour = rowOf(rows, ROWS.level4Assembly);
@@ -349,11 +349,12 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 280 and 290 px the c
 });
 
 /** The Engineer's and the Lead's card with a mouse at 248 and 256 px: nothing scrolls sideways (DEF-227 T1), the numbers printed. */
-async function expectRoomForTheMouse(page: Page, view: View): Promise<void> {
+async function expectRoomForTheMouse(page: Page, view: View, lead: boolean): Promise<void> {
   for (const value of ['248', '256']) {
     await loadWith(page, view, value);
     const scrolls = await sidewaysScroll(page);
     print(`[DEF-227] ${view.name} with a mouse at ${value} px: ${JSON.stringify(scrolls)}, boxes cut or wider than themselves = ${JSON.stringify(await treeBoxProblems(page))}`);
-    await expectTreeIntact(page, `${view.name} at ${value} px with a mouse`);
+    // DL-825 (5), DEF-224: the Lead's tree at 248 to 251 px has the one exception; the Engineer's tree and 256 px have none.
+    await expectTreeIntact(page, `${view.name} at ${value} px with a mouse`, lead && Number(value) >= 248 && Number(value) <= 251);
   }
 }
