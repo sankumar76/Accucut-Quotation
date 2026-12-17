@@ -131,6 +131,8 @@ export interface RowReading {
   /** The height of the row's own box (its first `div`: the link, the sub-lines and the toolbar slot). */
   readonly rowHeight: number;
   readonly hasCostLink: boolean;
+  /** The height of the cost-details line (`data-tree-cost-link`), null when the row has none: 24 px a line with a mouse from 1024 px, and a deep row's narrow room can wrap its words onto a second line (48 px). */
+  readonly costLinkHeight: number | null;
   readonly selected: boolean;
   /** What the row's height is made of, for a failure message: the heights of the row's own box's children and of the item's other children (not the nested list), by name. */
   readonly parts: string;
@@ -201,6 +203,7 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
         toolbar: toolbar === null || toolbar.width <= 2 ? null : { left: toolbar.left, right: toolbar.right },
         rowHeight: boxOf(box)?.height ?? -1,
         hasCostLink: box.querySelector('[data-tree-cost-link]') !== null,
+        costLinkHeight: boxOf(box.querySelector('[data-tree-cost-link]'))?.height ?? null,
         selected: box.querySelector('a[aria-current="true"], a[aria-current="page"]') !== null,
         parts: [
           ...Array.from(item.children)

@@ -100,11 +100,16 @@ function expectFigures(rows: ReadonlyArray<RowReading>, setting: Setting, look: 
         `${where}: sub-line 1 of ${row.slNo} is ${row.line1.height.toFixed(1)} px, it is one of ${allowed.join(' or ')} px`,
       ).toBe(true);
     }
-    // The row's height by its parts (T6): the link, sub-line 1, the cost-details link, the row's 4 px and the toolbar's line (a mouse; the open row for a finger).
+    // The cost-details line is 24 px a line with a mouse from 1024 px and its words wrap in a deep row's narrow room (24 px for each line: 48 px for two), and at least 44 px otherwise (NFR-017). Its own height is read and bounded here, and then it is a part of the row's height below.
+    if (row.costLinkHeight !== null) {
+      const lines = row.costLinkHeight / 24;
+      expect(wideMouse ? Math.abs(lines - Math.round(lines)) * 24 <= 2 && lines >= 0.9 : row.costLinkHeight >= 43, `${where}: the cost-details line of ${row.slNo} is ${row.costLinkHeight.toFixed(1)} px, ${wideMouse ? 'whole lines of 24 px' : 'at least 44 px'}`).toBe(true);
+    }
+    // The row's height by its parts (T6): the link, sub-line 1, the cost-details line (as it is read: a wrapped line makes the row 24 px higher, the same as on master), the row's 4 px and the toolbar's line (a mouse; the open row for a finger).
     if (row.line1 !== null || row.hasCostLink) {
       const slot = setting.mouse || row.selected ? (wideMouse ? 40 : 48) : 0;
-      const expected = row.linkHeight + (row.line1?.height ?? 0) + (row.hasCostLink ? (wideMouse ? 24 : 44) : 0) + 4 + slot;
-      expect(near(row.rowHeight, expected, 3), `${where}: row ${row.slNo} is ${row.rowHeight.toFixed(1)} px high, its parts make ${expected.toFixed(1)} px (link ${row.linkHeight.toFixed(1)}, sub-line 1 ${(row.line1?.height ?? 0).toFixed(1)}, cost link ${row.hasCostLink ? 'yes' : 'no'}, ${row.parts})`).toBe(true);
+      const expected = row.linkHeight + (row.line1?.height ?? 0) + (row.costLinkHeight ?? 0) + 4 + slot;
+      expect(near(row.rowHeight, expected, 3), `${where}: row ${row.slNo} is ${row.rowHeight.toFixed(1)} px high, its parts make ${expected.toFixed(1)} px (link ${row.linkHeight.toFixed(1)}, sub-line 1 ${(row.line1?.height ?? 0).toFixed(1)}, cost link ${row.costLinkHeight === null ? 'none' : row.costLinkHeight.toFixed(1)}, ${row.parts})`).toBe(true);
     }
     if (row.figure === null) continue;
     expect(row.figure.left, `${where}: the figure of ${row.slNo} (${row.figure.text}) starts inside the row`).toBeGreaterThanOrEqual(row.linkLeft - 1);

@@ -147,12 +147,28 @@ async function touchFloor(page: Page, view: View): Promise<void> {
   expect(await readStored(page, view), 'Home from 320 stores 300').toBe('300');
 
   // E-4: a drag far to the left stops at 300, and Escape during a drag goes back to where it began.
+  // Every write to the width's key (setItem and removeItem) is counted from the page's start, by a wrapper that every later load of the page gets; the count is read after Escape and the button going up.
+  await page.addInitScript((watched) => {
+    const writes: string[] = [];
+    (window as typeof window & { __treeWidthWrites?: string[] }).__treeWidthWrites = writes;
+    const { setItem, removeItem } = Storage.prototype;
+    Storage.prototype.setItem = function (this: Storage, name: string, value: string): void {
+      if (name === watched) writes.push('setItem');
+      setItem.call(this, name, value);
+    };
+    Storage.prototype.removeItem = function (this: Storage, name: string): void {
+      if (name === watched) writes.push('removeItem');
+      removeItem.call(this, name);
+    };
+  }, storageKey(view.ownerId));
   await loadWith(page, view, '320');
   // The press is on the hit area, in its first 200 px (the column is taller than the window, so its middle is below the fold), as the one drag of estimate-tree-width.spec.ts does.
   await hitAreaOf(page).hover();
   const box = defined(await hitAreaOf(page).boundingBox());
   const x = box.x + box.width / 2;
   const y = box.y + Math.min(box.height / 2, 200);
+  // The count starts here, so the page's own writes while it loaded are not part of it.
+  await page.evaluate(() => { (window as typeof window & { __treeWidthWrites?: string[] }).__treeWidthWrites?.splice(0); });
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let step = 1; step <= 8; step += 1) await page.mouse.move(x - step * 20, y);
@@ -162,6 +178,8 @@ async function touchFloor(page: Page, view: View): Promise<void> {
   await expectWidth(page, 320);
   // Escape ends the drag where it began and stores nothing: the number in storage is the 320 the case put there, not 300 (the drag's own end) and not removed.
   expect(await readStored(page, view), 'Escape stored nothing: the stored width is still the 320 it began with').toBe('320');
+  // And nothing was written at all (not a write of 320 over 320, not a remove and a set): the drag, Escape and the button going up made no call on the key.
+  expect(await page.evaluate(() => (window as typeof window & { __treeWidthWrites?: string[] }).__treeWidthWrites ?? null), 'no setItem or removeItem on the width key after Escape and the button going up').toEqual([]);
 
   // E-5: "Narrow (300 px)", chosen, gives 300, stores it and says so; it is the checked one when the stored 240 shows 300.
   await loadWith(page, view, '240');
