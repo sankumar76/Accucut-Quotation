@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Author / date | ux-expert, 2026-12-16 |
-| Status | **FINAL.** It does not change the delivery lead's hover-only refinement (DL-409 (C)) and it does not change the Engineer's tree (SCR-05), so no question goes to the delivery lead (see section 6) |
+| Status | **FINAL, amended once on 2026-12-16 (Amendment 1, at the end: the 360 px sub-line, and the 316 px premise withdrawn).** It does not change the delivery lead's hover-only refinement (DL-409 (C)) and it does not change the Engineer's tree (SCR-05), so no question goes to the delivery lead (see section 6) |
 | Asked by | The coordinator, through the main session; master DL-810 (A) and (3), step 0 of the fix set. The tree PR (lane 1) builds from this |
 | Covers | **C-01** (DEF-216, AQP-643: the untyped count's dash, the lone dash line under a Main Assembly, "- View cost details -" on a Part, the band), **C-02** (rows of 66 to 186 px read as a long, broken column), **C-05** (the "No figures yet" sentence cut off; the legend in view), and the 360 px wrap |
 | Read from | `conformance-run-N-2026-12-16.md` (C-01, C-02, C-05 and the DEF-216 measurements); `docs/07-qa/defects/DEF-216-...md`; ux-spec at N (`git show eadb32e0:docs/03-ux/ux-spec.md`, "Parts tree on SCR-06 (DEF-174)", LT-2, LT-5, "What stays the Lead's and Admin's own" (a), "Even rows (3a)", "Figure sentence"); `rulings/tree-toolbar-no-shift-2026-11-27.md` and `hands-on-recheck-2-2026-11-28.md` (TS-11: SCR-05's idle pitch of 76 px passed); SCR-07 "States" and "SCR-07 final words" (Not calculated, Cleared); the mock-up `SCR-06.html` and `screens.css:631-633` at N; the code at N: `review-tree-row.tsx` (:72, :76, :99-116), `parts-tree-list.tsx:127`, `tree-chrome.ts:14`, `tree-column-panel.ts` (`TREE_CARD_STICKY`), `review-tree.tsx`, `globals.css` (`--control-h` 44, `--tree-slot-h` 48 and 40, `fine-wide`, `mouse:`); `tests/unit/review-tree-rows.test.ts`; DL-409 (C), DL-411, DL-412, DL-440 (via the 27 Nov ruling), DL-558 ruling A, DL-594 note (5), DL-810 |
@@ -78,7 +78,7 @@ What this does against N (the run's measurements, same widths):
 
 ## 3. At 360 px (the wrap)
 
-The tree at 360 px is the phone drawer (316 px wide, the Engineer's drawer, unchanged). Rule:
+The tree at 360 px is the phone drawer (316 px wide, the Engineer's drawer, unchanged). **[Amendment 1: the 316 px premise was wrong, the drawer is 288 px, and rules 1 and 3 below are replaced. The original text is kept for the history.]** Rule:
 
 1. **Sub-line 1 is one line at levels 1 and 2** with a count and a figure (about 130 px of content in about 150 px at level 2). The count is at the left, the figure at the right. At level 3 and deeper, or with the Quantity tag, it may wrap once: the figure then drops to a line of its own, right aligned, and the count and tag keep the first. Nothing is cut and nothing scrolls sideways.
 2. **The link is never beside anything**: it is sub-line 2, alone, 44 px high for a finger, left aligned under the name. It does not wrap into the middle of a line any more.
@@ -139,3 +139,90 @@ Fixtures are invented (Test Lead, `@example.test`; no customer name, part number
 - **qa-engineer:** map TL-1 to TL-14 to DEF-216 (C-01), C-02 and C-05; read the axe target-size result for the link at N-prime.
 - **product-owner:** information only: with nothing calculated or cleared a Part row no longer offers "View cost details" (the page it opens is an empty explanation). No AC names the link in those states as far as QA's read of STORY-06.02 goes; if one does, tell me before the PR is built.
 - **ux-expert (me):** re-check the running build at 360, 768, 1024 and 1366 with a mouse and a finger after the PR, against sections 1 to 4, before the delivery lead looks (the standing rule).
+
+## Amendment 1 (2026-12-16): the 360 px sub-line is one line when it fits and wraps once when it does not (AQP-643, PR #1131)
+
+| Field | Value |
+|---|---|
+| Author / date | ux-expert, 2026-12-16 |
+| Asked by | The coordinator, after CI on PR #1131 (head 1321fda3, run 49939004993, shard 1) found a calculated Part 18 px taller than section 2 says at [mobile] 360 px, every time (the open row R-2: 182 px against 164 px). Cleared rows are exact (72 px) |
+| Ruling | **(B), an amendment.** Product change (A) is not possible: see A1.3. The developer's proposal to loosen the test was rightly refused: the test is not loosened; the rule is amended here and the test is made exact to the amended rule |
+| Changes SCR-05 or DL-409 (C)? | **No.** The Engineer's tree is not touched and no toolbar value is touched. The change is in the Lead's sub-line 1 and in the heights below 1024 px. No question goes to the delivery lead |
+| Not done | No browser, no build, no measurement. Every figure is arithmetic from the code at the PR head (`review-tree-row.tsx`, `parts-tree-list.tsx`, `sheet.tsx`, `globals.css`) and from glyph widths of IBM Plex at 12 and 14 px, good to about 10 percent. Where the build and this text differ by more than 2 px, the build's number is reported to me before a test changes |
+
+### A1.1 The 316 px premise is withdrawn
+
+The phone drawer is `w-(--drawer-w) max-w-(--drawer-max)` (`src/components/ui/sheet.tsx:44`), with `--drawer-w: 288px` and `--drawer-max: 88vw`. At 360 px, 88vw is 316.8 px, which is where "316" came from: it is the **maximum**, not the width. The width is **288 px** at 360 px and at every wider width below 1024 px (88vw is more than 288 px from 327 px), so also at 768 px. Section 3's "(316 px wide ...)" and its figure "about 130 px of content in about 150 px at level 2" were wrong. The drawer's own padding is 16 px a side, so a row has 256 px.
+
+### A1.2 The real room for sub-line 1 at 360 px (arithmetic)
+
+A row below 1024 px is: the arrow cell (44 px), then the link's column. A level inside another is indented by `ml-s-5` (24 px) and its guide line (1 px): 25 px a level. Sub-line 1 starts where the name starts: the link's 4 px, the 24 px kind tile, 8 px, the number (IBM Plex Mono 12 px, 7.2 px a character), 8 px; it ends 8 px short of the row's right edge (`pr-s-2`).
+
+| Level (Sl. No) | Link column | Number | **Room for sub-line 1** |
+|---|---|---|---|
+| 1 ("1") | 212 px | 7 px | **about 153 px** |
+| 2 ("1.1") | 187 px | 22 px | **about 113 px** |
+| 3 ("1.1.1") | 162 px | 36 px | **about 74 px** |
+| 4 ("1.1.1.1") | 137 px | 50 px | **about 35 px** |
+
+What has to go in it: the count at 12 px with its unit, the 12 px gap (`gap-x-s-3`), and the figure at 14 px semibold with tabular numerals (8.4 px a digit, 4.2 px a comma or point). The dash and "Cleared" are shorter than any figure.
+
+| Case | Count | Figure | Needs |
+|---|---|---|---|
+| Small | `2 nos`, about 32 px | `618.37`, about 46 px | about 90 px |
+| Usual | `12.5 nos`, about 47 px | `12,345.67`, about 67 px | about 126 px |
+| Large | `12.5 nos`, about 47 px | `1,23,456.78`, about 80 px | about 139 px |
+
+At level 1 all three fit on paper (153 px). CI shows the fixture's own pair wraps there, so either its figure is wider than my Large case or my glyph widths are about 10 percent low; that does not change what follows. **At level 2 only the Small case fits (90 of 113 px); at level 3 nothing fits (74 px).** Section 3 rule 1 as written ("one line at levels 1 and 2") could never have held for a real estimate, and a wrap at level 3 or deeper is the normal case there, not the exception.
+
+### A1.3 Why not A (a change that keeps one line)
+
+The levers that stay inside the type tokens: (a) the count without its unit (`12.5` for `12.5 nos`), saving about 22 px; (b) the figure at the 12 px label size instead of 14 px, about 11 px; (c) the gap from 12 px to 8 px, 4 px. Together about 37 px: the Large case (139) becomes about 102 px, which fits level 2 (113 px) with about 11 px to spare and fits **nothing at level 3 or deeper (74 px)**, where the wrap is then needed anyway. So A moves the wrap point by one level and does not remove the need for a wrap rule, and it pays for that with two losses nobody asked for: (a) a bare `12.5` next to a price reads as a price or a size, and the unit "nos" is what says it is a count; (b) the figure, the one number a Lead scans for, is smaller than the same figure on SCR-07 (14 px semibold). Starting the sub-lines under the tile (about 65 px more room) breaks the rule the delivery lead reported as ragged: both sub-lines start where the name starts. **Rejected: A.**
+
+WCAG points the same way. 1.4.10 (reflow, 320 px) and 1.4.4 (text at 200 percent) both mean text must be allowed to wrap, not be cut or scroll sideways; a rule that fixes one line would have been broken anyway by a person who enlarges the text. Nothing is cut, nothing scrolls sideways, the reading order (count, tag, figure) is unchanged and no target changes size.
+
+### A1.4 The amended rule (replaces section 3, rules 1 and 3)
+
+1. **Sub-line 1 is one line when its content fits, and wraps once when it does not.** It does not depend on the level: it depends on the room (A1.2). The count and the Quantity tag keep the first line, at the left. **The figure (or the dash, or "Cleared") drops to a line of its own, right aligned**, ending where it ends on one line (the status icon's right edge). It wraps once, never twice: the count, the tag and the figure are each shorter than the line down to level 4.
+2. **Height of sub-line 1: 24 px on one line, 42 px wrapped** (the count line 16 px, the 4 px gap, the figure line 22 px). A wrapped sub-line is **18 px taller** than a one-line one. `min-h-[24px]` stays; nothing is added.
+3. **The link (sub-line 2) is unchanged**: alone, 44 px for a finger and below 1024 px, left aligned under the name.
+4. **From 1024 px with a mouse the tree card is wider and nothing in section 2 changes.** Levels 1 and 2 have about 200 and 165 px there (320 px column, 24 px arrow, 21 px a level), enough for the Large case. A deep row (level 4 or more, about 95 px) may wrap there by the same rule.
+5. **Accepted, in plain words.** At 360 and 768 px a calculated Part with a long count or a long figure is **18 px taller** than the table in section 2 says, and the same Part one level deeper is more likely to be. Rows of one kind and one state can therefore differ by 18 px: the room, the count and the figure decide it, not the pointer, the focus or the selection. The no-shift rule is not touched: a row's height changes only when its content changes (a count is saved, a calculation lands, the figures are cleared), exactly as in section 2. This is the price of not cutting or shrinking the figure, and it is far smaller than the 70 to 90 px wraps of the build before this ruling.
+
+### A1.5 Heights below 1024 px (replaces the R-1 and R-2 columns of the section 2 table)
+
+Each cell is **one line or wrapped**: the first number when sub-line 1 is on one line, the second when it is wrapped. R-0 is unchanged. The columns for 1024 px and wider are unchanged.
+
+| Row type | Mouse below 1024 (360, 768), editable | Finger, not selected | Finger, selected, editable | Locked, below 1024 or finger |
+|---|---|---|---|---|
+| **R-1** sub-line 1 only | **120 or 138** | **72 or 90** | **120 or 138** | **72 or 90** |
+| **R-2** both sub-lines | **164 or 182** | **116 or 134** | **164 or 182** | **116 or 134** |
+
+Cleared and "not calculated" rows are R-1 and follow the same rule. `Cleared` (about 45 px) beside a count of 47 px needs about 104 px: it fits at levels 1 and 2 and wraps from level 3. CI found the Cleared rows exact (72 px), which says that fixture's pair fits.
+
+### A1.6 TL-8 and the height tests are amended, and stay strict (replaces TL-8 and the E2E height expectation of TL-6)
+
+The tolerance stays 2 px. **No "either height" is accepted: a row's height is the one the wrap says, and the wrap is itself checked against the arithmetic.** For every figured row on F-B, F-C and F-D at any width:
+
+- **wrapped** is measured: the figure's top is at or below the bottom of the element before it in sub-line 1 (the count or the tag). A row with no count and no tag is never wrapped.
+- **Biconditional, the strict part.** With `content` the sub-line's width minus its 8 px right padding: if `count + 12 + figure <= content - 2` the row is **not** wrapped; if `count + 12 + figure > content + 2` the row **is** wrapped (widths are the measured boxes of the count and of the figure). A row that wraps with room to spare, or one that fits but overflows, fails.
+- **One line:** sub-line 1 is 24 px (+/-2). **Wrapped:** sub-line 1 is 42 px (+/-2), the count is on the first line, the figure is on the second and ends where the status icon ends (+/-2), and the link (sub-line 2) is below both.
+- **Row height** is the table in A1.5 for the measured case, +/-2: `expectedRowHeight` takes `wrapped` and adds 18 to R-1 and R-2 when it is true.
+- At **1024 px and wider with a mouse**, F-C must **not** wrap (it does not today: that is the CI result), so the heights of section 2 stand unchanged there.
+- Unchanged: no clipped text (`scrollWidth <= clientWidth + 1`), no horizontal overflow, the link alone on its line and a target of 44 px (24 px with a mouse from 1024 px), axe clean, TL-9 to TL-14.
+
+The unit test of TL-4 gains two pins, so the wrap cannot be lost by a later edit: sub-line 1's container has `flex-wrap` and `gap-y-s-1`, and the figure cell has `ml-auto`.
+
+### A1.7 The instruction to the developer (PR #1131)
+
+1. **No change to the row's markup or classes.** `review-tree-row.tsx` already is the amended rule (`flex-wrap`, `gap-y-s-1`, the figure `ml-auto`). Edit only the doc comment on sub-line 1: "24 px on one line, 42 px when the figure drops to its own line (ruling Amendment 1)".
+2. In `tests/e2e/estimate-review-tree.spec.ts`: add `wrapped` to `Band` and to `bandsOf`; give `expectedRowHeight` a `wrapped` argument that adds **18** to R-1 and R-2; make TL-8 as in A1.6 (the measured wrap, the biconditional, 24 or 42 px, the figure's right edge). Do **not** accept a range, do not raise the 2 px tolerance and do not skip the 360 px project.
+3. Add the two unit pins of A1.6 to `tests/unit/review-tree-rows.test.ts`.
+4. Do not touch `parts-tree-list.tsx`, `tree-row-face.tsx`, `tree-chrome.ts`, the sheet or a drawer token: the Engineer's tree and SCR-05 stay byte for byte (TL-12).
+5. If, after this, a case differs from A1.5 by more than 2 px, send me the measured numbers and the row's level, count and figure text before changing a test.
+
+### A1.8 Issues for other roles
+
+- **master:** DL-594 note (5) ("the row's height by kind, never by a figure"), already amended once in section 7, is amended again: below 1024 px a row's height can also depend on **how wide** its count and figure are (one wrap, 18 px). Please note it in the decision log.
+- **qa-engineer:** map the amended TL-6 and TL-8 to DEF-216. A row of 182 px (open) or 134 px (finger, idle) at 360 px is correct when it is wrapped and wrong when its content fits.
+- **ux-expert (me):** when the mock-ups are next regenerated (section 7), draw one calculated Part at level 2 in the phone drawer with the figure on its own line, and correct the drawer's width to 288 px if the mock-up draws 316 px.
