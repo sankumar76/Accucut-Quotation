@@ -136,7 +136,6 @@ describe('the sizes that replace them are tokens of the token file, and the comp
 
   it.each([
     ['src/components/ui/dialog.tsx', 'max-w-(--dialog-w)'],
-    ['src/components/features/system-pages/system-page-frame.tsx', 'max-w-(--page-narrow-w)'],
     ['src/components/features/config/insert-field-letters.tsx', 'max-h-(--list-max-h)'],
     ['src/components/features/config/suggestions.tsx', 'max-h-(--list-max-h)'],
     ['src/components/features/masters/customer-reset-dialog.tsx', 'max-h-(--list-max-h)'],
@@ -150,9 +149,27 @@ describe('AQP-644 (C-04): the system card is as wide as the design draws it', ()
 
   // SCR-26: the card is the one child of `.page.is-narrow`, which is 760 px at most (`max-width: 760px`) with padding on both sides: 16 px up to 767 px, 24 px up to 1023 px, 32 px from 1024 px (screens.css `.page`, `.page.is-narrow`).
   // The portal's `main` has the same paddings at the same widths (p-s-4, md:p-s-5, lg:p-s-6), so the card is centred and capped at 760 less twice the padding: 728, 712 and 696 px.
+  // The two widths are CSS classes of globals.css, not utility strings: `app/error.tsx` is a client component that every page loads, and it holds the card and the frame, so three long
+  // arbitrary-value utilities there cost about 48 bytes of gzip JavaScript on every route (Stage 11b, RISK-060). The components carry the two short class names.
+  const css = read('src/app/globals.css').replace(/\s+/g, ' ');
+
   it('is capped at the narrow page less its own padding, at each of the three paddings of the design, and centred', () => {
+    expect(css).toContain('.system-card { margin-inline: auto; width: 100%; max-width: calc(var(--page-narrow-w) - 2 * var(--s-4)); }');
+    expect(css).toContain('@media (min-width: 48rem) { .system-card { max-width: calc(var(--page-narrow-w) - 2 * var(--s-5)); } }');
+    expect(css).toContain('@media (min-width: 64rem) { .system-card { max-width: calc(var(--page-narrow-w) - 2 * var(--s-6)); } }');
+  });
+
+  it('the plain frame is the narrow page of the design, centred (.page.is-narrow, 760 px)', () => {
+    expect(css).toContain('.page-narrow { margin-inline: auto; max-width: var(--page-narrow-w); }');
+  });
+
+  it('the card and the frame carry the class names and no width of their own', () => {
     const card = read('src/components/features/system-pages/system-page.tsx');
-    expect(card).toContain('mx-auto w-full max-w-[calc(var(--page-narrow-w)-2*var(--s-4))] md:max-w-[calc(var(--page-narrow-w)-2*var(--s-5))] lg:max-w-[calc(var(--page-narrow-w)-2*var(--s-6))]');
+    const frame = read('src/components/features/system-pages/system-page-frame.tsx');
+    expect(card).toContain('<Card className="system-card">');
+    expect(card).not.toContain('max-w-[');
+    expect(frame).toContain('className="page-narrow flex w-full flex-1 flex-col gap-s-5 px-s-4 py-s-5 outline-none md:py-s-7"');
+    expect(frame).not.toMatch(/max-w-\(/);
   });
 
   it('has the paddings of the page frame the cap assumes', () => {
