@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Author / date | ux-expert, 2026-12-16 |
-| Status | **FINAL, amended once on 2026-12-16 (Amendment 1, at the end: the 360 px sub-line, and the 316 px premise withdrawn).** It does not change the delivery lead's hover-only refinement (DL-409 (C)) and it does not change the Engineer's tree (SCR-05), so no question goes to the delivery lead (see section 6) |
+| Status | **FINAL, amended twice on 2026-12-16 (Amendment 1, near the end: the 360 px sub-line, and the 316 px premise withdrawn; Amendment 2, at the end: the action bar of C-06, which replaces rule 6 of section 4).** It does not change the delivery lead's hover-only refinement (DL-409 (C)) and it does not change the Engineer's tree (SCR-05), so no question goes to the delivery lead (see section 6) |
 | Asked by | The coordinator, through the main session; master DL-810 (A) and (3), step 0 of the fix set. The tree PR (lane 1) builds from this |
 | Covers | **C-01** (DEF-216, AQP-643: the untyped count's dash, the lone dash line under a Main Assembly, "- View cost details -" on a Part, the band), **C-02** (rows of 66 to 186 px read as a long, broken column), **C-05** (the "No figures yet" sentence cut off; the legend in view), and the 360 px wrap |
 | Read from | `conformance-run-N-2026-12-16.md` (C-01, C-02, C-05 and the DEF-216 measurements); `docs/07-qa/defects/DEF-216-...md`; ux-spec at N (`git show eadb32e0:docs/03-ux/ux-spec.md`, "Parts tree on SCR-06 (DEF-174)", LT-2, LT-5, "What stays the Lead's and Admin's own" (a), "Even rows (3a)", "Figure sentence"); `rulings/tree-toolbar-no-shift-2026-11-27.md` and `hands-on-recheck-2-2026-11-28.md` (TS-11: SCR-05's idle pitch of 76 px passed); SCR-07 "States" and "SCR-07 final words" (Not calculated, Cleared); the mock-up `SCR-06.html` and `screens.css:631-633` at N; the code at N: `review-tree-row.tsx` (:72, :76, :99-116), `parts-tree-list.tsx:127`, `tree-chrome.ts:14`, `tree-column-panel.ts` (`TREE_CARD_STICKY`), `review-tree.tsx`, `globals.css` (`--control-h` 44, `--tree-slot-h` 48 and 40, `fine-wide`, `mouse:`); `tests/unit/review-tree-rows.test.ts`; DL-409 (C), DL-411, DL-412, DL-440 (via the 27 Nov ruling), DL-558 ruling A, DL-594 note (5), DL-810 |
@@ -94,7 +94,7 @@ The tree card is one box (head, rows, foot) that from 1024 px is sticky below th
 3. **No fixed height anywhere in the chain**: no `h-` or `height` on the card, the card content or the foot; no `overflow-hidden` or `overflow-clip` on an ancestor that the tree column sits in. The developer finds the cause by measuring (I could not run the build): the three likely places are a clipping ancestor, a flex child that shrinks (`min-h-0`) instead of the card scrolling, and a `--sticky-bottom` that is larger than the bar it measures. The fix is whichever is found, in the Lead's tree only.
 4. **If the cause is in a class that SCR-05 also uses** (`TREE_CARD_STICKY`, `TREE_FOOT`, the card), the fix may not change a pixel of SCR-05: it is made so that SCR-05's output is identical (a Lead-only class or a prop), and a test holds that. If that is not possible, the developer stops and comes back to me; this is the one place the ruling could meet SCR-05 (section 6).
 5. **The legend is in view for the invented two-row Draft** (a Main Assembly and a Part, nothing typed, nothing calculated: the DEF-216 fixture) at **1024 x 768 and 1366 x 768 with a mouse**: the card does not scroll and both legends, the figure sentence and "No figures yet. They appear after Calculate." are fully inside the card and inside the window. Budget, estimated from the code and to be measured: card maximum 688 px (768 - 64 top bar - 16); head about 66; body padding 32; rows 80 + 104 = 184; gap 12; foot about 313 (hairline and padding 13, "Add main assembly" 44, the two legends about 56 and 72, the figure sentence 48, the state sentence 16 to 32, five 12 px gaps); total **about 607 px, about 80 px to spare**. A third row (104) does not fit and the card scrolls: that is by design and is rule 2, as in SCR-05. The legend is not promised in view for a long tree, and is not pinned: pinning it would take about 190 px from the rows on every estimate and would change SCR-05's card.
-6. **Carry-forward to C-06 (the action bar PR).** When the sticky bottom bar arrives it lowers the card's maximum by the bar's height. The bar must be **no taller than 76 px** at 1024 and 1366 px (a 44 px button and 16 px above and below is 76), so the fixture in rule 5 still fits with at least 4 px to spare. The test of rule 5 is run again in that PR with the bar in place.
+6. **[Amendment 2: replaced. The bar is 69 px for one row and the values are in A2.6; the text below is kept for the history.]** **Carry-forward to C-06 (the action bar PR).** When the sticky bottom bar arrives it lowers the card's maximum by the bar's height. The bar must be **no taller than 76 px** at 1024 and 1366 px (a 44 px button and 16 px above and below is 76), so the fixture in rule 5 still fits with at least 4 px to spare. The test of rule 5 is run again in that PR with the bar in place.
 
 ## 5. Tests the developer adds (test-first)
 
@@ -226,3 +226,105 @@ The unit test of TL-4 gains two pins, so the wrap cannot be lost by a later edit
 - **master:** DL-594 note (5) ("the row's height by kind, never by a figure"), already amended once in section 7, is amended again: below 1024 px a row's height can also depend on **how wide** its count and figure are (one wrap, 18 px). Please note it in the decision log.
 - **qa-engineer:** map the amended TL-6 and TL-8 to DEF-216. A row of 182 px (open) or 134 px (finger, idle) at 360 px is correct when it is wrapped and wrong when its content fits.
 - **ux-expert (me):** when the mock-ups are next regenerated (section 7), draw one calculated Part at level 2 in the phone drawer with the figure on its own line, and correct the drawer's width to 288 px if the mock-up draws 316 px.
+
+## Amendment 2 (2026-12-16): the action bar is one row; the reasons are text for assistive technology; the calculated line leaves the bar (AQP-646, DEF-219, conformance C-06)
+
+| Field | Value |
+|---|---|
+| Author / date | ux-expert, 2026-12-16 |
+| Asked by | The coordinator. The developer of AQP-646 stopped before coding because the build and the mock-up differ (visible reasons under two disabled buttons; a left line that may not fit) |
+| Ruling | **(a) Option A, with the limits of A2.2 to A2.7.** B and C rejected (A2.1). **(b)** No notice sentence is restored: the not-calculated notice stays the delivery lead's two sentences (DL-222). **(c)** The calculated line leaves the bar at every width. **(d)** Rule 6 of section 4 is replaced by exact values (A2.6). **(e)** Inside the mock-up and the spec: no master ruling is needed (A2.8) |
+| Changes SCR-05 or DL-409 (C)? | **No.** SCR-06's action bar only. The Engineer's pages have no such bar |
+| Not done | No browser, no build, no measurement. Widths are arithmetic from the mock-up's tokens (`.btn` 16 px padding, 14 px semibold IBM Plex Sans, about 7.8 px a letter) and the build's buttons, which draw no icon (`review-actions.tsx`); good to about 10 percent. Where the build and a number here differ by more than 2 px, the build's number is reported to me before a test changes |
+
+### A2.1 The three options, against WCAG 2.2 AA
+
+| Option | Result | Why |
+|---|---|---|
+| **A. Follow the mock-up** (reasons visually hidden, described by `aria-describedby`) | **Chosen** | It is the spec's own text (ux-spec "Disabled": "visible text or `aria-describedby`") and the mock-up's (`why-approve`, `why-dl`, `SCR-06.html:56-57`). No WCAG 2.2 AA success criterion asks for visible text beside a disabled button: its name, role and disabled state are exposed (4.1.2), the reason is in its accessible description and in the page text a screen reader reads in browse mode (1.3.1), and a disabled control's label is exempt from the contrast rule (1.4.3). The weak point is real and is closed below (A2.2): a disabled button cannot be focused, so the reason must be real text in the page, not `display:none`, and a sighted reader needs a cue in the page (the table in A2.3) |
+| **B. Visible reasons in the page flow above the bar** | Rejected | The reason would sit far from the control it explains and out of view whenever the bar is pinned (1.3.2 meaning in reading order, 3.3.2 instructions near the control). It repeats the notice and the tile and adds a second place to keep in step |
+| **C. Visible reasons stay in the bar** | Rejected | The bar becomes 89 px with one reason and 130 to 150 px with two reasons at 1024 px (two rows): TL-10 fails and, at 400 percent zoom (a 320 by 256 px viewport) a pinned bar of that height covers more than half the view (1.4.10, 2.4.11). It would also need rule 6 amended, to make a build-only addition the standard |
+
+### A2.2 What option A means for the build
+
+1. **The reasons are text, not hidden.** `Reason` for Approve and for Download becomes visually hidden (`sr-only`: clipped to 1 by 1 px, absolutely placed), **never** `hidden`, `display:none`, `visibility:hidden` or `aria-hidden`. Each stays in the DOM inside its own button's wrapper, directly after the button (so browse-mode reading finds it at the button), and the button keeps `aria-describedby` pointing at it. An absolutely placed element takes no flex space and no gap: the wrapper adds no height. The reasons' words do not change (A2.3 table).
+2. **Nothing else in the bar is text.** The bar holds buttons only. Two lines that the build draws in it leave it (A2.4, A2.5).
+3. Mock-up's Approve reason for a never-calculated estimate reads "Calculate first. Approving is available after the first calculation." The spec's final words, and the build, read **"Calculate first. Approving is available once the figures have been calculated."** The spec wins; the mock-up follows at the next regeneration.
+
+### A2.3 Where the explanation lives, state by state
+
+"Visible" is text or a cue a sighted reader sees on the page, outside the bar. "Described" is the visually hidden reason, read with the button and in browse mode. The reasons are the build's exact strings (`review-texts.ts`).
+
+| State | Approve / Download | Visible on the page | Described (exact words) |
+|---|---|---|---|
+| **Never calculated** (`none`) | off / off | The notice, **two sentences, unchanged**: "The Engineer has not calculated this estimate yet. Press Calculate to see costs."; the BL tile "Not calculated"; the tree line "No figures yet. They appear after Calculate."; the primary button "Calculate" beside the two grey ones. No sentence says the two are off | Approve: "Calculate first. Approving is available once the figures have been calculated." Download: "Calculate or Recalculate first. There is no file until a calculation is current." |
+| **Cleared** (`out-of-date`) | off / off | The cleared notice's last sentence, verbatim, as now: "Until then Approve and lock and the Excel download stay off." Primary button "Recalculate" | Approve: "Recalculate first. Approving is available once the figures have been calculated again." Download: as above |
+| **Unlocked, figures current** (Draft) | off / **on** | The Unlocked notice: "Recalculate to bring them up to date."; primary button "Recalculate" | Approve: "Recalculate first. Approving is available once this Draft has been calculated again." |
+| **Unlocked and changed** (`out-of-date`, Draft) | off / off | The notice: "An input has changed since, so every calculated figure is cleared. Recalculate to bring them up to date."; the tiles read "Cleared" | Approve: the cleared reason; Download: as above |
+| **Approval cancelled** (Draft, figures current) | off / **on** | No sentence names Approve; the primary button reads "Recalculate". **This is as drawn in the mock-up and it is accepted** | Approve: the Draft reason (third row) |
+| **Price removed** (Draft, figures current) | off / **on** | "Approve again, after a Recalculate, to set a price." (the notice, as now) | Approve: the Draft reason |
+| **Any other state with Approve off** (the page could not offer a total) | off / as built | The BL tile says why it has no total | Approve: the cleared reason, as built (`approveReason`) |
+
+Not in the table because nothing is disabled: a Prepared estimate with current figures (Approve is live), an Approved or Quoted one (Unlock replaces Approve; Download is a live link) and an Ignored one (the bar is not drawn).
+
+### A2.4 (b) The words: nothing is restored, and one justification is corrected
+
+**The third sentence of the not-calculated notice stays withdrawn.** The delivery lead chose the notice's words, exactly two sentences, in DL-222; restoring a third ("Approve and lock and the Excel download stay off until then.") would overrule that decision for a gain WCAG does not ask for, because the notice, the tile, the tree line and the primary "Calculate" button already tell a sighted reader what to do next. The notice, in the build and in the spec, is unchanged: `The Engineer has not calculated this estimate yet. Press Calculate to see costs.`
+
+What is **corrected** is my own wording in ux-spec 0.29, which gave the wrong reason for the withdrawal:
+
+| | Text |
+|---|---|
+| **Old** (ux-spec "Not calculated" row, and "Why the third sentence ... goes") | "is withdrawn: the two disabled buttons say it in their own visible reasons" and "the sentence repeated what the two disabled buttons already say in text a person can read" |
+| **New** | "is withdrawn, and stays withdrawn: the notice is the delivery lead's exactly two sentences (DL-222). The two disabled buttons carry their reasons as visually hidden text for assistive technology, not as visible text (0.68)" and "the sentence repeated what the two disabled buttons already say to a screen reader and what the notice, the tile and the Calculate button show a sighted reader" |
+
+The spec's SCR-06 "Accessibility" line ("the disabled Approve and Download have `aria-describedby` with the reason, which the notice also states in visible text") becomes: "... with the reason, as visually hidden text; the notice states it in visible text only when the figures are cleared (0.68, the table)".
+
+**One sentence moves, wording unchanged** (A2.5): "Only the Admin can cancel an approval."
+
+### A2.5 The two lines that leave the bar
+
+1. **"Only the Admin can cancel an approval."** The build draws it in the bar for a Lead on a Draft or Prepared estimate whose approval was kept (`review-actions.tsx`, `CANCEL_REASON_ID`; STORY-06.12 AC-10 says a Lead is told). It is not a reason for a disabled button (there is no Cancel button for a Lead) and it is not in the mock-up's bar. It becomes the **last sentence of the caption of the Approved Quote Price tile, when that tile reads "Approved earlier", for a Lead only.** Caption, with the sentence added: "Approved by Kiran Bose, 05/11/2026, 11:20 IST. It stays until a new approval replaces it. File cell BO2. Only the Admin can cancel an approval." An Admin gets the Cancel approval button and no sentence; an approved estimate keeps the sentence in its notice, as now.
+2. **The calculated line** (`#review-calculated`, "Calculated 05/11/2026, 10:42 IST · configuration version 9"): see A2.7.
+
+### A2.6 (d) Rule 6 of section 4 is replaced: the values
+
+The bar's box: a 1 px top border, 12 px above and below, buttons 44 px high, 12 px between rows. **One row is 69 px** (1 + 12 + 44 + 12); **two rows 125 px; three rows 181 px** (`13 + 56 x rows`). Side padding is **16 px below 1280 px and 32 px from 1280 px** (the mock-up's 24 px between 768 and 1023 becomes 16 px: one value below 1280); the gap between buttons stays 12 px.
+
+The bar is **one row, 69 px, at 1024 and 1366 px with a mouse in the state TL-10 uses** (F-A: a Draft with nothing calculated: Ignore RFQ, Download (off), Calculate, Approve (off), four buttons). Arithmetic, no icon: 112 + 135 + 104 + 150 + 3 x 12 = **537 px** of buttons against **680 px** at 1024 px (712 less 2 x 16) and about 998 px at 1366 px. There is 143 px to spare, so F-A should not wrap; if it measures two rows at 1024 px, the measured button widths come to me before any test or padding changes.
+
+With the bar at 69 px the card of TL-10 has **619 px** (688 - 69) for the 607 px budget of section 4 rule 5: **12 px to spare**, against 4 px at the 76 px of the old rule 6.
+
+Tests (replace rule 6; TL-10 is repeated in the C-06 PR with the bar in place, as rule 6 said):
+
+| ID | Level | Check |
+|---|---|---|
+| **TL-15** | E2E, 1024 and 1366, mouse | **F-A: the bar is one row.** Its height is **69 px (+/-2)** and **at most 76 px**; the four buttons share a top (+/-1); the bar holds no visible text other than the buttons' labels (no calculated line, no reason, no Admin sentence) |
+| **TL-16** | E2E, 1024 and 1366, mouse | **Every other state is whole rows.** For a Prepared estimate with current figures (Ignore RFQ, Download, Approve, Send back to Engineer), a cleared one and one with rates changed (five buttons): height is **69, 125 or 181 px (+/-2)**, equal to `13 + 56 x rows` for the rows counted from the buttons' tops; never three rows at these two widths. No height is asserted <= 76 px for these. At 1024 px the Prepared estimate is one row (582 + 36 = 618 of 680 px) and the five-button state is two |
+| **TL-17** | E2E, 360 and 768 | **Taller is allowed, and exact.** The bar's height is `13 + 56 x rows` (+/-2) for the rows counted; it is not asserted <= 76 px, as SCR-05's are not. The buttons fill their row (`flex: 1 1 auto`), nothing is clipped, no sideways scroll |
+| **TL-18** | unit and E2E | **The reasons are text.** For the never-calculated, cleared, unlocked (current), unlocked-and-changed, cancelled and removed states of A2.3: the disabled button's accessible description equals the string in the table; the described element is in the DOM, 1 by 1 px, `clip`ped, not `display:none`, not `visibility:hidden`, not `aria-hidden`; it is outside the flow (the bar's height is the same with and without it); axe has no finding |
+| **TL-19** | E2E | **The calculated line is outside the bar** (A2.7): `#review-calculated` is not inside the sticky element; it is visible; after Recalculate and after Approve focus is on it and TL-14 holds (not under the bar); it has the exact text of `calculatedLine` |
+| **TL-20** | E2E, a Lead, Draft with a kept approval | The bar has no "Only the Admin can cancel an approval."; the Approved Quote Price tile's caption ends with it; for an Admin neither has it |
+| **TL-21** | E2E, 320 x 256 and 1024 x 768 and 360 x 640 | **A pinned bar never fills the view.** At 320 x 256 (400 percent of 1280 x 1024) the bar's computed `position` is `static`; at 1024 x 768 and at 360 x 640 it is `sticky`. The rule: `position: sticky` only when the viewport is at least 521 px high (`@media (max-height: 520px) { position: static }`) |
+
+**Amendment of the old rule 6:** its "no taller than 76 px" stays as the **upper bound for the one-row case** (TL-15). It is no longer asserted for states with five buttons, nor at 360 and 768 px.
+
+### A2.7 (c) The calculated line leaves the bar, at every width
+
+It is **moved, not hidden**: the same element, `#review-calculated`, the same text from `calculatedLine`, the same `tabindex="-1"` and the same job as the focus target after Recalculate and Approve, now a visible `text-label text-ink-2` line **directly under the row of total tiles**, left aligned, 8 px under them, wrapping onto two lines if it must. Shown whenever the build shows it now (`calculated !== null`); never-calculated shows no line (the tile and the notice say so; the mock-up's "Not calculated yet" in the bar is dropped as a repeat).
+
+Why not the other two. **Kept in the bar:** with four buttons and a 58-character line the row needs about 537 + 12 + 360 = 909 px against 680 px at 1024 px and about 998 px at 1366 px, and with five buttons (749 px) it fits at neither width; it would put two rows (125 px) on exactly the widths TL-10 guards. The mock-up's own bar wraps there. **Hidden and focusable:** a sighted keyboard user would see focus vanish into an invisible line after every Recalculate and Approve, the calculation time would be gone for everyone below about 1500 px, and a pinned bar would still hold the focus target under it. Moving it costs one line of page and gives the focus target a visible place next to the figures it describes, clear of the bar. The same applies at 360 and 768 px, where the mock-up hid it (`hide-mobile`) and the phone user never saw the time. Other left-slot lines of the mock-up ("Locked. Values stay as approved ...", "Figures from the approval of ...") follow the same move if the build draws them; if it does not, nothing is added.
+
+### A2.8 (e) Scope: inside the mock-up and spec, no master ruling
+
+- Option A **is** the mock-up and the spec's own rule. The not-calculated notice, every reason and every other word are unchanged (A2.4); no FR, NFR, acceptance criterion or delivery-lead decision is changed or reopened. **Master does not need to rule.**
+- Four things differ from the approved mock-up and are design changes in my lane, made because the mock-up and rule 6 cannot both hold: the calculated line leaves the bar (A2.7), the "Only the Admin ..." sentence goes into the tile's caption (A2.5), the bar's side padding is 16 px below 1280 px (A2.6), plus the sticky-only-when-tall-enough guard (TL-21). The spec is updated now (0.68); **the mock-up is not regenerated now** (no generator run, as in 0.66 and 0.67) and follows at the next run: SCR-06 and its phone and tablet frames, `s2.cjs` and `screens.css:428, 509, 524`. Until then the spec wins and the mock-up is the defect.
+- For information, not for approval: the delivery lead approved the mock-up with the calculated line in the bar. If they want it back in the bar, the price is a two-row bar at 1024 px and the loss of TL-10's margin, which is option C in other words.
+- **Not part of this ruling:** the mock-up and the spec's final words insert "You can enter or correct inputs." into the not-calculated notice once inputs can be edited on this screen (0.29). That belongs to the edit-inputs story, not to this fix.
+
+### A2.9 Issues for other roles
+
+- **developer (AQP-646):** `src/components/features/estimate-review/review-actions.tsx` (the `Reason` for Approve and Download becomes `sr-only` and stays in the wrapper; the calculated line moves out of the sticky element and keeps its ID; the `CANCEL_REASON_ID` reason is removed from the bar and its sentence goes to the tile's caption), the tile's caption, the bar's padding and the `max-height` guard. Write `px-s-4` and `min-[1280px]:px-s-6` style classes by the replaced spacing scale (`globals.css:201`). Tests TL-15 to TL-21 and the TL-10 repeat first. If F-A is two rows at 1024 px, send me the measured widths before changing a test.
+- **master:** note A2 against DL-594 only if it lists the bar; no decision-log change is asked. The delivery lead is told in the hand-off that the calculated line moved.
+- **qa-engineer:** map TL-15 to TL-21 to DEF-219 (C-06). A bar of 125 px at 1024 px with four buttons is wrong only if F-A; with five buttons it is correct.
+- **ux-expert (me):** after the PR, check the running build at 360, 768, 1024 and 1366 px against A2.3 and A2.6 before the delivery lead looks (the standing rule).
