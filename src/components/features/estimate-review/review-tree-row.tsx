@@ -18,11 +18,13 @@ import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, NO_FIGURE_Y
 
 /**
  * One row of the review's parts tree (AQP-488, DEF-131; DEF-174 slice 3a, ux-spec 0.41 LT-2 and "Even rows"). **The first line is the Engineer's, drawn by the same component** (`TreeRowFace` in the link, the link's look from
- * `TREE_ROW_LINK_LEAD`: the Engineer's look over the row's own columns): the kind tile, the number, the name and the status icon. **The second line is the Lead's own and every row has it**: the count for the whole order at the left,
- * then the "Quantity 0" mark and the way to the row's cost details, and the row's own figure at the right under the status icon, in tabular numerals; a dash (with the words "No figure yet") while nothing is calculated, the
- * italic "Cleared" while the figures are cleared; a Main Assembly or a Sub-Assembly recorded without figures has the count alone. The row is **one grid of four columns** and the link is a subgrid over it, so the second line
- * (columns three and four) starts exactly where the name starts. There is no margin above it: the link's own 4 px of padding is the only gap. It is at least 44 px high on a touch layout and 24 px with a mouse from 1024 px, in
- * every row, so a row with no cost-details link is not shorter than one with it (NFR-017, WCAG 2.5.8). US dollars and euros are not in the row: the open row's "This row" line and SCR-07 say them.
+ * `TREE_ROW_LINK_LEAD`: the Engineer's look over the row's own columns): the kind tile, the number, the name and the status icon. **The second line is the Lead's own and is two sub-lines, each drawn only when it has something to hold**
+ * (UX ruling of 16 Dec 2026, DEF-216 / AQP-643, `scr06-tree-look-2026-12-16.md`). **Sub-line 1**, 24 px: the count for the whole order at the left (only when it was typed: a count that was not typed draws nothing, no dash and no words), the
+ * "Quantity 0" mark, and the row's own figure at the right under the status icon, in tabular numerals, on a figured row only: the figure while the figures are current, a muted dash (with the words "No figure yet") while nothing is
+ * calculated, the italic "Cleared" while they are cleared. A Main Assembly or a Sub-Assembly recorded without figures has the count alone, and none at all when it has no count: its row is then the Engineer's row. **Sub-line 2**: the way to
+ * the row's cost details, alone on its own line, only while the figures are current (the page it opens has nothing to show otherwise): 24 px with a mouse from 1024 px and 44 px otherwise (NFR-017, WCAG 2.5.8). The row is **one grid of four
+ * columns** and the link is a subgrid over it, so both sub-lines (columns three and four) start exactly where the name starts. There is no margin above them: the link's own 4 px of padding is the only gap. US dollars and euros are not in
+ * the row: the open row's "This row" line and SCR-07 say them.
  * **No hook and no `'use client'`**: the server tree of an estimate that cannot be edited (Approved, Quoted, ignored) and the editing island of one that can both draw their rows with this one component, so the two cannot drift.
  * **A press on the link is the page's own navigation in both** (Next's `Link`, `replace` where the page has the leave guard): the guard counts the router's writes of a row (GitHub issue 845, DL-487 to DL-495) and the island
  * follows the address the guard ends on, so a modified click (a new tab) is the browser's. The island hands it `takesFocus` (the row that was just added takes the focus).
@@ -31,6 +33,7 @@ import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, NO_FIGURE_Y
 function figureOf(state: CostsView['state'], node: CostNode): ReactNode {
   if (state === 'current') return formatFigure(node.figures?.unitPrice ?? null);
   if (state === 'out-of-date') return <span className="italic">{CLEARED}</span>;
+  // A dash is a placeholder, not a figure: it must not carry the figure's weight (see `FIGURE_CELL`).
   return (
     <>
       <span aria-hidden="true">{NO_FIGURE}</span>
@@ -38,6 +41,11 @@ function figureOf(state: CostsView['state'], node: CostNode): ReactNode {
     </>
   );
 }
+
+/** The figure cell at the right of sub-line 1: the figure in the figure's own weight and colour, the dash of a row with nothing calculated lighter (regular, `ink-2`). */
+const FIGURE_CELL = 'ml-auto text-body fine-wide:leading-[24px] tabular-nums';
+const FIGURE_LOOK = 'font-semibold text-ink';
+const DASH_LOOK = 'font-normal text-ink-2';
 
 /** The address of SCR-07 for a row: the task code and the row's Sl. No (STORY-06.03). A Lead and an Admin only: this folder is loaded for no one else. */
 export const costDetailsHref = (code: string, slNo: string): string => `/estimates/${encodeURIComponent(code)}/costs/${encodeURIComponent(slNo)}`;
@@ -70,6 +78,8 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
   const name = rowNameOf(node.name, kindLabel);
   // A Main Assembly and a Sub-Assembly recorded without figures have a count and no figure (CR-02 item 1): no price and no cost details. An older record keeps its figures (A1b).
   const figured = !(isAssemblyKind(node.nodeKind) && node.figures === null);
+  // Sub-line 1 is drawn when the row has a count, a warning mark or a figure cell, and not otherwise: an assembly with none of them is the Engineer's row, with no second line (DEF-216).
+  const hasSubLine1 = node.count !== null || warned || figured;
   // The link has a name of its own (below), which hides the words inside it from a screen reader, so the status and the "missing" mark are said at its end, in the Engineer's words.
   const statusWords = `${completeness === undefined ? '' : `, ${COMPLETENESS_TEXT[completeness]}`}${missing ? `, ${TREE_MISSING_INPUTS}` : ''}`;
   return (
@@ -95,25 +105,32 @@ export function TreeRow({ node, kindLabel, state, code, warned, selected, guarde
       >
         <TreeRowFace kind={node.nodeKind} kindLabel={kindLabel} slNo={node.slNo} label={node.name} completeness={completeness} missing={missing} inGrid />
       </Link>
-      {/* The second line, in the grid's third and fourth columns: the count at the left, the mark of a warned row and the way to the cost details, and the row's own figure at the right. Every row has it. */}
-      <div data-tree-fig="" className="col-start-3 col-span-2 flex min-h-(--control-h) fine-wide:min-h-[24px] flex-wrap items-center gap-x-s-3 gap-y-s-1 pr-s-2 text-label text-ink-2">
-        <span className="tabular-nums">
-          <span className="sr-only">{`${COUNT_HIDDEN_LABEL}: `}</span>
-          {node.count === null ? NO_FIGURE : `${formatCount(node.count)} ${COUNT_UNIT}`}
-        </span>
-        {warned ? <QuantityTag /> : null}
-        {figured ? (
+      {/* Sub-line 1, in the grid's third and fourth columns: the count at the left (only when it was typed), the mark of a warned row, and the row's own figure at the right. Not drawn when the row has nothing to put on it. */}
+      {hasSubLine1 ? (
+        <div data-tree-fig="" className="col-start-3 col-span-2 flex min-h-[24px] flex-wrap items-center gap-x-s-3 gap-y-s-1 pr-s-2 text-label text-ink-2">
+          {node.count === null ? null : (
+            <span className="tabular-nums">
+              <span className="sr-only">{`${COUNT_HIDDEN_LABEL}: `}</span>
+              {`${formatCount(node.count)} ${COUNT_UNIT}`}
+            </span>
+          )}
+          {warned ? <QuantityTag /> : null}
+          {figured ? (
+            <span data-tree-figure="" className={cn(FIGURE_CELL, state === 'none' ? DASH_LOOK : FIGURE_LOOK)}>
+              {figureOf(state, node)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {/* Sub-line 2: the way to the cost details, alone on its own line, only while the figures are current (SCR-07 has nothing to show before the first Calculate and after the figures are cleared). */}
+      {figured && state === 'current' ? (
+        <div data-tree-cost-link="" className="col-start-3 col-span-2 flex text-label">
           <a href={costDetailsHref(code, node.slNo)} className={cn(TOUCH_LINK, 'fine-wide:leading-[24px] font-semibold text-primary-ink underline underline-offset-2')}>
             {COST_DETAILS_LINK}
             <span className="sr-only">{` for ${node.slNo} ${name}`}</span>
           </a>
-        ) : null}
-        {figured ? (
-          <span data-tree-figure="" className="ml-auto text-body fine-wide:leading-[24px] font-semibold text-ink tabular-nums">
-            {figureOf(state, node)}
-          </span>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
