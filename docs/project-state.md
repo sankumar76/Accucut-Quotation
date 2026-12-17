@@ -3,6 +3,114 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Resume point (2026-12-17, pause 26, delivery lead's graceful pause, orchestrator)
+
+Nothing is running: no agent, no project container, no project node process, and no CI watch. N-prime is NOT declared. Master is `41aa1e20` (N `eadb32e0` + #1129 + #1130 + #1131 + #1133 + #1137).
+
+**Merged this cycle, all with green CI and `/estimates/[code]` at or under 197,000 B:**
+
+| PR | Ticket | Merge | `/estimates/[code]` |
+|---|---|---|---|
+| #1130 | AQP-644, DEF-217 | `66ac0d69` | 196,964 B |
+| #1131 | AQP-643, DEF-216 | `43d8c661` | 196,964 B |
+| #1133 | AQP-646, DEF-219 action bar | `04764222` | 196,963 B |
+| #1137 | AQP-647, DEF-220 | `41aa1e20` | 196,963 B |
+
+**Decisions in force:**
+- **DL-819 (deep tree rows; both trees through the shared list):**
+  - Phones below 768: flat after level 2 (option A).
+  - Touch from 1024: the 12 px mix.
+  - Mouse from 1024, and 768 with either pointer: unchanged, with the hang.
+  - Rules are unlayered in `globals.css` and keyed through the shared list, not `[data-review-tree]` only.
+  - The fix PR is test-first, with `/estimates/[code]` at or under 197,000 B.
+- **Q1 and Q2 (main session):**
+  - Q1: "unchanged" with a mouse still uses the hang, which closes LV-3.
+  - Q2: SCR-07 follows SCR-06's rule; its tests are in the fix PR and the re-check.
+- **F-1 (the delivery lead, 2026-12-17): "Min 300 px on touch".**
+  - With a coarse pointer from 1024, the minimum tree width is 300 px.
+  - With a mouse it stays 240; the maximum stays 400.
+  - The fix PR tests both sides of 300 with touch and an unchanged 240 with a mouse.
+  - Not yet recorded by master; it goes into DL-820.
+- **Package low-space failure (the main session's ruling, 2026-12-17): option (a).**
+  - If the N-prime Windows package run fails with exactly the backup's low-space refusal and nothing else, the orchestrator dispatches `windows-package.yml` ONCE on master at the same head.
+  - Both runs are recorded, and the package and SHA-256 of record come from the green run.
+  - Any other failure, or a second failure, goes to the main session as option (b), a `.github` change, which is the delivery lead's decision.
+
+**Amendment 5** (`docs/03-ux/rulings/scr06-tree-look-2026-12-16.md`; commits `6a855121`, `9f4fbd29`):
+- **Checked figures:** arithmetic for SCR-06, SCR-05 and SCR-07, with the erratum A5.0 (18 px status icon, +2.0 px), the A5.6 toolbar, test values and the bytes statement.
+- **F-1 addendum (A5.12 to A5.15): PAUSED, incomplete.** Everything fits at 300 px with touch for SCR-06 and SCR-05.
+- **Still to do:**
+  - SCR-07 at 300 px.
+  - The DL-819 (9) mock-up and ux-spec update.
+  - The open route question: the minimum is the JS constant `TREE_WIDTH_MIN` in `src/lib/ui/tree-width.ts`, shared by SCR-05 and SCR-06. A pointer-dependent JS minimum is about 100 B gzip (estimated), more than RISK-060's 37 B room. A CSS floor costs 0 B of JS, but leaves the handle's `aria-valuemin`, Home key and "Narrow" preset (256) below 300 on touch. Owner: solution-architect with the developer, before code.
+
+**Master's re-check (DL-820): PAUSED before any write.** No entry and no commit. Its unrecorded reading at `41aa1e20`, reusable on resume:
+- Every A5.9 selector matches existing markup, and no new data attribute is needed.
+- Its width model reproduces every SCR-05 measured column.
+- A5.0 and A5.3 to A5.6 are confirmed.
+- T10 is at most 2 lines in A and in the mix.
+- At 300 px with touch every term holds: level 3/4 room 88.0/68.6, the 10-digit figure hangs 17.8 px at level 4, the count is on one line, and the level-4 name is 2 lines.
+- Notes to record:
+  - `review-tree-column.tsx` also uses `useTreeWidth`.
+  - The 6.4/7.4 px difference is the toolbar's border, not a margin.
+  - A5.8 sets no line limit for the longer invented name in the mix.
+- Working view: GO with conditions, not recorded.
+
+Still to do in the re-check:
+- Grade SE-1 and SE-2, the 360 px toolbar border and the 3-line level-3 name at 320.
+- Grade DEF-225 final.
+- Find the SCR-05 story key in Jira for DEF-225's link.
+- Check the gzip bytes.
+- Write the F-1 scope.
+- Write DL-820.
+
+**Defects:**
+- **DEF-223** (AQP-650, #1139): Sev-3. Tree levels 3 and 4 overflow.
+- **DEF-224** (AQP-651, #1140): Sev-4, first update.
+- **DEF-225** (AQP-652, #1141): Sev-3, interim. Linked to AQP-650; the link to the SCR-05 story is still missing.
+- One fix PR closes DEF-223 and DEF-225.
+- **SCR-05 measured run** (`docs/03-ux/scr05-tree-levels-3-4-04764222-2026-12-17.md`, `7980911a`):
+  - No Sev-2, and NFR-002 is clean.
+  - SE-1 (level-4 name) is Sev-3, the same cause as LV-5a.
+  - SE-2: the level-4 Draft toolbar at 320 is 134 px in a 130.6 px slot. Amendment 5 shows option A closes it, so it goes in the same PR. Master grades it, and QA decides whether it goes inside DEF-225 or into its own defect.
+  - 26 Sev-4 positions go to the first update.
+
+**Open PR #1138** (test-only, AQP-643, `test/AQP-643-wrap-plus-20`, head `1d4f6ac7`, worktree `test-aqp643-wrap`):
+- CI shows E2E shard 4 FAILED and the aggregate failed. Not read yet.
+- It merges only if it doesn't delay N-prime. Whichever of #1138 and the fix PR merges second updates from the other first.
+
+**Dry runs at `41aa1e20` (information only):**
+- CI 50034978715: green.
+- Windows package 50034978638: failed on runner disk. The backup refused with 29.80 GB free against the 20 % floor of 29.98 GB, after the workflow's disk step left a 0.4 GB margin, so the rollback test's expected text did not appear. It is not a code failure; every earlier package run passed.
+
+**Worktrees:**
+- Ours: `records-u` and `test-aqp643-wrap`.
+- Others to leave alone: aqp-507, cr04-*, def161.
+- Removed after junction checks: fix-aqp644-w2, fix-aqp647, fix-aqp647-w2, uxs05-04764222.
+- Leftover temp file from QA's denied rm: `def222-body.md` in the user temp folder. Not deleted.
+
+**Next steps on resume (target: fixes, N-prime and the ux re-check done by Sun 20 Dec; hand checks from Mon 21 Dec; a ceiling, not a pace):**
+1. Resume master to finish DL-820, reusing the reading above, recording F-1 and the package ruling as relayed decisions.
+2. Resume the ux-expert for SCR-07 at 300 px and the DL-819 (9) update.
+3. The solution-architect settles the JS-or-CSS route for the 300 px touch minimum.
+4. Read #1138's shard 4 failure.
+5. After master's GO: a new worktree from `origin/master`. The developer works test-first:
+   - CSS in `globals.css` through the shared list.
+   - The 300 px touch minimum.
+   - Tests for the three looks at 320, 360, 768, 1024 and 1366, mouse and touch, SCR-05, SCR-06 and SCR-07.
+   - Shards within ±1.
+   - Bytes at or under 197,000 B, with TreePanel and review-row chunk gzip before and after.
+6. Merge when CI is green.
+7. Then #1138 (update-branch, CI, merge) if it is quick.
+8. Declare N-prime at that head and retake the evidence:
+   - the regression of record and the package with its SHA-256, under option (a) above;
+   - Stage 11b;
+   - DEF-200 Nightly legs (DL-813);
+   - DEF145CLS;
+   - the QA and reviewer delta reads.
+9. The ux-expert's measured N-prime re-check: both trees at all widths and pointers, levels 1 to 4, the action bar against Amendment 2, the TL-10 values, DEF-220 at SCR-23, and loading and error states. Then "ready for hand checks".
+10. Housekeeping: Jira comments on AQP-643, AQP-644, AQP-646 and AQP-647 (not yet posted).
+
 ## Resume point (2026-12-16, pause 25, delivery lead's graceful pause, orchestrator)
 
 No agent is running, there is no project container, and there are no project node processes. Master is still N = `eadb32e0` plus #1129 (AQP-645, merged as `b3483ecf`). Not merged during the pause:
