@@ -104,7 +104,7 @@ function expectFigures(rows: ReadonlyArray<RowReading>, setting: Setting, look: 
     if (row.line1 !== null || row.hasCostLink) {
       const slot = setting.mouse || row.selected ? (wideMouse ? 40 : 48) : 0;
       const expected = row.linkHeight + (row.line1?.height ?? 0) + (row.hasCostLink ? (wideMouse ? 24 : 44) : 0) + 4 + slot;
-      expect(near(row.rowHeight, expected, 3), `${where}: row ${row.slNo} is ${row.rowHeight.toFixed(1)} px high, its parts make ${expected.toFixed(1)} px`).toBe(true);
+      expect(near(row.rowHeight, expected, 3), `${where}: row ${row.slNo} is ${row.rowHeight.toFixed(1)} px high, its parts make ${expected.toFixed(1)} px (link ${row.linkHeight.toFixed(1)}, sub-line 1 ${(row.line1?.height ?? 0).toFixed(1)}, cost link ${row.hasCostLink ? 'yes' : 'no'}, ${row.parts})`).toBe(true);
     }
     if (row.figure === null) continue;
     expect(row.figure.left, `${where}: the figure of ${row.slNo} (${row.figure.text}) starts inside the row`).toBeGreaterThanOrEqual(row.linkLeft - 1);
@@ -112,7 +112,7 @@ function expectFigures(rows: ReadonlyArray<RowReading>, setting: Setting, look: 
     const hang = Math.max(0, (row.line1?.left ?? row.figure.left) - row.figure.left);
     const index = row.level === 3 ? 0 : 1;
     const expected = TEN_DIGITS.test(row.figure.text) ? HANG[look].ten[index] : NINE_DIGITS.test(row.figure.text) ? HANG[look].usual[index] : 0;
-    expect(near(hang, expected ?? 0), `${where}: the figure ${row.figure.text} of ${row.slNo} hangs ${hang.toFixed(1)} px left, the ruling says ${expected} px`).toBe(true);
+    expect(near(hang, expected ?? 0), `${where}: the figure ${row.figure.text} of ${row.slNo} hangs ${hang.toFixed(1)} px left, the ruling says ${expected} px (the figure is ${row.figure.width.toFixed(1)} px wide, sub-line 1 is ${((row.line1?.right ?? 0) - (row.line1?.left ?? 0)).toFixed(1)} px wide from ${(row.line1?.left ?? 0).toFixed(1)}, the figure starts at ${row.figure.left.toFixed(1)}, the link at ${row.linkLeft.toFixed(1)}, the row ends at ${row.rowRight.toFixed(1)})`).toBe(true);
   }
   // The fixture's figures are what the ruling's are (so a changed fixture says so and is not taken for a wrong hang).
   expect(TEN_DIGITS.test(rowOf(rows, ROWS.level4.ten).figure?.text ?? ''), 'row 1.1.1.1 holds a figure of ten digits').toBe(true);
@@ -208,11 +208,12 @@ async function readTheLook(page: Page, testInfo: TestInfo, settings: ReadonlyArr
 test.describe('the deep rows with a finger', () => {
   test.use({ hasTouch: true });
 
-  test('DEF-223, DEF-225 (look A): below 768 px the rows from level 3 start where level 2 starts, the figures hang left by the ruling, the names fit, nothing scrolls sideways, at 360 x 800 and 320 x 640', async ({ page }, testInfo) => {
-    await readTheLook(page, testInfo, [
-      { width: 360, height: 800, mouse: false },
-      { width: 320, height: 640, mouse: false },
-    ]);
+  test('DEF-223, DEF-225 (look A, 360 x 800): below 768 px the rows from level 3 start where level 2 starts, the figures hang left by the ruling, the names fit, nothing scrolls sideways', async ({ page }, testInfo) => {
+    await readTheLook(page, testInfo, [{ width: 360, height: 800, mouse: false }]);
+  });
+
+  test('DEF-223, DEF-225 (look A, 320 x 640): below 768 px the rows from level 3 start where level 2 starts, the figures hang left by the ruling, the names fit, nothing scrolls sideways', async ({ page }, testInfo) => {
+    await readTheLook(page, testInfo, [{ width: 320, height: 640, mouse: false }]);
   });
 
   test('DEF-223, DEF-225 (look M): from 1024 px with a finger the nesting stays with a 5 px step, the deep rows are 12 px, every figure fits, nothing scrolls sideways, at 1024 and 1366 px (and 768 px, look U)', async ({ page }, testInfo) => {

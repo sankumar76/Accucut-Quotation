@@ -2,9 +2,8 @@ import { expect, type APIRequestContext, type Locator, type Page, type TestInfo 
 
 import { CUSTOMER_CANARIES } from '../../support/customer-canary';
 import { defined } from '../../support/defined';
-import { MATERIAL_CANARIES } from '../../support/material-master-canary';
 
-import { connectToTestDatabase, createDisposableUser, E2E_ENGINEER, ensureCanaryCustomers, ensureCanaryMaterials, makeEstimateCalculable, type E2eUser } from './auth';
+import { connectToTestDatabase, createDisposableUser, E2E_ENGINEER, ensureCanaryCustomers, insertPrivateMaterial, makeEstimateCalculable, type E2eUser } from './auth';
 import { signInAs } from './calculated-estimate';
 import { control, fieldIdOf, isPhone, showTree, tree, waitForForm } from './part-form';
 import { openTreePanel, reviewTree } from './review-tree';
@@ -37,7 +36,7 @@ export const ROWS = {
   names: { '1.1.3': SHORT_NAME, '1.1.4': LONG_NAME, '1.1.1.2': SHORT_NAME, '1.1.1.3': LONG_NAME },
 } as const;
 
-/** Machining Cost (AP) of each Part: with the seeded rates at 0 the row's figure is this times the count of 12.5, so 3,00,00,000.00 (ten digits), 30,00,000.00 (nine) and a short one. */
+/** Machining Cost (AP) of each Part: with the seeded rates at 0 and a cheap material the row's figure is this times the count of 12.5 plus a few thousand rupees, so about 3,00,0x,xxx.xx (ten digits), 30,0x,xxx.xx (nine) and a short one. */
 const COSTS: Readonly<Record<string, string>> = { '1.1.2': '2400000.00', '1.1.3': '240000.00', '1.1.4': '49.00', '1.1.1.1': '2400000.00', '1.1.1.2': '240000.00', '1.1.1.3': '49.00' };
 
 export interface DeepEstimate {
@@ -77,7 +76,6 @@ export async function userIdOf(email: string): Promise<string> {
  */
 export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<DeepEstimate> {
   await ensureCanaryCustomers();
-  await ensureCanaryMaterials();
   const lead = await createDisposableUser('axe', testInfo, 'LEAD');
   await signInAs(page, lead);
   const context = (await (await page.request.get(`${DEVELOPMENT_URL}/api/v1/options/assign-context`)).json()) as { engineers: ReadonlyArray<{ id: string; name: string }> };
@@ -96,7 +94,8 @@ export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<Deep
   for (let index = 0; index < 3; index += 1) await addRow(api, estimateId, level3, 'PART');
   await addRow(api, estimateId, level3, 'SUB_ASSEMBLY');
   for (let index = 0; index < 3; index += 1) await addRow(api, estimateId, level2, 'PART');
-  await makeEstimateCalculable(estimateId, defined(MATERIAL_CANARIES[0]).id);
+  // A cheap material of the case's own (as estimate-review-tree.spec.ts does for its figures): the canary Material Alpha costs about 13.5 lakh a piece, which for a count of 12.5 is a figure of eight digits before the point whatever Machining Cost is typed (CI run 50072053833: the figure of 1.1.1.2 was ten digits, not nine).
+  await makeEstimateCalculable(estimateId, await insertPrivateMaterial({ pricePerKg: '137.37', specificGravity: '7.37', scrapRate: '27.37' }));
   for (const [slNo, name] of Object.entries(ROWS.names)) await typeInput(api, estimateId, slNo, 'D', name);
   for (const [slNo, cost] of Object.entries(COSTS)) await typeInput(api, estimateId, slNo, 'AP', cost);
   return { code: task.code, estimateId, lead };
@@ -133,6 +132,8 @@ export interface RowReading {
   readonly rowHeight: number;
   readonly hasCostLink: boolean;
   readonly selected: boolean;
+  /** What the row's height is made of, for a failure message: the heights of the row's own box's children and of the item's other children (not the nested list), by name. */
+  readonly parts: string;
 }
 
 /** Reads every row of the tree `nav` in one step. */
@@ -201,6 +202,12 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
         rowHeight: boxOf(box)?.height ?? -1,
         hasCostLink: box.querySelector('[data-tree-cost-link]') !== null,
         selected: box.querySelector('a[aria-current="true"], a[aria-current="page"]') !== null,
+        parts: [
+          ...Array.from(item.children)
+            .filter((child) => child.tagName !== 'UL')
+            .map((child) => `item > ${child.tagName.toLowerCase()}${Array.from(child.getAttributeNames()).filter((name) => name.startsWith('data-')).slice(0, 2).join('')}=${child.getBoundingClientRect().height.toFixed(1)}`),
+          ...Array.from(box.children).map((child) => `row > ${child.tagName.toLowerCase()}${Array.from(child.getAttributeNames()).filter((name) => name.startsWith('data-')).slice(0, 2).join('')}=${child.getBoundingClientRect().height.toFixed(1)}`),
+        ].join(', '),
       };
     });
   });
@@ -296,7 +303,21 @@ export function treeBoxProblems(page: Page): Promise<string[]> {
     const wide = [...Array.from(document.querySelectorAll('li[data-part-row], li[data-part-row] a, [data-tree-fig], [data-tree-figure], [data-row-link]')), ...containers];
     for (const element of wide) {
       const excess = element.scrollWidth - element.clientWidth;
-      if (excess > 1) problems.push(`wider than itself by ${excess} px: ${describe(element)} (client ${element.clientWidth}, scroll ${element.scrollWidth})`);
+      if (excess <= 1) continue;
+      // The box that reaches furthest to the right inside it (its own nested rows are not counted for a row's own box), so the run names what overhangs.
+      const edge = element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
+      let furthest: Element | null = null;
+      let furthestRight = -Infinity;
+      for (const inner of Array.from(element.querySelectorAll('*'))) {
+        if (inner.closest('ul') !== null && element.matches('li') && inner.closest('ul')?.closest('li') === element) continue;
+        const innerBox = inner.getBoundingClientRect();
+        if (innerBox.width <= 0 || innerBox.height <= 0 || inner.closest('.sr-only') !== null) continue;
+        if (innerBox.right > furthestRight) {
+          furthestRight = innerBox.right;
+          furthest = inner;
+        }
+      }
+      problems.push(`wider than itself by ${excess} px: ${describe(element)} (client ${element.clientWidth}, scroll ${element.scrollWidth}); furthest right inside: ${furthest === null ? 'nothing' : `${describe(furthest)} ends at ${furthestRight.toFixed(1)}, the edge is ${edge.toFixed(1)}`}`);
     }
     return problems;
   });
