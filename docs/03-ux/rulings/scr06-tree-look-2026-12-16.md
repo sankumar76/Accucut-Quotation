@@ -943,6 +943,39 @@ The semibold "Invente" is 42.3 to 49.6 px, so it fits only at the very bottom of
 1. **A5.6:** "differ by 1 px (the margin)" is wrong: **the 1 px between 6.4 and 7.4 px is the toolbar box's right border**, not its margin (master, DL-820 (F)). "Which the run did not report" is answered by the SCR-05 record's section 8a: at 360 px the box's border ends 1.0 px past the row, inside the probe's +1, a Pass. The text of A5.6 is corrected in place.
 2. **A5.13:** "three lines at level 3, four at level 4" for the long invented name at 300 px should read "three lines at level 3, five at level 4" (A5.18). The text of A5.13 is corrected in place.
 3. **A5.9, rule 1** is replaced in place by the selector of A5.17 (the block's other rules are unchanged); the byte figures of DL-820 (785 B raw, 284 B gzip -9 squeezed) grow by about 30 B raw, which is not measured and is CSS, not JavaScript.
+4. **A5.17**, "closing either needs a visible change": wrong for the count-only row. A5.21 (a) closes it with two more selectors and no visible change where the count fits; those two selectors belong to the block of A5.9 (with the 190 B raw or so they add). Only the 10-digit figure (A5.21 (b)) needs the delivery lead.
+
+### A5.21 DEF-227 (DL-821): the two mouse-range items of A5.17, ruled for the delivery lead's later question
+
+Both are with a mouse (24 px arrow cell, 21 px step; room L3 = T - 204, L4 = T - 239.4), where look U is unchanged. Not covered by the fix, not made by it.
+
+**(a) The count-only level-4 row at 240 to 263 px: closed by a rule, with no visible design change.** A count-only row is a count span alone in `[data-tree-fig]` (a flex container, `flex-wrap`, `col-span-2` of the row grid; `review-tree-row.tsx`). Rules 2 and 3 of A5.9 need a figure, so they do not reach it, and the way they work does apply: pack the line to the end and give the item `margin-right: auto`. Where the item fits, the free space goes into that margin and the item stays at the left, exactly as today; where it does not fit, there is no free space, the margin is 0, and the item overflows to the left, which is not scrollable overflow. Two selectors, added to the block of A5.9:
+
+```css
+[data-tree-fig]:not(:has(> [data-tree-figure])):has(> :only-child) { justify-content: flex-end; }
+[data-tree-fig]:not(:has(> [data-tree-figure])) > :only-child { margin-right: auto; }
+```
+
+`:not(:has(> [data-tree-figure]))` keeps a figured row out (a figure alone is also an only child, and must not move left); `:only-child` keeps a count with a warning tag out (below). The count shrinks to its longest word, "12.5", about 24 px (master's figure, DL-820 (E); +/-5 percent is +/-1.2 px), and wraps at its space as it does today. The overflow goes left over the empty tile and number cells of the row's second line (the sub-line starts in the grid's third column), limit 80.0 at level 3 and 94.4 at level 4.
+
+| Tree width T | L3 room | L3 count | L4 room | L4 count today | L4 count with the rule |
+|---|---|---|---|---|---|
+| 240 | 36.0 | 2 lines, fits | 0.6 | 23.4 over the right edge (scrolls) | 24 px wide, **hangs left 23.4** (limit 94.4, 71.0 to spare), 2 lines |
+| 256 | 52.0 | 1 line, 4.9 spare | 16.6 | 7.4 over (the Narrow preset) | **hangs left 7.4**, 2 lines |
+| 263 | 59.0 | 1 line | 23.6 | 0.4 over | **hangs left 0.4**, 2 lines |
+| 263.4 and up | 59.4 | 1 line | 24.0 | fits (2 lines) | fits, same place as today |
+
+Where the count fits (every level-3 cell, level 4 from 263.4 px, touch, look A, look M), nothing moves: the left edge, the height and the line count are the build's today, and T11 is asserted for it. Lines and height at 240 to 286 px at level 4 are today's (two lines, 32 px). The count and a warning tag with no figure (a warned assembly with a count; I found no state that draws it, since the warning belongs to rows that cost 0) have two children, match neither selector and keep today's look, including the overflow below 263.4 px. **Test values (a):** a count-only level-4 row with a mouse at 240, 256, 263 and 287 px: `scrollWidth - clientWidth` of the card at most 1; the count's right edge equals the room's right edge (+/-1) at 240 and 256; its left edge is at or right of the link's left edge (hang at most 94.4 and 71.0 to spare at 240); at 287 the count's left edge equals the room's left edge, as in the build without the rule; the level-3 row at 240 and 256 is unchanged from the build.
+
+**(b) The 10-digit level-4 figure hanging up to 5.8 px past its limit below 245.8 px: no rule closes it without a visible change.** The figure (14 px, 100.8 px) already hangs by the rule of A5.9 (H); with a mouse its hang is 340.2 - T, so it is 100.2 px at 240 and 94.4 px at 245.8, and 84.2 px at 256, inside the limit. Nothing but a narrower or smaller figure, or a different place for it, can take 5.8 px off at 240 px, and each of those is a visible change (the figure at 12 px, or a smaller digit, or on a line of its own with the count moved: all against T4 and the type scale). What it does today: the figure's left edge is up to 5.8 px past the link's left edge, over the row's own empty arrow cell (24 px wide on a leaf row; a figured row is a leaf), so it stays inside the row, is not cut, does not overlap the guide line and does not scroll. The 94.4 px is the link's left edge, a limit I set in A4.10, not a collision. **I do not choose.** The options for ONE later question to the delivery lead, as facts:
+
+| Option | What it is | Effect on (a) and (b) | What else it touches |
+|---|---|---|---|
+| **1. Mouse minimum 246 px** (248 px if the 0.2 px spare of 246 is thought too thin for a model good to 5 percent) | `TREE_WIDTH_MIN` for a mouse from 240 to 246 (or 248) | (b) closed from 246 px (hang 94.2, 0.2 spare; 92.2 at 248). (a) still needs the rule above for 246 to 263 px. | The Narrow preset (256) is **not** affected (256 is above both). The Home key, the handle's `aria-valuemin` and a stored 240 to 245 change for a mouse (shown as 246 or 248; the number kept is not rewritten, as for touch, A5.16). The 240 to 400 range of UX-AC-15.6 becomes 246 or 248 to 400. A constant changes value: no JavaScript bytes added. Tests: 239, 240, 245, 246 for a mouse in place of A5.15's 239, 240, 241. |
+| **2. Mouse minimum 264 px** | the same constant, 264 | (a) and (b) both closed by the minimum alone (count fits from 263.4, figure hang 76.2 at 264); the rule of (a) is then not needed for a mouse, but harmless | The **Narrow preset is 256, below 264**: with a mouse it would show 264, as it shows 300 on touch (A5.16); Home gives 264. The range becomes 264 to 400 for a mouse, 300 to 400 for touch. Stored 240 to 263 are shown as 264. |
+| **3. Accept at G8** | no change to the minimum | (a) is closed by the rule above (no scroll, the count hangs up to 23.4 px left). (b) stays: up to 5.8 px past the link's left edge into the empty arrow cell, nothing cut, nothing overlapped, nothing scrolled; the figure is 12 px or 14 px as drawn. | Nothing else. DEF-227 stays open for (b) with a stated limit, below 245.8 px with a mouse and the 10-digit figure only. |
+
+In all three, touch is unchanged (300 to 400 px; A5.12). If option 2 were taken the rule of (a) can be left out of the PR; with options 1 and 3 it is in. The mouse minimum is the delivery lead's (it changes the resize feature, UX-AC-15.6).
 
 ### Left for other roles and later runs
 
