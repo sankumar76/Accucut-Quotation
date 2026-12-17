@@ -633,3 +633,186 @@ Changes to A4.5 and A4.7 because of the above: the one-line question in A4.5 is 
 ### A4.11 Option C was asked for, is drawn, and is not decided (2026-12-17)
 
 The delivery lead asked on 2026-12-17 to see the screen after the staircase stops indenting, and a second idea, **Option C: keep the parts nested and reduce the font size**. It is drawn beside the current build and Option 2 (called A there) at `docs/03-ux/screens/SCR-06-deep-rows-compare.html`: the same invented estimate at 360 px (the drawer) and at 1024 px with a finger (the card). The page's numbers are **derived** (a model that reproduces the reading's rooms and name columns to the pixel), not measured; nothing was measured in a browser. In short: at the 12 px floor (`--fs-label`; no written minimum exists, the smallest of the four sizes is ux-spec 7.1, line 2393) C does not fit the level-4 10-digit figure at 360 or 320 px at any step (1.8 and 8.2 px short even with no step); it fits at 1024 px with a finger at a step of 5 px or less; the size that fits both 360 and 320 px is 10 px with a 5 px step, which is a fifth size. As CSS in `globals.css` keyed on `[data-review-tree]` it adds 0 B of first-load JavaScript (RISK-060, 37 B of room) and about 196 B gzip, and it changes nothing SCR-05 shares. The body text is 14 px, not 16 px (`--fs-body`). **Not decided here:** A4.5 stands as proposed; the choice between A, C and a mix (C at 12 px with A's hang) is the delivery lead's, through the main session.
+## Amendment 5 (2026-12-17): the delivery lead's choice for DEF-223 and DEF-225, and its arithmetic (SCR-06, SCR-05 and SCR-07)
+
+| Field | Value |
+|---|---|
+| Author / date | ux-expert, 2026-12-17 |
+| Status | **Proposed. Every case in the condition fits (A5.3 to A5.6). One state outside it does not: a tree the person has narrowed below about 300 px (A5.7, F-1). I stop there: no other variant is chosen.** Nothing is built. No browser, no build, no measurement |
+| Asked by | The main session, relaying the delivery lead's decision (DL-819): the arithmetic first, before any code. Decided by the main session after the first version of this amendment: **"unchanged" means the look stays the same, and the leftward hang still applies with a mouse when a figure does not fit (closes LV-3); the cost-details tree (SCR-07, `cost-tree.tsx`) follows SCR-06's rule** |
+| Master read | `origin/master` `41aa1e20`; the tree files are as at `04764222` (the diff touches only `account-screen.tsx` and its tests) |
+| Read from | `parts-tree-list.tsx` (the `ul` classes :154, `LAST_INDENTED_LEVEL` :63, the arrow cell :69), `tree-row-face.tsx`, `tree-node.tsx`, `review-tree-row.tsx`, `review-tree.tsx`, `cost-tree.tsx`, `row-actions.tsx` :51, `tree-panel.tsx`, `tree-column.tsx`, `parts-tree-drawer.tsx`, `tree-width.ts`, `icon.tsx`, `completeness-look.ts`, `globals.css`; the reading `tree-levels-3-4-43d8c661-2026-12-17.md`; A4.1 to A4.10; DL-819; the CI log of run 50024070922 (Stage 11b). The SCR-05 run's record (`scr05-tree-levels-3-4-04764222-2026-12-17.md`) was **not on the branch when I wrote this**, so its figures (the 8.6 px level-4 name column at 360 px, the 22.6 px column and 5 lines at touch 1024 and 1366, the 134 px toolbar in a 130.6 px slot at 320 px) are used as relayed by the main session, and each one agrees with my model |
+| Changes | SCR-05 (the Engineer's tree), SCR-06 and SCR-07 (the cost-details tree), by CSS in the shared list's own hooks (A5.9). No markup is changed |
+| Levels 1 and 2 | Pixel-identical at every width and pointer under all three looks (A4.7 T-1 stands) |
+
+### A5.0 Erratum: the status icon is 18 px, so every name column in A4 is 2.0 px wider
+
+A4 worked the name column out as the room less 28 px, which assumed a 20 px status icon. The icon is `ICON_SIZE.default`, **18 px** (`icon.tsx`: "Default 18 px"; `completeness-look.ts` line 9: "all three 18 px"). The sub-line's **room does not depend on the icon** (measured, unchanged); the name column does. **Name column (SCR-05, SCR-06) = link column - 78 - number** (4 and 8 padding, 24 tile, 18 icon, three 8 px gaps). The SCR-05 run's 8.6 px at level 4, 360 px, is exactly this (137 - 78 - 50.4); A4.10 item 3 said 6.6 px. **SCR-07's row has no status icon:** name column = link column - 52 - number (4 and 8 padding, 24 tile, two 8 px gaps). Corrections to A4 (rooms and heights unchanged):
+
+| Where | A4 said (L3 / L4, now) | Correct (L3 / L4, now) |
+|---|---|---|
+| 360 | 46.0 / 6.6 | **48.0 / 8.6** |
+| 320 | 39.6 / 0.2 | **41.6 / 2.2** |
+| 1024 and 1366, finger | 60.0 / 20.6 | **62.0 / 22.6** (the SCR-05 run's 22.6) |
+| 1024 and 1366, mouse | 88.0 / 52.6 | **90.0 / 54.6** |
+| Option 2 (flat) at 360, 320 | 71.0 / 56.6 and 64.6 / 50.2 | **73.0 / 58.6 and 66.6 / 52.2** |
+
+### A5.1 The choice, by width and pointer (DL-819, with the two points the main session has since decided)
+
+| Where | Look | What it is |
+|---|---|---|
+| Below 768 px, either pointer | **A** | Flat after level 2: levels 3 and deeper start where level 2 starts; the number and the branch line of level 1's list show depth; hang H for a too-wide figure |
+| 1024 px and wider, **touch** (`not (pointer: fine)`) | **M, "the 12 px mix"** | Nesting kept; from level 3 the name and the figure are **12 px** (`--fs-label`, line 16 px) and **the step is 5 px** (`--s-1`, 4 px, plus the 1 px line); H |
+| 1024 px and wider with a **mouse**; 768 to 1023 px, either pointer | **U** | **The look is unchanged** (the staircase, the type, every height and position). **H still applies, and moves a figure only when it does not fit** (it closes LV-3): with a mouse from 1024 px, the level-4 usual figure by 7.6 px and the 10-digit by 20.2 px, to the left |
+
+All three apply to **SCR-06, SCR-07 and SCR-05**. SCR-05 and SCR-07 have no figure or count, so for them only the indent and the name type apply. The touch test must be the **negation of `fine-wide`** (`globals.css` 291 to 296), because the arithmetic rests on the 44 px arrow cell that `fine-wide` replaces by 24 px.
+
+**The step, as a number: 5 px** (a 4 px `margin-left` and the 1 px guide line). **The type: 12 px = `--fs-label` and nothing smaller (T9).** The count, the number and "View cost details" are already 12 px. No ellipsis, no cut, nothing but H beyond the type and the step.
+
+### A5.2 The model (derived; it reproduces every room of the reading to 0.1 px, the SCR-05 run's 8.6 px, 22.6 px and 130.6 px slot)
+
+Tree content width: SCR-05 and SCR-06: **256** (drawer 288 less 2 x 16) at 360; **249.6** at 320 (88vw = 281.6 less 32); **670** at 768; **270** (card 320 less 2 and 2 x 24) at 1024 and 1366, both pointers (`--tree-w` 320). **SCR-07 is a foldable panel in the page, not a drawer** (`details` with `TREE_COLUMN_PANEL`, inner `px-s-4`, 1 px border; the page has 16, 24 and 32 px of side padding at the widths of `md` and `lg`): panel 328 and 288 px at 360 and 320, 720 at 768, **320 (`--tree-w`) from 1024**; content **294, 254, 686 and 286**. Arrow cell **44** (touch, phones, 768) or **24** (mouse from 1024 px). Step from level 1 to 2: 25 (24 and the line), or 21 with a mouse from 1024 px (12, 8 and the line). Link column = content - arrow - steps. **Room** (SCR-06's sub-line 1) = link column - 52 - number. Number = 7.2 px a character at 12 px mono (L3 36.0, L4 50.4). **Hang limit** (the figure's left edge may reach the link's left edge): 4 + 24 + 8 + number + 8 = **80.0 at L3, 94.4 at L4**. Figures at 14 px (measured in the reading): short 46.2, usual 88.2, 10-digit 100.8; at 12 px **39.6, 75.6, 86.4**. Count `12.5 nos` 47.1 (already 12 px). Name "Invented text" (13 characters): about **81 px at 14 px and 69.4 px at 12 px**; "Invented" 54.0 and 46.3 px (glyph model, good to about 5 percent: the widths are firm, the lines a consequence).
+
+### A5.3 Look M at 1024 and 1366 px with touch, the 320 px card (content 270): fits, for SCR-06 and SCR-05 (T10)
+
+Link column L3 **196.0**, L4 **191.0** (270 - 44 - 25 - 5, then 5 again). Room L3 **108.0**, L4 **88.6**. Name column L3 **82.0**, L4 **62.6**. The 44 px arrow cell is inside every figure (the toggle is that cell: a button in SCR-05, a mark in SCR-06). The same card at 1024 and 1366, so one table.
+
+| Case (12 px) | Needs | L3: room 108.0 | L4: room 88.6 |
+|---|---|---|---|
+| Short figure `618.37` | 39.6 | fits, 68.4 spare | fits, 49.0 spare |
+| Usual `68,89,808.07` | 75.6 | fits, 32.4 spare | fits, 13.0 spare |
+| 10-digit `1,68,89,808.07` | 86.4 | fits, 21.6 spare | **fits, 2.2 spare** |
+| Count `12.5 nos` alone | 47.1 | fits, 60.9 spare, one line | fits, 41.5 spare, one line |
+| Count and short figure on one line | 98.7 | one line, 9.3 spare | wraps (10.1 over): count, then the figure alone |
+| Count and usual or 10-digit | 134.7 or 145.5 | wraps: count, then the figure alone | wraps: same |
+
+- **No sideways scroll:** nothing is wider than its room, so no element passes the row and `scrollWidth - clientWidth` of the card is 0 (at most 1).
+- **Figure and count inside the row, the figure ending at the status mark (+/-2):** the figure is right-aligned in sub-line 1. The 10-digit figure at L4 has 2.2 px to spare, inside the model's error; **that is what H is for**: if the 12 px figure measures wider than 88.6 px it hangs left by that much (limit 94.4), stays in the row and still ends at the mark. Either way the case passes.
+- **T10, the name at most 2 lines (13 characters), SCR-06 and SCR-05 alike:** L3 82.0 px against 69.4: **1 line**. L4 62.6 px against 69.4: **2 lines** ("Invented" 46.3 fits, "text" below). SCR-05 today has 22.6 px at L4 and 5 lines (the run's reading); **under M it has 62.6 px and 2 lines, with the step of 5 px**, so the mix does reach T10 for SCR-05 and no other step is needed. The link is 44 px high either way (two 16 px lines and 8 px padding is 40).
+- **SCR-07 at 1024 and 1366 px with touch (content 286):** link column L3 212.0, L4 207.0; name column **124.0 and 104.6** at 12 px: 1 line at both. It has no figure or count.
+
+### A5.4 Look A at 360 and 320 px: fits, for SCR-06, SCR-05 and SCR-07
+
+Link column from level 3 (flat): SCR-05 and SCR-06 187.0 at 360 and 180.6 at 320; SCR-07 225.0 and 185.0.
+
+| | 360: L3 | 360: L4 | 320: L3 | 320: L4 |
+|---|---|---|---|---|
+| Room (SCR-06) | 99.0 | 84.6 | 92.6 | 78.2 |
+| **Name column, SCR-05 and SCR-06** | **73.0** | **58.6** | **66.6** | **52.2** |
+| Name lines at 14 px (81; "Invented" 54) | 2 | 2 | 2 | 2 ("Invente" / "d text") |
+| **Name column, SCR-07** | **137.0** | **122.6** | **97.0** | **82.6** |
+| SCR-07 name lines | 1 | 1 | 1 | 1 or 2 (82.6 against 81) |
+| Short 46.2 (SCR-06) | fits | fits | fits | fits |
+| Usual 88.2: hang | 0 | **3.6** | 0 | **10.0** |
+| 10-digit 100.8: hang | **1.8** | **16.2** | **8.2** | **22.6** |
+| Count 47.1: spare, one line (`nowrap`) | 51.9 | 37.5 | 45.5 | 31.1 |
+
+Every hang is under its limit (80.0 at L3, 94.4 at L4), so a hanging figure is inside the row and ends at the mark; nothing is wider than the drawer or the panel, so **no sideways scroll at 360 or 320 px on any of the three trees**. **SCR-05 at 320 px, where the Sev-2 trigger of DL-818 now applies:** name column 66.6 and 52.2 px, at most 2 lines, link 52 px when it takes 2 lines at 14 px; nothing past the row; the toolbar fits (A5.6). SCR-07 today, by the same model, has a 32.6 px name column at level 4 at 320 px (3 lines, against T10); look A closes that (82.6 px). **Fits.**
+
+### A5.5 SCR-07 at every width and pointer (it follows SCR-06's rule; nothing breaks a term)
+
+SCR-07's row is a flex link (tile, number, name; no status icon) in the shared list, so every number below is in A5.2's model with name column = link column - 52 - number. T2 to T4 (figure and count) do not apply: it has none.
+
+| Where, pointer | Look | Link column L1 / L2 / L3 / L4 | Name column L1 / L2 / L3 / L4 | Name lines L3 / L4 |
+|---|---|---|---|---|
+| 360, both | **A** | 250.0 / 225.0 / 225.0 / 225.0 | 190.8 / 151.4 / **137.0** / **122.6** | 1 / 1 |
+| 320, both | **A** | 210.0 / 185.0 / 185.0 / 185.0 | 150.8 / 111.4 / **97.0** / **82.6** | 1 / 1 or 2 |
+| 768, both | **U** | 642.0 / 617.0 / 592.0 / 567.0 | 582.8 / 543.4 / 504.0 / 464.6 | 1 / 1 |
+| 1024 and 1366, mouse | **U** | 262.0 / 241.0 / 220.0 / 199.0 | 202.8 / 167.4 / 132.0 / 96.6 | 1 / 1 |
+| 1024 and 1366, touch | **M** | 242.0 / 217.0 / **212.0** / **207.0** | 182.8 / 143.4 / **124.0** / **104.6** | 1 / 1 |
+
+For reference, **unchanged** today: 360 L3 / L4 name 112.0 / 72.6; 320 72.0 / **32.6**; touch 1024 and 1366 104.0 / 64.6. Row heights: 44 px (touch and phones; one line, or two lines at 12 px), 52 (two lines at 14 px); with a mouse from 1024 px unchanged. The open row's `aria-current` fill and 4 px bar are not touched. No term breaks, so I do not stop for SCR-07.
+
+### A5.6 The SCR-05 Draft tree's toolbar at 320 px, level 4 (relayed: 134 px wide in a 130.6 px slot): A closes it
+
+The slot is the row grid's second column, the width of the link column (`TOOLBAR_SLOT`, `col-start-2`), and the box is `w-fit` with a 4 px left margin and, with three 44 px buttons and its 2 px border, 134 px (`row-actions.tsx` :51). Needing 138 px of slot:
+
+| Where, look | L3 slot (spare) | L4 slot (spare) |
+|---|---|---|
+| 320, today | 155.6 (17.6) | **130.6 (-7.4)** |
+| 320, **A** | 180.6 (42.6) | **180.6 (42.6)** |
+| 360, today | 162.0 (24.0) | 137.0 (-1.0) |
+| 360, **A** | 187.0 (49.0) | **187.0 (49.0)** |
+| 1024 and 1366, touch, today | 176.0 (38.0) | 151.0 (13.0) |
+| 1024 and 1366, touch, **M** | 196.0 (58.0) | **191.0 (53.0)** |
+| mouse from 1024 px (three 36 px buttons, 110 + 4 px) | fits | 183.0 slot, fits |
+
+**Yes: A's flattening gives a level-3 or deeper row the width of a level-2 row, which closes it at 320 and 360 px by arithmetic, with no further rule and no design change**, so it goes in the same PR (it is the same selector). Because A makes every level from 2 down the same width, it also holds at levels 5 to 10 for the toolbar; the name column does not (A4.8 (2): at 360 px the number outgrows the room from level 8). The 6.4 px the run read at 320 and my 7.4 px differ by 1 px (the margin); at 360 px my arithmetic gives 1 px over, which the run did not report, so that case is inside +/-2 and should be read. Four buttons (178 px with the margin) would not fit at level 4 under A at 320 px (spare 2.6), but I found no row with four.
+
+### A5.7 What does not fit, plainly
+
+**F-1. The tree's width is the person's to change, 240 to 400 px, and the mix does not fit below about 300 px.** `tree-width.ts`: default 320, minimum 240, maximum 400, stored per user; the Engineer's tree has the handle and the "Tree width" button from 1024 px. I did not check whether the review card has the same handle; SCR-07's column is fixed at `--tree-w`. For M at touch, tree width T (content T - 50): L4 room T - 231.4, L4 name column T - 257.4, L3 name column T - 238.0.
+
+| Tree width T | L4 room | L4 name column | Count (47.1) | 10-digit hang | Result |
+|---|---|---|---|---|---|
+| 240 | 8.6 | none (about 1 letter a line) | **breaks** | 77.8 | **Does not fit** |
+| 280 | 48.6 | 22.6 | fits, 1.5 spare | 37.8 | **Does not fit** (name 3 or more lines) |
+| 296 | 64.6 | 38.6 | fits | 21.8 | Limit: 2 lines only by a break inside a word |
+| 300 | 68.6 | 42.6 | fits | 17.8 | Fits ("Invent" / "ed text") |
+| 307 | 75.6 | 49.6 | fits | 10.8 | Fits ("Invented" / "text") |
+| 318 to 400 | 86.6 to 168.6 | 60.6 to 142.6 | fits | 0 | Fits |
+
+**The mix holds from about 300 px to 400 px and fails from 240 to about 295 px.** Today's build is worse everywhere in that range, and look A is independent of it (the drawer is 288 px). It is not mine to rule (it changes the resize feature, UX-AC-15.6): the main session decides between raising the minimum tree width to 300 px, accepting the narrow state with a stated limit, or something else. No fallback variant is chosen. Not covered by anything: levels 5 to 10 for the name (A4.8 (2)); the "missing" triangle and its words after the status icon, which take more of the Engineer's name column (not measured); a warned row (A4.8 (1)).
+
+### A5.8 Test values (+/-2 px, `scrollWidth - clientWidth` +/-1)
+
+**T9:** every text in the three trees is 12 px or more; the deep rows' name (SCR-05, SCR-06, SCR-07) and figure (SCR-06) compute to exactly `--fs-label` (12 px) in look M, line 16 px, and to 14 px (as built) in A and U. **T10:** "Invented text" takes at most 2 lines at levels 3 and 4 in A and M on all three trees (asserted as lines, with the widths below); a longer invented name of 28 characters (about 174 px at 14 px): at most 3 lines at level 3 and 4 at level 4 in A at 360 (SCR-05, SCR-06; A4.10 (1) with the +2.0 px). **T11:** the unchanged look keeps every height and position of the reading on all three trees; the only change is H on a too-wide figure.
+
+| Where, pointer | Look | Link column L1 / L2 / L3 / L4 (SCR-05, SCR-06) | Room L1 / L2 / L3 / L4 (SCR-06) | Name column L1 / L2 / L3 / L4 (SCR-05, SCR-06) |
+|---|---|---|---|---|
+| 360, both | **A** | 212.0 / 187.0 / 187.0 / 187.0 | 152.8 / 113.4 / **99.0** / **84.6** | 126.8 / 87.4 / **73.0** / **58.6** |
+| 320, both | **A** | 205.6 / 180.6 / 180.6 / 180.6 | 146.4 / 107.0 / **92.6** / **78.2** | 120.4 / 81.0 / **66.6** / **52.2** |
+| 768, both | **U** | 626.0 / 601.0 / 576.0 / 551.0 | 566.8 / 527.4 / 488.0 / 448.6 | 540.8 / 501.4 / 462.0 / 422.6 |
+| 1024 and 1366, mouse | **U** | 246.0 / 225.0 / 204.0 / 183.0 | 186.8 / 151.4 / 116.0 / 80.6 | 160.8 / 125.4 / 90.0 / 54.6 |
+| 1024 and 1366, touch | **M** | 226.0 / 201.0 / **196.0** / **191.0** | 166.8 / 127.4 / **108.0** / **88.6** | 140.8 / 101.4 / **82.0** / **62.6** |
+
+SCR-07's values are the table of A5.5. **Left edge (T-3)**, from level 2's left edge, all three trees: **A** level 3 and 4 at **0**; **M** level 3 at **+5**, level 4 at **+10**; **U** +25 a level at 360, 320, 768 and touch below 1024, +21 a level with a mouse from 1024 px. The children list of a level-2 row has `margin-left` 0 and no border in A, 4 px and its line in M.
+
+Figure hang (SCR-06), figure width less room, **with H**; right edge equals the status icon's; left edge stays right of the link's (limit 80.0 at L3, 94.4 at L4):
+
+| Where, look | Short L3 / L4 | Usual L3 / L4 | 10-digit L3 / L4 |
+|---|---|---|---|
+| 360, A | 0 / 0 | 0 / 3.6 | 1.8 / 16.2 |
+| 320, A | 0 / 0 | 0 / 10.0 | 8.2 / 22.6 |
+| 768, U | 0 / 0 | 0 / 0 | 0 / 0 |
+| 1024 and 1366, mouse, U with H | 0 / 0 | 0 / 7.6 | 0 / 20.2 |
+| 1024 and 1366, touch, M | 0 / 0 | 0 / 0 | 0 / 0 (spare 2.2 at L4) |
+
+Name lines "Invented text" (SCR-05, SCR-06): **A** 2 at L3 and L4 at 360 and 320; **M** 1 at L3, 2 at L4; **U** with a mouse 1 and 2 (DEF-224's two-line link stays, first update). The count is one line box everywhere. **Heights**, SCR-06 Part row, calculated, not selected, with a finger: **M** 44 + 24 + 44 + 4 = **116** one line and 44 + 36 + 44 + 4 = **128** wrapped (sub-line 1 is 24 px, or 16 + 4 + 16 = 36 px with a 12 px figure); a Sub-Assembly with a count only **72**. **A** at 360 and **U** elsewhere: A4.7 T-8. SCR-05 row: **44** (name in 1 or 2 lines at 12 px), **52** (2 lines at 14 px, look A); a mouse from 1024 px unchanged. The selected row's toolbar (SCR-05, touch and phones) is inside its slot at every level and width listed in A5.6. No sideways scroll (`scrollWidth - clientWidth` of page, body, drawer, card, panel is 0) in every row above, at tree widths 300 to 400 for M, at 360 x 800 and 320 x 640.
+
+### A5.9 The rules, exactly, and the hook for the Engineer's name
+
+Written for `src/app/globals.css`, **unlayered** (the utilities layer would beat a layered rule). They key on hooks that **already exist**: `data-part-row` on every `li` of the shared list, `data-sl-no` on the number of all three trees' rows, `data-tree-fig` and `data-tree-figure` on the Lead's sub-line. **The name needs no new attribute:** the name element is the sibling right after the number in the Engineer's row, the Lead's row and SCR-07's row, so `[data-sl-no] + span` is it. (`data-row-name` stays the Lead's alone.) This **replaces A4.6 and A4.11's "keyed only on `data-review-tree`"** (DL-819 (4)); the comparison page has been corrected the same way.
+
+```css
+/* Deep rows of the parts tree (ruling Amendment 5). Unlayered. Keyed on the shared list's own hooks, so SCR-05, SCR-06 and SCR-07 all take it. */
+[data-tree-fig] > :not([data-tree-figure]) { white-space: nowrap; }
+[data-tree-fig]:has(> [data-tree-figure]) { justify-content: flex-end; }
+[data-tree-fig] > :has(+ [data-tree-figure]) { margin-right: auto; }
+@media (width < 768px) {
+  [data-part-row] [data-part-row] > ul { margin-left: 0; padding-left: 0; border-left-width: 0; }
+}
+@media (width >= 1024px) and (not (pointer: fine)) {
+  [data-part-row] [data-part-row] > ul { margin-left: var(--s-1); }
+  [data-part-row] [data-part-row] > ul [data-sl-no] + span,
+  [data-part-row] [data-part-row] > ul [data-tree-figure] { font-size: var(--fs-label); line-height: var(--lh-label); }
+}
+```
+
+`[data-part-row] [data-part-row] > ul` is the children list of a row of level 2 or deeper, so it holds levels 3 and deeper; levels 1 and 2 are untouched. The first three rules are H (they move nothing where a figure fits; SCR-05 and SCR-07 have no `data-tree-fig`). A4.6 note (c) stands: the leftward overflow of a flex item packed `flex-end` cannot be checked without a browser; TL-26 detects it, with the fallback of A4.6. **If a dedicated attribute is wanted instead** (`data-row-name` on the Engineer's and SCR-07's names): `tree-row-face.tsx` already carries the string for the Lead's row, so the cost is the `inGrid ?` condition going and a few bytes of gzip in each chunk, and `tests/unit/tree-node-markup.test.ts` and `parts-tree-markup.test.ts` change for it; I do not recommend it. A change to `parts-tree-list.tsx` itself (`LAST_INDENTED_LEVEL`, `ARROW_CELL`, a class on the `ul`) is not CSS only and spends bytes in the Engineer's chunk and the editing island's: do not.
+
+### A5.10 Bytes (RISK-060)
+
+- **First-load JavaScript: 0 B** for all three trees, as long as the diff is `globals.css` and tests and no `.tsx` file. **CSS:** about 790 B as written, about 575 B squeezed, **about 285 B gzip**, in the one stylesheet every route loads (A4.6 alone was about 233 B gzip). Measured by compressing the draft with gzip level 9; the developer states the figure from the build. No stylesheet size is gated that I found: Stage 11b counts JavaScript only (`scripts/lib/js-budget.ts`).
+- **Which view the measurement draws:** Stage 11b requests `/estimates/[code]` **once, as the invented Admin, at one record** (`ensure-measurement-user: the invented Admin was created`; `js-budget-records.ts`), and prints one row: `/estimates/[code]  gzip 196,963  limit 200,000  headroom 3,037` (run 50024070922, `04764222`; 37 B under RISK-060's 197,000 B ceiling). That is the **Admin's view of the page: the review (SCR-06) with its editing island**. **The Engineer's workspace (SCR-05, `TreePanel`) is the same route pattern but a different view, and it is not drawn by the measurement**: the check prints no figure for it, `ROUTE_LIMITS` is empty (the default 200,000 B applies), and I could not find one in the logs or the budget files. SCR-07 is a different route, `/estimates/[code]/costs/[slNo]`: 169,042 B, headroom 30,958 B, in the same run.
+- **Estimates of the chunks, before and after (no build was run, and the check prints no per-chunk sizes):** the chunk that draws `TreePanel` and the chunk that draws the review row: **before = after**, a change of **0 B** each, because no JavaScript file is in the diff. If the dedicated attribute were chosen instead: about +0 to +10 B gzip in each (the `data-row-name` string is already in the shared row-face file). Their absolute sizes cannot be read without a build; the developer states them from the build's trace for the two chunks, and the Engineer's view must be read from a build signed in as an Engineer.
+
+### A5.11 Issues for other roles
+
+- **Main session:** F-1 (the mix fails when the person narrows the tree below about 300 px, range 240 to 400): choose a minimum width or accept a stated limit. I have not chosen.
+- **master:** A4.6 and A4.11 are superseded where they key on `data-review-tree` (and say SCR-05 is unchanged); A4.1, A4.7 T-4 and A4.10's name columns carry the +2.0 px of A5.0; A4.7's touch-at-1024 values (T-2, T-4, T-5, T-8) are superseded by A5.8 (look M, not the flat look); DL-409 (C) is untouched by the rules (no row height depends on hover, focus or the toolbar slot) but SCR-05's row now changes in CSS (TL-12's "SCR-05 byte for byte" means the markup).
+- **developer (after master's re-do):** one file, `src/app/globals.css`; tests first for the three trees from A5.8 (touch contexts at 1024 and 1366 px, 360 x 800 and 320 x 640 viewports, tree widths 300 and 400 for M; SCR-05 at 320 px with the toolbar of a selected level-4 Part); no `.tsx` in the diff; state the Stage 11b row and that the Engineer's view is not measured.
+- **qa-engineer:** DEF-223 (SCR-06, SCR-07) and DEF-225 (SCR-05) are closed by the same rules; A5.6 closes the 320 px toolbar finding without another rule.
+- **ux-expert (me), next:** the mock-up and ux-spec text updated to the decided look (DL-819 (9)), then a conformance read of the three trees at 320, 360, 768, 1024 and 1366 px after the fix. Not done in this amendment.
+
+*Pointer added with Amendment 5:* A4.11's statement that the rules are keyed on `[data-review-tree]` and change nothing SCR-05 shares is **superseded by A5.9**; its name columns carry the +2.0 px of A5.0.
