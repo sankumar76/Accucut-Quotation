@@ -229,6 +229,28 @@ test.describe('the Engineer (signs in through the page)', () => {
     await expectNoAxeViolations(page);
   });
 
+  // AQP-644 (C-04): the "no access" page of a page inside the portal is the card in the portal's frame: the menu stays, and the card is the narrow page of the design (SCR-26: 760 px less the page's padding,
+  // 696 px at 1366), centred, not the whole width. Written for CI: the run of record (conformance run at N) saw no side navigation on these pages.
+  test('AQP-644 C-04: the no-access page of an Engineer keeps the menu and a card no wider than the narrow page of the design', async ({ page }, testInfo) => {
+    await signInAs(page, E2E_ENGINEER, 'My tasks');
+    const response = await page.goto('/masters/materials');
+    expect(response?.status()).toBe(403);
+    await expect(page.getByRole('heading', { level: 1, name: NO_ACCESS_TITLE })).toBeVisible();
+    const menu = await openMenu(page, testInfo);
+    expect(await menuLabels(menu)).toEqual(['My tasks', ...IMPLEMENTED_MENU]);
+    const card = page.getByRole('main').locator('[data-slot="card"]');
+    const box = await card.boundingBox();
+    expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(728);
+    if (isDesktopProject(testInfo.project.name)) {
+      const main = await page.getByRole('main').boundingBox();
+      expect(box?.width).toBe(696);
+      // Centred in the page: the same room on both sides of the card.
+      const left = (box?.x ?? 0) - (main?.x ?? 0);
+      const right = (main?.x ?? 0) + (main?.width ?? 0) - ((box?.x ?? 0) + (box?.width ?? 0));
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('AC-8, UX-22: the card is the same for two different addresses, so it cannot show whether an address exists', async ({ page }) => {
     await signInAs(page, E2E_ENGINEER, 'My tasks');
     const textOf = async (path: string): Promise<string> => {
