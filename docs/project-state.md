@@ -24,6 +24,12 @@
 - **Fresh-copy method (the delivery lead's approval, in chat, 2026-12-16, "Allow fresh copy", option (c)):** applies to #1130, #1131 and any later fix PR in this G8 fix set that ends up in the same position. After `gh pr update-branch`, the PR's remote head is GitHub's merge of master. The orchestrator's `git merge --ff-only` was denied, so a fix continues in a new worktree under `.claude/worktrees/`: `git worktree add` at the PR's remote head, under a new local branch name. The fix is then pushed as a normal fast-forward of HEAD to the PR branch. No merge, rebase, force-push or reset. The old worktree is removed after the junction checks. Done for #1130: `fix-aqp644-w2` at 059a38e8; `fix-aqp644` removed. #1131 moves off the misplaced `.claude/.claude/worktrees/fix-aqp643` when it next needs a commit.
 - **#1130 size:** CI 49953157561 is green, but `/estimates/[code]` reads 197,010 B gzip, 10 B over 197,000. It is not merged. The bytes are recovered in the same PR with no behaviour change, or the measured cause goes to the main session after about half a day.
 - **RISK-060 noise (main session, 2026-12-16):** the route measures differently by about ±30 B between builds of the same code (196,931 to 197,010 across recent heads). This matters for the freeze reading at N-prime. Master adds it to RISK-060.
+- **Rules for the ux-expert's re-check at N-prime (main session's ruling, 2026-12-16):**
+  - The SCR-26 system card is 696/712/728 px at 1366+/768-1023/below 768, measured from the mock-up. The run's "about 330 px" was a misreading.
+  - The conformance run misread two things: the 330 px card, and "no side navigation" on the in-portal 403.
+  - So the re-check must back EVERY difference row with a measured value from both the build and the mock-up (a DOM box or a pixel span), not a reading by eye.
+  - It must re-verify every C-10 to C-26 row it touches.
+  - Added to the re-check list: the SCR-26 card's vertical padding, which is taller in the mock-up, and the sentence wrap (the mock-up's `.empty p` cap at about 440 px; the build runs it on one line).
 - **N's evidence stays untouched.** After the last fix: freeze N-prime, then take again the regression of record, the package of record and its SHA-256, Stage 11b and the DEF-200 legs (DL-806).
 - **Before any check sheet goes to the delivery lead:** the ux-expert re-checks N-prime hands-on at DL-810 (8) depth, including the empty and not-calculated states.
 
