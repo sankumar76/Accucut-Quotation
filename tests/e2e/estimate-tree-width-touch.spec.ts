@@ -160,7 +160,8 @@ async function touchFloor(page: Page, view: View): Promise<void> {
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await expectWidth(page, 320);
-  expect(await readStored(page, view), 'Escape stored nothing').toBeNull();
+  // Escape ends the drag where it began and stores nothing: the number in storage is the 320 the case put there, not 300 (the drag's own end) and not removed.
+  expect(await readStored(page, view), 'Escape stored nothing: the stored width is still the 320 it began with').toBe('320');
 
   // E-5: "Narrow (300 px)", chosen, gives 300, stores it and says so; it is the checked one when the stored 240 shows 300.
   await loadWith(page, view, '240');
@@ -241,7 +242,7 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
   });
 });
 
-test('E-6, DEF-227: with a mouse the least width is 248 px (a stored 240 to 247 shows 248 and is not rewritten), Home, Left and Narrow are the mouse\'s, and at 248, 256, 286 and 287 px nothing scrolls and the rows that DEF-227 names are inside', async ({ page }, testInfo: TestInfo) => {
+test('E-6, DEF-227 (b): with a mouse the least width is 248 px (a stored 240 to 247 shows 248 and is not rewritten), Home, Left and Narrow are the mouse\'s, and at 248 and 256 px nothing scrolls sideways or is cut, on both trees', async ({ page }, testInfo: TestInfo) => {
   test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1_366, height: 768 });
@@ -283,6 +284,15 @@ test('E-6, DEF-227: with a mouse the least width is 248 px (a stored 240 to 247 
     await expectRoomForTheMouse(page, view);
   }
 
+});
+
+test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 286 and 287 px the count-only rows at level 3 and 4 and the ten-digit figure at level 4 are inside their rows, strictly, and nothing of the Lead\'s tree is cut', async ({ page }, testInfo: TestInfo) => {
+  test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1_366, height: 768 });
+  const estimate = await deepEstimate(page, testInfo);
+  await calculateDeepEstimate(page, estimate);
+  const lead = leadView(page, estimate);
   // DEF-227 (A5.21, DL-822): the Lead's tree at 248, 256, 286 and 287 px with a mouse, level 3 and level 4. Every check is strict, and the readings are printed.
   await signInAs(page, estimate.lead);
   await page.setViewportSize({ width: 1_366, height: 768 });
