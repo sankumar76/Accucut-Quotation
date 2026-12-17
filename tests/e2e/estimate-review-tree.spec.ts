@@ -1,14 +1,16 @@
-import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
+import { TREE_NOT_CALCULATED_LINE } from '../../src/components/features/estimate-review/review-texts';
 import { deleteGuardOf } from '../../src/lib/estimates/tree-moves';
 
 import { E2E_ENGINEER, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
+import { calculateWithoutThePage, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control, fieldIdOf, nextSave } from './support/part-form';
-import { addMainAssemblyButton, closeDrawer, columnReady, isPhoneWidth, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewRow, reviewTree } from './support/review-tree';
+import { addMainAssemblyButton, chooseRow, closeDrawer, columnReady, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewCard, reviewRow, reviewTree } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
 
@@ -63,6 +65,143 @@ async function openedByTheLead(page: Page, code: string, row?: string): Promise<
   await columnReady(page);
   if ((page.viewportSize()?.width ?? 1_366) >= 1024) await expect(addMainAssemblyButton(page)).toBeVisible();
 }
+
+/** Sets the count (QTY per Assy, column H) of rows through the API, as the form's save does: `counts` is by Sl. No. */
+async function typeCounts(page: Page, estimateId: string, counts: Readonly<Record<string, string>>): Promise<void> {
+  for (const [slNo, value] of Object.entries(counts)) {
+    // Read again before each save: a save changes the revision of what it writes, and the next one carries the revision it reads.
+    const row = defined((await readTreeThrough(page.request, estimateId)).find((candidate) => candidate.slNo === slNo));
+    const saved = await page.request.patch(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/nodes/${row.id}/inputs`, { headers: HEADERS, data: { revision: row.revision, values: { [fieldIdOf('H')]: value } } });
+    expect(saved.status(), `the count of ${slNo} is saved`).toBe(200);
+  }
+}
+
+/**
+ * The look of the Lead's tree (UX ruling of 16 Dec 2026, `scr06-tree-look-2026-12-16.md` section 2). A row is its first line (36 px with a mouse from 1024 px, 44 px otherwise), sub-line 1 (24 px, when it is drawn), sub-line 2 (the cost-details link:
+ * 24 px with a mouse from 1024 px, 44 px otherwise, when it is drawn), the row's own 4 px, and the toolbar slot (40 px from 1024 px and 48 px below it with a mouse; 48 px on the open row only for a finger). Measured +/-2 px.
+ */
+interface Band {
+  readonly slNo: string;
+  /** R-0: no second line; R-1: sub-line 1 only; R-2: both sub-lines. */
+  readonly kind: 'R-0' | 'R-1' | 'R-2';
+  readonly height: number;
+  /** The height of sub-line 1 (0 when the row has none). */
+  readonly line1: number;
+  /** Sub-line 1 wrapped: the figure's top is at or below the bottom of the element before it (the count or the Quantity tag). A row with no figure, or with nothing before it, is never wrapped (ruling, Amendment 1, A1.6). */
+  readonly wrapped: boolean;
+  /** The room of sub-line 1: its width less the 8 px of right padding. */
+  readonly room: number;
+  /** What sub-line 1 holds on one line: every box in it and the 12 px gap between neighbours (the count, the tag, the figure). */
+  readonly need: number;
+  /** The figure's right edge, and the right edge of the row's status mark (null when there is no figure, or no mark). */
+  readonly figureRight: number | null;
+  readonly markRight: number | null;
+  readonly selected: boolean;
+}
+
+
+/** The box of each row of the open tree (the item's first `div`: the arrow cell, the first line, the sub-lines and the toolbar slot, not the rows below it), in order. */
+function bandsOf(page: Page): Promise<Band[]> {
+  return reviewTree(page)
+    .locator('li[data-part-row] > div')
+    .evaluateAll((boxes) =>
+      boxes.map((box) => {
+        const line = box.querySelector('[data-tree-fig]');
+        const parts = line === null ? [] : Array.from(line.children).map((part) => part.getBoundingClientRect());
+        const figure = box.querySelector('[data-tree-figure]')?.getBoundingClientRect() ?? null;
+        // The figure is the last box of the line; the one before it is the count or the tag.
+        const before = figure === null ? undefined : parts[parts.length - 2];
+        return {
+          slNo: box.querySelector('[data-sl-no]')?.textContent?.trim() ?? '',
+          kind: box.querySelector('[data-tree-cost-link]') !== null ? ('R-2' as const) : line !== null ? ('R-1' as const) : ('R-0' as const),
+          height: box.getBoundingClientRect().height,
+          line1: line?.getBoundingClientRect().height ?? 0,
+          wrapped: figure !== null && before !== undefined && figure.top >= before.bottom - 1,
+          room: line === null ? 0 : line.getBoundingClientRect().width - 8,
+          // 12 px between neighbours: `gap-x-s-3`.
+          need: parts.reduce((sum, part) => sum + part.width, 0) + 12 * Math.max(0, parts.length - 1),
+          figureRight: figure?.right ?? null,
+          markRight: box.querySelector('[data-completeness]')?.getBoundingClientRect().right ?? null,
+          selected: box.querySelector('a[aria-current="true"]') !== null,
+        };
+      }),
+    );
+}
+
+interface PointerOf {
+  /** The pointer hovers and points finely (`mouse:`, globals.css). */
+  readonly mouse: boolean;
+  readonly wide: boolean;
+  /** Below 768 px: the tree is the drawer, 288 px wide with 16 px of padding, so 256 px for a row (`--drawer-w`; the ruling's 316 px is not the drawer's width). */
+  readonly phone: boolean;
+}
+
+const pointerOf = (page: Page): Promise<PointerOf> =>
+  page.evaluate(() => ({ mouse: window.matchMedia('(hover: hover) and (pointer: fine)').matches, wide: window.matchMedia('(min-width: 1024px)').matches, phone: window.matchMedia('(max-width: 767px)').matches }));
+
+/** Sub-line 1 is 24 px on one line and 42 px when the figure drops to its own line (Amendment 1, A1.4: the count line 16 px, the 4 px gap, the figure line 22 px). */
+const SUB_LINE_1 = 24;
+const SUB_LINE_1_WRAPPED = 42;
+
+/** The table of section 2 of the ruling, with A1.5 below 1024 px: a wrapped sub-line 1 makes an R-1 or R-2 row 18 px taller. */
+function expectedRowHeight(kind: Band['kind'], pointer: PointerOf, selected: boolean, wrapped: boolean): number {
+  const fineWide = pointer.mouse && pointer.wide;
+  const firstLine = fineWide ? 36 : 44;
+  const subLine1 = kind === 'R-0' ? 0 : 24;
+  const subLine2 = kind === 'R-2' ? (fineWide ? 24 : 44) : 0;
+  const slot = pointer.mouse || selected ? (fineWide ? 40 : 48) : 0;
+  return firstLine + subLine1 + subLine2 + 4 + slot + (wrapped && kind !== 'R-0' ? SUB_LINE_1_WRAPPED - SUB_LINE_1 : 0);
+}
+
+function expectBandsOfTheRuling(bands: ReadonlyArray<Band>, pointer: PointerOf): void {
+  for (const band of bands) {
+    // The wrap is itself checked against the arithmetic (A1.6): no wrap with room to spare, no overflow when it does not fit.
+    if (band.figureRight !== null) {
+      const text = `row ${band.slNo}: the boxes of sub-line 1 need ${Math.round(band.need)} px of ${Math.round(band.room)} px`;
+      if (band.need <= band.room - 2) expect(band.wrapped, `${text}, so it does not wrap`).toBe(false);
+      if (band.need > band.room + 2) expect(band.wrapped, `${text}, so it wraps`).toBe(true);
+      if (pointer.mouse && pointer.wide) expect(band.wrapped, `row ${band.slNo}: from 1024 px with a mouse sub-line 1 does not wrap`).toBe(false);
+    }
+    if (band.line1 > 0) expect(Math.abs(band.line1 - (band.wrapped ? SUB_LINE_1_WRAPPED : SUB_LINE_1)), `row ${band.slNo}: sub-line 1 is ${band.line1} px, ${band.wrapped ? 'wrapped: 42 px' : 'on one line: 24 px'}`).toBeLessThanOrEqual(2);
+    if (band.wrapped && band.figureRight !== null && band.markRight !== null) expect(Math.abs(band.figureRight - band.markRight), `row ${band.slNo}: the wrapped figure ends where the status mark ends`).toBeLessThanOrEqual(2);
+    const expected = expectedRowHeight(band.kind, pointer, band.selected, band.wrapped);
+    expect(Math.abs(band.height - expected), `row ${band.slNo} (${band.kind}${band.selected ? ', the open row' : ''}${band.wrapped ? ', wrapped' : ''}) is ${band.height} px high, the ruling says ${expected} px`).toBeLessThanOrEqual(2);
+  }
+}
+
+/**
+ * WCAG 2.4.11 for a two-column page: the focused control is not under a sticky bar that is over it. `expectFocusedClearOfStickyBars` compares heights only, and the form's section strip is a sticky bar in the other column (CI run
+ * 49939004993: the focused toolbar button at 462 to 498 px and the strip at 493 to 547 px, side by side), so a bar counts here only when it also overlaps the control from left to right.
+ */
+async function expectFocusClearOfBarsAbove(page: Page): Promise<void> {
+  const covered = await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) return null;
+    const box = focused.getBoundingClientRect();
+    for (const bar of document.querySelectorAll('[data-sticky-bar]')) {
+      const rect = bar.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      const over = box.bottom > rect.top && box.top < rect.bottom && box.right > rect.left && box.left < rect.right;
+      if (over) return `the focused control (${Math.round(box.top)} to ${Math.round(box.bottom)} px) lies under the ${bar.getAttribute('data-sticky-bar') ?? 'unnamed'} sticky bar (${Math.round(rect.top)} to ${Math.round(rect.bottom)} px)`;
+    }
+    return null;
+  });
+  expect(covered, 'the focused control is clear of every sticky bar over it').toBeNull();
+}
+
+/** The dashes the tree draws outside a figure cell: text that is only a dash. The ruling allows none (TL-7). */
+function strayDashes(page: Page): Promise<string[]> {
+  return reviewTree(page).evaluate((nav) => {
+    const found: string[] = [];
+    const walker = document.createTreeWalker(nav, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+      if (/^\s*[-\u2013\u2014]\s*$/.test(text.textContent ?? '') && text.parentElement?.closest('[data-tree-figure]') === null) found.push(text.textContent ?? '');
+    }
+    return found;
+  });
+}
+
+const dashesIn = (locator: Locator): Promise<number> => locator.evaluate((element) => (element.textContent?.match(/\u2014/g) ?? []).length);
 
 test.describe('the parts tree on SCR-06, one check each', () => {
   test('ED-22: a row is moved up with the handle\'s menu and the keyboard alone: it is renumbered, said, and its handle keeps the focus', async ({ page }, testInfo) => {
@@ -265,10 +404,10 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expectNoAxeViolations(page);
   });
 
-  // DEF-174 (AQP-540) slice 3a, "Even rows" (ux-spec 0.41, SCR-06 "Parts tree on SCR-06", LT-2): the Lead's rows are as even as the Engineer's. Measured in the browser at the project's width: every row is the same height whether it has a figure or
-  // not (an assembly has none, a Part has the dash), the second line starts at the left edge of the name and has no margin above it, it is one line of the same height in every row, the status icon is on the first line, and a figure is
-  // right-aligned under the status icon in tabular numerals, its right edge the same in every row (the decimals line up).
-  test('DEF-174: even rows: the same height with or without a figure, the second line under the name with no margin above, the status icon on the first line, the figure right-aligned in tabular numerals', async ({ page }, testInfo) => {
+  // DEF-174 (AQP-540) slice 3a, "Even rows" (ux-spec 0.41, SCR-06 "Parts tree on SCR-06", LT-2), as amended by the UX ruling of 16 Dec 2026 (DEF-216 / AQP-643, `scr06-tree-look-2026-12-16.md` sections 1 and 2): rows of one kind and one state are
+  // the same height, and a row has a second line only when it has something to put on it. F-A here: an assembly and two Parts, nothing typed, nothing calculated. The assembly has no second line; each Part has sub-line 1 alone, with the
+  // dash where its figure goes at the right and nothing at the left, 24 px high, starting at the left edge of the name with no margin above it; the status icon is on the first line; the dash ends where the status icon ends.
+  test('DEF-174, DEF-216: even rows: the Parts are as high as one another, the assembly has no second line, sub-line 1 is under the name with no margin above it, the status icon is on the first line, the dash is right-aligned under the status icon', async ({ page }, testInfo) => {
     const { code, estimateId } = await assignedTask(page, testInfo);
     await withParts(page, estimateId, 2);
     await openedByTheLead(page, code, '1.1');
@@ -298,20 +437,19 @@ test.describe('the parts tree on SCR-06, one check each', () => {
       }),
     );
     expect(geometry).toHaveLength(3);
-    // Below 768 px the tree is the 288 px drawer (LT-6), 40 px narrower than the page was: a Part's second line (the count, the way to the cost details and the figure) can then take two lines where an assembly's has the count alone.
-    // There the rows that have a figure are compared with one another (the two Parts are as high as one another and the second line is one height in each); from 768 px every row is the same height as before. DL-594 (2c), to be ruled on by the ux-expert.
-    const compared = isPhoneWidth(page) ? geometry.filter((entry) => entry.figure !== null) : geometry;
-    const heights = compared.map((entry) => entry.row.height);
-    expect(Math.max(...heights) - Math.min(...heights), `row heights ${heights.join(', ')} px: an assembly without a figure is as high as a Part with one`).toBeLessThanOrEqual(1);
-    const lineHeights = compared.map((entry) => defined(entry.line).height);
-    expect(Math.max(...lineHeights) - Math.min(...lineHeights), `second line heights ${lineHeights.join(', ')} px`).toBeLessThanOrEqual(1);
-    // ux-expert (DL-554 follow-up): at least 44 px on a touch layout (below 1024 px or a coarse pointer), at least 24 px with a mouse from 1024 px (a standalone link under 24 px fails WCAG 2.5.8), the same in every row.
-    const mouseWide = await page.evaluate(() => window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches);
-    expect(Math.min(...lineHeights), mouseWide ? 'a mouse from 1024 px: the second line is at least 24 px high' : 'a touch layout: the second line is at least 44 px high').toBeGreaterThanOrEqual(mouseWide ? 24 : 44);
-    for (const entry of geometry) {
+    // Rows of one kind and one state are as high as one another: the two Parts. The assembly (no count, no figure) has no second line at all, so it is shorter than a Part by sub-line 1 (24 px, +/-2).
+    const [assembly, ...parts] = geometry;
+    expect(defined(assembly).line, 'an assembly with no count and no figure has no second line').toBeNull();
+    expect(defined(assembly).figure, 'and no figure cell').toBeNull();
+    expect(parts, 'two Parts').toHaveLength(2);
+    const heights = parts.map((entry) => entry.row.height);
+    expect(Math.max(...heights) - Math.min(...heights), `the Parts' row heights ${heights.join(', ')} px`).toBeLessThanOrEqual(1);
+    expect(Math.abs(defined(parts[0]).row.height - defined(assembly).row.height - 24), 'a Part is taller than the assembly by sub-line 1 (24 px)').toBeLessThanOrEqual(2);
+    for (const entry of parts) {
       const [link, name, line, icon] = [defined(entry.link), defined(entry.name), defined(entry.line), defined(entry.icon)];
-      expect(Math.abs(line.left - name.left), 'the second line starts at the left edge of the name').toBeLessThanOrEqual(1);
-      expect(Math.abs(line.top - link.bottom), 'no margin between the first line and the second').toBeLessThanOrEqual(1);
+      expect(Math.abs(line.height - 24), 'sub-line 1 is 24 px high on every layout').toBeLessThanOrEqual(2);
+      expect(Math.abs(line.left - name.left), 'sub-line 1 starts at the left edge of the name').toBeLessThanOrEqual(1);
+      expect(Math.abs(line.top - link.bottom), 'no margin between the first line and sub-line 1').toBeLessThanOrEqual(1);
       expect(icon.top, 'the status icon is on the first line').toBeGreaterThanOrEqual(link.top - 1);
       expect(icon.bottom, 'the status icon is on the first line').toBeLessThanOrEqual(link.bottom + 1);
     }
@@ -322,16 +460,200 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     });
     expect(fills.open, 'the open row is there').not.toBeNull();
     expect(fills.open, 'the open row has a fill of its own').not.toBe(fills.card);
-    const figured = geometry.filter((entry) => entry.figure !== null);
-    expect(figured.length, 'the two Parts have the dash where a figure goes').toBe(2);
-    for (const entry of figured) {
-      expect(Math.abs(defined(entry.figure).right - defined(entry.icon).right), 'the figure ends where the status icon ends').toBeLessThanOrEqual(2);
+    for (const entry of parts) {
+      expect(defined(entry.figure), 'each Part has the dash where a figure goes').not.toBeNull();
+      expect(Math.abs(defined(entry.figure).right - defined(entry.icon).right), 'the dash ends where the status icon ends').toBeLessThanOrEqual(2);
       expect(entry.tabular, 'tabular numerals').toContain('tabular-nums');
     }
-    const rights = figured.map((entry) => defined(entry.figure).right);
-    expect(Math.max(...rights) - Math.min(...rights), 'the figures end at the same place in every row').toBeLessThanOrEqual(1);
+    const rights = parts.map((entry) => defined(entry.figure).right);
+    expect(Math.max(...rights) - Math.min(...rights), 'the dashes end at the same place in every Part').toBeLessThanOrEqual(1);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
+
+  // TL-6, TL-7 (UX ruling of 16 Dec 2026, section 5; DEF-216 / AQP-643): F-A is a Draft with nothing typed and nothing calculated, an assembly "1" and a Part "1.1". The band is as ruled: the assembly row is the Engineer's row (80 px with a mouse
+  // from 1024 px, 48 px for a finger, 96 px for a finger when it is the open row), the Part row is 104 px (72 px for a finger, 120 px when it is the open row). No dash is drawn anywhere in the tree but in the Part's figure cell.
+  test('TL-6, TL-7 (DEF-216): nothing typed, nothing calculated: the rows are the heights of the ruling and no dash is drawn but where a figure goes', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    const first = await bandsOf(page);
+    expect(first.map((entry) => entry.kind), 'F-A: the assembly has no second line, the Part has sub-line 1 only').toEqual(['R-0', 'R-1']);
+    expectBandsOfTheRuling(first, await pointerOf(page));
+    expect(await strayDashes(page), 'no dash but the Part\'s figure cell').toEqual([]);
+    expect(await dashesIn(reviewRow(page, '1').locator('xpath=ancestor::div[@data-review-row]')), 'the assembly row draws no dash at all').toBe(0);
+
+    // The assembly is the open row now (a finger: its toolbar slot is held; a mouse: the same as before).
+    await chooseRow(page, '1');
+    const second = await bandsOf(page);
+    expectBandsOfTheRuling(second, await pointerOf(page));
+    expect(await strayDashes(page), 'no dash but the Part\'s figure cell, with the assembly open').toEqual([]);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  // The narrowest width of the mouse's rows: the same F-A read again at 1024 px (the desktop project sets it; the phone and the tablet read their own width in the case above).
+  test('TL-6, TL-7 (DEF-216): at 1024 px with a mouse the same two rows are 80 and 104 px and no dash is drawn but where a figure goes', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    await page.setViewportSize({ width: 1_024, height: 768 });
+    await expect(addMainAssemblyButton(page)).toBeVisible();
+    expectBandsOfTheRuling(await bandsOf(page), await pointerOf(page));
+    expect(await strayDashes(page), '1024 px: no dash but the Part\'s figure cell').toEqual([]);
+  });
+
+  test('TL-6 (DEF-216): the same with the counts typed: the assembly shows its count alone (no figure, no dash) and the Part its count at the left and the dash at the right', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await typeCounts(page, estimateId, { '1': '2', '1.1': '4' });
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    const bands = await bandsOf(page);
+    expect(bands.map((entry) => entry.kind), 'F-B: both rows have sub-line 1 only').toEqual(['R-1', 'R-1']);
+    expectBandsOfTheRuling(bands, await pointerOf(page));
+    const lines = reviewTree(page).locator('[data-tree-fig]');
+    await expect(lines).toHaveCount(2);
+    await expect(lines.nth(0)).toHaveText('Count for the whole order: 2 nos');
+    await expect(lines.nth(1)).toContainText('4 nos');
+    await expect(lines.nth(1).locator('[data-tree-figure]')).toContainText('No figure yet');
+    expect(await strayDashes(page), 'no dash but the Part\'s figure cell').toEqual([]);
+    // The count is at the left and the dash at the right of the same line: the count ends before the dash begins.
+    const [count, figure] = await Promise.all([lines.nth(1).locator('span.tabular-nums').first().boundingBox(), lines.nth(1).locator('[data-tree-figure]').boundingBox()]);
+    expect(defined(count).x + defined(count).width, 'the count is to the left of the figure cell').toBeLessThanOrEqual(defined(figure).x);
+  });
+
+  // TL-8, TL-13 (DEF-216): F-C, a calculated estimate: a figured row has sub-line 1 (count at the left, figure at the right, 24 px) and sub-line 2 (the link alone, 44 px for a finger and below 1024 px, 24 px with a mouse from 1024 px).
+  test('TL-6, TL-8, TL-13 (DEF-216): calculated: sub-line 1 is one line of 24 px, the link is alone on sub-line 2 and a target of 44 px (24 px with a mouse from 1024 px); no sideways scroll; axe is clean', async ({ page }, testInfo) => {
+    const { owner, code } = await engineerWithEstimate(testInfo);
+    await calculateWithoutThePage(page, owner);
+    await signInAsLead(page, testInfo);
+    expect((await page.goto(`/estimates/${code}`))?.status()).toBe(200);
+    await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+    await columnReady(page);
+    await openTreePanel(page);
+
+    const bands = await bandsOf(page);
+    const pointer = await pointerOf(page);
+    expect(bands.some((entry) => entry.kind === 'R-2'), 'a figured row with current figures has both sub-lines').toBe(true);
+    expectBandsOfTheRuling(bands, pointer);
+    const wideMouse = pointer.mouse && pointer.wide;
+    const figured = reviewTree(page).locator('[data-review-row]').filter({ has: page.locator('[data-tree-cost-link]') }).first();
+    const [line1, line2, link, figure] = await Promise.all([figured.locator('[data-tree-fig]').boundingBox(), figured.locator('[data-tree-cost-link]').boundingBox(), figured.locator('[data-tree-cost-link] a').boundingBox(), figured.locator('[data-tree-figure]').boundingBox()]);
+    const wrapped = defined(bands.find((entry) => entry.kind === 'R-2')).wrapped;
+    expect(Math.abs(defined(line1).height - (wrapped ? SUB_LINE_1_WRAPPED : SUB_LINE_1)), wrapped ? 'sub-line 1 is wrapped: the count on the first line, the figure on the second, 42 px' : 'sub-line 1 is one line of 24 px').toBeLessThanOrEqual(2);
+    expect(Math.abs(defined(line2).height - (wideMouse ? 24 : 44)), wideMouse ? 'sub-line 2 is 24 px with a mouse from 1024 px' : 'sub-line 2 is 44 px for a finger and below 1024 px').toBeLessThanOrEqual(2);
+    expect(defined(line2).y, 'the link is on a line of its own, under sub-line 1').toBeGreaterThanOrEqual(defined(line1).y + defined(line1).height - 1);
+    expect(defined(link).height, 'the link is a target of its least size').toBeGreaterThanOrEqual(wideMouse ? 24 : 44);
+    expect(defined(link).width, 'and at least 24 px wide').toBeGreaterThanOrEqual(24);
+    expect(defined(link).x + defined(link).width, 'the link is the only thing on its line: it ends before the line does').toBeLessThanOrEqual(defined(line2).x + defined(line2).width + 1);
+    expect(defined(figure).y, 'the figure is on sub-line 1').toBeLessThan(defined(line1).y + defined(line1).height);
+    const clipped = await reviewTree(page).locator('[data-tree-fig], [data-tree-cost-link]').evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth + 1).length);
+    expect(clipped, 'no text of a sub-line is clipped').toBe(0);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // Read from the top of the page, as the DEF-079 case does: scrolling the link into view leaves another link of the page under a sticky bar.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectNoAxeViolations(page);
+  });
+
+  // TL-14 (DEF-216): the keyboard order inside a row is unchanged: the row's link, then "View cost details", then the toolbar's buttons, and the focus is never under a sticky bar.
+  test('TL-14 (DEF-216): calculated: the Tab order of a row is its link, "View cost details", then its toolbar, and the focus is clear of the sticky bars', async ({ page }, testInfo) => {
+    const { owner, code } = await engineerWithEstimate(testInfo);
+    await calculateWithoutThePage(page, owner);
+    await signInAsLead(page, testInfo);
+    expect((await page.goto(`/estimates/${code}`))?.status()).toBe(200);
+    await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+    await columnReady(page);
+    await openTreePanel(page);
+
+    const figured = reviewTree(page).locator('[data-part-row]').filter({ has: page.locator('[data-tree-cost-link]') }).first();
+    await figured.locator('a[data-row-link]').focus();
+    await page.keyboard.press('Tab');
+    await expect(figured.locator('[data-tree-cost-link] a')).toBeFocused();
+    await expectFocusClearOfBarsAbove(page);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.closest('[data-row-toolbar]') !== null), 'the next stop is in the row\'s toolbar').toBe(true);
+    await expectFocusClearOfBarsAbove(page);
+  });
+
+  // TL-9 (DEF-216; the no-shift rule of the 27 Nov ruling): a row never changes height when the pointer comes onto it or goes to its toolbar. Mouse only: a finger has no hover.
+  for (const slNo of ['1', '1.1']) {
+    test(`TL-9 (DEF-216): with a mouse the rows keep their height with the pointer over row ${slNo} and over its toolbar button`, async ({ page }, testInfo) => {
+      const { code, estimateId } = await assignedTask(page, testInfo);
+      await withParts(page, estimateId, 1);
+      await openedByTheLead(page, code, '1.1');
+      await openTreePanel(page);
+      test.skip(!(await pointerOf(page)).mouse, 'a finger has no hover: the toolbar is on the open row alone');
+
+      await page.mouse.move(0, 0);
+      const idle = (await bandsOf(page)).map((entry) => entry.height);
+      await reviewRow(page, slNo).hover();
+      expect((await bandsOf(page)).map((entry) => entry.height), `the pointer over row ${slNo}`).toEqual(idle);
+      await reviewButton(page, 'Move', slNo).hover();
+      expect((await bandsOf(page)).map((entry) => entry.height), `the pointer over the toolbar of row ${slNo}`).toEqual(idle);
+    });
+  }
+
+  // TL-10 (DEF-216, C-05; ruling section 4 rules 1 and 5): with a mouse at 1366 and at 1024 px the invented two-row Draft (F-A) fits in the card: no inner scroll, and both legends, the figure sentence and "No figures yet. They appear after
+  // Calculate." are inside the card and inside the window. The card is brought under the top bar first (it is sticky), as a person scrolling to it does. Desktop project only: it sets its own two widths.
+  for (const width of [1_366, 1_024]) {
+    test(`TL-10 (DEF-216, C-05): the legends and both sentences of the two-row Draft are in view at ${width} px with a mouse`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+      const { code, estimateId } = await assignedTask(page, testInfo);
+      await withParts(page, estimateId, 1);
+      await openedByTheLead(page, code);
+
+      await page.setViewportSize({ width, height: 768 });
+      await expect(addMainAssemblyButton(page)).toBeVisible();
+      await page.locator('[data-review-columns]').evaluate((columns) => columns.scrollIntoView({ block: 'start' }));
+      const card = reviewCard(page);
+      const cardBox = defined(await card.boundingBox());
+      const fits = await card.evaluate((element) => ({ scroll: element.scrollHeight, client: element.clientHeight }));
+      expect(fits.scroll, `${width} px: the card does not scroll (scrollHeight ${fits.scroll}, clientHeight ${fits.client})`).toBeLessThanOrEqual(fits.client);
+      // The card also holds the panel's live region, an empty `<p role="status" class="sr-only">` (tree-panel.tsx, CI run 49956735696: three paragraphs, not two). It is not a sentence of the foot, so it is left out here.
+      const notes = card.locator('p:not([role="status"])');
+      await expect(notes).toHaveCount(2);
+      await expect(notes.nth(1)).toHaveText(TREE_NOT_CALCULATED_LINE);
+      for (const [what, locator] of [
+        ['the kinds legend', card.locator('[data-tree-legend]')],
+        ['the Row status legend', card.getByRole('region', { name: 'Row status' })],
+        ['the figure sentence', notes.nth(0)],
+        ['the "No figures yet" sentence', notes.nth(1)],
+      ] as const) {
+        const box = defined(await locator.boundingBox(), `${what} is drawn`);
+        expect(box.y, `${width} px: ${what} is inside the card (top)`).toBeGreaterThanOrEqual(cardBox.y - 1);
+        expect(box.y + box.height, `${width} px: ${what} is inside the card (bottom)`).toBeLessThanOrEqual(cardBox.y + cardBox.height + 1);
+        expect(box.y + box.height, `${width} px: ${what} is inside the window`).toBeLessThanOrEqual(768);
+      }
+    });
+  }
+
+  // TL-11 (DEF-216, C-05; ruling section 4 rules 2 and 3): a tree taller than the card scrolls inside it and the scroll reaches the end: the last line is fully inside with the card's own bottom padding (16 px) below it, nothing is cut.
+  for (const width of [1_366, 1_024]) {
+    test(`TL-11 (DEF-216, C-05): a tall tree scrolls inside the card to its end at ${width} px, the last sentence has its bottom padding and nothing is cut`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+      const { code, estimateId } = await assignedTask(page, testInfo);
+      await withParts(page, estimateId, 11);
+      await openedByTheLead(page, code);
+
+      await page.setViewportSize({ width, height: 768 });
+      await expect(addMainAssemblyButton(page)).toBeVisible();
+      await page.locator('[data-review-columns]').evaluate((columns) => columns.scrollIntoView({ block: 'start' }));
+      const reach = await reviewCard(page).evaluate((card) => {
+        const fits = card.scrollHeight <= card.clientHeight;
+        card.scrollTop = card.scrollHeight;
+        const last = card.querySelector('p:last-of-type')?.getBoundingClientRect();
+        const bottom = card.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(card).borderBottomWidth);
+        return { fits, gap: last === undefined ? Number.NaN : bottom - last.bottom };
+      });
+      expect(reach.fits, `${width} px: twelve rows are taller than the card, which therefore scrolls`).toBe(false);
+      expect(reach.gap, `${width} px: at the end of the scroll the last sentence is fully inside, with the card's bottom padding below it`).toBeGreaterThanOrEqual(15);
+    });
+  }
 
   // DEF-174 (AQP-540) slice 2 (ux-spec 0.41 LT-8): the Lead's editable block is the Engineer's form, so a surface treatment can be chosen, is saved on its own as the Engineer's is, and shows as chosen.
   test('DEF-174: a Lead chooses a surface treatment in the Engineer\'s list, it is saved, and the intro line and the list\'s hint are there', async ({ page }, testInfo) => {

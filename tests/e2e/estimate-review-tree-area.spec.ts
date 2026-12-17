@@ -595,9 +595,10 @@ test.describe('QLT-02, QLT-05: before the island\'s code arrives, and when it ne
 });
 
 /**
- * "Even rows" (2), ux-expert's view of 6 Dec 2026 (to be written into ux-spec 0.43, #972), for the 288 px drawer below 768 px: a Part's second line (the count, the way to the cost details and the figure) is content and may take two
- * lines, as a long name may, so only rows of the SAME kind are held equal. A Part row is as high in every state (calculated and cleared, open and closed, with the toolbar shown on the open row and hidden on the others), an assembly row
- * is as high in every state, the cost details link keeps its 44 px target and is not clipped, and nothing scrolls sideways. (The case of `estimate-review-tree.spec.ts` compares the Parts with each other in the not calculated state.)
+ * "Even rows" (2), ux-expert's view of 6 Dec 2026 (to be written into ux-spec 0.43, #972), as amended by the UX ruling of 16 Dec 2026 (DEF-216, AQP-643): rows of one kind AND one state are held equal, for the 316 px drawer below 768 px. A calculated
+ * Part row is as high in every calculated state (open and closed, with the toolbar shown on the open row and hidden on the others, with the widest figure), its cost details link is drawn on a sub-line of its own, keeps its 44 px target and is
+ * not clipped; a cleared Part has no link (the link is drawn only while the figures are current), so it is as high as the calculated one less that sub-line (44 px); an assembly row is as high in every state; nothing scrolls sideways. (The
+ * cases of `estimate-review-tree.spec.ts` compare the rows of the not calculated state.)
  */
 interface RowBox {
   readonly height: number;
@@ -616,7 +617,7 @@ async function rowBoxes(page: Page): Promise<Record<string, RowBox>> {
     const found: Record<string, RowBox> = {};
     for (const row of rows) {
       const slNo = new URL(row.querySelector<HTMLAnchorElement>('a[data-row-link]')?.href ?? '', window.location.href).searchParams.get('row') ?? '';
-      const link = row.querySelector<HTMLAnchorElement>('[data-tree-fig] a');
+      const link = row.querySelector<HTMLAnchorElement>('[data-tree-cost-link] a');
       const [box, linkBox] = [row.getBoundingClientRect(), link?.getBoundingClientRect()];
       const toolbar = row.closest('[data-part-row]')?.querySelector('[data-row-actions]')?.getBoundingClientRect();
       found[slNo] = { toolbarShown: toolbar !== undefined && toolbar.width > 8 && toolbar.height > 8, height: box.height, line: row.querySelector('[data-tree-fig]')?.getBoundingClientRect().height ?? 0, left: box.left, right: box.right, link: linkBox === undefined ? null : { height: linkBox.height, left: linkBox.left, right: linkBox.right } };
@@ -679,8 +680,14 @@ function expectEvenRows(states: readonly EvenRowsState[]): void {
   const [first, ...others] = states;
   const part = (state: EvenRowsState): RowBox => defined(state.boxes['1.1']);
   const assembly = (state: EvenRowsState): RowBox => defined(state.boxes['1']);
+  // Rows of one kind AND one state (ruling of 16 Dec 2026, with Amendment 1): a cleared Part has no cost-details sub-line, so it is shorter than a calculated one by that line (44 px: a finger, below 1024 px). Sub-line 1 is 24 px on one line and
+  // 42 px when the figure drops to its own line (the drawer is 288 px with 16 px of padding, so 256 px for a row), which is 18 px more for a row that wraps; each Part's sub-line 1 is one or the other, never between. An assembly is the same in every state.
+  const isCleared = (state: EvenRowsState): boolean => state.name.startsWith('cleared');
+  const wrapped = (state: EvenRowsState): boolean => part(state).line > (24 + 42) / 2;
+  const extra = (state: EvenRowsState): number => (wrapped(state) ? 42 - 24 : 0);
   for (const state of others) {
-    expect(Math.abs(part(state).height - part(defined(first)).height), `a Part row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
+    const expected = part(defined(first)).height - (isCleared(state) ? 44 : 0) - extra(defined(first)) + extra(state);
+    expect(Math.abs(part(state).height - expected), `a Part row is ${expected} px high (as in "${defined(first).name}"${isCleared(state) ? ', less the link\'s sub-line' : ''}, sub-line 1 ${wrapped(state) ? 'wrapped' : 'on one line'}): ${state.name}`).toBeLessThanOrEqual(isCleared(state) || wrapped(state) !== wrapped(defined(first)) ? 2 : 1);
     expect(Math.abs(assembly(state).height - assembly(defined(first)).height), `an assembly row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
   }
   // The toolbar is shown on the open row and clipped on the others, in each state: the heights above were taken with it shown and with it hidden.
@@ -688,8 +695,12 @@ function expectEvenRows(states: readonly EvenRowsState[]): void {
     for (const [slNo, box] of Object.entries(state.boxes)) expect(box.toolbarShown, state.name + ': the toolbar of row ' + slNo + (slNo === state.openRow ? ' is shown' : ' is clipped')).toBe(slNo === state.openRow);
   }
   for (const state of states) {
-    // Height depends on kind and never on how long the figure is: the calculated Part's figure is the longest the data here gives, the cleared and the not-yet-figured Part show a word or a dash, and the line is never over two lines.
-    expect(part(state).line, state.name + ': the Part second line is at most two lines of 44 px').toBeLessThanOrEqual(2 * 44 + 8);
+    // Sub-line 1 (the count and the figure) is 24 px on one line or 42 px wrapped, to the pixel (A1.4): never a height between the two.
+    expect(Math.min(Math.abs(part(state).line - 24), Math.abs(part(state).line - 42)), state.name + ': the Part\'s sub-line 1 is one line of 24 px or a wrapped one of 42 px (it is ' + part(state).line + ' px)').toBeLessThanOrEqual(2);
+    if (isCleared(state)) {
+      expect(part(state).link, state.name + ': a cleared Part has no way to its cost details (the link is drawn only while the figures are current)').toBeNull();
+      continue;
+    }
     const link = defined(part(state).link, state.name + ': the Part has the way to its cost details');
     expect(link.height, state.name + ': the link keeps its 44 px target').toBeGreaterThanOrEqual(44);
     expect(link.left, state.name + ': not clipped on the left').toBeGreaterThanOrEqual(part(state).left - 1);
