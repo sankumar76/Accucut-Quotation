@@ -679,6 +679,9 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     expect(await saved).toBe(200);
     await page.keyboard.press('Escape');
     await expect(trigger).toContainText('1 selected: Primer');
+    // The scan reads the page at its top. Playwright's click and its retries around the bottom action bar (C-06) leave the form scrolled so that fields lie partly under the top bar, and axe's target-size then counts the
+    // brand link of the bar as their neighbour (CI run 49984992730, tablet). What is scanned is the page, not where a click left the scroll.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page);
   });
 

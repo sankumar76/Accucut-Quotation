@@ -160,13 +160,15 @@ test.describe('AQP-646 (C-06): the action bar of SCR-06 is a sticky bar at the b
   });
 
   // The bar follows the window through the page and at the end of it rests under the content: nothing of the form is left under the bar when the page is scrolled to its end.
-  test('mid-page the bar is still on the bottom edge, and at the end of the page it ends under the last of the content, not over it', async ({ page }, testInfo) => {
+  test('mid-page the bar is still on the bottom edge, and at the end of the page it rests under the last of the content, not over it', async ({ page }, testInfo) => {
     await openedFA(page, testInfo, null);
     const height = defined(page.viewportSize()).height;
     await page.evaluate(() => window.scrollTo(0, Math.floor((document.documentElement.scrollHeight - window.innerHeight) / 2)));
     await expect.poll(async () => Math.abs((await barShape(page)).bottom - height), { message: 'half way down the page the bar is on the bottom edge' }).toBeLessThanOrEqual(1);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await expect.poll(async () => Math.abs((await barShape(page)).bottom - height), { message: 'at the end of the page the bar is on the bottom edge' }).toBeLessThanOrEqual(1);
+    // At the end of the page the bar rests where the content before it ends, above `main`'s own bottom padding (16, 24 or 32 px: SCR-05's bar does the same), so the bottom edge is not where it is (CI run 49984992730: 16, 24 and 32 px).
+    const padding = await page.locator('main').evaluate((main) => Number.parseFloat(getComputedStyle(main).paddingBottom));
+    await expect.poll(async () => Math.abs(height - (await barShape(page)).bottom - padding), { message: `at the end of the page the bar is main's bottom padding (${padding} px) above the bottom edge` }).toBeLessThanOrEqual(1);
     const content = defined(await page.locator('[data-review-columns]').boundingBox());
     const bar = await barShape(page);
     expect(content.y + content.height, `the columns end (${Math.round(content.y + content.height)} px) above the bar's top (${Math.round(bar.top)} px)`).toBeLessThanOrEqual(bar.top + 1);
