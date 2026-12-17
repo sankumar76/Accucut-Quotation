@@ -449,3 +449,183 @@ At 768 px high only. At any smaller height the card scrolls by rule 2 and TL-10 
 - **developer:** no build change. If the test change is placed: `expectedRowHeight` and the `Band` helper of `tests/e2e/estimate-review-tree.spec.ts`; F-G in TL-8. The 76 px in TL-15 is left as it is.
 - **qa-engineer:** the pre-check's 148 px row is exact under A3.4; map F-G to DEF-216. The 134 px finger rows are 116 + 18, unchanged.
 - **ux-expert (me):** N-prime measures A3.4, A3.5 and A3.8 against the running build.
+
+## Amendment 4 (2026-12-17): deep rows, levels 3 and 4 (LV-1 to LV-5 of the reading `tree-levels-3-4-43d8c661-2026-12-17.md`; DL-817 (3)). **Proposed, pending main-session decision (the recommendation is visible, see A4.5)**
+
+| Field | Value |
+|---|---|
+| Author / date | ux-expert, 2026-12-17 |
+| Status | **Proposed.** Nothing here is built, and no ux-spec text is changed. The recommended option is **visible** to the delivery lead (levels 3 and 4 stop stepping in on a phone and on a finger from 1024 px), so it waits for the main session's decision before the fix PR is opened. The parts that are not visible (A4.2 lever H) can go ahead on their own |
+| Asked by | The main session, for the one fix PR that closes LV-1, LV-2, LV-3, the two same-day acceptance terms (the count on one line; sub-line 1 at most two lines) and, if the same lever does it, LV-5 |
+| Read from | The reading above (sections 4, 5, 6, 7, 9 and the appendix); `review-tree-row.tsx`, `tree-row-face.tsx`, `parts-tree-list.tsx` (`LAST_INDENTED_LEVEL = 5`, the `ul` classes at line 125), `review-tree.tsx` (`data-review-tree` on the card, the drawer and the first paint), `tree-column-panel.ts`, `globals.css` (`fine-wide`, the layers) at master `43d8c661`; A1.2 to A1.6, A3.2 to A3.5 above; the mock-up `screens.css:612` (20 px a level through level 4); RISK-060 |
+| Not done | **No browser, no build, no measurement.** Every width below is the reading's measured room plus arithmetic from the code. Glyph model for names (IBM Plex Sans 14 px, "Invented text" about 81 px; "Invented" about 54 px) reproduces the reading's name lines at four places (6.6 px: 12 lines; 20.6 px: 5; 46.0 px: 2; 52.6 px: 2) and is good to about 5 percent. Where the build and a number here differ by more than 2 px, the build's number is reported to me before a test changes |
+| Changes SCR-05 or DL-409 (C)? | **No.** Every rule below is keyed on `data-review-tree`, which only the Lead's tree draws. No `.tsx` file is in the diff, so SCR-05 and the Engineer's row stay byte for byte (TL-12) |
+| Levels 1 and 2 | **Pixel-identical** at every width and pointer under all three options (A4.7, T-1). A1 to A3 are not touched |
+
+### A4.1 The arithmetic the options start from
+
+Room for sub-line 1 (its content width, measured in the reading, section 4), the width of a name column (derived: room less 28 px; it reproduces the reading's name lines), and what has to fit.
+
+| Where | L1 | L2 | **L3** | **L4** | Name column L3 / L4 now |
+|---|---|---|---|---|---|
+| 360 (drawer 288), both pointers | 152.8 | 113.4 | **74.0** | **34.6** | 46.0 / 6.6 |
+| 320 (drawer 281.6, 88vw; reflow, WCAG 1.4.10) | 146.4 | 107.0 | 67.6 | 28.2 | 39.6 / 0.2 |
+| 1024 and 1366, finger | 166.8 | 127.4 | 88.0 | 48.6 | 60.0 / 20.6 |
+| 1024 and 1366, mouse | 186.8 | 151.4 | 116.0 | 80.6 | 88.0 / 52.6 |
+
+To fit: figure 46.2 / 88.2 / **100.8** px (short, usual, 10-digit); count `12.5 nos` **47.1** px, never broken; one line needs count + 12 + figure. With a typed count the row takes two lines (count, then the figure alone), so the room needed is the larger of the two, **100.8 px**, not their sum. A level costs 39.4 px at 360 (25 px of indent and guide line, 14.4 px of Sl. No) and 35.4 px with a mouse from 1024 px (21 and 14.4).
+
+Two facts make a CSS-only fix possible.
+
+1. **The figure is right aligned and the space to its left on its own line is empty.** A figure wider than the room can extend left, into space that holds nothing (the line is below the name's lines), without touching the count, the name or the status mark. The room it lacks today is borrowed from there, not taken from anything. The farthest it can go is the link's left edge: **80.0 px (L3) and 94.4 px (L4)** left of where the sub-line starts, against a need of 26.8 and 66.2 px at 360 with no other change.
+2. **Every hook the Lead's tree needs exists already**: `data-review-tree` (card, phone drawer and first paint alike, `review-tree.tsx:62`), `data-part-row` on each `li`, `data-tree-fig` and `data-tree-figure` on sub-line 1 and its figure. The indent is the shared list's (`ml-s-5 border-l`, `fine-wide:ml-s-3 fine-wide:pl-s-2`), which SCR-05 also draws; a rule in `globals.css` reaches only the Lead's tree. It must be **unlayered**: the utilities layer beats a rule written in `@layer components`. The code already stops the staircase at level 5 (`LAST_INDENTED_LEVEL`); this amendment moves that stop to level 2 for the Lead's tree where the room is short. The precedent for CSS in place of a utility string is the comment at `globals.css:385` (a class costs nothing on the route's first load).
+
+### A4.2 Three levers
+
+| Lever | What it does | Where | Visible? |
+|---|---|---|---|
+| **H, hang** | Sub-line 1 of a figured row is packed to the end (`justify-content: flex-end`), the element before the figure takes `margin-right: auto`, so count and tag stay at the left and the figure stays at the right as now. A figure wider than its line then overflows **to the left**, not the right. The count and the tag get `white-space: nowrap` (the count never breaks inside itself) | Every level, width and pointer | **No, where the figure fits** (every case that passes today, so levels 1 and 2 and 768 px). It shows only on the rows that overflow today |
+| **F, flat** | The children list of a row at level 2 or deeper takes no margin, no padding and no guide line of its own, so rows of level 3 and deeper start at level 2's left edge. The level-2 guide line runs beside the whole branch, and the Sl. No (`1.1.1.1`) tells the depth | **Below 768 px (the drawer), and from 1024 px with a finger** (`not (pointer: fine)`). **Not** at 768 to 1023 px (the panel is 720 px and passes) and **not** with a mouse from 1024 px (the card passes except L4's figure, which H covers) | **Yes**, at levels 3 and deeper in those two places: the mock-up draws a 20 px step at every level through level 4 |
+| **S, stack** | Sub-line 1 and the link of a row at level 3 or deeper start at the row's left edge (the tile), not at the name | Same region as F | **Yes**: the count and the link no longer start where the name starts (the "ragged" look A1.3 rejected) |
+
+### A4.3 The options
+
+All three include H. They differ in what else moves.
+
+| | **Option 1: H + F from level 4** | **Option 2: H + F from level 3 (recommended)** | **Option 3: H + S from level 3** |
+|---|---|---|---|
+| Changes | Rows of level 4 and deeper start at level 3's edge. Levels 1 to 3 step as the mock-up | Rows of level 3 and deeper start at level 2's edge | The staircase stays. Count and link of rows from level 3 start at the tile |
+| LV-1 (drawer scrolls, L3 and L4 overflow) | Closed | **Closed** | Closed |
+| LV-2 (card scrolls with a finger) | Closed | **Closed** | Closed |
+| LV-3 (L4 figure past row or mark, mouse) | Closed by H (hang 7.6 and 20.2 px) | **Closed by H** | Closed by H |
+| Count on one line; sub-line 1 at most two lines | Met | **Met** | Met |
+| **LV-5 (name at L4)** | **Improved, not closed**: name column 31.6 px at 360, 3 lines for "Invented text" (was 12); 45.6 px with a finger at 1024, 2 lines (was 5) | **Closed**: 56.6 px at 360 (2 lines, as the passing L4 at 1024 with a mouse, 52.6 px); 70.6 px with a finger at 1024 (2 lines) | **Open**: name column unchanged, 6.6 px, 12 lines |
+| Delivery lead sees a design change against the mock-up and the rulings | **Yes**, from level 4, only below 768 px and with a finger from 1024 px | **Yes**, from level 3, same two places | **Yes**, at deep rows, same two places, and the left edge is ragged |
+| Risk to tests | Existing tests untouched (levels 1 and 2, 768 and mouse heights do not move). New deep-row assertions. Level-4 names still take several lines at 360, so the heights depend on the name | Same, and the name is 2 lines at both levels: the heights in A4.7 are firm | Same, and the 12-line name keeps row heights near 350 to 430 px at 360 |
+| Risk to bytes (RISK-060) | **0 B of JS**: `globals.css` only, about 0.5 KB raw (about 0.2 KB gzip) in the one stylesheet. No `.tsx` | Same | Same |
+
+**Considered and not offered.** A wider phone drawer (88vw, 316.8 px, +28.8 px): changes every phone row at levels 1 and 2 (the level-1 10-digit row stops wrapping, 182 to 164 px), edits the Engineer's shared sheet or needs a Lead-only override, and still leaves level 4 at 63 px. A smaller figure at deep levels (12 px, A1.3): 86.4 px for the 10-digit figure, 1.8 px short at level 3 and 3.6 short at level 4 even after F, and a figure smaller than on SCR-07. **H alone** (no F, no S) closes LV-1 to LV-3 for the figure but leaves the count 12.5 px wider than its room at 360 L4 (it ends 4.5 px past the row) and LV-5 at 12 lines, so it does not meet the acceptance terms; it is the fallback if the delivery lead refuses every visible change, with those two findings left open and graded again.
+
+### A4.4 The widths that close it (10-digit figure `1,68,89,808.07`, 100.8 px, with a typed count `12.5 nos`, 47.1 px)
+
+Sub-line 1 takes two lines: the count on the first, the figure alone on the second, ending where the status icon ends. Room is the sub-line's content width; hang is the figure's width less the room (it extends that far left of where the sub-line starts, never right).
+
+| Level, where | Option 2 room | Count (47.1) | Figure (100.8) | Hang | Figure's left edge, from the link's left edge | Option 1 room | Option 3 room |
+|---|---|---|---|---|---|---|---|
+| **L4, 360** | **84.6** | fits, 37.5 spare | hangs | **16.2** | 78.2 (the tile ends at 28) | 59.6 (hang 41.2) | 129.0 (none) |
+| L4, 320 | 78.2 | fits, 31.1 spare | hangs | 22.6 | 71.8 | 53.2 (hang 47.6) | 122.6 (none) |
+| **L4, 1024 finger** | 98.6 | fits, 51.5 spare | hangs | 2.2 | 92.2 | 73.6 (hang 27.2) | 143.0 (none) |
+| **L4, 1024 and 1366 mouse** | 80.6 (not changed) | fits, 33.5 spare | hangs | **20.2** | 74.2 | 80.6 | 80.6 |
+| L3, 360 | 99.0 | fits | hangs | 1.8 | 78.2 | 74.0 (hang 26.8) | 154.0 (none) |
+| L3, 1024 finger | 113.0 | fits | fits, no hang | 0 | n/a | 88.0 (hang 12.8) | 168.0 (none) |
+| L3, 1024 and 1366 mouse | 116.0 | fits | fits | 0 | n/a | 116.0 | 116.0 |
+
+Every hang is at most 94.4 px, so the figure is always inside the row and never under the tile. At 360 px the guaranteed figure is up to about 179 px wide at L4 (Option 2), about 16 digits. The usual figure `68,89,808.07` (88.2 px) hangs 3.6 px at 360 L4, 0 px at 1024 with a finger, 7.6 px with a mouse. The short figure never hangs. A count alone (a Sub-Assembly) fits at every level (47.1 px against at least 56.6 px at 360).
+
+### A4.5 Recommendation: Option 2, scoped as in A4.2
+
+**Option 2.** It is the only option that closes all five findings, including the name that is a letter wide at level 4, with one rule that the code already has the shape of (the staircase already stops at level 5). The visible part is limited to the two places that fail: the phone drawer and a finger from 1024 px. A mouse at any width, and every tree at 768 to 1023 px, keep the stairs as the mock-up draws them; with a mouse from 1024 px only a figure that is too wide moves, and it moves left under its own row. Option 1 changes less but leaves a 4-letter name column at 360 (the finding the delivery lead would see first on a phone). Option 3 keeps the stairs but breaks the one alignment rule the delivery lead asked for and leaves the name open.
+
+**The one-line question for the delivery lead (visible):** "On a phone, and on a tablet held with a finger at 1024 px or wider, the parts tree will stop stepping in after level 2, so levels 3, 4 and deeper line up under level 2 (the number, such as 1.1.1.1, and the branch line still show the depth); with a mouse nothing steps differently. Do you accept this?"
+
+If the answer is no, H alone is the fallback (A4.3), with LV-5 and the 360 px count at level 4 left open as findings.
+
+### A4.6 The rule, exactly (for the developer; not written into code by me)
+
+In `src/app/globals.css`, **unlayered** (after the layers, with the other plain rules):
+
+```css
+/* Deep rows of the Lead's tree (ruling Amendment 4, DL-817 (3)). Keyed on data-review-tree: SCR-05 never has it. */
+[data-review-tree] [data-tree-fig] > :not([data-tree-figure]) { white-space: nowrap; }
+[data-review-tree] [data-tree-fig]:has(> [data-tree-figure]) { justify-content: flex-end; }
+[data-review-tree] [data-tree-fig] > :has(+ [data-tree-figure]) { margin-right: auto; }
+@media (width < 768px), ((width >= 1024px) and (not (pointer: fine))) {
+  [data-review-tree] [data-part-row] [data-part-row] > ul { margin-left: 0; padding-left: 0; border-left-width: 0; }
+}
+```
+
+Notes. (a) `[data-part-row] [data-part-row] > ul` is the children list of a row that has a row above it, that is of level 2 or deeper. (b) The wrap decision is unchanged: the items and the 12 px gap are the same, and an auto margin takes no room when the line breaks, so the A1.6 biconditional holds at every level. (c) The one thing I could not check without a browser is that a flex item wider than its line, packed `flex-end`, overflows at the start (left) side. It is the long-standing behaviour of `justify-content` (the default is the unsafe one; the `safe` keyword exists to stop it), and TL-26 below detects it if a browser differs. **Fallback if it does not:** give `[data-tree-fig]` of a figured row `margin-left: -32px` and its first child that is not the figure `margin-left: 32px`; the wrap threshold is unchanged, but the content width in the A1.6 biconditional is then the box's width less 8 and less 32. (d) At 768 to 1023 px, and with a mouse from 1024 px, the second block does not apply. Making F apply at every width is one edit (drop the media condition); I do not recommend it, because it changes rows that pass.
+
+### A4.7 Test values (Option 2; the same exactness as A3: heights and widths +/-2 px unless stated)
+
+Fixtures: the reading's six (section 3), calculated, invented, row name "Invented text". Rows: 1.1.1 Part and 1.2.1 Fastener (L3), 1.1.2 Sub-Assembly (L3, count only), 1.1.1.1 Fastener and 1.1.2.1 Part (L4). **TL-8 gains deep rows** (at 360 with a finger and a mouse, at 1024 with a finger, at 1024 and 1366 with a mouse) and these:
+
+**T-1, levels 1 and 2 do not move.** Every height and every width of levels 1 and 2 at 360, 768, 1024 and 1366, both pointers, equals the reading's appendix to the pixel (A1.5, A3.4). The existing assertions pass unchanged.
+
+**T-2, sub-line 1's content width (the room).**
+
+| Where | L1 | L2 | L3 | L4 |
+|---|---|---|---|---|
+| 360 and 320, both pointers | 152.8 (320: 146.4) | 113.4 (107.0) | **99.0** (92.6) | **84.6** (78.2) |
+| 768, both pointers | 566.8 | 527.4 | 488.0 | 448.6 |
+| 1024 and 1366, mouse | 186.8 | 151.4 | 116.0 | 80.6 |
+| 1024 and 1366, finger | 166.8 | 127.4 | **113.0** | **98.6** |
+
+**T-3, the left edge (flat).** In the region (below 768 px; a finger from 1024 px) the row link of a level-3 and a level-4 row starts at the same x as the level-2 row's link (difference 0, +/-1). The level-3 and level-4 children lists have `margin-left` 0 and no border. Elsewhere unchanged: a step of 25 px a level at 768 and a finger below 1024, 21 px a level with a mouse from 1024 px.
+
+**T-4, the name column (`[data-row-name]`, +/-3).** 360: L3 **71.0**, L4 **56.6**. 1024 finger: L3 **85.0**, L4 **70.6**. Not asserted as lines (a boundary): at 1024 with a finger the L3 name "Invented text" (about 81 px) is **1 or 2 lines** (85.0 px column); everywhere else in the region it is 2 lines.
+
+**T-5, the figure.** Right edge equals the status icon's right edge (+/-2), as A1.6. Left edge at least 40 px right of the link's left edge. Hang (figure width less room), for no count or a wrapped count:
+
+| Where | Short `618.37` | Usual `68,89,808.07` | 10-digit `1,68,89,808.07` |
+|---|---|---|---|
+| 360, L3 / L4 | 0 / 0 | 0 / 3.6 | 1.8 / 16.2 |
+| 1024 finger, L3 / L4 | 0 / 0 | 0 / 0 | 0 / 2.2 |
+| 1024 and 1366 mouse, L3 / L4 | 0 / 0 | 0 / 7.6 | 0 / 20.2 |
+
+**T-6, no cut and no scroll.** In all 96 loads, `scrollWidth - clientWidth` of the page, the body, the drawer, the card and the panel is 0 (at most 1 for rounding). No figure or count is past its row's right edge or past the status mark; none is cut by an ancestor (the reading's probe, 0 rows of 336).
+
+**T-7, count and lines.** The count has one line box (never `12.5` over `nos`) in every row, at every level and width. Sub-line 1 is **24 px** on one line and **42 px** wrapped (**44 px** with a mouse from 1024 px), never 58. Wrapped rows: with a typed count, `12.5 nos` and `68,89,808.07` or the 10-digit figure wrap at every level 2 to 4 at 360; `2 nos` with `618.37` (87.6 px) wraps at 360 L4 (room 84.6, 3.0 over) and fits at L3 (99.0); at 1024 with a finger `2 nos` fits at L3 and L4 (98.6).
+
+**T-8, heights** (Part rows, calculated, link line 44 px, name "Invented text" 2 lines, the link of a 2-line name 52 px; formula: link + sub-line 1 + 44 + 4 (+ 48 slot with a mouse below 1024)):
+
+| Where, row | One line | Wrapped |
+|---|---|---|
+| 360 mouse, editable: L3 and L4 Part | **172** | **190** |
+| 360 mouse: L3 Sub-Assembly (count only) | **128** | n/a |
+| 360 finger, not selected: L3 and L4 Part | **124** | **142** |
+| 360 finger: L3 Sub-Assembly | **80** | n/a |
+| 1024 and 1366 finger: L4 Part | **124** | **142** |
+| 1024 and 1366 finger: L3 Part, 2-line name | 124 | 142 |
+| 1024 and 1366 finger: L3 Part, 1-line name | 116 | 134 |
+| 1024 and 1366 mouse (unchanged): L3 Part | 128 | 148 |
+| 1024 and 1366 mouse (unchanged): L4 Part (link wraps, 48 px) | 168 | 188 |
+
+Changed from the reading: 360 L3 `2 nos` rows (190 and 142 become 172 and 124, they now fit) and every L4 row (the 12-line name is gone: 414, 396, 430 become 190 or 172; finger 366, 348, 382 become 142 or 124); 1024 finger L4 (208 and 190 become 142 and 124). Which rows are wrapped is decided by the measured A1.6 biconditional, not by this table.
+
+**T-9, region guard.** At 768 (both pointers) and at 1024 and 1366 with a mouse the rule block of F does not apply (the `ul` margin is as before); at 1024 with a finger and at 360 it does. The E2E projects are 360 (finger), 768 (finger) and 1366 (mouse): **the finger at 1024 needs a touch context at 1024 px in the new test**, as the reading used.
+
+**TL-26, the hang goes left.** For the 10-digit no-count row at 360 L4: the figure's left edge is less than the sub-line's left edge (it hangs) and its right edge is at the status icon's. If it is not, the A4.6 fallback is applied and this ruling is told.
+
+### A4.8 What this does not cover, and what I did not measure
+
+1. **A warned row (the "Quantity 0" mark) is not in the reading and not fixed here.** By arithmetic (count about 28 px, mark about 83 px, figure 46 px) a warned row at 360 takes **three lines from level 2** (count, mark, figure), which is outside the two-line term and outside "levels 1 and 2 pass in full", because those fixtures had no warning. Not measured; it is a candidate finding (LV-6) for the N-prime reading with one warned row at levels 2 to 4 at 360 and 1024 with a finger. None of the three options changes it.
+2. **Levels 5 to 10** (`MAX_TREE_DEPTH` is 10) were not read. F applies to them too. At 360 the Sl. No alone outgrows the room: the name column at 360 under Option 2 is 42.2 px at level 5, 27.8 at level 6, 13.4 at level 7 and none from level 8. A tree that deep needs its own ruling; it is not new (today the same rows are narrower still).
+3. **SCR-07** draws the same tree (`data-review-tree` through `ReviewTreeFrame`), so the rule reaches it. It needs the same re-check at 360 and with a finger at 1024.
+4. The name's line count rests on the glyph model (about 5 percent). T-4 asserts widths, which are firm, and not lines.
+5. Whether the first-paint tree and the editing island still draw the same rows (`review-tree-reserve.test.ts`) is untouched: both carry `data-review-tree`.
+
+### A4.9 Issues for other roles
+
+- **master:** place this with DL-817 (3); note that A1.4's reason sentence can be corrected once the fix reads Pass (wording in the reading, section 8, with the new rooms of T-2); DL-594 note (5) keeps "once" for levels 1 and 2 only until then; the visible question of A4.5 goes to the delivery lead through the main session.
+- **developer (after the decision):** one file, `src/app/globals.css` (A4.6), and tests first: TL-8 deep rows with T-3 to T-8 and TL-26 in `tests/e2e/estimate-review-tree.spec.ts` (a touch context at 1024 px for the finger case). `review-tree-row.tsx`, `parts-tree-list.tsx`, `tree-row-face.tsx` and `tree-chrome.ts` stay out of the diff (TL-12). State the Stage 11b figure for `/estimates/[code]` (expected unchanged: no JS); say whether the figure counts the stylesheet. Check that no unit test reads `globals.css` for a rule that forbids an unlayered block.
+- **qa-engineer:** T-1 is the guard that levels 1 and 2 did not move; the 96-load matrix of the reading is the regression set.
+- **ux-expert (me):** read the running build at 360, 768, 1024 and 1366, both pointers, to level 4, with one warned row, before the delivery lead looks.
+
+### A4.10 Master's DL-818 points, answered (the grades, the five required statements, and the question as master frames it)
+
+**Grades taken as given (DL-818 (1)):** LV-1, LV-2, LV-3 (both cases, including the 7.6 px one) Sev-3; LV-5a (the level-4 name at 360 px, and 5 lines with a finger from 1024 px) Sev-3; LV-5b (with a mouse from 1024 px, the level-4 name and "View cost details" each on two lines) Sev-4, first update; the two same-day terms bind. Option 2 closes DEF-223 (LV-1, LV-2, LV-3, LV-5a, LV-4's terms). **LV-5b is not removed by any option**: with a mouse from 1024 px nothing steps differently (A4.2, F's region), so the level-4 name stays 2 lines and the link 2 lines (168 and 188 px). It stays DEF-224, first update. If master wants it removed in this PR, F must apply with a mouse from 1024 px too (drop `not (pointer: fine)` from the media condition): level 4 would then have room 122.6 and a 94.6 px name column, one line for "Invented text" (81 px) and a one-line link (col 130.6 px); that changes the desktop tree the delivery lead looks at first, so I do not recommend it and it is not in the options.
+
+**1. A line limit for the level-4 name (Option 2).** The rule is the width of the name column, then lines follow: **at least 50 px at every level, width and pointer in the region, 7 or more characters a line**; no ellipsis and no cut (ux-spec 6.0, names wrap). Limits, with the invented names of T5 (glyph model, about 5 percent; the widths are firm, the lines a consequence): "Invented text" (13 characters, about 81 px) **at most 2 lines at levels 3 and 4 at 360, 320 and with a finger at 1024** (name column 71.0 and 56.6 at 360; 64.6 and 50.2 at 320; 85.0 and 70.6 at 1024; 320 L4 breaks "Invente / d text"); "Invented text for a deep row" (28 characters, about 174 px) **at most 3 lines at level 3 and 4 lines at level 4 at 360** (3 at 1024 with a finger), **5 lines at 320 level 4**. Without F the same 28 characters take about 12 lines at 360 L4. Row height follows: `link = 22 x lines + 8`; at 360 with a mouse a Part with the 28-character name at L4 is 216 px (4 lines, one-line sub-line 1, editable), 168 px with a finger. T-4 asserts the width, T-4b the lines, for both names.
+
+**2. The 320 px arithmetic (SC 1.4.10).** Drawer 88vw = 281.6 px, 6.4 px less than at 360. Room for sub-line 1 under Option 2: L1 146.4, L2 107.0, **L3 92.6, L4 78.2** (A4.1, T-2). L4 with a typed count and the 10-digit figure: count 47.1 px in 78.2 (31.1 spare, one line); figure 100.8 px alone on line 2, **hang 22.6 px**, its left edge 71.8 px from the link's left edge, 94.4 px being the limit; L3: hang 8.2 px. The usual figure hangs 10.0 px at L4, 0 at L3. Nothing is past the row's right edge and no element is wider than the drawer, so **no sideways scroll at 320 by arithmetic, to be read, not assumed: T-6 gains a 320 x 640 viewport, both pointers, the same 96-load matrix.** What the same arithmetic says without F (today, and under H alone): L4 room is 28.2 px, the count (47.1 px) ends 18.9 px past its room and the figure needs 72.6 px of hang, so a deep row at 320 px scrolls sideways: **today's build meets DL-818's Sev-2 trigger on SC 1.4.10 at 320 px at level 4 by this arithmetic.** That is a reason the visible part of Option 2 is needed and H alone is not enough. Option 1 at 320: L4 room 53.2, count fits (6.1 spare), no scroll, name column 25.2 px (5 lines for "Invented text"). **Not covered at 320:** levels 8 to 10 (the name column is negative from level 8, A4.8 (2)); a tree that deep at 320 px can scroll under every option and needs its own ruling.
+
+**3. SCR-05 (the Engineer's tree) and what it shares.** **Nothing it shares is changed.** The diff is `globals.css` only. Not touched: `tree-row-face.tsx` (kind tile, number, name; also drawn by `tree-node.tsx`), `parts-tree-list.tsx` (the `ul` classes, `LAST_INDENTED_LEVEL`, the arrow cell, the toolbar slot), `tree-chrome.ts`, `tree-column-panel.ts`, `sheet.tsx` and `--drawer-w` (288 px stays), `review-tree-row.tsx`. Every selector begins `[data-review-tree]`, and a search of `src` at master finds that attribute only in `review-tree.tsx` (the card, the phone drawer's frame and the island's frame); SCR-05's tree (`TreePanel`) does not carry it. DL-409 (C) (hover slot, `TOOLBAR_SLOT`, `--tree-slot-h`, the no-shift rule) is not touched: F removes a margin and a border of the children list, not a row height, so row heights do not depend on the pointer or focus. **A fact master asked for: SCR-05's level-4 name has the same room by arithmetic and this fix does not help it.** The Engineer's row is the same link inside the same list and the same arrow cell and indent: name = 137 less 4 and 8 padding, 24 tile, 50.4 number, 20 status and three 8 px gaps = **6.6 px at 360**, the Lead's column exactly. So the Engineer's level-4 name very likely breaks to about 12 lines too (it has no figure). It was not measured (the reading is the Lead's tree) and is not part of DEF-223. Making the same rule apply to SCR-05 means a change to the shared list, which is condition (a) of DL-818 (5): a separate decision. For master: the N-prime re-check covers SCR-05 (DL-810 (8)) and should read level 4 there at 360 and with a finger at 1024.
+
+**4. Bytes (RISK-060, 36 to 37 B of room).** **0 B of first-load JavaScript.** No `.tsx` is in the diff, and no class string is added to `review-tree-row.tsx` or to the list, so the editing island's chunk, which draws the row, is byte for byte what it is now. The rule is plain CSS in `globals.css` (A4.6): about 560 bytes raw and about 230 bytes gzip, in the stylesheet served to every route. Stage 11b counts JavaScript only (`scripts/lib/js-budget.ts`, "first-load JavaScript, gzip level 9"), so its figure for `/estimates/[code]` should read what it reads now (196,963 B at `04764222`, within the build's noise of about 30 B; the one-rebuild rule of DL-812 applies if noise alone crosses 197,000 B). The developer states the figure from the build and says whether any stylesheet size is also gated. If a developer is tempted to put a class on the row instead of this rule, that adds bytes to the island and needs the half-day recovery of DL-811 (5): do not.
+
+**5. Levels 1 and 2, and every level at 768 px, are unchanged.** Confirmed by construction, to be confirmed by the tests (T-1, T-9). F does not apply at 768 to 1023 px, and it matches only the children list of a row at level 2 or deeper (`[data-part-row] [data-part-row] > ul`), which holds levels 3 and deeper; levels 1 and 2 have no ancestor row of their own to match. H is on every row, but it changes no position unless the figure is wider than its line: for a figure that fits, `justify-content: flex-end` with `margin-right: auto` on the element before the figure puts the count (and the mark) at the left and the figure at the right, exactly as `ml-auto` does now, and the wrap decision, which depends on item widths and the 12 px gap alone, is the A1.6 biconditional at every level. Rows with a count and no figure (a Sub-Assembly) have no `[data-tree-figure]` and are untouched. Mouse from 1024 px: heights and positions are the reading's, and only a level-4 figure that is too wide moves, left.
+
+**The question, framed as master proposes (visible, so it goes to the main session as ONE question):** the recommended design changes how a deep row looks against the approved mock-up (levels 3 and 4 stop stepping in on a phone and with a finger from 1024 px) and nothing else master lists: not SCR-05 or what it shares, not DL-409 (C), not levels 1 and 2, not 768 px. "**A:** the ux-expert's design (Option 2), fixed before N-prime: on a phone, and on a tablet held with a finger at 1024 px or wider, the parts tree stops stepping in after level 2, so levels 3, 4 and deeper line up under level 2 (the number such as 1.1.1.1 and the branch line still show the depth); with a mouse nothing steps differently; figures and names fit with no sideways scroll at 320, 360 and 1024 px. **B:** keep the look as it is, with DEF-223 accepted in writing as Sev-3 for the first update (and, at 320 px, the Sev-2 trigger of DL-818 stands for level 4 unless a reading shows no scroll)." **My recommendation is A.** Note for the answer to B: lever H alone is not a visible change (it moves only a figure that overflows today, to the left) and sits inside my authority under DL-818 (5) (a change only to how sub-line 1 lays out at deep rows); it can go in the PR in either case, and it closes LV-3 in full, but under B the count and the name at level 4 at 360 and 320 px stay open.
+
+Changes to A4.5 and A4.7 because of the above: the one-line question in A4.5 is replaced by the A/B form here; A4.7 gains **T-4b** (the line limits above), the 320 x 640 viewport in T-6, and the checks that SCR-05's tree markup and a mouse at 1024 and 1366 px show the same heights as the reading.
