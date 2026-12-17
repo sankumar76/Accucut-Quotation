@@ -1,0 +1,396 @@
+import { expect, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test';
+
+import { CUSTOMER_CANARIES } from '../../support/customer-canary';
+import { defined } from '../../support/defined';
+import { MATERIAL_CANARIES } from '../../support/material-master-canary';
+
+import { connectToTestDatabase, createDisposableUser, E2E_ENGINEER, ensureCanaryCustomers, ensureCanaryMaterials, makeEstimateCalculable, type E2eUser } from './auth';
+import { signInAs } from './calculated-estimate';
+import { control, fieldIdOf, showTree, tree, waitForForm } from './part-form';
+import { openTreePanel, reviewTree } from './review-tree';
+import { DEVELOPMENT_URL } from './servers';
+
+/**
+ * What the deep-row specs share (AQP-650, DEF-223, DEF-225, DEF-227; UX ruling `scr06-tree-look-2026-12-16.md` Amendment 5, A5.8, A5.17 to A5.21): one estimate with rows at four levels, the readings of its rows, and the
+ * values of the ruling as tables. This file has no tests and its name does not end in `.spec.ts`. Every name, cost and path is invented.
+ *
+ * The tree (the Sl. No is the row's place): `1` a Main Assembly, `1.1` and `1.1.1` Sub-Assemblies (counts and no figure), `1.1.1.1` to `1.1.1.3` Parts at level 4 and `1.1.1.4` a Sub-Assembly at level 4, `1.1.2` to `1.1.4`
+ * Parts at level 3. The Parts carry a figure of ten digits, nine digits and a short one (by the Machining Cost typed into each), and two of them each a 13-character and a 28-character name.
+ */
+
+const HEADERS = { origin: DEVELOPMENT_URL, 'content-type': 'application/json' };
+const CUSTOMER = defined(CUSTOMER_CANARIES[0]);
+const FUTURE = '2099-12-31T10:00';
+
+export const SHORT_NAME = 'Invented text';
+export const LONG_NAME = 'Invented text for a deep row';
+
+/** The rows of the fixture by what they show. */
+export const ROWS = {
+  level1: '1',
+  level2: '1.1',
+  level3Assembly: '1.1.1',
+  level3: { ten: '1.1.2', usual: '1.1.3', short: '1.1.4' },
+  level4: { ten: '1.1.1.1', usual: '1.1.1.2', short: '1.1.1.3' },
+  level4Assembly: '1.1.1.4',
+  /** The 13-character and the 28-character name sit on these rows (the second and the third Part of each level). */
+  names: { '1.1.3': SHORT_NAME, '1.1.4': LONG_NAME, '1.1.1.2': SHORT_NAME, '1.1.1.3': LONG_NAME },
+} as const;
+
+/** Machining Cost (AP) of each Part: with the seeded rates at 0 the row's figure is this times the count of 12.5, so 3,00,00,000.00 (ten digits), 30,00,000.00 (nine) and a short one. */
+const COSTS: Readonly<Record<string, string>> = { '1.1.2': '2400000.00', '1.1.3': '240000.00', '1.1.4': '49.00', '1.1.1.1': '2400000.00', '1.1.1.2': '240000.00', '1.1.1.3': '49.00' };
+
+export interface DeepEstimate {
+  readonly code: string;
+  readonly estimateId: string;
+  readonly lead: E2eUser & { readonly id: string };
+}
+
+async function addRow(api: APIRequestContext, estimateId: string, parentId: string | null, nodeKind: 'MAIN_ASSEMBLY' | 'SUB_ASSEMBLY' | 'PART'): Promise<string> {
+  const added = await api.post(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/nodes`, { headers: HEADERS, data: { parentId, nodeKind } });
+  expect(added.status(), `a ${nodeKind} is added`).toBe(201);
+  return defined(((await added.json()) as { nodeId: string | null }).nodeId);
+}
+
+async function typeInput(api: APIRequestContext, estimateId: string, slNo: string, letter: string, value: string): Promise<void> {
+  const read = await api.get(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/tree`);
+  expect(read.status()).toBe(200);
+  const row = defined(((await read.json()) as { nodes: ReadonlyArray<{ id: string; slNo: string; revision: number }> }).nodes.find((candidate) => candidate.slNo === slNo));
+  const saved = await api.patch(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/nodes/${row.id}/inputs`, { headers: HEADERS, data: { revision: row.revision, values: { [fieldIdOf(letter)]: value } } });
+  expect(saved.status(), `column ${letter} of ${slNo} is saved`).toBe(200);
+}
+
+/** The ID of a person of the set-up project by e-mail, for the key of the stored tree width. */
+export async function userIdOf(email: string): Promise<string> {
+  const client = await connectToTestDatabase();
+  try {
+    const { rows } = await client.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [email]);
+    return defined(rows[0]).id;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * The fixture, as a Draft: a task for the E2E Engineer made by a Lead of the case's own, the ten rows, every input Calculate needs, the two names and the Machining Costs typed through the Lead's requests. Nothing is
+ * calculated yet, so the Lead's tree shows dashes and the Engineer's tree is the Draft of SCR-05. The Lead is signed in at the end.
+ */
+export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<DeepEstimate> {
+  await ensureCanaryCustomers();
+  await ensureCanaryMaterials();
+  const lead = await createDisposableUser('axe', testInfo, 'LEAD');
+  await signInAs(page, lead);
+  const context = (await (await page.request.get(`${DEVELOPMENT_URL}/api/v1/options/assign-context`)).json()) as { engineers: ReadonlyArray<{ id: string; name: string }> };
+  const engineer = defined(context.engineers.find((candidate) => candidate.name === E2E_ENGINEER.name));
+  const created = await page.request.post(`${DEVELOPMENT_URL}/api/v1/tasks`, {
+    headers: HEADERS,
+    data: { engineerId: engineer.id, customerId: CUSTOMER.id, folderPath: `\\\\e2e-server\\e2e-share\\RFQ-deep-${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`, deadline: FUTURE, title: 'Invented deep tree', subject: 'Invented subject' },
+  });
+  expect(created.status()).toBe(201);
+  const task = (await created.json()) as { code: string; estimate: { id: string } };
+  const estimateId = task.estimate.id;
+  const api = page.request;
+  const main = await addRow(api, estimateId, null, 'MAIN_ASSEMBLY');
+  const level2 = await addRow(api, estimateId, main, 'SUB_ASSEMBLY');
+  const level3 = await addRow(api, estimateId, level2, 'SUB_ASSEMBLY');
+  for (let index = 0; index < 3; index += 1) await addRow(api, estimateId, level3, 'PART');
+  await addRow(api, estimateId, level3, 'SUB_ASSEMBLY');
+  for (let index = 0; index < 3; index += 1) await addRow(api, estimateId, level2, 'PART');
+  await makeEstimateCalculable(estimateId, defined(MATERIAL_CANARIES[0]).id);
+  for (const [slNo, name] of Object.entries(ROWS.names)) await typeInput(api, estimateId, slNo, 'D', name);
+  for (const [slNo, cost] of Object.entries(COSTS)) await typeInput(api, estimateId, slNo, 'AP', cost);
+  return { code: task.code, estimateId, lead };
+}
+
+/** The set-up Engineer presses Calculate (the request the button sends); the estimate is Prepared and the Lead is signed in again. */
+export async function calculateDeepEstimate(page: Page, estimate: DeepEstimate): Promise<void> {
+  await signInAs(page, E2E_ENGINEER);
+  const calculated = await page.request.post(`${DEVELOPMENT_URL}/api/v1/estimates/${estimate.estimateId}/calculate`, { headers: HEADERS });
+  expect(calculated.status(), "the Engineer's Calculate").toBe(200);
+  await signInAs(page, estimate.lead);
+}
+
+/** One row of a tree as it is drawn. Lengths are in CSS pixels. */
+export interface RowReading {
+  readonly slNo: string;
+  /** 1 for a Main Assembly, 2 for a row under it, and so on. */
+  readonly level: number;
+  /** The row's own item (`li`) left edge: the staircase. */
+  readonly itemLeft: number;
+  readonly linkLeft: number;
+  readonly linkHeight: number;
+  /** The name: its box, its font, the lines it takes, and the lines as text (a break inside a word is a break between two letters of one word). */
+  readonly name: { readonly width: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string> };
+  readonly figure: { readonly text: string; readonly width: number; readonly left: number; readonly right: number; readonly fontSize: number; readonly lineHeight: number } | null;
+  /** Sub-line 1 (`data-tree-fig`): its left edge and its height, and the count in it. */
+  readonly line1: { readonly left: number; readonly right: number; readonly height: number } | null;
+  readonly count: { readonly left: number; readonly right: number; readonly lines: number } | null;
+  readonly markRight: number | null;
+  readonly rowRight: number;
+  /** The toolbar's box (`data-row-actions`), when the row has one in view. */
+  readonly toolbar: { readonly left: number; readonly right: number } | null;
+  /** The height of the row's own box (its first `div`: the link, the sub-lines and the toolbar slot). */
+  readonly rowHeight: number;
+  readonly hasCostLink: boolean;
+  readonly selected: boolean;
+}
+
+/** Reads every row of the tree `nav` in one step. */
+export function readRows(nav: Locator): Promise<RowReading[]> {
+  return nav.evaluate((root) => {
+    const boxOf = (element: Element | null | undefined): DOMRect | null => (element === null || element === undefined ? null : element.getBoundingClientRect());
+    /** The lines a text takes, as the text of each line: a letter belongs to the line its box is on. */
+    const linesOf = (element: Element): string[] => {
+      const lines: Array<{ top: number; text: string }> = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.sr-only') !== null) continue;
+        const text = node.textContent ?? '';
+        const range = document.createRange();
+        for (let index = 0; index < text.length; index += 1) {
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          const rect = range.getClientRects()[0];
+          if (rect === undefined || (rect.width === 0 && text.charAt(index).trim() === '')) continue;
+          const top = Math.round(rect.top);
+          const last = lines[lines.length - 1];
+          if (last !== undefined && Math.abs(last.top - top) <= 3) last.text += text.charAt(index);
+          else lines.push({ top, text: text.charAt(index) });
+        }
+      }
+      return lines.map((line) => line.text.trim()).filter((line) => line !== '');
+    };
+    const items = Array.from(root.querySelectorAll('li[data-part-row]'));
+    return items.map((item) => {
+      const box = item.querySelector(':scope > div') ?? item;
+      const number = box.querySelector('[data-sl-no]');
+      const link = number?.parentElement ?? null;
+      const nameElement = number?.nextElementSibling ?? null;
+      const nameStyle = nameElement === null ? null : getComputedStyle(nameElement);
+      const figureElement = box.querySelector('[data-tree-figure]');
+      const figureBox = boxOf(figureElement);
+      const figureStyle = figureElement === null ? null : getComputedStyle(figureElement);
+      const lineElement = box.querySelector('[data-tree-fig]');
+      const lineBox = boxOf(lineElement);
+      const countElement = lineElement === null ? null : Array.from(lineElement.children).find((child) => child !== figureElement && /nos/.test(child.textContent ?? '')) ?? null;
+      const countBox = boxOf(countElement);
+      const toolbar = boxOf(box.querySelector('[data-row-actions] > div'));
+      let depth = 0;
+      for (let up: Element | null = item; up !== null; up = up.parentElement?.closest('li[data-part-row]') ?? null) depth += 1;
+      return {
+        slNo: number?.textContent?.trim() ?? '',
+        level: depth,
+        itemLeft: item.getBoundingClientRect().left,
+        linkLeft: boxOf(link)?.left ?? -1,
+        linkHeight: boxOf(link)?.height ?? -1,
+        name: {
+          width: boxOf(nameElement)?.width ?? -1,
+          fontSize: nameStyle === null ? -1 : parseFloat(nameStyle.fontSize),
+          lineHeight: nameStyle === null ? -1 : parseFloat(nameStyle.lineHeight),
+          lines: nameElement === null ? [] : linesOf(nameElement),
+        },
+        figure:
+          figureBox === null || figureStyle === null
+            ? null
+            : { text: figureElement?.textContent?.trim() ?? '', width: figureBox.width, left: figureBox.left, right: figureBox.right, fontSize: parseFloat(figureStyle.fontSize), lineHeight: parseFloat(figureStyle.lineHeight) },
+        line1: lineBox === null ? null : { left: lineBox.left, right: lineBox.right, height: lineBox.height },
+        count: countBox === null || countElement === null ? null : { left: countBox.left, right: countBox.right, lines: linesOf(countElement).length },
+        markRight: boxOf(box.querySelector('[data-completeness]'))?.right ?? null,
+        rowRight: boxOf(box)?.right ?? -1,
+        toolbar: toolbar === null || toolbar.width <= 2 ? null : { left: toolbar.left, right: toolbar.right },
+        rowHeight: boxOf(box)?.height ?? -1,
+        hasCostLink: box.querySelector('[data-tree-cost-link]') !== null,
+        selected: box.querySelector('a[aria-current="true"], a[aria-current="page"]') !== null,
+      };
+    });
+  });
+}
+
+/** What scrolls sideways (`scrollWidth - clientWidth`), by name: the page, the body, and the tree's own container and card where there are some. Nothing is allowed to (T1). */
+export function sidewaysScroll(page: Page): Promise<Record<string, number>> {
+  return page.evaluate(() => {
+    const result: Record<string, number> = { page: document.documentElement.scrollWidth - document.documentElement.clientWidth, body: document.body.scrollWidth - document.body.clientWidth };
+    const named: ReadonlyArray<readonly [string, string]> = [
+      ['drawer', '[role="dialog"]'],
+      ['card', '[data-review-tree]'],
+      ['panel', '#parts-tree-panel'],
+      ['column', '#parts-tree-column'],
+      ['cost panel', '[data-cost-tree]'],
+      ['tree', 'nav[aria-label]'],
+    ];
+    for (const [name, selector] of named) {
+      const element = document.querySelector(selector);
+      if (element !== null) result[name] = element.scrollWidth - element.clientWidth;
+    }
+    // Every text box of the tree (T2: TL-8's probe): the row's items, links, sub-lines and figures.
+    const boxes = Array.from(document.querySelectorAll('li[data-part-row], li[data-part-row] a, [data-tree-fig], [data-tree-figure], [data-row-link]'));
+    result['text boxes'] = Math.max(0, ...boxes.map((box) => box.scrollWidth - box.clientWidth));
+    return result;
+  });
+}
+
+/** No text of the tree is smaller than 12 px (T9): the smallest font size of any text in it (what a screen reader alone reads is left out). */
+export function smallestText(nav: Locator): Promise<number> {
+  return nav.evaluate((root) => {
+    let smallest = Infinity;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (parent === null || parent.closest('.sr-only') !== null || (node.textContent ?? '').trim() === '') continue;
+      smallest = Math.min(smallest, parseFloat(getComputedStyle(parent).fontSize));
+    }
+    return smallest;
+  });
+}
+
+// ---- Views --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+/** A width and a pointer a case reads the trees at. */
+export interface Setting {
+  readonly width: number;
+  readonly height: number;
+  readonly mouse: boolean;
+}
+
+const escaped = (slNo: string): string => slNo.replaceAll('.', '\\.');
+export const rowLink = (page: Page, nav: Locator, slNo: string): Locator => nav.getByRole('link').filter({ has: page.locator('[data-sl-no]', { hasText: new RegExp(`^${escaped(slNo)}$`) }) });
+export const rowOf = (rows: ReadonlyArray<RowReading>, slNo: string): RowReading => {
+  const row = rows.find((candidate) => candidate.slNo === slNo);
+  if (row === undefined) throw new Error(`row ${slNo} is not in the tree: ${rows.map((entry) => entry.slNo).join(', ')}`);
+  return row;
+};
+
+/** The tree of SCR-05 or SCR-06 is on screen where the width puts it: the drawer below 768 px (opened), the panel at 768 px, the card from 1024 px. */
+export async function showReviewTree(page: Page): Promise<Locator> {
+  await openTreePanel(page);
+  return reviewTree(page);
+}
+
+/** The cost-details tree: a `details` that is closed below 1024 px (its summary opens it), the column from 1024 px. */
+export async function showCostTree(page: Page): Promise<Locator> {
+  const panel = page.locator('[data-cost-tree]');
+  if ((await panel.getAttribute('open')) === null && (page.viewportSize()?.width ?? 1_366) < 1024) await panel.locator('summary').click();
+  const nav = panel.locator('nav');
+  await expect(nav.locator('li[data-part-row]')).toHaveCount(10);
+  return nav;
+}
+
+/** SCR-05 as the Engineer: the tree where the width puts it, with its ten rows. */
+export async function showEngineerTree(page: Page): Promise<Locator> {
+  const phone = (page.viewportSize()?.width ?? 1_366) < 768;
+  if (phone && (await tree(page).isVisible())) return tree(page);
+  await showTree(page);
+  await expect(tree(page).locator('li[data-part-row]')).toHaveCount(10);
+  return tree(page);
+}
+
+/** The Engineer's workspace is up (the part form is the sign, as in the tree specs). */
+export async function openedByTheEngineer(page: Page, estimate: DeepEstimate): Promise<void> {
+  await signInAs(page, E2E_ENGINEER);
+  const response = await page.goto(`/estimates/${estimate.code}`);
+  expect(response?.status()).toBe(200);
+  await waitForForm(page, 'MAIN_ASSEMBLY');
+  await expect(control(page, 'D')).toBeEnabled();
+}
+
+/** SCR-05, the selected row's toolbar of a level-3 and a level-4 Part in Draft (SE-2, A5.6): the box ends at or inside the row's right edge (+1), and a finger sees it on the open row, a mouse on the hovered row. */
+export async function expectToolbarsInside(page: Page, setting: Setting, look: LookKey): Promise<void> {
+  for (const slNo of [ROWS.level3.usual, ROWS.level4.usual]) {
+    const nav = await showEngineerTree(page);
+    await rowLink(page, nav, slNo).click();
+    // Below 768 px a press on a row closes the drawer: it is opened again to read the tree.
+    const again = await showEngineerTree(page);
+    if (setting.mouse) await rowLink(page, again, slNo).hover();
+    const reading = rowOf(await readRows(again), slNo);
+    const where = `SCR-05 in Draft, ${look}, ${setting.width} px, ${setting.mouse ? 'a mouse' : 'a finger'}, row ${slNo}`;
+    expect(reading.toolbar, `${where}: the toolbar is in view`).not.toBeNull();
+    expect(reading.toolbar?.right ?? Infinity, `${where}: the toolbar's box ends at ${reading.toolbar?.right.toFixed(1)} px, the row at ${reading.rowRight.toFixed(1)} px`).toBeLessThanOrEqual(reading.rowRight + 1);
+    expect(reading.toolbar?.left ?? -Infinity, `${where}: the toolbar's box starts inside the row`).toBeGreaterThanOrEqual(reading.linkLeft - 1);
+  }
+}
+
+
+// ---- The ruling's numbers ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+/** +/-2 px (DL-816). */
+export const TOLERANCE = 2;
+
+export type LookKey = 'A360' | 'A320' | 'U768' | 'Umouse' | 'M';
+
+/** Which look and which column of the tables a width and a pointer give (A5.1). */
+export function lookKey(width: number, mouse: boolean): LookKey {
+  if (width < 768) return width <= 320 ? 'A320' : 'A360';
+  if (width < 1024) return 'U768';
+  return mouse ? 'Umouse' : 'M';
+}
+
+/** Name column, SCR-05 and SCR-06, by level 1 to 4 (A5.8; the tree is 320 px wide). */
+export const NAME_COLUMN: Readonly<Record<LookKey, readonly [number, number, number, number]>> = {
+  A360: [126.8, 87.4, 73.0, 58.6],
+  A320: [120.4, 81.0, 66.6, 52.2],
+  U768: [540.8, 501.4, 462.0, 422.6],
+  Umouse: [160.8, 125.4, 90.0, 54.6],
+  M: [140.8, 101.4, 82.0, 62.6],
+};
+
+/** Name column, SCR-07 (A5.5; no status icon). */
+export const COST_NAME_COLUMN: Readonly<Record<LookKey, readonly [number, number, number, number]>> = {
+  A360: [190.8, 151.4, 137.0, 122.6],
+  A320: [150.8, 111.4, 97.0, 82.6],
+  U768: [582.8, 543.4, 504.0, 464.6],
+  Umouse: [202.8, 167.4, 132.0, 96.6],
+  M: [182.8, 143.4, 124.0, 104.6],
+};
+
+/** The step of the staircase from the item of a row at `level` to the item of its first child (A5.8, T-3): level 1 to 2 is 25 px (21 with a mouse from 1024 px); from level 2 it is 0 in look A, 5 px in look M and 25 (21) in look U. */
+export function stepFrom(look: LookKey, level: number): number {
+  if (look === 'Umouse') return 21;
+  if (level === 1) return 25;
+  if (look === 'A360' || look === 'A320') return 0;
+  return look === 'M' ? 5 : 25;
+}
+
+/** "Invented text" (13 characters), the lines at level 3 and level 4, as `[at least, at most]` (A5.8). */
+export const SHORT_NAME_LINES: Readonly<Record<LookKey, readonly [readonly [number, number], readonly [number, number]]>> = {
+  A360: [[2, 2], [2, 2]],
+  A320: [[2, 2], [2, 2]],
+  U768: [[1, 1], [1, 1]],
+  Umouse: [[1, 1], [2, 2]],
+  M: [[1, 1], [2, 2]],
+};
+
+/** "Invented text for a deep row" (28 characters), the most lines at level 3 and level 4, SCR-05 and SCR-06 (A5.18 at 320 px; A5.8 for look A). Look U has no limit set. */
+export const LONG_NAME_LINES: Readonly<Partial<Record<LookKey, readonly [number, number]>>> = { A360: [3, 4], A320: [3, 5], M: [2, 3] };
+
+/** How far the figure's left edge is left of where its line begins (the hang, H), by figure and level (A5.8). */
+export const HANG: Readonly<Record<LookKey, { readonly usual: readonly [number, number]; readonly ten: readonly [number, number] }>> = {
+  A360: { usual: [0, 3.6], ten: [1.8, 16.2] },
+  A320: { usual: [0, 10.0], ten: [8.2, 22.6] },
+  U768: { usual: [0, 0], ten: [0, 0] },
+  Umouse: { usual: [0, 7.6], ten: [0, 20.2] },
+  M: { usual: [0, 0], ten: [0, 0] },
+};
+
+/** The figures' own widths are read from the page; their texts say which is which (ten digits, nine, short). */
+export const TEN_DIGITS = /^\d,\d{2},\d{2},\d{3}\.\d{2}$/;
+export const NINE_DIGITS = /^\d{2},\d{2},\d{3}\.\d{2}$/;
+
+export const near = (actual: number, expected: number, tolerance: number = TOLERANCE): boolean => Math.abs(actual - expected) <= tolerance;
+
+/**
+ * The most breaks inside one word (DL-821 (2): a word broken more than once is Sev-3 for any name). The lines are the text of each line as read from the page; each is found in the original in turn, and a line that
+ * ends where the original has no space is a break inside a word, counted for that word.
+ */
+export function mostBreaksInAWord(lines: ReadonlyArray<string>, original: string): number {
+  const counts = new Map<number, number>();
+  let position = 0;
+  for (const line of lines.slice(0, -1)) {
+    while (original.charAt(position) === ' ') position += 1;
+    position += line.length;
+    if (position < original.length && original.charAt(position) !== ' ') {
+      const word = original.slice(0, position).split(' ').length - 1;
+      counts.set(word, (counts.get(word) ?? 0) + 1);
+    }
+  }
+  return Math.max(0, ...counts.values());
+}

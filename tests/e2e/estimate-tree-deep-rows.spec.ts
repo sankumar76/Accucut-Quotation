@@ -1,0 +1,236 @@
+import { expect, type Page, type TestInfo } from '@playwright/test';
+
+import { signInAs } from './support/calculated-estimate';
+import {
+  calculateDeepEstimate,
+  COST_NAME_COLUMN,
+  deepEstimate,
+  expectToolbarsInside,
+  HANG,
+  LONG_NAME,
+  LONG_NAME_LINES,
+  lookKey,
+  mostBreaksInAWord,
+  NAME_COLUMN,
+  near,
+  openedByTheEngineer,
+  NINE_DIGITS,
+  readRows,
+  rowOf,
+  ROWS,
+  showCostTree,
+  showEngineerTree,
+  showReviewTree,
+  SHORT_NAME,
+  SHORT_NAME_LINES,
+  type Setting,
+  sidewaysScroll,
+  smallestText,
+  stepFrom,
+  TEN_DIGITS,
+  type LookKey,
+  type RowReading,
+} from './support/deep-tree';
+import { columnReady } from './support/review-tree';
+import { test } from './support/test';
+
+/**
+ * AQP-650 (DEF-223, DEF-225; DL-818 T1 to T8, DL-819 T9 to T11, DL-820 C1 to C5, DL-821; UX ruling `scr06-tree-look-2026-12-16.md` Amendment 5, A5.8 to A5.19): the deep rows (levels 3 and 4) of the parts tree in the
+ * Engineer's tree (SCR-05, Draft and Prepared), the Lead's review tree (SCR-06) and the cost-details tree (SCR-07), in the three looks: A (below 768 px, flat after level 2), M (from 1024 px with a finger, nested with
+ * a 5 px step and 12 px type) and U (a mouse from 1024 px, and 768 px with either pointer, unchanged, with the hang H for a figure that does not fit). Every value is the ruling's, +/-2 px (DL-816); the tree is 320 px wide
+ * (the default). One person-and-estimate each: a Lead of the case's own assigns the E2E Engineer the ten-row tree of `support/deep-tree.ts`, which is read as the Engineer in Draft, calculated, and read again as
+ * the Engineer (Prepared) and as the Lead (SCR-06 and SCR-07). Every case sets its own width, so it runs in the desktop project (the others skip), and is slow (four pages at two or three widths). Every name is invented.
+ */
+
+const OWN_WIDTH = 'the widths of this case are its own; it runs in the desktop project';
+const MINIMUM_TEXT = 12;
+
+type Screen = 'SCR-05' | 'SCR-06' | 'SCR-07';
+
+/** Everything the three trees have in common: the staircase, the type, the name column, the lines of a name, no sideways scroll, nothing under 12 px (T1, T5, T9, T10, T11). */
+function expectCommon(rows: ReadonlyArray<RowReading>, screen: Screen, setting: Setting, look: LookKey): void {
+  const where = `${screen}, ${look}, ${setting.width} px, ${setting.mouse ? 'a mouse' : 'a finger'}`;
+  // T-3: the left edge of each level against the level before it.
+  const items = ['1', ROWS.level2, ROWS.level3Assembly, ROWS.level4.ten].map((slNo) => rowOf(rows, slNo));
+  for (let level = 1; level <= 3; level += 1) {
+    const step = (items[level]?.itemLeft ?? 0) - (items[level - 1]?.itemLeft ?? 0);
+    expect(near(step, stepFrom(look, level)), `${where}: level ${level + 1} starts ${step.toFixed(1)} px right of level ${level}, the ruling says ${stepFrom(look, level)} px`).toBe(true);
+  }
+  // T9 and the type of each row: 12 px in look M from level 3 and 14 px elsewhere; the line is 16 px in look M's deep rows.
+  for (const row of rows) {
+    const small = look === 'M' && row.level >= 3;
+    expect(row.name.fontSize, `${where}: the name of ${row.slNo} is ${small ? 12 : 14} px`).toBeCloseTo(small ? 12 : 14, 1);
+    if (small) expect(row.name.lineHeight, `${where}: the name of ${row.slNo} has a line of 16 px`).toBeCloseTo(16, 1);
+    if (row.figure !== null) expect(row.figure.fontSize, `${where}: the figure of ${row.slNo} is ${small ? 12 : 14} px`).toBeCloseTo(small ? 12 : 14, 1);
+    const column = (screen === 'SCR-07' ? COST_NAME_COLUMN : NAME_COLUMN)[look][row.level - 1];
+    if (column !== undefined && row.level <= 4) expect(near(row.name.width, column), `${where}: the name column of ${row.slNo} (level ${row.level}) is ${row.name.width.toFixed(1)} px, the ruling says ${column} px`).toBe(true);
+  }
+  // T5, T10: the 13-character name at most two lines, and the lines the ruling sets; the 28-character name within the limit; no word broken more than once.
+  const shortLines = screen === 'SCR-07' ? { A360: [[1, 1], [1, 1]], A320: [[1, 1], [1, 2]], U768: [[1, 1], [1, 1]], Umouse: [[1, 1], [1, 1]], M: [[1, 1], [1, 1]] }[look] : SHORT_NAME_LINES[look];
+  for (const [slNo, name, index] of [['1.1.3', SHORT_NAME, 0], ['1.1.1.2', SHORT_NAME, 1]] as const) {
+    const row = rowOf(rows, slNo);
+    const [least, most] = shortLines[index] ?? [1, 2];
+    expect(row.name.lines.length, `${where}: "${name}" at level ${index + 3} takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), the ruling says ${least} to ${most}`).toBeGreaterThanOrEqual(least);
+    expect(row.name.lines.length, `${where}: "${name}" at level ${index + 3} takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), the ruling says ${least} to ${most}`).toBeLessThanOrEqual(Math.min(most, 2));
+    expect(mostBreaksInAWord(row.name.lines, name), `${where}: no word of "${name}" is broken twice`).toBeLessThanOrEqual(1);
+  }
+  const longLimit = screen === 'SCR-07' ? (look === 'M' ? ([2, 2] as const) : undefined) : LONG_NAME_LINES[look];
+  for (const [slNo, index] of [['1.1.4', 0], ['1.1.1.3', 1]] as const) {
+    const row = rowOf(rows, slNo);
+    const limit = longLimit?.[index];
+    if (limit !== undefined) expect(row.name.lines.length, `${where}: "${LONG_NAME}" at level ${index + 3} takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), at most ${limit}`).toBeLessThanOrEqual(limit);
+    expect(mostBreaksInAWord(row.name.lines, LONG_NAME), `${where}: no word of "${LONG_NAME}" is broken twice (${row.name.lines.join(' / ')})`).toBeLessThanOrEqual(1);
+  }
+}
+
+/** The figures and the counts of the Lead's rows (T2, T3, T4, T6, LV-3): inside the row, ending at the status mark, hanging by the ruling's number, the count on one line, the sub-line within its heights. */
+function expectFigures(rows: ReadonlyArray<RowReading>, setting: Setting, look: LookKey): void {
+  const where = `SCR-06, ${look}, ${setting.width} px, ${setting.mouse ? 'a mouse' : 'a finger'}`;
+  const wideMouse = setting.mouse && setting.width >= 1024;
+  for (const row of rows) {
+    if (row.count !== null) {
+      expect(row.count.lines, `${where}: the count of ${row.slNo} is on one line`).toBe(1);
+      expect(row.count.left, `${where}: the count of ${row.slNo} starts inside the row`).toBeGreaterThanOrEqual(row.linkLeft - 1);
+      expect(row.count.right, `${where}: the count of ${row.slNo} ends inside the row`).toBeLessThanOrEqual(row.rowRight + 1);
+    }
+    if (row.line1 !== null) {
+      const allowed = look === 'M' ? [24, 36] : wideMouse ? [24, 44] : [24, 42];
+      expect(
+        allowed.some((height) => near(row.line1?.height ?? 0, height)),
+        `${where}: sub-line 1 of ${row.slNo} is ${row.line1.height.toFixed(1)} px, it is one of ${allowed.join(' or ')} px`,
+      ).toBe(true);
+    }
+    // The row's height by its parts (T6): the link, sub-line 1, the cost-details link, the row's 4 px and the toolbar's line (a mouse; the open row for a finger).
+    if (row.line1 !== null || row.hasCostLink) {
+      const slot = setting.mouse || row.selected ? (wideMouse ? 40 : 48) : 0;
+      const expected = row.linkHeight + (row.line1?.height ?? 0) + (row.hasCostLink ? (wideMouse ? 24 : 44) : 0) + 4 + slot;
+      expect(near(row.rowHeight, expected, 3), `${where}: row ${row.slNo} is ${row.rowHeight.toFixed(1)} px high, its parts make ${expected.toFixed(1)} px`).toBe(true);
+    }
+    if (row.figure === null) continue;
+    expect(row.figure.left, `${where}: the figure of ${row.slNo} (${row.figure.text}) starts inside the row`).toBeGreaterThanOrEqual(row.linkLeft - 1);
+    if (row.markRight !== null) expect(near(row.figure.right, row.markRight), `${where}: the figure of ${row.slNo} ends at ${row.figure.right.toFixed(1)} px, the status mark at ${row.markRight.toFixed(1)} px`).toBe(true);
+    const hang = Math.max(0, (row.line1?.left ?? row.figure.left) - row.figure.left);
+    const index = row.level === 3 ? 0 : 1;
+    const expected = TEN_DIGITS.test(row.figure.text) ? HANG[look].ten[index] : NINE_DIGITS.test(row.figure.text) ? HANG[look].usual[index] : 0;
+    expect(near(hang, expected ?? 0), `${where}: the figure ${row.figure.text} of ${row.slNo} hangs ${hang.toFixed(1)} px left, the ruling says ${expected} px`).toBe(true);
+  }
+  // The fixture's figures are what the ruling's are (so a changed fixture says so and is not taken for a wrong hang).
+  expect(TEN_DIGITS.test(rowOf(rows, ROWS.level4.ten).figure?.text ?? ''), 'row 1.1.1.1 holds a figure of ten digits').toBe(true);
+  expect(NINE_DIGITS.test(rowOf(rows, ROWS.level4.usual).figure?.text ?? ''), 'row 1.1.1.2 holds a figure of nine digits').toBe(true);
+  expect(TEN_DIGITS.test(rowOf(rows, ROWS.level3.ten).figure?.text ?? ''), 'row 1.1.2 holds a figure of ten digits').toBe(true);
+  expect(NINE_DIGITS.test(rowOf(rows, ROWS.level3.usual).figure?.text ?? ''), 'row 1.1.3 holds a figure of nine digits').toBe(true);
+}
+
+/** The names' rows: the link is as high as its lines make it, at least the target's height (T6, SCR-05 and SCR-06). */
+function expectLinkHeights(rows: ReadonlyArray<RowReading>, setting: Setting, look: LookKey): void {
+  const least = setting.mouse && setting.width >= 1024 ? 36 : 44;
+  for (const row of rows) {
+    const expected = Math.max(least, 8 + row.name.lines.length * row.name.lineHeight);
+    expect(near(row.linkHeight, expected, 3), `${look}, ${setting.width} px: the link of ${row.slNo} is ${row.linkHeight.toFixed(1)} px high, ${row.name.lines.length} lines of ${row.name.lineHeight} px make ${expected.toFixed(1)} px`).toBe(true);
+  }
+}
+
+async function expectNothingScrolls(page: Page, where: string): Promise<void> {
+  const scrolls = await sidewaysScroll(page);
+  for (const [name, value] of Object.entries(scrolls)) expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual(1);
+}
+
+async function setSize(page: Page, setting: Setting): Promise<void> {
+  await page.setViewportSize({ width: setting.width, height: setting.height });
+}
+
+/**
+ * One look, all four views, at each of the settings. The trees are read in the order that matches the estimate's state: the Engineer's Draft (with the toolbars), then Calculate, then the Engineer's Prepared and the Lead's
+ * SCR-06 and SCR-07.
+ */
+async function readTheLook(page: Page, testInfo: TestInfo, settings: ReadonlyArray<Setting>): Promise<void> {
+  test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+  test.setTimeout(180_000);
+  const first = settings[0];
+  if (first === undefined) throw new Error('a look has a setting');
+  await setSize(page, first);
+  const estimate = await deepEstimate(page, testInfo);
+
+  await openedByTheEngineer(page, estimate);
+  for (const setting of settings) {
+    await setSize(page, setting);
+    const look = lookKey(setting.width, setting.mouse);
+    const nav = await showEngineerTree(page);
+    const rows = await readRows(nav);
+    expectCommon(rows, 'SCR-05', setting, look);
+    expectLinkHeights(rows, setting, look);
+    expect(await smallestText(nav), `SCR-05, ${look}, ${setting.width} px: no text is under ${MINIMUM_TEXT} px`).toBeGreaterThanOrEqual(MINIMUM_TEXT - 0.01);
+    await expectNothingScrolls(page, `SCR-05 in Draft, ${look}, ${setting.width} px`);
+    await expectToolbarsInside(page, setting, look);
+  }
+
+  await calculateDeepEstimate(page, estimate);
+  await openedByTheEngineer(page, estimate);
+  for (const setting of settings) {
+    await setSize(page, setting);
+    const look = lookKey(setting.width, setting.mouse);
+    const nav = await showEngineerTree(page);
+    const rows = await readRows(nav);
+    expectCommon(rows, 'SCR-05', setting, look);
+    expectLinkHeights(rows, setting, look);
+    await expectNothingScrolls(page, `SCR-05 Prepared, ${look}, ${setting.width} px`);
+  }
+
+  await signInAs(page, estimate.lead);
+  const response = await page.goto(`/estimates/${estimate.code}`);
+  expect(response?.status()).toBe(200);
+  await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+  await columnReady(page);
+  for (const setting of settings) {
+    await setSize(page, setting);
+    const look = lookKey(setting.width, setting.mouse);
+    const nav = await showReviewTree(page);
+    const rows = await readRows(nav);
+    expectCommon(rows, 'SCR-06', setting, look);
+    expectLinkHeights(rows, setting, look);
+    expectFigures(rows, setting, look);
+    expect(await smallestText(nav), `SCR-06, ${look}, ${setting.width} px: no text is under ${MINIMUM_TEXT} px`).toBeGreaterThanOrEqual(MINIMUM_TEXT - 0.01);
+    await expectNothingScrolls(page, `SCR-06, ${look}, ${setting.width} px`);
+  }
+
+  const costs = await page.goto(`/estimates/${estimate.code}/costs/${ROWS.level4.usual}`);
+  expect(costs?.status()).toBe(200);
+  for (const setting of settings) {
+    await setSize(page, setting);
+    const look = lookKey(setting.width, setting.mouse);
+    const nav = await showCostTree(page);
+    const rows = await readRows(nav);
+    expectCommon(rows, 'SCR-07', setting, look);
+    expect(await smallestText(nav), `SCR-07, ${look}, ${setting.width} px: no text is under ${MINIMUM_TEXT} px`).toBeGreaterThanOrEqual(MINIMUM_TEXT - 0.01);
+    await expectNothingScrolls(page, `SCR-07, ${look}, ${setting.width} px`);
+  }
+}
+
+test.describe('the deep rows with a finger', () => {
+  test.use({ hasTouch: true });
+
+  test('DEF-223, DEF-225 (look A): below 768 px the rows from level 3 start where level 2 starts, the figures hang left by the ruling, the names fit, nothing scrolls sideways, at 360 x 800 and 320 x 640', async ({ page }, testInfo) => {
+    await readTheLook(page, testInfo, [
+      { width: 360, height: 800, mouse: false },
+      { width: 320, height: 640, mouse: false },
+    ]);
+  });
+
+  test('DEF-223, DEF-225 (look M): from 1024 px with a finger the nesting stays with a 5 px step, the deep rows are 12 px, every figure fits, nothing scrolls sideways, at 1024 and 1366 px (and 768 px, look U)', async ({ page }, testInfo) => {
+    await readTheLook(page, testInfo, [
+      { width: 1_024, height: 768, mouse: false },
+      { width: 1_366, height: 768, mouse: false },
+      { width: 768, height: 1_024, mouse: false },
+    ]);
+  });
+});
+
+test.describe('the deep rows with a mouse', () => {
+  test('DEF-223, DEF-225 (look U): with a mouse from 1024 px and at 768 px the look is unchanged and a figure that does not fit hangs left, nothing scrolls sideways', async ({ page }, testInfo) => {
+    await readTheLook(page, testInfo, [
+      { width: 1_024, height: 768, mouse: true },
+      { width: 1_366, height: 768, mouse: true },
+      { width: 768, height: 1_024, mouse: true },
+    ]);
+  });
+});
