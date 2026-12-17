@@ -261,7 +261,7 @@ export function sidewaysScroll(page: Page): Promise<Record<string, number>> {
  * visible in the tree's column, outside the resize handle, that ends past the column's right edge by over 1 px. Each entry names the element so the run says which.
  *
  * `costLinkException` is the one named exception of DL-825 (5) and DL-827, for DEF-224 (the "View cost details" line is too narrow in a deep row with a mouse: its longest word hangs out of the row's box by 4 px at a tree of 248 to 251 px). The caller says it holds (the Lead's tree, a mouse, a tree
- * width of 248 to 251 px); here, a row's `li` (a parent row reports the same 4 px up the tree) or a nav of the tree that is wider than itself by 3 to 5 px is let go when, and only when, every box inside it (all descendants, nested rows included) that lies past its
+ * width of 248 to 251 px); here, a row's `li` (a parent row reports the same 4 px up the tree) or a nav of the tree (the review's nav is labelled "Parts tree, N rows", so any nav inside a root) that is wider than itself by 3 to 5 px is let go when, and only when, every box inside it (all descendants, nested rows included) that lies past its
  * edge by over 1 px is the `a` inside a `[data-tree-cost-link]` of a row at level 4 (the box master graded). A cost-details link of a row at level 1 to 3, a box other than that link, another size, a clipped box or the column's edge is a problem as before. Remove the parameter when DEF-224 is fixed.
  */
 export function treeBoxProblems(page: Page, costLinkException = false): Promise<string[]> {
@@ -320,7 +320,7 @@ export function treeBoxProblems(page: Page, costLinkException = false): Promise<
     for (const element of wide) {
       const excess = element.scrollWidth - element.clientWidth;
       if (excess <= 1) continue;
-      if (excepted && excess >= 3 && excess <= 5 && (element.matches('li[data-part-row]') || element.matches('nav[aria-label="Parts tree"]'))) {
+      if (excepted && excess >= 3 && excess <= 5 && (element.matches('li[data-part-row]') || element.matches('nav'))) {
         const limit = element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
         const past = Array.from(element.querySelectorAll('*')).filter((inner) => {
           if (inner.closest('.sr-only') !== null) return false;
