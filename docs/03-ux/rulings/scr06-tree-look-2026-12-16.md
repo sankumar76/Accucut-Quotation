@@ -819,9 +819,9 @@ Written for `src/app/globals.css`, **unlayered** (the utilities layer would beat
 
 ---
 
-## A5 addendum (2026-12-17): F-1 closed by the delivery lead; PAUSED - incomplete
+## A5 addendum (2026-12-17): F-1 closed by the delivery lead
 
-**Status: PAUSED - incomplete.** The delivery lead asked for a graceful pause while this addendum was being written. What follows is what is decided and what was worked out and read from `origin/master`; the parts marked "not done" were not started. Nothing here is measured in a browser.
+**Status: complete** (the pause mark of the first commit, `9f4fbd29`, is removed; SCR-07 and the handle's UX requirement are added, A5.13 and A5.16). Nothing here is measured in a browser: every figure is arithmetic from the model of A5.2 and the code read at `origin/master`.
 
 ### A5.12 The decision
 
@@ -829,7 +829,7 @@ The delivery lead decided F-1 on 2026-12-17: **"Min 300 px on touch."** With a c
 
 ### A5.13 Arithmetic at 300 px with touch (look M; model of A5.2)
 
-Card content = 300 - 50 = 250 px. Link column at levels 1 to 4: 206 / 181 / 176 / 171 px (arrow cell 44 px, step 25 px at the 5 px nesting of M is already inside these figures as in A5.3).
+Card content = 300 - 50 = 250 px. Link column at levels 1 to 4: 206 / 181 / 176 / 171 px (arrow cell 44 px, then 25 px for the step to level 2 and 5 px for each step below it, as in A5.3).
 
 | Item (SCR-06 and SCR-05, 12 px type) | Level 3 | Level 4 |
 |---|---|---|
@@ -844,7 +844,7 @@ Card content = 300 - 50 = 250 px. Link column at levels 1 to 4: 206 / 181 / 176 
 
 Every row above passes the terms of A5.3 and A5.8 at 300 px: no figure is clipped, T10 stays within two lines, and the toolbar fits. The only reading that changes against 320 px is that the level-4 name column is 42.6 px instead of 62.6 px, so a long unbroken name takes more lines (A4.10's limits for the long invented name are met: three lines at level 3, four at level 4).
 
-SCR-07 follows SCR-06's rule (confirmed by the main session). Its column is the foldable panel at `--tree-w` and it has no status icon, so its name column is 26 px wider than SCR-06's at the same width; it passes wherever SCR-06 passes. Its figures were not re-derived at 300 px beyond that comparison: **not done** (see below).
+**SCR-07 at 300 px with touch (its own figures).** SCR-07 follows SCR-06's rule (confirmed by the main session). Two facts decide it. (1) **The 300 px floor does not reach SCR-07 as built:** its column is the foldable panel in `TREE_COLUMN_LAYOUT` at the fixed `--tree-w` of `globals.css` (320 px); `cost-details.tsx` does not use `useTreeWidth` and has no handle, so the person cannot narrow it. Its width on touch from 1024 px stays 320 px, and the values are those of A5.5: panel content 286 px, link column 242 / 217 / 212 / 207 px at levels 1 to 4, name column 182.8 / 143.4 / **124.0 / 104.6** px, one line at levels 3 and 4. (2) **If SCR-07 were ever given the handle** (not planned), at 300 px the content is 266 px, link column 222 / 197 / 192 / 187 px, name column 162.8 / 123.4 / **104.0 / 84.6** px (no status icon, so name column = link column - 52 - number). T10, "Invented text" (69.4 px at 12 px), is one line at level 3 (104.0) and at level 4 (84.6); the 28-character invented name (about 149 px at 12 px) is two lines at both. SCR-07 has no figure and no count in the tree row (A5.5: T2 to T4 do not apply), so there is no hang to check. No term breaks, so I do not stop for SCR-07, at 320 or at 300 px.
 
 ### A5.14 Where the minimum is set, and what it costs
 
@@ -869,9 +869,23 @@ Read at `origin/master`: the minimum is a **JavaScript constant**, `TREE_WIDTH_M
 
 At 300 px on touch the tests of A5.8 for T10 (at most two lines), the 10-digit figure at level 4 (hang of 17.8 px, no clipping) and the SCR-05 toolbar at level 4 hold, with the room and name-column values of A5.13.
 
-### Not done (left for the next run)
+### A5.16 What the handle, the Home key and the "Narrow" choice do on touch from 1024 px (the UX requirement; the route in A5.14 is the solution-architect's to settle)
 
-1. Exact SCR-07 arithmetic at 300 px (only compared with SCR-06 above).
-2. A decision on the JS or CSS route and the handle's `aria-valuemin`, Home key and preset behaviour on touch (an issue for the solution-architect and developer, not decided here).
-3. **DL-819 (9):** the mock-up screens and `docs/03-ux/ux-spec.md` text updated to the decided look, with the ux-spec version bump. Not started.
-4. The conformance read of the three trees at 320, 360, 768, 1024 and 1366 px after the fix.
+The rule: **the floor is the minimum, everywhere the minimum is shown or used.** A person on touch from 1024 px must never meet a number below 300 px, in a control, in its words or in what is announced. With a mouse (and below 1024 px, where the tree is a drawer) nothing changes: minimum 240 px, maximum 400 px.
+
+| Control | On touch from 1024 px | With a mouse (unchanged) |
+|---|---|---|
+| The handle (`role="separator"`) | `aria-valuemin` is **300**, `aria-valuemax` the effective maximum, `aria-valuenow` and `aria-valuetext` the shown width, never below 300. A drag stops at 300 and goes no further; Escape returns to where the drag began. | `aria-valuemin` 240 |
+| Left arrow (16 px, 64 with Shift) | Narrows to 300 and stops. At 300 it does nothing and is not announced as a change. | Stops at 240 |
+| Home | Sets **300** (the touch minimum), and the shown width, `aria-valuenow` and the polite announcement all say 300 pixels. | Sets 240 |
+| End, Right arrow, Enter | Unchanged (End: the effective maximum; Enter: standard, 320). | Unchanged |
+| "Tree width" button, **Narrow** | Keeps its three names (Narrow, Standard, Wide); no choice is hidden. **Narrow is 300 px on touch** (256 with a mouse). It is announced with the true number ("Parts tree width: narrow, 300 pixels.") and is marked as the chosen one when the shown width is 300. | Narrow 256 |
+| Standard (320, also the reset) and Wide (400) | Unchanged | Unchanged |
+
+Also required: (1) the number kept in the browser is not rewritten by looking. A width of 240 to 299 stored while using a mouse is shown as 300 on touch and is replaced only when the person chooses a width; it is shown again as stored on a mouse. (2) What counts as touch is the same test as the mix itself, `(width >= 1024px) and (not (pointer: fine))`, so a window that changes between a mouse and a finger changes the floor with it, and no two controls disagree. (3) The floor never beats the effective maximum: where the workspace is too narrow for 300 px plus the form's 232 px and the 16 px gap, the existing ceiling (`treeWidthCeiling`) wins, as it does today for the maximum; I did not measure whether any window from 1024 px reaches that case, so the developer states it in the PR. (4) Nothing in the page's words changes (the handle's label and the "Tree width" menu keep their texts); only the numbers move. (5) Tests, from A5.15: the handle's attributes at 300 on touch and 240 with a mouse; Home on each; Narrow on each, with its announcement; Left at the minimum on each does not change the width.
+
+### Left for other roles and later runs
+
+1. **The route of A5.14** (JS constant or a CSS floor) and how it keeps the controls of A5.16 true within RISK-060's 197,000 B: solution-architect, with the developer. Whichever route is taken, A5.16 still binds: the handle's attributes, the Home key and the Narrow choice must give 300 on touch. The handle and its menu load lazily (`tree-resize-slots.tsx`), the clamp in `use-tree-width.ts` does not; where the pointer is read is the architect's to place. That is a byte question, not a design option.
+2. The conformance read of the three trees at 320, 360, 768, 1024 and 1366 px after the fix (ux-expert, after the developer's PR).
+3. **DL-819 (9):** done in the same run as this completion: the mock-up (`screens.css`, `screens.js`) and `ux-spec.md` 0.70. See the ux-spec's change log row for 0.70.
