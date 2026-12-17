@@ -680,13 +680,14 @@ function expectEvenRows(states: readonly EvenRowsState[]): void {
   const [first, ...others] = states;
   const part = (state: EvenRowsState): RowBox => defined(state.boxes['1.1']);
   const assembly = (state: EvenRowsState): RowBox => defined(state.boxes['1']);
-  // Rows of one kind AND one state (ruling of 16 Dec 2026): a cleared Part has no cost-details sub-line, so it is shorter than a calculated one by that line (44 px: a finger, below 1024 px) and by whatever sub-line 1 differs: the drawer is 256 px
-  // wide for a row (288 px with 16 px of padding), so a calculated Part's count and figure may wrap once (section 3 rule 1: the figure drops to a line of its own), which a cleared one's short word does not (CI run 49939004993: 134 and 72 px, the
-  // 18 px being 16 + 4 + 22 less 24). An assembly is the same in every state.
+  // Rows of one kind AND one state (ruling of 16 Dec 2026, with Amendment 1): a cleared Part has no cost-details sub-line, so it is shorter than a calculated one by that line (44 px: a finger, below 1024 px). Sub-line 1 is 24 px on one line and
+  // 42 px when the figure drops to its own line (the drawer is 288 px with 16 px of padding, so 256 px for a row), which is 18 px more for a row that wraps; each Part's sub-line 1 is one or the other, never between. An assembly is the same in every state.
   const isCleared = (state: EvenRowsState): boolean => state.name.startsWith('cleared');
+  const wrapped = (state: EvenRowsState): boolean => part(state).line > (24 + 42) / 2;
+  const extra = (state: EvenRowsState): number => (wrapped(state) ? 42 - 24 : 0);
   for (const state of others) {
-    const expected = part(defined(first)).height - (isCleared(state) ? 44 + (part(defined(first)).line - part(state).line) : 0);
-    expect(Math.abs(part(state).height - expected), `a Part row is ${expected} px high (as in "${defined(first).name}"${isCleared(state) ? ', less the link\'s sub-line' : ''}): ${state.name}`).toBeLessThanOrEqual(isCleared(state) ? 2 : 1);
+    const expected = part(defined(first)).height - (isCleared(state) ? 44 : 0) - extra(defined(first)) + extra(state);
+    expect(Math.abs(part(state).height - expected), `a Part row is ${expected} px high (as in "${defined(first).name}"${isCleared(state) ? ', less the link\'s sub-line' : ''}, sub-line 1 ${wrapped(state) ? 'wrapped' : 'on one line'}): ${state.name}`).toBeLessThanOrEqual(isCleared(state) || wrapped(state) !== wrapped(defined(first)) ? 2 : 1);
     expect(Math.abs(assembly(state).height - assembly(defined(first)).height), `an assembly row is as high as in "${defined(first).name}": ${state.name}`).toBeLessThanOrEqual(1);
   }
   // The toolbar is shown on the open row and clipped on the others, in each state: the heights above were taken with it shown and with it hidden.
@@ -694,8 +695,8 @@ function expectEvenRows(states: readonly EvenRowsState[]): void {
     for (const [slNo, box] of Object.entries(state.boxes)) expect(box.toolbarShown, state.name + ': the toolbar of row ' + slNo + (slNo === state.openRow ? ' is shown' : ' is clipped')).toBe(slNo === state.openRow);
   }
   for (const state of states) {
-    // Height depends on kind and state and never on how long the figure is: the calculated Part's figure is the longest the data here gives, the cleared Part shows a word, and sub-line 1 (the count and the figure) is never over two lines of 24 px.
-    expect(part(state).line, state.name + ': the Part\'s sub-line 1 is at most two lines of 24 px').toBeLessThanOrEqual(2 * 24 + 8);
+    // Sub-line 1 (the count and the figure) is 24 px on one line or 42 px wrapped, to the pixel (A1.4): never a height between the two.
+    expect(Math.min(Math.abs(part(state).line - 24), Math.abs(part(state).line - 42)), state.name + ': the Part\'s sub-line 1 is one line of 24 px or a wrapped one of 42 px (it is ' + part(state).line + ' px)').toBeLessThanOrEqual(2);
     if (isCleared(state)) {
       expect(part(state).link, state.name + ': a cleared Part has no way to its cost details (the link is drawn only while the figures are current)').toBeNull();
       continue;

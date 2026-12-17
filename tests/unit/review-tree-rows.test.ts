@@ -214,6 +214,16 @@ describe('TL-4: the figure cell and the heights of the two sub-lines (DEF-216)',
     expect(tag).not.toContain('fine-wide:min-h-');
   });
 
+  // Amendment 1 (A1.4, A1.6): at 360 and 768 px a row has 256 px, so sub-line 1 wraps once when its boxes do not fit and the figure drops to a line of its own, at the right. These pins keep the wrap from being lost by a later edit.
+  it('lets sub-line 1 wrap once, with the figure on its own line at the right (flex-wrap, gap-y-s-1, the figure cell ml-auto)', () => {
+    const html = row({ state: 'current' });
+    const tokens = openingTag(html, 'data-tree-fig=""').match(/class="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
+    expect(tokens).toContain('flex');
+    expect(tokens).toContain('flex-wrap');
+    expect(tokens).toContain('gap-y-s-1');
+    expect((openingTag(html, 'data-tree-figure=""').match(/class="([^"]*)"/)?.[1] ?? '').split(/\s+/)).toContain('ml-auto');
+  });
+
   it('keeps the link\'s own rule (`TOUCH_LINK`: 44 px for a finger and below 1024 px) and its 24 px line with a mouse, and does not give sub-line 2 a height of its own', () => {
     const html = row({ state: 'current' });
     const tokens = (/<a href="\/estimates[^"]*" class="([^"]*)"/.exec(subLine2(html))?.[1] ?? '').split(/\s+/);

@@ -87,21 +87,44 @@ interface Band {
   readonly height: number;
   /** The height of sub-line 1 (0 when the row has none). */
   readonly line1: number;
+  /** Sub-line 1 wrapped: the figure's top is at or below the bottom of the element before it (the count or the Quantity tag). A row with no figure, or with nothing before it, is never wrapped (ruling, Amendment 1, A1.6). */
+  readonly wrapped: boolean;
+  /** The room of sub-line 1: its width less the 8 px of right padding. */
+  readonly room: number;
+  /** What sub-line 1 holds on one line: every box in it and the 12 px gap between neighbours (the count, the tag, the figure). */
+  readonly need: number;
+  /** The figure's right edge, and the right edge of the row's status mark (null when there is no figure, or no mark). */
+  readonly figureRight: number | null;
+  readonly markRight: number | null;
   readonly selected: boolean;
 }
+
 
 /** The box of each row of the open tree (the item's first `div`: the arrow cell, the first line, the sub-lines and the toolbar slot, not the rows below it), in order. */
 function bandsOf(page: Page): Promise<Band[]> {
   return reviewTree(page)
     .locator('li[data-part-row] > div')
     .evaluateAll((boxes) =>
-      boxes.map((box) => ({
-        slNo: box.querySelector('[data-sl-no]')?.textContent?.trim() ?? '',
-        kind: box.querySelector('[data-tree-cost-link]') !== null ? ('R-2' as const) : box.querySelector('[data-tree-fig]') !== null ? ('R-1' as const) : ('R-0' as const),
-        height: box.getBoundingClientRect().height,
-        line1: box.querySelector('[data-tree-fig]')?.getBoundingClientRect().height ?? 0,
-        selected: box.querySelector('a[aria-current="true"]') !== null,
-      })),
+      boxes.map((box) => {
+        const line = box.querySelector('[data-tree-fig]');
+        const parts = line === null ? [] : Array.from(line.children).map((part) => part.getBoundingClientRect());
+        const figure = box.querySelector('[data-tree-figure]')?.getBoundingClientRect() ?? null;
+        // The figure is the last box of the line; the one before it is the count or the tag.
+        const before = figure === null ? undefined : parts[parts.length - 2];
+        return {
+          slNo: box.querySelector('[data-sl-no]')?.textContent?.trim() ?? '',
+          kind: box.querySelector('[data-tree-cost-link]') !== null ? ('R-2' as const) : line !== null ? ('R-1' as const) : ('R-0' as const),
+          height: box.getBoundingClientRect().height,
+          line1: line?.getBoundingClientRect().height ?? 0,
+          wrapped: figure !== null && before !== undefined && figure.top >= before.bottom - 1,
+          room: line === null ? 0 : line.getBoundingClientRect().width - 8,
+          // 12 px between neighbours: `gap-x-s-3`.
+          need: parts.reduce((sum, part) => sum + part.width, 0) + 12 * Math.max(0, parts.length - 1),
+          figureRight: figure?.right ?? null,
+          markRight: box.querySelector('[data-completeness]')?.getBoundingClientRect().right ?? null,
+          selected: box.querySelector('a[aria-current="true"]') !== null,
+        };
+      }),
     );
 }
 
@@ -116,26 +139,33 @@ interface PointerOf {
 const pointerOf = (page: Page): Promise<PointerOf> =>
   page.evaluate(() => ({ mouse: window.matchMedia('(hover: hover) and (pointer: fine)').matches, wide: window.matchMedia('(min-width: 1024px)').matches, phone: window.matchMedia('(max-width: 767px)').matches }));
 
-/** Sub-line 1 is one line of 24 px (the ruling's table). In the phone's drawer (256 px for a row) it may wrap once, as section 3 rule 1 says: the figure then drops to a line of its own and the line is two lines tall. */
+/** Sub-line 1 is 24 px on one line and 42 px when the figure drops to its own line (Amendment 1, A1.4: the count line 16 px, the 4 px gap, the figure line 22 px). */
 const SUB_LINE_1 = 24;
-const wrapOf = (band: Band, pointer: PointerOf): number => (pointer.phone && band.line1 > SUB_LINE_1 + 2 ? band.line1 - SUB_LINE_1 : 0);
+const SUB_LINE_1_WRAPPED = 42;
 
-/** The table of section 2 of the ruling. */
-function expectedRowHeight(kind: Band['kind'], pointer: PointerOf, selected: boolean): number {
+/** The table of section 2 of the ruling, with A1.5 below 1024 px: a wrapped sub-line 1 makes an R-1 or R-2 row 18 px taller. */
+function expectedRowHeight(kind: Band['kind'], pointer: PointerOf, selected: boolean, wrapped: boolean): number {
   const fineWide = pointer.mouse && pointer.wide;
   const firstLine = fineWide ? 36 : 44;
   const subLine1 = kind === 'R-0' ? 0 : 24;
   const subLine2 = kind === 'R-2' ? (fineWide ? 24 : 44) : 0;
   const slot = pointer.mouse || selected ? (fineWide ? 40 : 48) : 0;
-  return firstLine + subLine1 + subLine2 + 4 + slot;
+  return firstLine + subLine1 + subLine2 + 4 + slot + (wrapped && kind !== 'R-0' ? SUB_LINE_1_WRAPPED - SUB_LINE_1 : 0);
 }
 
 function expectBandsOfTheRuling(bands: ReadonlyArray<Band>, pointer: PointerOf): void {
   for (const band of bands) {
-    const wrap = wrapOf(band, pointer);
-    expect(band.line1, `row ${band.slNo}: sub-line 1 is one line of 24 px, or at most two lines in the phone's drawer`).toBeLessThanOrEqual(wrap > 0 ? 2 * SUB_LINE_1 + 4 : SUB_LINE_1 + 2);
-    const expected = expectedRowHeight(band.kind, pointer, band.selected) + wrap;
-    expect(Math.abs(band.height - expected), `row ${band.slNo} (${band.kind}${band.selected ? ', the open row' : ''}) is ${band.height} px high, the ruling says ${expected} px (sub-line 1 is ${band.line1} px)`).toBeLessThanOrEqual(2);
+    // The wrap is itself checked against the arithmetic (A1.6): no wrap with room to spare, no overflow when it does not fit.
+    if (band.figureRight !== null) {
+      const text = `row ${band.slNo}: the boxes of sub-line 1 need ${Math.round(band.need)} px of ${Math.round(band.room)} px`;
+      if (band.need <= band.room - 2) expect(band.wrapped, `${text}, so it does not wrap`).toBe(false);
+      if (band.need > band.room + 2) expect(band.wrapped, `${text}, so it wraps`).toBe(true);
+      if (pointer.mouse && pointer.wide) expect(band.wrapped, `row ${band.slNo}: from 1024 px with a mouse sub-line 1 does not wrap`).toBe(false);
+    }
+    if (band.line1 > 0) expect(Math.abs(band.line1 - (band.wrapped ? SUB_LINE_1_WRAPPED : SUB_LINE_1)), `row ${band.slNo}: sub-line 1 is ${band.line1} px, ${band.wrapped ? 'wrapped: 42 px' : 'on one line: 24 px'}`).toBeLessThanOrEqual(2);
+    if (band.wrapped && band.figureRight !== null && band.markRight !== null) expect(Math.abs(band.figureRight - band.markRight), `row ${band.slNo}: the wrapped figure ends where the status mark ends`).toBeLessThanOrEqual(2);
+    const expected = expectedRowHeight(band.kind, pointer, band.selected, band.wrapped);
+    expect(Math.abs(band.height - expected), `row ${band.slNo} (${band.kind}${band.selected ? ', the open row' : ''}${band.wrapped ? ', wrapped' : ''}) is ${band.height} px high, the ruling says ${expected} px`).toBeLessThanOrEqual(2);
   }
 }
 
@@ -508,8 +538,8 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const wideMouse = pointer.mouse && pointer.wide;
     const figured = reviewTree(page).locator('[data-review-row]').filter({ has: page.locator('[data-tree-cost-link]') }).first();
     const [line1, line2, link, figure] = await Promise.all([figured.locator('[data-tree-fig]').boundingBox(), figured.locator('[data-tree-cost-link]').boundingBox(), figured.locator('[data-tree-cost-link] a').boundingBox(), figured.locator('[data-tree-figure]').boundingBox()]);
-    expect(defined(line1).height, 'sub-line 1 is one line of 24 px (in the phone\'s drawer it may wrap once)').toBeLessThanOrEqual(pointer.phone ? 2 * SUB_LINE_1 + 4 : SUB_LINE_1 + 2);
-    expect(defined(line1).height, 'and at least 24 px').toBeGreaterThanOrEqual(SUB_LINE_1 - 2);
+    const wrapped = defined(bands.find((entry) => entry.kind === 'R-2')).wrapped;
+    expect(Math.abs(defined(line1).height - (wrapped ? SUB_LINE_1_WRAPPED : SUB_LINE_1)), wrapped ? 'sub-line 1 is wrapped: the count on the first line, the figure on the second, 42 px' : 'sub-line 1 is one line of 24 px').toBeLessThanOrEqual(2);
     expect(Math.abs(defined(line2).height - (wideMouse ? 24 : 44)), wideMouse ? 'sub-line 2 is 24 px with a mouse from 1024 px' : 'sub-line 2 is 44 px for a finger and below 1024 px').toBeLessThanOrEqual(2);
     expect(defined(line2).y, 'the link is on a line of its own, under sub-line 1').toBeGreaterThanOrEqual(defined(line1).y + defined(line1).height - 1);
     expect(defined(link).height, 'the link is a target of its least size').toBeGreaterThanOrEqual(wideMouse ? 24 : 44);
