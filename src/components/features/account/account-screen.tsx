@@ -30,7 +30,7 @@ export interface AccountScreenProps {
 function Detail({ label, value }: { readonly label: string; readonly value: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-s-1 md:flex-row md:gap-s-4">
-      <dt className="text-label text-ink-2 md:w-24 md:shrink-0">{label}</dt>
+      <dt className="text-label text-ink-2 md:w-[96px] md:shrink-0">{label}</dt>
       <dd className="min-w-0 break-all text-ink">{value}</dd>
     </div>
   );

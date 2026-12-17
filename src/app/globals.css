@@ -63,6 +63,12 @@
   --menu-w: 264px;
   /* The width of the column of the pages a signed-out person uses (SCR-01, SCR-02, SCR-04: the design's `.auth-card`, 440 px; AQP-459, AQP-510): the heading and the form, centred in the main region from 768 px up. The page's 16 px gutters come on top of it. A named token, as the spacing scale is replaced (`--spacing-*: initial`) and `max-w-120` draws nothing (#395). */
   --column-w: 440px;
+  /* The width of a dialog's panel: the design's `.modal` (560 px; the mock-up's `max-width`). The panel is the whole window less a 16 px gutter on each side up to it. A named token, as the spacing scale is replaced (`--spacing-*: initial`) and a size such as `max-w-120` draws nothing (AQP-644). */
+  --dialog-w: 560px;
+  /* The narrow page of the design (`.page.is-narrow`, 760 px): the width of the plain frame round a system page, and (less twice the page's own padding: 16, 24 or 32 px) of the system card inside it, centred (SCR-26: 728, 712 or 696 px). */
+  --page-narrow-w: 760px;
+  /* The tallest a list in a panel or a dialog grows before it scrolls (the letters of the insert-field step, the suggestions of the formula editor, the rates a reset replaces): 240 px, about eight lines. */
+  --list-max-h: 240px;
   --switch-w: 52px;
   --switch-travel: 20px;
   --logo-size: 56px;
@@ -375,6 +381,34 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
 
 /* The loading shimmer of the Skeleton component. */
 @layer components {
+  /*
+   * The plain frame round a system page (system-page-frame.tsx) is the narrow page of the design (`.page.is-narrow`, 760 px), centred. These two are classes, not utility strings, on purpose: the card and the frame are in
+   * `app/error.tsx`, a client component that every page loads, and three arbitrary-value utilities for the card's three widths cost about 48 bytes of gzip JavaScript on every route (NFR-009, Stage 11b, RISK-060, AQP-644).
+   */
+  .page-narrow {
+    margin-inline: auto;
+    max-width: var(--page-narrow-w);
+  }
+
+  /* The system card (SCR-26): centred, and capped at the narrow page less twice the page's own padding (16, 24 or 32 px at the widths of Tailwind's `md` and `lg`): 728, 712 and 696 px. */
+  .system-card {
+    margin-inline: auto;
+    width: 100%;
+    max-width: calc(var(--page-narrow-w) - 2 * var(--s-4));
+  }
+
+  @media (min-width: 48rem) {
+    .system-card {
+      max-width: calc(var(--page-narrow-w) - 2 * var(--s-5));
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .system-card {
+      max-width: calc(var(--page-narrow-w) - 2 * var(--s-6));
+    }
+  }
+
   /*
    * The "+" menu of a parts-tree row opens in line under its row (AQP-451, DEF-094; UX spec section 0.9 row 3): its content is a block in the row's own group, not a floating panel. Radix still wraps it in a
    * positioning element that is `fixed` and moved by an inline transform; this takes that element out of the floating position, for the in-line menu only (`data-inline-menu`, add-node-menu-panel.tsx).

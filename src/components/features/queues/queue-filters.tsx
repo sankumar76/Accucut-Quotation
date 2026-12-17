@@ -98,7 +98,7 @@ export function QueueFiltersBar({
 
   return (
     <GuardedForm role="search" aria-label={FILTERS_LABEL} onSubmit={submit} className="flex flex-col gap-s-4">
-      <div className={manager ? 'grid grid-cols-1 gap-s-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr]' : 'max-w-120'}>
+      <div className={manager ? 'grid grid-cols-1 gap-s-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr]' : undefined}>
         <FormField id="queue-search" label={SEARCH_LABEL}>
           {(control) => (
             <div className="relative">
