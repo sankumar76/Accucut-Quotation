@@ -25,7 +25,11 @@ const LONG_NAME = `${'W'.repeat(196)}.png`;
 const ISLAND_MARKER = /The parts changed\. Every calculated figure is cleared/;
 
 async function documentTop(locator: Locator): Promise<number> {
-  return locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+  return locator.evaluate((element) => {
+    // The action bar is a sticky bar (AQP-646): its own top follows the window, so it is read where it rests in the page, which is where the content before it ends. The move this spec holds to 8 px is the content's.
+    const before = getComputedStyle(element).position === 'sticky' ? element.previousElementSibling : null;
+    return (before === null ? element.getBoundingClientRect().top : before.getBoundingClientRect().bottom) + window.scrollY;
+  });
 }
 
 /** The form's own picture control has replaced its placeholder: the form is as tall as it will be. */
