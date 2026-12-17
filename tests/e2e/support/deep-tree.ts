@@ -6,6 +6,7 @@ import { defined } from '../../support/defined';
 import { connectToTestDatabase, createDisposableUser, E2E_ENGINEER, ensureCanaryCustomers, insertPrivateMaterial, makeEstimateCalculable, type E2eUser } from './auth';
 import { signInAs } from './calculated-estimate';
 import { control, fieldIdOf, isPhone, showTree, tree, waitForForm } from './part-form';
+import { NOT_APPLICABLE_MATERIAL_ID } from '../../../src/lib/masters/system-entries';
 import { openTreePanel, reviewTree } from './review-tree';
 import { DEVELOPMENT_URL } from './servers';
 
@@ -14,7 +15,7 @@ import { DEVELOPMENT_URL } from './servers';
  * values of the ruling as tables. This file has no tests and its name does not end in `.spec.ts`. Every name, cost and path is invented.
  *
  * The tree (the Sl. No is the row's place): `1` a Main Assembly, `1.1` and `1.1.1` Sub-Assemblies (counts and no figure), `1.1.1.1` to `1.1.1.3` Parts at level 4 and `1.1.1.4` a Sub-Assembly at level 4, `1.1.2` to `1.1.4`
- * Parts at level 3. The Parts carry a figure of ten digits, nine digits and a short one (by the Machining Cost typed into each), and two of them each a 13-character and a 28-character name.
+ * Parts at level 3, and `1.1.5` a Part at level 3 whose figure is the smallest (three digits and a point). The Parts carry a figure of ten digits, nine digits and a short one (by the Machining Cost typed into each), and two of them each a 13-character and a 28-character name.
  */
 
 const HEADERS = { origin: DEVELOPMENT_URL, 'content-type': 'application/json' };
@@ -29,7 +30,8 @@ export const ROWS = {
   level1: '1',
   level2: '1.1',
   level3Assembly: '1.1.1',
-  level3: { ten: '1.1.2', usual: '1.1.3', short: '1.1.4' },
+  /** `tiny` is the row of the smallest figure (A5.24 section 5): a Part at level 3 whose figure is three digits and a point, so it fits beside the count in every look. */
+  level3: { ten: '1.1.2', usual: '1.1.3', short: '1.1.4', tiny: '1.1.5' },
   level4: { ten: '1.1.1.1', usual: '1.1.1.2', short: '1.1.1.3' },
   level4Assembly: '1.1.1.4',
   /** The 13-character and the 28-character name sit on these rows (the second and the third Part of each level). */
@@ -71,7 +73,7 @@ export async function userIdOf(email: string): Promise<string> {
 }
 
 /**
- * The fixture, as a Draft: a task for the E2E Engineer made by a Lead of the case's own, the ten rows, every input Calculate needs, the two names and the Machining Costs typed through the Lead's requests. Nothing is
+ * The fixture, as a Draft: a task for the E2E Engineer made by a Lead of the case's own, the eleven rows, every input Calculate needs, the two names and the Machining Costs typed through the Lead's requests. Nothing is
  * calculated yet, so the Lead's tree shows dashes and the Engineer's tree is the Draft of SCR-05. The Lead is signed in at the end.
  */
 export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<DeepEstimate> {
@@ -93,11 +95,15 @@ export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<Deep
   const level3 = await addRow(api, estimateId, level2, 'SUB_ASSEMBLY');
   for (let index = 0; index < 3; index += 1) await addRow(api, estimateId, level3, 'PART');
   await addRow(api, estimateId, level3, 'SUB_ASSEMBLY');
-  for (let index = 0; index < 3; index += 1) await addRow(api, estimateId, level2, 'PART');
+  for (let index = 0; index < 4; index += 1) await addRow(api, estimateId, level2, 'PART');
   // A cheap material of the case's own (as estimate-review-tree.spec.ts does for its figures): the canary Material Alpha costs about 13.5 lakh a piece, which for a count of 12.5 is a figure of eight digits before the point whatever Machining Cost is typed (CI run 50072053833: the figure of 1.1.1.2 was ten digits, not nine).
   await makeEstimateCalculable(estimateId, await insertPrivateMaterial({ pricePerKg: '137.37', specificGravity: '7.37', scrapRate: '27.37' }));
   for (const [slNo, name] of Object.entries(ROWS.names)) await typeInput(api, estimateId, slNo, 'D', name);
   for (const [slNo, cost] of Object.entries(COSTS)) await typeInput(api, estimateId, slNo, 'AP', cost);
+  // The row of the smallest figure (A5.24 section 5, DL-826 (3)): the hidden "Not applicable" material (no material cost), no Plating Cost, and a Machining Cost of 0.40 on the count of 12.5, so its figure is 5.00 (three digits and a point, 28 px at 14 px, as the ruling's 4.80).
+  await typeInput(api, estimateId, ROWS.level3.tiny, 'E', NOT_APPLICABLE_MATERIAL_ID);
+  await typeInput(api, estimateId, ROWS.level3.tiny, 'AU', '0.00');
+  await typeInput(api, estimateId, ROWS.level3.tiny, 'AP', '0.40');
   return { code: task.code, estimateId, lead };
 }
 
@@ -397,16 +403,16 @@ export async function showCostTree(page: Page): Promise<Locator> {
   const panel = page.locator('[data-cost-tree]');
   if ((await panel.getAttribute('open')) === null && (page.viewportSize()?.width ?? 1_366) < 1024) await panel.locator('summary').click();
   const nav = panel.locator('nav');
-  await expect(nav.locator('li[data-part-row]')).toHaveCount(10);
+  await expect(nav.locator('li[data-part-row]')).toHaveCount(11);
   return nav;
 }
 
-/** SCR-05 as the Engineer: the tree where the width puts it, with its ten rows. */
+/** SCR-05 as the Engineer: the tree where the width puts it, with its eleven rows. */
 export async function showEngineerTree(page: Page): Promise<Locator> {
   const phone = (page.viewportSize()?.width ?? 1_366) < 768;
   if (phone && (await tree(page).isVisible())) return tree(page);
   await showTree(page);
-  await expect(tree(page).locator('li[data-part-row]')).toHaveCount(10);
+  await expect(tree(page).locator('li[data-part-row]')).toHaveCount(11);
   return tree(page);
 }
 
@@ -461,22 +467,22 @@ export function lookKey(width: number, mouse: boolean): LookKey {
   return mouse ? 'Umouse' : 'M';
 }
 
-/** Name column, SCR-05 and SCR-06, by level 1 to 4 (A5.8; the tree is 320 px wide). Levels 3 and 4 are re-based by A5.23 (the number is 7.0 px a character, not 7.2): +1.0 and +1.4 px. Levels 1 and 2 stay (+0.2 and +0.6, inside the tolerance). */
+/** Name column, SCR-05 and SCR-06, by level 1 to 4 (A5.8; the tree is 320 px wide), re-based by A5.23 (levels 3 and 4) and A5.24 section 4 (levels 1 and 2): the number's cell is 7.0 px a character, not 7.2. */
 export const NAME_COLUMN: Readonly<Record<LookKey, readonly [number, number, number, number]>> = {
-  A360: [126.8, 87.4, 74.0, 60.0],
-  A320: [120.4, 81.0, 67.6, 53.6],
-  U768: [540.8, 501.4, 463.0, 424.0],
-  Umouse: [160.8, 125.4, 91.0, 56.0],
-  M: [140.8, 101.4, 83.0, 64.0],
+  A360: [127.0, 88.0, 74.0, 60.0],
+  A320: [120.6, 81.6, 67.6, 53.6],
+  U768: [541.0, 502.0, 463.0, 424.0],
+  Umouse: [161.0, 126.0, 91.0, 56.0],
+  M: [141.0, 102.0, 83.0, 64.0],
 };
 
-/** Name column, SCR-07 (A5.5; no status icon). Levels 3 and 4 are re-based by A5.23, as above. */
+/** Name column, SCR-07 (A5.5; no status icon), re-based by A5.23 and A5.24 as above. */
 export const COST_NAME_COLUMN: Readonly<Record<LookKey, readonly [number, number, number, number]>> = {
-  A360: [190.8, 151.4, 138.0, 124.0],
-  A320: [150.8, 111.4, 98.0, 84.0],
-  U768: [582.8, 543.4, 505.0, 466.0],
-  Umouse: [202.8, 167.4, 133.0, 98.0],
-  M: [182.8, 143.4, 125.0, 106.0],
+  A360: [191.0, 152.0, 138.0, 124.0],
+  A320: [151.0, 112.0, 98.0, 84.0],
+  U768: [583.0, 544.0, 505.0, 466.0],
+  Umouse: [203.0, 168.0, 133.0, 98.0],
+  M: [183.0, 144.0, 125.0, 106.0],
 };
 
 /** The step of the staircase from the item of a row at `level` to the item of its first child (A5.8, T-3): level 1 to 2 is 25 px (21 with a mouse from 1024 px); from level 2 it is 0 in look A, 5 px in look M and 25 (21) in look U. */
@@ -511,6 +517,7 @@ export const HANG: Readonly<Record<LookKey, { readonly usual: readonly [number, 
 /** The figures' own widths are read from the page; their texts say which is which (ten digits, nine, short). */
 export const TEN_DIGITS = /^\d,\d{2},\d{2},\d{3}\.\d{2}$/;
 export const NINE_DIGITS = /^\d{2},\d{2},\d{3}\.\d{2}$/;
+export const TINY_FIGURE = /^\d\.\d{2}$/;
 
 export const near = (actual: number, expected: number, tolerance: number = TOLERANCE): boolean => Math.abs(actual - expected) <= tolerance;
 

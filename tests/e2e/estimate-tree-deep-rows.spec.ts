@@ -28,6 +28,7 @@ import {
   smallestText,
   stepFrom,
   TEN_DIGITS,
+  TINY_FIGURE,
   type LookKey,
   type RowReading,
 } from './support/deep-tree';
@@ -95,24 +96,23 @@ function expectFigures(rows: ReadonlyArray<RowReading>, setting: Setting, look: 
   for (const row of rows) {
     if (row.count !== null) {
       expect(row.count.lines, `${where}: the count of ${row.slNo} is on one line`).toBe(1);
+      expect(near(row.count.right - row.count.left, 47.0, 1), `${where}: the count of ${row.slNo} ("12.5 nos") is ${(row.count.right - row.count.left).toFixed(1)} px wide, the ruling says 47.0 px (A5.24)`).toBe(true);
       expect(row.count.left, `${where}: the count of ${row.slNo} starts inside the row`).toBeGreaterThanOrEqual(row.linkLeft - 1);
       expect(row.count.right, `${where}: the count of ${row.slNo} ends inside the row`).toBeLessThanOrEqual(row.rowRight + 1);
     }
     if (row.line1 !== null) {
-      const allowed = look === 'M' ? [24, 36] : wideMouse ? [24, 44] : [24, 42];
-      expect(
-        allowed.some((height) => near(row.line1?.height ?? 0, height)),
-        `${where}: sub-line 1 of ${row.slNo} is ${row.line1.height.toFixed(1)} px, it is one of ${allowed.join(' or ')} px`,
-      ).toBe(true);
-    }
-    // A5.23: whether sub-line 1 wraps is ruled by the measured widths, not by a fixed height. The count, the gap and the figure either fit the room (the line's width less its padding) and the line is one, or they do not and it wraps once. A row within 1 px of the edge cannot be told, so it is read either way. The widths are printed (the width of `12.5 nos`, and the room) so the ux-expert can close the ruling.
-    if (row.count !== null && row.figure !== null && row.line1 !== null) {
-      const countWidth = row.count.right - row.count.left;
+      const countWidth = row.count === null ? 0 : row.count.right - row.count.left;
       const room = row.line1.right - row.line1.left - LINE_PADDING;
-      const need = countWidth + LINE_GAP + row.figure.width;
-      const wrapped = row.line1.height > 30;
-      print(`[A5.23] ${where}: row ${row.slNo} (level ${row.level}): the count is ${countWidth.toFixed(1)} px, the figure ${row.figure.width.toFixed(1)} px, the room ${room.toFixed(1)} px, they need ${need.toFixed(1)} px, sub-line 1 is ${row.line1.height.toFixed(1)} px (${wrapped ? 'wrapped' : 'one line'})`);
-      if (Math.abs(need - room) > 1) expect(wrapped, `${where}: row ${row.slNo}: the count (${countWidth.toFixed(1)} px) and the figure (${row.figure.width.toFixed(1)} px) need ${need.toFixed(1)} px of a room of ${room.toFixed(1)} px, so sub-line 1 is ${need > room ? 'wrapped' : 'one line'} and it is ${row.line1.height.toFixed(1)} px`).toBe(need > room);
+      // A5.24, DL-826: the rooms of every row are printed (levels 1 and 2 are derived in the ruling, not read, and the next run settles them).
+      print(`[A5.24] ${where}: row ${row.slNo} (level ${row.level}): the room is ${room.toFixed(1)} px, the count ${countWidth.toFixed(1)} px, the figure ${row.figure === null ? 'none' : `${row.figure.width.toFixed(1)} px`}, sub-line 1 is ${row.line1.height.toFixed(1)} px`);
+      // DL-825 (6), A5.24 section 5: one height for each look and row, +/-2 (T4, T6). A row with a count and a figure that do not fit side by side is two lines (A 42, M 36, a mouse from 1024 px 44); one that fits, and a row with a count alone, is one line (24); every row at 768 px is one line.
+      const expectedLine1 = row.figure === null || TINY_FIGURE.test(row.figure.text) || look === 'U768' ? 24 : look === 'M' ? 36 : wideMouse ? 44 : 42;
+      expect(near(row.line1.height, expectedLine1), `${where}: sub-line 1 of ${row.slNo} is ${row.line1.height.toFixed(1)} px, the ruling says ${expectedLine1} px (A5.24)`).toBe(true);
+      if (row.figure !== null) {
+        // The wrap is also read from the measured widths, with no band (the fixture has no row within 18 px of an edge): wrapped exactly when the count, the 12 px gap and the figure need more than the room.
+        const need = countWidth + LINE_GAP + row.figure.width;
+        expect(row.line1.height > 30, `${where}: row ${row.slNo}: the count (${countWidth.toFixed(1)} px) and the figure (${row.figure.width.toFixed(1)} px) need ${need.toFixed(1)} px of a room of ${room.toFixed(1)} px, so sub-line 1 is ${need > room ? 'wrapped' : 'one line'} and it is ${row.line1.height.toFixed(1)} px`).toBe(need > room);
+      }
     }
     // The cost-details line (DL-825 (4), DL-821 (5), DEF-224 / LV-5b): never more than two lines, and its height is read, bounded and then summed into the row's height below. With a mouse from 1024 px the link is inline text of a 24 px line (`fine-wide:leading-[24px]`, no minimum height): one line is 24 px and two are 48 px, and the line is 90 px wide at level 4 in a tree of 320 px (A5.23), narrower than its label, so a level 4 row is two lines (48 px) and every other row is one (24 px). Otherwise (a finger, or below 1024 px) the link is `TOUCH_LINK`: inline-flex with a minimum height of 44 px (`--control-h`) and the label's line of 16 px (`--lh-label`), so one line and two lines both read 44 px and three lines read 48 px: at least 44 and at most 44 + 2 px (two lines of 16 px are inside the 44 px box).
     if (row.costLinkHeight !== null) {
@@ -143,6 +143,7 @@ function expectFigures(rows: ReadonlyArray<RowReading>, setting: Setting, look: 
   expect(NINE_DIGITS.test(rowOf(rows, ROWS.level4.usual).figure?.text ?? ''), 'row 1.1.1.2 holds a figure of nine digits').toBe(true);
   expect(TEN_DIGITS.test(rowOf(rows, ROWS.level3.ten).figure?.text ?? ''), 'row 1.1.2 holds a figure of ten digits').toBe(true);
   expect(NINE_DIGITS.test(rowOf(rows, ROWS.level3.usual).figure?.text ?? ''), 'row 1.1.3 holds a figure of nine digits').toBe(true);
+  expect(TINY_FIGURE.test(rowOf(rows, ROWS.level3.tiny).figure?.text ?? ''), `row 1.1.5 holds a figure of three digits and a point (it is "${rowOf(rows, ROWS.level3.tiny).figure?.text ?? ''}")`).toBe(true);
 }
 
 /** The names' rows: the link is as high as its lines make it, at least the target's height (T6, SCR-05 and SCR-06). */

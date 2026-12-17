@@ -246,8 +246,8 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
     expect(near(rowOf(rows, ROWS.level4.short).name.width, 44.0), 'the name column at level 4 is 44.0 px (A5.23)').toBe(true);
     expect(rowOf(rows, '1.1.4').name.lines.length, 'the 28-character name at level 3, at most 3 lines').toBeLessThanOrEqual(3);
     expect(rowOf(rows, '1.1.1.3').name.lines.length, 'the 28-character name at level 4, at most 5 lines').toBeLessThanOrEqual(5);
-    // The figures (A5.13): the usual one fits at level 3 and hangs 2.0 at level 4; the ten-digit one fits at level 3 (6.7 px spare) and hangs 12.3 at level 4 (A5.23, CI's figures: 84.0 and 96.0 px at 14 px); the count is one line.
-    for (const [slNo, expected] of [[ROWS.level3.usual, 0], [ROWS.level4.usual, 2.0], [ROWS.level3.ten, 0], [ROWS.level4.ten, 12.3]] as const) {
+    // The figures (A5.13): the usual one fits at level 3 and hangs 5.0 at level 4; the ten-digit one fits at level 3 (3.0 px spare) and hangs 16.0 at level 4 (A5.24, DL-826 (1), CI's whole-pixel figures at 12 px: 75.0 and 86.0 px against rooms of 89.0 and 70.0); the count is one line and 47.0 px.
+    for (const [slNo, expected] of [[ROWS.level3.usual, 0], [ROWS.level4.usual, 5.0], [ROWS.level3.ten, 0], [ROWS.level4.ten, 16.0]] as const) {
       const row = rowOf(rows, slNo);
       const text = row.figure?.text ?? '';
       expect(TEN_DIGITS.test(text) || NINE_DIGITS.test(text), `row ${slNo} holds a figure of nine or ten digits (${text})`).toBe(true);
@@ -255,6 +255,7 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
       expect(near(hang, expected), `row ${slNo}: the figure ${text} hangs ${hang.toFixed(1)} px left, the ruling says ${expected} px`).toBe(true);
       expect(row.figure?.left ?? -1, `row ${slNo}: the figure stays inside the row`).toBeGreaterThanOrEqual(row.linkLeft - 1);
       expect(row.count?.lines, `row ${slNo}: the count is on one line`).toBe(1);
+      expect(near((row.count?.right ?? 0) - (row.count?.left ?? 0), 47.0, 1), `row ${slNo}: the count is ${((row.count?.right ?? 0) - (row.count?.left ?? 0)).toFixed(1)} px wide, the ruling says 47.0 px (A5.24)`).toBe(true);
     }
     await expectTreeIntact(page, 'SCR-06 at 300 px');
   });
@@ -311,7 +312,7 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 280 and 290 px the c
   const estimate = await deepEstimate(page, testInfo);
   await calculateDeepEstimate(page, estimate);
   const lead = leadView(page, estimate);
-  // DEF-227 (A5.21, DL-822): the Lead's tree at 248, 256, 280 and 290 px with a mouse, level 3 and level 4 (A5.23 moved the one-line point of level 4 from 286.5 to 285.1 px, so 286 and 287 would be 0.9 px from it: 280 and 290 are well either side). Every check is strict, and the readings are printed.
+  // DEF-227 (A5.21, DL-822): the Lead's tree at 248, 256, 280 and 290 px with a mouse, level 3 and level 4 (A5.23 and A5.24 moved the one-line point of level 4 from 286.5 to 285.0 px, so 286 and 287 would be 1.0 px from it: 280 and 290 are 5.0 px either side). Every check is strict, and the readings are printed.
   await signInAs(page, estimate.lead);
   await page.setViewportSize({ width: 1_366, height: 768 });
   for (const value of ['248', '256', '280', '290']) {
@@ -335,11 +336,11 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 280 and 290 px the c
       expect(count.right, `${row.slNo} at ${value} px: the count ends inside its row`).toBeLessThanOrEqual(line.right - 8 + 1);
       if (room < 24) expect(near(count.right, line.right - 8, 1), `${row.slNo} at ${value} px: the count ends at the room's right edge (${(line.right - 8).toFixed(1)} px), it ends at ${count.right.toFixed(1)} px`).toBe(true);
     }
-    // A5.17 and A5.21: level 3 takes two lines at 248 and one from 256 (one line from 250.1 px); level 4 takes two lines up to 280 and one at 290 (one line from 285.1 px) (A5.23).
-    expect(levelThree.count?.lines, `the count at level 3 at ${value} px`).toBe(Number(value) < 250.1 ? 2 : 1);
-    expect(levelFour.count?.lines, `the count at level 4 at ${value} px`).toBe(Number(value) < 285.1 ? 2 : 1);
+    // A5.17 and A5.21: level 3 takes two lines at 248 and one from 256 (one line from 250.0 px); level 4 takes two lines up to 280 and one at 290 (one line from 285.0 px) (A5.24).
+    expect(levelThree.count?.lines, `the count at level 3 at ${value} px`).toBe(Number(value) < 250.0 ? 2 : 1);
+    expect(levelFour.count?.lines, `the count at level 4 at ${value} px`).toBe(Number(value) < 285.0 ? 2 : 1);
 
-    // (b): the ten-digit figure at level 4 stays within the link's left edge, with 1 px (DL-822): at 248 px it has 7.0 px to spare by arithmetic (A5.23; it was 2.2 before CI measured the figure at 96.0 px). If CI reads it past that, this is not to be loosened: the case stops and goes to master.
+    // (b): the ten-digit figure at level 4 stays within the link's left edge, with 1 px (DL-822): at 248 px it has 7.0 px to spare by arithmetic (A5.23, A5.24, DL-826; it was 2.2 before CI measured the figure at 96.0 px; 2.2 in the fractional advances of the earlier readings). If CI reads it past that, this is not to be loosened: the case stops and goes to master.
     const ten = rowOf(rows, ROWS.level4.ten);
     expect(TEN_DIGITS.test(ten.figure?.text ?? ''), 'row 1.1.1.1 holds a figure of ten digits').toBe(true);
     expect(ten.figure?.left ?? -1, `the ten-digit figure at level 4 at ${value} px starts at ${ten.figure?.left.toFixed(1)} px, the link's left edge is ${ten.linkLeft.toFixed(1)} px`).toBeGreaterThanOrEqual(ten.linkLeft - 1);
