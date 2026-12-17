@@ -29,6 +29,7 @@ import { PartForm } from '../estimate-workspace/part-form';
 import type { WorkspaceHeaderView } from '../estimate-workspace/workspace-header';
 
 import { BuildTable } from './build-table';
+import { CalculatedLine } from './calculated-line';
 import { CancelledNotice } from './cancelled-notice';
 import { FigureTiles, type ApprovedTileView } from './figure-tiles';
 import { PriceRemovedNotice } from './price-removed-notice';
@@ -249,7 +250,17 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
       <WarningNotice state={state} warning={costs.warning} at={calculatedAt} />
       {/* The notice invites a Recalculate, which an ignored estimate cannot have (the action bar is not drawn and the server refuses it), so it is not drawn while the estimate is ignored (CR-01 item 7D). */}
       {isIgnored ? null : <RatesChangedNotice state={state} ratesChanged={costs.ratesChanged} at={calculatedAt} />}
-      <FigureTiles state={state} letters={letters} totals={totals} approval={approval} />
+      {/* The calculated line is the tiles' own caption: 8 px under them, at every width (UX ruling scr06-tree-look-2026-12-16, A2.7; AQP-646). A Lead is told who can cancel a kept approval in the Approved Quote Price tile, not in the bar (A2.5). */}
+      <div className="flex flex-col gap-s-2">
+        <FigureTiles
+          state={state}
+          letters={letters}
+          totals={totals}
+          approval={approval}
+          onlyAdminCancels={!isIgnored && !isLocked(header.status) && cancelOffer(viewerRole, costs.approval)?.kind === 'lead'}
+        />
+        <CalculatedLine calculated={calculatedAt === null || costs.configurationNumber === null ? null : { at: calculatedAt, configurationNumber: costs.configurationNumber }} />
+      </div>
       {/* From 1024 px the tree is a column of the SCR-05 tree's width beside "How the total is built" (AQP-465, DEF-108; ux-expert ruling 2026-11-28; the right-hand column holds the row detail of the design, which
           is waived, DL-306); below it the two are stacked. The tiles stay above both at full width. The gap is the page's own (`main`: s-4, s-5 from 768 px), so the rows keep the spacing they had when they were two items of
           the page: a different gap moved the page by a few pixels and with it the axe target-size reading of the header's Change customer button at 768 px. */}
@@ -293,7 +304,6 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
           quote={quoteOffer(viewerRole, header.status, isIgnored, customer?.name ?? null, download)}
           ignore={ignoreOffer(viewerRole, header.status, isIgnored)}
           ratesChanged={costs.ratesChanged !== null}
-          calculated={calculatedAt === null || costs.configurationNumber === null ? null : { at: calculatedAt, configurationNumber: costs.configurationNumber }}
         />
       )}
     </div>

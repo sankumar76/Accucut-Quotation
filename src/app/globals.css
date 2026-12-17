@@ -423,6 +423,46 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
     background: linear-gradient(90deg, var(--surface-2) 25%, var(--skeleton-hi) 50%, var(--surface-2) 75%);
     background-size: 200% 100%;
   }
+
+  /*
+   * The action bar of SCR-06 (AQP-646, DEF-219, conformance C-06; UX ruling scr06-tree-look-2026-12-16, Amendment 2, A2.6): the design's .actionbar, a sticky bar at the bottom of the window that holds buttons only, so one
+   * row is 69 px (a 1 px top border, 12 px above and below, a 44 px button) and a row more is 56 px more. Its element carries data-sticky-bar="bottom", so use-sticky-offsets.ts measures it and the tree card, the
+   * scroll padding and the focus keep clear of it. A class and not a string of utilities: it is in the review's server markup only, but the one place its numbers are written is here. The buttons sit to the right (the
+   * mock-up's spacer); 16 px at the sides, 32 px from 1280 px; below 768 px the buttons fill their row (flex: 1 1 auto); in a window under 521 px high (400 percent zoom of a laptop) the bar is not pinned, as a bar
+   * of 125 px or more would fill the view (WCAG 1.4.10, 2.4.11).
+   */
+  .review-action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-bar);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--s-3);
+    padding: var(--s-3) var(--s-4);
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -4px 12px rgba(23, 24, 28, 0.08);
+  }
+
+  @media (min-width: 1280px) {
+    .review-action-bar {
+      padding-inline: var(--s-6);
+    }
+  }
+
+  @media (max-width: 767px) {
+    .review-action-bar > * {
+      flex: 1 1 auto;
+    }
+  }
+
+  @media (max-height: 520px) {
+    .review-action-bar {
+      position: static;
+    }
+  }
 }
 
 /* Shimmer, spin and slide transitions are off for people who ask for less motion (UX spec section 8, AC-6). */

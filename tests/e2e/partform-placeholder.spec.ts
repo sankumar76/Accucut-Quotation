@@ -31,7 +31,11 @@ const ENGINEER_MOVE_AT_MOST_PX = 24;
 
 /** The top of the element in the document (not the screen), so a scroll does not count as a move. */
 async function documentTop(locator: Locator): Promise<number> {
-  return locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+  return locator.evaluate((element) => {
+    // The action bar is a sticky bar (AQP-646): its own top follows the window, so it is read where it rests in the page, which is where the content before it ends. The move this spec holds to 8 px is the content's.
+    const before = getComputedStyle(element).position === 'sticky' ? element.previousElementSibling : null;
+    return (before === null ? element.getBoundingClientRect().top : before.getBoundingClientRect().bottom) + window.scrollY;
+  });
 }
 
 /** The bottom of the page's main region in the document: what the form's height pushes. */

@@ -614,6 +614,9 @@ test.describe('the parts tree on SCR-06, one check each', () => {
       const cardBox = defined(await card.boundingBox());
       const fits = await card.evaluate((element) => ({ scroll: element.scrollHeight, client: element.clientHeight }));
       expect(fits.scroll, `${width} px: the card does not scroll (scrollHeight ${fits.scroll}, clientHeight ${fits.client})`).toBeLessThanOrEqual(fits.client);
+      // With the action bar in place (AQP-646, C-06; ruling Amendment 2: 69 px, 12 px to spare): the card ends above the bar, not under it.
+      const barBox = defined(await page.locator('#review-actions').boundingBox(), 'the action bar is drawn');
+      expect(cardBox.y + cardBox.height, `${width} px: the card ends above the action bar (bar top ${Math.round(barBox.y)} px)`).toBeLessThanOrEqual(barBox.y + 1);
       // The card also holds the panel's live region, an empty `<p role="status" class="sr-only">` (tree-panel.tsx, CI run 49956735696: three paragraphs, not two). It is not a sentence of the foot, so it is left out here.
       const notes = card.locator('p:not([role="status"])');
       await expect(notes).toHaveCount(2);
@@ -627,7 +630,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
         const box = defined(await locator.boundingBox(), `${what} is drawn`);
         expect(box.y, `${width} px: ${what} is inside the card (top)`).toBeGreaterThanOrEqual(cardBox.y - 1);
         expect(box.y + box.height, `${width} px: ${what} is inside the card (bottom)`).toBeLessThanOrEqual(cardBox.y + cardBox.height + 1);
-        expect(box.y + box.height, `${width} px: ${what} is inside the window`).toBeLessThanOrEqual(768);
+        expect(box.y + box.height, `${width} px: ${what} is inside the window and above the action bar`).toBeLessThanOrEqual(barBox.y + 1);
       }
     });
   }
