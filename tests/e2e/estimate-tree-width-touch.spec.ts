@@ -101,7 +101,7 @@ async function expectHandle(page: Page, min: number, shown: number, where: strin
 
 /** E-7 (A5.16 (3)): the workspace's content width, printed for the PR, and the room it leaves the form beside a tree at the floor. */
 async function expectRoomForTheFloor(page: Page, view: View, width: number): Promise<void> {
-  // Read with the tree at the floor (a stored 300), not at whatever the case before it left: the form's room is least there.
+  // Read with the tree at the floor (a stored 300), not at whatever the case before it left: the form has the most room there, so it is read at the one width the ruling names (A5.16 (3)).
   await loadWith(page, view, '300');
   const workspace = await page.locator(view.workspace).evaluate((element) => (element.id === 'parts-tree-column' ? (element.parentElement ?? element) : element).getBoundingClientRect().width);
   const room = await layout(page);

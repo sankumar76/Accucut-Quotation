@@ -238,7 +238,8 @@ export function sidewaysScroll(page: Page): Promise<Record<string, number>> {
 /**
  * What a person would see cut, as text (an empty list is a pass): (1) a box of the tree (or the resize handle's hit area, separator and grip) that lies past the client edge of an ancestor that clips or scrolls
  * (`overflow-x` other than visible), by more than 1 px, so some of it cannot be seen; the ancestors an absolutely placed box escapes (those between it and its containing block) are not counted. (2) A row's own box
- * whose content is wider than it is (`scrollWidth - clientWidth` over 1): the row, its link, its figures line. Each entry names the element so the run says which.
+ * whose content is wider than it is (`scrollWidth - clientWidth` over 1): the row, its link, its figures line, and the containers the old probe read (the panel, the card, the cost panel, the dialog, each nav). (3) Anything
+ * visible in the tree's column, outside the resize handle, that ends past the column's right edge by over 1 px. Each entry names the element so the run says which.
  */
 export function treeBoxProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -262,7 +263,9 @@ export function treeBoxProblems(page: Page): Promise<string[]> {
         const childStyle = getComputedStyle(child);
         if (childStyle.position === 'fixed') break;
         let up = child.parentElement;
-        if (childStyle.position === 'absolute') while (up !== null && getComputedStyle(up).position === 'static') up = up.parentElement;
+        // The box's containing block: the nearest positioned ancestor, or a static one that has a transform, a filter or `contain` (each makes one).
+        const makesBlock = (style: CSSStyleDeclaration): boolean => style.position !== 'static' || style.transform !== 'none' || style.filter !== 'none' || style.contain !== 'none';
+        if (childStyle.position === 'absolute') while (up !== null && !makesBlock(getComputedStyle(up))) up = up.parentElement;
         if (up === null) break;
         const upStyle = getComputedStyle(up);
         if (upStyle.overflowX !== 'visible' && up !== document.documentElement && up !== document.body) {
@@ -274,7 +277,23 @@ export function treeBoxProblems(page: Page): Promise<string[]> {
         child = up;
       }
     }
-    const wide = Array.from(document.querySelectorAll('li[data-part-row], li[data-part-row] a, [data-tree-fig], [data-tree-figure], [data-row-link]'));
+    // The containers the old probe read, each by its own `scrollWidth - clientWidth` (the panel, the card, the cost panel, the dialog and every nav inside a root; not the column, whose hit area hangs past its edge by design).
+    const containers = new Set<Element>(Array.from(document.querySelectorAll('#parts-tree-panel, [data-review-tree], [data-cost-tree], [role="dialog"]')));
+    for (const root of roots) for (const nav of Array.from(root.querySelectorAll('nav'))) containers.add(nav);
+    for (const nav of Array.from(document.querySelectorAll('nav[aria-label="Parts tree"]'))) containers.add(nav);
+    // The column's own content: every visible descendant outside the resize handle ends at or before the column's right edge, within 1 px.
+    const column = document.querySelector('#parts-tree-column');
+    if (column !== null) {
+      const edge = column.getBoundingClientRect().left + column.clientLeft + column.clientWidth;
+      for (const element of Array.from(column.querySelectorAll('*'))) {
+        if (element.closest('[data-tree-hit]') !== null || element.closest('.sr-only') !== null || element.closest('[hidden]') !== null) continue;
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        if (box.width <= 0 || box.height <= 0 || style.visibility !== 'visible' || style.display === 'none') continue;
+        if (box.right > edge + 1) problems.push(`past the column's right edge (${edge.toFixed(1)}) by ${(box.right - edge).toFixed(1)} px: ${describe(element)}`);
+      }
+    }
+    const wide = [...Array.from(document.querySelectorAll('li[data-part-row], li[data-part-row] a, [data-tree-fig], [data-tree-figure], [data-row-link]')), ...containers];
     for (const element of wide) {
       const excess = element.scrollWidth - element.clientWidth;
       if (excess > 1) problems.push(`wider than itself by ${excess} px: ${describe(element)} (client ${element.clientWidth}, scroll ${element.scrollWidth})`);
@@ -359,7 +378,6 @@ export async function openedByTheEngineer(page: Page, estimate: DeepEstimate): P
   await expect(control(page, 'D')).toBeEnabled();
 }
 
-/** SCR-05, the selected row's toolbar of a level-3 and a level-4 Part in Draft (SE-2, A5.6): the box ends at or inside the row's right edge (+1), and a finger sees it on the open row, a mouse on the hovered row. */
 /**
  * Presses a row of the Engineer's tree. Below 768 px the tree is a drawer that closes on the press and may still be sliding when it is asked for again, so the open-and-press is tried again as a whole (a bounded wait, not
  * the test's) until the press lands, and the drawer is then waited out.
@@ -372,6 +390,7 @@ export async function pressEngineerRow(page: Page, slNo: string): Promise<void> 
   if (isPhone(page)) await expect(tree(page)).toBeHidden();
 }
 
+/** SCR-05, the selected row's toolbar of a level-3 and a level-4 Part in Draft (SE-2, A5.6): the box ends at or inside the row's right edge (+1), and a finger sees it on the open row, a mouse on the hovered row. */
 export async function expectToolbarsInside(page: Page, setting: Setting, look: LookKey): Promise<void> {
   for (const slNo of [ROWS.level3.usual, ROWS.level4.usual]) {
     await pressEngineerRow(page, slNo);
