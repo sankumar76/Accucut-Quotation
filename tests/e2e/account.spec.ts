@@ -110,28 +110,59 @@ async function signedInOnAnotherDevice(browser: Browser, person: Person, passwor
   return page;
 }
 
-/** SCR-23 mock-up (`docs/03-ux/screens/SCR-23.html`, `screens.css` `dl.meta`): the label column is as wide as "E-mail" (36.2 px) and every value starts 52 px after the labels' left edge (AQP-647, DEF-220). */
-const MOCK_UP_LABEL_COLUMN = 36.2;
-const MOCK_UP_VALUE_OFFSET = 52;
-const MOCK_UP_TOLERANCE = 2;
+/**
+ * SCR-23 mock-up (`docs/03-ux/screens/SCR-23.html`, `screens.css` `dl.meta`): a two-column grid, `max-content 1fr`, with a 16 px column gap (AQP-647, DEF-220). The rule is
+ * checked, not a font's glyph width (the mock-up's 36.2 px for "E-mail" is a Windows measure; CI draws with other fonts): the labels share one column, that column is as
+ * wide as the widest label's own text, it is far below the 96 px of #1130, every value starts one gap after it, and all values start at one x.
+ */
+const MOCK_UP_COLUMN_GAP = 16;
+const MOCK_UP_TOLERANCE = 1;
+/** The 96 px that #1130 drew is far above this; the mock-up's column is the width of one short word. */
+const LABEL_COLUMN_CEILING = 60;
+
+interface ProfileBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  /** For a label: the width of its own text, which is what `max-content` gives the column. */
+  readonly text: number;
+}
+
+async function profileBoxes(profile: Locator, tag: 'dt' | 'dd'): Promise<ProfileBox[]> {
+  return profile.locator(tag).evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return { x: box.x, y: box.y, width: box.width, text: range.getBoundingClientRect().width };
+    }),
+  );
+}
 
 /** From 768 px the profile reads as the mock-up's two columns at the width the window has now; below it the label stays above its value, as at N. */
 async function expectProfileLabelColumn(page: Page, profile: Locator): Promise<void> {
-  const labels = await profile.locator('dt').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as { x: number; y: number; width: number }));
-  const values = await profile.locator('dd').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as { x: number; y: number; width: number }));
+  const [labels, values] = await Promise.all([profileBoxes(profile, 'dt'), profileBoxes(profile, 'dd')]);
   expect(labels).toHaveLength(3);
   expect(values).toHaveLength(3);
-  const wide = (page.viewportSize()?.width ?? 0) >= TABLET_MIN_WIDTH;
-  labels.forEach((label, index) => {
-    const value = values[index];
-    if (value === undefined) throw new Error('a value is missing');
-    if (wide) {
-      expect(Math.abs(label.width - MOCK_UP_LABEL_COLUMN)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
-      expect(Math.abs(value.x - label.x - MOCK_UP_VALUE_OFFSET)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
-    } else {
-      expect(value.y).toBeGreaterThan(label.y);
-    }
-  });
+  if ((page.viewportSize()?.width ?? 0) < TABLET_MIN_WIDTH) {
+    labels.forEach((label, index) => expect(values[index]?.y ?? 0).toBeGreaterThan(label.y));
+    return;
+  }
+  const column = labels[0]?.width ?? 0;
+  const widest = Math.max(...labels.map((label) => label.text));
+  // One column: the three labels are equally wide and start at one x.
+  for (const label of labels) {
+    expect(Math.abs(label.width - column)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+    expect(Math.abs(label.x - (labels[0]?.x ?? 0))).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+  }
+  // The column is as wide as the widest label's own text (max-content), and nowhere near 96 px.
+  expect(Math.abs(column - widest)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+  expect(column).toBeLessThanOrEqual(LABEL_COLUMN_CEILING);
+  // Every value starts one gap after the column, at one x.
+  for (const value of values) {
+    expect(Math.abs(value.x - (labels[0]?.x ?? 0) - column - MOCK_UP_COLUMN_GAP)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+    expect(Math.abs(value.x - (values[0]?.x ?? 0))).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+  }
 }
 
 test.describe('the change (AC-2, AC-3)', () => {
