@@ -4,7 +4,7 @@ import { expect, type APIRequestContext, type Browser, type Locator, type Page, 
 
 // `useFreshAddress` is a helper of this suite whose name starts with `use` but is not a React hook; the alias keeps the hooks rule from reading it as one.
 import { createDisposableUser, E2E_PASSWORD, signInThroughThePage, signInWithoutThePage, useFreshAddress as setFreshAddress } from './support/auth';
-import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
+import { expectNoAxeViolations, horizontalOverflow, TABLET_MIN_WIDTH, TOUCH_TARGET, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
 
@@ -110,6 +110,30 @@ async function signedInOnAnotherDevice(browser: Browser, person: Person, passwor
   return page;
 }
 
+/** SCR-23 mock-up (`docs/03-ux/screens/SCR-23.html`, `screens.css` `dl.meta`): the label column is as wide as "E-mail" (36.2 px) and every value starts 52 px after the labels' left edge (AQP-647, DEF-220). */
+const MOCK_UP_LABEL_COLUMN = 36.2;
+const MOCK_UP_VALUE_OFFSET = 52;
+const MOCK_UP_TOLERANCE = 2;
+
+/** From 768 px the profile reads as the mock-up's two columns at the width the window has now; below it the label stays above its value, as at N. */
+async function expectProfileLabelColumn(page: Page, profile: Locator): Promise<void> {
+  const labels = await profile.locator('dt').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as { x: number; y: number; width: number }));
+  const values = await profile.locator('dd').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as { x: number; y: number; width: number }));
+  expect(labels).toHaveLength(3);
+  expect(values).toHaveLength(3);
+  const wide = (page.viewportSize()?.width ?? 0) >= TABLET_MIN_WIDTH;
+  labels.forEach((label, index) => {
+    const value = values[index];
+    if (value === undefined) throw new Error('a value is missing');
+    if (wide) {
+      expect(Math.abs(label.width - MOCK_UP_LABEL_COLUMN)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+      expect(Math.abs(value.x - label.x - MOCK_UP_VALUE_OFFSET)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+    } else {
+      expect(value.y).toBeGreaterThan(label.y);
+    }
+  });
+}
+
 test.describe('the change (AC-2, AC-3)', () => {
   test('names a wrong current password and a mismatch, then changes the password: the old one is refused, the new one signs in, this browser stays in and another device is out', async ({ page, browser }, testInfo) => {
     const person = await createDisposableUser('password', testInfo);
@@ -128,6 +152,14 @@ test.describe('the change (AC-2, AC-3)', () => {
     await expect(profile).toContainText(person.name);
     await expect(profile).toContainText(person.email);
     await expect(profile).toContainText('Engineer');
+    // AQP-647 (DEF-220): the label column and the value offset are the mock-up's at this width and at 1024 px, the width the projects do not have.
+    await expectProfileLabelColumn(page, profile);
+    if ((page.viewportSize()?.width ?? 0) >= TABLET_MIN_WIDTH) {
+      const own = page.viewportSize();
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await expectProfileLabelColumn(page, profile);
+      if (own !== null) await page.setViewportSize(own);
+    }
     await waitUntilHydrated(page, 'form[aria-label="Change password"]', 'onSubmit');
 
     // Nothing typed: the three empty-field messages and the summary, and nothing is sent.
