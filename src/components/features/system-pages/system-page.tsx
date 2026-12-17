@@ -99,10 +99,10 @@ function KindIcon({ kind }: Pick<SystemPageCardProps, 'kind'>) {
 
 export function SystemPageCard({ kind, action, reference, hasMenu, signInPath }: SystemPageCardProps) {
   const card = (
-    <Card>
+    <Card className="system-card">
       <div className="flex flex-col items-center gap-s-3 px-s-5 py-s-7 text-center">
         {kind === 'session-ended' ? <FocusMainHeading /> : null}
-        <span aria-hidden="true" className="flex h-s-7 w-s-7 items-center justify-center rounded-full bg-surface-2 text-ink-2">
+        <span aria-hidden="true" className="flex size-s-7 items-center justify-center rounded-full bg-surface-2 text-ink-2">
           <KindIcon kind={kind} />
         </span>
         <h1 tabIndex={-1} className="text-sub font-semibold text-ink">

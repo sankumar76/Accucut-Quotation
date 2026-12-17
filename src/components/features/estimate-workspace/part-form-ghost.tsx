@@ -168,7 +168,7 @@ export function PartFormGhost({ form, texts = {}, notice, head, silent = false, 
           ) : null}
           <div className={PROGRESS_ROW}>
             <Grey className={cn('h-s-2', PROGRESS_BAR_WIDTH)} />
-            <Grey className="h-s-4 w-24" />
+            <Grey className="h-s-4 w-[96px]" />
           </div>
           <Grey className="h-s-4 w-1/3" />
         </div>
