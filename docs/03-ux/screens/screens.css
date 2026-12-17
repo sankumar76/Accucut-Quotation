@@ -609,9 +609,24 @@ html[data-state="cleared"] .tree-fig .fig-clr, html[data-state="unlockedcleared"
 .tree-legend .kind-ic { width: 22px; height: 22px; }
 
 .tree-panel .tree { gap: 0; }
-.tree-row { --step: 20px; position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0; padding-left: calc(var(--lvl, 0) * var(--step)); }
-.tree-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--lvl, 0) * var(--step)); pointer-events: none;
+.tree-row { --step: 20px; --off: calc(var(--lvl, 0) * var(--step)); position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0; padding-left: var(--off); }
+.tree-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--off); pointer-events: none;
   background: repeating-linear-gradient(to right, transparent 0 11px, var(--border) 11px 12px, transparent 12px var(--step)); }
+/* Deep rows of the parts tree (ruling scr06-tree-look-2026-12-16, Amendment 5; DL-819; ux-spec 0.70). SCR-05, 06 and 07 share it.
+   Phones (below 768 px): flat after level 2 (levels 2, 3 and 4 start at the same place), so a long name keeps its room.
+   Touch from 1024 px: the "12 px mix": level 2 keeps its step, each level below it steps 5 px, name and figure in 12 px type.
+   A mouse from 1024 px and 768 px to 1023 px: unchanged. In every case a figure too wide for its room hangs to the left (it is
+   right-aligned in a no-wrap line), so no figure is ever cut. Level 3 and 4 rows are the ones with --lvl:2 and --lvl:3. */
+@media (max-width: 767px) {
+  .tree-row { --off: calc(min(var(--lvl, 0), 1) * var(--step)); }
+}
+@media (min-width: 1024px) and (not (pointer: fine)) {
+  .tree-row { --off: calc(min(var(--lvl, 0), 1) * var(--step) + max(var(--lvl, 0) - 1, 0) * 5px); }
+  .tree-row::before { background: linear-gradient(to right, transparent 0 11px, var(--border) 11px 12px, transparent 12px) left top / var(--step) 100% no-repeat,
+    repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 5px) right top / calc(100% - var(--step)) 100% no-repeat; }
+  .tree-row[style*="--lvl:2"] .tree-name, .tree-row[style*="--lvl:3"] .tree-name,
+  .tree-row[style*="--lvl:2"] .tree-fig, .tree-row[style*="--lvl:3"] .tree-fig { font-size: var(--fs-label); line-height: var(--lh-label); }
+}
 .tree-twist { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-2); cursor: pointer; padding: 0; }
 .tree-twist:hover { background: var(--surface-2); color: var(--ink); }
 .tree-twist .ic { transition: transform .15s; }
@@ -641,7 +656,7 @@ html[data-state="cleared"] .tree-fig .fig-clr, html[data-state="unlockedcleared"
 /* Drag to reorder: the row being moved fades; a red line shows where it will land (only among rows with the same parent) */
 .tree-row.is-dragging, html[data-overlay="drag"] .tree-row[data-dragging] { opacity: .45; }
 html[data-overlay="drag"] .tree-row[data-dragging] > .tree-item { outline: 1px dashed var(--border-strong); outline-offset: -1px; }
-.tree-row.drop-before::after, .tree-row.drop-after::after, html[data-overlay="drag"] .tree-row[data-drop-before]::after { content: ''; position: absolute; z-index: 3; left: calc(var(--lvl, 0) * var(--step)); right: 0; height: 3px; border-radius: 2px; background: var(--primary); pointer-events: none; }
+.tree-row.drop-before::after, .tree-row.drop-after::after, html[data-overlay="drag"] .tree-row[data-drop-before]::after { content: ''; position: absolute; z-index: 3; left: var(--off); right: 0; height: 3px; border-radius: 2px; background: var(--primary); pointer-events: none; }
 .tree-row.drop-before::after, html[data-overlay="drag"] .tree-row[data-drop-before]::after { top: -2px; }
 .tree-row.drop-after::after { bottom: -2px; }
 
