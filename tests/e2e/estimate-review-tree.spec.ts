@@ -2,11 +2,10 @@ import { expect, type APIRequestContext, type Locator, type Page, type TestInfo 
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { defined } from '../support/defined';
-import { MATERIAL_CANARIES } from '../support/material-master-canary';
 import { TREE_NOT_CALCULATED_LINE } from '../../src/components/features/estimate-review/review-texts';
 import { deleteGuardOf } from '../../src/lib/estimates/tree-moves';
 
-import { E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureCanaryCustomers, ensureCanaryMaterials, makeEstimateCalculable, signInWithoutThePage, useFreshAddress } from './support/auth';
+import { E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureCanaryCustomers, insertPrivateMaterial, makeEstimateCalculable, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
@@ -83,10 +82,11 @@ const typeCounts = (page: Page, estimateId: string, counts: Readonly<Record<stri
 /**
  * Gives every row of the estimate every input Calculate needs (a count of 12.50 among them), types the Machining Cost (AP, a figure typed straight into the row's cost) of the rows named, and has the set-up Engineer press Calculate, as
  * `assignedEstimates` does; the Lead is signed in again at the end. Machining Cost is the lever on the row's own figure: with the seeded rates at 0 the unit price is (cost per piece) x the count, so the figure follows it.
+ * The material is a cheap one of the case's own (price 137.37 a kg, as the specs of the rates use): the canary Material Alpha costs about 13.5 lakh a piece (price 917,373.37 a kg), which alone is a figure of eight digits before the point
+ * for a count of 12.5, so no lever below it could make a figure of seven. With the cheap material the figure is the Machining Cost times the count, plus a few thousand rupees.
  */
 async function calculatedWithMachiningCost(page: Page, estimateId: string, machiningCosts: Readonly<Record<string, string>>): Promise<void> {
-  await ensureCanaryMaterials();
-  await makeEstimateCalculable(estimateId, defined(MATERIAL_CANARIES[0]).id);
+  await makeEstimateCalculable(estimateId, await insertPrivateMaterial({ pricePerKg: '137.37', specificGravity: '7.37', scrapRate: '27.37' }));
   await typeInputs(page, estimateId, 'AP', machiningCosts);
   await signInAs(page, E2E_ENGINEER);
   const calculated = await page.request.post(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/calculate`, { headers: HEADERS });
@@ -581,9 +581,9 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expectNoAxeViolations(page);
   });
 
-  // F-G (ruling Amendment 3, A3.1 to A3.5; DL-817 (1)): from 1024 px with a mouse the row's room for sub-line 1 is 151.4 px at level 2. A count of `12.5 nos` (47.1 px) and a figure of nine digits (`68,89,808.07`, 88.2 px, with the 12 px gap
-  // 147.3 px) fit on one line: the row is 128 px. The same count and a figure of ten digits, one crore or more (`1,68,89,808.07`, 100.8 px, 159.9 px) do not fit: sub-line 1 wraps once, it is 44 px (the count 16, the gap 4, the figure's line 24)
-  // and the row is 148 px (+20, not +18). The pair holds the boundary from both sides. The figures are made by the Machining Cost typed into each Part (the seeded rates are 0, so the unit price is the cost per piece times the count), and the
+  // F-G (ruling Amendment 3, A3.1 to A3.5; DL-817 (1)): from 1024 px with a mouse the row's room for sub-line 1 is 151.4 px at level 2. A count of `12.5 nos` (47.1 px) and a figure of nine digits (about 30 lakh, as `30,04,452.50`, 88.2 px, with the 12 px gap
+  // 147.3 px) fit on one line: the row is 128 px. The same count and a figure of ten digits, one crore or more (about 3 crore, as `3,00,04,452.50`, 100.8 px, 159.9 px) do not fit: sub-line 1 wraps once, it is 44 px (the count 16, the gap 4, the figure's line 24)
+  // and the row is 148 px (+20, not +18). The pair holds the boundary from both sides. The figures are made by the Machining Cost typed into each Part, on a cheap material (the seeded rates are 0, so the unit price is the cost per piece times the count: the Machining Cost and a few hundred rupees of material), and the
   // figure's own text is read first, so a fixture that stopped making ten and nine digits would say so and not be taken for a wrong height. Desktop project only: it sets its own width (one case for each of the two widths, as TL-10 and TL-11).
   for (const width of [1_366, 1_024]) {
     test(`TL-8, F-G (DEF-216, DL-817): at ${width} px with a mouse a ten-digit figure beside 12.5 nos wraps once (sub-line 1 44 px, row 148 px) and a nine-digit figure stays on one line (24 px, row 128 px)`, async ({ page }, testInfo) => {
