@@ -977,6 +977,10 @@ Where the count fits (every level-3 cell, level 4 from 263.4 px, touch, look A, 
 
 In all three, touch is unchanged (300 to 400 px; A5.12). If option 2 were taken the rule of (a) can be left out of the PR; with options 1 and 3 it is in. The mouse minimum is the delivery lead's (it changes the resize feature, UX-AC-15.6).
 
+### A5.22 The mouse minimum is 248 px (DL-822, 2026-12-17: option 1 of A5.21 (b) at its 248 px value)
+
+With a mouse the tree's minimum is **248 px** (it was 240); the maximum stays 400, Narrow stays 256 (above 248, so the preset is unchanged), touch stays 300 (A5.12). With a mouse, Home and the handle's `aria-valuemin` are 248; a stored 240 to 247 is shown as 248 and is not rewritten (A5.16 (1) for touch, the same rule). Arithmetic at 248 px (A5.21): the 10-digit level-4 figure hangs 340.2 - 248 = **92.2 px**, 2.2 px inside the 94.4 px limit; at 256 px 84.2 px. A5.21 (a)'s two selectors are still needed from 248 to 263.4 px (the count-only level-4 room is T - 239.4: 8.6 px at 248, so the word "12.5" of about 24 px hangs left 15.4 px; 7.4 px at 256; 0.4 px at 263). Test values with a mouse: 247 shows 248, 248 shows 248, 249 shows 249 (A5.15's mouse rows 239, 240, 241 are replaced); with touch 299, 300, 301 as before. UX-AC-15.2, 15.3 and 15.4 (`rulings/parts-tree-vs-scr05-2026-11-24.md`) carry the number; ux-spec 0.71; the mock-up's `screens.js` returns 248 with a mouse. Where this ruling says "240 px with a mouse" in A5.12 to A5.16 it is superseded by this note; the history stands.
+
 ### Left for other roles and later runs
 
 1. **The route of A5.14** (JS constant or a CSS floor) and how it keeps the controls of A5.16 true within RISK-060's 197,000 B: solution-architect, with the developer. Whichever route is taken, A5.16 still binds: the handle's attributes, the Home key and the Narrow choice must give 300 on touch. The handle and its menu load lazily (`tree-resize-slots.tsx`), the clamp in `use-tree-width.ts` does not; where the pointer is read is the architect's to place. That is a byte question, not a design option.

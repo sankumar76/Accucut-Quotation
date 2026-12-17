@@ -248,14 +248,14 @@ Not changed in the mock-up: items 9, 12 and 13 (the build changes; the mock-up a
 | Thing | Value | Why |
 |---|---|---|
 | Default | **320 px** | Item 11; names stay on one line (mock-up, delivery lead) |
-| Minimum | **240 px** | The spec's lower bound and the mock-up's `min`. Below it the indent, the arrow cell and a name leave no room |
+| Minimum | **248 px with a mouse (was 240 until 2026-12-17, DL-822); 300 px with a coarse pointer from 1024 px (F-1, DL-819)** | The spec's lower bound and the mock-up's `min`. Below it the indent, the arrow cell and a name leave no room. 248 keeps the 10-digit level-4 figure inside the row; see the SCR-06 tree-look ruling, A5.21 and A5.22 |
 | Maximum | **400 px**, and never more than the room allows (next row) | The spec's upper bound and the mock-up's `max` |
 | Room rule | Effective maximum = `min(400, workspace width - gap - 232)` | The form track never goes below **232 px** (14.5 rem, one section card: the minimum the card grid and `DRAWING_REGION` already use). At 1024 px the workspace is about 728 px wide (side menu 248, padding 2 x 24; the developer measures), so the room is about 480 px and 400 is allowed; the clamp only acts on a narrower window or a larger text size |
 | Drawing region | Yields first | The existing `DRAWING_REGION` clamp already reads `--tree-w` first and shrinks the region, so the tree keeps what the person set |
 | Presets (the non-drag alternative) | Narrow **256**, Standard **320**, Wide **400** | 256 is the mock-up's old default below 1280 px; 400 is the maximum. Standard is also the reset value |
 | Arrow step | **16 px** | The mock-up's; ten presses cross the range |
 | Shift + Arrow step | **64 px** | Four steps; crosses the range in three presses |
-| Home / End | Minimum **240** / effective maximum | |
+| Home / End | Minimum (**248** with a mouse, **300** on touch from 1024 px) / effective maximum | |
 | Reset | **Enter**, **double-click** on the handle, and the Standard choice | One number, 320 |
 | Persistence | **localStorage**, per browser and per signed-in user, one number for every estimate | See below |
 
@@ -280,14 +280,14 @@ Not changed in the mock-up: items 9, 12 and 13 (the build changes; the mock-up a
 |---|---|
 | Element | `div tabindex="0" role="separator"` (not a `button`: ARIA does not allow `separator` on a button). In the tab order after the tree's last control and before the form |
 | `aria-orientation` | `vertical` |
-| `aria-valuenow` / `aria-valuemin` / `aria-valuemax` | The current width in px / 240 / the effective maximum (updates when the window changes) |
+| `aria-valuenow` / `aria-valuemin` / `aria-valuemax` | The current width in px / 248 with a mouse, 300 on touch from 1024 px / the effective maximum (updates when the window changes) |
 | `aria-valuetext` | "Parts tree 320 pixels wide" |
 | `aria-controls` | The id of the tree column (the element whose width changes) |
 | `aria-label` | "Resize parts tree" |
 | `aria-describedby` | Hidden hint: "Drag, or use the left and right arrow keys. Enter resets to the standard width." Also shown as a tooltip on hover and focus |
 | Left / Right | Narrower / wider by 16 px (the handle is on the tree's right edge, so Right widens; the page is left-to-right only) |
 | Shift + Left / Right | by 64 px |
-| Home / End | 240 / effective maximum |
+| Home / End | 248 (mouse) or 300 (touch from 1024 px) / effective maximum |
 | Enter | Reset to 320 |
 | Up / Down and other keys | No effect; the key is not captured (the page scrolls as usual) |
 | Announcement | The separator's own value is read as a key repeats. After a preset or a reset, a polite live region (the existing one; no focus move) says "Parts tree width: standard, 320 pixels." |
@@ -315,10 +315,12 @@ SC 2.5.7 (Level AA, inside the project's WCAG 2.2 AA floor) asks that anything d
 
 ## Acceptance-criteria-ready wording (UX-AC-15.n)
 
+*Amended 2026-12-17 (ux-spec 0.71; DL-822, DL-819; the product-owner co-owns this wording):* the lower bound of the range is 248 px with a mouse (it was 240) and 300 px with a coarse pointer from 1024 px; the maximum, 400 px, is unchanged. UX-AC-15.2, 15.3 and 15.4 carry the number (15.6 is the maximum and is unchanged). A stored width below the minimum is shown as the minimum and is not rewritten (15.8's "ignored" now reads "clamped for display"; the number kept stays). Tests: 247, 248 and 249 with a mouse, 299, 300 and 301 with a coarse pointer.
+
 1. **UX-AC-15.1** At 1024 px and wider the parts tree column is 320 px wide when no width has been chosen and no valid width is stored.
-2. **UX-AC-15.2** At 1024 px and wider a resize handle (`role="separator"`, `aria-orientation="vertical"`) sits on the tree card's right edge. It is in the tab order, has the name "Resize parts tree", and carries `aria-controls` naming the tree column, `aria-valuenow` equal to the column's width in px, `aria-valuemin="240"`, `aria-valuemax` equal to the effective maximum, and `aria-valuetext` "Parts tree N pixels wide".
-3. **UX-AC-15.3** Dragging the handle with a mouse or a finger changes the width continuously between 240 px and the effective maximum, never beyond them. Escape during the drag restores the width the drag began with.
-4. **UX-AC-15.4** With the handle focused, Left and Right change the width by 16 px, Shift+Left and Shift+Right by 64 px, Home sets 240 px, End sets the effective maximum, and Enter sets 320 px. Up and Down do nothing. Each change updates `aria-valuenow` and `aria-valuetext`.
+2. **UX-AC-15.2** At 1024 px and wider a resize handle (`role="separator"`, `aria-orientation="vertical"`) sits on the tree card's right edge. It is in the tab order, has the name "Resize parts tree", and carries `aria-controls` naming the tree column, `aria-valuenow` equal to the column's width in px, `aria-valuemin="248"` (`"300"` with a coarse pointer, as amended 2026-12-17: DL-822, DL-819), `aria-valuemax` equal to the effective maximum, and `aria-valuetext` "Parts tree N pixels wide".
+3. **UX-AC-15.3** Dragging the handle with a mouse or a finger changes the width continuously between the minimum (248 px with a mouse, 300 px with a coarse pointer; as amended 2026-12-17) and the effective maximum, never beyond them. Escape during the drag restores the width the drag began with.
+4. **UX-AC-15.4** With the handle focused, Left and Right change the width by 16 px, Shift+Left and Shift+Right by 64 px, Home sets the minimum (248 px with a mouse, 300 px with a coarse pointer; as amended 2026-12-17), End sets the effective maximum, and Enter sets 320 px. Up and Down do nothing. Each change updates `aria-valuenow` and `aria-valuetext`.
 5. **UX-AC-15.5** Double-clicking the handle sets 320 px and removes the stored width.
 6. **UX-AC-15.6** The effective maximum is 400 px or, where less, the workspace width minus the gap minus 232 px. The form never gets narrower than 232 px, the page never scrolls sideways, and the reserved drawing region gives way before the tree does.
 7. **UX-AC-15.7** Without dragging, a pointer user can set the width: the tree card's head has a button named "Tree width" (32 px square with a mouse, 44 px with a coarse pointer) that opens a group of three choices, "Narrow (256 px)", "Standard (320 px)" and "Wide (400 px)". Choosing one applies it at once and focus returns to the button on close; a choice that does not fit the window is disabled with a stated reason.
@@ -334,7 +336,7 @@ SC 2.5.7 (Level AA, inside the project's WCAG 2.2 AA floor) asks that anything d
 ## Tests to run
 
 Unit (Vitest, no browser):
-- `clampTreeWidth`: below 240, above 400, above the room, NaN, non-integer, and a stored 400 on a window with room for 360 (UX-AC-15.6, 15.8).
+- `clampTreeWidth`: below the minimum (247 and 248 with a mouse; 299 and 300 with a coarse pointer), above 400, above the room, NaN, non-integer, and a stored 400 on a window with room for 360 (UX-AC-15.6, 15.8).
 - Step logic: Arrow 16, Shift 64, Home, End, Enter, and clamping at both ends (15.4).
 - Stored-width parser: valid, missing, `"abc"`, `"300.5"`, `"1000"`, and a throwing `localStorage` for read and for write (15.8).
 - Preset list: values 256, 320, 400, and the disabled rule (15.7).

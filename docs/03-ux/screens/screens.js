@@ -193,8 +193,8 @@
     var ws = doc.querySelector('.ws');
     if (!handle || !ws) return;
     var max = 400;
-    /* The minimum is 300 px on touch from 1024 px (the test of the "12 px mix": ruling Amendment 5, A5.12), 240 px with a mouse. */
-    function minWidth() { return doc.defaultView.matchMedia('(min-width: 1024px) and (not (pointer: fine))').matches ? 300 : 240; }
+    /* The minimum is 300 px on touch from 1024 px (the test of the "12 px mix": ruling Amendment 5, A5.12), 248 px with a mouse (DL-822; it was 240). */
+    function minWidth() { return doc.defaultView.matchMedia('(min-width: 1024px) and (not (pointer: fine))').matches ? 300 : 248; }
     function set(w) { var min = minWidth(); w = Math.max(min, Math.min(max, w)); ws.style.setProperty('--tree-w', w + 'px'); handle.setAttribute('aria-valuemin', min); handle.setAttribute('aria-valuenow', Math.round(w)); }
     handle.setAttribute('aria-valuemin', minWidth());
     handle.addEventListener('pointerdown', function (e) {
