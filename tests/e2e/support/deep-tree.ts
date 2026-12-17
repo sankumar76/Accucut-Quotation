@@ -100,10 +100,13 @@ export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<Deep
   await makeEstimateCalculable(estimateId, await insertPrivateMaterial({ pricePerKg: '137.37', specificGravity: '7.37', scrapRate: '27.37' }));
   for (const [slNo, name] of Object.entries(ROWS.names)) await typeInput(api, estimateId, slNo, 'D', name);
   for (const [slNo, cost] of Object.entries(COSTS)) await typeInput(api, estimateId, slNo, 'AP', cost);
-  // The row of the smallest figure (A5.24 section 5, DL-826 (3)): the hidden "Not applicable" material (no material cost), no Plating Cost, and a Machining Cost of 0.40 on the count of 12.5, so its figure is 5.00 (three digits and a point, 28 px at 14 px, as the ruling's 4.80).
-  await typeInput(api, estimateId, ROWS.level3.tiny, 'E', NOT_APPLICABLE_MATERIAL_ID);
-  await typeInput(api, estimateId, ROWS.level3.tiny, 'AU', '0.00');
-  await typeInput(api, estimateId, ROWS.level3.tiny, 'AP', '0.40');
+  // The row of the smallest figure (A5.24 section 5, DL-826 (3)): three digits and a point, 28 px at 14 px (the ruling's 4.80). A Part's figure is (Material Cost AK + Total Process Cost AY + Fasteners AZ) times the count H (seed-config.ts: BA = AK + AY + AZ, BB = BA * H, the overhead rates are 0).
+  // CI run 50096609212 read 2,75,589.38 for a row with the Not applicable material, Plating Cost 0 and Machining Cost 0.40: 22,047.15 a piece, 22,046.75 of it from the process costs that the invented inputs of 12.50 drive (cutting time, bends, welds, drilling, tapping and CSK, each times a rate; the other rows read 22,402.96 a piece over their Machining Cost, the same 22,046.75 plus 343.71 of the cheap material and 12.50 of Plating Cost).
+  // So this row has the hidden Not applicable material (no Material Cost), and 0 in each input that a rate multiplies (P cutting time, R bends, V welds, W, X and Y holes, N part weight), no Plating Cost, and a Machining Cost of 0.40 on the count of 12.5: 5.00.
+  const tiny = ROWS.level3.tiny;
+  await typeInput(api, estimateId, tiny, 'E', NOT_APPLICABLE_MATERIAL_ID);
+  for (const letter of ['P', 'R', 'V', 'W', 'X', 'Y', 'N', 'AU']) await typeInput(api, estimateId, tiny, letter, '0.00');
+  await typeInput(api, estimateId, tiny, 'AP', '0.40');
   return { code: task.code, estimateId, lead };
 }
 
@@ -257,9 +260,9 @@ export function sidewaysScroll(page: Page): Promise<Record<string, number>> {
  * whose content is wider than it is (`scrollWidth - clientWidth` over 1): the row, its link, its figures line, and the containers the old probe read (the panel, the card, the cost panel, the dialog, each nav). (3) Anything
  * visible in the tree's column, outside the resize handle, that ends past the column's right edge by over 1 px. Each entry names the element so the run says which.
  *
- * `costLinkException` is the one named exception of DL-825 (5), for DEF-224 (the "View cost details" line is too narrow in a deep row with a mouse: its longest word hangs out of the row's box by 4 px at a tree of 248 to 251 px). The caller says it holds (the Lead's tree, a mouse, a tree
- * width of 248 to 251 px); here, a row's `li` or a nav of the tree that is wider than itself by 3 to 5 px is let go when, and only when, every box inside it that lies past its edge (by over 1 px; a nested row's own list is not counted for
- * a row) is the `a` inside a `[data-tree-cost-link]`. Anything else (a box other than that link, another size, a clipped box, the column's edge) is a problem as before. Remove the parameter when DEF-224 is fixed.
+ * `costLinkException` is the one named exception of DL-825 (5) and DL-827, for DEF-224 (the "View cost details" line is too narrow in a deep row with a mouse: its longest word hangs out of the row's box by 4 px at a tree of 248 to 251 px). The caller says it holds (the Lead's tree, a mouse, a tree
+ * width of 248 to 251 px); here, a row's `li` (a parent row reports the same 4 px up the tree) or a nav of the tree that is wider than itself by 3 to 5 px is let go when, and only when, every box inside it (all descendants, nested rows included) that lies past its
+ * edge by over 1 px is the `a` inside a `[data-tree-cost-link]` of a row at level 4 (the box master graded). A cost-details link of a row at level 1 to 3, a box other than that link, another size, a clipped box or the column's edge is a problem as before. Remove the parameter when DEF-224 is fixed.
  */
 export function treeBoxProblems(page: Page, costLinkException = false): Promise<string[]> {
   return page.evaluate((excepted) => {
@@ -320,11 +323,17 @@ export function treeBoxProblems(page: Page, costLinkException = false): Promise<
       if (excepted && excess >= 3 && excess <= 5 && (element.matches('li[data-part-row]') || element.matches('nav[aria-label="Parts tree"]'))) {
         const limit = element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
         const past = Array.from(element.querySelectorAll('*')).filter((inner) => {
-          if (inner.closest('.sr-only') !== null || (element.matches('li') && inner.closest('ul')?.closest('li') === element)) return false;
+          if (inner.closest('.sr-only') !== null) return false;
           const innerBox = inner.getBoundingClientRect();
           return innerBox.width > 0 && innerBox.height > 0 && innerBox.right > limit + 1;
         });
-        if (past.length > 0 && past.every((inner) => inner.matches('a') && inner.closest('[data-tree-cost-link]') !== null && (!element.matches('li') || inner.closest('li[data-part-row]') === element))) continue;
+        // The level of a row is the number of rows it is inside, itself included (the Main Assembly is level 1).
+        const levelOf = (inner: Element): number => {
+          let depth = 0;
+          for (let up: Element | null = inner.closest('li[data-part-row]'); up !== null; up = up.parentElement?.closest('li[data-part-row]') ?? null) depth += 1;
+          return depth;
+        };
+        if (past.length > 0 && past.every((inner) => inner.matches('a') && inner.closest('[data-tree-cost-link]') !== null && levelOf(inner) === 4)) continue;
       }
       // The box that reaches furthest to the right inside it (its own nested rows are not counted for a row's own box), so the run names what overhangs.
       const edge = element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
@@ -347,7 +356,7 @@ export function treeBoxProblems(page: Page, costLinkException = false): Promise<
 
 /**
  * T1, T-6, DL-822: nothing the person can scroll sideways, and nothing of the tree or its handle cut by an ancestor. `where` names the case.
- * `costLinkException` is DL-825 (5) and holds only for the Lead's tree with a mouse at a tree width of 248 to 251 px: then (and only then) the 4 px of the cost-details link past a row's box are let go (see `treeBoxProblems`), and the card's scroller, the page and the body must read 0, as the exception's conditions say.
+ * `costLinkException` is DL-825 (5) and DL-827 and holds only for the Lead's tree with a mouse at a tree width of 248 to 251 px: then (and only then) the 4 px of the cost-details link of a level 4 row past its box, and past the box of each row it is inside, are let go (see `treeBoxProblems`), and the card's scroller, the page and the body must read 0, as the exception's conditions say.
  */
 export async function expectTreeIntact(page: Page, where: string, costLinkException = false): Promise<Record<string, number>> {
   const scrolls = await sidewaysScroll(page);
@@ -356,7 +365,7 @@ export async function expectTreeIntact(page: Page, where: string, costLinkExcept
     expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual(costLinkException && (name === 'page' || name === 'body' || name.includes('[data-review-tree]')) ? 0 : 1);
   }
   const problems = await treeBoxProblems(page, costLinkException);
-  const exception = costLinkException ? ' (the one exception, DL-825 (5), DEF-224: only the cost-details link of a row, 3 to 5 px, with a mouse at 248 to 251 px on the Lead\'s tree; it is removed when DEF-224 is fixed)' : '';
+  const exception = costLinkException ? ' (the one exception, DL-825 (5) and DL-827, DEF-224: only the cost-details link of a level 4 row, 3 to 5 px, seen also by the rows it is inside, with a mouse at 248 to 251 px on the Lead\'s tree; it is removed when DEF-224 is fixed)' : '';
   expect(problems, `${where}: something of the tree is cut or wider than its box${exception} (${JSON.stringify(scrolls)})`).toEqual([]);
   return scrolls;
 }
