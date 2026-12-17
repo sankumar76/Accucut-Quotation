@@ -11,6 +11,8 @@ import { TREE_CARD_STICKY } from '@/components/shared/tree-column-panel';
 import type { NodeKind } from '@/lib/estimate/node-kinds';
 import type { CostNode, CostsView } from '@/server/views/schemas/costs';
 
+import { defined } from '../support/defined';
+
 /**
  * DEF-174 slice 3a, "Even rows" (ux-spec 0.41, SCR-06 "Parts tree on SCR-06", LT-2), as amended by the UX ruling of 16 Dec 2026 (`scr06-tree-look-2026-12-16.md`, DEF-216 / AQP-643, C-01, C-02, C-05): a Lead's row looks like the
  * Engineer's. The first line is the Engineer's (kind tile, number, name, status icon). **The second line is two sub-lines, each drawn only when it has something to hold**: sub-line 1 (the count at the left, the "Quantity 0" mark,
@@ -323,6 +325,14 @@ describe('C-05: the tree card is a maximum height with a scroll of its own, neve
     expect(top).toBe('min-[1024px]:top-(--topbar-h)');
     expect(maxHeight).toContain('100dvh-var(--topbar-h)');
     expect(maxHeight).not.toContain('--sticky-top');
+  });
+
+  // CI run 49984992730, TL-10 at 1024 and 1366 x 768 with the action bar of C-06: scrollHeight 620, clientHeight 609. `--sticky-bottom` is the bar (69 px) plus the hook's 8 px of clearance for a focus ring, and the card also kept
+  // its own 16 px: 77 + 16 left 611 px for a card of 622. The card is not a focus target that needs the clearance, so the clearance is its gap above the bar: nothing more is taken (UX ruling 16 Dec 2026, section 4 rule 6, A2.6).
+  it('the sticky card ends above the action bar by the bar\'s own clearance and takes no gap of its own on top of it (C-06, TL-10)', () => {
+    const maxHeight = defined(TREE_CARD_STICKY.split(/\s+/).find((name) => name.startsWith('min-[1024px]:max-h-')));
+    expect(maxHeight).toBe('min-[1024px]:max-h-[calc(100dvh-var(--topbar-h)-var(--sticky-bottom,var(--s-2)))]');
+    expect(maxHeight).not.toContain('--s-4');
   });
 
   it('the card\'s frame and its foot fix no height and clip nothing', () => {
