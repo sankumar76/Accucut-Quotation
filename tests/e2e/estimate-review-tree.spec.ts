@@ -599,7 +599,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
   }
 
   // TL-10 (DEF-216, C-05; ruling section 4 rules 1 and 5): with a mouse at 1366 and at 1024 px the invented two-row Draft (F-A) fits in the card: no inner scroll, and both legends, the figure sentence and "No figures yet. They appear after
-  // Calculate." are inside the card and inside the window. The card is brought under the top bar first (it is sticky), as a person scrolling to it does. Desktop project only: it sets its own two widths.
+  // Calculate." are inside the card and above the action bar. The window is scrolled until the card is stuck under the top bar (its top at 64 px), as a person scrolling the page leaves it. Desktop project only: it sets its own two widths.
   for (const width of [1_366, 1_024]) {
     test(`TL-10 (DEF-216, C-05): the legends and both sentences of the two-row Draft are in view at ${width} px with a mouse`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
@@ -609,11 +609,23 @@ test.describe('the parts tree on SCR-06, one check each', () => {
 
       await page.setViewportSize({ width, height: 768 });
       await expect(addMainAssemblyButton(page)).toBeVisible();
-      await page.locator('[data-review-columns]').evaluate((columns) => columns.scrollIntoView({ block: 'start' }));
+      // `scrollIntoView` stops at the page's scroll padding (`--sticky-top`, which holds the form's section strip), so the card would sit at 126 px and not at 64 (CI run 49991832263, DL-817). The window is scrolled so that the
+      // columns' top is at the top bar's 64 px: the card, the first thing in them, is then stuck there, which is where its maximum height is the one that counts.
       const card = reviewCard(page);
+      const TOP_BAR = 64;
+      await page.evaluate((top) => window.scrollTo(0, window.scrollY + (document.querySelector('[data-review-columns]')?.getBoundingClientRect().top ?? top) - top), TOP_BAR);
+      await expect.poll(async () => Math.abs(defined(await card.boundingBox()).y - TOP_BAR), { message: `${width} px: the card is stuck under the top bar (top ${TOP_BAR} px)` }).toBeLessThanOrEqual(1);
       const cardBox = defined(await card.boundingBox());
-      const fits = await card.evaluate((element) => ({ scroll: element.scrollHeight, client: element.clientHeight }));
+      const fits = await card.evaluate((element) => ({ scroll: element.scrollHeight, client: element.clientHeight, maxHeight: Number.parseFloat(getComputedStyle(element).maxHeight) }));
       expect(fits.scroll, `${width} px: the card does not scroll (scrollHeight ${fits.scroll}, clientHeight ${fits.client})`).toBeLessThanOrEqual(fits.client);
+      // With the action bar in place (AQP-646, C-06; ruling Amendment 2 and DL-817): the bar is 69 px, `--sticky-bottom` is the bar and its 8 px of clearance (77), the card's maximum is 627 px for a card of 622, and the card
+      // ends at least 7 px above the bar (5 px to spare in the height, 8 px of clearance as the gap).
+      const barBox = defined(await page.locator('#review-actions').boundingBox(), 'the action bar is drawn');
+      expect(Math.abs(barBox.height - 69), `${width} px: the bar is ${barBox.height} px high, 69`).toBeLessThanOrEqual(2);
+      const stickyBottom = await page.evaluate(() => Number.parseFloat(document.documentElement.style.getPropertyValue('--sticky-bottom')));
+      expect(Math.abs(stickyBottom - 77), `${width} px: --sticky-bottom is ${stickyBottom} px, 77`).toBeLessThanOrEqual(2);
+      expect(Math.abs(fits.maxHeight - 627), `${width} px: the card's maximum height is ${fits.maxHeight} px, 627`).toBeLessThanOrEqual(2);
+      expect(barBox.y - (cardBox.y + cardBox.height), `${width} px: the card ends at least 7 px above the action bar (bar top ${Math.round(barBox.y)} px, card bottom ${Math.round(cardBox.y + cardBox.height)} px)`).toBeGreaterThanOrEqual(7);
       // The card also holds the panel's live region, an empty `<p role="status" class="sr-only">` (tree-panel.tsx, CI run 49956735696: three paragraphs, not two). It is not a sentence of the foot, so it is left out here.
       const notes = card.locator('p:not([role="status"])');
       await expect(notes).toHaveCount(2);
@@ -627,7 +639,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
         const box = defined(await locator.boundingBox(), `${what} is drawn`);
         expect(box.y, `${width} px: ${what} is inside the card (top)`).toBeGreaterThanOrEqual(cardBox.y - 1);
         expect(box.y + box.height, `${width} px: ${what} is inside the card (bottom)`).toBeLessThanOrEqual(cardBox.y + cardBox.height + 1);
-        expect(box.y + box.height, `${width} px: ${what} is inside the window`).toBeLessThanOrEqual(768);
+        expect(box.y + box.height, `${width} px: ${what} is inside the window and above the action bar`).toBeLessThanOrEqual(barBox.y + 1);
       }
     });
   }
@@ -676,6 +688,9 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     expect(await saved).toBe(200);
     await page.keyboard.press('Escape');
     await expect(trigger).toContainText('1 selected: Primer');
+    // The scan reads the page at its top. Playwright's click and its retries around the bottom action bar (C-06) leave the form scrolled so that fields lie partly under the top bar, and axe's target-size then counts the
+    // brand link of the bar as their neighbour (CI run 49984992730, tablet). What is scanned is the page, not where a click left the scroll.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page);
   });
 

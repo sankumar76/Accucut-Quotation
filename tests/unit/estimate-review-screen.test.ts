@@ -614,6 +614,26 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
     }
   });
 
+  it('AQP-646 TL-20 (A2.5): the Lead\'s sentence is the last line of the Approved Quote Price tile, after "File cell BO2", and not in the action bar; the Admin has neither', async () => {
+    for (const header of [DRAFT_HEADER, HEADER]) {
+      const lead = render(await current({ approval: { ...STANDING, unlock: UNLOCK } }), undefined, header, 'LEAD');
+      const sentence = lead.indexOf('Only the Admin can cancel an approval.');
+      expect(sentence).toBeGreaterThan(lead.indexOf('File cell BO2'));
+      expect(lead.indexOf('File cell BO2')).toBeGreaterThan(lead.indexOf('Approved earlier'));
+      // The tiles come before the bar; the sentence is among the tiles.
+      expect(sentence).toBeLessThan(lead.indexOf('id="review-actions"'));
+      expect(lead).toContain('File cell BO2</p><p class="text-label text-ink-2">Only the Admin can cancel an approval.</p>');
+      const admin = render(await current({ approval: { ...STANDING, unlock: UNLOCK } }), undefined, header, 'ADMIN');
+      expect(admin).not.toContain('Only the Admin can cancel an approval.');
+    }
+  });
+
+  it('AQP-646 TL-20: an estimate that is ignored draws no bar, and the Lead\'s sentence is not drawn either (as before)', async () => {
+    const html = render(await current({ approval: { ...STANDING, unlock: UNLOCK } }), undefined, HEADER, 'LEAD', { kind: 'none' }, null, { at: '2026-11-05T06:30:00.000Z', byName: 'Invented Lead', remarks: 'Invented remarks.' });
+    expect(html).not.toContain('id="review-actions"');
+    expect(html).not.toContain('Only the Admin can cancel an approval.');
+  });
+
   it('no approval, no button and no line: BO is "Not set yet"', async () => {
     for (const role of ['ADMIN', 'LEAD'] as const) {
       const html = render(await current(), undefined, HEADER, role);
@@ -1008,5 +1028,32 @@ describe('STORY-CR01.7E AC-5: the download marker in the header', () => {
     const amber = render(costs, undefined, undefined, 'ADMIN', { kind: 'changed', count: 2, last: LAST });
     expect(countOf(amber, 'Changed since download')).toBe(1);
     expect(amber).toContain('Last downloaded by Invented Lead, 23/11/2026, 10:00 IST');
+  });
+});
+
+describe('AQP-646 TL-19 (UX ruling scr06-tree-look-2026-12-16, A2.7): the calculated line is a visible line under the tiles, not a line of the bar', () => {
+  const LINE = 'Calculated 05/11/2026, 10:42 IST · configuration version';
+
+  it('the same element, id and text, directly after the tiles and before the columns, left aligned, 8 px under them, and not inside the action bar', async () => {
+    const html = render(await current());
+    const line = /<p id="review-calculated"[^>]*>[\s\S]*?<\/p>/.exec(html)?.[0] ?? '';
+    expect(line).toContain('tabindex="-1"');
+    expect(line).toContain(LINE);
+    expect(line).toContain('text-label');
+    expect(line).toContain('text-ink-2');
+    expect(countOf(html, 'id="review-calculated"')).toBe(1);
+    const at = html.indexOf('id="review-calculated"');
+    expect(at).toBeGreaterThan(html.indexOf('aria-label="Totals"'));
+    expect(at).toBeLessThan(html.indexOf('data-review-columns'));
+    expect(at).toBeLessThan(html.indexOf('id="review-actions"'));
+    // The tiles and the line share one wrapper whose gap is the 8 px of the ruling.
+    expect(html).toMatch(/<div class="flex flex-col gap-s-2"><section aria-label="Totals"/);
+    expect(html).toContain('</section><p id="review-calculated"');
+  });
+
+  it('a never-calculated estimate has no line (the tile and the notice say so)', async () => {
+    const html = render(await current({ calculated: false }));
+    expect(html).not.toContain('id="review-calculated"');
+    expect(html).not.toContain('Calculated 05/11');
   });
 });

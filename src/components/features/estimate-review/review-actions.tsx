@@ -7,7 +7,6 @@ import { MarkQuotedButton } from '@/components/features/estimate-quote/mark-quot
 import { REVIEW_ACTIONS_ID } from '@/components/features/estimate-quote/mark-quoted-ids';
 import { RemoveButton } from '@/components/features/estimate-remove-price/remove-button';
 import { RecalculateButton } from '@/components/features/estimate-recalculate/recalculate-button';
-import { CALCULATED_LINE_ID } from '@/components/features/estimate-recalculate/recalculate-ids';
 import { UnlockButton } from '@/components/features/estimate-unlock/unlock-button';
 import { Button } from '@/components/ui/button';
 import type { RoleName } from '@/lib/auth/roles';
@@ -29,7 +28,6 @@ import {
   CALCULATE_LABEL,
   CANCEL_APPROVAL_LABEL,
   CANCEL_FIRST_OPEN_FAILED,
-  calculatedLine,
   CALCULATING_LINE,
   DOWNLOAD_LABEL,
   DOWNLOAD_NOT_CALCULATED_REASON,
@@ -37,7 +35,6 @@ import {
   IGNORE_LABEL,
   MARK_QUOTED_FIRST_OPEN_FAILED,
   MARK_QUOTED_LABEL,
-  ONLY_ADMIN_CANCELS,
   RECALCULATE_LABEL,
   REMOVE_PRICE_FIRST_OPEN_FAILED,
   REMOVE_PRICE_LABEL,
@@ -48,21 +45,22 @@ import {
 } from './review-texts';
 
 /**
- * The action bar of SCR-06 (STORY-06.02 AC-6, STORY-06.04 AC-3, AC-5, STORY-06.06 AC-1, AC-5; UX spec SCR-06 "States"): the line "Calculated <time> · configuration version <n>" (FR-031), the primary **Calculate**
+ * The action bar of SCR-06 (STORY-06.02 AC-6, STORY-06.04 AC-3, AC-5, STORY-06.06 AC-1, AC-5; AQP-646 / DEF-219 C-06; UX spec SCR-06 "States" and "Action bar"): a sticky bar at the bottom of the window, as SCR-05's is,
+ * of buttons only, in the design's order: Ignore RFQ, Download .xlsx, the primary **Calculate**
  * (for an estimate that was never calculated) or **Recalculate** (while the figures are cleared, and **on a Draft whatever the state of the figures**, STORY-06.08 AC-11), which works from STORY-06.04, **Approve and lock**, and Download .xlsx.
  *
  * **A "Rates changed" notice brings the button with it** (STORY-06.11 AC-1, AC-10): its link is to Recalculate, so while the costs view holds that notice the bar shows Recalculate whatever the status (a Prepared
  * estimate with current figures has none otherwise), and a link never points at a missing button.
  *
  * **Approve and lock** is on only while the guard of STORY-06.05 would let the press through (the estimate is PREPARED, its figures are `current` and the page holds the calculation they come from): it is then the
- * button of the one small script `ApproveButton`, which opens the dialog of SCR-08 (fetched on the first press, not in the first load). In every other state it is **off with a reason**: each disabled button names its
- * reason in visible text and is described by it (`aria-describedby`), so a screen reader hears why. The server decides all the same; the button is a convenience. For an **approved** estimate Approve and lock is gone and
- * **Unlock** takes its place (STORY-06.06 AC-5), which opens the dialog of SCR-09 (STORY-06.08; fetched on the first press, not in the first load). **Download .xlsx** (STORY-07.07; UX spec SCR-06 "Download opens SCR-10 and is off unless the figures are current") is the link, drawn as a button, to SCR-10 while the figures are `current`, whatever the status; it is off with its reason in the cleared and never-calculated states. In flow, not sticky.
+ * button of the one small script `ApproveButton`, which opens the dialog of SCR-08 (fetched on the first press, not in the first load). In every other state it is **off with a reason**: each disabled button is
+ * described by its reason (`aria-describedby`), which is text for assistive technology (visually hidden, in the page, right after the button), so a screen reader hears why and the bar stays one row (UX ruling
+ * scr06-tree-look-2026-12-16, Amendment 2). The line "Calculated <time> · configuration version <n>" (FR-031) is `CalculatedLine`, under the tiles; "Only the Admin can cancel an approval." is a sentence of the Approved Quote Price tile. The server decides all the same; the button is a convenience. For an **approved** estimate Approve and lock is gone and
+ * **Unlock** takes its place (STORY-06.06 AC-5), which opens the dialog of SCR-09 (STORY-06.08; fetched on the first press, not in the first load). **Download .xlsx** (STORY-07.07; UX spec SCR-06 "Download opens SCR-10 and is off unless the figures are current") is the link, drawn as a button, to SCR-10 while the figures are `current`, whatever the status; it is off with its reason in the cleared and never-calculated states.
  */
 
 const APPROVE_REASON_ID = 'review-approve-reason';
 const DOWNLOAD_REASON_ID = 'review-download-reason';
-const CANCEL_REASON_ID = 'review-cancel-reason';
 
 /** What the Approve button needs to open its dialog, or `null` while approving cannot be offered. All of it comes from the server's costs view of this one render. */
 export interface ApproveOffer {
@@ -117,8 +115,6 @@ export interface ReviewActionsProps {
   readonly code: string;
   readonly state: CostsView['state'];
   readonly status: EstimateStatus;
-  /** The time of the calculation written in IST, and the configuration version it used; `null` while there is no calculation. */
-  readonly calculated: { readonly at: string; readonly configurationNumber: number } | null;
   /** Present only for a PREPARED estimate whose figures are current (see `approveOffer`): the Approve button is then on. */
   readonly approve: ApproveOffer | null;
   /** The Cancel approval button for the Admin, or the line for a Lead, while the latest approval has not been cancelled (see `cancelOffer`). */
@@ -138,8 +134,9 @@ interface ReasonProps {
   readonly text: string;
 }
 
+/** The reason of a disabled button: text for assistive technology, drawn right after its button and named by the button's `aria-describedby`. Visually hidden, never `hidden` or `display: none`, and out of the flow, so it adds no height to the bar (UX ruling scr06-tree-look-2026-12-16, A2.2). */
 const Reason = ({ id, text }: ReasonProps) => (
-  <p id={id} className="text-label text-ink-2">
+  <p id={id} className="sr-only">
     {text}
   </p>
 );
@@ -234,102 +231,93 @@ function ApproveControl({ estimateId, code, state, status, approve }: Pick<Revie
   );
 }
 
-export function ReviewActions({ estimateId, code, state, status, calculated, approve, cancel, remove, ratesChanged, quote, ignore }: ReviewActionsProps) {
+export function ReviewActions({ estimateId, code, state, status, approve, cancel, remove, ratesChanged, quote, ignore }: ReviewActionsProps) {
   // Recalculate is the way on whenever the figures are not current, and **on a Draft whatever the state of the figures**: an unlocked estimate keeps its current figures, and it can be calculated again, prepared
   // and approved without anyone editing an input (AC-11). A Prepared estimate with current figures shows no button: its way on is Approve and lock, unless rates changed since the calculation: the notice's link
   // is to Recalculate, so the button is there then (STORY-06.11).
   const showRecalculate = state !== 'current' || status === 'DRAFT' || ratesChanged;
+  // The bar holds buttons and nothing else (UX ruling scr06-tree-look-2026-12-16, A2.2): each child of it is one button with whatever it draws under it while a press is under way or has failed. The order is the
+  // design's (SCR-06.html .actionbar): the least used first, the way on last. The bar's box, its pinning and its rows are `.review-action-bar` in globals.css; its element is `data-sticky-bar`, so the page measures it.
   return (
-    <div id={REVIEW_ACTIONS_ID} tabIndex={-1} role="group" aria-label={ACTIONS_LABEL} className="flex flex-col gap-s-3 rounded-md border border-border bg-surface px-s-4 py-s-3">
-      {calculated === null ? null : (
-        <p id={CALCULATED_LINE_ID} tabIndex={-1} className="text-label text-ink-2">
-          {calculatedLine(calculated.at, calculated.configurationNumber)}
-        </p>
-      )}
-      <div className="flex flex-col gap-s-3 md:flex-row md:flex-wrap md:items-start">
-        {showRecalculate ? (
-          <div className="flex flex-col gap-s-1">
-            <RecalculateButton
-              id={REVIEW_CALCULATE_ID}
-              estimateId={estimateId}
-              label={state === 'none' ? CALCULATE_LABEL : RECALCULATE_LABEL}
-              busyLine={CALCULATING_LINE}
-              failedLine={CALCULATE_FAILED}
-            />
-          </div>
-        ) : null}
-        <div className="flex flex-col gap-s-1">
-          {state === 'current' ? (
-            // The way to SCR-10, where the file card's own Download .xlsx builds the file; SCR-10 refuses a figure state that changed in between. The link carries no figure.
-            <Button id={REVIEW_DOWNLOAD_ID} asChild variant="secondary" className="w-full md:w-auto">
-              <Link href={`/estimates/${encodeURIComponent(code)}/export`} prefetch={false}>
-                {DOWNLOAD_LABEL}
-              </Link>
+    <div id={REVIEW_ACTIONS_ID} tabIndex={-1} role="group" aria-label={ACTIONS_LABEL} data-sticky-bar="bottom" className="review-action-bar">
+      {ignore ? <IgnoreButton id={REVIEW_IGNORE_ID} label={IGNORE_LABEL} failedLine={IGNORE_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} /> : null}
+      <div className="flex flex-col gap-s-1">
+        {state === 'current' ? (
+          // The way to SCR-10, where the file card's own Download .xlsx builds the file; SCR-10 refuses a figure state that changed in between. The link carries no figure.
+          <Button id={REVIEW_DOWNLOAD_ID} asChild variant="secondary" className="w-full md:w-auto">
+            <Link href={`/estimates/${encodeURIComponent(code)}/export`} prefetch={false}>
+              {DOWNLOAD_LABEL}
+            </Link>
+          </Button>
+        ) : (
+          <>
+            <Button id={REVIEW_DOWNLOAD_ID} variant="secondary" disabled aria-describedby={DOWNLOAD_REASON_ID} className="w-full md:w-auto">
+              {DOWNLOAD_LABEL}
             </Button>
-          ) : (
-            <>
-              <Button id={REVIEW_DOWNLOAD_ID} variant="secondary" disabled aria-describedby={DOWNLOAD_REASON_ID} className="w-full md:w-auto">
-                {DOWNLOAD_LABEL}
-              </Button>
-              <Reason id={DOWNLOAD_REASON_ID} text={DOWNLOAD_NOT_CALCULATED_REASON} />
-            </>
-          )}
-        </div>
-        <div className="flex flex-col gap-s-1">
-          {isLocked(status) ? (
-            <UnlockButton id={REVIEW_UNLOCK_ID} label={UNLOCK_LABEL} failedLine={UNLOCK_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} />
-          ) : (
-            <ApproveControl estimateId={estimateId} code={code} state={state} status={status} approve={approve} />
-          )}
-        </div>
-        {status === 'PREPARED' ? (
-          // CR-02 AQP-521: a Prepared estimate can go back to the Engineer (the bar is not drawn while the estimate is ignored). The dialog is the unlock's, fetched on the first press.
-          <div className="flex flex-col gap-s-1">
-            <UnlockButton id={REVIEW_SEND_BACK_ID} label={SEND_BACK_LABEL} failedLine={SEND_BACK_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} sendBack />
-          </div>
-        ) : null}
-        {quote === null ? null : (
-          <MarkQuotedButton
-            id={REVIEW_MARK_QUOTED_ID}
-            label={MARK_QUOTED_LABEL}
-            failedLine={MARK_QUOTED_FIRST_OPEN_FAILED}
-            estimateId={estimateId}
-            code={code}
-            customerName={quote.customerName}
-            download={quote.download}
-          />
-        )}
-        {ignore ? <IgnoreButton id={REVIEW_IGNORE_ID} label={IGNORE_LABEL} failedLine={IGNORE_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} /> : null}
-        {cancel === null ? null : cancel.kind === 'admin' ? (
-          <div className="flex flex-col gap-s-1">
-            <CancelButton
-              id={REVIEW_CANCEL_ID}
-              label={CANCEL_APPROVAL_LABEL}
-              failedLine={CANCEL_FIRST_OPEN_FAILED}
-              estimateId={estimateId}
-              code={code}
-              approvalId={cancel.approvalId}
-              status={status}
-              engineerName={cancel.engineerName}
-            />
-          </div>
-        ) : isLocked(status) ? null : (
-          // An approved estimate says it in its notice ("Locked. ... Only the Admin can cancel an approval."); a Draft or Prepared one whose approval was kept through an unlock says it here.
-          <Reason id={CANCEL_REASON_ID} text={ONLY_ADMIN_CANCELS} />
-        )}
-        {remove === null ? null : (
-          <div className="flex flex-col gap-s-1">
-            <RemoveButton
-              id={REVIEW_REMOVE_PRICE_ID}
-              label={REMOVE_PRICE_LABEL}
-              failedLine={REMOVE_PRICE_FIRST_OPEN_FAILED}
-              estimateId={estimateId}
-              approvalId={remove.approvalId}
-              priceLabel={remove.priceLabel}
-            />
-          </div>
+            <Reason id={DOWNLOAD_REASON_ID} text={DOWNLOAD_NOT_CALCULATED_REASON} />
+          </>
         )}
       </div>
+      {showRecalculate ? (
+        <div className="flex flex-col gap-s-1">
+          <RecalculateButton
+            id={REVIEW_CALCULATE_ID}
+            estimateId={estimateId}
+            label={state === 'none' ? CALCULATE_LABEL : RECALCULATE_LABEL}
+            busyLine={CALCULATING_LINE}
+            failedLine={CALCULATE_FAILED}
+          />
+        </div>
+      ) : null}
+      {status === 'PREPARED' ? (
+        // CR-02 AQP-521: a Prepared estimate can go back to the Engineer (the bar is not drawn while the estimate is ignored). The dialog is the unlock's, fetched on the first press.
+        <UnlockButton id={REVIEW_SEND_BACK_ID} label={SEND_BACK_LABEL} failedLine={SEND_BACK_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} sendBack />
+      ) : null}
+      {isLocked(status) ? (
+        <UnlockButton id={REVIEW_UNLOCK_ID} label={UNLOCK_LABEL} failedLine={UNLOCK_FIRST_OPEN_FAILED} estimateId={estimateId} code={code} />
+      ) : (
+        <div className="flex flex-col gap-s-1">
+          <ApproveControl estimateId={estimateId} code={code} state={state} status={status} approve={approve} />
+        </div>
+      )}
+      {quote === null ? null : (
+        <MarkQuotedButton
+          id={REVIEW_MARK_QUOTED_ID}
+          label={MARK_QUOTED_LABEL}
+          failedLine={MARK_QUOTED_FIRST_OPEN_FAILED}
+          estimateId={estimateId}
+          code={code}
+          customerName={quote.customerName}
+          download={quote.download}
+        />
+      )}
+      {/* A Lead is told who can cancel an approval in the Approved Quote Price tile (A2.5), not here: the bar holds buttons only. */}
+      {cancel === null || cancel.kind !== 'admin' ? null : (
+        <div className="flex flex-col gap-s-1">
+          <CancelButton
+            id={REVIEW_CANCEL_ID}
+            label={CANCEL_APPROVAL_LABEL}
+            failedLine={CANCEL_FIRST_OPEN_FAILED}
+            estimateId={estimateId}
+            code={code}
+            approvalId={cancel.approvalId}
+            status={status}
+            engineerName={cancel.engineerName}
+          />
+        </div>
+      )}
+      {remove === null ? null : (
+        <div className="flex flex-col gap-s-1">
+          <RemoveButton
+            id={REVIEW_REMOVE_PRICE_ID}
+            label={REMOVE_PRICE_LABEL}
+            failedLine={REMOVE_PRICE_FIRST_OPEN_FAILED}
+            estimateId={estimateId}
+            approvalId={remove.approvalId}
+            priceLabel={remove.priceLabel}
+          />
+        </div>
+      )}
     </div>
   );
 }
