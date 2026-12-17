@@ -756,6 +756,8 @@ The slot is the row grid's second column, the width of the link column (`TOOLBAR
 
 ### A5.8 Test values (+/-2 px, `scrollWidth - clientWidth` +/-1)
 
+*Re-based on 2026-12-17 (A5.23): the figure widths (100.8 / 88.2 / 46.2 px at 14 px) and the number's 7.2 px a character are replaced by CI's measured 96.0 / 84.0 / 44.0 and 7.0; the rooms, name columns and hangs below that depend on them are superseded by the tables of A5.23.*
+
 **T9:** every text in the three trees is 12 px or more; the deep rows' name (SCR-05, SCR-06, SCR-07) and figure (SCR-06) compute to exactly `--fs-label` (12 px) in look M, line 16 px, and to 14 px (as built) in A and U. **T10:** "Invented text" takes at most 2 lines at levels 3 and 4 in A and M on all three trees (asserted as lines, with the widths below); a longer invented name of 28 characters (about 174 px at 14 px): at most 3 lines at level 3 and 4 at level 4 in A at 360 (SCR-05, SCR-06; A4.10 (1) with the +2.0 px). **T11:** the unchanged look keeps every height and position of the reading on all three trees; the only change is H on a too-wide figure.
 
 | Where, pointer | Look | Link column L1 / L2 / L3 / L4 (SCR-05, SCR-06) | Room L1 / L2 / L3 / L4 (SCR-06) | Name column L1 / L2 / L3 / L4 (SCR-05, SCR-06) |
@@ -980,6 +982,56 @@ In all three, touch is unchanged (300 to 400 px; A5.12). If option 2 were taken 
 ### A5.22 The mouse minimum is 248 px (DL-822, 2026-12-17: option 1 of A5.21 (b) at its 248 px value)
 
 With a mouse the tree's minimum is **248 px** (it was 240); the maximum stays 400, Narrow stays 256 (above 248, so the preset is unchanged), touch stays 300 (A5.12). With a mouse, Home and the handle's `aria-valuemin` are 248; a stored 240 to 247 is shown as 248 and is not rewritten (A5.16 (1) for touch, the same rule). Arithmetic at 248 px (A5.21): the 10-digit level-4 figure hangs 340.2 - 248 = **92.2 px**, 2.2 px inside the 94.4 px limit; at 256 px 84.2 px. A5.21 (a)'s two selectors are still needed from 248 to 263.4 px (the count-only level-4 room is T - 239.4: 8.6 px at 248, so the word "12.5" of about 24 px hangs left 15.4 px; 7.4 px at 256; 0.4 px at 263). Test values with a mouse: 247 shows 248, 248 shows 248, 249 shows 249 (A5.15's mouse rows 239, 240, 241 are replaced); with touch 299, 300, 301 as before. UX-AC-15.2, 15.3 and 15.4 (`rulings/parts-tree-vs-scr05-2026-11-24.md`) carry the number; ux-spec 0.71; the mock-up's `screens.js` returns 248 with a mouse. Where this ruling says "240 px with a mouse" in A5.12 to A5.16 it is superseded by this note; the history stands.
+
+### A5.23 CI's measurement of the figure and of the room (run 50080736307, PR #1144 head `1ca9110a`, Linux Chromium, the project's fonts): the model re-based
+
+**What was measured (relayed by master; I read the failing messages in the run's log, read only).** SCR-06, look A, with a finger, row 1.1.1.1 with the ten-digit figure `3,02,80,036.98` (10 digits, 3 commas, 1 point):
+
+| | 360 px | 320 px |
+|---|---|---|
+| Figure width | 96.0 | 96.0 |
+| Sub-line 1, border box (from x, to the row's end) | 94.0 (165.2 to 259.2) | 87.6 |
+| Figure left edge, link left edge | 155.2, 72.2 | not read |
+| Hang (sub-line's left edge less the figure's left edge) | **10.0** (ruling said 16.2) | **16.4** (ruling said 22.6) |
+
+**Derivation.** (1) *The figure.* The model had 8.4 px a digit and 4.2 px a comma or point: 10 x 8.4 + 4 x 4.2 = 100.8. The measure is 96.0, 4.8 px (4.8 percent) less. One figure gives one equation for two unknowns; with the model's own ratio (a point is half a digit) **a digit is 8.0 px and a comma or point 4.0 px** (10 x 8.0 + 4 x 4.0 = 96.0), every figure at 14 px semibold being the model's width x 0.9524. If a comma or point were 3.5 to 4.2 px, a digit would be 8.2 to 8.04, and no figure of the product would move by more than 1 px, so the corrected widths are good to +/-1 px. At the 12 px of look M the widths are x 12/14. (2) *The room.* The sub-line's content is its border box less the 8 px right padding (`pr-s-2`): 94.0 - 8 = **86.0** at 360 and 87.6 - 8 = **79.6** at 320, against the model's 84.6 and 78.2: **+1.4 at both**. The figure's right edge is 251.2 (259.2 less the 8 px padding) and 251.2 - 96.0 = 155.2, so the hang is 165.2 - 155.2 = 10.0 and 86.0 - 96.0 reads the same. (3) *The link's left edge to the sub-line's left edge* is 165.2 - 72.2 = **93.0**, against the model's 94.4 (4 + 24 + 8 + number + 8, number 50.4): the same 1.4 px. The number `1.1.1.1` is the only part of that distance that is a font advance, so I take the number as **49.0 px, 7.0 px a character instead of 7.2** (monospaced; L1 7.0, L2 21.0, L3 35.0, L4 49.0). One measurement cannot prove it: if the 1.4 px is a constant of the row, levels 1 to 3 are 1.4 px larger than I give, not 0.6 to 1.0, and the tolerance of +/-2 covers either. The earlier reading's rooms at 360 px (34.6 px at level 4 in the build today) were measured under 7.2 px a character; the two cannot both be right in one environment, so the earlier values are kept as history and the CI's are used from here.
+
+**The corrected model.** Link column L1 / L2 / L3 / L4 is unchanged (A5.8; CI reads 187.0 at 360: 259.2 - 72.2). Room = link column - 52 - number. Name column (SCR-05, SCR-06) = link column - 78 - number; (SCR-07) = link column - 52 - number. Hang limit (the link's left edge) = 44 + number. **The spare of a hanging figure to the link's left edge = link column - 8 - figure, which does not depend on the number**: at 360 it is 187.0 - 8 - 96.0 = 83.0, which CI reads (155.2 - 72.2). Figures at 14 px: short 44.0 (was 46.2), usual (9 digits) 84.0 (was 88.2), ten-digit 96.0 (was 100.8); at 12 px: 37.7, 72.0, 82.3 (were 39.6, 75.6, 86.4). The shapes are the model's: short 5 digits and a point, usual 9 digits and 3 marks, ten-digit 10 digits and 4 marks; only the ten-digit was measured. The count `12.5 nos` (47.1 px at 12 px, regular) **was not measured**; it may be off by a similar 5 percent (see the last paragraph).
+
+**Room and name column (SCR-05 and SCR-06), +/-2 px; the old value in brackets where it changed.**
+
+| Where, look | Room L3 / L4 | Name column L3 / L4 |
+|---|---|---|
+| 360, A | 100.0 (99.0) / **86.0** (84.6, CI) | 74.0 (73.0) / 60.0 (58.6) |
+| 320, A | 93.6 (92.6) / **79.6** (78.2, CI) | 67.6 (66.6) / 53.6 (52.2) |
+| 768, U | 489.0 (488.0) / 450.0 (448.6) | 463.0 (462.0) / 424.0 (422.6) |
+| 1024 and 1366, mouse, tree 320, U | 117.0 (116.0) / 82.0 (80.6) | 91.0 (90.0) / 56.0 (54.6) |
+| 1024 and 1366, touch, tree 320, M | 109.0 (108.0) / 90.0 (88.6) | 83.0 (82.0) / 64.0 (62.6) |
+| touch, tree 300, M (A5.13) | 89.0 (88.0) / 70.0 (68.6) | 63.0 (62.0) / 44.0 (42.6) |
+| mouse, tree T (A5.21) | T - 203.0 (T - 204) / T - 238.0 (T - 239.4) | T - 229.0 / none below T = 264 |
+
+SCR-07 name column L3 / L4 (no icon; the room): 360 A 138.0 / 124.0 (137.0 / 122.6); 320 A 98.0 / 84.0 (97.0 / 82.6); 768 U 505.0 / 466.0; mouse 1024 and 1366 133.0 / 98.0; touch 1024 and 1366 **125.0 / 106.0** (124.0 / 104.6). SCR-07 has no figure. The Engineer's tree (SCR-05) has none either: its name columns are the SCR-06 column above, the toolbar slot is the link column (unchanged: 180.6 at 320 A, 171.0 at 300 M), so A5.6 stands.
+
+**Hang of a figure, left of the room (+/-2 px; SCR-06; old value in brackets); the spare to the link's left edge is link column - 8 - figure.**
+
+| Where, look | Short L3 / L4 | Usual (9 digits) L3 / L4 | Ten-digit L3 / L4 | Ten-digit spare to the link at L4 |
+|---|---|---|---|---|
+| 360, A | 0 / 0 | 0 / **0** (3.6) | **0** (1.8) / **10.0** (16.2, CI 10.0) | 83.0 |
+| 320, A | 0 / 0 | 0 / **4.4** (10.0) | **2.4** (8.2) / **16.4** (22.6, CI 16.4) | 76.6 |
+| 768, U | 0 / 0 | 0 / 0 | 0 / 0 | n/a |
+| 1024 and 1366, mouse, tree 320, U | 0 / 0 | 0 / **2.0** (7.6) | 0 / **14.0** (20.2) | 79.0 |
+| 1024 and 1366, touch, tree 320, M | 0 / 0 | 0 / 0 | 0 / 0 (spare to the room **7.7**, was 2.2) | n/a |
+| touch, tree 300, M | 0 / 0 | 0 / **2.0** (7.0) | 0 (spare **6.7**, was 1.6) / **12.3** (17.8) | 80.7 |
+| mouse, tree 248, U | 0 / 34.0 | 39.0 / 74.0 | 51.0 / **86.0** (92.2) | **7.0** (was 2.2) |
+| mouse, tree 256, U | 0 / 26.0 | 31.0 / 66.0 | 43.0 / **78.0** (84.2) | 15.0 (was 10.2) |
+
+The ten-digit figure's left edge is inside the link for every row and width of the table: its hang at level 4 is 334.0 - T with a mouse, so it reaches the link's left edge only at **T = 241.0** (A5.21 said 245.8), and DL-822's 248 px has **7.0 px** to spare, not 2.2. (A5.21 (a), count-only level-4 row, mouse: the count's word of about 24 px hangs left 22.0 at 240, **14.0 at 248**, 6.0 at 256 and 0 from 262.0; one line from T = 285.1 at level 4 and 250.1 at level 3, where it was 286.5 and 251.1. Test the level-4 row at 280 and 290 px, not at 286 and 287: at 286 it is now one line, 0.9 px to spare.) Look M and the count: count with the short figure on one line at L3 (12.2 spare, was 9.3), two lines at L4; with the usual or ten-digit figure two lines at both, so sub-line 1 never takes more than two lines. The count alone fits everywhere it did, with 1.4 px more at level 4.
+
+**Names (lines).** Every name column above is 1.0 to 1.4 px wider, so no name takes more lines. **A5.19 (C4):** the open row at 300 px, level 4, now has a name column of 44.0 px against "ed text" at most 43.6 px at the top of both ranges: **2 lines even at the extreme** (0.4 px to spare; the 3-line case of A5.19 is gone by arithmetic). **A5.18:** the lines of the 28-character name are as tabled (level 4 at 300 px is still 5: "deep row", about 47.2 px, does not fit 44.0).
+
+**Does any decision change? No.** Every decision in A4 and A5 (look A below 768, look M from 1024 with a finger, look U with a mouse, H, the 300 px and 248 px minimums, the selectors of A5.9, A5.17 and A5.21) stands as ruled. Every room, name column and spare I checked **grows**, and every hang **shrinks** (the table). **No term I can read gets worse:** T1 (no sideways scroll), T3 (the count on one line), T10 (name lines) and T11 (the unchanged look) hold with more margin, T9 (type size) is not touched, and no figure is cut or leaves the row, and DEF-227 (b) is better closed than ruled (7.0 px, not 2.2). What does get tighter is two **wrap decisions** that are not terms but are asserted as heights (A3, A4.7 T-8): (1) with a mouse at 1024 and 1366 px, a level-2 Part with the count and the ten-digit figure needs 47.1 + 12 + 96.0 = 155.1 px against a room of 152.0, so it still wraps (row 148 px) but by **3.1 px, where it was 8.5**; (2) in look A at 360 px, a level-3 row with the count and the short figure needs 103.1 px against 100.0, so it still wraps, by **3.1 px, where it was 6.3**. Both depend on the unmeasured count: if `12.5 nos` is 3.1 px (6.6 percent) narrower than 47.1, both rows fit on one line and are 12 px shorter, and the tests that assert 148 px and the wrapped height would fail. **Ask for one more number from the next CI run: the measured width of the count (`12.5 nos`) in a figured row, and of the level-2 room with a mouse (the model says 152.0).** Until then the test values for these two rows are "wrapped or one line, ruled by the measured count", not a fixed height.
+
+**Corrected test values (replacing the hang and room cells of A5.8, A4.7 and A5.13 to A5.21 where they differ; +/-2 px).** The tables above. In the CI's own terms: A360 level 4 ten-digit hang 10.0, usual 0; A320 level 4 ten-digit 16.4, usual 4.4, level 3 ten-digit 2.4; mouse 1024 and 1366, level 4 usual 2.0 and ten-digit 14.0; M at 300 px, level 4, usual 2.0 and ten-digit 12.3; mouse at 248 px, level 4, ten-digit 86.0 and spare to the link 7.0 (zero at 241.0); the figure widths 44.0, 84.0 and 96.0 at 14 px and 37.7, 72.0 and 82.3 at 12 px; the number 7.0 px a character; the sub-line's content width is its border box less 8 px. The earlier readings' environment is not the CI's: where the two disagree the CI's value stands for the tests, which run there.
 
 ### Left for other roles and later runs
 
