@@ -45,6 +45,11 @@ import { test } from './support/test';
 const OWN_WIDTH = 'the widths of this case are its own; it runs in the desktop project';
 const MINIMUM_TEXT = 12;
 
+const print = (text: string): void => { process.stdout.write(`${text}\n`); };
+/** The gap between the count and the figure on sub-line 1 (`gap-x-s-3`) and the sub-line's right padding (`pr-s-2`). */
+const LINE_GAP = 12;
+const LINE_PADDING = 8;
+
 type Screen = 'SCR-05' | 'SCR-06' | 'SCR-07';
 
 /** Everything the three trees have in common: the staircase, the type, the name column, the lines of a name, no sideways scroll, nothing under 12 px (T1, T5, T9, T10, T11). */
@@ -99,6 +104,15 @@ function expectFigures(rows: ReadonlyArray<RowReading>, setting: Setting, look: 
         allowed.some((height) => near(row.line1?.height ?? 0, height)),
         `${where}: sub-line 1 of ${row.slNo} is ${row.line1.height.toFixed(1)} px, it is one of ${allowed.join(' or ')} px`,
       ).toBe(true);
+    }
+    // A5.23: whether sub-line 1 wraps is ruled by the measured widths, not by a fixed height. The count, the gap and the figure either fit the room (the line's width less its padding) and the line is one, or they do not and it wraps once. A row within 1 px of the edge cannot be told, so it is read either way. The widths are printed (the width of `12.5 nos`, and the room) so the ux-expert can close the ruling.
+    if (row.count !== null && row.figure !== null && row.line1 !== null) {
+      const countWidth = row.count.right - row.count.left;
+      const room = row.line1.right - row.line1.left - LINE_PADDING;
+      const need = countWidth + LINE_GAP + row.figure.width;
+      const wrapped = row.line1.height > 30;
+      print(`[A5.23] ${where}: row ${row.slNo} (level ${row.level}): the count is ${countWidth.toFixed(1)} px, the figure ${row.figure.width.toFixed(1)} px, the room ${room.toFixed(1)} px, they need ${need.toFixed(1)} px, sub-line 1 is ${row.line1.height.toFixed(1)} px (${wrapped ? 'wrapped' : 'one line'})`);
+      if (Math.abs(need - room) > 1) expect(wrapped, `${where}: row ${row.slNo}: the count (${countWidth.toFixed(1)} px) and the figure (${row.figure.width.toFixed(1)} px) need ${need.toFixed(1)} px of a room of ${room.toFixed(1)} px, so sub-line 1 is ${need > room ? 'wrapped' : 'one line'} and it is ${row.line1.height.toFixed(1)} px`).toBe(need > room);
     }
     // The cost-details line is 24 px a line with a mouse from 1024 px and its words wrap in a deep row's narrow room (24 px for each line: 48 px for two), and at least 44 px otherwise (NFR-017). Its own height is read and bounded here, and then it is a part of the row's height below.
     if (row.costLinkHeight !== null) {

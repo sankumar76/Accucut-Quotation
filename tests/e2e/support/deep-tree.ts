@@ -444,22 +444,22 @@ export function lookKey(width: number, mouse: boolean): LookKey {
   return mouse ? 'Umouse' : 'M';
 }
 
-/** Name column, SCR-05 and SCR-06, by level 1 to 4 (A5.8; the tree is 320 px wide). */
+/** Name column, SCR-05 and SCR-06, by level 1 to 4 (A5.8; the tree is 320 px wide). Levels 3 and 4 are re-based by A5.23 (the number is 7.0 px a character, not 7.2): +1.0 and +1.4 px. Levels 1 and 2 stay (+0.2 and +0.6, inside the tolerance). */
 export const NAME_COLUMN: Readonly<Record<LookKey, readonly [number, number, number, number]>> = {
-  A360: [126.8, 87.4, 73.0, 58.6],
-  A320: [120.4, 81.0, 66.6, 52.2],
-  U768: [540.8, 501.4, 462.0, 422.6],
-  Umouse: [160.8, 125.4, 90.0, 54.6],
-  M: [140.8, 101.4, 82.0, 62.6],
+  A360: [126.8, 87.4, 74.0, 60.0],
+  A320: [120.4, 81.0, 67.6, 53.6],
+  U768: [540.8, 501.4, 463.0, 424.0],
+  Umouse: [160.8, 125.4, 91.0, 56.0],
+  M: [140.8, 101.4, 83.0, 64.0],
 };
 
-/** Name column, SCR-07 (A5.5; no status icon). */
+/** Name column, SCR-07 (A5.5; no status icon). Levels 3 and 4 are re-based by A5.23, as above. */
 export const COST_NAME_COLUMN: Readonly<Record<LookKey, readonly [number, number, number, number]>> = {
-  A360: [190.8, 151.4, 137.0, 122.6],
-  A320: [150.8, 111.4, 97.0, 82.6],
-  U768: [582.8, 543.4, 504.0, 464.6],
-  Umouse: [202.8, 167.4, 132.0, 96.6],
-  M: [182.8, 143.4, 124.0, 104.6],
+  A360: [190.8, 151.4, 138.0, 124.0],
+  A320: [150.8, 111.4, 98.0, 84.0],
+  U768: [582.8, 543.4, 505.0, 466.0],
+  Umouse: [202.8, 167.4, 133.0, 98.0],
+  M: [182.8, 143.4, 125.0, 106.0],
 };
 
 /** The step of the staircase from the item of a row at `level` to the item of its first child (A5.8, T-3): level 1 to 2 is 25 px (21 with a mouse from 1024 px); from level 2 it is 0 in look A, 5 px in look M and 25 (21) in look U. */
@@ -482,12 +482,12 @@ export const SHORT_NAME_LINES: Readonly<Record<LookKey, readonly [readonly [numb
 /** "Invented text for a deep row" (28 characters), the most lines at level 3 and level 4, SCR-05 and SCR-06 (A5.18 at 320 px; A5.8 for look A). Look U has no limit set. */
 export const LONG_NAME_LINES: Readonly<Partial<Record<LookKey, readonly [number, number]>>> = { A360: [3, 4], A320: [3, 5], M: [2, 3] };
 
-/** How far the figure's left edge is left of where its line begins (the hang, H), by figure and level (A5.8). */
+/** How far the figure's left edge is left of where its line begins (the hang, H), by figure and level (A5.8, re-based by A5.23 to the figures CI measured: 96.0 px for ten digits, 84.0 for nine, 44.0 for the short one, at 14 px). */
 export const HANG: Readonly<Record<LookKey, { readonly usual: readonly [number, number]; readonly ten: readonly [number, number] }>> = {
-  A360: { usual: [0, 3.6], ten: [1.8, 16.2] },
-  A320: { usual: [0, 10.0], ten: [8.2, 22.6] },
+  A360: { usual: [0, 0], ten: [0, 10.0] },
+  A320: { usual: [0, 4.4], ten: [2.4, 16.4] },
   U768: { usual: [0, 0], ten: [0, 0] },
-  Umouse: { usual: [0, 7.6], ten: [0, 20.2] },
+  Umouse: { usual: [0, 2.0], ten: [0, 14.0] },
   M: { usual: [0, 0], ten: [0, 0] },
 };
 

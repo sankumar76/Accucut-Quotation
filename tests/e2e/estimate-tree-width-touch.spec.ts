@@ -215,8 +215,8 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
     await page.setViewportSize({ width: 1_024, height: 768 });
     await loadWith(page, view, '300');
     const rows = await readRows(await showEngineerTree(page));
-    expect(near(rowOf(rows, ROWS.level3.usual).name.width, 62.0), `the name column at level 3 is ${rowOf(rows, ROWS.level3.usual).name.width.toFixed(1)} px, the ruling says 62.0 px`).toBe(true);
-    expect(near(rowOf(rows, ROWS.level4.usual).name.width, 42.6), `the name column at level 4 is ${rowOf(rows, ROWS.level4.usual).name.width.toFixed(1)} px, the ruling says 42.6 px`).toBe(true);
+    expect(near(rowOf(rows, ROWS.level3.usual).name.width, 63.0), `the name column at level 3 is ${rowOf(rows, ROWS.level3.usual).name.width.toFixed(1)} px, the ruling says 63.0 px (A5.23)`).toBe(true);
+    expect(near(rowOf(rows, ROWS.level4.usual).name.width, 44.0), `the name column at level 4 is ${rowOf(rows, ROWS.level4.usual).name.width.toFixed(1)} px, the ruling says 44.0 px (A5.23)`).toBe(true);
     for (const slNo of ['1.1.3', '1.1.1.2']) expect(rowOf(rows, slNo).name.lines.length, `"Invented text" at ${slNo} takes at most two lines (${rowOf(rows, slNo).name.lines.join(' / ')})`).toBeLessThanOrEqual(2);
     expect(rowOf(rows, '1.1.4').name.lines.length, 'the 28-character name at level 3 takes at most 3 lines at 300 px (A5.18)').toBeLessThanOrEqual(3);
     expect(rowOf(rows, '1.1.1.3').name.lines.length, 'the 28-character name at level 4 takes at most 5 lines at 300 px (A5.18)').toBeLessThanOrEqual(5);
@@ -242,12 +242,12 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
     expect(open.selected, 'row 1.1.1.2 is the open row').toBe(true);
     expect(open.name.lines.length, `C4: the open (semibold) "Invented text" at level 4 takes ${open.name.lines.length} lines (${open.name.lines.join(' / ')}), at most 2`).toBeLessThanOrEqual(2);
     expect(mostBreaksInAWord(open.name.lines, 'Invented text'), 'no word of the open row is broken twice').toBeLessThanOrEqual(1);
-    expect(near(rowOf(rows, ROWS.level3.usual).name.width, 62.0), 'the name column at level 3 is 62.0 px').toBe(true);
-    expect(near(rowOf(rows, ROWS.level4.short).name.width, 42.6), 'the name column at level 4 is 42.6 px').toBe(true);
+    expect(near(rowOf(rows, ROWS.level3.usual).name.width, 63.0), 'the name column at level 3 is 63.0 px (A5.23)').toBe(true);
+    expect(near(rowOf(rows, ROWS.level4.short).name.width, 44.0), 'the name column at level 4 is 44.0 px (A5.23)').toBe(true);
     expect(rowOf(rows, '1.1.4').name.lines.length, 'the 28-character name at level 3, at most 3 lines').toBeLessThanOrEqual(3);
     expect(rowOf(rows, '1.1.1.3').name.lines.length, 'the 28-character name at level 4, at most 5 lines').toBeLessThanOrEqual(5);
-    // The figures (A5.13): the usual one fits at level 3 and hangs 7.0 at level 4; the ten-digit one fits at level 3 (1.6 px spare) and hangs 17.8 at level 4; the count is one line.
-    for (const [slNo, expected] of [[ROWS.level3.usual, 0], [ROWS.level4.usual, 7.0], [ROWS.level3.ten, 0], [ROWS.level4.ten, 17.8]] as const) {
+    // The figures (A5.13): the usual one fits at level 3 and hangs 2.0 at level 4; the ten-digit one fits at level 3 (6.7 px spare) and hangs 12.3 at level 4 (A5.23, CI's figures: 84.0 and 96.0 px at 14 px); the count is one line.
+    for (const [slNo, expected] of [[ROWS.level3.usual, 0], [ROWS.level4.usual, 2.0], [ROWS.level3.ten, 0], [ROWS.level4.ten, 12.3]] as const) {
       const row = rowOf(rows, slNo);
       const text = row.figure?.text ?? '';
       expect(TEN_DIGITS.test(text) || NINE_DIGITS.test(text), `row ${slNo} holds a figure of nine or ten digits (${text})`).toBe(true);
@@ -304,17 +304,17 @@ test('E-6, DEF-227 (b): with a mouse the least width is 248 px (a stored 240 to 
 
 });
 
-test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 286 and 287 px the count-only rows at level 3 and 4 and the ten-digit figure at level 4 are inside their rows, strictly, and nothing of the Lead\'s tree is cut', async ({ page }, testInfo: TestInfo) => {
+test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 280 and 290 px the count-only rows at level 3 and 4 and the ten-digit figure at level 4 are inside their rows, strictly, and nothing of the Lead\'s tree is cut', async ({ page }, testInfo: TestInfo) => {
   test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1_366, height: 768 });
   const estimate = await deepEstimate(page, testInfo);
   await calculateDeepEstimate(page, estimate);
   const lead = leadView(page, estimate);
-  // DEF-227 (A5.21, DL-822): the Lead's tree at 248, 256, 286 and 287 px with a mouse, level 3 and level 4. Every check is strict, and the readings are printed.
+  // DEF-227 (A5.21, DL-822): the Lead's tree at 248, 256, 280 and 290 px with a mouse, level 3 and level 4 (A5.23 moved the one-line point of level 4 from 286.5 to 285.1 px, so 286 and 287 would be 0.9 px from it: 280 and 290 are well either side). Every check is strict, and the readings are printed.
   await signInAs(page, estimate.lead);
   await page.setViewportSize({ width: 1_366, height: 768 });
-  for (const value of ['248', '256', '286', '287']) {
+  for (const value of ['248', '256', '280', '290']) {
     await loadWith(page, lead, value);
     const rows = await readRows(await showReviewTree(page));
     const scrolls = await sidewaysScroll(page);
@@ -326,7 +326,7 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 286 and 287 px the c
     // (a): the count-only row at level 4 (1.1.1.4) and level 3 (1.1.1): the count is inside its row; where it does not fit it hangs left and its right edge is the room's right edge.
     const levelFour = rowOf(rows, ROWS.level4Assembly);
     const levelThree = rowOf(rows, ROWS.level3Assembly);
-    for (const [row, room] of [[levelFour, Number(value) - 239.4], [levelThree, Number(value) - 204]] as const) {
+    for (const [row, room] of [[levelFour, Number(value) - 238.0], [levelThree, Number(value) - 203.0]] as const) {
       expect(row.count, `${row.slNo} has a count and no figure`).not.toBeNull();
       expect(row.figure, `${row.slNo} has no figure`).toBeNull();
       const count = defined(row.count);
@@ -335,11 +335,11 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 286 and 287 px the c
       expect(count.right, `${row.slNo} at ${value} px: the count ends inside its row`).toBeLessThanOrEqual(line.right - 8 + 1);
       if (room < 24) expect(near(count.right, line.right - 8, 1), `${row.slNo} at ${value} px: the count ends at the room's right edge (${(line.right - 8).toFixed(1)} px), it ends at ${count.right.toFixed(1)} px`).toBe(true);
     }
-    // A5.17 and A5.21: level 3 takes two lines at 248 and one from 256; level 4 takes two lines up to 286 and one at 287.
-    expect(levelThree.count?.lines, `the count at level 3 at ${value} px`).toBe(Number(value) < 251.1 ? 2 : 1);
-    expect(levelFour.count?.lines, `the count at level 4 at ${value} px`).toBe(Number(value) < 286.5 ? 2 : 1);
+    // A5.17 and A5.21: level 3 takes two lines at 248 and one from 256 (one line from 250.1 px); level 4 takes two lines up to 280 and one at 290 (one line from 285.1 px) (A5.23).
+    expect(levelThree.count?.lines, `the count at level 3 at ${value} px`).toBe(Number(value) < 250.1 ? 2 : 1);
+    expect(levelFour.count?.lines, `the count at level 4 at ${value} px`).toBe(Number(value) < 285.1 ? 2 : 1);
 
-    // (b): the ten-digit figure at level 4 stays within the link's left edge, with 1 px (DL-822): at 248 px it has 2.2 px to spare by arithmetic. If CI reads it past that, this is not to be loosened: the case stops and goes to master.
+    // (b): the ten-digit figure at level 4 stays within the link's left edge, with 1 px (DL-822): at 248 px it has 7.0 px to spare by arithmetic (A5.23; it was 2.2 before CI measured the figure at 96.0 px). If CI reads it past that, this is not to be loosened: the case stops and goes to master.
     const ten = rowOf(rows, ROWS.level4.ten);
     expect(TEN_DIGITS.test(ten.figure?.text ?? ''), 'row 1.1.1.1 holds a figure of ten digits').toBe(true);
     expect(ten.figure?.left ?? -1, `the ten-digit figure at level 4 at ${value} px starts at ${ten.figure?.left.toFixed(1)} px, the link's left edge is ${ten.linkLeft.toFixed(1)} px`).toBeGreaterThanOrEqual(ten.linkLeft - 1);
