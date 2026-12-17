@@ -490,14 +490,20 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     expectBandsOfTheRuling(second, await pointerOf(page));
     expect(await strayDashes(page), 'no dash but the Part\'s figure cell, with the assembly open').toEqual([]);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
 
-    // A mouse at 1024 px, the narrowest width of the mouse's rows (the desktop project sets it; the phone and the tablet read their own width above).
-    if (testInfo.project.name === 'desktop') {
-      await page.setViewportSize({ width: 1_024, height: 768 });
-      await expect(addMainAssemblyButton(page)).toBeVisible();
-      expectBandsOfTheRuling(await bandsOf(page), await pointerOf(page));
-      expect(await strayDashes(page), '1024 px: no dash but the Part\'s figure cell').toEqual([]);
-    }
+  // The narrowest width of the mouse's rows: the same F-A read again at 1024 px (the desktop project sets it; the phone and the tablet read their own width in the case above).
+  test('TL-6, TL-7 (DEF-216): at 1024 px with a mouse the same two rows are 80 and 104 px and no dash is drawn but where a figure goes', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    await page.setViewportSize({ width: 1_024, height: 768 });
+    await expect(addMainAssemblyButton(page)).toBeVisible();
+    expectBandsOfTheRuling(await bandsOf(page), await pointerOf(page));
+    expect(await strayDashes(page), '1024 px: no dash but the Part\'s figure cell').toEqual([]);
   });
 
   test('TL-6 (DEF-216): the same with the counts typed: the assembly shows its count alone (no figure, no dash) and the Part its count at the left and the dash at the right', async ({ page }, testInfo) => {
@@ -594,13 +600,13 @@ test.describe('the parts tree on SCR-06, one check each', () => {
 
   // TL-10 (DEF-216, C-05; ruling section 4 rules 1 and 5): with a mouse at 1366 and at 1024 px the invented two-row Draft (F-A) fits in the card: no inner scroll, and both legends, the figure sentence and "No figures yet. They appear after
   // Calculate." are inside the card and inside the window. The card is brought under the top bar first (it is sticky), as a person scrolling to it does. Desktop project only: it sets its own two widths.
-  test('TL-10 (DEF-216, C-05): the legends and both sentences of the two-row Draft are in view at 1366 and at 1024 px with a mouse', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets 1366 px and then 1024 px)');
-    const { code, estimateId } = await assignedTask(page, testInfo);
-    await withParts(page, estimateId, 1);
-    await openedByTheLead(page, code);
+  for (const width of [1_366, 1_024]) {
+    test(`TL-10 (DEF-216, C-05): the legends and both sentences of the two-row Draft are in view at ${width} px with a mouse`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+      const { code, estimateId } = await assignedTask(page, testInfo);
+      await withParts(page, estimateId, 1);
+      await openedByTheLead(page, code);
 
-    for (const width of [1_366, 1_024]) {
       await page.setViewportSize({ width, height: 768 });
       await expect(addMainAssemblyButton(page)).toBeVisible();
       await page.locator('[data-review-columns]').evaluate((columns) => columns.scrollIntoView({ block: 'start' }));
@@ -608,7 +614,8 @@ test.describe('the parts tree on SCR-06, one check each', () => {
       const cardBox = defined(await card.boundingBox());
       const fits = await card.evaluate((element) => ({ scroll: element.scrollHeight, client: element.clientHeight }));
       expect(fits.scroll, `${width} px: the card does not scroll (scrollHeight ${fits.scroll}, clientHeight ${fits.client})`).toBeLessThanOrEqual(fits.client);
-      const notes = card.locator('p');
+      // The card also holds the panel's live region, an empty `<p role="status" class="sr-only">` (tree-panel.tsx, CI run 49956735696: three paragraphs, not two). It is not a sentence of the foot, so it is left out here.
+      const notes = card.locator('p:not([role="status"])');
       await expect(notes).toHaveCount(2);
       await expect(notes.nth(1)).toHaveText(TREE_NOT_CALCULATED_LINE);
       for (const [what, locator] of [
@@ -622,17 +629,17 @@ test.describe('the parts tree on SCR-06, one check each', () => {
         expect(box.y + box.height, `${width} px: ${what} is inside the card (bottom)`).toBeLessThanOrEqual(cardBox.y + cardBox.height + 1);
         expect(box.y + box.height, `${width} px: ${what} is inside the window`).toBeLessThanOrEqual(768);
       }
-    }
-  });
+    });
+  }
 
   // TL-11 (DEF-216, C-05; ruling section 4 rules 2 and 3): a tree taller than the card scrolls inside it and the scroll reaches the end: the last line is fully inside with the card's own bottom padding (16 px) below it, nothing is cut.
-  test('TL-11 (DEF-216, C-05): a tall tree scrolls inside the card to its end, the last sentence has its bottom padding and nothing is cut', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets 1366 px and then 1024 px)');
-    const { code, estimateId } = await assignedTask(page, testInfo);
-    await withParts(page, estimateId, 11);
-    await openedByTheLead(page, code);
+  for (const width of [1_366, 1_024]) {
+    test(`TL-11 (DEF-216, C-05): a tall tree scrolls inside the card to its end at ${width} px, the last sentence has its bottom padding and nothing is cut`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+      const { code, estimateId } = await assignedTask(page, testInfo);
+      await withParts(page, estimateId, 11);
+      await openedByTheLead(page, code);
 
-    for (const width of [1_366, 1_024]) {
       await page.setViewportSize({ width, height: 768 });
       await expect(addMainAssemblyButton(page)).toBeVisible();
       await page.locator('[data-review-columns]').evaluate((columns) => columns.scrollIntoView({ block: 'start' }));
@@ -645,8 +652,8 @@ test.describe('the parts tree on SCR-06, one check each', () => {
       });
       expect(reach.fits, `${width} px: twelve rows are taller than the card, which therefore scrolls`).toBe(false);
       expect(reach.gap, `${width} px: at the end of the scroll the last sentence is fully inside, with the card's bottom padding below it`).toBeGreaterThanOrEqual(15);
-    }
-  });
+    });
+  }
 
   // DEF-174 (AQP-540) slice 2 (ux-spec 0.41 LT-8): the Lead's editable block is the Engineer's form, so a surface treatment can be chosen, is saved on its own as the Engineer's is, and shows as chosen.
   test('DEF-174: a Lead chooses a surface treatment in the Engineer\'s list, it is saved, and the intro line and the list\'s hint are there', async ({ page }, testInfo) => {
