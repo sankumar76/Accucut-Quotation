@@ -248,17 +248,17 @@ test.describe('AQP-646 (C-06): the action bar of SCR-06 is a sticky bar at the b
   });
 
   // TL-21 (A2.6): a pinned bar never fills the view. At 1024 x 768 and 360 x 640 it is pinned; under 521 px of window height it is not (a 400 percent zoom of a laptop is 320 by 256 px), and it is pinned again when the window grows.
-  for (const [name, sizes] of [
-    ['is pinned at 1024 x 768 and at 360 x 640', [[1_024, 768, 'sticky'], [360, 640, 'sticky']]],
-    ['is not pinned at 320 x 256 and is pinned again at 1024 x 768', [[320, 256, 'static'], [1_024, 768, 'sticky']]],
-  ] as const) {
-    test(`TL-21: the bar ${name}`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'it sets its own widths and heights: read once, in the desktop project');
-      await openedFA(page, testInfo, 1_024);
-      for (const [width, height, position] of sizes) {
-        await page.setViewportSize({ width, height });
-        await expect.poll(async () => (await barShape(page)).position, { message: `${width} x ${height}: the bar is ${position}` }).toBe(position);
-      }
-    });
-  }
+  test('TL-21: the bar is pinned at 1024 x 768 and at 360 x 640, is not pinned at 320 x 256, and is pinned again at 1024 x 768', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'it sets its own widths and heights: read once, in the desktop project');
+    await openedFA(page, testInfo, 1_024);
+    for (const [width, height, position] of [
+      [1_024, 768, 'sticky'],
+      [360, 640, 'sticky'],
+      [320, 256, 'static'],
+      [1_024, 768, 'sticky'],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => (await barShape(page)).position, { message: `${width} x ${height}: the bar is ${position}` }).toBe(position);
+    }
+  });
 });
