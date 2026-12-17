@@ -5,8 +5,8 @@ import { defined } from '../support/defined';
 import { TREE_NOT_CALCULATED_LINE } from '../../src/components/features/estimate-review/review-texts';
 import { deleteGuardOf } from '../../src/lib/estimates/tree-moves';
 
-import { E2E_ENGINEER, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
-import { calculateWithoutThePage, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
+import { E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureCanaryCustomers, insertPrivateMaterial, makeEstimateCalculable, signInWithoutThePage, useFreshAddress } from './support/auth';
+import { calculateWithoutThePage, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control, fieldIdOf, nextSave } from './support/part-form';
@@ -66,14 +66,32 @@ async function openedByTheLead(page: Page, code: string, row?: string): Promise<
   if ((page.viewportSize()?.width ?? 1_366) >= 1024) await expect(addMainAssemblyButton(page)).toBeVisible();
 }
 
-/** Sets the count (QTY per Assy, column H) of rows through the API, as the form's save does: `counts` is by Sl. No. */
-async function typeCounts(page: Page, estimateId: string, counts: Readonly<Record<string, string>>): Promise<void> {
-  for (const [slNo, value] of Object.entries(counts)) {
+/** Sets one input (the field of column `letter`) of rows through the API, as the form's save does: `values` is by Sl. No. */
+async function typeInputs(page: Page, estimateId: string, letter: string, values: Readonly<Record<string, string>>): Promise<void> {
+  for (const [slNo, value] of Object.entries(values)) {
     // Read again before each save: a save changes the revision of what it writes, and the next one carries the revision it reads.
     const row = defined((await readTreeThrough(page.request, estimateId)).find((candidate) => candidate.slNo === slNo));
-    const saved = await page.request.patch(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/nodes/${row.id}/inputs`, { headers: HEADERS, data: { revision: row.revision, values: { [fieldIdOf('H')]: value } } });
-    expect(saved.status(), `the count of ${slNo} is saved`).toBe(200);
+    const saved = await page.request.patch(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/nodes/${row.id}/inputs`, { headers: HEADERS, data: { revision: row.revision, values: { [fieldIdOf(letter)]: value } } });
+    expect(saved.status(), `column ${letter} of ${slNo} is saved`).toBe(200);
   }
+}
+
+/** Sets the count (QTY per Assy, column H) of rows through the API: `counts` is by Sl. No. */
+const typeCounts = (page: Page, estimateId: string, counts: Readonly<Record<string, string>>): Promise<void> => typeInputs(page, estimateId, 'H', counts);
+
+/**
+ * Gives every row of the estimate every input Calculate needs (a count of 12.50 among them), types the Machining Cost (AP, a figure typed straight into the row's cost) of the rows named, and has the set-up Engineer press Calculate, as
+ * `assignedEstimates` does; the Lead is signed in again at the end. Machining Cost is the lever on the row's own figure: with the seeded rates at 0 the unit price is (cost per piece) x the count, so the figure follows it.
+ * The material is a cheap one of the case's own (price 137.37 a kg, as the specs of the rates use): the canary Material Alpha costs about 13.5 lakh a piece (price 917,373.37 a kg), which alone is a figure of eight digits before the point
+ * for a count of 12.5, so no lever below it could make a figure of seven. With the cheap material the figure is the Machining Cost times the count, plus a few thousand rupees.
+ */
+async function calculatedWithMachiningCost(page: Page, estimateId: string, machiningCosts: Readonly<Record<string, string>>): Promise<void> {
+  await makeEstimateCalculable(estimateId, await insertPrivateMaterial({ pricePerKg: '137.37', specificGravity: '7.37', scrapRate: '27.37' }));
+  await typeInputs(page, estimateId, 'AP', machiningCosts);
+  await signInAs(page, E2E_ENGINEER);
+  const calculated = await page.request.post(`${DEVELOPMENT_URL}/api/v1/estimates/${estimateId}/calculate`, { headers: HEADERS });
+  expect(calculated.status(), 'the Engineer\'s Calculate').toBe(200);
+  await signInAs(page, E2E_LEAD);
 }
 
 /**
@@ -139,30 +157,33 @@ interface PointerOf {
 const pointerOf = (page: Page): Promise<PointerOf> =>
   page.evaluate(() => ({ mouse: window.matchMedia('(hover: hover) and (pointer: fine)').matches, wide: window.matchMedia('(min-width: 1024px)').matches, phone: window.matchMedia('(max-width: 767px)').matches }));
 
-/** Sub-line 1 is 24 px on one line and 42 px when the figure drops to its own line (Amendment 1, A1.4: the count line 16 px, the 4 px gap, the figure line 22 px). */
+/**
+ * Sub-line 1 is 24 px on one line. When the figure drops to its own line it is the count's line (16 px), the 4 px gap and the figure's line: 42 px where the figure's line is 22 px (below 1024 px, and with a finger; Amendment 1, A1.4) and
+ * 44 px with a mouse from 1024 px, where the figure's line is 24 px (`fine-wide:leading-[24px]`, `review-tree-row.tsx`; Amendment 3, A3.3).
+ */
 const SUB_LINE_1 = 24;
-const SUB_LINE_1_WRAPPED = 42;
+const wrappedSubLine1 = (pointer: PointerOf): number => (pointer.mouse && pointer.wide ? 44 : 42);
 
-/** The table of section 2 of the ruling, with A1.5 below 1024 px: a wrapped sub-line 1 makes an R-1 or R-2 row 18 px taller. */
+/** The table of section 2 of the ruling, with A1.5 below 1024 px and with a finger, and A3.4 for a mouse from 1024 px: a wrapped sub-line 1 makes an R-1 or R-2 row 18 px taller, and 20 px taller with a mouse from 1024 px (Amendment 3, A3.3). */
 function expectedRowHeight(kind: Band['kind'], pointer: PointerOf, selected: boolean, wrapped: boolean): number {
   const fineWide = pointer.mouse && pointer.wide;
   const firstLine = fineWide ? 36 : 44;
   const subLine1 = kind === 'R-0' ? 0 : 24;
   const subLine2 = kind === 'R-2' ? (fineWide ? 24 : 44) : 0;
   const slot = pointer.mouse || selected ? (fineWide ? 40 : 48) : 0;
-  return firstLine + subLine1 + subLine2 + 4 + slot + (wrapped && kind !== 'R-0' ? SUB_LINE_1_WRAPPED - SUB_LINE_1 : 0);
+  return firstLine + subLine1 + subLine2 + 4 + slot + (wrapped && kind !== 'R-0' ? wrappedSubLine1(pointer) - SUB_LINE_1 : 0);
 }
 
 function expectBandsOfTheRuling(bands: ReadonlyArray<Band>, pointer: PointerOf): void {
   for (const band of bands) {
-    // The wrap is itself checked against the arithmetic (A1.6): no wrap with room to spare, no overflow when it does not fit.
+    // The wrap is itself checked against the arithmetic (A1.6): no wrap with room to spare, no overflow when it does not fit. This holds at every width and with either pointer: from 1024 px with a mouse a row that fits stays on one line
+    // (F-C's rows have room to spare) and a figure of one crore or more beside a count wraps (F-G); no row is promised never to wrap there (Amendment 3, A3.4; DL-817 (1)).
     if (band.figureRight !== null) {
       const text = `row ${band.slNo}: the boxes of sub-line 1 need ${Math.round(band.need)} px of ${Math.round(band.room)} px`;
       if (band.need <= band.room - 2) expect(band.wrapped, `${text}, so it does not wrap`).toBe(false);
       if (band.need > band.room + 2) expect(band.wrapped, `${text}, so it wraps`).toBe(true);
-      if (pointer.mouse && pointer.wide) expect(band.wrapped, `row ${band.slNo}: from 1024 px with a mouse sub-line 1 does not wrap`).toBe(false);
     }
-    if (band.line1 > 0) expect(Math.abs(band.line1 - (band.wrapped ? SUB_LINE_1_WRAPPED : SUB_LINE_1)), `row ${band.slNo}: sub-line 1 is ${band.line1} px, ${band.wrapped ? 'wrapped: 42 px' : 'on one line: 24 px'}`).toBeLessThanOrEqual(2);
+    if (band.line1 > 0) expect(Math.abs(band.line1 - (band.wrapped ? wrappedSubLine1(pointer) : SUB_LINE_1)), `row ${band.slNo}: sub-line 1 is ${band.line1} px, ${band.wrapped ? `wrapped: ${wrappedSubLine1(pointer)} px` : 'on one line: 24 px'}`).toBeLessThanOrEqual(2);
     if (band.wrapped && band.figureRight !== null && band.markRight !== null) expect(Math.abs(band.figureRight - band.markRight), `row ${band.slNo}: the wrapped figure ends where the status mark ends`).toBeLessThanOrEqual(2);
     const expected = expectedRowHeight(band.kind, pointer, band.selected, band.wrapped);
     expect(Math.abs(band.height - expected), `row ${band.slNo} (${band.kind}${band.selected ? ', the open row' : ''}${band.wrapped ? ', wrapped' : ''}) is ${band.height} px high, the ruling says ${expected} px`).toBeLessThanOrEqual(2);
@@ -545,7 +566,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const figured = reviewTree(page).locator('[data-review-row]').filter({ has: page.locator('[data-tree-cost-link]') }).first();
     const [line1, line2, link, figure] = await Promise.all([figured.locator('[data-tree-fig]').boundingBox(), figured.locator('[data-tree-cost-link]').boundingBox(), figured.locator('[data-tree-cost-link] a').boundingBox(), figured.locator('[data-tree-figure]').boundingBox()]);
     const wrapped = defined(bands.find((entry) => entry.kind === 'R-2')).wrapped;
-    expect(Math.abs(defined(line1).height - (wrapped ? SUB_LINE_1_WRAPPED : SUB_LINE_1)), wrapped ? 'sub-line 1 is wrapped: the count on the first line, the figure on the second, 42 px' : 'sub-line 1 is one line of 24 px').toBeLessThanOrEqual(2);
+    expect(Math.abs(defined(line1).height - (wrapped ? wrappedSubLine1(pointer) : SUB_LINE_1)), wrapped ? `sub-line 1 is wrapped: the count on the first line, the figure on the second, ${wrappedSubLine1(pointer)} px` : 'sub-line 1 is one line of 24 px').toBeLessThanOrEqual(2);
     expect(Math.abs(defined(line2).height - (wideMouse ? 24 : 44)), wideMouse ? 'sub-line 2 is 24 px with a mouse from 1024 px' : 'sub-line 2 is 44 px for a finger and below 1024 px').toBeLessThanOrEqual(2);
     expect(defined(line2).y, 'the link is on a line of its own, under sub-line 1').toBeGreaterThanOrEqual(defined(line1).y + defined(line1).height - 1);
     expect(defined(link).height, 'the link is a target of its least size').toBeGreaterThanOrEqual(wideMouse ? 24 : 44);
@@ -559,6 +580,42 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page);
   });
+
+  // F-G (ruling Amendment 3, A3.1 to A3.5; DL-817 (1)): from 1024 px with a mouse the row's room for sub-line 1 is 151.4 px at level 2. A count of `12.5 nos` (47.1 px) and a figure of nine digits (about 30 lakh, as `30,04,452.50`, 88.2 px, with the 12 px gap
+  // 147.3 px) fit on one line: the row is 128 px. The same count and a figure of ten digits, one crore or more (about 3 crore, as `3,00,04,452.50`, 100.8 px, 159.9 px) do not fit: sub-line 1 wraps once, it is 44 px (the count 16, the gap 4, the figure's line 24)
+  // and the row is 148 px (+20, not +18). The pair holds the boundary from both sides. The figures are made by the Machining Cost typed into each Part, on a cheap material (the seeded rates are 0, so the unit price is the cost per piece times the count: the Machining Cost and a few hundred rupees of material), and the
+  // figure's own text is read first, so a fixture that stopped making ten and nine digits would say so and not be taken for a wrong height. Desktop project only: it sets its own width (one case for each of the two widths, as TL-10 and TL-11).
+  for (const width of [1_366, 1_024]) {
+    test(`TL-8, F-G (DEF-216, DL-817): at ${width} px with a mouse a ten-digit figure beside 12.5 nos wraps once (sub-line 1 44 px, row 148 px) and a nine-digit figure stays on one line (24 px, row 128 px)`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+      const { code, estimateId } = await assignedTask(page, testInfo);
+      await withParts(page, estimateId, 2);
+      await calculatedWithMachiningCost(page, estimateId, { '1.1': '2400000.00', '1.2': '240000.00' });
+      await openedByTheLead(page, code);
+
+      await page.setViewportSize({ width, height: 768 });
+      await expect(addMainAssemblyButton(page)).toBeVisible();
+      const rowBox = (slNo: string): Locator => reviewRow(page, slNo).locator('xpath=ancestor::div[@data-review-row]');
+      await expect(rowBox('1.1').locator('[data-tree-figure]'), 'row 1.1 holds a figure of ten digits (eight before the point)').toHaveText(/^\d,\d{2},\d{2},\d{3}\.\d{2}$/);
+      await expect(rowBox('1.2').locator('[data-tree-figure]'), 'row 1.2 holds a figure of nine digits (seven before the point)').toHaveText(/^\d{2},\d{2},\d{3}\.\d{2}$/);
+      for (const slNo of ['1.1', '1.2']) await expect(rowBox(slNo).locator('[data-tree-fig]'), `row ${slNo} has the count 12.5`).toContainText('12.5 nos');
+
+      const pointer = await pointerOf(page);
+      expect(pointer.mouse && pointer.wide, `${width} px is read with a mouse from 1024 px`).toBe(true);
+      const bands = await bandsOf(page);
+      // The biconditional, and the heights of the ruling, for every row of the tree.
+      expectBandsOfTheRuling(bands, pointer);
+      // And the two numbers of A3.4 and A3.5 by themselves, so they are pinned and not only derived: the ten-digit row, wrapped, and the nine-digit row, on one line.
+      const tenDigits = defined(bands.find((entry) => entry.slNo === '1.1'));
+      const nineDigits = defined(bands.find((entry) => entry.slNo === '1.2'));
+      expect(tenDigits.wrapped, `row 1.1 needs ${Math.round(tenDigits.need)} px of ${Math.round(tenDigits.room)} px and wraps`).toBe(true);
+      expect(Math.abs(tenDigits.line1 - 44), `row 1.1: sub-line 1 is ${tenDigits.line1} px, wrapped: 44 px`).toBeLessThanOrEqual(2);
+      expect(Math.abs(tenDigits.height - 148), `row 1.1 is ${tenDigits.height} px high, 148 px`).toBeLessThanOrEqual(2);
+      expect(nineDigits.wrapped, `row 1.2 needs ${Math.round(nineDigits.need)} px of ${Math.round(nineDigits.room)} px and stays on one line`).toBe(false);
+      expect(Math.abs(nineDigits.line1 - 24), `row 1.2: sub-line 1 is ${nineDigits.line1} px, on one line: 24 px`).toBeLessThanOrEqual(2);
+      expect(Math.abs(nineDigits.height - 128), `row 1.2 is ${nineDigits.height} px high, 128 px`).toBeLessThanOrEqual(2);
+    });
+  }
 
   // TL-14 (DEF-216): the keyboard order inside a row is unchanged: the row's link, then "View cost details", then the toolbar's buttons, and the focus is never under a sticky bar.
   test('TL-14 (DEF-216): calculated: the Tab order of a row is its link, "View cost details", then its toolbar, and the focus is clear of the sticky bars', async ({ page }, testInfo) => {
