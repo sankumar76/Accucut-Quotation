@@ -581,22 +581,22 @@ test.describe('the parts tree on SCR-06, one check each', () => {
   });
 
   // TL-9 (DEF-216; the no-shift rule of the 27 Nov ruling): a row never changes height when the pointer comes onto it or goes to its toolbar. Mouse only: a finger has no hover.
-  test('TL-9 (DEF-216): with a mouse a row keeps its height with the pointer outside, over each row and over a toolbar button', async ({ page }, testInfo) => {
-    const { code, estimateId } = await assignedTask(page, testInfo);
-    await withParts(page, estimateId, 1);
-    await openedByTheLead(page, code, '1.1');
-    await openTreePanel(page);
-    test.skip(!(await pointerOf(page)).mouse, 'a finger has no hover: the toolbar is on the open row alone');
+  for (const slNo of ['1', '1.1']) {
+    test(`TL-9 (DEF-216): with a mouse the rows keep their height with the pointer over row ${slNo} and over its toolbar button`, async ({ page }, testInfo) => {
+      const { code, estimateId } = await assignedTask(page, testInfo);
+      await withParts(page, estimateId, 1);
+      await openedByTheLead(page, code, '1.1');
+      await openTreePanel(page);
+      test.skip(!(await pointerOf(page)).mouse, 'a finger has no hover: the toolbar is on the open row alone');
 
-    await page.mouse.move(0, 0);
-    const idle = (await bandsOf(page)).map((entry) => entry.height);
-    for (const slNo of ['1', '1.1']) {
+      await page.mouse.move(0, 0);
+      const idle = (await bandsOf(page)).map((entry) => entry.height);
       await reviewRow(page, slNo).hover();
       expect((await bandsOf(page)).map((entry) => entry.height), `the pointer over row ${slNo}`).toEqual(idle);
       await reviewButton(page, 'Move', slNo).hover();
       expect((await bandsOf(page)).map((entry) => entry.height), `the pointer over the toolbar of row ${slNo}`).toEqual(idle);
-    }
-  });
+    });
+  }
 
   // TL-10 (DEF-216, C-05; ruling section 4 rules 1 and 5): with a mouse at 1366 and at 1024 px the invented two-row Draft (F-A) fits in the card: no inner scroll, and both legends, the figure sentence and "No figures yet. They appear after
   // Calculate." are inside the card and inside the window. The card is brought under the top bar first (it is sticky), as a person scrolling to it does. Desktop project only: it sets its own two widths.
