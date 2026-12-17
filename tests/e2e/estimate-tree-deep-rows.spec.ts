@@ -6,6 +6,7 @@ import {
   COST_NAME_COLUMN,
   deepEstimate,
   expectToolbarsInside,
+  expectTreeIntact,
   HANG,
   LONG_NAME,
   LONG_NAME_LINES,
@@ -24,7 +25,6 @@ import {
   SHORT_NAME,
   SHORT_NAME_LINES,
   type Setting,
-  sidewaysScroll,
   smallestText,
   stepFrom,
   TEN_DIGITS,
@@ -131,8 +131,7 @@ function expectLinkHeights(rows: ReadonlyArray<RowReading>, setting: Setting, lo
 }
 
 async function expectNothingScrolls(page: Page, where: string): Promise<void> {
-  const scrolls = await sidewaysScroll(page);
-  for (const [name, value] of Object.entries(scrolls)) expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual(1);
+  await expectTreeIntact(page, where);
 }
 
 async function setSize(page: Page, setting: Setting): Promise<void> {

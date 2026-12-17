@@ -6,6 +6,7 @@ import {
   calculateDeepEstimate,
   deepEstimate,
   expectToolbarsInside,
+  expectTreeIntact,
   LONG_NAME,
   mostBreaksInAWord,
   near,
@@ -16,6 +17,7 @@ import {
   showEngineerTree,
   showReviewTree,
   sidewaysScroll,
+  treeBoxProblems,
   TEN_DIGITS,
   NINE_DIGITS,
   userIdOf,
@@ -24,7 +26,7 @@ import {
 import { waitForForm } from './support/part-form';
 import { columnReady } from './support/review-tree';
 import { test } from './support/test';
-import { column, DEFAULT_WIDTH, expectWidth, FORM_MINIMUM, handleOf, layout, MAXIMUM, MINIMUM, storageKey, store, stored, TOUCH_MINIMUM, widthButton } from './support/tree-width';
+import { column, DEFAULT_WIDTH, expectWidth, FORM_MINIMUM, handleOf, hitAreaOf, layout, MAXIMUM, MINIMUM, storageKey, store, stored, TOUCH_MINIMUM, widthButton } from './support/tree-width';
 
 /**
  * AQP-650 (DL-819 F-1, DL-820 C3, C4, DL-821, DL-822; architect's route `tree-width-touch-min-route-2026-12-17.md`, tests E-1 to E-7; UX ruling Amendment 5, A5.12 to A5.19, A5.21; DEF-227): the least width of the parts tree
@@ -99,6 +101,8 @@ async function expectHandle(page: Page, min: number, shown: number, where: strin
 
 /** E-7 (A5.16 (3)): the workspace's content width, printed for the PR, and the room it leaves the form beside a tree at the floor. */
 async function expectRoomForTheFloor(page: Page, view: View, width: number): Promise<void> {
+  // Read with the tree at the floor (a stored 300), not at whatever the case before it left: the form's room is least there.
+  await loadWith(page, view, '300');
   const workspace = await page.locator(view.workspace).evaluate((element) => (element.id === 'parts-tree-column' ? (element.parentElement ?? element) : element).getBoundingClientRect().width);
   const room = await layout(page);
   print(`[E-7] ${view.name} at ${width} px: workspace ${workspace.toFixed(1)} px, tree ${room.tree.toFixed(1)} px, form ${room.form.toFixed(1)} px (the floor needs ${WORKSPACE_FOR_FLOOR} px)`);
@@ -144,9 +148,11 @@ async function touchFloor(page: Page, view: View): Promise<void> {
 
   // E-4: a drag far to the left stops at 300, and Escape during a drag goes back to where it began.
   await loadWith(page, view, '320');
-  const box = defined(await handleOf(page).boundingBox());
+  // The press is on the hit area, in its first 200 px (the column is taller than the window, so its middle is below the fold), as the one drag of estimate-tree-width.spec.ts does.
+  await hitAreaOf(page).hover();
+  const box = defined(await hitAreaOf(page).boundingBox());
   const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
+  const y = box.y + Math.min(box.height / 2, 200);
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let step = 1; step <= 8; step += 1) await page.mouse.move(x - step * 20, y);
@@ -197,7 +203,7 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
     expect(rowOf(rows, '1.1.1.3').name.lines.length, 'the 28-character name at level 4 takes at most 5 lines at 300 px (A5.18)').toBeLessThanOrEqual(5);
     for (const slNo of ['1.1.4', '1.1.1.3']) expect(mostBreaksInAWord(rowOf(rows, slNo).name.lines, LONG_NAME), `no word of the long name is broken twice at ${slNo}`).toBeLessThanOrEqual(1);
     await expectToolbarsInside(page, { width: 1_024, height: 768, mouse: false }, 'M');
-    for (const [name, value] of Object.entries(await sidewaysScroll(page))) expect(value, `SCR-05 at 300 px: ${name} scrolls sideways`).toBeLessThanOrEqual(1);
+    await expectTreeIntact(page, 'SCR-05 at 300 px');
   });
 
   test('E-1 to E-5, E-7, A5.13, C4 (SCR-06): the same floor on the Lead\'s tree; at 300 px the figures fit or hang by the ruling, and the open (semibold) row at level 4 takes at most two lines', async ({ page }, testInfo: TestInfo) => {
@@ -231,7 +237,7 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
       expect(row.figure?.left ?? -1, `row ${slNo}: the figure stays inside the row`).toBeGreaterThanOrEqual(row.linkLeft - 1);
       expect(row.count?.lines, `row ${slNo}: the count is on one line`).toBe(1);
     }
-    for (const [name, value] of Object.entries(await sidewaysScroll(page))) expect(value, `SCR-06 at 300 px: ${name} scrolls sideways`).toBeLessThanOrEqual(1);
+    await expectTreeIntact(page, 'SCR-06 at 300 px');
   });
 });
 
@@ -286,7 +292,8 @@ test('E-6, DEF-227: with a mouse the least width is 248 px (a stored 240 to 247 
     const scrolls = await sidewaysScroll(page);
     const card = await page.locator('[data-review-tree]').evaluate((element) => element.scrollWidth - element.clientWidth);
     print(`[DEF-227] with a mouse at ${value} px: card scrollWidth - clientWidth = ${card}, page = ${scrolls['page']}, all = ${JSON.stringify(scrolls)}`);
-    for (const [name, amount] of Object.entries(scrolls)) expect(amount, `at ${value} px with a mouse: ${name} scrolls sideways by ${amount} px`).toBeLessThanOrEqual(1);
+    print(`[DEF-227] SCR-06 with a mouse at ${value} px: boxes cut or wider than themselves = ${JSON.stringify(await treeBoxProblems(page))}`);
+    await expectTreeIntact(page, `SCR-06 at ${value} px with a mouse`);
 
     // (a): the count-only row at level 4 (1.1.1.4) and level 3 (1.1.1): the count is inside its row; where it does not fit it hangs left and its right edge is the room's right edge.
     const levelFour = rowOf(rows, ROWS.level4Assembly);
@@ -318,7 +325,7 @@ async function expectRoomForTheMouse(page: Page, view: View): Promise<void> {
   for (const value of ['248', '256']) {
     await loadWith(page, view, value);
     const scrolls = await sidewaysScroll(page);
-    print(`[DEF-227] ${view.name} with a mouse at ${value} px: ${JSON.stringify(scrolls)}`);
-    for (const [name, amount] of Object.entries(scrolls)) expect(amount, `${view.name} at ${value} px with a mouse: ${name} scrolls sideways by ${amount} px`).toBeLessThanOrEqual(1);
+    print(`[DEF-227] ${view.name} with a mouse at ${value} px: ${JSON.stringify(scrolls)}, boxes cut or wider than themselves = ${JSON.stringify(await treeBoxProblems(page))}`);
+    await expectTreeIntact(page, `${view.name} at ${value} px with a mouse`);
   }
 }

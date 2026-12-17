@@ -6,7 +6,7 @@ import { MATERIAL_CANARIES } from '../../support/material-master-canary';
 
 import { connectToTestDatabase, createDisposableUser, E2E_ENGINEER, ensureCanaryCustomers, ensureCanaryMaterials, makeEstimateCalculable, type E2eUser } from './auth';
 import { signInAs } from './calculated-estimate';
-import { control, fieldIdOf, showTree, tree, waitForForm } from './part-form';
+import { control, fieldIdOf, isPhone, showTree, tree, waitForForm } from './part-form';
 import { openTreePanel, reviewTree } from './review-tree';
 import { DEVELOPMENT_URL } from './servers';
 
@@ -206,27 +206,93 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
   });
 }
 
-/** What scrolls sideways (`scrollWidth - clientWidth`), by name: the page, the body, and the tree's own container and card where there are some. Nothing is allowed to (T1). */
+/**
+ * What a person can scroll sideways, by name (`scrollWidth - clientWidth`): the page, the body, and every element in or around the tree whose `overflow-x` is `auto` or `scroll` (the tree's card and panel, a drawer, the
+ * form's strips). Nothing is allowed to (T1). An element that is `overflow: visible` is not here: it cannot be scrolled, and what it holds past its edge is either on the page (the page's own reading) or cut by an
+ * ancestor (`treeBoxProblems`). The old probe read `scrollWidth - clientWidth` of `#parts-tree-column`, which is overflow visible: it counted the resize handle's hit area (24 px with a mouse, 16 px with a finger) that
+ * hangs past the column's edge by design (UX-AC-15.2). `text boxes` is the widest of the row's boxes (see `treeBoxProblems`, which names them).
+ */
 export function sidewaysScroll(page: Page): Promise<Record<string, number>> {
   return page.evaluate(() => {
     const result: Record<string, number> = { page: document.documentElement.scrollWidth - document.documentElement.clientWidth, body: document.body.scrollWidth - document.body.clientWidth };
-    const named: ReadonlyArray<readonly [string, string]> = [
-      ['drawer', '[role="dialog"]'],
-      ['card', '[data-review-tree]'],
-      ['panel', '#parts-tree-panel'],
-      ['column', '#parts-tree-column'],
-      ['cost panel', '[data-cost-tree]'],
-      ['tree', 'nav[aria-label]'],
-    ];
-    for (const [name, selector] of named) {
-      const element = document.querySelector(selector);
-      if (element !== null) result[name] = element.scrollWidth - element.clientWidth;
+    const roots = Array.from(document.querySelectorAll('#parts-tree-column, #parts-tree-panel, [data-review-tree], [data-cost-tree], [role="dialog"], nav[aria-label="Parts tree"]'));
+    const scope = new Set<Element>();
+    for (const root of roots) {
+      for (let up: Element | null = root; up !== null; up = up.parentElement) scope.add(up);
+      for (const inner of Array.from(root.querySelectorAll('*'))) scope.add(inner);
     }
-    // Every text box of the tree (T2: TL-8's probe): the row's items, links, sub-lines and figures.
+    let count = 0;
+    for (const element of scope) {
+      if (element === document.documentElement || element === document.body) continue;
+      const overflow = getComputedStyle(element).overflowX;
+      if (overflow !== 'auto' && overflow !== 'scroll') continue;
+      count += 1;
+      result[`scroller ${count}: ${element.tagName.toLowerCase()}${element.id === '' ? '' : `#${element.id}`}${element.hasAttribute('data-review-tree') ? '[data-review-tree]' : ''}`] = element.scrollWidth - element.clientWidth;
+    }
     const boxes = Array.from(document.querySelectorAll('li[data-part-row], li[data-part-row] a, [data-tree-fig], [data-tree-figure], [data-row-link]'));
     result['text boxes'] = Math.max(0, ...boxes.map((box) => box.scrollWidth - box.clientWidth));
     return result;
   });
+}
+
+/**
+ * What a person would see cut, as text (an empty list is a pass): (1) a box of the tree (or the resize handle's hit area, separator and grip) that lies past the client edge of an ancestor that clips or scrolls
+ * (`overflow-x` other than visible), by more than 1 px, so some of it cannot be seen; the ancestors an absolutely placed box escapes (those between it and its containing block) are not counted. (2) A row's own box
+ * whose content is wider than it is (`scrollWidth - clientWidth` over 1): the row, its link, its figures line. Each entry names the element so the run says which.
+ */
+export function treeBoxProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const describe = (element: Element): string => {
+      const marks = element.getAttributeNames().filter((name) => name.startsWith('data-') || name === 'role').slice(0, 3).map((name) => `[${name}${element.getAttribute(name) === '' ? '' : `=${element.getAttribute(name)}`}]`);
+      return `${element.tagName.toLowerCase()}${element.id === '' ? '' : `#${element.id}`}${marks.join('')} "${(element.textContent ?? '').trim().slice(0, 24)}"`;
+    };
+    const roots = Array.from(document.querySelectorAll('#parts-tree-column, #parts-tree-panel, [data-review-tree], [data-cost-tree], [role="dialog"], nav[aria-label="Parts tree"]'));
+    const inside = new Set<Element>();
+    for (const root of roots) {
+      inside.add(root);
+      for (const inner of Array.from(root.querySelectorAll('*'))) inside.add(inner);
+    }
+    const problems: string[] = [];
+    for (const element of inside) {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      if (box.width <= 0 || box.height <= 0 || style.visibility !== 'visible' || style.display === 'none' || element.closest('.sr-only') !== null || element.closest('[hidden]') !== null) continue;
+      let child: Element = element;
+      for (;;) {
+        const childStyle = getComputedStyle(child);
+        if (childStyle.position === 'fixed') break;
+        let up = child.parentElement;
+        if (childStyle.position === 'absolute') while (up !== null && getComputedStyle(up).position === 'static') up = up.parentElement;
+        if (up === null) break;
+        const upStyle = getComputedStyle(up);
+        if (upStyle.overflowX !== 'visible' && up !== document.documentElement && up !== document.body) {
+          const upBox = up.getBoundingClientRect();
+          const left = upBox.left + up.clientLeft;
+          const right = left + up.clientWidth;
+          if (box.right > right + 1 || box.left < left - 1) problems.push(`clipped by ${describe(up)} (overflow-x ${upStyle.overflowX}, ${left.toFixed(1)} to ${right.toFixed(1)}): ${describe(element)} lies ${box.left.toFixed(1)} to ${box.right.toFixed(1)}`);
+        }
+        child = up;
+      }
+    }
+    const wide = Array.from(document.querySelectorAll('li[data-part-row], li[data-part-row] a, [data-tree-fig], [data-tree-figure], [data-row-link]'));
+    for (const element of wide) {
+      const excess = element.scrollWidth - element.clientWidth;
+      if (excess > 1) problems.push(`wider than itself by ${excess} px: ${describe(element)} (client ${element.clientWidth}, scroll ${element.scrollWidth})`);
+    }
+    return problems;
+  });
+}
+
+/** T1, T-6, DL-822: nothing the person can scroll sideways, and nothing of the tree or its handle cut by an ancestor. `where` names the case. */
+export async function expectTreeIntact(page: Page, where: string): Promise<Record<string, number>> {
+  const scrolls = await sidewaysScroll(page);
+  for (const [name, value] of Object.entries(scrolls)) {
+    if (name === 'text boxes') continue;
+    expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual(1);
+  }
+  const problems = await treeBoxProblems(page);
+  expect(problems, `${where}: something of the tree is cut or wider than its box (${JSON.stringify(scrolls)})`).toEqual([]);
+  return scrolls;
 }
 
 /** No text of the tree is smaller than 12 px (T9): the smallest font size of any text in it (what a screen reader alone reads is left out). */
@@ -294,10 +360,21 @@ export async function openedByTheEngineer(page: Page, estimate: DeepEstimate): P
 }
 
 /** SCR-05, the selected row's toolbar of a level-3 and a level-4 Part in Draft (SE-2, A5.6): the box ends at or inside the row's right edge (+1), and a finger sees it on the open row, a mouse on the hovered row. */
+/**
+ * Presses a row of the Engineer's tree. Below 768 px the tree is a drawer that closes on the press and may still be sliding when it is asked for again, so the open-and-press is tried again as a whole (a bounded wait, not
+ * the test's) until the press lands, and the drawer is then waited out.
+ */
+export async function pressEngineerRow(page: Page, slNo: string): Promise<void> {
+  await expect(async () => {
+    const nav = await showEngineerTree(page);
+    await rowLink(page, nav, slNo).click({ timeout: 4_000 });
+  }).toPass({ timeout: 40_000 });
+  if (isPhone(page)) await expect(tree(page)).toBeHidden();
+}
+
 export async function expectToolbarsInside(page: Page, setting: Setting, look: LookKey): Promise<void> {
   for (const slNo of [ROWS.level3.usual, ROWS.level4.usual]) {
-    const nav = await showEngineerTree(page);
-    await rowLink(page, nav, slNo).click();
+    await pressEngineerRow(page, slNo);
     // Below 768 px a press on a row closes the drawer: it is opened again to read the tree.
     const again = await showEngineerTree(page);
     if (setting.mouse) await rowLink(page, again, slNo).hover();
