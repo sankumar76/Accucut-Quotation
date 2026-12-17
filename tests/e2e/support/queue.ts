@@ -74,6 +74,7 @@ export async function insertQueueTask(
   deadlineAt: string,
   title: string,
   assignedByEmail: string,
+  folderPath: string = FOLDER_PATH,
 ): Promise<{ readonly id: string; readonly code: string } | undefined> {
   await client.query('BEGIN');
   try {
@@ -84,7 +85,7 @@ export async function insertQueueTask(
     const task = await client.query<{ id: string }>(
       `INSERT INTO tasks (code, engineer_id, assigned_by, folder_path, deadline_at, title, subject)
        SELECT $1, $2::uuid, id, $3, $4::timestamptz, $5, 'Invented subject' FROM users WHERE email = $6 RETURNING id::text`,
-      [code, engineerId, FOLDER_PATH, deadlineAt, title, assignedByEmail],
+      [code, engineerId, folderPath, deadlineAt, title, assignedByEmail],
     );
     const id = task.rows[0]?.id;
     await client.query(id === undefined ? 'ROLLBACK' : 'COMMIT');
@@ -98,7 +99,7 @@ export async function insertQueueTask(
 
 /**
  * One task for the Engineer, assigned by the E2E Lead (or by the person with `assignedByEmail`: STORY-04.03 counts a Lead's bell by who assigned), with its estimate in
- * the given state. `deadlineAt` is an ISO 8601 instant in UTC.
+ * the given state. `deadlineAt` is an ISO 8601 instant in UTC. `folderPath` is the invented network path every task has unless a test asks for another form (a drive path, DEF-173; a long one, DEF-218).
  */
 export async function seedQueueTask(
   engineerId: string,
@@ -106,10 +107,11 @@ export async function seedQueueTask(
   status: SeededStatus,
   title: string,
   assignedByEmail: string = E2E_LEAD.email,
+  folderPath: string = FOLDER_PATH,
 ): Promise<SeededQueueTask> {
   const client = await connect();
   try {
-    const task = await insertQueueTask(client, engineerId, deadlineAt, title, assignedByEmail);
+    const task = await insertQueueTask(client, engineerId, deadlineAt, title, assignedByEmail, folderPath);
     if (task === undefined) throw new Error('The person who assigns the task does not exist yet: the set-up project makes the E2E Lead, and a test makes its own.');
     await client.query('INSERT INTO estimates (task_id, status) VALUES ($1::uuid, $2::estimate_status)', [task.id, status]);
     return { id: task.id, code: task.code, title };
