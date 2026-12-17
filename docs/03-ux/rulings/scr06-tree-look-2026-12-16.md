@@ -737,7 +737,7 @@ The slot is the row grid's second column, the width of the link column (`TOOLBAR
 | 1024 and 1366, touch, **M** | 196.0 (58.0) | **191.0 (53.0)** |
 | mouse from 1024 px (three 36 px buttons, 110 + 4 px) | fits | 183.0 slot, fits |
 
-**Yes: A's flattening gives a level-3 or deeper row the width of a level-2 row, which closes it at 320 and 360 px by arithmetic, with no further rule and no design change**, so it goes in the same PR (it is the same selector). Because A makes every level from 2 down the same width, it also holds at levels 5 to 10 for the toolbar; the name column does not (A4.8 (2): at 360 px the number outgrows the room from level 8). The 6.4 px the run read at 320 and my 7.4 px differ by 1 px (the margin); at 360 px my arithmetic gives 1 px over, which the run did not report, so that case is inside +/-2 and should be read. Four buttons (178 px with the margin) would not fit at level 4 under A at 320 px (spare 2.6), but I found no row with four.
+**Yes: A's flattening gives a level-3 or deeper row the width of a level-2 row, which closes it at 320 and 360 px by arithmetic, with no further rule and no design change**, so it goes in the same PR (it is the same selector). Because A makes every level from 2 down the same width, it also holds at levels 5 to 10 for the toolbar; the name column does not (A4.8 (2): at 360 px the number outgrows the room from level 8). The 6.4 px the run read at 320 and my 7.4 px differ by 1 px (the toolbar box's right border, corrected in A5.20; it is not the margin); at 360 px my arithmetic gives 1 px over, which the run did not report (the record's section 8a answers it: a Pass, inside the probe's +1), so that case is inside +/-2 and should be read. Four buttons (178 px with the margin) would not fit at level 4 under A at 320 px (spare 2.6), but I found no row with four.
 
 ### A5.7 What does not fit, plainly
 
@@ -785,8 +785,8 @@ Name lines "Invented text" (SCR-05, SCR-06): **A** 2 at L3 and L4 at 360 and 320
 Written for `src/app/globals.css`, **unlayered** (the utilities layer would beat a layered rule). They key on hooks that **already exist**: `data-part-row` on every `li` of the shared list, `data-sl-no` on the number of all three trees' rows, `data-tree-fig` and `data-tree-figure` on the Lead's sub-line. **The name needs no new attribute:** the name element is the sibling right after the number in the Engineer's row, the Lead's row and SCR-07's row, so `[data-sl-no] + span` is it. (`data-row-name` stays the Lead's alone.) This **replaces A4.6 and A4.11's "keyed only on `data-review-tree`"** (DL-819 (4)); the comparison page has been corrected the same way.
 
 ```css
-/* Deep rows of the parts tree (ruling Amendment 5). Unlayered. Keyed on the shared list's own hooks, so SCR-05, SCR-06 and SCR-07 all take it. */
-[data-tree-fig] > :not([data-tree-figure]) { white-space: nowrap; }
+/* Deep rows of the parts tree (ruling Amendment 5). Unlayered. Keyed on the shared list's own hooks, so SCR-05, SCR-06 and SCR-07 all take it. A row with no figure (a count only) is left as it is (A5.17). */
+[data-tree-fig]:has(> [data-tree-figure]) > :not([data-tree-figure]) { white-space: nowrap; }
 [data-tree-fig]:has(> [data-tree-figure]) { justify-content: flex-end; }
 [data-tree-fig] > :has(+ [data-tree-figure]) { margin-right: auto; }
 @media (width < 768px) {
@@ -842,7 +842,7 @@ Card content = 300 - 50 = 250 px. Link column at levels 1 to 4: 206 / 181 / 176 
 | T10, "Invented text" (69.4 px at 12 px) | 2 lines | 2 lines ("Invent" / "ed text", second line about 37 px) |
 | SCR-05 toolbar slot (about 138 px needed) | slot 176 px, spare 38 px | slot 171 px, spare 33 px |
 
-Every row above passes the terms of A5.3 and A5.8 at 300 px: no figure is clipped, T10 stays within two lines, and the toolbar fits. The only reading that changes against 320 px is that the level-4 name column is 42.6 px instead of 62.6 px, so a long unbroken name takes more lines (A4.10's limits for the long invented name are met: three lines at level 3, four at level 4).
+Every row above passes the terms of A5.3 and A5.8 at 300 px: no figure is clipped, T10 stays within two lines, and the toolbar fits. The only reading that changes against 320 px is that the level-4 name column is 42.6 px instead of 62.6 px, so a long unbroken name takes more lines (A4.10's limits for the long invented name are met: three lines at level 3, five at level 4, corrected in A5.18 and A5.20; the earlier "four" was wrong).
 
 **SCR-07 at 300 px with touch (its own figures).** SCR-07 follows SCR-06's rule (confirmed by the main session). Two facts decide it. (1) **The 300 px floor does not reach SCR-07 as built:** its column is the foldable panel in `TREE_COLUMN_LAYOUT` at the fixed `--tree-w` of `globals.css` (320 px); `cost-details.tsx` does not use `useTreeWidth` and has no handle, so the person cannot narrow it. Its width on touch from 1024 px stays 320 px, and the values are those of A5.5: panel content 286 px, link column 242 / 217 / 212 / 207 px at levels 1 to 4, name column 182.8 / 143.4 / **124.0 / 104.6** px, one line at levels 3 and 4. (2) **If SCR-07 were ever given the handle** (not planned), at 300 px the content is 266 px, link column 222 / 197 / 192 / 187 px, name column 162.8 / 123.4 / **104.0 / 84.6** px (no status icon, so name column = link column - 52 - number). T10, "Invented text" (69.4 px at 12 px), is one line at level 3 (104.0) and at level 4 (84.6); the 28-character invented name (about 149 px at 12 px) is two lines at both. SCR-07 has no figure and no count in the tree row (A5.5: T2 to T4 do not apply), so there is no hang to check. No term breaks, so I do not stop for SCR-07, at 320 or at 300 px.
 
@@ -883,6 +883,66 @@ The rule: **the floor is the minimum, everywhere the minimum is shown or used.**
 | Standard (320, also the reset) and Wide (400) | Unchanged | Unchanged |
 
 Also required: (1) the number kept in the browser is not rewritten by looking. A width of 240 to 299 stored while using a mouse is shown as 300 on touch and is replaced only when the person chooses a width; it is shown again as stored on a mouse. (2) What counts as touch is the same test as the mix itself, `(width >= 1024px) and (not (pointer: fine))`, so a window that changes between a mouse and a finger changes the floor with it, and no two controls disagree. (3) The floor never beats the effective maximum: where the workspace is too narrow for 300 px plus the form's 232 px and the 16 px gap, the existing ceiling (`treeWidthCeiling`) wins, as it does today for the maximum; I did not measure whether any window from 1024 px reaches that case, so the developer states it in the PR. (4) Nothing in the page's words changes (the handle's label and the "Tree width" menu keep their texts); only the numbers move. (5) Tests, from A5.15: the handle's attributes at 300 on touch and 240 with a mouse; Home on each; Narrow on each, with its announcement; Left at the minimum on each does not change the width.
+
+### A5.17 C1 of DL-820, F-2: a count-only row with a mouse below about 287 px (ruled; no question for the main session)
+
+**The ruling, in one line:** scope the first rule of A5.9 to rows that have a figure, so a count-only row keeps today's wrap at its space; no visible design change, the mouse minimum stays 240 px.
+
+**The exact selector change** (rules 2 and 3 of A5.9 already need a figure and stay as they are; the comment of the block says "a row with no figure is left as it is"):
+
+```css
+/* was: */ [data-tree-fig] > :not([data-tree-figure]) { white-space: nowrap; }
+/* now: */ [data-tree-fig]:has(> [data-tree-figure]) > :not([data-tree-figure]) { white-space: nowrap; }
+```
+
+**Why it is enough.** The no-wrap rule exists so that the count of a figured row stays one piece and the figure moves left (H). In a figured row the line is `justify-content: flex-end` (rule 2), so a count wider than its room overflows to the left, which is not scrollable overflow. A count-only row has no `[data-tree-figure]`, so rule 2 does not apply, it is packed to the start, and the same no-wrap made it overflow to the right, which is. With the narrower selector a count-only row matches no rule of the block, so **it is byte for byte today's row at every width, pointer and look**: no new overflow, no change anywhere to look at. Nothing else needs to move.
+
+**The arithmetic, with a mouse (24 px arrow cell, 21 px step; room L3 = T - 204, L4 = T - 239.4; the count `12.5 nos` is 47.1 px, its longest word `12.5` about 24 px):**
+
+| Tree width T | L3 room | L4 room | A5.9 as written: count-only L3 / L4 | With the narrower selector: count-only L3 / L4 |
+|---|---|---|---|---|
+| 240 | 36.0 | 0.6 | 11.1 over / **46.5 over** (new scroll) | 2 lines, fits / 2 lines, word 23.4 over (as today) |
+| 256 | 52.0 | 16.6 | fits (4.9 spare) / **30.5 over** (new scroll) | 1 line / 2 lines, word 7.4 over (as today) |
+| 287 | 83.0 | 47.6 | fits / fits (0.5 spare) | 1 line / 1 line |
+| 300 | 96.0 | 60.6 | fits / fits | 1 line / 1 line |
+
+The count is one line from T = 251.1 at level 3 and from T = 286.5 at level 4; below that it breaks at its space ("12.5" / "nos"), as it does today, and it fits whenever the room is 24 px or more (L3 at every width; L4 from T = 263.4). **Which of T1 and T3 holds:** for a count-only level-4 row with a mouse below 286.5 px, **T1 (no sideways scroll) holds and T3 (count on one line) does not**: the count wraps, as today. T3 is kept for every figured row (the count hangs left on one line, up to 46.5 px, inside the 94.4 px limit) and for every count-only row at 286.5 px and wider.
+
+**Not made by the fix, never read, and not changed here (for master and QA):** a count-only level-4 row with a mouse at a tree width below 263.4 px (240 to 263) has less room than its first word, "12.5", so that word overflows its room by up to 23.4 px today, and the same 240 px minimum has the 10-digit level-4 figure hanging up to 5.8 px past the 94.4 px limit (below T = 245.8; master's DL-820 (E)). Closing either needs a visible change (packing the count to the end, or a smaller count) or a higher mouse minimum, which is the delivery lead's to ask for. **I do not stop for them:** the fix makes neither worse, the mouse minimum does not have to move for F-2, and no design change is needed.
+
+**Test values (the tests add a count-only row at level 3 and level 4 with a mouse at tree widths 240 and 286 px):** `scrollWidth - clientWidth` of the card is at most 1 for the level-3 row at 240 and 286, and for the level-4 row at 286 (room 46.6: two lines, "12.5" and "nos", 24 px in 46.6); the level-3 row at 240 is two lines (room 36.0); the level-4 row at 286 is two lines, and at 287 one line. The level-4 row at 240 is the pre-existing case above: the test **records** the overflow and asserts that it is at most 24 px and no larger than the same row without the fix (not at most 1); it is not a pass or fail of this PR.
+
+### A5.18 C2 of DL-820: the line limit for the 28-character invented name in look M (a test value, not a design change)
+
+The name is "Invented text for a deep row" (28 characters, about 174 px at 14 px, 149 px at 12 px; words at 12 px: Invented 46.3, text 20.0, for 15.3, a 7.2, deep 24.3, row 19.8, a space 3.1; the sum reproduces 149 within 1 px; the model is good to about 5 percent, so the widths are firm and the lines follow). Greedy wrapping; a word wider than the column is broken once. Name column in M: L3 = T - 238.0 and L4 = T - 257.4 (A5.7), T the tree width, touch:
+
+| Tree width T | L3 name column | L3 lines | L4 name column | L4 lines (as broken) |
+|---|---|---|---|---|
+| 300 | 62.0 | 3 (Invented / text for a / deep row) | 42.6 | **5** (Invente / d text / for a / deep / row) |
+| 320 (default) | 82.0 | 2 (Invented text / for a deep row) | 62.6 | 3 (Invented / text for a / deep row) |
+| 360 | 122.0 | 2 | 102.6 | 2 |
+| 400 | 162.0 | 1 or 2 | 142.6 | 2 (1 if the name is 5 percent narrower than the model) |
+
+**The limit (T10, 28-character name, look M, SCR-05 and SCR-06 alike):** level 3 at most **3 lines at 300 px, at most 2 from 320 px**; level 4 at most **5 lines at 300 px, at most 3 at 320 px, at most 2 from 360 px**; no word broken more than once. SCR-07 (fixed 320 px; name column 124.0 and 104.6 at touch from 1024 px): at most 2 lines at both levels. **Look A, to complete the same T10:** at 360 px at most 3 lines at level 3 and 4 at level 4 (A5.8; the +2.0 px of A5.0 makes it 3 and 3 by the model, 4 is the limit); at 320 px at most 3 lines at level 3 and 5 at level 4 (A4.10 (1), 5 lines at 320 level 4).
+
+**Two things stated plainly.** (1) **My A5.13 said "four lines at level 4" at 300 px. That was wrong: it is five** (Invente / d text / for a / deep / row), and the A5.13 sentence is corrected below (A5.20). The 5 lines are the same as the ruled allowance for look A at 320 px level 4, so the limit above is not looser than what was already accepted, but it is the narrowest case in the product. (2) **At 300 px level 4 the name column is 42.6 px, under A4.10's "at least 50 px".** That floor was set for 360, 320 and 1024 px with a finger at the default width; the tree widths 300 to 307 px (name column 42.6 to 49.6 px, A5.7) are below it, and the delivery lead chose 300 px with that table in front of the main session. The test for that corner is T10's lines, not 50 px. A 28-character name in 5 lines would meet master's Sev-3 test (4 or more lines) if QA read it; this is a test value for an invented name, and master grades any reading.
+
+### A5.19 C4 of DL-820: the open (semibold) row at 300 px with touch, level 4
+
+The open row (`aria-current`) is semibold. Its number is monospaced and keeps its 36.0 / 50.4 px; only the name widens. IBM Plex Sans SemiBold is about 3 to 6 percent wider than Regular (an estimate; no reading covered it). At 300 px, level 4, the name column is 42.6 px. "Invented text" regular: "Invente" 41.1 to 46.8 px, "Invent" about 34.7 to 40.4 px, and the rest "ed text" at most 41.1 px (DL-820 (D); the margin of 1.5 px is "Invente" at 41.1 against 42.6).
+
+| Weight | First line | Second line | Lines |
+|---|---|---|---|
+| Regular | "Invente" (41.1 to 42.6 fits) or "Invent" | "d text" or "ed text" (at most 41.1) | 2 |
+| Semibold (x 1.03 to 1.06) | "Invent" (35.7 to 42.8; at the top of the range it can be 0.2 px over 42.6) | "ed text": about 37.8 to 39.5 by the model, **at most 43.6 at the top of both ranges** | **2 by the model; 3 only if both ranges are at their top** |
+
+The semibold "Invente" is 42.3 to 49.6 px, so it fits only at the very bottom of both ranges (the Regular minimum and the smallest widening at once); otherwise the break is after "Invent". **The row's lines: 2 ("Invent" / "ed text"), with 3 ("Invent" / "ed" / "text") as the worst case.** The margin is about 3 to 5 px by the model and -1.0 px at the extreme of the ranges, so **arithmetic cannot rule the 3-line case out; it is a reading's job.** The test asserts at most 2 lines on this row, as C4 says; if it reads 3, the PR stops and the reading comes to master before any change (this ruling adds no rule for it). It is not a design question: three lines of a 13-character name at 300 px, the narrowest width, in the one row that is open, would be the same class as the Sev-4 position of DL-820 (F), each word broken at most once.
+
+### A5.20 Errata to this ruling (no rule changes)
+
+1. **A5.6:** "differ by 1 px (the margin)" is wrong: **the 1 px between 6.4 and 7.4 px is the toolbar box's right border**, not its margin (master, DL-820 (F)). "Which the run did not report" is answered by the SCR-05 record's section 8a: at 360 px the box's border ends 1.0 px past the row, inside the probe's +1, a Pass. The text of A5.6 is corrected in place.
+2. **A5.13:** "three lines at level 3, four at level 4" for the long invented name at 300 px should read "three lines at level 3, five at level 4" (A5.18). The text of A5.13 is corrected in place.
+3. **A5.9, rule 1** is replaced in place by the selector of A5.17 (the block's other rules are unchanged); the byte figures of DL-820 (785 B raw, 284 B gzip -9 squeezed) grow by about 30 B raw, which is not measured and is CSS, not JavaScript.
 
 ### Left for other roles and later runs
 
