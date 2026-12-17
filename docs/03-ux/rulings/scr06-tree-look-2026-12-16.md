@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Author / date | ux-expert, 2026-12-16 |
-| Status | **FINAL, amended twice on 2026-12-16 (Amendment 1, near the end: the 360 px sub-line, and the 316 px premise withdrawn; Amendment 2, at the end: the action bar of C-06, which replaces rule 6 of section 4).** It does not change the delivery lead's hover-only refinement (DL-409 (C)) and it does not change the Engineer's tree (SCR-05), so no question goes to the delivery lead (see section 6) |
+| Status | **FINAL, amended twice on 2026-12-16 and once on 2026-12-17 (Amendment 3: a wrapped row from 1024 px with a mouse is 20 px taller, not 18, and the card's arithmetic is corrected; see its A3.3 and A3.7) (Amendment 1, near the end: the 360 px sub-line, and the 316 px premise withdrawn; Amendment 2, at the end: the action bar of C-06, which replaces rule 6 of section 4).** It does not change the delivery lead's hover-only refinement (DL-409 (C)) and it does not change the Engineer's tree (SCR-05), so no question goes to the delivery lead (see section 6) |
 | Asked by | The coordinator, through the main session; master DL-810 (A) and (3), step 0 of the fix set. The tree PR (lane 1) builds from this |
 | Covers | **C-01** (DEF-216, AQP-643: the untyped count's dash, the lone dash line under a Main Assembly, "- View cost details -" on a Part, the band), **C-02** (rows of 66 to 186 px read as a long, broken column), **C-05** (the "No figures yet" sentence cut off; the legend in view), and the 360 px wrap |
 | Read from | `conformance-run-N-2026-12-16.md` (C-01, C-02, C-05 and the DEF-216 measurements); `docs/07-qa/defects/DEF-216-...md`; ux-spec at N (`git show eadb32e0:docs/03-ux/ux-spec.md`, "Parts tree on SCR-06 (DEF-174)", LT-2, LT-5, "What stays the Lead's and Admin's own" (a), "Even rows (3a)", "Figure sentence"); `rulings/tree-toolbar-no-shift-2026-11-27.md` and `hands-on-recheck-2-2026-11-28.md` (TS-11: SCR-05's idle pitch of 76 px passed); SCR-07 "States" and "SCR-07 final words" (Not calculated, Cleared); the mock-up `SCR-06.html` and `screens.css:631-633` at N; the code at N: `review-tree-row.tsx` (:72, :76, :99-116), `parts-tree-list.tsx:127`, `tree-chrome.ts:14`, `tree-column-panel.ts` (`TREE_CARD_STICKY`), `review-tree.tsx`, `globals.css` (`--control-h` 44, `--tree-slot-h` 48 and 40, `fine-wide`, `mouse:`); `tests/unit/review-tree-rows.test.ts`; DL-409 (C), DL-411, DL-412, DL-440 (via the 27 Nov ruling), DL-558 ruling A, DL-594 note (5), DL-810 |
@@ -93,7 +93,7 @@ The tree card is one box (head, rows, foot) that from 1024 px is sticky below th
 2. **Taller means a scroll that reaches the end.** When it is taller, the card scrolls, and at the end of the scroll the last line (the not-calculated or cleared sentence) is fully inside the card with its **16 px bottom padding** below it (20 px from 768 px; the `CardContent` padding). Text is never clipped by the card's edge, its rounded corner or an ancestor with `overflow: hidden` while the card still has more to scroll to or none left.
 3. **No fixed height anywhere in the chain**: no `h-` or `height` on the card, the card content or the foot; no `overflow-hidden` or `overflow-clip` on an ancestor that the tree column sits in. The developer finds the cause by measuring (I could not run the build): the three likely places are a clipping ancestor, a flex child that shrinks (`min-h-0`) instead of the card scrolling, and a `--sticky-bottom` that is larger than the bar it measures. The fix is whichever is found, in the Lead's tree only.
 4. **If the cause is in a class that SCR-05 also uses** (`TREE_CARD_STICKY`, `TREE_FOOT`, the card), the fix may not change a pixel of SCR-05: it is made so that SCR-05's output is identical (a Lead-only class or a prop), and a test holds that. If that is not possible, the developer stops and comes back to me; this is the one place the ruling could meet SCR-05 (section 6).
-5. **The legend is in view for the invented two-row Draft** (a Main Assembly and a Part, nothing typed, nothing calculated: the DEF-216 fixture) at **1024 x 768 and 1366 x 768 with a mouse**: the card does not scroll and both legends, the figure sentence and "No figures yet. They appear after Calculate." are fully inside the card and inside the window. Budget, estimated from the code and to be measured: card maximum 688 px (768 - 64 top bar - 16); head about 66; body padding 32; rows 80 + 104 = 184; gap 12; foot about 313 (hairline and padding 13, "Add main assembly" 44, the two legends about 56 and 72, the figure sentence 48, the state sentence 16 to 32, five 12 px gaps); total **about 607 px, about 80 px to spare**. A third row (104) does not fit and the card scrolls: that is by design and is rule 2, as in SCR-05. The legend is not promised in view for a long tree, and is not pinned: pinning it would take about 190 px from the rows on every estimate and would change SCR-05's card.
+5. **The legend is in view for the invented two-row Draft** (a Main Assembly and a Part, nothing typed, nothing calculated: the DEF-216 fixture) at **1024 x 768 and 1366 x 768 with a mouse**: the card does not scroll and both legends, the figure sentence and "No figures yet. They appear after Calculate." are fully inside the card and inside the window. Budget, estimated from the code and to be measured: card maximum 688 px (768 - 64 top bar - 16); head about 66; body padding 32; rows 80 + 104 = 184; gap 12; foot about 313 (hairline and padding 13, "Add main assembly" 44, the two legends about 56 and 72, the figure sentence 48, the state sentence 16 to 32, five 12 px gaps); total **about 607 px, about 80 px to spare**. **[Erratum, Amendment 3, A3.7: the maximum with no bar is 680 px (the 8 px clearance was left out), the card measures 622 px, and with the bar the maximum is 627 px with 5 px to spare.]** A third row (104) does not fit and the card scrolls: that is by design and is rule 2, as in SCR-05. The legend is not promised in view for a long tree, and is not pinned: pinning it would take about 190 px from the rows on every estimate and would change SCR-05's card.
 6. **[Amendment 2: replaced. The bar is 69 px for one row and the values are in A2.6; the text below is kept for the history.]** **Carry-forward to C-06 (the action bar PR).** When the sticky bottom bar arrives it lowers the card's maximum by the bar's height. The bar must be **no taller than 76 px** at 1024 and 1366 px (a 44 px button and 16 px above and below is 76), so the fixture in rule 5 still fits with at least 4 px to spare. The test of rule 5 is run again in that PR with the bar in place.
 
 ## 5. Tests the developer adds (test-first)
@@ -184,7 +184,7 @@ WCAG points the same way. 1.4.10 (reflow, 320 px) and 1.4.4 (text at 200 percent
 ### A1.4 The amended rule (replaces section 3, rules 1 and 3)
 
 1. **Sub-line 1 is one line when its content fits, and wraps once when it does not.** It does not depend on the level: it depends on the room (A1.2). The count and the Quantity tag keep the first line, at the left. **The figure (or the dash, or "Cleared") drops to a line of its own, right aligned**, ending where it ends on one line (the status icon's right edge). It wraps once, never twice: the count, the tag and the figure are each shorter than the line down to level 4.
-2. **Height of sub-line 1: 24 px on one line, 42 px wrapped** (the count line 16 px, the 4 px gap, the figure line 22 px). A wrapped sub-line is **18 px taller** than a one-line one. `min-h-[24px]` stays; nothing is added.
+2. **[Erratum, Amendment 3, A3.3: with a mouse from 1024 px the figure's line is 24 px, so a wrapped sub-line 1 is 44 px and a wrap adds 20 px, not 18.]** **Height of sub-line 1: 24 px on one line, 42 px wrapped** (the count line 16 px, the 4 px gap, the figure line 22 px). A wrapped sub-line is **18 px taller** than a one-line one. `min-h-[24px]` stays; nothing is added.
 3. **The link (sub-line 2) is unchanged**: alone, 44 px for a finger and below 1024 px, left aligned under the name.
 4. **From 1024 px with a mouse the tree card is wider and nothing in section 2 changes.** Levels 1 and 2 have about 200 and 165 px there (320 px column, 24 px arrow, 21 px a level), enough for the Large case. A deep row (level 4 or more, about 95 px) may wrap there by the same rule.
 5. **Accepted, in plain words.** At 360 and 768 px a calculated Part with a long count or a long figure is **18 px taller** than the table in section 2 says, and the same Part one level deeper is more likely to be. Rows of one kind and one state can therefore differ by 18 px: the room, the count and the figure decide it, not the pointer, the focus or the selection. The no-shift rule is not touched: a row's height changes only when its content changes (a count is saved, a calculation lands, the figures are cleared), exactly as in section 2. This is the price of not cutting or shrinking the figure, and it is far smaller than the 70 to 90 px wraps of the build before this ruling.
@@ -293,7 +293,7 @@ The bar's box: a 1 px top border, 12 px above and below, buttons 44 px high, 12 
 
 The bar is **one row, 69 px, at 1024 and 1366 px with a mouse in the state TL-10 uses** (F-A: a Draft with nothing calculated: Ignore RFQ, Download (off), Calculate, Approve (off), four buttons). Arithmetic, no icon: 112 + 135 + 104 + 150 + 3 x 12 = **537 px** of buttons against **680 px** at 1024 px (712 less 2 x 16) and about 998 px at 1366 px. There is 143 px to spare, so F-A should not wrap; if it measures two rows at 1024 px, the measured button widths come to me before any test or padding changes.
 
-With the bar at 69 px the card of TL-10 has **619 px** (688 - 69) for the 607 px budget of section 4 rule 5: **12 px to spare**, against 4 px at the 76 px of the old rule 6.
+With the bar at 69 px the card of TL-10 has **619 px** (688 - 69) for the 607 px budget of section 4 rule 5: **12 px to spare**, against 4 px at the 76 px of the old rule 6. **[Erratum, Amendment 3, A3.7: 627 px (768 - 64 - (69 + 8)) for a card of 622 px, 5 px to spare; a 76 px bar would leave the card 2 px short, and the real ceiling is 74 px.]**
 
 Tests (replace rule 6; TL-10 is repeated in the C-06 PR with the bar in place, as rule 6 said):
 
@@ -328,3 +328,124 @@ Why not the other two. **Kept in the bar:** with four buttons and a 58-character
 - **master:** note A2 against DL-594 only if it lists the bar; no decision-log change is asked. The delivery lead is told in the hand-off that the calculated line moved.
 - **qa-engineer:** map TL-15 to TL-21 to DEF-219 (C-06). A bar of 125 px at 1024 px with four buttons is wrong only if F-A; with five buttons it is correct.
 - **ux-expert (me):** after the PR, check the running build at 360, 768, 1024 and 1366 px against A2.3 and A2.6 before the delivery lead looks (the standing rule).
+
+## Amendment 3 (2026-12-17): the wrapped row at 1024 px and wider with a mouse, and an erratum of the card's arithmetic (DL-816 (4) and (6); before the N-prime re-check)
+
+| Field | Value |
+|---|---|
+| Author / date | ux-expert, 2026-12-17 |
+| Asked by | The coordinator, for master's DL-816 (4) (the 148 against 146 px row) and (6) (the 8 px gap above the bar) |
+| Ruling, part 1 | **(a).** Wrapping there is the design: a sub-line 1 whose count and figure do not fit wraps once at 1024 and 1366 px with a mouse, as at every other width. **The exact value is 148 px (+/-2) for the pre-check's row, because the wrap adds 20 px from 1024 px with a mouse, not 18.** **No build defect.** No build change, no PR, and RISK-060 is not touched. The 2 px was not measurement noise: it was an error in my arithmetic (A3.3), now corrected |
+| Ruling, part 2 | **An erratum, no rule changes** (A3.7): the card's maximum with the bar is 627 px, the F-A card is 622 px, and the margin is 5 px, not 12 px. N-prime values in A3.8 |
+| Changes SCR-05 or DL-409 (C)? | **No.** |
+| Read from | `conformance-precheck-43d8c661-2026-12-17.md` (section 2.1, the 2 px note, and section 7 for the fixtures); `src/components/features/estimate-review/review-tree-row.tsx` at master `43d8c661` (`FIGURE_CELL`, line 46; sub-line 1, line 100); `src/lib/sticky-offsets.ts` (`STICKY_CLEARANCE = 8`, line 21); `src/components/shared/tree-column-panel.ts` at master and at the head of PR #1133 (`074adb9a`); `screens.css:373`; `screens.js:252-263`; DL-816 |
+| Not done | No browser, no build, no new measurement. The widths and heights below that are marked "measured" are the pre-check's; the rest is arithmetic from the code, with glyph widths of 8.4 px a digit and 4.2 px a comma or point (A1.2), which reproduce the pre-check's measured 100.8 px for its figure. Where N-prime measures a different number, the measurement is reported before a test changes |
+
+### A3.1 Which row, which fixture
+
+The row is **Part 1.1 of the pre-check's fixture F-C** (calculated, three rows: Main Assembly with count 2, Part 1.1 with count 12.5, Part 1.2 with count 3; the pre-check's own invented figures, not CI's F-C), at **1024 and 1366 px with a mouse** (the tree's column is the same 320 px at both, so the same row and the same result). Its count is `12.5 nos` (47.1 px) and its figure is `1,68,89,808.07` (100.8 px: ten digits and four marks). Part 1.2 (count 3) fits on one line and measures the ruled 128. The Main Assembly has no figure. Measured 148, ruled 146 (A1.5: 128 + 18).
+
+### A3.2 Why it wraps
+
+| | px |
+|---|---|
+| Count `12.5 nos` | 47.1 |
+| Gap (`gap-x-s-3`) | 12 |
+| Figure `1,68,89,808.07` (8 integer digits, 10 digits in all) | 100.8 |
+| **Needs** | **159.9** |
+| **Room** at level 2 (the pre-check's measure; A1.4 rule 4 estimated "about 165") | **151.4** |
+| Short by | 8.5 |
+
+It wraps because of the **text length** (an 8-integer-digit figure, one crore or more, beside a four-character count) in a **fixed column** (320 px; 24 px arrow, 21 px a level, 8 px right padding): nothing is wrong with the column or the build. The line's room for a figure at level 2 beside `12.5 nos` is 151.4 - 47.1 - 12 = **92.3 px**:
+
+| Figure | Digits | Width | Needs | Result at level 2, mouse, 1024+ |
+|---|---|---|---|---|
+| `68,89,808.07` (7 integer digits) | 9 | 88.2 | 147.3 | **fits** (4.1 px spare) |
+| `1,68,89,808.07` (8 integer digits) | 10 | 100.8 | 159.9 | **wraps** (8.5 px short) |
+| `1,68,89,808.07` beside `2 nos` (about 32 px) | 10 | 100.8 | about 145 | fits |
+
+So "about 9 digits" fits and "10 digits" wraps, with a count of `12.5 nos`. A row wraps at 1024 px and wider with a mouse only when the figure is one crore or more (8 integer digits) beside a count as long as `12.5 nos`, or when a longer count sits beside a smaller figure. Level 1 has one level's indent more (21 px) and fits the same pair (172 against 160 px).
+
+### A3.3 The 2 px was my error, not noise
+
+`FIGURE_CELL` is `ml-auto text-body fine-wide:leading-[24px] tabular-nums` (`review-tree-row.tsx:46`). With a mouse from 1024 px (`fine-wide`) the figure's line is **24 px** high; below 1024 px and with a finger it is the body's 22 px. A wrapped sub-line 1 is the count's line (16 px) + the 4 px gap + the figure's line:
+
+| Layout | Figure line | Wrapped sub-line 1 | One line | **A wrap adds** |
+|---|---|---|---|---|
+| Mouse from 1024 px (`fine-wide`) | 24 | 16 + 4 + 24 = **44** | 24 | **20** |
+| Mouse below 1024 px; finger at any width | 22 | 16 + 4 + 22 = **42** | 24 | **18** |
+
+128 + 20 = **148**: the pre-check's number to the pixel, and its 134 for a wrapped finger row at 1024 and 1366 px (116 + 18) agrees with the second line of the table. A1.4 rule 2 ("42 px wrapped"), A1.5 and A1.6 ("adds 18") were written from the below-1024 px case and missed this line height. The 2 px tolerance covered it: 146 + 2 = 148 is the edge of the band, so CI passes today and would have failed at 149.
+
+### A3.4 The ruling: (a), wrapping is the design, exact heights
+
+1. **The rule is the one that is already written.** A1.4 rule 1: sub-line 1 wraps once when its content does not fit; it depends on the room, not on the level and not on the pointer. A1.6's "F-C must not wrap at 1024 px and wider with a mouse" and DL-811 (6)'s "nothing wraps at levels 1 and 2" were observations about CI's F-C, whose figures fit. They stay true for it. They were never a promise that no figure wraps; the promise that holds is the **biconditional of A1.6**, at every width and with either pointer: fits, then one line; does not fit, then wrapped, and nothing is cut or overflows.
+2. **Why not (b), no wrap.** The only ways to keep a crore-size figure on one line are the three levers of A1.3 (rejected there, and they would still not hold from level 3) or a wider tree column, which changes SCR-06's layout for a case where nothing is clipped, hidden or overflowing. A taller row of 20 px in a rare case is the smaller cost. Not a build defect, and no change to `/estimates/[code]`.
+3. **Corrected heights for a mouse from 1024 px** (the wrapped column replaces A1.5's "unchanged" for these columns; every other column of A1.5 is unchanged, at 18):
+
+| Row type | One line, editable | **Wrapped, editable** | One line, locked | **Wrapped, locked** |
+|---|---|---|---|---|
+| R-1 sub-line 1 only | 104 | **124** | 64 | **84** |
+| R-2 both sub-lines | 128 | **148** | 88 | **108** |
+
+   Sub-line 1: **24 px** on one line, **44 px** wrapped (+/-2). The figure ends where the status icon ends, as in A1.6.
+4. **The test value, exact:** Part 1.1 of the pre-check's F-C at 1024 and 1366 px with a mouse is **148 px (+/-2)**, sub-line 1 44 px (+/-2), the link (sub-line 2) 24 px below it. `expectedRowHeight` adds **20** when the row is wrapped **and** the layout is a mouse from 1024 px, and 18 otherwise. This is a **test-only** change: CI is green as it is (at the band's edge), so it can ride with the next edit of the spec file; its placement is master's.
+
+### A3.5 Fixtures for TL-8: yes, a ten-digit and a nine-digit figure
+
+Add **F-G** (invented; calculated; Main Assembly count 2; two Parts at level 2, both count `12.5`). Expected at **1024 and 1366 px with a mouse**, with `content` 151.4:
+
+| Row | Figure | Count + 12 + figure | A1.6 band | Expected |
+|---|---|---|---|---|
+| 1.1 | `1,68,89,808.07` (10 digits) | 159.9 | above 153.4: **wrapped** | sub-line 1 44; row **148** |
+| 1.2 | `68,89,808.07` (9 digits) | 147.3 | at most 149.4: **one line** | sub-line 1 24; row **128** |
+
+The nine-digit row is 2.1 px inside the strict band, on purpose: the pair pins the boundary, and the measured biconditional of A1.6, not these numbers, decides the verdict. If CI's glyph widths put row 1.2 inside the +/-2 band, report the measured widths before changing the fixture. At **360 and 768 px with a mouse** (level 2, room about 113 px) both rows wrap: 164 + 18 = **182**. Rows with a finger are decided by the biconditional (the pre-check measured both wrapped, 134 not selected, 182 selected).
+
+### A3.6 For master's note on DL-594 note (5)
+
+Suggested wording: from 1024 px with a mouse, a row's height is by kind, except that a sub-line 1 whose count and figure do not fit wraps once and adds **20 px** (18 px at every other width and with a finger); and the check is the A1.6 biconditional on measured widths, not a figure.
+
+**One thing noted and not ruled.** A1.4 rule 1 says the wrap is "once, never twice" because each part is shorter than the line "down to level 4". A1.2's own table gives 74 px at level 3 and 35 px at level 4 below 1024 px. A ten-digit figure (100.8 px) alone does not fit at level 3, and even `618.37` (46 px) does not fit at level 4. What the row does then (a number does not break) was never measured; the pre-check's fixtures stop at level 2. N-prime should draw one level-3 and one level-4 row with a figure at 360 px and read the clipping probe of TL-8; if it clips, it is a finding for master, not a tolerance.
+
+### A3.7 Erratum: the card's arithmetic (no rule changes)
+
+My budget for the card in section 4 rule 5 and in A2.6 left out the clearance that `computeStickyOffsets` adds to every edge, with or without a bar (`STICKY_CLEARANCE = 8`, `src/lib/sticky-offsets.ts:21`; the mock-up does the same, `screens.js:257-259`). Corrected:
+
+| Where | Written | Correct | Why |
+|---|---|---|---|
+| Rule 5: "card maximum 688 px (768 - 64 - 16)" | 688 | **680** with no bar | The 8 px clearance was left out. 680 is what the pre-check measured on master (`max-height` 680) |
+| Rule 5: "about 607 px, about 80 px to spare" | 607; 80 | **622 measured** (620 inside the borders, 2 for the borders); spare **58** with no bar | 607 was an estimate (I wrote it good to 10 percent); the card is 15 px (2.5 percent) taller. 688 - 607 gave "about 80" |
+| A2.6: "619 px (688 - 69) ... 12 px to spare" | 619; 12 | **627**; **5** | With the bar the maximum is `100dvh - topbar - --sticky-bottom` = 768 - 64 - (69 + 8) = **627**. 627 - 622 = **5**. This is the formula of PR #1133 (head `074adb9a`: `var(--sticky-bottom, var(--s-2))`, no further 16 px). Before that PR the class took 16 px more, 611 px, which is why TL-10 failed in CI |
+| Rule 6 / A2.6: a bar of 76 px "leaves at least 4 px" | 4 | **a 76 px bar leaves the card 2 px short** | 768 - 64 - (76 + 8) = 620, against 622. The real ceiling for F-A at 768 px high is **74 px** (768 - 64 - 622 - 8). TL-15's "at most 76" is therefore never the binding line: 69 (+/-2), at most 71, is. No test changes; the number 76 is not to be read as headroom |
+
+The mock-up's own gap above the bar is the same 8 px (`screens.css:373` takes the 16 px at the top and `--sticky-bottom` at the bottom), so the build matches it and DL-816 (6) stands: acceptable as it stands.
+
+### A3.8 The values N-prime measures for TL-10 with the bar present
+
+At **1024 x 768 and 1366 x 768 with a mouse**, F-A (Draft, Main Assembly and one Part, nothing typed), the bar one row. The card is read **stuck** (the page scrolled until the card's top is at 64):
+
+| Quantity | Expected | Band |
+|---|---|---|
+| Bar height | 69 | 67 to 71 |
+| Bar's top edge (window 768) | 699 | 697 to 701 |
+| `--sticky-bottom` | 77 | 75 to 79 |
+| Card's `max-height` (computed) | 627 | 625 to 629 |
+| Card height, borders included | 622 | 620 to 624 |
+| Inner scroll (`scrollHeight` against `clientHeight`) | 620 against 620: **none** | `scrollHeight <= clientHeight` |
+| Card top, bottom | 64, 686 | |
+| Margin, maximum less card | **5** | at least 1 (it is 3 with a 71 px bar) |
+| Gap, card's bottom to the bar's top | **13** (8 clearance + 5) | at least **7** (8, minus 1) |
+| Last sentence "No figures yet. They appear after Calculate." bottom | about 661 (25 px above the card's bottom, as the pre-check read it) | inside the card and above 699 |
+| Both legends and both sentences | inside the card's box and above the bar's top edge | |
+
+At 768 px high only. At any smaller height the card scrolls by rule 2 and TL-10 does not apply. With 5 px of margin, any growth of the card's foot makes it scroll; that is a question for me, not a test edit.
+
+**At scroll 0 the bar covers the card's lowest part, and that is not a card fault.** The pre-check read the card's bottom at 748 with a height of 622, so its top is 126 and, until the page is scrolled, the bar (top edge 699) covers the card's lowest 49 px, including the last sentence (bottom 723). That is arithmetic from the pre-check's two numbers, not a measurement. A pinned bottom bar covers the lowest part of the window on every page until it is scrolled, 2.4.11 is about focus, and the card sticks at 64 after about 62 px of scroll and then clears the bar by 13. So "nothing overlaps at any scroll position" cannot hold at scroll 0 and is **not the test**; the test is the table above, taken with the card stuck, and N-prime records what is under the bar at scroll 0 for the delivery lead to see. If the delivery lead wants the foot visible at first sight, that is a different requirement (a shorter page head), not a fix to this card.
+
+### A3.9 Issues for other roles
+
+- **master:** (1) DL-594 note (5), wording in A3.6. (2) The test-only change of A3.4 item 4 (+20 at `fine-wide`) and the new fixture F-G of A3.5: where they are placed. Neither is needed for CI to be green. (3) A3.8: "at any scroll position" is read as "with the card stuck". (4) The A3.6 note on levels 3 and 4: not ruled, to be seen at N-prime.
+- **developer:** no build change. If the test change is placed: `expectedRowHeight` and the `Band` helper of `tests/e2e/estimate-review-tree.spec.ts`; F-G in TL-8. The 76 px in TL-15 is left as it is.
+- **qa-engineer:** the pre-check's 148 px row is exact under A3.4; map F-G to DEF-216. The 134 px finger rows are 116 + 18, unchanged.
+- **ux-expert (me):** N-prime measures A3.4, A3.5 and A3.8 against the running build.
