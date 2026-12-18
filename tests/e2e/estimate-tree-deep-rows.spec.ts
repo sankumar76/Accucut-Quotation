@@ -1,5 +1,6 @@
 import { expect, type Page, type TestInfo } from '@playwright/test';
 
+import { E2E_ENGINEER } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import {
   calculateDeepEstimate,
@@ -22,6 +23,7 @@ import {
   showCostTree,
   showEngineerTree,
   showReviewTree,
+  sidewaysScroll,
   SHORT_NAME,
   SHORT_NAME_LINES,
   type Setting,
@@ -29,10 +31,13 @@ import {
   stepFrom,
   TEN_DIGITS,
   TINY_FIGURE,
+  userIdOf,
   type LookKey,
   type RowReading,
 } from './support/deep-tree';
+import { waitForForm } from './support/part-form';
 import { columnReady } from './support/review-tree';
+import { storageKey, store } from './support/tree-width';
 import { test } from './support/test';
 
 /**
@@ -259,3 +264,58 @@ test.describe('the deep rows with a mouse', () => {
     ]);
   });
 });
+
+/**
+ * Print only (DL-828: measure before ruling): the names of the level 4 rows and the status icon at a narrow tree, with a mouse at 1024 px. For SCR-05 (the Engineer's tree) and SCR-06 (the Lead's), at a tree of 248, 256, 264, 280, 292 and 320 px, each
+ * level 4 row prints `[B name] <screen> <width> <row>: width W px, N lines, "<text>"` (the name element's width, the lines it is drawn on, what it says). For SCR-05 at 248, 252 and 256 px each level 4 row also prints `[A icon] <width>: ...`: the status
+ * icon's right edge against the row's li edge and the link's edge. Nothing is asserted but that the page and the body read 0 (T1); no existing assertion is changed.
+ */
+for (const screen of ['SCR-05', 'SCR-06'] as const) {
+  test(`names and icon (print only): ${screen}, a mouse at 1024 px, the tree at 248 to 320 px: the width and lines of the level 4 names, and the icon against the row's edge`, async ({ page }, testInfo: TestInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+    test.setTimeout(300_000);
+    await page.setViewportSize({ width: 1_024, height: 768 });
+    const estimate = await deepEstimate(page, testInfo);
+    await calculateDeepEstimate(page, estimate);
+    const ownerId = screen === 'SCR-05' ? await userIdOf(E2E_ENGINEER.email) : estimate.lead.id;
+    await signInAs(page, screen === 'SCR-05' ? E2E_ENGINEER : estimate.lead);
+    await page.setViewportSize({ width: 1_024, height: 768 });
+    const scrolled: string[] = [];
+    const widths = screen === 'SCR-05' ? [248, 252, 256, 264, 280, 292, 320] : [248, 256, 264, 280, 292, 320];
+    for (const value of widths) {
+      if (!page.url().includes('/estimates/')) expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+      await page.evaluate((key) => window.localStorage.removeItem(key), storageKey(ownerId));
+      await store(page, storageKey(ownerId), String(value));
+      expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+      if (screen === 'SCR-05') await waitForForm(page, 'MAIN_ASSEMBLY');
+      else await columnReady(page);
+      const rows = await readRows(screen === 'SCR-05' ? await showEngineerTree(page) : await showReviewTree(page));
+      if (value !== 252) {
+        for (const row of rows.filter((candidate) => candidate.level === 4)) {
+          print(`[B name] ${screen} ${value} ${row.slNo}: width ${row.name.width.toFixed(1)} px, ${row.name.lines.length} lines, "${row.name.lines.join(' ')}"`);
+        }
+      }
+      if (screen === 'SCR-05' && (value === 248 || value === 252 || value === 256)) {
+        const icons = await page.evaluate(() =>
+          Array.from(document.querySelectorAll('#parts-tree li[data-part-row]'))
+            .map((li) => {
+              const icon = li.querySelector(':scope > div svg[data-completeness]');
+              const link = li.querySelector(':scope > div a[data-part-id]');
+              if (icon === null || link === null) return null;
+              let depth = 0;
+              for (let up: Element | null = li; up !== null; up = up.parentElement?.closest('li[data-part-row]') ?? null) depth += 1;
+              const edge = li.getBoundingClientRect().right;
+              return { level: depth, row: li.querySelector('[data-sl-no]')?.textContent?.trim() ?? '', icon: Number(icon.getBoundingClientRect().right.toFixed(1)), iconLeft: Number(icon.getBoundingClientRect().left.toFixed(1)), li: Number(edge.toFixed(1)), link: Number(link.getBoundingClientRect().right.toFixed(1)) };
+            })
+            .filter((entry) => entry !== null && entry.level === 4),
+        );
+        for (const entry of icons) print(`[A icon] ${value}: row ${entry?.row}: the icon is ${entry?.iconLeft} to ${entry?.icon} px, the link ends at ${entry?.link} px, the row's li at ${entry?.li} px (the icon is ${((entry?.icon ?? 0) - (entry?.li ?? 0)).toFixed(1)} px past it)`);
+      }
+      const scrolls = await sidewaysScroll(page);
+      print(`[B name] ${screen} ${value}: scrolls = ${JSON.stringify(scrolls)}`);
+      if (scrolls['page'] !== 0) scrolled.push(`${value} px: page reads ${scrolls['page']}`);
+      if (scrolls['body'] !== 0) scrolled.push(`${value} px: body reads ${scrolls['body']}`);
+    }
+    expect(scrolled, 'the page and the body read 0 at every width of the range').toEqual([]);
+  });
+}
