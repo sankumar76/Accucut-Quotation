@@ -216,8 +216,14 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
     await page.setViewportSize({ width: 1_024, height: 768 });
     await loadWith(page, view, '300');
     const rows = await readRows(await showEngineerTree(page));
-    expect(near(rowOf(rows, ROWS.level3.usual).name.width, 63.0), `the name column at level 3 is ${rowOf(rows, ROWS.level3.usual).name.width.toFixed(1)} px, the ruling says 63.0 px (A5.23)`).toBe(true);
-    expect(near(rowOf(rows, ROWS.level4.usual).name.width, 44.0), `the name column at level 4 is ${rowOf(rows, ROWS.level4.usual).name.width.toFixed(1)} px, the ruling says 44.0 px (A5.23)`).toBe(true);
+    // DL-852 (b1), (b2): the name column is the name's content box (its box less its own padding: A5.26 gives the Engineer's name a 26 px right padding for the status icon, so the box alone is not the column), 63.0 and 44.0 px
+    // (A5.23), with the box (89.0 and 70.0 px, +/-1) and the 26 px padding asserted beside it.
+    for (const [slNo, column, box] of [[ROWS.level3.usual, 63.0, 89.0], [ROWS.level4.usual, 44.0, 70.0]] as const) {
+      const name = rowOf(rows, slNo).name;
+      expect(near(name.column, column), `the name column at ${slNo} is ${name.column.toFixed(1)} px (its box ${name.width.toFixed(1)} px less its padding), the ruling says ${column} px (A5.23)`).toBe(true);
+      expect(near(name.width, box, 1), `the name's box at ${slNo} is ${name.width.toFixed(1)} px, ${box} px (+/-1)`).toBe(true);
+      expect(name.paddingRight, `the name's right padding at ${slNo} is the status icon's room, 26 px (A5.26)`).toBe(26);
+    }
     for (const slNo of ['1.1.3', '1.1.1.2']) expect(rowOf(rows, slNo).name.lines.length, `"Invented text" at ${slNo} takes at most two lines (${rowOf(rows, slNo).name.lines.join(' / ')})`).toBeLessThanOrEqual(2);
     expect(rowOf(rows, '1.1.4').name.lines.length, 'the 28-character name at level 3 takes at most 3 lines at 300 px (A5.18)').toBeLessThanOrEqual(3);
     expect(rowOf(rows, '1.1.1.3').name.lines.length, 'the 28-character name at level 4 takes at most 5 lines at 300 px (A5.18)').toBeLessThanOrEqual(5);

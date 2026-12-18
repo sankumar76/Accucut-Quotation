@@ -128,7 +128,7 @@ export interface RowReading {
   readonly linkLeft: number;
   readonly linkHeight: number;
   /** The name: its box, its font, the lines it takes, and the lines as text (a break inside a word is a break between two letters of one word). */
-  readonly name: { readonly width: number; /** The width of the name's text column: its box less its own left and right padding (A5.26 gives the Engineer's name a 26 px right padding for the status icon, so the box alone is no longer the column). */ readonly column: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string> };
+  readonly name: { readonly width: number; /** The width of the name's text column: its box less its own left and right padding (A5.26 gives the Engineer's name a 26 px right padding for the status icon, so the box alone is no longer the column). */ readonly column: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string>; /** The name as the page has it (the text a person can read, single-spaced), for the word-split check. */ readonly text: string; /** The name's own right padding (A5.26: 26 px, the status icon's room). */ readonly paddingRight: number };
   readonly figure: { readonly text: string; readonly width: number; readonly left: number; readonly right: number; readonly fontSize: number; readonly lineHeight: number } | null;
   /** Sub-line 1 (`data-tree-fig`): its left edge and its height, and the count in it. */
   readonly line1: { readonly left: number; readonly right: number; readonly height: number } | null;
@@ -172,6 +172,15 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
       }
       return lines.map((line) => line.text.trim()).filter((line) => line !== '');
     };
+    /** The text a person can read in an element: every text node but the screen-reader-only ones, with its white space collapsed. */
+    const readableText = (element: Element): string => {
+      let text = '';
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.sr-only') === null) text += node.textContent ?? '';
+      }
+      return text.replace(/\s+/g, ' ').trim();
+    };
     const items = Array.from(root.querySelectorAll('li[data-part-row]'));
     return items.map((item) => {
       const box = item.querySelector(':scope > div') ?? item;
@@ -201,6 +210,8 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
           fontSize: nameStyle === null ? -1 : parseFloat(nameStyle.fontSize),
           lineHeight: nameStyle === null ? -1 : parseFloat(nameStyle.lineHeight),
           lines: nameElement === null ? [] : linesOf(nameElement),
+          text: nameElement === null ? '' : readableText(nameElement),
+          paddingRight: nameStyle === null ? -1 : parseFloat(nameStyle.paddingRight),
         },
         figure:
           figureBox === null || figureStyle === null

@@ -11,7 +11,6 @@ import {
   readRowFaces,
   readRows,
   ROWS,
-  SHORT_NAME,
   sidewaysScroll,
   treeBoxProblems,
   userIdOf,
@@ -31,9 +30,10 @@ import { test } from './support/test';
  *
  * Every cell asserts, with no exception (DEF-229's is the mouse's alone): both marks inside the name's vertical span, their centres within 2 px and the triangle after the icon; the name's box inside the link (right at most the
  * link's right edge less 8, +1; left at least the link's left edge plus 4, -1); the page and the body 0, the nav and every ancestor `li` at most 1 and no box of the tree cut or wider than itself; a name column of at least 34 px and
- * no word in more than two line boxes; and the link's height as the lines and the state make it. The box, the column and the link's height are the ruling's, +/-2 for a row the rule changes and +/-1 for one it does not (C2), the
- * lines EQUAL (C1). At the edge cells (the law within about 5 px, so either state meets every term) the state is not asserted, only the terms and a cap on the link's height (C4). The preconditions are asserted (C6): the
- * stored width is applied (or the drawer is open and still) and every row the cell reads was found, plain and flagged. Each cell prints a line, `[F-1] ...`, so CI gives the measured values. Every name is invented.
+ * no word in more than two line boxes (the word-split check reads the row's own name from the page, on every level); and the link's height as the lines and the state make it (+/-2). The box, the column, the lines and the link's
+ * height of every cell are PINNED to the first CI print at the PR head (CI run 50298366520, DL-849 (3) and (4)): +/-1 for a row the rule does not change and +/-2 for one it does (C2), the lines EQUAL (C1), and each agrees
+ * with DL-843's tables within 2 px. At the five edge cells (the law within about 5 px, so either state meets every term) the state is not asserted, only the terms and a cap on the link's height (C4). The preconditions are
+ * asserted (C6): the stored width is applied (or the drawer is open and still) and every row the cell reads was found, plain and flagged. Each cell prints a line, `[F-1] ...`. Every name is invented.
  */
 
 const OWN_WIDTH = 'the widths of this case are its own; it runs in the desktop project';
@@ -49,8 +49,8 @@ const ROW_COUNT = 14;
 const COLUMN_LEAST = 34;
 
 /**
- * What a cell is asserted against. `null` is "not asserted". `wrapped`: the state (null at an edge cell). `linkAtMost`: the cap at an edge cell (C4). `tolerance`: +/-1 for a row the rule does not change (C2), +/-2 for one it
- * does (and for the flagged rows' modelled heights, DL-843 (5)).
+ * What a cell is asserted against. `null` is "not asserted" and only an edge cell has it (DL-849 (3), (4)). `wrapped`: the state (null at an edge cell). `linkAtMost`: the cap at an edge cell (C4). `tolerance`: +/-1 for a row
+ * the rule does not change (C2), +/-2 for one it does.
  */
 interface Want {
   readonly wrapped: boolean | null;
@@ -62,7 +62,7 @@ interface Want {
   readonly tolerance: number;
 }
 /** A row the rule does not change: one line, as master draws it today (C2). */
-const today = (box: number, column: number, lines: number | null, link: number | null): Want => ({ wrapped: false, box, column, lines, link, linkAtMost: null, tolerance: 1 });
+const today = (box: number, column: number, lines: number, link: number): Want => ({ wrapped: false, box, column, lines, link, linkAtMost: null, tolerance: 1 });
 /** A row the rule changes: the name and the icon on a second line of their own. */
 const wrapped = (box: number, column: number, lines: number, link: number): Want => ({ wrapped: true, box, column, lines, link, linkAtMost: null, tolerance: 2 });
 /** An edge cell: the law is within a few px, so either state meets every term; only the terms and the cap on the link's height are asserted. */
@@ -72,54 +72,60 @@ type Cells = Readonly<Partial<Record<Level, Want>>>;
 
 /**
  * The phones (A5.28.2, A5.28.3, A5.28.4, set C): the link is 180.6 px (320 px, the drawer is 88vw) or 187 px (360 px) at every level from 2, and 25 px more at level 1; a row's box is the link less 12 (padding), 40 (the tile, the
- * status icon's room and the gaps) and the number (7 px a character); the plain column is the box less 26 (the icon's room), the flagged column the box less 50. The levels 1 to 4 plain are the ruling's A5.8 readings
- * (A5.23), level 5 at 360 is "as today". The lines of "Invented text" are 2 for every column from 43.6 to 74 px (the readings of A5.8 and of F-1).
+ * status icon's room and the gaps) and the number (7 px a character); the plain column is the box less 26 (the icon's room), the flagged column the box less 50. Every value is the first print's (CI run 50298366520), which agrees
+ * with the ruling's A5.8 readings (A5.23) within 1 px. The 320 px level 3 flagged cell is 3 lines and a link of 74 (DL-852 (c): DL-843's "2 lines, 52" was an error; the column is 43.6, so "Invented text" breaks to "Invent / ed / text").
  */
 const PHONES = {
   320: {
-    plain: { 1: today(146.6, 120.6, null, null), 2: today(107.6, 81.6, null, null), 3: today(93.6, 67.6, 2, 52), 4: today(79.6, 53.6, 2, 52), 5: edge(76) } satisfies Cells,
-    flagged: { 3: today(93.6, 43.6, 2, 52), 4: wrapped(168.6, 118.6, 1, 58), 5: wrapped(168.6, 118.6, 1, 58) } satisfies Cells,
+    plain: { 1: today(146.6, 120.6, 1, 44), 2: today(107.6, 81.6, 2, 52), 3: today(93.6, 67.6, 2, 52), 4: today(79.6, 53.6, 2, 52), 5: edge(76) } satisfies Cells,
+    flagged: { 3: today(93.6, 43.6, 3, 74), 4: wrapped(168.6, 118.6, 1, 58), 5: wrapped(168.6, 118.6, 1, 58) } satisfies Cells,
     height: 640,
   },
   360: {
-    plain: { 1: today(153, 127, null, null), 2: today(114, 88, null, null), 3: today(100, 74, 2, 52), 4: today(86, 60, 2, 52), 5: today(72, 46, 2, 52) } satisfies Cells,
+    plain: { 1: today(153, 127, 1, 44), 2: today(114, 88, 1, 44), 3: today(100, 74, 2, 52), 4: today(86, 60, 2, 52), 5: today(72, 46, 2, 52) } satisfies Cells,
     flagged: { 3: today(100, 50, 2, 52), 4: edge(76), 5: wrapped(175, 125, 1, 58) } satisfies Cells,
     height: 800,
   },
 } as const;
 
 /**
- * With a finger from 1024 px (A5.28.2): the link is T - 94, T - 119, T - 124, T - 129 and T - 134 at levels 1 to 5, so a row's box (the link less 12, 40 and the number) is T less these offsets, and the plain column is the box less 26.
- * Level 5 plain (F-1d): T = 300 wraps (box 154, column 128, one line, 52), T = 310 is an edge (the law is 1 px away), T = 320 and wider as today (320: column 45, 2 lines, r). The lines are those the readings fix by the column:
- * 12 px type has 2 lines from 38 to 69 px and 1 from 80 px; the two columns in between (73 px at level 3, T = 310, and 74 px at level 4, T = 330) are not pinned, and print.
+ * With a finger from 1024 px (A5.28.2): the link is T - 94, T - 119, T - 124, T - 129 and T - 134 at levels 1 to 5, so a row's box (the link less 12, 40 and the number) is T less these offsets, and the plain column is the box less 26
+ * (the offsets 153, 192, 211, 230 and 249 are the first print's: every box of CI run 50298366520 is T less one of them). Level 5 plain (F-1d): T = 300 wraps (box 154, column 128, one line, 54: the ruling has 52, within 2), T = 310 is
+ * an edge (the law is 1 px away), T = 320 and wider as today. The lines and the link's height of each plain cell are the print's, by T and level (1 to 5); where a level 5 cell has none, it is the wrap or the edge.
  */
 const FINGER_BOX_LESS = [153, 192, 211, 230, 249] as const;
-const FINGER_LINES: Readonly<Record<3 | 4 | 5, Readonly<Record<number, number | null>>>> = {
-  3: { 300: 2, 310: null, 320: 1, 330: 1, 360: 1, 400: 1 },
-  4: { 300: 2, 310: 2, 320: 2, 330: null, 360: 1, 400: 1 },
-  5: { 320: 2, 360: 1, 400: 1 },
+const FINGER_PLAIN_READ: Readonly<Record<300 | 310 | 320 | 330 | 360 | 400, ReadonlyArray<readonly [lines: number, link: number]>>> = {
+  300: [[1, 44], [2, 52], [2, 44], [2, 44]],
+  310: [[1, 44], [1, 44], [2, 44], [2, 44]],
+  320: [[1, 44], [1, 44], [1, 44], [2, 44], [2, 44]],
+  330: [[1, 44], [1, 44], [1, 44], [1, 44], [2, 44]],
+  360: [[1, 44], [1, 44], [1, 44], [1, 44], [1, 44]],
+  400: [[1, 44], [1, 44], [1, 44], [1, 44], [1, 44]],
 };
 const FINGER_WIDTHS = [300, 310, 320, 330, 360, 400] as const;
 type FingerWidth = (typeof FINGER_WIDTHS)[number];
 
 function fingerPlain(value: FingerWidth): Cells {
   const box = (level: Level): number => value - (FINGER_BOX_LESS[level - 1] ?? 0);
-  const cell = (level: 3 | 4 | 5): Want => today(box(level), box(level) - 26, FINGER_LINES[level][value] ?? null, 44);
+  const cell = (level: Level): Want => {
+    const [lines, link] = FINGER_PLAIN_READ[value][level - 1] ?? [-1, -1];
+    return today(box(level), box(level) - 26, lines, link);
+  };
   return {
-    1: today(box(1), box(1) - 26, null, null),
-    2: today(box(2), box(2) - 26, null, null),
+    1: cell(1),
+    2: cell(2),
     3: cell(3),
     4: cell(4),
-    5: value === 300 ? wrapped(154, 128, 1, 52) : value === 310 ? edge(58) : cell(5),
+    5: value === 300 ? wrapped(154, 128, 1, 54) : value === 310 ? edge(58) : cell(5),
   };
 }
 
-/** The flagged rows with a finger (A5.28.3 as DL-843 C3 corrects it): box, column, lines, link. */
+/** The flagged rows with a finger (A5.28.3 as DL-843 C3 corrects it): box, column, lines, link: the first print's (a wrapped row's link is 54, the ruling's 52 within 2). */
 const FINGER_FLAGGED: Readonly<Record<FingerWidth, Cells>> = {
-  300: { 3: edge(54), 4: wrapped(159, 109, 1, 52), 5: wrapped(154, 104, 1, 52) },
-  310: { 3: today(99, 49, 2, 44), 4: wrapped(169, 119, 1, 52), 5: wrapped(164, 114, 1, 52) },
-  320: { 3: today(109, 59, 2, 44), 4: edge(54), 5: wrapped(174, 124, 1, 52) },
-  330: { 3: today(119, 69, 2, 44), 4: today(100, 50, 2, 44), 5: wrapped(184, 134, 1, 52) },
+  300: { 3: edge(54), 4: wrapped(159, 109, 1, 54), 5: wrapped(154, 104, 1, 54) },
+  310: { 3: today(99, 49, 2, 44), 4: wrapped(169, 119, 1, 54), 5: wrapped(164, 114, 1, 54) },
+  320: { 3: today(109, 59, 2, 44), 4: edge(54), 5: wrapped(174, 124, 1, 54) },
+  330: { 3: today(119, 69, 2, 44), 4: today(100, 50, 2, 44), 5: wrapped(184, 134, 1, 54) },
   360: { 3: today(149, 99, 1, 44), 4: today(130, 80, 1, 44), 5: today(111, 61, 2, 44) },
   400: { 3: today(189, 139, 1, 44), 4: today(170, 120, 1, 44), 5: today(151, 101, 1, 44) },
 };
@@ -181,10 +187,13 @@ async function overflowFailures(page: Page, where: string): Promise<string[]> {
 }
 
 /** The terms every cell keeps (DL-838 (2), A5.28.9 1 to 4, DL-843 (6) "on every cell"). */
-function termFailures(where: string, row: RowReading, face: RowFace, flagged: boolean, original: string | null): string[] {
+function termFailures(where: string, row: RowReading, face: RowFace, flagged: boolean): string[] {
   const failures: string[] = [];
+  // The word-split check reads the row's own name from the page (DL-849 (3)(b)): it runs on every cell, whatever the name.
+  const original = row.name.text;
   if (row.name.column < COLUMN_LEAST) failures.push(`${where}: the name's text column is ${row.name.column.toFixed(1)} px, at least ${COLUMN_LEAST} px (36 +/-2)`);
-  if (original !== null && mostBreaksInAWord(row.name.lines, original) > 1) failures.push(`${where}: a word of "${original}" is in more than two line boxes (${row.name.lines.join(' / ')})`);
+  if (original === '') failures.push(`${where}: the row's name was not read from the page`);
+  else if (mostBreaksInAWord(row.name.lines, original) > 1) failures.push(`${where}: a word of "${original}" is in more than two line boxes (${row.name.lines.join(' / ')})`);
   // Never alone: each mark is inside the name's vertical span, +/-2 (a mark on a line of its own is outside it).
   const marks: ReadonlyArray<readonly [string, RowFace['icon']]> = [['status icon', face.icon], ['triangle', flagged ? face.triangle : null]];
   for (const [label, mark] of marks) {
@@ -231,16 +240,16 @@ async function judge(page: Page, nav: Locator, look: string, treeWidth: string, 
     if (row.level !== level) failures.push(`${where}: the row is at level ${row.level}`);
     const isWrapped = face.name.top >= face.tile.bottom - 1;
     print(`[F-1] ${look} T=${treeWidth} L${level} ${kind}: ${isWrapped ? 'wrapped' : 'one line'}, box ${row.name.width.toFixed(1)}, column ${row.name.column.toFixed(1)}, ${row.name.lines.length} lines "${row.name.lines.join(' / ')}", link ${row.linkHeight.toFixed(1)}`);
-    failures.push(...termFailures(where, row, face, kind === 'flagged', level >= 3 ? SHORT_NAME : null));
+    failures.push(...termFailures(where, row, face, kind === 'flagged'));
     // The link's height is what the state and the lines make it: a wrapped row is 4 + 24 + 4 + the lines + 4, one that is not is 8 + the lines and at least 44 (the finger's and the phone's target, NFR-017).
     const lineHeight = row.name.lineHeight;
     const made = isWrapped ? 36 + lineHeight * row.name.lines.length : Math.max(44, 8 + lineHeight * row.name.lines.length);
-    if (!near(row.linkHeight, made, 3)) failures.push(`${where}: the link is ${row.linkHeight.toFixed(1)} px high, ${row.name.lines.length} lines of ${lineHeight} px in a ${isWrapped ? 'wrapped' : 'one-line'} row make ${made.toFixed(1)} px`);
+    if (!near(row.linkHeight, made, 2)) failures.push(`${where}: the link is ${row.linkHeight.toFixed(1)} px high, ${row.name.lines.length} lines of ${lineHeight} px in a ${isWrapped ? 'wrapped' : 'one-line'} row make ${made.toFixed(1)} px`);
     if (want.linkAtMost !== null && row.linkHeight > want.linkAtMost) failures.push(`${where}: the link is ${row.linkHeight.toFixed(1)} px high, at most ${want.linkAtMost} px (edge cell, DL-843 C4)`);
     if (want.wrapped !== null && isWrapped !== want.wrapped) failures.push(`${where}: ${isWrapped ? 'wrapped' : 'on one line'}, the ruling says ${want.wrapped ? 'wrapped' : 'one line'}`);
     if (want.box !== null && !near(row.name.width, want.box, want.tolerance)) failures.push(`${where}: the name's box is ${row.name.width.toFixed(1)} px, ${want.box} px (+/-${want.tolerance})`);
     if (want.column !== null && !near(row.name.column, want.column, want.tolerance)) failures.push(`${where}: the name's column is ${row.name.column.toFixed(1)} px, ${want.column} px (+/-${want.tolerance})`);
-    if (want.lines !== null && row.name.lines.length !== want.lines) failures.push(`${where}: "${SHORT_NAME}" takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), ${want.lines}`);
+    if (want.lines !== null && row.name.lines.length !== want.lines) failures.push(`${where}: "${row.name.text}" takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), ${want.lines}`);
     if (want.link !== null && !near(row.linkHeight, want.link, want.tolerance)) failures.push(`${where}: the link is ${row.linkHeight.toFixed(1)} px high, ${want.link} px (+/-${want.tolerance})`);
   }
   failures.push(...(await overflowFailures(page, `${look}, T=${treeWidth}, ${kind}`)));
