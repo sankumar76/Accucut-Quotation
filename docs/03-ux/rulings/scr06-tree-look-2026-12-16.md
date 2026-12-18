@@ -1742,3 +1742,294 @@ The two things are on screen together only in the refresh that follows a failed 
 - **master:** C7 is ruled and meets (a) to (d) as written. The one reading that is not mine to settle is the count in the (b) row of A2.13.4 (button rows, as C7 says). The during-refresh height at 320 (359 px, 56 percent of the view) is stated, and no term binds it.
 - **qa-engineer:** nothing new; the hand-check for the failed Recalculate gains "while the page refreshes after the error, the line 'Calculating. This takes a moment.' is under the message and above the buttons; the buttons do not move".
 - **ux-expert (me), later:** the mock-up's SCR-06 error frame shows the settled state (A2.10); a refreshing frame is optional and is not owed.
+
+
+---
+
+## Amendment 5, continued (2026-12-19, F-2): the wrapped row of the Lead's tree (SCR-06)
+
+Appended here because this file holds A5.26 to A5.28. **Decided:** F-2 is confirmed by CI (PR #1150, runs 50286755658 and 50291935653; DL-846; each case waited for the stored width and found its rows, so the readings count under DL-839 (2)); the coordinator's ruling 3 grades it **Sev-3, fixed before G8**, and asks for the fix to follow SCR-05's "wrap the row" (A5.26, A5.27, A5.28). **Not done:** no browser, no build, no measurement; every number below is arithmetic from the CSS and markup at `cc89d87b` and from #1150's readings. **(r)** = a CI reading, **(m)** = modelled (set C: 7.0 px a character, whole-pixel advances); every (m) value is fixed from CI on the first run at +/-2 under DL-843 (5).
+
+### A5.29 F-2: the Lead's row wraps by the row's own width. **CSS only, 0 B of JS, no markup change. Sev-3, FIX BEFORE G8. No STOP.**
+
+#### A5.29.1 The ruling in one line
+
+**On SCR-06, a row whose name column would be under 41 px (36 px of text and a 5 px margin) goes to the SCR-05 wrapped form: line 1 the kind tile and the number, line 2 the name with the status icon (and the triangle) at its right end, and the figure line and "View cost details" under the name, full width, from the name's left edge.** The row decides from its own width: each row is a container (`container-type: inline-size`), and one `@container` block per level (a `:where()` chain of `[data-part-row]`) holds that level's limit, `112 + 14 x level` px for a plain row and `136 + 14 x level` px for a row with the triangle. The first-load JavaScript is **0 B** (`globals.css` only; `/estimates/[code]` stays 196,963 B, 37 B of room, RISK-060). It is the same rule on every look (mouse, finger, phones), because the limits are in the row's width, not in a media query; SCR-05 and SCR-07 are not reached.
+
+**Verdict for the coordinator.** Rulable as asked; no STOP (no markup, no visible change beyond the wrapping and the move of the figure line that goes with it). Sev-3 as graded, fixed before G8, **one PR** (CSS, tests and DEF-231's baseline). One non-blocking question at the end (A5.29.12): whether the figure line and the cost link start at the wrapped name's left edge (my default, and the only usable place).
+
+#### A5.29.2 The cause, from the source, and the readings it explains
+
+The Lead's link carries no `data-part-id`, so none of the A5.26, A5.27 or A5.28 selectors reaches it (A5.26 said so: "Not touched: SCR-06"). Its link is a **grid** of four columns, a subgrid of the row's `grid-cols-[auto_auto_minmax(0,1fr)_auto]` (`review-tree-row.tsx:86`, `TREE_ROW_LINK_LEAD`), with the figure line and the cost link in columns 3 and 4 so that they start where the name starts. A grid does not wrap: when the row is short, the name column (`minmax(0,1fr)`) goes to 0 and the other three columns and the gaps keep their size, so the name column is `R - 78 - N` (R the row's width, N the number's; 78 is 12 of padding, the 24 px tile, the 18 px status icon and three gaps of 8) and `R - 102 - N` with the triangle, the same sum as the Engineer's unwrapped row. **The model reproduces every CI reading of #1150** (link = `T - 53 - 21 x level`, to level 5):
+
+| Reading (r) | Model | Match |
+|---|---|---|
+| level 5 "Invented text": column 0, 0, 0, 0, 1, 21 at T 248, 256, 264, 280, 300, 320; 12, 12, 12, 12, 12, 5 lines; link 272, 272, 272, 272, 272, 118 | `T - 299`, clamped at 0: -51 ... 21; one letter a line below 1 px; `8 + 22 n` | all 6 |
+| level 4: column 0, 0, 0, 16, 36, 56; "Invented text" 12, 12, 12, 6, 3, 2 lines; link 272, 272, 272, 140, 74, 52; 1.1.1.3 23, 23, 23, 12, 6, 5 lines; link 514, 514, 514, 272, 140, 118 | `T - 264`; same line model | all 6 (the 28-letter name: 23 letters) |
+
+So the defect is real and is the grid's, not the font's: at the delivery lead's default (320 px) the level 5 row reads "Inv / ent / ed / tex / t" (21 px) and the level 4 rows are under 36 px below 300 px. Below 300 px the name is one letter a line; a 5-line row of 118 px and a 12-line row of 272 px are what the delivery lead would meet.
+
+#### A5.29.3 The mechanism, exactly (CSS only)
+
+**Why not A5.26's rules.** (a) Writing `a[data-row-link] { flex-wrap: wrap }` instead of the grid would make the figure line lose the grid that aligns it under the name (LT-2, the invariant of Amendment 1): a visible change in every row, wrapped or not. (b) A grid cannot wrap: placing the name on a second grid row keeps the outer tracks, and at level 5 below 300 px they overflow the row by up to 33 px (the Engineer's wrapped row overflows by 17), so the deep rows would be worse than SCR-05's. (c) A query on `--tree-w` is impossible (A5.26 (b)). (d) A measuring hook costs JavaScript bytes that RISK-060 does not have (37 B). **So the decision is made by a container query on the row, and the wrapped form is the Engineer's own flex layout, drawn in the same link:** the numbers of SCR-05's wrapped row then apply unchanged (link 36 + 22 n, the 26 and 50 px zones, the icon of outer size 0).
+
+**The block** (unlayered, in `globals.css`, after the A5.26/A5.27/A5.28 block; the comment above it states the reach, C5). The variables carry the wrapped values; every consumer falls back to today's value, so a row that does not wrap is **byte-for-byte as it is** (the unwrapped link stays the subgrid):
+
+```css
+/* The Lead's row (SCR-06) WRAPS the way the Engineer's does (A5.29, F-2). Each row is a container; the level's block below holds the row width under which the name column would be under 41 px (36 + 5), from the number's width: 14 x level - 7 px in set C (7 px a character), 78 px of tile, icon, padding and gaps; 24 more with the triangle. Unlayered, keyed on the hooks the markup has: nothing in review-tree-row.tsx or tree-row-face.tsx changes. Every look is reached (mouse, finger, phones), because the width is the row's own. */
+[data-review-row] { container-type: inline-size; }
+[data-review-row] > a[data-row-link] { display: var(--lw-d, grid); flex-wrap: wrap; row-gap: var(--lw-g, normal); }
+[data-review-row] > a[data-row-link] > [data-row-name] { flex: var(--lw-n, 1 1 0%); padding-right: var(--lw-p, 0px); }
+[data-review-row] > a[data-row-link] > span:last-child:has(> [data-completeness]) { margin-left: var(--lw-m, 0px); }
+[data-review-row] > :is([data-tree-fig], [data-tree-cost-link]) { grid-column: var(--lw-c, 3 / span 2); padding-left: var(--lw-l, 0px); }
+/* Plain rows, level 3 to 10: width < 112 + 14 x level. A row of level L is inside L [data-part-row], so the block of level d reaches every row of level d and deeper; the limits grow with d, so the deepest matching block is the one that decides. */
+@container (width < 154px) { :where([data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+/* ... the same line for d = 4 (168), 5 (182), 6 (196), 7 (210), 8 (224), 9 (238) and 10 (252), the chain one [data-part-row] longer each time ... */
+/* Rows with the triangle (a refused Recalculate named them), level 1 to 10: width < 136 + 14 x level; the same values with the triangle's room (8 + 16) added. The :has() makes each of these more specific than every plain block, whatever the depth (the chain is in :where()), so a row that is in both takes the 50. */
+@container (width < 150px) { :where([data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+/* ... d = 2 (164), 3 (178), 4 (192), 5 (206), 6 (220), 7 (234), 8 (248), 9 (262) and 10 (276) ... */
+```
+
+The thresholds, once: **plain** 154, 168, 182, 196, 210, 224, 238, 252 px for levels 3 to 10; **triangle** 150, 164, 178, 192, 206, 220, 234, 248, 262, 276 px for levels 1 to 10. Levels 1 and 2 never wrap plain at any supported width (the row is at least 153 px against 126 and 140), so they have no block.
+
+**What each line does.**
+
+- `container-type: inline-size` makes the row's width available to the query. The row is a block in a `minmax(0,1fr)` track, so its width does not depend on its content and **nothing moves** (inline-size containment only). The side effects of `contain: layout style` (the row is the containing block of its absolutely placed `sr-only` text, which has no offset) are checked in A5.29.11.
+- `display: var(--lw-d, grid)` turns the link into the Engineer's **flex** row when it wraps; `grid-cols-subgrid` and `col-span-4` stay in the class list and do nothing on a flex container (the link is still a grid item that spans the four columns).
+- The name takes `flex: 1 1 100%` with a right padding of 26 px (50 with the triangle): it is alone on line 2, and the status wrapper, with `margin-left: -26px` (-50), has the outer size `8 (gap) + 18 - 26 = 0` (`8 + 42 - 50 = 0` with the triangle, whose wrapper is 18 + 8 + 16 = 42 px), so **the icon and the triangle can never sit alone and never overflow**: the same arithmetic as A5.26 (the wrapper is the one flex item, so the margin is on it). It paints at the name's right end, where it is today.
+- The figure line and the cost link take all four columns of the row's grid (`1 / -1`) and 4 px of left padding, so they **start where the wrapped name starts** (link left + 4), the invariant of LT-2, and end where the name ends (the 8 px of the line's own right padding is kept).
+- A row with no status icon yet (the island has not read the tree) has no `[data-completeness]`, so the wrapper keeps no negative margin: it is empty and takes no room. In a wrapped row it may form an empty third line of 4 px (the row gap); a Sev-4 that is there only while the tree is unread or its read failed (A5.29.12).
+
+**Why these numbers.** The unwrapped name column is `R - 78 - N` plain and `R - 102 - N` with the triangle (R is the row's width, N the number's: `14 x level - 7` px in set C, 7.2 a character in set W). The Engineer's law is "wrap when the column is under 36", an exact rule; a CSS limit cannot read the number, so it is written for the number of a **one-digit-per-segment** row and given a margin of 5 px: the column at the limit is `41` (set C) and `39.2` at level 5 in set W, so that **a row whose number has one more character (a two-digit segment, +7 px) still has 34 px**, DL-838 (2)'s floor. A row with two more characters has 27 px at the limit (A5.29.12, Sev-4). 5 px is the middle of the 4 to 6 px that keeps plain level 4 at T = 300 and 310, the tightest pair of tested widths, at least 4 px from its limit (A5.29.8).
+
+**Bytes.** JavaScript: **0 B**. CSS: about 6.1 KB before compression (1 KB with it), which `next build`'s first-load JS figure does not count.
+
+#### A5.29.4 Reach
+
+| Where | Reached? | What happens |
+|---|---|---|
+| SCR-06 with a mouse from 1024 px (the F-2 reading) | **Yes** | Rows wrap below the limits: plain level 3 below T 270, level 4 below 305, level 5 below 340; with the triangle 294, 329, 364 (link = `T - 116`, `T - 137`, `T - 158`) |
+| SCR-06 with a finger from 1024 px (look M, link `T - 124 / - 129 / - 134`) | **Yes** | The same limits on the row's width: plain level 5 wraps below T 316 (F-1d's cell on SCR-06); with the triangle level 3 below about 302, level 4 below 321, level 5 below 340. Level 3 and 4 plain rows do not change (A5.13's 63.0 and 44.0 px at T = 300 stay) |
+| SCR-06 on phones (look A, link 180.6 at 320 px, 187.0 at 360 px) | **Yes** | The same: plain level 5 and deeper at 320 px, with the triangle level 4 and deeper at both widths (A5.29.7) |
+| 768 to 1023 px | **Yes, by the same rule** | The row is at least 551 px (mouse) or the container's width, far over every limit: nothing wraps |
+| Admin's SCR-06 | Yes | Same component |
+| SCR-05 (Engineer), SCR-07 (cost tree) | **No** | SCR-05 has no `[data-review-row]`; SCR-07's rows are not `TreeRow`. SCR-05's wrapped row is A5.26 to A5.28 and does not change |
+
+**The scope decision, and its one-line switch.** I rule the fix for every look, not for the mouse only, for the reason DL-838 gave for F-1: the SCR-06 touch and phone cells fail the same terms at the same rows (A5.29.7), and a mouse-only fix leaves a second, identical defect for the delivery lead to find. If the coordinator wants the mouse only, the 18 `@container` blocks go inside `@media (width >= 1024px) and (pointer: fine)` and nothing else changes.
+
+#### A5.29.5 The wrapped row, as the delivery lead sees it
+
+- **Line 1:** the kind tile and the number, from the link's left padding, centred on the line (24 px). **Line 2:** the name from the same left edge as the tile, running to the right padding, with the status icon (and the triangle) at its right end, inside the row. The name wraps at the word (`overflow-wrap: anywhere` as now). The row gap between the lines is 4 px.
+- **Under the name** (unchanged text, order and look): the count at the left, the "Quantity 0" mark, the row's figure at the right (the figure keeps its weight, colour and tabular numerals), and "View cost details" on its own line. They now span the row and start at the name's left edge (link left + 4) and end at the same right edge as the name. Their heights are as before: sub-line 1 is 24 px on one line and 42 px when the figure drops to its own line (it now drops only when count and figure do not fit in `R - 12` px), the cost link 24 px with a mouse and 44 px otherwise.
+- **Heights:** a wrapped link is `4 + 24 + 4 + lh x n + 4 = 36 + lh x n`: **58 / 80 / 102 px** for 1 / 2 / 3 lines of the 14 px, 22 px line (mouse and phones), **52 / 68 / 84 px** for the 12 px, 16 px line of a finger. An unwrapped link is `8 + max(24, lh x n)` and not under 36 (mouse) or 44 (finger, phones): as today.
+- **Nothing else changes:** the tile, the number, the figure, the "Cleared" and dash forms, the quantity tag, the selected row's fill and bar (now over both lines), the hover fill, the focus ring, the aria-label, the DOM order.
+
+#### A5.29.6 Before and after, mouse from 1024 px, T = 248 to 400
+
+R is the row's width (`T - 116`, `T - 137`, `T - 158`); the margin to the limit is in brackets. **Box** is the name element's border box: its **column** when the row is not wrapped (the status icon has its own column, no padding on the name), and the whole line **R - 12** when it is wrapped (the name's right padding of 26 or 50 px holds the icon, so the **column** is the box less 26 or 50). Names are "Invented text" (13 letters, 84 to 87.4 px at 14 px: 84.2 in set C) unless the cell says otherwise; the long name of 1.1.1.3 has 28 characters and 23 letters. The **Was** column is #1150's reading where marked (r); the level 3 and flagged cells have no reading and are modelled (m): no fixture reaches them today. Unwrapped cells are "as today": C2 takes them from the print of the test-first run.
+
+**Plain, level 3** (1.1.1; number 35 px; wraps when the row is under 154 px, that is T under 270)
+
+| T | Row R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
+|---|---|---|---|---|
+| 248 | 132 (-22) | **wrapped** | 19 / 6 / 140 (m) | 120 / **94** / 1 / **58** |
+| 256 | 140 (-14) | **wrapped** | 27 / 4 / 96 (m) | 128 / **102** / 1 / **58** |
+| 264 | 148 (-6) | **wrapped** | 35 / 3 / 74 (m) | 136 / **110** / 1 / **58** |
+| 280 | 164 (+10) | one line | 51 / 2 / 52 (m) | 51 / 2 / 52 (as today) |
+| 300 | 184 (+30) | one line | 71 / 2 / 52 (m) | 71 / 2 / 52 (as today) |
+| 310 | 194 (+40) | one line | 81 / 2 / 52 (m) | 81 / 2 / 52 (as today) |
+| 320 | 204 (+50) | one line | 91 / 1 / 36 (m) | 91 / 1 / 36 (as today) |
+| 330 | 214 (+60) | one line | 101 / 1 / 36 (m) | 101 / 1 / 36 (as today) |
+| 360 | 244 (+90) | one line | 131 / 1 / 36 (m) | 131 / 1 / 36 (as today) |
+| 400 | 284 (+130) | one line | 171 / 1 / 36 (m) | 171 / 1 / 36 (as today) |
+
+**Plain, level 4** (1.1.1.2, and 1.1.1.3 with the long name; number 49 px; wraps when the row is under 168 px, that is T under 305)
+
+| T | Row R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
+|---|---|---|---|---|
+| 248 | 111 (-57) | **wrapped** | 0 / 12 / 272 (r) ; 1.1.1.3: 23 / 514 | 99 / **73** / 2 / **80** ; 1.1.1.3: at most 3 / at most 102 |
+| 256 | 119 (-49) | **wrapped** | 0 / 12 / 272 (r) ; 1.1.1.3: 23 / 514 | 107 / **81** / 2 / **80** ; 1.1.1.3: at most 3 / at most 102 |
+| 264 | 127 (-41) | **wrapped** | 0 / 12 / 272 (r) ; 1.1.1.3: 23 / 514 | 115 / **89** / 1 (text 84 to 87: at most 2) / **58** ; 1.1.1.3: at most 3 / at most 102 |
+| 280 | 143 (-25) | **wrapped** | 16 / 6 / 140 (r) ; 1.1.1.3: 12 / 272 | 131 / **105** / 1 / **58** ; 1.1.1.3: at most 3 / at most 102 |
+| 300 | 163 (-5) | **wrapped** | 36 / 3 / 74 (r) ; 1.1.1.3: 6 / 140 | 151 / **125** / 1 / **58** ; 1.1.1.3: at most 3 / at most 102 |
+| 310 | 173 (+5) | one line | 46 / 2 / 52 (m) | 46 / 2 / 52 (as today) |
+| 320 | 183 (+15) | one line | 56 / 2 / 52 (r) ; 1.1.1.3: 5 / 118 | 56 / 2 / 52 (as today) |
+| 330 | 193 (+25) | one line | 66 / 2 / 52 (m) | 66 / 2 / 52 (as today) |
+| 360 | 223 (+55) | one line | 96 / 1 / 36 (m) | 96 / 1 / 36 (as today) |
+| 400 | 263 (+95) | one line | 136 / 1 / 36 (m) | 136 / 1 / 36 (as today) |
+
+**Plain, level 5** (1.1.1.4.1; number 63 px; wraps when the row is under 182 px, that is T under 340)
+
+| T | Row R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
+|---|---|---|---|---|
+| 248 | 90 (-92) | **wrapped** | 0 / 12 / 272 (r) | 78 / **52** / 2 / **80** |
+| 256 | 98 (-84) | **wrapped** | 0 / 12 / 272 (r) | 86 / **60** / 2 / **80** |
+| 264 | 106 (-76) | **wrapped** | 0 / 12 / 272 (r) | 94 / **68** / 2 / **80** |
+| 280 | 122 (-60) | **wrapped** | 0 / 12 / 272 (r) | 110 / **84** / 2 (text 84 to 87: at most 2) / **80** |
+| 300 | 142 (-40) | **wrapped** | 1 / 12 / 272 (r) | 130 / **104** / 1 / **58** |
+| 310 | 152 (-30) | **wrapped** | 11 / 12 / 272 (m) | 140 / **114** / 1 / **58** |
+| 320 | 162 (-20) | **wrapped** | 21 / 5 / 118 (r) | 150 / **124** / 1 / **58** |
+| 330 | 172 (-10) | **wrapped** | 31 / 3 / 74 (m) | 160 / **134** / 1 / **58** |
+| 360 | 202 (+20) | one line | 61 / 2 / 52 (m) | 61 / 2 / 52 (as today) |
+| 400 | 242 (+60) | one line | 101 / 1 / 36 (m) | 101 / 1 / 36 (as today) |
+
+**Flagged, level 3** (1.1.1; number 35 px; wraps when the row is under 178 px, that is T under 294)
+
+| T | Row R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
+|---|---|---|---|---|
+| 248 | 132 (-46) | **wrapped** | 0 / 12 / 272 (m) | 120 / **70** / 2 / **80** |
+| 256 | 140 (-38) | **wrapped** | 3 / 12 / 272 (m) | 128 / **78** / 2 / **80** |
+| 264 | 148 (-30) | **wrapped** | 11 / 12 / 272 (m) | 136 / **86** / 1 (text 84 to 87: at most 2) / **58** |
+| 280 | 164 (-14) | **wrapped** | 27 / 4 / 96 (m) | 152 / **102** / 1 / **58** |
+| 300 | 184 (+6) | one line | 47 / 2 / 52 (m) | 47 / 2 / 52 (as today) |
+| 310 | 194 (+16) | one line | 57 / 2 / 52 (m) | 57 / 2 / 52 (as today) |
+| 320 | 204 (+26) | one line | 67 / 2 / 52 (m) | 67 / 2 / 52 (as today) |
+| 330 | 214 (+36) | one line | 77 / 2 / 52 (m) | 77 / 2 / 52 (as today) |
+| 360 | 244 (+66) | one line | 107 / 1 / 36 (m) | 107 / 1 / 36 (as today) |
+| 400 | 284 (+106) | one line | 147 / 1 / 36 (m) | 147 / 1 / 36 (as today) |
+
+**Flagged, level 4** (1.1.1.2, and 1.1.1.3 with the long name; number 49 px; wraps when the row is under 192 px, that is T under 329)
+
+| T | Row R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
+|---|---|---|---|---|
+| 248 | 111 (-81) | **wrapped** | 0 / 12 / 272 (m) | 99 / **49** / 2 / **80** ; 1.1.1.3: at most 5 / at most 146 |
+| 256 | 119 (-73) | **wrapped** | 0 / 12 / 272 (m) | 107 / **57** / 2 / **80** ; 1.1.1.3: at most 5 / at most 146 |
+| 264 | 127 (-65) | **wrapped** | 0 / 12 / 272 (m) | 115 / **65** / 2 / **80** ; 1.1.1.3: at most 5 / at most 146 |
+| 280 | 143 (-49) | **wrapped** | 0 / 12 / 272 (m) | 131 / **81** / 2 / **80** ; 1.1.1.3: at most 3 / at most 102 |
+| 300 | 163 (-29) | **wrapped** | 12 / 12 / 272 (m) | 151 / **101** / 1 / **58** ; 1.1.1.3: at most 3 / at most 102 |
+| 310 | 173 (-19) | **wrapped** | 22 / 5 / 118 (m) | 161 / **111** / 1 / **58** ; 1.1.1.3: at most 3 / at most 102 |
+| 320 | 183 (-9) | **wrapped** | 32 / 3 / 74 (m) | 171 / **121** / 1 / **58** ; 1.1.1.3: at most 3 / at most 102 |
+| 330 | 193 (+1) | **EDGE** | 42 / 3 / 74 (m) | one line: 42 / 3 / 74; or wrapped: 181 / 131 / 1 / 58. Assert the terms and a link of at most 76 |
+| 360 | 223 (+31) | one line | 72 / 2 / 52 (m) | 72 / 2 / 52 (as today) |
+| 400 | 263 (+71) | one line | 112 / 1 / 36 (m) | 112 / 1 / 36 (as today) |
+
+**Flagged, level 5** (1.1.1.4.1; number 63 px; wraps when the row is under 206 px, that is T under 364)
+
+| T | Row R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
+|---|---|---|---|---|
+| 248 | 90 (-116) | **wrapped** | 0 / 12 / 272 (m) | 78 / **28** / 4 / **124** |
+| 256 | 98 (-108) | **wrapped** | 0 / 12 / 272 (m) | 86 / **36** / 3 / **102** |
+| 264 | 106 (-100) | **wrapped** | 0 / 12 / 272 (m) | 94 / **44** / 2 / **80** |
+| 280 | 122 (-84) | **wrapped** | 0 / 12 / 272 (m) | 110 / **60** / 2 / **80** |
+| 300 | 142 (-64) | **wrapped** | 0 / 12 / 272 (m) | 130 / **80** / 2 / **80** |
+| 310 | 152 (-54) | **wrapped** | 0 / 12 / 272 (m) | 140 / **90** / 1 / **58** |
+| 320 | 162 (-44) | **wrapped** | 0 / 12 / 272 (m) | 150 / **100** / 1 / **58** |
+| 330 | 172 (-34) | **wrapped** | 7 / 12 / 272 (m) | 160 / **110** / 1 / **58** |
+| 360 | 202 (-4) | **wrapped** | 37 / 3 / 74 (m) | 190 / **140** / 1 / **58** |
+| 400 | 242 (+36) | one line | 77 / 2 / 52 (m) | 77 / 2 / 52 (as today) |
+
+**Reading the tables.** Every row at or over its limit is "as today": the same column, lines and link height as the print of the test-first run (C2), and the figure line and cost link in columns 3 and 4 as today. The wrapped cells take the Engineer's numbers (A5.26 section 3: the level 4 column is `T - 175` plain; A5.27: the level 5 triangle column is 28 / 36 / 44 px at 248 / 256 / 264, the same three numbers here). **The cell at flagged level 5, T = 248 (column 28 px, "Inv / ent / ed / text") is DEF-229's named cell, on the mouse, and the Lead inherits it with the same acceptance (DL-833 (4), DL-848); it is the one place the "no word in more than two line boxes" term is not asserted, and only at T = 248 to 255.** T = 292 (not in your list) is on the wrapped side at level 4 and 5 and the unwrapped side at level 3, like 280 and 300 beside it; flagged level 3 at 292 is the edge (A5.29.8). T = 340 is the plain level 5 edge.
+
+**What the unwrapped state keeps.** At the limit an unwrapped row has a column of **41 px** (set C), against 36 for SCR-05: the margin is spent here, and it is what makes level 4 at T = 300 a wrapped row (125 px, 1 line, 58 px) where SCR-05's is an edge cell (36 px, 3 lines). So SCR-06 and SCR-05 differ by 5 px at the limits and nowhere else; at the default 320 px they are **the same rows** in the same state, except level 5, which wraps on both (SCR-05 since A5.26; SCR-06 now).
+
+#### A5.29.7 Finger and phones on SCR-06: the cells that change (links in A5.29.4; names 12 px on a 16 px line with a finger, 14 px on 22 on phones)
+
+Only the cells that change or are at an edge are listed; **every other cell of levels 3 to 5, plain and flagged, at T = 300 to 400 with a finger and at 320 and 360 px, is as today**. Heights: wrapped `36 + lh x n` (52 for one line with a finger, 58 on phones); unwrapped `max(44, 8 + max(24, lh x n))`. These are modelled (m); the N-prime readings of SCR-06 touch (L3 62.0, L4 42.6 at T = 300; 66.6 and 52.2 at 320; 73.0 and 58.6 at 360, all plain, all unchanged here) agree with the model to 0.1 px.
+
+| Look | Row | R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
+|---|---|---|---|---|---|
+| 320 phone | plain level 5 | 180.6 (-1.4) | **EDGE** | 39.6 / 3 / 74 | wrapped 168.6 / 142.6 / 1 / 58, or as today; link at most 76 |
+| | triangle level 3 | 180.6 (+2.6) | **EDGE** | 43.6 / 2 / 52 | as today, or wrapped 168.6 / 118.6 / 1 / 58; link at most 60 |
+| | triangle level 4, 5 | (-11.4), (-25.4) | **wrapped** | 29.6 / 3 / 74; 15.6 / 7 / 162 | 168.6 / **118.6** / **1** / **58** both |
+| 360 phone | triangle level 4, 5 | 187.0 (-5.0), (-19.0) | **wrapped** | 36.0 / 3 / 74; 22.0 / 5 / 118 | 175 / **125** / **1** / **58** both |
+| | plain level 5; triangle level 3 | (+5.0); (+9.0) | one line | 46.0 / 2 / 52; 50.0 / 2 / 52 | as today |
+| Finger T = 300 (R 176 / 171 / 166) | plain level 5 | (-16) | **wrapped** | 25 / 3 / 56 | 154 / **128** / **1** / **52** |
+| | triangle level 3 | (-2) | **EDGE** | 39 / 2 / 44 | as today, or wrapped 164 / 114 / 1 / 52; link at most 54 |
+| | triangle level 4, 5 | (-21), (-40) | **wrapped** | 20 / 5 / 88; 1 / 12 / 200 | 159 / **109** / 1 / 52; 154 / **104** / 1 / 52 |
+| Finger T = 310 (186 / 181 / 176) | plain level 5 | (-6) | **wrapped** | 35 / 3 / 56 | 164 / **138** / **1** / **52** |
+| | triangle level 4, 5 | (-11), (-30) | **wrapped** | 30 / 3 / 56; 11 / 9 / 152 | 169 / **119** / 1 / 52; 164 / **114** / 1 / 52 |
+| Finger T = 320 (196 / 191 / 186) | triangle level 4 | (-1.0) | **EDGE** | 40 / 2 / 44 | as today, or wrapped 179 / 129 / 1 / 52; link at most 54 |
+| | triangle level 5 | (-20) | **wrapped** | 21 / 5 / 88 | 174 / **124** / 1 / 52 |
+| Finger T = 330 (206 / 201 / 196) | triangle level 5 | (-10) | **wrapped** | 31 / 3 / 56 | 184 / **134** / 1 / 52 |
+| Finger T = 360, 400 | every cell | (+20) or more | one line | | as today |
+
+**Level 6 and deeper** (modelled, not measured; the same law, from the source): the limit is `112 + 14 x level` plain and `136 + 14 x level` with the triangle. On phones (R 180.6 or 187.0, flat from level 2) a plain row of level 6 or deeper and a triangle row of level 4 or deeper (level 3 at the edge on a 320 px phone) wrap. With a mouse R is `T - 158` from level 5, so a level 6 row wraps below T 354 plain, level 10 below 410 (always wrapped at 400). The first line (tile and number) is then `44 + N` wide as on SCR-05, and **DL-845's Sev-4 number overflow (level 7 to 10, below T 253 to 299) and DL-848's accepted corner (level 6 and 7) are the Lead's too, with the same size: the Lead adds nothing to line 1.** No fixture draws them.
+
+#### A5.29.8 Edge cells, and the caps that replace the state there
+
+The state is a function of the row's width alone (the limits are pixel constants, not font advances), so the only risk at a cell near a limit is a width that is a pixel or two off the model's. **A cell less than 3 px from its limit is an edge: its state is not asserted, every term is, with the line count at most 3 and the link height at most the cap.** Each of the others is at least 3 px from its limit, nearly all at least 4, and is asserted strictly. (The one at exactly 3.0 is the finger at T = 300, plain level 4: R is 171 there by N-prime's reading, not by the model, since A5.13's 44.0 px is a measurement of it, so the cell is asserted as one line.)
+
+| Edge cell | Row width (R - X) | Either state | Link at most |
+|---|---|---|---|
+| Mouse, T = 340, plain level 5 | 182 (0) | wrapped 170 / 144 / 1 / 58 or one line 41 / 3 / 74 | **76** |
+| Mouse, T = 292, triangle level 3 | 176 (-2) | wrapped 164 / 114 / 1 / 58 or one line 39 / 3 / 74 | **76** |
+| Mouse, T = 330, triangle level 4 | 193 (+1) | one line 42 / 3 / 74 (the name 1.1.1.2) or wrapped 181 / 131 / 1 / 58 | **76** (140 + 2 for 1.1.1.3, if it has the triangle) |
+| 320 phone, plain level 5; triangle level 3; finger T = 300 triangle level 3; T = 320 triangle level 4 | A5.29.7 | A5.29.7 | **76**; **60**; **54**; **54** |
+
+For the assertions about the **line count of a name whose text is within 2.5 px of its column** (plain level 4 at T = 264 and triangle level 3 at T = 264: the text is 84.2 px in set C and 87.4 in set W against 89 and 86; plain level 5 at T = 280: the text against 84), the count is "at most 2" and the link "at most 80", not equal: these three are the only cells where the line count depends on the font set. Each is wrapped, so every term holds either way.
+
+**The tested widths.** Mouse: 248, 256, 264, 280, 300, 310, 320, 330, 360, 400 (the ten of the request), and 292 where the A5.26 case already uses it. **Every one of them is at least 3 px from its limit, and so strictly asserted, except the three cells above.** Finger: T = 300, 310, 320, 330, 360. Phones: 320 and 360.
+
+#### A5.29.9 The terms, one by one (DL-826 guard: each term judged against itself, with its limit and margin)
+
+| Term | Result | Limit and margin |
+|---|---|---|
+| **F2-1** every word in at most two line boxes (DL-838 (2) 1) | meets; **one named exception** | at every cell of A5.29.6 and A5.29.7 except flagged level 5 at T = 248 to 255 (DEF-229, accepted, DL-848): a word is broken once at a column of 44 or more ("Invented" is at most 62 px) |
+| **F2-2** name column at least 34 (36 +/-2) on the line it is on (DL-838 (2) 2) | meets | unwrapped: 41 at the limit, 34 with one more character in the number; wrapped: 44 or more (flagged level 5 at 264), 28 at 248 only (DEF-229) |
+| **F2-3** the status icon and the triangle on the name's line, inside its vertical span, never alone (DL-838 (2) 3) | meets, by arithmetic | the wrapper's outer size is 0 on line 2 at every width: `8 + 18 - 26` plain, `8 + 42 - 50` with the triangle; `W` is at least 78 from level 5 and 134 on phones and with a finger, over the name's padding |
+| **F2-4** no overflow, clip or sideways scroll (DL-838 (2) 4; A5.26 T1) | meets for the wrapped rows | the name's box is the line (R - 12) and the sub-lines end at the line's right edge; page, body, the tree's scroller and every ancestor `li` read at most 1; `treeBoxProblems` is empty except for the DEF-224 cost-link exception, which stays as DL-825 (5) decided (A5.29.12) |
+| **F2-5** (SCR-06's own) the cost line is the same cost line | meets | the count, the "Quantity 0" mark, the figure and "View cost details" keep their text, order, weight, colour, numerals and heights (24 / 42, 24 / 44); in a wrapped row they start at the name's left edge (link left + 4, +/-1) and end inside the row (right edge at most the link's right edge - 8, +1); in an unwrapped row they start where the name starts, as today |
+| T8 bytes | meets | **0 B of JS**; `/estimates/[code]` 196,963 B, 37 B of room (RISK-060) |
+| T11 an unchanged look keeps its heights and positions | meets | an unwrapped row is as today; a row changes if and only if it wraps (below the limit), and it is listed above |
+
+#### A5.29.10 Tests (test-first; the failing tests come first; DL-843's conditions, written in from the start)
+
+**Cases.** (1) **Mouse, SCR-06, T = 248, 256, 264, 280, 292, 300, 310, 320, 330, 360, 400**, plain levels 3, 4 and 5 (rows 1.1.1, 1.1.1.2 and 1.1.1.3, 1.1.1.4.1) and, if the fixture can produce a refused Recalculate on the deep estimate (the A5.27 case's blocked Calculate is the model), the rows with the triangle. (2) **Finger**, 1024 x 768 and 1366 x 768, T = 300, 310, 320, 330, 360. (3) **Phones**, 320 x 640 and 360 x 800, the drawer open. (4) **A CSS unit test** (C7). (5) **Unchanged, no edit:** the A5.26 to A5.28 cases of SCR-05, SCR-07, the 768 to 1023 px cases, SCR-06's A5.13 numbers at T = 300 (63.0 and 44.0), and SCR-06 at the default 320 px for levels 1 to 4 (the level 4 column 56 px, 2 lines, 5 on 1.1.1.3, are **kept** and asserted at 320 in the new case).
+
+**C1, the line count is equal.** At every asserted cell of A5.29.6 and A5.29.7 the count equals the table; "at most" only at the edge cells, the three line-count cells of A5.29.8, the long name 1.1.1.3 (at most 3 where the column is 73 or more, at most 5 from 49, link at most 102 and 146) and the first-print cells that the PR body lists.
+
+**C2, unchanged cells from the first run.** Every "as today" cell is taken from the print of the test-first run on `cc89d87b`'s CSS and asserted afterwards at +/-1 px (box, column, link) with an equal line count. That includes the level 4 cell at 320 px (56.0 px, 2 lines, 52 px).
+
+**C3, the boxes.** Wrapped: box = R - 12, column = box - 26 (plain) or box - 50 (triangle). Unwrapped: box = column. The values are in the tables.
+
+**C4, height caps** at the edge cells (A5.29.8): 76, 76, 76, 60, 54, 54.
+
+**C5, the comment** above the block in `globals.css` states the reach (every look; SCR-06's rows only; the row's own width) and replaces the sentence of the A5.26 block that says "the Lead's row ... not reached" with "the Lead's row is the A5.29 block's". DEF-229's named exception stays the mouse's alone.
+
+**C6, preconditions (DEF-231, DL-840).** Before any reading, each mouse and finger case **polls until the tree column's width equals the stored (or shown) value** (`columnWidth(page)` equal to it), each phone case waits until the drawer is open, and **each case asserts that the rows it reads were found** (the slNo list of the level equals the expected list, and the count is greater than 0 for every form it measures, plain and triangle). A case that cannot find its rows fails; it never passes with an empty loop.
+
+**C7, the CSS is pinned** by a unit test that reads `globals.css`: 18 `@container (width < Npx)` blocks, N = `112 + 14 d` for d = 3 to 10 (plain) and `136 + 14 d` for d = 1 to 10 (triangle), a `:where()` chain of d `[data-part-row]` in each, the five consumer rules, and no `var()` in a block's prelude. No file under `src/**/*.tsx` changes, so the markup pins (`review-tree-rows.test.ts:64`, `tree-node-markup.test.ts`) pass untouched.
+
+**C8, the prints.** Each case prints one line per row: `[F-2] SCR-06 <look> <T> px <slNo>: box, column, lines, link, state`. The modelled values are fixed from the first CI run at +/-2 (DL-843 (5)): a difference over 2 px, or a failing term, stops the PR and comes to me; a visible change beyond the wrapping is the coordinator's ONE question (A5.29.12).
+
+**What the developer must expect to change (red first, by design; list each in the PR body with the rule that makes it change):**
+
+1. **DEF-231's case** (`estimate-tree-deep-rows.spec.ts:533-559`, "DEF-226 (A5.26 baseline): SCR-06 ... 56 px"). It is **replaced**, not only tightened: its claim "the level 4 name column stays 56 px at 248 to 320" was never measured at the stored width (DEF-231) and #1150 shows it false (0 to 36 px below 300). The new case is C6 plus the A5.29.6 values: `await columnReady(page)` is followed by the poll on `columnWidth(page)` equal to the stored value (the step #1150's case has at `estimate-tree-deep-rows.spec.ts:565` at `36188c84`), then `rows` are read; it asserts `level-4 rows with a name in ROWS.names` map to `['1.1.1.2', '1.1.1.3']`, that the level 3 and level 5 rows exist, prints, and then asserts the table. 56.0 px, 2 lines (5 on 1.1.1.3) stay asserted **at 320 only**.
+2. **DEF-227 (a), A5.21** (`estimate-tree-width-touch.spec.ts:309`, lines 337 and 338): the count-only rows 1.1.1 (level 3) and 1.1.1.4 (level 4) are wrapped at 248 and 256 (level 3) and at 248, 256, 280 and 290 (level 4), so **the count is on one line at every one of the four widths** (room `R - 12`, not `T - 203` and `T - 238`); the `levelThree` expectation `value < 250 ? 2 : 1` becomes 1 (level 3 at 280 and 290 stays one line), the `levelFour` expectation `value < 285 ? 2 : 1` becomes 1, and the `room < 24` hang clause is no longer reached at these widths. The ten-digit figure (b) has more room, not less.
+3. **The four look cases** (`:251`, `:255`, `:259`, `:269`: A at 360 and 320 px, M, U) read SCR-06's level 5 row: it wraps at 320 px with a mouse (U) and, on the 320 px phone, is an edge cell (A5.29.7). The new values are in the tables.
+4. **`costLinkExceptionHolds`** stays as it is (DL-825 (5)): the exception is for the unwrapped rows the cost link still overflows; it is not removed or narrowed in this PR (A5.29.12).
+
+**DEF-231's baseline, and QA's N-1 to N-4** (`docs/07-qa/def-231-hydration-wait-audit.md`). I agree with the audit and rule which belong in this PR:
+
+| Item | In this PR? | Why |
+|---|---|---|
+| The baseline case (D-4) | **Yes, replaced** (item 1 above) | It is the case F-2 changes, and its two missing preconditions are C6 |
+| **N-1** (`expectRoomForTheMouse`, `estimate-tree-width-touch.spec.ts:355-364`: add `expectWidth(page, Number(value))` after each `loadWith`) | **Yes** | One line, same file as item 2; both SCR-06 readings there (client 198, 206) are width-dependent, and the rows are wrapped now |
+| **N-2** (DEF-227 (a), `:309`: the same `expectWidth` after `loadWith`) | **Yes** | Same file, same edit as item 2; at 290 px the line terms equal the default's, so the width is the only thing that discriminates |
+| **N-4** (let `loadWith` take the width the handle must show) | No | The audit itself says it is not needed once N-1 and N-2 are done; the clamps make the shown value differ from the stored one below 300 with a finger and at 240 to 247, so a helper change is a larger edit than two lines |
+| **N-3** (W-3 expects the default after a bad value) | No action | Covered by the parser's unit test and by W-2 in the same file, as the audit says |
+
+A recommendation, not a condition (DL-843's own for level 6): add **one plain level 6 row and one row with a two-digit segment** (for example 1.1.1.10, a 6-character number at level 3) to the deep fixture. The first tests the one plain change that no case covers (phones, level 6); the second tests the margin of A5.29.3 (34 px at the limit with one extra character), which nothing tests today.
+
+#### A5.29.11 Accessibility, and the effects of the container
+
+- **Name, order, focus.** The link's accessible name (`aria-label`, "Sub-Assembly 1.4 Top cover, ...") is unchanged; the DOM order is unchanged, so the reading and tab order are; the selected row keeps `aria-current` and its fill and 4 px bar now over both lines; the focus ring is the link's own outline, which a container of `inline-size` does not clip (it applies `contain: layout style inline-size`, not `paint`).
+- **Target sizes (WCAG 2.5.8).** The link is at least 44 px (finger, phones) or 36 px (mouse) high and taller when wrapped; the cost link is 44 px with a finger and 24 px with a mouse, as today; the wrapped row has no new control.
+- **Reflow and zoom (1.4.10, 1.4.4).** The limit is on the row's own width, so a larger text size or a 400 percent zoom (the row narrower in CSS pixels) wraps more rows, never fewer; nothing scrolls sideways (F2-4). **Text spacing (1.4.12):** a taller line grows the link; nothing is clipped.
+- **What `contain: layout style` changes.** The row becomes the containing block of its absolutely placed descendants and a stacking context. The only absolutely placed descendants are the `sr-only` spans (a 1 px box, no offset set, clipped), whose static position is unchanged; there is no `z-index` or `position: sticky` inside a row, and the toolbar, the arrow and the nested list are outside the row's element. No visible effect, and no test pins it.
+- **Hydration.** Pure CSS: the first (server) paint at the 320 px default is already wrapped where it should be, and the stored width then applies at hydration without a flash of the unwrapped form. The DEF-231 wait is for the test, not for the page.
+
+#### A5.29.12 What this replaces, risks, issues for other roles, and the one question
+
+**Replaces.** A5.26 section 3's "the unchanged SCR-06 baseline: 56.0 px at every width, 2 lines, 5 on 1.1.1.3" and the sentence "SCR-06 ... not touched" (A5.26, "Not touched, tests unchanged"): both are withdrawn for the Lead's tree, as DL-840 withdrew DL-829 (5). The 56.0 px figure is true at 320 px only.
+
+**Sev grade.** F-2 itself: **Sev-3, fix before G8** (the name reads one letter a line below 300 px with a mouse and at the default 320 px for a fifth-level part; no data is lost or hidden; a wider tree is the workaround). Residuals, all **Sev-4**, none new in kind: (i) a row whose number has two more characters than the one-digit model (a number such as 1.12.13.4 at level 4) has a 27 px column at its limit instead of 41; the unwrapped column is then 27 to 34 px, in no case one letter a line. An exact fix would need the number's width in CSS (a custom property from the markup: JavaScript bytes, RISK-060). (ii) With no status icon yet (the tree is unread or its read failed) a wrapped row has an empty third line of 4 px. (iii) The deep-row overflow of A5.29.7. (iv) DEF-229's cell.
+
+**Issues for other roles.**
+
+- **reviewer-performance / developer:** each row is now a container with 18 `@container` blocks to evaluate. Dragging the tree's resize handle changes `--tree-w` on every move, so every row's queries are evaluated each frame; that is cheap for the 11 rows of the fixture and should be measured with **500 rows** (the size the island was tested at) before G8. If it costs, the blocks for levels 8 to 10 (rows that are always wrapped below a mouse T of 380) can be dropped first, then the plain blocks of level 1 to 2 (already omitted). I do not rule the measurement; I flag it.
+- **qa-engineer:** the SCR-06 refused-Recalculate fixture. If the deep estimate cannot produce the triangle rows on SCR-06 in the test, the triangle cells are covered by C7 (the CSS) and by SCR-05's A5.27 case (the same arithmetic) and the PR says so; that is a coverage gap to list, not a reason to delay the plain cells.
+- **ux-expert (me), post-G8 docs PR #1127:** the mock-up `SCR-06.html` and the ux-spec get a "narrow tree" note and a wrapped-row frame (the delivery lead has no frame of it today).
+- **developer:** `costLinkExceptionHolds` (DEF-224) is untouched; whether the wrapped rows make the exception unnecessary is a measurement for the first CI run (the case prints `treeBoxProblems`); do not narrow the exception in this PR.
+
+**The one question (non-blocking; my default applies and the ruling stands unless the coordinator says otherwise).** In a wrapped row, the figure line (count, "Quantity 0", figure) and "View cost details" start at the name's left edge, under the tile, **not** under the number: is that acceptable? It is the Lead's row exactly as the Engineer's wrapped row with the cost line added, it keeps LT-2's rule "the second line starts where the name starts", and the only other place for it is the 34 px that the cost line has today (the 12-letter column of the readings). The delivery lead sees the cost line move left in a row that has wrapped, and nowhere else.
