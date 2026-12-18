@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ESTIMATE_META_TITLE } from '@/components/features/estimate-workspace/estimate-texts';
 import { SITE_NAME, TITLE_TEMPLATE } from '@/lib/page-metadata';
 
-import { ESTIMATE_PAGE_TITLE, NO_OPEN_DIALOG, SETTLED, describeDialogState, isSettled, type StyleReading } from '../e2e/support/axe-settle';
+import { ESTIMATE_PAGE_TITLE, NO_OPEN_DIALOG, SETTLED, describeDialogState, describeReadings, isSettled, type StyleReading } from '../e2e/support/axe-settle';
 
 /**
  * DEF-161 (AQP-525, #891; master's DL-867): the two waits of `tests/e2e/support/axe-settle.ts`, `expectPageTitle` (finding 2, `document-title` on `html`) and `expectDialogSettled` (finding 1, `color-contrast`
@@ -41,15 +41,31 @@ const SUPPORT = read('../e2e/support/axe-settle.ts');
 const REVIEW_SPEC = read('../e2e/estimate-review-tree.spec.ts');
 const NAMES_SPEC = read('../e2e/estimate-tree-names.spec.ts');
 
-const reading = (what: string, opacity: string, transform: string): StyleReading => ({ what, opacity, transform });
+/** A reading of a dialog at rest unless a field is given: no animation running, the rect still, not the centred panel. */
+const reading = (what: string, over: Partial<StyleReading> = {}): StyleReading => ({
+  what,
+  opacity: '1',
+  transform: 'none',
+  scale: 'none',
+  rotate: 'none',
+  translate: 'none',
+  centred: false,
+  width: 400,
+  height: 200,
+  rectMoved: 0,
+  ...over,
+});
+/** The panel of a dialog or alert dialog: Tailwind 4 centres it with `translate` (`-translate-x-1/2 -translate-y-1/2`), not `transform`. */
+const panel = (over: Partial<StyleReading> = {}): StyleReading => reading('dialog alertdialog', { centred: true, translate: '-50% -50%', ...over });
+const overlay = (over: Partial<StyleReading> = {}): StyleReading => reading('overlay alert-dialog-overlay', { rectMoved: null, ...over });
 
-describe('DEF-161: the state a dialog is waited for (opacity exactly 1, transform none or the identity)', () => {
+describe('DEF-161: the state a dialog is waited for (opacity exactly 1, transform, scale, rotate and translate at rest, the rect still)', () => {
   it.each([
     ['1', 'none'],
     ['1', 'matrix(1, 0, 0, 1, 0, 0)'],
     ['1', 'matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)'],
   ])('is settled at opacity %s and transform %s', (opacity, transform) => {
-    expect(isSettled(reading('dialog alertdialog', opacity, transform))).toBe(true);
+    expect(isSettled(reading('dialog alertdialog', { opacity, transform }))).toBe(true);
   });
 
   it.each([
@@ -60,21 +76,79 @@ describe('DEF-161: the state a dialog is waited for (opacity exactly 1, transfor
     ['1', 'matrix(0.97, 0, 0, 0.97, 0, 0)'],
     ['1', 'matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 12, 1)'],
   ])('is not settled at opacity %s and transform %s', (opacity, transform) => {
-    expect(isSettled(reading('dialog alertdialog', opacity, transform))).toBe(false);
+    expect(isSettled(reading('dialog alertdialog', { opacity, transform }))).toBe(false);
+  });
+
+  it.each([['none'], ['1'], ['1 1'], ['1 1 1']])('is settled at scale %s', (scale) => {
+    expect(isSettled(reading('dialog alertdialog', { scale }))).toBe(true);
+  });
+
+  it.each([['0.95'], ['0.95 0.95'], ['1 0.9'], ['1.02']])('is not settled at scale %s (a zoom-in still running, the `scale` property that `transform` does not show)', (scale) => {
+    expect(isSettled(reading('dialog alertdialog', { scale }))).toBe(false);
+  });
+
+  it.each([['none'], ['0deg']])('is settled at rotate %s', (rotate) => {
+    expect(isSettled(reading('dialog alertdialog', { rotate }))).toBe(true);
+  });
+
+  it.each([['3deg'], ['-0.5deg'], ['90deg']])('is not settled at rotate %s', (rotate) => {
+    expect(isSettled(reading('dialog alertdialog', { rotate }))).toBe(false);
+  });
+
+  it('the centred panel is settled at its own centring, as the percentage or as the pixels of the same value, and at no other translate', () => {
+    expect(isSettled(panel())).toBe(true);
+    // The computed value as pixels: half the width and half the height of the panel, with the half pixel of rounding.
+    expect(isSettled(panel({ translate: '-200px -100px' }))).toBe(true);
+    expect(isSettled(panel({ translate: '-200.4px -99.6px' }))).toBe(true);
+    for (const translate of ['none', '0px 0px', '-50% -40%', '-40% -50%', '-50% 0px', '-200px -90px', '-190px -100px', '-200px -101px', '-50% -50% 10px']) {
+      expect(isSettled(panel({ translate })), `translate ${translate}`).toBe(false);
+    }
+  });
+
+  it('a panel that is not centred (a drawer, a plain dialog) is settled at translate none and at no other', () => {
+    expect(isSettled(reading('dialog dialog', { translate: 'none' }))).toBe(true);
+    expect(isSettled(reading('dialog dialog', { translate: '0px 0px' }))).toBe(true);
+    expect(isSettled(reading('dialog dialog', { translate: '-50% -50%' }))).toBe(false);
+    expect(isSettled(reading('dialog dialog', { translate: '12px 0px' }))).toBe(false);
+  });
+
+  it('the rect of a dialog is the same across two animation frames, to half a pixel', () => {
+    expect(isSettled(panel({ rectMoved: 0 }))).toBe(true);
+    expect(isSettled(panel({ rectMoved: 0.5 }))).toBe(true);
+    expect(isSettled(panel({ rectMoved: 0.6 }))).toBe(false);
+    expect(isSettled(panel({ rectMoved: 24 }))).toBe(false);
+    expect(isSettled(panel({ rectMoved: null })), 'a dialog whose rect was not measured is not settled').toBe(false);
+    expect(isSettled(overlay({ rectMoved: null })), 'an overlay has no rect to wait for').toBe(true);
+  });
+
+  it('an overlay is held to opacity, transform, scale, rotate and translate none', () => {
+    expect(isSettled(overlay())).toBe(true);
+    expect(isSettled(overlay({ opacity: '0.4' }))).toBe(false);
+    expect(isSettled(overlay({ scale: '0.95' }))).toBe(false);
+    expect(isSettled(overlay({ rotate: '2deg' }))).toBe(false);
+    expect(isSettled(overlay({ translate: '-50% -50%' }))).toBe(false);
   });
 
   it('says "no open dialog" when only an overlay, or nothing, is open, so the wait never passes by having nothing to look at', () => {
     expect(describeDialogState([])).toBe(NO_OPEN_DIALOG);
-    expect(describeDialogState([reading('overlay alert-dialog-overlay', '1', 'none')])).toBe(NO_OPEN_DIALOG);
+    expect(describeDialogState([overlay()])).toBe(NO_OPEN_DIALOG);
     expect(NO_OPEN_DIALOG).not.toBe(SETTLED);
   });
 
-  it('is settled only when the dialog and its overlay both are, and names what is not at rest', () => {
-    const panel = reading('dialog alertdialog', '1', 'none');
-    expect(describeDialogState([panel, reading('overlay alert-dialog-overlay', '1', 'none')])).toBe(SETTLED);
-    const half = describeDialogState([panel, reading('overlay alert-dialog-overlay', '0.4', 'none')]);
-    expect(half).toBe('not at rest: overlay alert-dialog-overlay opacity 0.4 transform none');
-    expect(describeDialogState([reading('dialog alertdialog', '0', 'none'), reading('overlay alert-dialog-overlay', '0', 'none')])).toContain('dialog alertdialog opacity 0');
+  it('is settled only when the dialog and its overlay both are, and names what is not at rest with every value', () => {
+    expect(describeDialogState([panel(), overlay()])).toBe(SETTLED);
+    const half = describeDialogState([panel(), overlay({ opacity: '0.4' })]);
+    expect(half).toBe('not at rest: overlay alert-dialog-overlay opacity 0.4 transform none scale none rotate none translate none rect-moved n/a');
+    expect(describeDialogState([panel({ opacity: '0' }), overlay({ opacity: '0' })])).toContain('dialog alertdialog opacity 0 transform none scale none rotate none translate -50% -50% rect-moved 0');
+    expect(describeDialogState([panel({ scale: '0.95' }), overlay()])).toContain('scale 0.95');
+    expect(describeDialogState([panel({ rectMoved: 3 }), overlay()])).toContain('rect-moved 3');
+  });
+
+  it('describes every reading, settled or not, for the first and the final values of the printed line', () => {
+    expect(describeReadings([])).toBe('no open dialog');
+    expect(describeReadings([panel(), overlay()])).toBe(
+      'dialog alertdialog opacity 1 transform none scale none rotate none translate -50% -50% rect-moved 0; overlay alert-dialog-overlay opacity 1 transform none scale none rotate none translate none rect-moved n/a',
+    );
   });
 });
 
@@ -108,21 +182,45 @@ describe('DEF-161: the shape of the two waits (DL-867 (a), (b), (c), (d))', () =
 
   it('expectDialogSettled: `expect.poll` on the default timeout, every open alert dialog and dialog, asserted equal to "settled", and a timeout that fails the case', () => {
     const code = functionOf(SUPPORT, 'expectDialogSettled');
-    expect(code).toMatch(/expect\.poll\([\s\S]*?\{ message: '[^']*' \}\)\.toBe\(SETTLED\)/);
+    expect(code).toMatch(/expect\s*\.poll\([\s\S]*?\{ message: '[^']*' \},?\s*\)\s*\.toBe\(SETTLED\)/);
     expect(code, 'no timeout and no intervals of its own').not.toMatch(/timeout|intervals/i);
     expect(code, 'no loop and no sleep').not.toMatch(/\bwhile\b|\bfor\s*\(|waitForTimeout|setTimeout|setInterval/);
     expect(code, 'the failure is thrown again after it is printed').toMatch(/catch \(error\) \{[\s\S]*throw error;\s*\}/);
     const reader = withoutComments(SUPPORT);
     expect(reader).toContain(`dialogSelector: '[role="alertdialog"], [role="dialog"]'`);
     expect(reader).toContain(`overlaySelector: '[data-slot$="-overlay"]'`);
-    expect(reader).toMatch(/style\.opacity/);
-    expect(reader).toMatch(/style\.transform/);
     expect(reader).toMatch(/Number\(reading\.opacity\) === 1/);
+  });
+
+  it('the reader takes the computed opacity, transform, scale, rotate and translate, and the rect of each dialog across two animation frames', () => {
+    const reader = withoutComments(SUPPORT);
+    for (const property of ['opacity', 'transform', 'scale', 'rotate', 'translate']) expect(reader, property).toContain(`style.${property}`);
+    expect(reader.match(/requestAnimationFrame/g), 'one frame helper').toHaveLength(1);
+    expect(reader.match(/await rectsAtNextFrame\(\)/g), 'two consecutive frames, read in one evaluate').toHaveLength(2);
+    expect(reader).toContain('getBoundingClientRect()');
+    expect(reader).toMatch(/RECT_TOLERANCE = 0\.5/);
+  });
+
+  it('the settled translate of the panel is the panel\'s own centring: the class string of the panel holds -translate-x-1/2 -translate-y-1/2 on top-1/2 left-1/2, and the reader marks the panels that carry it', () => {
+    const panelClasses = /DIALOG_PANEL_CLASSES =\s*'([^']*)'/.exec(read('../../src/components/ui/dialog.tsx'))?.[1] ?? '';
+    expect(panelClasses).toMatch(/\btop-1\/2\b/);
+    expect(panelClasses).toMatch(/\bleft-1\/2\b/);
+    expect(panelClasses).toMatch(/(?:^| )-translate-x-1\/2(?: |$)/);
+    expect(panelClasses).toMatch(/(?:^| )-translate-y-1\/2(?: |$)/);
+    // Both content components use that class string, so both slots are the centred panel; no other dialog-like element in the app is.
+    expect(read('../../src/components/ui/dialog.tsx')).toMatch(/data-slot="dialog-content" className=\{cn\(DIALOG_PANEL_CLASSES/);
+    expect(read('../../src/components/ui/alert-dialog.tsx')).toMatch(/data-slot="alert-dialog-content" className=\{cn\(DIALOG_PANEL_CLASSES/);
+    expect(read('../../src/components/ui/sheet.tsx')).not.toContain('DIALOG_PANEL_CLASSES');
+    const reader = withoutComments(SUPPORT);
+    expect(reader).toContain(`centredSlots: ['dialog-content', 'alert-dialog-content']`);
+    expect(reader).toMatch(/CENTRING_HALF = '-50%'/);
   });
 
   it('the rule of "at rest" accepts none and the identity matrix and nothing else', () => {
     const code = withoutComments(SUPPORT);
     expect(code).toMatch(/IDENTITY_TRANSFORMS: ReadonlyArray<string> = \['none', 'matrix\(1,0,0,1,0,0\)', 'matrix3d\(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1\)'\]/);
+    expect(code).toMatch(/SCALE_AT_REST/);
+    expect(code).toMatch(/ROTATE_AT_REST/);
   });
 
   it('every call prints one `[DEF-161]` line with the project, the attempt and the case, and says whether the state was already met, the first value seen and the ms until met', () => {
@@ -137,6 +235,11 @@ describe('DEF-161: the shape of the two waits (DL-867 (a), (b), (c), (d))', () =
       expect(body, `${name}: the time until met`).toMatch(/met after \$\{String\(Date\.now\(\) - began\)\} ms/);
       expect(body, `${name}: a timeout is printed too`).toContain('NOT met after');
     }
+    // The dialog wait prints every value of every reading, the first and the final ones.
+    const dialog = functionOf(SUPPORT, 'expectDialogSettled');
+    expect(dialog).toContain('describeReadings(');
+    expect(dialog).toContain('first values');
+    expect(dialog).toContain('final values');
   });
 
   it('nothing in the support file skips, softens or parks a case, or waits by the clock', () => {
