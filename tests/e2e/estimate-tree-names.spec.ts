@@ -6,6 +6,7 @@ import { defined } from '../support/defined';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 
 import { connectToTestDatabase, ensureCanaryCustomers, setCanaryCustomer } from './support/auth';
+import { ESTIMATE_PAGE_TITLE, expectDialogSettled, expectPageTitle } from './support/axe-settle';
 import { AXE_TAGS, expectNoAxeViolations, waitUntilHydrated, widthOf } from './support/design-system';
 import { control, fieldIdOf, isPhone, nextSave, signInAsNewEngineer, tree } from './support/part-form';
 import { test } from './support/test';
@@ -157,6 +158,8 @@ async function expectStateAccessible(target: Page, selector: string): Promise<vo
   await expectRegionAccessible(target, selector);
   await target.evaluate(() => window.scrollTo(0, 0));
   laps?.done('scroll to the top');
+  // DEF-161 (DL-867): the title by its exact string, just before the scan of the whole page (the one scan that reads it).
+  await expectPageTitle(target, ESTIMATE_PAGE_TITLE);
   await expectNoAxeViolations(target);
   laps?.done('axe on the whole page');
 }
@@ -498,6 +501,9 @@ test.describe('the parts tree: names, kinds and a toolbar that moves nothing', (
     await press(rowButton(page, 'Delete', '1.1'));
     await expect(page.getByRole('alertdialog')).toBeVisible();
     laps.done('the delete dialog opens');
+    // DEF-161 (DL-867): the dialog and its overlay at rest (opacity 1, no transform) before the scan of the dialog; the fade-in of 200 ms from opacity 0 is what finding 1 read as a contrast failure.
+    await expectDialogSettled(page);
+    laps.done('the delete dialog is at rest');
     await expectStateAccessible(page, '[role="alertdialog"]');
     await page.getByRole('button', { name: 'Keep it' }).click();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
