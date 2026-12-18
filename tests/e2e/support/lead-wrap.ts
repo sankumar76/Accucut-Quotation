@@ -256,6 +256,8 @@ export const PINNED: Readonly<Record<string, Pinned>> = {
   'mouse|triangle|L4|340|1.1.1.5': { column: 52, lines: 2, link: 52, left: 184, fig: 24, row: 80, figure: [184, 195] },
   'mouse|triangle|L4|360|1.1.1.5': { column: 72, lines: 2, link: 52, left: 204, fig: 24, row: 80, figure: [204, 215] },
   'mouse|triangle|L4|400|1.1.1.5': { column: 112, lines: 1, link: 36, left: 244, fig: 24, row: 64, figure: [244, 255] },
+  // DL-859 (1): the figure's left edge of these three cells is pinned at 71, 79 and 87, +/-2 (DL-854 (6a)): 90 before the CSS, F-2's wrapped form after it (the right edge is fixed at R - 8; before, the figure was past the row's edge at 248 and 256). Pinning the 248 cell's
+  // figure does not accept DEF-229: its named exception (column 28, 4 lines, link 144, DL-850 C14) stays as it is.
   'mouse|triangle|L5|248|1.1.1.4.1': { column: 28, lines: 4, link: 144, fig: 24, row: 172, figure: [71, 82] },
   'mouse|triangle|L5|256|1.1.1.4.1': { column: 36, lines: 3, link: 122, fig: 24, row: 150, figure: [79, 90] },
   'mouse|triangle|L5|264|1.1.1.4.1': { column: 44, lines: 2, link: 100, fig: 24, row: 128, figure: [87, 98] },
