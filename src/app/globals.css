@@ -505,7 +505,7 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
   a[data-part-id] { flex-wrap: wrap; row-gap: var(--s-1); }
   a[data-part-id] > [data-sl-no] + span { flex: 1 1 62px; padding-right: 26px; }
   a[data-part-id] > [data-completeness] { margin-left: -26px; }
-  /* Calculate named a missing input in this part: the triangle (16 px) follows the status icon, so the same two rules with its room added (8 + 16). Only the triangle is an svg child of the link without data-completeness: the kind tile's svg is inside its span. */
-  a[data-part-id]:has(> svg:not([data-completeness])) > [data-sl-no] + span { flex-basis: 86px; padding-right: 50px; }
+  /* Calculate named a missing input in this part: the triangle (16 px) follows the status icon, so the same two rules with its room added (8 + 16). Only the triangle is an svg child of the link without data-completeness: the kind tile's svg is inside its span. The name is never wider than the row (max-width: 100%), so a row narrower than the 86 px basis keeps the status icon and the triangle on the name's line and the name inside the row (A5.27). */
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-sl-no] + span { flex-basis: 86px; padding-right: 50px; max-width: 100%; }
   a[data-part-id]:has(> svg:not([data-completeness])) > [data-completeness] { margin-left: -50px; }
 }
