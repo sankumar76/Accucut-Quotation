@@ -1,4 +1,4 @@
-import { expect, type Page, type Response, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
@@ -40,12 +40,14 @@ import {
   TINY_FIGURE,
   treeBoxProblems,
   userIdOf,
+  type DeepEstimate,
   type LookKey,
   type RowFace,
   type RowReading,
 } from './support/deep-tree';
 import { waitUntilHydrated } from './support/design-system';
 import { showTree, tree, waitForForm } from './support/part-form';
+import { FINGER_WIDTHS, isCalculate, limitOf, MOUSE_WIDTHS, readLeadCells } from './support/lead-wrap';
 import { columnReady } from './support/review-tree';
 import { storageKey, store } from './support/tree-width';
 import { test } from './support/test';
@@ -225,6 +227,15 @@ async function readTheLook(page: Page, testInfo: TestInfo, settings: ReadonlyArr
     const look = lookKey(setting.width, setting.mouse);
     const nav = await showReviewTree(page);
     const rows = await readRows(nav);
+    // DL-854 (1b): the look cases print the Lead's rows, with the margin of each against the wrap limit of A5.29 (112 + 14 x level, the fixture has no triangle), so the look cases and the F-2 cells can be read side by side. A margin under 2 px at any of them goes to master.
+    for (const row of rows.filter((candidate) => candidate.level >= 3)) {
+      const width = row.rowRight - row.linkLeft;
+      const margin = width - limitOf('plain', row.level);
+      process.stdout.write(
+        `[F2-look] ${look} ${setting.width}${setting.mouse ? ' mouse' : ' finger'} ${row.slNo} L${row.level}: row ${width.toFixed(1)} px, limit ${limitOf('plain', row.level)} px, margin ${margin.toFixed(1)} px${Math.abs(margin) < 2 ? ' MARGIN UNDER 2 PX' : ''}, ` +
+          `${margin < 0 ? 'would wrap' : 'one line'}, column ${row.name.column.toFixed(1)} px, lines ${row.name.lines.length}, link ${row.linkHeight.toFixed(1)} px\n`,
+      );
+    }
     expectCommon(rows, 'SCR-06', setting, look);
     expectLinkHeights(rows, setting, look);
     expectFigures(rows, setting, look);
@@ -280,7 +291,7 @@ test.describe('the deep rows with a mouse', () => {
  * a second line (level 4 below a tree of 300 px, level 3 below 265, levels 1 and 2 never at 248 or wider). The rules, for levels 3 and 4: (1) no word is broken more than once (it is in at most two line boxes); (2) the name's text column
  * (its box less the 26 px it reserves for the icon) is at least 36 px, +/-2; (3) the lines of the two names are at most the ruling's table; (4) a wrapped row has its name at or below the tile, and the status icon is inside the name's
  * vertical span (so it is never on a line of its own) and inside the link's right edge; (5) the icon is 0 px past the row at every width from 248 to 400 px (DEF-228: there is no exception any more) and nothing scrolls sideways (T1).
- * The row heights are printed (`[A5.26] ...`): CI measures them, they are then fixed at +/-2 (DL-825 (6)). A level 5 row is the second case, the SCR-06 baseline (56 px, 2 lines) the third. Every name is invented.
+ * The row heights are printed (`[A5.26] ...`): CI measures them, they are then fixed at +/-2 (DL-825 (6)). A level 5 row is the second case; the Lead's tree (SCR-06) is read by the cases of F-2 (A5.29) at the end of this file. Every name is invented.
  */
 /** The two breakpoints are read one pixel either side and at the edge itself (299, 300, 301 for level 4; 264, 265, 266 for level 3). */
 const ENGINEER_WIDTHS = [248, 252, 256, 264, 265, 266, 280, 292, 299, 300, 301, 320, 400] as const;
@@ -427,9 +438,6 @@ test('DEF-226 (A5.26 (b)): SCR-05, a mouse at 1024 px, a level 5 row at 248 to 3
   expect(failures, 'the level 5 row at 248 to 320 px (the failures of all widths together)').toEqual([]);
 });
 
-/** A press on Calculate is the request the button sends. */
-const isCalculate = (response: Response): boolean => response.request().method() === 'POST' && /\/api\/v1\/estimates\/[^/]+\/calculate$/.test(new URL(response.url()).pathname);
-
 /** One cell of the triangle rows' table (A5.27 (iv), set C): the state, the name's box and text column, the lines of "Invented text" and the link's height. `ownLine`: the number is on a line of its own below the tile. */
 interface TriangleCell {
   readonly wrapped: boolean;
@@ -527,33 +535,91 @@ test('DEF-226 (A5.26 triangle variant, A5.27): SCR-05, a mouse at 1024 px, Calcu
 });
 
 /**
- * The Lead's tree (SCR-06) is NOT changed by A5.26 (its links carry no `data-part-id`): its level 4 name column reads 56.0 px at every width, "Invented text" on at most 2 lines and the 28-character name on at most 5 (DL-829 (5), A5.26
- * section 3), and nothing scrolls sideways (T1).
+ * AQP-653 F-2 (UX ruling A5.29, DL-850 C1 to C14; DEF-231 / AQP-658): the Lead's row (SCR-06) WRAPS by its own width, in every look, as the Engineer's row does, and its cost line moves left with it. A grid cannot wrap, so below the limits of
+ * the ruling the name column was 0 to 36 px and a name read one letter a line (the old baseline case here claimed 56 px at 248 to 320 px; it read the page before the stored width was applied, DEF-231, and it is REPLACED by these cases). A row
+ * whose name column would be under 41 px (36 + a margin of 5) goes to the wrapped form: the kind tile and the number, then the name with the status icon at its right end, then the cost line under the name, from its left edge. Plain rows
+ * wrap below 112 + 14 x level and rows with the triangle (a refused Recalculate named them) below 136 + 14 x level, on the row's own width (a container query), so a mouse, a finger and the phones all take it.
+ *
+ * Six cases, by what is read: the plain rows (calculated, with the cost-details line) and the rows with the triangle (a Draft, a refused Recalculate), each with a mouse (the tree at 248 to 400 px, 1024 px wide), with a finger (1024 and 1366 px,
+ * the tree at 300 to 360 px) and on the phones (320 x 640 and 360 x 800, the drawer open). Every cell prints one line (`[F2] <look> T=<T> L<level> plain|triangle <slNo>: box, column, lines, link, cost-line left`) BEFORE anything is asserted;
+ * the failures of all cells are asserted together at the end (DL-850 C11: the first CI run is the before-print, and its "as today" cells are then pinned at +/-1: `PINNED` in `support/lead-wrap.ts`). Each cell waits for what it reads (C6): the island, the
+ * tree column at the stored width (the phones: the open drawer) and, for the triangle, the refusal; it asserts that its rows were found. Every name is invented.
  */
-test('DEF-226 (A5.26 baseline): SCR-06, a mouse at 1024 px, the tree at 248 to 320 px: the level 4 name column stays 56 px, 2 lines (5 on the long name)', async ({ page }, testInfo: TestInfo) => {
-  test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
-  test.setTimeout(300_000);
-  await page.setViewportSize({ width: 1_024, height: 768 });
-  const estimate = await deepEstimate(page, testInfo);
+const WIDE_MOUSE = { width: 1_024, height: 768 } as const;
+const FINGER_SIZES = [{ width: 1_024, height: 768 }, { width: 1_366, height: 768 }] as const;
+const PHONE_SIZES = [{ width: 320, height: 640 }, { width: 360, height: 800 }] as const;
+const SCR06_TITLE = 'F-2 (A5.29, DL-850): SCR-06';
+
+/** The plain rows: the deep estimate with its level 5 Part, calculated, so each row has its cost-details line. */
+async function plainEstimate(page: Page, testInfo: TestInfo): Promise<DeepEstimate> {
+  await page.setViewportSize(WIDE_MOUSE);
+  const estimate = await deepEstimate(page, testInfo, { levelFive: true });
   await calculateDeepEstimate(page, estimate);
-  await signInAs(page, estimate.lead);
-  await page.setViewportSize({ width: 1_024, height: 768 });
-  const failures: string[] = [];
-  for (const value of [248, 256, 264, 280, 292, 320]) {
-    if (!page.url().includes('/estimates/')) expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
-    await page.evaluate((key) => window.localStorage.removeItem(key), storageKey(estimate.lead.id));
-    await store(page, storageKey(estimate.lead.id), String(value));
-    expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
-    await columnReady(page);
-    const rows = await readRows(await showReviewTree(page));
-    for (const row of rows.filter((candidate) => candidate.level === 4 && candidate.slNo in ROWS.names)) {
-      const original = ROWS.names[row.slNo as keyof typeof ROWS.names];
-      const most = original === SHORT_NAME ? 2 : 5;
-      if (!near(row.name.column, 56)) failures.push(`${value} px: row ${row.slNo}: the name column is ${row.name.column.toFixed(1)} px, 56.0 px (+/-2)`);
-      if (row.name.lines.length > most) failures.push(`${value} px: row ${row.slNo}: ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), at most ${most}`);
-    }
-    const scrolls = await sidewaysScroll(page);
-    if (scrolls['page'] !== 0 || scrolls['body'] !== 0) failures.push(`${value} px: the page reads ${scrolls['page']}, the body ${scrolls['body']}`);
-  }
-  expect(failures, 'the Lead\'s level 4 names at 248 to 320 px').toEqual([]);
+  return estimate;
+}
+
+/** The rows with the triangle: the deep estimate as a Draft with three blank Parts (levels 3, 4 and 5); the Lead is signed in and each cell presses Recalculate, which is refused and names them. */
+async function triangleEstimate(page: Page, testInfo: TestInfo): Promise<DeepEstimate> {
+  await page.setViewportSize(WIDE_MOUSE);
+  const estimate = await deepEstimate(page, testInfo);
+  await addBlankParts(page, estimate);
+  return estimate;
+}
+
+test.describe('the Lead\'s row wraps with a mouse', () => {
+  test(`${SCR06_TITLE}, a mouse at 1024 px, the tree at 248 to 400 px, plain rows at level 3, 4 and 5: the row wraps below its limit, the name and the cost line follow the ruling's table`, async ({ page }, testInfo: TestInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+    test.setTimeout(300_000);
+    const estimate = await plainEstimate(page, testInfo);
+    const failures = await readLeadCells(page, estimate, { look: 'mouse', form: 'plain', viewports: [WIDE_MOUSE], widths: MOUSE_WIDTHS });
+    expect(failures, 'the Lead\'s plain rows with a mouse at 248 to 400 px (the failures of all cells together)').toEqual([]);
+  });
+
+  test(`${SCR06_TITLE}, a mouse at 1024 px, the tree at 248 to 400 px, rows with the triangle at level 3, 4 and 5: the row wraps below its limit, the icon and the triangle stay on the name's line`, async ({ page }, testInfo: TestInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+    test.setTimeout(300_000);
+    const estimate = await triangleEstimate(page, testInfo);
+    const failures = await readLeadCells(page, estimate, { look: 'mouse', form: 'triangle', viewports: [WIDE_MOUSE], widths: MOUSE_WIDTHS });
+    expect(failures, 'the Lead\'s rows with the triangle with a mouse at 248 to 400 px (the failures of all cells together)').toEqual([]);
+  });
+});
+
+test.describe('the Lead\'s row wraps with a finger', () => {
+  test.use({ hasTouch: true });
+
+  test(`${SCR06_TITLE}, a finger at 1024 and 1366 px, the tree at 300 to 360 px, plain rows at level 3, 4 and 5`, async ({ page }, testInfo: TestInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+    test.setTimeout(300_000);
+    const estimate = await plainEstimate(page, testInfo);
+    const failures = await readLeadCells(page, estimate, { look: 'finger', form: 'plain', viewports: FINGER_SIZES, widths: FINGER_WIDTHS });
+    expect(failures, 'the Lead\'s plain rows with a finger at 300 to 360 px (the failures of all cells together)').toEqual([]);
+  });
+
+  test(`${SCR06_TITLE}, a finger at 1024 and 1366 px, the tree at 300 to 360 px, rows with the triangle at level 3, 4 and 5`, async ({ page }, testInfo: TestInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+    test.setTimeout(300_000);
+    const estimate = await triangleEstimate(page, testInfo);
+    const failures = await readLeadCells(page, estimate, { look: 'finger', form: 'triangle', viewports: FINGER_SIZES, widths: FINGER_WIDTHS });
+    expect(failures, 'the Lead\'s rows with the triangle with a finger at 300 to 360 px (the failures of all cells together)').toEqual([]);
+  });
+});
+
+test.describe('the Lead\'s row wraps on the phones', () => {
+  test.use({ hasTouch: true });
+
+  test(`${SCR06_TITLE}, phones of 320 x 640 and 360 x 800 px, the drawer open, plain rows at level 3, 4 and 5`, async ({ page }, testInfo: TestInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+    test.setTimeout(300_000);
+    const estimate = await plainEstimate(page, testInfo);
+    const failures = await readLeadCells(page, estimate, { look: 'phone', form: 'plain', viewports: PHONE_SIZES, widths: [] });
+    expect(failures, 'the Lead\'s plain rows on the phones (the failures of all cells together)').toEqual([]);
+  });
+
+  test(`${SCR06_TITLE}, phones of 320 x 640 and 360 x 800 px, the drawer open, rows with the triangle at level 3, 4 and 5`, async ({ page }, testInfo: TestInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+    test.setTimeout(300_000);
+    const estimate = await triangleEstimate(page, testInfo);
+    const failures = await readLeadCells(page, estimate, { look: 'phone', form: 'triangle', viewports: PHONE_SIZES, widths: [] });
+    expect(failures, 'the Lead\'s rows with the triangle on the phones (the failures of all cells together)').toEqual([]);
+  });
 });

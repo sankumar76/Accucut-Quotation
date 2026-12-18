@@ -13,6 +13,7 @@ import {
   near,
   openedByTheEngineer,
   readRows,
+  readReviewFaces,
   rowOf,
   ROWS,
   showEngineerTree,
@@ -243,8 +244,12 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
     expect(open.selected, 'row 1.1.1.2 is the open row').toBe(true);
     expect(open.name.lines.length, `C4: the open (semibold) "Invented text" at level 4 takes ${open.name.lines.length} lines (${open.name.lines.join(' / ')}), at most 2`).toBeLessThanOrEqual(2);
     expect(mostBreaksInAWord(open.name.lines, 'Invented text'), 'no word of the open row is broken twice').toBeLessThanOrEqual(1);
-    expect(near(rowOf(rows, ROWS.level3.usual).name.width, 63.0), 'the name column at level 3 is 63.0 px (A5.23)').toBe(true);
-    expect(near(rowOf(rows, ROWS.level4.short).name.width, 44.0), 'the name column at level 4 is 44.0 px (A5.23)').toBe(true);
+    // DL-854 (2a): the name column is read as its content box (the box less its computed left and right padding), at the values A5.23 gives; these rows are not wrapped at a finger's 300 px, so their padding-right is 0 (a wrapped Lead's row has 26 or 50 px, A5.29), and a difference here is a moved row.
+    for (const [slNo, expected] of [[ROWS.level3.usual, 63.0], [ROWS.level4.short, 44.0]] as const) {
+      const name = rowOf(rows, slNo).name;
+      expect(name.paddingRight, `row ${slNo}: the name's padding-right is ${name.paddingRight} px, 0 on a row that has not wrapped (A5.29)`).toBe(0);
+      expect(near(name.column, expected), `row ${slNo}: the name column (content box) is ${name.column.toFixed(1)} px, the ruling says ${expected.toFixed(1)} px (A5.23)`).toBe(true);
+    }
     expect(rowOf(rows, '1.1.4').name.lines.length, 'the 28-character name at level 3, at most 3 lines').toBeLessThanOrEqual(3);
     expect(rowOf(rows, '1.1.1.3').name.lines.length, 'the 28-character name at level 4, at most 5 lines').toBeLessThanOrEqual(5);
     // The figures (A5.13): the usual one fits at level 3 and hangs 5.0 at level 4; the ten-digit one fits at level 3 (3.0 px spare) and hangs 16.0 at level 4 (A5.24, DL-826 (1), CI's whole-pixel figures at 12 px: 75.0 and 86.0 px against rooms of 89.0 and 70.0); the count is one line and 47.0 px.
@@ -318,7 +323,11 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 280 and 290 px the c
   await page.setViewportSize({ width: 1_366, height: 768 });
   for (const value of ['248', '256', '280', '290']) {
     await loadWith(page, lead, value);
-    const rows = await readRows(await showReviewTree(page));
+    // N-2 (DEF-231 audit): the width the case names is the width the page has, so the line terms below cannot be met by the first paint's 320 px.
+    await expectWidth(page, Number(value));
+    const nav = await showReviewTree(page);
+    const rows = await readRows(nav);
+    const faces = await readReviewFaces(nav);
     const scrolls = await sidewaysScroll(page);
     const card = await page.locator('[data-review-tree]').evaluate((element) => element.scrollWidth - element.clientWidth);
     print(`[DEF-227] with a mouse at ${value} px: card scrollWidth - clientWidth = ${card}, page = ${scrolls['page']}, all = ${JSON.stringify(scrolls)}`);
@@ -328,18 +337,29 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 280 and 290 px the c
     // (a): the count-only row at level 4 (1.1.1.4) and level 3 (1.1.1): the count is inside its row; where it does not fit it hangs left and its right edge is the room's right edge.
     const levelFour = rowOf(rows, ROWS.level4Assembly);
     const levelThree = rowOf(rows, ROWS.level3Assembly);
-    for (const [row, room] of [[levelFour, Number(value) - 238.0], [levelThree, Number(value) - 203.0]] as const) {
+    // F-2 (A5.29, DL-850 (6) b): a plain row wraps below 112 + 14 x level, so level 3 is wrapped at 248 and 256 px (T under 270) and level 4 at all four widths (T under 305).
+    for (const [row, room, wrapsBelow] of [[levelFour, Number(value) - 238.0, 305], [levelThree, Number(value) - 203.0, 270]] as const) {
       expect(row.count, `${row.slNo} has a count and no figure`).not.toBeNull();
       expect(row.figure, `${row.slNo} has no figure`).toBeNull();
       const count = defined(row.count);
       const line = defined(row.line1);
+      const face = defined(faces.find((candidate) => candidate.slNo === row.slNo));
+      const wrapped = face.name.top >= face.tile.bottom - 1;
+      print(`[DEF-227] SCR-06 with a mouse at ${value} px: row ${row.slNo} (level ${row.level}) ${wrapped ? 'wrapped' : 'on one line'}, the count is ${count.lines} line, at +${(count.left - face.link.left).toFixed(1)} px, ends ${(face.link.right - count.right).toFixed(1)} px inside the link`);
+      expect(wrapped, `${row.slNo} at ${value} px is ${Number(value) < wrapsBelow ? 'wrapped' : 'on one line'} (a plain row of level ${row.level} wraps below a tree of ${wrapsBelow} px)`).toBe(Number(value) < wrapsBelow);
       expect(count.left, `${row.slNo} at ${value} px: the count's left edge is inside the row (limit: the link's left edge)`).toBeGreaterThanOrEqual(row.linkLeft - 1);
       expect(count.right, `${row.slNo} at ${value} px: the count ends inside its row`).toBeLessThanOrEqual(line.right - 8 + 1);
-      if (room < 24) expect(near(count.right, line.right - 8, 1), `${row.slNo} at ${value} px: the count ends at the room's right edge (${(line.right - 8).toFixed(1)} px), it ends at ${count.right.toFixed(1)} px`).toBe(true);
+      if (wrapped) {
+        // C12 (F2-5): in a wrapped row the count starts at the link's left edge + 4 (+/-1) and ends at most at the link's right edge - 8 (+1).
+        expect(near(count.left, face.link.left + 4, 1), `${row.slNo} at ${value} px: the count starts at ${count.left.toFixed(1)} px, the link's left edge + 4 is ${(face.link.left + 4).toFixed(1)} px`).toBe(true);
+        expect(count.right, `${row.slNo} at ${value} px: the count ends at ${count.right.toFixed(1)} px, at most the link's right edge - 8 (${(face.link.right - 8).toFixed(1)} px, +1)`).toBeLessThanOrEqual(face.link.right - 8 + 1);
+      } else if (room < 24) {
+        expect(near(count.right, line.right - 8, 1), `${row.slNo} at ${value} px: the count ends at the room's right edge (${(line.right - 8).toFixed(1)} px), it ends at ${count.right.toFixed(1)} px`).toBe(true);
+      }
     }
-    // A5.17 and A5.21: level 3 takes two lines at 248 and one from 256 (one line from 250.0 px); level 4 takes two lines up to 280 and one at 290 (one line from 285.0 px) (A5.24).
-    expect(levelThree.count?.lines, `the count at level 3 at ${value} px`).toBe(Number(value) < 250.0 ? 2 : 1);
-    expect(levelFour.count?.lines, `the count at level 4 at ${value} px`).toBe(Number(value) < 285.0 ? 2 : 1);
+    // A5.29.6 and DL-850 (6) b: the count is on one line at every one of the four widths (it was two lines at level 3 under 250 px and at level 4 under 285 px, in the room of the unwrapped row; the wrapped row's room is R - 12).
+    expect(levelThree.count?.lines, `the count at level 3 at ${value} px`).toBe(1);
+    expect(levelFour.count?.lines, `the count at level 4 at ${value} px`).toBe(1);
 
     // (b): the ten-digit figure at level 4 stays within the link's left edge, with 1 px (DL-822): at 248 px it has 7.0 px to spare by arithmetic (A5.23, A5.24, DL-826; it was 2.2 before CI measured the figure at 96.0 px; 2.2 in the fractional advances of the earlier readings). If CI reads it past that, this is not to be loosened: the case stops and goes to master.
     const ten = rowOf(rows, ROWS.level4.ten);
@@ -354,6 +374,8 @@ test('DEF-227 (a), A5.21, DL-822: with a mouse at 248, 256, 280 and 290 px the c
 async function expectRoomForTheMouse(page: Page, view: View, lead: boolean): Promise<void> {
   for (const value of ['248', '256']) {
     await loadWith(page, view, value);
+    // N-1 (DEF-231 audit): the width the case names is the width the page has, so the terms below are not met by the first paint's 320 px.
+    await expectWidth(page, Number(value));
     const scrolls = await sidewaysScroll(page);
     // The Engineer's tree has no exception (A5.26): its page and its body read 0 at 248 and 256 px.
     if (!lead) {

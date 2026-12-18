@@ -42,7 +42,7 @@ export function ReviewRowLine({ code, node, state, letters, warned }: ReviewRowL
     <p data-row-line="" className="flex flex-wrap items-baseline gap-x-s-2 gap-y-s-1 text-label text-ink-2 tabular-nums">
       <span>{`${ROW_LINE_PREFIX} ${figure} · ${rowLineCount(count)}`}</span>
       {warned ? <QuantityTag /> : null}
-      <a href={`/estimates/${encodeURIComponent(code)}/costs/${encodeURIComponent(node.slNo)}`} className={cn(TOUCH_LINK, 'font-semibold text-primary-ink underline underline-offset-2')}>
+      <a href={`/estimates/${encodeURIComponent(code)}/costs/${encodeURIComponent(node.slNo)}`} className={cn(TOUCH_LINK, 'fine-wide:inline-flex fine-wide:items-center fine-wide:min-h-[24px] font-semibold text-primary-ink underline underline-offset-2')}>
         {COST_DETAILS_LINK}
       </a>
     </p>
