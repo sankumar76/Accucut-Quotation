@@ -30,7 +30,7 @@ import { test } from './support/test';
 const SIZES = { mobile: { width: 360, height: 800 }, tablet: { width: 768, height: 1_024 }, desktop: { width: 1_024, height: 768 } } as const;
 const sizeOf = (testInfo: TestInfo): { readonly width: number; readonly height: number } => SIZES[testInfo.project.name as keyof typeof SIZES] ?? SIZES.desktop;
 const FROM_1024 = 'sticky but not a bar: it is a column from 1024 px, so it runs in the desktop project';
-const STOP_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const STOP_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
 /** The page is as long as the case needs, and it is scrolled to its middle: the page's scrollY there. */
 async function scrolledToMiddle(page: Page, least: number): Promise<number> {
