@@ -47,6 +47,9 @@ type State = 'wrapped' | 'one line' | 'edge';
 export const MOUSE_WIDTHS = [248, 256, 264, 280, 292, 300, 310, 320, 330, 340, 360, 400] as const;
 export const FINGER_WIDTHS = [300, 310, 320, 330, 360] as const;
 
+/** Sub-line 1 when the figure is on a line of its own under the count: the height of two lines, which differs by look because the figure's line is 24 px with a mouse (44), and its own text size elsewhere (phones 42, a finger 36). DL-858 (1a). */
+const TWO_LINES: Readonly<Record<Look, number>> = { mouse: 44, phone: 42, finger: 36 };
+
 /** The name column on the line it is on is never under this (36 px, +/-2: DL-838 (2) 2, F2-2). */
 const NAME_COLUMN_LEAST = 34;
 /** A cell this close to its limit (in px) is an edge cell: its state is not asserted (A5.29.8). */
@@ -78,7 +81,8 @@ const EDGE_CAPS: Readonly<Record<string, number>> = {
   'mouse|triangle|L3|292': 76,
   'mouse|triangle|L4|330': 76,
   'phone|plain|L5|320': 76,
-  'phone|triangle|L3|320': 60,
+  // DL-858 (2a): the row does not wrap here (R 180.6 px against a limit of 178): three lines of the name, a link of 74 px; the cell is pinned in `PINNED`, so a wrapped form (link 58) means R has moved.
+  'phone|triangle|L3|320': 76,
   'finger|triangle|L3|300': 54,
   'finger|triangle|L4|320': 54,
 };
@@ -108,106 +112,177 @@ const WRAPPED_LINES: ReadonlyMap<string, Pair | typeof PIN> = new Map([
   ...cells('finger', 'triangle', 5, { 300: [1, 52], 310: [1, 52], 320: [1, 52], 330: [1, 52] }),
 ]);
 
-/** What a cell is pinned to by the test-first run's print (DL-850 C2, C10, C11). A cell with no entry here is asserted by its terms alone. */
 export interface Pinned {
   readonly column: number;
   readonly lines: number;
   readonly link: number;
-  /** Where the first line of the cost line starts (the count, else the figure, else the cost-details link), in px from the link's left edge: A5.9's hang is in it (DL-854 (5a), (6a)). */
-  readonly left: number;
+  /** Where the first line of the cost line starts (the count, else the figure, else the cost-details link), in px from the link's left edge: A5.9's hang is in it (DL-854 (5a), (6a)). Not pinned in a wrapped plain row (the count starts at the link's left edge + 4 by the term) nor where the figure moved (held for master). */
+  readonly left?: number;
   /** The figure line's (sub-line 1) height. */
   readonly fig: number;
   /** The cost-details link's height, where the row has one (24 or 48 with a mouse, 44 otherwise: DL-854 (4a)). */
   readonly cost?: number;
+  /** The row's own height (DL-854 (4a): the row height is re-pinned). */
+  readonly row: number;
+  /** Right edge of the count, the figure's left and right edges and the cost-details link's right edge, in px from the link's left edge (DL-854 (5a), (6a)); the figure's left edge is +/-1 in a row on one line and +/-2 in a wrapped one. */
+  readonly countRight?: number;
+  readonly figure?: readonly [left: number, right: number];
+  readonly costRight?: number;
+  /** The name's box, where it is pinned apart from its column (an edge cell that does not wrap: DL-858 (2a)). */
+  readonly box?: number;
 }
 /**
- * The cells that are "as today": a row on one line is byte for byte the row of `master`, so every value is the before-print's (CI run 50307863847 on 08ec6bf0, the unwrapped CSS), +/-1 (DL-850 C2, DL-854). The wrapped cells are not here: DL-850's
- * values are asserted for them, and their other values wait for the first print after the CSS (DL-854 (4a), (6a)). The edge cells are not judged. Key: `<look>|<form>|L<level>|<T, or the phone's width>|<slNo>`.
+ * The cells whose values are pinned to CI's print (DL-850 C2, C10, C11; DL-854; DL-858). A row on one line is byte for byte the row of `master`, so its values are the before-print's (run 50307863847 on 08ec6bf0, the unwrapped CSS) and the print
+ * of run 50317599306 on 110dae0e (the CSS of A5.29) gave the same ones, +/-1. A wrapped cell is pinned to the second run's print, +/-1 (DL-850's values are asserted beside them, +/-2); the DL-826 guard holds: a value is pinned only where the cell met every term.
+ * The edge cells are not judged but for the one named in DL-858 (2a). Key: `<look>|<form>|L<level>|<T, or the phone's width>|<slNo>`.
  */
 export const PINNED: Readonly<Record<string, Pinned>> = {
-  'finger|plain|L3|300|1.1.1': { column: 63, lines: 2, link: 44, left: 79, fig: 24 },
-  'finger|plain|L3|300|1.1.3': { column: 63, lines: 2, link: 44, left: 79, fig: 36, cost: 44 },
-  'finger|plain|L3|310|1.1.1': { column: 73, lines: 2, link: 44, left: 79, fig: 24 },
-  'finger|plain|L3|310|1.1.3': { column: 73, lines: 2, link: 44, left: 79, fig: 36, cost: 44 },
-  'finger|plain|L3|320|1.1.1': { column: 83, lines: 1, link: 44, left: 79, fig: 24 },
-  'finger|plain|L3|320|1.1.3': { column: 83, lines: 1, link: 44, left: 79, fig: 36, cost: 44 },
-  'finger|plain|L3|330|1.1.1': { column: 93, lines: 1, link: 44, left: 79, fig: 24 },
-  'finger|plain|L3|330|1.1.3': { column: 93, lines: 1, link: 44, left: 79, fig: 36, cost: 44 },
-  'finger|plain|L3|360|1.1.1': { column: 123, lines: 1, link: 44, left: 79, fig: 24 },
-  'finger|plain|L3|360|1.1.3': { column: 123, lines: 1, link: 44, left: 79, fig: 24, cost: 44 },
-  'finger|plain|L4|300|1.1.1.2': { column: 44, lines: 2, link: 44, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|300|1.1.1.3': { column: 44, lines: 5, link: 88, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|310|1.1.1.2': { column: 54, lines: 2, link: 44, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|310|1.1.1.3': { column: 54, lines: 3, link: 56, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|320|1.1.1.2': { column: 64, lines: 2, link: 44, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|320|1.1.1.3': { column: 64, lines: 3, link: 56, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|330|1.1.1.2': { column: 74, lines: 1, link: 44, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|330|1.1.1.3': { column: 74, lines: 3, link: 56, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|360|1.1.1.2': { column: 104, lines: 1, link: 44, left: 93, fig: 36, cost: 44 },
-  'finger|plain|L4|360|1.1.1.3': { column: 104, lines: 2, link: 44, left: 93, fig: 24, cost: 44 },
-  'finger|plain|L5|320|1.1.1.4.1': { column: 45, lines: 2, link: 44, left: 107, fig: 36, cost: 44 },
-  'finger|plain|L5|330|1.1.1.4.1': { column: 55, lines: 2, link: 44, left: 107, fig: 36, cost: 44 },
-  'finger|plain|L5|360|1.1.1.4.1': { column: 85, lines: 1, link: 44, left: 107, fig: 36, cost: 44 },
-  'finger|triangle|L3|310|1.1.6': { column: 49, lines: 2, link: 44, left: 169, fig: 24 },
-  'finger|triangle|L3|320|1.1.6': { column: 59, lines: 2, link: 44, left: 179, fig: 24 },
-  'finger|triangle|L3|330|1.1.6': { column: 69, lines: 2, link: 44, left: 189, fig: 24 },
-  'finger|triangle|L3|360|1.1.6': { column: 99, lines: 1, link: 44, left: 219, fig: 24 },
-  'finger|triangle|L4|330|1.1.1.5': { column: 50, lines: 2, link: 44, left: 184, fig: 24 },
-  'finger|triangle|L4|360|1.1.1.5': { column: 80, lines: 1, link: 44, left: 214, fig: 24 },
-  'finger|triangle|L5|360|1.1.1.4.1': { column: 61, lines: 2, link: 44, left: 209, fig: 24 },
-  'mouse|plain|L3|280|1.1.1': { column: 51, lines: 2, link: 52, left: 79, fig: 24 },
-  'mouse|plain|L3|280|1.1.3': { column: 51, lines: 2, link: 52, left: 79, fig: 44, cost: 48 },
-  'mouse|plain|L3|292|1.1.1': { column: 63, lines: 2, link: 52, left: 79, fig: 24 },
-  'mouse|plain|L3|292|1.1.3': { column: 63, lines: 2, link: 52, left: 79, fig: 44, cost: 24 },
-  'mouse|plain|L3|300|1.1.1': { column: 71, lines: 2, link: 52, left: 79, fig: 24 },
-  'mouse|plain|L3|300|1.1.3': { column: 71, lines: 2, link: 52, left: 79, fig: 44, cost: 24 },
-  'mouse|plain|L3|310|1.1.1': { column: 81, lines: 2, link: 52, left: 79, fig: 24 },
-  'mouse|plain|L3|310|1.1.3': { column: 81, lines: 2, link: 52, left: 79, fig: 44, cost: 24 },
-  'mouse|plain|L3|320|1.1.1': { column: 91, lines: 1, link: 36, left: 79, fig: 24 },
-  'mouse|plain|L3|320|1.1.3': { column: 91, lines: 1, link: 36, left: 79, fig: 44, cost: 24 },
-  'mouse|plain|L3|330|1.1.1': { column: 101, lines: 1, link: 36, left: 79, fig: 24 },
-  'mouse|plain|L3|330|1.1.3': { column: 101, lines: 1, link: 36, left: 79, fig: 44, cost: 24 },
-  'mouse|plain|L3|340|1.1.1': { column: 111, lines: 1, link: 36, left: 79, fig: 24 },
-  'mouse|plain|L3|340|1.1.3': { column: 111, lines: 1, link: 36, left: 79, fig: 44, cost: 24 },
-  'mouse|plain|L3|360|1.1.1': { column: 131, lines: 1, link: 36, left: 79, fig: 24 },
-  'mouse|plain|L3|360|1.1.3': { column: 131, lines: 1, link: 36, left: 79, fig: 24, cost: 24 },
-  'mouse|plain|L3|400|1.1.1': { column: 171, lines: 1, link: 36, left: 79, fig: 24 },
-  'mouse|plain|L3|400|1.1.3': { column: 171, lines: 1, link: 36, left: 79, fig: 24, cost: 24 },
-  'mouse|plain|L4|310|1.1.1.2': { column: 46, lines: 2, link: 52, left: 93, fig: 44, cost: 48 },
-  'mouse|plain|L4|310|1.1.1.3': { column: 46, lines: 5, link: 118, left: 93, fig: 44, cost: 48 },
-  'mouse|plain|L4|320|1.1.1.2': { column: 56, lines: 2, link: 52, left: 93, fig: 44, cost: 48 },
-  'mouse|plain|L4|320|1.1.1.3': { column: 56, lines: 5, link: 118, left: 93, fig: 44, cost: 48 },
-  'mouse|plain|L4|330|1.1.1.2': { column: 66, lines: 2, link: 52, left: 93, fig: 44, cost: 24 },
-  'mouse|plain|L4|330|1.1.1.3': { column: 66, lines: 3, link: 74, left: 93, fig: 44, cost: 24 },
-  'mouse|plain|L4|340|1.1.1.2': { column: 76, lines: 2, link: 52, left: 93, fig: 44, cost: 24 },
-  'mouse|plain|L4|340|1.1.1.3': { column: 76, lines: 3, link: 74, left: 93, fig: 44, cost: 24 },
-  'mouse|plain|L4|360|1.1.1.2': { column: 96, lines: 1, link: 36, left: 93, fig: 44, cost: 24 },
-  'mouse|plain|L4|360|1.1.1.3': { column: 96, lines: 2, link: 52, left: 93, fig: 44, cost: 24 },
-  'mouse|plain|L4|400|1.1.1.2': { column: 136, lines: 1, link: 36, left: 93, fig: 24, cost: 24 },
-  'mouse|plain|L4|400|1.1.1.3': { column: 136, lines: 2, link: 52, left: 93, fig: 24, cost: 24 },
-  'mouse|plain|L5|360|1.1.1.4.1': { column: 61, lines: 2, link: 52, left: 107, fig: 44, cost: 24 },
-  'mouse|plain|L5|400|1.1.1.4.1': { column: 101, lines: 1, link: 36, left: 107, fig: 44, cost: 24 },
-  'mouse|triangle|L3|300|1.1.6': { column: 47, lines: 2, link: 52, left: 165, fig: 24 },
-  'mouse|triangle|L3|310|1.1.6': { column: 57, lines: 2, link: 52, left: 175, fig: 24 },
-  'mouse|triangle|L3|320|1.1.6': { column: 67, lines: 2, link: 52, left: 185, fig: 24 },
-  'mouse|triangle|L3|330|1.1.6': { column: 77, lines: 2, link: 52, left: 195, fig: 24 },
-  'mouse|triangle|L3|340|1.1.6': { column: 87, lines: 1, link: 36, left: 205, fig: 24 },
-  'mouse|triangle|L3|360|1.1.6': { column: 107, lines: 1, link: 36, left: 225, fig: 24 },
-  'mouse|triangle|L3|400|1.1.6': { column: 147, lines: 1, link: 36, left: 265, fig: 24 },
-  'mouse|triangle|L4|340|1.1.1.5': { column: 52, lines: 2, link: 52, left: 184, fig: 24 },
-  'mouse|triangle|L4|360|1.1.1.5': { column: 72, lines: 2, link: 52, left: 204, fig: 24 },
-  'mouse|triangle|L4|400|1.1.1.5': { column: 112, lines: 1, link: 36, left: 244, fig: 24 },
-  'mouse|triangle|L5|400|1.1.1.4.1': { column: 77, lines: 2, link: 52, left: 223, fig: 24 },
-  'phone|plain|L3|320|1.1.1': { column: 67.6, lines: 2, link: 52, left: 79, fig: 24 },
-  'phone|plain|L3|320|1.1.3': { column: 67.6, lines: 2, link: 52, left: 79, fig: 42, cost: 44 },
-  'phone|plain|L3|360|1.1.1': { column: 74, lines: 2, link: 52, left: 79, fig: 24 },
-  'phone|plain|L3|360|1.1.3': { column: 74, lines: 2, link: 52, left: 79, fig: 42, cost: 44 },
-  'phone|plain|L4|320|1.1.1.2': { column: 53.6, lines: 2, link: 52, left: 93, fig: 42, cost: 44 },
-  'phone|plain|L4|320|1.1.1.3': { column: 53.6, lines: 5, link: 118, left: 93, fig: 42, cost: 44 },
-  'phone|plain|L4|360|1.1.1.2': { column: 60, lines: 2, link: 52, left: 93, fig: 42, cost: 44 },
-  'phone|plain|L4|360|1.1.1.3': { column: 60, lines: 3, link: 74, left: 93, fig: 42, cost: 44 },
-  'phone|plain|L5|360|1.1.1.4.1': { column: 46, lines: 2, link: 52, left: 107, fig: 42, cost: 44 },
-  'phone|triangle|L3|360|1.1.6': { column: 50, lines: 2, link: 52, left: 168, fig: 24 },
+  'finger|plain|L3|300|1.1.1': { column: 63, lines: 2, link: 44, left: 79, fig: 24, row: 72, countRight: 126 },
+  'finger|plain|L3|300|1.1.3': { column: 63, lines: 2, link: 44, left: 79, fig: 36, cost: 44, row: 128, countRight: 126, figure: [93, 168], costRight: 174 },
+  'finger|plain|L3|310|1.1.1': { column: 73, lines: 2, link: 44, left: 79, fig: 24, row: 72, countRight: 126 },
+  'finger|plain|L3|310|1.1.3': { column: 73, lines: 2, link: 44, left: 79, fig: 36, cost: 44, row: 128, countRight: 126, figure: [103, 178], costRight: 174 },
+  'finger|plain|L3|320|1.1.1': { column: 83, lines: 1, link: 44, left: 79, fig: 24, row: 72, countRight: 126 },
+  'finger|plain|L3|320|1.1.3': { column: 83, lines: 1, link: 44, left: 79, fig: 36, cost: 44, row: 128, countRight: 126, figure: [113, 188], costRight: 174 },
+  'finger|plain|L3|330|1.1.1': { column: 93, lines: 1, link: 44, left: 79, fig: 24, row: 72, countRight: 126 },
+  'finger|plain|L3|330|1.1.3': { column: 93, lines: 1, link: 44, left: 79, fig: 36, cost: 44, row: 128, countRight: 126, figure: [123, 198], costRight: 174 },
+  'finger|plain|L3|360|1.1.1': { column: 123, lines: 1, link: 44, left: 79, fig: 24, row: 72, countRight: 126 },
+  'finger|plain|L3|360|1.1.3': { column: 123, lines: 1, link: 44, left: 79, fig: 24, cost: 44, row: 116, countRight: 126, figure: [153, 228], costRight: 174 },
+  'finger|plain|L4|300|1.1.1.2': { column: 44, lines: 2, link: 44, left: 93, fig: 36, cost: 44, row: 128, countRight: 140, figure: [88, 163], costRight: 171 },
+  'finger|plain|L4|300|1.1.1.3': { column: 44, lines: 5, link: 88, left: 93, fig: 36, cost: 44, row: 172, countRight: 140, figure: [95, 163], costRight: 171 },
+  'finger|plain|L4|310|1.1.1.2': { column: 54, lines: 2, link: 44, left: 93, fig: 36, cost: 44, row: 128, countRight: 140, figure: [98, 173], costRight: 181 },
+  'finger|plain|L4|310|1.1.1.3': { column: 54, lines: 3, link: 56, left: 93, fig: 36, cost: 44, row: 140, countRight: 140, figure: [105, 173], costRight: 181 },
+  'finger|plain|L4|320|1.1.1.2': { column: 64, lines: 2, link: 44, left: 93, fig: 36, cost: 44, row: 128, countRight: 140, figure: [108, 183], costRight: 188 },
+  'finger|plain|L4|320|1.1.1.3': { column: 64, lines: 3, link: 56, left: 93, fig: 36, cost: 44, row: 140, countRight: 140, figure: [115, 183], costRight: 188 },
+  'finger|plain|L4|330|1.1.1.2': { column: 74, lines: 1, link: 44, left: 93, fig: 36, cost: 44, row: 128, countRight: 140, figure: [118, 193], costRight: 188 },
+  'finger|plain|L4|330|1.1.1.3': { column: 74, lines: 3, link: 56, left: 93, fig: 36, cost: 44, row: 140, countRight: 140, figure: [125, 193], costRight: 188 },
+  'finger|plain|L4|360|1.1.1.2': { column: 104, lines: 1, link: 44, left: 93, fig: 36, cost: 44, row: 128, countRight: 140, figure: [148, 223], costRight: 188 },
+  'finger|plain|L4|360|1.1.1.3': { column: 104, lines: 2, link: 44, left: 93, fig: 24, cost: 44, row: 116, countRight: 140, figure: [155, 223], costRight: 188 },
+  'finger|plain|L5|300|1.1.1.4.1': { column: 128, lines: 1, link: 54, fig: 24, cost: 44, row: 126, countRight: 51, figure: [90, 158], costRight: 99 },
+  'finger|plain|L5|310|1.1.1.4.1': { column: 138, lines: 1, link: 54, fig: 24, cost: 44, row: 126, countRight: 51, figure: [100, 168], costRight: 99 },
+  'finger|plain|L5|320|1.1.1.4.1': { column: 45, lines: 2, link: 44, left: 107, fig: 36, cost: 44, row: 128, countRight: 154, figure: [110, 178], costRight: 186 },
+  'finger|plain|L5|330|1.1.1.4.1': { column: 55, lines: 2, link: 44, left: 107, fig: 36, cost: 44, row: 128, countRight: 154, figure: [120, 188], costRight: 196 },
+  'finger|plain|L5|360|1.1.1.4.1': { column: 85, lines: 1, link: 44, left: 107, fig: 36, cost: 44, row: 128, countRight: 154, figure: [150, 218], costRight: 202 },
+  'finger|triangle|L3|310|1.1.6': { column: 49, lines: 2, link: 44, left: 169, fig: 24, row: 72, figure: [169, 178] },
+  'finger|triangle|L3|320|1.1.6': { column: 59, lines: 2, link: 44, left: 179, fig: 24, row: 72, figure: [179, 188] },
+  'finger|triangle|L3|330|1.1.6': { column: 69, lines: 2, link: 44, left: 189, fig: 24, row: 72, figure: [189, 198] },
+  'finger|triangle|L3|360|1.1.6': { column: 99, lines: 1, link: 44, left: 219, fig: 24, row: 72, figure: [219, 228] },
+  'finger|triangle|L4|300|1.1.1.5': { column: 109, lines: 1, link: 54, left: 154, fig: 24, row: 82, figure: [154, 163] },
+  'finger|triangle|L4|310|1.1.1.5': { column: 119, lines: 1, link: 54, left: 164, fig: 24, row: 82, figure: [164, 173] },
+  'finger|triangle|L4|330|1.1.1.5': { column: 50, lines: 2, link: 44, left: 184, fig: 24, row: 72, figure: [184, 193] },
+  'finger|triangle|L4|360|1.1.1.5': { column: 80, lines: 1, link: 44, left: 214, fig: 24, row: 72, figure: [214, 223] },
+  'finger|triangle|L5|300|1.1.1.4.1': { column: 104, lines: 1, link: 54, left: 149, fig: 24, row: 82, figure: [149, 158] },
+  'finger|triangle|L5|310|1.1.1.4.1': { column: 114, lines: 1, link: 54, left: 159, fig: 24, row: 82, figure: [159, 168] },
+  'finger|triangle|L5|320|1.1.1.4.1': { column: 124, lines: 1, link: 54, left: 169, fig: 24, row: 82, figure: [169, 178] },
+  'finger|triangle|L5|330|1.1.1.4.1': { column: 134, lines: 1, link: 54, left: 179, fig: 24, row: 82, figure: [179, 188] },
+  'finger|triangle|L5|360|1.1.1.4.1': { column: 61, lines: 2, link: 44, left: 209, fig: 24, row: 72, figure: [209, 218] },
+  'mouse|plain|L3|248|1.1.1': { column: 94, lines: 1, link: 58, fig: 24, row: 86, countRight: 51 },
+  'mouse|plain|L3|248|1.1.3': { column: 94, lines: 1, link: 58, fig: 44, cost: 24, row: 130, countRight: 51, figure: [40, 124], costRight: 99 },
+  'mouse|plain|L3|256|1.1.1': { column: 102, lines: 1, link: 58, fig: 24, row: 86, countRight: 51 },
+  'mouse|plain|L3|256|1.1.3': { column: 102, lines: 1, link: 58, fig: 44, cost: 24, row: 130, countRight: 51, figure: [48, 132], costRight: 99 },
+  'mouse|plain|L3|264|1.1.1': { column: 110, lines: 1, link: 58, fig: 24, row: 86, countRight: 51 },
+  'mouse|plain|L3|264|1.1.3': { column: 110, lines: 1, link: 58, fig: 44, cost: 24, row: 130, countRight: 51, figure: [56, 140], costRight: 99 },
+  'mouse|plain|L3|280|1.1.1': { column: 51, lines: 2, link: 52, left: 79, fig: 24, row: 80, countRight: 126 },
+  'mouse|plain|L3|280|1.1.3': { column: 51, lines: 2, link: 52, left: 79, fig: 44, cost: 48, row: 148, countRight: 126, figure: [72, 156], costRight: 164 },
+  'mouse|plain|L3|292|1.1.1': { column: 63, lines: 2, link: 52, left: 79, fig: 24, row: 80, countRight: 126 },
+  'mouse|plain|L3|292|1.1.3': { column: 63, lines: 2, link: 52, left: 79, fig: 44, cost: 24, row: 124, countRight: 126, figure: [84, 168], costRight: 174 },
+  'mouse|plain|L3|300|1.1.1': { column: 71, lines: 2, link: 52, left: 79, fig: 24, row: 80, countRight: 126 },
+  'mouse|plain|L3|300|1.1.3': { column: 71, lines: 2, link: 52, left: 79, fig: 44, cost: 24, row: 124, countRight: 126, figure: [92, 176], costRight: 174 },
+  'mouse|plain|L3|310|1.1.1': { column: 81, lines: 2, link: 52, left: 79, fig: 24, row: 80, countRight: 126 },
+  'mouse|plain|L3|310|1.1.3': { column: 81, lines: 2, link: 52, left: 79, fig: 44, cost: 24, row: 124, countRight: 126, figure: [102, 186], costRight: 174 },
+  'mouse|plain|L3|320|1.1.1': { column: 91, lines: 1, link: 36, left: 79, fig: 24, row: 64, countRight: 126 },
+  'mouse|plain|L3|320|1.1.3': { column: 91, lines: 1, link: 36, left: 79, fig: 44, cost: 24, row: 108, countRight: 126, figure: [112, 196], costRight: 174 },
+  'mouse|plain|L3|330|1.1.1': { column: 101, lines: 1, link: 36, left: 79, fig: 24, row: 64, countRight: 126 },
+  'mouse|plain|L3|330|1.1.3': { column: 101, lines: 1, link: 36, left: 79, fig: 44, cost: 24, row: 108, countRight: 126, figure: [122, 206], costRight: 174 },
+  'mouse|plain|L3|340|1.1.1': { column: 111, lines: 1, link: 36, left: 79, fig: 24, row: 64, countRight: 126 },
+  'mouse|plain|L3|340|1.1.3': { column: 111, lines: 1, link: 36, left: 79, fig: 44, cost: 24, row: 108, countRight: 126, figure: [132, 216], costRight: 174 },
+  'mouse|plain|L3|360|1.1.1': { column: 131, lines: 1, link: 36, left: 79, fig: 24, row: 64, countRight: 126 },
+  'mouse|plain|L3|360|1.1.3': { column: 131, lines: 1, link: 36, left: 79, fig: 24, cost: 24, row: 88, countRight: 126, figure: [152, 236], costRight: 174 },
+  'mouse|plain|L3|400|1.1.1': { column: 171, lines: 1, link: 36, left: 79, fig: 24, row: 64, countRight: 126 },
+  'mouse|plain|L3|400|1.1.3': { column: 171, lines: 1, link: 36, left: 79, fig: 24, cost: 24, row: 88, countRight: 126, figure: [192, 276], costRight: 174 },
+  'mouse|plain|L4|248|1.1.1.2': { column: 73, lines: 2, link: 80, fig: 44, cost: 24, row: 152, countRight: 51, figure: [19, 103], costRight: 99 },
+  'mouse|plain|L4|248|1.1.1.3': { column: 73, lines: 3, link: 102, fig: 44, cost: 24, row: 174, countRight: 51, figure: [27, 103], costRight: 99 },
+  'mouse|plain|L4|256|1.1.1.2': { column: 81, lines: 2, link: 80, fig: 44, cost: 24, row: 152, countRight: 51, figure: [27, 111], costRight: 99 },
+  'mouse|plain|L4|256|1.1.1.3': { column: 81, lines: 3, link: 102, fig: 44, cost: 24, row: 174, countRight: 51, figure: [35, 111], costRight: 99 },
+  'mouse|plain|L4|264|1.1.1.2': { column: 89, lines: 1, link: 58, fig: 44, cost: 24, row: 130, countRight: 51, figure: [35, 119], costRight: 99 },
+  'mouse|plain|L4|264|1.1.1.3': { column: 89, lines: 3, link: 102, fig: 44, cost: 24, row: 174, countRight: 51, figure: [43, 119], costRight: 99 },
+  'mouse|plain|L4|280|1.1.1.2': { column: 105, lines: 1, link: 58, fig: 44, cost: 24, row: 130, countRight: 51, figure: [51, 135], costRight: 99 },
+  'mouse|plain|L4|280|1.1.1.3': { column: 105, lines: 2, link: 80, fig: 44, cost: 24, row: 152, countRight: 51, figure: [59, 135], costRight: 99 },
+  'mouse|plain|L4|292|1.1.1.2': { column: 117, lines: 1, link: 58, fig: 24, cost: 24, row: 110, countRight: 51, figure: [63, 147], costRight: 99 },
+  'mouse|plain|L4|292|1.1.1.3': { column: 117, lines: 2, link: 80, fig: 24, cost: 24, row: 132, countRight: 51, figure: [71, 147], costRight: 99 },
+  'mouse|plain|L4|300|1.1.1.2': { column: 125, lines: 1, link: 58, fig: 24, cost: 24, row: 110, countRight: 51, figure: [71, 155], costRight: 99 },
+  'mouse|plain|L4|300|1.1.1.3': { column: 125, lines: 2, link: 80, fig: 24, cost: 24, row: 132, countRight: 51, figure: [79, 155], costRight: 99 },
+  'mouse|plain|L4|310|1.1.1.2': { column: 46, lines: 2, link: 52, left: 93, fig: 44, cost: 48, row: 148, countRight: 140, figure: [81, 165], costRight: 173 },
+  'mouse|plain|L4|310|1.1.1.3': { column: 46, lines: 5, link: 118, left: 93, fig: 44, cost: 48, row: 214, countRight: 140, figure: [89, 165], costRight: 173 },
+  'mouse|plain|L4|320|1.1.1.2': { column: 56, lines: 2, link: 52, left: 93, fig: 44, cost: 48, row: 148, countRight: 140, figure: [91, 175], costRight: 183 },
+  'mouse|plain|L4|320|1.1.1.3': { column: 56, lines: 5, link: 118, left: 93, fig: 44, cost: 48, row: 214, countRight: 140, figure: [99, 175], costRight: 183 },
+  'mouse|plain|L4|330|1.1.1.2': { column: 66, lines: 2, link: 52, left: 93, fig: 44, cost: 24, row: 124, countRight: 140, figure: [101, 185], costRight: 188 },
+  'mouse|plain|L4|330|1.1.1.3': { column: 66, lines: 3, link: 74, left: 93, fig: 44, cost: 24, row: 146, countRight: 140, figure: [109, 185], costRight: 188 },
+  'mouse|plain|L4|340|1.1.1.2': { column: 76, lines: 2, link: 52, left: 93, fig: 44, cost: 24, row: 124, countRight: 140, figure: [111, 195], costRight: 188 },
+  'mouse|plain|L4|340|1.1.1.3': { column: 76, lines: 3, link: 74, left: 93, fig: 44, cost: 24, row: 146, countRight: 140, figure: [119, 195], costRight: 188 },
+  'mouse|plain|L4|360|1.1.1.2': { column: 96, lines: 1, link: 36, left: 93, fig: 44, cost: 24, row: 108, countRight: 140, figure: [131, 215], costRight: 188 },
+  'mouse|plain|L4|360|1.1.1.3': { column: 96, lines: 2, link: 52, left: 93, fig: 44, cost: 24, row: 124, countRight: 140, figure: [139, 215], costRight: 188 },
+  'mouse|plain|L4|400|1.1.1.2': { column: 136, lines: 1, link: 36, left: 93, fig: 24, cost: 24, row: 88, countRight: 140, figure: [171, 255], costRight: 188 },
+  'mouse|plain|L4|400|1.1.1.3': { column: 136, lines: 2, link: 52, left: 93, fig: 24, cost: 24, row: 104, countRight: 140, figure: [179, 255], costRight: 188 },
+  'mouse|plain|L5|248|1.1.1.4.1': { column: 52, lines: 2, link: 100, fig: 44, cost: 48, row: 196, countRight: 51, figure: [6, 82], costRight: 90 },
+  'mouse|plain|L5|256|1.1.1.4.1': { column: 60, lines: 2, link: 100, fig: 44, cost: 48, row: 196, countRight: 51, figure: [14, 90], costRight: 98 },
+  'mouse|plain|L5|264|1.1.1.4.1': { column: 68, lines: 2, link: 100, fig: 44, cost: 24, row: 172, countRight: 51, figure: [22, 98], costRight: 99 },
+  'mouse|plain|L5|280|1.1.1.4.1': { column: 84, lines: 2, link: 80, fig: 44, cost: 24, row: 152, countRight: 51, figure: [38, 114], costRight: 99 },
+  'mouse|plain|L5|292|1.1.1.4.1': { column: 96, lines: 1, link: 58, fig: 44, cost: 24, row: 130, countRight: 51, figure: [50, 126], costRight: 99 },
+  'mouse|plain|L5|300|1.1.1.4.1': { column: 104, lines: 1, link: 58, fig: 44, cost: 24, row: 130, countRight: 51, figure: [58, 134], costRight: 99 },
+  'mouse|plain|L5|310|1.1.1.4.1': { column: 114, lines: 1, link: 58, fig: 24, cost: 24, row: 110, countRight: 51, figure: [68, 144], costRight: 99 },
+  'mouse|plain|L5|320|1.1.1.4.1': { column: 124, lines: 1, link: 58, fig: 24, cost: 24, row: 110, countRight: 51, figure: [78, 154], costRight: 99 },
+  'mouse|plain|L5|330|1.1.1.4.1': { column: 134, lines: 1, link: 58, fig: 24, cost: 24, row: 110, countRight: 51, figure: [88, 164], costRight: 99 },
+  'mouse|plain|L5|360|1.1.1.4.1': { column: 61, lines: 2, link: 52, left: 107, fig: 44, cost: 24, row: 124, countRight: 154, figure: [118, 194], costRight: 202 },
+  'mouse|plain|L5|400|1.1.1.4.1': { column: 101, lines: 1, link: 36, left: 107, fig: 44, cost: 24, row: 108, countRight: 154, figure: [158, 234], costRight: 202 },
+  'mouse|triangle|L3|248|1.1.6': { column: 70, lines: 2, link: 80, left: 113, fig: 24, row: 108, figure: [113, 124] },
+  'mouse|triangle|L3|256|1.1.6': { column: 78, lines: 2, link: 80, left: 121, fig: 24, row: 108, figure: [121, 132] },
+  'mouse|triangle|L3|264|1.1.6': { column: 86, lines: 1, link: 58, left: 129, fig: 24, row: 86, figure: [129, 140] },
+  'mouse|triangle|L3|280|1.1.6': { column: 102, lines: 1, link: 58, left: 145, fig: 24, row: 86, figure: [145, 156] },
+  'mouse|triangle|L3|300|1.1.6': { column: 47, lines: 2, link: 52, left: 165, fig: 24, row: 80, figure: [165, 176] },
+  'mouse|triangle|L3|310|1.1.6': { column: 57, lines: 2, link: 52, left: 175, fig: 24, row: 80, figure: [175, 186] },
+  'mouse|triangle|L3|320|1.1.6': { column: 67, lines: 2, link: 52, left: 185, fig: 24, row: 80, figure: [185, 196] },
+  'mouse|triangle|L3|330|1.1.6': { column: 77, lines: 2, link: 52, left: 195, fig: 24, row: 80, figure: [195, 206] },
+  'mouse|triangle|L3|340|1.1.6': { column: 87, lines: 1, link: 36, left: 205, fig: 24, row: 64, figure: [205, 216] },
+  'mouse|triangle|L3|360|1.1.6': { column: 107, lines: 1, link: 36, left: 225, fig: 24, row: 64, figure: [225, 236] },
+  'mouse|triangle|L3|400|1.1.6': { column: 147, lines: 1, link: 36, left: 265, fig: 24, row: 64, figure: [265, 276] },
+  'mouse|triangle|L4|248|1.1.1.5': { column: 49, lines: 2, link: 80, left: 92, fig: 24, row: 108, figure: [92, 103] },
+  'mouse|triangle|L4|256|1.1.1.5': { column: 57, lines: 2, link: 80, left: 100, fig: 24, row: 108, figure: [100, 111] },
+  'mouse|triangle|L4|264|1.1.1.5': { column: 65, lines: 2, link: 80, left: 108, fig: 24, row: 108, figure: [108, 119] },
+  'mouse|triangle|L4|280|1.1.1.5': { column: 81, lines: 2, link: 80, left: 124, fig: 24, row: 108, figure: [124, 135] },
+  'mouse|triangle|L4|292|1.1.1.5': { column: 93, lines: 1, link: 58, left: 136, fig: 24, row: 86, figure: [136, 147] },
+  'mouse|triangle|L4|300|1.1.1.5': { column: 101, lines: 1, link: 58, left: 144, fig: 24, row: 86, figure: [144, 155] },
+  'mouse|triangle|L4|310|1.1.1.5': { column: 111, lines: 1, link: 58, left: 154, fig: 24, row: 86, figure: [154, 165] },
+  'mouse|triangle|L4|320|1.1.1.5': { column: 121, lines: 1, link: 58, left: 164, fig: 24, row: 86, figure: [164, 175] },
+  'mouse|triangle|L4|340|1.1.1.5': { column: 52, lines: 2, link: 52, left: 184, fig: 24, row: 80, figure: [184, 195] },
+  'mouse|triangle|L4|360|1.1.1.5': { column: 72, lines: 2, link: 52, left: 204, fig: 24, row: 80, figure: [204, 215] },
+  'mouse|triangle|L4|400|1.1.1.5': { column: 112, lines: 1, link: 36, left: 244, fig: 24, row: 64, figure: [244, 255] },
+  'mouse|triangle|L5|248|1.1.1.4.1': { column: 28, lines: 4, link: 144, fig: 24, row: 172, figure: [71, 82] },
+  'mouse|triangle|L5|256|1.1.1.4.1': { column: 36, lines: 3, link: 122, fig: 24, row: 150, figure: [79, 90] },
+  'mouse|triangle|L5|264|1.1.1.4.1': { column: 44, lines: 2, link: 100, fig: 24, row: 128, figure: [87, 98] },
+  'mouse|triangle|L5|280|1.1.1.4.1': { column: 60, lines: 2, link: 80, left: 103, fig: 24, row: 108, figure: [103, 114] },
+  'mouse|triangle|L5|292|1.1.1.4.1': { column: 72, lines: 2, link: 80, left: 115, fig: 24, row: 108, figure: [115, 126] },
+  'mouse|triangle|L5|300|1.1.1.4.1': { column: 80, lines: 2, link: 80, left: 123, fig: 24, row: 108, figure: [123, 134] },
+  'mouse|triangle|L5|310|1.1.1.4.1': { column: 90, lines: 1, link: 58, left: 133, fig: 24, row: 86, figure: [133, 144] },
+  'mouse|triangle|L5|320|1.1.1.4.1': { column: 100, lines: 1, link: 58, left: 143, fig: 24, row: 86, figure: [143, 154] },
+  'mouse|triangle|L5|330|1.1.1.4.1': { column: 110, lines: 1, link: 58, left: 153, fig: 24, row: 86, figure: [153, 164] },
+  'mouse|triangle|L5|340|1.1.1.4.1': { column: 120, lines: 1, link: 58, left: 163, fig: 24, row: 86, figure: [163, 174] },
+  'mouse|triangle|L5|360|1.1.1.4.1': { column: 140, lines: 1, link: 58, left: 183, fig: 24, row: 86, figure: [183, 194] },
+  'mouse|triangle|L5|400|1.1.1.4.1': { column: 77, lines: 2, link: 52, left: 223, fig: 24, row: 80, figure: [223, 234] },
+  'phone|plain|L3|320|1.1.1': { column: 67.6, lines: 2, link: 52, left: 79, fig: 24, row: 80, countRight: 126 },
+  'phone|plain|L3|320|1.1.3': { column: 67.6, lines: 2, link: 52, left: 79, fig: 42, cost: 44, row: 142, countRight: 126, figure: [88.6, 172.6], costRight: 174 },
+  'phone|plain|L3|360|1.1.1': { column: 74, lines: 2, link: 52, left: 79, fig: 24, row: 80, countRight: 126 },
+  'phone|plain|L3|360|1.1.3': { column: 74, lines: 2, link: 52, left: 79, fig: 42, cost: 44, row: 142, countRight: 126, figure: [95, 179], costRight: 174 },
+  'phone|plain|L4|320|1.1.1.2': { column: 53.6, lines: 2, link: 52, left: 93, fig: 42, cost: 44, row: 142, countRight: 140, figure: [88.6, 172.6], costRight: 180.6 },
+  'phone|plain|L4|320|1.1.1.3': { column: 53.6, lines: 5, link: 118, left: 93, fig: 42, cost: 44, row: 208, countRight: 140, figure: [96.6, 172.6], costRight: 180.6 },
+  'phone|plain|L4|360|1.1.1.2': { column: 60, lines: 2, link: 52, left: 93, fig: 42, cost: 44, row: 142, countRight: 140, figure: [95, 179], costRight: 187 },
+  'phone|plain|L4|360|1.1.1.3': { column: 60, lines: 3, link: 74, left: 93, fig: 42, cost: 44, row: 164, countRight: 140, figure: [103, 179], costRight: 187 },
+  'phone|plain|L5|360|1.1.1.4.1': { column: 46, lines: 2, link: 52, left: 107, fig: 42, cost: 44, row: 142, countRight: 154, figure: [103, 179], costRight: 187 },
+  'phone|triangle|L3|320|1.1.6': { column: 43.6, lines: 3, link: 74, left: 161.6, fig: 24, row: 102, figure: [161.6, 172.6], box: 43.6 },
+  'phone|triangle|L3|360|1.1.6': { column: 50, lines: 2, link: 52, left: 168, fig: 24, row: 80, figure: [168, 179] },
+  'phone|triangle|L4|320|1.1.1.5': { column: 118.6, lines: 1, link: 58, left: 161.6, fig: 24, row: 86, figure: [161.6, 172.6] },
+  'phone|triangle|L4|360|1.1.1.5': { column: 125, lines: 1, link: 58, left: 168, fig: 24, row: 86, figure: [168, 179] },
+  'phone|triangle|L5|320|1.1.1.4.1': { column: 118.6, lines: 1, link: 58, left: 161.6, fig: 24, row: 86, figure: [161.6, 172.6] },
+  'phone|triangle|L5|360|1.1.1.4.1': { column: 125, lines: 1, link: 58, left: 168, fig: 24, row: 86, figure: [168, 179] },
 };
 
 // ---- The rows each form reads -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -330,11 +405,22 @@ function checkRow(context: Context, subject: Subject, row: RowReading, face: Rev
     if (lines !== pinned.lines) fail(`${lines} lines (${row.name.lines.join(' / ')}), ${pinned.lines} (the test-first print)`);
     if (!near(row.linkHeight, pinned.link, 1)) fail(`the link is ${fixed(row.linkHeight)} px high, ${fixed(pinned.link)} px (the test-first print, +/-1)`);
     // DL-854 (5a), (6a), (4a): a row on one line is as it is today, so where its cost line starts (the count's left edge; the figure's in a row with no count) and the heights of the figure line and of the cost-details link are the print's, +/-1.
-    if (!near(left, pinned.left, 1)) fail(`the cost line starts at +${fixed(left)} px, +${fixed(pinned.left)} px (the test-first print, +/-1) (F2-5)`);
+    if (pinned.left !== undefined && !near(left, pinned.left, 1)) fail(`the cost line starts at +${fixed(left)} px, +${fixed(pinned.left)} px (the print, +/-1) (F2-5)`);
     if (face.fig === null || !near(face.fig.height, pinned.fig, 1)) fail(`sub-line 1 is ${face.fig === null ? 'missing' : `${fixed(face.fig.height)} px high`}, ${fixed(pinned.fig)} px (the test-first print, +/-1) (F2-5)`);
     if (pinned.cost === undefined ? face.costLink !== null : face.costLink === null || !near(face.costLink.height, pinned.cost, 1)) {
-      fail(`the cost-details line is ${face.costLink === null ? 'missing' : `${fixed(face.costLink.height)} px high`}, ${pinned.cost === undefined ? 'there is none' : `${fixed(pinned.cost)} px`} (the test-first print, +/-1) (F2-5)`);
+      fail(`the cost-details line is ${face.costLink === null ? 'missing' : `${fixed(face.costLink.height)} px high`}, ${pinned.cost === undefined ? 'there is none' : `${fixed(pinned.cost)} px`} (the print, +/-1) (F2-5)`);
     }
+    // DL-858, DL-854 (4a), (5a), (6a): the row's height, the right edges, and the figure's edges (the left one +/-1 in a row on one line, +/-2 in a wrapped one: a figure wider than its room hangs left, A5.9).
+    const edge = (value: number): number => value - face.link.left;
+    if (!near(face.row.bottom - face.row.top, pinned.row, 1)) fail(`the row is ${fixed(face.row.bottom - face.row.top)} px high, ${fixed(pinned.row)} px (the print, +/-1)`);
+    if (pinned.countRight !== undefined && (face.count === null || !near(edge(face.count.right), pinned.countRight, 1))) fail(`the count ends at +${face.count === null ? 'none' : fixed(edge(face.count.right))} px, +${fixed(pinned.countRight)} px (the print, +/-1) (F2-5)`);
+    if (pinned.figure !== undefined) {
+      if (face.figure === null || !near(edge(face.figure.left), pinned.figure[0], wrapped ? 2 : 1) || !near(edge(face.figure.right), pinned.figure[1], 1)) {
+        fail(`the figure is at +${face.figure === null ? 'none' : `${fixed(edge(face.figure.left))} to +${fixed(edge(face.figure.right))}`} px, +${fixed(pinned.figure[0])} to +${fixed(pinned.figure[1])} px (the print, +/-${wrapped ? 2 : 1} at the left edge, +/-1 at the right) (F2-5)`);
+      }
+    }
+    if (pinned.costRight !== undefined && (face.costLink === null || !near(edge(face.costLink.anchor.right), pinned.costRight, 1))) fail(`the cost-details link ends at +${face.costLink === null ? 'none' : fixed(edge(face.costLink.anchor.right))} px, +${fixed(pinned.costRight)} px (the print, +/-1) (F2-5)`);
+    if (pinned.box !== undefined && !near(row.name.width, pinned.box, 1)) fail(`the name's box is ${fixed(row.name.width)} px, ${fixed(pinned.box)} px (the print, +/-1; a wrapped form is a link of 58 px and means R has moved: for master)`);
   }
 
   // F2-1: no word in more than two line boxes (DL-838 (2) 1), except DEF-229's named cell.
@@ -376,8 +462,19 @@ function checkRow(context: Context, subject: Subject, row: RowReading, face: Rev
       if (box !== null && box.right > edge) fail(`${what} ends ${fixed(box.right - (edge - 1))} px past the row's right edge less its padding-right of ${fixed(face.row.paddingRight)} px (F2-5)`);
     }
   }
-  // Heights as before (A5.29.5): sub-line 1 is one line (24) or the figure on its own line (about twice that); the cost-details link is one line or two (24 or 48) with a mouse, and 44 (two lines of 16 px are inside the minimum height) otherwise.
-  if (face.fig !== null && !(near(face.fig.height, 24) || face.fig.height >= 38)) fail(`sub-line 1 is ${fixed(face.fig.height)} px high, one line (24) or two (F2-5)`);
+  // Heights (A5.29.5, DL-858 (1a)): sub-line 1 is 24 +/-1 when the count and the figure are on one line (their vertical centres within 2 px), and a row with no count or no figure is one line; otherwise the figure is on a line under the count (its top at or below the count's
+  // bottom - 1) and sub-line 1 is the look's two-line height +/-1 (a mouse 44, the phones 42, a finger 36: the figure's own height differs by look). The cost-details link is one line or two (24 or 48) with a mouse, and 44 (two lines of 16 px are inside the minimum height) otherwise.
+  if (face.fig !== null) {
+    const centre = (box: { readonly top: number; readonly bottom: number }): number => (box.top + box.bottom) / 2;
+    const oneLine = face.count === null || face.figure === null || Math.abs(centre(face.count) - centre(face.figure)) <= 2;
+    if (oneLine) {
+      if (!near(face.fig.height, 24, 1)) fail(`sub-line 1 is ${fixed(face.fig.height)} px high, 24 px: the count and the figure are on one line (F2-5, DL-858 (1a))`);
+    } else if (face.count !== null && face.figure !== null) {
+      const two = TWO_LINES[look];
+      if (!near(face.fig.height, two, 1)) fail(`sub-line 1 is ${fixed(face.fig.height)} px high, ${two} px: the figure is on a line under the count (F2-5, DL-858 (1a))`);
+      if (face.figure.top < face.count.bottom - 1) fail(`the figure's top (${fixed(face.figure.top)} px) is above the count's bottom - 1 (${fixed(face.count.bottom - 1)} px) though sub-line 1 is two lines (F2-5, DL-858 (1a))`);
+    }
+  }
   if (face.costLink !== null) {
     const ok = look === 'mouse' ? near(face.costLink.height, 24) || near(face.costLink.height, 48) : face.costLink.height >= 43 && face.costLink.height <= 46;
     if (!ok) fail(`the cost-details line is ${fixed(face.costLink.height)} px high (${look === 'mouse' ? '24 or 48' : '44'}) (F2-5)`);
