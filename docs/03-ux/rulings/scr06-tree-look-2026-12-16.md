@@ -1337,7 +1337,7 @@ The model reproduces **every** reading of F-1 to 0.1 px, which is why the number
 
 #### A5.28.3 Flagged rows (blocked Calculate: status icon and triangle), levels 3 to 5
 
-Set C unless a bracket says set W. "Edge" = the margin to the wrap law (W less 126 + N); a state within 5 px of the law is **not asserted** (either state meets every term); the terms are. Heights: unwrapped `8 + max(24, lh x n)` and not under 44 (the finger's `--control-h`); wrapped `36 + lh x n` (4 + 24 + 4 + lh x n + 4), +20 when the number takes a line of its own. Name line height `lh` = **22** on phones (14 px) and **16** with a finger (12 px, look M from level 3). Lines are "Invented text" (13 characters), modelled with the glyph advances of C2 of the re-check and always asserted as **at most**.
+Set C unless a bracket says set W. "Edge" = the margin to the wrap law (W less 126 + N); a state within 5 px of the law is **not asserted** (either state meets every term); the terms are. Heights: unwrapped `8 + max(24, lh x n)` and not under 44 (the finger's `--control-h`); wrapped `36 + lh x n` (4 + 24 + 4 + lh x n + 4), +20 when the number takes a line of its own. Name line height `lh` = **22** on phones (14 px) and **16** with a finger (12 px, look M from level 3). Lines are "Invented text" (13 characters), modelled with the glyph advances of C2 of the re-check. **Asserted as equal to the table (DL-843 C1: "equal, not at most"), except at the five edge cells, where "at most" follows from term 4 (A5.28.11).**
 
 | Look | Level | State (edge) | Name box / **column** | Lines | Link height | Was (r) |
 |---|---|---|---|---|---|---|
@@ -1350,11 +1350,11 @@ Set C unless a bracket says set W. "Edge" = the margin to the wrap law (W less 1
 | **M, T = 300** (links 176 / 171 / 166) | 3 | **EDGE** (+3; W +2): one line col 39 (W 38), 2 lines, 44; or wrapped col 114, 1 line, 52 | | at most 2 | 44 to 52 | 38.0, 2 lines, 44 |
 | | 4 | **wrapped** (-16.0; W -17.4) | 159 / **109** | **1** | **52** | 18.6, 5 lines, 88 |
 | | 5 | **wrapped** (-35.0; W -36.8) | 154 / **104** | **1** | **52** | 0.0, 12 lines, 200 |
-| **M, T = 310** (off-edge, recommended) | 3 / 4 / 5 | one line (+13) / **wrapped** (-6.0; W -7.4) / **wrapped** (-25) | 174 col 49 / 169 col 119 / 164 col 114 | 2 / 1 / 1 | 44 / 52 / 52 | |
-| **M, T = 320** (default; links 196 / 191 / 186) | 3 | one line (+23) | 184 / **59** (W 58) | 2; no split | 44 | same: not changed |
+| **M, T = 310** (off-edge, recommended) | 3 / 4 / 5 | one line (+13) / **wrapped** (-6.0; W -7.4) / **wrapped** (-25) | **99** col 49 / 169 col 119 / 164 col 114 (level 3: box 99, **corrected by DL-843 C3**; the first print gave W, 174) | 2 / 1 / 1 | 44 / 52 / 52 | |
+| **M, T = 320** (default; links 196 / 191 / 186) | 3 | one line (+23) | **109** / **59** (W 58) (box 109, **corrected by DL-843 C3**; the first print gave W, 184) | 2; no split | 44 | same: not changed |
 | | 4 | **EDGE** (+4; W +2.6): one line col 40 (W 38.6), 2 lines, 44; or wrapped col 129, 1 line, 52 | | at most 2 | 44 to 52 | 38.6, 2 lines, 44 |
 | | 5 | **wrapped** (-15.0; W -16.8) | 174 / **124** | **1** | **52** | 19.2, 5 lines, 88 |
-| **M, T = 330** (off-edge, recommended) | 3 / 4 / 5 | one line (+33) / one line (+14) col 50 / **wrapped** (-5.0; W -6.8) col 134 | | 2 / 2 / 1 | 44 / 44 / 52 | |
+| **M, T = 330** (off-edge, recommended) | 3 / 4 / 5 | one line (+33) / one line (+14) / **wrapped** (-5.0; W -6.8) | **119** col **69** / **100** col 50 / 184 col 134 (levels 3 and 4: **added by DL-843 C3**; the first print had no boxes) | 2 / 2 / 1 | 44 / 44 / 52 | |
 | **M, T = 360** (236 / 231 / 226) | 3 / 4 / 5 | one line (+63 / +44 / +25) | cols **99 / 80 / 61** (W 98 / 78.6 / 59.2) | 1 / 1 / 2 | 44 | same: not changed |
 | **M, T = 400** (276 / 271 / 266) | 3 / 4 / 5 | one line (+103 / +84 / +65) | cols **139 / 120 / 101** | 1 / 1 / 1 | 44 | same: not changed |
 
@@ -1430,7 +1430,7 @@ Looks: **320 x 640 and 360 x 800 (touch)**; **1024 x 768 and 1366 x 768 with a f
 2. **The name is inside the row by its box** (A5.27 (v) 2): name box right edge at most the link's right edge less 8, +1; left edge at least the link's left plus 4, -1.
 3. **No sideways scroll, no exception:** page and body 0; the nav and every ancestor `li` at most 1; `treeBoxProblems` empty.
 4. **Name column at least 34 and no word in more than two line boxes** at every cell above, flagged and plain, **no named exception** (DEF-229's exception stays the mouse's alone).
-5. **State and values as the tables** (A5.28.3, A5.28.4): wrapped or one line; box and column +/-2; line count **at most** the table (flagged and plain rows); link height +/-2, the **m** values fixed from the first CI run. **Not asserted:** the state of the three edge cells (360 phone level 4 flagged; finger T = 300 level 3 and T = 320 level 4 flagged; phone 320 level 5 plain; finger T = 310 level 5 plain); at those only terms 1 to 4 and "link height at most 76 (phone) or 54 (finger)" are asserted.
+5. **State and values as the tables** (A5.28.3, A5.28.4): wrapped or one line; box and column +/-2; line count **equal** to the table at every asserted cell (flagged and plain rows; **DL-843 C1, replacing "at most"**); link height +/-2, the **m** values fixed from the first CI run. **Not asserted:** the state of the **five** edge cells (360 phone level 4 flagged; finger T = 300 level 3 and T = 320 level 4 flagged; phone 320 level 5 plain; finger T = 310 level 5 plain); at those only terms 1 to 4 and the height caps of A5.28.11 are asserted (**DL-843 C4**; this replaces the single "76 / 54" of the first print, and corrects "three" to five).
 6. **Plain rows unchanged, asserted by value:** levels 1 to 4 at every look above, level 5 at 360 and at 320 phone and at finger T = 320 and up, at the heights and columns they read today (A5.8, A5.23 re-based). F-1d's cell (level 5, T = 300) is asserted as **wrapped, column 128 +/-2 (W: the same), 1 line, link 52 +/-2**.
 7. **Unchanged, green with no edit:** the mouse tests of A5.26 and A5.27 (including the DEF-229 exception at 248), SCR-06 baseline (with DEF-231's wait), SCR-07, 768 px and 768 to 1023 px, and the plain level-5 mouse test.
 8. **Hazard to read in the first CI run, not a rule:** the arrow cell (44 px, `items-start`) sits at the top of a wrapped row; a wrapped row is 52 to 72 px high, so the arrow and the tile line are on the first line together, as on the mouse. If CI shows the arrow centred on the whole row, it comes back to me.
@@ -1442,6 +1442,33 @@ Looks: **320 x 640 and 360 x 800 (touch)**; **1024 x 768 and 1366 x 768 with a f
 - **qa-engineer:** F-1a to F-1d are closed by this rule; F-1e is a sheet correction (below).
 - **ux-expert (me), after the PR:** the measured read of the three looks, including the edge cells.
 - **Hand-check sheet** (`docs/07-qa/dl-hand-checks-h1-h2-h6-h7-nprime.md`, not edited): add "a blocked-Calculate Part, level 4 and 5, on a 320 and a 360 phone and with a finger at 300 to 330: name on its own line under the tile and number, mark on the name's line, no letter-per-line"; replace L-7's "at most two lines" with "at most three lines at 292 and below, or no word split twice and a column of 34 or more" (F-1e).
+
+#### A5.28.11 Errata and conditions of DL-843 (C1, C3, C4; 2026-12-18; docs only; no rule changes)
+
+Master confirmed A5.28 with conditions C1 to C6 (DL-843). The ones that change this ruling's text are below; the table of A5.28.3 and item 5 of A5.28.9 are corrected **in place**, and each correction is marked "DL-843". **C2, C5 and C6 are the developer's and stand as master wrote them** (C2: every unchanged cell is taken from the print of the test-first run on `cc89d87b` and asserted after the change at +/-1 px for box, column and link height, with an equal line count; C5: the comment above the block states the new reach; C6: each touch case polls until the tree column equals the stored width, each phone case waits until the drawer is open, and each case asserts that the fixture rows it reads were found, flagged and plain).
+
+**C1, line counts are equal.** At every asserted cell of A5.28.3 and A5.28.4 the line count is **equal** to the table, not "at most" (DL-838 (2): each term asserted strictly; A5.27 (v) 5). "At most" stays only at the five edge cells, where the state is not asserted and "at most 3" follows from term 4 (column at least 34, no word in more than two line boxes).
+
+**C3, errata to the table (the first print gave W, the link's content width, where the cell is headed "Name box").** An unwrapped flagged row's box is the column plus the 50 px of the mark's zone, that is **W - 40 - N**; a wrapped row's box is W (those cells were right). The four cells:
+
+| Cell | Box | Column | Lines | Link height |
+|---|---|---|---|---|
+| T = 310, level 3 | **99** (was printed 174) | 49 | 2 | 44 |
+| T = 320, level 3 | **109** (was printed 184) | 59 | 2 | 44 |
+| T = 330, level 3 | **119** (no box was printed) | **69** | 2 | 44 |
+| T = 330, level 4 | **100** (no box was printed) | 50 | 2 | 44 |
+
+Check (set C): T = 310, W = 174 and N = 35.0, column 174 - 90 - 35 = 49, box 99; T = 320, W = 184, column 59, box 109; T = 330, level 3, W = 194, column 69, box 119; T = 330, level 4, W = 189 and N = 49.0, column 50, box 100. T = 330 level 5 stays wrapped, box 184 (= W), column 134.
+
+**C4, height caps at the five edge cells** (the state is not asserted there; terms 1 to 4 are, with line count at most 3 and this cap on the link's height):
+
+| Edge cell | Link height at most |
+|---|---|
+| 360 x 800 phone, level 4, flagged | **76** |
+| 320 x 640 phone, level 5, plain | **76** |
+| Finger, T = 300, level 3, flagged | **54** |
+| Finger, T = 320, level 4, flagged | **54** |
+| Finger, T = 310, level 5, plain | **58** (not 54: if the row lands unwrapped at a 36 px column, 12 px type can take 3 lines, 8 + 3 x 16 = 56 px, and that state meets every term) |
 
 
 ---
@@ -1470,6 +1497,7 @@ The message becomes the **first row of the bar**: full width, above every button
 @media (max-width: 767px) { .review-action-bar > div:has(> [data-slot='alert']) > button { flex: 1 1 auto; } }
 ```
 
+- **Amended by A2.13 (DL-844 C7):** the alert's `order` is **-2**, not -1 (so that the busy line, `order: -1`, sits between it and the buttons), and one more rule is added for the busy line. A2.13.2 prints the whole block as it must read. Nothing of A2.10 is in the build yet (`cc89d87b` has no `display: contents`), so there is no code to change.
 - **Why `display: contents` and not a markup change:** moving the `Notice` out of `RecalculateButton` is a change to a first-load client file with 37 B of room (RISK-060). The wrapper is a plain `div` with no role, so removing its box changes nothing in the accessibility tree; the button, the `p` and the alert stay in the DOM in the same order. The button is not re-created, so **focus stays on it** (it is the same element; CSS cannot blur it).
 - **`width: auto` and `flex: 1 1 auto`:** the button is `w-full md:w-auto` so that it fills its wrapper; without the wrapper `w-full` would make it a full row. The two lines give it back its width (content) and, below 768 px, the grow that `.review-action-bar > *` gives every other item (that rule now matches the wrapper, which has no box). This keeps the button rows **identical to the no-message bar**.
 - **The alert:** `flex: 0 0 100%` is the whole inner width of the bar (the bar's 16 px, or 32 px from 1280 px, of side padding stays); `order: -1` puts it first; the bar's own `gap: var(--s-3)` (12 px) separates it from the buttons. The row's own box: border 1 px (4 px at the left), padding **8 px by 12 px**, icon 16 px, gap 8 px, **12 px on a 16 px line** (`--fs-label`, the floor of T9 and the size of the calculated line, A2.7).
@@ -1610,3 +1638,107 @@ Bar with the message = bar without it + 12 + the row (button rows as N-prime mea
 - **TL-23:** unchanged otherwise; the 12 px contrast case in axe now runs on the longer sentence.
 
 **6. Issues for other roles.** developer: `CALCULATE_FAILED` to the spec words, with the CSS of A2.10, tests first; state Stage 11b. master: the deviation (build text against spec 0.30) is a Sev-3 companion of the A2.10 defect; same PR. coordinator: the 320 px number (item 3), one question only if 52 percent is not accepted. ux-expert (me): the mock-up frame follows in #1127.
+
+
+---
+
+## Amendment 2, addendum 2 (2026-12-19; session clock 18 Dec): the busy line during the refresh after a failed Recalculate (A2.13, DL-844 C7)
+
+### A2.13 Where the busy line sits while the failed-Recalculate message shows: a row of its own between the message and the buttons. **CSS only; no markup change; 0 B of JavaScript; no STOP**
+
+| Field | Value |
+|---|---|
+| Author / date | ux-expert, 2026-12-19 (session clock 18 Dec) |
+| Asked by | Master, DL-844 C7: "to be ruled before the (A) code"; "a ruling that meets (a) to (d) needs no new master round; the developer cites it" |
+| Terms (DL-844 C7) | **(a)** the button rows have the no-message membership at every look during the refresh; **(b)** never three button rows at 1024 or 1366 px; **(c)** the busy line's words are visible as today, and the `p` stays the polite live region; **(d)** no sideways scroll |
+| Source read | `git show cc89d87b`: `recalculate-button.tsx` lines 88 to 110 (after a failed press `setProblem(failedLine)` is set and `startRefresh(() => router.refresh())` runs in the same batch, so `busy = sending or refreshing` is true while the alert is on screen; the `p` is `aria-live="polite"` with class `text-label text-ink-2` while busy and `sr-only` when not); `review-actions.tsx` lines 236 to 330 (the Recalculate wrapper is `div.flex.flex-col.gap-s-1`, a direct child of the bar); `globals.css` lines 434 to 468 (`.review-action-bar`: a wrapping flex row, `gap: var(--s-3)`, `justify-content: flex-end`); `--fs-label` 12 px and `--lh-label` 16 px |
+| Not done | **No browser, no build, no measurement.** Widths and heights are arithmetic from the CSS and markup above and from A2.10 to A2.12; the busy line's width (33 characters, about 185 px at 12 px, +/-10 percent) is modelled |
+
+#### A2.13.1 The state, and what A2.10 does to it
+
+The two things are on screen together only in the refresh that follows a failed press: a `failed` answer, no answer, or a 409 that is not acknowledged (the 409 title or the `CALCULATE_FAILED` sentence is the alert; the refresh runs). A2.10's `display: contents` removes the wrapper's box, so the busy `p` (a child of the wrapper, after the button and before the alert) becomes **a flex item of the bar**, sized by its content: about 185 px wide, in DOM order right after Recalculate. In the five-button state at 1024 and 768 px that is a sixth item of about 197 px (with the gap) among buttons that already take 599 of the 680 px of a row (DL-844 (3)), and master reads that it can push the bar to three button rows, with the busy line between two buttons, for as long as the refresh takes. Under A2.10 as printed "the busy line, untouched" no longer holds.
+
+#### A2.13.2 The ruling: a full-width row between the message and the buttons
+
+**The busy line is a full-width row of its own, one line high, directly under the message and above the first button row.** One new rule; one number changed in A2.10's alert rule (the message becomes `order: -2` so the busy line, `order: -1`, falls between it and the buttons, which keep `order: 0`). The block as it must read after A2.10, A2.12 and this ruling (the clamp is 5 lines, A2.12 item 4):
+
+```css
+/* The failed-Recalculate message (A2.10, A2.12, A2.13): a row of its own above the buttons, so it is never a member of a button row. The wrapper that holds it stops being a box, so the button is a flex item of the bar as it is when there is no message. While the refresh that follows a failed press runs, the busy line is a second row of its own between the message and the buttons (A2.13): never a member of a button row. */
+.review-action-bar > div:has(> [data-slot='alert']) { display: contents; }
+.review-action-bar > div:has(> [data-slot='alert']) > button { width: auto; }
+.review-action-bar > div > [data-slot='alert'] { order: -2; flex: 0 0 100%; min-width: 0; padding: var(--s-2) var(--s-3); gap: var(--s-2); font-size: var(--fs-label); line-height: var(--lh-label); }
+.review-action-bar > div > [data-slot='alert'] > svg { width: 16px; height: 16px; margin-top: 0; }
+.review-action-bar > div > [data-slot='alert'] [data-slot='alert-description'] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.review-action-bar > div:has(> [data-slot='alert']) > p { order: -1; flex: 0 0 100%; min-width: 0; }
+@media (max-width: 767px) { .review-action-bar > div:has(> [data-slot='alert']) > button { flex: 1 1 auto; } }
+```
+
+**How it works, and why this is all it takes**
+
+- The new selector reaches only the `p` that is a direct child of the Recalculate wrapper while the wrapper holds the alert. No other bar wrapper has a `[data-slot='alert']` child (DL-844 (1)), and the wrapper has no other `p`. Between the three flex items of the wrapper the bar now orders: the message (-2), the busy line (-1), then every button (0), each by DOM order inside its order. The message and the busy line each take 100 percent of the bar's inner width, so each is a line of its own; the buttons wrap after them exactly as they do without the message.
+- **It sets only properties that the idle `p` ignores.** When the refresh is not running the `p` is `sr-only` (absolutely positioned, 1 px, clipped, margin -1 px; Tailwind utilities in a layer). An absolutely positioned box takes no part in the flex layout, so `order`, `flex` and `min-width` change nothing, and nothing painted or announced changes. The rule must **not** set `display`, `position`, `margin`, `padding`, `width` or `height`: an unlayered `margin` would beat the layered `sr-only` and un-hide the empty line. It does not depend on `data-recalculating`, so it holds if that hook is renamed. While busy, the `p` is a static box with the `text-label` (12 px on 16 px) and `text-ink-2` it has today; the rule does not touch type or colour.
+- **Accessibility tree and focus:** `order` is paint order only. The `p` is not focusable and keeps its place in the DOM (after the button, before the alert), so the live region is announced as today (`aria-live="polite"`; the `p` is always in the DOM, so its text change is announced), the alert is announced as in A2.10 (`role="alert"` on insertion), and no tab stop moves. Focus stays on Recalculate (`aria-busy`, enabled).
+- **Where the rows end up (the bar, top to bottom):** 13 px (the border and the top padding) + the message row (18 + 16 n) + 12 + **the busy row (16)** + 12 + the button rows (56 each) as without the message. The busy row has no padding and no border: the line is one 16 px line, 12 px of type, left-aligned at the bar's content edge (16 px; 32 px from 1280 px), full width so it cannot wrap before 256 px (the narrowest bar at 320 px; the line is about 185 px, so **one line at every look**, 400 percent zoom included).
+- **The message does not move relative to the bar's top** (13 px, as settled). While the bar is pinned to the window's bottom it grows **upward**, so the buttons stay where they are on screen as the busy line comes and goes; the message and the bar's top edge move up by 28 px for the length of the refresh and come back. That is the whole cost. (Where the bar is in flow, because the page is short or the window is under 521 px high, the buttons move down 28 px instead; the test therefore asserts the buttons' place **inside the bar**, from its bottom edge, and not on screen.)
+
+#### A2.13.3 Alternatives I rejected (CSS only, none of them needs markup)
+
+| Option | Why not |
+|---|---|
+| Leave the busy line as a flex item (A2.10 as printed) | Fails (a) and (b): the line is a member of a button row, about 197 px with the gap, and can make three rows |
+| The busy line in the message's own row (message `flex: 1`, the line to its right) | The message loses about 200 px: at 1024 its 622 px sentence goes from one to two lines, so the message row would change height during the refresh; at 360 and 320 (text widths 243 and 203 px) the message would get about 40 to 50 px, which is unreadable on a phone |
+| The busy line absolutely positioned (over the message, or floating above the bar) | Over the message it hides the words the person has just been told; floating above the bar it covers page content and a focused control (2.4.11), is not counted in the height the page keeps clear of (`data-sticky-bar`), and breaks where the bar is `static` below 521 px of height (the containing block changes) |
+| Hide the message (visibility or height 0) while the refresh runs | The person is told, then the words vanish and come back: flicker; and the alert would be removed from view while its sentence is the thing to read |
+| The busy line as a row **after** the buttons (`order: 1`) | Same height cost as the chosen row, but in a pinned bar the buttons would move up by 28 px on screen at the start of the refresh and down at its end, under the pointer; above the buttons they stay where they are |
+| Wrap the pair in a wrapper | Needs markup, a change to a first-load client file with 37 B of room (RISK-060). Not needed |
+
+#### A2.13.4 The four terms of C7
+
+| Term | Result | Why |
+|---|---|---|
+| **(a)** Button rows have the no-message membership at every look during the refresh | **Holds** | The busy line and the message are two full-width flex items (basis 100 percent, no grow, `min-width: 0`) that each take a flex line of their own. The buttons are the same flex items with the same bases as without the message (A2.10's `width: auto` and, below 768 px, `flex: 1 1 auto`), so they wrap into the same lines. Each button's top is its no-message top + 12 + the message row + 28, and its width is the same +/-1 |
+| **(b)** Never three button rows at 1024 or 1366 | **Holds** | The button rows are the no-message rows: 1 at 1366 (N-prime's 69 px bar), 2 at 1024 and 768 for five buttons (the pre-existing wrap: DL-844 (3), Sev-4), 1 for four. The message and the busy line are **not button rows**; they are counted apart (A2.10.3: "13 + 56 x button rows + 12 + message row", now "+ 12 + 16" more during the refresh). **Reading, for the record:** C7 (b) says "three button rows"; if someone counts the message and the busy line as rows the bar has 4 lines at 1024 with five buttons, as it has 3 settled, and no CSS-only placement could satisfy that count |
+| **(c)** The words are visible as today; the `p` stays the polite live region | **Holds** | The `p` keeps its class, text, `aria-live="polite"` and place in the DOM; only the flex properties change. It is painted in the bar, on the bar's surface, in `ink-2` at 12 px as it is today (the bar was its background before) |
+| **(d)** No sideways scroll | **Holds** | Both rows are 100 percent of the bar's inner width with `min-width: 0`, the bar's inner width is at least 256 px (320 px look), the line is about 185 px and the words wrap normally. At 320 x 256 (400 percent zoom) the bar is `static` (TL-21) and the rows only make it 28 px taller |
+
+#### A2.13.5 The heights during the refresh
+
+**Bar = the settled bar (A2.12 item 3, DL-844 C8) + 28** (12 of gap + the 16 px line). n is the message's own line count and is the same during and after the refresh. Modelled; fixed from the first CI run at +/-2 (DL-826 (3)); the relation "+28 +/-2 of the settled height read in the same case" is the one asserted strictly.
+
+| State (buttons) | Phase | 1366 | 1024 | 768 | 360 | 320 |
+|---|---|---|---|---|---|---|
+| Cleared, rates changed (5) | settled | 115 | 171 or 187 | 171 or 187 | 315 | 331 |
+| | **during the refresh** | **143** | **199 or 215** | **199 or 215** | **343** | **359** |
+| Never calculated (4) | settled | 115 | 115 or 131 | 115 or 131 | 203 | 219 |
+| | **during the refresh** | **143** | **143 or 159** | **143 or 159** | **231** | **247** |
+| Unlocked, Draft (4) | settled | 115 | 115 or 131 | 115 or 131 | 203 | 275 |
+| | **during the refresh** | **143** | **143 or 159** | **143 or 159** | **231** | **303** |
+
+"Or" is n = 1 or 2 at 1024 and 768 only (A2.12 item 3; C8: n is not pinned there). The caps of C8 carry over plus 28: **at 360 at most 345 (n at most 3), at 320 at most 361 (n at most 4)**. **The one number to see:** the cleared state at 320 x 640 is 359 px **during the refresh**, 56 percent of a 640 px view, against 331 settled and 333 today (settled). The line is there for as long as the refresh takes (a round trip to the server, usually well under a second to a few seconds) and it is on the phones' worst cell only; it is not a binding term (C7 sets none on height; C8's 333 is the settled bar). Today's height during a refresh is not measured, so no comparison is claimed. At 320 x 256 the bar is `static` and is 28 px taller in the page, not in the view.
+
+#### A2.13.6 Tests (test-first; TL-22 gains item 9, TL-23 gains item 7; every other reading after the error is taken once `data-recalculating="false"`, as C7 says)
+
+**How the state is held:** the case forces the recalculate request to 500 as N-prime did, **delays the route that `router.refresh()` calls** (the page's RSC request, `page.route` on the estimate's URL with the `RSC` request header, fulfilled only when the test releases it), waits for the bar, then for `data-recalculating="true"` **and** the alert to be found once, and reads. It then releases the route, waits for `data-recalculating="false"`, and takes the settled reading of items 1 to 8 as before. Looks: 1366 x 768, 1024 x 768 and 768 x 1024 with a mouse; 360 x 800 and 320 x 640 with touch; states cleared (five buttons), never calculated and unlocked Draft. The bar must be present and the alert found before any reading (the DEF-231 wait).
+
+**TL-22, new item 9 (during the refresh):**
+
+1. **The line:** exactly one `p[aria-live="polite"]` in the bar, not inside the alert; its text is exactly `Calculating. This takes a moment.`; computed `position` is `static`, `font-size` 12 px, `line-height` 16 px; its box is **16 +/-1 high** (one line), its width equals the bar's inner width +/-1, its `scrollWidth` is at most its `clientWidth` + 1, and it is not clipped (no `clip` or `clip-path`, `opacity` 1, `visibility` visible).
+2. **The order:** alert top < line top < the first button's top. Line top = the alert's bottom + 12 +/-1; the first button's top = the line's bottom + 12 +/-1; alert top = the bar's top + 13 +/-1 (as settled); no button is above the line.
+3. **(a) Membership:** each button's row membership is the same as in the pre-error reading; each button's top is its pre-error top + 12 + the message row + 28 +/-1; each button's width is the same +/-1 (below 768 px, +/-1 of its stretched width). The distance from each button's bottom edge to the bar's bottom edge is the same during the refresh and after it, +/-1 (the line goes above the buttons; the test does not assert their place on screen).
+4. **(b) Rows:** the button rows are counted from the buttons' own tops (the alert and the line are not buttons): **1 at 1366; at most 2 at 1024 and 768; never 3 at 1024 or 1366**; and equal to the pre-error count.
+5. **Height:** the bar's height is the settled height read in the same case + 28 +/-2, and equals the table of A2.13.5 +/-2 (the **m** values fixed from the first CI run; at 1024 and 768 the test reads the message's own n and asserts `13 + 56 x rows + 12 + (18 + 16 n) + 12 + 16`). Never above the C8 caps plus 28 (345 at 360, 361 at 320).
+6. **(d) No sideways scroll:** page, body and bar 0 (`scrollWidth - clientWidth` at most 1); at 320 x 256 the bar's `position` is `static` with the message and the line present.
+7. **After the release (the way back):** `data-recalculating` is `false`; the `p` is `sr-only` again (its box at most 1 px high, its text empty); the bar's height is the settled height; the alert's text, top and height are unchanged by the release; the alert is still found once.
+8. **(c) The region is the same one:** the `p` is the same DOM node before and after the release (its `aria-live` is `polite` in both), and there is still exactly one `[role="alert"]` in the bar.
+
+**TL-23, new item 7 (during the refresh):** the held state at 1024 x 768 (mouse) and 320 x 640 (touch): `document.activeElement.id` is `review-calculate`; Recalculate is `aria-busy="true"` and not `disabled`; exactly one `[role="alert"]`; the polite `p` is there with the text above; **axe finds no violation** (the case is 12 px `ink-2` on the bar's surface); Tab from Recalculate goes to the next button in DOM order (the line and the alert are not tab stops).
+
+**Unchanged, green with no edit:** TL-15 to TL-21; the busy-state test with no message (the line under its button, the skeleton: N-prime C1-1); the first-open-failure tests; TL-22 items 1 to 8 and TL-23 items 1 to 6, read at `data-recalculating="false"`.
+
+#### A2.13.7 Bytes, and hand-offs
+
+- **Bytes:** 0 B of JavaScript (one CSS rule of about 110 B and one changed number). `/estimates/[code]` stays at most 197,000 B; the PR states Stage 11b (RISK-060, 37 B of room, is untouched).
+- **developer:** `src/app/globals.css` only, the block of A2.13.2 (it replaces the block of A2.10.2 and the clamp of A2.12 item 4) with a comment above it, and the `.review-action-bar` comment gains one sentence; `review-texts.ts` per A2.12; tests TL-22 (items 1 to 9) and TL-23 (items 1 to 7) first. Cite A2.13 in the PR for the busy-line placement; master needs no further round (DL-844 C7).
+- **master:** C7 is ruled and meets (a) to (d) as written. The one reading that is not mine to settle is the count in the (b) row of A2.13.4 (button rows, as C7 says). The during-refresh height at 320 (359 px, 56 percent of the view) is stated, and no term binds it.
+- **qa-engineer:** nothing new; the hand-check for the failed Recalculate gains "while the page refreshes after the error, the line 'Calculating. This takes a moment.' is under the message and above the buttons; the buttons do not move".
+- **ux-expert (me), later:** the mock-up's SCR-06 error frame shows the settled state (A2.10); a refreshing frame is optional and is not owed.
