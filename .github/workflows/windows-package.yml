@@ -258,25 +258,47 @@ jobs:
       # The backup keeps 20 % of the disk free (the product rule, ADR-015 Amendment 3: a copy is made only if 20 % of the volume is still free afterwards). The hosted runner's
       # C: drive is about 150 GB with about 25 GB free, which is below that. The runner's large toolchains that this job never uses are removed, and the job states how much
       # is free. The rule itself is not changed and has no override for CI.
-      - name: Free space on drive C (remove the unused Android SDK and toolchains) and check that the backup's 20 percent rule can pass
+      # What the job uses and therefore keeps: Node.js (setup-node in the tool cache, and C:\Program Files\nodejs), the pinned npm, Git (checkout), Windows PowerShell 5.1 and
+      # Pester, PostgreSQL 17 (C:\Program Files\PostgreSQL, the image's own service), WinSW and age (downloaded into the runner's temp folder), the .NET and Windows tools the scripts
+      # call, and Visual Studio and the Windows SDKs. `npm ci` builds no native module (no node-gyp, no compiler: Prisma, esbuild, SWC and @node-rs/argon2 ship prebuilt binaries),
+      # and nothing here calls Python, Perl, Java, Rust, R, Julia, Haskell, conda, LLVM, the Azure CLI or Selenium. Visual Studio is left alone on purpose: it is the largest
+      # folder but also the one whose removal is slowest and least certain, and the toolchains below are enough.
+      # How much is needed: the first run of this step on master (run 50206628879) ended with 34.6 GB free and passed the old check (20 % plus 4 GB = 34.0 GB) with 0.6 GB to spare.
+      # The job then used about 5 GB more (4.9 GB measured: the install, the update and its second release, PostgreSQL's data, the backups), and the restore tests stopped with
+      # "low-space": 29.69 GB free, 29.98 GB (20 %) must stay free. So the check asks for 20 % plus that later use (5 GB, rounded up) plus a 3 GB margin: 20 % plus 8 GB. This only
+      # makes this pre-check stricter, so that a runner with too little room fails here, early and with a clear message, not in the restore tests.
+      - name: Free space on drive C (remove the unused toolchains) and check that the backup's 20 percent rule can pass
         run: |
           $ErrorActionPreference = 'Continue'
+          function Get-FreeGb { return ([System.IO.DriveInfo]::new('C')).AvailableFreeSpace / 1GB }
           $drive = [System.IO.DriveInfo]::new('C')
           Write-Host ("C: before: {0:N1} GB free of {1:N1} GB" -f ($drive.AvailableFreeSpace / 1GB), ($drive.TotalSize / 1GB))
           $candidates = @('C:\Android', 'C:\Program Files (x86)\Android', $env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, $env:ANDROID_NDK_HOME, $env:ANDROID_NDK_ROOT)
-          foreach ($tool in 'CodeQL', 'Go', 'Ruby', 'PyPy', 'Java_Temurin-Hotspot_jdk') { $candidates += "C:\hostedtoolcache\windows\$tool" }
+          foreach ($tool in 'CodeQL', 'Go', 'Ruby', 'PyPy', 'Java_Temurin-Hotspot_jdk', 'Python', 'julia') { $candidates += "C:\hostedtoolcache\windows\$tool" }
+          # Not used by this job: conda, Strawberry Perl, R, LLVM, Julia, Haskell (ghcup, cabal), the Selenium drivers and the Azure CLI, and Rust (the image's CARGO_HOME and RUSTUP_HOME).
+          $candidates += 'C:\Miniconda', 'C:\Strawberry', 'C:\Program Files\R', 'C:\Program Files\LLVM', 'C:\Julia', 'C:\ghcup', 'C:\cabal', 'C:\SeleniumWebDrivers', 'C:\selenium', 'C:\Program Files\Microsoft SDKs\Azure'
+          $candidates += $env:CARGO_HOME, $env:RUSTUP_HOME, (Join-Path $env:USERPROFILE '.cargo'), (Join-Path $env:USERPROFILE '.rustup')
+          # A folder that holds, or is, something this job needs is never removed (a safety net against a mistake in the list or in an environment variable).
+          $protected = @($env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:PGBIN, 'C:\Program Files\nodejs', 'C:\Program Files\PostgreSQL', 'C:\Program Files\Git', 'C:\Windows')
           foreach ($folder in ($candidates | Where-Object { $_ } | Sort-Object -Unique)) {
             if (-not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
             $item = Get-Item -LiteralPath $folder -Force
             if ($item.LinkType) { continue }
+            $root = $folder.TrimEnd('\') + '\'
+            if ($root.Length -le 3) { Write-Host ("kept {0}: it is a drive root" -f $folder); continue }
+            $holds = @($protected | Where-Object { $_ -and (($_.TrimEnd('\') + '\').StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) })
+            if ($holds.Count -gt 0) { Write-Host ("kept {0}: it holds {1}" -f $folder, $holds[0]); continue }
+            $freeBefore = Get-FreeGb
             & "$env:SystemRoot\System32\cmd.exe" /c rd /s /q "$folder" 2>&1 | Out-Null
-            Write-Host ("removed {0}: {1}" -f $folder, $(if (Test-Path -LiteralPath $folder) { 'not all of it' } else { 'gone' }))
+            Write-Host ("removed {0}: {1}, freed {2:N1} GB" -f $folder, $(if (Test-Path -LiteralPath $folder) { 'not all of it' } else { 'gone' }), ((Get-FreeGb) - $freeBefore))
           }
           $drive = [System.IO.DriveInfo]::new('C')
           $freeGb = $drive.AvailableFreeSpace / 1GB
-          $needGb = ($drive.TotalSize * 0.20 + 4GB) / 1GB
-          Write-Host ("C: after: {0:N1} GB free of {1:N1} GB; the 20 % rule plus a 4 GB margin needs {2:N1} GB" -f $freeGb, ($drive.TotalSize / 1GB), $needGb)
-          if ($freeGb -lt $needGb) { throw ("C: has {0:N1} GB free; the backup's 20 % rule plus a 4 GB margin needs {1:N1} GB. Remove more of the runner's unused toolchains." -f $freeGb, $needGb) }
+          $laterUseGb = 5
+          $marginGb = 3
+          $needGb = ($drive.TotalSize * 0.20) / 1GB + $laterUseGb + $marginGb
+          Write-Host ("C: after: {0:N1} GB free of {1:N1} GB; the 20 % rule plus {2} GB for what the job uses later plus a {3} GB margin needs {4:N1} GB" -f $freeGb, ($drive.TotalSize / 1GB), $laterUseGb, $marginGb, $needGb)
+          if ($freeGb -lt $needGb) { throw ("C: has {0:N1} GB free; the backup's 20 % rule plus {1} GB of later use plus a {2} GB margin needs {3:N1} GB. Remove more of the runner's unused toolchains." -f $freeGb, $laterUseGb, $marginGb, $needGb) }
           $global:LASTEXITCODE = 0
 
       # The Task Scheduler operational log is off by default. It is switched on before the install so that a task that does not start leaves its reason (STORY-10.05).
