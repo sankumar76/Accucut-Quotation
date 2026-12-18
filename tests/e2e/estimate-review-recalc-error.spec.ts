@@ -353,8 +353,8 @@ const measureSentence = (page: Page): Promise<SentenceReading> =>
 
 /**
  * TL-23: Tab goes from Recalculate to the next stop of the page, and Shift+Tab comes back. Where nothing follows Recalculate, the focus is on the body (or on no element) after Tab; the one other place it may be is the development
- * server's overlay host (`<nextjs-portal>`, a direct child of the body), which exists on the development server only (DL-857 (1a), (1b)): the case asserts that it runs there before it uses the allowance, and the production
- * server's case has none.
+ * server's overlay (`<nextjs-portal>` in `script[data-nextjs-dev-overlay="true"]` in the body, and the only portal: DL-860 (b1), `focusAfterTheLastStop`), which exists on the development server only (DL-857 (1b)): the case
+ * asserts that it runs there before it uses the exception, and the production server's case has none. A change of that structure fails the case and goes to master with its print (DL-860 (b7)).
  */
 async function expectTabOrder(page: Page, f: Failures, expectedNext: string, phase: string): Promise<void> {
   await page.keyboard.press('Tab');
@@ -398,7 +398,7 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   await page.setViewportSize(look);
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
-  // DL-857 (1b): this case runs on the development server, where the overlay host `<nextjs-portal>` is the one element Tab may reach after the last stop; the production server's own case has no such allowance.
+  // DL-857 (1b): this case runs on the development server, where the overlay (`<nextjs-portal>` in the overlay's script in the body, DL-860) is the one element Tab may reach after the last stop; the production server's own case has no such allowance.
   expect(new URL(page.url()).origin, 'this case runs on the development server').toBe(new URL(DEVELOPMENT_URL).origin);
   await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
   await columnReady(page);

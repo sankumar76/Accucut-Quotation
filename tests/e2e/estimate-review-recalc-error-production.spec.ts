@@ -12,7 +12,7 @@ import { test } from './support/test';
 /**
  * TL-23 (DL-849 (2), DL-857 (1e)) on the **production server** (`next start`, the build every user gets): after a failed press on Calculate, with the message shown and the refresh ended, Tab from the button goes past the last
  * stop of the page, and the focus is on the body (or on no element) and on nothing else, with no allowance. The development server's case (`estimate-review-recalc-error.spec.ts`) lets the focus be on the overlay host
- * `<nextjs-portal>`, which the production build does not have: this case is the proof that a real user's Tab never reaches an element of the page or a host that is not the browser's own. The state is the Lead's page of an
+ * the overlay's `<nextjs-portal>`, which the production build does not have (the case asserts the document has no `nextjs-portal` and no `script[data-nextjs-dev-overlay]`): this case is the proof that a real user's Tab never reaches an element of the page or a host that is not the browser's own. The state is the Lead's page of an
  * estimate never calculated, at 1366 x 768; the request is forced to answer 500. The Lead and the task are made through the API for this case alone, as in `estimate-review-production.spec.ts`. Every name and path is invented.
  */
 
@@ -56,6 +56,9 @@ test('TL-23 (DL-857 (1e)): never calculated, 1366 x 768, settled after a failed 
     const after = await focusAfterTheLastStop(page);
     process.stdout.write(`[A] production Tab past the last stop: ${after.where}: ${after.facts}\n`);
     expect(after.where, `Tab went to ${reached}: on the production server the focus is on the body (or no element): ${after.facts}`).toBe('body');
+    // DL-860 (b6): the production build draws no overlay, so the document has neither its portal nor its script.
+    await expect(page.locator('nextjs-portal')).toHaveCount(0);
+    await expect(page.locator('script[data-nextjs-dev-overlay]')).toHaveCount(0);
     await page.keyboard.press('Shift+Tab');
     await button.focus();
     await expect(button).toBeFocused();
