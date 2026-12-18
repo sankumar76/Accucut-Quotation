@@ -1331,9 +1331,9 @@ Content width of the link = **link - 12** (4 px left, 8 px right padding); call 
 | **M, 1024 and 1366 with a finger**, tree T (300 to 400) | **T - 124 / T - 129 / T - 134**; level 6 and deeper **T - 134 - 4 x (L - 5)** (see A5.28.7) | A5.3, A5.8 (T = 320: 196 / 191 / 186) |
 | 768 to 1023 px, either pointer (look U) | 576 / 551 / 526 at 768 | A5.8: far above any limit; **not reached** |
 
-The model reproduces **every** reading of F-1 to 0.1 px, which is why the numbers below are used as rulings and not as guesses: flagged level 4 at 320: 180.6 - 102 - 50.4 = **28.2, 4 lines, link 96 (r)**; at 360 level 5: **20.2, 6 lines, 140 (r)**; level 5 at 320: **13.8, 8 lines, 184 (r)**; M, T = 300: level 4 **18.6, 5 lines, 88 (r)**, level 5 **0.0 (the model gives -0.8), 12 lines, 200 (r)**; T = 320, level 5: **19.2, 5 lines (r)**; plain level 5 at T = 300: **23.2, 4 lines (r)**. (102 = the 78 of a plain row plus the status icon's room 8 + 18 and the triangle's 8 + 16 less 26 + 24 already inside the 78: that is, the six fixed parts and gaps of the flagged row.)
+The model reproduces **every** reading of F-1 to 0.1 px, which is why the numbers below are used as rulings and not as guesses: flagged level 4 at 320: 180.6 - 102 - 50.4 = **28.2, 4 lines, link 96 (r)**; at 360 level 5: **20.2, 6 lines, 140 (r)**; level 5 at 320: **13.8, 8 lines, 184 (r)**; M, T = 300: level 4 **18.6, 5 lines, 88 (r)**, level 5 **0.0 (the model gives -0.8), 12 lines, 200 (r)**; T = 320, level 5: **19.2, 5 lines (r)**; plain level 5 at T = 300: **23.2, 4 lines (r)**. (102 = the 78 of a plain row, which is 12 of padding, the tile 24, the status icon 18 and three gaps of 8, plus 24 for the triangle and its gap.)
 
-**The wrap law, exactly.** Flagged row: wrapped **iff W < 126 + N**, i.e. link < 138 + N. Plain row: wrapped **iff W < 102 + N**, i.e. link < 114 + N. A sum of exactly W is a fit (A5.27). Unwrapped, the name column is `W - 90 - N` (flagged) or `W - 66 - N` (plain), which is at least 36 by the law; wrapped, the box is W and the column is **W - 50** (flagged) or **W - 26** (plain), at least 79 px at every cell below. So the **name column is at least 36 wherever the row is unwrapped and at least 79 where it is wrapped**: the floor of 34 holds by construction, in both font sets, at every level to 10, with no exception (the DEF-229 corner, W under 86, cannot be reached with a finger or on a phone: the smallest W there is 134).
+**The wrap law, exactly.** Flagged row: wrapped **iff W < 126 + N**, i.e. link < 138 + N. Plain row: wrapped **iff W < 102 + N**, i.e. link < 114 + N. A sum of exactly W is a fit (A5.27). Unwrapped, the name column is `W - 90 - N` (flagged) or `W - 66 - N` (plain), which is at least 36 by the law; wrapped, the box is W and the column is **W - 50** (flagged) or **W - 26** (plain), at least 84 px at every cell below. So the **name column is at least 36 wherever the row is unwrapped and at least 84 where it is wrapped**: the floor of 34 holds by construction, in both font sets, at every level to 10, with no exception (the DEF-229 corner, W under 86, cannot be reached with a finger or on a phone: the smallest W there is 134).
 
 #### A5.28.3 Flagged rows (blocked Calculate: status icon and triangle), levels 3 to 5
 
@@ -1391,7 +1391,7 @@ Plain level 5 at T = 300 and 310, and the 360 phone's level 4 flagged row, are t
 
 | Term | Result | Limit and margin |
 |---|---|---|
-| Each word in at most two line boxes | **meets everywhere** | unwrapped column at least 36 (flex basis, not an advance: sets C and W); wrapped column at least 79 |
+| Each word in at most two line boxes | **meets everywhere** | unwrapped column at least 36 (flex basis, not an advance: sets C and W); wrapped column at least 84 |
 | Column at least 34 (36 +/-2) | **meets** | smallest unwrapped 36.0, smallest wrapped 84 (flagged, level 10, T = 300) |
 | Icon and triangle on the name's line, never alone | **meets** | the cap `max-width: 100%` (A5.27) holds because W is at least 86 in every look (smallest 134 with a finger at level 10, 168.6 on a phone); with W above the basis the running sums never pass W (A5.27 (ii)) |
 | No overflow, clip or sideways scroll | **meets for every number that fits** | the number alone fits W on a phone to level 10 (136.8 against 168.6); with a finger to level 9 at T = 300 (122.4 against 138) and level 10 to within 2.8 px in set W (136.8 against 134: inside the link's 8 px padding, no scroll; set C fits). A part number of two digits is the known class of DEF-229 (ii) and is **less** likely here than on the mouse (the room is larger) |
@@ -1442,3 +1442,124 @@ Looks: **320 x 640 and 360 x 800 (touch)**; **1024 x 768 and 1366 x 768 with a f
 - **qa-engineer:** F-1a to F-1d are closed by this rule; F-1e is a sheet correction (below).
 - **ux-expert (me), after the PR:** the measured read of the three looks, including the edge cells.
 - **Hand-check sheet** (`docs/07-qa/dl-hand-checks-h1-h2-h6-h7-nprime.md`, not edited): add "a blocked-Calculate Part, level 4 and 5, on a 320 and a 360 phone and with a finger at 300 to 330: name on its own line under the tile and number, mark on the name's line, no letter-per-line"; replace L-7's "at most two lines" with "at most three lines at 292 and below, or no word split twice and a column of 34 or more" (F-1e).
+
+
+---
+
+## Amendment 2, addendum (2026-12-19): the failed-Recalculate message is a row above the buttons (A2.10, N-prime C1-2, DL-839 (1)); TL-19 after Approve (A2.11, DL-839 (4))
+
+Appended here because this file holds Amendment 2 (A2.1 to A2.9, TL-15 to TL-21). The numbers continue: A2.10, A2.11, TL-22, TL-23. **Decided:** the coordinator accepts a compact message row above the buttons if TL-16's bar-height intent holds and Approve is never alone on a row (DL-839 (1)); master graded it Sev-3, **fix before G8**. **Not done:** no browser, no build, no measurement; widths are arithmetic from the CSS and markup at `cc89d87b` and from N-prime's bar readings; **m** values are modelled and fixed from CI at +/-2 on the first run.
+
+### A2.10 The failed-Recalculate message: a compact row of its own above the buttons. **CSS only; no markup change; no STOP for the ruling** (one reading of "never alone" does need a STOP: A2.10.4)
+
+#### A2.10.1 The cause, from the source
+
+`RecalculateButton` draws `Button`, the polite `p`, and then `<Notice tone="danger">` as **siblings in the same wrapper** `div.flex.flex-col.gap-s-1` that `review-actions.tsx` puts around it, and that wrapper is one flex item of the bar. A flex item's basis is its widest child, so the 70-character sentence (about 530 px with its icon and padding) makes the Recalculate item about **500 to 530 px wide** (N-prime: 503), the other buttons wrap round it, and the wrapper is 44 + 4 + the notice's height tall. That is the whole defect: **the message is a member of a button row, not a row.**
+
+#### A2.10.2 The rule (exact)
+
+The message becomes the **first row of the bar**: full width, above every button, with the buttons laid out exactly as they are without it. Unlayered rules in `globals.css`, next to `.review-action-bar` (the utilities of `Alert`, `px-s-4 py-s-3`, are in a layer and lose to them):
+
+```css
+/* The failed-Recalculate message (A2.10): a row of its own above the buttons, so it is never a member of a button row. The wrapper that holds it stops being a box, so the button is a flex item of the bar as it is when there is no message. */
+.review-action-bar > div:has(> [data-slot='alert']) { display: contents; }
+.review-action-bar > div:has(> [data-slot='alert']) > button { width: auto; }
+.review-action-bar > div > [data-slot='alert'] { order: -1; flex: 0 0 100%; min-width: 0; padding: var(--s-2) var(--s-3); gap: var(--s-2); font-size: var(--fs-label); line-height: var(--lh-label); }
+.review-action-bar > div > [data-slot='alert'] > svg { width: 16px; height: 16px; margin-top: 0; }
+.review-action-bar > div > [data-slot='alert'] [data-slot='alert-description'] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+@media (max-width: 767px) { .review-action-bar > div:has(> [data-slot='alert']) > button { flex: 1 1 auto; } }
+```
+
+- **Why `display: contents` and not a markup change:** moving the `Notice` out of `RecalculateButton` is a change to a first-load client file with 37 B of room (RISK-060). The wrapper is a plain `div` with no role, so removing its box changes nothing in the accessibility tree; the button, the `p` and the alert stay in the DOM in the same order. The button is not re-created, so **focus stays on it** (it is the same element; CSS cannot blur it).
+- **`width: auto` and `flex: 1 1 auto`:** the button is `w-full md:w-auto` so that it fills its wrapper; without the wrapper `w-full` would make it a full row. The two lines give it back its width (content) and, below 768 px, the grow that `.review-action-bar > *` gives every other item (that rule now matches the wrapper, which has no box). This keeps the button rows **identical to the no-message bar**.
+- **The alert:** `flex: 0 0 100%` is the whole inner width of the bar (the bar's 16 px, or 32 px from 1280 px, of side padding stays); `order: -1` puts it first; the bar's own `gap: var(--s-3)` (12 px) separates it from the buttons. The row's own box: border 1 px (4 px at the left), padding **8 px by 12 px**, icon 16 px, gap 8 px, **12 px on a 16 px line** (`--fs-label`, the floor of T9 and the size of the calculated line, A2.7).
+- **The clamp:** four lines, painted only. The words are **whole in the DOM**, and the `role="alert"` announces the whole text; the clamp only stops a sentence of five lines or more from filling a pinned bar. The three sentences Recalculate can show today are at most three lines at 320 px (below), so **none is ever cut**; the test asserts it.
+- **What stays as it is:** the `Notice` (its icon, its tone colours, its thick left border and its words, so an error is not colour alone), `role="alert"`, the polite `p`, Recalculate as the retry (the message ends "Try again."), the busy line and its skeleton (N-prime C1-1: PASS, untouched), and the first-open failure lines of the other buttons (`FirstOpenFailure`, `role="alert"` but not `data-slot="alert"`, positioned under their own button: the selectors above do not match them).
+
+#### A2.10.3 The numbers
+
+**The message row.** Border 2 px, padding 16 px, then 16 px a line: **34 px (one line), 50 (two), 66 (three), at most 82 (the clamp)**. Text width = the bar's inner width less 53 (5 borders, 24 padding, 16 icon, 8 gap): about 627 at 1024, 600 or more at 768, 937 at 1366, **243 at 360, 203 at 320** (inner 296 and 256: the page's 16 px of side padding then the bar's 16 px; modelled). Plex Sans at 12 px averages about 5.6 px a character, so "We could not calculate this estimate. Nothing was changed. Try again." (70 characters) is about 392 px (+/-10 percent) and "A field shows a value that could not be saved. Fix it, then press Recalculate." (80) about 448 px.
+
+| Look | Lines, `CALCULATE_FAILED` (70) / `RECALCULATE_UNSAVED_TITLE` (80) | Message row |
+|---|---|---|
+| 1366, 1024, 768 | 1 / 1 | **34** |
+| 360 | 2 / 2 | **50** |
+| 320 | 2 or 3 / 3 | **50 or 66** (assert 18 + 16 n, n at most 3) |
+
+**The bar with the message present = the bar without it + 12 + the message row.** The three states in which Recalculate shows (the button rows are N-prime's measured values, so they are not modelled; the "today" column is N-prime's reading for the cleared state):
+
+| State (buttons) | 1366 | 1024 | 768 | 360 | 320 | Today, error shown |
+|---|---|---|---|---|---|---|
+| Never calculated (4): bar now | 69 | 69 | 69 | 125 | 125 | |
+| **with the message** | **115** | **115** | **115** | **187** | **187 to 203** | |
+| Cleared and rates changed (5): bar now | 69 | 125 | 125 | 237 | 237 | 177 / 233 / 233 / 333 / 333 |
+| **with the message** | **115** | **171** | **171** | **299** | **299 to 315** | |
+| Unlocked, Draft (4): bar now | 69 | 69 | 69 | 125 | 181 | |
+| **with the message** | **115** | **115** | **115** | **187** | **243 to 259** | |
+
+**Against today (cleared state): 62 px lower at 1366, 1024 and 768 (115 / 171 against 177 / 233) and 34 lower at 360 (299 against 333), 18 to 34 lower at 320.** At 320 x 640 the worst cell is 315 px, **49 percent of the view** (today 333, 52); at 320 x 256 (400 percent zoom) the bar is `static` (TL-21) and unchanged by this. The bar is still one measured number of whole rows plus one named row: **`13 + 56 x button rows + 12 + message row`**.
+
+**TL-16's intent holds, stated as what it was for:** the button rows are exactly the ones the bar has without the message (same membership, same tops +/- 1), so they are 1 or 2 rows at 1024 and 1366 and never 3, in the whole-row values 69, 125 or 181; the message is not a button row and is counted apart.
+
+**The tree card.** At 1024 x 768 with the message the card's `max-height` is 768 - 64 - (115 + 8) = **581**, against 622 for F-A: the card scrolls inside by about 41 px while the message shows. TL-10 is a no-error test and is untouched; the message is transient (the next press clears it, `setProblem(null)`), and the bar publishes its height through `data-sticky-bar`, so the page and the focus stay clear of it with no change.
+
+#### A2.10.4 "Approve is never alone on a row": what this ruling gives, and the one reading it does not
+
+- **What the ruling gives:** Approve is never alone **because of the message**. In the defect it sat on a row of its own with 500 px of message beside nothing; now the message is not in a button row, and Approve is exactly where it is without the message, in every state and width.
+- **The reading I do not rule (STOP, for the coordinator, if they mean it):** in the five-button states (cleared, rates changed, Prepared) the bar is already **two rows at 1024 and 768 without any message** (N-prime: 125 px, TL-16: "the five-button state is two"), and by the button widths of A2.6 (112 + 135 + 131 + 185 = 563 + 36 = 599 of 680 px, then Approve 150 does not fit) **the second row holds Approve alone** (modelled; N-prime measured the two rows, not the membership). That is the bar's normal, ruled wrap. To make Approve never alone **literally**, in those states at 1024 and 768, the normal bar would have to change (rebalanced rows, narrower buttons or a shorter "Send back to Engineer"): a visible change to every bar, beyond a message row. **I have not ruled it.** If the coordinator wants it, it is one question with a picture before code.
+
+#### A2.10.5 Accessibility
+
+| Item | Rule |
+|---|---|
+| Announcement | `role="alert"` on the `Notice` (unchanged): announced when it is inserted. The alert is not moved in the DOM (it stays after the button), so the announcement is the same as today; only its painted place changes |
+| Focus | **Stays on Recalculate** (`document.activeElement.id === 'review-calculate'`): the button is the same element, enabled, not `aria-busy`, and is the retry. Nothing takes focus; the alert is not focusable |
+| Reading order | The alert is painted first and is after Recalculate in the DOM. It is not interactive, so no focus order changes (2.4.3); a screen reader in browse mode meets it at the button, and it has already been announced |
+| Never colour alone | the 16 px icon, the 4 px left border and the words (unchanged tone and icon) |
+| Contrast | the tone's own tokens (`danger-ink` on `danger-soft`); 12 px is the 4.5:1 case: axe asserts it (TL-23) |
+| Text size and zoom | 12 px (T9 floor). At 400 percent (320 x 256) it reflows to at most three lines (the arithmetic above); nothing is cut, nothing scrolls sideways |
+| Target size | the message holds no control. Recalculate is 44 px high as before |
+| Reduced motion | nothing animates |
+| Full text reachable | the words are in the DOM whole and read whole by the alert. The clamp (four lines) paints; a person who needs more reads the same words in the alert or by zooming. The three sentences never reach it |
+
+#### A2.10.6 Tests (test-first; TL-22 and TL-23; the DEF-231 wait applies: the bar must be present and the alert found before any reading)
+
+**TL-22, layout.** E2E as a Lead, the recalculate request forced to fail (500) as N-prime did; looks 1366 x 768, 1024 x 768, 768 x 1024 with a mouse, 360 x 800 and 320 x 640 with touch; states never calculated, cleared (five buttons) and unlocked. The test reads the bar and every button's box **before** the press, then the same after the error shows.
+
+1. The alert is found once, its text is exactly `CALCULATE_FAILED`, it is a **full-width first row**: width equal to the bar's inner width +/-1, top equal to the bar's top + 13 +/-1 (border 1, padding 12), bottom + 12 equal to the top of the first button +/-1, and no button is above it.
+2. Message row height **34 +/-2 at 1366, 1024 and 768; 50 +/-2 at 360; 18 + 16 n +/-2 with n at most 3 at 320** (n counted from the text's client rects); computed `font-size` 12 px, `line-height` 16 px, padding 8 px by 12 px.
+3. **The buttons did not move relative to each other:** each button's row membership is the same before and after, each button's top is its old top + 12 + the message row +/-1, and each button's width is the same +/-1 (below 768 px, +/-1 of its stretched width).
+4. **Bar height = the height before + 12 + the message row, +/-2**, and equals the table of A2.10.3 +/-2 (the **m** values fixed from the first CI run). At 1024 and 1366 the button rows are 1 or 2 and never 3.
+5. **No clamp for the known sentences:** for `CALCULATE_FAILED` and `RECALCULATE_UNSAVED_TITLE` the description's `scrollHeight` is at most its `clientHeight` + 1 at all five looks, and its `textContent` equals the sentence.
+6. No sideways scroll (page, body and bar 0); at 320 x 256 the bar's `position` is `static` with the message present (TL-21 holds).
+7. **The way back:** after a good press the alert is gone and the bar's height is the pre-error height +/-1.
+
+**TL-23, behaviour and accessibility.** Same looks. After the error: `document.activeElement.id` is `review-calculate`; Recalculate is enabled and not `aria-busy`; exactly one `[role="alert"]` is in the bar; the polite `p` is still there; **axe has no violation** (all five looks; the 12 px contrast is the case); the keyboard's next Tab goes from Recalculate to the next button as it did before the error. **Unchanged, green with no edit:** TL-15 to TL-21 (no error shown), the busy-state test (the line and the skeleton), and the first-open-failure tests of the other buttons.
+
+#### A2.10.7 Terms and hand-offs
+
+| Term | Result |
+|---|---|
+| Compact message row above the buttons | **yes**, 34 / 50 / 66 px |
+| TL-16's intent: whole button rows, never 3 at 1024 and 1366 | **holds**: the button rows are the no-message rows |
+| Approve never alone because of the message | **holds**; the literal reading is A2.10.4 (STOP, not ruled) |
+| Role or live region as today | **unchanged** (`role="alert"`, the polite `p`) |
+| Focus kept on Recalculate | **yes** (same element) |
+| Visible change beyond the move | **the row's type is 12 px with 8 px of padding, where the notice was 14 px with 12 px**; this is what "compact" costs and is the one thing a person could call beyond the move. At 14 px the row would be 40 / 62 / 84 and the 320 px bar 333, the same as today, so the compact style is what pays for the fix. If the coordinator does not accept it, that is one question |
+| Bytes | **0 B of JavaScript**; `/estimates/[code]` stays 196,963 B |
+
+- **developer:** `src/app/globals.css` only (the block of A2.10.2, a comment above it, and a sentence in the `.review-action-bar` comment); tests TL-22 and TL-23 first; the PR states Stage 11b.
+- **master:** confirm A2.10 under the DL-826 guard before code (DL-839 (1)); A2.10.4 is the one open reading.
+- **mock-up (ux-expert, next run, not now):** the SCR-06 error frame shows the message as the first row of the bar and the state as ruled. The mock-up's separate "Try again" button, which the build does not have (Recalculate is the retry), is **not ruled here**: adding a button would be a visible change beyond this ruling.
+
+### A2.11 TL-19 after Approve: amended to the build (DL-839 (4); Sev-4; docs only, the build does not change)
+
+**What the build does** (`approve-button.tsx`: `focusAfter.current = APPROVED_NOTICE_ID` in `onApproved` and in `onUnconfirmed`, `CALCULATED_LINE_ID` in `onShowFigures`; `estimate-review.tsx`: `ApprovedNotice`, `id="review-approved-notice"`, `tabIndex={-1}`): after a successful approval the button leaves the page and focus lands on **the "Approved and locked ..." notice**, which names the new state to a screen reader when the focus lands on it. N-prime read exactly this (C1 items 10 and 11). A2.7's wording, "after Recalculate and after Approve focus is on [the calculated line]", was written before the Approved notice was the place; the build's place is better, because the Approve dialog closes onto the one thing that tells the person what happened (the estimate is now locked) and a "Calculated ..." line says nothing new.
+
+**TL-19, replaced:**
+
+| ID | Level | Check |
+|---|---|---|
+| **TL-19** | E2E | **The calculated line is outside the bar** (A2.7): `#review-calculated` is not inside the sticky element; it is visible; it has the exact text of `calculatedLine`. **Focus after an action, by action:** after **Recalculate** it is on `#review-calculated`; after **Approve and lock** (a good approval, and the "unconfirmed" answer when the approval did go through) it is on **`#review-approved-notice`**, whose text begins "Approved and locked on"; after "Show the new figures" in the approval dialog it is on `#review-calculated`. In every case the focused element is **not under the bar** (TL-14) and its top is clear of the bar's top edge |
+
+Nothing else in A2.7 changes. The hand-check line C4 of `nprime-recheck-2026-12-18.md` ("After Approve, focus is on the approved notice ..., clear of the bar. After Recalculate it is on the 'Calculated ...' line.") is right as written. The ux-spec's SCR-06 text that says focus goes to the calculated line after Approve is amended at the next spec edit to the table above; no code and no test outside TL-19 changes.
