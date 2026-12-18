@@ -7,6 +7,8 @@ import { saveCanaryQuantity } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { columnReady } from './support/review-tree';
+import { DEVELOPMENT_URL } from './support/servers';
+import { activeNow, focusAfterTheLastStop, nextStopAfter } from './support/tab-stops';
 import { test } from './support/test';
 
 /**
@@ -313,44 +315,57 @@ const RECALCULATE_ROUTE = '**/api/v1/estimates/*/recalculate';
 const button = (page: Page) => page.locator('#review-calculate');
 const alertOf = (page: Page) => page.locator('#review-actions [role="alert"]');
 
-/** The element Tab goes to after Recalculate, as the page's own order has it (a link, an enabled button or a field): its tag, ID and text. */
-const nextStop = (page: Page): Promise<string> =>
-  page.evaluate(() => {
-    const candidates = Array.from(document.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(
-      (element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible',
-    );
-    const at = candidates.findIndex((element) => element.id === 'review-calculate');
-    const next = candidates[at + 1];
-    return next === undefined ? 'none' : `${next.tagName.toLowerCase()}#${next.id}:${(next.textContent ?? '').trim().slice(0, 30)}`;
-  });
+/** The element Tab goes to after Recalculate, as the page's own order has it (a link, an enabled button or a field): its tag, ID and text, or `none`. */
+const nextStop = (page: Page): Promise<string> => nextStopAfter(page, 'review-calculate');
 
-const activeNow = (page: Page): Promise<string> =>
-  page.evaluate(() => {
-    const element = document.activeElement;
-    return element === null ? 'none' : `${element.tagName.toLowerCase()}#${element.id}:${(element.textContent ?? '').trim().slice(0, 30)}`;
-  });
+interface SentenceReading {
+  /** The sentence's width on one line: a `Range` over the description's text, wrapping switched off for the reading and put back at once. */
+  readonly oneLine: number;
+  /** The room the description has in the message: the alert's grid text track when the alert is a grid, else its content width less the icon and the gap. */
+  readonly room: number;
+  /** The room by the other way, for the cross-check: the content width less the icon and the gap, read only when the alert is a grid (then `room` is its text track); null when it is not. */
+  readonly other: number | null;
+  /** The description's own width: a flex item of the alert, as wide as its text up to the room. */
+  readonly description: number;
+}
 
-/** The sentence's width on one line (a `Range` over the description's text with wrapping switched off for the reading) and the description's content width (DL-849 (5)): the margin shows how near the wrap a pinned line count is. */
-const measureSentence = (page: Page): Promise<{ readonly oneLine: number; readonly content: number }> =>
-  page.locator('#review-actions [role="alert"] [data-slot="alert-description"]').evaluate((element) => {
-    const holder = element as HTMLElement;
+/**
+ * The sentence's one-line width against the room it has (DL-849 (5), DL-857 (2)): the margin is `room - oneLine`. The description is a flex item of the alert and shrinks to its text, so its own width says nothing about the
+ * margin until the text fills it (then it is the room: the cross-check of (2b)).
+ */
+const measureSentence = (page: Page): Promise<SentenceReading> =>
+  page.locator('#review-actions [role="alert"]').evaluate((alert) => {
+    const holder = alert.querySelector<HTMLElement>('[data-slot="alert-description"]');
+    if (holder === null) throw new Error('the message has no description');
     const range = document.createRange();
     range.selectNodeContents(holder);
     const before = holder.style.whiteSpace;
     holder.style.whiteSpace = 'nowrap';
     const oneLine = range.getBoundingClientRect().width;
     holder.style.whiteSpace = before;
-    const style = getComputedStyle(holder);
-    return { oneLine, content: holder.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+    const style = getComputedStyle(alert);
+    const icon = alert.querySelector(':scope > svg');
+    const byContent = alert.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (icon?.getBoundingClientRect().width ?? 0) - parseFloat(style.columnGap || '0');
+    const isGrid = style.display.includes('grid');
+    const track = isGrid ? parseFloat(style.gridTemplateColumns.split(' ').pop() ?? '') : null;
+    return { oneLine, room: track ?? byContent, other: track === null ? null : byContent, description: holder.getBoundingClientRect().width };
   });
 
-/** TL-23: Tab goes from Recalculate to the next stop of the page, and Shift+Tab comes back. */
+/**
+ * TL-23: Tab goes from Recalculate to the next stop of the page, and Shift+Tab comes back. Where nothing follows Recalculate, the focus is on the body (or on no element) after Tab; the one other place it may be is the development
+ * server's overlay host (`<nextjs-portal>`, a direct child of the body), which exists on the development server only (DL-857 (1a), (1b)): the case asserts that it runs there before it uses the allowance, and the production
+ * server's case has none.
+ */
 async function expectTabOrder(page: Page, f: Failures, expectedNext: string, phase: string): Promise<void> {
   await page.keyboard.press('Tab');
   const reached = await activeNow(page);
-  // With no stop after Recalculate in the page the focus leaves the page's elements: the active element is the body (or none), not any element of the page (DL-849 (2) ii).
-  if (expectedNext === 'none') f.check(await page.evaluate(() => document.activeElement === null || document.activeElement === document.body), `${phase}: Tab went to ${reached}, the page has no stop after Recalculate and the focus is on none of its elements`);
-  else f.check(reached === expectedNext, `${phase}: Tab goes to ${reached}, the next stop is ${expectedNext}`);
+  if (expectedNext === 'none') {
+    const where = await focusAfterTheLastStop(page);
+    if (where === 'dev-tools') expect(new URL(page.url()).origin, 'the overlay host is allowed on the development server only').toBe(new URL(DEVELOPMENT_URL).origin);
+    f.check(where !== 'page', `${phase}: Tab went to ${reached}, the page has no stop after Recalculate and the focus is on an element of the page`);
+  } else {
+    f.check(reached === expectedNext, `${phase}: Tab goes to ${reached}, the next stop is ${expectedNext}`);
+  }
   await page.keyboard.press('Shift+Tab');
   if (expectedNext === 'none') await button(page).focus();
   await expect(button(page)).toBeFocused();
@@ -382,6 +397,8 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   await page.setViewportSize(look);
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
+  // DL-857 (1b): this case runs on the development server, where the overlay host `<nextjs-portal>` is the one element Tab may reach after the last stop; the production server's own case has no such allowance.
+  expect(new URL(page.url()).origin, 'this case runs on the development server').toBe(new URL(DEVELOPMENT_URL).origin);
   await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
   await columnReady(page);
   await expect(page.locator('#review-actions')).toBeVisible();
@@ -426,7 +443,10 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   judgeSettled(f, pre, settled, look, state);
   f.check((await nextStop(page)) === stop, `settled: the next stop after Recalculate is ${await nextStop(page)}, it was ${stop} before the error`);
   const sentence = await measureSentence(page);
-  print(`[A] ${look.width} x ${look.height} ${state} sentence: one line ${sentence.oneLine.toFixed(1)} px, content width ${sentence.content.toFixed(1)} px, margin ${(sentence.content - sentence.oneLine).toFixed(1)} px`);
+  print(`[A] ${look.width} x ${look.height} ${state} sentence: one line ${sentence.oneLine.toFixed(1)} px, room ${sentence.room.toFixed(1)} px, margin ${(sentence.room - sentence.oneLine).toFixed(1)} px, description ${sentence.description.toFixed(1)} px`);
+  // DL-857 (2a), (2b): the room by two ways agrees within 0.5 px, and where the text fills the description (it wraps) the description is the room.
+  if (sentence.other !== null) f.check(Math.abs(sentence.other - sentence.room) <= 0.5, `sentence: the alert's text track is ${sentence.room.toFixed(1)} px, its content width less the icon and the gap ${sentence.other.toFixed(1)} px`);
+  if (sentence.oneLine > sentence.room + 0.5) f.check(Math.abs(sentence.description - sentence.room) <= 0.5, `sentence: the sentence fills its description, which is ${sentence.description.toFixed(1)} px, and the room is ${sentence.room.toFixed(1)} px`);
   f.near(busy.bar.height, settled.bar.height + GAP + BUSY_ROW, 2, 'busy: the bar is the settled bar read in the same case + 28');
   f.check(settled.alert?.text === busy.alert?.text && within(settled.alert?.box.height ?? -1, busy.alert?.box.height ?? -2, 1), 'settled: the message is the one the busy state showed (the release changes neither its words nor its height)');
   f.near((settled.alert?.box.top ?? 0) - settled.bar.top, (busy.alert?.box.top ?? 0) - busy.bar.top, 1, 'settled: the message keeps its place in the bar through the release');
