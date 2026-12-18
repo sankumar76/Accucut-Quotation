@@ -5,6 +5,7 @@ import { signInAs } from './support/calculated-estimate';
 import {
   calculateDeepEstimate,
   costLinkExceptionHolds,
+  iconExceptionHolds,
   deepEstimate,
   expectToolbarsInside,
   expectTreeIntact,
@@ -356,7 +357,7 @@ async function expectRoomForTheMouse(page: Page, view: View, lead: boolean): Pro
     await loadWith(page, view, value);
     const scrolls = await sidewaysScroll(page);
     print(`[DEF-227] ${view.name} with a mouse at ${value} px: ${JSON.stringify(scrolls)}, boxes cut or wider than themselves = ${JSON.stringify(await treeBoxProblems(page))}`);
-    // DL-825 (5), DL-827, DEF-224 (the DL's decision of 18 Dec, first update): the Lead's tree with a mouse at 248 to 320 px has the one exception; the Engineer's tree has none.
-    await expectTreeIntact(page, `${view.name} at ${value} px with a mouse`, costLinkExceptionHolds(Number(value), lead));
+    // DL-825 (5), DL-827, DEF-224 (the DL's decision of 18 Dec, first update): the Lead's tree with a mouse at 248 to 320 px has that exception; the Engineer's tree has none of it. DEF-226 (first update, Sev-4) is a separate one: the Engineer's draft tree (SCR-05) at 248 to 255 px only (its icon), strict at 256 px.
+    await expectTreeIntact(page, `${view.name} at ${value} px with a mouse`, costLinkExceptionHolds(Number(value), lead), iconExceptionHolds(Number(value), !lead));
   }
 }

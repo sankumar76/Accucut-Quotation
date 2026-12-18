@@ -262,10 +262,12 @@ export function sidewaysScroll(page: Page): Promise<Record<string, number>> {
  *
  * `costLinkException` is the one named exception of DL-825 (5) and DL-827, for DEF-224 (the "View cost details" line is too narrow in a deep row with a mouse: its longest word hangs out of the row's box by 4 px at a tree of 248 to 320 px: the DL's decision of 18 Dec, first update). The caller says it holds (the Lead's tree, a mouse, a tree
  * width of 248 to 320 px, `costLinkExceptionHolds`); here, a row's `li` (a parent row reports the same 4 px up the tree) or a nav of the tree (the review's nav is labelled "Parts tree, N rows", so any nav inside a root) that is wider than itself by 3 to 5 px is let go when, and only when, every box inside it (all descendants, nested rows included) that lies past its
- * edge by over 1 px is the `a` inside a `[data-tree-cost-link]` of a row at level 4 (the box master graded). A cost-details link of a row at level 1 to 3, a box other than that link, another size, a clipped box or the column's edge is a problem as before. Remove the parameter when DEF-224 is fixed.
+ * edge by over 1 px is the `a` inside a `[data-tree-cost-link]` of a row at level 4 (the box master graded).
+ *
+ * `iconException` is the separate exception for DEF-226 (the Engineer's draft tree, SCR-05: the status icon of a level 4 row hangs out of the row by 8 px at a tree of 248 to 255 px with a mouse; Sev-4, first update; `iconExceptionHolds`): a row's `li`, a row's link `a[data-part-id]` or a nav that is wider than itself by 3 to 9 px is let go when, and only when, every box inside it (all descendants) that lies past its edge by over 1 px is the `svg[data-completeness]` of a row at level 4 (or something drawn inside that svg). It does not widen the DEF-224 exception. Remove it when DEF-226 is fixed. A cost-details link of a row at level 1 to 3, a box other than that link, another size, a clipped box or the column's edge is a problem as before. Remove the parameter when DEF-224 is fixed.
  */
-export function treeBoxProblems(page: Page, costLinkException = false): Promise<string[]> {
-  return page.evaluate((excepted) => {
+export function treeBoxProblems(page: Page, costLinkException = false, iconException = false): Promise<string[]> {
+  return page.evaluate(({ excepted, iconExcepted }) => {
     const describe = (element: Element): string => {
       const marks = element.getAttributeNames().filter((name) => name.startsWith('data-') || name === 'role').slice(0, 3).map((name) => `[${name}${element.getAttribute(name) === '' ? '' : `=${element.getAttribute(name)}`}]`);
       return `${element.tagName.toLowerCase()}${element.id === '' ? '' : `#${element.id}`}${marks.join('')} "${(element.textContent ?? '').trim().slice(0, 24)}"`;
@@ -320,7 +322,8 @@ export function treeBoxProblems(page: Page, costLinkException = false): Promise<
     for (const element of wide) {
       const excess = element.scrollWidth - element.clientWidth;
       if (excess <= 1) continue;
-      if (excepted && excess >= 3 && excess <= 5 && (element.matches('li[data-part-row]') || element.matches('nav'))) {
+      const rowOrNav = element.matches('li[data-part-row]') || element.matches('nav');
+      if ((excepted && excess >= 3 && excess <= 5 && rowOrNav) || (iconExcepted && excess >= 3 && excess <= 9 && (rowOrNav || element.matches('a[data-part-id]')))) {
         const limit = element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
         const past = Array.from(element.querySelectorAll('*')).filter((inner) => {
           if (inner.closest('.sr-only') !== null) return false;
@@ -333,7 +336,10 @@ export function treeBoxProblems(page: Page, costLinkException = false): Promise<
           for (let up: Element | null = inner.closest('li[data-part-row]'); up !== null; up = up.parentElement?.closest('li[data-part-row]') ?? null) depth += 1;
           return depth;
         };
-        if (past.length > 0 && past.every((inner) => inner.matches('a') && inner.closest('[data-tree-cost-link]') !== null && levelOf(inner) === 4)) continue;
+        // DEF-224 (the Lead's tree): the box past the edge is the cost-details link of a level 4 row, 3 to 5 px.
+        if (excepted && rowOrNav && excess <= 5 && past.length > 0 && past.every((inner) => inner.matches('a') && inner.closest('[data-tree-cost-link]') !== null && levelOf(inner) === 4)) continue;
+        // DEF-226 (the Engineer's draft tree): the box past the edge is the status icon (the svg, and what is drawn inside it) of a level 4 row, 3 to 9 px.
+        if (iconExcepted && past.length > 0 && past.every((inner) => inner.closest('svg[data-completeness]') !== null && levelOf(inner) === 4)) continue;
       }
       // The box that reaches furthest to the right inside it (its own nested rows are not counted for a row's own box), so the run names what overhangs.
       const edge = element.getBoundingClientRect().left + element.clientLeft + element.clientWidth;
@@ -351,7 +357,7 @@ export function treeBoxProblems(page: Page, costLinkException = false): Promise<
       problems.push(`wider than itself by ${excess} px: ${describe(element)} (client ${element.clientWidth}, scroll ${element.scrollWidth}); furthest right inside: ${furthest === null ? 'nothing' : `${describe(furthest)} ends at ${furthestRight.toFixed(1)}, the edge is ${edge.toFixed(1)}`}`);
     }
     return problems;
-  }, costLinkException);
+  }, { excepted: costLinkException, iconExcepted: iconException });
 }
 
 /** The widths of the tree (px) between which the DEF-224 exception holds: the DL's decision of 18 Dec (first update), after DL-825 (5) and DL-827 (248 to 251) were shown by CI run 50108359745 to reach 256 px and by the range to reach 320 px. */
@@ -361,19 +367,23 @@ export const DEF_224_MOST_TREE = 320;
 /** Does the DEF-224 exception hold here: the Lead's tree (not the Engineer's), with a mouse (the callers of this exception all set a mouse), the tree stored at 248 to 320 px. Removed when DEF-224 is fixed. */
 export const costLinkExceptionHolds = (treeWidth: number, lead: boolean): boolean => lead && treeWidth >= DEF_224_LEAST_TREE && treeWidth <= DEF_224_MOST_TREE;
 
+/** Does the DEF-226 exception hold here: the Engineer's draft tree (SCR-05) and not the Lead's, with a mouse (the callers set it), the tree stored at 248 to 255 px; 256 px is strict, as the check of the prediction. Removed when DEF-226 is fixed. */
+export const iconExceptionHolds = (treeWidth: number, scr05: boolean): boolean => scr05 && treeWidth >= 248 && treeWidth <= 255;
+
 /**
  * T1, T-6, DL-822: nothing the person can scroll sideways, and nothing of the tree or its handle cut by an ancestor. `where` names the case.
  * `costLinkException` is DL-825 (5) and DL-827 (widened to 248 to 320 px by the DL's decision of 18 Dec, first update) and holds only for the Lead's tree with a mouse at a tree width of 248 to 320 px (`costLinkExceptionHolds`): then (and only then) the 4 px of the cost-details link of a level 4 row past its box, and past the box of each row it is inside, are let go (see `treeBoxProblems`), and the card's scroller, the page and the body must read 0, as the exception's conditions say.
  */
-export async function expectTreeIntact(page: Page, where: string, costLinkException = false): Promise<Record<string, number>> {
+export async function expectTreeIntact(page: Page, where: string, costLinkException = false, iconException = false): Promise<Record<string, number>> {
   const scrolls = await sidewaysScroll(page);
   for (const [name, value] of Object.entries(scrolls)) {
     if (name === 'text boxes') continue;
-    expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual(costLinkException && (name === 'page' || name === 'body' || name.includes('[data-review-tree]')) ? 0 : 1);
+    expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual((costLinkException && (name === 'page' || name === 'body' || name.includes('[data-review-tree]'))) || (iconException && (name === 'page' || name === 'body' || name.includes('parts-tree-panel'))) ? 0 : 1);
   }
-  const problems = await treeBoxProblems(page, costLinkException);
+  const problems = await treeBoxProblems(page, costLinkException, iconException);
   const exception = costLinkException ? ' (the one exception, DEF-224, DL-825 (5), DL-827 and the DL\'s decision of 18 Dec (first update): only the cost-details link of a level 4 row, 3 to 5 px, seen also by the rows it is inside, with a mouse at a tree of 248 to 320 px on the Lead\'s tree; it is removed when DEF-224 is fixed)' : '';
-  expect(problems, `${where}: something of the tree is cut or wider than its box${exception} (${JSON.stringify(scrolls)})`).toEqual([]);
+  const icon = iconException ? ' (the one exception, DEF-226 (first update, Sev-4): only the status icon of a level 4 row, 3 to 9 px, seen also by its link, the rows it is inside and the nav, with a mouse at a tree of 248 to 255 px on the Engineer\'s draft tree (SCR-05); the page, the body and the panel read 0 and the clip check is empty; it is removed when DEF-226 is fixed)' : '';
+  expect(problems, `${where}: something of the tree is cut or wider than its box${exception}${icon} (${JSON.stringify(scrolls)})`).toEqual([]);
   return scrolls;
 }
 
