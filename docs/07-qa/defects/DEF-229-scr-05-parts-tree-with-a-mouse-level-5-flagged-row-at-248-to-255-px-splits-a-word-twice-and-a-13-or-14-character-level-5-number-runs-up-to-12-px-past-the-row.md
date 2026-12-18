@@ -70,6 +70,30 @@ For the first update. Test values:
 | Regression tests added (248, 252, 255, 256, 264; 13 and 14 character numbers) | developer | | |
 | Verified | qa-engineer | | |
 
+## Update 2026-12-18 (master's DL-845): the corner at levels 6 and 7 is added to item (i)
+
+> Added by qa-engineer on DL-845 (master's re-grade of the ux-expert's erratum to A5.27 (iii), A5.28.8, commit `96b9a050`). Read only: the source as master quotes it (`parts-tree-list.tsx:63` and `:154` at `cc89d87b`), the ruling and the decision log. **No browser, build or test was run.** The cells are arithmetic and nobody has read them on screen.
+
+**The cause of the correction.** On SCR-05 with a mouse the indent stops at level 5: only a row whose level is under 5 (`LAST_INDENTED_LEVEL`) puts `ml-s-5 border-l ... fine-wide:ml-s-3 fine-wide:pl-s-2` (12 + 1 + 8 = 21 px) on its list. So the link is T - 53 - 21 L up to level 5, and **W = T - 170 at every level from 5 to 10**, not T - 65 - 21 L.
+
+**What this adds to item (i) (Sev-3, DL-845 (3)).** A flagged row at level 6 or deeper has the level-5 name box, min(86, W). Below T = 256 that is W, a column of T - 220: 28 px at 248, "Inv / ent / ed / text", the layout of item (i). Where the number also fits, this is a word broken more than once (DL-821), **Sev-3**:
+
+| Level | Tree width T (mouse) | Font set | Class |
+|-------|----------------------|----------|-------|
+| 6 | **248 to 255 px** | both sets | Sev-3, the item (i) corner |
+| 7 | **253 to 255 px** | **set C only** (in set W the number does not fit below 256) | Sev-3, the item (i) corner |
+| 8 to 10 | in that range | both | inside the Sev-4 number overflow of item (ii), not Sev-3 |
+
+From 256 px every flagged deep row's name column is at least 36 px.
+
+**Decision 5.** These two cells are **not covered by the delivery lead's acceptance** of DEF-229 (i), which was for "a fifth-level part" (DL-833; DL-530). They **go to decision 5 as master's entry, read out with the list for written acceptance at sign-off**. No fixture draws them and no test changes. The routes that close them are the same as for item (i): route 1 (mouse minimum 256 px) closes them; route 2 (a redesign of the flagged row) changes them.
+
+**The old cells do not exist (DL-845 (3)).** DL-833 (4)'s Sev-3 cells, "level 6 at 260 to 276 px, level 7 at 295 to 297 px", do not exist: they came from an indent that continued to level 10. They are withdrawn.
+
+**Item (ii) restated (DL-845 (1), Sev-4).** The number overflow at levels 7 to 10 is below **253 / 256 (level 7), 267 / 270 (8), 281 / 285 (9) and 295 / 299 px (10)** (set C / set W); at 248 px the overflow is at most 5 / 8, 19 / 22, 33 / 36 and 47 / 51 px at levels 7 to 10 (by master's list; level 6 is clean from 248). A5.27 had 260 to 400 px and 12 px at level 6. The statement that "a status icon or triangle can sit alone inside that zone" is **withdrawn** (DL-845 (2)): W is at least 78 at every level from 5, so both marks stay on the name's line.
+
+**Verification when it is closed:** add the level-6 flagged row at 248, 252 and 255 px and the level-7 flagged row at 253 to 255 px to the test values of item (i). A fixture that draws a level-6 and a level-7 flagged row is needed; none exists.
+
 ## Issues for other roles
 - **master:** DL-833 note (1) records the delivery lead's acceptance; the G8 recommendation lists DEF-229 with the other known limits of decision 5 of `g8-readiness-decisions.md`. DEF-224 is not in that list yet (DL-828 (5) leaves it to the G8 recommendation).
 - **ux-expert:** the N-prime re-check should read the 248, 252 and 255 px cases for item (i) (only 248 px is asserted by CI) and say whether a 13-character level-5 number is a case the design expects.
