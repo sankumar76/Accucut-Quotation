@@ -41,6 +41,11 @@ export const ROWS = {
 /** Machining Cost (AP) of each Part: with the seeded rates at 0 and a cheap material the row's figure is this times the count of 12.5 plus a few thousand rupees, so about 3,00,0x,xxx.xx (ten digits), 30,0x,xxx.xx (nine) and a short one. */
 const COSTS: Readonly<Record<string, string>> = { '1.1.2': '2400000.00', '1.1.3': '240000.00', '1.1.4': '49.00', '1.1.1.1': '2400000.00', '1.1.1.2': '240000.00', '1.1.1.3': '49.00' };
 
+export interface DeepEstimateOptions {
+  /** Adds a complete Part at level 5 (`LEVEL_FIVE_ROW`, named with the short name) before the estimate is made calculable, so it can be calculated (the Lead's wrapped-row cases, A5.29). */
+  readonly levelFive?: boolean;
+}
+
 export interface DeepEstimate {
   readonly code: string;
   readonly estimateId: string;
@@ -76,7 +81,7 @@ export async function userIdOf(email: string): Promise<string> {
  * The fixture, as a Draft: a task for the E2E Engineer made by a Lead of the case's own, the eleven rows, every input Calculate needs, the two names and the Machining Costs typed through the Lead's requests. Nothing is
  * calculated yet, so the Lead's tree shows dashes and the Engineer's tree is the Draft of SCR-05. The Lead is signed in at the end.
  */
-export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<DeepEstimate> {
+export async function deepEstimate(page: Page, testInfo: TestInfo, options: DeepEstimateOptions = {}): Promise<DeepEstimate> {
   await ensureCanaryCustomers();
   const lead = await createDisposableUser('axe', testInfo, 'LEAD');
   await signInAs(page, lead);
@@ -94,7 +99,9 @@ export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<Deep
   const level2 = await addRow(api, estimateId, main, 'SUB_ASSEMBLY');
   const level3 = await addRow(api, estimateId, level2, 'SUB_ASSEMBLY');
   for (let index = 0; index < 3; index += 1) await addRow(api, estimateId, level3, 'PART');
-  await addRow(api, estimateId, level3, 'SUB_ASSEMBLY');
+  const level4Assembly = await addRow(api, estimateId, level3, 'SUB_ASSEMBLY');
+  // AQP-653 (F-2, A5.29): a Part at level 5 (1.1.1.4.1) that is as complete as the others, so a calculated estimate has a plain level 5 row with its cost-details line.
+  if (options.levelFive === true) await addRow(api, estimateId, level4Assembly, 'PART');
   for (let index = 0; index < 4; index += 1) await addRow(api, estimateId, level2, 'PART');
   // A cheap material of the case's own (as estimate-review-tree.spec.ts does for its figures): the canary Material Alpha costs about 13.5 lakh a piece, which for a count of 12.5 is a figure of eight digits before the point whatever Machining Cost is typed (CI run 50072053833: the figure of 1.1.1.2 was ten digits, not nine).
   await makeEstimateCalculable(estimateId, await insertPrivateMaterial({ pricePerKg: '137.37', specificGravity: '7.37', scrapRate: '27.37' }));
@@ -107,6 +114,7 @@ export async function deepEstimate(page: Page, testInfo: TestInfo): Promise<Deep
   await typeInput(api, estimateId, tiny, 'E', NOT_APPLICABLE_MATERIAL_ID);
   for (const letter of ['P', 'R', 'V', 'W', 'X', 'Y', 'N', 'AU']) await typeInput(api, estimateId, tiny, letter, '0.00');
   await typeInput(api, estimateId, tiny, 'AP', '0.40');
+  if (options.levelFive === true) await typeInput(api, estimateId, LEVEL_FIVE_ROW, 'D', SHORT_NAME);
   return { code: task.code, estimateId, lead };
 }
 
@@ -627,6 +635,104 @@ export function readRowFaces(nav: Locator): Promise<RowFace[]> {
         name,
         icon: pick(link.querySelector(':scope > svg[data-completeness]')),
         triangle: pick(link.querySelector(':scope > svg:not([data-completeness])')),
+        liRight: item.getBoundingClientRect().right,
+      });
+    }
+    return faces;
+  });
+}
+
+/** A box as the page lays it out (CSS pixels). */
+export interface Box {
+  readonly top: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly right: number;
+}
+
+/**
+ * The boxes of one row of the Lead's tree (SCR-06) that decide where its name, status marks and cost line sit (AQP-653, F-2, UX ruling A5.29): the row's own box (`[data-review-row]`, the width the container query reads), the link (which spans
+ * the row), the kind tile, the number, the name (with the width of its text on one line), the status icon and the triangle of a refused Recalculate (null when the row has none), and the cost line (the figure line, the count, the figure
+ * and the "View cost details" link; null when the row has none).
+ */
+export interface ReviewFace {
+  readonly slNo: string;
+  readonly level: number;
+  readonly row: Box & { readonly width: number };
+  readonly link: Box;
+  readonly tile: Box;
+  readonly number: Box;
+  readonly name: Box & { readonly textWidth: number };
+  readonly icon: Box | null;
+  readonly triangle: Box | null;
+  /** `[data-tree-fig]`, the figure line (sub-line 1). */
+  readonly fig: (Box & { readonly height: number }) | null;
+  readonly count: Box | null;
+  readonly figure: Box | null;
+  /** `[data-tree-cost-link]`: its own box and the box of the link inside it. */
+  readonly costLink: (Box & { readonly height: number; readonly anchor: Box }) | null;
+  readonly liRight: number;
+}
+
+/** Reads the faces of every row of the Lead's tree `nav` (the rows whose link is `a[data-row-link]` inside a `[data-review-row]`). */
+export function readReviewFaces(nav: Locator): Promise<ReviewFace[]> {
+  return nav.evaluate((root) => {
+    const pick = (element: Element | null | undefined) => {
+      const box = element?.getBoundingClientRect();
+      return box === undefined ? null : { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+    };
+    /** The visible text of an element (what a screen reader alone reads is left out), on one line, and how wide it is when it is not allowed to wrap: a probe with the same type, outside the tree. */
+    const oneLineWidth = (element: Element): number => {
+      let text = '';
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.sr-only') === null) text += node.textContent ?? '';
+      }
+      const style = getComputedStyle(element);
+      const probe = document.createElement('span');
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;left:0;top:0;font-family:${style.fontFamily};font-size:${style.fontSize};font-weight:${style.fontWeight};font-style:${style.fontStyle};letter-spacing:${style.letterSpacing}`;
+      probe.textContent = text.replace(/\s+/g, ' ').trim();
+      document.body.appendChild(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    };
+    const faces: ReviewFace[] = [];
+    for (const item of Array.from(root.querySelectorAll('li[data-part-row]'))) {
+      const number = item.querySelector('[data-sl-no]');
+      const link = number?.parentElement ?? null;
+      const row = link?.parentElement ?? null;
+      const nameElement = number?.nextElementSibling ?? null;
+      const tile = pick(number?.previousElementSibling);
+      const name = pick(nameElement);
+      const own = pick(link);
+      const numberBox = pick(number);
+      const rowBox = pick(row);
+      if (number === null || link === null || row === null || nameElement === null || tile === null || name === null || own === null || numberBox === null || rowBox === null || !row.hasAttribute('data-review-row')) continue;
+      let depth = 0;
+      for (let up: Element | null = item; up !== null; up = up.parentElement?.closest('li[data-part-row]') ?? null) depth += 1;
+      const wrapper = link.querySelector(':scope > span:last-child');
+      const fig = row.querySelector(':scope > [data-tree-fig]');
+      const figureElement = fig?.querySelector(':scope > [data-tree-figure]') ?? null;
+      const countElement = fig === null ? null : Array.from(fig.children).find((child) => child !== figureElement && /nos/.test(child.textContent ?? '')) ?? null;
+      const figBox = pick(fig);
+      const costLink = row.querySelector(':scope > [data-tree-cost-link]');
+      const costBox = pick(costLink);
+      const anchor = pick(costLink?.querySelector('a'));
+      faces.push({
+        slNo: number.textContent?.trim() ?? '',
+        level: depth,
+        row: { ...rowBox, width: rowBox.right - rowBox.left },
+        link: own,
+        tile,
+        number: numberBox,
+        name: { ...name, textWidth: oneLineWidth(nameElement) },
+        icon: pick(wrapper?.querySelector(':scope > svg[data-completeness]')),
+        triangle: pick(wrapper?.querySelector(':scope > svg:not([data-completeness])')),
+        fig: figBox === null ? null : { ...figBox, height: figBox.bottom - figBox.top },
+        count: pick(countElement),
+        figure: pick(figureElement),
+        costLink: costBox === null || anchor === null ? null : { ...costBox, height: costBox.bottom - costBox.top, anchor },
         liRight: item.getBoundingClientRect().right,
       });
     }

@@ -1,0 +1,372 @@
+import { expect, type Page, type Response } from '@playwright/test';
+
+import { waitUntilHydrated } from './design-system';
+import {
+  BLANK_PARTS,
+  costLinkExceptionHolds,
+  LEVEL_FIVE_ROW,
+  LONG_NAME,
+  mostBreaksInAWord,
+  near,
+  readReviewFaces,
+  readRows,
+  ROWS,
+  showReviewTree,
+  SHORT_NAME,
+  sidewaysScroll,
+  treeBoxProblems,
+  type DeepEstimate,
+  type ReviewFace,
+  type RowReading,
+} from './deep-tree';
+import { columnReady } from './review-tree';
+import { columnWidth, storageKey, store } from './tree-width';
+
+/**
+ * AQP-653 (F-2; UX ruling `scr06-tree-look-2026-12-16.md` Amendment 5, A5.29; decision DL-850, conditions C1 to C14): the Lead's row (SCR-06) WRAPS by its own width, in every look (a mouse from 1024 px, a finger from 1024 px, the phones).
+ * What the cases of `estimate-tree-deep-rows.spec.ts` share: the model of the row's width, the state a row is in at each cell (wrapped, one line or an EDGE cell that is not judged), the values the ruling and DL-850 give for the cells that change,
+ * the caps of the edge cells, the cells that are pinned to the first CI print (`PINNED`, empty until the test-first run has printed them: DL-850 C2, C10, C11), and the terms F2-1 to F2-5 that every cell keeps. This file has no tests and its
+ * name does not end in `.spec.ts`. Every name, cost and path is invented.
+ *
+ * The fixture's rows: the plain ones are the calculated deep estimate with its level 5 Part (`deepEstimate(..., { levelFive: true })`): 1.1.1 (a Sub-Assembly, level 3), 1.1.3 ("Invented text", level 3), 1.1.1.2 ("Invented text", level 4),
+ * 1.1.1.3 (the 28-character name, level 4) and 1.1.1.4.1 ("Invented text", level 5). The rows with the triangle are three blank Parts of a Draft that the Lead's refused Recalculate names: 1.1.6 (level 3), 1.1.1.5 (level 4) and 1.1.1.4.1
+ * (level 5), each "Invented text" (a refused Recalculate on a Draft is ED-25's set-up; the triangle is the island's, so it is there after the press and gone after a reload). A Draft has no cost-details line, so the triangle rows are read
+ * without it and the plain rows, which are calculated, with it.
+ */
+
+/** A press on Calculate is the request the button sends. */
+export const isCalculate = (response: Response): boolean => response.request().method() === 'POST' && /\/api\/v1\/estimates\/[^/]+\/calculate$/.test(new URL(response.url()).pathname);
+
+const print = (text: string): void => { process.stdout.write(`${text}\n`); };
+
+export type Look = 'mouse' | 'finger' | 'phone';
+export type Form = 'plain' | 'triangle';
+type State = 'wrapped' | 'one line' | 'edge';
+
+/** The stored tree widths of the mouse case (A5.29.8: the ten of the request, 292 and 340 where the edges are) and of the finger case (A5.29.7). */
+export const MOUSE_WIDTHS = [248, 256, 264, 280, 292, 300, 310, 320, 330, 340, 360, 400] as const;
+export const FINGER_WIDTHS = [300, 310, 320, 330, 360] as const;
+
+/** The name column on the line it is on is never under this (36 px, +/-2: DL-838 (2) 2, F2-2). */
+const NAME_COLUMN_LEAST = 34;
+/** A cell this close to its limit (in px) is an edge cell: its state is not asserted (A5.29.8). */
+const EDGE = 3;
+
+// ---- The model ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+/** The width R of a row of the tree (A5.29.6, A5.29.4, A5.29.7): a mouse `T - 116`, `T - 137`, `T - 158` at level 3, 4 and 5; a finger `T - 124`, `T - 129`, `T - 134`; a phone's drawer 180.6 px at 320 px and 187.0 px at 360 px. */
+export function modelRowWidth(look: Look, at: number, level: number): number {
+  if (look === 'phone') return at === 320 ? 180.6 : 187.0;
+  const offsets = look === 'mouse' ? ([116, 137, 158] as const) : ([124, 129, 134] as const);
+  return at - (offsets[Math.min(Math.max(level, 3), 5) - 3] ?? 158);
+}
+
+/** The row width under which the name column would be under 41 px (36 + a margin of 5): `112 + 14 x level` plain, `136 + 14 x level` with the triangle (A5.29.3). */
+export const limitOf = (form: Form, level: number): number => (form === 'plain' ? 112 : 136) + 14 * level;
+
+export function stateOf(look: Look, at: number, form: Form, level: number): State {
+  const margin = modelRowWidth(look, at, level) - limitOf(form, level);
+  if (Math.abs(margin) < EDGE) return 'edge';
+  return margin < 0 ? 'wrapped' : 'one line';
+}
+
+const keyOf = (look: Look, form: Form, level: number, at: number): string => `${look}|${form}|L${level}|${at}`;
+
+/** The link's height at most, for the edge cells (A5.29.8, DL-850 (4)). Every edge cell the model finds is in here (a test of the case says so). */
+const EDGE_CAPS: Readonly<Record<string, number>> = {
+  'mouse|plain|L5|340': 76,
+  'mouse|triangle|L3|292': 76,
+  'mouse|triangle|L4|330': 76,
+  'phone|plain|L5|320': 76,
+  'phone|triangle|L3|320': 60,
+  'finger|triangle|L3|300': 54,
+  'finger|triangle|L4|320': 54,
+};
+
+type Pair = readonly [lines: number, link: number];
+/** A cell whose lines and link height are pinned to the test-first run's print (DL-850 C10: the three font-edge cells, where the text is within 2.5 px of its column). */
+const PIN = 'pin';
+
+const cells = (look: Look, form: Form, level: number, values: Readonly<Record<number, Pair | typeof PIN>>): Array<readonly [string, Pair | typeof PIN]> =>
+  Object.entries(values).map(([at, value]) => [keyOf(look, form, level, Number(at)), value] as const);
+
+/**
+ * The lines of "Invented text" and the link's height of the cells that change (DL-850, A5.29.6 and A5.29.7 with C9: at level 5 with a mouse under T = 265 the number takes a line of its own, so the link is 56 + 22 n, not 36 + 22 n).
+ * A wrapped cell that is not here has its box and its column asserted and its lines and link pinned.
+ */
+const WRAPPED_LINES: ReadonlyMap<string, Pair | typeof PIN> = new Map([
+  ...cells('mouse', 'plain', 3, { 248: [1, 58], 256: [1, 58], 264: [1, 58] }),
+  ...cells('mouse', 'plain', 4, { 248: [2, 80], 256: [2, 80], 264: PIN, 280: [1, 58], 300: [1, 58] }),
+  ...cells('mouse', 'plain', 5, { 248: [2, 100], 256: [2, 100], 264: [2, 100], 280: PIN, 300: [1, 58], 310: [1, 58], 320: [1, 58], 330: [1, 58] }),
+  ...cells('mouse', 'triangle', 3, { 248: [2, 80], 256: [2, 80], 264: PIN, 280: [1, 58] }),
+  ...cells('mouse', 'triangle', 4, { 248: [2, 80], 256: [2, 80], 264: [2, 80], 280: [2, 80], 300: [1, 58], 310: [1, 58], 320: [1, 58] }),
+  ...cells('mouse', 'triangle', 5, { 248: [4, 144], 256: [3, 122], 264: [2, 100], 280: [2, 80], 300: [2, 80], 310: [1, 58], 320: [1, 58], 330: [1, 58], 360: [1, 58] }),
+  ...cells('phone', 'triangle', 4, { 320: [1, 58], 360: [1, 58] }),
+  ...cells('phone', 'triangle', 5, { 320: [1, 58], 360: [1, 58] }),
+  ...cells('finger', 'plain', 5, { 300: [1, 52], 310: [1, 52] }),
+  ...cells('finger', 'triangle', 4, { 300: [1, 52], 310: [1, 52] }),
+  ...cells('finger', 'triangle', 5, { 300: [1, 52], 310: [1, 52], 320: [1, 52], 330: [1, 52] }),
+]);
+
+/** What a cell is pinned to by the test-first run's print (DL-850 C2, C10, C11). Key: `<look>|<form>|L<level>|<T, or the phone's width>|<slNo>`. Filled from the print in the next step; a cell with no entry here is asserted by its terms alone. */
+export interface Pinned {
+  readonly column: number;
+  readonly lines: number;
+  readonly link: number;
+}
+export const PINNED: Readonly<Record<string, Pinned>> = {};
+
+// ---- The rows each form reads -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+export interface Subject {
+  readonly slNo: string;
+  readonly level: 3 | 4 | 5;
+  /** `named`: "Invented text", asserted in full. `assembly`: the Sub-Assembly 1.1.1 (its name is the kind's own): state, box and column, with the lines and the link pinned. `long`: the 28-character name, guarded and pinned. */
+  readonly role: 'named' | 'assembly' | 'long';
+  readonly original?: string;
+}
+
+export const PLAIN_SUBJECTS: ReadonlyArray<Subject> = [
+  { slNo: ROWS.level3Assembly, level: 3, role: 'assembly' },
+  { slNo: ROWS.level3.usual, level: 3, role: 'named', original: SHORT_NAME },
+  { slNo: ROWS.level4.usual, level: 4, role: 'named', original: SHORT_NAME },
+  { slNo: ROWS.level4.short, level: 4, role: 'long', original: LONG_NAME },
+  { slNo: LEVEL_FIVE_ROW, level: 5, role: 'named', original: SHORT_NAME },
+];
+export const TRIANGLE_SUBJECTS: ReadonlyArray<Subject> = [
+  { slNo: BLANK_PARTS.level3, level: 3, role: 'named', original: SHORT_NAME },
+  { slNo: BLANK_PARTS.level4, level: 4, role: 'named', original: SHORT_NAME },
+  { slNo: BLANK_PARTS.level5, level: 5, role: 'named', original: SHORT_NAME },
+];
+
+const TRIANGLES = '[data-review-row] > a[data-row-link] > span:last-child > svg:not([data-completeness])';
+
+// ---- One row ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+interface Context {
+  readonly look: Look;
+  readonly label: string;
+  readonly at: number;
+  readonly form: Form;
+}
+
+const fixed = (value: number): string => value.toFixed(1);
+
+/** The terms every row of every cell keeps (F2-1 to F2-5, DL-850 at every cell), read for one row, and the values of the ruling for it. Returns the failures, named by cell and row. */
+function checkRow(context: Context, subject: Subject, row: RowReading, face: ReviewFace): string[] {
+  const { look, label, at, form } = context;
+  const level = subject.level;
+  const where = `[F2] ${label} T=${look === 'phone' ? 'drawer' : at} L${level} ${form} ${subject.slNo}`;
+  const failures: string[] = [];
+  const fail = (message: string): void => { failures.push(`${where}: ${message}`); };
+  const key = keyOf(look, form, level, at);
+  const state = stateOf(look, at, form, level);
+  const modelWidth = modelRowWidth(look, at, level);
+  const wrapped = face.name.top >= face.tile.bottom - 1;
+  const ownLine = face.number.top >= face.tile.bottom - 1;
+  const column = row.name.column;
+  const lines = row.name.lines.length;
+  const def229 = look === 'mouse' && form === 'triangle' && level === 5 && at === 248;
+  const origin = wrapped ? face.link.left + 4 : face.name.left;
+  const left = (face.count?.left ?? face.figure?.left ?? face.costLink?.anchor.left ?? Number.NaN) - face.link.left;
+  // The line of this cell, printed before anything is judged (DL-850 C11: the before-print has every cell).
+  print(
+    `${where}: box ${fixed(row.name.width)}, column ${fixed(column)}, lines ${lines} "${row.name.lines.join(' / ')}", link ${fixed(row.linkHeight)}, cost-line left +${fixed(left)}; ` +
+      `R ${fixed(face.row.width)} (model ${fixed(modelWidth)}, ${state}), ${wrapped ? 'wrapped' : 'one line'}${ownLine ? ', number on its own line' : ''}, name text ${fixed(face.name.textWidth)} px on one line against the column ${fixed(column)} px, ` +
+      `figure line ${face.fig === null ? 'none' : `${fixed(face.fig.height)} px, count at +${face.count === null ? 'none' : fixed(face.count.left - face.link.left)}`}, cost link ${face.costLink === null ? 'none' : `${fixed(face.costLink.height)} px at +${fixed(face.costLink.anchor.left - face.link.left)}`}`,
+  );
+
+  // The row's own width is the model's (the ruling's R, from #1150's readings): a cell that is off it is not the cell the table is about.
+  if (!near(face.row.width, modelWidth, 1)) fail(`the row is ${fixed(face.row.width)} px wide, the model says ${fixed(modelWidth)} px (A5.29.6)`);
+
+  // The state (not at an edge cell, A5.29.8) and what follows from it.
+  if (state === 'edge') {
+    const cap = EDGE_CAPS[key];
+    if (cap === undefined) fail('an edge cell with no cap in the test (A5.29.8)');
+    else if (row.linkHeight > cap) fail(`edge cell: the link is ${fixed(row.linkHeight)} px high, at most ${cap} px (A5.29.8)`);
+    if (lines > 3) fail(`edge cell: "${row.name.lines.join(' / ')}" takes ${lines} lines, at most 3 (A5.29.8)`);
+  } else if (wrapped !== (state === 'wrapped')) {
+    fail(`${wrapped ? 'wrapped' : 'on one line'}, the table says ${state} (R ${fixed(modelWidth)} px against a limit of ${limitOf(form, level)} px)`);
+  }
+  if (state === 'wrapped') {
+    // C3: the box is the whole line (R - 12) and the column is the box less the 26 or 50 px the icon takes.
+    const box = modelWidth - 12;
+    const text = box - (form === 'plain' ? 26 : 50);
+    if (!near(row.name.width, box)) fail(`the name's box is ${fixed(row.name.width)} px, ${fixed(box)} px (R - 12)`);
+    if (!near(column, text)) fail(`the name's column is ${fixed(column)} px, ${fixed(text)} px (the box less ${form === 'plain' ? 26 : 50})`);
+    if (def229 && !near(column, 28)) fail(`DEF-229: the name's column is ${fixed(column)} px, 28 px (+/-2)`);
+    // C1: lines equal and the link +/-2 where the table has them; the link by its lines where it does not (A5.29.5: 36 + a line each, 56 + when the number is on a line of its own).
+    const listed = WRAPPED_LINES.get(key);
+    if (subject.role === 'named' && listed !== undefined && listed !== PIN) {
+      const [expectedLines, expectedLink] = listed;
+      if (lines !== expectedLines) fail(`"${subject.original}" takes ${lines} lines (${row.name.lines.join(' / ')}), ${expectedLines} (DL-850)`);
+      if (!near(row.linkHeight, expectedLink)) fail(`the link is ${fixed(row.linkHeight)} px high, ${expectedLink} px (DL-850${ownLine ? ', C9: the number on its own line' : ''})`);
+    } else if (subject.role === 'named' && listed === PIN) {
+      // C10: the three cells whose text is within 2.5 px of its column. At most 2 lines and 80 px are the guards; the value is the print's.
+      if (lines > 2) fail(`font-edge cell: "${subject.original}" takes ${lines} lines (${row.name.lines.join(' / ')}), at most 2 (A5.29.8)`);
+      if (row.linkHeight > 82) fail(`font-edge cell: the link is ${fixed(row.linkHeight)} px high, at most 80 px (A5.29.8)`);
+    }
+    if (subject.role === 'long' && look === 'mouse' && form === 'plain') {
+      if (lines > 3) fail(`the long name takes ${lines} lines (${row.name.lines.join(' / ')}), at most 3 (A5.29.6)`);
+      if (row.linkHeight > 104) fail(`the long name's link is ${fixed(row.linkHeight)} px high, at most 102 px (A5.29.6)`);
+    }
+    // The link by its lines, whatever the table says (A5.29.5): the tile line, the 4 px gaps, the name's lines and, when the number cannot sit by the tile, its own line.
+    const expectedByLines = (ownLine ? 56 : 36) + row.name.lineHeight * lines;
+    if (state === 'wrapped' && wrapped && !near(row.linkHeight, expectedByLines)) fail(`the link is ${fixed(row.linkHeight)} px high, a wrapped row of ${lines} line${lines === 1 ? '' : 's'} of ${fixed(row.name.lineHeight)} px is ${fixed(expectedByLines)} px (A5.29.5)`);
+  }
+  if (state === 'one line' && look === 'mouse' && form === 'plain' && level === 4 && at === 320) {
+    // DL-829 (5), kept at 320 px only: the level 4 name column is 56 px, "Invented text" on 2 lines and the link 52 px; the long name on at most 5 lines.
+    if (subject.role === 'named') {
+      if (!near(column, 56)) fail(`the name column is ${fixed(column)} px, 56.0 px (+/-2)`);
+      if (lines !== 2) fail(`"${subject.original}" takes ${lines} lines (${row.name.lines.join(' / ')}), 2`);
+      if (!near(row.linkHeight, 52)) fail(`the link is ${fixed(row.linkHeight)} px high, 52 px`);
+    } else if (subject.role === 'long' && lines > 5) {
+      fail(`the long name takes ${lines} lines (${row.name.lines.join(' / ')}), at most 5`);
+    }
+  }
+  const pinned = PINNED[`${key}|${subject.slNo}`];
+  if (pinned !== undefined) {
+    if (!near(column, pinned.column, 1)) fail(`the name's column is ${fixed(column)} px, ${fixed(pinned.column)} px (the test-first print, +/-1)`);
+    if (lines !== pinned.lines) fail(`${lines} lines (${row.name.lines.join(' / ')}), ${pinned.lines} (the test-first print)`);
+    if (!near(row.linkHeight, pinned.link, 1)) fail(`the link is ${fixed(row.linkHeight)} px high, ${fixed(pinned.link)} px (the test-first print, +/-1)`);
+  }
+
+  // F2-1: no word in more than two line boxes (DL-838 (2) 1), except DEF-229's named cell.
+  if (!def229 && subject.original !== undefined && mostBreaksInAWord(row.name.lines, subject.original) > 1) fail(`a word of "${subject.original}" is broken more than once (${row.name.lines.join(' / ')}) (F2-1)`);
+  // F2-2: the name's column on the line it is on is at least 36 px (+/-2); DEF-229's cell is asserted at 28 px above.
+  if (!def229 && column < NAME_COLUMN_LEAST) fail(`the name's column is ${fixed(column)} px, at least 36 px (+/-2) (F2-2)`);
+  // F2-3: the status icon, and the triangle of a refused Recalculate, on the name's line, inside its vertical span, inside the row, never alone, the triangle after the icon.
+  if (face.icon === null) fail('no status icon (every row has one once the island is up) (F2-3)');
+  if (form === 'plain' && face.triangle !== null) fail('a plain row has the triangle (F2-3)');
+  if (form === 'triangle' && face.triangle === null) fail('no triangle: the refused Recalculate did not name this part (F2-3)');
+  const marks: ReadonlyArray<readonly [string, ReviewFace['icon']]> = [['status icon', face.icon], ['triangle', face.triangle]];
+  for (const [mark, box] of marks) {
+    if (box === null) continue;
+    if (box.top < face.name.top - 2 || box.bottom > face.name.bottom + 2) fail(`the ${mark} (${fixed(box.top)} to ${fixed(box.bottom)} px) is not inside the name's span (${fixed(face.name.top)} to ${fixed(face.name.bottom)} px): it is on a line of its own (F2-3)`);
+    if (box.right > face.link.right + 0.5) fail(`the ${mark} ends ${fixed(box.right - face.link.right)} px past the link's right edge (F2-3)`);
+  }
+  if (face.icon !== null && face.triangle !== null) {
+    if (Math.abs((face.icon.top + face.icon.bottom) / 2 - (face.triangle.top + face.triangle.bottom) / 2) > 2) fail('the icon and the triangle are not on one line (F2-3)');
+    if (face.triangle.left < face.icon.right - 0.5) fail(`the triangle starts at ${fixed(face.triangle.left)} px, before the icon ends (${fixed(face.icon.right)} px) (F2-3)`);
+  }
+  // F2-5: the cost line is the same cost line. In a wrapped row the count and the cost-details link start at the link's left edge + 4 (+/-1) and the figure line ends at most 8 px inside the link's right edge (+1); in a row on one line the
+  // cost-details link starts where the name starts, as today. (The count of a row on one line is not read: a figure that does not fit hangs to the left and takes the count with it, A5.9, so its left edge is the hang's, not the name's. The
+  // figure of a wrapped row is not read at its left edge for the same reason: a figure wider than the line hangs left of it.)
+  const startsAt = (value: number, what: string): void => {
+    if (!near(value, origin, 1)) fail(`${what} starts at +${fixed(value - face.link.left)} px, ${wrapped ? 'the link\'s left edge + 4' : 'the name\'s left edge'} is +${fixed(origin - face.link.left)} px (F2-5)`);
+  };
+  if (wrapped && face.count !== null) startsAt(face.count.left, 'the count');
+  if (face.costLink !== null) startsAt(face.costLink.anchor.left, 'the cost-details link');
+  if (wrapped) {
+    for (const [what, box] of [['the count', face.count], ['the figure', face.figure]] as const) {
+      if (box !== null && box.right > face.link.right - 8 + 1) fail(`${what} ends ${fixed(box.right - (face.link.right - 8))} px past the link's right edge - 8 (F2-5)`);
+    }
+    if (face.costLink !== null && face.costLink.anchor.right > face.link.right + 1) fail(`the cost-details link ends ${fixed(face.costLink.anchor.right - face.link.right)} px past the link's right edge (F2-5)`);
+  }
+  // Heights as before (A5.29.5): sub-line 1 is one line (24) or the figure on its own line (about twice that); the cost-details link is one line or two (24 or 48) with a mouse, and 44 (two lines of 16 px are inside the minimum height) otherwise.
+  if (face.fig !== null && !(near(face.fig.height, 24) || face.fig.height >= 38)) fail(`sub-line 1 is ${fixed(face.fig.height)} px high, one line (24) or two (F2-5)`);
+  if (face.costLink !== null) {
+    const ok = look === 'mouse' ? near(face.costLink.height, 24) || near(face.costLink.height, 48) : face.costLink.height >= 43 && face.costLink.height <= 46;
+    if (!ok) fail(`the cost-details line is ${fixed(face.costLink.height)} px high (${look === 'mouse' ? '24 or 48' : '44'}) (F2-5)`);
+  }
+  return failures;
+}
+
+// ---- One cell: the page at one stored width, or one phone ------------------------------------------------------------------------------------------------------------------------------------
+
+/** F2-4: nothing scrolls sideways (the page and the body read 0, every scroller at most 1) and no box of the tree is cut or wider than itself; DEF-224's cost-details link is the one named exception (DL-825 (5)), with a mouse at 248 to 320 px. */
+async function overflowFailures(page: Page, where: string, exception: boolean): Promise<string[]> {
+  const failures: string[] = [];
+  const scrolls = await sidewaysScroll(page);
+  for (const [name, amount] of Object.entries(scrolls)) {
+    if (name !== 'text boxes' && amount > (name === 'page' || name === 'body' ? 0 : 1)) failures.push(`${where}: ${name} scrolls sideways by ${amount} px (F2-4)`);
+  }
+  const problems = await treeBoxProblems(page, exception);
+  print(`[F2] ${where}: scrolls = ${JSON.stringify(scrolls)}, boxes cut or wider than themselves = ${JSON.stringify(problems)}`);
+  for (const problem of problems) failures.push(`${where}: ${problem} (F2-4)`);
+  return failures;
+}
+
+/** Stores the Lead's tree width, loads the estimate so the page reads it, and waits until the island is up and the column has the stored width (C6, DEF-231). A width that does not apply is a failure, not a reading. */
+async function openAtStoredWidth(page: Page, estimate: DeepEstimate, width: number, failures: string[]): Promise<void> {
+  if (!page.url().includes('/estimates/')) expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+  await page.evaluate((key) => window.localStorage.removeItem(key), storageKey(estimate.lead.id));
+  await store(page, storageKey(estimate.lead.id), String(width));
+  expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+  await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+  await columnReady(page);
+  try {
+    await expect.poll(() => columnWidth(page), { message: `the tree column reaches the stored ${width} px`, timeout: 15_000 }).toBe(width);
+  } catch {
+    failures.push(`T=${width}: the tree column is ${await columnWidth(page)} px, the stored ${width} px did not apply (C6)`);
+  }
+}
+
+/** A phone: the page loaded at the case's size, the island up, and the drawer opened by the "Parts tree" button (C6). */
+async function openPhone(page: Page, estimate: DeepEstimate): Promise<void> {
+  expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+  await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+  await columnReady(page);
+}
+
+/** A refused Recalculate (ED-25): the Draft has three blank Parts, so the Lead's press is refused and names them; the summary says so and each of the three rows has the triangle. */
+async function refuseRecalculate(page: Page): Promise<void> {
+  await waitUntilHydrated(page, '#review-calculate', 'onClick');
+  await page.locator('#review-calculate').click();
+  await expect(page.locator('[data-calculate-summary]')).toContainText('missing inputs');
+}
+
+export interface Run {
+  readonly look: Look;
+  readonly form: Form;
+  readonly viewports: ReadonlyArray<{ readonly width: number; readonly height: number }>;
+  /** The stored widths (a mouse or a finger); the phones have none, the drawer is what they read. */
+  readonly widths: ReadonlyArray<number>;
+}
+
+/**
+ * Reads every cell of a run and returns the failures of all of them together (so one CI run shows everything, and every cell has printed before anything is asserted). Each cell waits for what it reads (C6): the island, the stored width
+ * (or the open drawer) and, for the triangle rows, the refusal; it asserts that its rows were found (the level 4 rows with a name map to 1.1.1.2 and 1.1.1.3, every subject is there, the triangle form has its three triangles).
+ */
+export async function readLeadCells(page: Page, estimate: DeepEstimate, run: Run): Promise<string[]> {
+  const failures: string[] = [];
+  const subjects = run.form === 'plain' ? PLAIN_SUBJECTS : TRIANGLE_SUBJECTS;
+  const expectedRows = run.form === 'plain' ? 12 : 14;
+  for (const viewport of run.viewports) {
+    await page.setViewportSize(viewport);
+    for (const at of run.look === 'phone' ? [viewport.width] : run.widths) {
+      const label = run.look === 'mouse' ? 'mouse' : `${run.look}-${viewport.width}`;
+      const where = `${label} T=${run.look === 'phone' ? 'drawer' : at}`;
+      const before = failures.length;
+      if (run.look === 'phone') await openPhone(page, estimate);
+      else await openAtStoredWidth(page, estimate, at, failures);
+      if (run.form === 'triangle') await refuseRecalculate(page);
+      const nav = await showReviewTree(page);
+      if (run.form === 'triangle') await expect(page.locator(TRIANGLES)).toHaveCount(3);
+      try {
+        await expect(nav.locator('svg[data-completeness]').first()).toBeAttached({ timeout: 15_000 });
+      } catch {
+        failures.push(`${where}: the status icons are not drawn (the island has not read the tree)`);
+      }
+      const rows = await readRows(nav);
+      const faces = await readReviewFaces(nav);
+      // C6: the rows the cell reads were found.
+      if (rows.length !== expectedRows) failures.push(`${where}: ${rows.length} rows, ${expectedRows} (C6)`);
+      const levelFour = rows.filter((candidate) => candidate.level === 4 && candidate.slNo in ROWS.names).map((candidate) => candidate.slNo).sort();
+      if (JSON.stringify(levelFour) !== JSON.stringify([ROWS.level4.usual, ROWS.level4.short])) failures.push(`${where}: the level 4 rows with a name are ${levelFour.join(', ')}, 1.1.1.2 and 1.1.1.3 (C6)`);
+      if (run.form === 'triangle' && faces.filter((face) => face.triangle !== null).length !== 3) failures.push(`${where}: ${faces.filter((face) => face.triangle !== null).length} rows have the triangle, 3 (C6)`);
+      for (const subject of subjects) {
+        const row = rows.find((candidate) => candidate.slNo === subject.slNo);
+        const face = faces.find((candidate) => candidate.slNo === subject.slNo);
+        if (row === undefined || face === undefined || row.level !== subject.level) {
+          failures.push(`${where}: row ${subject.slNo} (level ${subject.level}, ${run.form}) was not found (C6)`);
+          continue;
+        }
+        failures.push(...checkRow({ look: run.look, label, at, form: run.form }, subject, row, face));
+      }
+      failures.push(...(await overflowFailures(page, `${where} ${run.form}`, run.look === 'mouse' && costLinkExceptionHolds(at, true))));
+      if (failures.length === before) print(`[F2] ${where} ${run.form}: every term holds`);
+    }
+  }
+  return failures;
+}
