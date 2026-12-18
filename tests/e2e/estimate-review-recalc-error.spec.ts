@@ -360,9 +360,10 @@ async function expectTabOrder(page: Page, f: Failures, expectedNext: string, pha
   await page.keyboard.press('Tab');
   const reached = await activeNow(page);
   if (expectedNext === 'none') {
-    const where = await focusAfterTheLastStop(page);
-    if (where === 'dev-tools') expect(new URL(page.url()).origin, 'the overlay host is allowed on the development server only').toBe(new URL(DEVELOPMENT_URL).origin);
-    f.check(where !== 'page', `${phase}: Tab went to ${reached}, the page has no stop after Recalculate and the focus is on an element of the page`);
+    const after = await focusAfterTheLastStop(page);
+    print(`[A] development Tab past the last stop, ${phase}: ${after.where}: ${after.facts}`);
+    if (after.where === 'dev-tools') expect(new URL(page.url()).origin, 'the overlay host is allowed on the development server only').toBe(new URL(DEVELOPMENT_URL).origin);
+    f.check(after.where !== 'page', `${phase}: Tab went to ${reached}, the page has no stop after Recalculate and the focus is on an element of the page: ${after.facts}`);
   } else {
     f.check(reached === expectedNext, `${phase}: Tab goes to ${reached}, the next stop is ${expectedNext}`);
   }

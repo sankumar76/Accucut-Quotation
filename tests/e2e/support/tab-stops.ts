@@ -26,9 +26,12 @@ export const activeNow = (page: Page): Promise<string> =>
  * Where the focus is when Tab has gone past the page's last stop: `body` (or no element), `dev-tools` (the development server's overlay host, `<nextjs-portal>`, a direct child of the body: DL-857 (1a), the one element
  * allowed there, and only on the development server), or `page` (any other element: a stop that was inserted, or a host that is not the overlay's).
  */
-export const focusAfterTheLastStop = (page: Page): Promise<'body' | 'dev-tools' | 'page'> =>
+export const focusAfterTheLastStop = (page: Page): Promise<{ readonly where: 'body' | 'dev-tools' | 'page'; readonly facts: string }> =>
   page.evaluate(() => {
     const element = document.activeElement;
-    if (element === null || element === document.body) return 'body';
-    return element.tagName === 'NEXTJS-PORTAL' && element.parentElement === document.body ? 'dev-tools' : 'page';
+    // The facts are read in the same step as the verdict, so a failure says exactly what was found: the element and its parent (tag and attributes), whether it is in the document, and how many overlay hosts the page has.
+    const describe = (node: Element | null): string => (node === null ? 'none' : `${node.tagName.toLowerCase()}[${node.getAttributeNames().map((name) => `${name}="${(node.getAttribute(name) ?? '').slice(0, 40)}"`).join(' ')}]`);
+    const facts = `active element ${describe(element)}, its parent ${describe(element?.parentElement ?? null)}, connected ${String(element?.isConnected ?? false)}, ${document.querySelectorAll('nextjs-portal').length} nextjs-portal elements, the body has ${document.body.children.length} children`;
+    if (element === null || element === document.body) return { where: 'body' as const, facts };
+    return { where: element.tagName === 'NEXTJS-PORTAL' && element.parentElement === document.body ? ('dev-tools' as const) : ('page' as const), facts };
   });

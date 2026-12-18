@@ -53,7 +53,9 @@ test('TL-23 (DL-857 (1e)): never calculated, 1366 x 768, settled after a failed 
 
     await page.keyboard.press('Tab');
     const reached = await activeNow(page);
-    expect(await focusAfterTheLastStop(page), `Tab went to ${reached}: on the production server the focus is on the body (or no element)`).toBe('body');
+    const after = await focusAfterTheLastStop(page);
+    process.stdout.write(`[A] production Tab past the last stop: ${after.where}: ${after.facts}\n`);
+    expect(after.where, `Tab went to ${reached}: on the production server the focus is on the body (or no element): ${after.facts}`).toBe('body');
     await page.keyboard.press('Shift+Tab');
     await button.focus();
     await expect(button).toBeFocused();
