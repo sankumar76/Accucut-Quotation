@@ -174,12 +174,43 @@ class Failures {
     this.check(within(actual, expected, tolerance), `${message}: ${actual.toFixed(1)} px, ${expected.toFixed(1)} px (+/-${tolerance})`);
   }
 
-  async axe(page: Page): Promise<void> {
+  async axe(page: Page, phase: string): Promise<void> {
     try {
       await expectNoAxeViolations(page);
     } catch (error) {
-      this.list.push(`${this.where}: axe: ${error instanceof Error ? error.message.slice(0, 600) : String(error)}`);
+      this.list.push(`${this.where}: axe (${phase}): ${error instanceof Error ? error.message.slice(0, 600) : String(error)}`);
     }
+  }
+}
+
+/**
+ * DL-865 (print only): where everything is at one moment, so a target-size finding on the cost-details link can be placed. One `[A-geo]` line holds the phase, the scroll position, every "View cost details" link's box and
+ * height, every `[data-sticky-bar]` box with its name, the account trigger's box, the active element, and each link's overlap with each sticky bar in px (across x down). It changes no state and asserts nothing; a failed read
+ * prints its error and goes on.
+ */
+async function printGeometry(page: Page, look: Look, state: State, phase: string): Promise<void> {
+  try {
+    const reading = await page.evaluate(() => {
+      const rectOf = (element: Element): DOMRect => element.getBoundingClientRect();
+      const text = (rect: DOMRect): string => `x ${rect.left.toFixed(1)} y ${rect.top.toFixed(1)} ${rect.width.toFixed(1)}x${rect.height.toFixed(1)}`;
+      const links = Array.from(document.querySelectorAll('a')).filter((element) => (element.textContent ?? '').trim() === 'View cost details');
+      const bars = Array.from(document.querySelectorAll('[data-sticky-bar]'));
+      const nameOf = (element: Element): string => `${element.tagName.toLowerCase()}#${element.id}[${element.getAttribute('data-sticky-bar') ?? ''}]`;
+      const trigger = document.querySelector('button[aria-label^="Account menu"]');
+      const active = document.activeElement;
+      const overlap = (a: DOMRect, b: DOMRect): string => `${Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)).toFixed(1)}x${Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)).toFixed(1)}`;
+      return [
+        `scroll ${window.scrollX.toFixed(1)}, ${window.scrollY.toFixed(1)}`,
+        `${links.length} cost links: ${links.map((link, index) => `#${index} ${text(rectOf(link))} h ${rectOf(link).height.toFixed(1)}`).join(' | ')}`,
+        `bars: ${bars.map((bar) => `${nameOf(bar)} ${text(rectOf(bar))}`).join(' | ')}`,
+        `account trigger: ${trigger === null ? 'none' : text(rectOf(trigger))}`,
+        `active: ${active === null ? 'none' : `${active.tagName.toLowerCase()}#${active.id}:${(active.textContent ?? '').trim().slice(0, 30)}`}`,
+        `overlaps (x by y px): ${links.flatMap((link, index) => bars.map((bar) => `link #${index} with ${nameOf(bar)} ${overlap(rectOf(link), rectOf(bar))}`)).join(' | ')}`,
+      ].join('; ');
+    });
+    print(`[A-geo] ${state} ${look.width} x ${look.height} ${phase}: ${reading}`);
+  } catch (error) {
+    print(`[A-geo] ${state} ${look.width} x ${look.height} ${phase}: the geometry could not be read: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`);
   }
 }
 
@@ -400,12 +431,14 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   expect(response?.status()).toBe(200);
   // DL-857 (1b): this case runs on the development server, where the overlay (`<nextjs-portal>` in the overlay's script in the body, DL-860) is the one element Tab may reach after the last stop; the production server's own case has no such allowance.
   expect(new URL(page.url()).origin, 'this case runs on the development server').toBe(new URL(DEVELOPMENT_URL).origin);
+  await printGeometry(page, look, state, 'after load');
   await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
   await columnReady(page);
   await expect(page.locator('#review-actions')).toBeVisible();
   await page.waitForFunction(() => Number.parseFloat(document.documentElement.style.getPropertyValue('--sticky-bottom')) > 0);
   await waitUntilHydrated(page, '#review-calculate');
   await expect(alertOf(page)).toHaveCount(0);
+  await printGeometry(page, look, state, 'ready');
 
   const pre = await readBar(page);
   expect(pre.buttons.map((entry) => entry.label), `${f.where}: the buttons before the error`).toEqual(LABELS[state]);
@@ -415,7 +448,9 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   await page.route((url) => url.pathname === `/estimates/${code}`, (route, request) => gate.pass(route, request));
   await page.route(RECALCULATE_ROUTE, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
   gate.hold();
+  await printGeometry(page, look, state, 'before the failed press');
   await button(page).click();
+  await printGeometry(page, look, state, 'after the failed press');
   // The DEF-231 wait: the bar is present, the message is found once and the refresh is under way before any reading.
   await expect(alertOf(page)).toHaveCount(1);
   await expect(button(page)).toHaveAttribute('data-recalculating', 'true');
@@ -432,7 +467,8 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   await expect(button(page)).toHaveAttribute('aria-busy', 'true');
   await expect(button(page)).toBeEnabled();
   if (options.heldChecks) {
-    await f.axe(page);
+    await printGeometry(page, look, state, 'at the busy axe scan');
+    await f.axe(page, 'busy');
     await expectTabOrder(page, f, stop, 'busy');
   }
   print(`[A] ${look.width} x ${look.height} ${state} busy: alert h ${busy.alert?.box.height.toFixed(1)}, bar h ${busy.bar.height.toFixed(1)}, button tops ${busy.buttons.map((entry) => (entry.box.top - busy.bar.top).toFixed(0)).join(', ')}`);
@@ -459,7 +495,8 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   await expect(button(page)).toBeEnabled();
   await expect(button(page)).not.toHaveAttribute('aria-busy', 'true');
   f.check((await horizontalOverflow(page)) === 0, 'settled: the page scrolls sideways');
-  await f.axe(page);
+  await printGeometry(page, look, state, 'at the settled axe scan');
+  await f.axe(page, 'settled');
   await expectTabOrder(page, f, stop, 'settled');
 
   if (options.secondPress) {
