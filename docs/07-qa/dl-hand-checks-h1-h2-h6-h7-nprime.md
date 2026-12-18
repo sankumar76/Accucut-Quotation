@@ -1,0 +1,317 @@
+# G8 hand checks on N-prime: H-1, H-2, H-6, H-7 (step sheet for the delivery lead)
+
+**DRAFT. Do not run it yet.** It becomes final when (1) PR #1146 has merged and N-prime is named, and (2) the ux-expert's N-prime re-check has been read and any difference it finds is added. Until then every "expected" below is the ruling's arithmetic or a CI assertion, **not a reading of the running build by anyone** (QA ran no browser, build or test to write this sheet).
+
+| Field | Value |
+|-------|-------|
+| Version | 0.1 DRAFT (18/12/2026). Replaces `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` for the checks made from N-prime on |
+| Owner | qa-engineer |
+| N-prime | The head of `master` after PR #1146 (DEF-226, DEF-228, rulings A5.26 and A5.27) has merged. **N-prime commit: `<N-PRIME-SHA, filled in by the orchestrator>`** |
+| Where it runs | **The hosted preview, deployed from N-prime itself.** Not from an older `master` commit (see "Why N-prime and not 4ccfe42c" below). **Write down the commit the deployment actually shows**, at each check. A check done on another commit does not count for N-prime |
+| Data | Invented only: Test Lead, Test Engineer, Test Admin, "Test Customer 1", `@example.test`. No real customer, rate or price. Delete nothing you did not create |
+| Rulings | DL-713, DL-714, DL-793 and DL-794 (the hand checks and their terms); DL-814 to DL-833 (the tree and bar looks, the touch floor, the 248 px mouse minimum, the known limits); the rulings in `docs/03-ux/rulings/` (above all `scr06-tree-look-2026-12-16.md`, Amendments 1 to 5, A5.26 and A5.27) |
+| Known limits | Decision 5 of `docs/00-governance/g8-readiness-decisions.md` (DEF-229, the level 6 and deeper entry) and DEF-224 (DL-828). See section 1: **do not report these as new** |
+| Source of the steps | H-1: `docs/07-qa/device-steps-DEF-152-E1-E2.md` (E1 and E2, as written), with new look lines. H-2: Appendix A9 of `docs/07-qa/g8-regression-summary.md` (ED-32), with new look lines. H-6: `docs/07-qa/final-review-g8.md` section 5, with new look lines. H-7: Appendix A5 of the summary, unchanged apart from the commit term |
+
+## What changed since the 15 December sheet
+
+The H-1, H-2, H-6 and H-7 **pass terms are unchanged** (typed text kept; toolbar only on the pointed row with no row moving; dates dd/mm/yyyy; Excel opens with no repair prompt). What is new is that the screens those checks open have changed, so each check now has **look lines** (marked LOOK) that read the changed screens. Between `4ccfe42c` and N-prime the product changed in these ways, all visible and all UI only:
+
+| Change | Defect / ruling | Where you see it |
+|--------|-----------------|------------------|
+| The Lead's tree draws no stray dashes and no empty gap with nothing calculated; "View cost details" only when the figures are current | DEF-216, tree-look ruling sections 1 to 5 | H-2 (Lead, review page) |
+| The review page's action buttons are in one sticky bar at the bottom; the "Calculated ..." line sits under the tiles; "Only the Admin can cancel an approval." sits in the Approved Quote Price tile | DEF-219, Amendment 2, DL-814 | H-2, H-7 (the Download button is in the bar) |
+| Task queue: the folder path is text with "Open folder" and "Copy path" under it | DEF-218 | H-6 |
+| Account profile: the label column is as wide as the widest label | DEF-220 (a regression of #1130, fixed) | H-6 |
+| Dialogs and the system pages (403, 404 and so on) have a set width; some lists have a height cap | DEF-217 | H-1 (the leave dialog), H-6 |
+| The Lead's tree rows at levels 3 and 4 keep their figure inside the row; the phone drawer and the card no longer scroll sideways; level-4 names no longer break one letter a line | DEF-223, DEF-225 | H-1 (the iPhone drawer), H-2 |
+| With touch the tree is at least 300 px from 1024 px wide; with a mouse the tree minimum is **248 px** (it was 240) | DEF-225, DEF-227 (b), DL-819, DL-822 | H-1 (iPad), H-2 |
+| The Lead's count-only level-4 row stays inside its row at 248 to 263 px | DEF-227 (a) | H-2 |
+| The Engineer's tree with a mouse: a row wraps (the name and its status icon go to a second line) when its name would get less than 36 px; the flagged "triangle" row wraps the same way | DEF-226, DEF-228, A5.26, A5.27 | H-2 part C (Engineer, mouse) |
+
+**Why N-prime and not `4ccfe42c`.** The H-7 condition of DL-794 (1) needs `git diff <deployed commit>..<frozen head>` to touch none of `src/server/`, `src/lib/`, `src/app/api/`, `prisma/`, `package.json`, `package-lock.json`. Between the first sheet's commit and N-prime the tree-width files `src/lib/ui/tree-width.ts` and `src/lib/ui/tree-width-gestures.ts` changed (the 248 px minimum and the touch floor). They are UI-only and the export code is not among them, but the sentence says `src/lib/`, so a deployment from an older commit would literally fail the term. Deploying from N-prime makes the diff empty and the term holds with no ruling needed. If the preview cannot be deployed from N-prime, tell the orchestrator: master must then rule that `src/lib/ui/` is outside the term, in writing, before H-7 is run.
+
+## 0. Before you start (about 3 minutes)
+
+1. Open the hosting project, open the latest deployment of the preview, and read the **commit** it was built from. Write it in the record table (section 6). It **must be `<N-PRIME-SHA>`**. If it is anything else, **stop and tell the orchestrator**. Do not send the site address.
+2. Make the **Lead's estimate** (used by H-1, H-2 and H-7): as the Test Lead, one invented **Prepared** estimate with **at least 6 rows**: row 1 with sub-rows 1.1, 1.2, 1.3 and a row 2 with sub-rows 2.1, 2.2; calculated; one small invented picture on one part. Keep a **second, Draft** estimate (a Main Assembly and one Part, nothing typed, nothing calculated) for H-2 look step L-1.
+3. Make the **Engineer's deep tree** (used by H-2 part C): as the Test Engineer, a Draft estimate with a Main Assembly (level 1), a Sub-Assembly at each of levels 2, 3 and 4, and under the level-4 Sub-Assembly one **Part at level 5** with the name "Invented text". Also two Parts at level 3 and two at level 4. Give one level-4 Part and the level-5 Part a name "Invented text for a deep row" and "Invented text". **To flag a Part with the red triangle**, press Calculate while one input of that Part is missing, so Calculate is refused and names the Part. (A Part with a status icon and a triangle is called "flagged" below.)
+4. Write the model, OS version and **browser version** of every device (Settings, General, About on an iPhone or iPad; the browser's "About" page on the PC).
+5. **How to set the tree width on the PC (mouse, 1024 px or wider).** Drag the thin handle on the tree's right edge, or click the handle and press the **left or right arrow key** (each press is a small step), or press **Home** on the handle (this goes to the minimum: **248 px** with a mouse, **300 px** with a finger). The **Tree width** button offers **Narrow (256 px)**, **Standard (320 px)** and **Wide**. The handle's own spoken value reads "Parts tree NNN pixels wide": if you have the browser's developer tools open you can read the number from it; otherwise use the preset and Home and do not guess a width.
+6. **How to set the window width on the PC.** The browser's responsive mode (developer tools, device toolbar) set to the width in the step. Use **mouse** widths (1366 and 1024) for the mouse steps; use the real tablet or phone for touch steps. If a step says "about", a difference of a few pixels is not a failure (the tolerance of the rulings is 2 px).
+
+**Devices for H-1 (master's DL-795).** E1 and E2 passing on **one** real device, an iPhone **or** an iPad, in Safari, meets the condition. Use **Device A** (required). **Device B** is an optional extra column. **A fail on any device that is run binds G8** (typed text lost is Sev-1). Master advises the **iPhone** if only one device is used (the tree is a drawer there). Write the device, iOS and Safari versions, the date and the deployed commit. The new look lines for the **iPad** (L-H1-3 and L-H1-4) need an iPad; if only an iPhone is at hand, write "iPad lines not done" (they do not decide H-1).
+
+## 1. Sev rule, KNOWN LIMITS (do not report as new), and what to do if a step fails
+
+| Check | If it fails | Why |
+|-------|-------------|-----|
+| **H-1** E1, E2 (DEF-152) | **Sev-1**: typed text lost, or the page cannot be left. G8 stays blocked | DL-714 (a); DEF-152 record |
+| **H-1** LOOK lines | QA grades from your note (Sev-3 or Sev-4 for a look, Sev-2 only if a control cannot be used or the page scrolls sideways) | DL-810 to DL-833 |
+| **H-2** steps 1 to 5 (DEF-131, ED-32) | **Sev-2** (a G8 must-pass term, G8-C-FR064) | DL-714 (a); DEF-131 record |
+| **H-2** LOOK lines | QA grades from your note, as for H-1 LOOK | DL-810 to DL-833 |
+| **H-6** (dates) | No grade is on file. QA grades it from your note | AQP-519, FR-120 |
+| **H-6** LOOK lines | QA grades from your note | DL-810 to DL-833 |
+| **H-7** (Excel) | **Sev-2**: any repair prompt, or any changed value, format or formula (NFR-027). The remedy is an immediate revert PR | DL-714 (b); Appendix A5 |
+
+### KNOWN LIMITS: what you will see and must NOT report as new
+
+Each is already graded, you chose or master accepted it, and a test or a ruling records it. **Write it in the record table as "known limit seen" if you see it, with the number below. That is not a failure.** If what you see is **worse** than the words here (a word cut, a button you cannot press, the page scrolling sideways, text lost), it is not the known limit: report it as a failure.
+
+| # | Known limit | Where | What you may see | Grade and record |
+|---|-------------|-------|------------------|------------------|
+| KL-1 | **DEF-224** | The **Lead's** review tree, **mouse**, tree width **248 up to just under 320 px** | The "View cost details" link (and only that link) hangs **up to about 4 px** past the row's right edge. Nothing is cut, nothing scrolls the page. Cause not found; the test allows at most 5 px | Sev-4, accepted known limit, DL-828 |
+| KL-2 | **DEF-229 item (i)** | The **Engineer's** tree, **mouse**, a **level-5 Part flagged** (status icon and red triangle), tree **248 to 255 px** | The name sits in a very narrow column (about 28 px at 248): the word "Invented" is broken twice ("Inv / ent / ed / text"), 3 to 4 lines. Both icons stay beside the name. From **256 px (Narrow)** it reads properly: 3 lines, "Inve / nted / text" | Sev-3, **you chose "Accept as known limit" on 18 Dec**, DL-833, AQP-656, #1147 |
+| KL-3 | **DEF-229 item (ii)** | The Engineer's tree, mouse, a **level-5 row whose number is 13 or 14 characters** long, tree about **253 to 260 px** | The number runs **up to 12 px past the row below it** and the tree list scrolls sideways a little. (Only a deep, wide numbering draws this; the fixture above does not. If you see it only on a number you made long on purpose, it is this.) | Sev-4 class, accepted, DL-833 (1), DL-832 (3) |
+| KL-4 | **Level 6 and deeper** | The Engineer's tree, mouse, a **Part at level 6 to 10** | The row number can run past the row below a tree of 260 / 295 / 330 / 365 / 400 px for levels 6 / 7 / 8 / 9 / 10 (at 248 px: 12 px at level 6, 47 px at level 7), and the tree scrolls sideways; a flagged row's name column can be under 36 px with a word split more than once; a status icon or triangle can sit on a line of its own | Sev-4 with a Sev-3 sub-case, decision 5 of `g8-readiness-decisions.md`, DL-833 (4) |
+| KL-5 | **DEF-221** | The "No access" (403) page of a refused address | The page's description (in the tab, not on the screen) is the refused page's own. You will not see it by looking; do not report | Sev-4, first update |
+| KL-6 | **DEF-222** | **Account** (profile) at **360 px** | The label sits above the value instead of on one line. Under 768 px the profile stacks by design of the build; the mock-up has one line | Sev-4, first update |
+| KL-7 | **C-09-r1 to r3, C-04** residuals | Task queue folder block and the 403 card | Small differences from the mock-up in the folder path's type size and the "Open folder" weight (r1, r2), and in the Engineer's row heights at 1024 and 1366 (r3) | Sev-4, first update, DL-816 (3) |
+
+**Not a known limit, so report it:** a **count-only level-4 row** (Lead) that scrolls the card sideways at 248 to 263 px (DEF-227 (a), fixed); a **status icon past the row** at level 4 (DEF-228, fixed); an Engineer's row at **levels 1 to 4** whose name is under 36 px or whose word breaks more than once; any sideways scroll of the **page**; anything at **256 px or wider** that KL-2 or KL-3 describes for a level-5 row (they stop at 256 and 260).
+
+**If a step fails:**
+1. **Stop** at that step. Do not retry it more than once, and do not work around it.
+2. **Note the step number** (for example "H-1 E1 step 5, iPhone" or "H-2 L-3, 1366"), the device, and what you saw in one sentence. A screenshot helps (invented data only; do not send the site address).
+3. **Tell the orchestrator the same hour.** Carry on with the other checks only if they are independent (H-6 and H-7 do not depend on H-1 or H-2).
+
+**Conditions DL-793 and DL-794, restated for N-prime.** Checks done on the preview at N-prime count for N-prime directly. QA also reads three geometry tests by name on **N-prime's push CI** (not the PR's): `estimate-tree.spec.ts` "a leaf keeps the space", `estimate-tree-names.spec.ts` TS-9 ("moves nothing") and `estimate-review-tree-area.spec.ts` LT-5. Each must pass attempt 1 at every width it runs (they did on `ec9fb15b`). **If any fails on N-prime (either attempt), H-2 counts as affected and is redone on a preview at that commit or later.** H-3 needs no evidence (waived, DL-714 (a)).
+
+## 2. H-1: typed text is not lost on iPhone or iPad (DEF-152, E1 and E2)
+
+Safari on the device, signed in as the **Test Lead**, on the invented Prepared estimate. Open the estimate's review page and open **row 1.1** in the parts tree.
+
+**The tree differs by device.** On the **iPhone** it is a drawer: a "Parts tree" button opens it from the left over a dark scrim. On the **iPad** it is a panel on the page. Follow the line for your device.
+
+### E1: Back after typing in a row
+(Steps 1 to 7 are as in the 15 December sheet; they are repeated here in full so the sheet stands alone.)
+1. In row 1.1 edit the **Description**, then tap outside the box. **Expect:** under the form's title, the line "Last saved <date>, <time> IST. Auto-save every 30 s."; and the total cost tile and every row's figure read "Cleared", with a notice that the total is cleared because an input changed. That is correct, not a failure.
+2. Open **row 1**. **iPhone:** tap "Parts tree", then tap row 1 in the drawer. **Expect:** the drawer closes at once with no dialog, row 1's form is open, and the "Parts tree" button names row 1. **iPad:** tap row 1 in the panel; row 1's form opens.
+3. In row 1's **Description**, type a few words. Do **not** save.
+4. Go **Back** (swipe from the left edge, or Safari's Back button). **Expect:** a dialog asking whether to leave, with **Keep editing**, **Leave without saving** and **Save draft and leave**.
+5. Tap **Keep editing**. **Expect:** the dialog closes, the page stays on row 1, and your words are **still in the box**.
+6. Go **Back** again and tap **Leave without saving**. **Expect:** the page before the estimate is shown (not another row of the estimate).
+7. Open the estimate again, open row 1, type a few words, go **Back**, and tap **Save draft and leave**. **Expect:** the draft is saved and the page before the estimate is shown.
+
+### E2: tapping another row after typing
+1. Open the estimate's review page again with row 1.1 open. Type a few words in row 1.1. Do **not** save.
+2. Open the tree and tap **another row's link** (for example row 1). **iPhone:** "Parts tree", then row 1 in the drawer. **Expect:** the same leave dialog straight away, and **the drawer stays open** behind it. **iPad:** tap row 1 in the panel; the same dialog appears.
+3. Tap **Keep editing**. **Expect:** the dialog closes, **the iPhone drawer is still open** (close it with its own control or the scrim), and row 1.1 still shows your words.
+4. Repeat step 2 and tap **Leave without saving**. **Expect:** row 1 opens, and **on the iPhone the drawer closes by itself**. The words in row 1.1 are gone, as you chose.
+5. In row 1 type a few words. Do not save. Go **Back**. **Expect:** the leave dialog. Tap **Keep editing**. **Expect:** your words are **still shown in row 1**.
+6. Only if you notice it: if a row's form shows "opening ..." for more than a few seconds, tap "Reload the page". It should be tappable.
+7. Only on an iPad with a keyboard: after **Leave without saving**, press Tab once. Focus should land in the page's controls, not nowhere.
+
+### The one thing to watch at every Back and Forward (DEF-188)
+After the page moves, does the form's title name the **same row as the address bar** (for example the address ends `?row=1.1` and the title starts "1.1")? Write for each Back or Forward: "matched at once", "matched within 5 s", or "still another row after 5 s" (and which two rows). Nothing else to do.
+
+**H-1 passes** when every "Expect" above held on Device A. **H-1 fails (Sev-1)** if a dialog does not appear, typed words disappear, a leave choice does not leave the page, **on the iPhone** the drawer stays open after a row with nothing unsaved, or it closes while the dialog is asking, or the "Parts tree" button is gone or cannot be tapped. The LOOK lines below do not change that rule.
+
+### LOOK lines for H-1 (new; DEF-217, DEF-223, DEF-225, DL-819). Do them in the same session, after E2.
+
+**L-H1-1. The leave dialog's shape (DEF-217).** At E1 step 4 or E2 step 2, look at the dialog. **Expect:** it is a **card in the middle of the screen with space round it**, not edge to edge; on the iPad it is about **560 px wide at most** (narrower than the screen), and on the iPhone it has a margin each side (about 16 px). The three buttons are readable and each can be tapped. **Fail (QA grades):** the dialog touches both screen edges on the iPad, or its buttons are cut off.
+
+**L-H1-2. The phone drawer at levels 3 and 4 (iPhone; DEF-225, DEF-223).** In the Test Lead's estimate (or the Test Engineer's, if you also use that account), open "Parts tree" so the drawer shows rows down to **level 4** (1.1.1.x). **Expect:** (a) each name is **a readable column**, a short name such as "Invented text" on **1 or 2 lines**, a long one on **3 or 4**, never **one or two letters a line**; (b) the **drawer does not scroll sideways** and nothing is past its right edge; (c) at level 4 the Delete button (Engineer's Draft only) is inside its row. **Fail (QA grades):** a name one letter a line, a button or figure past the edge, or sideways scrolling of the drawer.
+
+**L-H1-3. iPad held wide, tree floor 300 px (iPad, only if landscape is 1024 px or wider; DL-819 F-1).** Turn the iPad to landscape and open the estimate's review page. **Expect:** the tree panel is **at least about 300 px wide**; you cannot drag it narrower than that with a finger; the form beside it is not squeezed below one card; and the page does not scroll sideways. If the stored width was 240 to 247 px from an earlier session with a mouse, the panel shows 300 px and is not rewritten until you drag it.
+
+**L-H1-4. iPad tree rows (DEF-223 for the Lead's tree).** In landscape, on the Lead's tree, read rows at levels 3 and 4 that have a figure. **Expect:** each figure is **inside its row**, to the right of the count; a ten-digit figure may drop to a second line of the row but is not cut or past the row. **Fail (QA grades):** a figure past the row, or the card scrolling sideways.
+
+## 3. H-2: the row toolbar on the Lead's tree (DEF-131, ED-32), and the tree and bar looks
+
+On a PC with a **mouse**, a browser window **1366 px wide**. Test Lead, the **Prepared** estimate with 6 or more rows, its review page.
+
+### Part A: the toolbar (ED-32; the pass term). Unchanged steps.
+1. Put the pointer **outside the tree**. **Expect:** no row toolbar (move, plus, minus) anywhere in view, not even on the open row.
+2. Point at **one row**. **Expect:** that row's toolbar only.
+3. Move the pointer **slowly down five rows**. **Expect:** one toolbar at a time, and **no row moves up or down** as a toolbar appears or goes (watch the row names; they must stay still).
+4. Click a row's name, then press **Tab** until the focus is on a row. **Expect:** that row's toolbar shows.
+5. **Touch:** on the iPad or a tablet, with a finger, tap a row. **Expect:** the selected row's toolbar shows. If no tablet is at hand, write "step 5 not done".
+
+**H-2 passes** when every "Expect" held. **H-2 fails (Sev-2)** if a toolbar floats over a neighbouring row's name, a row shifts when a toolbar appears, or two toolbars show at once.
+
+### Part B: the Lead's tree and action bar (LOOK; DEF-216, DEF-219, DEF-223, DEF-227). Same page, 1366 px, then 1024 px with a mouse.
+
+**L-1. A Draft with nothing calculated (DEF-216).** Open the second, Draft estimate (a Main Assembly and one Part, nothing typed). **Expect (1366 and 1024):**
+- the Main Assembly row has **no dash line and no empty gap** under it: it is one line high plus the toolbar's room (the row is about **80 px** from one row to the next, with a mouse);
+- the Part row has a **one sub-line only** (its count line or the dash in the figure's place, never a dash on its own line) and **no "View cost details"** link (nothing is calculated); the row is about **104 px**;
+- the **two legends** under the tree and the sentences "No figures yet. They appear after Calculate." are **fully in view** without scrolling the tree card, and nothing in the card is cut at its bottom edge. (At 1024 x 768 and 1366 x 768 the card does not scroll for this two-row Draft.)
+
+**L-2. A Prepared, calculated estimate (DEF-216).** On the Prepared estimate, **expect:** a Part whose figures are current shows its **figure on the right of the count and "View cost details" on its own line under it**; all figured rows of one kind are **the same height** (about **128 px** each with a mouse at 1024 px and wider, the toolbar's room included); a count-only assembly has no link line. A figure of **ten digits** (for example 1,68,89,808.07, if one occurs) may wrap onto a second line of the row (about 20 px taller): that is by design (Amendment 3), not a fault. Change one input (as in E1 step 1): the figures read "Cleared", **no "View cost details"** is shown, and rows do not leave stray dashes.
+
+**L-3. Tree card top and scroll end (DEF-216, C-05).** Scroll the page down a little with the pointer on the page: **expect** the tree card to stay under the top bar (not under it) and to scroll inside itself if it is taller than the window; at the end of its scroll the last sentence ("Not calculated ..." or "Cleared ...") is **fully readable with space under it**, not cut by the card's edge.
+
+**L-4. The action bar (DEF-219; Amendment 2, DL-814).** On the Prepared estimate at 1366, then 1024, then (touch widths do not apply). **Expect:**
+- the buttons are in **one sticky bar fixed to the bottom of the window**, one row, about **69 px** high, **buttons only** (no sentence inside it); order from the left: Ignore RFQ, Download, Recalculate, Send back, Approve (and any others that the estimate's state shows);
+- the bar's side space is about **32 px** at 1366 and **16 px** at 1024;
+- the line **"Calculated dd/mm/yyyy, hh:mm IST ..."** is **directly under the row of total tiles**, not in the bar;
+- for a Lead, **"Only the Admin can cancel an approval."** is in the **Approved Quote Price tile** (on an Approved estimate), not in the bar;
+- a button that is **turned off** (for example Approve on a Draft) shows **no sentence beside it**; its reason is read aloud by a screen reader (this is by design, DL-814 (2)(i)); the buttons stay readable;
+- Tab through the page: the focus ring on a control is **never hidden behind the bar** (the page scrolls to keep it clear); Tab order follows the bar's order;
+- at a **window height under about 521 px** the bar is **not stuck** (it sits at the end of the page), so it never fills the window.
+**Fail (QA grades):** a sentence inside the bar, a focused control hidden behind the bar, the bar covering the tree card's last line, a button that cannot be pressed.
+
+**L-5. Figures stay inside their rows (DEF-223) and the narrowest tree (DEF-227).** With a mouse, 1366 px, click the tree's handle and press **Home** (the minimum, **248 px**), then press the **Tree width** button and choose **Narrow (256 px)**. At each width look at rows at **levels 3 and 4**, with a figure and with a count only. **Expect:**
+- every count and figure is **inside its row**; a ten-digit figure at level 4 may hang a little left over the row's empty arrow space but is **never past the link's left edge by more than a hair** and is never cut;
+- the **count-only level-4 row** ("12.5 nos") is inside its row at 248 and 256, packed to the right if it must be;
+- the tree card **does not scroll sideways**;
+- the Home key does **not** go below 248 px with a mouse; at 1024 px or wider with a finger it does not go below 300 px.
+- **KL-1 (DEF-224) may show here:** the "View cost details" link up to about 4 px past the row's right edge between 248 and just under 320 px. That is the known limit; write "KL-1 seen" if it does.
+**Fail (QA grades):** a figure or count past the row by more than the known 4 px, a card that scrolls sideways, a name broken **one letter a line**, or a width below 248 reachable with a mouse.
+
+**L-6. Rows keep their height at the Lead's level 3 and 4 names.** A level-4 Part named "Invented text" is a **readable column** (about **56 px** wide at every tree width, 2 lines) and a longer name takes **no more than 5 lines**. (SCR-06's name column is the same at 248, 256, 320 and 400.)
+
+### Part C: the Engineer's tree with a mouse (LOOK; DEF-226, DEF-228, A5.26, A5.27; this is the first time this part is hand-checked). Test Engineer, the deep tree from section 0 (Draft), a mouse, window **1366 px**, then **1024 px**.
+
+**Set the tree to each width in turn:** Home (**248**), Narrow (**256**), Standard (**320**), and (if easy) Wide. Look at the rows at **levels 1 to 4** first. The rule (A5.26): with a mouse, **a row wraps when its name could not have about 36 px** on the line of the kind tile and the number: the **name and its status icon go together to a second line**, the icon stays at the right end of the name, and **the icon is never alone on a line**.
+
+**L-7. Levels 1 to 4 (DEF-226, DEF-228).** **Expect:**
+- **Level 1 and level 2 rows never wrap** at 248 or wider: one line, the name beside the tile and the number (a 5-character number such as "12.10" at level 2 is on the edge at 248; if it wraps it is by the rule);
+- **Level 3** rows **wrap below about 265 px** (so at 248 and 256) and are **one line from about 265 px up**;
+- **Level 4** rows **wrap below about 300 px** (248, 256 and 292) and are **one line at 300 px and wider (so at Standard 320)**;
+- when a row is wrapped the tile and number are on line 1 and the name is on line 2 **starting under the tile**, the status icon at the **right end of the name**, inside the row, **never alone**;
+- a wrapped row is about **58 px** high with a one-line name (80 with two lines, 102 with three); an unwrapped row is 36 px (one line), 52 px (two lines) or 74 px (three);
+- **"Invented text"** takes **at most two lines** at every width from 248 to 400; the long name "Invented text for a deep row" at most **three** at 248 to 264 (level 4), at most five at 320;
+- **no word is broken more than once** ("Inve / nted" is one break, fine; "Inv / ent / ed" is two, **not fine** at levels 1 to 4);
+- **no status icon is past the row's right edge** (DEF-228: it was 8 px past at 248, 4 px at 252, 0 at 256) and **the tree does not scroll sideways**.
+**Fail (QA grades):** a level 1 to 4 name column under 36 px or a word broken twice, an icon past the row, an icon alone on its own line, sideways scrolling.
+
+**L-8. The flagged (triangle) row at levels 3 and 4 (A5.27).** On the Parts you flagged at levels 3 and 4: **expect** the same shape with both the status icon and the red triangle **at the right end of the name**, together, never alone; level 3 wraps **under about 289 px**, level 4 **under about 324 px** (so at 320 level 4 is still wrapped); no word broken more than once; nothing past the row.
+
+**L-9. The flagged level-5 row (A5.27).** The level-5 Part (flagged).
+- **At 256 px (Narrow) and every width above it:** **Expect** the row wrapped (it wraps below about 359 px), the number on its own line, the name column **about 36 px at 256** ("Inve / nted / text": **3 lines**, one break in "Invented"), growing as the tree widens (the name column is about the tree width minus 220 px, so about **80 px at 300**), both icons at the name's right end on the name's line, **the tree not scrolling sideways**, and the row's link about 122 px high at 256 (the ruling's figure for the link; the toolbar's room is extra).
+- **At 248 px (Home) and up to 255:** **KL-2 may show**: the name column is about 28 px and "Invented" is broken **twice** ("Inv / ent / ed / text", 4 lines). **That is the known limit, not a new defect.** Everything else must still hold: both icons beside the name, nothing past the row, no sideways scroll. If you can set 252 or 255 px (arrow keys from Home: each press is a small step; read the number from the handle if the developer tools are open), write what you see; the build's own test asserts **248 only**, so 252 and 255 are the readings QA does not have yet.
+- **An unflagged level-5 row** at 248: about **52 px**, two lines, reads normally.
+
+**L-10. Level 6 and deeper (if you add them).** Not part of the pass; KL-4 applies. If you add a Part at level 6 or 7, write what you see and mark it "KL-4".
+
+**L-11. SCR-06, the Lead's tree, did not change from Part B** by Part C: read one row of the Lead's tree at 248 and 320 again (the name column is about 56 px at both; the Engineer's wrap rule does not touch the Lead's tree).
+
+### Part D: touch and narrower windows (only if you have the device; no new pass terms)
+- **iPad or a laptop with touch at 1024 px or wider:** the tree is **at least 300 px** (see L-H1-3). **From 1024 px with a finger the Engineer's rows do not use the mouse's wrap**; they look as they did before (type 12 px, rows 44 px).
+- **768 px with a mouse (responsive mode):** the tree is the old look (not the wrapped rows): level 4 name column is wide, no wrapping rule. **Expect** nothing to be cut and no sideways scroll.
+
+**Mouse minimum and touch floor, in one line (to write in the record):** with a mouse, tree width cannot go below **248 px** (Home, the arrow keys and the handle all stop at 248); with a finger from 1024 px wide it cannot go below **300 px**; a width of 240 to 247 stored by an earlier session shows as 248 and is not rewritten until you choose a width.
+
+## 4. H-6: dates read dd/mm/yyyy (AQP-519, FR-120), and the list-page looks
+
+At 1366 px. Look at every date and deadline on these screens. A date has **two-digit day, two-digit month, four-digit year**, for example **09/12/2026**.
+
+| Page | Sign in as | What to look at |
+|------|-----------|-----------------|
+| Task queue | Test Lead | the deadline column |
+| My tasks | Test Engineer | the deadline column |
+| An estimate's header, and the "Calculated ..." line under the tiles | Test Lead | any date in the header block, and the date in the "Calculated ..." line |
+| Audit | Test Admin (or Test Lead if the menu shows it) | the date of each entry |
+| Settings, "Last backup" | Test Admin | the date. The worker does not run on the hosted preview, so the line may show no date. If so write "no date shown"; it is not a failure |
+
+**H-6 passes** when every date you can see is in that form. **H-6 fails** if any date is month-first (12/09/2026 for 9 December), has a month name, a two-digit year, or a different separator. Write the page and the date text you saw. E-mail is not part of this check.
+
+### LOOK lines for H-6 (new; DEF-218, DEF-220, DEF-217). Same session.
+
+**L-12. The folder block on the Task queue (DEF-218).** Test Lead, Task queue, a row with a folder path (the invented `\\e2e-server\e2e-share\...` kind of path), at 1366 and at 1024 (mouse), and 360 (if you wish). **Expect:** the folder path is **plain text in a fixed-width (monospace) type**, with two controls **under** it: **"Open folder"** (only for a network path that starts with two backslashes) and **"Copy path"**. A drive path such as `D:\...` shows **no "Open folder"**, only the text and "Copy path". A long path wraps inside its cell and does not widen the table. With a finger the two controls are **44 px** high, with a mouse **about 32 px**. Press **Copy path**: the control says it has copied (a short message), and nothing in the table moves. Known: the type size and the "Open folder" weight differ a little from the mock-up (KL-7).
+
+**L-13. The Account profile (DEF-220).** Any signed-in user, Account, at 1366 and 1024: **expect** the labels (Name, E-mail, Role and the rest) in **one column as wide as the longest label** (the labels are not a wide empty column), each value starting about **16 px after** the label column, all values in one straight line, and nothing past the card. At **360 px** the profile **stacks** (label above value): that is **KL-6 (DEF-222)**.
+
+**L-14. System pages and dialogs (DEF-217).** As the Test Engineer, open an address the Engineer may not use (for example the Users page) to see the "No access" page: **expect** a **card that is centred and no wider than about 728 px** (about **696 px** wide with a mouse at 1366), with space round it, not full width. Open any other dialog (for example "Delete" on a row in the Engineer's tree, or "Send back" for the Lead): **expect** the same **centred card, at most 560 px wide**, with margins on a phone. In a Masters list (Materials, Customers) a long list **scrolls inside a box of limited height** (about 240 px) instead of stretching the page, and an action icon button is **square and about 36 px** with a mouse.
+
+**L-15. Stage summary and formula box.** On a Lead's cost-details view (SCR-07), each stage's summary line is **at least about 52 px high** and readable; in Masters, the formula text box is **at least about 120 px high**. (These are measured by no test; if they look wrong, say so.)
+
+## 5. H-7: the Excel download opens in desktop Excel with no repair prompt (AQP-518, AQP-529, NFR-027)
+
+On the hosted preview **at N-prime**, a **new download made now** (never an old file). Use **desktop Excel**, not a phone app or the browser version. Nothing in the export changed between `4ccfe42c` and N-prime (no file under `src/server/`, `src/app/api/`, `prisma/` or the package files changed; QA reads the diff at the record, section 7), so a pass here is the same pass as before **plus one thing that did change: the Download button is now in the sticky bar**.
+
+1. As the Test Lead open the calculated estimate from section 0 (it has the small invented picture). **Find the Download button in the bottom bar** (second from the left, after Ignore RFQ) and press it (the button reads "Download .xlsx" or "Download Excel"). **Expect** the download starts as before and the bar does not cover or hide the button. Open the downloaded file in desktop Excel.
+2. **Expect all of these:**
+   - (a) **no** "We found a problem with some content" prompt and no repair question;
+   - (b) **two tabs**, "Quotation" and "With formulas", both styled: dark red header row with white bold text, light grey borders, light grey stripes on alternate part rows, the Total Tool Cost row bold with a line above it;
+   - (c) the header labels can be read in full;
+   - (d) row 1 stays in place when you scroll down;
+   - (e) the picture shows in its cell, and the cell is the same height as before;
+   - (f) on "With formulas", click a calculated cell: its formula shows in the formula bar;
+   - (g) the numbers, dates (dd/mm/yyyy), the rupee, dollar and euro formats and the order of the columns are as on the page;
+   - (h) Total Tool Cost matches the tile on the page.
+3. Close the file without saving.
+4. **Download button states (new, LOOK).** On a Draft or Cleared estimate (changed since the last Calculate) the Download button is **turned off** and **shows no sentence beside it**; the page still says why in its notice under the tiles. **Expect** it cannot be pressed. After Recalculate it works again.
+
+**H-7 passes** when (a) to (h) all hold. **Any prompt, or any changed value, format or formula, is a Sev-2.** Tell the orchestrator the same hour. (A download from the hosted preview counts, on terms (DL-794 (1)): the deployed commit is written down and is N-prime itself, so `git diff <that commit>..<frozen head>` is empty and touches none of `src/server/`, `src/lib/`, `src/app/api/`, `prisma/`, `package.json`, `package-lock.json`; the download is new, made at the check from the invented estimate; you run it, because it needs desktop Excel. If the download fails for an environment reason on the preview (an error page, a 503), that is not a product verdict: tell the orchestrator, and master places H-7 with the rehearsal.)
+
+## 6. Record table
+
+Fill this in and send it back (or send the failing step as in section 1). Use "pass", "fail", "known limit seen (KL-n)" or "not done" per row.
+
+| Field | Value |
+|-------|-------|
+| Date and time | |
+| Commit the deployment shows (must be N-prime) | |
+| Who ran it | |
+
+### H-1 (device columns: A is required, B is an optional extra)
+
+| Item | Device A (model, OS, Safari version): | Device B, optional (model, OS, Safari version): |
+|------|------|------|
+| E1 step 1 | | |
+| E1 step 2 | | |
+| E1 step 3 | | |
+| E1 step 4 | | |
+| E1 step 5 | | |
+| E1 step 6 | | |
+| E1 step 7 | | |
+| E2 step 1 | | |
+| E2 step 2 | | |
+| E2 step 3 | | |
+| E2 step 4 | | |
+| E2 step 5 | | |
+| E2 steps 6 and 7 (only if seen) | | |
+| Title versus address at each Back or Forward | | |
+| L-H1-1 leave dialog shape | | |
+| L-H1-2 phone drawer, levels 3 and 4 (iPhone) | | |
+| L-H1-3 iPad landscape, tree at least 300 px | | |
+| L-H1-4 iPad Lead's rows, figures inside | | |
+| Note | | |
+
+### H-2, H-6, H-7 (PC)
+
+| Check and step | PC or device (model, OS, browser version) | Pass / fail / known limit seen / not done | Note |
+|----------------|-------------------------------------------|-------------------------------------------|------|
+| H-2 step 1 (pointer outside) | | | |
+| H-2 step 2 (one row) | | | |
+| H-2 step 3 (five rows, no row moves) | | | |
+| H-2 step 4 (keyboard) | | | |
+| H-2 step 5 (touch) | | | |
+| L-1 Draft, nothing calculated | | | |
+| L-2 Prepared, figures and link | | | |
+| L-3 card top and scroll end | | | |
+| L-4 action bar | | | |
+| L-5 figures inside rows; 248 and 256 | | | |
+| L-6 level 4 name column | | | |
+| L-7 Engineer's levels 1 to 4 (248, 256, 292, 320) | | | |
+| L-8 flagged rows, levels 3 and 4 | | | |
+| L-9 flagged level 5 at 256 and above | | | |
+| L-9 flagged level 5 at 248 (and 252, 255 if set) | | | |
+| L-10 level 6 and deeper (if added) | | | |
+| L-11 Lead's tree unchanged by Part C | | | |
+| Part D touch floor 300 / 768 mouse | | | |
+| H-6 Task queue | | | |
+| H-6 My tasks | | | |
+| H-6 estimate header and "Calculated ..." line | | | |
+| H-6 Audit | | | |
+| H-6 Settings, Last backup | | | |
+| L-12 folder block | | | |
+| L-13 Account profile | | | |
+| L-14 403 card and dialogs | | | |
+| L-15 stage summary, formula box | | | |
+| H-7 step 1 (Download in the bar) | | | |
+| H-7 (a) no repair prompt | | | |
+| H-7 (b) two tabs, styled | | | |
+| H-7 (c) labels readable | | | |
+| H-7 (d) row 1 frozen | | | |
+| H-7 (e) picture and cell height | | | |
+| H-7 (f) formulas in the bar | | | |
+| H-7 (g) numbers, dates, formats, columns | | | |
+| H-7 (h) Total Tool Cost matches | | | |
+| H-7 step 4 (Download turned off when out of date) | | | |
+
+## 7. What QA does with the result
+
+QA records each check against its defect (DEF-152, DEF-131, DEF-216 to DEF-220, DEF-223 to DEF-228) and the G8 line (G8-C-DEF152-IOS, G8-C-FR064), and checks that no screen-relevant path changed between the commit you wrote and the frozen head (DL-713 (1)(b), (c)); for N-prime itself the commits are the same and the check is empty. QA also reads the three geometry tests of DL-793 on N-prime's push CI, and the Windows package run of N-prime separately (it failed twice in the last seven merges for disk-space reasons on the runner, with no `deploy/` change; KG-12). A "known limit seen" is recorded against its defect and is not a new defect. If **L-9 at 252 or 255** shows something other than KL-2, QA opens a note on DEF-229 (the build's test asserts 248 only). If you report a look that is not in section 1, QA files it as a new defect and master grades it. You do not need to do QA's checks.
