@@ -633,3 +633,199 @@ test.describe('TL-22, TL-23 (A2.10, A2.12, A2.13): the failed-Recalculate messag
     });
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------
+// [PROBE] DL-869 (probe P): RECORDING ONLY. Everything below this line is a probe of why the page scrolls under a failed press on Calculate (never calculated, 1024 x 768 and 768 x 1024, development server). It asserts no fact: a
+// case fails only on a missing instrument or a timeout. A later, normal commit removes every `[PROBE]` line, the init script, the wrappers and the style tag before the run of record: `grep -n "PROBE"` finds them all.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------
+
+/** [PROBE] The two looks of the probe. */
+const PROBE_LOOKS: ReadonlyArray<Look> = [{ width: 1_024, height: 768 }, { width: 768, height: 1_024 }];
+
+/** [PROBE] The CSS candidate: a control inside a sticky bar is not kept clear of that bar by the page's scroll padding (the padding is cancelled by an equal negative scroll margin, bottom bar and top bar). */
+const PROBE_RULE = [
+  '.review-action-bar :is(button, a, [tabindex]) { scroll-margin-bottom: calc(-1 * var(--sticky-bottom, 0px)); }',
+  "header[data-sticky-bar='top'] :is(button, a, [tabindex]) { scroll-margin-top: calc(-1 * var(--sticky-top, 0px)); }",
+].join('\n');
+
+/**
+ * [PROBE] The recorder, installed as an init script (it runs in the page, before the page's own scripts, again after every navigation). Capture-phase listeners on the window log pointerdown, mousedown, focusin, click, keydown
+ * and every scroll; log-only wrappers on focus, scrollIntoView, scrollTo and scrollBy log the target, the options and a six-frame stack and then call the original with the arguments unchanged. Each entry is one console line,
+ * `[PROBE-ev] ...`, which the case forwards to the log. It has no state of its own and changes nothing on the page.
+ */
+function installProbe(): void {
+  const describeTarget = (target: unknown): string => {
+    if (target instanceof Element) return `${target.tagName.toLowerCase()}#${target.id}`;
+    if (target === window) return 'window';
+    if (target === document) return 'document';
+    return String(target);
+  };
+  const log = (type: string, detail: string): void => {
+    const bar = document.querySelector('.review-action-bar');
+    const rect = bar === null ? null : bar.getBoundingClientRect();
+    const active = document.activeElement;
+    const calculate = document.querySelector('#review-calculate');
+    const root = document.documentElement;
+    // eslint-disable-next-line no-console -- [PROBE] the recorder's only output: the page's console is how the entry reaches the case's log
+    console.log(
+      `[PROBE-ev] [PROBE] ${performance.now().toFixed(1)} ${type} scrollY ${window.scrollY.toFixed(1)} maxScroll ${root === null ? 'none' : (root.scrollHeight - window.innerHeight).toFixed(1)} active ${active === null ? 'none' : describeTarget(active)} bar ${rect === null ? 'none' : `top ${rect.top.toFixed(1)} h ${rect.height.toFixed(1)}`} alert ${bar !== null && bar.querySelector('[role="alert"]') !== null} recalculating ${calculate === null ? 'none' : (calculate.getAttribute('data-recalculating') ?? 'none')}${detail === '' ? '' : ` ${detail}`}`,
+    );
+  };
+  for (const type of ['pointerdown', 'mousedown', 'focusin', 'click', 'keydown', 'scroll']) {
+    window.addEventListener(type, (event) => log(type, `target ${describeTarget(event.target)}${event instanceof KeyboardEvent ? ` key ${event.key}` : ''}`), true);
+  }
+  const wrap = (owner: object, name: string, label: string): void => {
+    const original: unknown = Reflect.get(owner, name);
+    if (typeof original !== 'function') return;
+    Object.defineProperty(owner, name, {
+      configurable: true,
+      writable: true,
+      value: function wrapped(this: unknown, ...args: unknown[]): unknown {
+        const stack = (new Error().stack ?? '').split('\n').slice(2, 8).map((frame) => frame.trim()).join(' <- ');
+        log(label, `target ${describeTarget(this)} options ${JSON.stringify(args)} stack ${stack}`);
+        return Reflect.apply(original, this, args);
+      },
+    });
+  };
+  wrap(HTMLElement.prototype, 'focus', 'focus()');
+  wrap(Element.prototype, 'scrollIntoView', 'scrollIntoView()');
+  wrap(Element.prototype, 'scrollTo', 'element.scrollTo()');
+  wrap(Element.prototype, 'scrollBy', 'element.scrollBy()');
+  wrap(window, 'scrollTo', 'window.scrollTo()');
+  wrap(window, 'scrollBy', 'window.scrollBy()');
+  Reflect.set(window, '__probeMark', (text: string) => log('mark', text));
+}
+
+/** [PROBE] A mark in the recorder's own log, so the phases of a case sit between its events. */
+const probeMark = (page: Page, text: string): Promise<void> => page.evaluate((mark) => Reflect.apply(Reflect.get(window, '__probeMark') as (text: string) => void, window, [mark]), text);
+
+/** [PROBE] Focuses the stop before Recalculate (or before the first cost-details link) with preventScroll, and says which it was. The stops are the page's own, as `nextStopAfter` reads them. */
+const probeFocusBefore = (page: Page, anchor: 'calculate' | 'link'): Promise<string> =>
+  page.evaluate((which) => {
+    const candidates = Array.from(document.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(
+      (element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible',
+    );
+    const target = which === 'calculate' ? candidates.find((element) => element.id === 'review-calculate') : candidates.find((element) => element.tagName === 'A' && (element.textContent ?? '').trim() === 'View cost details');
+    if (target === undefined) return 'no target';
+    const before = candidates[candidates.indexOf(target) - 1];
+    if (before === undefined) return 'no stop before the target';
+    before.focus({ preventScroll: true });
+    return `${before.tagName.toLowerCase()}#${before.id}:${(before.textContent ?? '').trim().slice(0, 30)}`;
+  }, anchor);
+
+/** [PROBE] Where the first cost-details link ended against the two sticky bars. */
+const probeLinkAgainstBars = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const link = Array.from(document.querySelectorAll('a')).find((element) => (element.textContent ?? '').trim() === 'View cost details');
+    const bar = document.querySelector('.review-action-bar');
+    const header = document.querySelector('header[data-sticky-bar="top"]');
+    if (link === undefined) return 'no cost-details link in the page';
+    const box = link.getBoundingClientRect();
+    const barBox = bar === null ? null : bar.getBoundingClientRect();
+    const headerBox = header === null ? null : header.getBoundingClientRect();
+    const clearOfBar = barBox === null ? true : box.bottom <= barBox.top || box.top >= barBox.bottom;
+    const clearOfHeader = headerBox === null ? true : box.top >= headerBox.bottom || box.bottom <= headerBox.top;
+    const active = document.activeElement;
+    return `link y ${box.top.toFixed(1)} to ${box.bottom.toFixed(1)}; bar ${barBox === null ? 'none' : `y ${barBox.top.toFixed(1)} to ${barBox.bottom.toFixed(1)}`}; header ${headerBox === null ? 'none' : `y ${headerBox.top.toFixed(1)} to ${headerBox.bottom.toFixed(1)}`}; clear of the bar ${clearOfBar}; clear of the header ${clearOfHeader}; active ${active === null ? 'none' : `${active.tagName.toLowerCase()}#${active.id}:${(active.textContent ?? '').trim().slice(0, 30)}`}; scrollY ${window.scrollY.toFixed(1)}`;
+  });
+
+type ProbeKind = 'click' | 'mouse' | 'key' | 'link';
+
+/** [PROBE] One case at both looks. The facts are printed, never asserted: a look that cannot be driven (a timeout) is collected and the others still run. */
+async function probeCase(page: Page, testInfo: TestInfo, kind: ProbeKind, withRule: boolean): Promise<void> {
+  test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1_366, height: 768 });
+  const code = await made(page, testInfo, 'never');
+  let label = '';
+  const say = (text: string): void => print(`[PROBE] ${label} ${text}`);
+  page.on('console', (message) => {
+    const text = message.text();
+    if (text.startsWith('[PROBE-ev]')) print(text.replace('[PROBE-ev] ', `[PROBE-ev] ${label} `));
+  });
+  await page.addInitScript(installProbe);
+  const gate = new Gate();
+  const problems: string[] = [];
+  try {
+    await page.route((url) => url.pathname === `/estimates/${code}`, (route, request) => gate.pass(route, request));
+    await page.route(RECALCULATE_ROUTE, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    for (const look of PROBE_LOOKS) {
+      label = `P-${kind} ${withRule ? 'rule' : 'no-rule'} ${look.width}x${look.height}`;
+      try {
+        await page.setViewportSize(look);
+        expect((await page.goto(`/estimates/${code}`))?.status()).toBe(200);
+        await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+        await columnReady(page);
+        await expect(page.locator('#review-actions')).toBeVisible();
+        await page.waitForFunction(() => Number.parseFloat(document.documentElement.style.getPropertyValue('--sticky-bottom')) > 0);
+        await waitUntilHydrated(page, '#review-calculate');
+        await expect(alertOf(page)).toHaveCount(0);
+        if (withRule) await page.addStyleTag({ content: PROBE_RULE });
+        await probeMark(page, 'loaded, rule ' + (withRule ? 'added' : 'not added'));
+
+        if (kind === 'link') {
+          say(`stop before the link focused with preventScroll: ${await probeFocusBefore(page, 'link')}`);
+          say(`link against the bars before Tab: ${await probeLinkAgainstBars(page)}`);
+          await page.keyboard.press('Tab');
+          await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          await probeMark(page, 'Tab pressed to the link');
+          say(`link against the bars after Tab: ${await probeLinkAgainstBars(page)}`);
+          continue;
+        }
+
+        gate.hold();
+        await probeMark(page, 'before the press');
+        if (kind === 'click') {
+          await button(page).click();
+        } else if (kind === 'mouse') {
+          const box = await button(page).boundingBox();
+          if (box === null) throw new Error('Calculate has no box');
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          const hit = await page.evaluate(([px, py]) => {
+            const element = document.elementFromPoint(px ?? 0, py ?? 0);
+            const calculate = document.querySelector('#review-calculate');
+            return `${element === null ? 'none' : `${element.tagName.toLowerCase()}#${element.id}`}, is the button or inside it: ${calculate !== null && element !== null && calculate.contains(element)}`;
+          }, [x, y]);
+          say(`elementFromPoint at the button's centre (${x.toFixed(1)}, ${y.toFixed(1)}): ${hit}`);
+          await page.mouse.click(x, y);
+        } else {
+          say(`stop before Recalculate focused with preventScroll: ${await probeFocusBefore(page, 'calculate')}`);
+          say(`scrollY after that focus: ${await page.evaluate(() => window.scrollY.toFixed(1))}`);
+          await page.keyboard.press('Tab');
+          say(`after Tab the active element is ${await activeNow(page)}`);
+          await page.keyboard.press('Enter');
+        }
+        await probeMark(page, 'the press returned');
+        await expect(alertOf(page)).toHaveCount(1);
+        await expect(button(page)).toHaveAttribute('data-recalculating', 'true');
+        await probeMark(page, 'busy');
+        await page.keyboard.press('Tab');
+        say(`busy, after Tab the active element is ${await activeNow(page)}`);
+        await page.keyboard.press('Shift+Tab');
+        say(`busy, after Shift+Tab the active element is ${await activeNow(page)}`);
+        gate.open();
+        await expect(button(page)).toHaveAttribute('data-recalculating', 'false');
+        await probeMark(page, 'released');
+        say(`settled: scrollY ${await page.evaluate(() => window.scrollY.toFixed(1))}, active ${await activeNow(page)}`);
+      } catch (error) {
+        gate.open();
+        problems.push(`${label}: ${error instanceof Error ? error.message.slice(0, 300) : String(error)}`);
+      }
+    }
+  } finally {
+    gate.open();
+    await stopRoutes(() => page.unrouteAll({ behavior: 'wait' }));
+  }
+  expect(problems, '[PROBE] a look could not be driven (the facts are in the printed lines)').toEqual([]);
+}
+
+test.describe('[PROBE] DL-869 probe P: where the page scrolls under a failed press (never calculated, mouse)', () => {
+  for (const withRule of [false, true] as const) {
+    for (const kind of ['click', 'mouse', 'key', 'link'] as const) {
+      test(`[PROBE] P-${kind}, never, ${withRule ? 'with the scroll-margin rule' : 'without a rule'}, 1024 x 768 and 768 x 1024: recording only`, async ({ page }, testInfo) => {
+        await probeCase(page, testInfo, kind, withRule);
+      });
+    }
+  }
+});
