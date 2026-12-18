@@ -298,11 +298,11 @@ const NAME_COLUMN_LEAST = 34;
 
 /**
  * The terms every row of the Engineer's tree with a mouse keeps, wrapped or not (A5.26 section 3 (1) (2) (4), DEF-228, DL-830 (3), DL-821), read for one row: the name's text column is at least 36 px (+/-2); the status icon is there, 0 px past the link's and the row's right edge,
- * and inside the name's vertical span (so it is never on a line of its own); the triangle of a part Calculate found a blank in follows the same two rules; a wrapped row's name starts at or below the tile; and no word of the name is broken more than once. Returns the failures, named by `where`.
+ * and inside the name's vertical span (so it is never on a line of its own); the triangle of a part Calculate found a blank in follows the same two rules; a wrapped row's name starts at or below the tile; and no word of the name is broken more than once. Returns the failures, named by `where`. `def229` is the one accepted exception (DEF-229, AQP-656, a G8 known limit, the delivery lead's decision (A) of 18 Dec): the level 5 triangle row at a tree of 248 px, where the line cannot give the name 36 px; it skips the column floor and the one-split rule ONLY, the caller asserts their measured values instead.
  */
-function faceTerms(where: string, row: RowReading, face: RowFace, wrapped: boolean, original: string | undefined): string[] {
+function faceTerms(where: string, row: RowReading, face: RowFace, wrapped: boolean, original: string | undefined, def229 = false): string[] {
   const failures: string[] = [];
-  if (row.name.column < NAME_COLUMN_LEAST) failures.push(`${where}: the name's text column is ${row.name.column.toFixed(1)} px, at least 36 px (+/-2) (A5.26 section 2)`);
+  if (!def229 && row.name.column < NAME_COLUMN_LEAST) failures.push(`${where}: the name's text column is ${row.name.column.toFixed(1)} px, at least 36 px (+/-2) (A5.26 section 2)`);
   const marks: ReadonlyArray<readonly [string, RowFace['icon']]> = [['status icon', face.icon], ['triangle', face.triangle]];
   for (const [label, mark] of marks) {
     if (mark === null) {
@@ -315,7 +315,7 @@ function faceTerms(where: string, row: RowReading, face: RowFace, wrapped: boole
     if (mark.top < face.name.top - 2 || mark.bottom > face.name.bottom + 2) failures.push(`${where}: the ${label} (${mark.top.toFixed(1)} to ${mark.bottom.toFixed(1)} px) is not inside the name's span (${face.name.top.toFixed(1)} to ${face.name.bottom.toFixed(1)} px): it is on a line of its own (DL-830 (3))`);
   }
   if (wrapped && face.name.top < face.tile.bottom - 1) failures.push(`${where}: wrapped, but the name starts above the tile's bottom`);
-  if (original !== undefined && mostBreaksInAWord(row.name.lines, original) > 1) failures.push(`${where}: a word of "${original}" is broken more than once (${row.name.lines.join(' / ')}) (DL-821)`);
+  if (!def229 && original !== undefined && mostBreaksInAWord(row.name.lines, original) > 1) failures.push(`${where}: a word of "${original}" is broken more than once (${row.name.lines.join(' / ')}) (DL-821)`);
   return failures;
 }
 
@@ -458,7 +458,7 @@ const TRIANGLE_ROWS: Readonly<Record<number, readonly [TriangleCell, TriangleCel
  * The triangle variant (A5.26 section 2, the 50 px reserve of the status icon and the triangle; A5.27, DL-832): three blank Parts (a level 3, a level 4 and a level 5 row, named with the short name, no input) make Calculate blocked, so each of them has the triangle after its status
  * icon. At a mouse of 1024 px and a tree of 248, 256, 264, 280, 300, 320 and 400 px each of the three is STRICT, with no exception: the same terms as the plain rows (`faceTerms`: the name column at least 36 +/-2, no word broken more than once, the icon and the triangle inside the row and the
  * name's span), the two marks on one line (their vertical centres within 2 px, the triangle after the icon), the name's box inside the row (not only its text), no overflow or clip, and the state, the number's line, the box, the column, the lines and the link's height of the ruling's table (+/-2).
- * The level 5 row at 248 px is expected to fail the 34 px floor and the one-split rule (28 px, "Inv / ent / ed / text": DL-832 (2), a question for the delivery lead): it is NOT excepted here.
+ * The one exception is DEF-229 (AQP-656, Sev-3, a G8 known limit; DL-832 (2), the delivery lead's decision (A)): the level 5 row at 248 px has a 28 px column and 4 lines ("Inv / ent / ed / text"), so for that row at that width only the column floor and the one-split rule are replaced by their measured values.
  */
 test('DEF-226 (A5.26 triangle variant, A5.27): SCR-05, a mouse at 1024 px, Calculate blocked: the status icon and the triangle of a level 3, 4 and 5 row stay inside the row and never alone, at 248 to 400 px', async ({ page }, testInfo: TestInfo) => {
   test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
@@ -495,7 +495,13 @@ test('DEF-226 (A5.26 triangle variant, A5.27): SCR-05, a mouse at 1024 px, Calcu
       const wrapped = face.name.top >= face.tile.bottom - 1;
       const ownLine = face.number.top >= face.tile.bottom - 1;
       print(`[A5.27] SCR-05 triangle ${value} px ${slNo} (level ${row.level}): ${wrapped ? 'wrapped' : 'one line'}${ownLine ? ', number on its own line' : ''}, link ${row.linkHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${row.name.column.toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}"`);
-      failures.push(...faceTerms(where, row, face, wrapped, SHORT_NAME));
+      // DEF-229 (AQP-656, Sev-3, a G8 known limit, decision (A) of 18 Dec): the level 5 triangle row at 248 px has a 28 px column and 4 lines, "Inv / ent / ed / text", with "Invented" broken twice. Its column and its splits are asserted as the values A5.27 gives (+/-2); every other term of the row, and every other row and width, stays strict.
+      const def229 = value === 248 && slNo === BLANK_PARTS.level5;
+      failures.push(...faceTerms(where, row, face, wrapped, SHORT_NAME, def229));
+      if (def229) {
+        if (!near(row.name.column, 28)) failures.push(`${where}: DEF-229: the name's column is ${row.name.column.toFixed(1)} px, 28 px (+/-2) (A5.27 (iv))`);
+        if (mostBreaksInAWord(row.name.lines, SHORT_NAME) !== 2) failures.push(`${where}: DEF-229: "Invented" is broken ${mostBreaksInAWord(row.name.lines, SHORT_NAME)} times (${row.name.lines.join(' / ')}), 2 times (A5.27 (iv): "Inv / ent / ed / text")`);
+      }
       // The two marks are on one line (the name's last line), the triangle after the icon (A5.27 (v) 1).
       if (face.triangle === null) {
         failures.push(`${where}: no triangle: Calculate did not name this part`);
