@@ -3,6 +3,97 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Resume point (2026-12-18, pause 27, delivery lead's graceful pause, orchestrator)
+
+N-prime is NOT declared. Master is `ec9fb15b` (`d684624c` + #1144). At the pause no merge, dispatch or CI watch was in flight, and the agents were stopping at a clean point.
+
+**Merged since pause 26 (green CI, `/estimates/[code]` at or under 197,000 B):**
+
+| PR | Ticket | Merge | `/estimates/[code]` |
+|---|---|---|---|
+| #1138 | AQP-643, test only (fixture F-G) | `d684624c` | 196,963 B |
+| #1144 | AQP-650: DEF-223, DEF-225, DEF-227; touch floor 300 px; mouse minimum 248 px | `ec9fb15b` | 196,963 B |
+
+#1144 was QA-confirmed in PR comment 7826691673 on CI run 50195800493. It closed #1139, #1141 and #1143.
+
+**Decisions since pause 26** (all in `docs/00-governance/decision-log.md` on this branch):
+- **DL-820 to DL-824:**
+  - F-1 touch floor of 300 px (route iii).
+  - DL-822: the mouse minimum is **248 px**. Narrow stays 256 and the maximum 400. A stored 240 to 247 shows as 248 and is not rewritten.
+  - DL-823: a stored value outside 240 to 400 is ignored and 320 is used.
+  - DL-824: the resize hit area is by design.
+- **DL-825, DL-827, DL-828 (DEF-224, cost-details link overhang).**
+  - The delivery lead decided **"Accept for first update"**.
+  - The test exception covers the Lead's tree, mouse only, at 248 to 320 px, under these terms:
+    - at most 5 px;
+    - the only box past the edge (walking descendants) is a level-4 row's cost-details link;
+    - card, page and body read 0, and the clip check is empty;
+    - the message names DEF-224.
+  - The look-U test at 320 px stays strict.
+  - The cause is UNKNOWN: DL-825 (1) is withdrawn.
+  - It is a G8 known limit.
+- **DL-826:** ruling A5.24, re-based to CI's measurements and judged against every term (the main session's guard).
+- **DEF-226 icon exception (main session):**
+  - SCR-05, mouse, 248 to 255 px, at most 9 px.
+  - The only box past the edge is a level-4 `svg[data-completeness]`.
+  - Page, body and panel read 0, and the clip check is empty.
+  - 256 stays strict.
+- **DL-829:** DEF-226 (SCR-05 name wrapping) is re-graded **Sev-3** and fixed **before G8**, in its own PR.
+  - Measured on run 50195800493: at level 4 with a mouse the name column is 0 px at 248, 256 and 264 (one letter a line).
+  - The SCR-05 icon overhang is split out as **DEF-228**: AQP-655 / #1145, Sev-4.
+- **DL-830:** DEF-226 is fixed by **option 1, "Wrap the row"**.
+  - Below about 300 px with a mouse, the SCR-05 level-3 and level-4 rows put the name and status icon on a second line.
+  - 248 and Narrow 256 are kept. This closes DEF-228 too.
+  - Conditions (main session):
+    - test-first and CSS-only;
+    - the icon is NEVER alone on the second line. If CSS can't guarantee that, or the shared row markup (`TreeRowFace`, also the Lead's row; RISK-060 has 37 B of room) would change, STOP and ask the main session before any code;
+    - no change to the SCR-06, SCR-07, touch or phone looks (T11 changes only for SCR-05, mouse, below about 300);
+    - line counts asserted on SCR-05 at 248, 256, 264, 280, 292 and 320, with row heights fixed from CI (±2);
+    - at most 197,000 B;
+    - the icon test message renamed to DEF-228. If A5.25 shows the overhang becomes 0, ask the main session whether to remove the exception rather than rename it;
+    - N-prime only after this PR merges.
+
+**State of the DEF-226 work:**
+- The A5.25 options are at `c51ac53e`.
+- **A5.26 (`4d4b5086`) is COMPLETE**, finalising option 1. It is modelled from source; no browser and no CI.
+  - The SCR-05 row (mouse, from 1024) is a wrapping flex row.
+  - The tile and number stay on line 1. The name and the icon move together to line 2 when the name cannot have 36 px. The row decides from its own width; there is no container query.
+  - Level 4 wraps below T=300 and level 3 below T=265. Levels 1 and 2 never wrap.
+  - The icon cannot sit alone: the name has `padding-right: 26px` and the icon has `margin-left: -26px`. This needs no markup change, so there is no STOP and the Lead's row is untouched.
+  - Heights are modelled at 58/80/102 px wrapped and are to be fixed from CI (±2).
+  - It has a table of line-count maximums at 248 to 320.
+  - The DEF-228 exception can be REMOVED, because the icon is 0 px past the row from 248 to 400.
+  - Two points for the main session on resume:
+    - the main session asked for a RENAME, so removing the exception needs its word;
+    - levels 5 and deeper wrap too (level 5 below 335). Whether that is wanted is the delivery lead's word, but it does not block.
+  - A5.26 also notes a Sev-4: from level 5, the tile and number alone overflow below T=265. This is pre-existing, gets smaller with the fix, and goes to G8.
+- **Master's confirmation of A5.26 is NOT yet done.**
+- No fix branch or code exists yet.
+
+**Kept local, not pushed:** `f40fb787`, on local branch `fix/AQP-650-w2`, worktree `.claude/worktrees/fix-aqp650-w2`. It is a print-only commit that measures DEF-224's range, kept for the DEF-224 first-update work.
+
+**Worktrees** (all left in place):
+- `fix-aqp650-w3` has `node_modules` as a junction into `fix-aqp650-w2`. Do not remove w2 while w3 exists.
+- `fix-aqp650`, `fix-aqp650-w2`, `fix-aqp650-w3` and `test-aqp643-wrap` belong to merged PRs and can be removed after the junction check.
+
+**Next steps on resume:**
+1. Master confirms A5.26 against T1 to T11 (the DL-826 guard). The main session rules on removing versus renaming the DEF-228 exception, and on the wrap at level 5 and deeper.
+2. Developer: DEF-226 fix PR (fresh worktree from master), test-first and CSS-only. Then CI and QA confirm. Merge.
+3. N-prime at that merge head:
+   - regression of record (CI on master);
+   - Windows package and SHA-256 (option (a) if the runner reports low space);
+   - Stage 11b;
+   - DEF-200 Nightly (DL-813);
+   - G8-C-DEF145CLS;
+   - QA and reviewer delta reads.
+   Then master moves the G8 evidence.
+4. The ux-expert's measured N-prime re-check: both trees, SCR-07, the bar, TL-10, DEF-220 at SCR-23, at 320/360/768/1024/1366 with both pointers, levels 1 to 4.
+5. Evidence retake, then hand checks. Forecast is **Tue 22 Dec**, with little slack.
+6. Housekeeping:
+   - Jira comments on AQP-650, AQP-652 and AQP-654 (merged);
+   - worktree removals after the junction checks;
+   - the DEF-224 defect file needs the next records PR.
+
 ## Resume point (2026-12-17, pause 26, delivery lead's graceful pause, orchestrator)
 
 Nothing is running: no agent, no project container, no project node process, and no CI watch. N-prime is NOT declared. Master is `41aa1e20` (N `eadb32e0` + #1129 + #1130 + #1131 + #1133 + #1137).
