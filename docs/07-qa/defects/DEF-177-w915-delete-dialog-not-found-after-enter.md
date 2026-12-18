@@ -191,3 +191,7 @@ No `[AQP-543 gap]` or `[AQP-543 busy]` line and no "[rule P2 precondition skippe
 ---
 ## `master` push `88f44441` (CI 48449399058) (10 Dec 2026 UTC; recorded by qa-engineer; test plan 0.3.338; the shard logs streamed through grep, none saved; nothing run, no local browser (DL-233), no kill by name (DL-629 (3)))
 No `[AQP-543 gap]` or `[AQP-543 busy]` line and no "[rule P2 precondition skipped]" line in any shard (third push with #1079's code).
+
+---
+## Cross-reference: a different case in the same family failed on `master` `d684624c` (18 Dec 2026; recorded by qa-engineer on master's DL-835 (3) and (4); the job log read with `gh`, nothing run or re-run, no local browser (DL-233))
+**DEF-177 itself did not recur and stays Verified and CLOSED.** The case that failed is `estimate-tree.spec.ts:1074` [tablet] (AQP-405 AC-4 (AQP-418), rule P2; CI run 50071906471, head `d684624c`, #1138, tests and a fixture only), on **both attempts**, at DL-681's precondition `:1123`: "the second press came 691.3 ms after the click, outside rule P2's 500 ms window: a test timing fault, not a product result (DEF-177)" and 518.8 ms. It is the window precondition failing loudly on a slow runner, as DL-681 (2) designed it. It is filed as **DEF-230** (Test, Sev-3, P3; Jira AQP-657, GitHub #1149), which cites this record. **Recurrence count: 1 of 2 pushes** (DL-681); the rebuild of the double click waits until after the sign-off (DL-805) unless a second recurrence lands on N-prime's own evidence. At N-prime the case passed 3 of 3 on attempt 1 (push run 50266603012).
