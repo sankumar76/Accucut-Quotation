@@ -1084,6 +1084,59 @@ In W the same decisions hold with the same sides and larger margins at the narro
 
 **6. Not asked, and not mine to widen.** The cost-details link ("View cost details", QA 2.1): the term is T6, and the 148 px row of A3.4 carries it on two lines of 24 px. A bound with no upper cap is not a term; a value above two lines is a code defect, not a ruling to correct. The 4 px overhang of the cost link at 248 px is DEF-224 (DL-825 (5)) and is not ruled here.
 
+### A5.25 DEF-226: a floor for the name column of the Engineer's tree (SCR-05) with a mouse, level 4. **NEEDS ONE QUESTION. I do not pick.**
+
+**What CI measured** (run 50195800493, PR #1144 merged as `ec9fb15b`; the lines `[B name]`; set C, whole-pixel advances, A5.24). SCR-05, a mouse at 1024 px, the fixture names "Invented text" (1.1.1.1, 1.1.1.2, 1.1.1.4) and "Invented text for a deep row" (1.1.1.3):
+
+| Tree width T | SCR-05 name column, level 4 | Lines, "Invented text" / long name | How it breaks |
+|---|---|---|---|
+| 248, 256, 264 | **0.0** | **12 / 23** | one letter a line ("I n v e n t e d ...") |
+| 280 | 16.0 | 6 / 12 | two letters a line ("In ve nt ed te xt") |
+| 292 | 28.0 | 4 / 8 | three letters ("Inv ent ed text", "dee p row") |
+| 320 | 56.0 | 2 / 5 | "Invente / d text" |
+
+The column is **T - 264** (mouse, level 4; my model of A5.24 gives it exactly: link column T - 137, less 78 and the 49.0 px number). At level 3 it is T - 229. SCR-06 (the Lead's tree) is 56.0 px at every width in the same run: 2 lines and 5 on 1.1.1.3. **That baseline stays; nothing below touches it.** The name span of the Engineer's link is `min-w-0 flex-1` in a flex row (`tree-row-face.tsx`), so below T = 264 it shrinks to 0 and `overflow-wrap: anywhere` puts one letter on a line.
+
+**The target and its number.** No word broken more than once at any mouse width from 248 to 400 px, Narrow 256 included. From CI's break points: at 28 px "Inv" fits and "Inve" does not, and at 56 px "Invente" fits and "Invented" does not, so "Invented" is between 56 and about 62 px and "Inve" is a little over 28 px. A word breaks once if the rest after the longest prefix that fits is no wider than the column: "nted" is under 34 px (62 less 28), so a column of **34 px is enough by CI's own bounds; I set the floor F = 36 px** (2 px of margin, the same as the +/-2 of the tests). Every other word of the two names ("text", "for", "a", "deep", "row") is narrower than "Invented", so it breaks at most once too. **A floor of 36 is reached with no change to the row only from T = 300 at level 4 (T - 264 = 36) and T = 265 at level 3.** Below that the row is 16 to 52 px short at level 4 (the need at 248 is **36 + 16 = 52 px**).
+
+**Why no CSS-only floor keeps the row as it is.** The row is: 4 padding, the kind tile 24, 8, the number 49 (level 4), 8, the name, 8, the status icon 18, 8 padding. At T = 248 the link is 111 px (T - 137) and the six fixed parts and gaps already take 127 of it, so the icon sits 8 px past the row today (CI: 8, 4 and 0 px past at 248, 252 and 256). Any width given to the name comes out of the icon's place, the indent (21 px a level with a mouse, 63 at level 4), the number or the minimum. A smaller step (the 5 px of look M) gives 48 px and an 12 px name, and reaches a column of 16 at 248, not 36; it is not enough and is not offered. So the target needs one of the two things the stop rule names, and the options are stated below.
+
+**The options (each reaches the target; none is chosen here).**
+
+| | **Option 1: the name drops to its own line** (the minimum stays 248, Narrow stays 256) | **Option 2: the mouse minimum becomes 300 px** (Narrow becomes 300, the same as touch, A5.12) | **Option 3: nothing; state a limit** |
+|---|---|---|---|
+| What gives way | A level-3 or level-4 row whose name column would be under 36 px takes **two lines**: the tile and the number on the first, the name and the status icon (which stays at the end of the name's line, inside the row) on the second. The count and the figure do not exist on SCR-05. The toolbar is a box under the link and does not move. Rows that have the room (levels 1 and 2 at every width, every row from T = 300 at level 4) do not change. | The range the person can choose: 300 to 400 with either pointer. Nothing in a row changes. A stored 248 to 299 is shown as 300 and not rewritten (A5.16). Home and `aria-valuemin` give 300 with a mouse. | Nothing changes. DEF-226 stays open for T under 300 at level 4 with a mouse. |
+| Visible change beyond the name column | **Yes**: the row's shape and height at narrow widths (this is why it is a question) | **Yes**: the minimum (DL-822's 248) and the Narrow choice | none |
+| Name column at 248, 256, 264, 280, 292, 320 (level 4) | wrapped: **73, 81, 89, 105, 117**; **56** at 320 (not wrapped) | **not reachable below 300**; at 300 it is 36, at 320 it is 56 | 0, 0, 0, 16, 28, 56 |
+| "Invented text", lines | 2, 2, 1 or 2, 1, 1, 2 (assert at most 2) | 3 at 300 ("Inve / nted / text"), 2 at 320 | 12, 12, 12, 6, 4, 2 |
+| Long name, lines | 3, 3, 3 or 2, 2, 2, 5 (assert at most 3, 3, 3, 2, 2, 5) | 6 at 300 ("Inve / nted / text / for a / deep / row"), 5 at 320 | 23, 23, 23, 12, 8, 5 |
+| Each word broken at most once | yes, at every width | yes at 300 and above; the choice cannot go lower | **no** below 300 |
+| Status icon past the row | **0** (it was 8 / 4 / 0 at 248 / 252 / 256): not worse | 0 (T is 300 or more) | 8 / 4 / 0 as today |
+| JS bytes | **0 if it is CSS** (rules on `a[data-part-id]`, the Engineer's link only; `[data-sl-no] + span` for the name; `[data-completeness]` for the icon); see the hazard below | the constant `TREE_WIDTH_MIN` for a mouse changes value: **0 B**, but the clamp, the handle, Home and the Narrow preset change as for touch (A5.16) | 0 |
+
+The line counts of option 1 are modelled (a name of 91 px at most, "Invented" 60, "text" 27, "for" 17, "a" 8, "deep" 34, "row" 26, a space 4; they reproduce CI's 5 lines at 56 px and 8 at 28 px), and "Invented text" is 81 to 87.4 px by the earlier reading: so the tests assert **at most** the counts above, not equal to them. Level 3 follows the same rule: option 1 wraps it below T = 265 (name width T - 154: 94, 102, 110 at 248, 256, 264), option 2 needs nothing more there.
+
+**The rule the tests assert, for whichever option is chosen.** (1) **At most one break per word:** for each word of "Invented text" and "Invented text for a deep row", the word occupies at most two line boxes (read from the text's client rects, word by word; a word whole on a line is one). (2) The 13-letter name is at most the line counts above; the long name at most the counts above. (3) The name column, or in option 1 the name's own width, is **at least 36.0 px** (+/-2) at levels 3 and 4 at every width from 248 to 400 that the option offers. (4) SCR-06 stays at 56.0 px, 2 lines and 5 on 1.1.1.3 at every width, and the SCR-05 rows of look M (300 px), look A (360 and 320) and 768 are as in A5.24.
+
+**The hazard of option 1 in CSS (for the developer).** `flex-wrap: wrap` on the link and `flex: 1 1 36px` on the name wraps the name when it cannot have 36 px. Between a link of 88 + N and 114 + N px (N the number's width) the name would stay on the first line and the icon, which comes after it in the order, would wrap **alone** to a second line: an orphan icon. The test must assert that the icon shares the name's last line, and the CSS must keep the two together (for example the icon taken out of the flow at the row's right end with room reserved for it). If that cannot be done in CSS, a markup change to `TreeRowFace` is needed, which the Lead's row also draws (`TreeRow` is in the measured `/estimates/[code]` first load, 37 B of room under RISK-060): then the bytes decide, and the question comes back.
+
+**The terms (DL-818 T1 to T8, DL-819 T9 to T11), the guard of DL-826, for each option.**
+
+| Term | Option 1 | Option 2 | Option 3 |
+|---|---|---|---|
+| T1 no sideways scroll; T2 inside the row | meets, better: the icon is 0 px past the row at 248 where it was 8; no leftward or rightward overflow | meets; unchanged for T of 300 or more | **fails today** at 248 to 256: the icon is up to 8 px past the row (CI: 8 text boxes over at 248) |
+| T3, T4 count, sub-line | not on SCR-05 | same | same |
+| T5 / T10 name lines | meets: at most 2 for the 13-letter name at every width; the long name at most 3 | the 13-letter name is 3 lines at 300 to 311 (it is 2 from 312): each word broken once, so Sev-4 by DL-820's rule; T10 itself is asserted for A and M, not the mouse | **fails** (12 and 23 lines) |
+| T6 row heights | a wrapped row is about 60 (one line of name), 80 (two) or 100 px (three), each +/-4 (4 + 24 + 8 + 20 per line + 4); today 248 or 468 px at 248 | unchanged | unchanged (and absurd at 248 to 264) |
+| T7 levels 1 and 2, 768, every other look | meets: levels 1 and 2 have 54 px or more at 248 and never wrap; phones (53.6 px at 320 A), touch (44 px at 300 M) and 768 are far above 36 | meets | meets |
+| T9 type size | unchanged | unchanged | unchanged |
+| T11 the unchanged look keeps heights and positions | **changes by design** for SCR-05 with a mouse below T = 300 (level 4) and 265 (level 3): the question asks the delivery lead for exactly this | meets | meets |
+| T8 bytes | 0 B if CSS; see the hazard | 0 B | 0 B |
+
+**Set W (fractional advances).** The name column (T - 264) is the same in both sets, since it depends on the number's mono width only (7.0 in C, 7.2 in W: 49.0 against 50.4 at level 4, so **W is 1.4 px narrower**: 34.6 px at T = 300). The floor of 36 and its +/-2 test margin cover that (34.6 is inside 36 - 2). The words are about 1 px wider in W ("Invented" up to 62 against 60), so a word that is on the edge of one break could need two in W. The tests (CI) take set C; this is the one place where the sets differ and it is recorded as a risk of the floor, not hidden.
+
+**The question for the delivery lead (one):** with a mouse, the Engineer's parts tree can be made narrower than about 300 px, and a deep row's name then breaks into one-letter lines (12 lines at the narrowest, 248). Choose: **(1)** keep 248 as the minimum and let the name of a deep row drop to its own line (the row is taller, 60 to 100 px instead of 36, and only when the tree is narrower than about 300 px); **(2)** make the mouse minimum 300 px, as it is for a finger (so Narrow becomes 300 px); or **(3)** leave it and state the limit.
+
 ### Left for other roles and later runs
 
 1. **The route of A5.14** (JS constant or a CSS floor) and how it keeps the controls of A5.16 true within RISK-060's 197,000 B: solution-architect, with the developer. Whichever route is taken, A5.16 still binds: the handle's attributes, the Home key and the Narrow choice must give 300 on touch. The handle and its menu load lazily (`tree-resize-slots.tsx`), the clamp in `use-tree-width.ts` does not; where the pointer is read is the architect's to place. That is a byte question, not a design option.
