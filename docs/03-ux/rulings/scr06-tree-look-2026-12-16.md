@@ -1137,6 +1137,74 @@ The line counts of option 1 are modelled (a name of 91 px at most, "Invented" 60
 
 **The question for the delivery lead (one):** with a mouse, the Engineer's parts tree can be made narrower than about 300 px, and a deep row's name then breaks into one-letter lines (12 lines at the narrowest, 248). Choose: **(1)** keep 248 as the minimum and let the name of a deep row drop to its own line (the row is taller, 60 to 100 px instead of 36, and only when the tree is narrower than about 300 px); **(2)** make the mouse minimum 300 px, as it is for a finger (so Narrow becomes 300 px); or **(3)** leave it and state the limit.
 
+### A5.26 DEF-226, DEF-228: the wrapped row of the Engineer's tree (SCR-05) with a mouse. **Decided by the delivery lead on 18 Dec: A5.25 option 1, "Wrap the row".** This is the final form; it settles A5.25 and replaces its estimates where they differ (listed at the end).
+
+**What the rule is, in one line.** With a mouse from 1024 px, the Engineer's row is a flex row that **wraps**: if the name cannot have **36 px** on the line of the tile and the number, the name and the status icon go together to a second line. There is no stored-width or breakpoint to write: the row decides for itself, from its own width and its own number. This was chosen over a container query on purpose, and for three reasons: (a) the break is per row and per number (a level-4 row with "1.1.1.3" and a level-2 row with "12.10" have different needs); (b) a query on `--tree-w` is not possible in CSS (a custom property cannot be a query's value) and a container query needs a container on each row or a measured offset (the card's 50 px, which I could not verify from the source); (c) the orphan-icon hazard of A5.25 is closed by the arithmetic below, not by a switch.
+
+**1. The breakpoint (answer).** One rule, no breakpoint. The row wraps when the link is narrower than **114 px + the width of the number** (4 + 24 + 8 + number + 8 + the name's 62 + 8 padding, less nothing: the icon adds 0, see 2). With the fixture's numbers (7 px a character in C, 7.2 in W):
+
+| Row | Number | Wraps when the link is under | Tree width T at which it does (mouse) |
+|---|---|---|---|
+| level 4 "1.1.1.3" | 49.0 | 163.0 | **under 300** (link = T - 137) |
+| level 3 "1.1.1" | 35.0 | 149.0 | **under 265** (link = T - 116) |
+| level 2 "1.1" | 21.0 | 135.0 | under 230: never at 248 or more (margin 18 px) |
+| level 1 "1" | 7.0 | 121.0 | under 195: never (margin 53 px) |
+
+So the answer is **per level, derived: level 4 below 300 px and level 3 below 265 px, and the same rule decides every other row** (a longer number such as "12.10" at level 2, 5 characters, wraps below 244, which is 4 px under the minimum, so it is at the edge at 248; a level-5 row, number "1.1.1.1.1" 63.0, wraps below 335). It is **CSS only, 0 B of JS**, in the unlayered block of `globals.css` (below). In W the number is 7.2 a character, so each limit is 1.4 px higher at level 4 (164.4, T under 301.4); that is only where the row switches, never a state the row can be caught half-way in (see 2).
+
+**2. The wrapped form, exactly.**
+
+```css
+/* The Engineer's row with a mouse (A5.26, DEF-226, DEF-228). Unlayered, like the A5.9 block, so the utilities of the link cannot beat it. Keyed on the hooks the markup already has: nothing in TreeRowFace or TreeNode changes. */
+@media (width >= 1024px) and (pointer: fine) {
+  a[data-part-id] { flex-wrap: wrap; row-gap: var(--s-1); }
+  a[data-part-id] > [data-sl-no] + span { flex: 1 1 62px; padding-right: 26px; }
+  a[data-part-id] > [data-completeness] { margin-left: -26px; }
+  /* Calculate named a missing input in this part: the triangle (16 px) follows the status icon, so the same two rules with its room added (8 + 16). */
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-sl-no] + span { flex-basis: 86px; padding-right: 50px; }
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-completeness] { margin-left: -50px; }
+}
+```
+
+- **Line 1:** the kind tile (24 px) and the number, from the link's left padding (4 px), centred on the line. Nothing else. The link's own padding (4 / 8) and gaps (8 between items) are the Engineer's row as it is today; the one new value is the **row gap of 4 px** (`--s-1`) between line 1 and line 2.
+- **Line 2:** the name, from the **same left edge as the tile (no indent: an indent could not be applied to the wrapped state alone, because the name is the same element on line 1 when the row does not wrap)**, running to the link's right padding, with the status icon at its right end, **inside the row**. The name wraps on its own at the word (`overflow-wrap: anywhere`, as now), one to three lines for the fixture's names; the status icon is centred on the name's box, as now.
+- **The icon never sits alone: guaranteed by arithmetic, not by a switch.** The name has `padding-right: 26px` (the icon's 18 px and the 8 px gap) and the icon has `margin-left: -26px`. The icon's outer size in the line is then `8 (gap) + 18 - 26 = 0`: **it adds nothing to the width of the line**, so if the name has fitted on a line the icon fits on the same line (the line is the sum of its items and the icon adds zero; it cannot be the item that overflows, and a flex line breaks only at an item that overflows). It paints at the name's right end, inside the padding the name reserves for it, **exactly where it is today** (right edge on the link's inner right edge). The triangle row is the same with 8 + 16 more: the status icon's margin takes it to -50 and the triangle follows at its own place; the two add `-24` and `+24`, so a running sum of the line never exceeds the name's. There is **no width at which the row is half wrapped**: the two states are "tile, number and name on one line" (name column at least 36) and "tile and number, then the name and icon" and nothing between them. **The markup is not touched: no STOP; `TreeRowFace`, which the Lead's row also draws, does not change.**
+- **Why 62:** `flex-basis` is the name's border box (the link is border-box): 62 = 36 for the text + 26 for the icon. So the name column on line 1 is **never under 36 px** (+/-2 in the test), in C and in W, because it is a basis and not an advance.
+- **Heights (modelled, 14 px on a 22 px line; "to be fixed from CI" on the first run, the DL-825 (6) pattern, +/-2):** a wrapped link is `4 + 24 + 4 + 22 n + 4 = 36 + 22 n`: **58 px for a one-line name, 80 for two, 102 for three** (the 36 px minimum is never reached by a wrapped row). A row that does not wrap is `8 + max(24, 22 n)` but not under 36: **36 for one line, 52 for two, 74 for three, 118 for five**. The toolbar slot under the link (40 px, `--tree-slot-h`) is the same; the row is the link plus the slot.
+
+**3. Line counts and the name column on SCR-05, a mouse at 1024 px, as maximums (the developer asserts "at most"; the "expected" is the model).** Name width is the column on the unwrapped line, `T - 264` at level 4 and `T - 229` at level 3 (the CI figures: 0, 0, 0, 16, 28, 56 at level 4), and on the second line of a wrapped row `T - 175` at level 4 and `T - 154` at level 3. Words at 14 px: "Invented" 54 to 62, "text" 20 to 27, "Invented text" 81 to 87.4.
+
+| T | Level 4: form, name width | "Invented text" | long name | Level 3: form, name width | "Invented text" | long name |
+|---|---|---|---|---|---|---|
+| 248 | wrapped, 73 | at most 2 (exp. 2) | at most 3 (exp. 3) | wrapped, 94 | at most 2 (exp. 1) | at most 3 (exp. 3) |
+| 256 | wrapped, 81 | at most 2 (exp. 1 or 2) | at most 3 (exp. 3) | wrapped, 102 | at most 2 (exp. 1) | at most 3 (exp. 2) |
+| 264 | wrapped, 89 | at most 2 (exp. 1) | at most 3 (exp. 3) | wrapped, 110 | at most 2 (exp. 1) | at most 3 (exp. 2) |
+| 280 | wrapped, 105 | at most 2 (exp. 1) | at most 3 (exp. 2) | not wrapped, 51 | at most 3 (exp. 2) | at most 7 (exp. 5) |
+| 292 | wrapped, 117 | at most 2 (exp. 1) | at most 3 (exp. 2) | not wrapped, 63 | at most 3 (exp. 2) | at most 5 (exp. 4) |
+| 320 | **not wrapped, 56 (CI)** | **at most 2 (CI: 2)** | **at most 5 (CI: 5)** | not wrapped, 91 | at most 2 (exp. 1) | at most 3 (exp. 3) |
+
+The level-4 row wraps from 248 up to **299** and the level-3 row up to **264**; 300 (level 4) is 36 px, "Inve / nted / text", 3 lines. **The rules the test asserts, at every mouse width from 248 to 400 and at levels 3 and 4:** (1) **no word occupies more than two line boxes** (the text's client rects, word by word; whole is one, broken once is two); (2) the name's width on its line is **at least 36 +/-2** (36.0 on the unwrapped line is the limit, 73 or more on the second line of a wrapped row); (3) the counts above, as maximums; (4) when the row is wrapped the name's top is at or below the tile's bottom, and **the status icon's box is inside the name's vertical span** (so it is never on a line of its own) and **inside the link's right edge**; (5) row heights per 2, to be fixed from CI. The unchanged SCR-06 baseline holds beside it: **56.0 px name column at every width, 2 lines, 5 on 1.1.1.3** (the Lead's link carries no `data-part-id`, so no rule above reaches it).
+
+**4. Non-regression and the terms (DL-826: each judged against its term, with the limit and the margin).**
+
+| Term | Result | Limit and margin |
+|---|---|---|
+| T1 no sideways scroll | meets | the icon's box is inside the link at level 4, 248 to 400 (see 5); the new rules add no width (the icon adds 0) |
+| T2 inside the row | meets; the SCR-05 row has no count or figure | the icon's right edge on the link's inner edge, where it is now |
+| T3, T4 count, sub-line | not on SCR-05 | n/a |
+| T5 / T10 name lines | meets, as maximums in 3 | 13-letter name at most 2 in the wrapped rows and at 320; in A and M (not reached by the media query) as A5.24 |
+| T6 row heights | changes by design for the mouse below the limits in 1 | modelled in 2, to be fixed from CI, +/-2 |
+| T7 levels 1 and 2, 768, every other look | **meets** | levels 1 and 2 (fixture numbers) wrap below T = 195 and 230: 53 and 18 px under the minimum 248 |
+| T8 bytes | meets | **0 B of JS** (CSS only, about 0.5 KB before compression); `/estimates/[code]` stays 196,963 B (37 B of room, RISK-060) |
+| T9 type size | meets | the rule changes no size; the name stays 14 px (12 px in look M only, by A5.9, which is not in this media query) |
+| T11 unchanged look keeps its heights and positions | **changes by design, for SCR-05 with a mouse at 1024 px and wider only** (the delivery lead's decision of 18 Dec); every other look is byte-for-byte as it was | the media query is `(width >= 1024px) and (pointer: fine)`, the `fine-wide` rule; touch (look M, 300 floor), phones (look A) and 768 to 1023 px are outside it |
+
+Not touched, tests unchanged: **SCR-06** (the Lead's tree: 56.0 px, 2 lines, 5 on 1.1.1.3) and **SCR-07**, whose links have no `data-part-id`; **touch** (look M, floor 300), **phones** (look A) and **768** (the media query does not match; at 768 to 1023 px with a mouse the link is 551 px or more). The mouse minimum **248** and Narrow **256** do not change. **Set W:** the floor and the "at most one break per word" hold in both sets, because 36 is a flex basis and not an advance (the 1.4 px risk A5.25 recorded is gone). A word breaks once at 36 as long as what is left after the longest prefix that fits is 36 or less: "Inve" is over 28 and "Invented" is at most 62 (W), so the rest is at most 34, a margin of 2.
+
+**5. DEF-228 (the icon's overhang).** **The exception can be removed, not renamed, for the rows the tests use (levels 1 to 4).** At level 4 the first line holds the tile and the number only (4 + 24 + 8 + 49 = 85 px, plus 8 of padding: 93) and the link is 111 px at 248, so the icon is **0 px past the row at every width from 248 to 400** (CI measured 8 / 4 / 0 at 248 / 252 / 256, the width the old line was too short by). The test for "text boxes wider than their box" can assert zero at all widths with no icon exception. **A limit to record (not new, not worsened, no fixture reaches it):** from level 5 the tile and the number alone are wider than the link below T = 265 at level 5 and 14 px more for each level below that (the number is `shrink-0`); the row spills sideways there today, with more spill than after this change. It is a Sev-4 on a depth the fixtures do not draw; it is noted for G8, and the minimum of 248 is not changed by it.
+
+**What this replaces in A5.25.** (a) The "NEEDS ONE QUESTION" is answered: option 1. (b) The wrapped-row heights are 58 / 80 / 102 px, not about 60 / 80 / 100: the line is 22 px, not 20, and the row gap is 4 px. (c) A5.25's hazard (a lone icon) is closed by the zero-width icon in 2; no markup change, no STOP. (d) The 1.4 px set W risk is gone. (e) A5.25 spoke of levels 3 and 4; the rule is the same for every level of the Engineer's tree with a mouse, which is a visible change at level 5 and deeper only below 335 px (level 5), the same row shape, and is **flagged for the delivery lead's word if levels 5 and deeper should keep one line**: it is not a choice the CSS can avoid without a rule per level.
+
 ### Left for other roles and later runs
 
 1. **The route of A5.14** (JS constant or a CSS floor) and how it keeps the controls of A5.16 true within RISK-060's 197,000 B: solution-architect, with the developer. Whichever route is taken, A5.16 still binds: the handle's attributes, the Home key and the Narrow choice must give 300 on touch. The handle and its menu load lazily (`tree-resize-slots.tsx`), the clamp in `use-tree-width.ts` does not; where the pointer is read is the architect's to place. That is a byte question, not a design option.
