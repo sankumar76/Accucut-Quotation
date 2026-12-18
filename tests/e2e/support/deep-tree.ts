@@ -561,13 +561,28 @@ export function mostBreaksInAWord(lines: ReadonlyArray<string>, original: string
 /** The row of the level 5 case (A5.26 (b), DL-831): a Part under the Sub-Assembly 1.1.1.4, named with the short name. */
 export const LEVEL_FIVE_ROW = '1.1.1.4.1';
 
-/** Adds the level 5 row to the fixture's Draft as the Lead who made it (the Lead is signed in after `deepEstimate`). */
-export async function addLevelFiveRow(page: Page, estimate: DeepEstimate): Promise<void> {
+/** Adds a Part named with the short name under the row `parentSlNo`, as the Lead who made the fixture (the Lead is signed in after `deepEstimate`); `slNo` is the place it gets. It has no inputs, so Calculate names it as missing. */
+async function addNamedPart(page: Page, estimate: DeepEstimate, parentSlNo: string, slNo: string): Promise<void> {
   const read = await page.request.get(`${DEVELOPMENT_URL}/api/v1/estimates/${estimate.estimateId}/tree`);
   expect(read.status()).toBe(200);
-  const parent = defined(((await read.json()) as { nodes: ReadonlyArray<{ id: string; slNo: string }> }).nodes.find((candidate) => candidate.slNo === ROWS.level4Assembly));
+  const parent = defined(((await read.json()) as { nodes: ReadonlyArray<{ id: string; slNo: string }> }).nodes.find((candidate) => candidate.slNo === parentSlNo));
   await addRow(page.request, estimate.estimateId, parent.id, 'PART');
-  await typeInput(page.request, estimate.estimateId, LEVEL_FIVE_ROW, 'D', SHORT_NAME);
+  await typeInput(page.request, estimate.estimateId, slNo, 'D', SHORT_NAME);
+}
+
+/** Adds the level 5 row to the fixture's Draft (a Part under the Sub-Assembly 1.1.1.4). */
+export async function addLevelFiveRow(page: Page, estimate: DeepEstimate): Promise<void> {
+  await addNamedPart(page, estimate, ROWS.level4Assembly, LEVEL_FIVE_ROW);
+}
+
+/** The three blank Parts of the triangle case, by level. */
+export const BLANK_PARTS = { level3: '1.1.6', level4: '1.1.1.5', level5: LEVEL_FIVE_ROW } as const;
+
+/** Adds a blank Part at level 3, level 4 and level 5 (`BLANK_PARTS`), each named with the short name and with no input: pressing Calculate is then blocked and puts the triangle after the status icon of each of them (A5.26, the triangle variant). */
+export async function addBlankParts(page: Page, estimate: DeepEstimate): Promise<void> {
+  await addNamedPart(page, estimate, ROWS.level2, BLANK_PARTS.level3);
+  await addNamedPart(page, estimate, ROWS.level3Assembly, BLANK_PARTS.level4);
+  await addNamedPart(page, estimate, ROWS.level4Assembly, BLANK_PARTS.level5);
 }
 
 /** The boxes of one row of the Engineer's tree that decide where its name and status icon sit (A5.26): the kind tile, the link, the name, the status icon (null when the row draws none) and the row's `li`. */
@@ -578,6 +593,8 @@ export interface RowFace {
   readonly link: { readonly top: number; readonly bottom: number; readonly right: number };
   readonly name: { readonly top: number; readonly bottom: number };
   readonly icon: { readonly top: number; readonly bottom: number; readonly right: number } | null;
+  /** The triangle Calculate puts after the status icon on a part it found a blank in (null when the row has none). It is the one `svg` child of the link without `data-completeness`: the kind tile's `svg` is inside its own `span`. */
+  readonly triangle: { readonly top: number; readonly bottom: number; readonly right: number } | null;
   readonly liRight: number;
 }
 
@@ -605,6 +622,7 @@ export function readRowFaces(nav: Locator): Promise<RowFace[]> {
         link: own,
         name: { top: name.top, bottom: name.bottom },
         icon: pick(link.querySelector(':scope > svg[data-completeness]')),
+        triangle: pick(link.querySelector(':scope > svg:not([data-completeness])')),
         liRight: item.getBoundingClientRect().right,
       });
     }

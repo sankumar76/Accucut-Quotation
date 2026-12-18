@@ -355,6 +355,11 @@ async function expectRoomForTheMouse(page: Page, view: View, lead: boolean): Pro
   for (const value of ['248', '256']) {
     await loadWith(page, view, value);
     const scrolls = await sidewaysScroll(page);
+    // The Engineer's tree has no exception (A5.26): its page and its body read 0 at 248 and 256 px.
+    if (!lead) {
+      expect(scrolls['page'], `${view.name} at ${value} px with a mouse: the page scrolls sideways by ${scrolls['page']} px`).toBe(0);
+      expect(scrolls['body'], `${view.name} at ${value} px with a mouse: the body scrolls sideways by ${scrolls['body']} px`).toBe(0);
+    }
     print(`[DEF-227] ${view.name} with a mouse at ${value} px: ${JSON.stringify(scrolls)}, boxes cut or wider than themselves = ${JSON.stringify(await treeBoxProblems(page))}`);
     // DL-825 (5), DL-827, DEF-224 (the DL's decision of 18 Dec, first update): the Lead's tree with a mouse at 248 to 320 px has that exception; the Engineer's tree has none of it. The icon of the Engineer's row has no exception (DEF-228, A5.26): it is 0 px past the row at every width.
     await expectTreeIntact(page, `${view.name} at ${value} px with a mouse`, costLinkExceptionHolds(Number(value), lead));
