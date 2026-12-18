@@ -1614,24 +1614,24 @@ Nothing else in A2.7 changes. The hand-check line C4 of `nprime-recheck-2026-12-
 | 1366 | 937 | 1 | **34** | 1 |
 | 1024 and 768 | about 627 and about 620 to 635 | **1 or 2** (622 px against 627: an edge; assert both) | **34 or 50** | 1 |
 | 360 | 243 | **3** | **66** | 2 |
-| 320 | 203 | **4** ("We could not confirm the / calculation. Reload the page to see / the latest figures, then try again / if you need to.") | **82** | 3 |
+| 320 | **238** (DL-853 erratum; was 203) | **3** (DL-853 erratum; was 4) | **66** (was 82) | 3 |
 
 Bar with the message = bar without it + 12 + the row (button rows as N-prime measured them):
 
 | State (buttons) | 1366 | 1024 | 768 | 360 | 320 | Today (cleared, error shown) |
 |---|---|---|---|---|---|---|
-| Never calculated (4) | 115 | 115 or 131 | 115 or 131 | 203 | 219 | |
-| **Cleared, rates changed (5)** | **115** | **171 or 187** | **171 or 187** | **315** | **331** | 177 / 233 / 233 / 333 / 333 |
-| Unlocked, Draft (4) | 115 | 115 or 131 | 115 or 131 | 203 | 275 | |
+| Never calculated (4) | 115 | 115 or 131 | 115 or 131 | 203 | **203** (DL-853; was 219) | |
+| **Cleared, rates changed (5)** | **115** | **171 or 187** | **171 or 187** | **315** | **315** (DL-853; was 331) | 177 / 233 / 233 / 333 / 333 |
+| Unlocked, Draft (4) | 115 | 115 or 131 | 115 or 131 | 203 | **259** (DL-853; was 275) | |
 
-**What this honestly gives:** 62 px lower at 1366; 46 to 62 lower at 1024 and 768; **18 lower at 360; 2 lower at 320** (331 against 333, **52 percent of a 640 px view**, as today). On a phone the gain is **structural, not height**: the message is a row and no longer a 500 px member of a button row, and Approve is not stranded beside it; the bar is as tall as it was at 320 because the correct sentence is long. This is the one number the coordinator should see before code. **Options if 52 percent is too much (not ruled, each one question):** (a) accept it (the message is transient and the next press clears it; TL-21 un-pins the bar under 521 px high); (b) a shorter true sentence, for example dropping "then try again if you need to." (it ends "... to see the latest figures." about 80 characters, 3 lines at 320, bar 315): the sentence is the spec's (0.30, my wording, ruled with the AQP-321 review), so a change is mine to propose and the delivery lead's to accept; (c) at 320 only, 6 px of vertical padding, which saves 4 px and is not worth a rule.
+**What this honestly gives:** 62 px lower at 1366; 46 to 62 lower at 1024 and 768; **18 lower at 360; 18 lower at 320** (315 against 333, **49 percent of a 640 px view**; DL-853 erratum: this read "2 lower at 320", 331 against 333, 52 percent, from a text width of 203 px at 320, where #1154's print shows about 238 px and 3 lines). On a phone the gain is **structural, not height**: the message is a row and no longer a 500 px member of a button row, and Approve is not stranded beside it; the bar is no taller at 320 than at 360 (DL-853 erratum: it read "as tall as it was at 320"). This is the one number the coordinator should see before code. **Options if 52 percent is too much (not ruled, each one question):** (a) accept it (the message is transient and the next press clears it; TL-21 un-pins the bar under 521 px high); (b) a shorter true sentence, for example dropping "then try again if you need to." (it ends "... to see the latest figures." about 80 characters, 3 lines at 320, bar 315; DL-853 erratum: the spec sentence already gives 3 lines and 315 at 320, so (b) is moot): the sentence is the spec's (0.30, my wording, ruled with the AQP-321 review), so a change is mine to propose and the delivery lead's to accept; (c) at 320 only, 6 px of vertical padding, which saves 4 px and is not worth a rule.
 
-**4. The clamp is raised from four lines to five, so that it stays honest.** With the correct sentence the longest known message is exactly four lines at 320, with no spare line (+/-10 percent could make it five and clip it). The clamp is therefore **five lines (`-webkit-line-clamp: 5`, a row of at most 98 px)**: the known sentences are at most four, so **none is ever cut**, and a longer one (the optional reference sentence of line 1729, `If it keeps failing, give the Admin this reference: <id>.`, if it is ever added, which would be 6 lines at 320) would clip its tail on screen and **needs a new ruling before it is added**. The cut text is never lost to assistive technology: the words are whole in the DOM and the `role="alert"` reads them whole. A2.10.2's "four lines" and A2.10.3's three-line statement for 320 are superseded by this item.
+**4. The clamp is raised from four lines to five, so that it stays honest.** (DL-853 erratum: #1154 prints three lines at 320, so the longest known message is three lines there and the five-line clamp stays as a guard with two spare lines; the reasoning below is the original.) With the correct sentence the longest known message was taken to be exactly four lines at 320, with no spare line (+/-10 percent could make it five and clip it). The clamp is therefore **five lines (`-webkit-line-clamp: 5`, a row of at most 98 px)**: the known sentences are at most four, so **none is ever cut**, and a longer one (the optional reference sentence of line 1729, `If it keeps failing, give the Admin this reference: <id>.`, if it is ever added, which would be 6 lines at 320) would clip its tail on screen and **needs a new ruling before it is added**. The cut text is never lost to assistive technology: the words are whole in the DOM and the `role="alert"` reads them whole. A2.10.2's "four lines" and A2.10.3's three-line statement for 320 are superseded by this item.
 
 **5. Tests changed (TL-22, TL-23).**
 
 - **TL-22 item 1:** the alert's text is exactly the spec sentence (`We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.`), not `CALCULATE_FAILED` as it stood in 0.28; and it contains neither "Nothing was changed" nor "reference".
-- **TL-22 item 2:** the row is 34 +/-2 at 1366; **34 or 50** at 1024 and 768 (n is 1 or 2, `18 + 16 n` +/-2); 66 +/-2 at 360 (n = 3); 82 +/-2 at 320 (n = 4). For the 80-character sentence: 1, 1, 2 and 3 lines.
+- **TL-22 item 2:** the row is 34 +/-2 at 1366; **34 or 50** at 1024 and 768 (n is 1 or 2, `18 + 16 n` +/-2); 66 +/-2 at 360 (n = 3); **66 +/-2 at 320 (n = 3; DL-853 erratum, was 82 and n = 4)**. For the 80-character sentence: 1, 1, 2 and 3 lines.
 - **TL-22 item 4:** the bar heights of the table above, +/-2, the **m** values fixed from the first CI run; at 1024 and 768 the two values are the two states of one edge (the test reads the row's own `n` and asserts `13 + 56 x rows + 12 + 18 + 16 n`).
 - **TL-22 item 5:** `scrollHeight` at most `clientHeight` + 1 for both sentences at all five looks (so the five-line clamp is never reached by a known sentence).
 - **New TL-22 item 8:** no retry control: the bar's children are the same buttons as without the message, **and the alert holds no link or button** (`a`, `button` and `[role="button"]` counts inside it are 0). The retry is Recalculate: after the error it is enabled, not `aria-busy`, and **a second press runs again** (TL-23 asserts focus stayed on it, as before).
@@ -1707,14 +1707,14 @@ The two things are on screen together only in the refresh that follows a failed 
 
 | State (buttons) | Phase | 1366 | 1024 | 768 | 360 | 320 |
 |---|---|---|---|---|---|---|
-| Cleared, rates changed (5) | settled | 115 | 171 or 187 | 171 or 187 | 315 | 331 |
-| | **during the refresh** | **143** | **199 or 215** | **199 or 215** | **343** | **359** |
-| Never calculated (4) | settled | 115 | 115 or 131 | 115 or 131 | 203 | 219 |
-| | **during the refresh** | **143** | **143 or 159** | **143 or 159** | **231** | **247** |
-| Unlocked, Draft (4) | settled | 115 | 115 or 131 | 115 or 131 | 203 | 275 |
-| | **during the refresh** | **143** | **143 or 159** | **143 or 159** | **231** | **303** |
+| Cleared, rates changed (5) | settled | 115 | 171 or 187 | 171 or 187 | 315 | **315** (DL-853; was 331) |
+| | **during the refresh** | **143** | **199 or 215** | **199 or 215** | **343** | **343** (DL-853; was 359) |
+| Never calculated (4) | settled | 115 | 115 or 131 | 115 or 131 | 203 | **203** (DL-853; was 219) |
+| | **during the refresh** | **143** | **143 or 159** | **143 or 159** | **231** | **231** (DL-853; was 247) |
+| Unlocked, Draft (4) | settled | 115 | 115 or 131 | 115 or 131 | 203 | **259** (DL-853; was 275) |
+| | **during the refresh** | **143** | **143 or 159** | **143 or 159** | **231** | **287** (DL-853; was 303) |
 
-"Or" is n = 1 or 2 at 1024 and 768 only (A2.12 item 3; C8: n is not pinned there). The caps of C8 carry over plus 28: **at 360 at most 345 (n at most 3), at 320 at most 361 (n at most 4)**. **The one number to see:** the cleared state at 320 x 640 is 359 px **during the refresh**, 56 percent of a 640 px view, against 331 settled and 333 today (settled). The line is there for as long as the refresh takes (a round trip to the server, usually well under a second to a few seconds) and it is on the phones' worst cell only; it is not a binding term (C7 sets none on height; C8's 333 is the settled bar). Today's height during a refresh is not measured, so no comparison is claimed. At 320 x 256 the bar is `static` and is 28 px taller in the page, not in the view.
+"Or" is n = 1 or 2 at 1024 and 768 only (A2.12 item 3; C8: n is not pinned there). The caps of C8 carry over plus 28: **at 360 at most 345 (n at most 3), at 320 at most 361 (n at most 4; the pinned n at 320 is 3, DL-853 erratum, and the cap stays as a guard)**. **The one number to see:** the cleared state at 320 x 640 is 343 px **during the refresh**, 54 percent of a 640 px view, against 315 settled (49 percent) and 333 today (settled) (DL-853 erratum: this read 359, 56 percent, 331 and 52 percent; n is 3 at 320, as #1154 printed, so the 320 column equals the 360 column). The line is there for as long as the refresh takes (a round trip to the server, usually well under a second to a few seconds) and it is on the phones' worst cell only; it is not a binding term (C7 sets none on height; C8's 333 is the settled bar). Today's height during a refresh is not measured, so no comparison is claimed. At 320 x 256 the bar is `static` and is 28 px taller in the page, not in the view.
 
 #### A2.13.6 Tests (test-first; TL-22 gains item 9, TL-23 gains item 7; every other reading after the error is taken once `data-recalculating="false"`, as C7 says)
 
