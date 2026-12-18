@@ -429,7 +429,7 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
    * row is 69 px (a 1 px top border, 12 px above and below, a 44 px button) and a row more is 56 px more. Its element carries data-sticky-bar="bottom", so use-sticky-offsets.ts measures it and the tree card, the
    * scroll padding and the focus keep clear of it. A class and not a string of utilities: it is in the review's server markup only, but the one place its numbers are written is here. The buttons sit to the right (the
    * mock-up's spacer); 16 px at the sides, 32 px from 1280 px; below 768 px the buttons fill their row (flex: 1 1 auto); in a window under 521 px high (400 percent zoom of a laptop) the bar is not pinned, as a bar
-   * of 125 px or more would fill the view (WCAG 1.4.10, 2.4.11).
+   * of 125 px or more would fill the view (WCAG 1.4.10, 2.4.11). The failed-Recalculate message, and the busy line while the page refreshes after it, are rows of the bar of their own: the unlayered rules after this block (A2.10, A2.12, A2.13).
    */
   .review-action-bar {
     position: sticky;
@@ -463,6 +463,17 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
       position: static;
     }
   }
+}
+
+/* The failed-Recalculate message (UX ruling A2.10, A2.12, A2.13; DL-844 C7, DL-847): a row of its own above the buttons, so it is never a member of a button row. The wrapper that holds it stops being a box, so the button is a flex item of the bar as it is when there is no message. While the refresh that follows a failed press runs, the busy line is a second row of its own between the message and the buttons (order -1; the message is -2, the buttons 0): never a member of a button row. Unlayered, so the utilities of the alert and the layered bar rules cannot beat it. Keyed on hooks the markup already has (the Recalculate wrapper is the only bar child that holds a data-slot="alert"; the first-open failure lines of the other buttons carry none): nothing in RecalculateButton or the bar changes. The busy-line rule sets only order, flex and min-width, which the idle sr-only paragraph (absolutely positioned) ignores; it must never set display, position, margin, padding, width or height, or it would un-hide the empty line. */
+.review-action-bar > div:has(> [data-slot='alert']) { display: contents; }
+.review-action-bar > div:has(> [data-slot='alert']) > button { width: auto; }
+.review-action-bar > div > [data-slot='alert'] { order: -2; flex: 0 0 100%; min-width: 0; padding: var(--s-2) var(--s-3); gap: var(--s-2); font-size: var(--fs-label); line-height: var(--lh-label); }
+.review-action-bar > div > [data-slot='alert'] > svg { width: 16px; height: 16px; margin-top: 0; }
+.review-action-bar > div > [data-slot='alert'] [data-slot='alert-description'] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.review-action-bar > div:has(> [data-slot='alert']) > p { order: -1; flex: 0 0 100%; min-width: 0; }
+@media (max-width: 767px) {
+  .review-action-bar > div:has(> [data-slot='alert']) > button { flex: 1 1 auto; }
 }
 
 /* Shimmer, spin and slide transitions are off for people who ask for less motion (UX spec section 8, AC-6). */
