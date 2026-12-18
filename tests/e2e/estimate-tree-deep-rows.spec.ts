@@ -78,7 +78,7 @@ function expectCommon(rows: ReadonlyArray<RowReading>, screen: Screen, setting: 
     if (small) expect(row.name.lineHeight, `${where}: the name of ${row.slNo} has a line of 16 px`).toBeCloseTo(16, 1);
     if (row.figure !== null) expect(row.figure.fontSize, `${where}: the figure of ${row.slNo} is ${small ? 12 : 14} px`).toBeCloseTo(small ? 12 : 14, 1);
     const column = (screen === 'SCR-07' ? COST_NAME_COLUMN : NAME_COLUMN)[look][row.level - 1];
-    if (column !== undefined && row.level <= 4) expect(near(row.name.width, column), `${where}: the name column of ${row.slNo} (level ${row.level}) is ${row.name.width.toFixed(1)} px, the ruling says ${column} px`).toBe(true);
+    if (column !== undefined && row.level <= 4) expect(near(row.name.column, column), `${where}: the name column of ${row.slNo} (level ${row.level}) is ${row.name.column.toFixed(1)} px, the ruling says ${column} px`).toBe(true);
   }
   // T5, T10: the 13-character name at most two lines, and the lines the ruling sets; the 28-character name within the limit; no word broken more than once.
   const shortLines = screen === 'SCR-07' ? { A360: [[1, 1], [1, 1]], A320: [[1, 1], [1, 2]], U768: [[1, 1], [1, 1]], Umouse: [[1, 1], [1, 1]], M: [[1, 1], [1, 1]] }[look] : SHORT_NAME_LINES[look];
@@ -276,7 +276,8 @@ test.describe('the deep rows with a mouse', () => {
  * vertical span (so it is never on a line of its own) and inside the link's right edge; (5) the icon is 0 px past the row at every width from 248 to 400 px (DEF-228: there is no exception any more) and nothing scrolls sideways (T1).
  * The row heights are printed (`[A5.26] ...`): CI measures them, they are then fixed at +/-2 (DL-825 (6)). A level 5 row is the second case, the SCR-06 baseline (56 px, 2 lines) the third. Every name is invented.
  */
-const ENGINEER_WIDTHS = [248, 252, 256, 264, 280, 292, 300, 320, 400] as const;
+/** The two breakpoints are read one pixel either side and at the edge itself (299, 300, 301 for level 4; 264, 265, 266 for level 3). */
+const ENGINEER_WIDTHS = [248, 252, 256, 264, 265, 266, 280, 292, 299, 300, 301, 320, 400] as const;
 /** The most lines (A5.26 section 3): [the 13-character name, the 28-character name] for a level 4 row and for a level 3 row, at the six widths the DL names (DL-830 (5)). */
 const LINE_LIMITS: Readonly<Record<number, { readonly level4: readonly [number, number]; readonly level3: readonly [number, number] }>> = {
   248: { level4: [2, 3], level3: [2, 3] },
@@ -320,16 +321,21 @@ test('DEF-226, DEF-228 (A5.26): SCR-05, a mouse at 1024 px, the tree at 248 to 4
         continue;
       }
       const wrapped = face.name.top >= face.tile.bottom - 1;
-      print(`[A5.26] SCR-05 ${value} px ${row.slNo} (level ${row.level}): ${wrapped ? 'wrapped' : 'one line'}, link ${row.linkHeight.toFixed(1)} px, row ${row.rowHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${(row.name.width - row.name.paddingRight).toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}"`);
+      print(`[A5.26] SCR-05 ${value} px ${row.slNo} (level ${row.level}): ${wrapped ? 'wrapped' : 'one line'}, link ${row.linkHeight.toFixed(1)} px, row ${row.rowHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${row.name.column.toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}"`);
       // T7: levels 1 and 2 never wrap at 248 px or wider.
       if (row.level <= 2 && wrapped) failures.push(`${where}: wrapped, levels 1 and 2 never do at 248 px or wider (A5.26 section 1)`);
       if (row.level < 3) continue;
-      // The rule's own edge: level 4 wraps below 300 px, level 3 below 265 px. 300 px is the edge itself (the link is 163.0 px and the rule asks for 163.0), so it is read and not judged.
-      if (value !== 300) {
+      // The rule's own edge: level 4 wraps below 300 px, level 3 below 265 px. At the edge itself (300 px at level 4, 265 px at level 3: the link is as wide as the rule asks) the wrap state is read and not judged; every other term below still holds there, and the 13-character name takes at most 3 lines there (A5.26 section 3: the name column is exactly 36 px, "Inve / nted / text").
+      const atEdge = (row.level === 4 && value === 300) || (row.level === 3 && value === 265);
+      if (!atEdge) {
         const expected = row.level === 4 ? value < 300 : value < 265;
         if (wrapped !== expected) failures.push(`${where}: ${wrapped ? 'wrapped' : 'on one line'}, the rule says ${expected ? 'wrapped' : 'one line'} (level 4 wraps below 300 px, level 3 below 265 px)`);
       }
-      const column = row.name.width - row.name.paddingRight;
+      // The link's height, measured by CI run 50219340003 and equal to the ruling's model (A5.26 section 2): a wrapped row is 36 + 22 per line of the name (58, 80, 102), a row on one line is 8 + 22 per line but not under 36 (36, 52, 74, 118, 140), +/-2 (DL-825 (6)).
+      const lines = row.name.lines.length;
+      const height = wrapped ? 36 + 22 * lines : Math.max(36, 8 + 22 * lines);
+      if (!near(row.linkHeight, height)) failures.push(`${where}: the link is ${row.linkHeight.toFixed(1)} px high, ${height} px (${wrapped ? 'wrapped' : 'one line'}, ${lines} line${lines === 1 ? '' : 's'} of the name; A5.26 section 2)`);
+      const column = row.name.column;
       if (column < NAME_COLUMN_LEAST) failures.push(`${where}: the name's text column is ${column.toFixed(1)} px, at least 36 px (+/-2) (A5.26 section 2)`);
       if (face.icon === null) {
         failures.push(`${where}: no status icon (every Engineer row has one)`);
@@ -342,6 +348,7 @@ test('DEF-226, DEF-228 (A5.26): SCR-05, a mouse at 1024 px, the tree at 248 to 4
       if (wrapped && face.name.top < face.tile.bottom - 1) failures.push(`${where}: wrapped, but the name starts above the tile's bottom`);
       const original = ROWS.names[row.slNo as keyof typeof ROWS.names];
       if (original === undefined) continue;
+      if (atEdge && original === SHORT_NAME && row.name.lines.length > 3) failures.push(`${where}: at the breakpoint itself "${original}" takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), at most 3`);
       if (mostBreaksInAWord(row.name.lines, original) > 1) failures.push(`${where}: a word of "${original}" is broken more than once (${row.name.lines.join(' / ')}) (DL-821)`);
       const limits = LINE_LIMITS[value];
       if (limits !== undefined) {
@@ -383,8 +390,12 @@ test('DEF-226 (A5.26 (b)): SCR-05, a mouse at 1024 px, a level 5 row at 248 to 3
       continue;
     }
     const wrapped = face.name.top >= face.tile.bottom - 1;
-    print(`[A5.26] SCR-05 level 5 ${value} px ${LEVEL_FIVE_ROW}: ${wrapped ? 'wrapped' : 'one line'}, link ${row.linkHeight.toFixed(1)} px, row ${row.rowHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${(row.name.width - row.name.paddingRight).toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}", scrolls = ${JSON.stringify(await sidewaysScroll(page))}`);
+    print(`[A5.26] SCR-05 level 5 ${value} px ${LEVEL_FIVE_ROW}: ${wrapped ? 'wrapped' : 'one line'}, link ${row.linkHeight.toFixed(1)} px, row ${row.rowHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${row.name.column.toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}", scrolls = ${JSON.stringify(await sidewaysScroll(page))}`);
     if (face.icon.top < face.name.top - 2 || face.icon.bottom > face.name.bottom + 2) failures.push(`${where}: the status icon (${face.icon.top.toFixed(1)} to ${face.icon.bottom.toFixed(1)} px) is not inside the name's span (${face.name.top.toFixed(1)} to ${face.name.bottom.toFixed(1)} px): it is alone on a line (DL-830 (3))`);
+    // A level 5 row wraps below 335 px, so at every width here (A5.26 section 1), and its link is the height CI measured (run 50219340003), +/-2: 100 px at 248 to 264 (the tile and the number are wider than the link there, the known Sev-4 limit of A5.26 section 5), 80 px at 280, 58 px at 292 and 320.
+    if (!wrapped) failures.push(`${where}: on one line, a level 5 row wraps below 335 px`);
+    const level5Height = value <= 264 ? 100 : value === 280 ? 80 : 58;
+    if (!near(row.linkHeight, level5Height)) failures.push(`${where}: the link is ${row.linkHeight.toFixed(1)} px high, ${level5Height} px (A5.26)`);
     if (row.name.lines.length > 2) failures.push(`${where}: "${SHORT_NAME}" takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), at most 2`);
   }
   expect(failures, 'the level 5 row at 248 to 320 px (the failures of all widths together)').toEqual([]);
@@ -413,7 +424,7 @@ test('DEF-226 (A5.26 baseline): SCR-06, a mouse at 1024 px, the tree at 248 to 3
     for (const row of rows.filter((candidate) => candidate.level === 4 && candidate.slNo in ROWS.names)) {
       const original = ROWS.names[row.slNo as keyof typeof ROWS.names];
       const most = original === SHORT_NAME ? 2 : 5;
-      if (!near(row.name.width, 56)) failures.push(`${value} px: row ${row.slNo}: the name column is ${row.name.width.toFixed(1)} px, 56.0 px (+/-2)`);
+      if (!near(row.name.column, 56)) failures.push(`${value} px: row ${row.slNo}: the name column is ${row.name.column.toFixed(1)} px, 56.0 px (+/-2)`);
       if (row.name.lines.length > most) failures.push(`${value} px: row ${row.slNo}: ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), at most ${most}`);
     }
     const scrolls = await sidewaysScroll(page);

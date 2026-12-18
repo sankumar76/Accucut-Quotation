@@ -128,7 +128,7 @@ export interface RowReading {
   readonly linkLeft: number;
   readonly linkHeight: number;
   /** The name: its box, its font, the lines it takes, and the lines as text (a break inside a word is a break between two letters of one word). */
-  readonly name: { readonly width: number; readonly paddingRight: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string> };
+  readonly name: { readonly width: number; /** The width of the name's text column: its box less its own left and right padding (A5.26 gives the Engineer's name a 26 px right padding for the status icon, so the box alone is no longer the column). */ readonly column: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string> };
   readonly figure: { readonly text: string; readonly width: number; readonly left: number; readonly right: number; readonly fontSize: number; readonly lineHeight: number } | null;
   /** Sub-line 1 (`data-tree-fig`): its left edge and its height, and the count in it. */
   readonly line1: { readonly left: number; readonly right: number; readonly height: number } | null;
@@ -197,7 +197,7 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
         linkHeight: boxOf(link)?.height ?? -1,
         name: {
           width: boxOf(nameElement)?.width ?? -1,
-          paddingRight: nameStyle === null ? 0 : parseFloat(nameStyle.paddingRight),
+          column: (boxOf(nameElement)?.width ?? -1) - (nameStyle === null ? 0 : parseFloat(nameStyle.paddingLeft) + parseFloat(nameStyle.paddingRight)),
           fontSize: nameStyle === null ? -1 : parseFloat(nameStyle.fontSize),
           lineHeight: nameStyle === null ? -1 : parseFloat(nameStyle.lineHeight),
           lines: nameElement === null ? [] : linesOf(nameElement),
