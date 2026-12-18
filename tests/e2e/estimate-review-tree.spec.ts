@@ -7,6 +7,7 @@ import { deleteGuardOf } from '../../src/lib/estimates/tree-moves';
 
 import { E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureCanaryCustomers, insertPrivateMaterial, makeEstimateCalculable, signInWithoutThePage, useFreshAddress } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
+import { ESTIMATE_PAGE_TITLE, expectDialogSettled, expectPageTitle } from './support/axe-settle';
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { ignoreThroughTheApi } from './support/ignored';
 import { control, fieldIdOf, nextSave } from './support/part-form';
@@ -324,6 +325,8 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await openTreePanel(page);
     await reviewButton(page, 'Add under', '1').click();
     await expect(page.getByRole('menu')).toBeVisible();
+    // DEF-161 (DL-867): the title is waited for, by the exact string the route sets, just before the scan; no dialog is open here, so no dialog wait.
+    await expectPageTitle(page, ESTIMATE_PAGE_TITLE);
     await expectNoAxeViolations(page);
   });
 
@@ -337,6 +340,9 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await openTreePanel(page);
     await reviewButton(page, 'Delete', '1').click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
+    // DEF-161 (DL-867): the title by its exact string, then the dialog and its overlay at rest (opacity 1, no transform), just before the scan.
+    await expectPageTitle(page, ESTIMATE_PAGE_TITLE);
+    await expectDialogSettled(page);
     await expectNoAxeViolations(page);
   });
 
