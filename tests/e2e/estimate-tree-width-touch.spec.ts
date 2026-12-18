@@ -244,8 +244,12 @@ test.describe('the touch floor of the tree width, 300 px (F-1)', () => {
     expect(open.selected, 'row 1.1.1.2 is the open row').toBe(true);
     expect(open.name.lines.length, `C4: the open (semibold) "Invented text" at level 4 takes ${open.name.lines.length} lines (${open.name.lines.join(' / ')}), at most 2`).toBeLessThanOrEqual(2);
     expect(mostBreaksInAWord(open.name.lines, 'Invented text'), 'no word of the open row is broken twice').toBeLessThanOrEqual(1);
-    expect(near(rowOf(rows, ROWS.level3.usual).name.width, 63.0), 'the name column at level 3 is 63.0 px (A5.23)').toBe(true);
-    expect(near(rowOf(rows, ROWS.level4.short).name.width, 44.0), 'the name column at level 4 is 44.0 px (A5.23)').toBe(true);
+    // DL-854 (2a): the name column is read as its content box (the box less its computed left and right padding), at the values A5.23 gives; these rows are not wrapped at a finger's 300 px, so their padding-right is 0 (a wrapped Lead's row has 26 or 50 px, A5.29), and a difference here is a moved row.
+    for (const [slNo, expected] of [[ROWS.level3.usual, 63.0], [ROWS.level4.short, 44.0]] as const) {
+      const name = rowOf(rows, slNo).name;
+      expect(name.paddingRight, `row ${slNo}: the name's padding-right is ${name.paddingRight} px, 0 on a row that has not wrapped (A5.29)`).toBe(0);
+      expect(near(name.column, expected), `row ${slNo}: the name column (content box) is ${name.column.toFixed(1)} px, the ruling says ${expected.toFixed(1)} px (A5.23)`).toBe(true);
+    }
     expect(rowOf(rows, '1.1.4').name.lines.length, 'the 28-character name at level 3, at most 3 lines').toBeLessThanOrEqual(3);
     expect(rowOf(rows, '1.1.1.3').name.lines.length, 'the 28-character name at level 4, at most 5 lines').toBeLessThanOrEqual(5);
     // The figures (A5.13): the usual one fits at level 3 and hangs 5.0 at level 4; the ten-digit one fits at level 3 (3.0 px spare) and hangs 16.0 at level 4 (A5.24, DL-826 (1), CI's whole-pixel figures at 12 px: 75.0 and 86.0 px against rooms of 89.0 and 70.0); the count is one line and 47.0 px.

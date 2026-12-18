@@ -47,7 +47,7 @@ import {
 } from './support/deep-tree';
 import { waitUntilHydrated } from './support/design-system';
 import { showTree, tree, waitForForm } from './support/part-form';
-import { FINGER_WIDTHS, isCalculate, MOUSE_WIDTHS, readLeadCells } from './support/lead-wrap';
+import { FINGER_WIDTHS, isCalculate, limitOf, MOUSE_WIDTHS, readLeadCells } from './support/lead-wrap';
 import { columnReady } from './support/review-tree';
 import { storageKey, store } from './support/tree-width';
 import { test } from './support/test';
@@ -227,6 +227,15 @@ async function readTheLook(page: Page, testInfo: TestInfo, settings: ReadonlyArr
     const look = lookKey(setting.width, setting.mouse);
     const nav = await showReviewTree(page);
     const rows = await readRows(nav);
+    // DL-854 (1b): the look cases print the Lead's rows, with the margin of each against the wrap limit of A5.29 (112 + 14 x level, the fixture has no triangle), so the look cases and the F-2 cells can be read side by side. A margin under 2 px at any of them goes to master.
+    for (const row of rows.filter((candidate) => candidate.level >= 3)) {
+      const width = row.rowRight - row.linkLeft;
+      const margin = width - limitOf('plain', row.level);
+      process.stdout.write(
+        `[F2-look] ${look} ${setting.width}${setting.mouse ? ' mouse' : ' finger'} ${row.slNo} L${row.level}: row ${width.toFixed(1)} px, limit ${limitOf('plain', row.level)} px, margin ${margin.toFixed(1)} px${Math.abs(margin) < 2 ? ' MARGIN UNDER 2 PX' : ''}, ` +
+          `${margin < 0 ? 'would wrap' : 'one line'}, column ${row.name.column.toFixed(1)} px, lines ${row.name.lines.length}, link ${row.linkHeight.toFixed(1)} px\n`,
+      );
+    }
     expectCommon(rows, 'SCR-06', setting, look);
     expectLinkHeights(rows, setting, look);
     expectFigures(rows, setting, look);

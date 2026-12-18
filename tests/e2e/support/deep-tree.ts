@@ -136,7 +136,7 @@ export interface RowReading {
   readonly linkLeft: number;
   readonly linkHeight: number;
   /** The name: its box, its font, the lines it takes, and the lines as text (a break inside a word is a break between two letters of one word). */
-  readonly name: { readonly width: number; /** The width of the name's text column: its box less its own left and right padding (A5.26 gives the Engineer's name a 26 px right padding for the status icon, so the box alone is no longer the column). */ readonly column: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string> };
+  readonly name: { readonly width: number; /** The width of the name's text column: its box less its own left and right padding (A5.26 gives the Engineer's name a 26 px right padding for the status icon, so the box alone is no longer the column). */ readonly column: number; /** The name's computed `padding-right` (0 until a row wraps: A5.29 gives a wrapped Lead's row 26 or 50 px for the status icon). */ readonly paddingRight: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string> };
   readonly figure: { readonly text: string; readonly width: number; readonly left: number; readonly right: number; readonly fontSize: number; readonly lineHeight: number } | null;
   /** Sub-line 1 (`data-tree-fig`): its left edge and its height, and the count in it. */
   readonly line1: { readonly left: number; readonly right: number; readonly height: number } | null;
@@ -206,6 +206,7 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
         name: {
           width: boxOf(nameElement)?.width ?? -1,
           column: (boxOf(nameElement)?.width ?? -1) - (nameStyle === null ? 0 : parseFloat(nameStyle.paddingLeft) + parseFloat(nameStyle.paddingRight)),
+          paddingRight: nameStyle === null ? -1 : parseFloat(nameStyle.paddingRight),
           fontSize: nameStyle === null ? -1 : parseFloat(nameStyle.fontSize),
           lineHeight: nameStyle === null ? -1 : parseFloat(nameStyle.lineHeight),
           lines: nameElement === null ? [] : linesOf(nameElement),
@@ -658,7 +659,8 @@ export interface Box {
 export interface ReviewFace {
   readonly slNo: string;
   readonly level: number;
-  readonly row: Box & { readonly width: number };
+  /** The row (`[data-review-row]`): its box, its width and its computed horizontal padding (DL-854 (3a): the content edge is the right edge less the computed `padding-right`). */
+  readonly row: Box & { readonly width: number; readonly paddingLeft: number; readonly paddingRight: number };
   readonly link: Box;
   readonly tile: Box;
   readonly number: Box;
@@ -666,7 +668,7 @@ export interface ReviewFace {
   readonly icon: Box | null;
   readonly triangle: Box | null;
   /** `[data-tree-fig]`, the figure line (sub-line 1). */
-  readonly fig: (Box & { readonly height: number }) | null;
+  readonly fig: (Box & { readonly height: number; readonly paddingLeft: number }) | null;
   readonly count: Box | null;
   readonly figure: Box | null;
   /** `[data-tree-cost-link]`: its own box and the box of the link inside it. */
@@ -722,14 +724,14 @@ export function readReviewFaces(nav: Locator): Promise<ReviewFace[]> {
       faces.push({
         slNo: number.textContent?.trim() ?? '',
         level: depth,
-        row: { ...rowBox, width: rowBox.right - rowBox.left },
+        row: { ...rowBox, width: rowBox.right - rowBox.left, paddingLeft: Number.parseFloat(getComputedStyle(row).paddingLeft), paddingRight: Number.parseFloat(getComputedStyle(row).paddingRight) },
         link: own,
         tile,
         number: numberBox,
         name: { ...name, textWidth: oneLineWidth(nameElement) },
         icon: pick(wrapper?.querySelector(':scope > svg[data-completeness]')),
         triangle: pick(wrapper?.querySelector(':scope > svg:not([data-completeness])')),
-        fig: figBox === null ? null : { ...figBox, height: figBox.bottom - figBox.top },
+        fig: figBox === null || fig === null ? null : { ...figBox, height: figBox.bottom - figBox.top, paddingLeft: Number.parseFloat(getComputedStyle(fig).paddingLeft) },
         count: pick(countElement),
         figure: pick(figureElement),
         costLink: costBox === null || anchor === null ? null : { ...costBox, height: costBox.bottom - costBox.top, anchor },
