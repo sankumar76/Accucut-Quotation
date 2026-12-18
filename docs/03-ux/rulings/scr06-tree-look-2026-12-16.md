@@ -1291,13 +1291,13 @@ Only the **248 and 256 cells of level 5 are new** (the two with W below 86 or at
 
 ---
 
-## Amendment 5, continued (2026-12-19; appended after "Left for other roles and later runs")
+## Amendment 5, continued (2026-12-18; appended after "Left for other roles and later runs")
 
 ### A5.28 F-1 and F-1d: the wrapped row of the Engineer's tree (SCR-05) on phones and with a finger, flagged and plain. **Decided by the delivery lead: "Fix before G8" (DL-838). F-1d added by master's grade (DL-838 (4), Sev-3). CSS only; no markup change; no STOP.**
 
 | Field | Value |
 |---|---|
-| Author / date | ux-expert, 2026-12-19 (session clock 18 Dec) |
+| Author / date | ux-expert, 2026-12-18 |
 | Asked by | The coordinator, relaying DL-838: extend A5.26 and A5.27 to the phone and touch looks (A and M) for the flagged rows at levels 4 and 5, with the terms of the mouse fix; then, by DL-838 (4), the plain level-5 row with a finger (F-1d) in the same Amendment |
 | Terms (DL-838 (2), each asserted strictly) | every word in at most two line boxes; name column at least **34 px** (36 +/-2); the status icon and the triangle on the name's line, never alone; no overflow, clip or sideways scroll |
 | Not done | **No browser, no build, no measurement.** Arithmetic from the CSS and markup at master `cc89d87b` (`git show`), and from the N-prime readings (`nprime-recheck-2026-12-18.md` F-1a to F-1d). Values marked **r** reproduce a reading of that report exactly; **m** is modelled, to be fixed from CI on the first run at +/-2 (the DL-825 (6) pattern) |
@@ -1473,7 +1473,7 @@ Check (set C): T = 310, W = 174 and N = 35.0, column 174 - 90 - 35 = 49, box 99;
 
 ---
 
-## Amendment 2, addendum (2026-12-19): the failed-Recalculate message is a row above the buttons (A2.10, N-prime C1-2, DL-839 (1)); TL-19 after Approve (A2.11, DL-839 (4))
+## Amendment 2, addendum (2026-12-18): the failed-Recalculate message is a row above the buttons (A2.10, N-prime C1-2, DL-839 (1)); TL-19 after Approve (A2.11, DL-839 (4))
 
 Appended here because this file holds Amendment 2 (A2.1 to A2.9, TL-15 to TL-21). The numbers continue: A2.10, A2.11, TL-22, TL-23. **Decided:** the coordinator accepts a compact message row above the buttons if TL-16's bar-height intent holds and Approve is never alone on a row (DL-839 (1)); master graded it Sev-3, **fix before G8**. **Not done:** no browser, no build, no measurement; widths are arithmetic from the CSS and markup at `cc89d87b` and from N-prime's bar readings; **m** values are modelled and fixed from CI at +/-2 on the first run.
 
@@ -1593,7 +1593,7 @@ The message becomes the **first row of the bar**: full width, above every button
 Nothing else in A2.7 changes. The hand-check line C4 of `nprime-recheck-2026-12-18.md` ("After Approve, focus is on the approved notice ..., clear of the bar. After Recalculate it is on the 'Calculated ...' line.") is right as written. The ux-spec's SCR-06 text that says focus goes to the calculated line after Approve is amended at the next spec edit to the table above; no code and no test outside TL-19 changes.
 
 
-### A2.12 Is a separate "Try again" control required after a failed Recalculate? **No.** And the words of the message are the spec's, not the build's (2026-12-19; coordinator's follow-up to A2.10; supersedes the sentence and the numbers of A2.10.3 and the clamp of A2.10.2)
+### A2.12 Is a separate "Try again" control required after a failed Recalculate? **No.** And the words of the message are the spec's, not the build's (2026-12-18; coordinator's follow-up to A2.10; supersedes the sentence and the numbers of A2.10.3 and the clamp of A2.10.2)
 
 **1. What the spec says (`docs/03-ux/ux-spec.md`, version 0.71).**
 
@@ -1603,7 +1603,7 @@ Nothing else in A2.7 changes. The hand-check line C4 of `nprime-recheck-2026-12-
 - **Line 2823, change log 0.30:** "the Error row and `CALCULATE_FAILED` are `We could not confirm the calculation. Reload the page ..., then try again if you need to.`"
 - I searched the file for "Try again": its other hits are the Customer master, the import dialog and the customers list ("Error (load, list) ... button `Try again`", line 1947, a load-error card on another screen), none on SCR-06.
 
-**Verdict: the spec does not require a separate retry control. A2.10 stands; no link is added to the message row; the bar has no sixth button and the bar's rows do not change.** The mock-up's SCR-06 error frame (`SCR-06.html:72`: the notice, then a "Try again" button) has a control the spec never names; it is a mock-up extra. It is corrected in the post-G8 docs PR #1127 (the frame shows the ruled layout of A2.10 and no separate button) and is on the deviation list (`nprime-recheck-2026-12-18.md`, "Deviation list additions, 2026-12-19", item D-1). The build is right to have none.
+**Verdict: the spec does not require a separate retry control. A2.10 stands; no link is added to the message row; the bar has no sixth button and the bar's rows do not change.** The mock-up's SCR-06 error frame (`SCR-06.html:72`: the notice, then a "Try again" button) has a control the spec never names; it is a mock-up extra. It is corrected in the post-G8 docs PR #1127 (the frame shows the ruled layout of A2.10 and no separate button) and is on the deviation list (`nprime-recheck-2026-12-18.md`, "Deviation list additions, 2026-12-18", item D-1). The build is right to have none.
 
 **2. A finding the check turned up: the build still says the withdrawn words.** `review-texts.ts:80` at `cc89d87b` reads `We could not calculate this estimate. Nothing was changed. Try again.` (70 characters). Version 0.30 withdrew exactly this sentence ("Nothing was changed can be false, and section 6.0 forbids it", line 1727; "the press is a write") and replaced it with the 111-character sentence of line 1705. The mock-up has the 0.30 words; **the build is the deviation** (a build that does not match the design is a defect to fix, not a question). My N-prime report (C1 item 2) listed the two strings side by side without calling it a defect; I do so now. **Ruling: the message in the new row is the spec's sentence, and the developer changes `CALCULATE_FAILED` to it in the same PR as A2.10** (a string change; it reaches the button as a prop from the server component, so it is not in a client chunk: the PR states Stage 11b to prove it, RISK-060). The four tests of line 1731 are asserted with the rest. `RECALCULATE_UNSAVED_TITLE` (80 characters) is unchanged.
 
@@ -1642,13 +1642,13 @@ Bar with the message = bar without it + 12 + the row (button rows as N-prime mea
 
 ---
 
-## Amendment 2, addendum 2 (2026-12-19; session clock 18 Dec): the busy line during the refresh after a failed Recalculate (A2.13, DL-844 C7)
+## Amendment 2, addendum 2 (2026-12-18): the busy line during the refresh after a failed Recalculate (A2.13, DL-844 C7)
 
 ### A2.13 Where the busy line sits while the failed-Recalculate message shows: a row of its own between the message and the buttons. **CSS only; no markup change; 0 B of JavaScript; no STOP**
 
 | Field | Value |
 |---|---|
-| Author / date | ux-expert, 2026-12-19 (session clock 18 Dec) |
+| Author / date | ux-expert, 2026-12-18 |
 | Asked by | Master, DL-844 C7: "to be ruled before the (A) code"; "a ruling that meets (a) to (d) needs no new master round; the developer cites it" |
 | Terms (DL-844 C7) | **(a)** the button rows have the no-message membership at every look during the refresh; **(b)** never three button rows at 1024 or 1366 px; **(c)** the busy line's words are visible as today, and the `p` stays the polite live region; **(d)** no sideways scroll |
 | Source read | `git show cc89d87b`: `recalculate-button.tsx` lines 88 to 110 (after a failed press `setProblem(failedLine)` is set and `startRefresh(() => router.refresh())` runs in the same batch, so `busy = sending or refreshing` is true while the alert is on screen; the `p` is `aria-live="polite"` with class `text-label text-ink-2` while busy and `sr-only` when not); `review-actions.tsx` lines 236 to 330 (the Recalculate wrapper is `div.flex.flex-col.gap-s-1`, a direct child of the bar); `globals.css` lines 434 to 468 (`.review-action-bar`: a wrapping flex row, `gap: var(--s-3)`, `justify-content: flex-end`); `--fs-label` 12 px and `--lh-label` 16 px |
@@ -1746,7 +1746,7 @@ The two things are on screen together only in the refresh that follows a failed 
 
 ---
 
-## Amendment 5, continued (2026-12-19, F-2): the wrapped row of the Lead's tree (SCR-06)
+## Amendment 5, continued (2026-12-18, F-2): the wrapped row of the Lead's tree (SCR-06)
 
 Appended here because this file holds A5.26 to A5.28. **Decided:** F-2 is confirmed by CI (PR #1150, runs 50286755658 and 50291935653; DL-846; each case waited for the stored width and found its rows, so the readings count under DL-839 (2)); the coordinator's ruling 3 grades it **Sev-3, fixed before G8**, and asks for the fix to follow SCR-05's "wrap the row" (A5.26, A5.27, A5.28). **Not done:** no browser, no build, no measurement; every number below is arithmetic from the CSS and markup at `cc89d87b` and from #1150's readings. **(r)** = a CI reading, **(m)** = modelled (set C: 7.0 px a character, whole-pixel advances); every (m) value is fixed from CI on the first run at +/-2 under DL-843 (5).
 
@@ -1862,9 +1862,9 @@ R is the row's width (`T - 116`, `T - 137`, `T - 158`); the margin to the limit 
 
 | T | Row R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
 |---|---|---|---|---|
-| 248 | 90 (-92) | **wrapped** | 0 / 12 / 272 (r) | 78 / **52** / 2 / **80** |
-| 256 | 98 (-84) | **wrapped** | 0 / 12 / 272 (r) | 86 / **60** / 2 / **80** |
-| 264 | 106 (-76) | **wrapped** | 0 / 12 / 272 (r) | 94 / **68** / 2 / **80** |
+| 248 | 90 (-92) | **wrapped** | 0 / 12 / 272 (r) | 78 / **52** / 2 / **100** (C9) |
+| 256 | 98 (-84) | **wrapped** | 0 / 12 / 272 (r) | 86 / **60** / 2 / **100** (C9) |
+| 264 | 106 (-76) | **wrapped** | 0 / 12 / 272 (r) | 94 / **68** / 2 / **100** (C9) |
 | 280 | 122 (-60) | **wrapped** | 0 / 12 / 272 (r) | 110 / **84** / 2 (text 84 to 87: at most 2) / **80** |
 | 300 | 142 (-40) | **wrapped** | 1 / 12 / 272 (r) | 130 / **104** / 1 / **58** |
 | 310 | 152 (-30) | **wrapped** | 11 / 12 / 272 (m) | 140 / **114** / 1 / **58** |
@@ -1907,9 +1907,9 @@ R is the row's width (`T - 116`, `T - 137`, `T - 158`); the margin to the limit 
 
 | T | Row R (R - X) | State | Was: column / lines / link | Now: box / column / lines / link |
 |---|---|---|---|---|
-| 248 | 90 (-116) | **wrapped** | 0 / 12 / 272 (m) | 78 / **28** / 4 / **124** |
-| 256 | 98 (-108) | **wrapped** | 0 / 12 / 272 (m) | 86 / **36** / 3 / **102** |
-| 264 | 106 (-100) | **wrapped** | 0 / 12 / 272 (m) | 94 / **44** / 2 / **80** |
+| 248 | 90 (-116) | **wrapped** | 0 / 12 / 272 (m) | 78 / **28** / 4 / **144** (C9) |
+| 256 | 98 (-108) | **wrapped** | 0 / 12 / 272 (m) | 86 / **36** / 3 / **122** (C9) |
+| 264 | 106 (-100) | **wrapped** | 0 / 12 / 272 (m) | 94 / **44** / 2 / **100** (C9) |
 | 280 | 122 (-84) | **wrapped** | 0 / 12 / 272 (m) | 110 / **60** / 2 / **80** |
 | 300 | 142 (-64) | **wrapped** | 0 / 12 / 272 (m) | 130 / **80** / 2 / **80** |
 | 310 | 152 (-54) | **wrapped** | 0 / 12 / 272 (m) | 140 / **90** / 1 / **58** |
@@ -1917,6 +1917,10 @@ R is the row's width (`T - 116`, `T - 137`, `T - 158`); the margin to the limit 
 | 330 | 172 (-34) | **wrapped** | 7 / 12 / 272 (m) | 160 / **110** / 1 / **58** |
 | 360 | 202 (-4) | **wrapped** | 37 / 3 / 74 (m) | 190 / **140** / 1 / **58** |
 | 400 | 242 (+36) | one line | 77 / 2 / 52 (m) | 77 / 2 / 52 (as today) |
+
+**C9 erratum (DL-850, 2026-12-18; docs only, no rule changes).** At level 5 with a mouse, W = R - 12 = T - 170; below T = 265 the tile, the gap and the number (24 + 8 + 63 = 95) do not fit in W, so **the number takes a line of its own** and the wrapped link is 56 + 22 n, not 36 + 22 n (A5.27 (iv) measured 100 px at 264 on SCR-05, the same W). The level 5 link heights at T = 248, 256 and 264 are therefore **100, 100 and 100 plain** (was 80, 80, 80) and **144, 122 and 100 with the triangle** (was 124, 102, 80); the cells are marked (C9) above. Boxes, columns and line counts do not change. The heights of A5.29.5 (58 / 80 / 102) are for rows whose first line holds the tile and the number only.
+
+**Date erratum (2026-12-18).** The headings of A5.28 onward, A2.10 to A2.13 and this amendment were dated 2026-12-19 by an error of the relayed instructions; the session clock is 2026-12-18 and they now read 2026-12-18. No content changed.
 
 **Reading the tables.** Every row at or over its limit is "as today": the same column, lines and link height as the print of the test-first run (C2), and the figure line and cost link in columns 3 and 4 as today. The wrapped cells take the Engineer's numbers (A5.26 section 3: the level 4 column is `T - 175` plain; A5.27: the level 5 triangle column is 28 / 36 / 44 px at 248 / 256 / 264, the same three numbers here). **The cell at flagged level 5, T = 248 (column 28 px, "Inv / ent / ed / text") is DEF-229's named cell, on the mouse, and the Lead inherits it with the same acceptance (DL-833 (4), DL-848); it is the one place the "no word in more than two line boxes" term is not asserted, and only at T = 248 to 255.** T = 292 (not in your list) is on the wrapped side at level 4 and 5 and the unwrapped side at level 3, like 280 and 300 beside it; flagged level 3 at 292 is the edge (A5.29.8). T = 340 is the plain level 5 edge.
 

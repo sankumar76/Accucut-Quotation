@@ -291,7 +291,7 @@ Add to the lines in section 8:
 - Recommended next agent: orchestrator, to relay the open questions to the coordinator; then ux-expert to update the hand-check sheet lines in C4 once the decisions are made
 
 
-## Deviation list additions, 2026-12-19 (ux-expert; coordinator's follow-up to A2.10)
+## Deviation list additions, 2026-12-18 (ux-expert; coordinator's follow-up to A2.10)
 
 This is the deviation list of this report (items M-1 and M-2 above, and the C4 hand-check lines). New items:
 
