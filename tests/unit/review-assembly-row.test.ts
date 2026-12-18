@@ -38,6 +38,21 @@ describe('the row line under the title of a row', () => {
   });
 });
 
+describe('the cost-details link of the row line (DEF-234, AQP-661: WCAG 2.5.8 target size with a mouse)', () => {
+  const link = (): string => /<a [^>]*>/.exec(line(node('PART', FIGURES)))?.[0] ?? '';
+  const classes = (): ReadonlyArray<string> => /class="([^"]*)"/.exec(link())?.[1]?.split(' ') ?? [];
+
+  it('is a 24 px high flex box with a mouse from 1024 px (the inline link of TOUCH_LINK is not a box that min-height can grow)', () => {
+    expect(classes()).toEqual(expect.arrayContaining(['fine-wide:inline-flex', 'fine-wide:items-center', 'fine-wide:min-h-6']));
+    expect(classes(), 'the plain inline look of TOUCH_LINK is replaced, not kept beside it').not.toContain('fine-wide:inline');
+    expect(classes(), 'the zero minimum height of TOUCH_LINK is replaced').not.toContain('fine-wide:min-h-0');
+  });
+
+  it('keeps the 44 px of a finger and of the phones (TOUCH_LINK is not changed)', () => {
+    expect(classes()).toEqual(expect.arrayContaining(['inline-flex', 'min-h-(--control-h)', 'items-center']));
+  });
+});
+
 describe('the row of the review tree', () => {
   it('has no price and no cost details link for an Assembly recorded without figures, and has both for an older record and for a Part', () => {
     expect(treeRow(node('MAIN_ASSEMBLY', null))).not.toContain('/costs/1');
