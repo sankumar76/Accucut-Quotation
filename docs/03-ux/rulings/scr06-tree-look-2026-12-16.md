@@ -1287,3 +1287,158 @@ Only the **248 and 256 cells of level 5 are new** (the two with W below 86 or at
 1. **The route of A5.14** (JS constant or a CSS floor) and how it keeps the controls of A5.16 true within RISK-060's 197,000 B: solution-architect, with the developer. Whichever route is taken, A5.16 still binds: the handle's attributes, the Home key and the Narrow choice must give 300 on touch. The handle and its menu load lazily (`tree-resize-slots.tsx`), the clamp in `use-tree-width.ts` does not; where the pointer is read is the architect's to place. That is a byte question, not a design option.
 2. The conformance read of the three trees at 320, 360, 768, 1024 and 1366 px after the fix (ux-expert, after the developer's PR).
 3. **DL-819 (9):** done in the same run as this completion: the mock-up (`screens.css`, `screens.js`) and `ux-spec.md` 0.70. See the ux-spec's change log row for 0.70.
+
+
+---
+
+## Amendment 5, continued (2026-12-19; appended after "Left for other roles and later runs")
+
+### A5.28 F-1 and F-1d: the wrapped row of the Engineer's tree (SCR-05) on phones and with a finger, flagged and plain. **Decided by the delivery lead: "Fix before G8" (DL-838). F-1d added by master's grade (DL-838 (4), Sev-3). CSS only; no markup change; no STOP.**
+
+| Field | Value |
+|---|---|
+| Author / date | ux-expert, 2026-12-19 (session clock 18 Dec) |
+| Asked by | The coordinator, relaying DL-838: extend A5.26 and A5.27 to the phone and touch looks (A and M) for the flagged rows at levels 4 and 5, with the terms of the mouse fix; then, by DL-838 (4), the plain level-5 row with a finger (F-1d) in the same Amendment |
+| Terms (DL-838 (2), each asserted strictly) | every word in at most two line boxes; name column at least **34 px** (36 +/-2); the status icon and the triangle on the name's line, never alone; no overflow, clip or sideways scroll |
+| Not done | **No browser, no build, no measurement.** Arithmetic from the CSS and markup at master `cc89d87b` (`git show`), and from the N-prime readings (`nprime-recheck-2026-12-18.md` F-1a to F-1d). Values marked **r** reproduce a reading of that report exactly; **m** is modelled, to be fixed from CI on the first run at +/-2 (the DL-825 (6) pattern) |
+| Changes | One CSS block (the media query of A5.26 is widened). SCR-06, SCR-07, the mouse rows from 1024 px, and 768 to 1023 px are not reached |
+
+#### A5.28.1 The ruling in one line
+
+**Widen the media query of the A5.26 / A5.27 block from `(width >= 1024px) and (pointer: fine)` to `(width < 768px), (width >= 1024px)`. The five rules inside it do not change by one character.** The row then wraps by the same law on every look: *if the name cannot have 36 px on the tile-and-number line, the name and the status icon (and the triangle) go together to a second line.* The icon adds 0 to the line and the triangle's -24 / +24 pair is capped by `max-width: 100%`, so neither mark can be alone and the name's box cannot pass the row (A5.26 section 2, A5.27 (ii)). The block, as it must read after the change:
+
+```css
+/* The Engineer's row WRAPS on every look but 768 to 1023 px (A5.26, A5.27, A5.28): mouse and touch from 1024 px, and phones below 768 px. ... */
+@media (width < 768px), (width >= 1024px) {
+  a[data-part-id] { flex-wrap: wrap; row-gap: var(--s-1); }
+  a[data-part-id] > [data-sl-no] + span { flex: 1 1 62px; padding-right: 26px; }
+  a[data-part-id] > [data-completeness] { margin-left: -26px; }
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-sl-no] + span { flex-basis: 86px; padding-right: 50px; max-width: 100%; }
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-completeness] { margin-left: -50px; }
+}
+```
+
+**Why 768 to 1023 px is left out:** the link there is 526 px or more at level 5 (A5.8), so no row can wrap; adding the rules would change nothing and would put a zero-width trick on a look that has no need of it (T11). **Why one block and not a second one:** the arithmetic is identical (a link's width and a number's width are the only inputs), so one rule and one set of hooks means one thing to test. 0 B of JavaScript (RISK-060 unaffected; Stage 11b counts JavaScript only). The rule needs the `:has()` the mouse block already uses.
+
+#### A5.28.2 The inputs per look (the model, checked against the readings)
+
+Content width of the link = **link - 12** (4 px left, 8 px right padding); call it W. Items on the first line: tile 24, gap 8, number N, gap 8, then the name. Number N = characters x 7.0 px (set C, CI; A5.23) or x 7.2 px (set W, this machine's font set; A5.24): level 3 "1.1.6" = 35.0 / 36.0, level 4 "1.1.1.5" = 49.0 / 50.4, level 5 "1.1.1.4.1" = 63.0 / 64.8.
+
+| Look | Link column at level 3 / 4 / 5 | Where it comes from |
+|---|---|---|
+| **A, 320 phone** (drawer 88vw, flat from level 3) | **180.6** at every level from 2 | A5.4, A5.8 |
+| **A, 360 phone** (drawer 288) | **187.0** at every level from 2 | A5.4, A5.8 |
+| **M, 1024 and 1366 with a finger**, tree T (300 to 400) | **T - 124 / T - 129 / T - 134**; level 6 and deeper **T - 134 - 4 x (L - 5)** (see A5.28.7) | A5.3, A5.8 (T = 320: 196 / 191 / 186) |
+| 768 to 1023 px, either pointer (look U) | 576 / 551 / 526 at 768 | A5.8: far above any limit; **not reached** |
+
+The model reproduces **every** reading of F-1 to 0.1 px, which is why the numbers below are used as rulings and not as guesses: flagged level 4 at 320: 180.6 - 102 - 50.4 = **28.2, 4 lines, link 96 (r)**; at 360 level 5: **20.2, 6 lines, 140 (r)**; level 5 at 320: **13.8, 8 lines, 184 (r)**; M, T = 300: level 4 **18.6, 5 lines, 88 (r)**, level 5 **0.0 (the model gives -0.8), 12 lines, 200 (r)**; T = 320, level 5: **19.2, 5 lines (r)**; plain level 5 at T = 300: **23.2, 4 lines (r)**. (102 = the 78 of a plain row plus the status icon's room 8 + 18 and the triangle's 8 + 16 less 26 + 24 already inside the 78: that is, the six fixed parts and gaps of the flagged row.)
+
+**The wrap law, exactly.** Flagged row: wrapped **iff W < 126 + N**, i.e. link < 138 + N. Plain row: wrapped **iff W < 102 + N**, i.e. link < 114 + N. A sum of exactly W is a fit (A5.27). Unwrapped, the name column is `W - 90 - N` (flagged) or `W - 66 - N` (plain), which is at least 36 by the law; wrapped, the box is W and the column is **W - 50** (flagged) or **W - 26** (plain), at least 79 px at every cell below. So the **name column is at least 36 wherever the row is unwrapped and at least 79 where it is wrapped**: the floor of 34 holds by construction, in both font sets, at every level to 10, with no exception (the DEF-229 corner, W under 86, cannot be reached with a finger or on a phone: the smallest W there is 134).
+
+#### A5.28.3 Flagged rows (blocked Calculate: status icon and triangle), levels 3 to 5
+
+Set C unless a bracket says set W. "Edge" = the margin to the wrap law (W less 126 + N); a state within 5 px of the law is **not asserted** (either state meets every term); the terms are. Heights: unwrapped `8 + max(24, lh x n)` and not under 44 (the finger's `--control-h`); wrapped `36 + lh x n` (4 + 24 + 4 + lh x n + 4), +20 when the number takes a line of its own. Name line height `lh` = **22** on phones (14 px) and **16** with a finger (12 px, look M from level 3). Lines are "Invented text" (13 characters), modelled with the glyph advances of C2 of the re-check and always asserted as **at most**.
+
+| Look | Level | State (edge) | Name box / **column** | Lines | Link height | Was (r) |
+|---|---|---|---|---|---|---|
+| **320 phone** (W 168.6) | 3 | one line (+7.6; W +6.6) | 93.6 / **43.6** (W 42.6) | 2 (W 3); one split | 52 (W 74) | same: not changed |
+| | 4 | **wrapped** (-6.4; W -7.8) | 168.6 / **118.6** | **1** | **58** | 28.2 col, 4 lines, 96 |
+| | 5 | **wrapped** (-20.4) | 168.6 / **118.6** | **1** | **58** | 13.8, 8 lines, 184 |
+| **360 phone** (W 175) | 3 | one line (+14) | 100 / **50** | 2; one split | 52 | same: not changed |
+| | 4 | **EDGE** (C 0.0: fits; W -1.4: wraps) | C unwrapped 36.0 box 86 / W wrapped **125** | C 3 (one split) / W **1** | C 74 / W 58: assert at most 76 | 34.6, 3 lines, 74 |
+| | 5 | **wrapped** (-14.0; W -15.8) | 175 / **125** | **1** | **58** | 20.2, 6 lines, 140 |
+| **M, T = 300** (links 176 / 171 / 166) | 3 | **EDGE** (+3; W +2): one line col 39 (W 38), 2 lines, 44; or wrapped col 114, 1 line, 52 | | at most 2 | 44 to 52 | 38.0, 2 lines, 44 |
+| | 4 | **wrapped** (-16.0; W -17.4) | 159 / **109** | **1** | **52** | 18.6, 5 lines, 88 |
+| | 5 | **wrapped** (-35.0; W -36.8) | 154 / **104** | **1** | **52** | 0.0, 12 lines, 200 |
+| **M, T = 310** (off-edge, recommended) | 3 / 4 / 5 | one line (+13) / **wrapped** (-6.0; W -7.4) / **wrapped** (-25) | 174 col 49 / 169 col 119 / 164 col 114 | 2 / 1 / 1 | 44 / 52 / 52 | |
+| **M, T = 320** (default; links 196 / 191 / 186) | 3 | one line (+23) | 184 / **59** (W 58) | 2; no split | 44 | same: not changed |
+| | 4 | **EDGE** (+4; W +2.6): one line col 40 (W 38.6), 2 lines, 44; or wrapped col 129, 1 line, 52 | | at most 2 | 44 to 52 | 38.6, 2 lines, 44 |
+| | 5 | **wrapped** (-15.0; W -16.8) | 174 / **124** | **1** | **52** | 19.2, 5 lines, 88 |
+| **M, T = 330** (off-edge, recommended) | 3 / 4 / 5 | one line (+33) / one line (+14) col 50 / **wrapped** (-5.0; W -6.8) col 134 | | 2 / 2 / 1 | 44 / 44 / 52 | |
+| **M, T = 360** (236 / 231 / 226) | 3 / 4 / 5 | one line (+63 / +44 / +25) | cols **99 / 80 / 61** (W 98 / 78.6 / 59.2) | 1 / 1 / 2 | 44 | same: not changed |
+| **M, T = 400** (276 / 271 / 266) | 3 / 4 / 5 | one line (+103 / +84 / +65) | cols **139 / 120 / 101** | 1 / 1 / 1 | 44 | same: not changed |
+
+(M, T = 360 and 400 are rows nothing wraps at; they are listed so the test can assert that a row **does not** wrap where it need not, which is the "no needless change" half of T11.) The number never takes a line of its own at levels 3 to 5 in any of these looks: tile + gap + number is at most 24 + 8 + 63 = 95 against a W of 154 or more.
+
+The two touch edges (T = 300 level 3 and T = 320 level 4) and the 360 phone's level 4 are where the law falls within 3 to 4 px of the test widths. They are **kept as test widths on purpose** (300 is the floor and 320 the default, where the delivery lead looks), with the state not asserted and every term asserted; T = 310 and T = 330 are the two added widths where each level is decided with at least 5 px to spare.
+
+#### A5.28.4 Plain (unflagged) rows: which change, exactly (F-1d; DL-838 (4); this replaces "plain rows must not change")
+
+The plain rule is A5.26's: it wraps a row only where the name would have **under 36 px** on the first line, so **a plain row changes if and only if it fails the floor today**, and no other. By level and look (set C; W in brackets):
+
+| Row | Changes? | Evidence |
+|---|---|---|
+| **Levels 1 and 2**, every look | **No** | wrap needs link under 114 + N = 121 or 135: the smallest link is 181 (level 2, finger, T = 300) |
+| **Level 3**, every look | **No** | needs link under 149 against 176 (T = 300, the narrowest): margin 27 |
+| **Level 4**, every look | **No** | needs link under 163 (W 164.4) against 171 (finger, T = 300; margin 8, W 6.6), 180.6 (320 phone) and 187 (360 phone) |
+| **Level 5, phones** (320, 360) | **No** | needs link under 177 (W 178.8): 180.6 at 320 (**edge 3.6, W 1.8: state not asserted, the row stays one line**), 187 at 360 (margin 10) |
+| **Level 5, finger, T = 300 to about 310** | **YES: wraps** | T = 300: link 166 against 177: wrapped, **box 154, column 128 (was 25; W 23.2, 4 lines, "Invented" split twice)**, 1 line, **link 52 (was 56, W 72)**. Law: T under **311** (W 312.8). T = 320 and up: not wrapped, unchanged (320: column 45, W 43.2, 2 lines, one split, 44: r) |
+| **Level 6 and deeper**, phones (320, 360) | **YES: wraps** | level 6 at 320: column 25.6 (W 23.4); at 360: 32.0 (W 29.8): both under the floor today; wrapped column **142.6 / 149.0, 1 line, 58** |
+| **Level 6 and deeper**, finger | **YES where the column is under 36** | thresholds in A5.28.7 |
+
+**Exactly what changes for a plain row, visibly:** the row becomes two lines (tile and number, then the name), 52 px (finger, one name line) or 58 px (phone) instead of a column of one to twelve letters per line. Nothing else: the icon stays on the right end of the name's line, inside the row, the type and the colours are untouched, and no plain row of level 1 to 4 or of level 5 outside the two ranges above moves by a pixel. This is the wrap the delivery lead chose for the mouse (DL-830) and the same two states (A5.26 section 2); it is not a different visible change, so the STOP rule does not trigger.
+
+Plain level 5 at T = 300 and 310, and the 360 phone's level 4 flagged row, are the only cells within a pixel or two of the law: the plain T = 310 level-5 cell is **-1 (C) / -2.8 (W)**: both wrapped, but a 1 px edge: **state not asserted** at T = 310 (use 300 and 320).
+
+#### A5.28.5 Arithmetic headlines (so the tests are not guesses)
+
+- **Flagged, phones:** the 28.2 px column of level 4 at 320 (4 lines) becomes a **118.6 px column, 1 line, 58 px**; level 5's 13.8 px (8 lines, 184) the same 118.6 px, 1 line, 58. At 360, level 4 is the edge (36.0 or 125); level 5's 20.2 px (6 lines, 140) becomes **125 px, 1 line, 58**.
+- **Flagged, finger:** level 4 at T = 300: 18.6 px (5 lines, 88) becomes **109 px, 1 line, 52**; level 5: 0.0 px (12 lines, 200) becomes **104 px, 1 line, 52**; at 320: level 5's 19.2 px (5 lines, 88) becomes **124 px, 1 line, 52**; level 4 at 320 is an edge row whose two states both meet the terms (40 px, 2 lines, one split, 44; or 129 px, 1 line, 52).
+- **Plain, finger:** level 5 at T = 300: 23.2 px, 4 lines, 72 (W) becomes **128 px, 1 line, 52**.
+- Every cell of the three tables meets: column at least 34 (the smallest is 36.0 unwrapped or 104 wrapped), each word split at most once ("Invented" 56.6 in W; a 36 px column leaves a rest of at most 34: A5.26), both marks on the name's line, nothing past the link.
+
+#### A5.28.6 The terms, one by one (DL-826 guard)
+
+| Term | Result | Limit and margin |
+|---|---|---|
+| Each word in at most two line boxes | **meets everywhere** | unwrapped column at least 36 (flex basis, not an advance: sets C and W); wrapped column at least 79 |
+| Column at least 34 (36 +/-2) | **meets** | smallest unwrapped 36.0, smallest wrapped 84 (flagged, level 10, T = 300) |
+| Icon and triangle on the name's line, never alone | **meets** | the cap `max-width: 100%` (A5.27) holds because W is at least 86 in every look (smallest 134 with a finger at level 10, 168.6 on a phone); with W above the basis the running sums never pass W (A5.27 (ii)) |
+| No overflow, clip or sideways scroll | **meets for every number that fits** | the number alone fits W on a phone to level 10 (136.8 against 168.6); with a finger to level 9 at T = 300 (122.4 against 138) and level 10 to within 2.8 px in set W (136.8 against 134: inside the link's 8 px padding, no scroll; set C fits). A part number of two digits is the known class of DEF-229 (ii) and is **less** likely here than on the mouse (the room is larger) |
+| Plain rows, levels 1 to 4, SCR-06, SCR-07, mouse from 1024 px, 768 to 1023 px | **not touched** | see A5.28.4; the Lead's row and SCR-07's carry no `data-part-id` |
+| T6 heights | **change by design** for the rows named in A5.28.3 and A5.28.4 only | modelled, fixed from CI at +/-2 |
+| T8 bytes | **0 B of JavaScript** | CSS only, about 0.2 KB; `/estimates/[code]` stays 196,963 B |
+| T9 type size | unchanged | no size is set: 12 px (finger, level 3 and deeper) and 14 px (phone) stay |
+| STOP rule (DL-830 (3), DL-832 (2), DL-838 (3)) | **does not trigger** | no case needs markup; no visible change beyond the wrapping (the wrap is the delivery lead's choice for the mouse) |
+
+#### A5.28.7 Level 6 and deeper (modelled from the source; not measured)
+
+**A source reading I must record first.** `parts-tree-list.tsx:63` sets `LAST_INDENTED_LEVEL = 5`: the list of a row at level 5 or deeper carries no indent class. So **a row at level 6 and deeper starts where level 5 starts** on every look but look M, where the M rule `[data-part-row] [data-part-row] > ul { margin-left: var(--s-1) }` still adds 4 px a level (no line, no padding: 4 px, not 5). The link is therefore: **phones: 180.6 / 187.0 at every level**; **finger: T - 134 - 4 x (L - 5)**; **mouse from 1024 px: T - 158 at every level from 5**.
+
+| Level | N (C / W) | Finger, flagged wraps below T (C / W) | Finger, plain wraps below T | Number on its own line below T (finger) |
+|---|---|---|---|---|
+| 5 | 63.0 / 64.8 | 335 / 336.8 | 311 / 312.8 | never |
+| 6 | 77.0 / 79.2 | 353 / 355.2 | 329 / 331.2 | never |
+| 7 | 91.0 / 93.6 | 371 / 373.6 | 347 / 349.6 | never |
+| 8 | 105.0 / 108.0 | 389 / 392 | 365 / 368 | never |
+| 9 | 119.0 / 122.4 | 407 / 410.4 | 383 / 386.4 | 313 / 316.4 |
+| 10 | 133.0 / 136.8 | always (to 400) | always | 331 / 334.8 |
+
+- **Phones, levels 6 to 10: every flagged row and every plain row wraps** (flagged from level 4 at 320, plain from level 6), column **118.6 / 125.0** (flagged) or **142.6 / 149.0** (plain), 1 line, link 58, level 10 at 320 within 0.2 px of the number taking its own line (W) or not (C): either is clean. **No scroll**: the number is at most 136.8 against W of 168.6 or 175.
+- **Finger, levels 6 to 10:** every row is clean wherever the number fits W (it does to level 9 at T = 300 and to level 10 within the link's 8 px padding, W; C fits). Wrapped columns: flagged at least **84** (level 10, T = 300) and plain at least **108**, link **52**, or **72** where the number takes its own line (levels 9 and 10 at T under 313 / 331). **This is the whole range of the product's levels (FR-118: down to 10): no known limit on a phone or with a finger from this change**, except a part number of two digits (the DEF-229 (ii) class, which on these looks needs a number of about 20 characters to pass W + 8).
+- **Mouse, levels 6 to 10 (for master; not changed by this ruling):** see the erratum below.
+
+#### A5.28.8 Erratum to A5.27 (iii) for the mouse (from the same source reading; no rule changes)
+
+A5.27 (iii) assumed a 21 px step at every level to level 10 (W = T - 65 - 21 L). With `LAST_INDENTED_LEVEL = 5` the step stops at level 5, so on the mouse **W = T - 170 at every level from 5 to 10** and the numbers of the table there are too high. Corrected (modelled, not measured), "no scroll" needs N at most W + 8: **level 6 is clean at every tree width from 248** (79.2 against 78 + 8; set C 77 fits outright), **level 7 from T = 253 (C) / 256 (W)**, level 8 from 267 / 270, level 9 from 281 / 285, level 10 from 295 / 299 (A5.27 gave 260, 295, 330, 365, 400). The spill at T = 248 is **5 to 8 px at level 7, 19 to 22 at level 8, 33 to 36 at level 9 and 47 to 51 at level 10** (A5.27: 47 at level 7). The flagged level-6-and-deeper rows have **the level-5 name column**, T - 220 at 248 to 255 (the DEF-229 (i) corner) and at least 36 from 256: DL-833 (4)'s "level 6 at T = 260 to 276, level 7 at 295 to 297" Sev-3 cells **do not exist**. Master to re-grade the decision-5 entry; the Sev-4 number-overflow limit stays for levels 7 to 10, in a much smaller range. I have not asked for any change to a mouse test.
+
+#### A5.28.9 What the developer asserts (test-first; the failing tests come first)
+
+Looks: **320 x 640 and 360 x 800 (touch)**; **1024 x 768 and 1366 x 768 with a finger** at stored tree widths **300, 310, 320, 330, 360, 400** (the existing touch contexts of `estimate-tree-width-touch.spec.ts`; wait until the tree column has the stored width and assert that rows were found, DEF-231). Fixture rows: the blank Parts 1.1.6 (level 3), 1.1.1.5 (level 4) and 1.1.1.4.1 (level 5), "Invented text", flagged by a blocked Calculate, and the same rows plain; the existing deep-rows fixture with one level-6 plain row if the developer adds it.
+
+1. **Never alone** (as A5.27 (v) 1): the status icon and the triangle are inside the name's vertical span, their vertical centres within 2 px, the triangle's left edge at or after the icon's right edge; for a plain wrapped row, the icon inside the name's vertical span.
+2. **The name is inside the row by its box** (A5.27 (v) 2): name box right edge at most the link's right edge less 8, +1; left edge at least the link's left plus 4, -1.
+3. **No sideways scroll, no exception:** page and body 0; the nav and every ancestor `li` at most 1; `treeBoxProblems` empty.
+4. **Name column at least 34 and no word in more than two line boxes** at every cell above, flagged and plain, **no named exception** (DEF-229's exception stays the mouse's alone).
+5. **State and values as the tables** (A5.28.3, A5.28.4): wrapped or one line; box and column +/-2; line count **at most** the table (flagged and plain rows); link height +/-2, the **m** values fixed from the first CI run. **Not asserted:** the state of the three edge cells (360 phone level 4 flagged; finger T = 300 level 3 and T = 320 level 4 flagged; phone 320 level 5 plain; finger T = 310 level 5 plain); at those only terms 1 to 4 and "link height at most 76 (phone) or 54 (finger)" are asserted.
+6. **Plain rows unchanged, asserted by value:** levels 1 to 4 at every look above, level 5 at 360 and at 320 phone and at finger T = 320 and up, at the heights and columns they read today (A5.8, A5.23 re-based). F-1d's cell (level 5, T = 300) is asserted as **wrapped, column 128 +/-2 (W: the same), 1 line, link 52 +/-2**.
+7. **Unchanged, green with no edit:** the mouse tests of A5.26 and A5.27 (including the DEF-229 exception at 248), SCR-06 baseline (with DEF-231's wait), SCR-07, 768 px and 768 to 1023 px, and the plain level-5 mouse test.
+8. **Hazard to read in the first CI run, not a rule:** the arrow cell (44 px, `items-start`) sits at the top of a wrapped row; a wrapped row is 52 to 72 px high, so the arrow and the tile line are on the first line together, as on the mouse. If CI shows the arrow centred on the whole row, it comes back to me.
+
+#### A5.28.10 Issues for other roles
+
+- **master:** (1) confirm A5.28 before code (DL-838 (3), the DL-826 guard); the terms table is A5.28.6. (2) A5.28.8 corrects the mouse's level-6-to-10 numbers behind DL-833 (4) and the decision-5 entry. (3) DL-831 (c) and A5.27 (iii) now read "levels 7 to 10, smaller range".
+- **developer:** one change to the media query of the A5.26 / A5.27 block in `src/app/globals.css`, the comment updated to say "mouse and touch from 1024 px, and below 768 px", and the tests of A5.28.9 first; no `.tsx`.
+- **qa-engineer:** F-1a to F-1d are closed by this rule; F-1e is a sheet correction (below).
+- **ux-expert (me), after the PR:** the measured read of the three looks, including the edge cells.
+- **Hand-check sheet** (`docs/07-qa/dl-hand-checks-h1-h2-h6-h7-nprime.md`, not edited): add "a blocked-Calculate Part, level 4 and 5, on a 320 and a 360 phone and with a finger at 300 to 330: name on its own line under the tile and number, mark on the name's line, no letter-per-line"; replace L-7's "at most two lines" with "at most three lines at 292 and below, or no word split twice and a column of 34 or more" (F-1e).
