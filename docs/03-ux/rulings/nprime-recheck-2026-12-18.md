@@ -289,3 +289,13 @@ Add to the lines in section 8:
 - Open questions: (1) Recalculate error state: is a bar of 177 / 233 / 333 px acceptable, or does it get a rule (propose Sev-3; suggest the message sits above the bar buttons in a compact row and Approve stays in the button row); (2) level 5 name column below tree 300 (mouse) belongs with F-2; same decision; (3) TL-19 after Approve: amend the ruling to "focus on the approved notice", or change the build; (4) the 56 px reading at tree 248 in F-2 cannot come from the font set (negative arithmetic); QA to confirm what CI actually reads and at which width
 - Risks raised: F-2 and its level 5 extension (Sev-3, not on the G8 known-limit list); Recalculate error-state bar (Sev-3); no new Blocker, Critical or Major
 - Recommended next agent: orchestrator, to relay the open questions to the coordinator; then ux-expert to update the hand-check sheet lines in C4 once the decisions are made
+
+
+## Deviation list additions, 2026-12-19 (ux-expert; coordinator's follow-up to A2.10)
+
+This is the deviation list of this report (items M-1 and M-2 above, and the C4 hand-check lines). New items:
+
+| ID | Where | Deviation | Direction | Fix |
+|---|---|---|---|---|
+| **D-1** | Mock-up `SCR-06.html:72` (`#state=error`) | The failed-Recalculate frame draws a separate "Try again" button beside the danger notice. The spec does not name one: ux-spec 0.71 line 1705 (Error row, "beside the button"), line 1730 ("the button stays on screen and enabled, so 'try again' is a real action"). The retry is Recalculate | **The mock-up is wrong**; the build (no separate button) is right | Corrected in the post-G8 docs PR #1127: the frame shows the message as the first row of the bar (A2.10) and no separate button |
+| **D-2** | Build `review-texts.ts:80` at `cc89d87b` (`CALCULATE_FAILED`) | Says `We could not calculate this estimate. Nothing was changed. Try again.` Spec 0.30 (lines 1705, 1726, 2823) withdrew it: "Nothing was changed" can be false after a write (section 6.0, line 1727) | **The build is wrong**; the mock-up has the 0.30 words | The A2.10 fix PR changes the string to the spec's sentence (A2.12 item 2). Sev-3 with the bar defect; C1 item 2 above listed the two strings without calling it a defect |

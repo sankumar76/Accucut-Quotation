@@ -1563,3 +1563,50 @@ The message becomes the **first row of the bar**: full width, above every button
 | **TL-19** | E2E | **The calculated line is outside the bar** (A2.7): `#review-calculated` is not inside the sticky element; it is visible; it has the exact text of `calculatedLine`. **Focus after an action, by action:** after **Recalculate** it is on `#review-calculated`; after **Approve and lock** (a good approval, and the "unconfirmed" answer when the approval did go through) it is on **`#review-approved-notice`**, whose text begins "Approved and locked on"; after "Show the new figures" in the approval dialog it is on `#review-calculated`. In every case the focused element is **not under the bar** (TL-14) and its top is clear of the bar's top edge |
 
 Nothing else in A2.7 changes. The hand-check line C4 of `nprime-recheck-2026-12-18.md` ("After Approve, focus is on the approved notice ..., clear of the bar. After Recalculate it is on the 'Calculated ...' line.") is right as written. The ux-spec's SCR-06 text that says focus goes to the calculated line after Approve is amended at the next spec edit to the table above; no code and no test outside TL-19 changes.
+
+
+### A2.12 Is a separate "Try again" control required after a failed Recalculate? **No.** And the words of the message are the spec's, not the build's (2026-12-19; coordinator's follow-up to A2.10; supersedes the sentence and the numbers of A2.10.3 and the clamp of A2.10.2)
+
+**1. What the spec says (`docs/03-ux/ux-spec.md`, version 0.71).**
+
+- **Line 1705, the Error row of SCR-06's states table:** `Error | Danger notice, role="alert", beside the button: We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.` ("beside the button": one notice; no second control is named.)
+- **Line 1730, "Unchanged":** `The notice is a role="alert" beside the button; the button stays on screen and enabled, so "try again" is a real action; the loading line Calculating. This takes a moment. is as built.` **The retry is the Recalculate button itself.** "Try again" in the sentence is words, not a control.
+- **Line 1731, the tests:** four assertions, all about the sentence (a 500, a lost answer, a 200 with figures that are not current; no "Nothing was changed", no "reference"). No test names a retry control.
+- **Line 2823, change log 0.30:** "the Error row and `CALCULATE_FAILED` are `We could not confirm the calculation. Reload the page ..., then try again if you need to.`"
+- I searched the file for "Try again": its other hits are the Customer master, the import dialog and the customers list ("Error (load, list) ... button `Try again`", line 1947, a load-error card on another screen), none on SCR-06.
+
+**Verdict: the spec does not require a separate retry control. A2.10 stands; no link is added to the message row; the bar has no sixth button and the bar's rows do not change.** The mock-up's SCR-06 error frame (`SCR-06.html:72`: the notice, then a "Try again" button) has a control the spec never names; it is a mock-up extra. It is corrected in the post-G8 docs PR #1127 (the frame shows the ruled layout of A2.10 and no separate button) and is on the deviation list (`nprime-recheck-2026-12-18.md`, "Deviation list additions, 2026-12-19", item D-1). The build is right to have none.
+
+**2. A finding the check turned up: the build still says the withdrawn words.** `review-texts.ts:80` at `cc89d87b` reads `We could not calculate this estimate. Nothing was changed. Try again.` (70 characters). Version 0.30 withdrew exactly this sentence ("Nothing was changed can be false, and section 6.0 forbids it", line 1727; "the press is a write") and replaced it with the 111-character sentence of line 1705. The mock-up has the 0.30 words; **the build is the deviation** (a build that does not match the design is a defect to fix, not a question). My N-prime report (C1 item 2) listed the two strings side by side without calling it a defect; I do so now. **Ruling: the message in the new row is the spec's sentence, and the developer changes `CALCULATE_FAILED` to it in the same PR as A2.10** (a string change; it reaches the button as a prop from the server component, so it is not in a client chunk: the PR states Stage 11b to prove it, RISK-060). The four tests of line 1731 are asserted with the rest. `RECALCULATE_UNSAVED_TITLE` (80 characters) is unchanged.
+
+**3. The numbers re-based on the spec's sentence (111 characters; about 622 px at 12 px, +/-10 percent).** A2.10.3 was worked for the 70-character sentence; with the right one the row is longer at the widths that are narrow. Message row = 18 + 16 n:
+
+| Look | Text width | Lines, spec sentence (111) | Message row | Lines, unsaved sentence (80) |
+|---|---|---|---|---|
+| 1366 | 937 | 1 | **34** | 1 |
+| 1024 and 768 | about 627 and about 620 to 635 | **1 or 2** (622 px against 627: an edge; assert both) | **34 or 50** | 1 |
+| 360 | 243 | **3** | **66** | 2 |
+| 320 | 203 | **4** ("We could not confirm the / calculation. Reload the page to see / the latest figures, then try again / if you need to.") | **82** | 3 |
+
+Bar with the message = bar without it + 12 + the row (button rows as N-prime measured them):
+
+| State (buttons) | 1366 | 1024 | 768 | 360 | 320 | Today (cleared, error shown) |
+|---|---|---|---|---|---|---|
+| Never calculated (4) | 115 | 115 or 131 | 115 or 131 | 203 | 219 | |
+| **Cleared, rates changed (5)** | **115** | **171 or 187** | **171 or 187** | **315** | **331** | 177 / 233 / 233 / 333 / 333 |
+| Unlocked, Draft (4) | 115 | 115 or 131 | 115 or 131 | 203 | 275 | |
+
+**What this honestly gives:** 62 px lower at 1366; 46 to 62 lower at 1024 and 768; **18 lower at 360; 2 lower at 320** (331 against 333, **52 percent of a 640 px view**, as today). On a phone the gain is **structural, not height**: the message is a row and no longer a 500 px member of a button row, and Approve is not stranded beside it; the bar is as tall as it was at 320 because the correct sentence is long. This is the one number the coordinator should see before code. **Options if 52 percent is too much (not ruled, each one question):** (a) accept it (the message is transient and the next press clears it; TL-21 un-pins the bar under 521 px high); (b) a shorter true sentence, for example dropping "then try again if you need to." (it ends "... to see the latest figures." about 80 characters, 3 lines at 320, bar 315): the sentence is the spec's (0.30, my wording, ruled with the AQP-321 review), so a change is mine to propose and the delivery lead's to accept; (c) at 320 only, 6 px of vertical padding, which saves 4 px and is not worth a rule.
+
+**4. The clamp is raised from four lines to five, so that it stays honest.** With the correct sentence the longest known message is exactly four lines at 320, with no spare line (+/-10 percent could make it five and clip it). The clamp is therefore **five lines (`-webkit-line-clamp: 5`, a row of at most 98 px)**: the known sentences are at most four, so **none is ever cut**, and a longer one (the optional reference sentence of line 1729, `If it keeps failing, give the Admin this reference: <id>.`, if it is ever added, which would be 6 lines at 320) would clip its tail on screen and **needs a new ruling before it is added**. The cut text is never lost to assistive technology: the words are whole in the DOM and the `role="alert"` reads them whole. A2.10.2's "four lines" and A2.10.3's three-line statement for 320 are superseded by this item.
+
+**5. Tests changed (TL-22, TL-23).**
+
+- **TL-22 item 1:** the alert's text is exactly the spec sentence (`We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.`), not `CALCULATE_FAILED` as it stood in 0.28; and it contains neither "Nothing was changed" nor "reference".
+- **TL-22 item 2:** the row is 34 +/-2 at 1366; **34 or 50** at 1024 and 768 (n is 1 or 2, `18 + 16 n` +/-2); 66 +/-2 at 360 (n = 3); 82 +/-2 at 320 (n = 4). For the 80-character sentence: 1, 1, 2 and 3 lines.
+- **TL-22 item 4:** the bar heights of the table above, +/-2, the **m** values fixed from the first CI run; at 1024 and 768 the two values are the two states of one edge (the test reads the row's own `n` and asserts `13 + 56 x rows + 12 + 18 + 16 n`).
+- **TL-22 item 5:** `scrollHeight` at most `clientHeight` + 1 for both sentences at all five looks (so the five-line clamp is never reached by a known sentence).
+- **New TL-22 item 8:** no retry control: the bar's children are the same buttons as without the message, **and the alert holds no link or button** (`a`, `button` and `[role="button"]` counts inside it are 0). The retry is Recalculate: after the error it is enabled, not `aria-busy`, and **a second press runs again** (TL-23 asserts focus stayed on it, as before).
+- **TL-23:** unchanged otherwise; the 12 px contrast case in axe now runs on the longer sentence.
+
+**6. Issues for other roles.** developer: `CALCULATE_FAILED` to the spec words, with the CSS of A2.10, tests first; state Stage 11b. master: the deviation (build text against spec 0.30) is a Sev-3 companion of the A2.10 defect; same PR. coordinator: the 320 px number (item 3), one question only if 52 percent is not accepted. ux-expert (me): the mock-up frame follows in #1127.
