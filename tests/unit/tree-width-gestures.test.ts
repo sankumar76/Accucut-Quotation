@@ -32,8 +32,8 @@ describe('treeWidthForKey (AC-4)', () => {
     expect(treeWidthForKey(320, press('ArrowRight', { shiftKey: true }), ROOMY)).toEqual({ width: 384, reset: false });
   });
 
-  it('Home is 240 and End is the effective maximum', () => {
-    expect(treeWidthForKey(320, press('Home'), ROOMY)).toEqual({ width: 240, reset: false });
+  it('Home is 248 and End is the effective maximum', () => {
+    expect(treeWidthForKey(320, press('Home'), ROOMY)).toEqual({ width: 248, reset: false });
     expect(treeWidthForKey(320, press('End'), ROOMY)).toEqual({ width: 400, reset: false });
     expect(treeWidthForKey(320, press('End'), ROOM_FOR_360)).toEqual({ width: 360, reset: false });
   });
@@ -44,8 +44,8 @@ describe('treeWidthForKey (AC-4)', () => {
   });
 
   it('clamps at both ends', () => {
-    expect(treeWidthForKey(240, press('ArrowLeft'), ROOMY)?.width).toBe(240);
-    expect(treeWidthForKey(250, press('ArrowLeft', { shiftKey: true }), ROOMY)?.width).toBe(240);
+    expect(treeWidthForKey(248, press('ArrowLeft'), ROOMY)?.width).toBe(248);
+    expect(treeWidthForKey(250, press('ArrowLeft', { shiftKey: true }), ROOMY)?.width).toBe(248);
     expect(treeWidthForKey(400, press('ArrowRight'), ROOMY)?.width).toBe(400);
     expect(treeWidthForKey(390, press('ArrowRight', { shiftKey: true }), ROOMY)?.width).toBe(400);
     expect(treeWidthForKey(360, press('ArrowRight'), ROOM_FOR_360)?.width).toBe(360);
@@ -89,9 +89,9 @@ describe('the drag (AC-3)', () => {
     expect(drag.width).toBe(340);
   });
 
-  it('never goes under 240 or over the effective maximum, however far the pointer goes', () => {
+  it('never goes under 248 or over the effective maximum, however far the pointer goes', () => {
     const drag = dragStart(320, 500);
-    expect(dragMove(drag, -4000, ROOMY).width).toBe(240);
+    expect(dragMove(drag, -4000, ROOMY).width).toBe(248);
     expect(dragMove(drag, 4000, ROOMY).width).toBe(400);
     expect(dragMove(drag, 4000, ROOM_FOR_360).width).toBe(360);
   });

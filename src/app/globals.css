@@ -475,3 +475,27 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
     scroll-behavior: auto !important;
   }
 }
+
+/* The deep rows of the parts tree, in the three looks (AQP-650, DEF-223, DEF-225; UX ruling scr06-tree-look-2026-12-16, A5.9, A5.17, A5.21). Unlayered on purpose (a utility class would beat a layered rule), and keyed on the hooks the shared list and its rows already carry, so the Engineer's tree, the Lead's review tree and the cost-details tree all take them and no class is added to a first-load file. */
+/* A figure that does not fit on its line hangs to the left (H): the count and the tag of a row that has a figure stay on one line, the line is packed to the end, and the free space goes before the figure. */
+[data-tree-fig]:has(> [data-tree-figure]) > :not([data-tree-figure]) { white-space: nowrap; }
+[data-tree-fig]:has(> [data-tree-figure]) { justify-content: flex-end; }
+[data-tree-fig] > :has(+ [data-tree-figure]) { margin-right: auto; }
+/* A count that is alone on its line (a row with no figure) hangs left the same way when it does not fit, and stays where it is when it does (A5.21). */
+[data-tree-fig]:not(:has(> [data-tree-figure])):has(> :only-child) { justify-content: flex-end; }
+[data-tree-fig]:not(:has(> [data-tree-figure])) > :only-child { margin-right: auto; }
+
+/* Look A, below 768 px: every row from level 3 starts where level 2 starts, with no indent and no line. */
+@media (width < 768px) {
+  [data-part-row] [data-part-row] > ul { margin-left: 0; padding-left: 0; border-left-width: 0; }
+}
+
+/* Look M, from 1024 px with a finger: the nesting stays with a step of 5 px (4 of margin and the 1 px line) from level 3, and the deep rows are the label size, 12 px on a 16 px line. The floor of the tree's width is 300 px here (DL-819 F-1, the same number as TREE_WIDTH_MIN_TOUCH in tree-width-gestures.ts): where the room is short the room wins, with 248 px (the gap and the form) kept for the form. The pointer logic of the handle and the menu is in the lazy controls. */
+@media (width >= 1024px) and (not (pointer: fine)) {
+  [data-part-row] [data-part-row] > ul { margin-left: var(--s-1); }
+  [data-part-row] [data-part-row] > ul [data-sl-no] + span,
+  [data-part-row] [data-part-row] > ul [data-tree-figure] { font-size: var(--fs-label); line-height: var(--lh-label); }
+  [data-review-columns] { grid-template-columns: max(min(300px, 100% - 248px), var(--tree-w)) minmax(0, 1fr); }
+  #parts-tree-column { min-width: min(300px, 100% - 248px); }
+  [data-drawing-region] { max-width: calc(100% - max(min(300px, 100% - 248px), var(--tree-w)) - 14.5rem - 2 * var(--s-4)); }
+}
