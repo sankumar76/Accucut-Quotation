@@ -499,3 +499,13 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
   #parts-tree-column { min-width: min(300px, 100% - 248px); }
   [data-drawing-region] { max-width: calc(100% - max(min(300px, 100% - 248px), var(--tree-w)) - 14.5rem - 2 * var(--s-4)); }
 }
+
+/* The Engineer's row with a mouse from 1024 px WRAPS (AQP-653, DEF-226, DEF-228; UX ruling A5.26, DL-829 to DL-831). When the name cannot have 36 px on the line of the tile and the number, the name and the status icon go to a second line together: a level 4 row below a tree of 300 px, a level 3 row below 265 px, and no row of level 1 or 2 at 248 px or wider. The row decides from its own width and its own number, so there is no breakpoint to write. Unlayered, like the blocks above, so the utilities of the link cannot beat it, and keyed on the hooks the markup already has (the Engineer's link is the only one with data-part-id): nothing in TreeRowFace or TreeNode changes, and the Lead's row (a grid, no data-part-id), touch, phones and 768 px are not reached. The name's flex-basis is 62 px, 36 px of text and the 26 px it keeps for the icon (18 px and the 8 px gap); the icon takes those 26 px back with a negative margin, so its outer size in the line is 0 (8 + 18 - 26): it can never be the item that overflows, and so it can never sit alone on the second line. */
+@media (width >= 1024px) and (pointer: fine) {
+  a[data-part-id] { flex-wrap: wrap; row-gap: var(--s-1); }
+  a[data-part-id] > [data-sl-no] + span { flex: 1 1 62px; padding-right: 26px; }
+  a[data-part-id] > [data-completeness] { margin-left: -26px; }
+  /* Calculate named a missing input in this part: the triangle (16 px) follows the status icon, so the same two rules with its room added (8 + 16). Only the triangle is an svg child of the link without data-completeness: the kind tile's svg is inside its span. */
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-sl-no] + span { flex-basis: 86px; padding-right: 50px; }
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-completeness] { margin-left: -50px; }
+}
