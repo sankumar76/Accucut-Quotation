@@ -167,3 +167,45 @@ Both are the finding 1 shape exactly: `estimate-tree-names.spec.ts:426` ("TS-9, 
 - **Later readings of the same case:** the next push (`43d8c661`) passed it on the first try at three widths (DL-835 (2) (b)), and **at N-prime (`cc89d87b`, push run 50266603012) ED-37 `:317` ("+" menu) and `:330` (delete dialog) passed attempt 1 at all three widths, 6 of 6** (desktop 5.4 s and 5.2 s, tablet 7.0 s and 7.5 s, mobile 8.8 s and 6.6 s); the run has no `retry #` line. This occurrence does not touch N-prime.
 - **Trigger from now (DL-835 (2) (d)):** another both-tries `document-title` failure on a `master` push or on any run of record comes to master the same day, and master then rules a test-only diagnostic (the URL and `document.title` printed at the scan) for after the sign-off, unless the reading points at the product. Any reading that a person meets a page with no title (a hand check, a screen reader, the hosted preview) is a product defect against WCAG 2.4.2, Sev-3, fix-before-G8 under this record's standing priority, to master the same hour, and it would move N-prime. Not a new watch of QA's own and no regrade by QA (DL-607).
 - **Jira / GitHub:** this occurrence is also recorded as a comment on AQP-525 and on #891.
+
+---
+## Recurrence read over the last 10 `master` push runs and the last 10 PR runs, with the occurrences of 18 Dec on #1156, #1157 and the `master` push 8999a282 (18 Dec 2026 UTC; qa-engineer; the coordinator's request as relayed; the logs of all 100 E2E shard jobs (20 runs x 5) downloaded with `gh` into new scratch folders and read as data; nothing run or re-run, no local browser (DL-233); no regrade, no new watch (DL-607))
+**What was counted.** An attempt-1 failure whose error text is finding 1 (`color-contrast` on `.bg-danger` in `[role="alertdialog"]`, `estimate-tree-names.spec.ts`, the case "TS-9, TS-10, TS-16: axe at the normal scroll position with a toolbar in view ...") or finding 2 (`document-title` on `html`, the ED-37 cases of `estimate-review-tree.spec.ts`). Failures of other cases (DEF-157, DEF-230, the red-by-design cases of #1154, #1156 and #1157) are not counted. The count of `"id": "document-title"` and `"id": "color-contrast"` in the raw logs agrees with the parsed failures for every run. **Windows:** the 10 most recent `CI` workflow runs on `master` pushes (17 and 18 Dec), and the 10 most recent `CI` runs on pull requests whose E2E shards all ran (cancelled runs are left out; the five E2E jobs ran in all 20).
+
+| Run | Branch, head | Run result | DEF-161 in this run (shard job; project; case; retry) |
+|-----|--------------|-----------|------|
+| **`master` pushes** | | | |
+| 50338927845 | `master` 8999a282 (#1156's squash) | success | **Finding 2**: shard 3 (job 155285969443), [tablet], `estimate-review-tree.spec.ts:317` ("+" menu), attempt 1 at 8.6 s; retry passed |
+| 50266603012 | `master` cc89d87b (N-prime) | success | none |
+| 50240669373 | `master` 45ca1ecd | success | none (`estimate-review-tree-area.spec.ts:51` [mobile] flaked: another case) |
+| 50206628783 | `master` ec9fb15b | success | none |
+| 50071906471 | `master` d684624c | failure | none (DEF-230: `estimate-tree.spec.ts:1074` [tablet], both attempts) |
+| 50034978715 | `master` 41aa1e20 | success | none |
+| 50024070922 | `master` 04764222 | success | **Finding 2**: shard 3 (job 154204637232), [tablet], `estimate-review-tree.spec.ts:296`, attempt 1 at 9.1 s; retry passed. **Finding 1**: shard 1 (job 154204637285), [mobile], `estimate-tree-names.spec.ts:426`, attempt 1 at 9.5 s; retry passed (not two widths of one finding: W-DEF161-2W does not apply) |
+| 49982679449 | `master` 43d8c661 | success | none (`estimate-tree-width.spec.ts:520` [desktop] flaked: another case) |
+| 49974039370 | `master` 66ac0d69 | failure | **Finding 2, BOTH attempts**: shard 4 (job 154039002047), [desktop], `estimate-review-tree.spec.ts:170` (delete dialog); 8.2 s, retry failed (the DL-835 occurrence above) |
+| 49952772243 | `master` b3483ecf | success | none (`estimate-review-tree-area.spec.ts:486` [mobile] flaked: another case) |
+| **PR runs** | | | |
+| 50343101972 | #1157, `fix/AQP-656-recalc-error-r2` 2f2ddbdf | failure (other cases) | **Finding 2**: shard 3 (job 155300563291), [tablet], `estimate-review-tree.spec.ts:317`, attempt 1 at 6.8 s; retry passed. **Finding 1**: the same shard, [tablet], `estimate-tree-names.spec.ts:426`, attempt 1 at 6.5 s; retry passed |
+| 50333165980 | #1156, `fix/AQP-653-scr06-row-wrap` e5a500f4 | success | none |
+| 50327548360 | #1156, 82974933 | success | **Finding 2**: shard 4 (job 155246325319), [desktop], `estimate-review-tree.spec.ts:317`, attempt 1 at 9.5 s; retry passed (DEF-157's case also flaked in that shard) |
+| 50321922998 | #1154, `fix/AQP-656-tree-wrap-touch-recalc-error` 18c6b608 | failure (other cases) | none |
+| 50317599306 | #1156, 110dae0e | failure (other cases) | none |
+| 50315606047 | #1154, 50ce9184 | failure (other cases) | **Finding 2**: shard 3 (job 155204770972), [tablet], `estimate-review-tree.spec.ts:317`, attempt 1 at 7.6 s; retry passed. **Finding 1**: shard 1 (job 155204771279), [mobile], `estimate-tree-names.spec.ts:426`, attempt 1 at 8.0 s; retry passed |
+| 50307863847 | #1156, 08ec6bf0 (tests first) | failure (by design) | none |
+| 50307215505 | #1154, 9b121eae | failure (other cases) | none |
+| 50298366520 | #1154, 7ec5684e | failure (other cases) | none |
+| 50291935653 | `test/AQP-653-scr06-print` 135ccc11 | success | **Finding 1**: shard 1 (job 155123982483), [mobile], `estimate-tree-names.spec.ts:426`, attempt 1 at 8.7 s; retry passed |
+
+**Totals.**
+
+| Window | Runs | Runs with a DEF-161 failure | Finding 2 | Finding 1 | Failed attempt 1 only | Failed both attempts |
+|--------|------|------|------|------|------|------|
+| `master` pushes | 10 | **3** (8999a282, 04764222, 66ac0d69) | 3 events (2 [tablet], 1 [desktop]) | 1 event ([mobile]) | 3 events in 2 runs | 1 event (66ac0d69), the only one |
+| PR runs | 10 | **4** (50343101972, 50327548360, 50315606047, 50291935653) | 3 events (2 [tablet], 1 [desktop]) | 3 events (2 [mobile], 1 [tablet]) | 6 events in 4 runs | 0 |
+| Both | 20 | **7 (35 percent)** | 6 | 4 | 9 events | 1 |
+
+**Reading (QA's, not a ruling).** (1) In this window of 17 and 18 Dec, 13 of 20 runs (65 percent; 7 of 10 `master` pushes) were clean on attempt 1 for DEF-161, so a single push run, such as the one DL-861's evidence item names for N-double-prime, has about a one-in-three chance of showing a DEF-161 attempt-1 failure. N-prime's push (cc89d87b) was clean; the next push after it, 8999a282, was not. (2) Every event but one passed on the retry (assertion mode, clean under DL-660); the exception is 66ac0d69, the only red `master` push run. (3) Finding 2 has been at [tablet] in 4 of its 6 events and finding 1 at [mobile] in 3 of its 4. (4) The window is small (two days, 20 runs) and the runs are not independent: the 10 PR runs come from four related SCR-06 branches that share code. The `master` pushes are the cleaner reading, and 3 of those 10 carried an event. (5) No W-DEF161-2W trigger (the same finding at two or more widths in one `master` push): none of the 10 pushes has one. No DL-835 (2) (d) trigger (a both-tries `document-title` failure on a `master` push) since 66ac0d69.
+
+**The `:426` occurrence of 18 Dec (finding 1) on #1157's run 50343101972, shard 3 (job 155300563291), [tablet]; print.** `estimate-tree-names.spec.ts:426` ("the parts tree: names, kinds and a toolbar that moves nothing > TS-9, TS-10, TS-16: axe at the normal scroll position with a toolbar in view, with the "+" menu open and with the delete dialog open; every button is 24 px or more and none overlaps another") failed attempt 1 at 6.5 s (17:02:56Z, test 245) and passed on retry #1 (test 258, 17:03:21Z). The failure: `Error: axe on [role="alertdialog"]`, `expect(received).toEqual(expected)`, one violation `{ "id": "color-contrast", "neighbours": [".bg-danger"], "nodes": [".bg-danger"] }`, thrown at `expectRegionAccessible` (`:151`), from `expectStateAccessible` (`:157`), called from the spec at `:501` (the delete-dialog step). The same shard's `:317` (finding 2) flaked beside it; the shard's tally is 2 flaky, 564 passed. **It is finding 1 exactly** (same rule, node and step as the earlier occurrences above; [tablet] has shown it before, on 6 Dec, on #1014 on 8 Dec and on #1060 on 9 Dec), already typed Test (the dialog's 200 ms fade-in from opacity 0; fix in the hardening window), so no new DEF is filed. #1157 changes neither the dialog nor a colour. The case sits at `:425` on the older heads and at `:426` here.
+- **Jira / GitHub:** recorded as a comment on AQP-525 and on #891 on 18 Dec; test plan 0.3.357.
