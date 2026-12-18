@@ -73,7 +73,9 @@ test('the Lead\'s review page has no axe violation, target-size included, with a
       if (place === 'at the top') await page.evaluate(() => window.scrollTo(0, 0));
       const links = await readLinks(page);
       expect(links.heights.length, `${state}: the row line has its cost-details link`).toBeGreaterThan(0);
-      expect(links.heights.filter((height) => height < 23.5), `${state}: every cost-details link is at least 24 px high (heights ${links.heights.map((height) => height.toFixed(1)).join(', ')})`).toEqual([]);
+      process.stdout.write(`[DEF-234] ${state}, ${place}: cost-details link heights ${links.heights.map((height) => height.toFixed(2)).join(', ')} px\n`);
+      // DL-854 (8a): at least 24 less 0.01 (a float guard only; the fix sets a 24 px minimum height, which renders 24.0, and a looser floor would pass a 23.6 px target that fails WCAG 2.5.8).
+      expect(links.heights.filter((height) => height < 24 - 0.01), `${state}: every cost-details link is at least 24 px high (heights ${links.heights.map((height) => height.toFixed(2)).join(', ')})`).toEqual([]);
       expect(links.overlaps, `${state}: no cost-details link is under a sticky bar ${place}`).toEqual([]);
     }
     await expectNoAxeViolations(page);
