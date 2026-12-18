@@ -15,7 +15,8 @@ import { test } from './support/test';
  * delaying the page's RSC request (`router.refresh()`), so the busy state is read while the message is on screen, and then released. The three states are a Prepared estimate with cleared figures (five buttons), an estimate
  * never calculated (four) and an unlocked Draft (four); the looks are 1366 x 768, 1024 x 768 and 768 x 1024 with a mouse and 360 x 800 and 320 x 640 with a finger. Every look reads the bar, every button's box and the message
  * before the press, during the refresh and after it, relative to the bar (a pinned bar grows upward, so its top moves on screen). A look prints a line, `[A] ...`, so CI gives the values the ruling marks "fixed from the first CI
- * run" (the message's lines at 360 and 320 px, the bar's heights there): those are caps here, with the relations asserted strictly. Every name and path is invented.
+ * run" (the message's lines, the bar's heights): they are PINNED here to the first print (CI run 50298366520, DL-849 (5)), the ruled caps stay as guards, and the relations are asserted strictly. After a good press the bar is
+ * compared with a fresh load of the same estimate at every look (DL-849 (1)), and Tab is checked against the stops of the page before the error (DL-849 (2)). Every name and path is invented.
  */
 
 const OWN_WIDTH = 'the widths of this case are its own; it runs in the desktop project';
@@ -51,8 +52,19 @@ const SETTLED_BAR: Readonly<Record<State, Readonly<Record<number, number>>>> = {
   never: { 1_366: 115, 1_024: 131, 768: 131, 360: 203, 320: 219 },
   unlocked: { 1_366: 115, 1_024: 131, 768: 131, 360: 203, 320: 275 },
 };
-/** The most lines of the message by look width (C8): exactly 1 at 1366, at most 2 at 1024 and 768, at most 3 at 360 and 4 at 320. */
+/** The most lines of the message by look width (C8): exactly 1 at 1366, at most 2 at 1024 and 768, at most 3 at 360 and 4 at 320. These stay as guards; the print below is what is asserted. */
 const MOST_LINES: Readonly<Record<number, number>> = { 1_366: 1, 1_024: 2, 768: 2, 360: 3, 320: 4 };
+/**
+ * The message's lines by look width, as the first CI print has them (DL-849 (5)): one at 1366, 1024 and 768 px, three at 360 and 320 px. At 320 px the ruled table models four (a bar of 331, 219 and 275 px); the print is 315, 203 and
+ * 259 px, 16 px under it, and is what is asserted.
+ */
+const PRINTED_LINES: Readonly<Record<number, number>> = { 1_366: 1, 1_024: 1, 768: 1, 360: 3, 320: 3 };
+/** The settled bar's height as the first CI print has it, by state and look width (+/-2); during the refresh it is this + 28. */
+const PRINTED_BAR: Readonly<Record<State, Readonly<Record<number, number>>>> = {
+  cleared: { 1_366: 115, 1_024: 171, 768: 171, 360: 315, 320: 315 },
+  never: { 1_366: 115, 1_024: 115, 768: 115, 360: 203, 320: 203 },
+  unlocked: { 1_366: 115, 1_024: 115, 768: 115, 360: 203, 320: 259 },
+};
 
 interface Box {
   readonly top: number;
@@ -65,7 +77,7 @@ interface Box {
 interface BarReading {
   readonly bar: Box & { readonly position: string; readonly paddingLeft: number; readonly paddingRight: number; readonly scrollWidth: number; readonly clientWidth: number };
   /** The buttons and links of the bar that are not inside the message. */
-  readonly buttons: ReadonlyArray<{ readonly label: string; readonly box: Box }>;
+  readonly buttons: ReadonlyArray<{ readonly id: string; readonly label: string; readonly box: Box }>;
   readonly alerts: number;
   readonly alert: {
     readonly box: Box;
@@ -97,7 +109,7 @@ function readBar(page: Page): Promise<BarReading> {
       bar: { ...boxOf(bar), position: barStyle.position, paddingLeft: parseFloat(barStyle.paddingLeft), paddingRight: parseFloat(barStyle.paddingRight), scrollWidth: bar.scrollWidth, clientWidth: bar.clientWidth },
       buttons: Array.from(bar.querySelectorAll('button, a'))
         .filter((element) => alertElement === null || !alertElement.contains(element))
-        .map((element) => ({ label: (element.textContent ?? '').trim(), box: boxOf(element) })),
+        .map((element) => ({ id: element.id, label: (element.textContent ?? '').trim(), box: boxOf(element) })),
       alerts: bar.querySelectorAll('[role="alert"]').length,
       alert:
         alertElement === null || alertStyle === null
@@ -194,6 +206,7 @@ function judgeMessage(f: Failures, reading: BarReading, look: Look, phase: strin
   const lines = Math.round((alert.box.height - 18) / 16);
   f.near(alert.box.height, 18 + 16 * lines, 2, `${phase}: the message is 18 + 16 n high (n = ${lines})`);
   f.check(lines >= 1 && lines <= (MOST_LINES[look.width] ?? 4), `${phase}: the message takes ${lines} lines, at most ${MOST_LINES[look.width] ?? 4}`);
+  f.check(lines === PRINTED_LINES[look.width], `${phase}: the message takes ${lines} lines, ${PRINTED_LINES[look.width]} (the first print)`);
   if (look.width === 1_366) f.near(alert.box.height, 34, 2, `${phase}: one line at 1366`);
   return lines;
 }
@@ -224,6 +237,7 @@ function judgeSettled(f: Failures, pre: BarReading, now: BarReading, look: Look,
   f.near(now.bar.height, pre.bar.height + GAP + alertHeight, 2, 'settled: the bar is its height before the error + 12 + the message');
   const cap = (SETTLED_BAR[state][look.width] ?? 0) + 2;
   f.check(now.bar.height <= cap, `settled: the bar is ${now.bar.height.toFixed(1)} px high, at most ${cap} px (C8)`);
+  f.near(now.bar.height, PRINTED_BAR[state][look.width] ?? -1, 2, `settled: the bar is ${PRINTED_BAR[state][look.width]} px (the first print)`);
   if (look.width === 1_366) f.near(now.bar.height, 115, 2, 'settled: the bar at 1366');
   // The polite line is idle: the same sr-only paragraph, 1 px, with no text.
   f.check(now.lines.length === 1, `settled: ${now.lines.length} polite lines in the bar, 1`);
@@ -259,6 +273,7 @@ function judgeBusy(f: Failures, pre: BarReading, now: BarReading, look: Look, st
   f.near(now.bar.height, BAR_TOP + BUTTON_ROW * rows + GAP + alertHeight + GAP + BUSY_ROW, 2, `busy: the bar is 13 + 56 x ${rows} + 12 + the message (${alertHeight.toFixed(0)}) + 12 + 16`);
   const cap = (SETTLED_BAR[state][look.width] ?? 0) + 2 + GAP + BUSY_ROW;
   f.check(now.bar.height <= cap, `busy: the bar is ${now.bar.height.toFixed(1)} px high, at most ${cap} px (C8 + 28)`);
+  f.near(now.bar.height, (PRINTED_BAR[state][look.width] ?? -1) + GAP + BUSY_ROW, 2, `busy: the bar is ${PRINTED_BAR[state][look.width]} + 28 px (the first print)`);
   f.check(now.bar.scrollWidth - now.bar.clientWidth <= 1, `busy: the bar scrolls sideways by ${now.bar.scrollWidth - now.bar.clientWidth} px`);
 }
 
@@ -315,12 +330,26 @@ const activeNow = (page: Page): Promise<string> =>
     return element === null ? 'none' : `${element.tagName.toLowerCase()}#${element.id}:${(element.textContent ?? '').trim().slice(0, 30)}`;
   });
 
+/** The sentence's width on one line (a `Range` over the description's text with wrapping switched off for the reading) and the description's content width (DL-849 (5)): the margin shows how near the wrap a pinned line count is. */
+const measureSentence = (page: Page): Promise<{ readonly oneLine: number; readonly content: number }> =>
+  page.locator('#review-actions [role="alert"] [data-slot="alert-description"]').evaluate((element) => {
+    const holder = element as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(holder);
+    const before = holder.style.whiteSpace;
+    holder.style.whiteSpace = 'nowrap';
+    const oneLine = range.getBoundingClientRect().width;
+    holder.style.whiteSpace = before;
+    const style = getComputedStyle(holder);
+    return { oneLine, content: holder.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+  });
+
 /** TL-23: Tab goes from Recalculate to the next stop of the page, and Shift+Tab comes back. */
 async function expectTabOrder(page: Page, f: Failures, expectedNext: string, phase: string): Promise<void> {
   await page.keyboard.press('Tab');
   const reached = await activeNow(page);
-  // With no stop after Recalculate in the page the focus leaves the button (to the browser's own controls or the document).
-  if (expectedNext === 'none') f.check(!reached.startsWith('button#review-calculate'), `${phase}: Tab stays on Recalculate`);
+  // With no stop after Recalculate in the page the focus leaves the page's elements: the active element is the body (or none), not any element of the page (DL-849 (2) ii).
+  if (expectedNext === 'none') f.check(await page.evaluate(() => document.activeElement === null || document.activeElement === document.body), `${phase}: Tab went to ${reached}, the page has no stop after Recalculate and the focus is on none of its elements`);
   else f.check(reached === expectedNext, `${phase}: Tab goes to ${reached}, the next stop is ${expectedNext}`);
   await page.keyboard.press('Shift+Tab');
   if (expectedNext === 'none') await button(page).focus();
@@ -376,6 +405,8 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   const busy = await readBar(page);
   judgeBusy(f, pre, busy, look, state);
   f.check(busy.lines[0]?.text === BUSY_LINE, 'busy: the polite line carries the busy words');
+  // DL-849 (2) i: no stop was inserted or removed by the message and the busy line.
+  f.check((await nextStop(page)) === stop, `busy: the next stop after Recalculate is ${await nextStop(page)}, it was ${stop} before the error`);
   // The same paragraph before and after the release (A2.13.6 item 8).
   await page.locator('#review-actions p[aria-live="polite"]').evaluate((element) => Reflect.set(element, '__probe', 'same'));
   // TL-23 item 7: focus on Recalculate, busy and enabled, exactly one message, Tab from it goes on.
@@ -393,6 +424,9 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   await expect(alertOf(page)).toHaveCount(1);
   const settled = await readBar(page);
   judgeSettled(f, pre, settled, look, state);
+  f.check((await nextStop(page)) === stop, `settled: the next stop after Recalculate is ${await nextStop(page)}, it was ${stop} before the error`);
+  const sentence = await measureSentence(page);
+  print(`[A] ${look.width} x ${look.height} ${state} sentence: one line ${sentence.oneLine.toFixed(1)} px, content width ${sentence.content.toFixed(1)} px, margin ${(sentence.content - sentence.oneLine).toFixed(1)} px`);
   f.near(busy.bar.height, settled.bar.height + GAP + BUSY_ROW, 2, 'busy: the bar is the settled bar read in the same case + 28');
   f.check(settled.alert?.text === busy.alert?.text && within(settled.alert?.box.height ?? -1, busy.alert?.box.height ?? -2, 1), 'settled: the message is the one the busy state showed (the release changes neither its words nor its height)');
   f.near((settled.alert?.box.top ?? 0) - settled.bar.top, (busy.alert?.box.top ?? 0) - busy.bar.top, 1, 'settled: the message keeps its place in the bar through the release');
@@ -418,6 +452,45 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   }
   failures.push(...f.list);
   return { pre, settled, gate };
+}
+
+/** The bar once it has stopped changing (a resize or a load settles over a few frames): two readings in a row are the same. */
+async function stableBar(page: Page): Promise<BarReading> {
+  let last = '';
+  let reading = await readBar(page);
+  await expect
+    .poll(
+      async () => {
+        reading = await readBar(page);
+        const now = JSON.stringify([reading.bar.height, reading.buttons.map((entry) => entry.box.top - reading.bar.top)]);
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { message: 'the bar has stopped changing', intervals: [150], timeout: 15_000 },
+    )
+    .toBe(true);
+  return reading;
+}
+
+/** What the bar is after a good press, wherever it is read: no message, no Recalculate, whole rows (13 + 56 x rows, +/-2) and every polite line of it screen-reader-only. */
+function judgeAfterPress(f: Failures, reading: BarReading, source: string): void {
+  f.check(reading.alerts === 0, `${source}: ${reading.alerts} elements with role="alert" in the bar, 0`);
+  f.check(!reading.buttons.some((entry) => entry.id === 'review-calculate'), `${source}: the bar still has the Calculate or Recalculate button`);
+  const rows = rowTops(reading).length;
+  f.near(reading.bar.height, BAR_TOP + BUTTON_ROW * rows, 2, `${source}: the bar is 13 + 56 x ${rows}`);
+  for (const line of reading.lines) f.check(line.box.width <= 1.01 && line.box.height <= 1.01, `${source}: a polite line of the bar is ${line.box.width} by ${line.box.height} px, screen-reader-only (1 by 1)`);
+}
+
+/** The bar after the press and the bar of a fresh load of the same estimate at the same width are one bar (DL-849 (1)): the same buttons in the same order, the same height and each button's top from the bar's top, +/-1. */
+function judgeFresh(f: Failures, post: BarReading, fresh: BarReading): void {
+  const named = (reading: BarReading): string => reading.buttons.map((entry) => entry.id || entry.label).join(', ');
+  f.check(named(post) === named(fresh), `the buttons after the press are ${named(post)}, after a fresh load ${named(fresh)}`);
+  f.near(fresh.bar.height, post.bar.height, 1, 'the bar after a fresh load is the bar after the press');
+  for (const [index, entry] of post.buttons.entries()) {
+    const other = fresh.buttons[index];
+    if (other !== undefined) f.near(other.box.top - fresh.bar.top, entry.box.top - post.bar.top, 1, `${entry.label}: its top from the bar's top after a fresh load`);
+  }
 }
 
 async function run(page: Page, testInfo: TestInfo, state: State, looks: ReadonlyArray<Look>): Promise<void> {
@@ -450,17 +523,33 @@ async function run(page: Page, testInfo: TestInfo, state: State, looks: Readonly
         await expect(button(page)).toHaveAttribute('data-recalculating', 'false');
         await page.setViewportSize(final);
       }
-      // The way back (A2.10.6 item 7): after a good press the message is gone and the bar is whole rows again. The press changes the estimate, so it is the last step.
+      failures.push(...f.list);
+      // The way back (A2.10.6 item 7, DL-849 (1)): after a good press the message is gone, Recalculate is gone and the refresh has ended; the bar is read at each look, then the page is loaded again and read at each look, and the two
+      // agree. The press changes the estimate, so it is the last step.
       await page.unroute(RECALCULATE_ROUTE);
       await button(page).click();
       await expect(alertOf(page)).toHaveCount(0);
       await expect(button(page)).toHaveCount(0);
-      const back = await readBar(page);
-      const rows = rowTops(back).length;
-      f.near(back.bar.height, BAR_TOP + BUTTON_ROW * rows, 2, `after a good press: the bar is 13 + 56 x ${rows}`);
-      if (final.width === 1_366) f.near(back.bar.height, last.pre.bar.height, 1, 'after a good press at 1366: the bar is its height before the error');
-      print(`[A] ${final.width} x ${final.height} ${state} after a good press: bar h ${back.bar.height.toFixed(1)}, pre bar h ${last.pre.bar.height.toFixed(1)}`);
-      failures.push(...f.list);
+      const pressed: BarReading[] = [];
+      for (const look of looks) {
+        await page.setViewportSize(look);
+        pressed.push(await stableBar(page));
+      }
+      await page.reload();
+      await expect(page.locator('#review-actions')).toBeVisible();
+      await page.waitForFunction(() => Number.parseFloat(document.documentElement.style.getPropertyValue('--sticky-bottom')) > 0);
+      for (const [index, look] of looks.entries()) {
+        const g = new Failures(`${state}, ${look.width} x ${look.height}, after a good press`);
+        await page.setViewportSize(look);
+        const fresh = await stableBar(page);
+        const post = pressed[index];
+        if (post === undefined) continue;
+        judgeAfterPress(g, post, 'the page after the press');
+        judgeAfterPress(g, fresh, 'a fresh load');
+        judgeFresh(g, post, fresh);
+        print(`[A] ${look.width} x ${look.height} ${state} after a good press: bar h ${post.bar.height.toFixed(1)}, fresh load bar h ${fresh.bar.height.toFixed(1)}, button tops ${post.buttons.map((entry) => (entry.box.top - post.bar.top).toFixed(0)).join(', ')}, fresh ${fresh.buttons.map((entry) => (entry.box.top - fresh.bar.top).toFixed(0)).join(', ')}`);
+        failures.push(...g.list);
+      }
     }
   } finally {
     last?.gate.open();
