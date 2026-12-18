@@ -260,8 +260,8 @@ export function sidewaysScroll(page: Page): Promise<Record<string, number>> {
  * whose content is wider than it is (`scrollWidth - clientWidth` over 1): the row, its link, its figures line, and the containers the old probe read (the panel, the card, the cost panel, the dialog, each nav). (3) Anything
  * visible in the tree's column, outside the resize handle, that ends past the column's right edge by over 1 px. Each entry names the element so the run says which.
  *
- * `costLinkException` is the one named exception of DL-825 (5) and DL-827, for DEF-224 (the "View cost details" line is too narrow in a deep row with a mouse: its longest word hangs out of the row's box by 4 px at a tree of 248 to 251 px). The caller says it holds (the Lead's tree, a mouse, a tree
- * width of 248 to 251 px); here, a row's `li` (a parent row reports the same 4 px up the tree) or a nav of the tree (the review's nav is labelled "Parts tree, N rows", so any nav inside a root) that is wider than itself by 3 to 5 px is let go when, and only when, every box inside it (all descendants, nested rows included) that lies past its
+ * `costLinkException` is the one named exception of DL-825 (5) and DL-827, for DEF-224 (the "View cost details" line is too narrow in a deep row with a mouse: its longest word hangs out of the row's box by 4 px at a tree of 248 to 320 px: the DL's decision of 18 Dec, first update). The caller says it holds (the Lead's tree, a mouse, a tree
+ * width of 248 to 320 px, `costLinkExceptionHolds`); here, a row's `li` (a parent row reports the same 4 px up the tree) or a nav of the tree (the review's nav is labelled "Parts tree, N rows", so any nav inside a root) that is wider than itself by 3 to 5 px is let go when, and only when, every box inside it (all descendants, nested rows included) that lies past its
  * edge by over 1 px is the `a` inside a `[data-tree-cost-link]` of a row at level 4 (the box master graded). A cost-details link of a row at level 1 to 3, a box other than that link, another size, a clipped box or the column's edge is a problem as before. Remove the parameter when DEF-224 is fixed.
  */
 export function treeBoxProblems(page: Page, costLinkException = false): Promise<string[]> {
@@ -354,9 +354,16 @@ export function treeBoxProblems(page: Page, costLinkException = false): Promise<
   }, costLinkException);
 }
 
+/** The widths of the tree (px) between which the DEF-224 exception holds: the DL's decision of 18 Dec (first update), after DL-825 (5) and DL-827 (248 to 251) were shown by CI run 50108359745 to reach 256 px and by the range to reach 320 px. */
+export const DEF_224_LEAST_TREE = 248;
+export const DEF_224_MOST_TREE = 320;
+
+/** Does the DEF-224 exception hold here: the Lead's tree (not the Engineer's), with a mouse (the callers of this exception all set a mouse), the tree stored at 248 to 320 px. Removed when DEF-224 is fixed. */
+export const costLinkExceptionHolds = (treeWidth: number, lead: boolean): boolean => lead && treeWidth >= DEF_224_LEAST_TREE && treeWidth <= DEF_224_MOST_TREE;
+
 /**
  * T1, T-6, DL-822: nothing the person can scroll sideways, and nothing of the tree or its handle cut by an ancestor. `where` names the case.
- * `costLinkException` is DL-825 (5) and DL-827 and holds only for the Lead's tree with a mouse at a tree width of 248 to 251 px: then (and only then) the 4 px of the cost-details link of a level 4 row past its box, and past the box of each row it is inside, are let go (see `treeBoxProblems`), and the card's scroller, the page and the body must read 0, as the exception's conditions say.
+ * `costLinkException` is DL-825 (5) and DL-827 (widened to 248 to 320 px by the DL's decision of 18 Dec, first update) and holds only for the Lead's tree with a mouse at a tree width of 248 to 320 px (`costLinkExceptionHolds`): then (and only then) the 4 px of the cost-details link of a level 4 row past its box, and past the box of each row it is inside, are let go (see `treeBoxProblems`), and the card's scroller, the page and the body must read 0, as the exception's conditions say.
  */
 export async function expectTreeIntact(page: Page, where: string, costLinkException = false): Promise<Record<string, number>> {
   const scrolls = await sidewaysScroll(page);
@@ -365,7 +372,7 @@ export async function expectTreeIntact(page: Page, where: string, costLinkExcept
     expect(value, `${where}: ${name} scrolls sideways by ${value} px (${JSON.stringify(scrolls)})`).toBeLessThanOrEqual(costLinkException && (name === 'page' || name === 'body' || name.includes('[data-review-tree]')) ? 0 : 1);
   }
   const problems = await treeBoxProblems(page, costLinkException);
-  const exception = costLinkException ? ' (the one exception, DL-825 (5) and DL-827, DEF-224: only the cost-details link of a level 4 row, 3 to 5 px, seen also by the rows it is inside, with a mouse at 248 to 251 px on the Lead\'s tree; it is removed when DEF-224 is fixed)' : '';
+  const exception = costLinkException ? ' (the one exception, DEF-224, DL-825 (5), DL-827 and the DL\'s decision of 18 Dec (first update): only the cost-details link of a level 4 row, 3 to 5 px, seen also by the rows it is inside, with a mouse at a tree of 248 to 320 px on the Lead\'s tree; it is removed when DEF-224 is fixed)' : '';
   expect(problems, `${where}: something of the tree is cut or wider than its box${exception} (${JSON.stringify(scrolls)})`).toEqual([]);
   return scrolls;
 }
