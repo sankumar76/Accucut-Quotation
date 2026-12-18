@@ -1,5 +1,7 @@
 import { expect, type Page, type Response, type TestInfo } from '@playwright/test';
 
+import { defined } from '../support/defined';
+
 import { E2E_ENGINEER } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import {
@@ -428,11 +430,37 @@ test('DEF-226 (A5.26 (b)): SCR-05, a mouse at 1024 px, a level 5 row at 248 to 3
 /** A press on Calculate is the request the button sends. */
 const isCalculate = (response: Response): boolean => response.request().method() === 'POST' && /\/api\/v1\/estimates\/[^/]+\/calculate$/.test(new URL(response.url()).pathname);
 
+/** One cell of the triangle rows' table (A5.27 (iv), set C): the state, the name's box and text column, the lines of "Invented text" and the link's height. `ownLine`: the number is on a line of its own below the tile. */
+interface TriangleCell {
+  readonly wrapped: boolean;
+  readonly ownLine: boolean;
+  readonly box: number;
+  readonly column: number;
+  readonly lines: number;
+  readonly link: number;
+}
+const cell = (wrapped: boolean, box: number, column: number, lines: number, link: number, ownLine = false): TriangleCell => ({ wrapped, ownLine, box, column, lines, link });
 /**
- * The triangle variant (A5.26 section 2, the 50 px reserve of the status icon and the triangle): three blank Parts (a level 3, a level 4 and a level 5 row, named with the short name, no input) make Calculate blocked, so each of them has the triangle after its status icon. At a mouse
- * of 1024 px and a tree of 248, 264, 280, 300 and 320 px each of the three keeps the same terms as the rows above (`faceTerms`, no overflow or clip). The wrap state and the heights of these rows are printed and not judged: the ruling states the breakpoints for the plain row.
+ * A5.27 (iv), by the width of the tree and the level of the row: 3 (1.1.6), 4 (1.1.1.5), 5 (1.1.1.4.1). The wrap rule is that W (the link less 12) is under 126 + the number's width: level 3 under T = 289, level 4 under 324, level 5 under 359, so none of the seven widths is at an edge.
+ * Read in CI run 50227297774 or 50219340003 (M) except the level 5 cells at 248 and 256 and the heights marked m in the ruling (modelled, fixed from the first CI run at +/-2: DL-825 (6)).
  */
-test('DEF-226 (A5.26 triangle variant): SCR-05, a mouse at 1024 px, Calculate blocked: the status icon and the triangle of a level 3, 4 and 5 row stay inside the row and never alone, at 248 to 320 px', async ({ page }, testInfo: TestInfo) => {
+const TRIANGLE_ROWS: Readonly<Record<number, readonly [TriangleCell, TriangleCell, TriangleCell]>> = {
+  248: [cell(true, 120, 70, 2, 80), cell(true, 99, 49, 2, 80), cell(true, 78, 28, 4, 144, true)],
+  256: [cell(true, 128, 78, 2, 80), cell(true, 107, 57, 2, 80), cell(true, 86, 36, 3, 122, true)],
+  264: [cell(true, 136, 86, 1, 58), cell(true, 115, 65, 2, 80), cell(true, 94, 44, 2, 100, true)],
+  280: [cell(true, 152, 102, 1, 58), cell(true, 131, 81, 2, 80), cell(true, 110, 60, 2, 80)],
+  300: [cell(false, 97, 47, 2, 52), cell(true, 151, 101, 1, 58), cell(true, 130, 80, 2, 80)],
+  320: [cell(false, 117, 67, 2, 52), cell(true, 171, 121, 1, 58), cell(true, 150, 100, 1, 58)],
+  400: [cell(false, 197, 147, 1, 36), cell(false, 162, 112, 1, 36), cell(false, 127, 77, 2, 52)],
+};
+
+/**
+ * The triangle variant (A5.26 section 2, the 50 px reserve of the status icon and the triangle; A5.27, DL-832): three blank Parts (a level 3, a level 4 and a level 5 row, named with the short name, no input) make Calculate blocked, so each of them has the triangle after its status
+ * icon. At a mouse of 1024 px and a tree of 248, 256, 264, 280, 300, 320 and 400 px each of the three is STRICT, with no exception: the same terms as the plain rows (`faceTerms`: the name column at least 36 +/-2, no word broken more than once, the icon and the triangle inside the row and the
+ * name's span), the two marks on one line (their vertical centres within 2 px, the triangle after the icon), the name's box inside the row (not only its text), no overflow or clip, and the state, the number's line, the box, the column, the lines and the link's height of the ruling's table (+/-2).
+ * The level 5 row at 248 px is expected to fail the 34 px floor and the one-split rule (28 px, "Inv / ent / ed / text": DL-832 (2), a question for the delivery lead): it is NOT excepted here.
+ */
+test('DEF-226 (A5.26 triangle variant, A5.27): SCR-05, a mouse at 1024 px, Calculate blocked: the status icon and the triangle of a level 3, 4 and 5 row stay inside the row and never alone, at 248 to 400 px', async ({ page }, testInfo: TestInfo) => {
   test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1_024, height: 768 });
@@ -442,7 +470,7 @@ test('DEF-226 (A5.26 triangle variant): SCR-05, a mouse at 1024 px, Calculate bl
   await signInAs(page, E2E_ENGINEER);
   await page.setViewportSize({ width: 1_024, height: 768 });
   const failures: string[] = [];
-  for (const value of [248, 264, 280, 300, 320]) {
+  for (const [value, cells] of Object.entries(TRIANGLE_ROWS).map(([key, entry]) => [Number(key), entry] as const)) {
     await openAtWidth(page, estimate.code, ownerId, value);
     // The triangle is client state from the blocked answer: it is there after the press and gone after a reload, so every width presses again.
     await waitUntilHydrated(page, '#calculate-button', 'onClick');
@@ -455,22 +483,41 @@ test('DEF-226 (A5.26 triangle variant): SCR-05, a mouse at 1024 px, Calculate bl
     await expect(nav.getByRole('link').filter({ hasText: 'Missing inputs' }).first()).toBeVisible();
     const rows = await readRows(nav);
     const faces = await readRowFaces(nav);
-    for (const slNo of [BLANK_PARTS.level3, BLANK_PARTS.level4, BLANK_PARTS.level5]) {
+    for (const [index, slNo] of [BLANK_PARTS.level3, BLANK_PARTS.level4, BLANK_PARTS.level5].entries()) {
       const row = rowOf(rows, slNo);
       const face = faces.find((candidate) => candidate.slNo === slNo);
+      const expected = defined(cells[index]);
       const where = `${value} px: row ${slNo} (level ${row.level}, with the triangle)`;
       if (face === undefined) {
         failures.push(`${where}: no link of the Engineer's row was found`);
         continue;
       }
-      if (face.triangle === null) failures.push(`${where}: no triangle: Calculate did not name this part`);
       const wrapped = face.name.top >= face.tile.bottom - 1;
-      print(`[A5.26] SCR-05 triangle ${value} px ${slNo} (level ${row.level}): ${wrapped ? 'wrapped' : 'one line'}, link ${row.linkHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${row.name.column.toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}"`);
+      const ownLine = face.number.top >= face.tile.bottom - 1;
+      print(`[A5.27] SCR-05 triangle ${value} px ${slNo} (level ${row.level}): ${wrapped ? 'wrapped' : 'one line'}${ownLine ? ', number on its own line' : ''}, link ${row.linkHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${row.name.column.toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}"`);
       failures.push(...faceTerms(where, row, face, wrapped, SHORT_NAME));
+      // The two marks are on one line (the name's last line), the triangle after the icon (A5.27 (v) 1).
+      if (face.triangle === null) {
+        failures.push(`${where}: no triangle: Calculate did not name this part`);
+      } else if (face.icon !== null) {
+        const centres = [(face.icon.top + face.icon.bottom) / 2, (face.triangle.top + face.triangle.bottom) / 2];
+        if (Math.abs((centres[0] ?? 0) - (centres[1] ?? 0)) > 2) failures.push(`${where}: the icon and the triangle are not on one line (centres ${(centres[0] ?? 0).toFixed(1)} and ${(centres[1] ?? 0).toFixed(1)} px, within 2)`);
+        if (face.triangle.left < face.icon.right - 0.5) failures.push(`${where}: the triangle starts at ${face.triangle.left.toFixed(1)} px, before the icon ends (${face.icon.right.toFixed(1)} px)`);
+      }
+      // The name is inside the row by its box, not only its text (A5.27 (v) 2): the link's 8 px right padding and 4 px left padding, within 1 px.
+      if (face.name.right > face.link.right - 8 + 1) failures.push(`${where}: the name's box ends ${(face.name.right - (face.link.right - 8)).toFixed(1)} px past the link's inner right edge`);
+      if (face.name.left < face.link.left + 4 - 1) failures.push(`${where}: the name's box starts ${(face.link.left + 4 - face.name.left).toFixed(1)} px before the link's inner left edge`);
+      // The state, the number's line, the box, the column, the lines and the link's height, as the ruling's table (+/-2; the lines equal).
+      if (wrapped !== expected.wrapped) failures.push(`${where}: ${wrapped ? 'wrapped' : 'on one line'}, the table says ${expected.wrapped ? 'wrapped' : 'one line'} (A5.27 (iv))`);
+      if (ownLine !== expected.ownLine) failures.push(`${where}: the number is ${ownLine ? 'on a line of its own' : "on the tile's line"}, the table says ${expected.ownLine ? 'a line of its own' : "the tile's line"} (A5.27 (iv))`);
+      if (!near(row.name.width, expected.box)) failures.push(`${where}: the name's box is ${row.name.width.toFixed(1)} px, ${expected.box} px (A5.27 (iv))`);
+      if (!near(row.name.column, expected.column)) failures.push(`${where}: the name's column is ${row.name.column.toFixed(1)} px, ${expected.column} px (A5.27 (iv))`);
+      if (row.name.lines.length !== expected.lines) failures.push(`${where}: "${SHORT_NAME}" takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), ${expected.lines} (A5.27 (iv))`);
+      if (!near(row.linkHeight, expected.link)) failures.push(`${where}: the link is ${row.linkHeight.toFixed(1)} px high, ${expected.link} px (A5.27 (iv))`);
     }
     failures.push(...(await overflowFailures(page, value)));
   }
-  expect(failures, 'the rows with the triangle at 248 to 320 px (the failures of all widths together)').toEqual([]);
+  expect(failures, 'the rows with the triangle at 248 to 400 px (the failures of all widths together)').toEqual([]);
 });
 
 /**

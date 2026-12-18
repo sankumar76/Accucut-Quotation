@@ -590,11 +590,13 @@ export interface RowFace {
   readonly slNo: string;
   readonly level: number;
   readonly tile: { readonly top: number; readonly bottom: number };
-  readonly link: { readonly top: number; readonly bottom: number; readonly right: number };
-  readonly name: { readonly top: number; readonly bottom: number };
-  readonly icon: { readonly top: number; readonly bottom: number; readonly right: number } | null;
+  /** The row's number (`data-sl-no`): on the tile's line, or on a line of its own below it (A5.27). */
+  readonly number: { readonly top: number; readonly bottom: number };
+  readonly link: { readonly top: number; readonly bottom: number; readonly left: number; readonly right: number };
+  readonly name: { readonly top: number; readonly bottom: number; readonly left: number; readonly right: number };
+  readonly icon: { readonly top: number; readonly bottom: number; readonly left: number; readonly right: number } | null;
   /** The triangle Calculate puts after the status icon on a part it found a blank in (null when the row has none). It is the one `svg` child of the link without `data-completeness`: the kind tile's `svg` is inside its own `span`. */
-  readonly triangle: { readonly top: number; readonly bottom: number; readonly right: number } | null;
+  readonly triangle: { readonly top: number; readonly bottom: number; readonly left: number; readonly right: number } | null;
   readonly liRight: number;
 }
 
@@ -603,7 +605,7 @@ export function readRowFaces(nav: Locator): Promise<RowFace[]> {
   return nav.evaluate((root) => {
     const pick = (element: Element | null | undefined) => {
       const box = element?.getBoundingClientRect();
-      return box === undefined ? null : { top: box.top, bottom: box.bottom, right: box.right };
+      return box === undefined ? null : { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
     };
     const faces: RowFace[] = [];
     for (const item of Array.from(root.querySelectorAll('li[data-part-row]'))) {
@@ -612,15 +614,17 @@ export function readRowFaces(nav: Locator): Promise<RowFace[]> {
       const tile = pick(number?.previousElementSibling);
       const name = pick(number?.nextElementSibling);
       const own = pick(link);
-      if (link === null || tile === null || name === null || own === null) continue;
+      const numberBox = pick(number);
+      if (link === null || tile === null || name === null || own === null || numberBox === null) continue;
       let depth = 0;
       for (let up: Element | null = item; up !== null; up = up.parentElement?.closest('li[data-part-row]') ?? null) depth += 1;
       faces.push({
         slNo: number?.textContent?.trim() ?? '',
         level: depth,
         tile: { top: tile.top, bottom: tile.bottom },
+        number: { top: numberBox.top, bottom: numberBox.bottom },
         link: own,
-        name: { top: name.top, bottom: name.bottom },
+        name,
         icon: pick(link.querySelector(':scope > svg[data-completeness]')),
         triangle: pick(link.querySelector(':scope > svg:not([data-completeness])')),
         liRight: item.getBoundingClientRect().right,
