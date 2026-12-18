@@ -7,9 +7,11 @@ import {
   COST_NAME_COLUMN,
   deepEstimate,
   expectToolbarsInside,
+  addLevelFiveRow,
   expectTreeIntact,
   HANG,
   LONG_NAME,
+  LEVEL_FIVE_ROW,
   LONG_NAME_LINES,
   lookKey,
   mostBreaksInAWord,
@@ -17,6 +19,7 @@ import {
   near,
   openedByTheEngineer,
   NINE_DIGITS,
+  readRowFaces,
   readRows,
   rowOf,
   ROWS,
@@ -31,11 +34,12 @@ import {
   stepFrom,
   TEN_DIGITS,
   TINY_FIGURE,
+  treeBoxProblems,
   userIdOf,
   type LookKey,
   type RowReading,
 } from './support/deep-tree';
-import { waitForForm } from './support/part-form';
+import { showTree, tree, waitForForm } from './support/part-form';
 import { columnReady } from './support/review-tree';
 import { storageKey, store } from './support/tree-width';
 import { test } from './support/test';
@@ -266,56 +270,154 @@ test.describe('the deep rows with a mouse', () => {
 });
 
 /**
- * Print only (DL-828: measure before ruling): the names of the level 4 rows and the status icon at a narrow tree, with a mouse at 1024 px. For SCR-05 (the Engineer's tree) and SCR-06 (the Lead's), at a tree of 248, 256, 264, 280, 292 and 320 px, each
- * level 4 row prints `[B name] <screen> <width> <row>: width W px, N lines, "<text>"` (the name element's width, the lines it is drawn on, what it says). For SCR-05 at 248, 252 and 256 px each level 4 row also prints `[A icon] <width>: ...`: the status
- * icon's right edge against the row's li edge and the link's edge. Nothing is asserted but that the page and the body read 0 (T1); no existing assertion is changed.
+ * DEF-226, DEF-228 (UX ruling A5.26, DL-829 to DL-831): the Engineer's row (SCR-05) with a mouse from 1024 px WRAPS. When the name cannot have 36 px on the line of the tile and the number, the name and the status icon go together to
+ * a second line (level 4 below a tree of 300 px, level 3 below 265, levels 1 and 2 never at 248 or wider). The rules, for levels 3 and 4: (1) no word is broken more than once (it is in at most two line boxes); (2) the name's text column
+ * (its box less the 26 px it reserves for the icon) is at least 36 px, +/-2; (3) the lines of the two names are at most the ruling's table; (4) a wrapped row has its name at or below the tile, and the status icon is inside the name's
+ * vertical span (so it is never on a line of its own) and inside the link's right edge; (5) the icon is 0 px past the row at every width from 248 to 400 px (DEF-228: there is no exception any more) and nothing scrolls sideways (T1).
+ * The row heights are printed (`[A5.26] ...`): CI measures them, they are then fixed at +/-2 (DL-825 (6)). A level 5 row is the second case, the SCR-06 baseline (56 px, 2 lines) the third. Every name is invented.
  */
-for (const screen of ['SCR-05', 'SCR-06'] as const) {
-  test(`names and icon (print only): ${screen}, a mouse at 1024 px, the tree at 248 to 320 px: the width and lines of the level 4 names, and the icon against the row's edge`, async ({ page }, testInfo: TestInfo) => {
-    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
-    test.setTimeout(300_000);
-    await page.setViewportSize({ width: 1_024, height: 768 });
-    const estimate = await deepEstimate(page, testInfo);
-    await calculateDeepEstimate(page, estimate);
-    const ownerId = screen === 'SCR-05' ? await userIdOf(E2E_ENGINEER.email) : estimate.lead.id;
-    await signInAs(page, screen === 'SCR-05' ? E2E_ENGINEER : estimate.lead);
-    await page.setViewportSize({ width: 1_024, height: 768 });
-    const scrolled: string[] = [];
-    const widths = screen === 'SCR-05' ? [248, 252, 256, 264, 280, 292, 320] : [248, 256, 264, 280, 292, 320];
-    for (const value of widths) {
-      if (!page.url().includes('/estimates/')) expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
-      await page.evaluate((key) => window.localStorage.removeItem(key), storageKey(ownerId));
-      await store(page, storageKey(ownerId), String(value));
-      expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
-      if (screen === 'SCR-05') await waitForForm(page, 'MAIN_ASSEMBLY');
-      else await columnReady(page);
-      const rows = await readRows(screen === 'SCR-05' ? await showEngineerTree(page) : await showReviewTree(page));
-      if (value !== 252) {
-        for (const row of rows.filter((candidate) => candidate.level === 4)) {
-          print(`[B name] ${screen} ${value} ${row.slNo}: width ${row.name.width.toFixed(1)} px, ${row.name.lines.length} lines, "${row.name.lines.join(' ')}"`);
-        }
-      }
-      if (screen === 'SCR-05' && (value === 248 || value === 252 || value === 256)) {
-        const icons = await page.evaluate(() =>
-          Array.from(document.querySelectorAll('#parts-tree li[data-part-row]'))
-            .map((li) => {
-              const icon = li.querySelector(':scope > div svg[data-completeness]');
-              const link = li.querySelector(':scope > div a[data-part-id]');
-              if (icon === null || link === null) return null;
-              let depth = 0;
-              for (let up: Element | null = li; up !== null; up = up.parentElement?.closest('li[data-part-row]') ?? null) depth += 1;
-              const edge = li.getBoundingClientRect().right;
-              return { level: depth, row: li.querySelector('[data-sl-no]')?.textContent?.trim() ?? '', icon: Number(icon.getBoundingClientRect().right.toFixed(1)), iconLeft: Number(icon.getBoundingClientRect().left.toFixed(1)), li: Number(edge.toFixed(1)), link: Number(link.getBoundingClientRect().right.toFixed(1)) };
-            })
-            .filter((entry) => entry !== null && entry.level === 4),
-        );
-        for (const entry of icons) print(`[A icon] ${value}: row ${entry?.row}: the icon is ${entry?.iconLeft} to ${entry?.icon} px, the link ends at ${entry?.link} px, the row's li at ${entry?.li} px (the icon is ${((entry?.icon ?? 0) - (entry?.li ?? 0)).toFixed(1)} px past it)`);
-      }
-      const scrolls = await sidewaysScroll(page);
-      print(`[B name] ${screen} ${value}: scrolls = ${JSON.stringify(scrolls)}`);
-      if (scrolls['page'] !== 0) scrolled.push(`${value} px: page reads ${scrolls['page']}`);
-      if (scrolls['body'] !== 0) scrolled.push(`${value} px: body reads ${scrolls['body']}`);
-    }
-    expect(scrolled, 'the page and the body read 0 at every width of the range').toEqual([]);
-  });
+const ENGINEER_WIDTHS = [248, 252, 256, 264, 280, 292, 300, 320, 400] as const;
+/** The most lines (A5.26 section 3): [the 13-character name, the 28-character name] for a level 4 row and for a level 3 row, at the six widths the DL names (DL-830 (5)). */
+const LINE_LIMITS: Readonly<Record<number, { readonly level4: readonly [number, number]; readonly level3: readonly [number, number] }>> = {
+  248: { level4: [2, 3], level3: [2, 3] },
+  256: { level4: [2, 3], level3: [2, 3] },
+  264: { level4: [2, 3], level3: [2, 3] },
+  280: { level4: [2, 3], level3: [3, 7] },
+  292: { level4: [2, 3], level3: [3, 5] },
+  320: { level4: [2, 5], level3: [2, 3] },
+};
+/** The name column on the first line is never under this (36 px, +/-2, A5.26 section 2). */
+const NAME_COLUMN_LEAST = 34;
+
+/** Opens the draft at a stored tree width with a mouse; the Engineer is signed in. */
+async function openAtWidth(page: Page, code: string, ownerId: string, value: number): Promise<void> {
+  if (!page.url().includes('/estimates/')) expect((await page.goto(`/estimates/${code}`))?.status()).toBe(200);
+  await page.evaluate((key) => window.localStorage.removeItem(key), storageKey(ownerId));
+  await store(page, storageKey(ownerId), String(value));
+  expect((await page.goto(`/estimates/${code}`))?.status()).toBe(200);
+  await waitForForm(page, 'MAIN_ASSEMBLY');
 }
+
+test('DEF-226, DEF-228 (A5.26): SCR-05, a mouse at 1024 px, the tree at 248 to 400 px: the row wraps by its own rule, the names break at most once, the icon is inside its row and never alone', async ({ page }, testInfo: TestInfo) => {
+  test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1_024, height: 768 });
+  const estimate = await deepEstimate(page, testInfo);
+  const ownerId = await userIdOf(E2E_ENGINEER.email);
+  await signInAs(page, E2E_ENGINEER);
+  await page.setViewportSize({ width: 1_024, height: 768 });
+  const failures: string[] = [];
+  for (const value of ENGINEER_WIDTHS) {
+    await openAtWidth(page, estimate.code, ownerId, value);
+    const nav = await showEngineerTree(page);
+    const rows = await readRows(nav);
+    const faces = await readRowFaces(nav);
+    for (const row of rows) {
+      const face = faces.find((candidate) => candidate.slNo === row.slNo);
+      const where = `${value} px: row ${row.slNo} (level ${row.level})`;
+      if (face === undefined) {
+        failures.push(`${where}: no link of the Engineer's row was found`);
+        continue;
+      }
+      const wrapped = face.name.top >= face.tile.bottom - 1;
+      print(`[A5.26] SCR-05 ${value} px ${row.slNo} (level ${row.level}): ${wrapped ? 'wrapped' : 'one line'}, link ${row.linkHeight.toFixed(1)} px, row ${row.rowHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${(row.name.width - row.name.paddingRight).toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}"`);
+      // T7: levels 1 and 2 never wrap at 248 px or wider.
+      if (row.level <= 2 && wrapped) failures.push(`${where}: wrapped, levels 1 and 2 never do at 248 px or wider (A5.26 section 1)`);
+      if (row.level < 3) continue;
+      // The rule's own edge: level 4 wraps below 300 px, level 3 below 265 px. 300 px is the edge itself (the link is 163.0 px and the rule asks for 163.0), so it is read and not judged.
+      if (value !== 300) {
+        const expected = row.level === 4 ? value < 300 : value < 265;
+        if (wrapped !== expected) failures.push(`${where}: ${wrapped ? 'wrapped' : 'on one line'}, the rule says ${expected ? 'wrapped' : 'one line'} (level 4 wraps below 300 px, level 3 below 265 px)`);
+      }
+      const column = row.name.width - row.name.paddingRight;
+      if (column < NAME_COLUMN_LEAST) failures.push(`${where}: the name's text column is ${column.toFixed(1)} px, at least 36 px (+/-2) (A5.26 section 2)`);
+      if (face.icon === null) {
+        failures.push(`${where}: no status icon (every Engineer row has one)`);
+      } else {
+        // DEF-228: 0 px past the row (the link's edge and the row's own), at every width; and inside the name's vertical span, so it is never on a line of its own.
+        if (face.icon.right > face.link.right + 0.5) failures.push(`${where}: the status icon ends ${(face.icon.right - face.link.right).toFixed(1)} px past the link's right edge (DEF-228: 0 px)`);
+        if (face.icon.right > face.liRight + 0.5) failures.push(`${where}: the status icon ends ${(face.icon.right - face.liRight).toFixed(1)} px past the row's right edge (DEF-228: 0 px)`);
+        if (face.icon.top < face.name.top - 2 || face.icon.bottom > face.name.bottom + 2) failures.push(`${where}: the status icon (${face.icon.top.toFixed(1)} to ${face.icon.bottom.toFixed(1)} px) is not inside the name's span (${face.name.top.toFixed(1)} to ${face.name.bottom.toFixed(1)} px): it is on a line of its own (DL-830 (3))`);
+      }
+      if (wrapped && face.name.top < face.tile.bottom - 1) failures.push(`${where}: wrapped, but the name starts above the tile's bottom`);
+      const original = ROWS.names[row.slNo as keyof typeof ROWS.names];
+      if (original === undefined) continue;
+      if (mostBreaksInAWord(row.name.lines, original) > 1) failures.push(`${where}: a word of "${original}" is broken more than once (${row.name.lines.join(' / ')}) (DL-821)`);
+      const limits = LINE_LIMITS[value];
+      if (limits !== undefined) {
+        const [short, long] = row.level === 4 ? limits.level4 : limits.level3;
+        const most = original === SHORT_NAME ? short : long;
+        if (row.name.lines.length > most) failures.push(`${where}: "${original}" takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), at most ${most} (A5.26 section 3)`);
+      }
+    }
+    // T1 and DEF-228: nothing scrolls sideways and no box of the tree is cut or wider than itself, with no exception.
+    const scrolls = await sidewaysScroll(page);
+    for (const [name, amount] of Object.entries(scrolls)) {
+      if (name !== 'text boxes' && amount > (name === 'page' || name === 'body' ? 0 : 1)) failures.push(`${value} px: ${name} scrolls sideways by ${amount} px`);
+    }
+    for (const problem of await treeBoxProblems(page)) failures.push(`${value} px: ${problem}`);
+  }
+  expect(failures, 'the Engineer\'s wrapped row at 248 to 400 px, read at every width (the failures of all widths together)').toEqual([]);
+});
+
+test('DEF-226 (A5.26 (b)): SCR-05, a mouse at 1024 px, a level 5 row at 248 to 320 px: the icon is never alone and the 13-character name takes at most two lines', async ({ page }, testInfo: TestInfo) => {
+  test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1_024, height: 768 });
+  const estimate = await deepEstimate(page, testInfo);
+  await addLevelFiveRow(page, estimate);
+  const ownerId = await userIdOf(E2E_ENGINEER.email);
+  await signInAs(page, E2E_ENGINEER);
+  await page.setViewportSize({ width: 1_024, height: 768 });
+  const failures: string[] = [];
+  for (const value of [248, 256, 264, 280, 292, 320]) {
+    await openAtWidth(page, estimate.code, ownerId, value);
+    await showTree(page);
+    const nav = tree(page);
+    await expect(nav.locator('li[data-part-row]')).toHaveCount(12);
+    const row = rowOf(await readRows(nav), LEVEL_FIVE_ROW);
+    const face = (await readRowFaces(nav)).find((candidate) => candidate.slNo === LEVEL_FIVE_ROW);
+    const where = `${value} px: row ${LEVEL_FIVE_ROW} (level ${row.level})`;
+    if (face === undefined || face.icon === null) {
+      failures.push(`${where}: no link or no status icon was found`);
+      continue;
+    }
+    const wrapped = face.name.top >= face.tile.bottom - 1;
+    print(`[A5.26] SCR-05 level 5 ${value} px ${LEVEL_FIVE_ROW}: ${wrapped ? 'wrapped' : 'one line'}, link ${row.linkHeight.toFixed(1)} px, row ${row.rowHeight.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px (column ${(row.name.width - row.name.paddingRight).toFixed(1)} px), ${row.name.lines.length} lines "${row.name.lines.join(' / ')}", scrolls = ${JSON.stringify(await sidewaysScroll(page))}`);
+    if (face.icon.top < face.name.top - 2 || face.icon.bottom > face.name.bottom + 2) failures.push(`${where}: the status icon (${face.icon.top.toFixed(1)} to ${face.icon.bottom.toFixed(1)} px) is not inside the name's span (${face.name.top.toFixed(1)} to ${face.name.bottom.toFixed(1)} px): it is alone on a line (DL-830 (3))`);
+    if (row.name.lines.length > 2) failures.push(`${where}: "${SHORT_NAME}" takes ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), at most 2`);
+  }
+  expect(failures, 'the level 5 row at 248 to 320 px (the failures of all widths together)').toEqual([]);
+});
+
+/**
+ * The Lead's tree (SCR-06) is NOT changed by A5.26 (its links carry no `data-part-id`): its level 4 name column reads 56.0 px at every width, "Invented text" on at most 2 lines and the 28-character name on at most 5 (DL-829 (5), A5.26
+ * section 3), and nothing scrolls sideways (T1).
+ */
+test('DEF-226 (A5.26 baseline): SCR-06, a mouse at 1024 px, the tree at 248 to 320 px: the level 4 name column stays 56 px, 2 lines (5 on the long name)', async ({ page }, testInfo: TestInfo) => {
+  test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1_024, height: 768 });
+  const estimate = await deepEstimate(page, testInfo);
+  await calculateDeepEstimate(page, estimate);
+  await signInAs(page, estimate.lead);
+  await page.setViewportSize({ width: 1_024, height: 768 });
+  const failures: string[] = [];
+  for (const value of [248, 256, 264, 280, 292, 320]) {
+    if (!page.url().includes('/estimates/')) expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+    await page.evaluate((key) => window.localStorage.removeItem(key), storageKey(estimate.lead.id));
+    await store(page, storageKey(estimate.lead.id), String(value));
+    expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+    await columnReady(page);
+    const rows = await readRows(await showReviewTree(page));
+    for (const row of rows.filter((candidate) => candidate.level === 4 && candidate.slNo in ROWS.names)) {
+      const original = ROWS.names[row.slNo as keyof typeof ROWS.names];
+      const most = original === SHORT_NAME ? 2 : 5;
+      if (!near(row.name.width, 56)) failures.push(`${value} px: row ${row.slNo}: the name column is ${row.name.width.toFixed(1)} px, 56.0 px (+/-2)`);
+      if (row.name.lines.length > most) failures.push(`${value} px: row ${row.slNo}: ${row.name.lines.length} lines (${row.name.lines.join(' / ')}), at most ${most}`);
+    }
+    const scrolls = await sidewaysScroll(page);
+    if (scrolls['page'] !== 0 || scrolls['body'] !== 0) failures.push(`${value} px: the page reads ${scrolls['page']}, the body ${scrolls['body']}`);
+  }
+  expect(failures, 'the Lead\'s level 4 names at 248 to 320 px').toEqual([]);
+});
