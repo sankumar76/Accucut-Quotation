@@ -47,7 +47,7 @@ import {
 import { waitUntilHydrated } from './support/design-system';
 import { showTree, tree, waitForForm } from './support/part-form';
 import { columnReady } from './support/review-tree';
-import { storageKey, store } from './support/tree-width';
+import { column, columnWidth, storageKey, store } from './support/tree-width';
 import { test } from './support/test';
 
 /**
@@ -556,4 +556,37 @@ test('DEF-226 (A5.26 baseline): SCR-06, a mouse at 1024 px, the tree at 248 to 3
     if (scrolls['page'] !== 0 || scrolls['body'] !== 0) failures.push(`${value} px: the page reads ${scrolls['page']}, the body ${scrolls['body']}`);
   }
   expect(failures, 'the Lead\'s level 4 names at 248 to 320 px').toEqual([]);
+});
+
+/**
+ * PRINT ONLY (F-2), never merged. SCR-06 baseline above reads the rows straight after `page.goto`, with no wait for the stored width, which the page applies after hydration (use-tree-width.ts). This case waits until the tree
+ * column has the stored width, then prints the level 4 name column of rows 1.1.1.2 and 1.1.1.3 at each width with a mouse. Every column value is printed, not asserted.
+ */
+test('PRINT ONLY (F-2, not to merge): SCR-06, a mouse at 1024 px, the tree at 248 to 320 px after the stored width applies: the level 4 name column is printed', async ({ page }, testInfo: TestInfo) => {
+  test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', OWN_WIDTH);
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1_024, height: 768 });
+  const estimate = await deepEstimate(page, testInfo);
+  await calculateDeepEstimate(page, estimate);
+  await signInAs(page, estimate.lead);
+  await page.setViewportSize({ width: 1_024, height: 768 });
+  for (const value of [248, 256, 264, 280, 300, 320]) {
+    if (!page.url().includes('/estimates/')) expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+    await page.evaluate((key) => window.localStorage.removeItem(key), storageKey(estimate.lead.id));
+    await store(page, storageKey(estimate.lead.id), String(value));
+    expect((await page.goto(`/estimates/${estimate.code}`))?.status()).toBe(200);
+    await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+    await columnReady(page);
+    await expect.poll(() => columnWidth(page), { message: `the tree column reaches the stored ${value} px`, timeout: 15_000 }).toBe(value);
+    const nav = await showReviewTree(page);
+    const rows = await readRows(nav);
+    const treeColumn = (await column(page).evaluate((element) => element.getBoundingClientRect().width)).toFixed(1);
+    const scrolls = JSON.stringify(await sidewaysScroll(page));
+    const found = [ROWS.level4.usual, ROWS.level4.short].map((slNo) => rows.find((candidate) => candidate.slNo === slNo));
+    for (const row of found) {
+      if (row === undefined) continue;
+      print(`[F-2] SCR-06 ${value} px ${row.slNo} (level ${row.level}): column ${row.name.column.toFixed(1)} px, name box ${row.name.width.toFixed(1)} px, ${row.name.lines.length} lines "${row.name.lines.join(' / ')}", link ${row.linkHeight.toFixed(1)} px, tree column ${treeColumn} px, scrolls = ${scrolls}`);
+    }
+    expect(found.map((row) => row?.slNo), `${value} px: both level 4 rows were found`).toEqual([ROWS.level4.usual, ROWS.level4.short]);
+  }
 });
