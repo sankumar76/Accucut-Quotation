@@ -77,7 +77,8 @@ export const APPROVE_LABEL = 'Approve and lock';
 export const DOWNLOAD_LABEL = 'Download .xlsx';
 /** What the control says while a press is under way (a polite live line, read by a screen reader), and when no usable answer came (STORY-06.04; UX spec SCR-06 "Loading" and "Error"). */
 export const CALCULATING_LINE = 'Calculating. This takes a moment.';
-export const CALCULATE_FAILED = 'We could not calculate this estimate. Nothing was changed. Try again.';
+/** The Error row of SCR-06 (ux-spec 0.30, DL-844 (6)). The press is a write, so it never says "Nothing was changed" (section 6.0). */
+export const CALCULATE_FAILED = 'We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.';
 export const APPROVE_NOT_CALCULATED_REASON = 'Calculate first. Approving is available once the figures have been calculated.';
 export const APPROVE_CLEARED_REASON = 'Recalculate first. Approving is available once the figures have been calculated again.';
 /** A Draft with current figures (an estimate that was unlocked, STORY-06.08): the third of the reasons Approve and lock is off, ruled in ux-spec v0.31 (SCR-06, SCR-08 and SCR-16 words, ruling 3). The way on is Recalculate. */

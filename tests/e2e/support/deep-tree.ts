@@ -136,7 +136,7 @@ export interface RowReading {
   readonly linkLeft: number;
   readonly linkHeight: number;
   /** The name: its box, its font, the lines it takes, and the lines as text (a break inside a word is a break between two letters of one word). */
-  readonly name: { readonly width: number; /** The width of the name's text column: its box less its own left and right padding (A5.26 gives the Engineer's name a 26 px right padding for the status icon, so the box alone is no longer the column). */ readonly column: number; /** The name's computed `padding-right` (0 until a row wraps: A5.29 gives a wrapped Lead's row 26 or 50 px for the status icon). */ readonly paddingRight: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string> };
+  readonly name: { readonly width: number; /** The width of the name's text column: its box less its own left and right padding (A5.26 gives the Engineer's name a 26 px right padding for the status icon, so the box alone is no longer the column). */ readonly column: number; /** The name's computed `padding-right`: the status icon's room (A5.26 gives the Engineer's name 26 px; A5.29 gives the Lead's row 0 until it wraps, then 26 or 50 px). */ readonly paddingRight: number; readonly fontSize: number; readonly lineHeight: number; readonly lines: ReadonlyArray<string>; /** The name as the page has it (the text a person can read, single-spaced), for the word-split check. */ readonly text: string };
   readonly figure: { readonly text: string; readonly width: number; readonly left: number; readonly right: number; readonly fontSize: number; readonly lineHeight: number } | null;
   /** Sub-line 1 (`data-tree-fig`): its left edge and its height, and the count in it. */
   readonly line1: { readonly left: number; readonly right: number; readonly height: number } | null;
@@ -180,6 +180,15 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
       }
       return lines.map((line) => line.text.trim()).filter((line) => line !== '');
     };
+    /** The text a person can read in an element: every text node but the screen-reader-only ones, with its white space collapsed. */
+    const readableText = (element: Element): string => {
+      let text = '';
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.sr-only') === null) text += node.textContent ?? '';
+      }
+      return text.replace(/\s+/g, ' ').trim();
+    };
     const items = Array.from(root.querySelectorAll('li[data-part-row]'));
     return items.map((item) => {
       const box = item.querySelector(':scope > div') ?? item;
@@ -210,6 +219,7 @@ export function readRows(nav: Locator): Promise<RowReading[]> {
           fontSize: nameStyle === null ? -1 : parseFloat(nameStyle.fontSize),
           lineHeight: nameStyle === null ? -1 : parseFloat(nameStyle.lineHeight),
           lines: nameElement === null ? [] : linesOf(nameElement),
+          text: nameElement === null ? '' : readableText(nameElement),
         },
         figure:
           figureBox === null || figureStyle === null

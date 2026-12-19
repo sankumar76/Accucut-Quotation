@@ -429,7 +429,7 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
    * row is 69 px (a 1 px top border, 12 px above and below, a 44 px button) and a row more is 56 px more. Its element carries data-sticky-bar="bottom", so use-sticky-offsets.ts measures it and the tree card, the
    * scroll padding and the focus keep clear of it. A class and not a string of utilities: it is in the review's server markup only, but the one place its numbers are written is here. The buttons sit to the right (the
    * mock-up's spacer); 16 px at the sides, 32 px from 1280 px; below 768 px the buttons fill their row (flex: 1 1 auto); in a window under 521 px high (400 percent zoom of a laptop) the bar is not pinned, as a bar
-   * of 125 px or more would fill the view (WCAG 1.4.10, 2.4.11).
+   * of 125 px or more would fill the view (WCAG 1.4.10, 2.4.11). The failed-Recalculate message, and the busy line while the page refreshes after it, are rows of the bar of their own: the unlayered rules after this block (A2.10, A2.12, A2.13).
    */
   .review-action-bar {
     position: sticky;
@@ -463,6 +463,17 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
       position: static;
     }
   }
+}
+
+/* The failed-Recalculate message (UX ruling A2.10, A2.12, A2.13; DL-844 C7, DL-847): a row of its own above the buttons, so it is never a member of a button row. The wrapper that holds it stops being a box, so the button is a flex item of the bar as it is when there is no message. While the refresh that follows a failed press runs, the busy line is a second row of its own between the message and the buttons (order -1; the message is -2, the buttons 0): never a member of a button row. Unlayered, so the utilities of the alert and the layered bar rules cannot beat it. Keyed on hooks the markup already has (the Recalculate wrapper is the only bar child that holds a data-slot="alert"; the first-open failure lines of the other buttons carry none): nothing in RecalculateButton or the bar changes. The busy-line rule sets only order, flex and min-width, which the idle sr-only paragraph (absolutely positioned) ignores; it must never set display, position, margin, padding, width or height, or it would un-hide the empty line. */
+.review-action-bar > div:has(> [data-slot='alert']) { display: contents; }
+.review-action-bar > div:has(> [data-slot='alert']) > button { width: auto; }
+.review-action-bar > div > [data-slot='alert'] { order: -2; flex: 0 0 100%; min-width: 0; padding: var(--s-2) var(--s-3); gap: var(--s-2); font-size: var(--fs-label); line-height: var(--lh-label); }
+.review-action-bar > div > [data-slot='alert'] > svg { width: 16px; height: 16px; margin-top: 0; }
+.review-action-bar > div > [data-slot='alert'] [data-slot='alert-description'] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.review-action-bar > div:has(> [data-slot='alert']) > p { order: -1; flex: 0 0 100%; min-width: 0; }
+@media (max-width: 767px) {
+  .review-action-bar > div:has(> [data-slot='alert']) > button { flex: 1 1 auto; }
 }
 
 /* Shimmer, spin and slide transitions are off for people who ask for less motion (UX spec section 8, AC-6). */
@@ -500,8 +511,8 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
   [data-drawing-region] { max-width: calc(100% - max(min(300px, 100% - 248px), var(--tree-w)) - 14.5rem - 2 * var(--s-4)); }
 }
 
-/* The Engineer's row with a mouse from 1024 px WRAPS (AQP-653, DEF-226, DEF-228; UX ruling A5.26, DL-829 to DL-831). When the name cannot have 36 px on the line of the tile and the number, the name and the status icon go to a second line together: a level 4 row below a tree of 300 px, a level 3 row below 265 px, and no row of level 1 or 2 at 248 px or wider. The row decides from its own width and its own number, so there is no breakpoint to write. Unlayered, like the blocks above, so the utilities of the link cannot beat it, and keyed on the hooks the markup already has (the Engineer's link is the only one with data-part-id): nothing in TreeRowFace or TreeNode changes, and the Lead's row (a grid, no data-part-id) is not reached by this block: the Lead's row is the A5.29 block's, below, in every look. The name's flex-basis is 62 px, 36 px of text and the 26 px it keeps for the icon (18 px and the 8 px gap); the icon takes those 26 px back with a negative margin, so its outer size in the line is 0 (8 + 18 - 26): it can never be the item that overflows, and so it can never sit alone on the second line. */
-@media (width >= 1024px) and (pointer: fine) {
+/* The Engineer's row WRAPS on every look but 768 to 1023 px: a mouse or a finger from 1024 px, and phones below 768 px (AQP-653, AQP-656, DEF-226, DEF-228, F-1, F-1d; UX ruling A5.26, A5.27, A5.28, DL-829 to DL-831, DL-843). When the name cannot have 36 px on the line of the tile and the number, the name and the status icon go to a second line together: a level 4 row below a tree of 300 px, a level 3 row below 265 px, and no row of level 1 or 2 at 248 px or wider. The row decides from its own width and its own number, so there is no breakpoint to write. Unlayered, like the blocks above, so the utilities of the link cannot beat it, and keyed on the hooks the markup already has (the Engineer's link is the only one with data-part-id): nothing in TreeRowFace or TreeNode changes, and the Lead's row (a grid, no data-part-id) is not reached by this block: the Lead's row is the A5.29 block's, below, in every look; nor is 768 to 1023 px (the link is 526 px or wider there, so no row can wrap). DEF-229's named exception (the level 5 triangle row at a tree of 248 px) stays the mouse's alone: with a finger or on a phone the line has 134 px or more, so no cell needs it. The name's flex-basis is 62 px, 36 px of text and the 26 px it keeps for the icon (18 px and the 8 px gap); the icon takes those 26 px back with a negative margin, so its outer size in the line is 0 (8 + 18 - 26): it can never be the item that overflows, and so it can never sit alone on the second line. */
+@media (width < 768px), (width >= 1024px) {
   a[data-part-id] { flex-wrap: wrap; row-gap: var(--s-1); }
   a[data-part-id] > [data-sl-no] + span { flex: 1 1 62px; padding-right: 26px; }
   a[data-part-id] > [data-completeness] { margin-left: -26px; }

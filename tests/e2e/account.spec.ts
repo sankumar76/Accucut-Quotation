@@ -4,7 +4,9 @@ import { expect, type APIRequestContext, type Browser, type Locator, type Page, 
 
 // `useFreshAddress` is a helper of this suite whose name starts with `use` but is not a React hook; the alias keeps the hooks rule from reading it as one.
 import { createDisposableUser, E2E_PASSWORD, signInThroughThePage, signInWithoutThePage, useFreshAddress as setFreshAddress } from './support/auth';
+import { expectPageTitle } from './support/axe-settle';
 import { expectNoAxeViolations, horizontalOverflow, TABLET_MIN_WIDTH, TOUCH_TARGET, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
+import { ACCOUNT_PAGE_TITLE } from './support/page-titles';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
 
@@ -395,6 +397,8 @@ test.describe('"Set a new password" (AC-5, AC-7)', () => {
     await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
     await waitUntilHydrated(page, 'form[aria-label="Change password"]', 'onSubmit');
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // DEF-161 finding 2 (AQP-525, DL-877): the title ("Your account", not the heading's "Set a new password") is in place before the scan.
+    await expectPageTitle(page, ACCOUNT_PAGE_TITLE);
     await expectNoAxeViolations(page);
 
     // Every other page opens this one, and every other API route says so.
