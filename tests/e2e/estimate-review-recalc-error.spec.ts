@@ -375,74 +375,72 @@ async function pressAtTheCentre(page: Page): Promise<void> {
   const after = await page.evaluate(() => window.scrollY);
   expect(Math.abs(after - before), `the page did not move for the press (scrollY ${before.toFixed(1)} before, ${after.toFixed(1)} right after)`).toBeLessThanOrEqual(1);
 }
+/** One "View cost details" link at one moment: its box, and the sticky bars (`<data-sticky-bar> <tag>#<id>`) whose boxes it overlaps by more than 1 px on both axes. */
+interface CostLinkReading {
+  readonly top: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly right: number;
+  readonly bars: ReadonlyArray<string>;
+}
+
 /**
- * DL-880 (e), before the settled axe scan: a "View cost details" link that overlaps either sticky bar (the top bars, or the bottom action bar) is scrolled clear with `scrollIntoView({ block: 'center' })`; one line says whether
- * anything was scrolled. Then asserted: every such link that is on the screen lies fully clear of both bars (below the top bars' bottom edge and above the bottom bar's top edge, within 1 px), the focus is still on Recalculate,
- * and the bar's height is the same before and after (within 1 px). A link that is wholly off the screen is under no bar and is left alone. The other presses of the case are not touched.
+ * DL-880 (e) and DL-884, before the settled axe scan: a "View cost details" link is clear when its box overlaps NO visible `[data-sticky-bar]` element, top or bottom, by more than 1 px on both axes; each bar is taken as it is at
+ * that moment, stuck or still in the page's flow (the section strip is a top bar that sits in the flow until it reaches the header, so one edge for all top bars would be wrong). A link that is not clear is scrolled clear with
+ * `scrollIntoView({ block: 'center' })`. One line per link says its box and the bars it overlapped before and after. Then asserted, for EVERY visible link (an off-screen link passes on its own merits): it overlaps no bar; the
+ * focus is still on Recalculate; and the bar's height is the same across the scroll (within 1 px). The other presses of the case are not touched.
  */
 async function scrollCostLinksClear(page: Page, look: Look, state: State): Promise<void> {
   const barBefore = (await readBar(page)).bar.height;
-  const read = await page.evaluate(() => {
+  const read = await page.evaluate(async () => {
     const visible = (element: Element): boolean => element.getClientRects().length > 0;
-    const edges = (): { readonly top: number; readonly bottom: number } => ({
-      top: Math.max(0, ...Array.from(document.querySelectorAll("[data-sticky-bar='top']")).filter(visible).map((bar) => bar.getBoundingClientRect().bottom)),
-      bottom: Math.min(window.innerHeight, ...Array.from(document.querySelectorAll("[data-sticky-bar='bottom']")).filter(visible).map((bar) => bar.getBoundingClientRect().top)),
-    });
+    const measure = (): { readonly links: Array<{ readonly top: number; readonly bottom: number; readonly left: number; readonly right: number; readonly bars: string[] }>; readonly barBoxes: string[] } => {
+      const bars = Array.from(document.querySelectorAll('[data-sticky-bar]')).filter(visible);
+      const nameOf = (bar: Element): string => `${bar.getAttribute('data-sticky-bar') ?? ''} ${bar.tagName.toLowerCase()}#${bar.id}`;
+      const links = Array.from(document.querySelectorAll('a')).filter((element) => (element.textContent ?? '').trim() === 'View cost details' && visible(element));
+      return {
+        links: links.map((link) => {
+          const box = link.getBoundingClientRect();
+          const hits = bars.filter((bar) => {
+            const other = bar.getBoundingClientRect();
+            return Math.min(box.right, other.right) - Math.max(box.left, other.left) > 1 && Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) > 1;
+          });
+          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, bars: hits.map(nameOf) };
+        }),
+        barBoxes: bars.map((bar) => {
+          const box = bar.getBoundingClientRect();
+          return `${nameOf(bar)} top ${box.top.toFixed(1)} bottom ${box.bottom.toFixed(1)}`;
+        }),
+      };
+    };
+    const before = measure();
     const links = Array.from(document.querySelectorAll('a')).filter((element) => (element.textContent ?? '').trim() === 'View cost details' && visible(element));
-    const onScreen = (link: Element): boolean => {
-      const box = link.getBoundingClientRect();
-      return box.bottom > 0 && box.top < window.innerHeight;
-    };
-    const isClear = (link: Element): boolean => {
-      const box = link.getBoundingClientRect();
-      const now = edges();
-      return box.top >= now.top - 1 && box.bottom <= now.bottom + 1;
-    };
     let scrolled = 0;
-    for (const link of links) {
-      if (onScreen(link) && !isClear(link)) {
+    for (const [index, link] of links.entries()) {
+      if ((before.links[index]?.bars.length ?? 0) > 0) {
         link.scrollIntoView({ block: 'center' });
         scrolled += 1;
       }
     }
-    const now = edges();
-    return {
-      total: links.length,
-      scrolled,
-      topEdge: now.top,
-      bottomEdge: now.bottom,
-      boxes: links.map((link) => {
-        const box = link.getBoundingClientRect();
-        return { top: box.top, bottom: box.bottom, onScreen: onScreen(link) };
-      }),
-    };
-  });
-  // Two frames, so the scroll has been laid out before anything is read again.
-  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-  const after = await page.evaluate(() => {
-    const visible = (element: Element): boolean => element.getClientRects().length > 0;
-    const topEdge = Math.max(0, ...Array.from(document.querySelectorAll("[data-sticky-bar='top']")).filter(visible).map((bar) => bar.getBoundingClientRect().bottom));
-    const bottomEdge = Math.min(window.innerHeight, ...Array.from(document.querySelectorAll("[data-sticky-bar='bottom']")).filter(visible).map((bar) => bar.getBoundingClientRect().top));
-    const links = Array.from(document.querySelectorAll('a')).filter((element) => (element.textContent ?? '').trim() === 'View cost details' && visible(element));
-    return {
-      topEdge,
-      bottomEdge,
-      boxes: links.map((link) => {
-        const box = link.getBoundingClientRect();
-        return { top: box.top, bottom: box.bottom, onScreen: box.bottom > 0 && box.top < window.innerHeight };
-      }),
-      activeId: document.activeElement?.id ?? '',
-    };
+    // Two frames, so the scroll has been laid out before anything is read again.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const after = measure();
+    return { before, after, scrolled, activeId: document.activeElement?.id ?? '' };
   });
   const barAfter = (await readBar(page)).bar.height;
-  print(`[A-clear] ${look.width} x ${look.height} ${state}: ${read.scrolled} of ${read.total} "View cost details" links overlapped a sticky bar and were scrolled clear (top edge ${after.topEdge.toFixed(1)}, bottom edge ${after.bottomEdge.toFixed(1)}, bar h ${barBefore.toFixed(1)} before and ${barAfter.toFixed(1)} after)`);
-  expect(after.boxes.length, `${state}, ${look.width} x ${look.height}: the page has "View cost details" links`).toBeGreaterThan(0);
-  for (const [index, box] of after.boxes.entries()) {
-    if (!box.onScreen) continue;
-    expect(box.top >= after.topEdge - 1 && box.bottom <= after.bottomEdge + 1, `${state}, ${look.width} x ${look.height}: link ${index + 1} (top ${box.top.toFixed(1)}, bottom ${box.bottom.toFixed(1)}) is clear of both bars (below ${after.topEdge.toFixed(1)}, above ${after.bottomEdge.toFixed(1)})`).toBe(true);
+  const where = `${state}, ${look.width} x ${look.height}`;
+  const describe = (reading: CostLinkReading): string => `top ${reading.top.toFixed(1)} bottom ${reading.bottom.toFixed(1)} left ${reading.left.toFixed(1)} right ${reading.right.toFixed(1)}, overlaps [${reading.bars.join('; ') || 'no bar'}]`;
+  print(`[A-clear] ${where}: ${read.scrolled} of ${read.before.links.length} "View cost details" links overlapped a sticky bar and were scrolled; bars after: ${read.after.barBoxes.join(' | ')}; bar h ${barBefore.toFixed(1)} before, ${barAfter.toFixed(1)} after`);
+  for (const [index, link] of read.before.links.entries()) {
+    const later = read.after.links[index];
+    print(`[A-clear] ${where}: link ${index + 1}: before: ${describe(link)}; after: ${later === undefined ? 'gone' : describe(later)}`);
   }
-  expect(after.activeId, `${state}, ${look.width} x ${look.height}: the focus is still on Recalculate after the scroll`).toBe('review-calculate');
-  expect(Math.abs(barAfter - barBefore), `${state}, ${look.width} x ${look.height}: the bar's height is the same across the scroll (${barBefore.toFixed(1)} before, ${barAfter.toFixed(1)} after)`).toBeLessThanOrEqual(1);
+  expect(read.after.links.length, `${where}: the page has "View cost details" links`).toBeGreaterThan(0);
+  for (const [index, link] of read.after.links.entries()) {
+    expect(link.bars, `${where}: link ${index + 1} (${describe(link)}) overlaps no sticky bar`).toEqual([]);
+  }
+  expect(read.activeId, `${where}: the focus is still on Recalculate after the scroll`).toBe('review-calculate');
+  expect(Math.abs(barAfter - barBefore), `${where}: the bar's height is the same across the scroll (${barBefore.toFixed(1)} before, ${barAfter.toFixed(1)} after)`).toBeLessThanOrEqual(1);
 }
 const alertOf = (page: Page) => page.locator('#review-actions [role="alert"]');
 
