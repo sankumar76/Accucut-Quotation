@@ -18,7 +18,7 @@ export const DIAG_TAG = '[DIAG-T]';
 /** One thing seen in the page: when (ms after the recorder was installed), what kind, the detail, and `document.title` when it was seen (a mutation callback runs just after the change). */
 export interface LogEntry {
   readonly at: number;
-  readonly kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState';
+  readonly kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState' | 'scan' | 'announcer';
   readonly detail: string;
   readonly title: string;
 }
@@ -68,6 +68,11 @@ interface RecorderHandle {
 export interface TitleRecorder {
   /** After the scan: prints one line of counts and takes the recorder down. */
   finish(): Promise<void>;
+  /**
+   * Reads what Next's route announcer holds now (the text a screen reader is given after a soft navigation), puts it in the log with its time on the recorder's clock and prints one line. Reading only: no assertion.
+   * Next's `AppRouterAnnouncer` takes `document.title` when the router's tree changes and the page's first `h1` when the title is empty (node_modules/next/dist/client/components/app-router-announcer.js).
+   */
+  noteAnnouncer(label: string): Promise<void>;
 }
 
 const recorders = new WeakMap<Page, RecorderHandle>();
@@ -91,7 +96,7 @@ function printLines(lines: ReadonlyArray<string>): void {
 /** What the recorder holds in the page, or `null` when the page no longer has it (the document was replaced since it was installed). */
 async function readRecording(page: Page): Promise<PageRecording | null> {
   return page.evaluate(() => {
-    const state = (window as unknown as { __diagT?: { startedAt: number; log: Array<{ at: number; kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState'; detail: string; title: string }> } }).__diagT;
+    const state = (window as unknown as { __diagT?: { startedAt: number; log: Array<{ at: number; kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState' | 'scan' | 'announcer'; detail: string; title: string }> } }).__diagT;
     if (state === undefined) return null;
     const rsc = performance
       .getEntriesByType('resource')
@@ -114,8 +119,8 @@ export async function recordTitleChanges(page: Page): Promise<TitleRecorder> {
       const holder = window as unknown as { __diagT?: { startedAt: number; log: unknown[]; stop: () => void } };
       holder.__diagT?.stop();
       const startedAt = performance.now();
-      const log: Array<{ at: number; kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState'; detail: string; title: string }> = [];
-      const note = (kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState', detail: string): void => {
+      const log: Array<{ at: number; kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState' | 'scan' | 'announcer'; detail: string; title: string }> = [];
+      const note = (kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState' | 'scan' | 'announcer', detail: string): void => {
         log.push({ at: Math.round(performance.now() - startedAt), kind, detail, title: document.title });
       };
       // Six frames of whoever called, not this helper and not the wrapper: frame 0 is the error's own header line, 1 is this helper, 2 is the wrapper.
@@ -189,6 +194,24 @@ export async function recordTitleChanges(page: Page): Promise<TitleRecorder> {
     // A recorder that could not be installed is not a failure of the case: the scan goes on without it.
   }
   return {
+    async noteAnnouncer(label: string): Promise<void> {
+      try {
+        const reading = await page.evaluate((what) => {
+          const state = (window as unknown as { __diagT?: { startedAt: number; log: Array<{ at: number; kind: 'announcer'; detail: string; title: string }> } }).__diagT;
+          // The element Next adds to the body: `<next-route-announcer>` with an open shadow root that holds one `div#__next-route-announcer__` (role alert, aria-live assertive).
+          const holder = document.getElementsByTagName('next-route-announcer')[0];
+          const node = holder?.shadowRoot?.getElementById('__next-route-announcer__') ?? null;
+          const text = node === null ? null : (node.textContent ?? '');
+          const at = state === undefined ? null : Math.round(performance.now() - state.startedAt);
+          state?.log.push({ at: at ?? 0, kind: 'announcer', detail: `${what}: ${text === null ? 'no announcer element' : `"${text}"`}`, title: document.title });
+          return { at, text, title: document.title };
+        }, label);
+        const holds = reading.text === null ? 'no announcer element' : `holds "${reading.text}"`;
+        printLines([`announcer ${label} | ${reading.at === null ? 'recorder clock unavailable' : `+${String(reading.at)} ms`} | the route announcer ${holds} | document.title then "${reading.title}"`]);
+      } catch {
+        // Nothing here may change the result of the case.
+      }
+    },
     async finish(): Promise<void> {
       try {
         const recording = await readRecording(page);
@@ -210,6 +233,23 @@ export async function recordTitleChanges(page: Page): Promise<TitleRecorder> {
       }
     },
   };
+}
+
+/**
+ * Stamps the scan on the recorder's clock (the page's `performance.now()` since the recorder was installed, as every other entry): called by `expectNoAxeViolations` just before `analyze()` ("scan start") and just
+ * after it ("scan end"), so a failure block shows whether the scan fell inside a window with no title. With no recorder installed on the page it returns at once and runs nothing in the page: the other scans of the suite
+ * are not touched. A scan entry is in the log and is not one of the counts.
+ */
+export async function stampScan(page: Page, label: 'scan start' | 'scan end'): Promise<void> {
+  if (!recorders.has(page)) return;
+  try {
+    await page.evaluate((what) => {
+      const state = (window as unknown as { __diagT?: { startedAt: number; log: Array<{ at: number; kind: 'scan'; detail: string; title: string }> } }).__diagT;
+      state?.log.push({ at: Math.round(performance.now() - state.startedAt), kind: 'scan', detail: what, title: document.title });
+    }, label);
+  } catch {
+    // Nothing here may change the result of the scan.
+  }
 }
 
 /** The shape of what `AxeBuilder.analyze()` returns that the block reads. */

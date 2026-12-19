@@ -19,6 +19,7 @@ const HELPER = read('../e2e/support/design-system.ts');
 const REVIEW_SPEC = read('../e2e/estimate-review-tree.spec.ts');
 const NAMES_SPEC = read('../e2e/estimate-tree-names.spec.ts');
 const OVERDUE_SPEC = read('../e2e/overdue-bell.spec.ts');
+const PRODUCTION_SPEC = read('../e2e/title-diagnostic-production.spec.ts');
 const ACCOUNT_SPEC = read('../e2e/account.spec.ts');
 
 const entry = (kind: LogEntry['kind'], detail = ''): LogEntry => ({ at: 1, kind, detail, title: 'T' });
@@ -82,11 +83,98 @@ describe('DIAG-T: a pass prints the full log when anything was recorded, and the
   });
 });
 
+describe('DIAG-T: the scan is stamped on the recorder\'s clock (scan start, scan end), and only where a recorder is installed', () => {
+  it('a scan entry is in the log but is not an activity: the counts and the all-zero pass line do not change', () => {
+    expect(countsOf([entry('scan', 'scan start'), entry('scan', 'scan end')], 0, 0)).toEqual({ title: 0, head: 0, root: 0, pushState: 0, replaceState: 0, rsc: 0, navigations: 0 });
+    expect(hasActivity(countsOf([entry('scan', 'scan start')], 0, 0))).toBe(false);
+  });
+
+  it('the full log writes the stamps in the same line shape as the rest, with document.title at that moment', () => {
+    expect(
+      recordingLines([{ at: 100, kind: 'title', detail: 'removed TITLE "Estimate"', title: '' }, { at: 110, kind: 'scan', detail: 'scan start', title: '' }, { at: 190, kind: 'scan', detail: 'scan end', title: 'Estimate' }], [], []),
+    ).toEqual([
+      'recorded +100 ms title: removed TITLE "Estimate" | document.title then ""',
+      'recorded +110 ms scan: scan start | document.title then ""',
+      'recorded +190 ms scan: scan end | document.title then "Estimate"',
+    ]);
+  });
+
+  it('the helper stamps just before the scan and just after it, nothing else in it changes, and the stamp is a no-op with no recorder', () => {
+    expect(HELPER).toMatch(/\n  await stampScan\(page, 'scan start'\);\n  const results = await \(options\.exclude/);
+    expect(HELPER).toMatch(/import \{ printTitleDiagnostics, stampScan \} from '\.\/title-diagnostic';/);
+    expect(HELPER.match(/stampScan\(/g)).toHaveLength(2);
+    const code = withoutComments(DIAGNOSTIC);
+    const stamp = code.slice(code.indexOf('export async function stampScan'), code.indexOf('/** The shape of what `AxeBuilder.analyze()`'));
+    expect(stamp).toMatch(/if \(!recorders\.has\(page\)\) return;/);
+    expect(stamp).toMatch(/page\.evaluate\(\(what\) => \{/);
+    expect(stamp).toContain('performance.now() - state.startedAt');
+    expect(stamp).toContain('}, label)');
+    expect(stamp).toMatch(/catch \{/);
+  });
+});
+
+describe('DIAG-T: the route announcer is read, logged and printed, with no assertion (DL-892 (3))', () => {
+  it('an announcer entry is in the log and is not one of the counts', () => {
+    expect(countsOf([entry('announcer', 'after the row press: ""')], 0, 0)).toEqual({ title: 0, head: 0, root: 0, pushState: 0, replaceState: 0, rsc: 0, navigations: 0 });
+    expect(recordingLines([{ at: 7, kind: 'announcer', detail: 'after the row press: "Estimate"', title: '' }], [], [])).toEqual(['recorded +7 ms announcer: after the row press: "Estimate" | document.title then ""']);
+  });
+
+  it('the recorder reads Next\'s announcer element, its shadow root and its live node, on the recorder\'s clock, and prints one line; it asserts nothing', () => {
+    const code = withoutComments(DIAGNOSTIC);
+    const note = code.slice(code.indexOf('async noteAnnouncer('), code.indexOf('async finish()'));
+    expect(note).toContain("document.getElementsByTagName('next-route-announcer')[0]");
+    expect(note).toContain('holder?.shadowRoot?.getElementById(\'__next-route-announcer__\')');
+    expect(note).toContain('performance.now() - state.startedAt');
+    expect(note).toContain('}, label);');
+    expect(note).toMatch(/printLines\(\[`announcer \$\{label\} \|/);
+    expect(note).toMatch(/catch \{/);
+    expect(note).not.toMatch(/\bexpect\b|\bthrow\b/);
+  });
+
+  it('only the production cases read it, after the row press and after the title wait', () => {
+    expect(PRODUCTION_SPEC.match(/noteAnnouncer\('after the row press'\)/g)).toHaveLength(2);
+    expect(PRODUCTION_SPEC.match(/noteAnnouncer\('after the title wait, at the scan'\)/g)).toHaveLength(2);
+    for (const source of [REVIEW_SPEC, NAMES_SPEC, OVERDUE_SPEC, ACCOUNT_SPEC]) expect(source).not.toContain('noteAnnouncer');
+  });
+});
+
+describe('DIAG-T: the production-server cases of the ED-37 checks record and print, and assert what the ED-37 cases assert', () => {
+  it('the file is found by the removal search (its name has title-diagnostic and its cases carry the tag), and it is a spec like the others', () => {
+    expect(PRODUCTION_SPEC).toContain("[DIAG-T]");
+    expect(PRODUCTION_SPEC.match(/test\('\[DIAG-T\] ED-37 on the production server: /g)).toHaveLength(2);
+    expect(PRODUCTION_SPEC).toMatch(/import \{ test \} from '\.\/support\/test';/);
+  });
+
+  it('it reaches the production server as estimate-review-production.spec.ts does: the baseURL of the project is PRODUCTION_URL, a fresh address, the Lead signed in through the API', () => {
+    expect(PRODUCTION_SPEC).toContain("test.use({ baseURL: PRODUCTION_URL, storageState: { cookies: [], origins: [] } });");
+    expect(PRODUCTION_SPEC).toContain('await useFreshAddress(context);');
+    expect(PRODUCTION_SPEC).toContain('await signInWithoutThePage(page, E2E_LEAD.email, E2E_PASSWORD);');
+    expect(PRODUCTION_SPEC).toContain("const HEADERS = { origin: PRODUCTION_URL, 'content-type': 'application/json' };");
+    expect(PRODUCTION_SPEC).not.toContain('DEVELOPMENT_URL');
+  });
+
+  it('each case installs the recorder before the row is pressed, then does what the ED-37 case does and asserts what it asserts, and nothing is skipped or softened', () => {
+    const menu = PRODUCTION_SPEC.slice(PRODUCTION_SPEC.indexOf("test('[DIAG-T] ED-37 on the production server: axe finds nothing serious with the \"+\" menu open"), PRODUCTION_SPEC.indexOf("test('[DIAG-T] ED-37 on the production server: axe finds nothing serious with the delete dialog open"));
+    const dialog = PRODUCTION_SPEC.slice(PRODUCTION_SPEC.indexOf("test('[DIAG-T] ED-37 on the production server: axe finds nothing serious with the delete dialog open"));
+    expect(menu).toMatch(/const titleLog = await recordTitleChanges\(page\);\n\s*await openTreePanel\(page\);\n\s*await reviewRow\(page, '1'\)\.click\(\);\n\s*await titleLog\.noteAnnouncer\('after the row press'\);\n\s*await openTreePanel\(page\);/);
+    expect(menu).toMatch(/await expect\(page\.getByRole\('menu'\)\)\.toBeVisible\(\);\n\s*await expectPageTitle\(page, ESTIMATE_PAGE_TITLE\);\n\s*await titleLog\.noteAnnouncer\('after the title wait, at the scan'\);\n\s*await expectNoAxeViolations\(page\);\n\s*await titleLog\.finish\(\);/);
+    expect(menu).not.toContain('expectDialogSettled');
+    expect(dialog).toMatch(/const titleLog = await recordTitleChanges\(page\);\n\s*await openTreePanel\(page\);\n\s*await reviewRow\(page, '1'\)\.click\(\);\n\s*await titleLog\.noteAnnouncer\('after the row press'\);\n\s*await openTreePanel\(page\);/);
+    expect(dialog).toMatch(/await expect\(page\.getByRole\('alertdialog'\)\)\.toBeVisible\(\);\n\s*await expectPageTitle\(page, ESTIMATE_PAGE_TITLE\);\n\s*await expectDialogSettled\(page\);\n\s*await titleLog\.noteAnnouncer\('after the title wait, at the scan'\);\n\s*await expectNoAxeViolations\(page\);\n\s*await titleLog\.finish\(\);/);
+    expect(PRODUCTION_SPEC).not.toMatch(/test\.skip|test\.fixme|\.soft\(|expect\.soft|retries/);
+  });
+
+  it('no config, workflow or package file is part of it: the spec is the only new file next to the support module', () => {
+    // The production server is the config's own second web server, started in every shard: the spec only chooses it with `baseURL`.
+    expect(read('../../playwright.config.ts')).toContain('npx next start --port ${PRODUCTION_PORT}');
+  });
+});
+
 describe('DIAG-T: the helper prints only for a document-title violation, and its assertion is as it was', () => {
   it('the block is printed straight after analyze(), only when a violation is `document-title`, and before the summary and the assertion', () => {
-    expect(HELPER).toMatch(/import \{ printTitleDiagnostics \} from '\.\/title-diagnostic';/);
+    expect(HELPER).toMatch(/import \{ printTitleDiagnostics, stampScan \} from '\.\/title-diagnostic';/);
     expect(HELPER).toMatch(
-      /const results = await \(options\.exclude === undefined \? builder : builder\.exclude\(options\.exclude\)\)\.analyze\(\);\n(?: *\/\/.*\n)*  if \(results\.violations\.some\(\(violation\) => violation\.id === 'document-title'\)\) await printTitleDiagnostics\(page, results\);\n  const summary = /,
+      /const results = await \(options\.exclude === undefined \? builder : builder\.exclude\(options\.exclude\)\)\.analyze\(\);\n  await stampScan\(page, 'scan end'\);\n(?: *\/\/.*\n)*  if \(results\.violations\.some\(\(violation\) => violation\.id === 'document-title'\)\) await printTitleDiagnostics\(page, results\);\n  const summary = /,
     );
     expect(HELPER.match(/printTitleDiagnostics\(/g)).toHaveLength(1);
   });
@@ -160,6 +248,6 @@ describe('DIAG-T: where the recorder is installed (after the title wait, before 
   it('no other spec names the recorder (the other call sites of the scan run no new code)', () => {
     const folder = fileURLToPath(new URL('../e2e/', import.meta.url));
     const users = readdirSync(folder).filter((name) => name.endsWith('.ts') && read(`../e2e/${name}`).includes('recordTitleChanges')).sort();
-    expect(users).toEqual(['account.spec.ts', 'estimate-review-tree.spec.ts', 'estimate-tree-names.spec.ts', 'overdue-bell.spec.ts']);
+    expect(users).toEqual(['account.spec.ts', 'estimate-review-tree.spec.ts', 'estimate-tree-names.spec.ts', 'overdue-bell.spec.ts', 'title-diagnostic-production.spec.ts']);
   });
 });
