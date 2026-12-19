@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | Story / AC | The side navigation of every signed-in page (`app-shell.tsx:121`, the `aside`); found by the DEF-235 (2d) walk of #1157 (AQP-656) |
-| Severity | **Sev-4 Minor, provisional** (the coordinator's ruling; master to grade) |
+| Severity | **Sev-4 Minor** (confirmed by master, DL-890 (2); was provisional) |
 | Priority | **P4** (Jira Low). Placement: the first update, not fix PR 1 |
 | Type | **Product; pre-existing by reading, not measured on master.** The `aside` and the page's `scroll-padding-top` are both on master; the walk that shows it is new. |
-| Status | **New, 2026-12-18** |
+| Status | **Accepted as a G8 known limit for the first update, 2026-12-19 (delivery lead; DL-890).** Open, no fix PR before G8 |
 | Found by / date | qa-engineer, 2026-12-18, from #1157's run 50412309021 (head 945bb3a6, holds master 7eb85cff) |
 | Environment | CI, Playwright [desktop] project, the Lead, 1024 x 768, a mouse; the aside is not shown below 1024 px, so [tablet] and [mobile] skip the case. Synthetic data. |
 | Jira / GitHub | [AQP-663](https://sankumar76.atlassian.net/browse/AQP-663) (Bug, Low; labels ai-delivery, aiid-DEF-236, agent-qa-engineer, bug, sev-4, final-review; relates to AQP-656 and AQP-662) / [#1160](https://github.com/sankumar76/Accucut-Quotation/issues/1160) (bug, sev-4, ai-delivery, final-review) |
@@ -60,3 +60,8 @@ The move comes only at focus onto the first link, 6 px each time, and the page m
 ## Issues for other roles
 - **master:** the grade (Sev-4 is the coordinator's ruling), the B1 evidence once the print has scrollTop, and the B2 selector.
 - **developer (#1157):** the walk compares every step with the walk's start (`press`, `sticky-bar-focus.spec.ts:105-114`), so one early move makes every later step fail. Comparing with the step before would show where a page moves.
+
+---
+## Delivery lead's acceptance, 2026-12-19 (DL-890; recorded as relayed by the coordinator through the orchestrator; qa-engineer)
+
+The delivery lead accepted DEF-236 on 2026-12-19 as a **G8 known limit, first update**, with DEF-235 (AQP-662, #1159) going with it. **No PR for it merges to `master` before G8**; work on `fix/AQP-662-sticky-focus` (and any branch for DEF-236) resumes only after G8 (DL-890 (3)(a)). What the limit is: Tab onto the first side-navigation link scrolls the page up 6 px, twice in a full walk, desktop 1024 px and wider. Grade: Sev-4 (master, DL-890 (2)). Jira AQP-663 carries the label `known-limit` (the label AQP-656 and AQP-660 already carry; added 2026-12-19). It is item (A10) of the known-limits list in DL-890 (4), for the hand-check sheet, and in decision 5 of `g8-readiness-decisions.md`. Earlier text in this file that says the fix goes in #1157 before G8 is superseded by this decision: the CSS and tests were removed from #1157 (DL-878 (3)) and the fix is not made before G8. The defect is not closed; the status stays open until the fix merges after G8.

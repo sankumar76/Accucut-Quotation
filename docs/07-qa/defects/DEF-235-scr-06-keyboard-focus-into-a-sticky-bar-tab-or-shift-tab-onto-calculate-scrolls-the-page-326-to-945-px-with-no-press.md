@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | Story / AC | STORY-06.04 (AQP-321, Recalculate) and the SCR-06 review action bar; found while classifying #1157 (AQP-656) under DL-865 and DL-869 |
-| Severity | **Sev-3 Moderate, provisional** (master to grade) |
+| Severity | **Sev-3 Moderate** (graded by master, DL-874 and DL-890 (2); was provisional) |
 | Priority | **P3** (Jira Medium) |
 | Type | **Product; pre-existing** (the coordinator's ruling). The baseline that would show it on `master` 8999a282 with none of PR 1's CSS is DL-871's conditional branch, not yet read. |
-| Status | **New, 2026-12-18** |
+| Status | **Accepted as a G8 known limit for the first update, 2026-12-19 (delivery lead; DL-890).** Open, no fix PR before G8 |
 | Found by / date | qa-engineer, 2026-12-18 (probe commit b00d882c on #1157, DL-869 and DL-873) |
 | Build / commit | probe `b00d882caf0e80e08f3acaed8d07159812401f9a` on #1157's head (`f6f86401` plus the probe); the CSS involved is on `master` |
 | Environment | CI, Playwright desktop project, the Lead, SCR-06, a mouse (`pointer: fine`), 1024 x 768 and 768 x 1024; synthetic data |
@@ -54,3 +54,8 @@ The browser's native scroll on focus, against `html { scroll-padding-bottom: var
 ## Issues for other roles
 - **master:** the grade (Sev-3 is provisional), the list of bars in scope, and whether DL-871's baseline is still wanted once the fix is in #1157.
 - **coordinator:** the probe code (`[PROBE]` cases, `addStyleTag`, the focus wrapper, every `probe` name) must be out of #1157's squash diff; QA's check (DL-873) stands.
+
+---
+## Delivery lead's acceptance, 2026-12-19 (DL-890; recorded as relayed by the coordinator through the orchestrator; qa-engineer)
+
+The delivery lead accepted DEF-235 on 2026-12-19 as a **G8 known limit, first update**, with DEF-236 (AQP-663, #1160) going with it. **No PR for it merges to `master` before G8**; work on `fix/AQP-662-sticky-focus` (and any branch for DEF-236) resumes only after G8 (DL-890 (3)(a)). What the limit is: keyboard focus into a sticky bar jumps the page about 300 to 950 px with no press; focus is never hidden; pre-existing (`html` scroll padding, `globals.css:320-321`, since 2026-11-04). Grade: Sev-3 (master, DL-890 (2)). Jira AQP-662 carries the label `known-limit` (the label AQP-656 and AQP-660 already carry; added 2026-12-19). It is item (A9) of the known-limits list in DL-890 (4), for the hand-check sheet, and in decision 5 of `g8-readiness-decisions.md`. Earlier text in this file that says the fix goes in #1157 before G8 is superseded by this decision: the CSS and tests were removed from #1157 (DL-878 (3)) and the fix is not made before G8. The defect is not closed; the status stays open until the fix merges after G8.
