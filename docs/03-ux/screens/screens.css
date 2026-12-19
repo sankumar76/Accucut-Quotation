@@ -762,3 +762,8 @@ html[data-overlay="drag"] .tree-row[data-dragging] > .tree-item { outline: 1px d
    While it is empty it must add no gap to its flex parent, so the parent's gap (set as --dl-gap) is taken back; with the line in it, it sits one gap below the button. */
 .dl-status { margin-top: calc(-1 * var(--dl-gap, var(--s-4))); }
 .dl-status:has(> :not([hidden])) { margin-top: 0; }
+
+/* The failed-Recalculate message (A2.10, A2.13; M-3): the first, full-width row of the bar, above the buttons. 12 px on 16 px, padding 8 x 12, one sentence. */
+.actionbar > .bar-alert { order: -2; flex: 0 0 100%; min-width: 0; }
+.actionbar > .bar-alert .notice { padding: var(--s-2) var(--s-3); gap: var(--s-2); font-size: 12px; line-height: 16px; }
+.actionbar > .bar-alert .notice > .ic { width: 16px; height: 16px; margin-top: 0; }

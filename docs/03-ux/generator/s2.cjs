@@ -280,6 +280,7 @@ function figPair(no) {
 function actionbarLead() {
   const CUR = 'default notool unlocked approved cancelled removed';
   return `<div class="actionbar" role="region" aria-label="Estimate actions" data-hide="ignored">
+   <div class="bar-alert" data-show="error" hidden>${notice('danger', 'xc', '<span>We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.</span>', 'alert')}</div>
    <span class="t-label t-muted hide-mobile" data-show="default notool">Calculated ${CALC_AT} &middot; configuration version 9</span><span class="t-label t-muted hide-mobile" data-show="cleared unlockedcleared" hidden>${icon('clock', 14)} Total cleared. Last calculated ${CALC_AT} &middot; configuration version 9</span><span class="t-label t-muted hide-mobile" data-show="unlocked cancelled removed" hidden>Figures from the approval of ${APPROVED_AT} &middot; configuration version 9</span><span class="t-label t-muted hide-mobile" data-show="draft" hidden>Not calculated yet</span><span class="t-label t-muted hide-mobile" data-show="approved" hidden>${icon('lock', 14)} Locked. Values stay as approved even if rates change later.</span>
    <span class="spacer"></span>
    <a class="btn btn-ghost" href="#state=ignoredlg" data-hide="quoted">${icon('eyeoff', 18)} Ignore RFQ</a>
@@ -332,7 +333,6 @@ function scr06() {
    <div data-show="quoted" hidden>${notice('success', 'send', `<strong>Quoted on 05/11/2026, 15:10 IST by Kiran Bose.</strong><span>The quote was sent to ${TASK.cust}. This is the last status; the estimate stays locked at the approved figures.</span>`, 'status')}</div>
    <div data-show="dlstale" hidden>${notice('warn', 'download', `<strong>Changed since the last download.</strong><span>The Excel file was last downloaded on 05/11/2026, 11:30 IST by Kiran Bose, and the estimate was approved again after that. A file saved before then is out of date: download it again before you send it.</span>`, 'status')}</div>
    <div data-show="approved" data-hide="quoted" hidden>${notice('success', 'lock', `<strong>Approved and locked on ${APPROVED_AT} by Kiran Bose.</strong><span>Inputs are read-only. This estimate keeps the formulas, rates and master values it was approved with. Unlock it to change anything.<span data-hide="adminapproved cancel"> Only the Admin can cancel an approval.</span></span>`)}</div>
-   <div data-show="error" hidden>${notice('danger', 'xc', '<span>We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.</span>', 'alert')}</div>
    <div data-show="loading" hidden aria-busy="true"><p class="sr-only" role="status">Calculating</p><div class="grid-stats">${[1, 2, 3].map(() => '<div class="card stat"><span class="skeleton sk-line" style="width:60%"></span><span class="skeleton" style="height:36px;width:70%"></span><span class="skeleton sk-line" style="width:80%"></span></div>').join('')}</div></div>
    <div data-hide="loading">${summaryTiles()}</div>
    <div data-hide="draft ${CL}">${howBL()}</div>
