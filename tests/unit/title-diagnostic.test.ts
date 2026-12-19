@@ -1,0 +1,124 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { DIAG_TAG, countsLine, countsOf, type LogEntry } from '../e2e/support/title-diagnostic';
+
+/**
+ * DEF-161 finding 2 (AQP-525, #891; master's DL-878 (4) and DL-879), the diagnostic [DIAG-T]: `document-title` on `html` flaked on a run whose exact-title wait had printed "already met". So what happens to the title between
+ * that wait and the scan is recorded at the DEF-161 call sites and printed with the failure. Test-only: no assertion is changed or added, nothing is printed when a scan passes except one line of counts at a call site that
+ * has the recorder, and every other scan of the suite runs no new code. These tests pin that shape; the browser reading is the CI log. Nothing here starts a browser.
+ */
+
+const read = (relative: string): string => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8').replaceAll('\r\n', '\n');
+const withoutComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+const DIAGNOSTIC = read('../e2e/support/title-diagnostic.ts');
+const HELPER = read('../e2e/support/design-system.ts');
+const REVIEW_SPEC = read('../e2e/estimate-review-tree.spec.ts');
+const NAMES_SPEC = read('../e2e/estimate-tree-names.spec.ts');
+const OVERDUE_SPEC = read('../e2e/overdue-bell.spec.ts');
+const ACCOUNT_SPEC = read('../e2e/account.spec.ts');
+
+const entry = (kind: LogEntry['kind'], detail = ''): LogEntry => ({ at: 1, kind, detail, title: 'T' });
+
+describe('DIAG-T: the counts of one recording', () => {
+  it('has the tag', () => {
+    expect(DIAG_TAG).toBe('[DIAG-T]');
+  });
+
+  it('counts the title, head and root mutations and the two history calls, with the _rsc entries and the navigations', () => {
+    const counts = countsOf([entry('title'), entry('title'), entry('head'), entry('root'), entry('pushState'), entry('replaceState'), entry('replaceState')], 4, 2);
+    expect(counts).toEqual({ title: 2, head: 1, root: 1, pushState: 1, replaceState: 2, rsc: 4, navigations: 2 });
+    expect(countsOf([], 0, 0)).toEqual({ title: 0, head: 0, root: 0, pushState: 0, replaceState: 0, rsc: 0, navigations: 0 });
+  });
+
+  it('says the counts on one line', () => {
+    expect(countsLine({ title: 2, head: 1, root: 0, pushState: 1, replaceState: 2, rsc: 4, navigations: 2 })).toBe(
+      'recorder: title mutations 2, other head mutations 1, root mutations 0, pushState 1, replaceState 2, _rsc entries 4, navigations 2',
+    );
+  });
+});
+
+describe('DIAG-T: the helper prints only for a document-title violation, and its assertion is as it was', () => {
+  it('the block is printed straight after analyze(), only when a violation is `document-title`, and before the summary and the assertion', () => {
+    expect(HELPER).toMatch(/import \{ printTitleDiagnostics \} from '\.\/title-diagnostic';/);
+    expect(HELPER).toMatch(
+      /const results = await \(options\.exclude === undefined \? builder : builder\.exclude\(options\.exclude\)\)\.analyze\(\);\n(?: *\/\/.*\n)*  if \(results\.violations\.some\(\(violation\) => violation\.id === 'document-title'\)\) await printTitleDiagnostics\(page, results\);\n  const summary = /,
+    );
+    expect(HELPER.match(/printTitleDiagnostics\(/g)).toHaveLength(1);
+  });
+
+  it('the scan, its rules and its assertion are the ones there were: the same builder, the same summary, the same `toEqual([])`, nothing soft', () => {
+    expect(HELPER).toContain("const builder = new AxeBuilder({ page }).options({ resultTypes: ['violations'] }).withTags(AXE_TAGS);");
+    expect(HELPER).toContain('  expect(summary).toEqual([]);\n}');
+    expect(HELPER.match(/expect\(summary\)\.toEqual\(\[\]\)/g)).toHaveLength(1);
+    expect(HELPER).toContain("await test.step('wait for animations and transitions to finish before the axe scan', () => waitForAnimationsToFinish(page));");
+    expect(HELPER).not.toMatch(/expect\.soft|\.soft\(/);
+  });
+});
+
+describe('DIAG-T: the diagnostic module records and prints and asserts nothing', () => {
+  const code = withoutComments(DIAGNOSTIC);
+
+  it('has no assertion, no throw, no skip and no soft assertion, and swallows its own failures so it cannot change a result', () => {
+    expect(code).not.toMatch(/\bexpect\b|\bthrow\b|test\.skip|test\.fixme|\.soft\(/);
+    expect(code).toMatch(/catch \{/);
+  });
+
+  it('prints with the tag, the project, the attempt and the case', () => {
+    expect(code).toContain("export const DIAG_TAG = '[DIAG-T]'");
+    expect(code).toMatch(/process\.stdout\.write\(/);
+    expect(code).toMatch(/\$\{DIAG_TAG\} \$\{info\.project\.name\} \| attempt \$\{String\(info\.retry \+ 1\)\} \| \$\{info\.title\}/);
+  });
+
+  it('the block holds results.url and timestamp, page.url(), document.title at that moment, the frames, and every violating node with its full target and html', () => {
+    const block = code.slice(code.indexOf('export async function printTitleDiagnostics'));
+    for (const part of ['results.url', 'results.timestamp', 'page.url()', 'document.title', 'page.frames()', 'node.target', 'node.html', "candidate.id === 'document-title'"]) expect(block, part).toContain(part);
+  });
+
+  it('the recorder watches the <head> (subtree, childList, characterData), wraps pushState and replaceState and still calls them, and reads the _rsc entries', () => {
+    expect(code).toMatch(/\.observe\(document\.head, \{ subtree: true, childList: true, characterData: true \}\)/);
+    expect(code).toMatch(/\.apply\(this, args\)/);
+    for (const name of ['pushState', 'replaceState']) expect(code).toContain(name);
+    expect(code).toContain("'_rsc'");
+    expect(code).toContain("getEntriesByType('resource')");
+  });
+});
+
+describe('DIAG-T: where the recorder is installed (after the title wait, before the scan, finished after it) and nowhere else', () => {
+  const FINISH = '\\n\\s*await (?:\\w+)\\.finish\\(\\);';
+
+  it('ED-37 "+" menu and delete dialog: installed after the waits, just before the scan', () => {
+    expect(REVIEW_SPEC).toMatch(/await expectPageTitle\(page, ESTIMATE_PAGE_TITLE\);\n(?: *\/\/.*\n)*\s*const titleLog = await recordTitleChanges\(page\);\n\s*await expectNoAxeViolations\(page\);\n\s*await titleLog\.finish\(\);/);
+    expect(REVIEW_SPEC).toMatch(/await expectDialogSettled\(page\);\n(?: *\/\/.*\n)*\s*const titleLog = await recordTitleChanges\(page\);\n\s*await expectNoAxeViolations\(page\);\n\s*await titleLog\.finish\(\);/);
+    expect(REVIEW_SPEC.match(/recordTitleChanges\(/g)).toHaveLength(2);
+  });
+
+  it('TS-9, TS-10, TS-16: in the helper of a state, after the title wait and before the scan of the whole page', () => {
+    expect(NAMES_SPEC).toMatch(/await expectPageTitle\(target, ESTIMATE_PAGE_TITLE\);\n(?: *\/\/.*\n)*\s*const titleLog = await recordTitleChanges\(target\);\n\s*await expectNoAxeViolations\(target\);\n\s*await titleLog\.finish\(\);/);
+    expect(NAMES_SPEC.match(/recordTitleChanges\(/g)).toHaveLength(1);
+  });
+
+  it('overdue-bell and account: installed just before the scan whether or not a title wait is there', () => {
+    expect(OVERDUE_SPEC).toMatch(/const titleLog = await recordTitleChanges\(page\);\n\s*await expectNoAxeViolations\(page\);\n\s*await titleLog\.finish\(\);/);
+    expect(ACCOUNT_SPEC).toMatch(/const titleLog = await recordTitleChanges\(page\);\n\s*await expectNoAxeViolations\(page\);\n\s*await titleLog\.finish\(\);/);
+    expect(OVERDUE_SPEC.match(/recordTitleChanges\(/g)).toHaveLength(1);
+    expect(ACCOUNT_SPEC.match(/recordTitleChanges\(/g)).toHaveLength(1);
+    expect(FINISH).toContain('finish');
+  });
+
+  it('no assertion is removed or added: the scans of the four specs are as many as they were', () => {
+    expect(REVIEW_SPEC.match(/await expectNoAxeViolations\(page\)/g)).toHaveLength(5);
+    expect(NAMES_SPEC.match(/await expectNoAxeViolations\(target\)/g)).toHaveLength(1);
+    expect(OVERDUE_SPEC.match(/await expectNoAxeViolations\(page\)/g)).toHaveLength(4);
+    expect(ACCOUNT_SPEC.match(/await expectNoAxeViolations\(page\)/g)).toHaveLength(2);
+  });
+
+  it('no other spec names the recorder (the other call sites of the scan run no new code)', () => {
+    const folder = fileURLToPath(new URL('../e2e/', import.meta.url));
+    const users = readdirSync(folder).filter((name) => name.endsWith('.ts') && read(`../e2e/${name}`).includes('recordTitleChanges')).sort();
+    expect(users).toEqual(['account.spec.ts', 'estimate-review-tree.spec.ts', 'estimate-tree-names.spec.ts', 'overdue-bell.spec.ts']);
+  });
+});

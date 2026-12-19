@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 
+import { printTitleDiagnostics } from './title-diagnostic';
+
 /**
  * Shared by the two /design-system specs (`design-system.spec.ts`: the page; `shell.spec.ts`: the page frame).
  * This file has no tests, and its name does not end in `.spec.ts`, so Playwright does not run it by itself.
@@ -104,6 +106,8 @@ export async function expectNoAxeViolations(page: Page, options: { readonly excl
   // runs every rule, best-practice ones included, and reports violations the suite never asked for.
   const builder = new AxeBuilder({ page }).options({ resultTypes: ['violations'] }).withTags(AXE_TAGS);
   const results = await (options.exclude === undefined ? builder : builder.exclude(options.exclude)).analyze();
+  // [DIAG-T] (DEF-161 finding 2, DL-878 (4)): print-only, and only when a violation is `document-title`; the assertion below is unchanged. A scan that passes runs none of it.
+  if (results.violations.some((violation) => violation.id === 'document-title')) await printTitleDiagnostics(page, results);
   const summary = results.violations.map((violation) => ({
     id: violation.id,
     impact: violation.impact,

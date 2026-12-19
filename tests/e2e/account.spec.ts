@@ -7,6 +7,7 @@ import { createDisposableUser, E2E_PASSWORD, signInThroughThePage, signInWithout
 import { expectNoAxeViolations, horizontalOverflow, TABLET_MIN_WIDTH, TOUCH_TARGET, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
+import { recordTitleChanges } from './support/title-diagnostic';
 
 /**
  * STORY-01.05 T6 (AC-2, AC-3, AC-5, AC-6, AC-7): SCR-23 "Account" at 360x800, 768x1024 and 1366x768 on the development server. Each test
@@ -395,7 +396,10 @@ test.describe('"Set a new password" (AC-5, AC-7)', () => {
     await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
     await waitUntilHydrated(page, 'form[aria-label="Change password"]', 'onSubmit');
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // [DIAG-T] (DEF-161 finding 2, DL-878 (4)): records what happens to the title from here to the end of the scan; no assertion.
+    const titleLog = await recordTitleChanges(page);
     await expectNoAxeViolations(page);
+    await titleLog.finish();
 
     // Every other page opens this one, and every other API route says so.
     await page.goto('/queue');

@@ -6,6 +6,7 @@ import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydra
 import { seedQueueTask } from './support/queue';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
+import { recordTitleChanges } from './support/title-diagnostic';
 
 /**
  * STORY-04.03 T5 (AC-1 to AC-5, AC-7): the overdue cues of SCR-03 and the bell of SCR-25, at 360x800, 768x1024 and 1366x768 on the development server. Every test signs in as a
@@ -118,7 +119,10 @@ test.describe('an Engineer', () => {
       await expect(bar).toHaveCSS('border-left-width', '4px');
     }
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // [DIAG-T] (DEF-161 finding 2, DL-878 (4)): records what happens to the title from here to the end of the scan; no assertion.
+    const titleLog = await recordTitleChanges(page);
     await expectNoAxeViolations(page);
+    await titleLog.finish();
   });
 
   test('AC-1: a task that is not due, and one that is closed, carry no overdue cue in the Open and Closed tabs', async ({ page }, testInfo) => {
