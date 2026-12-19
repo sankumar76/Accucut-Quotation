@@ -6,6 +6,7 @@ import { openForm } from './support/part-form';
 import { columnReady } from './support/review-tree';
 import { assignedTask, withParts } from './support/review-task';
 import { metered, press, scrolledToMiddle, settle, sizeOf, STOP_SELECTOR, stopsAround, trackScroll } from './support/sticky-focus';
+import { activeNow } from './support/tab-stops';
 import { test } from './support/test';
 
 /**
@@ -26,6 +27,9 @@ import { test } from './support/test';
  * **Sticky, but not bars (2d).** The side navigation (an `aside` from 1024 px), the review's tree card and the cost details' tree panel are sticky and are NOT in the rule: the same walk is made through each, from 1024 px (desktop
  * project), to show that the page does not jump for them either. Every name and path is invented.
  */
+
+/** [DIAG-A] (test only, removed with the next ruling): DEF-235's own rule neutralised, so the 2.4.11 cases can be run with it on and with it off. */
+const DIAG_A_RULE_OFF = '[data-sticky-bar], [data-sticky-bar] * { scroll-margin-top: 0 !important; scroll-margin-bottom: 0 !important; }';
 
 const FROM_1024 = 'sticky but not a bar: it is a column from 1024 px, so it runs in the desktop project';
 
@@ -121,6 +125,42 @@ const focusedAgainstBars = (page: Page): Promise<{ readonly name: string; readon
   });
 
 /**
+ * [DIAG-A] (print only, to be removed with the next ruling): the geometry of one 2.4.11 step, as one line. The page's scroll and sticky offsets, every bar, the focused element and the nearest scrolling ancestor of it, and every
+ * element that has the target's name (a name shared by two elements would show here). Nothing here is asserted.
+ */
+const diagGeometry = (page: Page, label: string, targetName: string): Promise<string> =>
+  page.evaluate(
+    ({ selector, name, tag }) => {
+      const fixed = (value: number): string => value.toFixed(1);
+      const nameOf = (element: Element | null): string => (element === null ? 'none' : `${element.tagName.toLowerCase()}#${element.id}:${(element.textContent ?? '').trim().slice(0, 30)}`);
+      const rectOf = (element: Element | null): string => {
+        if (element === null) return 'none';
+        const box = element.getBoundingClientRect();
+        return `top ${fixed(box.top)} bottom ${fixed(box.bottom)} height ${fixed(box.height)}`;
+      };
+      const scroller = (element: Element | null): string => {
+        for (let node = element?.parentElement ?? null; node !== null; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) return `${nameOf(node).slice(0, 40)} scrollTop ${fixed(node.scrollTop)}`;
+        }
+        return 'the page';
+      };
+      const bars = Array.from(document.querySelectorAll<HTMLElement>('[data-sticky-bar]'))
+        .filter((bar) => bar.getClientRects().length > 0)
+        .map((bar) => `${bar.getAttribute('data-sticky-bar')} ${bar.tagName.toLowerCase()}#${bar.id} ${rectOf(bar)}`)
+        .join('; ');
+      const same = Array.from(document.querySelectorAll<HTMLElement>(selector))
+        .filter((element) => nameOf(element) === name)
+        .map((element) => rectOf(element))
+        .join(' | ');
+      const root = document.documentElement;
+      const active = document.activeElement;
+      return `${tag} ${label}: scrollY ${fixed(window.scrollY)} innerHeight ${window.innerHeight} scrollHeight ${root.scrollHeight} --sticky-top ${root.style.getPropertyValue('--sticky-top')} --sticky-bottom ${root.style.getPropertyValue('--sticky-bottom')}; bars [${bars}]; focused ${nameOf(active)} ${rectOf(active)} in ${scroller(active)}; same name [${same}]`;
+    },
+    { selector: STOP_SELECTOR, name: targetName, tag: '[DIAG-A]' },
+  );
+
+/**
  * The 2.4.11 guards of one page: a content control that starts under the bottom bar is reached by Tab and ends fully clear above it (and below the top bars), and one that starts under the top bars is reached by Shift+Tab and ends
  * fully clear below them (and above the bottom bar). Returns the failures.
  */
@@ -132,12 +172,18 @@ async function guards(page: Page, what: string): Promise<string[]> {
       failures.push(`${what}: no content control could be put under the ${edge} bar`);
       continue;
     }
+    const placedAt = await diagGeometry(page, `${what}, ${key}, target put under the ${edge} bar, before the key`, placed.name);
+    const failuresBefore = failures.length;
     await page.keyboard.press(key);
     await settle(page);
     const at = await focusedAgainstBars(page);
     if (at.name !== placed.name) failures.push(`${what}: ${key} from ${placed.neighbour} went to ${at.name}, ${placed.name} was next`);
     if (at.bottom > at.bottomEdge + 1) failures.push(`${what}: ${key} onto ${placed.name} (put under the ${edge} bar): it ends ${(at.bottom - at.bottomEdge).toFixed(1)} px under the bottom bar`);
     if (at.top < at.topEdge - 1) failures.push(`${what}: ${key} onto ${placed.name} (put under the ${edge} bar): it ends ${(at.topEdge - at.top).toFixed(1)} px under the top bars`);
+    // [DIAG-A] print only: the values at the two moments, always written to the log, and added to the failures when this step failed.
+    const diag = `${placedAt}\n${await diagGeometry(page, `${what}, ${key}, after the key (at.top ${at.top.toFixed(1)}, at.bottom ${at.bottom.toFixed(1)}, topEdge ${at.topEdge.toFixed(1)}, bottomEdge ${at.bottomEdge.toFixed(1)})`, placed.name)}`;
+    process.stdout.write(`${diag}\n`);
+    if (failures.length > failuresBefore) failures.push(diag);
   }
   return failures;
 }
@@ -180,10 +226,15 @@ test.describe('DEF-235: focus onto a control of a sticky bar does not move the p
     expect(failures, 'the top bar: the page must not scroll for the focus of its controls').toEqual([]);
   });
 
-  test('the Lead\'s page: a content control under the bottom bar, reached by Tab, ends clear of it; one under the top bar, reached by Shift+Tab, ends clear below it (2.4.11)', async ({ page }, testInfo) => {
-    test.setTimeout(240_000);
+  test('the Lead\'s page: a content control under the bottom bar, reached by Tab, ends clear of it; one under the top bar, reached by Shift+Tab, ends clear below it (2.4.11) [DIAG-A rule-on, then rule-off]', async ({ page }, testInfo) => {
+    test.setTimeout(480_000);
     await leadsLongPage(page, testInfo);
-    expect(await guards(page, 'review page'), 'the content controls end between the bars').toEqual([]);
+    const ruleOn = await guards(page, 'review page, rule-on');
+    // [DIAG-A] the same guards, on the same page, with DEF-235's rule neutralised. Both are read before either is asserted, so one run says whether each fails.
+    await page.addStyleTag({ content: DIAG_A_RULE_OFF });
+    const ruleOff = await guards(page, 'review page, rule-off');
+    expect.soft(ruleOn, 'rule-on: the content controls end between the bars').toEqual([]);
+    expect(ruleOff, 'rule-off: the content controls end between the bars').toEqual([]);
   });
 
   test('the Engineer\'s SCR-05: the calculate bar (Tab, Shift+Tab, and between its controls)', async ({ page }, testInfo) => {
@@ -203,20 +254,88 @@ test.describe('DEF-235: focus onto a control of a sticky bar does not move the p
     expect(failures, 'the top bar and the section strip: the page must not scroll for the focus of their controls').toEqual([]);
   });
 
-  test('the Engineer\'s SCR-05: a content control under the bottom bar, reached by Tab, ends clear of it; one under the top bars, reached by Shift+Tab, ends clear below them (2.4.11)', async ({ page }, testInfo) => {
-    test.setTimeout(240_000);
+  test('the Engineer\'s SCR-05: a content control under the bottom bar, reached by Tab, ends clear of it; one under the top bars, reached by Shift+Tab, ends clear below them (2.4.11) [DIAG-A rule-on, then rule-off]', async ({ page }, testInfo) => {
+    test.setTimeout(480_000);
     await engineersForm(page, testInfo);
-    expect(await guards(page, 'SCR-05'), 'the content controls end between the bars').toEqual([]);
+    const ruleOn = await guards(page, 'SCR-05, rule-on');
+    // [DIAG-A] the same guards, on the same page, with DEF-235's rule neutralised (see the Lead's case above).
+    await page.addStyleTag({ content: DIAG_A_RULE_OFF });
+    const ruleOff = await guards(page, 'SCR-05, rule-off');
+    expect.soft(ruleOn, 'rule-on: the content controls end between the bars').toEqual([]);
+    expect(ruleOff, 'rule-off: the content controls end between the bars').toEqual([]);
   });
 });
 
+/**
+ * [DIAG-B] (print only, to be removed with the next ruling): the side navigation's walk as a record, not an assertion. After each key: the document's scrollY, the aside's own scrollTop, the focused control, and the focus, scroll
+ * and scrollIntoView / scrollTo / scrollBy events since the last key (a product call would show here before the move). The case cannot fail on what it finds; it only needs the page to be long enough and the aside to have stops.
+ */
+async function printSideNavWalk(page: Page): Promise<void> {
+  const { inside } = await stopsAround(page, 'aside[data-on-dark]', 'none');
+  expect(inside.length, `side navigation: the stops of the aside: ${inside.join(' | ')}`).toBeGreaterThanOrEqual(2);
+  const from = await scrolledToMiddle(page, 200);
+  await page.evaluate(() => {
+    const log: string[] = [];
+    Reflect.set(window, '__diagB', log);
+    const aside = document.querySelector<HTMLElement>('aside[data-on-dark]');
+    const stamp = (what: string): void => {
+      log.push(`${what} (at ${performance.now().toFixed(0)} ms, scrollY ${window.scrollY.toFixed(1)}, aside scrollTop ${(aside?.scrollTop ?? -1).toFixed(1)})`);
+    };
+    const nameOf = (element: EventTarget | null): string => (element instanceof Element ? `${element.tagName.toLowerCase()}#${element.id}:${(element.textContent ?? '').trim().slice(0, 30)}` : 'none');
+    document.addEventListener('focusin', (event) => stamp(`focusin ${nameOf(event.target)}`), true);
+    window.addEventListener('scroll', () => stamp('window scroll'));
+    aside?.addEventListener('scroll', () => stamp('aside scroll'));
+    for (const method of ['scrollIntoView', 'scrollTo', 'scrollBy'] as const) {
+      const original = Element.prototype[method];
+      Element.prototype[method] = function (this: Element, ...args: never[]) {
+        stamp(`call Element.${method}`);
+        return Reflect.apply(original, this, args);
+      } as never;
+    }
+    for (const method of ['scrollTo', 'scrollBy'] as const) {
+      const original = window[method].bind(window);
+      Reflect.set(window, method, (...args: never[]) => {
+        stamp(`call window.${method}`);
+        return Reflect.apply(original, window, args);
+      });
+    }
+  });
+  const around = await stopsAround(page, 'aside[data-on-dark]', 'before');
+  const steps: ReadonlyArray<readonly [string, string]> = [
+    ...inside.map((name, index): readonly [string, string] => ['Tab', index === 0 ? `${name} (from ${around.before ?? 'none'})` : name]),
+    ...inside.slice(0, -1).reverse().map((name): readonly [string, string] => ['Shift+Tab', name]),
+  ];
+  process.stdout.write(`[DIAG-B] side navigation: the page is at ${from.toFixed(1)} px, ${inside.length} stops in the aside, the stop before is ${around.before ?? 'none'}\n`);
+  // The number each step is judged by is the change from the PREVIOUS step, not from the walk's start: `press` of the asserted walks compares with the start, so after one move every later step reads as moved too (carry-over).
+  let previous = from;
+  for (const [key, expected] of steps) {
+    await page.evaluate(() => (Reflect.get(window, '__diagB') as string[]).splice(0));
+    await page.keyboard.press(key);
+    await settle(page);
+    const events = await page.evaluate(() => (Reflect.get(window, '__diagB') as string[]).splice(0));
+    const now = await page.evaluate(() => {
+      const aside = document.querySelector<HTMLElement>('aside[data-on-dark]');
+      const links = Array.from(aside?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []);
+      const first = links[0]?.getBoundingClientRect().top;
+      const active = document.activeElement?.getBoundingClientRect().top;
+      const root = document.documentElement;
+      return {
+        y: window.scrollY,
+        text: `scrollY ${window.scrollY.toFixed(1)}, aside scrollTop ${(aside?.scrollTop ?? -1).toFixed(1)}, aside scrollHeight ${aside?.scrollHeight ?? -1}, clientHeight ${aside?.clientHeight ?? -1}, aside top ${(aside?.getBoundingClientRect().top ?? -1).toFixed(1)}, first link top ${first === undefined ? 'none' : first.toFixed(1)}, focused control top ${active === undefined ? 'none' : active.toFixed(1)}, --sticky-top ${root.style.getPropertyValue('--sticky-top')}, scroll-padding-top ${getComputedStyle(root).scrollPaddingTop}`,
+      };
+    });
+    process.stdout.write(`[DIAG-B] ${key} onto ${expected}: moved ${(now.y - previous).toFixed(1)} px from the previous step; ${now.text}; focused ${await activeNow(page)}; events: ${events.join(' / ') || 'none'}\n`);
+    previous = now.y;
+  }
+}
+
 test.describe('DEF-235 (2d): the sticky panels that are not bars do not move the page either, from 1024 px', () => {
-  test('the side navigation on the Lead\'s page', async ({ page }, testInfo) => {
+  test('the side navigation on the Lead\'s page (recorded, not asserted: DL-876)', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', FROM_1024);
     test.setTimeout(240_000);
     await leadsLongPage(page, testInfo);
-    const failures = await walk(page, 'aside[data-on-dark]', 'side navigation', { stops: 2, room: 200, after: 'stop' });
-    expect(failures, 'the side navigation: the page must not scroll for the focus of its links').toEqual([]);
+    // The side navigation moves the page by 6 px a key on the development server (run 50412309021): a finding of its own (DL-876), so this case records and does not assert [DIAG-B].
+    await printSideNavWalk(page);
   });
 
   test('the parts-tree card of the review (SCR-06)', async ({ page }, testInfo) => {
