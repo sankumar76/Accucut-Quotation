@@ -1,21 +1,21 @@
 # G8 hand checks on N-double-prime: H-1, H-2, H-6, H-7 (step sheet for the delivery lead)
 
-**DRAFT (renamed for N-double-prime `9b230d3b` on 19 Dec 2026; the file was `dl-hand-checks-h1-h2-h6-h7-nprime.md`). Do not run it yet.** The four corrections in section 0b (L-6, L-11, the failed-Recalculate line L-4a, the 54 px finger link) were applied on 19 Dec 2026. It becomes final when the delivery lead has deployed the package or preview from `9b230d3b` (section 0a). Wherever this sheet still says "N-prime", read "N-double-prime". Until then every "expected" below is the ruling's arithmetic or a CI assertion, **not a reading of the running build by anyone** (QA ran no browser, build or test to write this sheet).
+**READY FOR THE DELIVERY LEAD (version 1.0, 19 Dec 2026).** Run it on the hosted preview deployed from `9b230d3be87dae21fc12720f1d6b38171e57a89a` (section 0a). QA knows of nothing that holds it: the ux-expert's four corrections are in (section 0b), master accepted QA's delta (DL-903), and the package values were read again with gh on 19 Dec. The "expected" values come from the rulings' arithmetic, CI assertions and the ux-expert's measurement of this build on 19 Dec; **QA ran no browser, build or test to write this sheet**. Where a step still says "N-prime" in an old heading or a quoted ruling, read "N-double-prime".
 
 | Field | Value |
 |-------|-------|
-| Version | 0.2 DRAFT (19/12/2026: renamed to `-n2`, sections 0a and 0b and the A and B known-limits list added by qa-engineer); 0.1 DRAFT was 18/12/2026. Replaces `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` for the checks made from N-prime on |
+| Version | **1.0, ready for the delivery lead (19/12/2026).** 0.2 DRAFT was 19/12/2026 (renamed `-n2`), 0.1 DRAFT 18/12/2026. Replaces `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` for the checks made on N-double-prime |
 | Owner | qa-engineer |
 | N-double-prime | The head of `master` after #1156, #1158 and #1157 (DEF-231, DEF-232, DEF-234, F-1, F-2): **`9b230d3be87dae21fc12720f1d6b38171e57a89a`** (N-prime was `cc89d87b`) |
-| Where it runs | **The hosted preview, deployed from N-prime itself.** Not from an older `master` commit (see "Why N-prime and not 4ccfe42c" below). **Write down the commit the deployment actually shows**, at each check. A check done on another commit does not count for N-prime |
+| Where it runs | **The hosted preview, deployed from `9b230d3be87dae21fc12720f1d6b38171e57a89a`** (N-double-prime), or from a later `master` commit whose diff from it lists only paths under `docs/**` (DL-836). Results count only on such a deployment. **Write down the commit the deployment actually shows**, at each check (section 0, step 1). A check done on any other commit does not count |
 | Data | Invented only: Test Lead, Test Engineer, Test Admin, "Test Customer 1", `@example.test`. No real customer, rate or price. Delete nothing you did not create |
 | Rulings | DL-713, DL-714, DL-793 and DL-794 (the hand checks and their terms); DL-814 to DL-833 (the tree and bar looks, the touch floor, the 248 px mouse minimum, the known limits); the rulings in `docs/03-ux/rulings/` (above all `scr06-tree-look-2026-12-16.md`, Amendments 1 to 5, A5.26 and A5.27) |
-| Known limits | Decision 5 of `docs/00-governance/g8-readiness-decisions.md` (DEF-229, the level 6 and deeper entry) and DEF-224 (DL-828). See section 1: **do not report these as new** |
+| Known limits | Section 1 holds the **complete list in plain words**: A1 to A10, B1 to B4 (DL-890 (4)), C1 (PRF-N2-08) and C2 (DEF-237), both waived or accepted on 19 Dec, and the older KL-5 to KL-7. **Do not report any of them as new** when you see them as described |
 | Source of the steps | H-1: `docs/07-qa/device-steps-DEF-152-E1-E2.md` (E1 and E2, as written), with new look lines. H-2: Appendix A9 of `docs/07-qa/g8-regression-summary.md` (ED-32), with new look lines. H-6: `docs/07-qa/final-review-g8.md` section 5, with new look lines. H-7: Appendix A5 of the summary, unchanged apart from the commit term |
 
 ## What changed since the 15 December sheet
 
-The H-1, H-2, H-6 and H-7 **pass terms are unchanged** (typed text kept; toolbar only on the pointed row with no row moving; dates dd/mm/yyyy; Excel opens with no repair prompt). What is new is that the screens those checks open have changed, so each check now has **look lines** (marked LOOK) that read the changed screens. Between `4ccfe42c` and N-prime the product changed in these ways, all visible and all UI only:
+The H-1, H-2, H-6 and H-7 **pass terms are unchanged** (typed text kept; toolbar only on the pointed row with no row moving; dates dd/mm/yyyy; Excel opens with no repair prompt). What is new is that the screens those checks open have changed, so each check now has **look lines** (marked LOOK) that read the changed screens. Between `4ccfe42c` and N-double-prime the product changed in these ways, all visible and all UI only:
 
 | Change | Defect / ruling | Where you see it |
 |--------|-----------------|------------------|
@@ -28,21 +28,26 @@ The H-1, H-2, H-6 and H-7 **pass terms are unchanged** (typed text kept; toolbar
 | With touch the tree is at least 300 px from 1024 px wide; with a mouse the tree minimum is **248 px** (it was 240) | DEF-225, DEF-227 (b), DL-819, DL-822 | H-1 (iPad), H-2 |
 | The Lead's count-only level-4 row stays inside its row at 248 to 263 px | DEF-227 (a) | H-2 |
 | The Engineer's tree with a mouse: a row wraps (the name and its status icon go to a second line) when its name would get less than 36 px; the flagged "triangle" row wraps the same way | DEF-226, DEF-228, A5.26, A5.27 | H-2 part C (Engineer, mouse) |
+| A failed Recalculate shows one sentence, the first row of the action bar, with no title and no "Try again" button | DEF-232, A2.10 | H-2 L-4a |
+| A finger's wrapped tree row keeps its link 54 px high; deep Lead rows keep a readable name column | F-1, F-2, A5.28, A5.29 | H-1 (iPad), H-2 L-6, L-11 |
+| The "View cost details" link in the Lead's tree has its target size fixed (axe) | DEF-234 | H-2 |
 
-**Why N-prime and not `4ccfe42c`.** The H-7 condition of DL-794 (1) needs `git diff <deployed commit>..<frozen head>` to touch none of `src/server/`, `src/lib/`, `src/app/api/`, `prisma/`, `package.json`, `package-lock.json`. Between the first sheet's commit and N-prime the tree-width files `src/lib/ui/tree-width.ts` and `src/lib/ui/tree-width-gestures.ts` changed (the 248 px minimum and the touch floor). They are UI-only and the export code is not among them, but the sentence says `src/lib/`, so a deployment from an older commit would literally fail the term. Deploying from N-prime makes the diff empty and the term holds with no ruling needed. If the preview cannot be deployed from N-prime, tell the orchestrator: master must then rule that `src/lib/ui/` is outside the term, in writing, before H-7 is run.
+**Why the deployed commit matters (DL-836, DL-794 (1)).** The H-7 condition needs `git diff <deployed commit>..<frozen head>` to touch none of `src/server/`, `src/lib/`, `src/app/api/`, `prisma/`, `package.json`, `package-lock.json`. Deploying `9b230d3b` itself makes the diff empty, so the term holds with no ruling needed. A later `master` commit is acceptable only if `git diff --name-only 9b230d3b <that commit>` lists paths under `docs/**` alone; **the orchestrator checks that, not you**: tell it the commit you see. A deployment from any older commit (for example `4ccfe42c` or N-prime `cc89d87b`) does not count. If the preview cannot be deployed from `9b230d3b`, tell the orchestrator and **do not run the checks**: nothing counts and there is no fall-back to an older deployment (DL-836 (4)). Deploying is your action; it is not a release or a go-live.
 
 ## 0. Before you start (about 3 minutes)
 
-1. Open the hosting project, open the latest deployment of the preview, and read the **commit** it was built from. Write it in the record table (section 6). It **must be `<N-PRIME-SHA>`**. If it is anything else, **stop and tell the orchestrator**. Do not send the site address.
+1. Open the hosting project, open the latest deployment of the preview, and read the **commit** it was built from. Write it in the record table (section 6). It **must be `9b230d3be87dae21fc12720f1d6b38171e57a89a`**, or a later commit that you tell the orchestrator and it confirms differs only under `docs/**`. If it is anything else, **stop and tell the orchestrator**. Do not send the site address.
 2. Make the **Lead's estimate** (used by H-1, H-2 and H-7): as the Test Lead, one invented **Prepared** estimate with **at least 6 rows**: row 1 with sub-rows 1.1, 1.2, 1.3 and a row 2 with sub-rows 2.1, 2.2; calculated; one small invented picture on one part. Keep a **second, Draft** estimate (a Main Assembly and one Part, nothing typed, nothing calculated) for H-2 look step L-1.
 3. Make the **Engineer's deep tree** (used by H-2 part C): as the Test Engineer, a Draft estimate with a Main Assembly (level 1), a Sub-Assembly at each of levels 2, 3 and 4, and under the level-4 Sub-Assembly one **Part at level 5** with the name "Invented text". Also two Parts at level 3 and two at level 4. Give one level-4 Part and the level-5 Part a name "Invented text for a deep row" and "Invented text". **To flag a Part with the red triangle**, press Calculate while one input of that Part is missing, so Calculate is refused and names the Part. (A Part with a status icon and a triangle is called "flagged" below.)
 4. Write the model, OS version and **browser version** of every device (Settings, General, About on an iPhone or iPad; the browser's "About" page on the PC).
-5. **How to set the tree width on the PC (mouse, 1024 px or wider).** Drag the thin handle on the tree's right edge, or click the handle and press the **left or right arrow key** (each press is a small step), or press **Home** on the handle (this goes to the minimum: **248 px** with a mouse, **300 px** with a finger). The **Tree width** button offers **Narrow (256 px)**, **Standard (320 px)** and **Wide**. The handle's own spoken value reads "Parts tree NNN pixels wide": if you have the browser's developer tools open you can read the number from it; otherwise use the preset and Home and do not guess a width.
+5. **How to set the tree width on the PC (mouse, 1024 px or wider).** Drag the thin handle on the tree's right edge, or click the handle and press the **left or right arrow key** (each press is a small step), or press **Home** on the handle (this goes to the minimum: **248 px** with a mouse, **300 px** with a finger). The **Tree width** button offers **Narrow (256 px)**, **Standard (320 px)** and **Wide**. The handle's own spoken value reads "Parts tree NNN pixels wide": if you have the browser's developer tools open you can read the number from it; otherwise use the preset and Home and do not guess a width. **Known limit C1:** on a large estimate (about 100 rows or more) dragging the handle is slow, so prefer the presets and the arrow keys; your estimates here are small, so either works, and the final width is right either way.
 6. **How to set the window width on the PC.** The browser's responsive mode (developer tools, device toolbar) set to the width in the step. Use **mouse** widths (1366 and 1024) for the mouse steps; use the real tablet or phone for touch steps. If a step says "about", a difference of a few pixels is not a failure (the tolerance of the rulings is 2 px).
 
 **Devices for H-1 (master's DL-795).** E1 and E2 passing on **one** real device, an iPhone **or** an iPad, in Safari, meets the condition. Use **Device A** (required). **Device B** is an optional extra column. **A fail on any device that is run binds G8** (typed text lost is Sev-1). Master advises the **iPhone** if only one device is used (the tree is a drawer there). Write the device, iOS and Safari versions, the date and the deployed commit. The new look lines for the **iPad** (L-H1-3 and L-H1-4) need an iPad; if only an iPhone is at hand, write "iPad lines not done" (they do not decide H-1).
 
-## 0a. Build and package of record at N-double-prime (added 19 Dec 2026 by qa-engineer; every value read by QA with gh on 19 Dec, not copied from a message)
+## 0a. Deploy target, build and package of record at N-double-prime (added 19 Dec 2026 by qa-engineer; every value read by QA with gh on 19 Dec and read again before this version, not copied from a message)
+
+**Deploy target.** Deploy the hosted preview from the full commit `9b230d3be87dae21fc12720f1d6b38171e57a89a`. Under DL-836 your results count only on a preview deployed from that commit, or from a later `master` commit that differs from it only under `docs/**`; the commit is written down at the check. The package below is for the file you may install later; it is not what the four checks run on.
 
 | Item | Value | Where QA read it |
 |---|---|---|
@@ -56,9 +61,9 @@ The H-1, H-2, H-6 and H-7 **pass terms are unchanged** (typed text kept; toolbar
 
 Status of the package, unchanged from DL-894: built and CI-proven (Pester 639 passed, 0 failed), **not installed on any PC and not rehearsed** (KG-12, DL-753); the install checks H-4, H-5 and H-8 are deferred with it. It is listed here so the file you may later install can be checked byte for byte; the H-1, H-2, H-6 and H-7 checks below run on the hosted preview, not on this package. **Deploying is the delivery lead's act, not QA's or an agent's (DL-902). This sheet carries no preview address and no personal data; the delivery lead has the address.** KG-12 is unchanged: the package of record has not been installed on a PC. The older N-prime package `accucut-0.1.0-cc89d87-win-x64.zip` (SHA-256 `981d5559...6ff6039`) is no longer the G8 package.
 
-## 0b. Corrections owed by the ux-expert before this sheet is final (added 19 Dec 2026 by qa-engineer)
+## 0b. Corrections from the ux-expert's re-check, applied 19 Dec 2026
 
-QA does not edit the ux-expert's look lines on its own. The ux-expert's re-check (`docs/03-ux/rulings/n2-recheck-2026-12-19.md`, sections 4 and 5 and its section 15) found four places where this sheet still carried the N-prime reading. **All four were applied by QA on 19 Dec 2026 from section 15, on the coordinator's instruction, with two changes that bring the text into line with DL-890 (4): DEF-233 is Sev-4 (A5), not Sev-3, and L-6 names the known limit A2, not "the one known limit ... 28 px".** Where each went:
+QA does not edit the ux-expert's look lines on its own. The ux-expert's re-check (`docs/03-ux/rulings/n2-recheck-2026-12-19.md`, sections 4 and 5 and its section 15) found four places where this sheet carried the N-prime reading. **All four were applied by QA on 19 Dec 2026 from section 15, on the coordinator's instruction, with two changes that bring the text into line with DL-890 (4): DEF-233 is Sev-4 (A5), not Sev-3, and L-6 names the known limit A2, not "the one known limit ... 28 px".** Where each went:
 
 | # | Where in this sheet | What it says now | What it must say (source) |
 |---|---------------------|------------------|---------------------------|
@@ -81,56 +86,51 @@ QA does not edit the ux-expert's look lines on its own. The ux-expert's re-check
 | **H-6** LOOK lines | QA grades from your note | DL-810 to DL-833 |
 | **H-7** (Excel) | **Sev-2**: any repair prompt, or any changed value, format or formula (NFR-027). The remedy is an immediate revert PR | DL-714 (b); Appendix A5 |
 
-### KNOWN LIMITS: what you will see and must NOT report as new
+### KNOWN LIMITS at N-double-prime `9b230d3be87dae21fc12720f1d6b38171e57a89a`: what you may see and must NOT report as new
 
-Each is already graded, you chose or master accepted it, and a test or a ruling records it. **Write it in the record table as "known limit seen" if you see it, with the number below. That is not a failure.** If what you see is **worse** than the words here (a word cut, a button you cannot press, the page scrolling sideways, text lost), it is not the known limit: report it as a failure.
+This is the **complete list**, in plain words, of what you may see that is already known, graded, and accepted or waived by you or by master. **If you see one as described, write "known limit seen" and its number in the record table (section 6). That is not a failure and not a new report.** If what you see is **worse** than the words (a word cut off, a button you cannot press, the page scrolling sideways, text lost, keyboard focus hidden), it is not the known limit: report it as a failure. Items A and B follow DL-890 (4), where the labels exist; C1 and C2 are your decisions of 19 Dec (PRF-N2-08 waived; DEF-237 accepted as option A, DL-905). Sev-3 is moderate, Sev-4 minor.
+
+| # | What you may see (plain words) | Where | Severity and record |
+|---|--------------------------------|-------|---------------------|
+| A1 | A Part flagged by a refused Calculate (status icon and red triangle) at level 6 (tree 248 to 255 px) or level 7 (253 to 255 px): its name splits twice in a very narrow column ("Inv / ent / ed / text"). Nothing spills or scrolls | The Engineer's tree (SCR-05), mouse | Sev-3, DEF-229, DL-848 |
+| A2 | The same split on a Part flagged by a refused Recalculate at levels 5, 6 and 7, tree 248 to 255 px. From 256 px every term is met | The Lead's tree (SCR-06), mouse | Sev-3, DEF-229, DL-851 |
+| A3 | A row number two characters longer than usual (for example 1.12.13.4) leaves a name column of 27 to 34 px before it wraps; never one letter per line | The Lead's tree (SCR-06) | Sev-4, DL-850 (8) |
+| A4 | While the tree's status is unread, or its read failed, a wrapped row has an empty 4 px line at its foot | The Lead's tree (SCR-06) | Sev-4, DL-850 (8) |
+| A5 | With five buttons at 1024 and 768 px (the total is cleared, or rates changed), "Approve and lock" sits alone on the action bar's second row. It stays visible and last. The ux-expert measured it again on 19 Dec: it stands | The review page action bar (SCR-06) | Sev-4, DEF-233, DL-844 (3), DL-847 (4) |
+| A6 | The 401 and 500 error cards are smaller than the mock-up | SCR-26 | Sev-4, DL-839 (5) |
+| A7 | The Account card is 546 px wide and left-aligned; the mock-up is 694 or 710 px, centred | SCR-23 | Sev-4, DL-839 (5) |
+| A8 | The 404 and 403 cards' padding, icon and sentence width differ from the mock-up | SCR-26 | Sev-4, DL-839 (5) |
+| A9 | With the keyboard, Tab into a sticky bar (for example onto Calculate) scrolls the page by 300 to 950 px (the ux-expert measured 234 to 454 px). Focus is never hidden. It is there on earlier builds too. A jump over about 950 px, or hidden focus, is a failure | The Engineer's calculate bar and the Lead's review bar | Sev-3, DEF-235, DL-890 |
+| A10 | With the keyboard, Tab onto the first side-navigation link scrolls the page up 6 px | Desktop, 1024 px and wider | Sev-4, DEF-236, DL-890 |
+| B1 | The "View cost details" link ends up to 4 px past the row's right edge; it stays visible and clickable. The ux-expert did **not** see it on 19 Dec (0 px at every width), so you may well not see it | The Lead's tree (SCR-06), mouse, tree 248 to under 320 px | Sev-4, DEF-224, DL-828 |
+| B2 | A flagged level-5 Part's name splits twice at tree 248 to 255 px. You chose "accept as known limit" on 18 Dec | The Engineer's tree (SCR-05), mouse | Sev-3, DEF-229 (i), DL-833 |
+| B3 | A 13 or 14 character level-5 row number runs up to 12 px past the row below, at about 253 to 260 px (below the Narrow preset), and the tree list scrolls sideways a little. Only a deep, wide numbering draws it | The Engineer's tree (SCR-05), mouse | Sev-4, DEF-229 (ii), DL-833 note (1) |
+| B4 | At levels 7 to 10 the row number runs past the row below at tree widths 253, 267, 281 and 295 px (at most 5, 19, 33 and 47 px at 248), and the tree scrolls sideways. Level 6 is clean | The Engineer's tree (SCR-05), mouse | Sev-4, DL-833 (4) as corrected by DL-845 (1) |
+| **C1** | **Dragging the parts tree's width handle is slow on large estimates (about 100 rows or more); use the width presets or the arrow keys. The final width is right and nothing is lost.** Waived by you on 19 Dec; it is there on earlier builds too | The parts tree handle, estimate pages | Major, waived: PRF-N2-08, DL-906, #1170 |
+| **C2** | **On the Lead's and Admin's estimate review page, when someone using a screen reader picks a row in the parts tree, the screen reader also reads the page heading (for example "Estimate Q-2026-0077").** The tab's title is blank for about 2 hundredths of a second (13 to 30 ms) while the row opens. Nothing is lost or changed, focus does not move, and it has been like this since late November. **You will not see it by looking: only with a screen reader** | The review page parts tree (SCR-06) | Sev-3, accepted as a known limit for the first update (option A): DEF-237, AQP-664, #1171, DL-905 |
+
+**Older limits that still stand** (first update):
 
 | # | Known limit | Where | What you may see | Grade and record |
 |---|-------------|-------|------------------|------------------|
-| KL-1 | **DEF-224** | The **Lead's** review tree, **mouse**, tree width **248 up to just under 320 px** | The "View cost details" link (and only that link) hangs **up to about 4 px** past the row's right edge. Nothing is cut, nothing scrolls the page. Cause not found; the test allows at most 5 px | Sev-4, accepted known limit, DL-828 |
-| KL-2 | **DEF-229 item (i)** | The **Engineer's** tree, **mouse**, a **level-5 Part flagged** (status icon and red triangle), tree **248 to 255 px** | The name sits in a very narrow column (about 28 px at 248): the word "Invented" is broken twice ("Inv / ent / ed / text"), 3 to 4 lines. Both icons stay beside the name. From **256 px (Narrow)** it reads properly: 3 lines, "Inve / nted / text" | Sev-3, **you chose "Accept as known limit" on 18 Dec**, DL-833, AQP-656, #1147 |
-| KL-3 | **DEF-229 item (ii)** | The Engineer's tree, mouse, a **level-5 row whose number is 13 or 14 characters** long, tree about **253 to 260 px** | The number runs **up to 12 px past the row below it** and the tree list scrolls sideways a little. (Only a deep, wide numbering draws this; the fixture above does not. If you see it only on a number you made long on purpose, it is this.) | Sev-4 class, accepted, DL-833 (1), DL-832 (3) |
-| KL-4 | **Level 6 and deeper** | The Engineer's tree, mouse, a **Part at level 6 to 10** | The row number can run past the row below a tree of 260 / 295 / 330 / 365 / 400 px for levels 6 / 7 / 8 / 9 / 10 (at 248 px: 12 px at level 6, 47 px at level 7), and the tree scrolls sideways; a flagged row's name column can be under 36 px with a word split more than once; a status icon or triangle can sit on a line of its own | Sev-4 with a Sev-3 sub-case, decision 5 of `g8-readiness-decisions.md`, DL-833 (4) |
 | KL-5 | **DEF-221** | The "No access" (403) page of a refused address | The page's description (in the tab, not on the screen) is the refused page's own. You will not see it by looking; do not report | Sev-4, first update |
 | KL-6 | **DEF-222** | **Account** (profile) at **360 px** | The label sits above the value instead of on one line. Under 768 px the profile stacks by design of the build; the mock-up has one line | Sev-4, first update |
 | KL-7 | **C-09-r1 to r3, C-04** residuals | Task queue folder block and the 403 card | Small differences from the mock-up in the folder path's type size and the "Open folder" weight (r1, r2), and in the Engineer's row heights at 1024 and 1366 (r3) | Sev-4, first update, DL-816 (3) |
 
-### KNOWN LIMITS at N-double-prime `9b230d3be87dae21fc12720f1d6b38171e57a89a` (A1 to A10, B1 to B4; added 19 Dec 2026 by qa-engineer)
+**Which of these you should not report as new:** all of them (A1 to A10, B1 to B4, C1, C2, KL-5 to KL-7), when what you see matches the words. Anything else is new: report it.
 
-**Source:** DL-890 (4), copied word for word (`docs/00-governance/decision-log.md`, DL-890). Decision 5 of `docs/00-governance/g8-readiness-decisions.md` carries the same items as unlabelled bullets and holds the older ones too (DEF-171, KG-2, KG-12, PRF-G8-05, RISK-016, RISK-018 and others); DL-890 says QA copies (4) for the hand checks only. The A and B labels exist only in DL-890 (4). **For a check made on N-double-prime, this list replaces KL-1 to KL-4 above** (KL-1 is B1; KL-2 is B2 with A1 and A2 added; KL-3 is B3; KL-4 is B4 and A1). KL-5 to KL-7 stay as written. Same rule as above: write the number in the record table as "known limit seen"; anything worse than the words is a failure.
-
-**Known limits, accepted since N-prime (DL-834), each with its ID, one line, severity and the DL that accepted it:**
-
-- (A1) DEF-229 levels 6 and 7 on SCR-05 (AQP-656, #1147): a flagged Part at level 6 (tree 248 to 255 px) or level 7 (253 to 255 px), with a mouse, splits its name twice ("Inv / ent / ed / text"); nothing spills or scrolls. Sev-3. DL-848.
-- (A2) The DEF-229 corner on SCR-06, the Lead's tree (AQP-656, #1147): a Part flagged by a refused Recalculate at levels 5, 6 and 7, with a mouse, tree 248 to 255 px, the same split; from 256 px every term is met. Sev-3. DL-851 (from DL-850 C14).
-- (A3) F-2 leftover (i) on SCR-06: a row number two characters longer than usual (for example 1.12.13.4) leaves a name column of 27 to 34 px before it wraps, never one letter per line. Sev-4. DL-850 (8).
-- (A4) F-2 leftover (ii) on SCR-06: while the tree's status is unread, or its read failed, a wrapped row has an empty 4 px line at its foot. Sev-4. DL-850 (8).
-- (A5) DEF-233 (AQP-660, #1153): with five buttons at 1024 and 768 px (total cleared or rates changed), Approve and lock wraps alone onto the action bar's second row; it stays visible and last. Sev-4. DL-844 (3), keys DL-847 (4); conditional, withdrawn if N-double-prime measures a different split.
-- (A6) (D) on SCR-26: the 401 and 500 cards are smaller than the mock-up. Sev-4. DL-839 (5).
-- (A7) F-3 on SCR-23: the Account card is 546 px wide and left-aligned, against the mock-up's 694 or 710 px, centred. Sev-4. DL-839 (5).
-- (A8) F-4 on SCR-26: the 404 and 403 cards' padding, icon and sentence width differ from the mock-up. Sev-4. DL-839 (5).
-- (A9) DEF-235 (AQP-662, #1159): keyboard focus into a sticky bar jumps the page 300 to 950 px; focus never hidden; pre-existing. Sev-3. DL-890.
-- (A10) DEF-236 (AQP-663, #1160): Tab onto the first side-navigation link scrolls the page up 6 px, desktop. Sev-4. DL-890.
-
-**Accepted just before N-prime and still open, for the same sheet:**
-
-- (B1) DEF-224 (AQP-651, #1140): SCR-06, mouse, tree 248 to under 320 px, the level-4 "View cost details" link ends 4 px past the row, still visible and clickable. Sev-4. DL-828 (listed DL-834 (4)).
-- (B2) DEF-229 (i) on SCR-05 (AQP-656, #1147): a flagged level-5 Part, mouse, tree 248 to 255 px, splits its name twice. Sev-3. DL-833.
-- (B3) DEF-229 (ii) on SCR-05: a 13 or 14 character level-5 number runs up to 12 px past the row below the Narrow preset. Sev-4. DL-833 note (1).
-- (B4) Deep rows on SCR-05, levels 7 to 10, mouse: the row number runs past the row below a tree of 253, 267, 281 and 295 px (at most 5, 19, 33 and 47 px at 248), and the tree scrolls sideways; level 6 is clean. Sev-4. DL-833 (4) as corrected by DL-845 (1).
+*QA notes from the ux-expert's N-double-prime re-check (`docs/03-ux/rulings/n2-recheck-2026-12-19.md`):* A5 (DEF-233) was measured again and **stands, not withdrawn** (section 5). B1 (DEF-224) did **not** reproduce on the ux-expert's machine at N-double-prime (0 px at every width), so you may well not see it; the limit stays listed until it is retested in CI. A9 was measured: Tab into the Engineer's calculate bar or the Lead's review bar moves the page by 234 to 454 px in the ux-expert's looks (section 9), under the 950 px line (the band in A9 is about 300 to 950 px; 234 px at 320 px wide is a little below it, same fault); a jump over about 950 px, or focus hidden, is a failure.
 
 Not listed, because fixed: DEF-226, DEF-228, DEF-232, DEF-234.
 
-*QA notes from the ux-expert's N-double-prime re-check (`docs/03-ux/rulings/n2-recheck-2026-12-19.md`), not part of the verbatim list:* A5 (DEF-233) was measured again and **stands, not withdrawn** (section 5). B1 (DEF-224) did **not** reproduce on the ux-expert's machine at N-double-prime (0 px at every width), so you may well not see it; the limit stays listed until it is retested in CI. A9 was measured: Tab into the Engineer's calculate bar or the Lead's review bar moves the page by 234 to 454 px in the ux-expert's looks (section 9), under the 950 px line (the band in A9 is about 300 to 950 px; 234 px at 320 px wide is a little below it, same fault); a jump over about 950 px, or focus hidden, is a failure.
-
-**Not a known limit, so report it:** a **count-only level-4 row** (Lead) that scrolls the card sideways at 248 to 263 px (DEF-227 (a), fixed); a **status icon past the row** at level 4 (DEF-228, fixed); an Engineer's row at **levels 1 to 4** whose name is under 36 px or whose word breaks more than once; any sideways scroll of the **page**; anything at **256 px or wider** that KL-2 or KL-3 describes for a level-5 row (they stop at 256 and 260).
+**Not a known limit, so report it:** a **count-only level-4 row** (Lead) that scrolls the card sideways at 248 to 263 px (DEF-227 (a), fixed); a **status icon past the row** at level 4 (DEF-228, fixed); an Engineer's row at **levels 1 to 4** whose name is under 36 px or whose word breaks more than once; any sideways scroll of the **page**; anything at **256 px or wider** that B2 or B3 describes for a level-5 row (B2 stops at 256 px, B3 at 260 px).
 
 **If a step fails:**
 1. **Stop** at that step. Do not retry it more than once, and do not work around it.
 2. **Note the step number** (for example "H-1 E1 step 5, iPhone" or "H-2 L-3, 1366"), the device, and what you saw in one sentence. A screenshot helps (invented data only; do not send the site address).
 3. **Tell the orchestrator the same hour.** Carry on with the other checks only if they are independent (H-6 and H-7 do not depend on H-1 or H-2).
 
-**Conditions DL-793 and DL-794, restated for N-prime.** Checks done on the preview at N-prime count for N-prime directly. QA also reads three geometry tests by name on **N-prime's push CI** (not the PR's): `estimate-tree.spec.ts` "a leaf keeps the space", `estimate-tree-names.spec.ts` TS-9 ("moves nothing") and `estimate-review-tree-area.spec.ts` LT-5. Each must pass attempt 1 at every width it runs (they did on `ec9fb15b`). **If any fails on N-prime (either attempt), H-2 counts as affected and is redone on a preview at that commit or later.** H-3 needs no evidence (waived, DL-714 (a)).
+**Conditions DL-793 and DL-794, restated for N-double-prime.** Checks done on the hosted preview deployed from N-double-prime (or a docs-only successor, DL-836) count directly. QA read three geometry tests by name on **N-double-prime's push CI** (run 50437507785, a `master` push, not a PR run): `estimate-tree.spec.ts` "a leaf keeps the space", `estimate-tree-names.spec.ts` TS-9 ("moves nothing") and `estimate-review-tree-area.spec.ts` LT-5. Each passed attempt 1 at the widths it runs (desktop, tablet and mobile), read by QA on 19 Dec. If any of them fails on a later head, H-2 counts as affected and is redone on a preview at that commit or later. H-3 needs no evidence (waived, DL-714 (a)).
 
 ## 2. H-1: typed text is not lost on iPhone or iPad (DEF-152, E1 and E2)
 
@@ -213,7 +213,7 @@ On a PC with a **mouse**, a browser window **1366 px wide**. Test Lead, the **Pr
 - the **count-only level-4 row** ("12.5 nos") is inside its row at 248 and 256, packed to the right if it must be;
 - the tree card **does not scroll sideways**;
 - the Home key does **not** go below 248 px with a mouse; at 1024 px or wider with a finger it does not go below 300 px.
-- **KL-1 (DEF-224) may show here:** the "View cost details" link up to about 4 px past the row's right edge between 248 and just under 320 px. That is the known limit; write "KL-1 seen" if it does.
+- **B1 (DEF-224) may show here:** the "View cost details" link up to about 4 px past the row's right edge between 248 and just under 320 px. That is the known limit; write "known limit seen B1" if it does.
 **Fail (QA grades):** a figure or count past the row by more than the known 4 px, a card that scrolls sideways, a name broken **one letter a line**, or a width below 248 reachable with a mouse.
 
 **L-6. Rows keep their height at the Lead's level 3 and 4 names.** A level-4 Part named "Invented text" is a **readable column** that follows the tree's width, not a fixed 56 px: **73 px at tree 248 (2 lines), 125 px at 300 (1 line), 54.6 px at 320 (2 lines) and 134.6 px at 400 (1 line)**, and a longer name takes **no more than 5 lines**. (Ruling A5.29.6. The known limit is A2 (DEF-229, a Part flagged by a refused Recalculate at levels 5 to 7, mouse, tree 248 to 255 px): do not report it as new.)
@@ -237,10 +237,10 @@ On a PC with a **mouse**, a browser window **1366 px wide**. Test Lead, the **Pr
 
 **L-9. The flagged level-5 row (A5.27).** The level-5 Part (flagged).
 - **At 256 px (Narrow) and every width above it:** **Expect** the row wrapped (it wraps below about 359 px), the number on its own line, the name column **about 36 px at 256** ("Inve / nted / text": **3 lines**, one break in "Invented"), growing as the tree widens (the name column is about the tree width minus 220 px, so about **80 px at 300**), both icons at the name's right end on the name's line, **the tree not scrolling sideways**, and the row's link about 122 px high at 256 (the ruling's figure for the link; the toolbar's room is extra).
-- **At 248 px (Home) and up to 255:** **KL-2 may show**: the name column is about 28 px and "Invented" is broken **twice** ("Inv / ent / ed / text", 4 lines). **That is the known limit, not a new defect.** Everything else must still hold: both icons beside the name, nothing past the row, no sideways scroll. If you can set 252 or 255 px (arrow keys from Home: each press is a small step; read the number from the handle if the developer tools are open), write what you see; the build's own test asserts **248 only**, so 252 and 255 are the readings QA does not have yet.
+- **At 248 px (Home) and up to 255:** **B2 (and A1 or A2 on the Lead's tree) may show**: the name column is about 28 px and "Invented" is broken **twice** ("Inv / ent / ed / text", 4 lines). **That is the known limit, not a new defect.** Everything else must still hold: both icons beside the name, nothing past the row, no sideways scroll. If you can set 252 or 255 px (arrow keys from Home: each press is a small step; read the number from the handle if the developer tools are open), write what you see; the build's own test asserts **248 only**, so 252 and 255 are the readings QA does not have yet.
 - **An unflagged level-5 row** at 248: about **52 px**, two lines, reads normally.
 
-**L-10. Level 6 and deeper (if you add them).** Not part of the pass; KL-4 applies. If you add a Part at level 6 or 7, write what you see and mark it "KL-4".
+**L-10. Level 6 and deeper (if you add them).** Not part of the pass; A1 and B4 apply. If you add a Part at level 6 or 7, write what you see and mark it "A1" or "B4".
 
 **L-11. SCR-06, the Lead's tree, did not change from Part B** by Part C: read one row of the Lead's tree at 248 and 320 again (the level-4 name column is **73 px at 248 and 54.6 px at 320**, as in L-6; the Engineer's wrap rule does not touch the Lead's tree).
 
@@ -276,7 +276,7 @@ At 1366 px. Look at every date and deadline on these screens. A date has **two-d
 
 ## 5. H-7: the Excel download opens in desktop Excel with no repair prompt (AQP-518, AQP-529, NFR-027)
 
-On the hosted preview **at N-prime**, a **new download made now** (never an old file). Use **desktop Excel**, not a phone app or the browser version. Nothing in the export changed between `4ccfe42c` and N-prime (no file under `src/server/`, `src/app/api/`, `prisma/` or the package files changed; QA reads the diff at the record, section 7), so a pass here is the same pass as before **plus one thing that did change: the Download button is now in the sticky bar**.
+On the hosted preview **deployed from N-double-prime**, a **new download made now** (never an old file). Use **desktop Excel**, not a phone app or the browser version. The export is not expected to have changed since `4ccfe42c` (QA reads the diff at the record, section 7), so a pass here is the same pass as before **plus one thing that did change: the Download button is now in the sticky bar**.
 
 1. As the Test Lead open the calculated estimate from section 0 (it has the small invented picture). **Find the Download button in the bottom bar** (second from the left, after Ignore RFQ) and press it (the button reads "Download .xlsx" or "Download Excel"). **Expect** the download starts as before and the bar does not cover or hide the button. Open the downloaded file in desktop Excel.
 2. **Expect all of these:**
@@ -291,16 +291,19 @@ On the hosted preview **at N-prime**, a **new download made now** (never an old 
 3. Close the file without saving.
 4. **Download button states (new, LOOK).** On a Draft or Cleared estimate (changed since the last Calculate) the Download button is **turned off** and **shows no sentence beside it**; the page still says why in its notice under the tiles. **Expect** it cannot be pressed. After Recalculate it works again.
 
-**H-7 passes** when (a) to (h) all hold. **Any prompt, or any changed value, format or formula, is a Sev-2.** Tell the orchestrator the same hour. (A download from the hosted preview counts, on terms (DL-794 (1)): the deployed commit is written down and is N-prime itself, so `git diff <that commit>..<frozen head>` is empty and touches none of `src/server/`, `src/lib/`, `src/app/api/`, `prisma/`, `package.json`, `package-lock.json`; the download is new, made at the check from the invented estimate; you run it, because it needs desktop Excel. If the download fails for an environment reason on the preview (an error page, a 503), that is not a product verdict: tell the orchestrator, and master places H-7 with the rehearsal.)
+**H-7 passes** when (a) to (h) all hold. **Any prompt, or any changed value, format or formula, is a Sev-2.** Tell the orchestrator the same hour. (A download from the hosted preview counts, on terms (DL-794 (1)): the deployed commit is written down and is `9b230d3b` itself, or a later `master` commit that differs from it only under `docs/**` (DL-836), so `git diff <that commit>..<frozen head>` is empty or docs-only and touches none of `src/server/`, `src/lib/`, `src/app/api/`, `prisma/`, `package.json`, `package-lock.json`; the download is new, made at the check from the invented estimate; you run it, because it needs desktop Excel. If the download fails for an environment reason on the preview (an error page, a 503), that is not a product verdict: tell the orchestrator, and master places H-7 with the rehearsal.)
 
 ## 6. Record table
 
-Fill this in and send it back (or send the failing step as in section 1). Use "pass", "fail", "known limit seen (KL-n)" or "not done" per row.
+Fill this in and send it back (or send the failing step as in section 1). Use "pass", "fail", "known limit seen (A1, B2, C1, C2 and so on)" or "not done" per row.
 
 | Field | Value |
 |-------|-------|
 | Date and time | |
-| Commit the deployment shows (must be N-prime) | |
+| Commit the deployment shows (must be `9b230d3b`, full SHA below, or a docs-only successor) | |
+| Full commit SHA the deployment shows, copied in full (target: `9b230d3be87dae21fc12720f1d6b38171e57a89a`) | |
+| PC or laptop used for H-2, H-6 and H-7: model, OS version, browser and its version | |
+| Desktop Excel version used for H-7 | |
 | Who ran it | |
 
 ### H-1 (device columns: A is required, B is an optional extra)
@@ -371,4 +374,4 @@ Fill this in and send it back (or send the failing step as in section 1). Use "p
 
 ## 7. What QA does with the result
 
-QA records each check against its defect (DEF-152, DEF-131, DEF-216 to DEF-220, DEF-223 to DEF-228) and the G8 line (G8-C-DEF152-IOS, G8-C-FR064), and checks that no screen-relevant path changed between the commit you wrote and the frozen head (DL-713 (1)(b), (c)); for N-prime itself the commits are the same and the check is empty. QA also reads the three geometry tests of DL-793 on N-prime's push CI, and the Windows package run of N-prime separately (it failed twice in the last seven merges for disk-space reasons on the runner, with no `deploy/` change; KG-12). A "known limit seen" is recorded against its defect and is not a new defect. If **L-9 at 252 or 255** shows something other than KL-2, QA opens a note on DEF-229 (the build's test asserts 248 only). If you report a look that is not in section 1, QA files it as a new defect and master grades it. You do not need to do QA's checks.
+QA records each check against its defect (DEF-152, DEF-131, DEF-216 to DEF-220, DEF-223 to DEF-228) and the G8 line (G8-C-DEF152-IOS, G8-C-FR064), and checks that no screen-relevant path changed between the commit you wrote and the frozen head (DL-713 (1)(b), (c)); if you deploy `9b230d3b` itself the commits are the same and the check is empty. QA has read the three geometry tests of DL-793 on N-double-prime's push CI (section 1) and the Windows package run of N-double-prime (run 50437507775, success, Pester 639 passed; KG-12 unchanged). A "known limit seen" is recorded against its defect and is not a new defect. If **L-9 at 252 or 255** shows something other than B2, QA opens a note on DEF-229 (the build's test asserts 248 only). If you report a look that is not in section 1, QA files it as a new defect and master grades it. You do not need to do QA's checks.
