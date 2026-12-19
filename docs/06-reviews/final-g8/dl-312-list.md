@@ -1,0 +1,52 @@
+# DL-312 list at the N-double-prime freeze
+
+**Compiled by:** orchestrator, 2026-12-19, at the freeze of N-double-prime `9b230d3be87dae21fc12720f1d6b38171e57a89a`.
+**Rule:** DL-312. Open Minor findings and Minor follow-ups at G8 are accepted as known tech debt. Each line has a GitHub issue labelled `tech-debt`, and the product-manager links this list from the release notes. Master checks every line holds an issue and opens any that is missing (DL-312 (3)).
+**Not on this list:** Blocker, Critical and Major findings, and Sev-1 to Sev-4 defects (test plan §6). Waived Majors are listed apart, in section 2.
+
+## 1. Minor lines added from the delta reads (DL-837 (3) and the N-double-prime delta, DL-898)
+
+Source folder: `docs/06-reviews/final-g8/`.
+
+| Line | Source record | What, in short | Issue |
+|---|---|---|---|
+| STD-D1-01 to STD-D1-09 | `delta-N-ec9fb15b/standards.md` | Repeated tree-floor expressions, a literal shadow colour, duplicated "Open folder" logic, the own-width `test.skip` copied, files over 400 lines, a value evaluated twice, a stale docblock, a silent fallback, four breakpoint spellings | #1163 |
+| QLT-DN-01 to QLT-DN-04 | `delta-N-ec9fb15b/quality.md` | Action bar measured as pinned below 521 px of height; Home or Left at the 248 px floor rewrites a stored 240 to 247; folder copy logic in two places and one dead prop; three stale test comments | #1164 |
+| PRF-D-01, PRF-NP-01, PRF-N2-01 | `delta-N-ec9fb15b/performance.md`, `delta-ec9fb15b-nprime/performance.md`, `delta-cc89d87b-n2/performance.md` | `/estimates/[code]` is 196,964 B gzip, 36 B under DL-613's 197,000 B, and +1 B on N-prime. CI does not enforce the line (watch) | #1165 |
+| STD-D2-01 to STD-D2-05 | `delta-ec9fb15b-nprime/standards.md` | Bare 26 / 50 px pairs, long comments and two breakpoint forms, a `keyof` cast, more `test.skip` copies, two files over 400 lines | #1166 |
+| QLT-DNP-01 to QLT-DNP-03 | `delta-ec9fb15b-nprime/quality.md`; status in `delta-cc89d87b-n2/quality.md` | A check that can never fail; comments with reasons A5.27 corrected (re-written at `globals.css:514` without the correction); heights by formula, not per cell | #1167 |
+| STD-D3-01 to STD-D3-12 | `delta-cc89d87b-n2/standards.md` | One-letter `--lw-*` properties; bare numbers (STD-D1-01 and STD-D2-01 grown); 1,000-character comment lines; a bare 24 px height; geometry print helpers left in a spec; duplicated test helpers; page titles kept in two homes; `as` casts and bare numbers in tests | #1168 |
+| QLT-N2-01 to QLT-N2-03 | `delta-cc89d87b-n2/quality.md` | `scrollCostLinksClear` checks fewer links than DL-880 (e) asks; `expectTabOrder` misses the case where nothing follows Recalculate; the spec forces only a 500, not the refused path | #1169 |
+
+**Closed or dropped from the 18 Dec additions:**
+- **PRF-D-02 and PRF-NP-02:** met at N-double-prime. Nightly 50437727636 read PRF-D-02 MET (DL-900).
+- **STD-D2-07 / STD-D1-11:** closed by DL-894.
+- **STD-D2-03:** partly fixed; the cast that remains is carried as STD-D3-11 (#1168).
+
+## 2. Waived Majors (listed apart from the Minors)
+
+| Line | Waiver | What | Issue |
+|---|---|---|---|
+| STD-F-03 | DL-298 (6) | The 40-line function rule is unenforced; it has grown in test code (STD-D3 status table) | #577 |
+| **PRF-N2-08** | **Delivery lead, 2026-12-19 (DL-906 option (a))** | The tree-width drag is slow on estimates of about 100 rows or more. Release-notes text: "Dragging the parts tree's width handle is slow on large estimates; use the width presets or arrow keys." The code fix, SCR-05's measurement and the 10 and 30-row readings go to the first update | #1170 |
+
+## 3. Earlier lines, carried unchanged
+
+These lines were raised before the delta reads, and their issues exist:
+- QLT-G8-02 (#1093), QLT-G8-03 (#1094) and QLT-G8-04 (#1095);
+- PRF-G8-05 (#1099; a Minor and known limit, DL-719 (6));
+- PRF-F-03 (#574, a Minor with a watch);
+- the AQP-405 lines, for example QLT-05 (#696);
+- STD-C-01 (#691) and PRF-C-03 (#695).
+
+The final-review and CR-01 lines are in these records:
+- `final-g8/consolidated.md` (QLT-G-02, PRF-G-02, PRF-G-03, STD-G-01 to STD-G-05);
+- `final-cr01/consolidated.md`.
+
+**For master (DL-312 (3)):** this compilation did not confirm an issue for each line in those two consolidated records. Master checks them and opens any that is missing.
+
+## 4. Not on this list (defects, test plan §6)
+
+The Sev-3 and Sev-4 known limits are in `docs/00-governance/g8-readiness-decisions.md` decision 5. They include:
+- DEF-235 and DEF-236 (DL-890);
+- the DEF-161 title announcement accepted on 2026-12-19 (DL-905 option A), which QA files.
