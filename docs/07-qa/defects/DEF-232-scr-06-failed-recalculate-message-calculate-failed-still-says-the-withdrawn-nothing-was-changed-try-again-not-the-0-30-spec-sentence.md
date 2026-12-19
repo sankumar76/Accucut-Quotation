@@ -8,7 +8,7 @@
 | Severity | **Sev-3 Moderate** (DL-844 (6)). The message misinforms about the state of the data: it is more than a wording slip. Not Sev-2: no data is lost, a second press changes no input, and a reload shows the truth. |
 | Priority | **P3** (Jira Medium) |
 | Type | **Product, build versus spec text.** The mock-up has the 0.30 words; the build is the deviation. Not a test defect and not an environment issue. |
-| Status | **New, 2026-12-18. To be fixed in fix PR 1** (branch `fix/AQP-656-tree-wrap-touch-recalc-error`, developer, test-first), in the same PR as ruling A2.10's message row (A2.12 item 2). No PR was found for that branch when this was filed. |
+| Status | **VERIFIED (CI), 19 Dec 2026: fixed by #1157 (`9b230d3b`); the message tests pass on attempt 1 in the regression of record (CI 50437507785) and the ux-expert measured the exact sentence at N-double-prime. Closes with the Jira transition (AQP-659) and #1152.** Earlier: **New, 2026-12-18.| Status | **New, 2026-12-18. To be fixed in fix PR 1** (branch `fix/AQP-656-tree-wrap-touch-recalc-error`, developer, test-first), in the same PR as ruling A2.10's message row (A2.12 item 2). No PR was found for that branch when this was filed. |
 | Found by / date | ux-expert, N-prime re-check, ruling A2.12 item 2 and deviation D-2 (2026-12-19 in the ruling's heading; the ux-expert's N-prime report C1 item 2 had listed the two strings without calling it a defect). Graded by master, DL-844 (6), 2026-12-18. Filed by qa-engineer 2026-12-18. |
 | Build / commit | `cc89d87b897cfa78baed8f049d9aa19ebb89f38d` (N-prime, `master`). |
 | Environment | Not reproduced by QA. The ux-expert's N-prime reading: local production build, the Lead, SCR-06, a forced 500 on Recalculate, five looks (1366, 1024, 768 with a mouse; 360, 320 with touch). |
@@ -58,3 +58,7 @@ Tests (ux-spec line 1731, one assertion per row; also TL-22 and TL-23 of A2.10 a
 ## Issues for other roles
 - **developer:** the sentence is the spec's, unchanged (coordinator: "use the spec's sentence unchanged"); no shortening is ruled. The 320 px bar of 331 px (at most 333) is accepted by DL-844 (7).
 - **ux-expert:** the mock-up frame (D-1) is corrected in the post-G8 docs PR #1127; nothing to change in the spec.
+
+---
+## Verification (19 Dec 2026; qa-engineer; read only)
+`CALCULATE_FAILED` is now "We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to." (`review-texts.ts:81` at `9b230d3b`). Tests that passed on attempt 1 in CI 50437507785: `estimate-review-recalc-error.spec.ts:720` x 3 (mouse: never, cleared, unlocked) and `:730` x 3 (finger), which assert the sentence and that it holds no "Nothing was changed" and no "reference"; `estimate-review-recalc-error-production.spec.ts:29`; `tests/unit/calculate-failed-text.test.ts` (2 tests). The ux-expert's measured re-check (`docs/03-ux/rulings/n2-recheck-2026-12-19.md`, section 5) read the exact sentence in all 20 forced-500 and lost-answer cells, with no link and no button; case (d), a 200 with figures that are not current, was not forced. Detail: `docs/07-qa/delta-N2-9b230d3b-qa.md`, section 2.

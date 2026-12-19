@@ -42,6 +42,20 @@ The H-1, H-2, H-6 and H-7 **pass terms are unchanged** (typed text kept; toolbar
 
 **Devices for H-1 (master's DL-795).** E1 and E2 passing on **one** real device, an iPhone **or** an iPad, in Safari, meets the condition. Use **Device A** (required). **Device B** is an optional extra column. **A fail on any device that is run binds G8** (typed text lost is Sev-1). Master advises the **iPhone** if only one device is used (the tree is a drawer there). Write the device, iOS and Safari versions, the date and the deployed commit. The new look lines for the **iPad** (L-H1-3 and L-H1-4) need an iPad; if only an iPhone is at hand, write "iPad lines not done" (they do not decide H-1).
 
+## 0a. Build and package of record at N-double-prime (added 19 Dec 2026 by qa-engineer; every value read by QA with gh on 19 Dec, not copied from a message)
+
+| Item | Value | Where QA read it |
+|---|---|---|
+| Commit to deploy for the hand checks | `9b230d3be87dae21fc12720f1d6b38171e57a89a` (N-double-prime; #1157's squash) | `gh run view 50437507775` headSha; CI push run 50437507785 headSha. A later `master` commit counts only if it differs from this one under `docs/**` alone (DL-836); write down the commit the deployment shows, at each check |
+| Package file | `accucut-0.1.0-9b230d3-win-x64.zip`, 98.6 MB | Windows package job 155625578668, log line "Package: D:\a\...\dist\accucut-0.1.0-9b230d3-win-x64.zip (98.6 MB) SHA-256 ..." |
+| **Hash 1 of 2: the one to check on the package itself** | SHA-256 `7ac341618089ba2e91de0b5c5f077518ba8f72a85d2c284742eef92a4d7ddb31` of `accucut-0.1.0-9b230d3-win-x64.zip` | the "Package:" line (line 430 of the job log); "SHA-256 ... matches." at lines 597 and 733 |
+| Artifact | `accucut-windows-package`, artifact id 17288969294, 100,858,759 B | `gh api repos/sankumar76/Accucut-Quotation/actions/runs/50437507775/artifacts` |
+| **Hash 2 of 2: the artifact digest, GitHub's zip wrapper only** | `sha256:b420f7d299d60dcb8cc9756149e43ec0274d377016fd4f4ab4b84decdfcaa4cb`. It covers the zip that GitHub wraps around the package when you download the artifact. **Do not compare it with the package file**: the two never match | the same artifacts API, `digest` |
+| Run | https://github.com/sankumar76/Accucut-Quotation/actions/runs/50437507775 (push, `master`, attempt 1, success) | `gh run view 50437507775` |
+| Artifact expires | 2027-01-02T03:39:20Z (not expired at the read) | the artifacts API, `expires_at` |
+
+Status of the package, unchanged from DL-894: built and CI-proven (Pester 639 passed, 0 failed), **not installed on any PC and not rehearsed** (KG-12, DL-753); the install checks H-4, H-5 and H-8 are deferred with it. It is listed here so the file you may later install can be checked byte for byte; the H-1, H-2, H-6 and H-7 checks below run on the hosted preview, not on this package. **Deploying is the delivery lead's act, not QA's or an agent's (DL-902). This sheet carries no preview address and no personal data; the delivery lead has the address.** KG-12 is unchanged: the package of record has not been installed on a PC. The older N-prime package `accucut-0.1.0-cc89d87-win-x64.zip` (SHA-256 `981d5559...6ff6039`) is no longer the G8 package.
+
 ## 1. Sev rule, KNOWN LIMITS (do not report as new), and what to do if a step fails
 
 | Check | If it fails | Why |
@@ -67,6 +81,34 @@ Each is already graded, you chose or master accepted it, and a test or a ruling 
 | KL-5 | **DEF-221** | The "No access" (403) page of a refused address | The page's description (in the tab, not on the screen) is the refused page's own. You will not see it by looking; do not report | Sev-4, first update |
 | KL-6 | **DEF-222** | **Account** (profile) at **360 px** | The label sits above the value instead of on one line. Under 768 px the profile stacks by design of the build; the mock-up has one line | Sev-4, first update |
 | KL-7 | **C-09-r1 to r3, C-04** residuals | Task queue folder block and the 403 card | Small differences from the mock-up in the folder path's type size and the "Open folder" weight (r1, r2), and in the Engineer's row heights at 1024 and 1366 (r3) | Sev-4, first update, DL-816 (3) |
+
+### KNOWN LIMITS at N-double-prime `9b230d3be87dae21fc12720f1d6b38171e57a89a` (A1 to A10, B1 to B4; added 19 Dec 2026 by qa-engineer)
+
+**Source:** DL-890 (4), copied word for word (`docs/00-governance/decision-log.md`, DL-890). Decision 5 of `docs/00-governance/g8-readiness-decisions.md` carries the same items as unlabelled bullets and holds the older ones too (DEF-171, KG-2, KG-12, PRF-G8-05, RISK-016, RISK-018 and others); DL-890 says QA copies (4) for the hand checks only. The A and B labels exist only in DL-890 (4). **For a check made on N-double-prime, this list replaces KL-1 to KL-4 above** (KL-1 is B1; KL-2 is B2 with A1 and A2 added; KL-3 is B3; KL-4 is B4 and A1). KL-5 to KL-7 stay as written. Same rule as above: write the number in the record table as "known limit seen"; anything worse than the words is a failure.
+
+**Known limits, accepted since N-prime (DL-834), each with its ID, one line, severity and the DL that accepted it:**
+
+- (A1) DEF-229 levels 6 and 7 on SCR-05 (AQP-656, #1147): a flagged Part at level 6 (tree 248 to 255 px) or level 7 (253 to 255 px), with a mouse, splits its name twice ("Inv / ent / ed / text"); nothing spills or scrolls. Sev-3. DL-848.
+- (A2) The DEF-229 corner on SCR-06, the Lead's tree (AQP-656, #1147): a Part flagged by a refused Recalculate at levels 5, 6 and 7, with a mouse, tree 248 to 255 px, the same split; from 256 px every term is met. Sev-3. DL-851 (from DL-850 C14).
+- (A3) F-2 leftover (i) on SCR-06: a row number two characters longer than usual (for example 1.12.13.4) leaves a name column of 27 to 34 px before it wraps, never one letter per line. Sev-4. DL-850 (8).
+- (A4) F-2 leftover (ii) on SCR-06: while the tree's status is unread, or its read failed, a wrapped row has an empty 4 px line at its foot. Sev-4. DL-850 (8).
+- (A5) DEF-233 (AQP-660, #1153): with five buttons at 1024 and 768 px (total cleared or rates changed), Approve and lock wraps alone onto the action bar's second row; it stays visible and last. Sev-4. DL-844 (3), keys DL-847 (4); conditional, withdrawn if N-double-prime measures a different split.
+- (A6) (D) on SCR-26: the 401 and 500 cards are smaller than the mock-up. Sev-4. DL-839 (5).
+- (A7) F-3 on SCR-23: the Account card is 546 px wide and left-aligned, against the mock-up's 694 or 710 px, centred. Sev-4. DL-839 (5).
+- (A8) F-4 on SCR-26: the 404 and 403 cards' padding, icon and sentence width differ from the mock-up. Sev-4. DL-839 (5).
+- (A9) DEF-235 (AQP-662, #1159): keyboard focus into a sticky bar jumps the page 300 to 950 px; focus never hidden; pre-existing. Sev-3. DL-890.
+- (A10) DEF-236 (AQP-663, #1160): Tab onto the first side-navigation link scrolls the page up 6 px, desktop. Sev-4. DL-890.
+
+**Accepted just before N-prime and still open, for the same sheet:**
+
+- (B1) DEF-224 (AQP-651, #1140): SCR-06, mouse, tree 248 to under 320 px, the level-4 "View cost details" link ends 4 px past the row, still visible and clickable. Sev-4. DL-828 (listed DL-834 (4)).
+- (B2) DEF-229 (i) on SCR-05 (AQP-656, #1147): a flagged level-5 Part, mouse, tree 248 to 255 px, splits its name twice. Sev-3. DL-833.
+- (B3) DEF-229 (ii) on SCR-05: a 13 or 14 character level-5 number runs up to 12 px past the row below the Narrow preset. Sev-4. DL-833 note (1).
+- (B4) Deep rows on SCR-05, levels 7 to 10, mouse: the row number runs past the row below a tree of 253, 267, 281 and 295 px (at most 5, 19, 33 and 47 px at 248), and the tree scrolls sideways; level 6 is clean. Sev-4. DL-833 (4) as corrected by DL-845 (1).
+
+Not listed, because fixed: DEF-226, DEF-228, DEF-232, DEF-234.
+
+*QA notes from the ux-expert's N-double-prime re-check (`docs/03-ux/rulings/n2-recheck-2026-12-19.md`), not part of the verbatim list:* A5 (DEF-233) was measured again and **stands, not withdrawn** (section 5). B1 (DEF-224) did **not** reproduce on the ux-expert's machine at N-double-prime (0 px at every width), so you may well not see it; the limit stays listed until it is retested in CI. A9 was measured: Tab into the Engineer's calculate bar or the Lead's review bar moves the page by 234 to 454 px in the ux-expert's looks (section 9), under the 950 px line (the band in A9 is about 300 to 950 px; 234 px at 320 px wide is a little below it, same fault); a jump over about 950 px, or focus hidden, is a failure.
 
 **Not a known limit, so report it:** a **count-only level-4 row** (Lead) that scrolls the card sideways at 248 to 263 px (DEF-227 (a), fixed); a **status icon past the row** at level 4 (DEF-228, fixed); an Engineer's row at **levels 1 to 4** whose name is under 36 px or whose word breaks more than once; any sideways scroll of the **page**; anything at **256 px or wider** that KL-2 or KL-3 describes for a level-5 row (they stop at 256 and 260).
 

@@ -8,7 +8,7 @@
 | Severity | **Sev-3 Moderate** (coordinator's ruling 4) |
 | Priority | **P3** (Jira Medium) |
 | Type | **Test** (a missing hydration wait, a missing width assertion, a missing rows-found assertion, no print). Not a product defect on this evidence. |
-| Status | **Open, 2026-12-19.** The fix goes into the coming F-2 fix PR (developer); QA does not change tests. |
+| Status | **VERIFIED (CI), 19 Dec 2026: fixed by #1156 (`8999a282`); the six F-2 cases that replace the baseline passed on attempt 1 in the regression of record at N-double-prime (CI 50437507785). Closes with the Jira transition (AQP-658) and #1151.** Earlier: **Open, 2026-12-19.| Status | **Open, 2026-12-19.** The fix goes into the coming F-2 fix PR (developer); QA does not change tests. |
 | Found by / date | qa-engineer, 2026-12-18 (first reported to the coordinator as F-2 against the CI baseline test; filed 2026-12-19) |
 | Build / commit | `cc89d87b897cfa78baed8f049d9aa19ebb89f38d` (N-prime, `master`). The case was added by #1146 (`tests/e2e/estimate-tree-deep-rows.spec.ts:533-559`). |
 | Environment | GitHub-hosted runner, Playwright Chromium, `next dev`, project [desktop] only (the [tablet] and [mobile] copies skip, `OWN_WIDTH`). |
@@ -56,3 +56,7 @@ The case can read the server's 320 px layout and pass:
 | Fixed (wait, width assertion, rows-found assertion, print) | developer | | the F-2 fix PR |
 | Regression test added | developer | | the same case, fixed (the case is its own regression test) |
 | Verified (the prints read at 248, 256, 264, 280, 292 and 320 px on the fix PR's CI; attempt 1 at [desktop]) | qa-engineer | | |
+
+---
+## Verification (19 Dec 2026; qa-engineer; read only)
+#1156 (`8999a282`) replaced the vacuous baseline (`estimate-tree-deep-rows.spec.ts:533`) with six cases (`:570`, `:578`, `:590`, `:598`, `:610`, `:618`). At `9b230d3b` the file's header says each cell "waits for ... the tree column at the stored width" and "asserts that its rows were found", and each prints an `[F2]` line. All six passed on [desktop] on attempt 1 in CI 50437507785 (the [mobile] and [tablet] copies skip by `OWN_WIDTH`). Detail: `docs/07-qa/delta-N2-9b230d3b-qa.md`, section 2. Closure: Jira AQP-658 to Done and GitHub #1151 closed (recommended; QA made no Jira or GitHub change in this run).
