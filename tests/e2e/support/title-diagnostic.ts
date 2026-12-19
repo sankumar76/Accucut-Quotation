@@ -39,6 +39,11 @@ export function countsOf(log: ReadonlyArray<LogEntry>, rsc: number, navigations:
   return { title: of('title'), head: of('head'), root: of('root'), pushState: of('pushState'), replaceState: of('replaceState'), rsc, navigations };
 }
 
+/** Whether anything at all was recorded or seen: any of the seven counts is not zero. */
+export function hasActivity(counts: Counts): boolean {
+  return Object.values(counts).some((count) => count !== 0);
+}
+
 export function countsLine(counts: Counts): string {
   return `recorder: title mutations ${String(counts.title)}, other head mutations ${String(counts.head)}, root mutations ${String(counts.root)}, pushState ${String(counts.pushState)}, replaceState ${String(counts.replaceState)}, _rsc entries ${String(counts.rsc)}, navigations ${String(counts.navigations)}`;
 }
@@ -66,6 +71,15 @@ export interface TitleRecorder {
 }
 
 const recorders = new WeakMap<Page, RecorderHandle>();
+
+/** The full log as lines: each entry's time, kind, detail and `document.title`, then the `_rsc` entries, then what the test saw of the frames. One place writes them, for a failure and for a pass that recorded something. */
+export function recordingLines(log: ReadonlyArray<LogEntry>, rsc: ReadonlyArray<RscEntry>, events: ReadonlyArray<string>): string[] {
+  return [
+    ...log.map((item) => `recorded +${String(item.at)} ms ${item.kind}: ${item.detail} | document.title then "${item.title}"`),
+    ...rsc.map((item) => `_rsc +${String(item.at)} ms (${String(item.ms)} ms) ${item.name}`),
+    ...events.map((event) => `seen by the test ${event}`),
+  ];
+}
 
 /** Lines to the log of the run (the reporter prints a worker's output), each with the project, the attempt and the case. */
 function printLines(lines: ReadonlyArray<string>): void {
@@ -104,6 +118,8 @@ export async function recordTitleChanges(page: Page): Promise<TitleRecorder> {
       const note = (kind: 'title' | 'head' | 'root' | 'pushState' | 'replaceState', detail: string): void => {
         log.push({ at: Math.round(performance.now() - startedAt), kind, detail, title: document.title });
       };
+      // Six frames of whoever called, not this helper and not the wrapper: frame 0 is the error's own header line, 1 is this helper, 2 is the wrapper.
+      const stackOfCaller = (): string => (new Error().stack ?? '').split('\n').slice(3, 9).map((frame) => frame.trim()).join(' < ');
       const describe = (node: Node): string => `${node.nodeName} "${(node.textContent ?? '').slice(0, 120)}"`;
       const headObserver = new MutationObserver((records) => {
         for (const record of records) {
@@ -129,12 +145,12 @@ export async function recordTitleChanges(page: Page): Promise<TitleRecorder> {
       const originals = { pushState: history.pushState, replaceState: history.replaceState };
       const wrappers = {
         pushState(this: History, ...args: Parameters<History['pushState']>): void {
-          note('pushState', String(args[2] ?? ''));
-          originals.pushState.apply(this, args);
+          note('pushState', `${String(args[2] ?? '')} | stack ${stackOfCaller()}`);
+          return originals.pushState.apply(this, args);
         },
         replaceState(this: History, ...args: Parameters<History['replaceState']>): void {
-          note('replaceState', String(args[2] ?? ''));
-          originals.replaceState.apply(this, args);
+          note('replaceState', `${String(args[2] ?? '')} | stack ${stackOfCaller()}`);
+          return originals.replaceState.apply(this, args);
         },
       };
       history.pushState = wrappers.pushState;
@@ -179,7 +195,15 @@ export async function recordTitleChanges(page: Page): Promise<TitleRecorder> {
         const recorder = recorders.get(page);
         recorder?.detach();
         recorders.delete(page);
-        printLines([recording === null ? 'recorder: gone, the document was replaced since it was installed' : countsLine(countsOf(recording.log, recording.rsc.length, recorder?.events.filter((event) => event.includes('navigated')).length ?? 0))]);
+        if (recording === null) {
+          printLines(['recorder: gone, the document was replaced since it was installed']);
+        } else {
+          const counts = countsOf(recording.log, recording.rsc.length, recorder?.events.filter((event) => event.includes('navigated')).length ?? 0);
+          // All zero: the counts line alone. Anything else: the full log as well, as the failure block prints it.
+          const lines = [countsLine(counts)];
+          if (hasActivity(counts)) lines.push(...recordingLines(recording.log, recording.rsc, recorder?.events ?? []));
+          printLines(lines);
+        }
         await page.evaluate(() => (window as unknown as { __diagT?: { stop: () => void } }).__diagT?.stop());
       } catch {
         // Nothing here may change the result of the case.
@@ -221,13 +245,12 @@ export async function printTitleDiagnostics(page: Page, results: ScanResults): P
       lines.push('recorder: none at this call site');
     } else {
       const recording = await readRecording(page).catch(() => null);
-      if (recording === null) lines.push('recorder: gone, the document was replaced since it was installed, or unreadable');
-      else {
+      if (recording === null) {
+        lines.push('recorder: gone, the document was replaced since it was installed, or unreadable', ...recordingLines([], [], recorder.events));
+      } else {
         lines.push(countsLine(countsOf(recording.log, recording.rsc.length, recorder.events.filter((event) => event.includes('navigated')).length)));
-        for (const item of recording.log) lines.push(`recorded +${String(item.at)} ms ${item.kind}: ${item.detail} | document.title then "${item.title}"`);
-        for (const item of recording.rsc) lines.push(`_rsc +${String(item.at)} ms (${String(item.ms)} ms) ${item.name}`);
+        lines.push(...recordingLines(recording.log, recording.rsc, recorder.events));
       }
-      for (const event of recorder.events) lines.push(`seen by the test ${event}`);
     }
     printLines(lines);
   } catch {

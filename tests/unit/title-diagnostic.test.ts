@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { DIAG_TAG, countsLine, countsOf, type LogEntry } from '../e2e/support/title-diagnostic';
+import { DIAG_TAG, countsLine, countsOf, hasActivity, recordingLines, type Counts, type LogEntry } from '../e2e/support/title-diagnostic';
 
 /**
  * DEF-161 finding 2 (AQP-525, #891; master's DL-878 (4) and DL-879), the diagnostic [DIAG-T]: `document-title` on `html` flaked on a run whose exact-title wait had printed "already met". So what happens to the title between
@@ -38,6 +38,47 @@ describe('DIAG-T: the counts of one recording', () => {
     expect(countsLine({ title: 2, head: 1, root: 0, pushState: 1, replaceState: 2, rsc: 4, navigations: 2 })).toBe(
       'recorder: title mutations 2, other head mutations 1, root mutations 0, pushState 1, replaceState 2, _rsc entries 4, navigations 2',
     );
+  });
+});
+
+describe('DIAG-T: a pass prints the full log when anything was recorded, and the counts alone when nothing was', () => {
+  const none: Counts = { title: 0, head: 0, root: 0, pushState: 0, replaceState: 0, rsc: 0, navigations: 0 };
+
+  it('any non-zero count is activity, each of the seven; all zero is not', () => {
+    expect(hasActivity(none)).toBe(false);
+    for (const key of Object.keys(none) as Array<keyof Counts>) expect(hasActivity({ ...none, [key]: 1 }), key).toBe(true);
+  });
+
+  it('the full log has each entry\'s time, kind, detail and document.title, then the _rsc lines, then the navigations seen by the test', () => {
+    const lines = recordingLines(
+      [{ at: 12, kind: 'replaceState', detail: '/estimates/X | stack at a < at b', title: 'Estimate' }, { at: 30, kind: 'title', detail: 'removed TITLE "Estimate"', title: '' }],
+      [{ name: '/estimates/X?_rsc=abc', at: 5, ms: 40 }],
+      ['+3 ms main frame navigated to http://host/estimates/X'],
+    );
+    expect(lines).toEqual([
+      'recorded +12 ms replaceState: /estimates/X | stack at a < at b | document.title then "Estimate"',
+      'recorded +30 ms title: removed TITLE "Estimate" | document.title then ""',
+      '_rsc +5 ms (40 ms) /estimates/X?_rsc=abc',
+      'seen by the test +3 ms main frame navigated to http://host/estimates/X',
+    ]);
+    expect(recordingLines([], [], [])).toEqual([]);
+  });
+
+  it('finish() prints the counts line always, and the full log, through the same function as the failure block, only when a count is non-zero', () => {
+    const code = withoutComments(DIAGNOSTIC);
+    const finish = code.slice(code.indexOf('async finish()'), code.indexOf('/** The shape of what `AxeBuilder.analyze()`'));
+    expect(finish).toMatch(/const lines = \[countsLine\(counts\)\];\n\s*if \(hasActivity\(counts\)\) lines\.push\(\.\.\.recordingLines\(recording\.log, recording\.rsc, recorder\?\.events \?\? \[\]\)\);\n\s*printLines\(lines\);/);
+    const block = code.slice(code.indexOf('export async function printTitleDiagnostics'));
+    expect(block).toMatch(/lines\.push\(\.\.\.recordingLines\(recording\.log, recording\.rsc, recorder\.events\)\)/);
+    expect(code.match(/recorded \+/g), 'one place writes a log line').toHaveLength(1);
+  });
+
+  it('the history wrappers keep a stack of up to six frames with each call, and still call the original with the same arguments and `this` and return its result', () => {
+    const code = withoutComments(DIAGNOSTIC);
+    expect(code).toContain('new Error().stack');
+    expect(code).toMatch(/\.slice\(3, 9\)/);
+    expect(code).toMatch(/note\('pushState', `\$\{String\(args\[2\] \?\? ''\)\} \| stack \$\{stackOfCaller\(\)\}`\);\n\s*return originals\.pushState\.apply\(this, args\);/);
+    expect(code).toMatch(/note\('replaceState', `\$\{String\(args\[2\] \?\? ''\)\} \| stack \$\{stackOfCaller\(\)\}`\);\n\s*return originals\.replaceState\.apply\(this, args\);/);
   });
 });
 
