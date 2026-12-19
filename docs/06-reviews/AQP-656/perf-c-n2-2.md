@@ -6,9 +6,9 @@
 | Date | 2026-12-19 |
 | Jira | AQP-1 (AQP-656 folder) |
 | Build traced | N-double-prime `9b230d3b`: the Lead's SCR-06 Draft estimate with exactly 500 rows, 1366 x 768, mouse, recorded by the ux-expert on a laptop (Intel Core i7-10510U 1.80 GHz, 8 logical cores, 23.76 GB), headless Chromium, unthrottled and at 4x CPU throttle |
-| Files read | The valid set `-r3` only, from the session temporary folder (`n2`): the six files in section 2. The earlier sets (`-r2` and the unlabelled one) are void and I did not use them |
+| Files read | From the session temporary folder (`n2`): the valid set `-r3` (the six files in section 2, the set the grade rests on), the N-prime baseline `-base-` (six files, section 9) and the 100-row set `-n2-100-` (six files, section 10). The earlier sets (`-r2` and the unlabelled one) are void and I did not use them |
 | Method | Read-only file analysis: a small Node script, kept in a separate folder of my own, run on the trace JSON with the paths passed as arguments; the traces are treated as untrusted data and nothing in them was executed. No browser, no build, no server, no container. I computed every figure below from the raw events; I did not adopt the ux-expert's summary |
-| Status | **-r3 read complete. The N-prime baseline (`-base-`) and the 100-row sets (`-n2-100-`) are not in the folder yet; sections 9 and 10 are placeholders and I will add them on receipt** |
+| Status | **All three sets read: `-r3` (500 rows), `-base-` (N-prime, section 9) and `-n2-100-` (section 10). The drag is a pre-existing Major, not an A5.29 regression** |
 | **Verdict** | **MAJOR, on the pre-set term (DL-850 (7)(iii)): the median frame of the drag at 4x CPU is 2,050 ms against the 100 ms Major line (20 times over, and 41 times the 50 ms line). Unthrottled it is 301 ms, also over 100 ms.** The grade holds on every definition of "frame" I tried (section 5). It goes to the coordinator. **Named cause: style recalculation of the whole document on every frame (67.5 % of the main-thread rendering and script time unthrottled, 83.7 % at 4x), not script, not React, not paint.** Whether A5.29 caused it or it is older cannot be told from these traces; the baseline decides (section 9) |
 
 ## 1. Definitions used
@@ -159,17 +159,121 @@ The candidates, judged from the trace, not from a run. **None is measured.**
 
 | ID | Severity | Where | NFR | Issue | Evidence | Suggested route |
 |----|----------|-------|-----|-------|----------|-----------------|
-| **PRF-N2-08 (graded)** | **Major by the pre-set term** (DL-850 (7)(iii): median frame over 100 ms at 4x), **to the coordinator** | The Lead's tree drag with 500 rows: `use-tree-width.ts` (the `--tree-w` write), `globals.css:361-365` (`html[data-tree-resizing] *`) and `:524-547` (A5.29) | NFR-011 (500 rows), PRF-G8-05 | Median frame **2,050 ms at 4x** (301 ms unthrottled); the tree is unusable while it is dragged at 500 rows: about 0.5 frame a second at 4x, 2.4 to 3.9 unthrottled | **Traces** (section 3): 5 intervals at 4x, all 1,971 to 2,248 ms; 23 unthrottled; the main thread busy 87 to 103 % of the window; 67.5 % to 83.7 % of the work is whole-document style recalculation | **Not yet attributable to A5.29** (section 9). If the baseline reads the same, the drag cost is old and joins PRF-G8-05 (500 rows, a known limit); if it is much faster, A5.29 caused a regression and the cheapest first try is the A5.29 block's own cost. Options in section 7 |
+| **PRF-N2-08 (graded)** | **Major by the pre-set term** (DL-850 (7)(iii): median frame over 100 ms at 4x), **to the coordinator** | The Lead's tree drag with 500 rows: `use-tree-width.ts` (the `--tree-w` write), `globals.css:361-365` (`html[data-tree-resizing] *`) and `:524-547` (A5.29) | NFR-011 (500 rows), PRF-G8-05 | Median frame **2,050 ms at 4x** (301 ms unthrottled); the tree is unusable while it is dragged at 500 rows: about 0.5 frame a second at 4x, 2.4 to 3.9 unthrottled | **Traces** (section 3): 5 intervals at 4x, all 1,971 to 2,248 ms; 23 unthrottled; the main thread busy 87 to 103 % of the window; 67.5 % to 83.7 % of the work is whole-document style recalculation | **Not caused by A5.29** (section 9: N-prime restyles the same 20,747 elements a frame; its median is 381 ms unthrottled and 2,702 ms at 4x), so a pre-existing Major, no delta regression. **Also Major at 100 rows** (section 10), so it is not only a 500-row limit. If the baseline reads the same, the drag cost is old and joins PRF-G8-05 (500 rows, a known limit); if it is much faster, A5.29 caused a regression and the cheapest first try is the A5.29 block's own cost. Options in section 7 |
 
 PRF-N2-08 was Info (evidence owed) in `performance-lead-page.md`; this reading supplies the evidence and **replaces that grade with Major**. My estimate there (15 to 50 ms a frame) was wrong by an order of magnitude: I assumed the cost was the rows' own layout, and did not suspect a whole-document restyle per frame. The estimate's error is the reason I do not trust any other estimate of mine in this report beyond what it says.
 
-## 9. Baseline at N-prime `cc89d87b` (section to be added)
+## 9. Baseline at N-prime `cc89d87b` (the `-base-` set)
 
-Pending: `trace-{unthrottled,cpu4x}-base-drag{1,2,3}.json`, same folder. I will compute them the same way (frame intervals from `DrawFrame`, long tasks, `UpdateLayoutTree` element counts and durations) and put them beside the `-r3` figures. **The decisive figures will be the `UpdateLayoutTree` duration and element count per frame.** If the baseline also restyles about 20,000 elements per frame at a comparable cost, the drag was already slow before A5.29 (a pre-existing PRF-G8-05 item). If it restyles far fewer elements or far faster, A5.29 is the cause.
+Files read (same session temporary folder; all parse as complete traces; N-prime `cc89d87b`, before A5.29; the same 500-row Draft SCR-06 drag):
 
-## 10. Scaling from 100 rows (section to be added)
+| File | Bytes |
+|---|---:|
+| `trace-unthrottled-base-drag1.json` | 3,461,305 |
+| `trace-unthrottled-base-drag2.json` | 3,308,496 |
+| `trace-unthrottled-base-drag3.json` | 3,575,448 |
+| `trace-cpu4x-base-drag1.json` | 5,759,968 |
+| `trace-cpu4x-base-drag2.json` | 6,056,336 |
+| `trace-cpu4x-base-drag3.json` | 5,284,060 |
 
-Pending: `trace-{unthrottled,cpu4x}-n2-100-drag{1,2,3}.json`. From the 100-row and 500-row medians I will estimate the row counts where the 4x median crosses 50 ms and 100 ms, with the model stated. Assumption I will test first: frame time grows linearly with the number of elements restyled (about 41 elements a row from the 20,750 at 500 rows); a fixed cost for the page's other elements (the header, the form, the nav) will show as the intercept of a straight line through the two points. **Confidence: two points fix a line but cannot test it**; the 500-row page's hydrated element count (about 24.5 thousand layout objects) is a measured quantity, so the slope has a physical basis.
+(I found these files in the folder and read them before the sizes were sent; the sizes above are the files' own. Two of the 4x files were still being written when I first listed the folder; I read them after their sizes had stopped changing.)
+
+### 9.1 Baseline against `-r3` (9b230d3b, with A5.29), 500 rows, computed the same way
+
+| | N-prime unthrottled | 9b230d3b unthrottled (`-r3`) | N-prime 4x | 9b230d3b 4x (`-r3`) |
+|---|---|---|---|---|
+| Frames drawn per drag | 9 / 5 / 9 | 8 / 8 / 10 | 3 / 3 / 3 | 2 / 3 / 3 |
+| Frame intervals (`DrawFrame`) | n = 20, **median 381 ms**, p95 671, max 913, min 215 | n = 23, **median 301**, p95 681, max 719 | n = 6: 2,117 / 2,126 / 2,635 / 2,769 / 2,925 / 3,988; **median 2,702**, p95 3,988 | n = 5: 1,971 to 2,248; **median 2,050**, p95 2,248 |
+| Median per file | 382 / 660 / 307 | 586 / 304 / 294 | 2,521 / 3,378 / 2,380 | 2,205 / 2,011 / 2,145 |
+| Long tasks (>= 50 ms), whole trace / in the drag | 26 / 23; longest 898 | 29; longest 726 | 20 / 14; longest 3,990 | 20 / 14; longest 2,241 |
+| `UpdateLayoutTree` elements per frame, mid-drag | **20,747** | **20,750** | **20,747** | **20,750** |
+| `UpdateLayoutTree` elements at press and release | 21,927 | 21,930 | 21,927 | 21,930 |
+| `UpdateLayoutTree` duration per frame (median of the calls over 1,000 elements) | **260 ms** (n = 23; 155 to 572) | **209 ms** (n = 26) | **1,889 ms** (n = 12; 1,410 to 2,684) | **1,550 ms** (n = 11) |
+| `Layout` per pass (6 dirty objects of 24,526) | median 68 ms | median 47 ms | median 397 ms | median 310 ms |
+| Share of main-thread work | style 79 %, layout 17 %, PrePaint 12 %, paint 3 % (overlaps; busy time 8.3 s) | style 67.5 %, layout 20.2 %, PrePaint 8.2 %, paint 2.3 % | style 105 % of busy time (events overlap; busy time 21.6 s), layout 14 %, PrePaint 10 %, paint 3 % | style 83.7 %, layout 7.7 %, PrePaint 5.4 %, paint 2.1 % |
+| Script (`FunctionCall`) | 77 ms in all | under 1 % | 182 ms in all | under 1 % |
+
+### 9.2 Reading: the A5.29 question
+
+**A5.29 did not cause the slow drag, and it did not make it worse.** The baseline before A5.29 restyles **the same elements per frame (20,747 against 20,750; three more elements in 9b230d3b)**, over the same 24,526 layout objects, and its frame, style call and layout pass are **all the same size or larger** than in `-r3`: frame 381 against 301 ms unthrottled and 2,702 against 2,050 ms at 4x; style call 260 against 209 ms and 1,889 against 1,550 ms. The baseline is also Major on the same term (median over 100 ms at 4x, and over 100 ms unthrottled).
+
+- The **cost per frame is a whole-document style recalculation in both builds**. The mechanism is old: `html[data-tree-resizing] *` (`globals.css:361-365`, since AQP-426) and the `--tree-w` write on `[data-review-columns]` are both in `cc89d87b`. A5.29's rules add 18 `@container` blocks and `container-type: inline-size` on each row; they add no measurable per-frame cost in these traces.
+- **The `-r3` set reads lower than the baseline. I do not claim that A5.29 sped the drag up.** With three drags a set, the unthrottled per-file medians overlap (baseline 307 to 660, `-r3` 294 to 586). The 4x ranges separate (baseline 2,117 to 3,988, `-r3` 1,971 to 2,248) on 6 and 5 intervals; the two sets were recorded at different times on the same laptop, and a difference in the machine's state between them cannot be excluded. What the data support is **no regression**, and not an improvement.
+- The three extra elements in 9b230d3b are too few to be a cost; I did not identify them.
+
+**Consequence for the finding.** PRF-N2-08 is a **pre-existing** Major, not an N-prime-to-N-double-prime regression. On the delta `cc89d87b` to `9b230d3b` there is **no new performance finding from the drag**. It joins PRF-G8-05 as a measured, pre-existing cost, and (section 10) it is not only a 500-row limit: it is Major at 100 rows too.
+
+### 9.3 Confidence
+
+- **High** that A5.29 adds no restyled elements (20,747 and 20,750, identical layout-object count) and no per-frame cost large enough to see.
+- **High** that the baseline is itself Major at 4x (all six intervals over 2,100 ms; 21 times the 100 ms line is not a borderline).
+- **Low** on the size of any difference between the two builds: three drags a set, two to four intervals a drag at 4x.
+
+## 10. Scaling from 100 rows (the `-n2-100-` set)
+
+Files read (the folder named in section 2; all parse as complete traces; same `9b230d3b`, Lead's SCR-06 Draft, exactly 100 rows, 1366 x 768, mouse):
+
+| File | Bytes |
+|---|---:|
+| `trace-unthrottled-n2-100-drag1.json` | 4,353,313 |
+| `trace-unthrottled-n2-100-drag2.json` | 4,152,443 |
+| `trace-unthrottled-n2-100-drag3.json` | 4,431,889 |
+| `trace-cpu4x-n2-100-drag1.json` | 4,949,786 |
+| `trace-cpu4x-n2-100-drag2.json` | 3,906,382 |
+| `trace-cpu4x-n2-100-drag3.json` | 4,212,131 |
+
+(I found the files in the folder and read them before the sizes were sent; the sizes above are the files' own.)
+
+### 10.1 Figures at 100 rows, computed as in sections 3 and 4
+
+| | Unthrottled | 4x CPU |
+|---|---|---|
+| Frames drawn per drag | 23 / 18 / 22 | 4 / 4 / 4 |
+| Frame intervals (`DrawFrame`) | n = 60, **median 108 ms**, p95 167, max 226, min 72 | n = 9: 1,029 / 1,050 / 1,058 / 1,133 / 1,409 / 1,473 / 1,513 / 1,522 / 1,582; **median 1,409 ms**, p95 1,582 (the maximum) |
+| Median per file | 102 / 127 / 104 | 1,473 / 1,133 / 1,513 |
+| Frames a second | about 8 to 10 | about 0.8 |
+| Long tasks (>= 50 ms), whole trace / in the drag | 64 / 62; longest 223 ms; median 105 ms | 25 / 18; longest 1,587 ms; median 1,022 ms |
+| Main thread busy | 99 to 102 % of the window | 97 to 105 % |
+| `UpdateLayoutTree` per frame (big calls) | 62 calls, **median 71 ms**, 51 to 137 ms, **4,364 elements** (4,744 at press and release) | 15 calls, **median 755 ms**, 693 to 933 ms, 4,364 elements |
+| `Layout` per frame (6 dirty objects of 5,386) | median 15 ms, up to 90 | median 226 ms, up to 602 (two passes of 568 to 602 ms in drags 1 and 3) |
+| Share of main-thread work | style 68 %, layout 18 %, PrePaint 9 %, paint 8 %, script 1 % | style 79 %, layout 22 %, PrePaint 8 %, paint 6 %, script 1 % (shares of main-thread busy time; they sum to over 100 % because some layout time is nested inside style calls, so read them as orders of size and not against section 4 to the point) |
+| Pointermoves the page saw (of 120 sent) | 17 to 21 | 3 to 5 |
+
+At 100 rows the drag is **also over the Major line**: 108 ms unthrottled and **1,409 ms at 4x** (28 times the 50 ms line; 14 times the 100 ms line). The cause is the same as at 500 rows: a whole-document style recalculation per frame (4,364 elements this time, the whole page).
+
+### 10.2 What 100 to 500 rows shows (per frame, medians)
+
+| | 100 rows | 500 rows | Ratio | Rows ratio |
+|---|---:|---:|---:|---:|
+| Elements restyled per frame | 4,364 | 20,750 | 4.76 | 5 |
+| `UpdateLayoutTree` per call, unthrottled / 4x | 71 / 755 ms | 209 / 1,550 ms | 2.9 / 2.1 | 5 |
+| `Layout` per pass, unthrottled / 4x | 15 / 226 ms | 47 / 310 ms | 3.1 / 1.4 | 5 |
+| **Frame interval, unthrottled / 4x** | **108 / 1,409 ms** | **301 / 2,050 ms** | **2.8 / 1.5** | 5 |
+
+The **element count is linear in rows**: about 41 elements a row, intercept about 264 (page chrome). The **time is not**: five times the rows costs 2.8 times the frame unthrottled and only 1.45 times at 4x. The style call costs 16 microseconds an element unthrottled and 173 at 4x at 100 rows, and 10 and 75 at 500. So each frame carries a **large fixed cost that does not depend on the row count.**
+
+### 10.3 The row count at which the 4x median crosses 50 ms and 100 ms
+
+**Model.** Two points fix a straight line, `frame = a + b x rows`; I assumed that and nothing else.
+
+| | a (fixed cost) | b (per row) | Crosses 50 ms | Crosses 100 ms |
+|---|---:|---:|---|---|
+| **4x** | **1,249 ms** | 1.60 ms a row | **never**: at 0 rows the line is already 1,249 ms (it would cross at -750 and -717 rows) | **never** |
+| Unthrottled (for reference) | 60 ms | 0.48 ms a row | never (the fixed cost alone is 60 ms) | about **83 rows** |
+| Style recalculation alone, per call, 4x | about 540 ms | 0.049 ms an element | never | never |
+| Style recalculation alone, per call, unthrottled | about 34 ms | 0.0084 ms an element | never | about 8,000 elements, which is about 190 rows |
+
+**Reading.** On this build, **no row count brings the 4x median under 50 ms or under 100 ms**: even a nearly empty page costs over a second a frame at 4x by this line, and 100 rows already read 1,409 ms. Reducing the rows does not fix the drag; the fixed per-frame cost has to go.
+
+**The alternative model, proportional to rows** (a line through the origin, which the elements follow) would put the crossings at about 3.5 and 7 rows (from the 100-row point) or 12 and 24 rows (from the 500-row point). **The data reject it**: 5 times the rows costs 1.45 times, not 5 times, at 4x. I show it only so that nobody uses it.
+
+**Confidence.**
+- **High** that the drag is over the Major line at 100 and at 500 rows, at 4x and unthrottled; and that style recalculation dominates (68 to 84 % of the work in both sets).
+- **High** that the frame has a large fixed part: it is the difference between two sets of three drags each, and it shows in all three measures (frame, style call, layout pass).
+- **Low** for the intercept and for any crossing: it is an extrapolation from two row counts (100 and 500) down to 0 or up from 100, over a range with no measurement below 100 rows; the 4x set has only 9 and 5 intervals; the 4x throttle is not a clean factor of 4 on this laptop (the 4x to unthrottled ratio is 13 at 100 rows and 6.8 at 500). I did not see the cause of the fixed part (it is not elements, and not script); **the first step to find it is a trace of the same drag at about 10 and 30 rows**, which would also show where, if anywhere, the frame falls under 100 ms.
+- The page at the Lighthouse gate sizes (1 and 53 rows) has no drag trace; its load figures are in `performance-lead-page.md`.
+
+**What this adds to the decision.** DL-721 says all estimates are under about 250 rows. At **100 rows** the drag is already Major. So the drag cost is not a 500-row limit that PRF-G8-05 could carry; it appears at normal estimate sizes. Whether the same holds at N-prime is what section 9 will show.
 
 ## 11. Housekeeping
 
@@ -177,11 +281,11 @@ Pending: `trace-{unthrottled,cpu4x}-n2-100-drag{1,2,3}.json`. From the 100-row a
 - **I did not commit.** The standing brief for my reports is that the requester commits; please commit this file by path.
 
 ## Hand-off
-- Status: PARTIAL (the `-r3` read is complete; the baseline and the 100-row sections wait for their files)
-- Verdict: **PRF-N2-08 graded MAJOR by DL-850 (7)(iii): median frame 2,050 ms at 4x (301 ms unthrottled), to the coordinator.** Cause: whole-document style recalculation every frame (67.5 % unthrottled, 83.7 % at 4x of main-thread work); script and React under 1 %. A5.29 as the cause: not shown, not excluded; the baseline decides
+- Status: COMPLETE (the `-r3`, baseline and 100-row reads are done)
+- Verdict: **PRF-N2-08 graded MAJOR by DL-850 (7)(iii): median frame 2,050 ms at 4x (301 ms unthrottled), to the coordinator.** Cause: whole-document style recalculation every frame (67.5 % unthrottled, 83.7 % at 4x of main-thread work); script and React under 1 %. **At 100 rows it is Major too (4x median 1,409 ms, unthrottled 108 ms); on a two-point line no row count brings the 4x median under 50 or 100 ms (fixed cost about 1,250 ms), section 10**. **A5.29 is not the cause: N-prime restyles the same 20,747 elements a frame and is no faster (4x median 2,702 ms, unthrottled 381 ms); a pre-existing Major, section 9**
 - Figures: unthrottled 23 intervals, median 301, p95 681 (max 719), 29 long tasks, longest 726; 4x 5 intervals, median 2,050, p95 2,248, 20 long tasks (14 in the drags), longest in a drag 2,241 (the 3,443 ms task is before the press). Differences from the ux-expert: unthrottled median 301 against 315, p95 681 against 719, the 3,443 ms task is outside the drag; the rest equal
-- Artefacts written/updated: `docs/06-reviews/AQP-656/perf-c-n2-2.md` (new; **not committed**)
+- Artefacts written/updated: `docs/06-reviews/AQP-656/perf-c-n2-2.md` (edited in place: sections 9 and 10 filled; **not committed**)
 - Jira / GitHub updates: none
 - Open questions: for the coordinator, whether to act on option A, or on a code change that removes the whole-document restyle, before G8, or to record the drag as a known limit
-- Risks raised: the drag of the tree at 500 rows is unusable (about 0.5 frame a second at 4x); a Major under the pre-set term
-- Recommended next agent: ux-expert to record the baseline and 100-row traces already announced; then reviewer-performance (me) to add sections 9 and 10; coordinator for the Major
+- Risks raised: the drag of the tree is unusable at 500 rows (about 0.5 frame a second at 4x) and slow at 100 rows (about 0.8 a second at 4x); a Major under the pre-set term, pre-existing at N-prime (baseline 4x median 2,702 ms)
+- Recommended next agent: coordinator for the Major (pre-existing, joins PRF-G8-05; Major at 100 rows too)
