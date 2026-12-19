@@ -5,7 +5,7 @@ import { waitUntilHydrated } from './support/design-system';
 import { openForm } from './support/part-form';
 import { columnReady } from './support/review-tree';
 import { assignedTask, withParts } from './support/review-task';
-import { activeNow } from './support/tab-stops';
+import { metered, press, scrolledToMiddle, settle, sizeOf, STOP_SELECTOR, stopsAround, trackScroll } from './support/sticky-focus';
 import { test } from './support/test';
 
 /**
@@ -27,97 +27,13 @@ import { test } from './support/test';
  * project), to show that the page does not jump for them either. Every name and path is invented.
  */
 
-const SIZES = { mobile: { width: 360, height: 800 }, tablet: { width: 768, height: 1_024 }, desktop: { width: 1_024, height: 768 } } as const;
-const sizeOf = (testInfo: TestInfo): { readonly width: number; readonly height: number } => SIZES[testInfo.project.name as keyof typeof SIZES] ?? SIZES.desktop;
 const FROM_1024 = 'sticky but not a bar: it is a column from 1024 px, so it runs in the desktop project';
-const STOP_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
-
-/** The page is as long as the case needs, and it is scrolled to its middle: the page's scrollY there. */
-async function scrolledToMiddle(page: Page, least: number): Promise<number> {
-  const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  expect(room, 'the page is taller than the window, so a jump has somewhere to go').toBeGreaterThanOrEqual(least);
-  await page.evaluate((y) => window.scrollTo(0, y), Math.floor(room / 2));
-  await settle(page);
-  return scrollY(page);
-}
-
-const scrollY = (page: Page): Promise<number> => page.evaluate(() => window.scrollY);
-
-/** A few frames: a scroll that the focus causes is made in the same task as the focus, so it has happened by then. */
-const settle = (page: Page): Promise<void> =>
-  page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        let frames = 0;
-        const tick = (): void => {
-          frames += 1;
-          if (frames >= 6) resolve();
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }),
-  );
-
-/** From here on, every scroll event of the window is recorded (a jump that settles back is a jump). */
-const trackScroll = (page: Page): Promise<void> =>
-  page.evaluate(() => {
-    const seen: number[] = [];
-    Reflect.set(window, '__scrollSeen', seen);
-    window.addEventListener('scroll', () => { seen.push(window.scrollY); }, { passive: true });
-  });
-
-/** The scroll positions seen since the last call. */
-const takeScroll = (page: Page): Promise<number[]> =>
-  page.evaluate(() => {
-    const seen = Reflect.get(window, '__scrollSeen') as number[];
-    return seen.splice(0, seen.length);
-  });
-
-interface Around {
-  readonly inside: ReadonlyArray<string>;
-  readonly before: string | null;
-  readonly after: string | null;
-}
-
-/**
- * The tab stops (a link, an enabled button or a field that is drawn: the page's own order) inside `scope`, and the stop just before the first and just after the last. `focus` moves the focus to the one before or after WITHOUT
- * scrolling, so a case starts a Tab or a Shift+Tab from where the page is. A stop is named `tag#id:text`, as `activeNow` names the focused element.
- */
-function stopsAround(page: Page, scope: string, focus: 'before' | 'after' | 'none'): Promise<Around> {
-  return page.evaluate(
-    ({ selector, within, which }) => {
-      const all = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible');
-      const name = (element: HTMLElement | undefined): string | null => (element === undefined ? null : `${element.tagName.toLowerCase()}#${element.id}:${(element.textContent ?? '').trim().slice(0, 30)}`);
-      const indexes = all.flatMap((element, index) => (element.closest(within) === null ? [] : [index]));
-      const first = indexes[0];
-      const last = indexes[indexes.length - 1];
-      const before = first === undefined ? undefined : all[first - 1];
-      const after = last === undefined ? undefined : all[last + 1];
-      if (which === 'before') before?.focus({ preventScroll: true });
-      if (which === 'after') after?.focus({ preventScroll: true });
-      return { inside: indexes.map((index) => name(all[index]) ?? ''), before: name(before), after: name(after) };
-    },
-    { selector: STOP_SELECTOR, within: scope, which: focus },
-  );
-}
-
-/** One key, and the page did not move: `scrollY` and every scroll event of the step are within 1 px of `from`, and the focus is on `expected`. */
-async function press(page: Page, key: 'Tab' | 'Shift+Tab', from: number, expected: string, what: string, failures: string[]): Promise<void> {
-  await takeScroll(page);
-  await page.keyboard.press(key);
-  await settle(page);
-  const seen = [await scrollY(page), ...(await takeScroll(page))];
-  const worst = Math.max(...seen.map((y) => Math.abs(y - from)));
-  if (worst > 1) failures.push(`${what}: after ${key} the page scrolled from ${from.toFixed(1)} px (seen ${seen.map((y) => y.toFixed(1)).join(', ')}), ${worst.toFixed(1)} px away`);
-  const active = await activeNow(page);
-  if (active !== expected) failures.push(`${what}: ${key} went to ${active}, the next stop is ${expected}`);
-}
 
 /**
  * The walk of DEF-235 through one bar (or one sticky panel): the page is scrolled to its middle, Tab goes onto the first control from the stop before it and through the others in order (never past the last), Shift+Tab goes
- * back through them, and Shift+Tab goes from the stop after the bar onto its last control (where the page has a stop after it). Returns the failures, so one run shows every one.
+ * back through them, and Shift+Tab goes from the stop after the bar onto its last control. Both outside steps are mandatory: a missing stop before the bar is a failure, and so is a missing stop after it unless the case declares `after: 'production'`, which hands the step to the production-server case (the bar ends its page, and on the development server only the overlay follows it). Returns the failures, so one run shows every one.
  */
-async function walk(page: Page, scope: string, what: string, minimum: { readonly stops: number; readonly room: number }): Promise<string[]> {
+async function walk(page: Page, scope: string, what: string, minimum: { readonly stops: number; readonly room: number; readonly after: 'stop' | 'production' }): Promise<string[]> {
   const failures: string[] = [];
   const { inside } = await stopsAround(page, scope, 'none');
   expect(inside.length, `${what}: the stops of ${scope}: ${inside.join(' | ')}`).toBeGreaterThanOrEqual(minimum.stops);
@@ -125,11 +41,19 @@ async function walk(page: Page, scope: string, what: string, minimum: { readonly
   await trackScroll(page);
   const outside = await stopsAround(page, scope, 'before');
   const first = inside[0] ?? '';
-  if (outside.before !== null) await press(page, 'Tab', from, first, `${what}: Tab from ${outside.before} onto the first control`, failures);
+  // Mandatory: Tab INTO the bar from the stop before it. A stop that has gone is a failure, never a step that is skipped.
+  if (outside.before === null) failures.push(`${what}: no stop precedes the first control of ${scope}, so Tab onto it was not tried`);
+  else await press(page, 'Tab', from, first, `${what}: Tab from ${outside.before} onto the first control`, failures);
   for (let index = 1; index < inside.length; index += 1) await press(page, 'Tab', from, inside[index] ?? '', `${what}: Tab onto control ${index + 1}`, failures);
   for (let index = inside.length - 2; index >= 0; index -= 1) await press(page, 'Shift+Tab', from, inside[index] ?? '', `${what}: Shift+Tab back onto control ${index + 1}`, failures);
   const around = await stopsAround(page, scope, 'after');
-  if (around.after !== null) await press(page, 'Shift+Tab', from, inside[inside.length - 1] ?? '', `${what}: Shift+Tab from ${around.after} onto the last control`, failures);
+  if (around.after !== null) {
+    await press(page, 'Shift+Tab', from, inside[inside.length - 1] ?? '', `${what}: Shift+Tab from ${around.after} onto the last control`, failures);
+  } else if (minimum.after === 'stop') {
+    failures.push(`${what}: no stop follows ${scope}, so Shift+Tab from it onto the last control was not tried`);
+  }
+  // after: 'production' is for the bar that ends its page (the calculate bar): on the development server only the overlay follows it, and the overlay is never a stop, so this step cannot run here. It runs on the production
+  // server, where the overlay does not exist, in `sticky-bar-focus-production.spec.ts` (DL-875 (4)(ii)); a real stop after the bar would be tried above, whatever the declaration.
   return failures;
 }
 
@@ -146,7 +70,7 @@ interface Placed {
 function placeContent(page: Page, edge: 'bottom' | 'top'): Promise<Placed | null> {
   return page.evaluate(
     ({ selector, which }) => {
-      const all = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible');
+      const all = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible' && element.closest('nextjs-portal') === null);
       const name = (element: HTMLElement): string => `${element.tagName.toLowerCase()}#${element.id}:${(element.textContent ?? '').trim().slice(0, 30)}`;
       const bars = (side: string): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(`[data-sticky-bar='${side}']`)).filter((bar) => bar.getClientRects().length > 0);
       const topEdge = Math.max(0, ...bars('top').map((bar) => bar.getBoundingClientRect().bottom));
@@ -218,13 +142,6 @@ async function guards(page: Page, what: string): Promise<string[]> {
   return failures;
 }
 
-/** The page has measured its bars (`use-sticky-offsets.ts` publishes `--sticky-top`, and `--sticky-bottom` where there is a bottom bar), so a focus before that is not read as a failure of the rule. */
-const metered = (page: Page, bottomBar = true): Promise<unknown> =>
-  page.waitForFunction(
-    (withBottom) => Number.parseFloat(document.documentElement.style.getPropertyValue('--sticky-top')) > 0 && (!withBottom || Number.parseFloat(document.documentElement.style.getPropertyValue('--sticky-bottom')) > 0),
-    bottomBar,
-  );
-
 /** The Lead's page of a Draft with a Main Assembly and one Part, opened on the Part (`?row=1.1`): nothing calculated, the long form below the tiles; the bars are the top bar and the action bar. */
 async function leadsLongPage(page: Page, testInfo: TestInfo): Promise<string> {
   const { code, estimateId } = await assignedTask(page, testInfo);
@@ -252,14 +169,14 @@ test.describe('DEF-235: focus onto a control of a sticky bar does not move the p
   test('the Lead\'s page: the action bar (Ignore RFQ and Calculate; Tab, Shift+Tab, and Tab between the two)', async ({ page }, testInfo) => {
     test.setTimeout(240_000);
     await leadsLongPage(page, testInfo);
-    const failures = await walk(page, '#review-actions', 'review action bar', { stops: 2, room: 200 });
+    const failures = await walk(page, '#review-actions', 'review action bar', { stops: 2, room: 200, after: 'production' });
     expect(failures, 'the review action bar: the page must not scroll for the focus of its controls').toEqual([]);
   });
 
   test('the Lead\'s page: the top bar (Tab, Shift+Tab, and Tab between its controls)', async ({ page }, testInfo) => {
     test.setTimeout(240_000);
     await leadsLongPage(page, testInfo);
-    const failures = await walk(page, "header[data-sticky-bar='top']", 'top bar of the review', { stops: 2, room: 200 });
+    const failures = await walk(page, "header[data-sticky-bar='top']", 'top bar of the review', { stops: 2, room: 200, after: 'stop' });
     expect(failures, 'the top bar: the page must not scroll for the focus of its controls').toEqual([]);
   });
 
@@ -272,7 +189,7 @@ test.describe('DEF-235: focus onto a control of a sticky bar does not move the p
   test('the Engineer\'s SCR-05: the calculate bar (Tab, Shift+Tab, and between its controls)', async ({ page }, testInfo) => {
     test.setTimeout(240_000);
     await engineersForm(page, testInfo);
-    const failures = await walk(page, '[data-calculate-bar]', 'calculate bar', { stops: 1, room: 200 });
+    const failures = await walk(page, '[data-calculate-bar]', 'calculate bar', { stops: 1, room: 200, after: 'production' });
     expect(failures, 'the calculate bar: the page must not scroll for the focus of its controls').toEqual([]);
   });
 
@@ -280,8 +197,8 @@ test.describe('DEF-235: focus onto a control of a sticky bar does not move the p
     test.setTimeout(240_000);
     await engineersForm(page, testInfo);
     const failures = [
-      ...(await walk(page, "header[data-sticky-bar='top']", 'top bar of SCR-05', { stops: 2, room: 200 })),
-      ...(await walk(page, '[data-section-strip]', 'section strip', { stops: 2, room: 200 })),
+      ...(await walk(page, "header[data-sticky-bar='top']", 'top bar of SCR-05', { stops: 2, room: 200, after: 'stop' })),
+      ...(await walk(page, '[data-section-strip]', 'section strip', { stops: 2, room: 200, after: 'stop' })),
     ];
     expect(failures, 'the top bar and the section strip: the page must not scroll for the focus of their controls').toEqual([]);
   });
@@ -298,7 +215,7 @@ test.describe('DEF-235 (2d): the sticky panels that are not bars do not move the
     test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', FROM_1024);
     test.setTimeout(240_000);
     await leadsLongPage(page, testInfo);
-    const failures = await walk(page, 'aside[data-on-dark]', 'side navigation', { stops: 2, room: 200 });
+    const failures = await walk(page, 'aside[data-on-dark]', 'side navigation', { stops: 2, room: 200, after: 'stop' });
     expect(failures, 'the side navigation: the page must not scroll for the focus of its links').toEqual([]);
   });
 
@@ -306,7 +223,7 @@ test.describe('DEF-235 (2d): the sticky panels that are not bars do not move the
     test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', FROM_1024);
     test.setTimeout(240_000);
     await leadsLongPage(page, testInfo);
-    const failures = await walk(page, '[data-review-tree]', 'tree card of the review', { stops: 2, room: 200 });
+    const failures = await walk(page, '[data-review-tree]', 'tree card of the review', { stops: 2, room: 200, after: 'stop' });
     expect(failures, 'the review tree card: the page must not scroll for the focus of its controls').toEqual([]);
   });
 
@@ -323,7 +240,7 @@ test.describe('DEF-235 (2d): the sticky panels that are not bars do not move the
     // Every stage is opened, so the page is longer than the window and a jump has somewhere to go.
     await page.evaluate(() => document.querySelectorAll('details').forEach((details) => { details.open = true; }));
     await metered(page, false);
-    const failures = await walk(page, '[data-cost-tree]', 'tree panel of the cost details', { stops: 1, room: 100 });
+    const failures = await walk(page, '[data-cost-tree]', 'tree panel of the cost details', { stops: 1, room: 100, after: 'stop' });
     expect(failures, 'the cost-details tree panel: the page must not scroll for the focus of its links').toEqual([]);
   });
 });

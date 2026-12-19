@@ -461,7 +461,7 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   // DL-849 (2) i: no stop was inserted or removed by the message and the busy line.
   f.check((await nextStop(page)) === stop, `busy: the next stop after Recalculate is ${await nextStop(page)}, it was ${stop} before the error`);
   // The same paragraph before and after the release (A2.13.6 item 8).
-  await page.locator('#review-actions p[aria-live="polite"]').evaluate((element) => Reflect.set(element, '__probe', 'same'));
+  await page.locator('#review-actions p[aria-live="polite"]').evaluate((element) => Reflect.set(element, '__sameNode', 'same'));
   // TL-23 item 7: focus on Recalculate, busy and enabled, exactly one message, Tab from it goes on.
   f.check((await activeNow(page)).startsWith('button#review-calculate'), `busy: focus is on ${await activeNow(page)}, Recalculate`);
   await expect(button(page)).toHaveAttribute('aria-busy', 'true');
@@ -487,7 +487,7 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   f.near(busy.bar.height, settled.bar.height + GAP + BUSY_ROW, 2, 'busy: the bar is the settled bar read in the same case + 28');
   f.check(settled.alert?.text === busy.alert?.text && within(settled.alert?.box.height ?? -1, busy.alert?.box.height ?? -2, 1), 'settled: the message is the one the busy state showed (the release changes neither its words nor its height)');
   f.near((settled.alert?.box.top ?? 0) - settled.bar.top, (busy.alert?.box.top ?? 0) - busy.bar.top, 1, 'settled: the message keeps its place in the bar through the release');
-  f.check((await page.locator('#review-actions p[aria-live="polite"]').evaluate((element) => Reflect.get(element, '__probe'))) === 'same', 'settled: the polite line is not the same node after the release');
+  f.check((await page.locator('#review-actions p[aria-live="polite"]').evaluate((element) => Reflect.get(element, '__sameNode'))) === 'same', 'settled: the polite line is not the same node after the release');
   print(`[A] ${look.width} x ${look.height} ${state} settled: alert h ${settled.alert?.box.height.toFixed(1)}, bar h ${settled.bar.height.toFixed(1)}, pre bar h ${pre.bar.height.toFixed(1)}, button tops ${settled.buttons.map((entry) => (entry.box.top - settled.bar.top).toFixed(0)).join(', ')}`);
 
   // TL-23: focus stayed on Recalculate, enabled and not busy; the page has no sideways scroll and no violation; Tab goes on.
