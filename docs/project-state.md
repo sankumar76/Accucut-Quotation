@@ -3,6 +3,42 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-19, N-double-prime FROZEN, ready for hand checks, orchestrator)
+
+**Head of record: N-double-prime `9b230d3be87dae21fc12720f1d6b38171e57a89a`, frozen by master (DL-908).** It is #1157's squash, and origin/master is this commit. It supersedes N-prime `cc89d87b`, which is now an ancestor. The pause 27 resume point below is history.
+
+**Evidence of record:**
+- **Regression:** CI 50437507785, 3,006 passed, 176 skipped, 0 failed, flaky or retried.
+- **Package:** run 50437507775, `accucut-0.1.0-9b230d3-win-x64.zip`, SHA-256 `7ac341618089ba2e91de0b5c5f077518ba8f72a85d2c284742eef92a4d7ddb31`, artifact `accucut-windows-package` (id 17288969294), expires 2027-01-02T03:39:20Z, Pester 639/0. It is built and CI-proven, not installed (KG-12).
+- **Stage 11b:** `/estimates/[code]` 196,964 B.
+- **Nightlies:** 50437671855 (DEF-200 leg 1, 139 ms) and 50437727636 (PRF-D-02 and G8-C-DEF145CLS met), both counted (DL-900).
+
+**Conditions closed today:**
+- **C-N2-1:** met at all five looks (DL-904).
+- **M-3:** met (DL-908; the ux-expert's `b97c6078`).
+- **C-N2-2, the tree-width drag:** Major PRF-N2-08, and pre-existing. The baseline at N-prime was as slow, so A5.29 did not cause it. It is Major at 100 rows too. The cause is a whole-document restyle per frame.
+  - The delivery lead **waived it for G8 as a known limit** (DL-906 option (a), recorded in DL-907, #1170).
+  - Release-notes text: "Dragging the parts tree's width handle is slow on large estimates; use the width presets or arrow keys."
+  - The fix, SCR-05's measurement and the 10 and 30-row readings go to the first update.
+- **DEF-161 finding 2:** #1162's run 50442141824 read as P2, and T1 is established (DL-905). The delivery lead chose option A, so the product side is **DEF-237**, a Sev-3 known limit for the first update (AQP-664, #1171). #1162 stays a draft until after G8.
+
+**DL-312 list:** `docs/06-reviews/final-g8/dl-312-list.md`. Every line has a tech-debt issue (DL-909): #1163 to #1169 (orchestrator), #1172 to #1177 (master), and #1170 for the waived Major.
+
+**Hand checks:** the sheet `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-n2.md` v1.0 is ready for the delivery lead. The coordinator sent it on 2026-12-19.
+- It covers H-1, H-2, H-6 and H-7 on a hosted preview deployed from `9b230d3b`, or a later master commit that differs only under `docs/**` (DL-836).
+- Known limits are A1 to A10, B1 to B4, C1 (PRF-N2-08) and C2 (DEF-237).
+
+**Holding until the delivery lead reports the hand checks:**
+- AQP-643, 650, 652 and 654 move to Done after the hand looks.
+- DEF-200 leg 2 is the next scheduled master Nightly.
+- QA's tidy-up.
+- No src change goes to master; one would unfreeze the head (DL-908).
+- This records PR merges after the G8 GO, or earlier on a docs GO from master.
+
+**Housekeeping after G8:**
+- **Worktrees:** `ux-baseline-nprime` (unused; it has a node_modules junction, so the junction check comes before removal), `ux-nprime` (its `.next` is the cc89d87b build) and `test-aqp525-title-r2`.
+- **Branches:** `measure/prf-n2-lead` and `measure/prf-d02-nprime`, which the delivery lead may delete.
+
 ## Resume point (2026-12-18, pause 27, delivery lead's graceful pause, orchestrator)
 
 N-prime is NOT declared. Master is `ec9fb15b` (`d684624c` + #1144). At the pause no merge, dispatch or CI watch was in flight, and the agents were stopping at a clean point.
