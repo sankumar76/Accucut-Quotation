@@ -10,6 +10,7 @@ import { ESTIMATE_PAGE_TITLE, expectDialogSettled, expectPageTitle } from './sup
 import { AXE_TAGS, expectNoAxeViolations, waitUntilHydrated, widthOf } from './support/design-system';
 import { control, fieldIdOf, isPhone, nextSave, signInAsNewEngineer, tree } from './support/part-form';
 import { test } from './support/test';
+import { recordTitleChanges } from './support/title-diagnostic';
 
 /**
  * AQP-446 (DEF-089) and AQP-447 (DEF-090): the parts tree shows each row's kind and name as SCR-05 draws them, and a row is named through its Description (UX ruling
@@ -160,7 +161,10 @@ async function expectStateAccessible(target: Page, selector: string): Promise<vo
   laps?.done('scroll to the top');
   // DEF-161 (DL-867): the title by its exact string, just before the scan of the whole page (the one scan that reads it).
   await expectPageTitle(target, ESTIMATE_PAGE_TITLE);
+  // [DIAG-T] (DEF-161 finding 2, DL-878 (4)): records what happens to the title from here to the end of the scan; no assertion.
+  const titleLog = await recordTitleChanges(target);
   await expectNoAxeViolations(target);
+  await titleLog.finish();
   laps?.done('axe on the whole page');
 }
 

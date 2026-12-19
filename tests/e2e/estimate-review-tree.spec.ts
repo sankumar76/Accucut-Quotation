@@ -14,6 +14,7 @@ import { control, fieldIdOf, nextSave } from './support/part-form';
 import { addMainAssemblyButton, chooseRow, closeDrawer, columnReady, openEngineerWindow, openTreePanel, readTreeThrough, reviewButton, reviewCard, reviewRow, reviewTree } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
+import { recordTitleChanges } from './support/title-diagnostic';
 
 /**
  * DEF-131 stage 2T, the checks of the parts tree on SCR-06 that the long Lead cases could not hold in 30 s (UX ruling `lead-admin-edit-inputs-2026-11-27.md` 4.7 (d), 4.3 item 4; ED-22, ED-25, ED-27, ED-28). **One check per case, no
@@ -327,7 +328,10 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expect(page.getByRole('menu')).toBeVisible();
     // DEF-161 (DL-867): the title is waited for, by the exact string the route sets, just before the scan; no dialog is open here, so no dialog wait.
     await expectPageTitle(page, ESTIMATE_PAGE_TITLE);
+    // [DIAG-T] (DEF-161 finding 2, DL-878 (4)): records what happens to the title from here to the end of the scan; no assertion.
+    const titleLog = await recordTitleChanges(page);
     await expectNoAxeViolations(page);
+    await titleLog.finish();
   });
 
   test('ED-37: axe finds nothing serious with the delete dialog open', async ({ page }, testInfo) => {
@@ -343,7 +347,10 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     // DEF-161 (DL-867): the title by its exact string, then the dialog and its overlay at rest (opacity 1, no transform), just before the scan.
     await expectPageTitle(page, ESTIMATE_PAGE_TITLE);
     await expectDialogSettled(page);
+    // [DIAG-T] (DEF-161 finding 2, DL-878 (4)): records what happens to the title from here to the end of the scan; no assertion.
+    const titleLog = await recordTitleChanges(page);
     await expectNoAxeViolations(page);
+    await titleLog.finish();
   });
 
   test('ED-7: a value typed and not yet left is saved before Recalculate sends its request', async ({ page }, testInfo) => {
