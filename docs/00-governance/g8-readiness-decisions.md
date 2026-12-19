@@ -105,6 +105,8 @@ DEF-165 (Sev-2, provisional, type Test, product not excluded for the 422) has ke
 - **DEF-235 (Sev-3, AQP-662, #1159; added 19 Dec, DL-890), keyboard only, every width:** when keyboard focus moves into a sticky bar (Tab or Shift+Tab onto a control in the header, the section strip, the review action bar or the Engineer's calculate bar), the page jumps by about 300 to 950 px with no press. Focus is never hidden. It is pre-existing (since 4 Nov), and a mouse or finger press does not cause it. **You chose "First update" on 19 Dec (DL-890).** No fix merges before G8.
 - **DEF-236 (Sev-4, AQP-663, #1160; added 19 Dec, DL-890), keyboard only, desktop 1024 px and wider:** Tab onto the first link of the side navigation scrolls the page up by 6 px (twice in one full Tab walk). It goes to the first update with DEF-235.
 
+*Hand-check labels (added 19 Dec, DL-903 (3)).* The hand-check sheet uses the labels of DL-890 (4) for the visual and keyboard items above: **A1** DEF-229 at levels 6 and 7 on SCR-05 (DL-848); **A2** the DEF-229 corner on the Lead's tree (DL-851); **A3** and **A4** the F-2 leftovers (i) and (ii) (DL-850 (8)); **A5** DEF-233 (DL-844 (3)); **A6** (D), **A7** F-3 and **A8** F-4, the system and account cards (DL-839 (5)); **A9** DEF-235 and **A10** DEF-236 (DL-890); **B1** DEF-224 (DL-828); **B2** DEF-229 (i) at level 5 on SCR-05 (DL-833); **B3** DEF-229 (ii), the long level-5 number (DL-833 note (1)); **B4** the deep rows, levels 7 to 10 (DL-833 (4) as corrected by DL-845 (1)). Each label names an item that is already in the list above. The labels add no item and change none.
+
 ### Ask only if a trigger fires (not asked otherwise)
 
 | # | Trigger | Question and recommendation | Reference |
