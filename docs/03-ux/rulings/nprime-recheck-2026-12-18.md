@@ -131,7 +131,7 @@ Mock-up bar (stale by ruling, so not a defect of the build): the mock-up still d
 
 ## 8. Hand-check sheet: lines to correct (the sheet was NOT edited)
 
-`docs/07-qa/dl-hand-checks-h1-h2-h6-h7-nprime.md`:
+`docs/07-qa/dl-hand-checks-h1-h2-h6-h7-n2.md`:
 
 | Sheet line | What it says | What the build did | Proposed change |
 |---|---|---|---|

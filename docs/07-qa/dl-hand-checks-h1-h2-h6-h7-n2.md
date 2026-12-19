@@ -1,12 +1,12 @@
-# G8 hand checks on N-prime: H-1, H-2, H-6, H-7 (step sheet for the delivery lead)
+# G8 hand checks on N-double-prime: H-1, H-2, H-6, H-7 (step sheet for the delivery lead)
 
-**DRAFT. Do not run it yet.** It becomes final when (1) PR #1146 has merged and N-prime is named, and (2) the ux-expert's N-prime re-check has been read and any difference it finds is added. Until then every "expected" below is the ruling's arithmetic or a CI assertion, **not a reading of the running build by anyone** (QA ran no browser, build or test to write this sheet).
+**DRAFT (renamed for N-double-prime `9b230d3b` on 19 Dec 2026; the file was `dl-hand-checks-h1-h2-h6-h7-nprime.md`). Do not run it yet.** It becomes final when the ux-expert has made the four corrections listed in section 0b (L-6, L-11, the failed-Recalculate line, the 54 px finger link) and the delivery lead has deployed the package or preview from `9b230d3b` (section 0a). Wherever this sheet still says "N-prime", read "N-double-prime". Until then every "expected" below is the ruling's arithmetic or a CI assertion, **not a reading of the running build by anyone** (QA ran no browser, build or test to write this sheet).
 
 | Field | Value |
 |-------|-------|
-| Version | 0.1 DRAFT (18/12/2026). Replaces `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` for the checks made from N-prime on |
+| Version | 0.2 DRAFT (19/12/2026: renamed to `-n2`, sections 0a and 0b and the A and B known-limits list added by qa-engineer); 0.1 DRAFT was 18/12/2026. Replaces `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` for the checks made from N-prime on |
 | Owner | qa-engineer |
-| N-prime | The head of `master` after PR #1146 (DEF-226, DEF-228, rulings A5.26 and A5.27) has merged. **N-prime commit: `<N-PRIME-SHA, filled in by the orchestrator>`** |
+| N-double-prime | The head of `master` after #1156, #1158 and #1157 (DEF-231, DEF-232, DEF-234, F-1, F-2): **`9b230d3be87dae21fc12720f1d6b38171e57a89a`** (N-prime was `cc89d87b`) |
 | Where it runs | **The hosted preview, deployed from N-prime itself.** Not from an older `master` commit (see "Why N-prime and not 4ccfe42c" below). **Write down the commit the deployment actually shows**, at each check. A check done on another commit does not count for N-prime |
 | Data | Invented only: Test Lead, Test Engineer, Test Admin, "Test Customer 1", `@example.test`. No real customer, rate or price. Delete nothing you did not create |
 | Rulings | DL-713, DL-714, DL-793 and DL-794 (the hand checks and their terms); DL-814 to DL-833 (the tree and bar looks, the touch floor, the 248 px mouse minimum, the known limits); the rulings in `docs/03-ux/rulings/` (above all `scr06-tree-look-2026-12-16.md`, Amendments 1 to 5, A5.26 and A5.27) |
@@ -55,6 +55,19 @@ The H-1, H-2, H-6 and H-7 **pass terms are unchanged** (typed text kept; toolbar
 | Artifact expires | 2027-01-02T03:39:20Z (not expired at the read) | the artifacts API, `expires_at` |
 
 Status of the package, unchanged from DL-894: built and CI-proven (Pester 639 passed, 0 failed), **not installed on any PC and not rehearsed** (KG-12, DL-753); the install checks H-4, H-5 and H-8 are deferred with it. It is listed here so the file you may later install can be checked byte for byte; the H-1, H-2, H-6 and H-7 checks below run on the hosted preview, not on this package. **Deploying is the delivery lead's act, not QA's or an agent's (DL-902). This sheet carries no preview address and no personal data; the delivery lead has the address.** KG-12 is unchanged: the package of record has not been installed on a PC. The older N-prime package `accucut-0.1.0-cc89d87-win-x64.zip` (SHA-256 `981d5559...6ff6039`) is no longer the G8 package.
+
+## 0b. Corrections owed by the ux-expert before this sheet is final (added 19 Dec 2026 by qa-engineer)
+
+QA does not edit the ux-expert's look lines. The ux-expert's re-check (`docs/03-ux/rulings/n2-recheck-2026-12-19.md`, sections 4 and 5 and its corrections list) found four places where this sheet still carries the N-prime reading. Each is to be corrected **by the ux-expert**, at the place named here:
+
+| # | Where in this sheet | What it says now | What it must say (source) |
+|---|---------------------|------------------|---------------------------|
+| 1 | **L-6** (section 3, Part B) | The level-4 name column is "about 56 px at every tree width" | The A5.29.6 table: **73 px at tree 248, 125 px at 300, 54.6 px at 320** (the build follows A5.29.6; n2-recheck line 203) |
+| 2 | **L-11** (section 3, Part C) | "The name column is about 56 px at both" 248 and 320 | The same A5.29.6 readings as L-6 |
+| 3 | **The failed-Recalculate line** (a **new** line, to go in section 3 Part B directly **after L-4**, the action bar) | None: the sheet has no failed-Recalculate step | With the Recalculate request failing, the bar shows the 0.30 spec sentence (DEF-232) in a 34 px message row; the settled bar is **115 px** at 1366, 1024 and 768 (203 px at 360 and 320 when never calculated); no "Nothing was changed. Try again." (n2-recheck section 5; DEF-233's split at 1024 and 768 stays an open Sev-3, not withdrawn) |
+| 4 | **The 54 px finger link** (section 3 Part D and L-H1-3, the touch lines) | The sheet does not state the wrapped link's height with a finger | A wrapped link read with a finger at tree 300 to 330 is **54 px** (A5.29.10b), within the plus or minus 2 tolerance of the 52 px in the A5.29.7 table; recorded as O-1, **not a defect** (n2-recheck section 4) |
+
+**Pass terms checked in this sheet by QA on 19 Dec 2026 (no change needed):** **DEF-152, E1 and E2, on a real iPhone or iPad** are in section 2 (E1, E2 and the DEF-188 watch), with the Sev-1 rule in section 1. **DEF-131, ED-32, by hand** is in section 3 Part A, with the Sev-2 rule in section 1. Both stay the delivery lead's hand checks and both are **not yet run** for N-double-prime.
 
 ## 1. Sev rule, KNOWN LIMITS (do not report as new), and what to do if a step fails
 

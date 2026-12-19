@@ -6,7 +6,7 @@
 | Severity | **Sev-3 Moderate (FINAL)**, graded by master in DL-820 (4): SE-1 Sev-3 (the class of DEF-223 LV-5a), SE-2 Sev-3. The grade was interim in DL-819 (6) and is final now. The name cannot be read as a word; every action stays reachable; nothing scrolls sideways. |
 | Priority | **P2 (Jira Medium).** Closed by the SAME single fix PR as DEF-223 (DL-819 (6), (7); DL-820 (1)), merged before N-prime. |
 | Type | Product (conformance; shared cause with DEF-223 LV-5a). Not a test defect and not an environment issue. |
-| Status | **New** (2026-12-17). Final since DL-820 (4). |
+| Status | **Fixed on `master` (#1144, squashed `ec9fb15b`, AQP-652); CI green at N-double-prime `9b230d3b` (regression of record 50437507785, attempt 1: 0 failed, 0 retries). The hand look (H-6 look lines) is pending. Reconciled 2026-12-19 (qa-engineer, DL-903); Jira AQP-652 still reads To Do. The file said New.** Earlier: **New** (2026-12-17). Final since DL-820 (4). |
 | Found by / date | ux-expert, measured SCR-05 record `docs/03-ux/scr05-tree-levels-3-4-04764222-2026-12-17.md` (120 page loads, 1,920 row readings), 2026-12-17; graded by master in DL-819 (6) (interim) and DL-820 (4) (final); filed and updated by qa-engineer. QA ran no browser, build or test: the figures are the ux-expert's. |
 | Build / commit | master `04764222` (production build). The reading stands for `41aa1e20` (its diff touches only `account-screen.tsx` and its tests), per DL-820 evidence. |
 | Environment | Local production build, worker off, e-mail off, invented data only (six invented tasks, row name "Invented text"). Role Engineer. Widths 320, 360, 768, 1024 and 1366 px; mouse and finger. |
