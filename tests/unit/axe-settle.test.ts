@@ -12,7 +12,7 @@ import { ESTIMATE_PAGE_TITLE, NO_OPEN_DIALOG, SETTLED, describeDialogState, desc
  * DEF-161 (AQP-525, #891; master's DL-867): the two waits of `tests/e2e/support/axe-settle.ts`, `expectPageTitle` (finding 2, `document-title` on `html`) and `expectDialogSettled` (finding 1, `color-contrast`
  * on `.bg-danger` in the alert dialog), and where they are called. The browser proof is the CI run of the two specs at three widths and QA's read of the next ten runs; these tests pin what a unit test can: the
  * pure rule of "at rest", the exact title and the constants it is built from, the SHAPE of the two functions (an exact string, the project's default `expect` timeout, no loop, no sleep, no skip, nothing soft, a
- * failure thrown and not swallowed, the print), and that the waits stand just before the scan in the DEF-161 cases and nowhere else (`expectNoAxeViolations` and its 268 other call sites are not touched).
+ * failure thrown and not swallowed, the print), and that the waits stand just before the scan in the DEF-161 cases (the [DIAG-T] recorder, which asserts nothing, may stand between the last wait and the scan) and nowhere else (`expectNoAxeViolations` and its 268 other call sites are not touched).
  * Nothing here starts a browser.
  */
 
@@ -254,14 +254,14 @@ describe('DEF-161: where the waits stand (DL-867 (a), (c), (g))', () => {
   it('ED-37, the "+" menu: the exact title just before the scan, and no dialog wait (no dialog is open)', () => {
     expect(REVIEW_SPEC).toMatch(importLine);
     const body = caseOf(REVIEW_SPEC, 'ED-37: axe finds nothing serious with the "+" menu open');
-    expect(body).toMatch(/await expect\(page\.getByRole\('menu'\)\)\.toBeVisible\(\);\n(?: *\/\/.*\n)*\s*await expectPageTitle\(page, ESTIMATE_PAGE_TITLE\);\n\s*await expectNoAxeViolations\(page\);/);
+    expect(body).toMatch(/await expect\(page\.getByRole\('menu'\)\)\.toBeVisible\(\);\n(?: *\/\/.*\n)*\s*await expectPageTitle\(page, ESTIMATE_PAGE_TITLE\);\n(?: *\/\/.*\n)*(?:\s*const titleLog = await recordTitleChanges\(\w+\);\n)?\s*await expectNoAxeViolations\(page\);/);
     expect(body).not.toContain('expectDialogSettled');
   });
 
   it('ED-37, the delete dialog: the exact title, then the dialog and its overlay at rest, just before the scan and after the dialog is open', () => {
     const body = caseOf(REVIEW_SPEC, 'ED-37: axe finds nothing serious with the delete dialog open');
     expect(body).toMatch(
-      /await expect\(page\.getByRole\('alertdialog'\)\)\.toBeVisible\(\);\n(?: *\/\/.*\n)*\s*await expectPageTitle\(page, ESTIMATE_PAGE_TITLE\);\n\s*await expectDialogSettled\(page\);\n\s*await expectNoAxeViolations\(page\);/,
+      /await expect\(page\.getByRole\('alertdialog'\)\)\.toBeVisible\(\);\n(?: *\/\/.*\n)*\s*await expectPageTitle\(page, ESTIMATE_PAGE_TITLE\);\n\s*await expectDialogSettled\(page\);\n(?: *\/\/.*\n)*(?:\s*const titleLog = await recordTitleChanges\(\w+\);\n)?\s*await expectNoAxeViolations\(page\);/,
     );
   });
 
@@ -273,7 +273,7 @@ describe('DEF-161: where the waits stand (DL-867 (a), (c), (g))', () => {
     const start = NAMES_SPEC.indexOf('async function expectStateAccessible(');
     expect(start, 'the case\'s own helper of a state is in the spec').toBeGreaterThanOrEqual(0);
     const helper = NAMES_SPEC.slice(start, NAMES_SPEC.indexOf('\n}\n', start));
-    expect(helper).toMatch(/await expectPageTitle\(target, ESTIMATE_PAGE_TITLE\);\n\s*await expectNoAxeViolations\(target\);/);
+    expect(helper).toMatch(/await expectPageTitle\(target, ESTIMATE_PAGE_TITLE\);\n(?: *\/\/.*\n)*(?:\s*const titleLog = await recordTitleChanges\(\w+\);\n)?\s*await expectNoAxeViolations\(target\);/);
   });
 
   it('the shared helper and the other call sites are not changed: the waits are named in no other file, and `expectNoAxeViolations` keeps its own wait, rules and scope', () => {
