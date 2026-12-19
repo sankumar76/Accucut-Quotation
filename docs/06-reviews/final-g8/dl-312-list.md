@@ -43,7 +43,33 @@ The final-review and CR-01 lines are in these records:
 - `final-g8/consolidated.md` (QLT-G-02, PRF-G-02, PRF-G-03, STD-G-01 to STD-G-05);
 - `final-cr01/consolidated.md`.
 
-**For master (DL-312 (3)):** this compilation did not confirm an issue for each line in those two consolidated records. Master checks them and opens any that is missing.
+**Master's DL-312 (3) check (DL-909, 2026-12-19): every line now has an issue.**
+
+Master opened six issues:
+
+| Issue | Lines |
+|---|---|
+| #1172 | STD-G-01 to STD-G-04 and STD-G8-01 to STD-G8-03 |
+| #1173 | QLT-G-02 (QLT-G8-05) |
+| #1174 | PRF-G-02, PRF-G-03 and PRF-G8-03 |
+| #1175 | STD-F-04 to STD-F-13 |
+| #1176 | PRF-F-07 to PRF-F-12 |
+| #1177 | AQP-403 QLT-01 |
+
+These lines already held an issue:
+- #1033 (PRF-G8-02);
+- #694;
+- #684, #685, #688 and #689;
+- #645.
+
+These lines are fixed or closed, so they are not carried:
+- STD-G-05;
+- STD-C-02, STD-C-03 and STD-C-04;
+- QLT-C-01 to QLT-C-03 (#669);
+- QLT-F-04, QLT-F-05 and QLT-F-08;
+- AQP-403 QLT-04 (#627).
+
+The F-series lines were not re-read line by line at the head. Each issue asks the fixer to confirm its line first.
 
 ## 4. Not on this list (defects, test plan §6)
 
