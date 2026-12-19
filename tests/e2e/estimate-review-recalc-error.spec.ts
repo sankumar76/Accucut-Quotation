@@ -344,6 +344,37 @@ class Gate {
 const isRecalculate = (request: Request): boolean => request.method() === 'POST' && /\/api\/v1\/estimates\/[^/]+\/recalculate$/.test(new URL(request.url()).pathname);
 const RECALCULATE_ROUTE = '**/api/v1/estimates/*/recalculate';
 const button = (page: Page) => page.locator('#review-calculate');
+
+/**
+ * The first press of a look, as a mouse makes it (DL-878 (2)). `locator.click()` scrolls the button into view first (Playwright's actionability scroll), and that scroll moved the page in this case; a real mouse click at the
+ * button's centre does not (probe P-mouse, AQP-656). So, asserted before the press: the button is visible and enabled, the box read lies fully inside the viewport, and the element at the box's centre is the button or inside it;
+ * the press is `page.mouse.click` at that same centre; and the page has not moved right after it (scrollY within 1 px of its value before). A button that is out of view or covered fails here, so the case still presses the
+ * real, visible, uncovered button. The busy Tab and Shift+Tab that follow are not asserted for a jump (DEF-235, a finding of its own).
+ */
+async function pressAtTheCentre(page: Page): Promise<void> {
+  const target = button(page);
+  await expect(target, 'Recalculate is visible before the press').toBeVisible();
+  await expect(target, 'Recalculate is enabled before the press').toBeEnabled();
+  const box = await target.boundingBox();
+  expect(box, 'Recalculate has a box').not.toBeNull();
+  const { x, y, width, height } = box ?? { x: 0, y: 0, width: 0, height: 0 };
+  const viewport = page.viewportSize();
+  expect(
+    x >= 0 && y >= 0 && x + width <= (viewport?.width ?? 0) && y + height <= (viewport?.height ?? 0),
+    `the box of Recalculate (${x.toFixed(1)}, ${y.toFixed(1)}, ${width.toFixed(1)} x ${height.toFixed(1)}) lies fully inside the viewport (${viewport?.width ?? 0} x ${viewport?.height ?? 0})`,
+  ).toBe(true);
+  const centre = { x: x + width / 2, y: y + height / 2 };
+  const covered = await page.evaluate(({ px, py }) => {
+    const hit = document.elementFromPoint(px, py);
+    const own = document.querySelector('#review-calculate');
+    return hit === null || own === null || !own.contains(hit);
+  }, { px: centre.x, py: centre.y });
+  expect(covered, 'the element at the centre of Recalculate is the button or inside it').toBe(false);
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.click(centre.x, centre.y);
+  const after = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(after - before), `the page did not move for the press (scrollY ${before.toFixed(1)} before, ${after.toFixed(1)} right after)`).toBeLessThanOrEqual(1);
+}
 const alertOf = (page: Page) => page.locator('#review-actions [role="alert"]');
 
 /** The element Tab goes to after Recalculate, as the page's own order has it (a link, an enabled button or a field): its tag, ID and text, or `none`. */
@@ -449,7 +480,7 @@ async function readLook(page: Page, code: string, state: State, look: Look, fail
   await page.route(RECALCULATE_ROUTE, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
   gate.hold();
   await printGeometry(page, look, state, 'before the failed press');
-  await button(page).click();
+  await pressAtTheCentre(page);
   await printGeometry(page, look, state, 'after the failed press');
   // The DEF-231 wait: the bar is present, the message is found once and the refresh is under way before any reading.
   await expect(alertOf(page)).toHaveCount(1);

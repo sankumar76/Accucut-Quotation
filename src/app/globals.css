@@ -476,12 +476,6 @@ html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
   .review-action-bar > div:has(> [data-slot='alert']) > button { flex: 1 1 auto; }
 }
 
-/* Keyboard focus onto a control of a sticky bar does not scroll the page (DEF-235, AQP-662; DL-874). The page keeps a focused element clear of the bars with scroll-padding on html (--sticky-top and --sticky-bottom, above), and a control that is IN a bar sits in that padding, so the browser's own scroll for the focus moved the document to bring it out of the padding: a jump on every Tab or Shift+Tab onto a bar. An equal negative scroll margin on the bar's own edge cancels the padding for the bar and everything in it (the bar itself can take focus) and for nothing else, so a content control is still kept clear of the bars (WCAG 2.4.11). CSS only, 0 B of JavaScript. Keyed on the attribute use-sticky-offsets.ts measures (data-sticky-bar), never on a class name: a bar added later is covered by giving it the attribute. Unlayered, like the rules around it. */
-[data-sticky-bar='bottom'],
-[data-sticky-bar='bottom'] * { scroll-margin-bottom: calc(-1 * var(--sticky-bottom, 0px)); }
-[data-sticky-bar='top'],
-[data-sticky-bar='top'] * { scroll-margin-top: calc(-1 * var(--sticky-top, 0px)); }
-
 /* Shimmer, spin and slide transitions are off for people who ask for less motion (UX spec section 8, AC-6). */
 @media (prefers-reduced-motion: reduce) {
   *,
