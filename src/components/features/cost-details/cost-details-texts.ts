@@ -8,6 +8,8 @@ import type { NodeCostsLine } from '@/server/views/schemas/node-costs';
  */
 
 export const COST_DETAILS_TITLE = 'Cost details';
+/** The word where a figure cannot be worked out (a `null`, never a real 0): the row's figure and a stage's total (UX ruling of 20 Dec 2026, 12.1). The same text is `NOT_AVAILABLE` of the review's texts, which this folder may not import (`not-available-word.test.ts`). */
+export const NOT_AVAILABLE = 'Not available';
 export const COST_DETAILS_META_TITLE = 'Cost details';
 /** The head of the page (the mock-up, AQP-452): the last step of the breadcrumb is "Cost details <Sl. No>", and the sentence under the title. */
 export const COST_DETAILS_CRUMB = (slNo: string): string => `Cost details ${slNo}`;

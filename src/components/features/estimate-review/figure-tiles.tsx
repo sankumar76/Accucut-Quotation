@@ -24,6 +24,7 @@ import {
   CLEARED,
   fileCell,
   NO_REASON_GIVEN,
+  NOT_AVAILABLE,
   NOT_CALCULATED,
   ONLY_ADMIN_CANCELS,
   overrideLine,
@@ -127,10 +128,10 @@ export function FigureTiles({ state, letters, totals, approval = null, onlyAdmin
   return (
     <section aria-label={TILES_LABEL} className="grid grid-cols-1 gap-s-3 md:grid-cols-3">
       <Tile name={BL_NAME} letter={letters.totalPrice} note={state === 'out-of-date' ? BL_CLEARED_HINT : undefined}>
-        {current ? formatRupees(totals.totalPrice) : word(withheld)}
+        {current ? (totals.totalPrice === null ? word(NOT_AVAILABLE) : formatRupees(totals.totalPrice)) : word(withheld)}
       </Tile>
       <Tile name={TOOL_COST_NAME} note={state === 'out-of-date' ? TOOL_COST_CLEARED_HINT : undefined}>
-        {current ? formatRupees(totals.toolCostTotal) : word(withheld)}
+        {current ? (totals.toolCostTotal === null ? word(NOT_AVAILABLE) : formatRupees(totals.toolCostTotal)) : word(withheld)}
       </Tile>
       {approval === null ? (
         <Tile name={BO_NAME} letter={letters.approvedPrice} note={state === 'out-of-date' ? APPROVED_NOT_SET_CLEARED_HINT : APPROVED_NOT_SET_HINT}>

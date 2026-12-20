@@ -273,6 +273,44 @@ describe('11.3: the Tool Cost tile is words, not a dash, while the figures are w
   });
 });
 
+// UX ruling of 20 Dec 2026, section 12.2 items 1 and 5 (DL-915, DL-916): while the figures are current, a total that cannot be worked out (`null`) says "Not available" in the tile's big line, in italic, with no dash and no note; a real 0 stays a figure
+// (`₹ 0.00`, pinned above). The real page is rendered, with the one total set to `null`.
+describe('12.2 items 1 and 5: a total that cannot be worked out says "Not available" in its tile', () => {
+  const tilesOf = (html: string): string => html.slice(html.indexOf('aria-label="Totals"'), html.indexOf('</section>', html.indexOf('aria-label="Totals"')));
+  const withTotals = async (change: Partial<NonNullable<CostsView['totals']>>): Promise<string> => {
+    const costs = await current();
+    expect(costs.state).toBe('current');
+    return tilesOf(render({ ...costs, totals: { ...defined(costs.totals), ...change } }));
+  };
+  const ITALIC = '<span class="italic">Not available</span>';
+
+  it('item 1: a Tool Cost total of null reads "Not available" in italic, once, with no dash and no note', async () => {
+    const tiles = await withTotals({ toolCostTotal: null });
+    expect(countOf(tiles, ITALIC)).toBe(1);
+    expect(tiles).not.toContain('>—<');
+    expect(tiles).not.toContain('Cleared with the total.');
+    // The Tool Cost tile is the one that says it: its own heading comes before the word, and the Total tile before that holds a figure.
+    expect(tiles.indexOf('Tool Cost')).toBeLessThan(tiles.indexOf(ITALIC));
+    expect(tiles).toContain('₹');
+  });
+
+  it('item 5: a Total Unit Production Price of null reads "Not available" in italic, once, with no dash', async () => {
+    const tiles = await withTotals({ totalPrice: null });
+    expect(countOf(tiles, ITALIC)).toBe(1);
+    expect(tiles).not.toContain('>—<');
+    expect(tiles.indexOf(ITALIC)).toBeLessThan(tiles.indexOf('Tool Cost'));
+  });
+
+  it('both null: the word twice and no dash; a real 0 total stays a figure and never the word', async () => {
+    const both = await withTotals({ totalPrice: null, toolCostTotal: null });
+    expect(countOf(both, ITALIC)).toBe(2);
+    expect(both).not.toContain('>—<');
+    const zero = await withTotals({ toolCostTotal: '0' });
+    expect(zero).toContain('₹ 0.00');
+    expect(zero).not.toContain('Not available');
+  });
+});
+
 describe('AC-1, AC-4 and AC-5: the cleared state', () => {
   it('says the total is cleared, shows "Cleared" on BL and in the tree, the count stays, and not one figure of the record is drawn', async () => {
     const html = render(await current({ bl: '1234567.89', inputsRevision: 4 }));
