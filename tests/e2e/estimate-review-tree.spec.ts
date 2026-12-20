@@ -692,6 +692,47 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     });
   }
 
+  // PW-1 (UX ruling of 20 Dec 2026, section 11.2; decision 3): the page is wider. `--page-max` is 1600 px (it was 1320), the cap of `main` in `app-shell.tsx`; from 1024 px the menu is a column of 248 px, so `main` is
+  // `min(1600, W - 248)` wide (1600 at 1920, centred in the 1672 px beside the menu: its left edge 248 + 36 = 284) and its content is 64 px less (32 px of padding each side): 1536. The columns and the action bar are as wide as the content,
+  // each of the three tiles is at least 400 px, the tree keeps its stored width (320 here, never above 400: its maximum is a limit on the stored width, not a share of the page) and nothing scrolls sideways. Every look at or below
+  // 1568 px is unchanged (the 1366 and 1024 cases of this file read it). Desktop project only: it sets its own width.
+  test('PW-1 (decision 3): at 1920 x 1080 the page is 1600 px wide, the columns and the action bar 1536 px, each tile at least 400 px, the tree at its stored width, and nothing scrolls sideways', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+    const { owner, code } = await engineerWithEstimate(testInfo);
+    await calculateWithoutThePage(page, owner);
+    await signInAsLead(page, testInfo);
+    await page.setViewportSize({ width: 1_920, height: 1_080 });
+    expect((await page.goto(`/estimates/${code}`))?.status()).toBe(200);
+    await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+    await columnReady(page);
+    await expect(reviewTree(page)).toBeVisible();
+
+    const read = await page.evaluate(() => {
+      const boxOf = (selector: string): { readonly left: number; readonly width: number; readonly height: number } | null => {
+        const element = document.querySelector(selector);
+        if (element === null) return null;
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, width: rect.width, height: rect.height };
+      };
+      return { width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, main: boxOf('main#main'), columns: boxOf('[data-review-columns]'), bar: boxOf('#review-actions'), tree: boxOf('#parts-tree-column') };
+    });
+    const tiles = await page.getByRole('region', { name: 'Totals' }).locator('[data-slot="card"]').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().width));
+    const expected = Math.min(1_600, read.width - 248);
+    const [main, columns, bar, tree] = [defined(read.main), defined(read.columns), defined(read.bar), defined(read.tree)];
+    process.stdout.write(`[PW-1] 1920 x 1080: W ${read.width}, main ${main.width.toFixed(1)} px wide from ${main.left.toFixed(1)}, columns ${columns.width.toFixed(1)}, action bar ${bar.width.toFixed(1)} x ${bar.height.toFixed(1)}, tree ${tree.width.toFixed(1)}, tiles ${tiles.map((width) => width.toFixed(1)).join(' / ')} (information only: the new look)\n`);
+    expect(Math.abs(main.width - expected), `main is ${main.width} px wide, ${expected} px expected (min(1600, W - 248))`).toBeLessThanOrEqual(1);
+    expect(Math.abs(main.left - (248 + (read.width - 248 - expected) / 2)), `main starts at ${main.left} px, 284 px expected (centred beside the menu)`).toBeLessThanOrEqual(1);
+    expect(Math.abs(columns.width - (expected - 64)), `the columns are ${columns.width} px wide, ${expected - 64} px expected (main less 64)`).toBeLessThanOrEqual(1);
+    expect(Math.abs(bar.width - (expected - 64)), `the action bar is ${bar.width} px wide, ${expected - 64} px expected`).toBeLessThanOrEqual(1);
+    expect(tiles, 'three tiles').toHaveLength(3);
+    for (const width of tiles) expect(width, `a tile is ${width} px wide, at least 400`).toBeGreaterThanOrEqual(400);
+    expect(tiles.reduce((sum, width) => sum + width, 0), 'the tiles together are within the columns\' width').toBeLessThanOrEqual(columns.width + 1);
+    expect(Math.abs(tree.width - 320), `the tree is ${tree.width} px wide, its stored width (320 by default)`).toBeLessThanOrEqual(1);
+    expect(tree.width, 'the tree is never above its maximum of 400').toBeLessThanOrEqual(401);
+    expect(read.scroll, 'the page does not scroll sideways').toBeLessThanOrEqual(read.width);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
   // TL-10 (DEF-216, C-05; ruling section 4 rules 1 and 5): with a mouse at 1366 and at 1024 px the invented two-row Draft (F-A) fits in the card: no inner scroll, and both legends, the figure sentence and "No figures yet. They appear after
   // Calculate." are inside the card and above the action bar. The window is scrolled until the card is stuck under the top bar (its top at 64 px), as a person scrolling the page leaves it. Desktop project only: it sets its own two widths.
   for (const width of [1_366, 1_024]) {
