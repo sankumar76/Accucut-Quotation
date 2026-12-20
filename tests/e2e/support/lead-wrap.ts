@@ -31,7 +31,7 @@ import { columnWidth, storageKey, store } from './tree-width';
  * The fixture's rows: the plain ones are the calculated deep estimate with its level 5 Part (`deepEstimate(..., { levelFive: true })`): 1.1.1 (a Sub-Assembly, level 3), 1.1.3 ("Invented text", level 3), 1.1.1.2 ("Invented text", level 4),
  * 1.1.1.3 (the 28-character name, level 4) and 1.1.1.4.1 ("Invented text", level 5). The rows with the triangle are three blank Parts of a Draft that the Lead's refused Recalculate names: 1.1.6 (level 3), 1.1.1.5 (level 4) and 1.1.1.4.1
  * (level 5), each "Invented text" (a refused Recalculate on a Draft is ED-25's set-up; the triangle is the island's, so it is there after the press and gone after a reload). A Draft has no cost-details line, so the triangle rows are read
- * without it and the plain rows, which are calculated, with it.
+ * without it and the plain rows, which are calculated, with it. A Draft row with no count has no figure line either (UX ruling of 20 Dec 2026, N-1, N-2): its row is its link and the row's own 4 px.
  */
 
 /** A press on Calculate is the request the button sends. */
@@ -118,8 +118,8 @@ export interface Pinned {
   readonly link: number;
   /** Where the first line of the cost line starts (the count, else the figure, else the cost-details link), in px from the link's left edge: A5.9's hang is in it (DL-854 (5a), (6a)). Not pinned in a wrapped plain row (the count starts at the link's left edge + 4 by the term) nor where the figure moved (held for master). */
   readonly left?: number;
-  /** The figure line's (sub-line 1) height. */
-  readonly fig: number;
+  /** The figure line's (sub-line 1) height. Absent where the row has none: a row of a Draft with no count draws no sub-line 1 (UX ruling of 20 Dec 2026, N-2). */
+  readonly fig?: number;
   /** The cost-details link's height, where the row has one (24 or 48 with a mouse, 44 otherwise: DL-854 (4a)). */
   readonly cost?: number;
   /** The row's own height (DL-854 (4a): the row height is re-pinned). */
@@ -162,19 +162,19 @@ export const PINNED: Readonly<Record<string, Pinned>> = {
   'finger|plain|L5|320|1.1.1.4.1': { column: 45, lines: 2, link: 44, left: 107, fig: 36, cost: 44, row: 128, countRight: 154, figure: [110, 178], costRight: 186 },
   'finger|plain|L5|330|1.1.1.4.1': { column: 55, lines: 2, link: 44, left: 107, fig: 36, cost: 44, row: 128, countRight: 154, figure: [120, 188], costRight: 196 },
   'finger|plain|L5|360|1.1.1.4.1': { column: 85, lines: 1, link: 44, left: 107, fig: 36, cost: 44, row: 128, countRight: 154, figure: [150, 218], costRight: 202 },
-  'finger|triangle|L3|310|1.1.6': { column: 49, lines: 2, link: 44, left: 169, fig: 24, row: 72, figure: [169, 178] },
-  'finger|triangle|L3|320|1.1.6': { column: 59, lines: 2, link: 44, left: 179, fig: 24, row: 72, figure: [179, 188] },
-  'finger|triangle|L3|330|1.1.6': { column: 69, lines: 2, link: 44, left: 189, fig: 24, row: 72, figure: [189, 198] },
-  'finger|triangle|L3|360|1.1.6': { column: 99, lines: 1, link: 44, left: 219, fig: 24, row: 72, figure: [219, 228] },
-  'finger|triangle|L4|300|1.1.1.5': { column: 109, lines: 1, link: 54, left: 154, fig: 24, row: 82, figure: [154, 163] },
-  'finger|triangle|L4|310|1.1.1.5': { column: 119, lines: 1, link: 54, left: 164, fig: 24, row: 82, figure: [164, 173] },
-  'finger|triangle|L4|330|1.1.1.5': { column: 50, lines: 2, link: 44, left: 184, fig: 24, row: 72, figure: [184, 193] },
-  'finger|triangle|L4|360|1.1.1.5': { column: 80, lines: 1, link: 44, left: 214, fig: 24, row: 72, figure: [214, 223] },
-  'finger|triangle|L5|300|1.1.1.4.1': { column: 104, lines: 1, link: 54, left: 149, fig: 24, row: 82, figure: [149, 158] },
-  'finger|triangle|L5|310|1.1.1.4.1': { column: 114, lines: 1, link: 54, left: 159, fig: 24, row: 82, figure: [159, 168] },
-  'finger|triangle|L5|320|1.1.1.4.1': { column: 124, lines: 1, link: 54, left: 169, fig: 24, row: 82, figure: [169, 178] },
-  'finger|triangle|L5|330|1.1.1.4.1': { column: 134, lines: 1, link: 54, left: 179, fig: 24, row: 82, figure: [179, 188] },
-  'finger|triangle|L5|360|1.1.1.4.1': { column: 61, lines: 2, link: 44, left: 209, fig: 24, row: 72, figure: [209, 218] },
+  'finger|triangle|L3|310|1.1.6': { column: 49, lines: 2, link: 44, row: 48 },
+  'finger|triangle|L3|320|1.1.6': { column: 59, lines: 2, link: 44, row: 48 },
+  'finger|triangle|L3|330|1.1.6': { column: 69, lines: 2, link: 44, row: 48 },
+  'finger|triangle|L3|360|1.1.6': { column: 99, lines: 1, link: 44, row: 48 },
+  'finger|triangle|L4|300|1.1.1.5': { column: 109, lines: 1, link: 54, row: 58 },
+  'finger|triangle|L4|310|1.1.1.5': { column: 119, lines: 1, link: 54, row: 58 },
+  'finger|triangle|L4|330|1.1.1.5': { column: 50, lines: 2, link: 44, row: 48 },
+  'finger|triangle|L4|360|1.1.1.5': { column: 80, lines: 1, link: 44, row: 48 },
+  'finger|triangle|L5|300|1.1.1.4.1': { column: 104, lines: 1, link: 54, row: 58 },
+  'finger|triangle|L5|310|1.1.1.4.1': { column: 114, lines: 1, link: 54, row: 58 },
+  'finger|triangle|L5|320|1.1.1.4.1': { column: 124, lines: 1, link: 54, row: 58 },
+  'finger|triangle|L5|330|1.1.1.4.1': { column: 134, lines: 1, link: 54, row: 58 },
+  'finger|triangle|L5|360|1.1.1.4.1': { column: 61, lines: 2, link: 44, row: 48 },
   'mouse|plain|L3|248|1.1.1': { column: 94, lines: 1, link: 58, fig: 24, row: 86, countRight: 51 },
   'mouse|plain|L3|248|1.1.3': { column: 94, lines: 1, link: 58, fig: 44, cost: 24, row: 130, countRight: 51, figure: [40, 124], costRight: 99 },
   'mouse|plain|L3|256|1.1.1': { column: 102, lines: 1, link: 58, fig: 24, row: 86, countRight: 51 },
@@ -234,42 +234,42 @@ export const PINNED: Readonly<Record<string, Pinned>> = {
   'mouse|plain|L5|330|1.1.1.4.1': { column: 134, lines: 1, link: 58, fig: 24, cost: 24, row: 110, countRight: 51, figure: [88, 164], costRight: 99 },
   'mouse|plain|L5|360|1.1.1.4.1': { column: 61, lines: 2, link: 52, left: 107, fig: 44, cost: 24, row: 124, countRight: 154, figure: [118, 194], costRight: 202 },
   'mouse|plain|L5|400|1.1.1.4.1': { column: 101, lines: 1, link: 36, left: 107, fig: 44, cost: 24, row: 108, countRight: 154, figure: [158, 234], costRight: 202 },
-  'mouse|triangle|L3|248|1.1.6': { column: 70, lines: 2, link: 80, left: 113, fig: 24, row: 108, figure: [113, 124] },
-  'mouse|triangle|L3|256|1.1.6': { column: 78, lines: 2, link: 80, left: 121, fig: 24, row: 108, figure: [121, 132] },
-  'mouse|triangle|L3|264|1.1.6': { column: 86, lines: 1, link: 58, left: 129, fig: 24, row: 86, figure: [129, 140] },
-  'mouse|triangle|L3|280|1.1.6': { column: 102, lines: 1, link: 58, left: 145, fig: 24, row: 86, figure: [145, 156] },
-  'mouse|triangle|L3|300|1.1.6': { column: 47, lines: 2, link: 52, left: 165, fig: 24, row: 80, figure: [165, 176] },
-  'mouse|triangle|L3|310|1.1.6': { column: 57, lines: 2, link: 52, left: 175, fig: 24, row: 80, figure: [175, 186] },
-  'mouse|triangle|L3|320|1.1.6': { column: 67, lines: 2, link: 52, left: 185, fig: 24, row: 80, figure: [185, 196] },
-  'mouse|triangle|L3|330|1.1.6': { column: 77, lines: 2, link: 52, left: 195, fig: 24, row: 80, figure: [195, 206] },
-  'mouse|triangle|L3|340|1.1.6': { column: 87, lines: 1, link: 36, left: 205, fig: 24, row: 64, figure: [205, 216] },
-  'mouse|triangle|L3|360|1.1.6': { column: 107, lines: 1, link: 36, left: 225, fig: 24, row: 64, figure: [225, 236] },
-  'mouse|triangle|L3|400|1.1.6': { column: 147, lines: 1, link: 36, left: 265, fig: 24, row: 64, figure: [265, 276] },
-  'mouse|triangle|L4|248|1.1.1.5': { column: 49, lines: 2, link: 80, left: 92, fig: 24, row: 108, figure: [92, 103] },
-  'mouse|triangle|L4|256|1.1.1.5': { column: 57, lines: 2, link: 80, left: 100, fig: 24, row: 108, figure: [100, 111] },
-  'mouse|triangle|L4|264|1.1.1.5': { column: 65, lines: 2, link: 80, left: 108, fig: 24, row: 108, figure: [108, 119] },
-  'mouse|triangle|L4|280|1.1.1.5': { column: 81, lines: 2, link: 80, left: 124, fig: 24, row: 108, figure: [124, 135] },
-  'mouse|triangle|L4|292|1.1.1.5': { column: 93, lines: 1, link: 58, left: 136, fig: 24, row: 86, figure: [136, 147] },
-  'mouse|triangle|L4|300|1.1.1.5': { column: 101, lines: 1, link: 58, left: 144, fig: 24, row: 86, figure: [144, 155] },
-  'mouse|triangle|L4|310|1.1.1.5': { column: 111, lines: 1, link: 58, left: 154, fig: 24, row: 86, figure: [154, 165] },
-  'mouse|triangle|L4|320|1.1.1.5': { column: 121, lines: 1, link: 58, left: 164, fig: 24, row: 86, figure: [164, 175] },
-  'mouse|triangle|L4|340|1.1.1.5': { column: 52, lines: 2, link: 52, left: 184, fig: 24, row: 80, figure: [184, 195] },
-  'mouse|triangle|L4|360|1.1.1.5': { column: 72, lines: 2, link: 52, left: 204, fig: 24, row: 80, figure: [204, 215] },
-  'mouse|triangle|L4|400|1.1.1.5': { column: 112, lines: 1, link: 36, left: 244, fig: 24, row: 64, figure: [244, 255] },
+  'mouse|triangle|L3|248|1.1.6': { column: 70, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L3|256|1.1.6': { column: 78, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L3|264|1.1.6': { column: 86, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L3|280|1.1.6': { column: 102, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L3|300|1.1.6': { column: 47, lines: 2, link: 52, row: 56 },
+  'mouse|triangle|L3|310|1.1.6': { column: 57, lines: 2, link: 52, row: 56 },
+  'mouse|triangle|L3|320|1.1.6': { column: 67, lines: 2, link: 52, row: 56 },
+  'mouse|triangle|L3|330|1.1.6': { column: 77, lines: 2, link: 52, row: 56 },
+  'mouse|triangle|L3|340|1.1.6': { column: 87, lines: 1, link: 36, row: 40 },
+  'mouse|triangle|L3|360|1.1.6': { column: 107, lines: 1, link: 36, row: 40 },
+  'mouse|triangle|L3|400|1.1.6': { column: 147, lines: 1, link: 36, row: 40 },
+  'mouse|triangle|L4|248|1.1.1.5': { column: 49, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L4|256|1.1.1.5': { column: 57, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L4|264|1.1.1.5': { column: 65, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L4|280|1.1.1.5': { column: 81, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L4|292|1.1.1.5': { column: 93, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L4|300|1.1.1.5': { column: 101, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L4|310|1.1.1.5': { column: 111, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L4|320|1.1.1.5': { column: 121, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L4|340|1.1.1.5': { column: 52, lines: 2, link: 52, row: 56 },
+  'mouse|triangle|L4|360|1.1.1.5': { column: 72, lines: 2, link: 52, row: 56 },
+  'mouse|triangle|L4|400|1.1.1.5': { column: 112, lines: 1, link: 36, row: 40 },
   // DL-859 (1): the figure's left edge of these three cells is pinned at 71, 79 and 87, +/-2 (DL-854 (6a)): 90 before the CSS, F-2's wrapped form after it (the right edge is fixed at R - 8; before, the figure was past the row's edge at 248 and 256). Pinning the 248 cell's
   // figure does not accept DEF-229: its named exception (column 28, 4 lines, link 144, DL-850 C14) stays as it is.
-  'mouse|triangle|L5|248|1.1.1.4.1': { column: 28, lines: 4, link: 144, fig: 24, row: 172, figure: [71, 82] },
-  'mouse|triangle|L5|256|1.1.1.4.1': { column: 36, lines: 3, link: 122, fig: 24, row: 150, figure: [79, 90] },
-  'mouse|triangle|L5|264|1.1.1.4.1': { column: 44, lines: 2, link: 100, fig: 24, row: 128, figure: [87, 98] },
-  'mouse|triangle|L5|280|1.1.1.4.1': { column: 60, lines: 2, link: 80, left: 103, fig: 24, row: 108, figure: [103, 114] },
-  'mouse|triangle|L5|292|1.1.1.4.1': { column: 72, lines: 2, link: 80, left: 115, fig: 24, row: 108, figure: [115, 126] },
-  'mouse|triangle|L5|300|1.1.1.4.1': { column: 80, lines: 2, link: 80, left: 123, fig: 24, row: 108, figure: [123, 134] },
-  'mouse|triangle|L5|310|1.1.1.4.1': { column: 90, lines: 1, link: 58, left: 133, fig: 24, row: 86, figure: [133, 144] },
-  'mouse|triangle|L5|320|1.1.1.4.1': { column: 100, lines: 1, link: 58, left: 143, fig: 24, row: 86, figure: [143, 154] },
-  'mouse|triangle|L5|330|1.1.1.4.1': { column: 110, lines: 1, link: 58, left: 153, fig: 24, row: 86, figure: [153, 164] },
-  'mouse|triangle|L5|340|1.1.1.4.1': { column: 120, lines: 1, link: 58, left: 163, fig: 24, row: 86, figure: [163, 174] },
-  'mouse|triangle|L5|360|1.1.1.4.1': { column: 140, lines: 1, link: 58, left: 183, fig: 24, row: 86, figure: [183, 194] },
-  'mouse|triangle|L5|400|1.1.1.4.1': { column: 77, lines: 2, link: 52, left: 223, fig: 24, row: 80, figure: [223, 234] },
+  'mouse|triangle|L5|248|1.1.1.4.1': { column: 28, lines: 4, link: 144, row: 148 },
+  'mouse|triangle|L5|256|1.1.1.4.1': { column: 36, lines: 3, link: 122, row: 126 },
+  'mouse|triangle|L5|264|1.1.1.4.1': { column: 44, lines: 2, link: 100, row: 104 },
+  'mouse|triangle|L5|280|1.1.1.4.1': { column: 60, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L5|292|1.1.1.4.1': { column: 72, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L5|300|1.1.1.4.1': { column: 80, lines: 2, link: 80, row: 84 },
+  'mouse|triangle|L5|310|1.1.1.4.1': { column: 90, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L5|320|1.1.1.4.1': { column: 100, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L5|330|1.1.1.4.1': { column: 110, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L5|340|1.1.1.4.1': { column: 120, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L5|360|1.1.1.4.1': { column: 140, lines: 1, link: 58, row: 62 },
+  'mouse|triangle|L5|400|1.1.1.4.1': { column: 77, lines: 2, link: 52, row: 56 },
   'phone|plain|L3|320|1.1.1': { column: 67.6, lines: 2, link: 52, left: 79, fig: 24, row: 80, countRight: 126 },
   'phone|plain|L3|320|1.1.3': { column: 67.6, lines: 2, link: 52, left: 79, fig: 42, cost: 44, row: 142, countRight: 126, figure: [88.6, 172.6], costRight: 174 },
   'phone|plain|L3|360|1.1.1': { column: 74, lines: 2, link: 52, left: 79, fig: 24, row: 80, countRight: 126 },
@@ -279,12 +279,12 @@ export const PINNED: Readonly<Record<string, Pinned>> = {
   'phone|plain|L4|360|1.1.1.2': { column: 60, lines: 2, link: 52, left: 93, fig: 42, cost: 44, row: 142, countRight: 140, figure: [95, 179], costRight: 187 },
   'phone|plain|L4|360|1.1.1.3': { column: 60, lines: 3, link: 74, left: 93, fig: 42, cost: 44, row: 164, countRight: 140, figure: [103, 179], costRight: 187 },
   'phone|plain|L5|360|1.1.1.4.1': { column: 46, lines: 2, link: 52, left: 107, fig: 42, cost: 44, row: 142, countRight: 154, figure: [103, 179], costRight: 187 },
-  'phone|triangle|L3|320|1.1.6': { column: 43.6, lines: 3, link: 74, left: 161.6, fig: 24, row: 102, figure: [161.6, 172.6], box: 43.6 },
-  'phone|triangle|L3|360|1.1.6': { column: 50, lines: 2, link: 52, left: 168, fig: 24, row: 80, figure: [168, 179] },
-  'phone|triangle|L4|320|1.1.1.5': { column: 118.6, lines: 1, link: 58, left: 161.6, fig: 24, row: 86, figure: [161.6, 172.6] },
-  'phone|triangle|L4|360|1.1.1.5': { column: 125, lines: 1, link: 58, left: 168, fig: 24, row: 86, figure: [168, 179] },
-  'phone|triangle|L5|320|1.1.1.4.1': { column: 118.6, lines: 1, link: 58, left: 161.6, fig: 24, row: 86, figure: [161.6, 172.6] },
-  'phone|triangle|L5|360|1.1.1.4.1': { column: 125, lines: 1, link: 58, left: 168, fig: 24, row: 86, figure: [168, 179] },
+  'phone|triangle|L3|320|1.1.6': { column: 43.6, lines: 3, link: 74, row: 78, box: 43.6 },
+  'phone|triangle|L3|360|1.1.6': { column: 50, lines: 2, link: 52, row: 56 },
+  'phone|triangle|L4|320|1.1.1.5': { column: 118.6, lines: 1, link: 58, row: 62 },
+  'phone|triangle|L4|360|1.1.1.5': { column: 125, lines: 1, link: 58, row: 62 },
+  'phone|triangle|L5|320|1.1.1.4.1': { column: 118.6, lines: 1, link: 58, row: 62 },
+  'phone|triangle|L5|360|1.1.1.4.1': { column: 125, lines: 1, link: 58, row: 62 },
 };
 
 // ---- The rows each form reads -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -408,7 +408,9 @@ function checkRow(context: Context, subject: Subject, row: RowReading, face: Rev
     if (!near(row.linkHeight, pinned.link, 1)) fail(`the link is ${fixed(row.linkHeight)} px high, ${fixed(pinned.link)} px (the test-first print, +/-1)`);
     // DL-854 (5a), (6a), (4a): a row on one line is as it is today, so where its cost line starts (the count's left edge; the figure's in a row with no count) and the heights of the figure line and of the cost-details link are the print's, +/-1.
     if (pinned.left !== undefined && !near(left, pinned.left, 1)) fail(`the cost line starts at +${fixed(left)} px, +${fixed(pinned.left)} px (the print, +/-1) (F2-5)`);
-    if (face.fig === null || !near(face.fig.height, pinned.fig, 1)) fail(`sub-line 1 is ${face.fig === null ? 'missing' : `${fixed(face.fig.height)} px high`}, ${fixed(pinned.fig)} px (the test-first print, +/-1) (F2-5)`);
+    if (pinned.fig === undefined ? face.fig !== null : face.fig === null || !near(face.fig.height, pinned.fig, 1)) {
+      fail(`sub-line 1 is ${face.fig === null ? 'missing' : `${fixed(face.fig.height)} px high`}, ${pinned.fig === undefined ? 'there is none (N-2)' : `${fixed(pinned.fig)} px`} (the test-first print, +/-1) (F2-5)`);
+    }
     if (pinned.cost === undefined ? face.costLink !== null : face.costLink === null || !near(face.costLink.height, pinned.cost, 1)) {
       fail(`the cost-details line is ${face.costLink === null ? 'missing' : `${fixed(face.costLink.height)} px high`}, ${pinned.cost === undefined ? 'there is none' : `${fixed(pinned.cost)} px`} (the print, +/-1) (F2-5)`);
     }
@@ -451,10 +453,13 @@ function checkRow(context: Context, subject: Subject, row: RowReading, face: Rev
   // DL-854 (6a): in a wrapped row the figure LINE (sub-line 1, `line1`: its box less its own padding-left, not the figure's text, which `ml-auto` puts at the right) starts at the link's left edge + 4 (+/-1), and so does the count, which is its first item;
   // in every row the figure stays inside the row (its left edge at least the link's left edge - 1).
   if (wrapped) {
-    if (face.fig === null) fail('a wrapped row has no figure line (F2-5)');
-    else startsAt(face.fig.left + face.fig.paddingLeft, 'the figure line (line1)');
+    // A calculated (plain) row has its figure line; a row of a Draft with no count has none (N-2): no figure line and no figure cell are drawn while nothing is calculated (N-1).
+    if (form === 'plain' && face.fig === null) fail('a wrapped row has no figure line (F2-5)');
+    if (face.fig !== null) startsAt(face.fig.left + face.fig.paddingLeft, 'the figure line (line1)');
     if (face.count !== null) startsAt(face.count.left, 'the count');
   }
+  // UX ruling of 20 Dec 2026, N-1 and N-2: the rows of the Draft (no count, nothing calculated) draw no sub-line 1, no figure cell and no dash, wrapped or not, so the row ends 4 px under its link.
+  if (form === 'triangle' && (face.fig !== null || face.figure !== null)) fail('a row of a Draft with no count draws a figure line or a figure cell (N-1, N-2)');
   if (face.figure !== null && face.figure.left < face.link.left - 1) fail(`the figure starts at +${fixed(face.figure.left - face.link.left)} px, before the link's left edge - 1 (F2-5, A5.9)`);
   if (face.costLink !== null) startsAt(face.costLink.anchor.left, 'the cost-details link');
   // DL-854 (3a): the row has no horizontal padding of its own (the content edge is its right edge), and the figure line and the cost-details link end at most at the row's right edge less its computed padding-right, +1 (the padding is printed, so a later one is not missed).

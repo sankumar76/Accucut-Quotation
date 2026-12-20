@@ -31,8 +31,20 @@ const PART_NO_COUNT = node('p2', '1.2', 'PART', FIGURES, null);
 const ASSEMBLY_NO_COUNT = node('m2', '2', 'MAIN_ASSEMBLY', null, null);
 const STATES: ReadonlyArray<CostsView['state']> = ['none', 'out-of-date', 'current'];
 
-const row = (over: { readonly node?: CostNode; readonly state?: CostsView['state']; readonly selected?: boolean; readonly warned?: boolean } = {}): string =>
-  renderToStaticMarkup(createElement(TreeRow, { node: over.node ?? PART, kindLabel: 'Part', state: over.state ?? 'none', code: 'Q-2026-0318', warned: over.warned ?? false, selected: over.selected ?? false, completeness: 'PARTIAL' })).replaceAll('&#x27;', "'");
+/** `status: false` is a row whose status the island has not read yet (no `completeness`); `missing` is a row a refused Recalculate named. The default state is "none": a case that is about a figure passes its state. */
+const row = (over: { readonly node?: CostNode; readonly state?: CostsView['state']; readonly selected?: boolean; readonly warned?: boolean; readonly status?: boolean; readonly missing?: boolean } = {}): string =>
+  renderToStaticMarkup(
+    createElement(TreeRow, {
+      node: over.node ?? PART,
+      kindLabel: 'Part',
+      state: over.state ?? 'none',
+      code: 'Q-2026-0318',
+      warned: over.warned ?? false,
+      selected: over.selected ?? false,
+      ...(over.status === false ? {} : { completeness: 'PARTIAL' as const }),
+      ...(over.missing === undefined ? {} : { missing: over.missing }),
+    }),
+  ).replaceAll('&#x27;', "'");
 
 /** Everything from the start of the second line (sub-line 1, then sub-line 2 if it is drawn) to the end of the row. */
 const secondLine = (html: string): string => html.slice(html.indexOf('data-tree-fig=""'));
@@ -86,7 +98,7 @@ describe('the row is one grid, so the sub-lines start under the name', () => {
   });
 });
 
-// TL-1, ux ruling 16 Dec 2026 section 1: a count that was not typed is not drawn. No dash, no "Not entered", no hidden words. A dash is drawn in one place only: where a figure goes.
+// TL-1, ux ruling 16 Dec 2026 section 1: a count that was not typed is not drawn. No dash, no "Not entered", no hidden words. Since the ruling of 20 Dec 2026 (`scr06-no-dash-2026-12-20.md`, N-1) no dash is drawn anywhere while nothing is calculated.
 describe('TL-1: a count that was not typed draws nothing (DEF-216)', () => {
   for (const [what, which] of [['an assembly', ASSEMBLY_NO_COUNT], ['a Part', PART_NO_COUNT]] as const) {
     for (const state of STATES) {
@@ -99,12 +111,13 @@ describe('TL-1: a count that was not typed draws nothing (DEF-216)', () => {
     }
   }
 
-  it('a Part with nothing calculated and no count has exactly one dash in the whole row: in its figure cell, with the hidden words "No figure yet"', () => {
-    const html = row({ node: PART_NO_COUNT, state: 'none' });
-    expect(dashes(html)).toBe(1);
-    const cell = html.slice(html.indexOf('data-tree-figure=""'), html.indexOf('</div>', html.indexOf('data-tree-figure=""')));
-    expect(cell).toContain('—');
-    expect(cell).toContain('No figure yet');
+  it('N-1: a Part with nothing calculated, with or without a count, has no dash at all in the row, no figure cell and (with no count) no sub-line 1', () => {
+    for (const which of [PART_NO_COUNT, PART]) {
+      const html = row({ node: which, state: 'none' });
+      expect(dashes(html), which.slNo).toBe(0);
+      expect(html, which.slNo).not.toContain('data-tree-figure');
+    }
+    expect(row({ node: PART_NO_COUNT, state: 'none' })).not.toContain('data-tree-fig');
   });
 
   it('a typed count is still drawn, with its hidden words, in every state and for both kinds', () => {
@@ -118,7 +131,7 @@ describe('TL-1: a count that was not typed draws nothing (DEF-216)', () => {
   });
 });
 
-// TL-2, ruling section 1 and 2: sub-line 1 is drawn when the row has a count, is warned or is figured; otherwise it is not drawn at all.
+// TL-2, ruling section 1 and 2, N-2 (20 Dec 2026): sub-line 1 is drawn when the row has a count, is warned, or is figured with figures to show (not while nothing is calculated); otherwise it is not drawn at all.
 describe('TL-2: no sub-line when there is nothing to put on it (DEF-216)', () => {
   it('an assembly with no count and no figures has no second line in any state: its row is the Engineer\'s row', () => {
     for (const state of STATES) {
@@ -146,8 +159,26 @@ describe('TL-2: no sub-line when there is nothing to put on it (DEF-216)', () =>
     expect(html).not.toContain('Count for the whole order');
   });
 
-  it('a Part always has sub-line 1, because it has a figure cell (a dash while nothing is calculated, even with no count)', () => {
-    for (const state of STATES) expect(row({ node: PART_NO_COUNT, state }), state).toContain('data-tree-fig=""');
+  it('N-2: a Part with no count and no warning has no sub-line 1 while nothing is calculated (R-0: the Engineer\'s row), and has it when the figures are cleared and when they are current', () => {
+    expect(row({ node: PART_NO_COUNT, state: 'none' })).not.toContain('data-tree-fig');
+    for (const state of ['out-of-date', 'current'] as const) expect(row({ node: PART_NO_COUNT, state }), state).toContain('data-tree-fig=""');
+  });
+
+  it('N-5: a Part with a count and nothing calculated has the count alone on sub-line 1, as an assembly does: the hidden words and "2 nos", no figure cell, no dash, nothing at the right', () => {
+    const html = row({ node: PART, state: 'none' });
+    const line = subLine1(html);
+    expect(line).toContain('Count for the whole order: ');
+    expect(line).toContain('2 nos');
+    expect(line).not.toContain('—');
+    expect(html).not.toContain('data-tree-figure');
+    expect(html).not.toContain('data-tree-cost-link');
+    expect(Array.from(line.matchAll(/<span/g))).toHaveLength(2);
+  });
+
+  it('N-2: a warned Part with no count and nothing calculated has sub-line 1 for its "Quantity 0" mark alone', () => {
+    const html = row({ node: PART_NO_COUNT, state: 'none', warned: true });
+    expect(subLine1(html)).toContain('Quantity 0');
+    expect(html).not.toContain('data-tree-figure');
   });
 });
 
@@ -194,13 +225,26 @@ describe('TL-4: the figure cell and the heights of the two sub-lines (DEF-216)',
     expect(html).toContain('12.50');
   });
 
-  it('draws the dash of an uncalculated row as a placeholder, not a figure: regular weight, muted, hidden from a screen reader, with the words "No figure yet" instead', () => {
-    const html = row({ state: 'none' });
-    const cell = openingTag(html, 'data-tree-figure=""');
-    expect(cell).toMatch(/\bfont-normal\b/);
-    expect(cell).toMatch(/\btext-ink-2\b/);
-    expect(cell).not.toMatch(/\bfont-semibold\b/);
-    expect(html).toContain('<span aria-hidden="true">—</span><span class="sr-only">No figure yet</span>');
+  it('N-1: draws nothing where the figure goes while nothing is calculated: no figure cell, no dash, no hidden words in the row (the words are in the link\'s name)', () => {
+    for (const which of [PART, PART_NO_COUNT]) {
+      const html = row({ node: which, state: 'none' });
+      expect(html, which.slNo).not.toContain('data-tree-figure');
+      expect(dashes(html), which.slNo).toBe(0);
+      expect(html.replace(/aria-label="[^"]*"/, ''), which.slNo).not.toContain('No figure yet');
+    }
+  });
+
+  // The ruling's N-1 and (c) of master's binding terms: `data-tree-figure` is in the markup only when the state is not "none", for every kind of row and every combination of count and warning.
+  it('draws a `data-tree-figure` element only when the state is not "none": a figured row has it in "out-of-date" and "current", never in "none"; an assembly without figures never has it', () => {
+    for (const which of [PART, PART_NO_COUNT]) {
+      for (const warned of [false, true]) {
+        for (const state of STATES) {
+          const drawn = row({ node: which, state, warned }).includes('data-tree-figure=""');
+          expect(drawn, `${which.slNo} in "${state}"${warned ? ', warned' : ''}`).toBe(state !== 'none');
+        }
+      }
+    }
+    for (const state of STATES) expect(row({ node: ASSEMBLY, state, warned: true }), state).not.toContain('data-tree-figure');
   });
 
   it('keeps the italic "Cleared" of the cleared row as built, and no dash', () => {
@@ -210,7 +254,7 @@ describe('TL-4: the figure cell and the heights of the two sub-lines (DEF-216)',
   });
 
   it('makes sub-line 1 24 px least height on every layout and no longer the 44 px control height', () => {
-    const tag = openingTag(row(), 'data-tree-fig=""');
+    const tag = openingTag(row({ state: 'current' }), 'data-tree-fig=""');
     expect(tag).toMatch(/\bmin-h-\[24px\]/);
     expect(tag).not.toContain('min-h-(--control-h)');
     expect(tag).not.toContain('fine-wide:min-h-');
@@ -253,19 +297,53 @@ describe('the figure is at the right, in tabular numerals, and the line is never
     expect(html.indexOf('data-tree-figure=""')).toBeLessThan(html.indexOf('View cost details'));
   });
 
-  it('puts the figure at the right with nothing at the left when the count was not typed (the dash of an uncalculated Part)', () => {
-    const line = subLine1(row({ node: PART_NO_COUNT, state: 'none' }));
+  it('puts the figure (the italic "Cleared") at the right with nothing at the left when the count was not typed', () => {
+    const line = subLine1(row({ node: PART_NO_COUNT, state: 'out-of-date' }));
     expect(line.indexOf('data-tree-figure=""')).toBeGreaterThan(-1);
     expect(line.slice(0, line.indexOf('data-tree-figure=""'))).not.toContain('<span class="tabular-nums">');
     expect(openingTag(line, 'data-tree-figure=""')).toContain('ml-auto');
   });
 
-  it('says a dash with the hidden words "No figure yet" when nothing is calculated, and the italic "Cleared" when the figures are cleared', () => {
-    const none = secondLine(row({ state: 'none' }));
-    expect(none).toContain('No figure yet');
-    expect(none).toContain('—');
+  it('says the italic "Cleared" when the figures are cleared, and nothing visible in the row when nothing is calculated (N-1, N-3)', () => {
     const cleared = secondLine(row({ state: 'out-of-date' }));
     expect(cleared).toMatch(/<span class="italic">Cleared<\/span>/);
+    expect(secondLine(row({ state: 'none' }))).not.toContain('—');
+  });
+
+  // N-4 (ruling of 20 Dec 2026 section 4): the words "No figure yet" are said in the row link's accessible name, at its very end, for a figured row in "none" and for no other row. The link's name hides the words inside it from a screen reader, so a span inside it
+  // would be silent, and a span in sub-line 1 would bring the sub-line back.
+  describe('N-4: the accessible name of the row link ends with "No figure yet" for a figured row while nothing is calculated, and only then', () => {
+    const nameOf = (html: string): string => /<a [^>]*aria-label="([^"]*)"/.exec(html)?.[1] ?? '';
+    const named = (over: Parameters<typeof row>[0]): string => nameOf(row(over));
+
+    it('puts the words last: after the kind, the number, the name and the status ("Part 1.1 Name 1.1, Some inputs entered, No figure yet")', () => {
+      expect(named({ state: 'none' })).toBe('Part 1.1 Name 1.1, Some inputs entered, No figure yet');
+    });
+
+    it('puts the words after "Missing inputs" when a refused Recalculate named the row', () => {
+      expect(named({ state: 'none', missing: true })).toBe('Part 1.1 Name 1.1, Some inputs entered, Missing inputs, No figure yet');
+    });
+
+    it('says them with no status words when the island has not read the tree yet', () => {
+      expect(named({ state: 'none', status: false })).toBe('Part 1.1 Name 1.1, No figure yet');
+    });
+
+    it('says them whether or not a count was typed', () => {
+      expect(named({ node: PART_NO_COUNT, state: 'none' })).toBe('Part 1.2 Name 1.2, Some inputs entered, No figure yet');
+    });
+
+    it('adds nothing in "out-of-date" and "current": the row says "Cleared" or the figure, visibly', () => {
+      for (const state of ['out-of-date', 'current'] as const) expect(named({ state }), state).toBe('Part 1.1 Name 1.1, Some inputs entered');
+    });
+
+    it('adds nothing for an assembly recorded without figures, in any state: it never had a figure cell', () => {
+      for (const state of STATES) expect(named({ node: ASSEMBLY, state }), state).not.toContain('No figure yet');
+    });
+
+    it('still starts with the kind and says the visible text word for word (WCAG 2.5.3), the words being added after it', () => {
+      const html = row({ state: 'none' });
+      expect(nameOf(html).startsWith('Part 1.1 Name 1.1')).toBe(true);
+    });
   });
 
   it('draws no US dollar and euro words in the row (the box of the open row says them: "This row")', () => {
@@ -294,7 +372,7 @@ describe('with a mouse from 1024 px the sub-lines are 24 px and the link is a ta
   });
 
   it('the figure does not make its row higher than the sub-line\'s least height: its line is 24 px with a mouse', () => {
-    expect(openingTag(row(), 'data-tree-figure=""')).toContain('fine-wide:leading-[24px]');
+    expect(openingTag(row({ state: 'current' }), 'data-tree-figure=""')).toContain('fine-wide:leading-[24px]');
   });
 });
 

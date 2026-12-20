@@ -212,7 +212,7 @@ describe('AC-3: "How the total is built"', () => {
 });
 
 describe('AC-6: not calculated', () => {
-  it('says so in an info notice that is a live region, shows "Not calculated" on BL, dashes in the tree and no table, and shows no figure', async () => {
+  it('says so in an info notice that is a live region, shows "Not calculated" on BL, no dash in the tree and no table, and shows no figure', async () => {
     const html = render(await current({ calculated: false }));
     // AC-10 (STORY-06.04; ux-spec v0.29 "SCR-06 interim and final words"): exactly two sentences, the second naming the button that now works. The 0.28 third sentence is withdrawn (the two disabled buttons say it).
     expect(html).toContain('The Engineer has not calculated this estimate yet. Press Calculate to see costs.');
@@ -224,7 +224,8 @@ describe('AC-6: not calculated', () => {
     // Text and attributes (an aria-label, a title) are read; only the classes of the page (a size such as 0.06em) are not a figure (QLT-800-02).
     expect(withoutIcons(html).replace(/\sclass="[^"]*"/g, '')).not.toMatch(/\d+\.\d\d/);
     expect(html).not.toContain('₹');
-    expect(countOf(html, '>—<')).toBeGreaterThanOrEqual(4);
+    // No dash in the tree (UX ruling of 20 Dec 2026, N-1): the one bare dash left on the page is the Tool Cost tile's, which the amendment of the same day (11.3) replaces with words.
+    expect(countOf(html, '>—<')).toBe(1);
   });
 
   it('the primary button is Calculate and it works (AC-10: enabled, with no "not available yet" reason), and Approve and Download are disabled, each described by its reason', async () => {
