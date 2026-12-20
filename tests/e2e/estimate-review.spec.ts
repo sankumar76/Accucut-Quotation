@@ -2,7 +2,7 @@ import { expect, type Browser, type BrowserContext, type Locator, type Page, typ
 
 import { defined } from '../support/defined';
 
-import { createDisposableUser, E2E_ADMIN, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
+import { createDisposableUser, E2E_ADMIN, ensureCanaryExchangeRates, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
 import { controlIdFor } from '../../src/components/features/estimate-workspace/field-ids';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow, waitForAnimationsToFinish } from './support/design-system';
@@ -198,6 +198,8 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
 
   test('AC-2: every row shows its own figure with its count beside it, and the legend says so', async ({ page }, testInfo) => {
     const { owner, code } = await engineerWithEstimate(testInfo);
+    // Exchange rates are global rows that other specs seed and nothing deletes, so whether this calculation has a saved dollar and euro rate would depend on the order the specs ran in: they are saved first, so the row line always has them.
+    await ensureCanaryExchangeRates();
     await calculateWithoutThePage(page, owner);
     await openAsLead(page, testInfo, code);
     await openTreePanel(page);
@@ -234,8 +236,8 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(inputs.locator('#part-form-title')).toContainText('1');
     await expect(form).toHaveAccessibleName(/^1/);
     await expect(inputs).toContainText('You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.');
-    // This estimate has no saved exchange rate, so the dollar and euro figures cannot be worked out: the line says "Not available" for each (UX ruling of 20 Dec 2026, 12.2 item 4), and draws no bare dash.
-    await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ Not available · € Not available · count [\d,.]+ nos/);
+    // This test saves the exchange rates before the calculation, so the dollar and euro figures always show and the line draws no bare dash. The words "Not available" for a figure that cannot be worked out (UX ruling of 20 Dec 2026, 12.2 item 4) are pinned by the unit tests that render ReviewRowLine.
+    await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ [\d,]+\.\d{2} · € [\d,]+\.\d{2} · count [\d,.]+ nos/);
     await expect(inputs.locator('[data-row-line]')).not.toContainText('—');
     // DEF-174 slice 2 (ux-spec 0.41 LT-8): while the estimate is editable the block is the Engineer's form: the intro line is there, an empty box does not say "Not entered", and the surface treatments are the list button.
     await expect(inputs).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
