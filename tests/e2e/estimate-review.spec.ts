@@ -389,7 +389,7 @@ test.describe('AC-6: not calculated', () => {
    * The case took 25 s and more and failed both attempts on a loaded runner (GitHub issue 871, DL-518): a serial group on one page, the set-up (the Engineer's estimate and second row, the Lead's page) in a hook and the three steps (the notice and the
    * buttons; choosing the second row; the refused value and the Ignored estimate) as three cases, in the original order. Every assertion of the one case is in one of them; the limit is not touched. A retry re-runs the group.
    */
-  test.describe('shows the notice as a status, "Not calculated", dashes, Calculate as the primary button, and Approve and Download off with their reasons', () => {
+  test.describe('shows the notice as a status, "Not calculated" in the tiles and no dash, Calculate as the primary button, and Approve and Download off with their reasons', () => {
     test.describe.configure({ mode: 'serial' });
 
     let context: BrowserContext;
@@ -413,12 +413,15 @@ test.describe('AC-6: not calculated', () => {
       await context.close();
     });
 
-    test('shows the notice as a status, "Not calculated", dashes, Calculate as the primary button, and Approve and Download off with their reasons', async () => {
+    test('shows the notice as a status, "Not calculated" in the tiles and no dash, Calculate as the primary button, and Approve and Download off with their reasons', async () => {
       const notice = page.getByRole('status').filter({ hasText: 'The Engineer has not calculated this estimate yet.' });
       await expect(notice).toBeVisible();
       // AC-10 (STORY-06.04; ux-spec v0.29 "SCR-06 interim and final words"): exactly two sentences, the second naming the button, which now works. The third sentence of 0.28 is gone.
       await expect(notice).toHaveText('The Engineer has not calculated this estimate yet. Press Calculate to see costs.');
       await expect(tiles(page)).toContainText('Not calculated');
+      // UX ruling of 20 Dec 2026, 11.3: the Tool Cost tile says it in words as the Total tile does, and no tile holds a bare dash.
+      await expect(toolCostTile(page)).toContainText('Not calculated');
+      await expect(tiles(page)).not.toContainText('—');
       await expect(page.getByText('How the total is built')).toHaveCount(0);
       await expect(page.getByText('Calculating from this screen is not available yet.')).toHaveCount(0);
       await expect(page.locator('#review-calculate')).toHaveText('Calculate');

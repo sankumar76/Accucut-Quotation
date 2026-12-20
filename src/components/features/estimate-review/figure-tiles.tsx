@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { priceDifference } from '@/lib/estimate/approve-price';
-import { formatFigure, formatRupees } from '@/lib/money';
+import { formatRupees } from '@/lib/money';
 import type { CostsView } from '@/server/views/schemas/costs';
 
 import {
@@ -130,7 +130,7 @@ export function FigureTiles({ state, letters, totals, approval = null, onlyAdmin
         {current ? formatRupees(totals.totalPrice) : word(withheld)}
       </Tile>
       <Tile name={TOOL_COST_NAME} note={state === 'out-of-date' ? TOOL_COST_CLEARED_HINT : undefined}>
-        {current ? formatRupees(totals.toolCostTotal) : formatFigure(null)}
+        {current ? formatRupees(totals.toolCostTotal) : word(withheld)}
       </Tile>
       {approval === null ? (
         <Tile name={BO_NAME} letter={letters.approvedPrice} note={state === 'out-of-date' ? APPROVED_NOT_SET_CLEARED_HINT : APPROVED_NOT_SET_HINT}>

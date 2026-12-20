@@ -224,8 +224,8 @@ describe('AC-6: not calculated', () => {
     // Text and attributes (an aria-label, a title) are read; only the classes of the page (a size such as 0.06em) are not a figure (QLT-800-02).
     expect(withoutIcons(html).replace(/\sclass="[^"]*"/g, '')).not.toMatch(/\d+\.\d\d/);
     expect(html).not.toContain('₹');
-    // No dash in the tree (UX ruling of 20 Dec 2026, N-1): the one bare dash left on the page is the Tool Cost tile's, which the amendment of the same day (11.3) replaces with words.
-    expect(countOf(html, '>—<')).toBe(1);
+    // No bare dash anywhere on the page in this state (UX ruling of 20 Dec 2026: none in the tree, N-1; none in the row line, 11.1; the Tool Cost tile says "Not calculated", 11.3).
+    expect(countOf(html, '>—<')).toBe(0);
   });
 
   it('the primary button is Calculate and it works (AC-10: enabled, with no "not available yet" reason), and Approve and Download are disabled, each described by its reason', async () => {
@@ -245,6 +245,31 @@ describe('AC-6: not calculated', () => {
     expect(html).toContain('Calculate or Recalculate first. There is no file until a calculation is current.');
     expect(html).not.toContain('Calculating from this screen is not available yet.');
     expect(html).not.toContain('Calculated 05/11');
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 11.3 (T-1): the Tool Cost tile says what the Total tile says while the figures are withheld, in the same italic words: "Not calculated" before the first Calculate, "Cleared" while they are cleared.
+describe('11.3: the Tool Cost tile is words, not a dash, while the figures are withheld', () => {
+  const tilesOf = (html: string): string => html.slice(html.indexOf('aria-label="Totals"'), html.indexOf('</section>', html.indexOf('aria-label="Totals"')));
+
+  it('says "Not calculated" twice (Total and Tool Cost) in the tiles before the first Calculate, in italic, and has no bare dash', async () => {
+    const tiles = tilesOf(render(await current({ calculated: false })));
+    expect(countOf(tiles, '>Not calculated<')).toBe(2);
+    expect(countOf(tiles, '<span class="italic">Not calculated</span>')).toBe(2);
+    expect(tiles).not.toContain('>—<');
+  });
+
+  it('says "Cleared" twice in the tiles while the figures are cleared, with "Cleared with the total." once (the Tool Cost tile\'s note), and has no bare dash', async () => {
+    const tiles = tilesOf(render(await current({ bl: '1234567.89', inputsRevision: 4 })));
+    expect(countOf(tiles, '<span class="italic">Cleared</span>')).toBe(2);
+    expect(countOf(tiles, 'Cleared with the total.')).toBe(1);
+    expect(tiles).not.toContain('>—<');
+  });
+
+  it('shows the tool cost as rupees, not words, while the figures are current', async () => {
+    const tiles = tilesOf(render(await current()));
+    expect(tiles).not.toContain('Not calculated');
+    expect(tiles).not.toContain('>Cleared<');
   });
 });
 
