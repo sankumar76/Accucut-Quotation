@@ -240,7 +240,6 @@ const diffText = (d) => `${money(Math.abs(d))} ${d >= 0 ? 'lower' : 'higher'} th
 function summaryTiles() {
   /* CR-02 item 5: the middle tile is the total Tool Cost. It has no column letter (its sum is in the footer of the file, not a column of row 2), so it has no tag and no "File cell" line. */
   const tile = (letter, title, fig, sub, primary) => `<div class="card stat${primary ? ' is-primary' : ''}"><div class="row" style="gap:var(--s-2)"><span class="t-label t-caps t-muted">${title}</span>${letter ? `<span class="col-tag">${letter}</span>` : ''}</div><div class="fig">${fig}</div>${sub ? `<div class="t-label t-muted">${sub}</div>` : ''}</div>`;
-  const dash = '<span class="t-faint" aria-label="Not available">&mdash;</span>';
   const notSet = (sub) => tile('BO', 'Approved Quote Price', '<span class="t-faint">Not set yet</span>', sub);
   const earlier = (label, sub) => tile('BO', 'Approved Quote Price', `${money(L.APPROVED)}<span class="t-label" style="display:block">${label}</span>`, sub);
   return `<div class="grid-stats" aria-label="Estimate totals, shown once for the whole estimate">
@@ -249,8 +248,8 @@ function summaryTiles() {
    <div data-hide="draft ${CL}">${tile('BL', 'Total Unit Production Price (INR)', money(L.BL), 'Whole estimate: the sum of every row\'s BG. File cell BL2.', true)}</div>
    <div data-show="notool" hidden>${tile('', 'Tool Cost', money(0), '')}</div>
    <div data-hide="notool draft ${CL}">${tile('', 'Tool Cost', money(L.TOOL), '')}</div>
-   <div data-show="draft" hidden>${tile('', 'Tool Cost', dash, '')}</div>
-   <div data-show="${CL}" hidden>${tile('', 'Tool Cost', dash, 'Cleared with the total.')}</div>
+   <div data-show="draft" hidden>${tile('', 'Tool Cost', '<span class="t-faint">Not calculated</span>', '')}</div>
+   <div data-show="${CL}" hidden>${tile('', 'Tool Cost', '<span class="t-faint">Cleared</span>', 'Cleared with the total.')}</div>
    <div data-show="approved" hidden>${tile('BO', 'Approved Quote Price', money(L.APPROVED), `Approved by Kiran Bose, ${APPROVED_AT}. File cell BO2.<span class="ov-reason"><strong>${diffText(DIFF)} (${money(L.BL)}).</strong> Reason given: ${L.OVERRIDE_REASON}</span>`)}</div>
    <div data-show="cancelled" hidden>${earlier('Approval cancelled', 'Cancelled by Meera Iyer, 05/11/2026, 12:05 IST. The price stays on screen until the Admin removes it. It is not in the Excel file.')}</div>
    <div data-show="unlocked unlockedcleared earlier" hidden>${earlier('Approved earlier', `Approved by Kiran Bose, ${APPROVED_AT}. It stays until a new approval replaces it. File cell BO2.`)}</div>
@@ -344,7 +343,7 @@ function scr06() {
      <button class="btn btn-secondary tree-toggle-mobile show-mobile" type="button" data-toggle="tree-open" aria-controls="tree" aria-expanded="false" style="justify-content:flex-start;width:100%">${icon('tree', 18)} <span style="flex:1;text-align:left">Parts tree</span><span class="t-label t-muted"><span data-hide="assembly">1.4.1 Vent grille</span><span data-show="assembly" hidden>1.4 Top cover</span></span></button>
      <button class="btn btn-secondary tree-toggle hide-mobile" type="button" data-toggle="tree-collapsed" aria-controls="tree" aria-expanded="true" style="align-self:flex-start">${icon('tree', 18)} Parts tree</button>
      <div class="row" style="align-items:flex-start"><div class="stack-sm" style="flex:1 1 280px"><span class="t-label t-caps t-muted"><span data-hide="assembly">Part &middot; level 3, under 1.4 Top cover</span><span data-show="assembly" hidden>Sub-Assembly &middot; level 2, under 1 Control cabinet assembly &middot; has 2 rows under it</span></span><h2 class="t-sub"><span class="t-mono"><span data-hide="assembly">1.4.1</span><span data-show="assembly" hidden>1.4</span></span> &middot; <span data-hide="assembly">Vent grille</span><span data-show="assembly" hidden>Top cover</span></h2></div>
-      <a class="btn btn-primary" href="SCR-07.html" data-hide="assembly">${icon('calc', 18)} View cost details</a></div>
+      <a class="btn btn-primary" href="SCR-07.html" data-hide="assembly draft ${CL}">${icon('calc', 18)} View cost details</a></div>
      <div style="display:contents" data-hide="assembly">${figPair('1.4.1')}</div>
      <h3 class="t-sub" style="margin-top:var(--s-2)">Inputs</h3>
      <p class="t-body t-muted" data-hide="approved">You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.</p><p class="t-body t-muted" data-show="approved" hidden>Read-only while approved.</p>
