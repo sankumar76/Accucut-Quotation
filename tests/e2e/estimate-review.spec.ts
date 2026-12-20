@@ -234,7 +234,9 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(inputs.locator('#part-form-title')).toContainText('1');
     await expect(form).toHaveAccessibleName(/^1/);
     await expect(inputs).toContainText('You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.');
-    await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ ([\d,]+\.\d{2}|—) · € ([\d,]+\.\d{2}|—) · count [\d,.]+ nos/);
+    // This estimate has no saved exchange rate, so the dollar and euro figures cannot be worked out: the line says "Not available" for each (UX ruling of 20 Dec 2026, 12.2 item 4), and draws no bare dash.
+    await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ Not available · € Not available · count [\d,.]+ nos/);
+    await expect(inputs.locator('[data-row-line]')).not.toContainText('—');
     // DEF-174 slice 2 (ux-spec 0.41 LT-8): while the estimate is editable the block is the Engineer's form: the intro line is there, an empty box does not say "Not entered", and the surface treatments are the list button.
     await expect(inputs).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
     await expect(inputs.getByText('Not entered')).toHaveCount(0);
