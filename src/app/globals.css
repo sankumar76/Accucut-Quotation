@@ -59,7 +59,7 @@
   --tree-w: 320px;
   /* The reserved drawing region after the form of SCR-05 (STORY-10.06, FR-087, UD-4): 0px now, 340px when a drawing viewer is added. The one place its width is set; nothing in the product overrides it. */
   --drawing-region-width: 0px;
-  --page-max: 1320px;
+  --page-max: 1600px;
   --menu-w: 264px;
   /* The width of the column of the pages a signed-out person uses (SCR-01, SCR-02, SCR-04: the design's `.auth-card`, 440 px; AQP-459, AQP-510): the heading and the form, centred in the main region from 768 px up. The page's 16 px gutters come on top of it. A named token, as the spacing scale is replaced (`--spacing-*: initial`) and `max-w-120` draws nothing (#395). */
   --column-w: 440px;

@@ -16,6 +16,9 @@ const FIGURES = { unitPrice: '12.50', unitPriceUsd: '0.15', unitPriceEur: '0.14'
 const node = (nodeKind: 'MAIN_ASSEMBLY' | 'PART', figures: typeof FIGURES | null): CostsView['nodes'][number] => ({ id: 'n1', parentId: null, slNo: '1', nodeKind, name: 'Hopper', count: '2', figures });
 
 const line = (row: CostsView['nodes'][number]): string => renderToStaticMarkup(createElement(ReviewRowLine, { code: 'Q-2026-0001', node: row, state: 'current', letters: LETTERS, warned: false }));
+/** The row line in a state other than `current`, with the count the case gives it. */
+const lineIn = (row: CostsView['nodes'][number], state: CostsView['state'], warned = false): string => renderToStaticMarkup(createElement(ReviewRowLine, { code: 'Q-2026-0001', node: row, state, letters: LETTERS, warned }));
+const textOf = (html: string): string => html.replace(/<[^>]+>/g, '');
 const treeRow = (row: CostsView['nodes'][number]): string =>
   renderToStaticMarkup(createElement(TreeRow, { node: row, kindLabel: row.nodeKind === 'PART' ? 'Part' : 'Main Assembly', state: 'current', code: 'Q-2026-0001', warned: false, selected: false }));
 
@@ -35,6 +38,75 @@ describe('the row line under the title of a row', () => {
 
   it('is unchanged for a Part', () => {
     expect(line(node('PART', FIGURES))).toContain('/costs/1');
+  });
+
+  // UX ruling of 20 Dec 2026, 11.1 R-1 to R-6: up to two parts, joined by " · " only when both are present; the figure part carries "This row:"; a missing count draws nothing.
+  it('R-2, R-6: reads "This row: ₹ ... (BG) · $ ... · € ... · count 2 nos" with the link when current', () => {
+    const html = line(node('PART', FIGURES));
+    expect(textOf(html)).toContain('This row: ₹ 12.50 (BG) · $ 0.15 · € 0.14 · count 2 nos');
+    expect(html).toContain('View cost details');
+  });
+
+  it('R-2, R-6: reads "This row: Cleared · count 2 nos" with no link when cleared', () => {
+    const html = lineIn(node('PART', FIGURES), 'out-of-date');
+    expect(textOf(html)).toBe('This row: Cleared · count 2 nos');
+    expect(html).not.toContain('<a ');
+  });
+
+  it('R-2, R-3, R-6: reads "count 2 nos" alone, with no "This row", no dash and no link, when nothing is calculated', () => {
+    for (const row of [node('PART', FIGURES), node('PART', null)]) {
+      const html = lineIn(row, 'none');
+      expect(textOf(html)).toBe('count 2 nos');
+      expect(html).not.toContain('—');
+      expect(html).not.toContain('<a ');
+    }
+  });
+
+  it('R-1, R-3: a missing count draws nothing and no separator: "This row: Cleared" alone, and no "count —" in any state', () => {
+    const noCount = { ...node('PART', FIGURES), count: null };
+    expect(textOf(lineIn(noCount, 'out-of-date'))).toBe('This row: Cleared');
+    expect(textOf(lineIn(noCount, 'current'))).toBe('This row: ₹ 12.50 (BG) · $ 0.15 · € 0.14View cost details');
+    for (const state of ['none', 'out-of-date', 'current'] as const) expect(lineIn(noCount, state)).not.toContain('count —');
+  });
+
+  it('R-5: nothing at all (no paragraph) when there is no figure part, no count part, no warning and no link', () => {
+    expect(lineIn({ ...node('PART', FIGURES), count: null }, 'none')).toBe('');
+    expect(lineIn({ ...node('MAIN_ASSEMBLY', null), count: null }, 'none')).toBe('');
+    expect(lineIn({ ...node('MAIN_ASSEMBLY', null), count: null }, 'current')).toBe('');
+  });
+
+  it('R-4: an assembly recorded without figures keeps its count alone in every state, and a warned row keeps its "Quantity 0" mark', () => {
+    for (const state of ['none', 'out-of-date', 'current'] as const) {
+      expect(textOf(lineIn(node('MAIN_ASSEMBLY', null), state)), state).toBe('count 2 nos');
+      expect(textOf(lineIn(node('MAIN_ASSEMBLY', null), state, true)), state).toContain('Quantity 0');
+    }
+    expect(lineIn({ ...node('PART', FIGURES), count: null }, 'none', true)).toContain('Quantity 0');
+  });
+
+  // UX ruling of 20 Dec 2026, 12.2 item 4 (DL-915, DL-916): a figure of the line that cannot be worked out (`null`) says "Not available" in plain text, the sign and the letter staying; no dash is drawn; a figure that is there is as before.
+  it('12.2 item 4: a dollar figure of null reads "$ Not available", both reads "$ Not available · € Not available", a rupee figure of null reads "Not available (BG)", and no dash is drawn', () => {
+    const withFigures = (figures: { unitPrice: string | null; unitPriceUsd: string | null; unitPriceEur: string | null }) => ({ ...node('PART', FIGURES), figures });
+    const read = (html: string): string => textOf(html).replace('View cost details', '');
+    expect(read(line(withFigures({ ...FIGURES, unitPriceUsd: null })))).toBe('This row: ₹ 12.50 (BG) · $ Not available · € 0.14 · count 2 nos');
+    expect(read(line(withFigures({ ...FIGURES, unitPriceUsd: null, unitPriceEur: null })))).toBe('This row: ₹ 12.50 (BG) · $ Not available · € Not available · count 2 nos');
+    expect(read(line(withFigures({ ...FIGURES, unitPrice: null })))).toBe('This row: Not available (BG) · $ 0.15 · € 0.14 · count 2 nos');
+    for (const figures of [{ ...FIGURES, unitPriceUsd: null }, { unitPrice: null, unitPriceUsd: null, unitPriceEur: null }]) {
+      const html = line(withFigures(figures));
+      expect(html).not.toContain('—');
+      expect(html, 'plain text: no italic and no hidden words').not.toMatch(/italic|sr-only/);
+      expect(html).toContain('View cost details');
+    }
+    // A figure that is there, and a real 0, are as before.
+    expect(read(line(withFigures({ unitPrice: '0', unitPriceUsd: '0.00', unitPriceEur: '0' })))).toBe('This row: ₹ 0.00 (BG) · $ 0.00 · € 0.00 · count 2 nos');
+  });
+
+  it('R-7: adds no words for a screen reader (no visually hidden text in the line, in any state)', () => {
+    for (const state of ['none', 'out-of-date', 'current'] as const) expect(lineIn(node('PART', FIGURES), state), state).not.toContain('sr-only');
+  });
+
+  it('R-6: draws the link in every state only for current, and only for a figured row', () => {
+    for (const state of ['none', 'out-of-date'] as const) expect(lineIn(node('PART', FIGURES), state), state).not.toContain('View cost details');
+    expect(lineIn(node('MAIN_ASSEMBLY', null), 'current')).not.toContain('View cost details');
   });
 });
 

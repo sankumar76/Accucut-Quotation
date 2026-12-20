@@ -435,7 +435,9 @@ async function scrollCostLinksClear(page: Page, look: Look, state: State): Promi
     const later = read.after.links[index];
     print(`[A-clear] ${where}: link ${index + 1}: before: ${describe(link)}; after: ${later === undefined ? 'gone' : describe(later)}`);
   }
-  expect(read.after.links.length, `${where}: the page has "View cost details" links`).toBeGreaterThan(0);
+  // UX ruling of 20 Dec 2026, 11.1 R-6 and 11.4: neither the row line nor the tree draws the link until the figures are current, so the never-calculated and cleared pages have none; the unlocked page (current) has them.
+  if (state === 'unlocked') expect(read.after.links.length, `${where}: the page has "View cost details" links`).toBeGreaterThan(0);
+  else expect(read.after.links.length, `${where}: the page has no "View cost details" link (the figures are not current)`).toBe(0);
   for (const [index, link] of read.after.links.entries()) {
     expect(link.bars, `${where}: link ${index + 1} (${describe(link)}) overlaps no sticky bar`).toEqual([]);
   }

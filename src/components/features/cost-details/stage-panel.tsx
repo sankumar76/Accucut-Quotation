@@ -4,7 +4,7 @@ import { Icon } from '@/components/shared/icon';
 import { formatFigure } from '@/lib/money';
 import type { NodeCostsLine, NodeCostsStage } from '@/server/views/schemas/node-costs';
 
-import { hiddenLinesNote, roundingNote, STAGE_TOTAL_LABEL } from './cost-details-texts';
+import { hiddenLinesNote, NOT_AVAILABLE, roundingNote, STAGE_TOTAL_LABEL } from './cost-details-texts';
 import { WorkingLineItem } from './working-line';
 
 /**
@@ -52,7 +52,7 @@ export function StagePanel({ stage, unitPriceLetter }: StagePanelProps) {
         {total === null ? null : (
           <span className="tabular-nums">
             <span className="sr-only">{`${STAGE_TOTAL_LABEL}: `}</span>
-            {formatFigure(total.value)}
+            {total.value === null ? <span className="italic">{NOT_AVAILABLE}</span> : formatFigure(total.value)}
           </span>
         )}
         <Icon icon={ChevronDown} size="default" aria-hidden="true" className="flex-none text-ink-2 transition-transform group-open/stage:rotate-180" />

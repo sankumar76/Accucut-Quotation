@@ -211,19 +211,61 @@ async function expectFocusClearOfBarsAbove(page: Page): Promise<void> {
   expect(covered, 'the focused control is clear of every sticky bar over it').toBeNull();
 }
 
-/** The dashes the tree draws outside a figure cell: text that is only a dash. The ruling allows none (TL-7). */
+/** The dashes the tree draws: text that is only a dash. The ruling allows none, in any state (TL-7; UX ruling of 20 Dec 2026, N-1: a figure cell is never a dash, it is not drawn while nothing is calculated). */
 function strayDashes(page: Page): Promise<string[]> {
   return reviewTree(page).evaluate((nav) => {
     const found: string[] = [];
     const walker = document.createTreeWalker(nav, NodeFilter.SHOW_TEXT);
     for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
-      if (/^\s*[-\u2013\u2014]\s*$/.test(text.textContent ?? '') && text.parentElement?.closest('[data-tree-figure]') === null) found.push(text.textContent ?? '');
+      if (/^\s*[-\u2013\u2014]\s*$/.test(text.textContent ?? '')) found.push(text.textContent ?? '');
     }
     return found;
   });
 }
 
 const dashesIn = (locator: Locator): Promise<number> => locator.evaluate((element) => (element.textContent?.match(/\u2014/g) ?? []).length);
+
+interface Box {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly height: number;
+}
+
+interface RowGeometry {
+  readonly row: { readonly height: number };
+  readonly link: Box | null;
+  readonly name: Box | null;
+  readonly line: Box | null;
+  readonly icon: Box | null;
+  readonly figure: Box | null;
+}
+
+/** The boxes of each row of the open tree (`div[data-review-row]`): the row, the link, the name, sub-line 1, the status icon and the figure cell. A box is null when the row has no such element. */
+function geometryOf(rows: Locator): Promise<RowGeometry[]> {
+  return rows.evaluateAll((elements) =>
+    elements.map((row) => {
+      const box = (selector: string) => {
+        const found = row.querySelector(selector);
+        if (found === null) return null;
+        const rect = found.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height };
+      };
+      return { row: { height: row.getBoundingClientRect().height }, link: box('a'), name: box('[data-row-name]'), line: box('[data-tree-fig]'), icon: box('svg[data-completeness]'), figure: box('[data-tree-figure]') };
+    }),
+  );
+}
+
+/** The terms of a row that has sub-line 1 (a count typed): it is 24 px high, starts at the left edge of the name with no margin above it, and the status icon is on the first line (DEF-174 slice 3a, TL-6; moved here from F-A, which has none since the ruling of 20 Dec 2026). */
+function expectSubLineTerms(entry: RowGeometry, where: string): void {
+  const [link, name, line, icon] = [defined(entry.link), defined(entry.name), defined(entry.line), defined(entry.icon)];
+  expect(Math.abs(line.height - 24), `${where}: sub-line 1 is 24 px high on every layout`).toBeLessThanOrEqual(2);
+  expect(Math.abs(line.left - name.left), `${where}: sub-line 1 starts at the left edge of the name`).toBeLessThanOrEqual(1);
+  expect(Math.abs(line.top - link.bottom), `${where}: no margin between the first line and sub-line 1`).toBeLessThanOrEqual(1);
+  expect(icon.top, `${where}: the status icon is on the first line`).toBeGreaterThanOrEqual(link.top - 1);
+  expect(icon.bottom, `${where}: the status icon is on the first line`).toBeLessThanOrEqual(link.bottom + 1);
+}
 
 test.describe('the parts tree on SCR-06, one check each', () => {
   test('ED-22: a row is moved up with the handle\'s menu and the keyboard alone: it is renumbered, said, and its handle keeps the focus', async ({ page }, testInfo) => {
@@ -402,7 +444,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
 
     const row = reviewRow(page, '1.1');
     await expect(row.locator('[data-completeness="EMPTY"]')).toHaveCount(1);
-    await expect(row).toHaveAccessibleName(/, No inputs yet$/);
+    await expect(row).toHaveAccessibleName(/, No inputs yet, No figure yet$/);
     const legend = page.getByRole('region', { name: 'Row status' });
     await expect(legend.getByRole('listitem')).toHaveText(['All inputs entered', 'Some inputs entered', 'No inputs yet', 'Missing inputs']);
     // The kinds first, then the status, as on the Engineer's screen.
@@ -420,7 +462,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     expect(await saved).toBe(200);
     await openTreePanel(page);
     await expect(row.locator('[data-completeness="PARTIAL"]')).toHaveCount(1);
-    await expect(row).toHaveAccessibleName(/, Some inputs entered$/);
+    await expect(row).toHaveAccessibleName(/, Some inputs entered, No figure yet$/);
     await expect(row.locator('svg[data-completeness]')).toHaveAttribute('aria-hidden', 'true');
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await closeDrawer(page);
@@ -431,10 +473,10 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await expectNoAxeViolations(page);
   });
 
-  // DEF-174 (AQP-540) slice 3a, "Even rows" (ux-spec 0.41, SCR-06 "Parts tree on SCR-06", LT-2), as amended by the UX ruling of 16 Dec 2026 (DEF-216 / AQP-643, `scr06-tree-look-2026-12-16.md` sections 1 and 2): rows of one kind and one state are
-  // the same height, and a row has a second line only when it has something to put on it. F-A here: an assembly and two Parts, nothing typed, nothing calculated. The assembly has no second line; each Part has sub-line 1 alone, with the
-  // dash where its figure goes at the right and nothing at the left, 24 px high, starting at the left edge of the name with no margin above it; the status icon is on the first line; the dash ends where the status icon ends.
-  test('DEF-174, DEF-216: even rows: the Parts are as high as one another, the assembly has no second line, sub-line 1 is under the name with no margin above it, the status icon is on the first line, the dash is right-aligned under the status icon', async ({ page }, testInfo) => {
+  // DEF-174 (AQP-540) slice 3a, "Even rows" (ux-spec 0.41, SCR-06 "Parts tree on SCR-06", LT-2), as amended by the UX rulings of 16 Dec 2026 (DEF-216 / AQP-643) and of 20 Dec 2026 (`scr06-no-dash-2026-12-20.md`, N-1, N-2): rows of one kind and one state are
+  // the same height, and a row has a second line only when it has something to put on it. F-A here: an assembly and two Parts, nothing typed, nothing calculated. Nothing is drawn for a Part under its name (no count, no figure, no dash), so each
+  // Part is the Engineer's row, as high as the assembly. The terms of a second line (24 px, under the name, no margin above it, the status icon on the first line) are read on F-B, where the counts are typed.
+  test('DEF-174, DEF-216: even rows: the Parts are as high as one another and as the assembly (none has a second line, no figure cell, no dash), and the open row has a fill of its own', async ({ page }, testInfo) => {
     const { code, estimateId } = await assignedTask(page, testInfo);
     await withParts(page, estimateId, 2);
     await openedByTheLead(page, code, '1.1');
@@ -442,44 +484,19 @@ test.describe('the parts tree on SCR-06, one check each', () => {
 
     const rows = reviewTree(page).locator('[data-review-row]');
     await expect(rows).toHaveCount(3);
-    const geometry = await rows.evaluateAll((elements) =>
-      elements.map((row) => {
-        const box = (selector: string) => {
-          const found = row.querySelector(selector);
-          if (found === null) return null;
-          const rect = found.getBoundingClientRect();
-          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height };
-        };
-        const figure = row.querySelector('[data-tree-figure]');
-        const rect = row.getBoundingClientRect();
-        return {
-          row: { height: rect.height },
-          link: box('a'),
-          name: box('[data-row-name]'),
-          line: box('[data-tree-fig]'),
-          icon: box('svg[data-completeness]'),
-          figure: box('[data-tree-figure]'),
-          tabular: figure === null ? null : getComputedStyle(figure).fontVariantNumeric,
-        };
-      }),
-    );
+    const geometry = await geometryOf(rows);
     expect(geometry).toHaveLength(3);
-    // Rows of one kind and one state are as high as one another: the two Parts. The assembly (no count, no figure) has no second line at all, so it is shorter than a Part by sub-line 1 (24 px, +/-2).
+    // Rows of one kind and one state are as high as one another, and a row with no count has no second line, whatever its kind: the two Parts are as high as the assembly (+/-2).
     const [assembly, ...parts] = geometry;
-    expect(defined(assembly).line, 'an assembly with no count and no figure has no second line').toBeNull();
-    expect(defined(assembly).figure, 'and no figure cell').toBeNull();
     expect(parts, 'two Parts').toHaveLength(2);
+    for (const entry of [defined(assembly), ...parts]) {
+      expect(entry.line, 'a row with no count and no warning has no second line').toBeNull();
+      expect(entry.figure, 'and no figure cell').toBeNull();
+    }
     const heights = parts.map((entry) => entry.row.height);
     expect(Math.max(...heights) - Math.min(...heights), `the Parts' row heights ${heights.join(', ')} px`).toBeLessThanOrEqual(1);
-    expect(Math.abs(defined(parts[0]).row.height - defined(assembly).row.height - 24), 'a Part is taller than the assembly by sub-line 1 (24 px)').toBeLessThanOrEqual(2);
-    for (const entry of parts) {
-      const [link, name, line, icon] = [defined(entry.link), defined(entry.name), defined(entry.line), defined(entry.icon)];
-      expect(Math.abs(line.height - 24), 'sub-line 1 is 24 px high on every layout').toBeLessThanOrEqual(2);
-      expect(Math.abs(line.left - name.left), 'sub-line 1 starts at the left edge of the name').toBeLessThanOrEqual(1);
-      expect(Math.abs(line.top - link.bottom), 'no margin between the first line and sub-line 1').toBeLessThanOrEqual(1);
-      expect(icon.top, 'the status icon is on the first line').toBeGreaterThanOrEqual(link.top - 1);
-      expect(icon.bottom, 'the status icon is on the first line').toBeLessThanOrEqual(link.bottom + 1);
-    }
+    expect(Math.abs(defined(parts[0]).row.height - defined(assembly).row.height), 'a Part is as high as the assembly: neither has a second line').toBeLessThanOrEqual(2);
+    for (const entry of [defined(assembly), ...parts]) expect(defined(entry.icon).top, 'the status icon is on the first line').toBeGreaterThanOrEqual(defined(entry.link).top - 1);
     // QLT-02: on the white card the open row has a fill of its own (the Engineer's --surface-2) and is not the card's colour.
     const fills = await page.locator('[data-review-tree]').evaluate((card) => {
       const open = card.querySelector('a[aria-current="true"]');
@@ -487,40 +504,35 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     });
     expect(fills.open, 'the open row is there').not.toBeNull();
     expect(fills.open, 'the open row has a fill of its own').not.toBe(fills.card);
-    for (const entry of parts) {
-      expect(defined(entry.figure), 'each Part has the dash where a figure goes').not.toBeNull();
-      expect(Math.abs(defined(entry.figure).right - defined(entry.icon).right), 'the dash ends where the status icon ends').toBeLessThanOrEqual(2);
-      expect(entry.tabular, 'tabular numerals').toContain('tabular-nums');
-    }
-    const rights = parts.map((entry) => defined(entry.figure).right);
-    expect(Math.max(...rights) - Math.min(...rights), 'the dashes end at the same place in every Part').toBeLessThanOrEqual(1);
+    expect(await strayDashes(page), 'no dash is drawn in the tree').toEqual([]);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 
-  // TL-6, TL-7 (UX ruling of 16 Dec 2026, section 5; DEF-216 / AQP-643): F-A is a Draft with nothing typed and nothing calculated, an assembly "1" and a Part "1.1". The band is as ruled: the assembly row is the Engineer's row (80 px with a mouse
-  // from 1024 px, 48 px for a finger, 96 px for a finger when it is the open row), the Part row is 104 px (72 px for a finger, 120 px when it is the open row). No dash is drawn anywhere in the tree but in the Part's figure cell.
-  test('TL-6, TL-7 (DEF-216): nothing typed, nothing calculated: the rows are the heights of the ruling and no dash is drawn but where a figure goes', async ({ page }, testInfo) => {
+  // TL-6, TL-7 (UX ruling of 16 Dec 2026, section 5; DEF-216 / AQP-643; amended 20 Dec 2026, N-1, N-2): F-A is a Draft with nothing typed and nothing calculated, an assembly "1" and a Part "1.1". The band is as ruled: both rows are the Engineer's row
+  // (80 px with a mouse from 1024 px, 48 px for a finger, 96 px for a finger when it is the open row). No dash is drawn anywhere in the tree.
+  test('TL-6, TL-7 (DEF-216): nothing typed, nothing calculated: both rows are the Engineer\'s row, the heights of the ruling, and no dash is drawn anywhere', async ({ page }, testInfo) => {
     const { code, estimateId } = await assignedTask(page, testInfo);
     await withParts(page, estimateId, 1);
     await openedByTheLead(page, code, '1.1');
     await openTreePanel(page);
 
     const first = await bandsOf(page);
-    expect(first.map((entry) => entry.kind), 'F-A: the assembly has no second line, the Part has sub-line 1 only').toEqual(['R-0', 'R-1']);
+    expect(first.map((entry) => entry.kind), 'F-A: neither row has a second line').toEqual(['R-0', 'R-0']);
     expectBandsOfTheRuling(first, await pointerOf(page));
-    expect(await strayDashes(page), 'no dash but the Part\'s figure cell').toEqual([]);
+    expect(await strayDashes(page), 'no dash is drawn').toEqual([]);
     expect(await dashesIn(reviewRow(page, '1').locator('xpath=ancestor::div[@data-review-row]')), 'the assembly row draws no dash at all').toBe(0);
+    expect(await dashesIn(reviewRow(page, '1.1').locator('xpath=ancestor::div[@data-review-row]')), 'the Part row draws no dash at all').toBe(0);
 
     // The assembly is the open row now (a finger: its toolbar slot is held; a mouse: the same as before).
     await chooseRow(page, '1');
     const second = await bandsOf(page);
     expectBandsOfTheRuling(second, await pointerOf(page));
-    expect(await strayDashes(page), 'no dash but the Part\'s figure cell, with the assembly open').toEqual([]);
+    expect(await strayDashes(page), 'no dash is drawn, with the assembly open').toEqual([]);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 
   // The narrowest width of the mouse's rows: the same F-A read again at 1024 px (the desktop project sets it; the phone and the tablet read their own width in the case above).
-  test('TL-6, TL-7 (DEF-216): at 1024 px with a mouse the same two rows are 80 and 104 px and no dash is drawn but where a figure goes', async ({ page }, testInfo) => {
+  test('TL-6, TL-7 (DEF-216): at 1024 px with a mouse the same two rows are 80 and 80 px and no dash is drawn', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
     const { code, estimateId } = await assignedTask(page, testInfo);
     await withParts(page, estimateId, 1);
@@ -530,10 +542,27 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     await page.setViewportSize({ width: 1_024, height: 768 });
     await expect(addMainAssemblyButton(page)).toBeVisible();
     expectBandsOfTheRuling(await bandsOf(page), await pointerOf(page));
-    expect(await strayDashes(page), '1024 px: no dash but the Part\'s figure cell').toEqual([]);
+    expect(await strayDashes(page), '1024 px: no dash is drawn').toEqual([]);
   });
 
-  test('TL-6 (DEF-216): the same with the counts typed: the assembly shows its count alone (no figure, no dash) and the Part its count at the left and the dash at the right', async ({ page }, testInfo) => {
+  // N-4 and (c) of master's binding terms (UX ruling of 20 Dec 2026): in a Draft the words "No figure yet" are said by the link's name, at its end, for a figured row and for no other; the name still starts with what is seen, so axe's
+  // label-content-name-mismatch holds with the tree open.
+  test('N-4 (DEF-216): a Draft with the tree open: a Part\'s link name ends "No figure yet", an assembly\'s does not, and axe is clean (the name still starts with the visible text)', async ({ page }, testInfo) => {
+    const { code, estimateId } = await assignedTask(page, testInfo);
+    await withParts(page, estimateId, 1);
+    await openedByTheLead(page, code, '1.1');
+    await openTreePanel(page);
+
+    await expect(reviewRow(page, '1.1')).toHaveAccessibleName(/^Part 1\.1 .*, No figure yet$/);
+    await expect(reviewRow(page, '1')).not.toHaveAccessibleName(/No figure yet/);
+    // The words are in no element of the row: nothing visible, and nothing a screen reader reads apart from the link's name.
+    await expect(reviewTree(page).getByText('No figure yet')).toHaveCount(0);
+    // Read from the top of the page, as the other axe cases of this file do.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectNoAxeViolations(page);
+  });
+
+  test('TL-6 (DEF-216): the same with the counts typed: the assembly and the Part each show their count alone (no figure cell, no dash), as one another, under the name with no margin above it', async ({ page }, testInfo) => {
     const { code, estimateId } = await assignedTask(page, testInfo);
     await withParts(page, estimateId, 1);
     await typeCounts(page, estimateId, { '1': '2', '1.1': '4' });
@@ -546,12 +575,14 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const lines = reviewTree(page).locator('[data-tree-fig]');
     await expect(lines).toHaveCount(2);
     await expect(lines.nth(0)).toHaveText('Count for the whole order: 2 nos');
-    await expect(lines.nth(1)).toContainText('4 nos');
-    await expect(lines.nth(1).locator('[data-tree-figure]')).toContainText('No figure yet');
-    expect(await strayDashes(page), 'no dash but the Part\'s figure cell').toEqual([]);
-    // The count is at the left and the dash at the right of the same line: the count ends before the dash begins.
-    const [count, figure] = await Promise.all([lines.nth(1).locator('span.tabular-nums').first().boundingBox(), lines.nth(1).locator('[data-tree-figure]').boundingBox()]);
-    expect(defined(count).x + defined(count).width, 'the count is to the left of the figure cell').toBeLessThanOrEqual(defined(figure).x);
+    // N-1, N-5: the Part's line holds its count alone, in the same words as the assembly's, and no figure cell.
+    await expect(lines.nth(1)).toHaveText('Count for the whole order: 4 nos');
+    await expect(reviewTree(page).locator('[data-tree-figure]')).toHaveCount(0);
+    expect(await strayDashes(page), 'no dash is drawn').toEqual([]);
+    // The terms of a second line, moved here from F-A (DEF-174 slice 3a, TL-6): 24 px, at the left edge of the name, no margin above it, the status icon on the first line.
+    const geometry = await geometryOf(reviewTree(page).locator('[data-review-row]'));
+    expect(geometry).toHaveLength(2);
+    for (const entry of geometry) expectSubLineTerms(entry, 'F-B');
   });
 
   // TL-8, TL-13 (DEF-216): F-C, a calculated estimate: a figured row has sub-line 1 (count at the left, figure at the right, 24 px) and sub-line 2 (the link alone, 44 px for a finger and below 1024 px, 24 px with a mouse from 1024 px).
@@ -660,6 +691,47 @@ test.describe('the parts tree on SCR-06, one check each', () => {
       expect((await bandsOf(page)).map((entry) => entry.height), `the pointer over the toolbar of row ${slNo}`).toEqual(idle);
     });
   }
+
+  // PW-1 (UX ruling of 20 Dec 2026, section 11.2; decision 3): the page is wider. `--page-max` is 1600 px (it was 1320), the cap of `main` in `app-shell.tsx`; from 1024 px the menu is a column of 248 px, so `main` is
+  // `min(1600, W - 248)` wide (1600 at 1920, centred in the 1672 px beside the menu: its left edge 248 + 36 = 284) and its content is 64 px less (32 px of padding each side): 1536. The columns and the action bar are as wide as the content,
+  // each of the three tiles is at least 400 px, the tree keeps its stored width (320 here, never above 400: its maximum is a limit on the stored width, not a share of the page) and nothing scrolls sideways. Every look at or below
+  // 1568 px is unchanged (the 1366 and 1024 cases of this file read it). Desktop project only: it sets its own width.
+  test('PW-1 (decision 3): at 1920 x 1080 the page is 1600 px wide, the columns and the action bar 1536 px, each tile at least 400 px, the tree at its stored width, and nothing scrolls sideways', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'a mouse from 1024 px: read once, in the desktop project (it sets its own width)');
+    const { owner, code } = await engineerWithEstimate(testInfo);
+    await calculateWithoutThePage(page, owner);
+    await signInAsLead(page, testInfo);
+    await page.setViewportSize({ width: 1_920, height: 1_080 });
+    expect((await page.goto(`/estimates/${code}`))?.status()).toBe(200);
+    await expect(page.locator('[data-review-tree-reserve]')).toHaveCount(0);
+    await columnReady(page);
+    await expect(reviewTree(page)).toBeVisible();
+
+    const read = await page.evaluate(() => {
+      const boxOf = (selector: string): { readonly left: number; readonly width: number; readonly height: number } | null => {
+        const element = document.querySelector(selector);
+        if (element === null) return null;
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, width: rect.width, height: rect.height };
+      };
+      return { width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, main: boxOf('main#main'), columns: boxOf('[data-review-columns]'), bar: boxOf('#review-actions'), tree: boxOf('#parts-tree-column') };
+    });
+    const tiles = await page.getByRole('region', { name: 'Totals' }).locator('[data-slot="card"]').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().width));
+    const expected = Math.min(1_600, read.width - 248);
+    const [main, columns, bar, tree] = [defined(read.main), defined(read.columns), defined(read.bar), defined(read.tree)];
+    process.stdout.write(`[PW-1] 1920 x 1080: W ${read.width}, main ${main.width.toFixed(1)} px wide from ${main.left.toFixed(1)}, columns ${columns.width.toFixed(1)}, action bar ${bar.width.toFixed(1)} x ${bar.height.toFixed(1)}, tree ${tree.width.toFixed(1)}, tiles ${tiles.map((width) => width.toFixed(1)).join(' / ')} (information only: the new look)\n`);
+    expect(Math.abs(main.width - expected), `main is ${main.width} px wide, ${expected} px expected (min(1600, W - 248))`).toBeLessThanOrEqual(1);
+    expect(Math.abs(main.left - (248 + (read.width - 248 - expected) / 2)), `main starts at ${main.left} px, 284 px expected (centred beside the menu)`).toBeLessThanOrEqual(1);
+    expect(Math.abs(columns.width - (expected - 64)), `the columns are ${columns.width} px wide, ${expected - 64} px expected (main less 64)`).toBeLessThanOrEqual(1);
+    expect(Math.abs(bar.width - (expected - 64)), `the action bar is ${bar.width} px wide, ${expected - 64} px expected`).toBeLessThanOrEqual(1);
+    expect(tiles, 'three tiles').toHaveLength(3);
+    for (const width of tiles) expect(width, `a tile is ${width} px wide, at least 400`).toBeGreaterThanOrEqual(400);
+    expect(tiles.reduce((sum, width) => sum + width, 0), 'the tiles together are within the columns\' width').toBeLessThanOrEqual(columns.width + 1);
+    expect(Math.abs(tree.width - 320), `the tree is ${tree.width} px wide, its stored width (320 by default)`).toBeLessThanOrEqual(1);
+    expect(tree.width, 'the tree is never above its maximum of 400').toBeLessThanOrEqual(401);
+    expect(read.scroll, 'the page does not scroll sideways').toBeLessThanOrEqual(read.width);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
 
   // TL-10 (DEF-216, C-05; ruling section 4 rules 1 and 5): with a mouse at 1366 and at 1024 px the invented two-row Draft (F-A) fits in the card: no inner scroll, and both legends, the figure sentence and "No figures yet. They appear after
   // Calculate." are inside the card and above the action bar. The window is scrolled until the card is stuck under the top bar (its top at 64 px), as a person scrolling the page leaves it. Desktop project only: it sets its own two widths.

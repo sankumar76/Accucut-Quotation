@@ -19,6 +19,8 @@ export const fileCell = (letter: string): string => `File cell ${letter}2`;
 /** What a tile or a row shows when it has no figure to show. */
 export const NOT_CALCULATED = 'Not calculated';
 export const CLEARED = 'Cleared';
+/** The word where a figure cannot be worked out (a `null`, never a real 0): a total, or a row's figure (UX ruling of 20 Dec 2026, 12.1). The same text is `NOT_AVAILABLE` of the cost details' texts, which may not import this file. */
+export const NOT_AVAILABLE = 'Not available';
 export const APPROVED_NOT_SET = 'Not set yet';
 export const APPROVED_NOT_SET_HINT = 'You set it when you approve.';
 export const APPROVED_NOT_SET_CLEARED_HINT = 'You set it when you approve, after Recalculate.';
@@ -48,7 +50,7 @@ export const COST_DETAILS_LINK = 'View cost details';
 export const treeLegend = (unitPriceLetter: string, countName: string): string =>
   `Each figure is that row's own ${unitPriceLetter}. The count for the whole order (${countName}) is shown beside it and is already included. The estimate total adds every row's ${unitPriceLetter}.`;
 export const COUNT_FIELD_NAME = 'QTY per Assy';
-/** The hidden words of the dash in a row's figure place while nothing is calculated (ux-spec 0.41 "Even rows", the figure line). */
+/** The words a screen reader hears at the end of a figured row's link name while nothing is calculated (ux ruling of 20 Dec 2026, N-4; nothing is drawn in the figure's place). */
 export const NO_FIGURE_YET = 'No figure yet';
 
 /** "How the total is built" (AC-3, UX-02). */

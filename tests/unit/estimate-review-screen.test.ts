@@ -212,7 +212,7 @@ describe('AC-3: "How the total is built"', () => {
 });
 
 describe('AC-6: not calculated', () => {
-  it('says so in an info notice that is a live region, shows "Not calculated" on BL, dashes in the tree and no table, and shows no figure', async () => {
+  it('says so in an info notice that is a live region, shows "Not calculated" on BL, no dash in the tree and no table, and shows no figure', async () => {
     const html = render(await current({ calculated: false }));
     // AC-10 (STORY-06.04; ux-spec v0.29 "SCR-06 interim and final words"): exactly two sentences, the second naming the button that now works. The 0.28 third sentence is withdrawn (the two disabled buttons say it).
     expect(html).toContain('The Engineer has not calculated this estimate yet. Press Calculate to see costs.');
@@ -224,7 +224,8 @@ describe('AC-6: not calculated', () => {
     // Text and attributes (an aria-label, a title) are read; only the classes of the page (a size such as 0.06em) are not a figure (QLT-800-02).
     expect(withoutIcons(html).replace(/\sclass="[^"]*"/g, '')).not.toMatch(/\d+\.\d\d/);
     expect(html).not.toContain('₹');
-    expect(countOf(html, '>—<')).toBeGreaterThanOrEqual(4);
+    // No bare dash anywhere on the page in this state (UX ruling of 20 Dec 2026: none in the tree, N-1; none in the row line, 11.1; the Tool Cost tile says "Not calculated", 11.3).
+    expect(countOf(html, '>—<')).toBe(0);
   });
 
   it('the primary button is Calculate and it works (AC-10: enabled, with no "not available yet" reason), and Approve and Download are disabled, each described by its reason', async () => {
@@ -244,6 +245,69 @@ describe('AC-6: not calculated', () => {
     expect(html).toContain('Calculate or Recalculate first. There is no file until a calculation is current.');
     expect(html).not.toContain('Calculating from this screen is not available yet.');
     expect(html).not.toContain('Calculated 05/11');
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 11.3 (T-1): the Tool Cost tile says what the Total tile says while the figures are withheld, in the same italic words: "Not calculated" before the first Calculate, "Cleared" while they are cleared.
+describe('11.3: the Tool Cost tile is words, not a dash, while the figures are withheld', () => {
+  const tilesOf = (html: string): string => html.slice(html.indexOf('aria-label="Totals"'), html.indexOf('</section>', html.indexOf('aria-label="Totals"')));
+
+  it('says "Not calculated" twice (Total and Tool Cost) in the tiles before the first Calculate, in italic, and has no bare dash', async () => {
+    const tiles = tilesOf(render(await current({ calculated: false })));
+    expect(countOf(tiles, '>Not calculated<')).toBe(2);
+    expect(countOf(tiles, '<span class="italic">Not calculated</span>')).toBe(2);
+    expect(tiles).not.toContain('>—<');
+  });
+
+  it('says "Cleared" twice in the tiles while the figures are cleared, with "Cleared with the total." once (the Tool Cost tile\'s note), and has no bare dash', async () => {
+    const tiles = tilesOf(render(await current({ bl: '1234567.89', inputsRevision: 4 })));
+    expect(countOf(tiles, '<span class="italic">Cleared</span>')).toBe(2);
+    expect(countOf(tiles, 'Cleared with the total.')).toBe(1);
+    expect(tiles).not.toContain('>—<');
+  });
+
+  it('shows the tool cost as rupees, not words, while the figures are current', async () => {
+    const tiles = tilesOf(render(await current()));
+    expect(tiles).not.toContain('Not calculated');
+    expect(tiles).not.toContain('>Cleared<');
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 12.2 items 1 and 5 (DL-915, DL-916): while the figures are current, a total that cannot be worked out (`null`) says "Not available" in the tile's big line, in italic, with no dash and no note; a real 0 stays a figure
+// (`₹ 0.00`, pinned above). The real page is rendered, with the one total set to `null`.
+describe('12.2 items 1 and 5: a total that cannot be worked out says "Not available" in its tile', () => {
+  const tilesOf = (html: string): string => html.slice(html.indexOf('aria-label="Totals"'), html.indexOf('</section>', html.indexOf('aria-label="Totals"')));
+  const withTotals = async (change: Partial<NonNullable<CostsView['totals']>>): Promise<string> => {
+    const costs = await current();
+    expect(costs.state).toBe('current');
+    return tilesOf(render({ ...costs, totals: { ...defined(costs.totals), ...change } }));
+  };
+  const ITALIC = '<span class="italic">Not available</span>';
+
+  it('item 1: a Tool Cost total of null reads "Not available" in italic, once, with no dash and no note', async () => {
+    const tiles = await withTotals({ toolCostTotal: null });
+    expect(countOf(tiles, ITALIC)).toBe(1);
+    expect(tiles).not.toContain('>—<');
+    expect(tiles).not.toContain('Cleared with the total.');
+    // The Tool Cost tile is the one that says it: its own heading comes before the word, and the Total tile before that holds a figure.
+    expect(tiles.indexOf('Tool Cost')).toBeLessThan(tiles.indexOf(ITALIC));
+    expect(tiles).toContain('₹');
+  });
+
+  it('item 5: a Total Unit Production Price of null reads "Not available" in italic, once, with no dash', async () => {
+    const tiles = await withTotals({ totalPrice: null });
+    expect(countOf(tiles, ITALIC)).toBe(1);
+    expect(tiles).not.toContain('>—<');
+    expect(tiles.indexOf(ITALIC)).toBeLessThan(tiles.indexOf('Tool Cost'));
+  });
+
+  it('both null: the word twice and no dash; a real 0 total stays a figure and never the word', async () => {
+    const both = await withTotals({ totalPrice: null, toolCostTotal: null });
+    expect(countOf(both, ITALIC)).toBe(2);
+    expect(both).not.toContain('>—<');
+    const zero = await withTotals({ toolCostTotal: '0' });
+    expect(zero).toContain('₹ 0.00');
+    expect(zero).not.toContain('Not available');
   });
 });
 

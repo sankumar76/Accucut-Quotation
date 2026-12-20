@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { CostDetails } from '@/components/features/cost-details/cost-details';
+import { boxFigureNote } from '@/components/features/cost-details/cost-details-texts';
 import type { NodeCostsView } from '@/server/views/schemas/node-costs';
 
 import { COST_ESTIMATE_ID, COST_FIRST_NODE_ID, COST_CALCULATION_REVISION, createCostWorld, type CostWorldOptions } from '../support/cost-details-world';
+import { defined } from '../support/defined';
 
 /**
  * STORY-06.03 AC-1 to AC-7 and AC-9 without a browser: what SCR-07 draws from the strict answer of `GET /nodes/{nodeId}/costs`, for the invented row of the hand-worked oracle, a row with the "Not applicable"
@@ -131,6 +133,74 @@ describe('AC-4: no figure is a dash', () => {
     expect(html).toContain('BJ = 451.3981 / 0.0000 = —');
     expect(textOf(html)).toContain('Unit Production Price (USD) —');
     expect(html).toContain('BK = 451.3981 / 90.0000 = 5.02');
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 12.2 items 2, 3 and 6 (DL-915, DL-916): where a figure of the box or of a stage's heading is `null` the word "Not available" stands, in italic, and not a bare dash; a number that is there is drawn as before. The real
+// screen is rendered, with the one value set to `null` in the answer the page reads.
+describe('12.2 items 2, 3 and 6: the word "Not available" where a figure cannot be worked out', () => {
+  const ITALIC = '<span class="italic">Not available</span>';
+  const mapLines = (view: NodeCostsView, change: (line: NonNullable<NodeCostsView['details']>['stages'][number]['lines'][number], letters: NonNullable<NodeCostsView['details']>['letters']) => typeof line): NodeCostsView => {
+    const details = view.details;
+    if (details === null) throw new Error('no details');
+    return { ...view, details: { ...details, stages: details.stages.map((stage) => ({ ...stage, lines: stage.lines.map((line) => change(line, details.letters)) })) } };
+  };
+  const boxHeading = (html: string): string => /<p class="text-heading[^"]*">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '';
+  const boxNote = (html: string): string => /<p class="text-label text-ink-2 tabular-nums">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '';
+
+  it('item 2: a row with no BG value has the word as the box figure, in italic, and no bare dash as the heading; a row with one keeps its rupees', async () => {
+    const view = await viewOf();
+    expect(boxHeading(render(view))).toBe('₹ 451.40');
+    const without = mapLines(view, (line, letters) => (line.letter === letters.unitPrice ? { ...line, value: null } : line));
+    expect(boxHeading(render(without))).toBe(ITALIC);
+    // A BG line that is not in the details at all is the same case.
+    const absent = defined(without.details);
+    const missing = { ...without, details: { ...absent, stages: absent.stages.map((stage) => ({ ...stage, lines: stage.lines.filter((line) => line.letter !== absent.letters.unitPrice) })) } };
+    expect(boxHeading(render(missing))).toBe(ITALIC);
+  });
+
+  it('item 3: a stage whose total has no value has the word after the unchanged "Stage total: " words, in italic, and no rounding note; a stage with one keeps its figure', async () => {
+    const view = await viewOf();
+    const details = defined(view.details);
+    expect(render(view)).toContain('Stage total: </span>15.99');
+    const stage = defined(details.stages.find((entry) => entry.total?.value === '15.99'));
+    const total = defined(stage.total);
+    const nulled: NodeCostsView = { ...view, details: { ...details, stages: details.stages.map((entry) => (entry === stage ? { ...entry, total: { ...total, value: null, shownLinesSum: null } } : entry)) } };
+    const html = render(nulled);
+    expect(html).toContain(`Stage total: </span>${ITALIC}`);
+    expect(html).not.toContain('Stage total: </span>—');
+    expect(html).not.toContain('Stage total: </span>15.99');
+    expect(textOf(html)).not.toContain('The portal adds the unrounded values, then rounds once.');
+  });
+
+  it('item 6: the box note says "Not available" for a dollar or euro figure that cannot be worked out, and the figures that are there as before', async () => {
+    const html = render(await viewOf({ first: { exchange: { usd: '0', eur: '90' } } }));
+    expect(boxNote(html)).toContain('In US dollars $ Not available, in euros € 5.02 (BJ and BK of this row).');
+    expect(boxNote(html)).not.toContain('—');
+    expect(boxNote(render(await viewOf()))).toMatch(/^In US dollars \$ [\d,]+\.\d{2}, in euros € [\d,]+\.\d{2} \(BJ and BK of this row\)\.$/);
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 13 (DL-917): with no count typed the box note drops the count clause and puts nothing in its place (no dash, no words, no hidden text); with a count typed it is byte for byte as before.
+describe('13: the box note of a row with no count typed', () => {
+  const WITH_COUNT = "Unit Production Price (BG) for this row. Its count for the whole order, QTY per Assy 3, is already included. The estimate total adds every row's BG; nothing is multiplied by the rows above.";
+  const WITHOUT_COUNT = "Unit Production Price (BG) for this row. The estimate total adds every row's BG; nothing is multiplied by the rows above.";
+  /** The paragraph of the box's note: the one that starts with the price's own sentence, read from the markup with its apostrophes as text. */
+  const noteOf = (html: string): string => (/<p class="text-label text-ink-2">(Unit Production Price \(BG\) for this row\.[\s\S]*?)<\/p>/.exec(html)?.[1] ?? '').replaceAll('&#x27;', "'");
+
+  it('boxFigureNote: a typed count gives the whole sentence, none gives the sentence without the count clause, byte for byte', () => {
+    expect(boxFigureNote('BG', '3')).toBe(WITH_COUNT);
+    expect(boxFigureNote('BG', null)).toBe(WITHOUT_COUNT);
+  });
+
+  it('draws the sentence without the count clause in the note\'s own paragraph, with no dash and none of the count\'s words', async () => {
+    const view = await viewOf();
+    expect(noteOf(render(view))).toBe(WITH_COUNT);
+    const details = defined(view.details);
+    const note = noteOf(render({ ...view, details: { ...details, count: null } }));
+    expect(note).toBe(WITHOUT_COUNT);
+    for (const words of ['—', 'Its count', 'QTY per Assy', 'already included']) expect(note, words).not.toContain(words);
+    expect(render({ ...view, details: { ...details, count: null } })).not.toContain('sr-only">No count');
   });
 });
 
