@@ -438,9 +438,12 @@ test.describe('AC-6: not calculated', () => {
     test('choosing the second row moves the choice, the focus, the status line and the fold, and the page is as clean for axe as before', async () => {
       const inputs = page.locator('#row-inputs');
       // AQP-488 (DEF-131 Stage 1; ruling 2026-11-27, RO-2, RO-15, RO-16, RO-17): choosing the second row. The first is open to begin with; the link goes to ?row=2#row-inputs, `aria-current` moves, the focus is on the form's
-      // title, the choice is said once, below 1024 px the tree folds, and the page is as clean for axe as before. The state is "not calculated", so the row line has a dash and the count.
+      // title, the choice is said once, below 1024 px the tree folds, and the page is as clean for axe as before. The state is "not calculated", so the row line is the count alone: no "This row", no dash and no link (UX ruling of 20 Dec 2026, 11.1).
       await expect(inputs.locator('form[data-part-form]')).toBeVisible();
-      await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: — · count /);
+      const rowLine = inputs.locator('[data-row-line]');
+      await expect(rowLine).toHaveText(/^count [\d,.]+ nos$/);
+      await expect(rowLine).not.toContainText('—');
+      await expect(rowLine.locator('a')).toHaveCount(0);
       await expect(inputs.getByRole('status').filter({ hasText: 'Showing the inputs of' })).toHaveCount(0);
       await openTreePanel(page);
       await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=1#row-inputs$/);

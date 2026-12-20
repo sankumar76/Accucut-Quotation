@@ -16,7 +16,7 @@ import { QUANTITY_CASES } from './quantity/quantity-cases';
 /**
  * AQP-488 (DEF-131 Stage 1; UX ruling `lead-admin-edit-inputs-2026-11-27.md` section 3, RO-1, RO-2, RO-9, RO-10, RO-16, RO-18): the Lead's and the Admin's view of one row's inputs on SCR-06, rendered to markup
  * with no browser (the first paint). The tree's rows are links to `?row=<Sl. No>#row-inputs` and the open one is `aria-current`; with no `row`, or one that is not in the tree, the first row is open; the block has
- * the words of its notice by status, with the Ignored layer first, and the row line (`This row: ...`) with the row's own figure, or `Cleared` or a dash; an estimate with no rows has no block; "How the total
+ * the words of its notice by status, with the Ignored layer first, and the row line (`This row: ...`) with the row's own figure, or `Cleared`, and the count (nothing at all before the first Calculate when no count was typed); an estimate with no rows has no block; "How the total
  * is built" is above the two columns. The form inside is the Engineer's, with the review look (`review-look-part-fields.test.ts`) and is judged in a browser (`tests/e2e/estimate-review.spec.ts`).
  * Every name is invented.
  */
@@ -154,6 +154,29 @@ describe('RO-10: the row line', () => {
     const line = text(html.slice(html.indexOf('data-row-line')));
     expect(line).toMatch(/This row: Cleared · count [\d,.]+ nos/);
     expect(line).not.toMatch(/₹ \d/);
+    // The way to the cost details is drawn only while the figures are current: the page it opens has nothing to show otherwise (UX ruling of 20 Dec 2026, 11.1 R-6).
+    expect(line).not.toContain('View cost details');
+  });
+
+  // 11.1 R-2, R-3, R-5: nothing is calculated, so there is no figure part and no "This row:", no dash and no link; the count is drawn when it was typed and the line is not drawn when it was not.
+  it('with nothing calculated and a count typed: the count alone, with no "This row", no dash and no link', async () => {
+    const costs = await costsOf({ rows: CE1.rows, bl: CE1.bl, calculated: false });
+    expect(costs.state).toBe('none');
+    const html = render(costs);
+    const line = text(html.slice(html.indexOf('data-row-line'), html.indexOf('</p>', html.indexOf('data-row-line'))));
+    expect(line).toMatch(/count [\d,.]+ nos/);
+    expect(line).not.toContain('This row');
+    expect(line).not.toContain('—');
+    expect(line).not.toContain('View cost details');
+    expect(html.slice(html.indexOf('data-row-line'), html.indexOf('</p>', html.indexOf('data-row-line')))).not.toContain('<a ');
+  });
+
+  it('with nothing calculated and no count typed on the open row: no row line at all', async () => {
+    const costs = await costsOf({ rows: CE1.rows, bl: CE1.bl, calculated: false });
+    const open = defined(costs.nodes[0]);
+    const html = render({ ...costs, nodes: [{ ...open, count: null }, ...costs.nodes.slice(1)] }, { row: open.slNo });
+    expect(html).not.toContain('data-row-line');
+    expect(html).not.toContain('count —');
   });
 });
 

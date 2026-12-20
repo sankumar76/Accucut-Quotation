@@ -123,6 +123,14 @@ test('the Lead\'s review page has no axe violation, target-size included, with a
     await expect(reviewTree(page), `${state}: the parts tree is drawn`).toBeVisible();
     await expect.poll(() => columnWidth(page), { message: `${state}: the tree column has the standard width` }).toBe(DEFAULT_WIDTH);
     const count = await page.locator('[data-row-line] a').count();
+    // UX ruling of 20 Dec 2026, 11.1 R-6: the row line draws the cost-details link only while the figures are current (unlocked, approved). Never calculated and cleared have none, so there is no link to read, to Tab to or to measure there;
+    // the axe scan, target-size included, still runs on the page in those two states.
+    if (state === 'never' || state === 'cleared') {
+      expect(count, `${state}: the row line has no cost-details link (the figures are not current)`).toBe(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectNoAxeViolations(page);
+      continue;
+    }
     expect(count, `${state}: the row line has its cost-details link`).toBeGreaterThan(0);
     // DL-858 (3b), at the page's top, as information only (the page at rest has the link under the bottom bar at 768 px: not a failure of WCAG 2.4.11, which is about the component that has the focus).
     await page.evaluate(() => window.scrollTo(0, 0));
