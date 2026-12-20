@@ -83,6 +83,23 @@ describe('the row line under the title of a row', () => {
     expect(lineIn({ ...node('PART', FIGURES), count: null }, 'none', true)).toContain('Quantity 0');
   });
 
+  // UX ruling of 20 Dec 2026, 12.2 item 4 (DL-915, DL-916): a figure of the line that cannot be worked out (`null`) says "Not available" in plain text, the sign and the letter staying; no dash is drawn; a figure that is there is as before.
+  it('12.2 item 4: a dollar figure of null reads "$ Not available", both reads "$ Not available · € Not available", a rupee figure of null reads "Not available (BG)", and no dash is drawn', () => {
+    const withFigures = (figures: { unitPrice: string | null; unitPriceUsd: string | null; unitPriceEur: string | null }) => ({ ...node('PART', FIGURES), figures });
+    const read = (html: string): string => textOf(html).replace('View cost details', '');
+    expect(read(line(withFigures({ ...FIGURES, unitPriceUsd: null })))).toBe('This row: ₹ 12.50 (BG) · $ Not available · € 0.14 · count 2 nos');
+    expect(read(line(withFigures({ ...FIGURES, unitPriceUsd: null, unitPriceEur: null })))).toBe('This row: ₹ 12.50 (BG) · $ Not available · € Not available · count 2 nos');
+    expect(read(line(withFigures({ ...FIGURES, unitPrice: null })))).toBe('This row: Not available (BG) · $ 0.15 · € 0.14 · count 2 nos');
+    for (const figures of [{ ...FIGURES, unitPriceUsd: null }, { unitPrice: null, unitPriceUsd: null, unitPriceEur: null }]) {
+      const html = line(withFigures(figures));
+      expect(html).not.toContain('—');
+      expect(html, 'plain text: no italic and no hidden words').not.toMatch(/italic|sr-only/);
+      expect(html).toContain('View cost details');
+    }
+    // A figure that is there, and a real 0, are as before.
+    expect(read(line(withFigures({ unitPrice: '0', unitPriceUsd: '0.00', unitPriceEur: '0' })))).toBe('This row: ₹ 0.00 (BG) · $ 0.00 · € 0.00 · count 2 nos');
+  });
+
   it('R-7: adds no words for a screen reader (no visually hidden text in the line, in any state)', () => {
     for (const state of ['none', 'out-of-date', 'current'] as const) expect(lineIn(node('PART', FIGURES), state), state).not.toContain('sr-only');
   });

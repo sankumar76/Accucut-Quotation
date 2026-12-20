@@ -5,7 +5,7 @@ import { isAssemblyKind } from '@/lib/estimate/assembly-kind';
 import { formatCount, formatFigure, formatRupees } from '@/lib/money';
 import type { CostNode, CostsView } from '@/server/views/schemas/costs';
 
-import { CLEARED, COST_DETAILS_LINK, ROW_LINE_PREFIX, rowLineCount, rowLineFigures } from './review-texts';
+import { CLEARED, COST_DETAILS_LINK, NOT_AVAILABLE, ROW_LINE_PREFIX, rowLineCount, rowLineFigures } from './review-texts';
 
 export interface ReviewRowLineProps {
   readonly code: string;
@@ -16,17 +16,21 @@ export interface ReviewRowLineProps {
   readonly warned: boolean;
 }
 
+/** A figure as the line shows it: the word where there is none (`null`), else the figure as `show` writes it. */
+const orWord = (value: string | null, show: (value: string) => string): string => (value === null ? NOT_AVAILABLE : show(value));
+
 /**
  * The row's own line under the title of its inputs (AQP-488, DEF-131 Stage 1; UX ruling `lead-admin-edit-inputs-2026-11-27.md` 3.3; amended by `scr06-no-dash-2026-12-20.md` section 11.1): up to two parts, the figure part and the
  * count part, joined by " · " only when both are present. `This row: ₹ 618.37 (BG) · $ 7.61 · € 6.97 · count 2 nos` and the way to its cost details while the figures are current; `This row: Cleared · count 2 nos` while they are
  * cleared; `count 2 nos` while nothing is calculated. A count that was not typed draws nothing, no dash and no words, and a line with nothing to draw is not drawn at all (R-5). The link is drawn only for a figured row while the
  * figures are current: the page it opens has nothing to show otherwise. The count is an input and always shows. It is drawn on the server from the one `CostNode` the page has, so no figure is ever in the form or its code, and it
- * is the only Lead-only output beside the inputs. A server component with no script.
+ * is the only Lead-only output beside the inputs. A figure of the line that cannot be worked out (a `null`: a rate never saved, a division by zero) says "Not available" in plain text, the sign and the letter staying (UX ruling of
+ * 20 Dec 2026, 12.2 item 4); a real 0 stays a figure. No `'use client'` and no hook, but the editing island (`review-tree-editor.tsx`) imports it, so it is client code too: keep it small.
  */
 export function ReviewRowLine({ code, node, state, letters, warned }: ReviewRowLineProps) {
   // A Main Assembly and a Sub-Assembly recorded without figures have a count and no figure, and no cost details (CR-02 item 1); an older record keeps its figures (A1b).
   const figured = !(isAssemblyKind(node.nodeKind) && node.figures === null);
-  const figures = figured && state === 'current' && node.figures !== null ? rowLineFigures(formatRupees(node.figures.unitPrice), letters.unitPrice, formatFigure(node.figures.unitPriceUsd), formatFigure(node.figures.unitPriceEur)) : figured && state === 'out-of-date' ? CLEARED : null;
+  const figures = figured && state === 'current' && node.figures !== null ? rowLineFigures(orWord(node.figures.unitPrice, formatRupees), letters.unitPrice, orWord(node.figures.unitPriceUsd, formatFigure), orWord(node.figures.unitPriceEur, formatFigure)) : figured && state === 'out-of-date' ? CLEARED : null;
   // The two parts, each only when present; "This row:" belongs to the figure part (R-1, R-2, R-3).
   const words = [figures === null ? null : `${ROW_LINE_PREFIX} ${figures}`, node.count === null ? null : rowLineCount(formatCount(node.count))].filter((part) => part !== null).join(' · ');
   const link = figured && state === 'current';

@@ -158,6 +158,18 @@ describe('RO-10: the row line', () => {
     expect(line).not.toContain('View cost details');
   });
 
+  // 12.2 item 4: the same line on the real page, with a dollar figure that cannot be worked out.
+  it('with the figures current and a dollar figure of null: "$ Not available · € ...", no dash, and the link', async () => {
+    const costs = await costsOf();
+    expect(costs.state).toBe('current');
+    const open = defined(costs.nodes[0]);
+    const html = render({ ...costs, nodes: [{ ...open, figures: { ...defined(open.figures), unitPriceUsd: null } }, ...costs.nodes.slice(1)] }, { row: open.slNo });
+    const line = text(html.slice(html.indexOf('data-row-line')));
+    expect(line).toMatch(/This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ Not available · € [\d,]+\.\d{2} · count [\d,.]+ nos/);
+    expect(html.slice(html.indexOf('data-row-line'), html.indexOf('</p>', html.indexOf('data-row-line')))).not.toContain('—');
+    expect(html).toMatch(/data-row-line[\s\S]*?View cost details/);
+  });
+
   // 11.1 R-2, R-3, R-5: nothing is calculated, so there is no figure part and no "This row:", no dash and no link; the count is drawn when it was typed and the line is not drawn when it was not.
   it('with nothing calculated and a count typed: the count alone, with no "This row", no dash and no link', async () => {
     const costs = await costsOf({ rows: CE1.rows, bl: CE1.bl, calculated: false });
