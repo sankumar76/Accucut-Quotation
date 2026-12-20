@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { CostDetails } from '@/components/features/cost-details/cost-details';
+import { boxFigureNote } from '@/components/features/cost-details/cost-details-texts';
 import type { NodeCostsView } from '@/server/views/schemas/node-costs';
 
 import { COST_ESTIMATE_ID, COST_FIRST_NODE_ID, COST_CALCULATION_REVISION, createCostWorld, type CostWorldOptions } from '../support/cost-details-world';
@@ -177,6 +178,29 @@ describe('12.2 items 2, 3 and 6: the word "Not available" where a figure cannot 
     expect(boxNote(html)).toContain('In US dollars $ Not available, in euros € 5.02 (BJ and BK of this row).');
     expect(boxNote(html)).not.toContain('—');
     expect(boxNote(render(await viewOf()))).toMatch(/^In US dollars \$ [\d,]+\.\d{2}, in euros € [\d,]+\.\d{2} \(BJ and BK of this row\)\.$/);
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 13 (DL-917): with no count typed the box note drops the count clause and puts nothing in its place (no dash, no words, no hidden text); with a count typed it is byte for byte as before.
+describe('13: the box note of a row with no count typed', () => {
+  const WITH_COUNT = "Unit Production Price (BG) for this row. Its count for the whole order, QTY per Assy 3, is already included. The estimate total adds every row's BG; nothing is multiplied by the rows above.";
+  const WITHOUT_COUNT = "Unit Production Price (BG) for this row. The estimate total adds every row's BG; nothing is multiplied by the rows above.";
+  /** The paragraph of the box's note: the one that starts with the price's own sentence, read from the markup with its apostrophes as text. */
+  const noteOf = (html: string): string => (/<p class="text-label text-ink-2">(Unit Production Price \(BG\) for this row\.[\s\S]*?)<\/p>/.exec(html)?.[1] ?? '').replaceAll('&#x27;', "'");
+
+  it('boxFigureNote: a typed count gives the whole sentence, none gives the sentence without the count clause, byte for byte', () => {
+    expect(boxFigureNote('BG', '3')).toBe(WITH_COUNT);
+    expect(boxFigureNote('BG', null)).toBe(WITHOUT_COUNT);
+  });
+
+  it('draws the sentence without the count clause in the note\'s own paragraph, with no dash and none of the count\'s words', async () => {
+    const view = await viewOf();
+    expect(noteOf(render(view))).toBe(WITH_COUNT);
+    const details = defined(view.details);
+    const note = noteOf(render({ ...view, details: { ...details, count: null } }));
+    expect(note).toBe(WITHOUT_COUNT);
+    for (const words of ['—', 'Its count', 'QTY per Assy', 'already included']) expect(note, words).not.toContain(words);
+    expect(render({ ...view, details: { ...details, count: null } })).not.toContain('sr-only">No count');
   });
 });
 

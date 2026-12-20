@@ -22,8 +22,9 @@ export const COST_TREE_TITLE = 'Parts tree';
 /** The tag of the one box of the row, and the sentences in it (the mock-up; the same words as SCR-06's "How the total is built"). The letters are the version's, never typed. */
 export const BOX_TAG = 'This row, on screen and in the Excel row';
 export const COUNT_FIELD_NAME = 'QTY per Assy';
-export const boxFigureNote = (priceLetter: string, count: string): string =>
-  `Unit Production Price (${priceLetter}) for this row. Its count for the whole order, ${COUNT_FIELD_NAME} ${count}, is already included. The estimate total adds every row's ${priceLetter}; nothing is multiplied by the rows above.`;
+/** The note under the box's figure. With no count typed (`null`) the clause about the count is left out and nothing takes its place: the figure was worked out with no count to say is included (UX ruling of 20 Dec 2026, 13). */
+export const boxFigureNote = (priceLetter: string, count: string | null): string =>
+  `Unit Production Price (${priceLetter}) for this row.${count === null ? '' : ` Its count for the whole order, ${COUNT_FIELD_NAME} ${count}, is already included.`} The estimate total adds every row's ${priceLetter}; nothing is multiplied by the rows above.`;
 export const boxCurrencies = (usd: string, eur: string, usdLetter: string, eurLetter: string): string => `In US dollars $ ${usd}, in euros € ${eur} (${usdLetter} and ${eurLetter} of this row).`;
 export const BOX_ROUNDING = 'Figures are shown to 2 decimals. Totals add the unrounded values and round once, so adding the shown figures by hand can differ by a few hundredths.';
 export const BACK_TO_ESTIMATE = 'Back to the estimate';
