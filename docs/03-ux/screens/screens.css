@@ -577,9 +577,10 @@ html[data-state="mustchange"] .app { grid-template-columns: minmax(0, 1fr); }
 
 /* Cleared total (D-20, Q-37): every calculated figure on every row is cleared, so none is shown in italic as "out of date".
    The count for the whole order (H) is an input and stays. Before the first calculation a dash shows instead. */
-.tree-fig .fig-none { display: none; }
+/* No dash for a row with nothing calculated (ux-spec 0.73): the words are for a screen reader, in the row link. */
+.tree-item .fig-none { display: none; }
 html[data-state="draft"] .tree-fig .fig-val { display: none; }
-html[data-state="draft"] .tree-fig .fig-none { display: inline; }
+html[data-state="draft"] .tree-item .fig-none { display: inline; }
 .tree-fig .fig-clr { display: none; }
 html[data-state="cleared"] .tree-fig .fig-val, html[data-state="unlockedcleared"] .tree-fig .fig-val { display: none; }
 html[data-state="cleared"] .tree-fig .fig-clr, html[data-state="unlockedcleared"] .tree-fig .fig-clr { display: inline; font-style: italic; color: var(--ink-3); }
