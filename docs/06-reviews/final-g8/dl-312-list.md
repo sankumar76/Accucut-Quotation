@@ -17,6 +17,7 @@ Source folder: `docs/06-reviews/final-g8/`.
 | QLT-DNP-01 to QLT-DNP-03 | `delta-ec9fb15b-nprime/quality.md`; status in `delta-cc89d87b-n2/quality.md` | A check that can never fail; comments with reasons A5.27 corrected (re-written at `globals.css:514` without the correction); heights by formula, not per cell | #1167 |
 | STD-D3-01 to STD-D3-12 | `delta-cc89d87b-n2/standards.md` | One-letter `--lw-*` properties; bare numbers (STD-D1-01 and STD-D2-01 grown); 1,000-character comment lines; a bare 24 px height; geometry print helpers left in a spec; duplicated test helpers; page titles kept in two homes; `as` casts and bare numbers in tests | #1168 |
 | QLT-N2-01 to QLT-N2-03 | `delta-cc89d87b-n2/quality.md` | `scrollCostLinksClear` checks fewer links than DL-880 (e) asks; `expectTabOrder` misses the case where nothing follows Recalculate; the spec forces only a 500, not the refused path | #1169 |
+| FLK-1178-01 | CI 50664420112, job 156334224248 (PR #1178) | Pre-existing flake (coordinator, 2026-12-20): `estimate-review-action-bar.spec.ts:163` (desktop) measured the bar 2 px from main's bottom padding against ≤1, then passed on retry. If it fails on attempt 1 at the N-triple-prime push, it goes to the coordinator | #1179 |
 
 **Closed or dropped from the 18 Dec additions:**
 - **PRF-D-02 and PRF-NP-02:** met at N-double-prime. Nightly 50437727636 read PRF-D-02 MET (DL-900).
