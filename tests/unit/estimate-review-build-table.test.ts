@@ -281,3 +281,115 @@ describe('16.8 A7 (ii): the CSS is scoped, and nothing else names the table', ()
     expect(named).toEqual(['app/globals.css', 'components/features/estimate-review/build-table.tsx']);
   });
 });
+
+/**
+ * UX ruling of 20 Dec 2026, 16.7 and 16.8 (AQP-643; DL-926 C3): the attributes that make the card layout and keep the table a table. Attributes only: no class, no text and no element is added, changed or removed (the golden markup above says so). The labels of the
+ * two figure cells come from the same names that build the desktop heading (`COUNT_FIELD_NAME`, the unit price's column letter), never typed in a style sheet. The CSS itself is judged in a browser by `tests/e2e/estimate-review-build-phone.spec.ts`.
+ */
+
+const GOLDEN_HTML = renderToStaticMarkup(createElement(BuildTable, { letters: LETTERS, nodes: GOLDEN_NODES, totalPrice: '368527.15', warned: new Set(['g-5']) }));
+/** The opening tags of one element name, in order (`<tr data-slot="table-row" ...>`). */
+const openingTags = (html: string, element: string): string[] => [...html.matchAll(new RegExp(`<${element}(?= )[^>]*>`, 'g'))].map((match) => match[0]);
+/** The opening tags of the cells of each body row, in order. */
+const rowsOfOpeningTags = (html: string): string[][] => html.split('<tr').slice(1).map((row) => [...row.matchAll(/<td[^>]*>/g)].map((match) => match[0])).filter((cells) => cells.length > 0);
+
+describe('16.7: the table, its groups, rows, headings and cells carry their own roles, and the card layout hooks', () => {
+  it('names the table for the style sheet and by role', () => {
+    const [table = ''] = openingTags(GOLDEN_HTML, 'table');
+    expect(table).toContain('data-build-table=""');
+    expect(table).toContain('role="table"');
+    expect(GOLDEN_HTML.match(/data-build-table=""/g)).toHaveLength(1);
+  });
+
+  it('gives the heading group and the body group the role rowgroup', () => {
+    expect(openingTags(GOLDEN_HTML, 'thead')[0]).toContain('role="rowgroup"');
+    expect(openingTags(GOLDEN_HTML, 'tbody')[0]).toContain('role="rowgroup"');
+  });
+
+  it('gives every row the role row (the heading row, each body row and the total row), and the total row alone its mark', () => {
+    const rows = openingTags(GOLDEN_HTML, 'tr');
+    expect(rows).toHaveLength(1 + GOLDEN_NODES.length + 1);
+    for (const tag of rows) expect(tag).toContain('role="row"');
+    expect(rows.filter((tag) => tag.includes('data-build-total=""'))).toHaveLength(1);
+    expect(rows.at(-1)).toContain('data-build-total=""');
+  });
+
+  it('gives the four heading cells the role columnheader, and every data cell the role cell', () => {
+    const heads = openingTags(GOLDEN_HTML, 'th');
+    expect(heads).toHaveLength(4);
+    for (const tag of heads) expect(tag).toContain('role="columnheader"');
+    const cells = openingTags(GOLDEN_HTML, 'td');
+    expect(cells).toHaveLength(GOLDEN_NODES.length * 4 + 2);
+    for (const tag of cells) expect(tag).toContain('role="cell"');
+  });
+
+  it('labels the count cell with the count field\'s name and the price cell with the price\'s column letter of every body row, and no other cell', () => {
+    const rows = rowsOfOpeningTags(GOLDEN_HTML);
+    expect(rows).toHaveLength(GOLDEN_NODES.length + 1);
+    for (const cells of rows.slice(0, -1)) {
+      expect(cells).toHaveLength(4);
+      expect(cells[0]).not.toContain('data-label');
+      expect(cells[1]).not.toContain('data-label');
+      expect(cells[2]).toContain('data-label="QTY per Assy"');
+      expect(cells[3]).toContain('data-label="BG"');
+    }
+    for (const tag of rows.at(-1) ?? []) expect(tag).not.toContain('data-label');
+  });
+
+  it('takes the price label from the letters it is given, not from a word in the markup', () => {
+    const html = renderToStaticMarkup(createElement(BuildTable, { letters: { ...LETTERS, unitPrice: 'ZZ' }, nodes: GOLDEN_NODES, totalPrice: '1', warned: new Set<string>() }));
+    expect(html.match(/data-label="ZZ"/g)).toHaveLength(GOLDEN_NODES.length);
+    expect(html).not.toContain('data-label="BG"');
+  });
+
+  it('keeps the wrapper\'s own region role and its name (the one tab stop of the table)', () => {
+    expect(GOLDEN_HTML).toContain('<div data-slot="table-container" role="region" aria-label="How the total is built, scrollable" tabindex="0"');
+  });
+
+  it('puts the attributes on the cells and never inside them: an untyped count and an assembly\'s price are still empty cells, and the word is still the bare text', () => {
+    const rows = rowsOf(GOLDEN_HTML);
+    expect(rows.map((cells) => cells[2])).toEqual(['12.5', '2', '12.5', '', '0', '3']);
+    expect(rows.map((cells) => cells[3])).toEqual(['', '', '92,131.79', 'Not available', '0.00', 'Not available']);
+  });
+});
+
+describe('16.6: the one CSS block draws a card for each row below 768 px, and nothing else', () => {
+  const at = CSS.indexOf(`\n${BLOCK_MARKER}`) + 1;
+  const block = at > 0 ? CSS.slice(at) : '';
+  const rule = (selector: string): string => block.split('\n').find((line) => line.trim().startsWith(selector)) ?? '';
+
+  it('is inside a media query on the width alone, with no other query, no layer and no important', () => {
+    expect(block).toContain('@media (width < 768px) {');
+    expect(block.match(/@media|@container|@layer|@supports/g)).toEqual(['@media']);
+    expect(block).not.toContain('!important');
+  });
+
+  it('draws each body row as a grid in the order Sl. No, Part, count, price, with the heading row and the total as the other two rules', () => {
+    expect(rule('[data-build-table] > tbody > tr:not([data-build-total]) {')).toContain("grid-template-areas: 'sl part part' 'count count price'");
+    expect(rule('[data-build-table] > tbody > tr:not([data-build-total]) {')).toContain('display: grid');
+    for (const [child, area] of [['1', 'sl'], ['2', 'part'], ['3', 'count'], ['4', 'price']] as const) {
+      expect(rule(`[data-build-table] > tbody > tr:not([data-build-total]) > td:nth-child(${child})`)).toContain(`grid-area: ${area};`);
+    }
+    expect(rule('[data-build-table] > tbody > tr[data-build-total] {')).toContain('background: var(--surface-2)');
+  });
+
+  it('hides the heading row the way the app hides text for assistive technology: clipped to 1 px, never display none and never visibility hidden', () => {
+    const head = rule('[data-build-table] > thead');
+    expect(head).toContain('position: absolute');
+    expect(head).toContain('width: 1px');
+    expect(head).toContain('clip: rect(0, 0, 0, 0)');
+    expect(block).not.toContain('display: none');
+    expect(block).not.toContain('visibility');
+  });
+
+  it('draws the label only while the cell has content, from the attribute, with an empty alternative for assistive technology after the plain form', () => {
+    const label = rule('[data-build-table] td[data-label]:not(:empty)::before');
+    expect(label).toContain('content: attr(data-label); content: attr(data-label) / \'\';');
+  });
+
+  it('puts no order, no absolute cell and no reversed flow in a row, so the reading order is the order on the screen', () => {
+    expect(block).not.toMatch(/\border:/);
+    expect(block).not.toContain('row-reverse');
+    expect(block.match(/position:/g)).toHaveLength(1);
+  });
+});
