@@ -7995,6 +7995,18 @@ Refs #346
 > "Artefacts evaluated", checks 2, 6, 7 and 8, G8-C-AUDIT-UNZIPPER, G8-C-DEF053 / G8-C-DEF085, G8-C-DEF145CLS,
 > G8-C-DEF152-IOS, G8-C-FR064, G8-C-NFR9, decision 5, RISK-058, RISK-060, O1, O6, "Risks registered" and the
 > Rationale's pre-read. The N lines are kept below each changed line where the record needs them.
+>
+> **Dated note, 2026-12-21 (DL-930), still not a decision: the freeze of N-5 is NO-GO, pending the delivery lead.**
+> Since DL-834, the head this entry names has been superseded more than once. Those heads and their unfreezing are
+> recorded in the decision log (among them DL-910, DL-919 and DL-926 to DL-929), not in this entry. The current candidate is N-5,
+> `543cb5209a25ce718ec5084fb7ce2b02a56b6368`, the squash of PR #1182. Every freeze item is met (DL-930 (4)): PR run
+> 50737573162; regression candidate CI 50742183282 with FLK-1178-01 accepted by the coordinator; package candidate
+> 50742183291 (Pester 639 / 0); Stage 11b 196,965 B against 197,000; the reviews at 0 / 0 / 0; QA; the UX re-check;
+> PRF-D-02 and G8-C-DEF145CLS met. One item fails. The coordinator's PRF-N4-06 ruling, relaying the delivery lead,
+> allows the freeze only inside NFR-009's absolute budget, and the 500-row Lead page reads TBT 514 ms (Prepared),
+> 267 ms (Draft) and 409 ms (Approved) against the 200 ms line. One question goes to the delivery lead (DL-930 (5);
+> master recommends accepting it under KG-10 with the new figures). The head and evidence block below is re-read at
+> the head that is frozen. Rows changed: none.
 
 - **Decision:** `<<GO / CONDITIONAL GO / NO-GO>>` (master **recommends**; the human delivery lead, Santhosh, **approves**. G8 is a human approval point, CLAUDE.md §1a and §3)
 - **Decided by:** master (recommendation) · **Human approval:** `<<APPROVED / CHANGES: … on <date>, with the source of the answer checked under DL-007>>` · **Human override:** `<<none / …>>`
