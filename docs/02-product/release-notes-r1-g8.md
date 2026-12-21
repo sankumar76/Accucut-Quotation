@@ -14,6 +14,7 @@
 | Owner | product-manager |
 | G8 decision | `<<gate-log ref for the G8 record>>` · Human approver: Santhosh (delivery lead) |
 | Frozen head (N) | `eadb32e024554aa4d8ecf13b15314374f9d3a213` (the commit that merged the DEF-200 fix, PR #1115, on `master`; ruled the frozen head of record, DL-803) |
+| Build the hand checks run on | N-quadruple-prime, `eeec42227edc1f6bdac8bb743e5398bdab1b66f6` (the squash of PR #1180, AQP-643, on `master`), on top of N-triple-prime `2370748edd2e46c7c0e971fce7b4f3683dd3160e` (PR #1178). The delivery lead's hand checks run on this build, not on N. Whether it becomes the frozen head, with its own package and regression of record, is master's ruling and is not written here (DL-910, DL-919). The two rows below still name N; they are reference only until that ruling |
 | Package of record | `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124` (the Windows install package built from N, run 49601252752; the zip's own hash, not the artifact's). **Keep this exact file: it cannot be rebuilt byte-identical, and its CI copy expires on 2026-12-29 (RISK-058).** See "Deployment & Rollback" |
 | Regression of record | CI run 49601252772, N's push run: 2,931 passed, 98 skipped, 0 failed, 0 flaky (read by QA, ruled on by master, DL-803) |
 
@@ -91,6 +92,61 @@ Lead's and Admin's cost view, from 1024 px wide, the page keeps room for a scrol
 layout ruling's right-column width of 710 px (plus or minus 2) at 1366 px is therefore **measured after any reserved
 scrollbar**: 710 px with no scrollbar, and **695 px (plus or minus 2) with a classic 15 px scrollbar**. Both pass. This
 is a clarification of the ruled number, not a design change.
+
+## The no-dash and wider-page changes (20 December 2026, AQP-643)
+
+**Why.** While testing on 20 December the delivery lead again saw a lone hyphen ("—") where a part, sub-part or fastener
+had no figure yet, on the Lead's and Admin's screens. The rule that followed: **a screen never shows a bare dash. Where
+nothing was typed or nothing exists, the cell is empty; where a figure cannot be worked out, the screen says "Not
+available".** It came in two builds, both on `master` (DL-910 to DL-925). **No calculated value changed in either:** every
+figure, total, rate and formula is the same as before; only what is drawn where there is no figure is different.
+Engineers still see no cost, rate or formula on any screen (NFR-002); every screen named here is for a Lead or Admin.
+
+**In N-triple-prime (PR #1178, `2370748e`):**
+
+- **No dash in the parts tree.** On the Lead's and Admin's cost review (SCR-06), a part, sub-part or fastener with no
+  figure yet shows nothing in its figure place, not a dash. A screen reader still hears "No figure yet" at the end of the
+  row's name. A row with no count typed shows no "count" at all. "Cleared" is unchanged.
+- **The open row's line is shorter.** It shows "This row: ..." only when there is a figure, and the count only when one was
+  typed, so a row with neither shows no line at all. The "View cost details" link on that line appears only once the
+  figures are current, as it already did in the tree.
+- **A wider page.** On a wide screen every page can now grow from 1320 px to up to 1600 px (1600 px at a 1920 px screen).
+  Up to about 1570 px wide, nothing changes. The forced password-change page, which has no menu, is a little wider at
+  1366 px.
+- **"Cleared" on the Tool Cost tile.** When the figures have been cleared, the Tool Cost tile says "Cleared", like the
+  Total Unit Production Price tile, and not a dash.
+- **"Not available" where a figure cannot be worked out.** The Tool Cost tile and the Total Unit Production Price tile
+  (SCR-06), the row box and each stage's total heading on the cost details page (SCR-07), and the rupee, "$" and "€"
+  figures in the open row's line say "Not available" (in italics in the tiles, the row box and the stage heading, plain in
+  the row's line) and not a dash. Typical causes are an exchange rate that was never saved or a division by zero. A real
+  zero still shows as a figure. On SCR-07, when no count was typed, the note under the row box leaves the count out.
+
+**In N-quadruple-prime (PR #1180, `eeec4222`), the build the hand checks run on:**
+
+- **The parts tree says "Not available".** In the tree on SCR-06, a part whose figure cannot be worked out shows the
+  italic words "Not available" in its figure place. The last dash among SCR-06's main values is gone.
+- **"How the total is built" (SCR-06).** An untyped count is an **empty cell**. A part whose price cannot be worked out,
+  and the total when any row's price cannot be, say "Not available". **Assembly rows (Main Assembly and Sub-Assembly)
+  show an empty BG cell: an assembly has no price of its own.**
+- **The cost details page (SCR-07).** A value that cannot be worked out reads "Not available" in the value column, with no
+  unit after it, and in the worked line under the name (for example `BJ = 451.3981 / 0.0000 = Not available`). A number
+  that went into the working and has no value, such as an exchange rate that was never saved, reads "Not available"
+  there too. The note "How to read the working" now says "Not available means there is no figure, for example after a
+  division by zero or when an exchange rate has not been saved." Only the words changed; nothing is calculated or
+  rounded differently.
+- **The export preview (SCR-10).** "The rows in the file" shows an **empty cell** wherever the Excel file's own cell is
+  empty, instead of a dash: an untyped count, **an empty BG cell and an empty Tool Cost cell on an assembly row**, and any
+  other cell the file leaves empty. **SCR-10 does not say "Not available"**: it mirrors the file, and the file's cell is
+  empty. So for a part whose price cannot be worked out, SCR-06 and SCR-07 say "Not available" and SCR-10 shows an empty
+  cell. (Only an Admin's formula change can produce that case, so it is rare.) The Excel file itself is unchanged.
+
+**What to check by hand on N-quadruple-prime** (delivery lead): that no bare "—" shows as a main value on SCR-06, SCR-07
+or SCR-10; that assembly rows show an empty BG cell in "How the total is built", and an empty BG cell and an empty Tool
+Cost cell on the export preview; that an untyped count is an empty cell in both tables; and that the Lead's pages use the
+wider space at 1920 px wide.
+
+**Left as decided.** The Engineer's screens, the Excel file and every calculation are unchanged. The row line of a part
+whose figures are missing altogether is also left: the data cannot reach that state.
 
 ## Fixed Issues
 
@@ -234,3 +290,8 @@ customer is on the website):
 3. **scrum-master.** KG-8's "typed on a new install" and UP-1 are written for the Windows route; the website's new
    database needs the same typing step (H1's own notes should repeat KG-8).
 4. **solution-architect.** The web-host wording for the e-mail switch is yours; this file only points to it.
+5. **master / orchestrator (20 December, N-quadruple-prime).** The header, "Frozen head (N)", "Package of record",
+   "Regression of record" and the "Evidence" table still name N `eadb32e0` (DL-803). DL-910 and DL-919 unfroze the later heads.
+   They are left as written until master rules the new frozen head; the "Build the hand checks run on" row and the section
+   "The no-dash and wider-page changes" are added, nothing else is rewritten. The new section words SCR-10 as QLT-N4-04 asks
+   ("no bare dash where a figure is missing; SCR-10 mirrors the file's empty cells"), not "every missing figure says Not available".
