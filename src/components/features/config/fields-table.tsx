@@ -24,7 +24,7 @@ import { ACTIONS_HEAD, CARDS_LABEL, EDIT_FORMULA, INSERT_AFTER, NO_FORMULA, NO_P
  * by key and cannot do without), which have the lock tag "System" instead. The two icon buttons keep the names they had (the words are their accessible name, "Insert after ZA Cutting Cost").
  *
  * The kind is a neutral badge with its glyph and its word, the section is its name and a stage its number and name, and the formula column says where an auto field's value comes from (`lookup`, made on the
- * server because it names a column) or "No formula"; an input shows a faint dash, with "No formula" for a screen reader (the ux-expert, 2026-11-26).
+ * server because it names a column) or "No formula"; an input shows nothing visible, with "No formula" for a screen reader (the ux-expert, 2026-11-26; UX ruling of 20 Dec 2026, 17.10).
  * A formula is code, so it is set in the mono face, and it wraps anywhere (`BREAK_LONG_NAMES`): a long formula makes the row taller and never the page wider.
  */
 
@@ -117,7 +117,7 @@ function RowActions({ row, onDelete, pressedDeleteId }: Pick<FieldsTableProps, '
   );
 }
 
-/** The formula, or the words that say where an auto field's value comes from, or that there is none, and the sentence that explains it when there is one (the estimate total, AC-3). */
+/** The formula, or the words that say where an auto field's value comes from, or that there is none (an input has none by design: nothing visible and the hidden words), and the sentence that explains it when there is one (the estimate total, AC-3). */
 function FormulaBlock({ row }: { readonly row: ConfigFieldRow }) {
   return (
     <div className="flex flex-col gap-s-2">
@@ -126,12 +126,7 @@ function FormulaBlock({ row }: { readonly row: ConfigFieldRow }) {
       ) : row.lookup !== null ? (
         <span className={cn('font-mono text-body text-ink', BREAK_LONG_NAMES)}>{row.lookup}</span>
       ) : row.kind === 'input' ? (
-        <>
-          <span aria-hidden="true" className="text-ink-3">
-            —
-          </span>
-          <span className="sr-only">{NO_FORMULA}</span>
-        </>
+        <span className="sr-only">{NO_FORMULA}</span>
       ) : (
         <span className="text-ink-3">{NO_FORMULA}</span>
       )}

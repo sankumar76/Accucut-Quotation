@@ -4,7 +4,7 @@ import { findFieldById, findFieldByKey, fieldLetter, referenceContext } from '..
 import type { ConfigDocument } from '../fields/schema';
 import { MATERIAL_IN_DRAWING_KEY, MATERIAL_RATE_KEY, type MaterialOperandKey } from '../fields/types';
 import { createRateLookup, evaluateWithWorking, referenceDisplayName, type Expression, type RateReference, type Resolver } from '../formula';
-import { NO_FIGURE, toTwoPlaces } from '../money';
+import { toTwoPlaces } from '../money';
 
 /**
  * The preview of an edited formula on a row of the latest calculated estimate (STORY-08.02 AC-1, AC-3, AC-8; FR-073; architecture section 6 "Sample rows"): the new formula is worked out once, from the values that row
@@ -14,6 +14,9 @@ import { NO_FIGURE, toTwoPlaces } from '../money';
  * whole chain give": a field that reads this one keeps its stored figure. A division by zero, a field with no stored figure or a rate the calculation never read is no figure, shown as the dash and never a
  * crash (AC-8, BR-039). A formula with one value for the whole estimate (BL) is worked out over every row of the sample estimate; it reads a figure of the product only for the total and the tool cost.
  */
+
+/** What `shown` says where there is no figure (UX ruling of 20 Dec 2026, 17.2): the editor's own copy is in `formula-editor-texts.ts`, and `tests/unit/not-available-word.test.ts` pins the two equal. */
+export const PREVIEW_NOT_AVAILABLE = 'Not available';
 
 /** A row's typed values and calculated outputs by field ID, as the calculation record keeps them: full-precision decimal text, words, or `null`. */
 export type StoredFigures = Readonly<Record<string, string | null>>;
@@ -136,5 +139,5 @@ export function previewFormula(input: PreviewInput): FormulaPreview {
     return { name: field === undefined ? letterOrName : `${letterOrName} ${field.label}`, value: operand.value?.toString() ?? null };
   });
   const text = value?.toString() ?? null;
-  return { slNo: input.row?.slNo ?? null, value: text, shown: (text === null ? null : toTwoPlaces(text)) ?? NO_FIGURE, operands: shownOperands };
+  return { slNo: input.row?.slNo ?? null, value: text, shown: (text === null ? null : toTwoPlaces(text)) ?? PREVIEW_NOT_AVAILABLE, operands: shownOperands };
 }

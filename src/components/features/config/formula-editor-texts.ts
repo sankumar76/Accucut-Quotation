@@ -54,6 +54,7 @@ export const NO_SAMPLE_LINE = 'The check above still works. The preview appears 
 export const SAMPLE_FAILED_LINE = 'The sample rows could not be loaded, so there is no preview. The check above still works.';
 export const PREVIEW_WAITING = 'The preview appears when the formula is valid.';
 export const PREVIEW_RESULT_LABEL = 'Result';
+export const PREVIEW_NOT_AVAILABLE = 'Not available';
 export const WHOLE_ESTIMATE_LINE = 'This formula has one value for the whole estimate, so it is worked out over every row of the sample estimate.';
 export const sampleRowOption = (slNo: string, name: string): string => (name === '' ? slNo : `${slNo} ${name}`);
 
