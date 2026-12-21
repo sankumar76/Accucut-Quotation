@@ -34,7 +34,7 @@ import {
  * sum of the BG column, which is the BL tile's figure (CE-1: 0, 6 and 24 give 30). The worked example and the rounding sentence stand between the explanation and the table, as in the mock-up (AQP-491,
  * DEF-134); the Part column names the kind before the name, `Main Assembly: Control cabinet`, and a row with no name shows its kind once (DEF-135). It is a `details` panel, closed until
  * opened (AQP-468, DEF-112: the whole summary line is the control, with a chevron and the words "Show" while it is closed and "Hide" while it is open, by CSS alone), and it is drawn only while the figures are `current`: in the other states there is nothing to add up (UX spec SCR-06 "Total cleared"). The total is the figure the calculation stored,
- * not a sum made here, so the screen can never show a total that the record does not hold. An untyped count and an assembly's price are empty cells, and a figure that cannot be worked out says "Not available" (UX ruling of 20 Dec 2026, 15). No script.
+ * not a sum made here, so the screen can never show a total that the record does not hold. An untyped count and an assembly's price are empty cells, and a figure that cannot be worked out says "Not available" (UX ruling of 20 Dec 2026, 15). Below 768 px the rows are cards by CSS and the roles keep the table a table (UX ruling of 20 Dec 2026, 16). No script.
  */
 
 export interface BuildTableProps {
@@ -60,27 +60,27 @@ export function BuildTable({ letters, nodes, totalPrice, warned }: BuildTablePro
         <p className="text-label text-ink-2">{buildExplanation(COUNT_FIELD_NAME, letters.count, letters.unitPrice)}</p>
         <p className="text-label text-ink-2">{BUILD_EXAMPLE}</p>
         <p className="text-label text-ink-2">{ROUNDING_SENTENCE}</p>
-        <Table regionLabel={BUILD_REGION_LABEL} caption={BUILD_CAPTION}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{BUILD_HEAD_SL_NO}</TableHead>
-              <TableHead>{BUILD_HEAD_PART}</TableHead>
-              <TableHead className="text-right">
+        <Table regionLabel={BUILD_REGION_LABEL} caption={BUILD_CAPTION} data-build-table="" role="table">
+          <TableHeader role="rowgroup">
+            <TableRow role="row">
+              <TableHead role="columnheader">{BUILD_HEAD_SL_NO}</TableHead>
+              <TableHead role="columnheader">{BUILD_HEAD_PART}</TableHead>
+              <TableHead role="columnheader" className="text-right">
                 <span className="inline-flex items-center gap-s-1">
                   {COUNT_FIELD_NAME}
                   <ColumnTag letter={letters.count} kind="input" />
                 </span>
               </TableHead>
-              <TableHead className="text-right">
+              <TableHead role="columnheader" className="text-right">
                 <ColumnTag letter={letters.unitPrice} kind="output" />
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody role="rowgroup">
             {nodes.map((node) => (
-              <TableRow key={node.id}>
-                <TableCell className="tabular-nums">{node.slNo}</TableCell>
-                <TableCell className={cn('min-w-0', BREAK_LONG_NAMES)}>
+              <TableRow key={node.id} role="row">
+                <TableCell role="cell" className="tabular-nums">{node.slNo}</TableCell>
+                <TableCell role="cell" className={cn('min-w-0', BREAK_LONG_NAMES)}>
                   {hasRowName(node.name) ? `${nodeKindLabel(node, nodes)}: ` : null}
                   <RowName label={node.name} kindLabel={nodeKindLabel(node, nodes)} />
                   {warned.has(node.id) ? (
@@ -90,15 +90,15 @@ export function BuildTable({ letters, nodes, totalPrice, warned }: BuildTablePro
                     </>
                   ) : null}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{node.count === null ? null : formatCount(node.count)}</TableCell>
-                <TableCell className="text-right tabular-nums">{priceOf(node)}</TableCell>
+                <TableCell role="cell" data-label={COUNT_FIELD_NAME} className="text-right tabular-nums">{node.count === null ? null : formatCount(node.count)}</TableCell>
+                <TableCell role="cell" data-label={letters.unitPrice} className="text-right tabular-nums">{priceOf(node)}</TableCell>
               </TableRow>
             ))}
-            <TableRow>
-              <TableCell colSpan={3} className="font-semibold">
+            <TableRow role="row" data-build-total="">
+              <TableCell role="cell" colSpan={3} className="font-semibold">
                 {BUILD_TOTAL_LABEL(letters.unitPrice)}
               </TableCell>
-              <TableCell className="text-right font-semibold tabular-nums">{totalPrice === null ? NOT_AVAILABLE : formatFigure(totalPrice)}</TableCell>
+              <TableCell role="cell" className="text-right font-semibold tabular-nums">{totalPrice === null ? NOT_AVAILABLE : formatFigure(totalPrice)}</TableCell>
             </TableRow>
           </TableBody>
         </Table>
