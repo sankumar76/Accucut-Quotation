@@ -29,6 +29,9 @@ const PART = node('p1', '1.1', 'PART', FIGURES);
 const ASSEMBLY = node('m1', '1', 'MAIN_ASSEMBLY', null);
 const PART_NO_COUNT = node('p2', '1.2', 'PART', FIGURES, null);
 const ASSEMBLY_NO_COUNT = node('m2', '2', 'MAIN_ASSEMBLY', null, null);
+/** A figured Part whose figure cannot be worked out: its BG is null, or it has no figures at all (QLT-N3-01, QLT-N3-06). */
+const PART_NULL_PRICE = node('p3', '1.3', 'PART', { ...FIGURES, unitPrice: null });
+const PART_NO_FIGURES = node('p4', '1.4', 'PART', null);
 const STATES: ReadonlyArray<CostsView['state']> = ['none', 'out-of-date', 'current'];
 
 /** `status: false` is a row whose status the island has not read yet (no `completeness`); `missing` is a row a refused Recalculate named. The default state is "none": a case that is about a figure passes its state. */
@@ -236,7 +239,7 @@ describe('TL-4: the figure cell and the heights of the two sub-lines (DEF-216)',
 
   // The ruling's N-1 and (c) of master's binding terms: `data-tree-figure` is in the markup only when the state is not "none", for every kind of row and every combination of count and warning.
   it('draws a `data-tree-figure` element only when the state is not "none": a figured row has it in "out-of-date" and "current", never in "none"; an assembly without figures never has it', () => {
-    for (const which of [PART, PART_NO_COUNT]) {
+    for (const which of [PART, PART_NO_COUNT, PART_NULL_PRICE, PART_NO_FIGURES]) {
       for (const warned of [false, true]) {
         for (const state of STATES) {
           const drawn = row({ node: which, state, warned }).includes('data-tree-figure=""');
@@ -251,6 +254,66 @@ describe('TL-4: the figure cell and the heights of the two sub-lines (DEF-216)',
     const html = row({ state: 'out-of-date' });
     expect(subLine1(html)).toMatch(/<span class="italic">Cleared<\/span>/);
     expect(dashes(html)).toBe(0);
+  });
+
+  // QLT-N3-01 (UX ruling of 20 Dec 2026, section 14 "Amendment 4", F-1 to F-4; DL-919 C4): in "current" a row whose figure cannot be worked out says the italic "Not available" in the same figure cell, never a dash. The test is `=== null`, so a real zero stays a figure.
+  describe('QLT-N3-01: a current row whose figure is null says the italic "Not available" in its figure cell (F-1 to F-4)', () => {
+    /** What is inside the figure cell: the cell is the last thing in sub-line 1, so it ends where the line does. */
+    const cellContent = (html: string): string => /<span data-tree-figure="" class="[^"]*">(.*)<\/span>\s*$/s.exec(subLine1(html))?.[1] ?? '';
+    const labelOf = (html: string): string => /<a [^>]*aria-label="([^"]*)"/.exec(html)?.[1] ?? '';
+    const NO_FIGURE_ROWS = [
+      ['F-1: a figured Part whose unit price is null, with a count', PART_NULL_PRICE],
+      ['F-1: a figured Part whose unit price is null, with no count', node('p3', '1.3', 'PART', { ...FIGURES, unitPrice: null }, null)],
+      ['F-2: a figured Part with no figures at all, with a count', PART_NO_FIGURES],
+      ['F-2: a figured Part with no figures at all, with no count', node('p4', '1.4', 'PART', null, null)],
+    ] as const;
+
+    for (const [what, which] of NO_FIGURE_ROWS) {
+      it(`${what}: the cell holds the italic words "Not available" and no dash, keeps its own classes, and the cost-details link is still drawn`, () => {
+        const html = row({ node: which, state: 'current' });
+        expect(cellContent(html)).toBe('<span class="italic">Not available</span>');
+        expect(dashes(html), 'no dash in the row').toBe(0);
+        expect(html).not.toContain('>—<');
+        const tokens = (openingTag(html, 'data-tree-figure=""').match(/class="([^"]*)"/)?.[1] ?? '').split(/\s+/);
+        for (const token of ['font-semibold', 'text-ink', 'ml-auto', 'tabular-nums']) expect(tokens, token).toContain(token);
+        expect(html, 'F-4: the cost details are still one press away').toContain('data-tree-cost-link=""');
+        expect(subLine2(html)).toContain('View cost details');
+      });
+    }
+
+    // F-3: a stored zero is the text "0" or "0.00", never null, so it is a figure. A truthiness or numeric test would turn it into the words.
+    for (const unitPrice of ['0', '0.00']) {
+      it(`F-3: a real zero (unit price '${unitPrice}') is a figure: the cell holds 0.00, not the words, and no dash`, () => {
+        const html = row({ node: node('p5', '1.5', 'PART', { ...FIGURES, unitPrice }), state: 'current' });
+        expect(cellContent(html)).toBe('0.00');
+        expect(html).not.toContain('Not available');
+        expect(dashes(html)).toBe(0);
+      });
+    }
+
+    it('14.2: the row link\'s name is the name of the same row with a figure, with no words added and no sr-only text added', () => {
+      const withFigure = row({ node: node('p3', '1.3', 'PART', FIGURES), state: 'current' });
+      const withoutFigure = row({ node: PART_NULL_PRICE, state: 'current' });
+      expect(labelOf(withoutFigure)).toBe('Part 1.3 Name 1.3, Some inputs entered');
+      expect(labelOf(withoutFigure)).toBe(labelOf(withFigure));
+      expect(labelOf(withoutFigure)).not.toContain('No figure yet');
+      expect(labelOf(withoutFigure)).not.toContain('Not available');
+      expect(withoutFigure.match(/sr-only/g)?.length, 'the same number of sr-only spans').toBe(withFigure.match(/sr-only/g)?.length);
+    });
+
+    it('F-4: the other states stay as they were: "out-of-date" still says the italic "Cleared", "none" draws no cell, and an assembly without figures has none in "current"', () => {
+      for (const which of [PART_NULL_PRICE, PART_NO_FIGURES]) {
+        const cleared = row({ node: which, state: 'out-of-date' });
+        expect(cellContent(cleared), which.slNo).toBe('<span class="italic">Cleared</span>');
+        expect(cleared, which.slNo).not.toContain('Not available');
+        const none = row({ node: which, state: 'none' });
+        expect(none, which.slNo).not.toContain('data-tree-figure');
+        expect(none, which.slNo).not.toContain('Not available');
+      }
+      const assembly = row({ node: ASSEMBLY, state: 'current' });
+      expect(assembly).not.toContain('data-tree-figure');
+      expect(assembly).not.toContain('Not available');
+    });
   });
 
   it('makes sub-line 1 24 px least height on every layout and no longer the 44 px control height', () => {
