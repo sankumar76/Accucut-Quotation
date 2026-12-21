@@ -17,6 +17,7 @@ import { buildTree500 } from '../tests/support/builders/tree500';
 import { completePartInputs } from '../tests/support/complete-part';
 
 import { loadDatabaseEnv } from '../src/lib/env';
+import { prefillPrice } from '../src/lib/estimate/approve-price';
 import { createPasswordHasher } from '../src/server/auth/password-hasher';
 import { createPrismaClient } from '../src/server/repositories/prisma-client';
 import { createUserRepository } from '../src/server/repositories/user-repository';
@@ -40,7 +41,7 @@ import {
   seededNodeKind,
 } from './lib/lighthouse-data';
 import { MeasurementUserError, assertThrowawayDatabase } from './lib/measurement-user';
-import { calculateOverHttp, signInOverHttp } from './lib/portal-calculate';
+import { calculateOverHttp, signInOverHttp, type Jar } from './lib/portal-calculate';
 
 type Client = ReturnType<typeof createPrismaClient>;
 
@@ -138,6 +139,86 @@ async function seedTree500Estimate(
   return estimateId;
 }
 
+/** The tasks of the review page measurement (PRF-G8-01, MEASUREMENT ONLY, DL-709; never merged): their codes are the `LEAD_REVIEW_PAGES` of `lighthouserc.cjs`. */
+type ReviewState = 'DRAFT' | 'PREPARED' | 'APPROVED';
+const REVIEW_ESTIMATES: ReadonlyArray<{ readonly code: string; readonly rows: number; readonly state: ReviewState }> = [
+  { code: 'Q-2097-0001', rows: 1, state: 'DRAFT' },
+  { code: 'Q-2097-0002', rows: 1, state: 'PREPARED' },
+  { code: 'Q-2097-0003', rows: 1, state: 'APPROVED' },
+  { code: 'Q-2097-0004', rows: 53, state: 'DRAFT' },
+  { code: 'Q-2097-0005', rows: 53, state: 'PREPARED' },
+  { code: 'Q-2097-0006', rows: 53, state: 'APPROVED' },
+  { code: 'Q-2097-0007', rows: 500, state: 'DRAFT' },
+  { code: 'Q-2097-0008', rows: 500, state: 'PREPARED' },
+  { code: 'Q-2097-0009', rows: 500, state: 'APPROVED' },
+];
+/** `seedTree500Estimate` for the first `rows` nodes of the same fixture (a node comes after its parent, so any prefix is a tree). A lone row is a Part, because an assembly with no part cannot be calculated; otherwise the kind rule is the one above. */
+async function seedSizedEstimate(
+  client: Client,
+  input: { readonly code: string; readonly rows: number; readonly engineerId: string; readonly leadId: string; readonly customerId: string; readonly materialId: string },
+): Promise<string> {
+  const taskId = randomUUID();
+  const estimateId = randomUUID();
+  const base = { ...completePartInputs(undefined, input.materialId) };
+  const nodes = buildTree500().nodes.slice(0, input.rows);
+  const ids: string[] = [];
+  const parents = new Set(nodes.map((node) => node.parentIndex));
+  const nextPlace = new Map<number | null, number>();
+  await client.$transaction(async (tx) => {
+    await tx.$executeRaw`INSERT INTO tasks (id, code, engineer_id, assigned_by, folder_path, deadline_at, title, subject, notes)
+      VALUES (${taskId}::uuid, ${input.code}, ${input.engineerId}::uuid, ${input.leadId}::uuid, ${FOLDER_PATH}, now() + interval '30 days', ${`Invented estimate of ${input.rows} rows`}, 'Invented subject', 'Invented notes.')`;
+    await tx.$executeRaw`INSERT INTO estimates (id, task_id, customer_id) VALUES (${estimateId}::uuid, ${taskId}::uuid, ${input.customerId}::uuid)`;
+    for (const node of nodes) {
+      const sortIndex = nextPlace.get(node.parentIndex) ?? 0;
+      nextPlace.set(node.parentIndex, sortIndex + 1);
+      const typed = Object.fromEntries([...node.inputs].map(([fieldId, value]) => [fieldId, value.toFixed(2)]));
+      const id = randomUUID();
+      const parentId = node.parentIndex === null ? null : (ids[node.parentIndex] ?? null);
+      ids.push(id);
+      const kind = input.rows === 1 ? 'PART' : node.depth === 1 ? 'MAIN_ASSEMBLY' : node.depth === 2 && parents.has(node.index) ? 'SUB_ASSEMBLY' : 'PART';
+      await tx.$executeRaw`INSERT INTO estimate_nodes (id, estimate_id, parent_id, sort_index, node_kind, inputs)
+        VALUES (${id}::uuid, ${estimateId}::uuid, ${parentId}::uuid, ${sortIndex}::int, ${kind}::estimate_node_kind, ${JSON.stringify({ ...base, ...typed })}::jsonb)`;
+    }
+  });
+  return estimateId;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+
+/** Approve and lock as the signed-in Admin, the way the page does: read the costs for the calculation's ID and total, then send the ID with the price the dialog starts with (the total, no override). Throws with the status, never a cookie. */
+async function approveOverHttp(origin: string, jar: Jar, estimateId: string): Promise<void> {
+  const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+  const costs = await fetch(`${origin}/api/v1/estimates/${estimateId}/costs`, { headers: { cookie } });
+  const body: unknown = costs.ok ? await costs.json() : null;
+  const calculationId = isRecord(body) && typeof body['calculationId'] === 'string' ? body['calculationId'] : null;
+  const totals = isRecord(body) && isRecord(body['totals']) ? body['totals'] : null;
+  const price = prefillPrice(totals !== null && typeof totals['totalPrice'] === 'string' ? totals['totalPrice'] : null);
+  if (calculationId === null || price === '') throw new Error(`The costs read answered ${costs.status} with no calculation or total.`);
+  const answer = await fetch(`${origin}/api/v1/estimates/${estimateId}/approve`, {
+    method: 'POST',
+    headers: { cookie, origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ calculationId, price }),
+  });
+  if (answer.status !== 200) throw new Error(`Approve answered ${answer.status}, not 200.`);
+}
+
+/** The nine estimates of `REVIEW_ESTIMATES`: made as the measurement Engineer's, calculated by the Engineer (Prepared), and approved by the Admin the job made (Approved). */
+async function seedReviewEstimates(
+  client: Client,
+  origin: string,
+  common: { readonly engineerId: string; readonly leadId: string; readonly customerId: string; readonly materialId: string },
+  engineer: { readonly email: string; readonly password: string },
+): Promise<void> {
+  const owner = await signInOverHttp(origin, engineer.email, engineer.password);
+  const admin = await signInOverHttp(origin, required('MEASUREMENT_ADMIN_EMAIL'), required('MEASUREMENT_ADMIN_PASSWORD'));
+  for (const one of REVIEW_ESTIMATES) {
+    const estimateId = await seedSizedEstimate(client, { ...common, code: one.code, rows: one.rows });
+    if (one.state === 'DRAFT') continue;
+    await calculateOverHttp(origin, owner, estimateId);
+    if (one.state === 'APPROVED') await approveOverHttp(origin, admin, estimateId);
+  }
+}
+
 async function isSeeded(client: Client): Promise<boolean> {
   const rows = await client.$queryRaw<ReadonlyArray<{ found: boolean }>>`SELECT EXISTS (SELECT 1 FROM tasks WHERE code = ${WORKSPACE_CODE}) AS found`;
   return rows[0]?.found === true;
@@ -162,6 +243,7 @@ async function run(): Promise<void> {
     const costEstimateId = await seedTree500Estimate(client, { ...common, code: COST_CODE });
     // Calculate takes the whole path for 500 parts, as the Engineer's button does; the estimate is then Prepared and its cost details open for the Lead and the Admin.
     await calculateOverHttp(origin, await signInOverHttp(origin, engineer.email, engineer.password), costEstimateId);
+    await seedReviewEstimates(client, origin, common, engineer);
     process.stdout.write('seed-lighthouse-data: the data was made (500 customers, 25,000 rates, 200 materials, 300 queue tasks, two estimates of 500 parts, one calculated).\n');
   } finally {
     await client.$disconnect();
