@@ -14,7 +14,7 @@
 | Owner | product-manager |
 | G8 decision | `<<gate-log ref for the G8 record>>` · Human approver: Santhosh (delivery lead) |
 | Frozen head (N) | `eadb32e024554aa4d8ecf13b15314374f9d3a213` (the commit that merged the DEF-200 fix, PR #1115, on `master`; ruled the frozen head of record, DL-803) |
-| Build the hand checks run on | N-quadruple-prime, `eeec42227edc1f6bdac8bb743e5398bdab1b66f6` (the squash of PR #1180, AQP-643, on `master`), on top of N-triple-prime `2370748edd2e46c7c0e971fce7b4f3683dd3160e` (PR #1178). The delivery lead's hand checks run on this build, not on N. Whether it becomes the frozen head, with its own package and regression of record, is master's ruling and is not written here (DL-910, DL-919). The two rows below still name N; they are reference only until that ruling |
+| Build the hand checks run on | N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (the squash of PR #1182, AQP-643, on `master`; package 50742183291), on top of N-quadruple-prime `eeec42227edc1f6bdac8bb743e5398bdab1b66f6` (PR #1180) and N-triple-prime `2370748edd2e46c7c0e971fce7b4f3683dd3160e` (PR #1178); those two are no longer the hand-check build. The delivery lead's hand checks run on N-5, not on N. Whether it becomes the frozen head, with its own package and regression of record, is master's ruling and is not written here (DL-910, DL-919). The two rows below still name N; they are reference only until that ruling |
 | Package of record | `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124` (the Windows install package built from N, run 49601252752; the zip's own hash, not the artifact's). **Keep this exact file: it cannot be rebuilt byte-identical, and its CI copy expires on 2026-12-29 (RISK-058).** See "Deployment & Rollback" |
 | Regression of record | CI run 49601252772, N's push run: 2,931 passed, 98 skipped, 0 failed, 0 flaky (read by QA, ruled on by master, DL-803) |
 
@@ -96,10 +96,12 @@ is a clarification of the ruled number, not a design change.
 ## The no-dash and wider-page changes (20 December 2026, AQP-643)
 
 **Why.** While testing on 20 December the delivery lead again saw a lone hyphen ("—") where a part, sub-part or fastener
-had no figure yet, on the Lead's and Admin's screens. The rule that followed: **a screen never shows a bare dash. Where
-nothing was typed or nothing exists, the cell is empty; where a figure cannot be worked out, the screen says "Not
-available".** It came in two builds, both on `master` (DL-910 to DL-925). **No calculated value changed in either:** every
-figure, total, rate and formula is the same as before; only what is drawn where there is no figure is different.
+had no figure yet, on the Lead's and Admin's screens. The rule that followed, for the screens named below (SCR-06, SCR-07,
+SCR-10 and the two Admin formula screens SCR-17 and SCR-18): **no bare dash. Where nothing was typed or nothing exists,
+the cell is empty; where a figure cannot be worked out, the screen says "Not available".** It came in three builds, all
+on `master` (DL-910 to DL-929). **No calculated value changed in any of them:** every figure, total, rate and formula is
+the same as before; only what is drawn where there is no figure is different. This is not a claim about every screen of the
+portal: see "Left as decided" at the end of this section.
 Engineers still see no cost, rate or formula on any screen (NFR-002); every screen named here is for a Lead or Admin.
 
 **In N-triple-prime (PR #1178, `2370748e`):**
@@ -121,7 +123,7 @@ Engineers still see no cost, rate or formula on any screen (NFR-002); every scre
   the row's line) and not a dash. Typical causes are an exchange rate that was never saved or a division by zero. A real
   zero still shows as a figure. On SCR-07, when no count was typed, the note under the row box leaves the count out.
 
-**In N-quadruple-prime (PR #1180, `eeec4222`), the build the hand checks run on:**
+**In N-quadruple-prime (PR #1180, `eeec4222`):**
 
 - **The parts tree says "Not available".** In the tree on SCR-06, a part whose figure cannot be worked out shows the
   italic words "Not available" in its figure place. The last dash among SCR-06's main values is gone.
@@ -140,13 +142,29 @@ Engineers still see no cost, rate or formula on any screen (NFR-002); every scre
   empty. So for a part whose price cannot be worked out, SCR-06 and SCR-07 say "Not available" and SCR-10 shows an empty
   cell. (Only an Admin's formula change can produce that case, so it is rare.) The Excel file itself is unchanged.
 
-**What to check by hand on N-quadruple-prime** (delivery lead): that no bare "—" shows as a main value on SCR-06, SCR-07
-or SCR-10; that assembly rows show an empty BG cell in "How the total is built", and an empty BG cell and an empty Tool
-Cost cell on the export preview; that an untyped count is an empty cell in both tables; and that the Lead's pages use the
-wider space at 1920 px wide.
+**In N-5 (PR #1182, `543cb520`), the build the hand checks run on** (N-quadruple-prime is no longer that build):
+
+- **"How the total is built" on a phone (SCR-06).** On phones, below 768 px wide, the table shows **one card per row**:
+  names no longer break in the middle of a word, and the price (BG) is always on screen with no sideways scrolling.
+  **Tablet and desktop are unchanged.**
+- **The Admin's formula editor (SCR-18), "Try it on a sample row".** The preview says "Not available" where a value, or the
+  result, cannot be worked out, instead of a dash. Nothing is calculated or checked differently.
+- **"Shows in the cost details as" (SCR-18) and the fields list (SCR-17).** Where there is no formula, the cell shows
+  nothing, not a dash: an input has no formula by design. A screen reader still hears "No formula".
+- **No values changed.** The Excel file, every calculation and every stored value are as before.
+
+**What to check by hand on N-5** (delivery lead): that no bare "—" shows as a main value on SCR-06, SCR-07 or SCR-10;
+that assembly rows show an empty BG cell in "How the total is built", and an empty BG cell and an empty Tool Cost cell on
+the export preview; that an untyped count is an empty cell in both tables; that on a phone the "How the total is built"
+cards show whole names and the price without sideways scrolling; that the formula preview says "Not available" and that
+an input in the fields list shows nothing under "Formula"; and that the Lead's pages use the wider space at 1920 px wide.
 
 **Left as decided.** The Engineer's screens, the Excel file and every calculation are unchanged. The row line of a part
-whose figures are missing altogether is also left: the data cannot reach that state.
+whose figures are missing altogether is also left: the data cannot reach that state. **Dashes remain in a few places that
+no ruling covered, and are not claimed fixed** (QLT-N5-05): the "Saved by" cell of the starting checkpoint on the
+checkpoints page (SCR-21), which no person saved, left by decision; the audit log's "before" and "after" for a stored
+change that cannot be described; and an internal design-system page. The Admin dash sweep is closed: nothing more is
+changed without the delivery lead's word.
 
 ## Fixed Issues
 
@@ -290,7 +308,7 @@ customer is on the website):
 3. **scrum-master.** KG-8's "typed on a new install" and UP-1 are written for the Windows route; the website's new
    database needs the same typing step (H1's own notes should repeat KG-8).
 4. **solution-architect.** The web-host wording for the e-mail switch is yours; this file only points to it.
-5. **master / orchestrator (20 December, N-quadruple-prime).** The header, "Frozen head (N)", "Package of record",
+5. **master / orchestrator (20 and 21 December, N-quadruple-prime and N-5).** The header, "Frozen head (N)", "Package of record",
    "Regression of record" and the "Evidence" table still name N `eadb32e0` (DL-803). DL-910 and DL-919 unfroze the later heads.
    They are left as written until master rules the new frozen head; the "Build the hand checks run on" row and the section
    "The no-dash and wider-page changes" are added, nothing else is rewritten. The new section words SCR-10 as QLT-N4-04 asks
