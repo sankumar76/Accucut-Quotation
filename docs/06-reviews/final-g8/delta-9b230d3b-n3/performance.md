@@ -148,7 +148,7 @@ The orchestrator will send the run IDs. Nothing below is read; none of it is gra
 | To | Issue |
 |----|-------|
 | master | (1) PRF-N3-02: DL-916 (2) says the row line is in first-load JavaScript; the code and CI say it is in the lazy editor chunk. The byte case for lever (3) falls with it. (2) The master push run 50682016125 had not finished when I read it: record Stage 11b from it, expected 196,964 and 169,042 (PRF-N3-01) |
-| orchestrator | Send the run IDs for the Nightly legs, the master run's Stage 11b (job 156389544628) and the measurement run on `measure/prf-n3-lead`; the items in section 5 stay open until then. Downloads of mine are in `scratchpad/n3` (the job log and a small estimate folder; invented CI data only) |
+| orchestrator | Send the run IDs for the Nightly legs, the master run's Stage 11b (job 156389544628) and the measurement run on `measure/prf-n3-lead`; the items in section 5 stay open until then. Downloads of mine are in the session temporary folder (the job log and a small estimate folder; invented CI data only) |
 | product-manager | PRD NFR-009 row: record 197,000 B (DL-613) for `/estimates/[code]` and say whether CI is to enforce it (PRF-G8-04, still open) |
 | reviewer-standards / ux-expert (not verified by running) | `review-row-line.tsx`'s docblock now says the island imports it "so it is client code too: keep it small". It is client code in the lazy chunk, not in first load; the sentence is true but may read as a first-load rule (PRF-N3-02) |
 
@@ -160,5 +160,5 @@ The orchestrator will send the run IDs. Nothing below is read; none of it is gra
 - Jira / GitHub updates: none made (read-only `gh run list`, `gh run view`, the jobs API and one job log)
 - Open questions: none new
 - Risks raised: RISK-060 still reads "36 B left" (PRF-N3-01); no new risk
-- Tooling gaps: no browser, build or trace by rule, so the width read, the DOM-count and chunk-size figures are estimates from source; the master run's log was not yet available (404). Downloads are in `C:/Users/sanku/AppData/Local/Temp/claude/s/970764410998/scratchpad/n3` (the job log, and `est` with comment-stripped source copies), left in place
+- Tooling gaps: no browser, build or trace by rule, so the width read, the DOM-count and chunk-size figures are estimates from source; the master run's log was not yet available (404). Downloads are in the session temporary folder (the job log, and `est` with comment-stripped source copies), left in place
 - Recommended next agent: orchestrator. Send me the master run's Stage 11b and the Nightly run IDs; then master records Stage 11b and corrects the DL-916 (2) premise
