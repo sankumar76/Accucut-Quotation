@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -104,5 +107,177 @@ describe('15: the whole table holds no dash', () => {
     const html = render([part({ count: null }), part({ figures: FIGURES(null) }), part({ figures: null }), part({ nodeKind: 'MAIN_ASSEMBLY', figures: null }), part({ figures: FIGURES('0') })], null);
     expect(html).not.toContain('—');
     expect(html).not.toContain('&mdash;');
+  });
+});
+
+/**
+ * UX ruling of 20 Dec 2026, section 16 "Amendment 6" (AQP-643; DL-926 C1, C3): below 768 px "How the total is built" is drawn as one card per row, by CSS and by attributes alone. These two pins prove that nothing from 768 px moves:
+ * (i) the markup keeps every class (a fixed fixture, rendered as `eeec4222` rendered it, equals the golden string once the added attributes are taken away), and (ii) the one new CSS block is inside `@media (width < 768px)` and is the end of the
+ * file. The golden string was captured from the clean `eeec4222` render before the change, and this commit's `src` is that tree.
+ */
+
+const ADDED_ATTRIBUTES = [/ data-build-table=""/g, / data-build-total=""/g, / data-label="[^"]*"/g, / role="(?:table|rowgroup|row|columnheader|cell)"/g];
+/** The added attributes taken away. The `region` role of the wrapper (`table.tsx`) is not one of them, so it stays (DL-926 (2)(b), correction 1). */
+const withoutAddedAttributes = (html: string): string => ADDED_ATTRIBUTES.reduce((text, pattern) => text.replace(pattern, ''), html);
+
+const GOLDEN_NODES: ReadonlyArray<Node> = [
+  { id: 'g-1', parentId: null, slNo: '1', nodeKind: 'MAIN_ASSEMBLY', name: 'Control cabinet assembly', count: '12.5', figures: null },
+  { id: 'g-2', parentId: 'g-1', slNo: '1.1', nodeKind: 'SUB_ASSEMBLY', name: 'Door frame', count: '2', figures: null },
+  { id: 'g-3', parentId: 'g-2', slNo: '1.1.1', nodeKind: 'PART', name: 'Polycarbonate cover with hexagonal vent slots', count: '12.5', figures: FIGURES('92131.79') },
+  { id: 'g-4', parentId: 'g-2', slNo: '1.1.2', nodeKind: 'PART', name: 'Polycarbonate', count: null, figures: FIGURES(null) },
+  { id: 'g-5', parentId: 'g-2', slNo: '1.1.3', nodeKind: 'PART', name: '', count: '0', figures: FIGURES('0') },
+  { id: 'g-6', parentId: 'g-1', slNo: '1.2', nodeKind: 'PART', name: 'Corner gusset', count: '3', figures: null },
+];
+
+/** The render of `GOLDEN_NODES` at `eeec4222` (an assembly row with no price, an untyped count, a price that is not there, a row named by its kind alone and marked "Quantity 0", and a total), one tag a line so a change reads in a diff. */
+const GOLDEN_MARKUP = [
+  '<details class="group/build rounded-md border border-border bg-surface">',
+  '<summary class="flex min-h-(--control-h) cursor-pointer list-none items-center gap-s-2 px-s-4 text-body font-semibold text-ink [&amp;::-webkit-details-marker]:hidden">',
+  '<span class="min-w-0 flex-1">How the total is built</span>',
+  '<span class="flex shrink-0 items-center gap-s-1 text-label font-normal text-ink-2">',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down transition-transform group-open/build:rotate-180" aria-hidden="true">',
+  '<path d="m6 9 6 6 6-6">',
+  '</path>',
+  '</svg>',
+  '<span class="group-open/build:hidden">Show</span>',
+  '<span class="hidden group-open/build:inline">Hide</span>',
+  '</span>',
+  '</summary>',
+  '<div class="flex flex-col gap-s-3 px-s-4 pb-s-4">',
+  '<p class="text-label text-ink-2">The Engineer types the count for the whole order on every row (QTY per Assy, column H). Each row&#x27;s cost (column BG) already includes its own count, so the total is the BG of every row added together. Nothing is multiplied by the rows above.</p>',
+  '<p class="text-label text-ink-2">Worked example: if one lid costs 1, one pipe costs 1 and the frame row holds nothing, the total is 24 + 6 + 0 = 30.</p>',
+  '<p class="text-label text-ink-2">Figures are shown to 2 decimals. Totals add the unrounded values and round once, so adding the shown figures by hand can differ by a few hundredths.</p>',
+  '<div data-slot="table-container" role="region" aria-label="How the total is built, scrollable" tabindex="0" class="relative w-full overflow-x-auto">',
+  '<table data-slot="table" class="w-full border-collapse text-body">',
+  '<caption class="sr-only">One line for each row, with its count and its own figure, ending with the total</caption>',
+  '<thead data-slot="table-header">',
+  '<tr data-slot="table-row" class="border-b border-border last:border-b-0">',
+  '<th data-slot="table-head" scope="col" class="border-b border-border bg-surface-2 px-s-4 py-s-3 text-left text-label font-semibold tracking-wider whitespace-nowrap text-ink-2 uppercase">Sl. No</th>',
+  '<th data-slot="table-head" scope="col" class="border-b border-border bg-surface-2 px-s-4 py-s-3 text-left text-label font-semibold tracking-wider whitespace-nowrap text-ink-2 uppercase">Part</th>',
+  '<th data-slot="table-head" scope="col" class="border-b border-border bg-surface-2 px-s-4 py-s-3 text-label font-semibold tracking-wider whitespace-nowrap text-ink-2 uppercase text-right">',
+  '<span class="inline-flex items-center gap-s-1">QTY per Assy<span class="inline-flex h-s-5 items-center rounded-sm px-s-1 font-mono text-label leading-none font-medium bg-nav text-on-fill">',
+  '<span class="sr-only">Excel column </span>H</span>',
+  '</span>',
+  '</th>',
+  '<th data-slot="table-head" scope="col" class="border-b border-border bg-surface-2 px-s-4 py-s-3 text-label font-semibold tracking-wider whitespace-nowrap text-ink-2 uppercase text-right">',
+  '<span class="inline-flex h-s-5 items-center rounded-sm px-s-1 font-mono text-label leading-none font-medium bg-surface-2 text-ink-2">',
+  '<span class="sr-only">Excel column </span>BG</span>',
+  '</th>',
+  '</tr>',
+  '</thead>',
+  '<tbody data-slot="table-body">',
+  '<tr data-slot="table-row" class="border-b border-border last:border-b-0">',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle tabular-nums">1</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle min-w-0 [overflow-wrap:anywhere]">Main Assembly: Control cabinet assembly</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">12.5</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">',
+  '</td>',
+  '</tr>',
+  '<tr data-slot="table-row" class="border-b border-border last:border-b-0">',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle tabular-nums">1.1</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle min-w-0 [overflow-wrap:anywhere]">Sub-Assembly: Door frame</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">2</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">',
+  '</td>',
+  '</tr>',
+  '<tr data-slot="table-row" class="border-b border-border last:border-b-0">',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle tabular-nums">1.1.1</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle min-w-0 [overflow-wrap:anywhere]">Sub-part: Polycarbonate cover with hexagonal vent slots</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">12.5</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">92,131.79</td>',
+  '</tr>',
+  '<tr data-slot="table-row" class="border-b border-border last:border-b-0">',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle tabular-nums">1.1.2</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle min-w-0 [overflow-wrap:anywhere]">Sub-part: Polycarbonate</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">',
+  '</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">Not available</td>',
+  '</tr>',
+  '<tr data-slot="table-row" class="border-b border-border last:border-b-0">',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle tabular-nums">1.1.3</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle min-w-0 [overflow-wrap:anywhere]">',
+  '<span class="font-normal text-ink-2 italic">Sub-part<span class="sr-only">, no description yet</span>',
+  '</span> <span data-quantity-tag="" class="inline-flex shrink-0 items-center gap-s-1 rounded-sm border border-accent-line bg-accent-soft px-s-1 text-label font-semibold text-accent-ink">',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0" aria-hidden="true">',
+  '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3">',
+  '</path>',
+  '<path d="M12 9v4">',
+  '</path>',
+  '<path d="M12 17h.01">',
+  '</path>',
+  '</svg>Quantity 0</span>',
+  '</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">0</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">0.00</td>',
+  '</tr>',
+  '<tr data-slot="table-row" class="border-b border-border last:border-b-0">',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle tabular-nums">1.2</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle min-w-0 [overflow-wrap:anywhere]">Part: Corner gusset</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">3</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right tabular-nums">Not available</td>',
+  '</tr>',
+  '<tr data-slot="table-row" class="border-b border-border last:border-b-0">',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle font-semibold" colSpan="3">Total (the sum of the BG column)</td>',
+  '<td data-slot="table-cell" class="px-s-4 py-s-3 align-middle text-right font-semibold tabular-nums">3,68,527.15</td>',
+  '</tr>',
+  '</tbody>',
+  '</table>',
+  '</div>',
+  '</div>',
+  '</details>',
+].join('');
+
+describe('16.8 A7 (i): the classes did not move (the markup at eeec4222)', () => {
+  it('takes away the attributes of Amendment 6 and never the wrapper\'s own role, and nothing else', () => {
+    const sample = '<table data-build-table="" role="table"><tr role="row" data-build-total=""><td role="cell" data-label="BG">x</td></tr></table><div role="region"></div>';
+    expect(withoutAddedAttributes(sample)).toBe('<table><tr><td>x</td></tr></table><div role="region"></div>');
+  });
+
+  it('renders the fixed fixture exactly as eeec4222 rendered it, once the added attributes are taken away', () => {
+    const html = renderToStaticMarkup(createElement(BuildTable, { letters: LETTERS, nodes: GOLDEN_NODES, totalPrice: '368527.15', warned: new Set(['g-5']) }));
+    expect(withoutAddedAttributes(html)).toBe(GOLDEN_MARKUP);
+  });
+});
+
+const CSS = readFileSync(fileURLToPath(new URL('../../src/app/globals.css', import.meta.url)), 'utf8').replaceAll('\r\n', '\n');
+const BLOCK_MARKER = '/* "How the total is built" on a phone';
+const SOURCE_FOLDER = fileURLToPath(new URL('../../src/', import.meta.url));
+
+describe('16.8 A7 (ii): the CSS is scoped, and nothing else names the table', () => {
+  const at = CSS.indexOf(`\n${BLOCK_MARKER}`) + 1;
+  const block = at > 0 ? CSS.slice(at) : '';
+  const afterComment = block.slice(block.indexOf('*/') + 2).trim();
+
+  it('has the block, its comment first, and nothing before it names the table', () => {
+    expect(at, 'the comment line that starts the block of section 16.6').toBeGreaterThan(0);
+    expect(CSS.slice(0, at)).not.toContain('data-build-table');
+  });
+
+  it('is one `@media (width < 768px)` block from the comment to the end of the file: the brace depth is back to 0 only at the last character', () => {
+    expect(afterComment.startsWith('@media (width < 768px) {')).toBe(true);
+    let depth = 0;
+    const depths = [...afterComment].map((character) => {
+      if (character === '{') depth += 1;
+      if (character === '}') depth -= 1;
+      return depth;
+    });
+    expect(depths.at(-1)).toBe(0);
+    expect(depths.slice(0, -1).every((value) => value > 0)).toBe(true);
+    expect(afterComment.endsWith('}')).toBe(true);
+  });
+
+  it('holds only rules for the build table, one on each line', () => {
+    const rules = afterComment.split('\n').slice(1, -1);
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule.trim().startsWith('[data-build-table]'), rule).toBe(true);
+  });
+
+  it('is named in no file of src but the table and the style sheet', () => {
+    const named = readdirSync(SOURCE_FOLDER, { recursive: true, encoding: 'utf8' })
+      .map((path) => path.replaceAll('\\', '/'))
+      .filter((path) => /\.(?:tsx?|css)$/.test(path))
+      .filter((path) => readFileSync(`${SOURCE_FOLDER}${path}`, 'utf8').includes('data-build-table'))
+      .sort();
+    expect(named).toEqual(['app/globals.css', 'components/features/estimate-review/build-table.tsx']);
   });
 });
