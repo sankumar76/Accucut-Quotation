@@ -36,7 +36,7 @@
 - This records PR merges after the G8 GO, or earlier on a docs GO from master.
 
 **Housekeeping after G8:**
-- **Worktrees:** `ux-baseline-nprime` (unused; it has a node_modules junction, so the junction check comes before removal), `ux-nprime` (its `.next` is the cc89d87b build) and `test-aqp525-title-r2`. An empty untracked file `tmp-n4-patch.cjs` was left by mistake in the `records-u` root on 2026-12-20; its deletion by an agent was denied, so it goes when `records-u` is removed, or the delivery lead deletes it.
+- **Worktrees:** `ux-baseline-nprime` (unused; it has a node_modules junction, so the junction check comes before removal), `ux-nprime` (its `.next` is the cc89d87b build) and `test-aqp525-title-r2`. An empty untracked file `tmp-n4-patch.cjs` was left by mistake in the `records-u` root on 2026-12-20; its deletion by an agent was denied, so it goes when `records-u` is removed, or the delivery lead deletes it. Also `ux-n4` (eeec4222 build for the N-quadruple-prime re-check; its node_modules is a real copy, not a junction, because Turbopack rejects a junction), `def192-diag` (draft #1181) and `prf-n4-lead`.
 - **Branches:** `measure/prf-n2-lead` and `measure/prf-d02-nprime`, which the delivery lead may delete. `measure/prf-n3-lead` (`b7329648`, confirmed in DL-918 but never dispatched, because N-triple-prime was unfrozen by DL-919), which the delivery lead may delete now (coordinator, 2026-12-20). `measure/prf-n4-lead` (N-quadruple-prime `eeec4222`), after its Nightly has been read and graded.
 
 ## Resume point (2026-12-18, pause 27, delivery lead's graceful pause, orchestrator)
