@@ -65,6 +65,10 @@
       var o = el.getAttribute('data-open-in').split(/\s+/);
       el.open = o.indexOf(name) !== -1 || o.indexOf(overlay) !== -1; // an overlay state can open it too (SCR-28 helpdl)
     });
+    /* A block that is brought to the top in some states only (SCR-06: the table "How the total is built" in the phone frames). */
+    doc.querySelectorAll('[data-scroll-in]').forEach(function (el) {
+      if (el.getAttribute('data-scroll-in').split(/\s+/).indexOf(overlay) !== -1) setTimeout(function () { el.scrollIntoView(); }, 0);
+    });
     /* A menu button whose menu is drawn open in some states only (CR-01: the "+" of a parts-tree row, state "addmenu"). */
     doc.querySelectorAll('[data-expanded-in]').forEach(function (el) {
       var t = el.getAttribute('data-expanded-in').split(/\s+/);
