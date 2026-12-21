@@ -8007,6 +8007,19 @@ Refs #346
 > 267 ms (Draft) and 409 ms (Approved) against the 200 ms line. One question goes to the delivery lead (DL-930 (5);
 > master recommends accepting it under KG-10 with the new figures). The head and evidence block below is re-read at
 > the head that is frozen. Rows changed: none.
+>
+> **Dated note, 2026-12-21 (DL-932), still not a decision: N-5 is FROZEN as the head of record.** The delivery lead
+> chose option A (as relayed by the coordinator). The 500-row Lead page is accepted under KG-10 at N-5's figures
+> (TBT 267 / 514 / 409 ms; LCP under 2 s), and PRF-N5-06 is a watch under PRF-G8-05. `master` is at `543cb520`.
+> Head of record: `543cb5209a25ce718ec5084fb7ce2b02a56b6368`. Regression of record: CI 50742183282. Package of
+> record: run 50742183291, `accucut-0.1.0-543cb52-win-x64.zip`. Stage 11b on `master`: 196,965 B. G8-C-NFR9 at N-5: no
+> key-screen median over a line on either DEF-200 leg. Leg 1 is Nightly 50746850173 (cost view 97 ms). Leg 2 is the
+> scheduled Nightly 50749545261 (cost view 116 ms, benchmarkIndex 2,928), valid under DL-932 (5). DEF-200 reads 2 of 2
+> at N-5. Leg 2 has finished, so the trace may now be dispatched. Owed before the
+> recommendation: the KG-10 restatement and the frozen-head rows in the release notes (product-manager); the hand
+> checks on sheet 1.3, taken on a `543cb520` preview; and the DL-312 (3) gap of DL-932 (4), 20 Minors without an issue
+> (orchestrator; master re-checks). The head and evidence block below is re-read from DL-932 (2) when the
+> recommendation is written. Rows changed: none.
 
 - **Decision:** `<<GO / CONDITIONAL GO / NO-GO>>` (master **recommends**; the human delivery lead, Santhosh, **approves**. G8 is a human approval point, CLAUDE.md §1a and §3)
 - **Decided by:** master (recommendation) · **Human approval:** `<<APPROVED / CHANGES: … on <date>, with the source of the answer checked under DL-007>>` · **Human override:** `<<none / …>>`
