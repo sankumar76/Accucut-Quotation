@@ -241,6 +241,70 @@ test.afterEach(() => {
 
 const statusOf = (response: { status(): number } | null): string => `status ${response === null ? 'none' : String(response.status())}`;
 
+/**
+ * AQP-558 (DEF-192, DL-924 (5)): what the page showed when `#review-approved-notice` was not found. The run uploads no artifact, so a failure at the wait for the notice (the approval answered 200 and the refresh answered 200, but the
+ * notice was still not seen: DL-924 (2)(b), run 50716073517) left the page's state unknown. The helper runs **only** when that wait has failed, in a `catch` that rethrows the very error the wait raised. It asserts nothing, waits for
+ * nothing (one read of the DOM at once, cut off after `STATE_READ_LIMIT_MS`), sets no timeout and changes no step of a passing attempt. It prints one line and never throws, so a page that is gone is reported as gone and the
+ * original failure stays the failure.
+ *
+ * Line format (fields separated by " | "):
+ *   [AQP-558 page state] <project> | attempt <n> | <case> | url <path> | title "<title>" | notice <absent | present, display/visibility/opacity/box> | status <badge text and data-status> | open <none | n: role "text"; ...> | #review-actions ids <list>
+ * Only structure is printed: the estimate code in the URL and title is replaced by `Q-...`, an alert's text is cut to 200 characters with every amount and every address replaced, and the notice's own text is not printed.
+ */
+const PAGE_STATE = '[AQP-558 page state]';
+const STATE_READ_LIMIT_MS = 3000;
+const ALERT_TEXT_LIMIT = 200;
+const APPROVED_NOTICE_ID = 'review-approved-notice';
+const ACTION_AREA_ID = 'review-actions';
+const ACTION_IDS_LIMIT = 30;
+
+const withoutCode = (text: string): string => text.replace(/Q-[\w-]+/g, 'Q-...');
+
+async function readApprovalState(page: Page): Promise<string> {
+  return page.evaluate(
+    ({ noticeId, actionAreaId, textLimit, idsLimit }) => {
+      const clean = (text: string): string => text.replace(/\s+/g, ' ').replace(/\S+@\S+/g, '<address>').replace(/\d[\d,]*\.\d+/g, '<amount>').trim();
+      const notice = document.getElementById(noticeId);
+      let noticeState = 'absent';
+      if (notice !== null) {
+        const style = getComputedStyle(notice);
+        const box = notice.getBoundingClientRect();
+        noticeState = `present, display ${style.display}, visibility ${style.visibility}, opacity ${style.opacity}, box ${String(Math.round(box.width))}x${String(Math.round(box.height))}`;
+      }
+      const badge = document.querySelector('[data-slot="status-badge"]');
+      const statusState = badge === null ? 'no status badge' : `"${clean(badge.textContent ?? '').slice(0, 40)}" (data-status ${badge.getAttribute('data-status') ?? 'none'})`;
+      const open = Array.from(document.querySelectorAll('[role="alert"], [role="alertdialog"], [role="dialog"]'));
+      const openState = open.length === 0 ? 'none' : `${String(open.length)}: ${open.map((element) => `${element.getAttribute('role') ?? 'none'} "${clean(element.textContent ?? '').slice(0, textLimit)}"`).join('; ')}`;
+      const area = document.getElementById(actionAreaId);
+      const ids = area === null ? 'no action area' : Array.from(area.querySelectorAll('[id]')).slice(0, idsLimit).map((element) => element.id).join(', ');
+      return `title "${clean(document.title)}" | notice ${noticeState} | status ${statusState} | open ${openState} | #${actionAreaId} ids ${ids}`;
+    },
+    { noticeId: APPROVED_NOTICE_ID, actionAreaId: ACTION_AREA_ID, textLimit: ALERT_TEXT_LIMIT, idsLimit: ACTION_IDS_LIMIT },
+  );
+}
+
+/** Prints the page's state (see above) after a failed wait for the approved notice. `label` names the case. Call it from a `catch` and rethrow. */
+async function printApprovalState(page: Page, label: string): Promise<void> {
+  const testInfo = test.info();
+  const prefix = `${PAGE_STATE} ${testInfo.project.name} | attempt ${String(testInfo.retry + 1)} | ${label}`;
+  let cutOff: NodeJS.Timeout | undefined;
+  try {
+    const read = readApprovalState(page);
+    read.catch(() => undefined);
+    const state = await Promise.race([
+      read,
+      new Promise<never>((_, reject) => {
+        cutOff = setTimeout(() => reject(new Error(`not read in ${String(STATE_READ_LIMIT_MS)} ms`)), STATE_READ_LIMIT_MS);
+      }),
+    ]);
+    process.stdout.write(`${prefix} | url ${withoutCode(new URL(page.url()).pathname)} | ${withoutCode(state)}\n`);
+  } catch (error) {
+    process.stdout.write(`${prefix} | the page's state could not be read: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]?.slice(0, 120) ?? ''}\n`);
+  } finally {
+    clearTimeout(cutOff);
+  }
+}
+
 /** `openedAsLead` with its steps timed: the same calls, in the same order, with the same checks. */
 async function openedAsLeadTimed(timer: StepTimer, page: Page, testInfo: TestInfo) {
   const { owner, code } = await timer.step('Engineer and estimate made', () => engineerWithEstimate(testInfo));
@@ -428,7 +492,14 @@ test.describe('AC-8: the dialog at this width', () => {
       // The dialog cannot be dismissed while the request is under way.
       await timer.step('Escape pressed', () => page.keyboard.press('Escape'));
       await timer.step('dialog is still visible', () => expect(dialogOf(page)).toBeVisible());
-      await timer.step('approved notice is visible (#review-approved-notice)', () => expect(page.locator('#review-approved-notice')).toBeVisible());
+      await timer.step('approved notice is visible (#review-approved-notice)', async () => {
+        try {
+          await expect(page.locator('#review-approved-notice')).toBeVisible();
+        } catch (error) {
+          await printApprovalState(page, 'AC-8');
+          throw error;
+        }
+      });
       expect(await timer.step('estimate state read', () => readEstimateState(owner.id))).toEqual({ status: 'APPROVED', calculations: 1 });
       stamp(testInfo, 'p332 case end'); // [AQP-570 phases]
     });
@@ -471,7 +542,14 @@ test.describe('AC-2, AC-5: a good approval (DEF-192): a serial group of one case
 
     await steps.step('dialog gone', () => expect(dialogOf(page)).toHaveCount(0));
     const notice = page.locator('#review-approved-notice');
-    await steps.step('notice: first line "Approved and locked on"', () => expect(notice).toContainText('Approved and locked on'));
+    await steps.step('notice: first line "Approved and locked on"', async () => {
+      try {
+        await expect(notice).toContainText('Approved and locked on');
+      } catch (error) {
+        await printApprovalState(page, 'AC-2, AC-5 locks the estimate');
+        throw error;
+      }
+    });
     await expect(notice).toContainText('Locked. Values stay as approved even if rates change later.');
     await expect(notice).toContainText('Only the Admin can cancel an approval.');
     await expect(notice).toBeFocused();
