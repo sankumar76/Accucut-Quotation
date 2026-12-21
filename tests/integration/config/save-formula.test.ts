@@ -239,9 +239,9 @@ describe('AC-1, AC-3 and AC-8: the sample rows and the preview from a stored cal
     expect(await versionNumbers()).toEqual(before);
   });
 
-  it('shows the dash for a division by zero, never a crash', async () => {
+  it('reads Not available for a division by zero, never a crash', async () => {
     const checked = await service.checkFormula(adminOne, { fieldId: AL.id, text: 'P / (Q - Q)' });
-    expect(checked.preview).toMatchObject({ value: null, shown: '—' });
+    expect(checked.preview).toMatchObject({ value: null, shown: 'Not available' });
   });
 
   it('works a whole-estimate formula over every row', async () => {

@@ -10,7 +10,7 @@ import { configurationNote, placeLabel } from '@/lib/config/fields-list';
 /**
  * AQP-473 (DEF-118; UX spec SCR-17, the mock-up `SCR-17.html` and `SCR-17-lead.html`, conformance C-17-01; ux-expert answers of 2026-11-26): the header has the Admin's two buttons and the note of the configuration
  * version; the section column shows the name of the section, a stage its number and name; the kind is a neutral badge with its glyph and its word; the formula column says where an auto field's value comes from, and an
- * input shows a faint dash; the Admin's row actions are icon buttons that keep their names. The words are written out from the mock-up, not imported. The widths, axe and the keyboard are `tests/e2e/config-fields.spec.ts`.
+ * input shows nothing visible (UX ruling of 20 Dec 2026, 17.10); the Admin's row actions are icon buttons that keep their names. The words are written out from the mock-up, not imported. The widths, axe and the keyboard are `tests/e2e/config-fields.spec.ts`.
  * Every name is invented.
  */
 
@@ -75,9 +75,20 @@ describe('AQP-473: the formula column', () => {
     expect(plain.slice(0, plain.indexOf('</tr>'))).toContain('No formula');
   });
 
-  it('shows an input a faint dash, with "No formula" for a screen reader', () => {
-    const html = table(renderToStaticMarkup(createElement(FieldsList, { rows: [INPUT] })));
-    expect(html).toMatch(/<span aria-hidden="true" class="text-ink-3">—<\/span><span class="sr-only">No formula<\/span>/);
+  // UX ruling of 20 Dec 2026, 17.10 and B8 (DL-926 (3)(c)): an input has no formula by design; its formula cell holds the hidden words and nothing visible (no dash, no hidden-from-readers span, no placeholder), in the table and in the cards.
+  it('shows an input nothing visible, with "No formula" for a screen reader', () => {
+    const everything = renderToStaticMarkup(createElement(FieldsList, { rows: [INPUT] }));
+    const cells = [...everything.matchAll(/<div class="flex flex-col gap-s-2">([\s\S]*?)<\/div>/g)].map((match) => match[1]);
+    expect(cells).toEqual(['<span class="sr-only">No formula</span>', '<span class="sr-only">No formula</span>']);
+    expect(table(everything)).toContain('<div class="flex flex-col gap-s-2"><span class="sr-only">No formula</span></div>');
+    expect(everything).not.toContain('—');
+    expect(everything).not.toMatch(/<span aria-hidden="true" class="text-ink-3">/);
+  });
+
+  it('still shows an auto field with no lookup the visible words "No formula", and a field with a formula its code', () => {
+    const html = renderToStaticMarkup(createElement(FieldsList, { rows: [AUTO_PLAIN, OUTPUT] }));
+    expect(html).toContain('<span class="text-ink-3">No formula</span>');
+    expect(html).toContain('>ZB * Invented-Rate-per-Unit</code>');
   });
 });
 
