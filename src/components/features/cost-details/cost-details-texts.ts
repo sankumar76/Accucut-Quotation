@@ -76,15 +76,21 @@ export const roundingNote = (lineCount: number, shownSum: string, total: string)
 /** The Not applicable row's note (UX-34): said once, above the stages. */
 export const NOT_APPLICABLE_NOTE = 'The material of this part is "Not applicable", so its material rate is blank and the lines that read the material show 0.00 with no worked line. The other stages work as usual.';
 
-/** What a value looks like on a line: two decimals with Indian grouping and its unit, a dash for no figure, nothing for a blank. */
+/** A value as a person reads it: two decimals, or the word where there is no figure (a `null`, never a real 0; UX ruling of 20 Dec 2026, 15.3). */
+const figureOrWord = (value: string | null): string => {
+  const figure = formatFigure(value);
+  return figure === NO_FIGURE ? NOT_AVAILABLE : figure;
+};
+
+/** What a value looks like on a line: two decimals with Indian grouping and its unit, "Not available" (and no unit) for no figure, nothing for a blank. */
 export function valueText(line: NodeCostsLine): string {
   if (line.blank) return '';
-  const figure = formatFigure(line.value);
-  return figure === NO_FIGURE || line.unit === null ? figure : `${figure} ${line.unit}`;
+  const figure = figureOrWord(line.value);
+  return figure === NOT_AVAILABLE || line.unit === null ? figure : `${figure} ${line.unit}`;
 }
 
 /** The formula line of a calculated field: `AK = (M * I) - (O * Material-Scrap-Rate)`; `null` for a typed or looked-up value. */
 export const formulaLine = (line: NodeCostsLine): string | null => (line.formula === null ? null : `${line.letter} = ${line.formula}`);
 
 /** The worked line: `AK = (2.8260 × 58.00) - (0.4260 × 22.00) = 154.54`; `null` where there is none to print. */
-export const workingLine = (line: NodeCostsLine): string | null => (line.working === null ? null : `${line.letter} = ${line.working} = ${formatFigure(line.value)}`);
+export const workingLine = (line: NodeCostsLine): string | null => (line.working === null ? null : `${line.letter} = ${line.working} = ${figureOrWord(line.value)}`);
