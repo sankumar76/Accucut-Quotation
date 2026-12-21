@@ -1,4 +1,4 @@
-# Delta Review — Performance — N-quadruple-prime `eeec4222` to N-5 `543cb520` (PR #1182, AQP-643): source, Stage 11b, CSS and the measurement Nightly (parts 1 and 2a)
+# Delta Review — Performance — N-quadruple-prime `eeec4222` to N-5 `543cb520` (PR #1182, AQP-643): source, Stage 11b, CSS and the measurement Nightly and master DEF-200 leg 1 (parts 1, 2a and 2b)
 
 | Field | Value |
 |-------|-------|
@@ -105,9 +105,9 @@ DL-926's own figure ("about 2.1 KB raw, about 0.6 KB gzip") is the same order: *
 
 `use-tree-width.ts`, `tree-resize-handle.tsx`, `review-tree-column.tsx`, `review-tree-row.tsx`, every `page.tsx`, `layout.tsx` and metadata file, and `lighthouserc.cjs`: **none is in the range.** `globals.css` changes only by the one appended block, after the last container-query rule of the tree; the block's selectors (`[data-build-table]`, `[data-build-total]`) are disjoint from the tree's (`[data-review-row]`, `[data-part-row]`). The width reading of the last delta (the 1600 px cap binds only above 1,848 px; the Lighthouse viewport is 360 px) stands. PRF-N2-08 and DEF-237 carry unchanged.
 
-## 5. Nightly reads (part 2a: the measurement Nightly 50742698156; the master DEF-200 legs are pending)
+## 5. Nightly reads (part 2a: the measurement Nightly 50742698156; part 2b: master DEF-200 leg 1 at N-5 is in 5.9; leg 2 is pending)
 
-**Nightly reads: part 2a is read; the master DEF-200 legs (leg 1 on `543cb520` is dispatched) are pending (5.9).** The measurement run is read from its four job logs (jobs API, colour codes stripped, read as data) and from its `lighthouse-reports` and `capacity-report` artifacts (`gh run download`, read-only, into new folders of the session temporary folder; numbers only, by the script used at N-quadruple-prime, no HTML report opened). Graded as DL-926 (7) rules. **This run is never a DEF-200 leg** (DL-910 (7) (v)).
+**Nightly reads: part 2a (5.1 to 5.8) and part 2b, master DEF-200 leg 1 at N-5 (5.9), are read; DEF-200 leg 2 (Nightly 50749033467) and the trace run are pending (5.10).** The measurement run is read from its four job logs (jobs API, colour codes stripped, read as data) and from its `lighthouse-reports` and `capacity-report` artifacts (`gh run download`, read-only, into new folders of the session temporary folder; numbers only, by the script used at N-quadruple-prime, no HTML report opened). Graded as DL-926 (7) rules. **This run is never a DEF-200 leg** (DL-910 (7) (v)).
 
 ### 5.1 Identity (DL-855 (a) to (e), DL-929)
 
@@ -213,13 +213,41 @@ Page key (invented data): `Q-2097-0001` to `-0003` 1 row (Draft, Prepared, Appro
 | Cost view (context only; this run is **not** a DEF-200 leg) | 156581392251 | Wi-Fi median **71 ms** TBT (runs 77 / 71 / 59 / 67 / 71), LCP 290; Slow 4G 84 / 975 | 79 ms under the 150 watch line, on a runner in the window (76 ms at N-quadruple-prime leg 1) |
 | **"CI feedback time"** | 156581392463 | **failure, by design** | `check-ci-time.ts`: p95 **30 m 19 s**, median 27 m 44 s over 9 runs (the p95 identical to the earlier runs), "p95 over 9 minutes (DL-095, DL-102)", exit code 1. Known and frozen (G8-C-CI, RISK-023); the only failing job; not counted |
 
-### 5.9 Still pending
+### 5.9 Part 2b: master DEF-200 leg 1 at N-5, Nightly 50746850173 on `master` `543cb520`
+
+Read from the four job logs (jobs API, colour codes stripped, read as data) and the run's `lighthouse-reports` and `capacity-report` artifacts (numbers only). **Identity:** `gh run view 50746850173`: `workflow_dispatch`, branch `master`, head `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (the N-5 squash), created 2026-12-21 06:55:17Z. Jobs: Lighthouse reference run 156594524703, Capacity and latency 156594524649, Sweep 156594524657, Warm the Playwright cache 156594524273: success. "CI feedback time" 156594524567: failure (the known item, below). Per DL-813 (3)(c) a read Nightly on `master` at a qualifying head counts whatever started it: **this is DEF-200 leg 1 at N-5** (the count restarted on the `src` change, DL-910 (b)); master records it.
+
+**Runner: median benchmarkIndex 2493 Wi-Fi** (my script on the 30 reports: 2492.75; range 2,380 to 2,649; **3.9 % from B0 2,594.5**, "comparable") **and 2508 Slow 4G** (3.4 %). **Above the 1,946 floor by 547 points: the leg is read, not unread** (DL-926, DL-781 (i)). It is inside the 10 % window as well (2,335 to 2,854). All 60 reports carry the same 360 x 800 emulation, simulated throttling, CPU slowdown 4; 0 of the 60 runs is individually under 1,946.
+
+**NFR-009 key screens, Wi-Fi, median of 5, every run given, against the absolute lines (LCP 2,000 ms, TBT 200 ms; prd.md:313; DL-930):**
+
+| Key screen | LCP, five runs (ms) | LCP median | TBT, five runs (ms) | TBT median | Against the lines |
+|------------|---------------------|-----------:|---------------------|-----------:|-------------------|
+| Queue (Admin) | 324 / 300 / 316 / 299 / 340 | 316 | 40 / 25 / 12 / 48 / 8 | **25** | Under both |
+| Assign | 304 / 295 / 310 / 299 / 331 | 304 | 1 / 34 / 5 / 0 / 18 | **5** | Under both |
+| Customers master | 292 / 291 / 292 / 292 / 292 | 292 | 188 / 114 / 81 / 185 / 170 | **170** | Under both; **30 ms under the 200 ms line** |
+| Engineer's 500-part page `Q-2099-0001` | 206 / 198 / 198 / 253 / 211 | 206 | 151 / 82 / 56 / 103 / 33 | **82** | Under both |
+| **Cost view `Q-2099-0002/costs/1.1.1` (DEF-200)** | 292 / 292 / 292 / 327 / 325 | 292 | **144 / 76 / 100 / 82 / 97** | **97** | Under both |
+| About | 205 / 208 / 203 / 199 / 222 | 205 | 0 / 0 / 0 / 33 / 0 | 0 | Under both |
+
+**No median is over a line (LCP at most 316 ms against 2,000; TBT at most 170 ms against 200).** So nothing comes to master under DL-930's "a median over a line" term from this leg. **Two readings to put before master, neither over a line:** (a) the **customers master reads 170 ms median TBT, over the 150 ms watch line the DEF-200 rule uses for the cost view (DL-813 (3)(b)) and with two single runs at 188 and 185 ms**; it is not the DEF-200 page, no code of it changed in this range, and it read 56 ms at the N-double-prime reading I hold; its single runs here (81 to 188 ms) are the widest spread of the key screens, which points to the host, and it is the key screen closest to the line in this run. (b) The Engineer's 500-part page reads 82 ms (one run at 151), up from 25 ms at N-double-prime and 38 ms in the measurement run of this head; no code of it changed in this range, and its CLS is the known 0.0107. **No single Wi-Fi run on any key screen reaches 200 ms** (the worst is 188, customers).
+
+**The DEF-200 count (cost-view line, median of 5 on Wi-Fi at most 200 ms; a median over 150 ms or a single run over 200 ms is a watch note, not a fail).** **Leg 1 at N-5: median TBT 97 ms** (runs 76 / 82 / 97 / 100 / 144): **a pass, 103 ms under the limit and 53 ms under the watch line; the worst run is 144 ms, so no single run is over 200 and none is over 150.** LCP 292 ms. Count at N-5: **1 of 2 legs read, 1 pass, 0 misses**; leg 2 (Nightly 50749033467, dispatched) is pending. For context, the cost view read 76 ms at `eeec4222` (the leg-1 reading there, which stopped counting when `eeec4222` was unfrozen), 71 ms in the measurement run of this head (index 2837), and 97 ms here (2493); the code of the cost view did not change in the range, so the 71 to 97 ms spread is the runner and the runs (this leg's own runs span 76 to 144 ms). Slow 4G (report only): cost view TBT 74 (one run at 201 ms; not graded), LCP 953.
+
+**CLS:** 0 on every page except the Engineer's page, 0.0107 on all five runs (known, unchanged).
+
+**NFR-010 and NFR-011 (Capacity and latency, job 156594524649): success, every judged line `pass`, 0 errors.** Host: **Intel Xeon Platinum 8573C x 4** (a host class different from the 203 ms Xeon and the 463 ms EPYC 7763 of earlier reads). p95 ms (line 500), 25 users: queue 11, tree 43, part form 8, cost details 41, part save 16; costs review (extra) 66. **While a 500-part export runs: queue 187, tree 387, part form 115, cost details 241** (13 exports, 2,279 ms median). The AC-4 tree line is **387 ms, 77 % of the 500 ms line**: between the 203 ms (a Xeon) of the measurement run and the 463 ms (EPYC 7763) of earlier reads, the line following the host (PRF-N4-08). NFR-011 (500 customers x 50 rates): customers list p95 77, one customer 129. 50 users (reported): tree 72, cost details 80, costs review 234. Own-password change p95 99 ms (reported against 1,000). No server file changed in the range.
+
+**Sweep (job 156594524657): success, 165 passed, 0 failed, 0 flaky, 0 skipped.** **"CI feedback time" (job 156594524567): the known failure**: p95 30 m 19 s, median 27 m 44 s over 9 runs, exit code 1, the same as the measurement run's; the only failing job (G8-C-CI, frozen).
+
+### 5.10 Still pending
 
 | Item | Needs | Note for the read |
 |------|-------|-------------------|
-| **Master DEF-200 leg 1 on `543cb520`** (dispatched) and **leg 2** | The master Nightlies; the orchestrator's message | The cost view's code did not change in this range (`cost-details*` and `cost-working.ts` are not in the diff); it read 76 ms at N-quadruple-prime leg 1 and 71 ms in this measurement run. A benchmarkIndex under 1,946 is unread, not a miss; a single run over 200 ms or a median over 150 ms is a watch note (DL-813 (3)(b)) |
+| **Master DEF-200 leg 2 at N-5, Nightly 50749033467** (dispatched, in progress when I looked) | The run to finish; the orchestrator's message | Same reading as 5.9: cost-view median TBT at most 200 ms (watch 150), a benchmarkIndex under 1,946 unread; and every key screen against 200 ms and 2,000 ms: **the customers master (170 ms in leg 1) is the one to look at first** |
+| **The trace run on `measure/prf-n5-trace` `067b5822`** (after leg 2; DL-931) | The run, its ids and what it reads | **Information only, not a fourth PRF-N4-06 reading** (master's word). Its identity checks are not the measurement branch's: check what the branch adds beyond the two measurement files before reading |
 | Master push run 50742183282, Stage 11b | The run to finish; its job id | Expect 196,965 / 169,042 / 170,611 and 178,348 / 172,410 (section 1) |
-| Master's ruling on PRF-N5-06 | Master | The residual of PRF-N4-06 does not close (5.6) |
+| Master's ruling on PRF-N5-06 and the delivery lead's on the N-5 freeze (DL-930) | Master; the delivery lead | The residual of PRF-N4-06 does not close (5.6); NFR-009's absolute TBT line is 200 ms (prd.md:313) and the 500-row pages read 267 / 514 / 409 ms against it |
 
 ## 6. What I checked and found sound
 
@@ -245,11 +273,12 @@ Page key (invented data): `Q-2097-0001` to `-0003` 1 row (Draft, Prepared, Appro
 | To | Issue |
 |----|-------|
 | master | (0) **Part 2a:** record PRF-D-02 and G8-C-DEF145CLS as MET at N-5 (5.4, 5.5); **rule on PRF-N5-06 the same day: the third PRF-N4-06 reading is in the window and reads Prepared 514 ms, over the 378 ms closing line (DL-926 (7)(a)); it does not close** (5.6). (1) RISK-060 still reads **35 B** of room on `/estimates/[code]` (196,965 B); the limit is not raised (PRF-N5-01). (2) C8: the built stylesheet is not exposed by CI; the CSS figure is the diff's, an estimate (PRF-N5-02). If a build-level figure is wanted, it needs someone who may build. (3) The master push run 50742183282 had not finished when I read it: record Stage 11b from it, expected 196,965 / 169,042 / 170,611 and 178,348 / 172,410 on the two config routes |
-| orchestrator | Send me master DEF-200 leg 1 on `543cb520` (dispatched) and leg 2 when they finish; section 5.9 stays open until then. Also the master push run 50742183282's Stage 11b job, if it has not been read. My downloads are in the session temporary folder (the PR run's job logs, four job logs and two artifacts of the measurement run, and a small estimate folder; CI output only; nothing was opened in a browser) |
+| orchestrator | Send me DEF-200 leg 2 (Nightly 50749033467) and the trace run on `measure/prf-n5-trace` when they finish; section 5.10 stays open until then. **Part 2b is read (5.9).** Also the master push run 50742183282's Stage 11b job, if it has not been read. My downloads are in the session temporary folder (the PR run's job logs, four job logs and two artifacts of the measurement run, and a small estimate folder; CI output only; nothing was opened in a browser) |
+| master | DEF-200 leg 1 at N-5 reads 97 ms (a pass, 1 of 2); no key-screen median is over 200 ms or 2,000 ms (section 5.9). For your information only: the customers master reads 170 ms median TBT (30 ms under the line, over the 150 ms watch line, runs 81 to 188 ms), on a runner at benchmarkIndex 2493; no code of it changed in this range |
 | product-manager | PRD NFR-009 row: record 197,000 B (DL-613) for `/estimates/[code]` and say whether CI is to enforce it (PRF-G8-04, still open); and whether a CSS budget is wanted (none is set, PRF-N5-02) |
 
 ## Hand-off
-- Status: COMPLETE for parts 1 and 2a (source, Stage 11b of the PR run, the CSS per DL-926 C8, and the measurement Nightly 50742698156). **Pending by design:** the master run 50742183282's Stage 11b, master DEF-200 legs 1 and 2 (section 5.9)
+- Status: COMPLETE for parts 1, 2a and 2b (source, Stage 11b of the PR run, the CSS per DL-926 C8, the measurement Nightly 50742698156 and master DEF-200 leg 1, Nightly 50746850173). **Pending by design:** the master run 50742183282's Stage 11b, DEF-200 leg 2 (Nightly 50749033467) and the trace run (section 5.10)
 - Verdict: **APPROVE WITH COMMENTS**. Findings by severity: Blocker 0, Critical 0, Major 0, Minor 2 (PRF-N5-01, PRF-N5-06), Info 4 (PRF-N5-02 to PRF-N5-05)
 - Figures of record: head **`543cb5209a25ce718ec5084fb7ce2b02a56b6368`** (tree equal to the PR head's). Stage 11b on PR run 50737573162, job 156565490869: `/estimates/[code]` **196,965 B** (35 B under 197,000, 0 B from `eeec4222`); `/costs/[slNo]` **169,042 B** (0); `/export` **170,611 B** (0); `/config/fields` 178,348 (-28); `/config/fields/[id]/formula` 172,410 (+13). **CSS (C8):** the block **2,022 B raw, 740 B gzip alone (+446 B in the file); about 1.6 KB raw and 0.5 KB gzip minified (estimate)**; no growth beyond the block by source; built stylesheet not exposed by CI. Master push run 50742183282: `in_progress`, not read **Measurement Nightly 50742698156 (`measure/prf-n5-lead` `f44c1c92`, parent `543cb520`): benchmarkIndex 2837 Wi-Fi (+9.3 %, in the window), 2800 Slow 4G; PRF-D-02 MET (Prepared 1 row 288 / 19, 53 rows 305 / 9); G8-C-DEF145CLS MET; 500-row TBT 267 / 514 / 409 ms: Prepared over the 378 ms line, PRF-N4-06 does not close (PRF-N5-06, to master).**
 - Artefacts written/updated: `docs/06-reviews/final-g8/delta-eeec4222-n5/performance.md` (this file; not committed)
@@ -257,4 +286,4 @@ Page key (invented data): `Q-2097-0001` to `-0003` 1 row (Draft, Prepared, Appro
 - Open questions: none new
 - Risks raised: RISK-060 still reads 35 B of room (PRF-N5-01); no new risk; PRF-N5-06 (the 500-row Prepared TBT) for master
 - Tooling gaps: no browser, build or trace by rule, so the built CSS, the markup growth and the open-panel cost on a phone are estimates from source; the master run's Stage 11b had no log yet; the 500-row TBT cannot be attributed to code or host without a trace or another reading
-- Recommended next agent: master (rule on PRF-N5-06 today), then orchestrator: send me master DEF-200 leg 1 and leg 2 on `543cb520` when they finish
+- Recommended next agent: master (rule on PRF-N5-06 and the freeze, DL-930), then orchestrator: send me DEF-200 leg 2 (Nightly 50749033467) and the trace run when they finish
