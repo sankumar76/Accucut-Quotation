@@ -432,6 +432,9 @@ dialog.native::backdrop { background: rgba(23, 24, 28, .6); }
 dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: var(--s-2) var(--s-4); }
 dl.meta dd { overflow-wrap: anywhere; min-width: 0; }
 dl.meta dt { color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-body); font-weight: 600; }
+/* The formula editor's preview (SCR-18): operand names are regular and muted, "Result" is strong, as in the build (ruling scr06-no-dash-2026-12-20, 17.1; N-5 re-check M-3). */
+dl.meta.pv dt { font-weight: 400; }
+dl.meta.pv dt.pv-res { font-weight: 600; color: var(--ink); }
 
 /* ---------- States: skeleton, empty ---------- */
 .skeleton { display: block; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-2) 25%, #F7F7F8 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
