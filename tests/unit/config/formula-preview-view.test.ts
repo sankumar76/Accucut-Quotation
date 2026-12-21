@@ -73,7 +73,11 @@ describe('B3 (17.1): the preview says plain "Not available" where there is no fi
     expect(list).not.toContain('italic');
     expect(list).not.toContain('sr-only');
     expect(list).not.toContain('—');
-    expect(list).not.toContain('aria-label');
+    // Each value is a bare text: no element inside it, and no name of its own on its tag.
+    for (const [tag, inner] of valuesOf(render(valid(PREVIEW)))) {
+      expect(inner).not.toContain('<');
+      expect(tag).not.toContain('aria-');
+    }
   });
 
   it('does not rely on the server\'s text for a missing figure: a result with value null reads the word whatever `shown` says', () => {
