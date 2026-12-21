@@ -257,6 +257,71 @@ async function expectEmptyCellsDrawNothing(region: Locator): Promise<void> {
   expect(cells.assemblyHeight).toBeLessThanOrEqual(cells.assemblyCountHeight + EDGE);
 }
 
+interface CardEnd {
+  readonly gap: number;
+  readonly own: number;
+}
+
+/**
+ * C14 (DL-927): the card of a row whose line 2 is empty ends at its name line plus the row's own padding and hairline, so the gap between the lines is 0 as well as each empty cell. Read relative to the row's own box, never as an exact height (16.8 "not asserted").
+ * `gap` is the row's bottom less the lower of its two line-1 cells; `own` is the row's padding-bottom plus its border-bottom width. The row is found the way A4 finds an assembly (a count and no price) or a Part row (both).
+ */
+const readCardEnd = (region: Locator, kind: 'assembly' | 'part'): Promise<CardEnd> =>
+  region.evaluate((root, which): CardEnd => {
+    const text = (cell: Element | undefined): string => (cell?.textContent ?? '').trim();
+    const row = [...root.querySelectorAll('tbody > tr:not([data-build-total])')].find((candidate) =>
+      which === 'assembly' ? text(candidate.children[2]) !== '' && text(candidate.children[3]) === '' : text(candidate.children[2]) !== '' && text(candidate.children[3]) !== '',
+    );
+    const [sl, part] = [row?.children[0], row?.children[1]];
+    if (row === undefined || sl === undefined || part === undefined) throw new Error(`the fixture has no ${which} row to judge`);
+    const style = getComputedStyle(row);
+    return {
+      gap: row.getBoundingClientRect().bottom - Math.max(sl.getBoundingClientRect().bottom, part.getBoundingClientRect().bottom),
+      own: parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth),
+    };
+  }, kind);
+
+interface BlankedCardEnd extends CardEnd {
+  readonly before: ReadonlyArray<string>;
+  readonly heights: ReadonlyArray<number>;
+}
+
+/** Empties the count cell (and, for a Part row, the price cell too) of the same row `readCardEnd` read, reads it, and puts the cells back as they were. */
+const readBlankedCardEnd = (region: Locator, kind: 'assembly' | 'part'): Promise<BlankedCardEnd> =>
+  region.evaluate((root, which): BlankedCardEnd => {
+    const text = (cell: Element | undefined): string => (cell?.textContent ?? '').trim();
+    const row = [...root.querySelectorAll('tbody > tr:not([data-build-total])')].find((candidate) =>
+      which === 'assembly' ? text(candidate.children[2]) !== '' && text(candidate.children[3]) === '' : text(candidate.children[2]) !== '' && text(candidate.children[3]) !== '',
+    );
+    const [sl, part, count, price] = [row?.children[0], row?.children[1], row?.children[2], row?.children[3]];
+    if (row === undefined || sl === undefined || part === undefined || count === undefined || price === undefined) throw new Error(`the fixture has no ${which} row to judge`);
+    const kept = [count.innerHTML, price.innerHTML];
+    count.textContent = '';
+    if (which === 'part') price.textContent = '';
+    const style = getComputedStyle(row);
+    const reading = {
+      gap: row.getBoundingClientRect().bottom - Math.max(sl.getBoundingClientRect().bottom, part.getBoundingClientRect().bottom),
+      own: parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth),
+      before: [count, price].map((cell) => getComputedStyle(cell, '::before').content),
+      heights: [count, price].map((cell) => cell.getBoundingClientRect().height),
+    };
+    count.innerHTML = kept[0] ?? '';
+    price.innerHTML = kept[1] ?? '';
+    return reading;
+  }, kind);
+
+/** C14 (i) to (iv) for an assembly row, and (iv) for a Part row with its count and price emptied (A4's case). */
+async function expectEmptyLineTwoTakesNoGap(region: Locator): Promise<void> {
+  const assembly = await readCardEnd(region, 'assembly');
+  expect(assembly.gap, `an assembly row's line 2 is drawn before any edit, so the measure can move (gap ${assembly.gap}, own ${assembly.own})`).toBeGreaterThan(assembly.own + 30);
+  const blankedAssembly = await readBlankedCardEnd(region, 'assembly');
+  expect(blankedAssembly.before, 'an assembly with no count: neither line-2 cell draws a label').toEqual(['none', 'none']);
+  expect(blankedAssembly.heights, 'and both are 0 high').toEqual([0, 0]);
+  expect(Math.abs(blankedAssembly.gap - blankedAssembly.own), `the card ends at its name line plus its own padding and hairline (gap ${blankedAssembly.gap}, own ${blankedAssembly.own})`).toBeLessThanOrEqual(EDGE);
+  const blankedPart = await readBlankedCardEnd(region, 'part');
+  expect(Math.abs(blankedPart.gap - blankedPart.own), `a Part row with an empty line 2 ends the same way (gap ${blankedPart.gap}, own ${blankedPart.own})`).toBeLessThanOrEqual(EDGE);
+}
+
 /** The roles of the table as a screen reader counts them. */
 async function roleCounts(region: Locator): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
@@ -322,6 +387,12 @@ test.describe('AQP-643, section 16: How the total is built on a phone', () => {
     }
     // The DOM edits of A4 come last: they change the table the other terms read.
     await expectEmptyCellsDrawNothing(region);
+    // C14 (DL-927), after the A4 reads, at both widths: the cells it empties are put back, so the second width reads the same rows.
+    for (const width of [360, 320]) {
+      await resize(page, width, width === 320 ? 640 : 800);
+      await expect(region).toBeVisible();
+      await expectEmptyLineTwoTakesNoGap(region);
+    }
   });
 });
 

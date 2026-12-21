@@ -11,7 +11,7 @@ import { toTwoPlaces } from '../money';
  * and its calculation stored, and **nothing is written** ("The preview changes nothing"). Pure: the stored figures are passed in.
  *
  * Every other field is read as the calculation stored it (a typed input, a looked-up price, a calculated output), so the preview answers "what would this one formula give on that row", not "what would the
- * whole chain give": a field that reads this one keeps its stored figure. A division by zero, a field with no stored figure or a rate the calculation never read is no figure, shown as the dash and never a
+ * whole chain give": a field that reads this one keeps its stored figure. A division by zero, a field with no stored figure or a rate the calculation never read is no figure, shown as Not available and never a
  * crash (AC-8, BR-039). A formula with one value for the whole estimate (BL) is worked out over every row of the sample estimate; it reads a figure of the product only for the total and the tool cost.
  */
 
