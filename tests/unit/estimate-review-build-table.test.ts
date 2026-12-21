@@ -262,7 +262,8 @@ describe('16.8 A7 (ii): the CSS is scoped, and nothing else names the table', ()
       return depth;
     });
     expect(depths.at(-1)).toBe(0);
-    expect(depths.slice(0, -1).every((value) => value > 0)).toBe(true);
+    // From the opening brace of the query to just before its closing one the depth is above 0: no second top-level rule follows the block.
+    expect(depths.slice(afterComment.indexOf('{'), -1).every((value) => value > 0)).toBe(true);
     expect(afterComment.endsWith('}')).toBe(true);
   });
 
