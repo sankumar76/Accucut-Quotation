@@ -40,8 +40,24 @@ const KEY_SCREENS = [
   { path: '/estimates/Q-2099-0002/costs/1.1.1', role: 'ADMIN' },
 ];
 
+/**
+ * PRF-G8-01, MEASUREMENT ONLY (DL-709; never merged): the Lead's and Admin's review page (`/estimates/[code]`), at 1, 53 and 500 rows, in Draft, Prepared and Approved. Measured as the Admin, who gets the same
+ * review as the Lead and whose sign-in the job already makes. The codes are the estimates that `scripts/seed-lighthouse-data.ts` makes (`REVIEW_ESTIMATES`). Reported, not asserted: CLS is in the same reports.
+ */
+const LEAD_REVIEW_PAGES = [
+  { path: '/estimates/Q-2097-0001', role: 'ADMIN' }, // 1 row, Draft
+  { path: '/estimates/Q-2097-0002', role: 'ADMIN' }, // 1 row, Prepared
+  { path: '/estimates/Q-2097-0003', role: 'ADMIN' }, // 1 row, Approved
+  { path: '/estimates/Q-2097-0004', role: 'ADMIN' }, // 53 rows, Draft
+  { path: '/estimates/Q-2097-0005', role: 'ADMIN' }, // 53 rows, Prepared
+  { path: '/estimates/Q-2097-0006', role: 'ADMIN' }, // 53 rows, Approved
+  { path: '/estimates/Q-2097-0007', role: 'ADMIN' }, // 500 rows, Draft
+  { path: '/estimates/Q-2097-0008', role: 'ADMIN' }, // 500 rows, Prepared
+  { path: '/estimates/Q-2097-0009', role: 'ADMIN' }, // 500 rows, Approved
+];
+
 /** Measured and reported, not asserted. */
-const REPORTED_PAGES = [{ path: '/about', role: 'ADMIN' }];
+const REPORTED_PAGES = [{ path: '/about', role: 'ADMIN' }, ...LEAD_REVIEW_PAGES];
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
