@@ -613,6 +613,7 @@ test.describe('the parts tree on SCR-06, one check each', () => {
     const clipped = await reviewTree(page).locator('[data-tree-fig], [data-tree-cost-link]').evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth + 1).length);
     expect(clipped, 'no text of a sub-line is clipped').toBe(0);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await strayDashes(page), 'no dash is drawn while calculated').toEqual([]);
     // Read from the top of the page, as the DEF-079 case does: scrolling the link into view leaves another link of the page under a sticky bar.
     await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page);

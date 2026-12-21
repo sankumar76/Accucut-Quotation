@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { CostDetails } from '@/components/features/cost-details/cost-details';
-import { boxFigureNote } from '@/components/features/cost-details/cost-details-texts';
-import type { NodeCostsView } from '@/server/views/schemas/node-costs';
+import { boxFigureNote, valueText, workingLine } from '@/components/features/cost-details/cost-details-texts';
+import type { NodeCostsLine, NodeCostsView } from '@/server/views/schemas/node-costs';
 
 import { COST_ESTIMATE_ID, COST_FIRST_NODE_ID, COST_CALCULATION_REVISION, createCostWorld, type CostWorldOptions } from '../support/cost-details-world';
 import { defined } from '../support/defined';
@@ -127,11 +127,11 @@ describe('AC-3: treatment lines that are not selected are not drawn, and one sen
   });
 });
 
-describe('AC-4: no figure is a dash', () => {
-  it('a division by zero shows the dash as the value and as the result of the working, and the other lines keep theirs', async () => {
+describe('AC-4: no figure reads Not available', () => {
+  it('a division by zero shows Not available as the value and as the result of the working, and the other lines keep theirs', async () => {
     const html = render(await viewOf({ first: { exchange: { usd: '0', eur: '90' } } }));
-    expect(html).toContain('BJ = 451.3981 / 0.0000 = —');
-    expect(textOf(html)).toContain('Unit Production Price (USD) —');
+    expect(html).toContain('BJ = 451.3981 / 0.0000 = Not available');
+    expect(textOf(html)).toContain('Unit Production Price (USD) Not available');
     expect(html).toContain('BK = 451.3981 / 90.0000 = 5.02');
   });
 });
@@ -284,5 +284,61 @@ describe('AC-9 (without a browser): formulas are text, `details` and `summary` a
     // The row's own heading (AQP-452) and the stages' hidden one: two h2 under the h1, none skipped.
     expect(countOf(html, '<h2')).toBe(2);
     expect(html).toContain('The six stages');
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 15.3 (Amendment 5, AQP-643): where a value has no figure (a `null`, never a real 0) a stage line's value and the end of its worked line say "Not available", plain, with no unit after it. A value that is there is
+// byte for byte as before.
+describe('15.3: a line with no figure says "Not available" in its value and in the end of its working', () => {
+  const line = (over: Partial<NodeCostsLine>): NodeCostsLine => ({ letter: 'BJ', name: 'Unit Production Price (USD)', kind: 'calculated', group: null, unit: null, formula: null, working: null, value: '5.02', blank: false, hidden: false, ...over });
+
+  it('valueText: a null value is the word with no unit; a value that is there keeps its unit; a real 0 is a figure; a blank line is empty', () => {
+    expect(valueText(line({ value: null, unit: '$' }))).toBe('Not available');
+    expect(valueText(line({ value: null, unit: null }))).toBe('Not available');
+    expect(valueText(line({ value: '5.02', unit: '€' }))).toBe('5.02 €');
+    expect(valueText(line({ value: '12.5', unit: null }))).toBe('12.50');
+    expect(valueText(line({ value: '0', unit: 'kg' }))).toBe('0.00 kg');
+    expect(valueText(line({ blank: true, value: null, unit: 'kg' }))).toBe('');
+  });
+
+  it('workingLine: a null value ends in the word, a value that is there is byte for byte as before, a real 0 is a figure, no working is no line', () => {
+    expect(workingLine(line({ working: '451.3981 / 0.0000', value: null }))).toBe('BJ = 451.3981 / 0.0000 = Not available');
+    expect(workingLine(line({ working: '451.3981 / 90.0000', value: '5.02' }))).toBe('BJ = 451.3981 / 90.0000 = 5.02');
+    expect(workingLine(line({ working: '451.3981 / 90.0000', value: '0' }))).toBe('BJ = 451.3981 / 90.0000 = 0.00');
+    expect(workingLine(line({ working: null, value: null }))).toBeNull();
+  });
+
+  it('the real screen: the line with no BJ value has the word as its whole value (plain, no unit), the word at the end of its working, and no dash in the line; a line with a figure keeps its unit', async () => {
+    const html = render(await viewOf({ first: { exchange: { usd: '0', eur: '90' } } }));
+    const lineOf = (working: string): string => `<li${html.split('<li').find((part) => part.includes(working)) ?? ''}`;
+    const without = lineOf('BJ = 451.3981 / 0.0000');
+    expect(without).toContain('BJ = 451.3981 / 0.0000 = Not available');
+    expect(/whitespace-nowrap tabular-nums">([\s\S]*?)<\/span>/.exec(without)?.[1]).toBe('Not available');
+    expect(without).not.toContain('—');
+    expect(lineOf('BK = 451.3981 / 90.0000')).toContain('BK = 451.3981 / 90.0000 = 5.02');
+    expect(/whitespace-nowrap tabular-nums">([\s\S]*?)<\/span>/.exec(lineOf('BK = 451.3981 / 90.0000'))?.[1]).toBe('5.02 €');
+  });
+});
+
+// UX ruling of 20 Dec 2026, 15.9 (DL-921 E4 to E6): an exchange rate never saved leaves an operand with no value, and the worked line prints the words and not a dash; the rules sentence says what the words mean.
+describe('15.9: an operand with no value in a worked line, and the sentence about it', () => {
+  const lineOf = (html: string, working: string): string => `<li${html.split('<li').find((part) => part.includes(working)) ?? ''}`;
+
+  it('a dollar rate that was never saved: BH and BJ read the words, in the working and the value, with no dash in any line; the euro lines are as before', async () => {
+    const html = render(await viewOf({ first: { exchange: { usd: null, eur: '90' } } }));
+    const text = textOf(html);
+    expect(text).toContain('BJ = 451.3981 / Not available = Not available');
+    expect(text).toContain('BH = Not available = Not available');
+    expect(/whitespace-nowrap tabular-nums">([\s\S]*?)<\/span>/.exec(lineOf(html, 'BJ = 451.3981 / Not available'))?.[1]).toBe('Not available');
+    expect(html).toContain('BK = 451.3981 / 90.0000 = 5.02');
+    for (const part of html.split('<li').slice(1)) expect(part.split('</li>')[0]).not.toContain('—');
+  });
+
+  it('the rules sentence says what the words mean, and the dash sentences are gone', async () => {
+    const text = textOf(render(await viewOf()));
+    expect(text).toContain('Not available means there is no figure, for example after a division by zero or when an exchange rate has not been saved.');
+    expect(text).toContain('The portal keeps every digit, adds the unrounded values and rounds once, so adding the shown figures by hand can differ by a few hundredths.');
+    expect(text).not.toContain('A dash means there is no figure');
+    expect(text).not.toContain('a dash stands for');
   });
 });

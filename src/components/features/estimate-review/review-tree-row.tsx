@@ -14,13 +14,13 @@ import { COMPLETENESS_TEXT } from '../estimate-workspace/completeness-look';
 import { TREE_MISSING_INPUTS } from '../estimate-workspace/estimate-texts';
 import { TREE_ROW_LINK_LEAD, TreeRowFace } from '../estimate-workspace/tree-row-face';
 
-import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, NO_FIGURE_YET } from './review-texts';
+import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, NOT_AVAILABLE, NO_FIGURE_YET } from './review-texts';
 
 /**
  * One row of the review's parts tree (AQP-488, DEF-131; DEF-174 slice 3a, ux-spec 0.41 LT-2 and "Even rows"). **The first line is the Engineer's, drawn by the same component** (`TreeRowFace` in the link, the link's look from
  * `TREE_ROW_LINK_LEAD`: the Engineer's look over the row's own columns): the kind tile, the number, the name and the status icon. **The second line is the Lead's own and is two sub-lines, each drawn only when it has something to hold**
  * (UX ruling of 16 Dec 2026, DEF-216 / AQP-643, `scr06-tree-look-2026-12-16.md`). **Sub-line 1**, 24 px on one line and 42 px when the figure drops to its own line (the drawer gives a row 256 px, so it wraps once when its boxes do not fit: ruling Amendment 1): the count for the whole order at the left (only when it was typed: a count that was not typed draws nothing, no dash and no words), the
- * "Quantity 0" mark, and the row's own figure at the right under the status icon, in tabular numerals, on a figured row only: the figure while the figures are current, the italic "Cleared" while they are cleared, and **nothing at all while
+ * "Quantity 0" mark, and the row's own figure at the right under the status icon, in tabular numerals, on a figured row only: the figure while the figures are current (or the italic "Not available" where it cannot be worked out: UX ruling of 20 Dec 2026, section 14), the italic "Cleared" while they are cleared, and **nothing at all while
  * nothing is calculated** (no dash: UX ruling of 20 Dec 2026, N-1; the words "No figure yet" are in the link's name, N-4). A Main Assembly or a Sub-Assembly recorded without figures has the count alone, and none at all when it has no count: its row is then the Engineer's row. **Sub-line 2**: the way to
  * the row's cost details, alone on its own line, only while the figures are current (the page it opens has nothing to show otherwise): 24 px with a mouse from 1024 px and 44 px otherwise (NFR-017, WCAG 2.5.8). The row is **one grid of four
  * columns** and the link is a subgrid over it, so both sub-lines (columns three and four) start exactly where the name starts. There is no margin above them: the link's own 4 px of padding is the only gap. US dollars and euros are not in
@@ -30,9 +30,11 @@ import { CLEARED, COST_DETAILS_LINK, COUNT_HIDDEN_LABEL, COUNT_UNIT, NO_FIGURE_Y
  * follows the address the guard ends on, so a modified click (a new tab) is the browser's. The island hands it `takesFocus` (the row that was just added takes the focus).
  */
 
-/** What the figure cell holds when there is a figure cell: the figure while the figures are current, the italic "Cleared" while they are cleared. While nothing is calculated the cell is not drawn at all (N-1). */
+/** What the figure cell holds when there is a figure cell: the figure while the figures are current (the italic "Not available" where it is `null`: never a dash, never a falsy test, since a real zero is a figure), the italic "Cleared" while they are cleared. While nothing is calculated the cell is not drawn at all (N-1). */
 function figureOf(state: Exclude<CostsView['state'], 'none'>, node: CostNode): ReactNode {
-  return state === 'current' ? formatFigure(node.figures?.unitPrice ?? null) : <span className="italic">{CLEARED}</span>;
+  if (state !== 'current') return <span className="italic">{CLEARED}</span>;
+  const price = node.figures?.unitPrice ?? null;
+  return price === null ? <span className="italic">{NOT_AVAILABLE}</span> : formatFigure(price);
 }
 
 /** The figure cell at the right of sub-line 1: the figure in the figure's own weight and colour, in tabular numerals. */
