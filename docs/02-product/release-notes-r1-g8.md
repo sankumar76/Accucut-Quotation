@@ -186,6 +186,8 @@ The full list of defects closed in the final review and the regression is in QA'
 The delivery lead accepts these in writing at the G8 sign-off (decision 5). Each is a decision already taken. None is a
 new surprise. "First update" means the update that follows go-live (release plan 5.7); no date is set for it here.
 
+**Good to know (by design, not a fault; not a known issue):** After an input changes on a Prepared estimate, its figures show as Cleared until Recalculate is pressed, but the Task queue still shows it as Prepared: open the estimate to see whether it needs Recalculate. This is by design (DL-936).
+
 ### Product limits
 
 | ID | Issue (plain words) | Workaround | Planned fix |
