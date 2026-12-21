@@ -2,7 +2,8 @@
 
 > **DRAFT. Not final.** Written from the release plan (section 5.5 and later), the PRD, master's G8 readiness decisions
 > (decision 5) and the decision log (DL-753, DL-755, DL-758, DL-776, DL-780, DL-785, DL-803, DL-804, DL-805). The frozen
-> head N, the package of record, the regression of record and the readings are filled in (15 December 2026, DL-803).
+> head, the package of record, the regression of record and the readings were filled in for N on 15 December 2026 (DL-803) and are
+> restated for N-5, `543cb520`, on 21 December 2026 (DL-932; KG-10 restated on the delivery lead's answer A to DL-930).
 > Two lines marked `<<...>>` are still placeholders, the G8 sign-off date and the gate-log reference, and must be filled
 > from the G8 record before this file is final. Nothing in it is a promise of a date.
 > Written for the delivery lead and the customer's managing director. No cost figures, no personal data, no addresses.
@@ -13,10 +14,10 @@
 | Release date | `<<G8 sign-off date, YYYY-MM-DD>>` (there is no go-live date in this file; see "What G8 does and does not approve") |
 | Owner | product-manager |
 | G8 decision | `<<gate-log ref for the G8 record>>` · Human approver: Santhosh (delivery lead) |
-| Frozen head (N) | `eadb32e024554aa4d8ecf13b15314374f9d3a213` (the commit that merged the DEF-200 fix, PR #1115, on `master`; ruled the frozen head of record, DL-803) |
-| Build the hand checks run on | N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (the squash of PR #1182, AQP-643, on `master`; package 50742183291), on top of N-quadruple-prime `eeec42227edc1f6bdac8bb743e5398bdab1b66f6` (PR #1180) and N-triple-prime `2370748edd2e46c7c0e971fce7b4f3683dd3160e` (PR #1178); those two are no longer the hand-check build. The delivery lead's hand checks run on N-5, not on N. Whether it becomes the frozen head, with its own package and regression of record, is master's ruling and is not written here (DL-910, DL-919). The two rows below still name N; they are reference only until that ruling |
-| Package of record | `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124` (the Windows install package built from N, run 49601252752; the zip's own hash, not the artifact's). **Keep this exact file: it cannot be rebuilt byte-identical, and its CI copy expires on 2026-12-29 (RISK-058).** See "Deployment & Rollback" |
-| Regression of record | CI run 49601252772, N's push run: 2,931 passed, 98 skipped, 0 failed, 0 flaky (read by QA, ruled on by master, DL-803) |
+| Frozen head (N-5) | `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (the squash of PR #1182, AQP-643, on `master`; the frozen head of record, DL-932). It replaces N, `eadb32e024554aa4d8ecf13b15314374f9d3a213` (DL-803), which is an ancestor of it and is now reference only |
+| Build the hand checks run on | N-5, the frozen head above (the squash of PR #1182, AQP-643; Windows package run 50742183291). The earlier hand-check builds, N-quadruple-prime `eeec42227edc1f6bdac8bb743e5398bdab1b66f6` (PR #1180) and N-triple-prime `2370748edd2e46c7c0e971fce7b4f3683dd3160e` (PR #1178), are not the build of record (DL-910, DL-919) |
+| Package of record | `accucut-0.1.0-543cb52-win-x64.zip`, SHA-256 `5c2aea7ffa851d46bc7682f7f0c4d01ea5c584198f656bf15bf5d6fc23402b99` (the Windows install package built from N-5, Windows package run 50742183291, artifact `accucut-windows-package`; the zip's own hash, not the artifact's). The run's install-script tests (Pester) passed: 639 passed, 0 failed. **Keep this exact file: it cannot be rebuilt byte-identical, and its CI copy expires on 2027-01-04 (RISK-058).** See "Deployment & Rollback" |
+| Regression of record | CI run 50742183282, N-5's push run on `master`, attempt 1: 7 of 7 jobs green; end-to-end tests 3,012 passed, 184 skipped, 0 failed, 1 flaky. The one flaky test is FLK-1178-01, the known pre-existing flake in `estimate-review-action-bar.spec.ts` (it failed once and passed on its retry; accepted by the coordinator, recorded on #1179 and in the DL-312 list, to be fixed after G8) |
 
 ## What G8 does and does not approve
 
@@ -27,9 +28,10 @@ where the customer tests, and it has no background worker, so it sends no e-mail
 scheduled jobs.
 
 **Rule that does not change: the 10 December Windows package (`b5136464`), and anything built from the older frozen
-commit `4a9b59d3`, is never installed or deployed for anyone.** The older frozen commit is replaced by N, and its package
+commit `4a9b59d3`, is never installed or deployed for anyone.** The older frozen commit is replaced by N-5, and its package
 by the package of record above. This is a statement, not an item the delivery lead accepts: the unzipper limit that once
-came with it (KG-11) is closed, because N holds the fixed library copy.
+came with it (KG-11) is closed, because N-5 holds the fixed library copy (N-5 is a later commit than N on `master`, and
+the security check, Stage 7, is green on its push run).
 
 ## Highlights
 
@@ -173,7 +175,7 @@ The full list of defects closed in the final review and the regression is in QA'
 
 | Defect | Summary |
 |--------|---------|
-| DEF-200 (AQP-567, #1033) | The Lead's and Admin's cost view sometimes missed its 200 ms page-speed limit by a little on slower test machines. The fix loads the parts tree on that page in slices just after the first paint. **Fix merged, pass at the frozen head, 0 of 2 Nightlies.** The count updates as the next two scheduled `master` Nightlies land; G8 does not wait for them. **It closes when two scheduled `master` Nightlies after the frozen head each pass on the cost view (at most 200 ms, median of 5).** If the cost view alone misses after sign-off, nothing is reverted: DEF-200 stays open and the miss goes to the delivery lead the same day. Only a new regression caused by the fix is a reason to revert; that is done by a new pull request, and its package is not installed until master has read it and the delivery lead agrees (DL-806, DL-781 (iv)) |
+| DEF-200 (AQP-567, #1033) | The Lead's and Admin's cost view sometimes missed its 200 ms page-speed limit by a little on slower test machines. The fix loads the parts tree on that page in slices just after the first paint. **Fix merged, pass at the frozen head (N-5), 2 of 2 Nightlies, no misses (DL-932): the cost view's median blocking time was 97 ms (Nightly 50746850173) and 116 ms (scheduled Nightly 50749545261), against the 200 ms line; DEF-200 can close.** (A third run, 50749033467, was cancelled; it is neither a pass nor a miss.) It closes when two `master` Nightlies after the frozen head each pass on the cost view (at most 200 ms, median of 5); that is now met. If the cost view alone misses after sign-off, nothing is reverted: DEF-200 stays open and the miss goes to the delivery lead the same day. Only a new regression caused by the fix is a reason to revert; that is done by a new pull request, and its package is not installed until master has read it and the delivery lead agrees (DL-806, DL-781 (iv)) |
 | DEF-087, DEF-163, DEF-173 (three Sev-2 defects on the Windows route: backup restore, safe database updates, the update from a folder path) | The fixes are merged and proven by the Windows automatic checks (Stage 13). **Real-hardware proof is deferred with the local install** (DL-753, DL-755). They are not waived as defects. DEF-163's and NFR-010's proof on the website is an H1 release item |
 | Other closed defects | See QA's G8 regression summary |
 
@@ -190,7 +192,7 @@ new surprise. "First update" means the update that follows go-live (release plan
 | **KG-7** | The largest estimates take longer to download as Excel. Up to 50 parts with 50 pictures downloads within 10 seconds. The largest the portal allows (500 parts, up to 500 pictures) takes up to about a minute (14 to 67 seconds on the delivery PC). A known limit, not a fault | Wait for the file. If a very large export fails, tell the Admin | None scheduled. The timing is taken on the web host (H1) |
 | **KG-8** | **The rates are not pre-filled on a new install.** The Process Master and Material Master start with names and units and no values. A rate left empty prices at 0 | Before creating the first customer, the Admin types the 15 Process Master rates and the three materials (price per kg, specific gravity, scrap rate) and the two exchange rates from the delivery lead's sheet, and a second person reads each value back. **Order matters:** a customer copies the rates when it is created, so a customer created first starts at 0 | None. Pre-filled rates are parked (FR-114) |
 | **KG-9** | **A checkpoint covers fields and formulas only, not master data.** Every change to a rate, material price, exchange rate or list is in the audit record with the old and new value, but a checkpoint cannot restore them | To undo a wrong rate, type the old value back; the audit record shows it. Save a checkpoint before changing fields or formulas | CR-03, after G8. It will be carried by the website's first deploy |
-| **KG-10** (PRF-G8-05, Minor) | **Very large estimates make the Lead's and Admin's review page busy for longer.** Above about 250 rows (parts and sub-parts together) the page reacts more slowly to taps and clicks while it is first shown. At 500 rows, the most the portal allows, it is busy for about 0.4 seconds after it loads (360 to 415 ms against a target of 200 ms). At 1 and 53 rows it is well within the target. The 250-row point is a straight-line estimate. The delivery lead said on 10 December that all of Accucut's estimates stay under about 250 rows, so this is not expected to be seen. It is a known limit and not a fault, and it is not new in this release | Nothing to do. Very large estimates still open and work | After the release: GitHub #1099. No date. **It becomes Major** if an estimate above about 250 rows is expected or seen in use |
+| **KG-10** (PRF-G8-05, Minor) | **Very large estimates make the Lead's and Admin's review page busy for longer.** On an estimate of about 500 rows (parts and sub-parts together, the most the portal allows), the page can take up to about half a second to respond to the first tap or key after it opens; smaller estimates are not affected. The figures, measured on the release build (N-5) with the phone-class test on a Wi-Fi connection, median of 5 runs, against a target of 200 ms: a Draft estimate is busy for **267 ms**, a Prepared one for **514 ms** (the five runs from 427 to 601 ms) and an Approved one for **409 ms**. The page still shows its content in about 0.4 seconds (425, 386 and 411 ms against a line of 2,000 ms). At 1 and 53 rows it is well within the target (3 to 22 ms). The 200 ms target is the portal's page-speed line (NFR-009), and this page is over it in all three states at 500 rows. The delivery lead accepted this for the first release (answer A to DL-930, 21 December). The 250-row point is a straight-line estimate. The delivery lead said on 10 December that all of Accucut's estimates stay under about 250 rows, so this is not expected to be seen. The first figures for this limit (10 December: about 0.4 seconds, 360 to 415 ms) were lower; on the release build the Prepared state reads higher, and the cause is not known. It is a known limit and not a fault, and it is not new in this release | Nothing to do. Very large estimates still open and work | After the release: GitHub #1099. A trace of the Prepared load is being taken for information, and a fix is planned for the first update. No date. **It becomes Major** if an estimate above about 250 rows is expected or seen in use |
 | **DEF-171** (Sev-2, AQP-537, #929) | If an estimate is changed, ignored, unlocked, sent back, approved again or has its approval cancelled in another window while the Approve and lock, Cancel approval, Remove price or Mark as quoted box is open, keyboard focus can return to the top of the page. Nothing is lost and no price or data is affected | Press Tab to reach the page again | **Fixed in the first update after G8.** No product fix can merge before G8 (DL-780 (c)(iv)) |
 | **UX-DEV-1** (G8-C-ENGGHOST) | The Engineer's first wait on the estimate screen shows three grey bars, not the cards drawn in the SCR-05 mock-up. A design deviation, open at the freeze | None needed; the screen works | After G8 (#836 is parked until then) |
 | **SCR07FIG** (G8-C-SCR07FIG, DEF-136, Sev-4) | On SCR-07 the tree rows show no count or figure. The Lead reads them on the cost review (SCR-06) | Use SCR-06 | Not scheduled |
@@ -236,17 +238,18 @@ customer is on the website):
 
 ## Deployment & Rollback
 
-- **Where this goes.** G8 approves the product at N, not a deployment (see the scope line above). The website's first
+- **Where this goes.** G8 approves the product at N-5, not a deployment (see the scope line above). The website's first
   deploy (H1) carries this release plus CR-03 and CR-04, and is decided on its own.
-- **The package.** `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256
-  `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`, from Windows package run 49601252752. It is the
-  Windows package built from N. It holds the fixed copy of the zip library (unzipper 0.12.5 or later) and passes the
+- **The package.** `accucut-0.1.0-543cb52-win-x64.zip`, SHA-256
+  `5c2aea7ffa851d46bc7682f7f0c4d01ea5c584198f656bf15bf5d6fc23402b99`, from Windows package run 50742183291 (artifact
+  `accucut-windows-package`; its install-script tests passed, 639 passed and 0 failed). It is the
+  Windows package built from N-5. It holds the fixed copy of the zip library (unzipper 0.12.5 or later) and passes the
   automatic security check (Stage 7). It is built and CI-proven, not rehearsed (KG-12). **Never install or deploy the
   10 December package `b5136464`, or anything built from `4a9b59d3`.** That package holds the older library copy named
   in security notice GHSA-2756-j7rr-9464; the portal cannot reach the flaw, but the package is void.
 - **Keep the package of record (RISK-058).** The zip cannot be rebuilt byte-identical: each build writes the time it was
-  built into the package, so a later build, even of N, has a different SHA-256. This exact file must be kept. Its copy in
-  the automatic checks expires on 2026-12-29, so it must be copied to a safe place before then. Every later `master` build
+  built into the package, so a later build, even of N-5, has a different SHA-256. This exact file must be kept. Its copy in
+  the automatic checks expires on 2027-01-04, so it must be copied to a safe place before then. Every later `master` build
   makes a package with another name and hash; none of them is the package of record, and none is installed or deployed
   on that basis (DL-805). When the install test runs, it uses the package of the head it is run on, read under its own
   run and named by its own SHA-256.
@@ -284,12 +287,13 @@ customer is on the website):
 | Item | Value |
 |------|-------|
 | Final review (three reviewers) and QA's regression summary | `docs/07-qa/final-review-g8.md`, `docs/07-qa/g8-regression-summary.md` |
-| Frozen head N | `eadb32e024554aa4d8ecf13b15314374f9d3a213` (DL-803) |
-| Regression of record | CI run 49601252772 (N's push, attempt 1): 2,931 passed, 98 skipped, 0 failed, 0 flaky. All 98 skips are by-design gates (96 width, pointer or project; 2 measurement-only) |
-| Windows package and hash | `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`, run 49601252752. Cannot be rebuilt byte-identical; keep this file, its CI copy expires 2026-12-29 (RISK-058) |
-| NFR-009 reading on N | Nightly 49592047468 (its head has the same tree as N, DL-803). Lighthouse, Wi-Fi profile: cost view TBT median 83 ms against 200 ms; every route within 200 ms; CLS 0.000 in 10 of 10 cost-view reports (as relayed, DL-802 (4)) |
-| NFR-010 reading on N | The same Nightly, job "Capacity and latency (NFR-010, NFR-011)", green: 25 users, 0 errors on every line. Page reads and the part save: p95 12 to 44 ms against the 500 ms line. With a 500-part export running: p95 up to 340 ms against 500 ms. (The same run's separate "CI feedback time" job is red; that is the G8-C-CI item listed above) |
-| DEF-200 | Fix merged, pass at the frozen head, 0 of 2 Nightlies |
+| Frozen head N-5 | `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (DL-932). Replaces N, `eadb32e024554aa4d8ecf13b15314374f9d3a213` (DL-803), now reference only |
+| Regression of record | CI run 50742183282 (N-5's push, attempt 1): 7 of 7 jobs green; 3,012 passed, 184 skipped, 0 failed, 1 flaky (FLK-1178-01, the known pre-existing flake, accepted by the coordinator). Earlier, for N: CI run 49601252772, 2,931 passed, 98 skipped, 0 failed, 0 flaky (reference only) |
+| Windows package and hash | `accucut-0.1.0-543cb52-win-x64.zip`, SHA-256 `5c2aea7ffa851d46bc7682f7f0c4d01ea5c584198f656bf15bf5d6fc23402b99`, Windows package run 50742183291 (Pester 639 passed, 0 failed), artifact `accucut-windows-package`. Cannot be rebuilt byte-identical; keep this file, its CI copy expires 2027-01-04 (RISK-058). The package built from N (`accucut-0.1.0-eadb32e-win-x64.zip`, run 49601252752) is reference only |
+| NFR-009 reading on N-5 | Measurement Nightly 50742698156 (the product code is N-5; Wi-Fi profile, median of 5, in the runner window). The Lead's 500-row page, page-busy time (TBT) against the 200 ms line: Draft 267 ms, Prepared 514 ms (427 to 601), Approved 409 ms, over the line and accepted under KG-10; LCP 386 / 425 / 411 ms against 2,000 ms. The 1-row and 53-row pages are within both lines. Cost view 71 ms, customers 23, queue 3, assign 0 and the Engineer's 500-part page 38 ms (DL-930 (3)) |
+| NFR-009 reading on N (reference) | Nightly 49592047468 (its head has the same tree as N, DL-803). Lighthouse, Wi-Fi profile: cost view TBT median 83 ms against 200 ms; every route within 200 ms; CLS 0.000 in 10 of 10 cost-view reports (as relayed, DL-802 (4)) |
+| NFR-010 reading on N (reference) | The same Nightly, job "Capacity and latency (NFR-010, NFR-011)", green: 25 users, 0 errors on every line. Page reads and the part save: p95 12 to 44 ms against the 500 ms line. With a 500-part export running: p95 up to 340 ms against 500 ms. (The same run's separate "CI feedback time" job is red; that is the G8-C-CI item listed above) |
+| DEF-200 | Fix merged, pass at the frozen head N-5, **2 of 2, no misses** (DL-932). Leg 1: Nightly 50746850173, cost view median TBT 97 ms, runner benchmarkIndex 2493. Leg 2: scheduled Nightly 50749545261, 116 ms, benchmarkIndex 2928. The cancelled dispatch 50749033467 is neither a leg nor a miss. Both against the 200 ms line (floor 1,946) |
 | Rollback statement | `docs/04-architecture/architecture.md` section 9.7.1 (`bacc5c0a`) |
 
 ## Issues for other roles
@@ -308,8 +312,9 @@ customer is on the website):
 3. **scrum-master.** KG-8's "typed on a new install" and UP-1 are written for the Windows route; the website's new
    database needs the same typing step (H1's own notes should repeat KG-8).
 4. **solution-architect.** The web-host wording for the e-mail switch is yours; this file only points to it.
-5. **master / orchestrator (20 and 21 December, N-quadruple-prime and N-5).** The header, "Frozen head (N)", "Package of record",
-   "Regression of record" and the "Evidence" table still name N `eadb32e0` (DL-803). DL-910 and DL-919 unfroze the later heads.
-   They are left as written until master rules the new frozen head; the "Build the hand checks run on" row and the section
-   "The no-dash and wider-page changes" are added, nothing else is rewritten. The new section words SCR-10 as QLT-N4-04 asks
-   ("no bare dash where a figure is missing; SCR-10 mirrors the file's empty cells"), not "every missing figure says Not available".
+5. **master / orchestrator (21 December, N-5).** Done: the header, "Frozen head", "Package of record", "Regression of record"
+   and the "Evidence" table now name N-5 (`543cb520`), on DL-932, and KG-10 carries N-5's figures (267 / 514 / 409 ms). The earlier
+   N rows are kept in the Evidence table as reference. The new section "The no-dash and wider-page changes" words SCR-10 as QLT-N4-04
+   asks ("no bare dash where a figure is missing; SCR-10 mirrors the file's empty cells"), not "every missing figure says Not
+   available". The DL-312 list is not repeated in these notes, so no #1183 line is added here (its line is in
+   `docs/06-reviews/final-g8/dl-312-list.md`).
