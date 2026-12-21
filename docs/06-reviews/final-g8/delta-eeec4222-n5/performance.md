@@ -66,7 +66,7 @@ The closing line reads "JS budget: all 24 rows are within their limit (default 2
 
 The two config routes moved by 28 B and 13 B each way, as the source predicts: a string added, a `span` and its classes removed. Neither is near a limit. **`/estimates/[code]` is untouched at the byte level, as the source also predicts** (the only changed file it reaches is server-only). This also means the `+1 B` I could not explain at `eeec4222` (PRF-N4-02) did not recur here: no lazy chunk of this route changed this time either.
 
-**Master push run on `543cb520`: PENDING.** CI 50742183282 was `in_progress`. The tree is the PR head's tree, so I expect the same lines; **that is an expectation, not a reading.** The orchestrator should send me its Stage 11b job (it is the same step, near the end of the job; in the PR run it is at log lines 3426 to 3444).
+**Master push run on `543cb520`: READ (5.10).** CI 50742183282, job 156579730519 ("Stages 1 to 11b"): the six rows above are the same to the byte (`/estimates/[code]` 196,965, 35 B under 197,000).
 
 ## 2. The CSS (DL-926 C8)
 
@@ -107,7 +107,7 @@ DL-926's own figure ("about 2.1 KB raw, about 0.6 KB gzip") is the same order: *
 
 ## 5. Nightly reads (part 2a: the measurement Nightly 50742698156; part 2b: master DEF-200 leg 1 at N-5 is in 5.9; leg 2 is pending)
 
-**Nightly reads: part 2a (5.1 to 5.8) and part 2b, master DEF-200 leg 1 at N-5 (5.9), are read; DEF-200 leg 2 (Nightly 50749033467) and the trace run are pending (5.10).** The measurement run is read from its four job logs (jobs API, colour codes stripped, read as data) and from its `lighthouse-reports` and `capacity-report` artifacts (`gh run download`, read-only, into new folders of the session temporary folder; numbers only, by the script used at N-quadruple-prime, no HTML report opened). Graded as DL-926 (7) rules. **This run is never a DEF-200 leg** (DL-910 (7) (v)).
+**Nightly reads: part 2a (5.1 to 5.8), part 2b, master DEF-200 leg 1 at N-5 (5.9), and part 2c, Stage 11b of the master push run (5.10), are read; DEF-200 leg 2 (Nightly 50749033467) and the trace run are pending (5.11).** The measurement run is read from its four job logs (jobs API, colour codes stripped, read as data) and from its `lighthouse-reports` and `capacity-report` artifacts (`gh run download`, read-only, into new folders of the session temporary folder; numbers only, by the script used at N-quadruple-prime, no HTML report opened). Graded as DL-926 (7) rules. **This run is never a DEF-200 leg** (DL-910 (7) (v)).
 
 ### 5.1 Identity (DL-855 (a) to (e), DL-929)
 
@@ -240,13 +240,29 @@ Read from the four job logs (jobs API, colour codes stripped, read as data) and 
 
 **Sweep (job 156594524657): success, 165 passed, 0 failed, 0 flaky, 0 skipped.** **"CI feedback time" (job 156594524567): the known failure**: p95 30 m 19 s, median 27 m 44 s over 9 runs, exit code 1, the same as the measurement run's; the only failing job (G8-C-CI, frozen).
 
-### 5.10 Still pending
+### 5.10 Part 2c: Stage 11b on the master push run 50742183282 at `543cb520`
+
+Read from the job log of **"Stages 1 to 11b", job 156579730519** (`push`, branch `master`, head `543cb5209a25ce718ec5084fb7ce2b02a56b6368`, attempt 1, success, 06:21:04Z to 06:29:39Z; jobs API, colour codes stripped, read as data), lines of the Stage 11b output. **The head is the N-5 squash itself, so this is the figure of record on master** (the PR run read the merge ref `d7934c6f`, whose tree equals the head's).
+
+| Route | gzip B | Limit | Headroom | PR run 50737573162 | Change |
+|-------|-------:|------:|---------:|-------------------:|-------:|
+| **`/estimates/[code]`** | **196,965** | 200,000 (DL-613: **197,000**, not raised) | 3,035 (**35 B under 197,000**) | 196,965 | **0** |
+| `/estimates/[code]/costs/[slNo]` | 169,042 | 200,000 | 30,958 | 169,042 | 0 |
+| `/estimates/[code]/export` | 170,611 | 200,000 | 29,389 | 170,611 | 0 |
+| `/config/fields` | 178,348 | 200,000 | 21,652 | 178,348 | 0 |
+| `/config/fields/[id]/formula` | 172,410 | 200,000 | 27,590 | 172,410 | 0 |
+| `/config/fields/new` | 172,873 | 200,000 | 27,127 | 172,873 | 0 |
+
+**Result: the log ends "JS budget: all 24 rows are within their limit (default 200,000 bytes gzip)"; 22 PASS rows with a figure, plus `/` (redirects to /queue) and `/design-system` (404 in production), both "not measured" as required.** The six figures above equal the PR run's to the byte, which confirms the PR run's figures for the merged head (my expectation in 5.10 of the earlier version was met; the expectation is now a reading). Nearest to the 200,000 B default among the other routes: `/queue` 195,741 (headroom 4,259) and `/masters/materials` 192,914 (7,086); neither is in this range. **RISK-060 and PRF-N5-01 stand: 35 B of room on `/estimates/[code]` under 197,000, not raised.** The same job also ran `prisma generate`, `next build`, lint, type-check and the unit and integration tests before Stage 11b, all green (the job is "success").
+
+**The second job in the run, "Stages 1 to 11", job 156591640105** (06:48:52Z to 06:49:00Z, 8 s, attempt 1, success): **it is the CI roll-up gate and measures nothing of performance.** It reads `RESULT_VERIFY` and `RESULT_E2E` (both `success`), prints "VERIFY: success / E2E: success", then runs `ci-run-summary.ts` to write the "CI run time (AQP-243)" table. It started after the five E2E shards finished (06:48:52Z), which is why it carries the name of the whole path. It builds nothing and has no Stage 11b. Its figures: **path 27 m 53 s** (queue wait excluded; a few seconds short of the NFR-009 figure by its own note), "Stages 1 to 11b" 8 m 35 s, E2E shards 18 m 43 s, 21 m 00 s, 23 m 39 s, 25 m 50 s and 27 m 37 s (slowest shard 5: set-up 1 m 18 s, tests 26 m 14 s, ending 19 m 05 s after Stages 1 to 11b), node_modules cache hit in every job. **This is the same CI-feedback-time item as before (PRF-N5-05): the path is 27 m 53 s against the 10 m target, the known G8-C-CI failure, and it is the push run, not a PR run (the PR run read 760 s, PRF-N5-05).**
+
+### 5.11 Still pending
 
 | Item | Needs | Note for the read |
 |------|-------|-------------------|
 | **Master DEF-200 leg 2 at N-5, Nightly 50749033467** (dispatched, in progress when I looked) | The run to finish; the orchestrator's message | Same reading as 5.9: cost-view median TBT at most 200 ms (watch 150), a benchmarkIndex under 1,946 unread; and every key screen against 200 ms and 2,000 ms: **the customers master (170 ms in leg 1) is the one to look at first** |
 | **The trace run on `measure/prf-n5-trace` `067b5822`** (after leg 2; DL-931) | The run, its ids and what it reads | **Information only, not a fourth PRF-N4-06 reading** (master's word). Its identity checks are not the measurement branch's: check what the branch adds beyond the two measurement files before reading |
-| Master push run 50742183282, Stage 11b | The run to finish; its job id | Expect 196,965 / 169,042 / 170,611 and 178,348 / 172,410 (section 1) |
 | Master's ruling on PRF-N5-06 and the delivery lead's on the N-5 freeze (DL-930) | Master; the delivery lead | The residual of PRF-N4-06 does not close (5.6); NFR-009's absolute TBT line is 200 ms (prd.md:313) and the 500-row pages read 267 / 514 / 409 ms against it |
 
 ## 6. What I checked and found sound
@@ -273,12 +289,12 @@ Read from the four job logs (jobs API, colour codes stripped, read as data) and 
 | To | Issue |
 |----|-------|
 | master | (0) **Part 2a:** record PRF-D-02 and G8-C-DEF145CLS as MET at N-5 (5.4, 5.5); **rule on PRF-N5-06 the same day: the third PRF-N4-06 reading is in the window and reads Prepared 514 ms, over the 378 ms closing line (DL-926 (7)(a)); it does not close** (5.6). (1) RISK-060 still reads **35 B** of room on `/estimates/[code]` (196,965 B); the limit is not raised (PRF-N5-01). (2) C8: the built stylesheet is not exposed by CI; the CSS figure is the diff's, an estimate (PRF-N5-02). If a build-level figure is wanted, it needs someone who may build. (3) The master push run 50742183282 had not finished when I read it: record Stage 11b from it, expected 196,965 / 169,042 / 170,611 and 178,348 / 172,410 on the two config routes |
-| orchestrator | Send me DEF-200 leg 2 (Nightly 50749033467) and the trace run on `measure/prf-n5-trace` when they finish; section 5.10 stays open until then. **Part 2b is read (5.9).** Also the master push run 50742183282's Stage 11b job, if it has not been read. My downloads are in the session temporary folder (the PR run's job logs, four job logs and two artifacts of the measurement run, and a small estimate folder; CI output only; nothing was opened in a browser) |
+| orchestrator | Send me DEF-200 leg 2 (Nightly 50749033467) and the trace run on `measure/prf-n5-trace` when they finish; section 5.11 stays open until then. **Part 2b is read (5.9).** **Part 2c (Stage 11b of the master push run) is read (5.10).** My downloads are in the session temporary folder (the PR run's job logs, four job logs and two artifacts of the measurement run, and a small estimate folder; CI output only; nothing was opened in a browser) |
 | master | DEF-200 leg 1 at N-5 reads 97 ms (a pass, 1 of 2); no key-screen median is over 200 ms or 2,000 ms (section 5.9). For your information only: the customers master reads 170 ms median TBT (30 ms under the line, over the 150 ms watch line, runs 81 to 188 ms), on a runner at benchmarkIndex 2493; no code of it changed in this range |
 | product-manager | PRD NFR-009 row: record 197,000 B (DL-613) for `/estimates/[code]` and say whether CI is to enforce it (PRF-G8-04, still open); and whether a CSS budget is wanted (none is set, PRF-N5-02) |
 
 ## Hand-off
-- Status: COMPLETE for parts 1, 2a and 2b (source, Stage 11b of the PR run, the CSS per DL-926 C8, the measurement Nightly 50742698156 and master DEF-200 leg 1, Nightly 50746850173). **Pending by design:** the master run 50742183282's Stage 11b, DEF-200 leg 2 (Nightly 50749033467) and the trace run (section 5.10)
+- Status: COMPLETE for parts 1, 2a, 2b and 2c (source, Stage 11b of the PR run and of the master push run 50742183282, the CSS per DL-926 C8, the measurement Nightly 50742698156 and master DEF-200 leg 1, Nightly 50746850173). **Pending by design:** DEF-200 leg 2 (Nightly 50749033467) and the trace run (section 5.11)
 - Verdict: **APPROVE WITH COMMENTS**. Findings by severity: Blocker 0, Critical 0, Major 0, Minor 2 (PRF-N5-01, PRF-N5-06), Info 4 (PRF-N5-02 to PRF-N5-05)
 - Figures of record: head **`543cb5209a25ce718ec5084fb7ce2b02a56b6368`** (tree equal to the PR head's). Stage 11b on PR run 50737573162, job 156565490869: `/estimates/[code]` **196,965 B** (35 B under 197,000, 0 B from `eeec4222`); `/costs/[slNo]` **169,042 B** (0); `/export` **170,611 B** (0); `/config/fields` 178,348 (-28); `/config/fields/[id]/formula` 172,410 (+13). **CSS (C8):** the block **2,022 B raw, 740 B gzip alone (+446 B in the file); about 1.6 KB raw and 0.5 KB gzip minified (estimate)**; no growth beyond the block by source; built stylesheet not exposed by CI. Master push run 50742183282: `in_progress`, not read **Measurement Nightly 50742698156 (`measure/prf-n5-lead` `f44c1c92`, parent `543cb520`): benchmarkIndex 2837 Wi-Fi (+9.3 %, in the window), 2800 Slow 4G; PRF-D-02 MET (Prepared 1 row 288 / 19, 53 rows 305 / 9); G8-C-DEF145CLS MET; 500-row TBT 267 / 514 / 409 ms: Prepared over the 378 ms line, PRF-N4-06 does not close (PRF-N5-06, to master).**
 - Artefacts written/updated: `docs/06-reviews/final-g8/delta-eeec4222-n5/performance.md` (this file; not committed)
