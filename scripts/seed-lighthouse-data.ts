@@ -138,6 +138,13 @@ async function seedTree500Estimate(
   return estimateId;
 }
 
+/**
+ * PRF-N5 TRACE, MEASUREMENT ONLY (never merged): the two estimates whose review page is traced (`LEAD_REVIEW_PAGES` of `lighthouserc.cjs`). They are made the way the earlier review readings made theirs (the same
+ * 500 parts, the same kind rule, the Prepared one calculated through the portal by the Engineer), so that the readings can be compared.
+ */
+const TRACE_DRAFT_CODE = 'Q-2097-0007';
+const TRACE_PREPARED_CODE = 'Q-2097-0008';
+
 async function isSeeded(client: Client): Promise<boolean> {
   const rows = await client.$queryRaw<ReadonlyArray<{ found: boolean }>>`SELECT EXISTS (SELECT 1 FROM tasks WHERE code = ${WORKSPACE_CODE}) AS found`;
   return rows[0]?.found === true;
@@ -162,6 +169,9 @@ async function run(): Promise<void> {
     const costEstimateId = await seedTree500Estimate(client, { ...common, code: COST_CODE });
     // Calculate takes the whole path for 500 parts, as the Engineer's button does; the estimate is then Prepared and its cost details open for the Lead and the Admin.
     await calculateOverHttp(origin, await signInOverHttp(origin, engineer.email, engineer.password), costEstimateId);
+    await seedTree500Estimate(client, { ...common, code: TRACE_DRAFT_CODE });
+    const tracePreparedId = await seedTree500Estimate(client, { ...common, code: TRACE_PREPARED_CODE });
+    await calculateOverHttp(origin, await signInOverHttp(origin, engineer.email, engineer.password), tracePreparedId);
     process.stdout.write('seed-lighthouse-data: the data was made (500 customers, 25,000 rates, 200 materials, 300 queue tasks, two estimates of 500 parts, one calculated).\n');
   } finally {
     await client.$disconnect();

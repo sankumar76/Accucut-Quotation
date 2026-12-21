@@ -40,8 +40,25 @@ const KEY_SCREENS = [
   { path: '/estimates/Q-2099-0002/costs/1.1.1', role: 'ADMIN' },
 ];
 
+/**
+ * PRF-N5 TRACE, MEASUREMENT ONLY (never merged): the review page (`/estimates/[code]`) of a 500-row estimate in Draft and in Prepared, measured as the Admin, who gets the same review as the Lead. The codes are
+ * the estimates that `scripts/seed-lighthouse-data.ts` makes (`TRACE_DRAFT_CODE` and `TRACE_PREPARED_CODE`). `scripts/lighthouse-trace-config.mjs` keeps the trace of every run of these two pages (it lists the same two addresses).
+ */
+const LEAD_REVIEW_PAGES = [
+  { path: '/estimates/Q-2097-0007', role: 'ADMIN' }, // 500 rows, Draft
+  { path: '/estimates/Q-2097-0008', role: 'ADMIN' }, // 500 rows, Prepared
+];
+
 /** Measured and reported, not asserted. */
-const REPORTED_PAGES = [{ path: '/about', role: 'ADMIN' }];
+const REPORTED_PAGES = [{ path: '/about', role: 'ADMIN' }, ...LEAD_REVIEW_PAGES];
+
+/**
+ * PRF-N5 TRACE, MEASUREMENT ONLY (never merged): the Lighthouse config that keeps the traces (an absolute path: Lighthouse refuses a relative one in a config file), and, in the Slow 4G step only, the
+ * V8 sampling profiler's trace category, which gives the per-function breakdown. The Wi-Fi step runs with the default categories, so its Total Blocking Time is read as before; the profiler adds
+ * work to the page, so the Slow 4G figures of this branch are not comparable with other runs.
+ */
+const TRACE_CONFIG_PATH = require('node:path').resolve(__dirname, 'scripts/lighthouse-trace-config.mjs');
+const PROFILER_CATEGORY = 'disabled-by-default-v8.cpu_profiler';
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -74,6 +91,8 @@ function buildConfig({ profile, baseUrl, keyScreens, reportedPages, env }) {
         throttlingMethod: 'simulate',
         throttling,
         onlyCategories: ['performance'],
+        configPath: TRACE_CONFIG_PATH,
+        ...(profile === 'slow4g' ? { additionalTraceCategories: PROFILER_CATEGORY } : {}),
         // Keep the session cookie between the runs of a page (the sign-in is done once, before them).
         disableStorageReset: true,
       },
