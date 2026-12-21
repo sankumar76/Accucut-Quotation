@@ -97,3 +97,42 @@ Not run by me: the three E2E specs (no browser, by rule); `save-formula.test.ts`
 ## 6. Result
 
 **NOTHING WEAKENED.** 23 of 23 removed or changed lines are on the C5 list; replacements are equal or stricter; the existing pins and the E2E project guards are byte for byte; no skip, only, fixme, loosened matcher, longer timeout or removed assertion in any existing test. All of A1 to A8, B1 to B8 and B1+ have a mapped test. The 157 unit tests I ran pass. Open items N-1 and N-2 go to master and the ux-expert; no defect is raised.
+
+---
+
+# Re-check on `e0110f91` (DL-927 C14), appended 2026-12-21
+
+- Range: `4e24740ddbc19c0a7b76e5a6ee741e49de1c926b` to `e0110f9124cf5de32f278f6c6fc9742ee53e1b7a` (head confirmed with `git rev-parse HEAD`; working tree clean). Binding text: DL-927 (records-u `99d2ae2b`), C14 (i) to (iv), and (4) for the docblock.
+- Commit content (`git diff --numstat 4e24740d e0110f91`): `tests/e2e/estimate-review-build-phone.spec.ts` +71 / -0; `src/lib/config/formula-preview.ts` +1 / -1. Nothing else.
+
+## Verdict: NOTHING WEAKENED, with one point of fidelity to C14 (N-5)
+
+## 1. Nothing removed, nothing added that weakens
+
+- `git diff -U0 4e24740d e0110f91 -- tests | grep -c '^-[^-]'` is **0** removed lines in `tests/`. The spec's change is 71 added lines, inserted before `roleCounts` and after the A4 call; no existing line is touched, so A1 to A7 and the existing A4 assertions (including the assembly-stretch reading) are byte for byte.
+- Searched the added lines for `.skip`, `.only`, `fixme`, `.fail(`, `timeout`, `expect.soft`, `retry`, `test.slow`, `describe`: **none**. No new matcher is looser than C14 words it; the new assertions are `toBeGreaterThan`, `toEqual` (exact) and `Math.abs(...) <= EDGE` (0.5, the C14 tolerance).
+- The `src` change is one docblock line (`formula-preview.ts:14`, "shown as the dash" becomes "shown as Not available"): comment only, as DL-927 (4) allows. No code, no export.
+- Run by me: `npx vitest run tests/unit/own-width-files.test.ts tests/unit/one-width-tag.test.ts tests/unit/e2e-shards.test.ts tests/unit/config/formula-preview.test.ts`: 4 files, 38 tests, passed. `npx eslint` on the spec and `formula-preview.ts`: no output (clean). The E2E case itself is not run by me (no browser); CI runs it.
+
+## 2. C14 (i) to (iv), against DL-927's words
+
+| Term | Implemented at (spec lines of `e0110f91`) | Result |
+|---|---|---|
+| Where and when: new lines only, at 360 and 320, after the A4 reads | the loop `for (const width of [360, 320])` follows `await expectEmptyCellsDrawNothing(region)`, with `resize` and `toBeVisible` first (`:387-395`) | met |
+| (i) assembly row (BG empty as it comes); in a separate `evaluate`, before any edit, `gap = row.bottom - max(sl.bottom, part.bottom)`; assert `gap > paddingBottom + borderBottomWidth + 30` | `readCardEnd(region, 'assembly')` (own `evaluate`, no edit), row found as a non-empty count and an empty price; `expect(assembly.gap).toBeGreaterThan(assembly.own + 30)` (`:309-311`) | met; `own` is `parseFloat(paddingBottom) + parseFloat(borderBottomWidth)` of that row's computed style |
+| (ii) set that row's count cell `textContent` to `''` | `readBlankedCardEnd(..., 'assembly')`: `count.textContent = ''`, and the price cell is left alone (it is already empty) | met |
+| (iii) both line-2 cells `::before` `none` and height `=== 0` | `expect(blankedAssembly.before).toEqual(['none', 'none'])`, `expect(blankedAssembly.heights).toEqual([0, 0])` (`:312-313`); exact equality | met |
+| (iv) `gap` read again is within 0.5 px of `own` | `Math.abs(blankedAssembly.gap - blankedAssembly.own) <= EDGE` (`EDGE = 0.5`) (`:314`), read in the same `evaluate` after the edit, relative, no exact row height | met |
+| Edited cells restored between widths | `readBlankedCardEnd` stores `count.innerHTML` and `price.innerHTML` and writes them back before it returns, so the 320 pass reads the same rows as the 360 pass | met (note: it restores with `innerHTML`; the cells hold plain text, so the restore is exact) |
+| (iv) "on A4's blanked Part row as well" | `readBlankedCardEnd(..., 'part')` empties count and price, and `Math.abs(gap - own) <= EDGE` (`:316`) | **see N-5** |
+
+## 3. N-5: the Part-row case measures an equal row, not A4's own
+
+DL-927 says "Apply (iv) to A4's blanked Part row as well". A4's `readEmptyCells` blanks the first row whose count and price are both non-empty (`rows[0]`) and **does not restore it**, and it sets `rows[1]`'s price to `Not available`. C14's Part finder (`count !== '' && price !== ''`) runs after that, so it skips `rows[0]` (now blank) and picks the next row with both non-empty, `rows[1]` (price now `Not available`). It blanks that row's two cells, reads, and restores them.
+
+- Assertion strength: identical to what C14 words (relative, within 0.5 px). It is a Part row with an empty line 2, the same CSS case, so the result is meaningful and is not a weakening.
+- Fidelity: it is not A4's own row. A4's row is already blank in the DOM at that moment, so `gap` could have been read from it directly. If master reads "A4's blanked Part row" as that row exactly, one line should change (read `rows[0]` without an edit). If master reads it as "the Part-row case that A4 uses", it is met. Not a defect; for master's reading. No change was made by me.
+
+## 4. Result
+
+**NOTHING WEAKENED** on `e0110f91`: 0 lines removed from `tests/`; no skip, only, timeout, soft-expect or retry added; C14 (i) to (iv) are implemented for the assembly row as worded, at both widths, with the edited cells restored between widths; the `src` change is a comment. N-5 is for master's reading. Defects raised: none.
