@@ -319,3 +319,26 @@ describe('15.3: a line with no figure says "Not available" in its value and in t
     expect(/whitespace-nowrap tabular-nums">([\s\S]*?)<\/span>/.exec(lineOf('BK = 451.3981 / 90.0000'))?.[1]).toBe('5.02 €');
   });
 });
+
+// UX ruling of 20 Dec 2026, 15.9 (DL-921 E4 to E6): an exchange rate never saved leaves an operand with no value, and the worked line prints the words and not a dash; the rules sentence says what the words mean.
+describe('15.9: an operand with no value in a worked line, and the sentence about it', () => {
+  const lineOf = (html: string, working: string): string => `<li${html.split('<li').find((part) => part.includes(working)) ?? ''}`;
+
+  it('a dollar rate that was never saved: BH and BJ read the words, in the working and the value, with no dash in any line; the euro lines are as before', async () => {
+    const html = render(await viewOf({ first: { exchange: { usd: null, eur: '90' } } }));
+    const text = textOf(html);
+    expect(text).toContain('BJ = 451.3981 / Not available = Not available');
+    expect(text).toContain('BH = Not available = Not available');
+    expect(/whitespace-nowrap tabular-nums">([\s\S]*?)<\/span>/.exec(lineOf(html, 'BJ = 451.3981 / Not available'))?.[1]).toBe('Not available');
+    expect(html).toContain('BK = 451.3981 / 90.0000 = 5.02');
+    for (const part of html.split('<li').slice(1)) expect(part.split('</li>')[0]).not.toContain('—');
+  });
+
+  it('the rules sentence says what the words mean, and the dash sentences are gone', async () => {
+    const text = textOf(render(await viewOf()));
+    expect(text).toContain('Not available means there is no figure, for example after a division by zero or when an exchange rate has not been saved.');
+    expect(text).toContain('The portal keeps every digit, adds the unrounded values and rounds once, so adding the shown figures by hand can differ by a few hundredths.');
+    expect(text).not.toContain('A dash means there is no figure');
+    expect(text).not.toContain('a dash stands for');
+  });
+});

@@ -139,7 +139,7 @@ describe('AC-2: the working uses the operands really used, and a hand repeat giv
     for (const calculated of linesOf(result).filter((candidate) => candidate.kind === 'calculated')) {
       expect(calculated.formula, calculated.letter).not.toBeNull();
       expect(calculated.working, calculated.letter).not.toBeNull();
-      // Only the function name IF may remain in letters; every operand is a number, a percentage or a dash.
+      // Only the function name IF may remain in letters; every operand is a number or a percentage.
       expect(defined(calculated.working).replaceAll('IF', ''), calculated.letter).not.toMatch(/[A-Za-z]/);
     }
   });
@@ -198,10 +198,29 @@ describe('AC-4 (FR-026): a division by zero is no figure, and the rest of the ro
     expect(line(result, 'BG').value).toBe(line(working(), 'BG').value);
   });
 
-  it('an exchange rate that was never saved is no figure for the line that reads it, and its operand is a dash', () => {
+  it('an exchange rate that was never saved is no figure for the line that reads it, and its operand is the words Not available', () => {
     const none = working({ exchange: { usd: null, eur: '90' } });
-    expect(line(none, 'BH')).toMatchObject({ value: null, working: '—' });
-    expect(line(none, 'BJ')).toMatchObject({ value: null, working: '451.3981 / —' });
+    expect(line(none, 'BH')).toMatchObject({ value: null, working: 'Not available' });
+    expect(line(none, 'BJ')).toMatchObject({ value: null, working: '451.3981 / Not available' });
+  });
+
+  // UX ruling of 20 Dec 2026, 15.9 (DL-921 E4): an operand with no value is the words Not available in a worked line, and the result of a division by zero is a real figure printed as such.
+  it('the mirror: a euro rate that was never saved gives BI and BK the same words, and the line that reads the dollar rate is as usual', () => {
+    const none = working({ exchange: { usd: '80', eur: null } });
+    expect(line(none, 'BI')).toMatchObject({ value: null, working: 'Not available' });
+    expect(line(none, 'BK')).toMatchObject({ value: null, working: '451.3981 / Not available' });
+    expect(line(none, 'BH')).toMatchObject({ value: '80', working: '80' });
+    expect(line(none, 'BJ').working).toBe('451.3981 / 80.0000');
+  });
+
+  it('with a rate never saved the other lines keep their values and their working, and no working holds a dash', () => {
+    const ordinary = working();
+    for (const exchange of [{ usd: null, eur: '90' }, { usd: '80', eur: null }, { usd: null, eur: null }]) {
+      const none = working({ exchange });
+      for (const letter of ['BG', 'AK', 'BD']) expect(line(none, letter)).toEqual(line(ordinary, letter));
+      for (const candidate of linesOf(none)) expect(candidate.working ?? '', candidate.letter).not.toContain('—');
+    }
+    expect(line(working({ exchange: { usd: null, eur: '90' } }), 'BK').working).toBe('451.3981 / 90.0000');
   });
 });
 
@@ -299,7 +318,8 @@ describe('the worlds with an exchange rate never saved: everything but the worki
       ...stage.lines.map((candidate) => JSON.stringify(Object.fromEntries(Object.entries(candidate).filter(([key]) => key !== 'working')))),
     ]),
   ];
-  const workingsOf = (result: CostWorking): string[] => linesOf(result).map((candidate) => `${candidate.letter}: ${candidate.working === null ? 'none' : candidate.working}`);
+  /** Every working, with the words an operand with no value is now printed as put back to the dash it was printed as when the pins below were written (DL-921 E3 (c)): the operand text is the only thing that changed. */
+  const workingsOf = (result: CostWorking): string[] => linesOf(result).map((candidate) => `${candidate.letter}: ${candidate.working === null ? 'none' : candidate.working.replaceAll('Not available', '—')}`);
 
   const worlds = {
     'USD never saved': { usd: null, eur: '90' },

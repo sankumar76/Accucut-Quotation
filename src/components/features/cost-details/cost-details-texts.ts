@@ -56,7 +56,7 @@ export const RULES_TITLE = 'How to read the working';
 export const RULES_WORKING =
   'Each line shows its formula in column letters, then the same formula with the values it was worked out from. Inputs and rates are shown as typed, a percent rate as a percentage, and calculated values to 4 decimals. The portal works with every digit, not only the 4 shown, so repeating the arithmetic by hand gives the figure printed or, now and then, a figure a hundredth or two away from it.';
 export const RULES_ROUNDING =
-  'Money and weights are shown to 2 decimals. The portal keeps every digit, adds the unrounded values and rounds once, so adding the shown figures by hand can differ by a few hundredths. A dash means there is no figure, for example after a division by zero.';
+  'Money and weights are shown to 2 decimals. The portal keeps every digit, adds the unrounded values and rounds once, so adding the shown figures by hand can differ by a few hundredths. Not available means there is no figure, for example after a division by zero or when an exchange rate has not been saved.';
 export const RULES_READ_ONLY = 'This page only shows the formulas. They cannot be changed here.';
 export const CONFIGURATION_LINE = (at: string, number: number): string => `Calculated ${at} · configuration version ${number}`;
 
