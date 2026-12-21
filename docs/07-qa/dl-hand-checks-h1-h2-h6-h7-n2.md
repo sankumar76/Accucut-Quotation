@@ -1,17 +1,28 @@
 # G8 hand checks on N-5: H-1, H-2, H-6, H-7 (step sheet for the delivery lead)
 
-**VERSION 1.3 FOR THE DELIVERY LEAD (21 Dec 2026), written for N-5.** Run it on the hosted preview deployed from `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (section 0a). The first version of this sheet (1.0, 19 Dec) was written for N-double-prime `9b230d3b`; since then three changes were merged (#1178, `2370748e`; #1180, `eeec4222`; and #1182, `543cb520`). The first two changed what a missing figure looks like; the third (#1182) lays the "How the total is built" table out as cards on a phone and carries the same rule to two Admin screens. What is new since 1.0 is: the commit and the package (section 0a); the lines about dashes, which now say "Not available" or an empty cell (the "Changed after N-double-prime" table, L-1, L-2, and the lines L-16, L-17 and L-18); and two lines, L-16 ("assembly rows show an empty BG cell") and L-18 ("assembly rows show empty BG/Tool Cost cells on the export preview"). **Version 1.2 added** the page-width line L-19 and the tiles line L-20 (the looks of #1178, from the ux-expert's measured re-check, `docs/03-ux/rulings/n4-recheck-2026-12-20.md`), a no-lone-dash bullet in L-16, the ux-expert's confirmation of H-7 step 1, and a known limit D1 (the table on phones). **Version 1.3 adds** six lines for #1182, **L-21 to L-26** (the phone cards at 360 and at 320, the table unchanged from 768 px, and three Admin screens: the formula preview, "Shows in the cost details as", and the fields list); **removes known limit D1, because #1182 fixed it** (if you now see the BG column out of view on a phone, that is a failure, not a known limit); and adds three known limits **F1 to F3** (two edge cases of the cards, and the few dashes that stay on purpose). The "expected" values come from the rulings' arithmetic, CI assertions and the ux-expert's measurement (`docs/03-ux/rulings/n5-recheck-2026-12-21.md`); **QA ran no browser, build or test to write this sheet**. Where a step still says "N-prime", "N-double-prime" or "N-quadruple-prime" in an old heading or a quoted ruling, read "N-5"; the deployed commit is the one in section 0a, not the one in an old heading.
+**VERSION 1.4 FOR THE DELIVERY LEAD (21 Dec 2026, after the iPhone report and master's DL-937).** Only section 2 (H-1) and the H-1 part of the record table (section 6) changed; every other section is the text of 1.3. Run H-1 on the hosted preview deployed from `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (section 0a), as before.
+
+### What changed in 1.4
+- **Why.** On 21 Dec the delivery lead ran E1 and E2 on an iPhone (Safari, drawer form of the tree). **No leave dialog appeared, and the words typed were kept** when the row was opened again. Master ruled (DL-937) that this is **not a product defect**: the page saves a text when its box is left and every 30 s, a leave with nothing unsaved goes through with no question **by design**, and "words kept" means "words saved". The old sheet's rule "H-1 fails if a dialog does not appear" was written for a state its steps did not reliably produce. That is a **step-sheet error** (Sev-4, documentation; no DEF number, no Jira Bug, as on 7 Dec). QA's analysis: `docs/07-qa/h1-no-dialog-analysis-2026-12-21.md`.
+- **Part A held, H-1 not yet PASS.** E1 and E2 part A (nothing typed was lost, the page could be left) is recorded as held on 21 Dec (section 6, "Report received"). H-1 is **not** recorded PASS: the dialog steps still have to be shown on the real iPhone, once.
+- **Section 2 is replaced** by master's eleven iPhone steps. The number field is **QTY per Assy** and the value is **`1.234`** (or `1,234` on a keypad that shows a comma), not letters (letters cannot be typed on the iPhone's number pad). Airplane mode is not required.
+- **The pass and fail paragraph is replaced**: **no dialog when nothing is unsaved is correct, not a failure.** The fail list now names `1.234`.
+- **After Leave without saving**, the row's QTY per Assy shows its **earlier value** again (step 10), not "gone".
+- **Section 6**: the H-1 table now has steps 1 to 11 and a line for how you went back; the report of 21 Dec is recorded above it.
+- No other check (H-2, H-6, H-7, the LOOK lines, the known limits) changed.
+
+**Version 1.3 (21 Dec 2026), written for N-5:** Run it on the hosted preview deployed from `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (section 0a). The first version of this sheet (1.0, 19 Dec) was written for N-double-prime `9b230d3b`; since then three changes were merged (#1178, `2370748e`; #1180, `eeec4222`; and #1182, `543cb520`). The first two changed what a missing figure looks like; the third (#1182) lays the "How the total is built" table out as cards on a phone and carries the same rule to two Admin screens. What is new since 1.0 is: the commit and the package (section 0a); the lines about dashes, which now say "Not available" or an empty cell (the "Changed after N-double-prime" table, L-1, L-2, and the lines L-16, L-17 and L-18); and two lines, L-16 ("assembly rows show an empty BG cell") and L-18 ("assembly rows show empty BG/Tool Cost cells on the export preview"). **Version 1.2 added** the page-width line L-19 and the tiles line L-20 (the looks of #1178, from the ux-expert's measured re-check, `docs/03-ux/rulings/n4-recheck-2026-12-20.md`), a no-lone-dash bullet in L-16, the ux-expert's confirmation of H-7 step 1, and a known limit D1 (the table on phones). **Version 1.3 adds** six lines for #1182, **L-21 to L-26** (the phone cards at 360 and at 320, the table unchanged from 768 px, and three Admin screens: the formula preview, "Shows in the cost details as", and the fields list); **removes known limit D1, because #1182 fixed it** (if you now see the BG column out of view on a phone, that is a failure, not a known limit); and adds three known limits **F1 to F3** (two edge cases of the cards, and the few dashes that stay on purpose). The "expected" values come from the rulings' arithmetic, CI assertions and the ux-expert's measurement (`docs/03-ux/rulings/n5-recheck-2026-12-21.md`); **QA ran no browser, build or test to write this sheet**. Where a step still says "N-prime", "N-double-prime" or "N-quadruple-prime" in an old heading or a quoted ruling, read "N-5"; the deployed commit is the one in section 0a, not the one in an old heading.
 
 | Field | Value |
 |-------|-------|
-| Version | **1.3, for the delivery lead (21/12/2026).** 1.2 was 20/12/2026 (L-19, L-20, limit D1), 1.1 was 20/12/2026 (the first sheet for N-quadruple-prime), 1.0 was 19/12/2026 (written for N-double-prime), 0.2 DRAFT was 19/12/2026 (renamed `-n2`), 0.1 DRAFT 18/12/2026. Replaces `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` for the checks made on N-5 |
+| Version | **1.4, for the delivery lead (21/12/2026, after the iPhone report; master's DL-937): section 2 (H-1) and its record rows only.** 1.3 was 21/12/2026 (L-21 to L-26, limits F1 to F3). 1.2 was 20/12/2026 (L-19, L-20, limit D1), 1.1 was 20/12/2026 (the first sheet for N-quadruple-prime), 1.0 was 19/12/2026 (written for N-double-prime), 0.2 DRAFT was 19/12/2026 (renamed `-n2`), 0.1 DRAFT 18/12/2026. Replaces `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md` for the checks made on N-5 |
 | Owner | qa-engineer |
 | N-5 | The head of `master` after #1178 (`2370748e`, N-triple-prime), #1180 (`eeec4222`, N-quadruple-prime) and #1182 (AQP-643, the phone cards for "How the total is built", and "Not available" or nothing on two Admin screens): **`543cb5209a25ce718ec5084fb7ce2b02a56b6368`**. CI run of record **50742183282** (all 7 jobs green, attempt 1; one known flaky test passed on its retry, `estimate-review-action-bar.spec.ts:163` on desktop, which is not a check of this sheet). N-quadruple-prime was `eeec4222`, N-triple-prime `2370748e` and N-double-prime `9b230d3b` |
 | Where it runs | **The hosted preview, deployed from `543cb5209a25ce718ec5084fb7ce2b02a56b6368`** (N-5), or from a later `master` commit whose diff from it lists only paths under `docs/**` (DL-836). Results count only on such a deployment. **Write down the commit the deployment actually shows**, at each check (section 0, step 1). A check done on any other commit does not count, **and that includes N-double-prime `9b230d3b` , N-triple-prime `2370748e` and N-quadruple-prime `eeec4222`**: the dash lines and the phone table lines below are not true on them |
 | Data | Invented only: Test Lead, Test Engineer, Test Admin, "Test Customer 1", `@example.test`. No real customer, rate or price. Delete nothing you did not create |
 | Rulings | DL-713, DL-714, DL-793 and DL-794 (the hand checks and their terms); DL-814 to DL-833 (the tree and bar looks, the touch floor, the 248 px mouse minimum, the known limits); the rulings in `docs/03-ux/rulings/` (above all `scr06-tree-look-2026-12-16.md`, Amendments 1 to 5, A5.26 and A5.27) |
 | Known limits | Section 1 holds the **complete list in plain words**: A1 to A10, B1 to B4 (DL-890 (4)), C1 (PRF-N2-08) and C2 (DEF-237), both waived or accepted on 19 Dec, **F1 to F3 (new in 1.3)**, and the older KL-5 to KL-7. **D1 of version 1.2 is gone: #1182 fixed it.** **Do not report any of them as new** when you see them as described |
-| Source of the steps | H-1: `docs/07-qa/device-steps-DEF-152-E1-E2.md` (E1 and E2, as written), with new look lines. H-2: Appendix A9 of `docs/07-qa/g8-regression-summary.md` (ED-32), with new look lines. H-6: `docs/07-qa/final-review-g8.md` section 5, with new look lines. H-7: Appendix A5 of the summary, unchanged apart from the commit term |
+| Source of the steps | H-1: the eleven steps of section 2 (version 1.4, DL-937), the same as in `docs/07-qa/device-steps-DEF-152-E1-E2.md`, with the look lines. H-2: Appendix A9 of `docs/07-qa/g8-regression-summary.md` (ED-32), with new look lines. H-6: `docs/07-qa/final-review-g8.md` section 5, with new look lines. H-7: Appendix A5 of the summary, unchanged apart from the commit term |
 
 ## What changed since the 15 December sheet
 
@@ -70,7 +81,7 @@ A few dashes stay **on purpose** and are not part of this change: see known limi
 5. **How to set the tree width on the PC (mouse, 1024 px or wider).** Drag the thin handle on the tree's right edge, or click the handle and press the **left or right arrow key** (each press is a small step), or press **Home** on the handle (this goes to the minimum: **248 px** with a mouse, **300 px** with a finger). The **Tree width** button offers **Narrow (256 px)**, **Standard (320 px)** and **Wide**. The handle's own spoken value reads "Parts tree NNN pixels wide": if you have the browser's developer tools open you can read the number from it; otherwise use the preset and Home and do not guess a width. **Known limit C1:** on a large estimate (about 100 rows or more) dragging the handle is slow, so prefer the presets and the arrow keys; your estimates here are small, so either works, and the final width is right either way.
 6. **How to set the window width on the PC.** The browser's responsive mode (developer tools, device toolbar) set to the width in the step. Use **mouse** widths (1366 and 1024) for the mouse steps; use the real tablet or phone for touch steps. If a step says "about", a difference of a few pixels is not a failure (the tolerance of the rulings is 2 px).
 
-**Devices for H-1 (master's DL-795).** E1 and E2 passing on **one** real device, an iPhone **or** an iPad, in Safari, meets the condition. Use **Device A** (required). **Device B** is an optional extra column. **A fail on any device that is run binds G8** (typed text lost is Sev-1). Master advises the **iPhone** if only one device is used (the tree is a drawer there). Write the device, iOS and Safari versions, the date and the deployed commit. The new look lines for the **iPad** (L-H1-3 and L-H1-4) need an iPad; if only an iPhone is at hand, write "iPad lines not done" (they do not decide H-1).
+**Devices for H-1 (master's DL-795).** E1 and E2 passing on **one** real device, an iPhone **or** an iPad, in Safari, meets the condition (in 1.4 they are the eleven steps of section 2, DL-937). Use **Device A** (required). **Device B** is an optional extra column. **A fail on any device that is run binds G8** (typed text lost is Sev-1). Master advises the **iPhone** if only one device is used (the tree is a drawer there). Write the device, iOS and Safari versions, the date and the deployed commit. The new look lines for the **iPad** (L-H1-3 and L-H1-4) need an iPad; if only an iPhone is at hand, write "iPad lines not done" (they do not decide H-1).
 
 ## 0a. Deploy target, build and package of record at N-5 (rewritten 21 Dec 2026 by qa-engineer; every value read by QA with gh on 21 Dec from the CI run and its saved job log, not copied from a message)
 
@@ -99,13 +110,13 @@ QA does not edit the ux-expert's look lines on its own. The ux-expert's re-check
 | 3 | **The failed-Recalculate line** (a **new** line, to go in section 3 Part B directly **after L-4**, the action bar) | None: the sheet has no failed-Recalculate step | With the Recalculate request failing, the bar shows the 0.30 spec sentence (DEF-232) in a 34 px message row; the settled bar is **115 px** at 1366, 1024 and 768 (203 px at 360 and 320 when never calculated); no "Nothing was changed. Try again." (n2-recheck section 5; DEF-233's split at 1024 and 768 stays open, Sev-4 (A5), not withdrawn) **Done 19 Dec 2026** (applied from section 15) |
 | 4 | **The 54 px finger link** (section 3 Part D and L-H1-3, the touch lines) | The sheet does not state the wrapped link's height with a finger | A wrapped link read with a finger at tree 300 to 330 is **54 px** (A5.29.10b), within the plus or minus 2 tolerance of the 52 px in the A5.29.7 table; recorded as O-1, **not a defect** (n2-recheck section 4) **Done 19 Dec 2026** (applied from section 15) |
 
-**Pass terms checked in this sheet by QA on 19 Dec 2026 (no change needed):** **DEF-152, E1 and E2, on a real iPhone or iPad** are in section 2 (E1, E2 and the DEF-188 watch), with the Sev-1 rule in section 1. **DEF-131, ED-32, by hand** is in section 3 Part A, with the Sev-2 rule in section 1. Both stay the delivery lead's hand checks and both are **not yet run** for N-quadruple-prime.
+**Pass terms checked in this sheet by QA on 19 Dec 2026 (no change needed):** **DEF-152, E1 and E2, on a real iPhone or iPad** are in section 2 (steps 1 to 11 of version 1.4 and the DEF-188 watch), with the Sev-1 rule in section 1. **DEF-131, ED-32, by hand** is in section 3 Part A, with the Sev-2 rule in section 1. Both stay the delivery lead's hand checks and both are **not yet run** for N-quadruple-prime.
 
 ## 1. Sev rule, KNOWN LIMITS (do not report as new), and what to do if a step fails
 
 | Check | If it fails | Why |
 |-------|-------------|-----|
-| **H-1** E1, E2 (DEF-152) | **Sev-1**: typed text lost, or the page cannot be left. G8 stays blocked | DL-714 (a); DEF-152 record |
+| **H-1** steps 1 to 11 (DEF-152; E1 and E2) | **Sev-1**: typed text lost, or the page cannot be left. G8 stays blocked | DL-714 (a); DEF-152 record |
 | **H-1** LOOK lines | QA grades from your note (Sev-3 or Sev-4 for a look, Sev-2 only if a control cannot be used or the page scrolls sideways) | DL-810 to DL-833 |
 | **H-2** steps 1 to 5 (DEF-131, ED-32) | **Sev-2** (a G8 must-pass term, G8-C-FR064) | DL-714 (a); DEF-131 record |
 | **H-2** LOOK lines | QA grades from your note, as for H-1 LOOK | DL-810 to DL-833 |
@@ -157,44 +168,47 @@ Not listed, because fixed: DEF-226, DEF-228, DEF-232, DEF-234.
 
 **If a step fails:**
 1. **Stop** at that step. Do not retry it more than once, and do not work around it.
-2. **Note the step number** (for example "H-1 E1 step 5, iPhone" or "H-2 L-3, 1366"), the device, and what you saw in one sentence. A screenshot helps (invented data only; do not send the site address).
+2. **Note the step number** (for example "H-1 step 5, iPhone" or "H-2 L-3, 1366"), the device, and what you saw in one sentence. A screenshot helps (invented data only; do not send the site address).
 3. **Tell the orchestrator the same hour.** Carry on with the other checks only if they are independent (H-6 and H-7 do not depend on H-1 or H-2).
 
 **Conditions DL-793 and DL-794, restated for N-5.** Checks done on the hosted preview deployed from N-5 (or a docs-only successor, DL-836) count directly. QA read three geometry tests by name on **N-5's push CI** (run 50742183282, a `master` push, not a PR run): `estimate-tree.spec.ts` "a leaf keeps the space" (`:743`), `estimate-tree-names.spec.ts` TS-9 ("moves nothing", `:429`) and `estimate-review-tree-area.spec.ts` LT-5 (`:248` and `:279`). Each passed attempt 1 at the widths it runs (desktop, tablet and mobile), read by QA on 21 Dec (the run had one flaky, in a different case, `estimate-review-action-bar.spec.ts:163`, which is not one of these three). If any of them fails on a later head, H-2 counts as affected and is redone on a preview at that commit or later. H-3 needs no evidence (waived, DL-714 (a)).
 
-## 2. H-1: typed text is not lost on iPhone or iPad (DEF-152, E1 and E2)
+## 2. H-1: typed text is not lost on iPhone or iPad (DEF-152, E1 and E2; revised steps 1 to 11, version 1.4, master's DL-937)
 
-Safari on the device, signed in as the **Test Lead**, on the invented Prepared estimate. Open the estimate's review page and open **row 1.1** in the parts tree.
+**Where and who.** Safari on the **iPhone** (the required device: the drawer steps exist only on the phone), signed in as the **Test Lead**, on the invented **Prepared** estimate. Open the estimate's review page and open **row 1.1** in the parts tree. On an iPad the tree is a panel, not a drawer (see the iPad note under the steps).
 
-**The tree differs by device.** On the **iPhone** it is a drawer: a "Parts tree" button opens it from the left over a dark scrim. On the **iPad** it is a panel on the page. Follow the line for your device.
+**Why the steps changed (the 21 Dec report).** The page saves a text when you leave its box (tap outside, open the "Parts tree" drawer, tap a button) and again every 30 seconds. If your words are already saved when you go Back or tap another row, there is nothing to lose, so the page lets you go **without asking**. **That is correct, not a failure.** What must never happen is that words are lost. **Step 1 (part A)** checks that; it held on 21 Dec, so it is now one short confirmation. **Steps 2 to 11 (part B)** make a value the page **refuses**, on purpose, so it stays unsaved and you can see the question.
 
-### E1: Back after typing in a row
-(Steps 1 to 7 are as in the 15 December sheet; they are repeated here in full so the sheet stands alone.)
-1. In row 1.1 edit the **Description**, then tap outside the box. **Expect:** under the form's title, the line "Last saved <date>, <time> IST. Auto-save every 30 s."; and the total cost tile and every row's figure read "Cleared", with a notice that the total is cleared because an input changed. That is correct, not a failure.
-2. Open **row 1**. **iPhone:** tap "Parts tree", then tap row 1 in the drawer. **Expect:** the drawer closes at once with no dialog, row 1's form is open, and the "Parts tree" button names row 1. **iPad:** tap row 1 in the panel; row 1's form opens.
-3. In row 1's **Description**, type a few words. Do **not** save.
-4. Go **Back** (swipe from the left edge, or Safari's Back button). **Expect:** a dialog asking whether to leave, with **Keep editing**, **Leave without saving** and **Save draft and leave**.
-5. Tap **Keep editing**. **Expect:** the dialog closes, the page stays on row 1, and your words are **still in the box**.
-6. Go **Back** again and tap **Leave without saving**. **Expect:** the page before the estimate is shown (not another row of the estimate).
-7. Open the estimate again, open row 1, type a few words, go **Back**, and tap **Save draft and leave**. **Expect:** the draft is saved and the page before the estimate is shown.
+**The field and the value (all of part B).** Use the number field **QTY per Assy** (the first card, two fields after Description; unit "nos"; it is on row 1 and on row 1.1 whatever their kind). Type **`1.234`** (three decimals). If your phone's keypad shows a comma instead of a point, type **`1,234`**. Letters cannot be typed on the iPhone's number pad, so do not try. After you tap outside, the page keeps the value in the box and shows a message under it (in the code: "Enter 0 or more, with up to 2 decimals."); it sends nothing, so it stays unsaved until you fix it or leave without saving.
 
-### E2: tapping another row after typing
-1. Open the estimate's review page again with row 1.1 open. Type a few words in row 1.1. Do **not** save.
-2. Open the tree and tap **another row's link** (for example row 1). **iPhone:** "Parts tree", then row 1 in the drawer. **Expect:** the same leave dialog straight away, and **the drawer stays open** behind it. **iPad:** tap row 1 in the panel; the same dialog appears.
-3. Tap **Keep editing**. **Expect:** the dialog closes, **the iPhone drawer is still open** (close it with its own control or the scrim), and row 1.1 still shows your words.
-4. Repeat step 2 and tap **Leave without saving**. **Expect:** row 1 opens, and **on the iPhone the drawer closes by itself**. The words in row 1.1 are gone, as you chose.
-5. In row 1 type a few words. Do not save. Go **Back**. **Expect:** the leave dialog. Tap **Keep editing**. **Expect:** your words are **still shown in row 1**.
-6. Only if you notice it: if a row's form shows "opening ..." for more than a few seconds, tap "Reload the page". It should be tappable.
-7. Only on an iPad with a keyboard: after **Leave without saving**, press Tab once. Focus should land in the page's controls, not nowhere.
+**At every Back** write down: **how you went back (edge swipe or Safari's Back arrow)**, and whether the form's title names the same row as the address bar (see "The one thing to watch", below).
+
+1. **Row 1.** Type a few words in **Description**, tap outside the box, then go **Back**. **Expect:** no dialog; the page before the estimate is shown. Open the estimate and row 1: **the words are there.** (If a dialog does appear here, because the box was still focused, that is also correct: tap Keep editing, tap outside the box, and go on.)
+2. **Row 1:** type `1.234` in **QTY per Assy**, tap outside. **Expect:** the message under it.
+3. Go **Back**. **Expect:** the leave dialog.
+4. Tap **Keep editing**. **Expect:** still on row 1, and `1.234` is still in the box.
+5. Go **Back**, then tap **Save draft and leave**. **Expect:** the dialog stays open and says **"The draft was not saved, so you are still here."** (its second line reads "A field has a value that is not saved. Fix it, or choose Leave without saving.").
+6. Tap **Leave without saving**. **Expect:** the page before the estimate is shown (not another row of the estimate).
+7. Open the estimate, then **row 1.1:** type `1.234` in **QTY per Assy**, tap outside. **Expect:** the message.
+8. **iPhone:** tap **Parts tree**, then **row 1**. **Expect:** the dialog **at once**, with the drawer still open behind it.
+9. Tap **Keep editing**. **Expect:** the drawer is still open, and row 1.1 shows `1.234`. Close the drawer.
+10. Tap **Parts tree**, then **row 1**, then **Leave without saving**. **Expect:** row 1 opens and the drawer closes by itself. Open row 1.1 again: **QTY per Assy shows its earlier value** (not `1.234`).
+11. In **row 1:** type `1.234` in **QTY per Assy**, tap outside, then **Back**. **Expect:** the dialog. Tap **Keep editing**: `1.234` is still in row 1. Then **Back**, **Leave without saving**.
+
+*iPad (an optional extra, DL-795; QA's reading, not master's words):* there is no drawer, so skip the drawer parts of steps 8 to 10: tap **row 1 in the tree panel** instead, with the same expected dialog, Keep editing and Leave without saving results. Steps 1 to 7 and 11 are the same.
+
+**No dialog when nothing is unsaved is correct, not a failure.** Airplane mode is **not** needed (master's DL-937 (3), (4): the check C2 of the analysis is not required).
 
 ### The one thing to watch at every Back and Forward (DEF-188)
-After the page moves, does the form's title name the **same row as the address bar** (for example the address ends `?row=1.1` and the title starts "1.1")? Write for each Back or Forward: "matched at once", "matched within 5 s", or "still another row after 5 s" (and which two rows). Nothing else to do.
+After the page moves, does the form's title name the **same row as the address bar** (for example the address ends `?row=1.1` and the title starts "1.1")? Write for each Back or Forward: "matched at once", "matched within 5 s", or "still another row after 5 s" (and which two rows). Nothing else to do. A mismatch is graded under DEF-188, not under H-1.
 
-**H-1 passes** when every "Expect" above held on Device A. **H-1 fails (Sev-1)** if a dialog does not appear, typed words disappear, a leave choice does not leave the page, **on the iPhone** the drawer stays open after a row with nothing unsaved, or it closes while the dialog is asking, or the "Parts tree" button is gone or cannot be tapped. The LOOK lines below do not change that rule.
+**H-1 passes** when part A held (no words lost, the page could be left) and every part B Expect held. **H-1 fails (Sev-1)** if words are lost; no dialog appears while QTY per Assy shows a value it refused; Keep editing does not keep `1.234`; Save draft and leave leaves the page with `1.234` in the box; a leave choice does not leave the page or lands on another row of the estimate; or, on the iPhone, the drawer closes while the dialog is asking, stays open after a row press with nothing unsaved, or the "Parts tree" button is gone or cannot be tapped. **No dialog when nothing is unsaved is correct, not a failure.** The LOOK lines below do not change that rule.
+
+**How QA reads your answer (DL-937 (7)).** Every Expect held: H-1 passes on the iPhone, G8-C-DEF152-IOS is met on that device, DEF-152 closes, and you sign the line. Words lost at step 1, no dialog at step 3, 8 or 11, `1.234` gone after Keep editing, Save draft and leave leaving the page, a leave choice that does not leave or lands on another row, or a drawer Expect that fails: **Sev-1, G8 blocked** (send the step number, how you went back, and a screenshot of invented data). If `1.234` is accepted with no message, or the point cannot be typed: tell the orchestrator; QA grades that field rule on its own and the dialog steps fall back to the Airplane-mode check. If the model, iOS or Safari version is not given: no grade changes; QA asks once. If the deployed commit is later shown not to be `543cb520`: nothing counts.
 
 ### LOOK lines for H-1 (new; DEF-217, DEF-223, DEF-225, DL-819). Do them in the same session, after E2.
 
-**L-H1-1. The leave dialog's shape (DEF-217).** At E1 step 4 or E2 step 2, look at the dialog. **Expect:** it is a **card in the middle of the screen with space round it**, not edge to edge; on the iPad it is about **560 px wide at most** (narrower than the screen), and on the iPhone it has a margin each side (about 16 px). The three buttons are readable and each can be tapped. **Fail (QA grades):** the dialog touches both screen edges on the iPad, or its buttons are cut off.
+**L-H1-1. The leave dialog's shape (DEF-217).** At step 3 or step 8, look at the dialog. **Expect:** it is a **card in the middle of the screen with space round it**, not edge to edge; on the iPad it is about **560 px wide at most** (narrower than the screen), and on the iPhone it has a margin each side (about 16 px). The three buttons are readable and each can be tapped. **Fail (QA grades):** the dialog touches both screen edges on the iPad, or its buttons are cut off.
 
 **L-H1-2. The phone drawer at levels 3 and 4 (iPhone; DEF-225, DEF-223).** In the Test Lead's estimate (or the Test Engineer's, if you also use that account), open "Parts tree" so the drawer shows rows down to **level 4** (1.1.1.x). **Expect:** (a) each name is **a readable column**, a short name such as "Invented text" on **1 or 2 lines**, a long one on **3 or 4**, never **one or two letters a line**; (b) the **drawer does not scroll sideways** and nothing is past its right edge; (c) at level 4 the Delete button (Engineer's Draft only) is inside its row. **Fail (QA grades):** a name one letter a line, a button or figure past the edge, or sideways scrolling of the drawer.
 
@@ -222,7 +236,7 @@ On a PC with a **mouse**, a browser window **1366 px wide**. Test Lead, the **Pr
 - the Part row is **one line with no dash anywhere and no figure cell** (nothing is calculated, so there is nothing to put in the figure's place; it shows its count if one was typed), and **no "View cost details"** link; the row is about **80 px**, the same as the Main Assembly's (CI reads 80 and 80 px at 1024 with a mouse; this line said about 104 px for the version before N-triple-prime, when a dash sat in the figure's place). **Look for any dash in the whole tree: there must be none** (ruling 14, `strayDashes`);
 - the **two legends** under the tree and the sentences "No figures yet. They appear after Calculate." are **fully in view** without scrolling the tree card, and nothing in the card is cut at its bottom edge. (At 1024 x 768 and 1366 x 768 the card does not scroll for this two-row Draft.)
 
-**L-2. A Prepared, calculated estimate (DEF-216).** On the Prepared estimate, **expect:** a Part whose figures are current shows its **figure on the right of the count and "View cost details" on its own line under it**; all figured rows of one kind are **the same height** (about **128 px** each with a mouse at 1024 px and wider, the toolbar's room included); a count-only assembly has no link line. A figure of **ten digits** (for example 1,68,89,808.07, if one occurs) may wrap onto a second line of the row (about 20 px taller): that is by design (Amendment 3), not a fault. Change one input (as in E1 step 1): the figures read "Cleared" (italic), **no "View cost details"** is shown, and rows do not leave stray dashes. **No row of the tree shows a bare dash in the figure's place, in any state** (Amendment 4, ruling 14): a figure, the italic "Cleared", or, only if a row's figure cannot be worked out, the italic **"Not available"**. The hosted preview's data does not normally draw that last case (it needs a formula that can give no figure), so you will most likely not see it; if you do see it, write the row and the page, it is a note and not a failure. A figure of **0.00** is a real zero and is a figure.
+**L-2. A Prepared, calculated estimate (DEF-216).** On the Prepared estimate, **expect:** a Part whose figures are current shows its **figure on the right of the count and "View cost details" on its own line under it**; all figured rows of one kind are **the same height** (about **128 px** each with a mouse at 1024 px and wider, the toolbar's room included); a count-only assembly has no link line. A figure of **ten digits** (for example 1,68,89,808.07, if one occurs) may wrap onto a second line of the row (about 20 px taller): that is by design (Amendment 3), not a fault. Change one input (as in H-1 step 1, an edit on the Prepared estimate): the figures read "Cleared" (italic), **no "View cost details"** is shown, and rows do not leave stray dashes. **No row of the tree shows a bare dash in the figure's place, in any state** (Amendment 4, ruling 14): a figure, the italic "Cleared", or, only if a row's figure cannot be worked out, the italic **"Not available"**. The hosted preview's data does not normally draw that last case (it needs a formula that can give no figure), so you will most likely not see it; if you do see it, write the row and the page, it is a note and not a failure. A figure of **0.00** is a real zero and is a figure.
 
 **L-3. Tree card top and scroll end (DEF-216, C-05).** Scroll the page down a little with the pointer on the page: **expect** the tree card to stay under the top bar (not under it) and to scroll inside itself if it is taller than the window; at the end of its scroll the last sentence ("Not calculated ..." or "Cleared ...") is **fully readable with space under it**, not cut by the card's edge.
 
@@ -396,23 +410,34 @@ Fill this in and send it back (or send the failing step as in section 1). Use "p
 | Desktop Excel version used for H-7 | |
 | Who ran it | |
 
-### H-1 (device columns: A is required, B is an optional extra)
+### Report received 21 Dec 2026 (recorded by QA from the coordinator's relay; nothing run)
+| Item | Value |
+|------|-------|
+| Device | **iPhone**, Safari, the **drawer** form of the parts tree. Model, iOS version and Safari version: **not stated** |
+| Date and time | 21 Dec 2026; time not stated |
+| Deployed commit | **`543cb520`**, confirmed by the delivery lead (**short SHA only**; the full SHA was not typed). The DL-836 deploy term is **met on the delivery lead's word**; QA did not read the hosting dashboard |
+| What was done and seen | In the old E1 step 3 and E2 step 1, words typed and not saved, then Back or another row: **no dialog**; on going back into the row **the words were kept**. The way of going back (swipe or arrow) was **not given** |
+| Grade (DL-937 (A)) | **No product defect.** A step-sheet error (Sev-4, documentation; no DEF number) |
+| **E1 and E2 part A** | **HELD**: nothing typed was lost, and the page could be left (the delivery lead's words, relayed) |
+| Dialog term (old E1 steps 4 to 7, E2 steps 2 to 5) | **Not yet shown on a device.** Steps 2 to 11 of section 2 are owed, once, on the iPhone |
+| H-1 | **NOT recorded as PASS.** G8-C-DEF152-IOS and DEF-152 stay open until steps 1 to 11 are reported (DL-937 (C), (7)) |
+
+### H-1 (device columns: A is required, B is an optional extra). Steps 1 to 11 of section 2 (version 1.4); the report above is not entered in these cells.
 
 | Item | Device A (model, OS, Safari version): | Device B, optional (model, OS, Safari version): |
 |------|------|------|
-| E1 step 1 | | |
-| E1 step 2 | | |
-| E1 step 3 | | |
-| E1 step 4 | | |
-| E1 step 5 | | |
-| E1 step 6 | | |
-| E1 step 7 | | |
-| E2 step 1 | | |
-| E2 step 2 | | |
-| E2 step 3 | | |
-| E2 step 4 | | |
-| E2 step 5 | | |
-| E2 steps 6 and 7 (only if seen) | | |
+| How you went back at each Back (edge swipe or Safari's Back arrow) | | |
+| Step 1 (part A: words, tap outside, Back; no dialog; words there) | | |
+| Step 2 | | |
+| Step 3 | | |
+| Step 4 | | |
+| Step 5 | | |
+| Step 6 | | |
+| Step 7 | | |
+| Step 8 | | |
+| Step 9 | | |
+| Step 10 | | |
+| Step 11 | | |
 | Title versus address at each Back or Forward | | |
 | L-H1-1 leave dialog shape | | |
 | L-H1-2 phone drawer, levels 3 and 4 (iPhone) | | |

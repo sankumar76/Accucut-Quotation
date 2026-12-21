@@ -1,5 +1,7 @@
 # H-1 report of 21 Dec 2026: "no leave dialog" on an iPhone (analysis, not a grade)
 
+> **Ruled by DL-937 (master, 21 Dec 2026).** The report is graded **no product defect** (a step-sheet error, Sev-4, no DEF number); E1 and E2 **part A is recorded held**; **H-1 is not yet PASS**, and the dialog steps must still be shown once on the iPhone. **Corrections to this analysis:** (a) the number field is **QTY per Assy** and the value **`1.234`** (or `1,234`), not `abc`, which cannot be typed on the iPhone's decimal pad (section 5 C1, and the open item in section 8, are answered); (b) C2 (Airplane mode) is **not required**; (c) the part A steps of section 6 are not repeated in full (one short confirmation, step 1); (d) the dialog words at "Save draft and leave" are confirmed ("The draft was not saved, so you are still here."), so "QA to confirm" is dropped; (e) after Leave without saving the row shows its **earlier** value, not "gone". **The wording of section 6 is replaced by the eleven steps in section 2 of `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-n2.md` (version 1.4) and in `docs/07-qa/device-steps-DEF-152-E1-E2.md`.** The proposals below are kept as the record of what QA proposed.
+
 | Field | Value |
 |-------|-------|
 | Author | qa-engineer |
