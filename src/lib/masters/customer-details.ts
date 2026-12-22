@@ -136,7 +136,7 @@ export function canonicalPhoneList(entries: ReadonlyArray<string>): string[] {
  * bracket, a dot or a leading `+` belongs to the number. Each piece is trimmed, an empty piece is dropped, the first copy of an exact repeat is kept and the order is kept. Nothing is ever cut or counted here:
  * the limits are checked afterwards (P08).
  *
- * The migration `20261213100000_customer_master_details` states the same split in SQL (`regexp_split_to_table(phone, '[,;/\r\n]+')`), and an integration test runs both on the same strings.
+ * The migration `20261222120000_customer_master_details` states the same split in SQL (`regexp_split_to_table(phone, '[,;/\r\n]+')`), and an integration test runs both on the same strings.
  */
 export function splitPhoneList(text: string): string[] {
   return canonicalPhoneList(text.split(/[,;/\r\n]+/));
