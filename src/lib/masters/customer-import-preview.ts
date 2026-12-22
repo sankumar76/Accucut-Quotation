@@ -40,6 +40,12 @@ export type ImportWarningCode = (typeof IMPORT_WARNING_CODES)[number];
 export const IMPORT_FIELDS = ['shortName', 'name', 'customerType', 'address', 'state', 'pincode', 'country', 'email', 'gstin'] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 
+/** The actions a P11 names when the action of a row is not the one the preview showed (ADR-023 12.2.4): what the preview showed (`was`) and what the row would now be (`now`). Names of actions, never a cell value (NFR-041). */
+export const IMPORT_WAS_ACTIONS = ['add', 'update', 'restore', 'noChange', 'problem'] as const;
+export const IMPORT_NOW_ACTIONS = ['add', 'update', 'restore', 'noChange'] as const;
+export type ImportWasAction = (typeof IMPORT_WAS_ACTIONS)[number];
+export type ImportNowAction = (typeof IMPORT_NOW_ACTIONS)[number];
+
 const excelRow = z.number().int().min(2);
 const count = z.number().int().min(0);
 /** An Excel heading, a Customer Code or a Customer name as the file spells it. Class Internal: never contact data (DR-016). */
@@ -64,6 +70,11 @@ export const importReasonSchema = z.strictObject({
   why: z.enum(UNREADABLE_WHY).optional(),
   /** P06 on a row that would bring a deleted customer back: the sentence says that this deleted customer is not brought back. */
   restoring: z.literal(true).optional(),
+  /** P11 on a row that was an add: the Code or the Name was taken after the preview. Without it (and without `was` and `now`), a customer the row would change was changed or deleted. Only the confirm makes a P11 (STORY-14.03). */
+  taken: z.literal(true).optional(),
+  /** P11 on a row whose action changed after the preview: the action the preview showed, and the one the row would now have. They come together, and only on this P11 (ADR-023 12.2.4). */
+  was: z.enum(IMPORT_WAS_ACTIONS).optional(),
+  now: z.enum(IMPORT_NOW_ACTIONS).optional(),
 });
 export type ImportReason = z.infer<typeof importReasonSchema>;
 

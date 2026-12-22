@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { previewRefusalOf, sendImportPreview, type PreviewRefusal } from '@/lib/masters/customer-import-client';
+import { PASSWORD_REQUIRED_MESSAGE } from '@/lib/auth/sign-in-validation';
+import { confirmRefusalOf, sendImportConfirm, previewRefusalOf, sendImportPreview, type PreviewRefusal } from '@/lib/masters/customer-import-client';
 import { CUSTOMER_IMPORT_MAX_FILE_BYTES } from '@/lib/masters/customer-import-limits';
 import type { CustomerImportPreview } from '@/lib/masters/customer-import-preview';
+import type { CustomerImportResult } from '@/lib/masters/customer-import-result';
 
+import { LOCKED_PASSWORD, WRONG_PASSWORD } from './customer-import-confirm-texts';
 import { NOT_XLSX_AFTER, OLD_XLS_AFTER } from './customer-import-texts';
 
 /**
@@ -22,7 +25,27 @@ export type ImportPhase =
   | { readonly step: 'reading' }
   | { readonly step: 'refused'; readonly refusal: PreviewRefusal }
   | { readonly step: 'failed' }
-  | { readonly step: 'preview'; readonly preview: CustomerImportPreview };
+  | { readonly step: 'preview'; readonly preview: CustomerImportPreview }
+  /** The import was applied (or the first confirm's result is shown again). The preview is kept for the "Applied and previewed" table and the rows' details. */
+  | { readonly step: 'result'; readonly result: CustomerImportResult; readonly preview: CustomerImportPreview };
+
+/**
+ * The confirm's own state over the preview (STORY-14.03; the mock-up's states "Password at Confirm", "Wrong password", "Too many wrong passwords", "Importing", "Import failed" and "Preview out of date"). The password is in
+ * the dialog's box and in the one request; it is **not** held here.
+ */
+export interface ConfirmState {
+  readonly dialog: 'closed' | 'password' | 'importing';
+  /** The sentence under the password box, or null. */
+  readonly passwordError: string | null;
+  /** Too many wrong passwords: the box is off. */
+  readonly locked: boolean;
+  /** "We could not finish the import.": the preview and Import are still there. */
+  readonly failed: boolean;
+  /** "The file or the data changed since the preview.": Import is not available; "Preview again" is. */
+  readonly outOfDate: boolean;
+}
+
+const CLOSED: ConfirmState = { dialog: 'closed', passwordError: null, locked: false, failed: false, outOfDate: false };
 
 const MEGABYTE = 1024 * 1024;
 const KILOBYTE = 1024;
@@ -49,12 +72,28 @@ export interface CustomerImportState {
   readonly preview: () => void;
   /** "Cancel import" on the preview: back to Choose with the file and the preview dropped. Nothing was sent to be saved, so nothing is undone. */
   readonly cancel: () => void;
+  readonly confirm: ConfirmState;
+  /** "Import N customers" on the preview: opens the password dialog. */
+  readonly openConfirm: () => void;
+  /** "Cancel" in the dialog: closes it with nothing sent (not while importing). */
+  readonly closeConfirm: () => void;
+  /** The dialog's "Import N customers": sends the password with the file and the token. */
+  readonly confirmImport: (password: string) => void;
+  /** "Preview again" of the out-of-date state: back to the chosen file, to press Preview import. */
+  readonly previewAgain: () => void;
 }
 
-export function useCustomerImport(): CustomerImportState {
+export interface CustomerImportOptions {
+  /** A 403 of the confirm: the person is no longer an Admin; the page is drawn again and the server answers SCR-26. Default: reload the page. */
+  readonly onForbidden?: () => void;
+}
+
+export function useCustomerImport(options: CustomerImportOptions = {}): CustomerImportState {
   const [phase, setPhase] = useState<ImportPhase>({ step: 'choose', problem: null });
   const [file, setFile] = useState<File | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState>(CLOSED);
   const running = useRef(false);
+  const importing = useRef(false);
   const shown = phase.step === 'preview' ? phase.preview : null;
   const previewedAt = shown?.previewedAt ?? null;
   const previewExpiresAt = shown?.expiresAt ?? null;
@@ -65,7 +104,10 @@ export function useCustomerImport(): CustomerImportState {
     if (previewedAt === null || previewExpiresAt === null) return;
     const life = Math.max(0, new Date(previewExpiresAt).getTime() - new Date(previewedAt).getTime());
     const timer = setTimeout(() => {
+      // An import under way is judged by the server (which checks the time of the token itself): the screen does not drop it from under the request.
+      if (importing.current) return;
       setFile(null);
+      setConfirm(CLOSED);
       setPhase({ step: 'choose', problem: null, notice: 'expired' });
     }, life);
     return () => clearTimeout(timer);
@@ -85,8 +127,72 @@ export function useCustomerImport(): CustomerImportState {
 
   const cancel = useCallback(() => {
     setFile(null);
+    setConfirm(CLOSED);
     setPhase({ step: 'choose', problem: null, notice: 'cancelled' });
   }, []);
+
+  const openConfirm = useCallback(() => {
+    if (importing.current) return;
+    setConfirm({ ...CLOSED, dialog: 'password' });
+  }, []);
+
+  const closeConfirm = useCallback(() => {
+    if (importing.current) return;
+    setConfirm((current) => ({ ...current, dialog: 'closed', passwordError: null, locked: false }));
+  }, []);
+
+  const previewAgain = useCallback(() => {
+    setConfirm(CLOSED);
+    setPhase({ step: 'chosen' });
+  }, []);
+
+  const onForbidden = options.onForbidden;
+  const confirmImport = useCallback(
+    (password: string) => {
+      if (importing.current || file === null || phase.step !== 'preview') return;
+      if (password === '') {
+        // Nothing is sent: the server would count an empty password as a failed attempt.
+        setConfirm((current) => ({ ...current, passwordError: PASSWORD_REQUIRED_MESSAGE }));
+        return;
+      }
+      importing.current = true;
+      setConfirm({ ...CLOSED, dialog: 'importing' });
+      const { preview: held } = phase;
+      const acknowledged = JSON.stringify({ clearedFields: held.totals.clearedFields, removedNumbers: held.totals.removedNumbers });
+      void sendImportConfirm({ file, password, acknowledged, token: held.token })
+        .then((outcome) => {
+          if (outcome.status === 'ok') {
+            setFile(null);
+            setConfirm(CLOSED);
+            setPhase({ step: 'result', result: outcome.value, preview: held });
+            return;
+          }
+          if (outcome.status === 'failed') return setConfirm({ ...CLOSED, failed: true });
+          const refusal = confirmRefusalOf(outcome.httpStatus, outcome.code);
+          switch (refusal.kind) {
+            case 'wrong-password':
+              return setConfirm({ ...CLOSED, dialog: 'password', passwordError: WRONG_PASSWORD });
+            case 'locked':
+              return setConfirm({ ...CLOSED, dialog: 'password', passwordError: LOCKED_PASSWORD, locked: true });
+            case 'expired':
+              setFile(null);
+              setConfirm(CLOSED);
+              return setPhase({ step: 'choose', problem: null, notice: 'expired' });
+            case 'out-of-date':
+              return setConfirm({ ...CLOSED, outOfDate: true });
+            case 'forbidden':
+              setConfirm({ ...CLOSED, failed: true });
+              return (onForbidden ?? (() => window.location.reload()))();
+            default:
+              return setConfirm({ ...CLOSED, failed: true });
+          }
+        })
+        .finally(() => {
+          importing.current = false;
+        });
+    },
+    [file, phase, onForbidden],
+  );
 
   const preview = useCallback(() => {
     if (file === null || running.current) return;
@@ -109,5 +215,5 @@ export function useCustomerImport(): CustomerImportState {
       });
   }, [file]);
 
-  return { phase, file, choose, remove, preview, cancel };
+  return { phase, file, choose, remove, preview, cancel, confirm, openConfirm, closeConfirm, confirmImport, previewAgain };
 }

@@ -1,11 +1,15 @@
+import type { StoredReason } from '@/lib/masters/customer-import-result';
+
 import { plural } from './customer-import-texts';
 import type {
   CustomerImportPreview,
   ImportField,
+  ImportNowAction,
   ImportPreviewRow,
   ImportPreviewTotals,
   ImportReason,
   ImportWarning,
+  ImportWasAction,
 } from '@/lib/masters/customer-import-preview';
 
 /**
@@ -168,7 +172,9 @@ export function summaryLines(preview: Pick<CustomerImportPreview, 'totals' | 'ro
     });
   }
   if (totals.problemRows > 0) {
-    lines.push({ lead: `${plural(totals.problemRows, 'problem row', 'problem rows')} will be skipped.`, rest: ' The other rows are imported.', links: linksTo(['problems']) });
+    // With no row to add, update or restore the other rows are not imported: the sentence says what is true (ux-spec 0.60 part 2).
+    const imported = totals.toAdd + totals.toUpdate + totals.toRestore > 0;
+    lines.push({ lead: `${plural(totals.problemRows, 'problem row', 'problem rows')} will be skipped.`, rest: imported ? ' The other rows are imported.' : ' No other row is imported.', links: linksTo(['problems']) });
   }
   if (totals.rowsWithWarnings > 0) {
     const one = totals.rowsWithWarnings === 1;
@@ -215,8 +221,29 @@ export const FIELD_LABEL: Readonly<Record<ImportField, string>> = {
   gstin: 'GSTIN',
 };
 
+/**
+ * The three sentences of P11, the problem of the confirm (ux-spec 0.60 part 1, 0.61 part 2). P11 is the one reason that is not fixed in the file: the Admin goes to the portal and looks at the Customers list. Only a Name can be
+ * taken now (a Code is how a row finds its own customer, ADR-023 12.2.3), so the first sentence names the name alone.
+ */
+export const P11_TAKEN = 'Changed after the preview: this name was taken by another customer in the meantime. Check the Customers list and import this row again.';
+export const P11_CHANGED_OR_DELETED = 'Changed after the preview: this customer was changed or deleted in the meantime. Check the Customers list and import this row again.';
+
+/** What the preview showed, in the names the screen already uses for the groups: fixed words, never typed text, so no pair can produce a word outside the lists (ux-spec 0.61 part 2). */
+const WAS_WORDS: Readonly<Record<ImportWasAction, string>> = { add: 'added', update: 'updated', restore: 'brought back', problem: 'skipped', noChange: 'left as it is' };
+const NOW_WORDS: Readonly<Record<Exclude<ImportNowAction, 'noChange'>, string>> = { add: 'added', update: 'updated', restore: 'brought back' };
+
+/**
+ * The third P11 sentence: a row whose action is not the one the preview showed. A row that would now be written ends `Preview the file again and import this row.`; a row that now changes nothing ends
+ * `Nothing more is needed for it.` (the right action is none). `null` for a pair of equal actions: a row whose action is the same as in the preview is never given it.
+ */
+export function actionChangedSentence(was: ImportWasAction, now: ImportNowAction): string | null {
+  if (was === now) return null;
+  if (now === 'noChange') return `Changed after the preview: this row was to be ${WAS_WORDS[was]}, and it now matches the portal. Nothing more is needed for it.`;
+  return `Changed after the preview: this row was to be ${WAS_WORDS[was]}, and it would now be ${NOW_WORDS[now]}. Preview the file again and import this row.`;
+}
+
 /** The sentence of one reason (P01 to P10). `row` is the problem row it is on, which carries the one cell the spec quotes (the Email cell of P09). */
-export function reasonSentence(reason: ImportReason, row: Extract<ImportPreviewRow, { kind: 'problem' }>): string {
+export function reasonSentence(reason: ImportReason | StoredReason, row: { readonly emailCell?: string | null | undefined }): string {
   const column = reason.column ?? 'This cell';
   switch (reason.code) {
     case 'P01':
@@ -243,8 +270,11 @@ export function reasonSentence(reason: ImportReason, row: Extract<ImportPreviewR
       if (reason.why === 'fraction') return `${column} has digits after the decimal point.`;
       if (reason.why === 'negative' || reason.why === 'unsafe') return `${column} holds a negative number or a number that is too large to be kept exactly. Format the cell as Text and type it again.`;
       return `${column} holds a date, a true or false value or an error. Enter text or a number.`;
+    case 'P11':
+      // The confirm's own problem (a row that changed after the preview): it never comes in a preview, and the result screen draws it (STORY-14.03). Three sentences, chosen in this order (ux-spec 0.60 part 1, 0.61 part 2).
+      if (reason.taken === true) return P11_TAKEN;
+      return (reason.was === undefined || reason.now === undefined ? null : actionChangedSentence(reason.was, reason.now)) ?? P11_CHANGED_OR_DELETED;
     default:
-      // P11 is the confirm's problem (a row that changed after the preview) and never comes in a preview.
       return `${column} has a problem.`;
   }
 }

@@ -51,6 +51,7 @@ export const API_LOADERS: Readonly<Record<string, Loader>> = {
   '/api/v1/customers/[id]': () => import('@/app/api/v1/customers/[id]/route'),
   '/api/v1/customers/[id]/reset-rates': () => import('@/app/api/v1/customers/[id]/reset-rates/route'),
   '/api/v1/customers/import/preview': () => import('@/app/api/v1/customers/import/preview/route'),
+  '/api/v1/customers/import/confirm': () => import('@/app/api/v1/customers/import/confirm/route'),
   '/api/v1/options/customers': () => import('@/app/api/v1/options/customers/route'),
   '/api/v1/tasks': () => import('@/app/api/v1/tasks/route'),
   '/api/v1/tasks/[id]': () => import('@/app/api/v1/tasks/[id]/route'),

@@ -53,7 +53,10 @@ import {
   refusalSentence,
   type RefusalGroup,
 } from './customer-import-texts';
+import type { ConfirmDialogProps } from './customer-import-confirm-dialog';
+import { IMPORT_FAILED_TEXT, IMPORT_FAILED_TITLE, OUT_OF_DATE_TEXT, OUT_OF_DATE_TITLE } from './customer-import-confirm-texts';
 import type { PreviewViewProps } from './customer-import-preview-view';
+import type { ResultViewProps } from './customer-import-result-view';
 import { fileSizeText, useCustomerImport, type ImportPhase } from './use-customer-import';
 
 /**
@@ -66,7 +69,11 @@ import { fileSizeText, useCustomerImport, type ImportPhase } from './use-custome
 /** The preview step's code is fetched after the page is up, by a bare `import()` (NFR-009: the page is held to 200 KB of first-load JavaScript, and the Choose step needs none of the six tabs). */
 const loadPreviewView = (): Promise<ComponentType<PreviewViewProps>> => import('./customer-import-preview-view').then((module) => module.CustomerImportPreviewView);
 
-const stepIndex = (phase: ImportPhase): number => (phase.step === 'preview' ? 1 : 0);
+/** The password dialog and the result are fetched after the page is up too: the dialog as soon as a preview is shown (it opens on the press of Import), the result when there is one. */
+const loadConfirmDialog = (): Promise<ComponentType<ConfirmDialogProps>> => import('./customer-import-confirm-dialog').then((module) => module.CustomerImportConfirmDialog);
+const loadResultView = (): Promise<ComponentType<ResultViewProps>> => import('./customer-import-result-view').then((module) => module.CustomerImportResultView);
+
+const stepIndex = (phase: ImportPhase): number => (phase.step === 'result' ? 2 : phase.step === 'preview' ? 1 : 0);
 
 function Steps({ current }: { readonly current: number }) {
   return (
@@ -178,11 +185,15 @@ function uploadProblem(phase: ImportPhase): string | null {
 }
 
 export function CustomerImportScreen() {
-  const { phase, file, choose, remove, preview, cancel } = useCustomerImport();
+  const { phase, file, choose, remove, preview, cancel, confirm, openConfirm, closeConfirm, confirmImport, previewAgain } = useCustomerImport();
   const { Component: PreviewView, failed: previewViewFailed } = useLazyComponent<PreviewViewProps>(loadPreviewView, phase.step === 'preview');
+  const { Component: ConfirmDialog } = useLazyComponent<ConfirmDialogProps>(loadConfirmDialog, phase.step === 'preview');
+  const { Component: ResultView, failed: resultViewFailed } = useLazyComponent<ResultViewProps>(loadResultView, phase.step === 'result');
   const input = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
   const focusChoose = useRef(false);
+  const focusPreviewButton = useRef(false);
   const hintId = useId();
   const whyDisabledId = useId();
   const problem = uploadProblem(phase);
@@ -191,7 +202,8 @@ export function CustomerImportScreen() {
   const checkingSlow = useDelayedSpinner(reading);
   const showChosen = file !== null && problem === null;
   const refusedFile = phase.step === 'refused' && phase.refusal.kind === 'file' ? phase.refusal.refusal : null;
-  const noticeShows = phase.step === 'failed' || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
+  const confirmNotice = phase.step === 'preview' && (confirm.failed || confirm.outOfDate);
+  const noticeShows = phase.step === 'failed' || confirmNotice || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
 
   // Focus goes to the notice when a check ends without a preview, once for each answer: the phase is a new object for each one, and nothing here runs while the Admin types or chooses.
   // After "Choose another file" the Choose state is back and focus goes to "Choose file"; the file dialog is not opened by itself (0.11.14 part 3).
@@ -200,8 +212,12 @@ export function CustomerImportScreen() {
     else if (phase.step === 'choose' && (focusChoose.current || phase.notice === 'cancelled')) {
       focusChoose.current = false;
       chooseButton.current?.focus();
+    } else if (phase.step === 'chosen' && focusPreviewButton.current) {
+      // After "Preview again" the button that was pressed is gone: focus goes to "Preview import", the next thing the Admin presses (ux-spec 0.60 part 4).
+      focusPreviewButton.current = false;
+      previewButton.current?.focus();
     }
-  }, [phase, noticeShows]);
+  }, [phase, noticeShows, confirm.failed, confirm.outOfDate]);
 
   return (
     <>
@@ -221,12 +237,47 @@ export function CustomerImportScreen() {
           {EXPIRED_TEXT}
         </Notice>
       ) : null}
+      {phase.step === 'preview' && confirm.failed ? (
+        <Notice tone="danger" title={IMPORT_FAILED_TITLE} focusId={NOTICE_ID}>
+          {IMPORT_FAILED_TEXT}
+        </Notice>
+      ) : null}
+      {phase.step === 'preview' && confirm.outOfDate ? (
+        <Notice tone="warn" title={OUT_OF_DATE_TITLE} role="alert" focusId={NOTICE_ID}>
+          {OUT_OF_DATE_TEXT}
+        </Notice>
+      ) : null}
       {phase.step === 'failed' ? (
         <Notice tone="danger" title={COULD_NOT_CHECK_TITLE} focusId={NOTICE_ID}>
           {COULD_NOT_CHECK_TEXT}
         </Notice>
       ) : null}
       {phase.step === 'refused' ? refusalNotice(phase.refusal) : null}
+      {phase.step === 'result' ? (
+        ResultView === null ? (
+          <div aria-busy="true" className="flex flex-col gap-s-4">
+            {resultViewFailed ? (
+              <Notice tone="danger" title={COULD_NOT_CHECK_TITLE}>
+                {COULD_NOT_CHECK_TEXT}
+              </Notice>
+            ) : (
+              <Card className="flex flex-col gap-s-3 p-s-4">
+                <Skeleton className="h-s-4 w-full" />
+                <Skeleton className="h-s-4 w-full" />
+              </Card>
+            )}
+          </div>
+        ) : (
+          <ResultView
+            result={phase.result}
+            preview={phase.preview}
+            onChooseAnother={() => {
+              focusChoose.current = true;
+              remove();
+            }}
+          />
+        )
+      ) : null}
       {phase.step === 'preview' ? (
         PreviewView === null ? (
           <div aria-busy="true" className="flex flex-col gap-s-4">
@@ -243,13 +294,19 @@ export function CustomerImportScreen() {
           </div>
         ) : (
           <PreviewView preview={phase.preview} fileName={file?.name ?? 'the file'} fileSize={file === null ? '' : fileSizeText(file.size)} onCancel={cancel}
+            confirm={confirm}
+            onImport={openConfirm}
+            onPreviewAgain={() => {
+              focusPreviewButton.current = true;
+              previewAgain();
+            }}
             onChooseAnother={() => {
               focusChoose.current = true;
               remove();
             }}
           />
         )
-      ) : refusedFile === null ? (
+      ) : phase.step === 'result' ? null : refusedFile === null ? (
         <>
           <Notice tone="warn" title={HOW_IT_WORKS_TITLE}>
             <ul className="list-disc pl-s-5">
@@ -328,7 +385,7 @@ export function CustomerImportScreen() {
                 <Link href="/masters/customers">{CANCEL}</Link>
               </Button>
               <span className="flex-1" />
-              <Button disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
+              <Button ref={previewButton} disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
                 {reading ? null : <Icon icon={Search} />}
                 {reading ? CHECKING_BUTTON : PREVIEW_BUTTON}
               </Button>
@@ -350,6 +407,7 @@ export function CustomerImportScreen() {
           }}
         />
       )}
+      {ConfirmDialog !== null && phase.step === 'preview' ? <ConfirmDialog state={confirm} totals={phase.preview.totals} onSubmit={confirmImport} onClose={closeConfirm} /> : null}
       {reading ? (
         <div aria-busy="true" className="flex flex-col gap-s-4">
           <p className="sr-only" role="status">
