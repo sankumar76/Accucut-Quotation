@@ -29,11 +29,13 @@ import { canonicalCustomerName, CUSTOMER_NAME_MAX_LENGTH, CUSTOMER_SHORT_NAME_MA
 
 /**
  * P04: does the stored (trimmed) value hold a control or hidden character? A line break is allowed in an address and nowhere else. It asks `HIDDEN_OR_CONTROL`, the rule of the customer form and routes (BR-092),
- * after taking the line breaks out of an address, which is the same set as the address rule of `customerDetailProblem` (every control character but `\n` and `\r`, and every format character).
+ * after turning each line break of an address into a space, which gives the same answer as the address rule of `customerDetailProblem` (every control character but `\n` and `\r`, and every format character).
+ * A space and not nothing: taking the break out would put the characters on its two sides side by side, and a lone high surrogate before it and a lone low surrogate after it would join into one hidden character
+ * that the form never sees (SQR-583-78).
  */
 const hasHiddenOrControlCharacter = (field: LimitedDetailField, value: string): boolean => {
   const stored = value.trim();
-  return HIDDEN_OR_CONTROL.test(field === 'address' ? stored.replace(/[\r\n]/g, '') : stored);
+  return HIDDEN_OR_CONTROL.test(field === 'address' ? stored.replace(/[\r\n]/g, ' ') : stored);
 };
 
 /** The heading of each data column, as the file states it and as a reason names it. */
