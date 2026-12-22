@@ -13,6 +13,8 @@
 - **Risks:** RISK-060, RISK-003, RISK-007, RISK-008 and RISK-026 are closed.
 - **G8 approves the product only.** No agent deploys or releases anything. Hosting release H1 (the website), CR-04 and the first update are each a separate decision. The post-G8 steps are listed in the G8 entry (steps 1 to 10).
 - **CR-04 merges one story at a time (DL-940, 22 Dec):** #1100, then 14.01 #1101, then 14.02 #1106, 14.03 #1112 and 14.04 #1110 with the #1114 commit, each squash-merged on fully green CI with its delta review (DL-747); branches updated only by GitHub's update-branch. This replaces the "one release unit" merge rule: no H1 deployment until 14.02, 14.03, 14.04 and the #1114 commit are all on `master`. G8's head of record stays N-5 `543cb520`.
+- **Precondition on every persistent-database update (DL-941, tracked by the orchestrator):** before migration `20261222120000_customer_master_details` first reaches the hosted preview, the demo copy or H1, the delivery lead (preview and demo copy) or the H1 runbook step (H1) runs QA's read-only check (`docs/07-qa/dl941-pre-update-checks.md`). The three counts are posted on AQP-582, and QA grades them. The delivery lead does not sync the preview or update the demo copy until all of CR-04 is on `master`. The sheet goes to the coordinator then.
+- **CI Stage 7 (DL-942, 22 Dec):** a new advisory, GHSA-f763-mv98-7rv9 (mysql2 through prisma; not reachable), fails the audit on every PR. Fix PR #1190 pins prisma's mysql2 to 3.27.0 and must land before any CR-04 merge. Dev-only findings (vite, semver) are in #1191.
 
 ## G8 recommendation (2026-12-22, master, DL-938) — superseded by the decision above
 
