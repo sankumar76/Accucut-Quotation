@@ -9,7 +9,7 @@ import { splitPhoneList } from '@/lib/masters/customer-details';
 import { createMigratedScratchDatabase, type ScratchDatabase } from '../../support/scratch-database';
 
 /**
- * CR-04 story 14.01 (AQP-582, AQP-588; AC-8; NFR-039; sizing r7 2.1 to 2.5 and 4.4): the migration `20261213100000_customer_master_details` against real PostgreSQL, over a database that already holds customers.
+ * CR-04 story 14.01 (AQP-582, AQP-588; AC-8; NFR-039; sizing r7 2.1 to 2.5 and 4.4): the migration `20261222120000_customer_master_details` against real PostgreSQL, over a database that already holds customers.
  * The scratch database has every migration applied, so the test first runs the **rollback note written in the migration's own header** (the statements are read from the file, not copied), which gives back the
  * schema as it was before. It then plants the customers an install could hold and runs the migration file again, in one message, as the other migration tests do (DEF-163). It also proves the rollback note, the
  * previous image's queries on the new schema, and `scripts/sql/cr04-phone-resync.sql` (twice in a row). A draft migration is applied to throwaway databases only (DL-746 (4)). Every value is invented.
@@ -17,7 +17,7 @@ import { createMigratedScratchDatabase, type ScratchDatabase } from '../../suppo
  * The tests run in order and share one database.
  */
 
-const MIGRATION_NAME = '20261213100000_customer_master_details';
+const MIGRATION_NAME = '20261222120000_customer_master_details';
 const migration = readFileSync(fileURLToPath(new URL(`../../../prisma/migrations/${MIGRATION_NAME}/migration.sql`, import.meta.url)), 'utf8');
 const resync = readFileSync(fileURLToPath(new URL('../../../scripts/sql/cr04-phone-resync.sql', import.meta.url)), 'utf8');
 /** The statements of the header's rollback note, read from the file: the lines that begin with three spaces after the comment mark. */

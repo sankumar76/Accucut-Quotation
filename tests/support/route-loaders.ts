@@ -102,7 +102,7 @@ export const PAGE_LOADERS: Readonly<Record<string, Loader>> = {
   '/masters/process': () => import('@/app/(portal)/masters/process/page'),
   '/masters/materials': () => import('@/app/(portal)/masters/materials/page'),
   '/masters/customers': () => import('@/app/(portal)/masters/customers/page'),
-  '/masters/customers/[id]': () => import('@/app/(portal)/masters/customers/[id]/page'),
   '/masters/customers/import': () => import('@/app/(portal)/masters/customers/import/page'),
+  '/masters/customers/[id]': () => import('@/app/(portal)/masters/customers/[id]/page'),
   '/masters/customers/new': () => import('@/app/(portal)/masters/customers/new/page'),
 };

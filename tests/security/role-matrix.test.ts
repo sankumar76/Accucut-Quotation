@@ -121,8 +121,8 @@ const RETURN_AFTER_STALE_SESSION: Readonly<Record<string, string>> = {
   '/masters/process': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fprocess',
   '/masters/materials': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fmaterials',
   '/masters/customers': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers',
-  '/masters/customers/[id]': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2F%5Bid%5D',
   '/masters/customers/import': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2Fimport',
+  '/masters/customers/[id]': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2F%5Bid%5D',
   '/masters/customers/new': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2Fnew',
 };
 

@@ -59,10 +59,10 @@ const REPOSITORIES = {
     // STORY-08.06 (NFR-002): the checkpoints of the configuration, for the Admin only; no Engineer view reads or writes them.
     'config-checkpoint-repository',
     'config-repository',
-    // STORY-14.02 (CR-04, NFR-002, NFR-041): one read of every customer's contact details for the import preview, for the Admin's planner only. No Engineer view reads it.
-    'customer-import-repository',
     'customer-phone-repository',
     'customer-repository',
+    // STORY-14.02 (CR-04, NFR-002, NFR-041): one read of every customer's contact details for the import preview, for the Admin's planner only. No Engineer view reads it.
+    'customer-import-repository',
     // STORY-02.08 (NFR-002): the customers' rate values moved or listed when a Process Master default changes. Restricted; no Engineer view reads or writes them.
     'default-propagation-repository',
     // STORY-09.07 (NFR-002): the reset links (a hash of a secret token and a person), for the reset service only. Holds no cost data, but nothing an Engineer view has a use for.

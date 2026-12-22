@@ -220,12 +220,12 @@ describe('SQR-05: the trim of the SQL and of TypeScript is one set', () => {
   });
 
   it('the migration and the resync script write that class, in the trim and in the CHECK', () => {
-    for (const file of ['prisma/migrations/20261213100000_customer_master_details/migration.sql', 'scripts/sql/cr04-phone-resync.sql']) {
+    for (const file of ['prisma/migrations/20261222120000_customer_master_details/migration.sql', 'scripts/sql/cr04-phone-resync.sql']) {
       const text = readFileSync(file, 'utf8');
       expect(text, file).toContain(`'^${SPACE_CLASS}+|${SPACE_CLASS}+$'`);
       expect(text, file).not.toContain("'^\\s+|\\s+$'");
     }
-    expect(readFileSync('prisma/migrations/20261213100000_customer_master_details/migration.sql', 'utf8')).toContain(`"number" !~ '^${SPACE_CLASS}*$'`);
+    expect(readFileSync('prisma/migrations/20261222120000_customer_master_details/migration.sql', 'utf8')).toContain(`"number" !~ '^${SPACE_CLASS}*$'`);
   });
 });
 
