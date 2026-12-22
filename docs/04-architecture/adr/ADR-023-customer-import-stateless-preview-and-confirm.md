@@ -666,8 +666,8 @@ Status on 2026-12-15, read at `f8d44ce7` (14.03, which carries 14.01 and 14.02) 
    - the writer `src/server/export/build-customer-list.ts`, with its format in `src/lib/masters/customer-sheet-format.ts` (`CUSTOMER_SHEET_FORMAT`);
    - the thread task `read-customer-workbook` (`READ_CUSTOMER_WORKBOOK_TASK` in `thread-protocol.ts`, reader in `read-customer-workbook.ts`).
 4. **Open, waiting for the build only.** The migration's final timestamped name, and the rollback SQL with that name.
-   - Today it is `20261213100000_customer_master_details`, with the rollback SQL in its comments and `idx_audit_log_object` inside.
-   - DL-746 re-stamps it before the PR is marked ready and again just before merge, so the final name exists only then. The architect records it at that point.
+   - The final name is `20261222120000_customer_master_details`, with the rollback SQL in its comments (its last statement names `20261222120000_customer_master_details`) and `idx_audit_log_object` inside.
+   - It was re-stamped at merge under DL-746 (3), from the draft `20261213100000_customer_master_details` (#1101, commit `fdf13f0f`). Once #1101 is merged, the name does not change again (DL-941 (1)).
 5. **Closed.** The JSZip reading of decision 2: `tests/security/customer-import-reader-rules.test.ts` asserts that the installed ExcelJS `load` uses `JSZip.loadAsync`, and that no `src` file imports `unzipper` or uses the streaming reader.
 6. **Open, waiting for the build only.** The audit state shapes as built in `audit-events.ts`.
    - `master.restored`, `customer.import.confirmed` and `customer.list.downloaded` are registered as decided.
