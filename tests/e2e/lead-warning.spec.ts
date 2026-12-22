@@ -156,7 +156,10 @@ test.describe('AC-1: the Lead is asked again, even though the Engineer already w
     await page.route('**/api/v1/estimates/*/recalculate', (route) => (isAcknowledged(route.request()) ? route.abort() : route.continue()));
     await goAhead(page).click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(page.getByRole('alert').filter({ hasText: 'We could not calculate this estimate.' })).toBeVisible();
+    // DEF-232 (D-2, DL-844 (6)): the spec's sentence, whole (ux-spec SCR-06 Error row); the withdrawn "Nothing was changed" is not there, because the press is a write.
+    const failed = page.getByRole('alert').filter({ hasText: 'We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.' });
+    await expect(failed).toBeVisible();
+    await expect(failed).not.toContainText('Nothing was changed');
     await expect(recalculateButton(page)).toBeFocused();
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
   });

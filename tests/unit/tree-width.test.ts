@@ -49,8 +49,8 @@ const throwing: WidthStorage = {
 };
 
 describe('the numbers (AC-1, AC-6)', () => {
-  it('are 320 by default, 240 at the least and 400 at the most, with 232 px kept for the form', () => {
-    expect([TREE_WIDTH_DEFAULT, TREE_WIDTH_MIN, TREE_WIDTH_MAX, FORM_MIN_WIDTH, TREE_FORM_GAP]).toEqual([320, 240, 400, 232, 16]);
+  it('are 320 by default, 248 at the least with a mouse (DEF-227 (b); it was 240) and 400 at the most, with 232 px kept for the form', () => {
+    expect([TREE_WIDTH_DEFAULT, TREE_WIDTH_MIN, TREE_WIDTH_MAX, FORM_MIN_WIDTH, TREE_FORM_GAP]).toEqual([320, 248, 400, 232, 16]);
   });
 });
 
@@ -75,13 +75,16 @@ describe('treeWidthCeiling: the effective maximum (AC-6)', () => {
 describe('clampTreeWidth (AC-3, AC-6, AC-8)', () => {
   it('keeps a width inside the range', () => {
     expect(clampTreeWidth(300, ROOMY)).toBe(300);
-    expect(clampTreeWidth(240, ROOMY)).toBe(240);
+    expect(clampTreeWidth(248, ROOMY)).toBe(248);
+    expect(clampTreeWidth(249, ROOMY)).toBe(249);
     expect(clampTreeWidth(400, ROOMY)).toBe(400);
   });
 
-  it('raises a width below 240 to 240 and lowers one above 400 to 400', () => {
-    expect(clampTreeWidth(100, ROOMY)).toBe(240);
-    expect(clampTreeWidth(-5, ROOMY)).toBe(240);
+  it('raises a width below 248 to 248 (a stored 240 to 247 is shown as 248) and lowers one above 400 to 400', () => {
+    expect(clampTreeWidth(247, ROOMY)).toBe(248);
+    expect(clampTreeWidth(240, ROOMY)).toBe(248);
+    expect(clampTreeWidth(100, ROOMY)).toBe(248);
+    expect(clampTreeWidth(-5, ROOMY)).toBe(248);
     expect(clampTreeWidth(1000, ROOMY)).toBe(400);
   });
 
@@ -93,7 +96,7 @@ describe('clampTreeWidth (AC-3, AC-6, AC-8)', () => {
   it('gives 320 for a value that is not a number, then clamps that', () => {
     expect(clampTreeWidth(Number.NaN, ROOMY)).toBe(320);
     expect(clampTreeWidth(Number.POSITIVE_INFINITY, ROOMY)).toBe(400);
-    expect(clampTreeWidth(Number.NEGATIVE_INFINITY, ROOMY)).toBe(240);
+    expect(clampTreeWidth(Number.NEGATIVE_INFINITY, ROOMY)).toBe(248);
     expect(clampTreeWidth(Number.NaN, 500)).toBe(252);
   });
 
@@ -108,8 +111,9 @@ describe('clampTreeWidth (AC-3, AC-6, AC-8)', () => {
 });
 
 describe('parseStoredTreeWidth (AC-8)', () => {
-  it('reads an integer from 240 to 400 written as text', () => {
+  it('reads an integer from 240 to 400 written as text, so a width stored when the least was 240 is still read (it is shown as 248 and not rewritten)', () => {
     expect(parseStoredTreeWidth('240')).toBe(240);
+    expect(parseStoredTreeWidth('247')).toBe(247);
     expect(parseStoredTreeWidth('320')).toBe(320);
     expect(parseStoredTreeWidth('400')).toBe(400);
   });

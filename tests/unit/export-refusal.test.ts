@@ -93,16 +93,16 @@ describe('AC-7: the download button of SCR-06 in those states', () => {
 
   const bar = (state: 'none' | 'out-of-date', status: EstimateStatus): string =>
     renderToStaticMarkup(
-      createElement(ReviewActions, { estimateId: ESTIMATE_ID, code: CODE, state, status, calculated: null, approve: null, cancel: null, remove: null, ratesChanged: false, quote: null, ignore: true }),
+      createElement(ReviewActions, { estimateId: ESTIMATE_ID, code: CODE, state, status, approve: null, cancel: null, remove: null, ratesChanged: false, quote: null, ignore: true }),
     );
 
-  it.each(STATUSES.flatMap((status) => (['none', 'out-of-date'] as const).map((state) => [state, status] as const)))('%s, %s: Download is disabled and described by the reason, which is visible text', (state, status) => {
+  it.each(STATUSES.flatMap((status) => (['none', 'out-of-date'] as const).map((state) => [state, status] as const)))('%s, %s: Download is disabled and described by the reason, which is text for assistive technology (visually hidden, A2.2 of the 16 Dec ruling)', (state, status) => {
     const html = bar(state, status);
     const button = html.match(/<button[^>]*id="review-download"[^>]*>/)?.[0] ?? '';
     expect(button).toContain('disabled=""');
     const reasonId = button.match(/aria-describedby="([^"]+)"/)?.[1];
     expect(reasonId).toBe('review-download-reason');
-    expect(html).toMatch(new RegExp(`<p id="${reasonId}"[^>]*>${REASON}</p>`));
+    expect(html).toMatch(new RegExp(`<p id="${reasonId}" class="sr-only">${REASON}</p>`));
   });
 });
 

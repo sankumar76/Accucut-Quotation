@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { priceDifference } from '@/lib/estimate/approve-price';
-import { formatFigure, formatRupees } from '@/lib/money';
+import { formatRupees } from '@/lib/money';
 import type { CostsView } from '@/server/views/schemas/costs';
 
 import {
@@ -24,7 +24,9 @@ import {
   CLEARED,
   fileCell,
   NO_REASON_GIVEN,
+  NOT_AVAILABLE,
   NOT_CALCULATED,
+  ONLY_ADMIN_CANCELS,
   overrideLine,
   reasonGivenLine,
   TILES_LABEL,
@@ -48,9 +50,11 @@ interface TileProps {
   readonly letter?: string;
   readonly children: ReactNode;
   readonly note?: ReactNode;
+  /** The last line of the tile, under its file cell: a sentence that belongs to the whole tile (AQP-646, A2.5). */
+  readonly tail?: string | undefined;
 }
 
-function Tile({ name, letter, children, note }: TileProps) {
+function Tile({ name, letter, children, note, tail }: TileProps) {
   return (
     <Card className="min-w-0">
       <CardContent className={cn('flex flex-col gap-s-2', COMPACT_TILE_PADDING)}>
@@ -64,6 +68,7 @@ function Tile({ name, letter, children, note }: TileProps) {
         </p>
         {note === undefined ? null : <p className="text-label text-ink-2">{note}</p>}
         {letter === undefined ? null : <p className="text-label text-ink-3">{fileCell(letter)}</p>}
+        {tail === undefined ? null : <p className="text-label text-ink-2">{tail}</p>}
       </CardContent>
     </Card>
   );
@@ -113,18 +118,20 @@ export interface FigureTilesProps {
   readonly totals: CostsView['totals'];
   /** `null` before any approval: BO is then "Not set yet". Present in every state, cleared figures included (AC-9). */
   readonly approval?: ApprovedTileView | null;
+  /** A Lead is told who can cancel an approval kept through an unlock (STORY-06.12 AC-10): the sentence is the last line of the Approved Quote Price tile (AQP-646, UX ruling scr06-tree-look-2026-12-16, A2.5). */
+  readonly onlyAdminCancels?: boolean;
 }
 
-export function FigureTiles({ state, letters, totals, approval = null }: FigureTilesProps) {
+export function FigureTiles({ state, letters, totals, approval = null, onlyAdminCancels = false }: FigureTilesProps) {
   const current = state === 'current' && totals !== null;
   const withheld = state === 'none' ? NOT_CALCULATED : CLEARED;
   return (
     <section aria-label={TILES_LABEL} className="grid grid-cols-1 gap-s-3 md:grid-cols-3">
       <Tile name={BL_NAME} letter={letters.totalPrice} note={state === 'out-of-date' ? BL_CLEARED_HINT : undefined}>
-        {current ? formatRupees(totals.totalPrice) : word(withheld)}
+        {current ? (totals.totalPrice === null ? word(NOT_AVAILABLE) : formatRupees(totals.totalPrice)) : word(withheld)}
       </Tile>
       <Tile name={TOOL_COST_NAME} note={state === 'out-of-date' ? TOOL_COST_CLEARED_HINT : undefined}>
-        {current ? formatRupees(totals.toolCostTotal) : formatFigure(null)}
+        {current ? (totals.toolCostTotal === null ? word(NOT_AVAILABLE) : formatRupees(totals.toolCostTotal)) : word(withheld)}
       </Tile>
       {approval === null ? (
         <Tile name={BO_NAME} letter={letters.approvedPrice} note={state === 'out-of-date' ? APPROVED_NOT_SET_CLEARED_HINT : APPROVED_NOT_SET_HINT}>
@@ -134,6 +141,7 @@ export function FigureTiles({ state, letters, totals, approval = null }: FigureT
         <Tile
           name={BO_NAME}
           letter={letters.approvedPrice}
+          tail={onlyAdminCancels ? ONLY_ADMIN_CANCELS : undefined}
           note={
             <>
               {approval.cancelled ? <strong className="block text-ink">{APPROVAL_CANCELLED_LABEL}</strong> : null}

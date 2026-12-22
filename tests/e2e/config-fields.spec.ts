@@ -24,6 +24,19 @@ function rowOf(page: Page, letter: string): Locator {
   return page.locator('[data-field-id]:visible').filter({ has: page.getByText(`Excel column ${letter}`, { exact: true }) });
 }
 
+/** What a person sees in an element: its text with every `.sr-only` part left out, trimmed (the hidden words are for assistive technology). */
+const textOutsideSrOnly = (element: Locator): Promise<string> =>
+  element.evaluate((root) => {
+    const seen: string[] = [];
+    const walk = (node: Node): void => {
+      if (node instanceof Element && node.classList.contains('sr-only')) return;
+      if (node.nodeType === Node.TEXT_NODE) seen.push(node.textContent ?? '');
+      node.childNodes.forEach(walk);
+    };
+    walk(root);
+    return seen.join('').trim();
+  });
+
 async function openFields(page: Page): Promise<void> {
   await page.goto('/config/fields');
   await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
@@ -72,6 +85,12 @@ test.describe('the Admin', () => {
     await expect(rowOf(page, 'B')).toContainText('Input');
     if (isTabletOrWider(page) && (page.viewportSize()?.width ?? 0) >= 1024) await expect(rowOf(page, 'B')).toContainText('Part Details');
     await expect(rowOf(page, 'B')).not.toContainText('Section 1:');
+    // B8 (UX ruling of 20 Dec 2026, 17.10): an input has no formula by design. Its formula cell shows nothing that is seen and says "No formula" to a screen reader; no formula cell of the list holds a dash.
+    const noFormulaWords = page.locator('[data-field-id]:visible .sr-only', { hasText: 'No formula' });
+    expect(await noFormulaWords.count(), 'the list has inputs').toBeGreaterThan(0);
+    await expect(rowOf(page, 'B').locator('.sr-only', { hasText: 'No formula' })).toHaveCount(1);
+    for (const words of await noFormulaWords.all()) expect(await textOutsideSrOnly(words.locator('xpath=..'))).toBe('');
+    await expect(page.locator('[data-field-id]:visible').filter({ hasText: '—' })).toHaveCount(0);
     await expect(rowOf(page, 'AL').getByRole('link', { name: /^Insert after AL / })).toBeVisible();
 
     // BH and BI are outputs, not auto fields (UX-26).

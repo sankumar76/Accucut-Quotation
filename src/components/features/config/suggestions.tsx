@@ -92,7 +92,7 @@ export function FormulaInput({ id, value, onChange, source, invalid, describedBy
         autoComplete="off"
         autoCapitalize="off"
         rows={5}
-        className="min-h-30 font-mono"
+        className="min-h-[120px] font-mono"
         value={value}
         onChange={(event) => {
           setCaret(event.target.selectionStart);
@@ -108,7 +108,7 @@ export function FormulaInput({ id, value, onChange, source, invalid, describedBy
         role="listbox"
         aria-label={SUGGESTIONS_LABEL}
         hidden={!open}
-        className="flex max-h-60 flex-col overflow-y-auto rounded-md border border-border bg-surface shadow-overlay"
+        className="flex max-h-(--list-max-h) flex-col overflow-y-auto rounded-md border border-border bg-surface shadow-overlay"
       >
         {shown.map((suggestion, index) => (
           <li
