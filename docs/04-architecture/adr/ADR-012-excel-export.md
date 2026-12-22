@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | Accepted (G3 CONDITIONAL GO, condition 14, 2026-11-01). Revised for v0.3 (D-16, D-20) and for architectures v0.7 and v0.8: no file exists until a calculation is current (AQP-1 comments 10545, 10554), for `master` to check at G4. **The thread's time and memory limits, the app's heap and the body cap are set by [ADR-017](ADR-017-export-limits-from-target-host.md) (2026-11-21); "no hard limit on size" still holds** |
+| Status | Accepted (G3 CONDITIONAL GO, condition 14, 2026-11-01). Revised for v0.3 (D-16, D-20) and for architectures v0.7 and v0.8: no file exists until a calculation is current (AQP-1 comments 10545, 10554), for `master` to check at G4. **The thread's time and memory limits, the app's heap and the body cap are set by [ADR-017](ADR-017-export-limits-from-target-host.md) (2026-11-21); "no hard limit on size" still holds.** **Amended by [ADR-023](ADR-023-customer-import-stateless-preview-and-confirm.md) (CR-04, Proposed, 2026-12-13): two ExcelJS boundaries: write and read** (section "Amendment: two ExcelJS boundaries" below) |
 | Date | 2026-11-01 |
 | Deciders | solution-architect (+ Santhosh at G3) |
 | Related | FR-066 to 071; NFR-010, 027; RISK-010; OQ-PM-05; Q-31, Q-37; D-16, D-20; ADR-007 |
@@ -64,3 +64,18 @@ We will use ExcelJS 4.4.0 (Option A), behind `src/server/export/build-workbook.t
 
 ## Verification
 Read-back tests of the generated file (cells, widths, formats, image anchors, footer, each marker); timing on staging; manual open in Excel desktop before each release (NFR-027).
+
+## Amendment: two ExcelJS boundaries: write and read (CR-04, [ADR-023](ADR-023-customer-import-stateless-preview-and-confirm.md); 2026-12-13, Proposed with ADR-023)
+
+**Two ExcelJS boundaries: write and read.** Until CR-04, `src/server/export/build-workbook.ts` was the only file that imports ExcelJS, and the portal only wrote workbooks. CR-04 adds a second boundary, and only one:
+
+| Boundary | What it does | Where it runs | Its single source |
+|----------|--------------|---------------|-------------------|
+| **Write** | The estimate export (this ADR), and the customer list download (ADR-023 decision 7), each behind its own writer function next to `build-workbook.ts` | The export thread (ADR-017's pool of 2 places) | `ExportModel` for the estimate; `CUSTOMER_SHEET_FORMAT` in `src/lib/masters/` for the customer list, the exact format of record (DL-738, DL-744) |
+| **Read** | The customer import's workbook reader (ADR-023 decision 2), `workbook.xlsx.load(buffer)` in memory | The same export thread, as its own task kind, heap 256 MB, timeout 30 s | The 11 headings in `CUSTOMER_IMPORT_HEADINGS` and the header rule (BR-091 with DL-624 (1)) |
+
+Rules that hold for both:
+- **No other file imports ExcelJS.** The write files and the one read file are the whole list. The comment at the top of `build-workbook.ts` ("the only file that imports ExcelJS") is updated by the developer of row C4-5, and a static rule lists the allowed files.
+- **The read boundary meets master's condition DL-645 (5), word for word in ADR-023 decision 2:** uploaded workbooks are read only through unzipper 0.12.4 or later (the exceljs override) or through a reader not exposed to GHSA-2756-j7rr-9464; never extracted to disk; Stage 7 green on the import's PR. `stream.xlsx.WorkbookReader` (the only exceljs path that uses unzipper) is not used, and no `src` file imports `unzipper`.
+- **Neither boundary runs ExcelJS on a request thread.** A busy pool answers 503 with `Retry-After`.
+- **The library swap of TD-01 now has two sides to replace.** Both stay behind their functions, and both have read-back tests (the export's, and the customer list's round trip), so a swap stays possible.

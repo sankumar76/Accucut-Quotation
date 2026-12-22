@@ -25,7 +25,7 @@ describe('the focusable separator (AC-2, AC-9)', () => {
     expect(html.match(/role="separator"/g)).toHaveLength(1);
     expect(separator).toMatch(/^<div /);
     expect(separator).toContain('tabindex="0"');
-    for (const attribute of ['aria-orientation="vertical"', 'aria-label="Resize parts tree"', 'aria-controls="parts-tree-column"', 'aria-valuenow="320"', 'aria-valuemin="240"', 'aria-valuemax="400"', 'aria-valuetext="Parts tree 320 pixels wide"', 'aria-describedby="parts-tree-resize-hint"']) {
+    for (const attribute of ['aria-orientation="vertical"', 'aria-label="Resize parts tree"', 'aria-controls="parts-tree-column"', 'aria-valuenow="320"', 'aria-valuemin="248"', 'aria-valuemax="400"', 'aria-valuetext="Parts tree 320 pixels wide"', 'aria-describedby="parts-tree-resize-hint"']) {
       expect(separator, attribute).toContain(attribute);
     }
   });

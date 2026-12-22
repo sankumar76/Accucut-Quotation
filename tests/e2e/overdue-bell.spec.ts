@@ -2,7 +2,9 @@ import { expect, type Locator, type Page, type TestInfo } from '@playwright/test
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_PASSWORD, expectOnQueue, signInThroughThePage, useFreshAddress, type E2eUser } from './support/auth';
+import { expectPageTitle } from './support/axe-settle';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
+import { QUEUE_PAGE_TITLE } from './support/page-titles';
 import { seedQueueTask } from './support/queue';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
@@ -118,6 +120,8 @@ test.describe('an Engineer', () => {
       await expect(bar).toHaveCSS('border-left-width', '4px');
     }
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // DEF-161 finding 2 (AQP-525, DL-877): the title is in place before the scan.
+    await expectPageTitle(page, QUEUE_PAGE_TITLE);
     await expectNoAxeViolations(page);
   });
 

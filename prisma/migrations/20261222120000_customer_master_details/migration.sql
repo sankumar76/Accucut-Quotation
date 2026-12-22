@@ -28,7 +28,7 @@
 --   DROP INDEX "idx_audit_log_object";
 --   DROP TABLE "customer_phones";
 --   ALTER TABLE "customers" DROP COLUMN "customer_type", DROP COLUMN "state", DROP COLUMN "pincode", DROP COLUMN "country", DROP COLUMN "gstin";
---   DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261213100000_customer_master_details';
+--   DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261222120000_customer_master_details';
 BEGIN;
 
 -- 1. The five details. All nullable, all unbounded TEXT, so adding them rewrites nothing (PostgreSQL 17: metadata only). `type` is avoided as a column name.

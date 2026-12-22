@@ -44,7 +44,7 @@ export interface CustomerPhoneEditorProps {
 /** `blocked` is the 10-number limit: Undo would put an eleventh number back, so it is disabled and described by the reason, like Add (SQR-13). */
 function RemovedRow({ entry, position, onUndo, disabled, blocked }: { readonly entry: PhoneEntry; readonly position: number; readonly onUndo: () => void; readonly disabled: boolean; readonly blocked: boolean }) {
   return (
-    <li data-phone-row={entry.key} data-removed="" className="flex min-h-11 flex-wrap items-center justify-between gap-s-2 rounded-md border border-dashed border-border-strong px-s-3 py-s-2">
+    <li data-phone-row={entry.key} data-removed="" className="flex min-h-(--control-h) flex-wrap items-center justify-between gap-s-2 rounded-md border border-dashed border-border-strong px-s-3 py-s-2">
       <span className={cn('text-ink-2 line-through', BREAK_LONG_NAMES)}>{entry.text}</span>
       <span className={cn('text-label text-ink-2', BREAK_LONG_NAMES)}>{removedPhoneText(position, entry.text)}</span>
       <Button type="button" variant="secondary" aria-label={undoRemoveLabel(position)} disabled={disabled || blocked} {...(blocked ? { 'aria-describedby': PHONES_LIMIT_ID } : {})} onClick={onUndo}>

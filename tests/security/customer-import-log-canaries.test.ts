@@ -1,17 +1,13 @@
+import { randomInt } from 'node:crypto';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CUSTOMER_IMPORT_TOKEN_HEADER } from '@/lib/masters/customer-import-token';
 import type { AuthenticatedUser } from '@/server/auth/session';
-import type { CustomerImportMethods } from '@/server/repositories/customer-import-repository';
-import { createCustomerImportConfirmer } from '@/server/services/customer-import-confirm-service';
-import { createStepUpService } from '@/server/services/step-up-service';
 import { createPreviewPlanner } from '@/server/services/customer-import-planner';
 import { createCustomerImportService, type CustomerImportService, type PreviewPlanner } from '@/server/services/customer-import-service';
 import type { StoredCustomer } from '@/lib/masters/customer-import-plan';
 
 import { buildCustomerWorkbook, inventedRow, type InventedRow } from '../support/customer-workbook';
-import { defined } from '../support/defined';
-import { createCountingHasher, createFakeThrottleRepository, createFakeUserRepository } from '../support/fake-auth-repositories';
 import { inProcessBuilder } from '../support/in-process-builder';
 import { uploadForm } from '../support/pictures';
 
@@ -22,14 +18,13 @@ import { uploadForm } from '../support/pictures';
  * with an `Error` written out in full (name, message, stack and cause), for every canary. The canaries are joined from parts at run time, and every value is invented.
  */
 
-const mocks = vi.hoisted(() => ({ requireUser: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), holder: { service: null as unknown, confirmer: null as unknown, stepUp: null as unknown } }));
+const mocks = vi.hoisted(() => ({ requireUser: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), holder: { service: null as unknown } }));
 
 vi.mock('@/server/auth/session', () => ({ requireUser: mocks.requireUser }));
 vi.mock('@/lib/logger', () => ({ logger: { debug: mocks.debug, info: mocks.info, warn: mocks.warn, error: mocks.error } }));
-vi.mock('@/server/composition', () => ({ getCustomerImportService: () => mocks.holder.service, getCustomerImportConfirmer: () => mocks.holder.confirmer, getStepUpService: () => mocks.holder.stepUp }));
+vi.mock('@/server/composition', () => ({ getCustomerImportService: () => mocks.holder.service }));
 
 const { POST } = await import('@/app/api/v1/customers/import/preview/route');
-const { POST: CONFIRM } = await import('@/app/api/v1/customers/import/confirm/route');
 
 const APP_ORIGIN = 'https://portal.example.test';
 const ADMIN: AuthenticatedUser = { id: 'u-admin', name: 'Invented Admin', email: 'admin@example.test', role: 'ADMIN', mustChangePassword: false };
@@ -42,7 +37,10 @@ const mark = (what: string): string => ['CANARY', what, TAG].join('_');
 const code = (what: string): string => ['CY', what, TAG].join('');
 /** A value that fits the Pincode (10) and the GSTIN (20) limits, so a row that is meant to be good is good. */
 const short = (prefix: string, what: string): string => [prefix, what, TAG].join('');
-const digits = (tail: string): string => ['0000', '9', tail].join('');
+/** The run's own digits, so a digit canary is unique to this run and no real number can be mistaken for it. */
+const RUN_DIGITS = String(randomInt(1_000, 10_000));
+/** A phone number or a Country made of digits: ten digits, under the 15 of the phone warning (W04), and no value of six characters or fewer, which a search of the logs could not tell from a count (SQR-583-60). */
+const digits = (tail: string): string => ['0000', '9', RUN_DIGITS, tail].join('');
 const email = (what: string): string => [mark(what).toLowerCase(), '@example.invalid'].join('');
 
 const CANARY_HEADING = mark('HEADING');
@@ -100,9 +98,15 @@ const EVERY_KIND: ReadonlyArray<InventedRow> = [
   canaryRow('L', { shortName: [code('L'), mark('LONG')].join('') }),
 ];
 
+/** Every cell of a canary row, whole and part by part: each phone number and each address of a joined cell is a canary of its own, however it is logged (SQR-583-60). */
+const valuesOf = (row: InventedRow): string[] =>
+  Object.values(row)
+    .filter((value): value is string => typeof value === 'string' && value !== '')
+    .flatMap((value) => [value, ...value.split(', ')]);
+
 const EVERY_CANARY: ReadonlyArray<string> = [
   ...PORTAL.flatMap((one) => [one.shortName, one.name, one.email ?? '', one.address ?? '', one.state ?? '', one.pincode ?? '', one.gstin ?? '', ...one.phones]),
-  ...EVERY_KIND.flatMap((row) => Object.values(row).filter((value): value is string => typeof value === 'string' && value.length > 6 && value !== '00000 00000')),
+  ...EVERY_KIND.flatMap(valuesOf),
   CANARY_HEADING,
   CANARY_FILE,
   CANARY_PLANNER,
@@ -159,6 +163,8 @@ describe('no value of the file or of the portal reaches a log (AC-9, NFR-041)', 
     expect(answer).toContain(mark('A_NAME'));
     expect(answer).toContain(UPDATED.name);
     expect(answer).toContain(CANARY_HEADING);
+    // The short canaries too: an add row's two phone numbers, one by one, and its Country are in the answer, so a log line that held one would have found it.
+    for (const own of [digits('3'), digits('4'), digits('7')]) expect(answer).toContain(own);
     const parsed: { totals: unknown; rows: Array<{ kind: string; reasons?: Array<{ code: string }> }> } = JSON.parse(answer);
     expect(parsed.rows.map((row) => row.kind), 'kinds in the answer').toEqual(expect.arrayContaining(['add', 'update', 'restore', 'problem']));
     const codes = parsed.rows.flatMap((row) => row.reasons?.map((reason) => reason.code) ?? []);
@@ -204,111 +210,5 @@ describe('no value of the file or of the portal reaches a log (AC-9, NFR-041)', 
     expect(response.status).toBe(500);
     expect(mocks.error).toHaveBeenCalled();
     expectNoCanaryLogged();
-  });
-});
-
-/**
- * STORY-14.03 AC-2 and AC-9 (NFR-041; risks R-C4-4, R-C4-5): the same canaries through the **confirm**: the real route, the real step-up check, the real reading and the real confirm service, over a portal that holds the
- * canary customers and a write that is recorded and not made. The password, right and wrong, the token and every value of the file and of the portal are searched for in every log call; the entries handed to the audit
- * service hold the Code and the Name of a customer and no other value of it (DL-742).
- */
-describe('the confirm leaves no value, no token and no password in a log (AC-2, AC-9, NFR-041)', () => {
-  const RIGHT_PASSWORD = ['Rt', 'p4ss', TAG].join('#');
-  const WRONG_PASSWORD = ['Wr', 'ng9', TAG].join('#');
-  const READ_AT = new Date('2026-12-14T10:00:00.000Z');
-
-  interface Written {
-    readonly entries: unknown[];
-    readonly writes: unknown[];
-  }
-
-  function confirmWorld(failWrite?: Error): Written {
-    const written: Written = { entries: [], writes: [] };
-    const customers = {
-      lockProcessMaster: () => Promise.resolve(),
-      findImportSummary: () => Promise.resolve(null),
-      readAllForImport: () => Promise.resolve({ readAt: READ_AT, customers: [...PORTAL] }),
-      lockCustomers: () => Promise.resolve(),
-      defaultRates: () => Promise.resolve([]),
-      writeImport: (_tx: unknown, writes: unknown) => (failWrite === undefined ? Promise.resolve(void written.writes.push(writes)) : Promise.reject(failWrite)),
-    } as unknown as CustomerImportMethods;
-    mocks.holder.confirmer = createCustomerImportConfirmer({
-      builder: inProcessBuilder(),
-      transactions: { run: (work) => work({} as never) },
-      customers,
-      audit: { record: () => Promise.resolve(), recordMany: (_tx: unknown, entries: unknown[]) => Promise.resolve(void written.entries.push(...entries)) } as never,
-      authSecret: ['invented', 'canary', 'secret', '0123456789', 'abcdef'].join('-'),
-      newId: () => '00000000-0000-4000-8000-0000000000aa',
-      // Five minutes after the preview's read, which the fake planner fixes at READ_AT.
-      clock: { now: () => new Date(READ_AT.getTime() + 5 * 60_000) },
-    });
-    const users = createFakeUserRepository([{ name: 'Invented Admin', email: 'invented.admin@example.test', passwordHash: `hash:${RIGHT_PASSWORD}`, role: 'ADMIN', mustChangePassword: false }]);
-    mocks.holder.stepUp = createStepUpService({ users, throttles: createFakeThrottleRepository(), hasher: createCountingHasher(), clock: { now: () => new Date() }, keySecret: 'invented-throttle-key-material' });
-    mocks.requireUser.mockResolvedValue({ ...ADMIN, id: defined(users.records[0]).id });
-    return written;
-  }
-
-  /** The preview of the file (its token is the Admin's), then the confirm of the same bytes with the password given. */
-  async function previewThenConfirm(bytes: Uint8Array, password: string): Promise<{ readonly answer: string; readonly status: number; readonly token: string }> {
-    mocks.holder.service = serviceOver(realPlanner(PORTAL));
-    const previewed = (await (await send(bytes)).json()) as { token: string; totals: { clearedFields: number; removedNumbers: number } };
-    const form = new FormData();
-    form.append('password', password);
-    form.append('acknowledged', JSON.stringify({ clearedFields: previewed.totals.clearedFields, removedNumbers: previewed.totals.removedNumbers }));
-    form.append('file', new File([new Uint8Array(bytes)], `${CANARY_FILE}.xlsx`, { type: XLSX }));
-    // The form as bytes, so that giving up the stream after a wrong password has no form-pump of the platform behind it to trip over (a test-only artefact: a real request is a socket).
-    const encoded = new Response(form);
-    const contentType = encoded.headers.get('content-type') ?? '';
-    const sent = new Uint8Array(await encoded.arrayBuffer());
-    const response = await CONFIRM(new Request(`${APP_ORIGIN}/api/v1/customers/import/confirm`, { method: 'POST', headers: { origin: APP_ORIGIN, 'content-type': contentType, [CUSTOMER_IMPORT_TOKEN_HEADER]: previewed.token }, body: sent }));
-    return { answer: await response.text(), status: response.status, token: previewed.token };
-  }
-
-  const NOT_CODE_OR_NAME: ReadonlyArray<string> = [
-    ...PORTAL.flatMap((one) => [one.email ?? '', one.address ?? '', one.state ?? '', one.pincode ?? '', one.gstin ?? '', one.customerType ?? '', one.country ?? '', ...one.phones]),
-    ...EVERY_KIND.flatMap((row) => Object.entries(row).flatMap(([key, value]) => (key !== 'shortName' && key !== 'name' && typeof value === 'string' && value.length > 6 ? [value] : []))),
-  ];
-
-  it('a confirm with the right password writes the good rows and logs counts only: no value, no file name, no token, no password', async () => {
-    const written = confirmWorld();
-    const bytes = await buildCustomerWorkbook([...EVERY_KIND]);
-    const { answer, status, token } = await previewThenConfirm(bytes, RIGHT_PASSWORD);
-    // The answer has the values (the Admin's own screen needs them), so the search below could find them.
-    expect(status, answer.slice(0, 200)).toBe(200);
-    expect(answer).toContain(mark('A_NAME'));
-    expect(written.writes).toHaveLength(1);
-    expect(logged()).toBeGreaterThanOrEqual(1);
-    expectNoCanaryLogged();
-    const text = everythingLogged();
-    for (const secret of [RIGHT_PASSWORD, WRONG_PASSWORD, token]) expect(text.includes(secret), 'a password or a token is in a log line').toBe(false);
-    expect(answer.includes(RIGHT_PASSWORD) || answer.includes(token)).toBe(false);
-    // The entries hold the Code and the Name and none of the other values of the file or of the portal.
-    const entries = JSON.stringify(written.entries);
-    for (const value of NOT_CODE_OR_NAME) expect(entries.includes(value), `an audit entry holds ${value.slice(0, 14)}...`).toBe(false);
-    expect(entries).toContain(mark('A_NAME'));
-  });
-
-  it('a confirm with a wrong password logs no password and writes nothing', async () => {
-    const written = confirmWorld();
-    const bytes = await buildCustomerWorkbook([...EVERY_KIND]);
-    const { answer, status } = await previewThenConfirm(bytes, WRONG_PASSWORD);
-    expect(status).toBe(422);
-    expect(written.writes).toHaveLength(0);
-    expect(written.entries).toHaveLength(0);
-    expect(answer.includes(WRONG_PASSWORD)).toBe(false);
-    const text = everythingLogged();
-    expect(text.includes(WRONG_PASSWORD) || text.includes(RIGHT_PASSWORD)).toBe(false);
-    expectNoCanaryLogged();
-  });
-
-  it('a write that fails with a canary in its message is a 500 whose log line holds the kind of failure and the request ID, and not the message, the stack or the cause', async () => {
-    confirmWorld(new Error(CANARY_PLANNER, { cause: new Error(mark('CAUSE')) }));
-    const bytes = await buildCustomerWorkbook([...EVERY_KIND]);
-    const { answer, status } = await previewThenConfirm(bytes, RIGHT_PASSWORD);
-    expect(status).toBe(500);
-    expect(answer).not.toContain(CANARY_PLANNER);
-    expect(mocks.error).toHaveBeenCalled();
-    expectNoCanaryLogged();
-    expect(everythingLogged()).not.toContain(mark('CAUSE'));
   });
 });

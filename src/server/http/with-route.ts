@@ -24,7 +24,7 @@ import { allowsRole, findRoute, isStateChanging, type HttpMethod } from './route
 import { fileResponse, STORED_FILE_SHAPE } from './file-response';
 import { serializeSessionCookie, type ResponseCookie } from './set-cookie';
 import { streamedJsonBody } from './streamed-json';
-import { boundaryOf, checkDeclaredBodyLength, confirmFormOf, MalformedUploadError, readLeadingTextPart, readUpload, type TooLarge, type UploadedFile } from './upload';
+import { MalformedUploadError, readUpload, type TooLarge, type UploadedFile } from './upload';
 
 /**
  * The only way to declare an API handler (STORY-01.02 AC-1; architecture sections 4.1, 6 and 8). Every handler in
@@ -59,14 +59,9 @@ export interface HandlerContext<Query, Body, Params> {
   readonly request: Request;
   /** Puts a session cookie on the answer (STORY-01.05 AC-3: the fresh session after a password change). Sent with the success answer only. */
   readonly setSessionCookie: (cookie: ResponseCookie) => void;
-  /** The one file of a route declared with `upload` or `passwordFirstUpload`, read within its cap; undefined for every other route. */
+  /** The one file of a route declared with `upload`, read within its cap; undefined for every other route. */
   readonly upload: UploadedFile | undefined;
-  /** The text of the `acknowledged` part of a route declared with `passwordFirstUpload`; undefined for every other route. */
-  readonly acknowledged: string | undefined;
 }
-
-/** The first part of a body is a password, at most this many bytes with its framing (a password is at most 1,024 characters, up to four bytes each, plus the boundary line and the header). */
-const PASSWORD_PART_WINDOW_BYTES = 4_096 + 512;
 
 export interface RouteOptions<Output extends z.ZodType, Query extends z.ZodType, Body extends z.ZodType, Params extends z.ZodType> {
   /** The route's path as written in the manifest, for example `/api/v1/me`. */
@@ -95,18 +90,6 @@ export interface RouteOptions<Output extends z.ZodType, Query extends z.ZodType,
     readonly tooLarge?: TooLarge;
     /** A body that is not one upload is 400 `MALFORMED_UPLOAD` (the customer import, ADR-023 decision 8) and not the 400 `MALFORMED_REQUEST` of the picture upload. */
     readonly malformedIsUpload?: true;
-  };
-  /**
-   * A multipart body of three parts in a fixed order, `password`, `acknowledged`, `file` (the customer import's confirm; STORY-14.03 AC-2, DL-739, ADR-023 decision 3). **The password is read from the first part and checked
-   * before any other byte of the body is taken from the connection**: a wrong password is answered (422 or 429) and the stream is cancelled. A body that does not begin with that part is 400 `MALFORMED_UPLOAD` and no attempt
-   * is counted. Only after the password does the rest of the body come in, within `maxBodyBytes` counted from the first byte, and the platform's own parser must agree with the first reading. The handler gets the file as
-   * `upload` and the second part as `acknowledged`. Not with `body` or `upload`.
-   */
-  readonly passwordFirstUpload?: {
-    readonly maxBodyBytes: number;
-    readonly tooLarge: TooLarge;
-    /** Checks the password of the signed-in person (the shared step-up check): resolves when it is right, throws `StepUpFailed` or `StepUpLocked` when it is not. */
-    readonly verifyPassword: (who: { readonly user: AuthenticatedUser; readonly requestId: string }, password: string) => Promise<void>;
   };
   /** The answer is a stored file, not JSON: the handler returns `{ mime, bytes }`, `output` holds its schema, and the answer carries the fixed headers of `file-response.ts`. */
   readonly download?: true;
@@ -222,35 +205,6 @@ async function uploadOf(request: Request, upload: NonNullable<RouteOptions<z.Zod
   }
 }
 
-/** The body of a `passwordFirstUpload` route: the password first, then (only if it was right) the rest. */
-async function passwordFirstOf(
-  request: Request,
-  options: NonNullable<RouteOptions<z.ZodType, z.ZodType, z.ZodType, z.ZodType>['passwordFirstUpload']>,
-  user: AuthenticatedUser,
-  requestId: string,
-): Promise<{ readonly file: UploadedFile; readonly acknowledged: string }> {
-  const malformed = (): InputRefused => new InputRefused(problemResponse(malformedUploadProblem(requestId)));
-  const contentType = request.headers.get('content-type') ?? '';
-  const boundary = boundaryOf(contentType);
-  if (boundary === null) throw malformed();
-  try {
-    checkDeclaredBodyLength(request, options.maxBodyBytes, options.tooLarge);
-    const leading = await readLeadingTextPart(request.body, boundary, { name: 'password', maxBytes: PASSWORD_PART_WINDOW_BYTES });
-    try {
-      await options.verifyPassword({ user, requestId }, leading.value);
-    } catch (error) {
-      await leading.cancel();
-      throw error;
-    }
-    const bytes = await leading.readWhole(options.maxBodyBytes, options.tooLarge);
-    const form = await confirmFormOf(bytes, contentType, leading.value);
-    return { file: form.file, acknowledged: form.acknowledged };
-  } catch (error) {
-    if (error instanceof MalformedUploadError) throw malformed();
-    throw error;
-  }
-}
-
 function parseInput(schema: z.ZodType, value: unknown, requestId: string, refusal: 'validation' | 'malformed' = 'validation'): unknown {
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw new InputRefused(problemResponse(refusal === 'malformed' ? malformedProblem(requestId) : validationProblem(parsed.error, requestId)));
@@ -290,13 +244,12 @@ export function withRoute(options: RouteOptions<z.ZodType, z.ZodType, z.ZodType,
       options.badBodyIs400 === true ? 'malformed' : 'validation',
     );
 
-    const first = options.passwordFirstUpload === undefined ? undefined : await passwordFirstOf(request, options.passwordFirstUpload, user, requestId);
-    const upload = first?.file ?? (options.upload === undefined ? undefined : await uploadOf(request, options.upload, requestId));
+    const upload = options.upload === undefined ? undefined : await uploadOf(request, options.upload, requestId);
 
     const cookies: string[] = [];
     const setSessionCookie = (cookie: ResponseCookie): void => void cookies.push(serializeSessionCookie(cookie));
     const startedAt = performance.now();
-    const result = await options.handler({ user, query, body, params, requestId, request, setSessionCookie, upload, acknowledged: first?.acknowledged });
+    const result = await options.handler({ user, query, body, params, requestId, request, setSessionCookie, upload });
     const answer = options.output.safeParse(result);
     if (!answer.success) throw new ResponseSchemaError(options.route, answer.error.issues.map((issue) => issue.path.join('.')));
     if (options.download === true) {

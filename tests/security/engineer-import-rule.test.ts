@@ -129,8 +129,6 @@ const SERVICES = {
     // STORY-14.02 (CR-04, NFR-040): the customer import reads an uploaded file and plans its changes to every customer, for the Admin only; its token key comes from `AUTH_SECRET`. No Engineer view imports either file.
     // The planner of the same preview: the file's rows against every customer. Admin only.
     'customer-import-planner',
-    // STORY-14.03 (AQP-614): the confirm of the same import: re-reads the file and writes the good rows in one transaction, for the Admin only.
-    'customer-import-confirm-service',
     'customer-import-service',
     'customer-import-token',
     'customer-service',

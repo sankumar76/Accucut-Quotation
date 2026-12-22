@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ImportRefusedError } from '@/lib/errors';
-import { customerImportPreviewSchema, type ImportPreviewTotals } from '@/lib/masters/customer-import-preview';
+import { customerImportPreviewSchema, type ImportPreviewRow, type ImportPreviewTotals } from '@/lib/masters/customer-import-preview';
 import type { WorkbookReading } from '@/lib/masters/customer-import-reading';
 import { ExportBusyError } from '@/lib/errors';
 import { ExportThreadError, type ExportBuilder, type ExportPlace } from '@/server/export/thread-runner';
@@ -22,13 +22,19 @@ const NOW = new Date('2026-12-13T10:00:00.000Z');
 
 const READ: Extract<WorkbookReading, { outcome: 'read' }> = { outcome: 'read', howRead: { ignoredColumns: [], shortNameReadAsCode: false }, rows: [] };
 
+/** Two rows, so the token holds one letter for each: a row with no change (n) and a problem row (p). */
+const ROWS: ReadonlyArray<ImportPreviewRow> = [
+  { kind: 'noChange', excelRow: 2, shortName: 'EXAMPLE1', name: 'Example One', warnings: [] },
+  { kind: 'problem', excelRow: 3, shortName: null, name: null, reasons: [{ code: 'P01', column: 'Customer Code' }] },
+];
+
 const TOTALS: ImportPreviewTotals = {
-  rowsRead: 0,
+  rowsRead: 2,
   toAdd: 0,
   toUpdate: 0,
   toRestore: 0,
-  noChange: 0,
-  problemRows: 0,
+  noChange: 1,
+  problemRows: 1,
   rowsWithWarnings: 0,
   clearedFields: 2,
   customersWithClearedFields: 1,
@@ -45,7 +51,7 @@ function fakePlace(read: ExportPlace['read']): { builder: ExportBuilder; release
 }
 
 const planner = (): PreviewPlanner & { plan: ReturnType<typeof vi.fn> } => ({
-  plan: vi.fn(() => Promise.resolve({ rows: [{ kind: 'noChange' as const, excelRow: 2, shortName: 'EXPUMP', name: 'Example Pumps', warnings: [] }], totals: TOTALS, previewedAt: NOW })),
+  plan: vi.fn(() => Promise.resolve({ rows: ROWS, totals: TOTALS, previewedAt: NOW })),
 });
 
 async function validFile(): Promise<Uint8Array<ArrayBuffer>> {
@@ -53,7 +59,7 @@ async function validFile(): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 describe('previewing a file', () => {
-  it('reads in a place, plans, and answers with a token that holds the totals the confirm will check', async () => {
+  it('reads in a place, plans, and answers with a token that holds the totals and the intents the confirm will check', async () => {
     const { builder, released } = fakePlace(() => Promise.resolve(READ));
     const plans = planner();
     const service = createCustomerImportService({ builder, planner: plans, authSecret: SECRET, newId: () => '22222222-2222-4222-8222-222222222222' });
@@ -64,7 +70,7 @@ describe('previewing a file', () => {
     expect(released()).toBe(1);
     expect(answer.previewId).toBe('22222222-2222-4222-8222-222222222222');
     const checked = verifyImportToken(answer.token, SECRET, ACTOR, new Date(NOW.getTime() + 60_000));
-    expect(checked).toMatchObject({ ok: true, claims: { clearedFields: 2, removedNumbers: 1, restored: 0, intents: 'n', actorId: ACTOR } });
+    expect(checked).toMatchObject({ ok: true, claims: { clearedFields: 2, removedNumbers: 1, restored: 0, actorId: ACTOR, intents: 'np', v: 2 } });
     expect(answer.expiresAt).toBe(new Date(NOW.getTime() + 30 * 60_000).toISOString());
   });
 

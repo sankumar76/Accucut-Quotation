@@ -80,7 +80,8 @@ describe('AQP-465: the parts tree is a column beside "How the total is built" fr
     expect(tag).toContain('min-[1024px]:sticky');
     expect(tag).toContain('min-[1024px]:overflow-y-auto');
     expect(tag).toMatch(/min-\[1024px\]:max-h-\[calc\(100dvh-/);
-    expect(tag).toMatch(/min-\[1024px\]:top-\[var\(--sticky-top/);
+    // Below the top bar alone (DEF-216, C-05): `--sticky-top` also holds the form's section strip, which is sticky in the other column.
+    expect(tag).toContain('min-[1024px]:top-(--topbar-h)');
     expect(tag).not.toMatch(/<details/);
   });
 

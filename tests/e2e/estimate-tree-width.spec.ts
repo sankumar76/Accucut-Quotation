@@ -177,7 +177,7 @@ test('AC-1, AC-2, AC-4, AC-5, AC-9, AC-10, AC-12: 320 px by default; the separat
   const gripBox = await grip.boundingBox();
   await testInfo.attach('separator-focus-ring', { body: await page.screenshot({ clip: { x: (gripBox?.x ?? 0) - 40, y: (gripBox?.y ?? 0) - 30, width: 80, height: 100 } }), contentType: 'image/png' });
 
-  // AC-4: every key. Left and Right 16 px, Shift 64 px, End the maximum, Home 240, both ends clamp, Enter 320.
+  // AC-4: every key. Left and Right 16 px, Shift 64 px, End the maximum, Home 248, both ends clamp, Enter 320.
   const prevented = (): Promise<string | undefined> => page.evaluate(() => document.documentElement.dataset['keyPrevented']);
   await page.evaluate(() => window.addEventListener('keydown', (event) => (document.documentElement.dataset['keyPrevented'] = String(event.defaultPrevented))));
   await page.keyboard.press('ArrowLeft');
@@ -193,12 +193,12 @@ test('AC-1, AC-2, AC-4, AC-5, AC-9, AC-10, AC-12: 320 px by default; the separat
   await page.keyboard.press('ArrowRight');
   await expectWidth(page, 400);
   await page.keyboard.press('Home');
-  await expectWidth(page, 240);
-  expect(await stored(page, ownerId), 'the width is stored by the key').toBe('240');
+  await expectWidth(page, MINIMUM);
+  expect(await stored(page, ownerId), 'the width is stored by the key').toBe(String(MINIMUM));
   await page.keyboard.press('ArrowLeft');
-  await expectWidth(page, 240);
+  await expectWidth(page, MINIMUM);
   await page.keyboard.press('Shift+ArrowRight');
-  await expectWidth(page, 304);
+  await expectWidth(page, MINIMUM + 64);
   await page.keyboard.press('End');
   await expectWidth(page, 400);
   expect(await stored(page, ownerId)).toBe('400');
@@ -433,7 +433,7 @@ test('AC-8: a stored value that is not a width gives 320 and no message (the oth
   await expect(textAlerts(page)).toHaveCount(0);
 });
 
-test('AC-15: axe finds nothing at the narrowest (240 px) and the widest (400 px) tree, and at the standard width with the Tree width group open', async () => {
+test('AC-15: axe finds nothing at the narrowest (248 px) and the widest (400 px) tree, and at the standard width with the Tree width group open', async () => {
   const testInfo = test.info();
   test.skip(testInfo.project.name !== 'desktop', DESKTOP_ONLY);
   const handle = handleOf(page);
@@ -454,7 +454,7 @@ test('AC-15: axe finds nothing at the narrowest (240 px) and the widest (400 px)
   await expectNoAxeViolations(page);
 });
 
-test('AC-6, AC-11: a press at the centre of a row still chooses it at 240 and 400 px, and a long name wraps with no sideways scroll (the status icon stays at the right)', async () => {
+test('AC-6, AC-11: a press at the centre of a row still chooses it at 248 and 400 px, and a long name wraps with no sideways scroll (the status icon stays at the right)', async () => {
   const testInfo = test.info();
   test.skip(testInfo.project.name !== 'desktop', DESKTOP_ONLY);
 

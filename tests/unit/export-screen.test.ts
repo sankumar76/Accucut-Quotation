@@ -35,6 +35,18 @@ const summary = (overrides: Partial<ExportSummaryView> = {}): ExportSummaryView 
 
 const render = (view: ExportSummaryView): string => renderToStaticMarkup(createElement(EstimateExport, { summary: view, estimateId: ESTIMATE_ID, code: CODE }));
 
+/** The inner HTML of the cells of the row whose first cell is this Sl. No, read from the markup. */
+const cellsOfRow = (html: string, slNo: string): string[] => {
+  const rows = html.split('<tr').map((row) => [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((match) => match[1] ?? ''));
+  return rows.find((cells) => cells[0] === slNo) ?? [];
+};
+
+/** The rows table: from its named region to the end of the table. */
+const rowsRegion = (html: string): string => {
+  const start = html.indexOf('aria-label="The rows in the file"');
+  return html.slice(start, html.indexOf('</table>', start));
+};
+
 describe('the file card', () => {
   it('shows the file name as real text, the number of rows, the columns A to BO and an enabled Download .xlsx button', () => {
     const html = render(summary());
@@ -55,12 +67,14 @@ describe('the file card', () => {
 });
 
 describe('the rows of the file', () => {
-  it('lists each part with its Sl. No, its name and its count, a dash for a missing count and "No name yet" for a part with no name, in a focusable, named region', () => {
+  it('lists each part with its Sl. No, its name and its count, an empty cell for a missing count and "No name yet" for a part with no name, in a focusable, named region', () => {
     const html = render(summary());
     expect(html).toContain('aria-label="The rows in the file"');
     expect(html).toContain('tabindex="0"');
     for (const text of ['Base frame', 'Lid', 'No name yet', '24.5', '1.1']) expect(html).toContain(text);
-    expect(html).toContain('—');
+    // UX ruling of 20 Dec 2026, 15.10 (DL-922 X4 (a)): the cell of a missing count is an empty cell, and the region holds no dash.
+    expect(cellsOfRow(html, '1.1')[2]).toBe('');
+    expect(rowsRegion(html)).not.toContain('—');
   });
 
   it('holds no rupee sign and no cost word: the summary has no figure', () => {
@@ -373,5 +387,45 @@ describe('STORY-07.06 AC-4: the summary schema carries a warning only while the 
     expect(exportSummarySchema.safeParse({ ...warned(), warning: { ...WARNING, code: 'QTY_ZERO' } }).success).toBe(false);
     expect(exportSummarySchema.safeParse({ ...warned(), warning: { ...WARNING, rows: [{ slNo: '1.1', label: 'x', nodeId: 'n' }] } }).success).toBe(false);
     expect(exportSummarySchema.safeParse({ ...warned(), warning: { ...WARNING, rows: [] } }).success).toBe(false);
+  });
+});
+
+// UX ruling of 20 Dec 2026, 15.10 (DL-922 X3, X4; route F): a cell the file leaves empty is an empty cell on screen. An untyped count (the rows table of a calculation that has no figures), and the BG and Tool Cost of a row that has none (an assembly recorded
+// without figures, and a Part whose figure is `null`), have nothing inside them: no dash, no words, no hidden text. A real 0 is a figure.
+describe('15.10: no dash in the rows of the file', () => {
+  it('a count of 0 is a figure and reads 0, and the typed counts read as before; only a missing count is empty', () => {
+    const html = render(summary({ rows: [{ slNo: '1', name: 'Base frame', count: '0' }, { slNo: '2', name: 'Lid', count: '24.50' }, { slNo: '3', name: 'Cap', count: null }], partCount: 3 }));
+    expect(cellsOfRow(html, '1')[2]).toBe('0');
+    expect(cellsOfRow(html, '2')[2]).toBe('24.5');
+    expect(cellsOfRow(html, '3')[2]).toBe('');
+  });
+
+  it('an assembly row with no figures has empty BG and Tool Cost cells, the Part beside it keeps its figures, and the region holds no dash', () => {
+    const html = render(current({ rows: [{ slNo: '1', count: '2', bg: null, toolCost: null }, { slNo: '1.1', count: '4', bg: '3583.99', toolCost: '2800' }, { slNo: '2', count: '3', bg: '9045.997', toolCost: '600.5' }] }));
+    expect(cellsOfRow(html, '1').slice(2)).toEqual(['2', '', '']);
+    expect(cellsOfRow(html, '1.1').slice(2)).toEqual(['4', '3,583.99', '2,800.00']);
+    expect(cellsOfRow(html, '2').slice(2)).toEqual(['3', '9,046.00', '600.50']);
+    expect(rowsRegion(html)).not.toContain('—');
+  });
+
+  it('route F: a Part whose BG is null has an empty BG cell and keeps its Tool Cost figure, and the other way round', () => {
+    const html = render(current({ rows: [{ slNo: '1', count: '2', bg: null, toolCost: '12.5' }, { slNo: '2', count: '3', bg: '7', toolCost: null }] }));
+    expect(cellsOfRow(html, '1').slice(2)).toEqual(['2', '', '12.50']);
+    expect(cellsOfRow(html, '2').slice(2)).toEqual(['3', '7.00', '']);
+    expect(rowsRegion(html)).not.toContain('—');
+  });
+
+  it('a real 0 is a figure: BG and Tool Cost of 0 read 0.00 and are not empty (the test is `=== null`)', () => {
+    const html = render(current({ rows: [{ slNo: '1', count: '2', bg: '0', toolCost: '0' }, { slNo: '2', count: '3', bg: '0.0000', toolCost: '0.0' }] }));
+    expect(cellsOfRow(html, '1').slice(2)).toEqual(['2', '0.00', '0.00']);
+    expect(cellsOfRow(html, '2').slice(2)).toEqual(['3', '0.00', '0.00']);
+  });
+
+  it('the BG column added up and the Total Tool Cost rows keep their figures beside the empty cells', () => {
+    const html = render(current({ rows: [{ slNo: '1', count: '2', bg: null, toolCost: null }, { slNo: '2', count: '3', bg: '9045.997', toolCost: '600.5' }], totals: { bl: '9045.997', bn: '15.06', bo: null, toolCostTotal: '600.5' }, reconciliation: { columnSum: '9045.997', linesAsShown: '9046.00', total: '9045.997', matches: true } }));
+    expect(html).toContain('BG column added up: BL2, the same as the total on screen');
+    expect(html).toContain('9,046.00');
+    expect(html).toContain('Total Tool Cost: file row 6');
+    expect(html).toContain('600.50');
   });
 });

@@ -37,7 +37,7 @@ export function FileLayoutHelp({ children }: { readonly children?: ReactNode }) 
                 <TableHead scope="row" className="font-mono text-body font-semibold tracking-normal whitespace-nowrap text-ink normal-case">
                   {row.heading}
                 </TableHead>
-                <TableCell className="min-w-64 align-top">{row.holds}</TableCell>
+                <TableCell className="align-top">{row.holds}</TableCell>
                 <TableCell className="align-top whitespace-nowrap">{row.valueRequired}</TableCell>
               </TableRow>
             ))}

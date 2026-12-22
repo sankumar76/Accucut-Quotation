@@ -35,33 +35,7 @@ export function createTransactionHandle(): Transaction {
  */
 export interface TransactionOptions {
   readonly isolation?: 'repeatable-read';
-  /** A budget of this one call, in place of the default 5 s to wait and 10 s to run (the customer import's confirm, STORY-14.03). */
-  readonly budget?: TransactionBudget;
 }
-
-/**
- * The time one transaction may take, for a call that needs more than the default (STORY-14.03; sizing r7 3.2). `statementTimeoutMilliseconds` is set with `SET LOCAL`, so it ends with the transaction and the
- * pool's own limit (10 s) stays what it is for every other call. All three are whole milliseconds.
- */
-export interface TransactionBudget {
-  readonly maxWaitMilliseconds: number;
-  readonly timeoutMilliseconds: number;
-  readonly statementTimeoutMilliseconds: number;
-}
-
-/** The customer import's confirm writes up to 2,000 customers in one transaction: 30 s in all and per statement (NFR-037), 5 s to wait for a connection as for every call. */
-export const IMPORT_TRANSACTION_BUDGET: TransactionBudget = {
-  maxWaitMilliseconds: 5_000,
-  timeoutMilliseconds: 30_000,
-  statementTimeoutMilliseconds: 30_000,
-};
-
-/**
- * How long before a preview's `previewedAt` a customer write still counts as "changed since the preview" (ADR-023 12.2.6, risk R-C4-15). A customer write sets `updated_at` to the start of its own transaction, so a writer that
- * began before the preview and committed after the preview had read is invisible to the preview and looks older than it. Such a write lasts at most the import's own transaction budget, and this margin **is** that budget, so
- * the two cannot drift: a customer writer whose transaction can run longer must raise the budget, and with it the margin.
- */
-export const CUSTOMER_IMPORT_CHANGE_MARGIN_MS = IMPORT_TRANSACTION_BUDGET.timeoutMilliseconds;
 
 export interface TransactionRunner {
   /**
@@ -89,18 +63,12 @@ export function clientFor(db: PrismaClient, tx?: Transaction): Prisma.Transactio
 export function createTransactionRunner(db: PrismaClient): TransactionRunner {
   return {
     run(work, options = {}) {
-      const budget = options.budget;
-      if (budget !== undefined && !Object.values(budget).every((milliseconds) => Number.isSafeInteger(milliseconds) && milliseconds > 0)) {
-        return Promise.reject(new Error('A transaction budget is whole milliseconds above zero.'));
-      }
       return withDatabaseErrors(() =>
         db.$transaction(
           async (client) => {
             const tx = createTransactionHandle();
             clients.set(tx, client);
             try {
-              // A number checked to be whole, so nothing but digits reaches the statement.
-              if (budget !== undefined) await client.$executeRawUnsafe(`SET LOCAL statement_timeout = ${budget.statementTimeoutMilliseconds}`);
               return await work(tx);
             } finally {
               // The client is dead once the callback returns; a handle kept by mistake must not reach it.
@@ -108,8 +76,8 @@ export function createTransactionRunner(db: PrismaClient): TransactionRunner {
             }
           },
           {
-            maxWait: budget?.maxWaitMilliseconds ?? TRANSACTION_MAX_WAIT_MILLISECONDS,
-            timeout: budget?.timeoutMilliseconds ?? TRANSACTION_TIMEOUT_MILLISECONDS,
+            maxWait: TRANSACTION_MAX_WAIT_MILLISECONDS,
+            timeout: TRANSACTION_TIMEOUT_MILLISECONDS,
             ...(options.isolation === 'repeatable-read' ? { isolationLevel: 'RepeatableRead' as const } : {}),
           },
         ),

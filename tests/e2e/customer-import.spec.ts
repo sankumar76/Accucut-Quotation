@@ -6,7 +6,6 @@ import { buildCustomerWorkbook, inventedRow, type InventedRow } from '../support
 
 import { API, JSON_HEADERS, makeCustomerWith } from './support/customers';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, tokenColour } from './support/design-system';
-import { E2E_PASSWORD } from './support/auth';
 import { ADMIN_STATE } from './support/servers';
 import { test } from './support/test';
 
@@ -474,9 +473,42 @@ const isNarrow = (page: Page): boolean => (page.viewportSize()?.width ?? 1366) <
 const tableNamed = (page: Page, caption: string) => page.locator('table').filter({ has: page.locator('caption', { hasText: caption }) });
 const cardsNamed = (page: Page, name: string) => page.getByRole('list', { name, exact: true });
 
+/**
+ * The text of a card as it is drawn at the width of the page. An update or restore card holds its changes twice, as a table from 768 px and as a stacked list below it, and one of the two is `display: none`
+ * (ux-spec 0.59, SQR-583-59), so a plain `getByText` finds the words twice and Playwright refuses it.
+ */
+const shown = (scope: Locator, text: string | RegExp, exact = false): Locator => scope.getByText(text, { exact }).locator('visible=true');
+
+/**
+ * The layout of the changes of one update or restore card at this width (SQR-583-59; ux-spec 0.59, 0.11.18 part 4). Below 768 px the table is hidden and the stacked list is shown, every badge named is drawn inside the
+ * screen (what `toBeVisible` cannot tell for a value pushed off to the right inside a scroll region), and no element of the card scrolls sideways. From 768 px the table is shown, the list is hidden, and the table's
+ * region has nothing to scroll.
+ */
+async function expectChangeLayout(page: Page, card: Locator, badges: ReadonlyArray<string>): Promise<void> {
+  const list = card.locator('ul[aria-label^="What changes for"]');
+  if (isNarrow(page)) {
+    const width = page.viewportSize()?.width ?? 0;
+    await expect(card.locator('table')).toBeHidden();
+    await expect(list).toBeVisible();
+    for (const badge of badges) {
+      const box = await shown(list, badge, true).boundingBox();
+      expect(box, `the badge "${badge}" is drawn`).not.toBeNull();
+      expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(width);
+    }
+    expect(await card.evaluate((element) => [...element.querySelectorAll('*')].filter((inner) => getComputedStyle(inner).overflowX !== 'visible' && inner.scrollWidth > inner.clientWidth + 1).length)).toBe(0);
+  } else {
+    await expect(card.locator('table')).toBeVisible();
+    await expect(list).toBeHidden();
+    expect(await card.getByRole('region').evaluate((region) => region.scrollWidth - region.clientWidth)).toBeLessThanOrEqual(0);
+  }
+}
+
 test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', () => {
-  test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll, no download control and no password box in the page', async ({ page }) => {
-    test.slow();
+  test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll and no download or Import control', async ({ page }) => {
+    // A measured reason (DL-229 (4)(b)): this one test makes six customers through the API, uploads two files and scans the page with axe about ten times. In CI run 49455376200 (head 717c3bb5) it took 9.4 s at 360 px,
+    // 10.8 s at 1366 px and 14.2 s at 768 px, against the 30 s default, and the layout checks added for SQR-583-59 take a second or two more. 60 s is four times the slowest width; the three times of `test.slow()` was more than it needs.
+    test.setTimeout(60_000);
     const world = await makeChangeWorld(page);
     await openImport(page);
     await chooseFileOfFour(page, [world.rows.clearsEmail, world.rows.emptiesMobile, world.rows.changesPincode, world.rows.reorders, world.rows.restored]);
@@ -487,20 +519,20 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(page.getByRole('tab', { name: 'To update 4' })).toHaveAttribute('aria-selected', 'true');
     for (const tab of ['To add 2', 'Problems 2', 'Warnings 1', 'To restore 1']) await expect(page.getByRole('tab', { name: tab })).toBeVisible();
     await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
-    await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Import$/ })).toHaveCount(0);
 
     // To update: the markers of what is cleared and removed, in words, by icon and by strike-through, in amber (AC-6).
     const clears = changeCard(page, world.clearsEmail.name);
     await expect(clears.getByText('1 field cleared')).toBeVisible();
-    await expect(clears.getByText('Will be cleared')).toBeVisible();
-    await expect(clears.getByText(world.clearsEmail.email)).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(shown(clears, 'Will be cleared')).toBeVisible();
+    await expect(shown(clears, world.clearsEmail.email)).toHaveCSS('text-decoration-line', 'line-through');
     const empties = changeCard(page, world.emptiesMobile.name);
     await expect(empties.getByText('Removes 2 phone numbers')).toBeVisible();
-    await expect(empties.getByText('All phone numbers will be removed')).toBeVisible();
+    await expect(shown(empties, 'All phone numbers will be removed')).toBeVisible();
     // Exact: `getByText` ignores case, so a plain 'Will be removed' also finds the After cell's 'All phone numbers will be removed' (a count of 3).
-    await expect(empties.getByText('Will be removed', { exact: true })).toHaveCount(2);
-    await expect(empties.getByText(ONE)).toHaveCSS('text-decoration-line', 'line-through');
-    await expect(changeCard(page, world.reorders.name).getByText('Same numbers, new order')).toBeVisible();
+    await expect(shown(empties, 'Will be removed', true)).toHaveCount(2);
+    await expect(shown(empties, ONE)).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(shown(changeCard(page, world.reorders.name), 'Same numbers, new order')).toBeVisible();
     await expect(changeCard(page, world.changesPincode.name).getByText('No field is cleared')).toBeVisible();
     // The amber edge (a 4 px inset shadow, beside the card's own drop shadow) belongs to the two cards that lose data, and to no other.
     const hasEdge = (card: Locator) => card.evaluate((element) => getComputedStyle(element).boxShadow.includes('inset'));
@@ -508,6 +540,9 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     expect(await hasEdge(empties)).toBe(true);
     expect(await hasEdge(changeCard(page, world.changesPincode.name))).toBe(false);
     expect(await hasEdge(changeCard(page, world.reorders.name))).toBe(false);
+    // Below 768 px the changes are a stacked list, so the After column is never off screen; from 768 px they are the table, with nothing to scroll (SQR-583-59).
+    await expectChangeLayout(page, clears, ['Will be cleared']);
+    await expectChangeLayout(page, empties, ['All phone numbers will be removed']);
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
 
@@ -533,9 +568,19 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await page.getByRole('tab', { name: 'To restore 1' }).click();
     const back = changeCard(page, world.restored.name);
     await expect(back.getByText('Deleted customer, comes back')).toBeVisible();
-    await expect(back.getByRole('columnheader', { name: 'Held for the deleted customer' })).toBeVisible();
-    await expect(back.getByText('Will be cleared')).toBeVisible();
+    // The column of the table from 768 px, the label of the stacked list below it.
+    if (isNarrow(page)) await expect(shown(back, 'Held for the deleted customer', true)).toBeVisible();
+    else await expect(back.getByRole('columnheader', { name: 'Held for the deleted customer' })).toBeVisible();
+    await expect(shown(back, 'Will be cleared')).toBeVisible();
     await expect(back.getByText(/^Comes back with the rates it had/)).toBeVisible();
+    await expectChangeLayout(page, back, ['Will be cleared']);
+    if (!isNarrow(page)) {
+      // The narrowest region of the table is at 1024 px (710 px), and the restore card is the widest table (about 506 px): it must still have nothing to scroll there.
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 1024, height: size?.height ?? 768 });
+      await expectChangeLayout(page, back, []);
+      if (size !== null) await page.setViewportSize(size);
+    }
     await expect(lossFilter(page)).toHaveCount(0);
     expect(await horizontalOverflow(page)).toBe(0);
     await expectNoAxeViolations(page);
@@ -609,168 +654,5 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
     await expect(previewButton(page)).toBeDisabled();
-
-    // A file whose every row fails (no Customer Code, P01) has nothing to import (ux-spec 0.60 part 2): the summary says no other row is imported, Import 0 customers is off and says why, there is no tick box, and Cancel import is the way back.
-    await chooseRows(page, [inventedRow({ shortName: '', name: 'Example Problem Alpha Ltd' }), inventedRow({ shortName: '', name: 'Example Problem Beta Ltd' }), inventedRow({ shortName: '', name: 'Example Problem Gamma Ltd' })]);
-    await expect(page.getByText('No other row is imported.')).toBeVisible();
-    const nothing = page.getByRole('button', { name: 'Import 0 customers' });
-    await expect(nothing).toBeDisabled();
-    await expect(nothing).toHaveAccessibleDescription('No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.');
-    await expect(page.getByText('No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.')).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: /I have checked/ })).toHaveCount(0);
-    expect(await horizontalOverflow(page)).toBe(0);
-    await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Cancel import' }).click();
-    await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
-  });
-});
-
-test.describe('The confirm and the result (AQP-584 AC-3, AC-8; ux-spec 0.45)', () => {
-  const importButton = (page: Page, customers: number): Locator => page.getByRole('button', { name: customers === 1 ? 'Import 1 customer' : `Import ${customers} customers` });
-  const passwordBox = (page: Page): Locator => page.getByLabel('Your password', { exact: true });
-
-  /** Two new customers with a Code and a name no other run has (the three screen sizes and the retries never meet). */
-  const twoNewRows = (): { readonly rows: ReadonlyArray<InventedRow>; readonly codes: readonly [string, string] } => {
-    const tag = randomBytes(3).toString('hex').toUpperCase();
-    const codes: readonly [string, string] = [`EXCA${tag}`, `EXCB${tag}`];
-    return { codes, rows: codes.map((code, index) => inventedRow({ shortName: code, name: `Example Confirm ${index === 0 ? 'Alpha' : 'Beta'} ${tag} Ltd`, mobile: '' })) };
-  };
-
-  test('a wrong password says so and saves nothing, the right one saves, and the result names what was added', async ({ page }) => {
-    await openImport(page);
-    const { rows, codes } = twoNewRows();
-    await chooseRows(page, rows);
-    // Nothing is cleared or removed, so there is no tick box and Import is on.
-    await expect(page.getByText('I have checked')).toHaveCount(0);
-    await expect(importButton(page, 2)).toBeEnabled();
-    await importButton(page, 2).click();
-
-    const dialog = page.getByRole('dialog', { name: 'Confirm the import with your password' });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('This import adds 2, updates 0 and brings back 0 customers')).toBeVisible();
-    await expect(page.getByText('Adds 2, updates 0, brings back 0, skips 0.')).toBeVisible();
-    await expect(passwordBox(page)).toBeFocused();
-    expect(await horizontalOverflow(page)).toBe(0);
-    await expectNoAxeViolations(page);
-
-    // An empty box sends nothing and says the password is needed (no attempt is counted). The message is not an alert (ux-spec 0.60 part 3): the box is invalid and described by it, and focus stays in the box.
-    let sent = 0;
-    page.on('request', (request) => {
-      if (request.url().includes('/api/v1/customers/import/confirm')) sent += 1;
-    });
-    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
-    await expect(dialog.getByText('Enter your password.', { exact: true })).toBeVisible();
-    await expect(passwordBox(page)).toHaveAttribute('aria-invalid', 'true');
-    await expect(passwordBox(page)).toHaveAccessibleDescription('Enter your password.');
-    await expect(passwordBox(page)).toBeFocused();
-    await expect(dialog.getByRole('alert')).toHaveCount(0);
-    expect(sent).toBe(0);
-
-    // A wrong password: the message under the box (described by it, not an alert), an empty box that has focus, and the dialog stays open.
-    await passwordBox(page).fill(`${E2E_PASSWORD}-wrong`);
-    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
-    await expect(dialog.getByText('That password is not correct. Try again.', { exact: true })).toBeVisible();
-    await expect(passwordBox(page)).toHaveAttribute('aria-invalid', 'true');
-    await expect(passwordBox(page)).toHaveAccessibleDescription('That password is not correct. Try again.');
-    await expect(dialog.getByRole('alert')).toHaveCount(0);
-    await expect(passwordBox(page)).toHaveValue('');
-    await expect(passwordBox(page)).toBeFocused();
-
-    // Escape closes the dialog and focus returns to Import.
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(importButton(page, 2)).toBeFocused();
-
-    // The right password: the result.
-    await importButton(page, 2).click();
-    await passwordBox(page).fill(E2E_PASSWORD);
-    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
-    await expect(page.getByText('Import finished.')).toBeVisible();
-    await expect(page.getByText('2 customers were saved: 2 added, 0 updated and 0 brought back.')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Result' })).toBeFocused();
-    await expect(page.getByText('Customers added (2)')).toBeVisible();
-    // The Added card draws each Short name twice, in the table (from 768 px) and in the phone card (below it); only the one the width shows counts, and exactly one of them is shown.
-    for (const code of codes) await expect(page.getByText(code, { exact: true }).filter({ visible: true })).toHaveCount(1);
-    await expect(page.getByText('Applied and previewed')).toBeVisible();
-    // The password is nowhere in the page.
-    expect(await page.content()).not.toContain(E2E_PASSWORD);
-    expect(await horizontalOverflow(page)).toBe(0);
-    await expectNoAxeViolations(page);
-
-    await page.getByRole('button', { name: 'Import another file' }).click();
-    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
-  });
-
-  test('a preview that clears a field or removes a number holds Import off until the box is ticked', async ({ page }) => {
-    await openImport(page);
-    const world = await makeChangeWorld(page);
-    await chooseRows(page, [world.rows.clearsEmail, world.rows.emptiesMobile]);
-    const tick = page.getByRole('checkbox', { name: 'I have checked the 1 field and 2 phone numbers that will be cleared or removed.' });
-    await expect(tick).toBeVisible();
-    await expect(importButton(page, 2)).toBeDisabled();
-    await expect(page.getByText('Tick the box to continue.')).toBeVisible();
-    await expect(importButton(page, 2)).toHaveAccessibleDescription('Tick the box to continue.');
-    await tick.check();
-    await expect(importButton(page, 2)).toBeEnabled();
-    expect(await horizontalOverflow(page)).toBe(0);
-    await expectNoAxeViolations(page);
-
-    // The confirm answers that the preview is out of date (ux-spec 0.60 part 4): "Preview again" returns to the chosen file with focus on "Preview import", and nothing is read until that is pressed.
-    await page.route('**/api/v1/customers/import/confirm', (route) => route.fulfill(problem(409, 'IMPORT_PREVIEW_CHANGED', 'The file or the data changed since the preview.')));
-    let previews = 0;
-    page.on('request', (request) => {
-      if (request.url().includes('/api/v1/customers/import/preview')) previews += 1;
-    });
-    await importButton(page, 2).click();
-    await passwordBox(page).fill(E2E_PASSWORD);
-    await page.getByRole('dialog', { name: 'Confirm the import with your password' }).getByRole('button', { name: 'Import 2 customers' }).click();
-    await expect(page.getByText('This preview is out of date, so Import is not available.')).toBeVisible();
-    await page.getByRole('button', { name: 'Preview again' }).click();
-    await expect(previewButton(page)).toBeFocused();
-    await expect(previewButton(page)).toBeEnabled();
-    await expect(page.getByText('example-customers.xlsx').first()).toBeVisible();
-    await expect(page.getByText('This preview is out of date, so Import is not available.')).toHaveCount(0);
-    expect(previews).toBe(0);
-    await pressPreview(page);
-    await expect(tick).toBeVisible();
-    expect(previews).toBe(1);
-
-    // The confirm answers (through the test server) with a row whose action changed after the preview (ux-spec 0.60 part 1): the Skipped rows card holds the sentence of the pair, and "Rows skipped" is higher than previewed.
-    // The audit words of the same case are asserted against the real database in tests/integration/masters/customer-import-confirm.test.ts (ADR-023 12.2.8).
-    await page.unroute('**/api/v1/customers/import/confirm');
-    const changed = { code: 'P11', column: 'Customer Code', was: 'problem', now: 'add' };
-    await page.route('**/api/v1/customers/import/confirm', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          version: 2,
-          replayed: false,
-          previewId: '0b8bb0a6-4a42-4f1c-8a2e-6d0a3f1b9c10',
-          fileName: 'example-customers.xlsx',
-          previewed: { toAdd: 0, toUpdate: 2, restored: 0, noChange: 0, problemRows: 0, clearedFields: 1, removedNumbers: 2 },
-          applied: { added: 0, updated: 1, restored: 0, noChange: 0, skipped: 1, clearedFields: 0, removedNumbers: 0, rowsWithWarnings: 0 },
-          added: [],
-          restored: [],
-          skipped: [{ excelRow: 3, shortName: 'EXCHGD', name: 'Example Changed Ltd', reasons: [changed] }],
-          warnings: [],
-        }),
-      }),
-    );
-    await tick.check();
-    await importButton(page, 2).click();
-    await passwordBox(page).fill(E2E_PASSWORD);
-    await page.getByRole('dialog', { name: 'Confirm the import with your password' }).getByRole('button', { name: 'Import 2 customers' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Result' })).toBeFocused();
-    const sentence = 'Changed after the preview: this row was to be skipped, and it would now be added. Preview the file again and import this row.';
-    await expect(page.getByText(sentence, { exact: true }).filter({ visible: true })).toHaveCount(1);
-    const compare = page.getByRole('region', { name: 'Applied and previewed' });
-    await expect(compare.getByRole('row', { name: /Rows skipped/ })).toContainText('Higher');
-    await expect(compare.getByRole('row', { name: /Fields cleared/ })).toContainText('Lower');
-    expect(await horizontalOverflow(page)).toBe(0);
-    await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Import another file' }).click();
-    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
   });
 });

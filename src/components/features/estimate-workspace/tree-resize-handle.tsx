@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 
-import { clampTreeWidth, TREE_WIDTH_DEFAULT, TREE_WIDTH_MIN } from '@/lib/ui/tree-width';
-import { dragCancel, dragEnd, dragMove, dragStart, presetOfWidth, treeWidthForKey, type DragState } from '@/lib/ui/tree-width-gestures';
+import { clampTreeWidth, TREE_WIDTH_DEFAULT } from '@/lib/ui/tree-width';
+import { dragCancel, dragEnd, dragMove, dragStart, keyKeepsStoredWidth, presetOfWidth, shownTreeWidth, treeWidthForKey, type DragState } from '@/lib/ui/tree-width-gestures';
 
 import { TREE_RESIZE_HINT, TREE_RESIZE_HINT_ID, TREE_RESIZE_LABEL, treeWidthAnnouncement, treeWidthValueText } from './tree-width-texts';
+import { useTreeWidthFloor } from './use-tree-width-floor';
 import { TREE_COLUMN_ID, type TreeWidth } from './use-tree-width';
 
 export interface TreeResizeHandleProps {
@@ -26,13 +27,15 @@ const DRAGGING_ATTRIBUTE = 'data-tree-resizing';
  * under it), `touch-action: none`, inside the column's `position: relative` wrapper and **not** inside the box that scrolls. The separator is 24 x 48 px (44 x 48 with a finger) and the grip a 4 x 40 px bar in `--border-strong`
  * (3:1 on the page and the card), `--primary` on hover of the hit area, on keyboard focus and while dragging. Nothing is animated.
  *
- * Mouse and finger: a press on the hit area focuses the separator (so a drag, then arrow keys, works) and starts a drag, which follows the pointer between 240 px and the effective maximum, writes `--tree-w` in an animation
+ * Mouse and finger: a press on the hit area focuses the separator (so a drag, then arrow keys, works) and starts a drag, which follows the pointer between the floor (300 px on a touch screen from 1024 px, 248 px with a mouse; DL-819) and the effective maximum, writes `--tree-w` in an animation
  * frame (no React render per pixel), and is stored once, when the pointer goes up. Escape restores the width the drag began with. A bare click only takes the focus. Keys, on the separator: Left and Right 16 px, with Shift 64 px,
- * Home 240, End the effective maximum, Enter and a double click 320 (and the stored width is removed). Up, Down and other keys are not taken. The separator's own value is read by a screen reader as a key repeats; only a reset
- * is announced.
+ * Home the floor, End the effective maximum, Enter and a double click 320 (and the stored width is removed). Up, Down and other keys are not taken. The separator's own value is read by a screen reader as a key repeats; only a reset
+ * is announced. A stored width under the floor is shown as the floor and is not rewritten until the person changes it (UX-AC-15.8).
  */
 export function TreeResizeHandle({ resize, announce }: TreeResizeHandleProps) {
   const { width, ceiling, workspaceWidth, preview, commit } = resize;
+  const floor = useTreeWidthFloor(workspaceWidth);
+  const shown = shownTreeWidth(width, floor);
   const separator = useRef<HTMLDivElement>(null);
   const drag = useRef<DragState | null>(null);
 
@@ -67,13 +70,13 @@ export function TreeResizeHandle({ resize, announce }: TreeResizeHandleProps) {
     event.preventDefault();
     separator.current?.focus();
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = dragStart(width, event.clientX);
+    drag.current = dragStart(shown, event.clientX);
     document.documentElement.setAttribute(DRAGGING_ATTRIBUTE, '');
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     if (drag.current === null) return;
-    drag.current = dragMove(drag.current, event.clientX, workspaceWidth);
+    drag.current = dragMove(drag.current, event.clientX, workspaceWidth, floor);
     preview(drag.current.width);
     showValue(drag.current.width);
   };
@@ -100,11 +103,12 @@ export function TreeResizeHandle({ resize, announce }: TreeResizeHandleProps) {
       return;
     }
     if (drag.current !== null) return;
-    const outcome = treeWidthForKey(width, event, workspaceWidth);
+    const outcome = treeWidthForKey(shown, event, workspaceWidth, floor);
     if (outcome === null) return;
     event.preventDefault();
     if (outcome.reset) reset();
-    else commit(outcome.width, false);
+    // A key that only brought the shown width to the floor changes nothing the person chose: the stored number stays.
+    else if (!keyKeepsStoredWidth(outcome, shown, width)) commit(outcome.width, false);
   };
 
   // The tooltip is the hint itself: `display: none` at rest, so it is read from `aria-describedby` and shown on hover of the hit area and on keyboard focus of the separator.
@@ -126,13 +130,13 @@ export function TreeResizeHandle({ resize, announce }: TreeResizeHandleProps) {
         aria-orientation="vertical"
         aria-label={TREE_RESIZE_LABEL}
         aria-controls={TREE_COLUMN_ID}
-        aria-valuenow={width}
-        aria-valuemin={TREE_WIDTH_MIN}
+        aria-valuenow={shown}
+        aria-valuemin={floor}
         aria-valuemax={ceiling}
-        aria-valuetext={treeWidthValueText(width)}
+        aria-valuetext={treeWidthValueText(shown)}
         aria-describedby={TREE_RESIZE_HINT_ID}
         data-tree-handle=""
-        data-preset={presetOfWidth(width)?.id}
+        data-preset={presetOfWidth(shown, floor)?.id}
         className="group/sep absolute top-1/2 left-0 flex h-[48px] w-s-5 -translate-y-1/2 items-center justify-center rounded-md pointer-coarse:w-[44px]"
         onKeyDown={onKeyDown}
       >

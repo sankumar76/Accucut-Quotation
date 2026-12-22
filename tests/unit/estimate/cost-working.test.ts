@@ -139,7 +139,7 @@ describe('AC-2: the working uses the operands really used, and a hand repeat giv
     for (const calculated of linesOf(result).filter((candidate) => candidate.kind === 'calculated')) {
       expect(calculated.formula, calculated.letter).not.toBeNull();
       expect(calculated.working, calculated.letter).not.toBeNull();
-      // Only the function name IF may remain in letters; every operand is a number, a percentage or a dash.
+      // Only the function name IF may remain in letters; every operand is a number or a percentage.
       expect(defined(calculated.working).replaceAll('IF', ''), calculated.letter).not.toMatch(/[A-Za-z]/);
     }
   });
@@ -198,10 +198,29 @@ describe('AC-4 (FR-026): a division by zero is no figure, and the rest of the ro
     expect(line(result, 'BG').value).toBe(line(working(), 'BG').value);
   });
 
-  it('an exchange rate that was never saved is no figure for the line that reads it, and its operand is a dash', () => {
+  it('an exchange rate that was never saved is no figure for the line that reads it, and its operand is the words Not available', () => {
     const none = working({ exchange: { usd: null, eur: '90' } });
-    expect(line(none, 'BH')).toMatchObject({ value: null, working: '—' });
-    expect(line(none, 'BJ')).toMatchObject({ value: null, working: '451.3981 / —' });
+    expect(line(none, 'BH')).toMatchObject({ value: null, working: 'Not available' });
+    expect(line(none, 'BJ')).toMatchObject({ value: null, working: '451.3981 / Not available' });
+  });
+
+  // UX ruling of 20 Dec 2026, 15.9 (DL-921 E4): an operand with no value is the words Not available in a worked line, and the result of a division by zero is a real figure printed as such.
+  it('the mirror: a euro rate that was never saved gives BI and BK the same words, and the line that reads the dollar rate is as usual', () => {
+    const none = working({ exchange: { usd: '80', eur: null } });
+    expect(line(none, 'BI')).toMatchObject({ value: null, working: 'Not available' });
+    expect(line(none, 'BK')).toMatchObject({ value: null, working: '451.3981 / Not available' });
+    expect(line(none, 'BH')).toMatchObject({ value: '80', working: '80' });
+    expect(line(none, 'BJ').working).toBe('451.3981 / 80.0000');
+  });
+
+  it('with a rate never saved the other lines keep their values and their working, and no working holds a dash', () => {
+    const ordinary = working();
+    for (const exchange of [{ usd: null, eur: '90' }, { usd: '80', eur: null }, { usd: null, eur: null }]) {
+      const none = working({ exchange });
+      for (const letter of ['BG', 'AK', 'BD']) expect(line(none, letter)).toEqual(line(ordinary, letter));
+      for (const candidate of linesOf(none)) expect(candidate.working ?? '', candidate.letter).not.toContain('—');
+    }
+    expect(line(working({ exchange: { usd: null, eur: '90' } }), 'BK').working).toBe('451.3981 / 90.0000');
   });
 });
 
@@ -285,5 +304,281 @@ describe('the record must explain itself: a working that does not reproduce the 
   it('does not recompute with a later price: the working follows the snapshot of the calculation, so a master changed since changes nothing here', () => {
     // The stored outputs were made at 60 a kg. A snapshot that says 70 cannot explain them, so it is refused instead of silently printing the dearer working.
     expect(() => working({}, (row) => void (row.snapshot.materials[0] = { ...defined(row.snapshot.materials[0]), pricePerKg: '70' }))).toThrow(WorkingMismatchError);
+  });
+});
+
+// DL-921 E3 (AQP-643): the identity pins for the worlds in which an exchange rate was never saved, written while `cost-working.ts` still printed a dash for an operand with no value. The first pin of each world holds the whole `CostWorking` with every
+// line's `working` removed (so the values, formulas, letters, units, kinds, hidden and blank flags, the stages and their totals); the second holds every line's `working`. A later change of the text of an operand must leave the first untouched, and may
+// change the second only where an operand with no value is printed.
+describe('the worlds with an exchange rate never saved: everything but the working text is pinned, and so is every working', () => {
+  const withoutWorking = (result: CostWorking): string[] => [
+    JSON.stringify({ notApplicable: result.notApplicable, hiddenLineCount: result.hiddenLineCount }),
+    ...result.stages.flatMap((stage) => [
+      JSON.stringify(Object.fromEntries(Object.entries(stage).filter(([key]) => key !== 'lines'))),
+      ...stage.lines.map((candidate) => JSON.stringify(Object.fromEntries(Object.entries(candidate).filter(([key]) => key !== 'working')))),
+    ]),
+  ];
+  /** Every working, with the words an operand with no value is now printed as put back to the dash it was printed as when the pins below were written (DL-921 E3 (c)): the operand text is the only thing that changed. */
+  const workingsOf = (result: CostWorking): string[] => linesOf(result).map((candidate) => `${candidate.letter}: ${candidate.working === null ? 'none' : candidate.working.replaceAll('Not available', '—')}`);
+
+  const worlds = {
+    'USD never saved': { usd: null, eur: '90' },
+    'EUR never saved': { usd: '80', eur: null },
+    'both never saved': { usd: null, eur: null },
+  } as const;
+
+  it('USD never saved: every field of every line and stage except the working', () => {
+    expect(withoutWorking(working({ exchange: worlds['USD never saved'] }))).toMatchInlineSnapshot(`
+      [
+        "{"notApplicable":false,"hiddenLineCount":2}",
+        "{"number":1,"name":"Weights & Areas","subHeadings":[],"total":null}",
+        "{"letter":"M","name":"Blank Weight","group":null,"unit":"kg","formula":"(L * K * J * Material-Specific-Gravity) / 1000000","hidden":false,"blank":false,"kind":"calculated","value":"0.314"}",
+        "{"letter":"O","name":"Scrap Weight","group":null,"unit":"kg","formula":"IF(Material-Specific-Gravity > 0, M - N, 0)","hidden":false,"blank":false,"kind":"calculated","value":"0.114"}",
+        "{"letter":"AH","name":"Area in Sq. in","group":null,"unit":"sq in","formula":"(J * K * 2) / 645","hidden":false,"blank":false,"kind":"calculated","value":"62.01550387596899224806201550387597"}",
+        "{"letter":"AI","name":"Area in Sq. ft","group":null,"unit":"sq ft","formula":"AH / 144","hidden":false,"blank":false,"kind":"calculated","value":"0.4306632213608957795004306632213609"}",
+        "{"number":2,"name":"Material Cost","subHeadings":[],"total":{"letters":["AK"],"value":"15.99","shownLinesSum":null}}",
+        "{"letter":"I","name":"Material Rate / Kg","group":null,"unit":null,"formula":null,"hidden":false,"blank":false,"kind":"lookup","value":"60"}",
+        "{"letter":"AK","name":"Material Cost","group":null,"unit":null,"formula":"(M * I) - (O * Material-Scrap-Rate)","hidden":false,"blank":false,"kind":"calculated","value":"15.99"}",
+        "{"number":3,"name":"Process Costs","subHeadings":["Cutting","Bending","Welding","Surface Treatment","Entered directly","Process Total"],"total":{"letters":["AY"],"value":"99.92299741602067183462532299741602","shownLinesSum":null}}",
+        "{"letter":"AL","name":"Cutting Cost","group":"Cutting","unit":null,"formula":"P * Cutting-Rate-per-Sec","hidden":false,"blank":false,"kind":"calculated","value":"5"}",
+        "{"letter":"AM","name":"Bending Cost","group":"Bending","unit":null,"formula":"R * Bending-Rate-per-stroke","hidden":false,"blank":false,"kind":"calculated","value":"8"}",
+        "{"letter":"AN","name":"Drilling / Tapping Cost","group":"Welding","unit":null,"formula":"(W + X + Y) * Drilling-Tapping-Rate","hidden":false,"blank":false,"kind":"calculated","value":"12"}",
+        "{"letter":"AO","name":"Welding Cost","group":"Welding","unit":null,"formula":"N * Welding-rate-per-kg * V","hidden":false,"blank":false,"kind":"calculated","value":"24"}",
+        "{"letter":"AP","name":"Machining Cost","group":"Entered directly","unit":null,"formula":null,"hidden":false,"blank":false,"kind":"typed","value":"15"}",
+        "{"letter":"AQ","name":"Hot Dip Galvanizing Cost","group":"Surface Treatment","unit":null,"formula":"(N * Dip-Galvanizing-Cost-per-kg) * Z","hidden":false,"blank":false,"kind":"calculated","value":"2"}",
+        "{"letter":"AR","name":"Primer Cost","group":"Surface Treatment","unit":null,"formula":"(AI * Primer-rate-per-sqft) * AA","hidden":true,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"AS","name":"Shot Blasting Cost","group":"Surface Treatment","unit":null,"formula":"(N * Shot-Blasting-rate-per-kg) * AB","hidden":false,"blank":false,"kind":"calculated","value":"1.6"}",
+        "{"letter":"AT","name":"Polishing Cost","group":"Surface Treatment","unit":null,"formula":"AC * ((AH / 2) * Polishing-rate-per-sqin)","hidden":false,"blank":false,"kind":"calculated","value":"7.751937984496124031007751937984498"}",
+        "{"letter":"AU","name":"Plating Cost","group":"Entered directly","unit":null,"formula":null,"hidden":false,"blank":false,"kind":"typed","value":"7"}",
+        "{"letter":"AV","name":"Powder Coating Cost","group":"Surface Treatment","unit":null,"formula":"AE * (AI * Powder-rate-per-sqft)","hidden":false,"blank":false,"kind":"calculated","value":"5.167958656330749354005167958656331"}",
+        "{"letter":"AW","name":"Foam Cost","group":"Surface Treatment","unit":null,"formula":"AF * AI * Foam Cost","hidden":true,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"AX","name":"Soft Anodize Cost","group":"Surface Treatment","unit":null,"formula":"AG * (AH * Soft-Anodize-rate-per-sqin)","hidden":false,"blank":false,"kind":"calculated","value":"12.40310077519379844961240310077519"}",
+        "{"letter":"AY","name":"Total Process Cost","group":"Process Total","unit":null,"formula":"AL + AM + AN + AO + AP + AQ + AR + AS + AT + AU + AV + AW + AX","hidden":false,"blank":false,"kind":"calculated","value":"99.92299741602067183462532299741602"}",
+        "{"number":4,"name":"Sub Total","subHeadings":[],"total":{"letters":["BB"],"value":"377.738992248062015503875968992248","shownLinesSum":null}}",
+        "{"letter":"AZ","name":"BO Cost / Fasteners","group":null,"unit":null,"formula":"T * U","hidden":false,"blank":false,"kind":"calculated","value":"10"}",
+        "{"letter":"BA","name":"Material Cost + Total Process Cost + Others","group":null,"unit":null,"formula":"AK + AY + AZ","hidden":false,"blank":false,"kind":"calculated","value":"125.912997416020671834625322997416"}",
+        "{"letter":"BB","name":"Sub Total 1","group":null,"unit":null,"formula":"BA * H","hidden":false,"blank":false,"kind":"calculated","value":"377.738992248062015503875968992248"}",
+        "{"number":5,"name":"Rejection, Overheads & Logistics","subHeadings":[],"total":{"letters":["BC","BD","BE","BF"],"value":"73.65910348837209302325581395348836","shownLinesSum":null}}",
+        "{"letter":"BC","name":"Rejection","group":null,"unit":null,"formula":"0","hidden":false,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"BD","name":"OH Profit","group":null,"unit":null,"formula":"BB * OH Profit %","hidden":false,"blank":false,"kind":"calculated","value":"45.32867906976744186046511627906976"}",
+        "{"letter":"BE","name":"Inspection & Packing","group":null,"unit":null,"formula":"BB * Inspection & Packing %","hidden":false,"blank":false,"kind":"calculated","value":"9.4434748062015503875968992248062"}",
+        "{"letter":"BF","name":"Transportation","group":null,"unit":null,"formula":"BB * Transport %","hidden":false,"blank":false,"kind":"calculated","value":"18.8869496124031007751937984496124"}",
+        "{"number":6,"name":"Pricing","subHeadings":[],"total":{"letters":["BG"],"value":"451.3980957364341085271317829457364","shownLinesSum":null}}",
+        "{"letter":"BG","name":"Unit Production Price (INR)","group":null,"unit":null,"formula":"BB + BC + BD + BE + BF","hidden":false,"blank":false,"kind":"calculated","value":"451.3980957364341085271317829457364"}",
+        "{"letter":"BH","name":"Exchange Rate USD","group":null,"unit":null,"formula":"ExchangeRate-USD","hidden":false,"blank":false,"kind":"calculated","value":null}",
+        "{"letter":"BI","name":"Exchange Rate EUR","group":null,"unit":null,"formula":"ExchangeRate-EUR","hidden":false,"blank":false,"kind":"calculated","value":"90"}",
+        "{"letter":"BJ","name":"Unit Production Price (USD)","group":null,"unit":"$","formula":"BG / BH","hidden":false,"blank":false,"kind":"calculated","value":null}",
+        "{"letter":"BK","name":"Unit Production Price (EUR)","group":null,"unit":"€","formula":"BG / BI","hidden":false,"blank":false,"kind":"calculated","value":"5.015534397071490094745908699397071"}",
+      ]
+    `);
+  });
+
+  it('USD never saved: every working', () => {
+    expect(workingsOf(working({ exchange: worlds['USD never saved'] }))).toMatchInlineSnapshot(`
+      [
+        "M: (2 × 100 × 200 × 7.85) / 1000000",
+        "O: IF(7.85 > 0, 0.3140 - 0.2, 0)",
+        "AH: (200 × 100 × 2) / 645",
+        "AI: 62.0155 / 144",
+        "I: none",
+        "AK: (0.3140 × 60) - (0.1140 × 25)",
+        "AL: 10 × 0.5",
+        "AM: 4 × 2",
+        "AN: (2 + 1 + 1) × 3",
+        "AO: 0.2 × 40 × 3",
+        "AP: none",
+        "AQ: (0.2 × 10) × 1",
+        "AR: (0.4307 × 6) × 0",
+        "AS: (0.2 × 8) × 1",
+        "AT: 1 × ((62.0155 / 2) × 0.25)",
+        "AU: none",
+        "AV: 1 × (0.4307 × 12)",
+        "AW: 0 × 0.4307 × 9",
+        "AX: 1 × (62.0155 × 0.2)",
+        "AY: 5.0000 + 8.0000 + 12.0000 + 24.0000 + 15 + 2.0000 + 0.0000 + 1.6000 + 7.7519 + 7 + 5.1680 + 0.0000 + 12.4031",
+        "AZ: 2 × 5",
+        "BA: 15.9900 + 99.9230 + 10.0000",
+        "BB: 125.9130 × 3",
+        "BC: 0",
+        "BD: 377.7390 × 12%",
+        "BE: 377.7390 × 2.5%",
+        "BF: 377.7390 × 5%",
+        "BG: 377.7390 + 0.0000 + 45.3287 + 9.4435 + 18.8869",
+        "BH: —",
+        "BI: 90",
+        "BJ: 451.3981 / —",
+        "BK: 451.3981 / 90.0000",
+      ]
+    `);
+  });
+
+  it('EUR never saved: every field of every line and stage except the working', () => {
+    expect(withoutWorking(working({ exchange: worlds['EUR never saved'] }))).toMatchInlineSnapshot(`
+      [
+        "{"notApplicable":false,"hiddenLineCount":2}",
+        "{"number":1,"name":"Weights & Areas","subHeadings":[],"total":null}",
+        "{"letter":"M","name":"Blank Weight","group":null,"unit":"kg","formula":"(L * K * J * Material-Specific-Gravity) / 1000000","hidden":false,"blank":false,"kind":"calculated","value":"0.314"}",
+        "{"letter":"O","name":"Scrap Weight","group":null,"unit":"kg","formula":"IF(Material-Specific-Gravity > 0, M - N, 0)","hidden":false,"blank":false,"kind":"calculated","value":"0.114"}",
+        "{"letter":"AH","name":"Area in Sq. in","group":null,"unit":"sq in","formula":"(J * K * 2) / 645","hidden":false,"blank":false,"kind":"calculated","value":"62.01550387596899224806201550387597"}",
+        "{"letter":"AI","name":"Area in Sq. ft","group":null,"unit":"sq ft","formula":"AH / 144","hidden":false,"blank":false,"kind":"calculated","value":"0.4306632213608957795004306632213609"}",
+        "{"number":2,"name":"Material Cost","subHeadings":[],"total":{"letters":["AK"],"value":"15.99","shownLinesSum":null}}",
+        "{"letter":"I","name":"Material Rate / Kg","group":null,"unit":null,"formula":null,"hidden":false,"blank":false,"kind":"lookup","value":"60"}",
+        "{"letter":"AK","name":"Material Cost","group":null,"unit":null,"formula":"(M * I) - (O * Material-Scrap-Rate)","hidden":false,"blank":false,"kind":"calculated","value":"15.99"}",
+        "{"number":3,"name":"Process Costs","subHeadings":["Cutting","Bending","Welding","Surface Treatment","Entered directly","Process Total"],"total":{"letters":["AY"],"value":"99.92299741602067183462532299741602","shownLinesSum":null}}",
+        "{"letter":"AL","name":"Cutting Cost","group":"Cutting","unit":null,"formula":"P * Cutting-Rate-per-Sec","hidden":false,"blank":false,"kind":"calculated","value":"5"}",
+        "{"letter":"AM","name":"Bending Cost","group":"Bending","unit":null,"formula":"R * Bending-Rate-per-stroke","hidden":false,"blank":false,"kind":"calculated","value":"8"}",
+        "{"letter":"AN","name":"Drilling / Tapping Cost","group":"Welding","unit":null,"formula":"(W + X + Y) * Drilling-Tapping-Rate","hidden":false,"blank":false,"kind":"calculated","value":"12"}",
+        "{"letter":"AO","name":"Welding Cost","group":"Welding","unit":null,"formula":"N * Welding-rate-per-kg * V","hidden":false,"blank":false,"kind":"calculated","value":"24"}",
+        "{"letter":"AP","name":"Machining Cost","group":"Entered directly","unit":null,"formula":null,"hidden":false,"blank":false,"kind":"typed","value":"15"}",
+        "{"letter":"AQ","name":"Hot Dip Galvanizing Cost","group":"Surface Treatment","unit":null,"formula":"(N * Dip-Galvanizing-Cost-per-kg) * Z","hidden":false,"blank":false,"kind":"calculated","value":"2"}",
+        "{"letter":"AR","name":"Primer Cost","group":"Surface Treatment","unit":null,"formula":"(AI * Primer-rate-per-sqft) * AA","hidden":true,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"AS","name":"Shot Blasting Cost","group":"Surface Treatment","unit":null,"formula":"(N * Shot-Blasting-rate-per-kg) * AB","hidden":false,"blank":false,"kind":"calculated","value":"1.6"}",
+        "{"letter":"AT","name":"Polishing Cost","group":"Surface Treatment","unit":null,"formula":"AC * ((AH / 2) * Polishing-rate-per-sqin)","hidden":false,"blank":false,"kind":"calculated","value":"7.751937984496124031007751937984498"}",
+        "{"letter":"AU","name":"Plating Cost","group":"Entered directly","unit":null,"formula":null,"hidden":false,"blank":false,"kind":"typed","value":"7"}",
+        "{"letter":"AV","name":"Powder Coating Cost","group":"Surface Treatment","unit":null,"formula":"AE * (AI * Powder-rate-per-sqft)","hidden":false,"blank":false,"kind":"calculated","value":"5.167958656330749354005167958656331"}",
+        "{"letter":"AW","name":"Foam Cost","group":"Surface Treatment","unit":null,"formula":"AF * AI * Foam Cost","hidden":true,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"AX","name":"Soft Anodize Cost","group":"Surface Treatment","unit":null,"formula":"AG * (AH * Soft-Anodize-rate-per-sqin)","hidden":false,"blank":false,"kind":"calculated","value":"12.40310077519379844961240310077519"}",
+        "{"letter":"AY","name":"Total Process Cost","group":"Process Total","unit":null,"formula":"AL + AM + AN + AO + AP + AQ + AR + AS + AT + AU + AV + AW + AX","hidden":false,"blank":false,"kind":"calculated","value":"99.92299741602067183462532299741602"}",
+        "{"number":4,"name":"Sub Total","subHeadings":[],"total":{"letters":["BB"],"value":"377.738992248062015503875968992248","shownLinesSum":null}}",
+        "{"letter":"AZ","name":"BO Cost / Fasteners","group":null,"unit":null,"formula":"T * U","hidden":false,"blank":false,"kind":"calculated","value":"10"}",
+        "{"letter":"BA","name":"Material Cost + Total Process Cost + Others","group":null,"unit":null,"formula":"AK + AY + AZ","hidden":false,"blank":false,"kind":"calculated","value":"125.912997416020671834625322997416"}",
+        "{"letter":"BB","name":"Sub Total 1","group":null,"unit":null,"formula":"BA * H","hidden":false,"blank":false,"kind":"calculated","value":"377.738992248062015503875968992248"}",
+        "{"number":5,"name":"Rejection, Overheads & Logistics","subHeadings":[],"total":{"letters":["BC","BD","BE","BF"],"value":"73.65910348837209302325581395348836","shownLinesSum":null}}",
+        "{"letter":"BC","name":"Rejection","group":null,"unit":null,"formula":"0","hidden":false,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"BD","name":"OH Profit","group":null,"unit":null,"formula":"BB * OH Profit %","hidden":false,"blank":false,"kind":"calculated","value":"45.32867906976744186046511627906976"}",
+        "{"letter":"BE","name":"Inspection & Packing","group":null,"unit":null,"formula":"BB * Inspection & Packing %","hidden":false,"blank":false,"kind":"calculated","value":"9.4434748062015503875968992248062"}",
+        "{"letter":"BF","name":"Transportation","group":null,"unit":null,"formula":"BB * Transport %","hidden":false,"blank":false,"kind":"calculated","value":"18.8869496124031007751937984496124"}",
+        "{"number":6,"name":"Pricing","subHeadings":[],"total":{"letters":["BG"],"value":"451.3980957364341085271317829457364","shownLinesSum":null}}",
+        "{"letter":"BG","name":"Unit Production Price (INR)","group":null,"unit":null,"formula":"BB + BC + BD + BE + BF","hidden":false,"blank":false,"kind":"calculated","value":"451.3980957364341085271317829457364"}",
+        "{"letter":"BH","name":"Exchange Rate USD","group":null,"unit":null,"formula":"ExchangeRate-USD","hidden":false,"blank":false,"kind":"calculated","value":"80"}",
+        "{"letter":"BI","name":"Exchange Rate EUR","group":null,"unit":null,"formula":"ExchangeRate-EUR","hidden":false,"blank":false,"kind":"calculated","value":null}",
+        "{"letter":"BJ","name":"Unit Production Price (USD)","group":null,"unit":"$","formula":"BG / BH","hidden":false,"blank":false,"kind":"calculated","value":"5.642476196705426356589147286821705"}",
+        "{"letter":"BK","name":"Unit Production Price (EUR)","group":null,"unit":"€","formula":"BG / BI","hidden":false,"blank":false,"kind":"calculated","value":null}",
+      ]
+    `);
+  });
+
+  it('EUR never saved: every working', () => {
+    expect(workingsOf(working({ exchange: worlds['EUR never saved'] }))).toMatchInlineSnapshot(`
+      [
+        "M: (2 × 100 × 200 × 7.85) / 1000000",
+        "O: IF(7.85 > 0, 0.3140 - 0.2, 0)",
+        "AH: (200 × 100 × 2) / 645",
+        "AI: 62.0155 / 144",
+        "I: none",
+        "AK: (0.3140 × 60) - (0.1140 × 25)",
+        "AL: 10 × 0.5",
+        "AM: 4 × 2",
+        "AN: (2 + 1 + 1) × 3",
+        "AO: 0.2 × 40 × 3",
+        "AP: none",
+        "AQ: (0.2 × 10) × 1",
+        "AR: (0.4307 × 6) × 0",
+        "AS: (0.2 × 8) × 1",
+        "AT: 1 × ((62.0155 / 2) × 0.25)",
+        "AU: none",
+        "AV: 1 × (0.4307 × 12)",
+        "AW: 0 × 0.4307 × 9",
+        "AX: 1 × (62.0155 × 0.2)",
+        "AY: 5.0000 + 8.0000 + 12.0000 + 24.0000 + 15 + 2.0000 + 0.0000 + 1.6000 + 7.7519 + 7 + 5.1680 + 0.0000 + 12.4031",
+        "AZ: 2 × 5",
+        "BA: 15.9900 + 99.9230 + 10.0000",
+        "BB: 125.9130 × 3",
+        "BC: 0",
+        "BD: 377.7390 × 12%",
+        "BE: 377.7390 × 2.5%",
+        "BF: 377.7390 × 5%",
+        "BG: 377.7390 + 0.0000 + 45.3287 + 9.4435 + 18.8869",
+        "BH: 80",
+        "BI: —",
+        "BJ: 451.3981 / 80.0000",
+        "BK: 451.3981 / —",
+      ]
+    `);
+  });
+
+  it('both never saved: every field of every line and stage except the working', () => {
+    expect(withoutWorking(working({ exchange: worlds['both never saved'] }))).toMatchInlineSnapshot(`
+      [
+        "{"notApplicable":false,"hiddenLineCount":2}",
+        "{"number":1,"name":"Weights & Areas","subHeadings":[],"total":null}",
+        "{"letter":"M","name":"Blank Weight","group":null,"unit":"kg","formula":"(L * K * J * Material-Specific-Gravity) / 1000000","hidden":false,"blank":false,"kind":"calculated","value":"0.314"}",
+        "{"letter":"O","name":"Scrap Weight","group":null,"unit":"kg","formula":"IF(Material-Specific-Gravity > 0, M - N, 0)","hidden":false,"blank":false,"kind":"calculated","value":"0.114"}",
+        "{"letter":"AH","name":"Area in Sq. in","group":null,"unit":"sq in","formula":"(J * K * 2) / 645","hidden":false,"blank":false,"kind":"calculated","value":"62.01550387596899224806201550387597"}",
+        "{"letter":"AI","name":"Area in Sq. ft","group":null,"unit":"sq ft","formula":"AH / 144","hidden":false,"blank":false,"kind":"calculated","value":"0.4306632213608957795004306632213609"}",
+        "{"number":2,"name":"Material Cost","subHeadings":[],"total":{"letters":["AK"],"value":"15.99","shownLinesSum":null}}",
+        "{"letter":"I","name":"Material Rate / Kg","group":null,"unit":null,"formula":null,"hidden":false,"blank":false,"kind":"lookup","value":"60"}",
+        "{"letter":"AK","name":"Material Cost","group":null,"unit":null,"formula":"(M * I) - (O * Material-Scrap-Rate)","hidden":false,"blank":false,"kind":"calculated","value":"15.99"}",
+        "{"number":3,"name":"Process Costs","subHeadings":["Cutting","Bending","Welding","Surface Treatment","Entered directly","Process Total"],"total":{"letters":["AY"],"value":"99.92299741602067183462532299741602","shownLinesSum":null}}",
+        "{"letter":"AL","name":"Cutting Cost","group":"Cutting","unit":null,"formula":"P * Cutting-Rate-per-Sec","hidden":false,"blank":false,"kind":"calculated","value":"5"}",
+        "{"letter":"AM","name":"Bending Cost","group":"Bending","unit":null,"formula":"R * Bending-Rate-per-stroke","hidden":false,"blank":false,"kind":"calculated","value":"8"}",
+        "{"letter":"AN","name":"Drilling / Tapping Cost","group":"Welding","unit":null,"formula":"(W + X + Y) * Drilling-Tapping-Rate","hidden":false,"blank":false,"kind":"calculated","value":"12"}",
+        "{"letter":"AO","name":"Welding Cost","group":"Welding","unit":null,"formula":"N * Welding-rate-per-kg * V","hidden":false,"blank":false,"kind":"calculated","value":"24"}",
+        "{"letter":"AP","name":"Machining Cost","group":"Entered directly","unit":null,"formula":null,"hidden":false,"blank":false,"kind":"typed","value":"15"}",
+        "{"letter":"AQ","name":"Hot Dip Galvanizing Cost","group":"Surface Treatment","unit":null,"formula":"(N * Dip-Galvanizing-Cost-per-kg) * Z","hidden":false,"blank":false,"kind":"calculated","value":"2"}",
+        "{"letter":"AR","name":"Primer Cost","group":"Surface Treatment","unit":null,"formula":"(AI * Primer-rate-per-sqft) * AA","hidden":true,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"AS","name":"Shot Blasting Cost","group":"Surface Treatment","unit":null,"formula":"(N * Shot-Blasting-rate-per-kg) * AB","hidden":false,"blank":false,"kind":"calculated","value":"1.6"}",
+        "{"letter":"AT","name":"Polishing Cost","group":"Surface Treatment","unit":null,"formula":"AC * ((AH / 2) * Polishing-rate-per-sqin)","hidden":false,"blank":false,"kind":"calculated","value":"7.751937984496124031007751937984498"}",
+        "{"letter":"AU","name":"Plating Cost","group":"Entered directly","unit":null,"formula":null,"hidden":false,"blank":false,"kind":"typed","value":"7"}",
+        "{"letter":"AV","name":"Powder Coating Cost","group":"Surface Treatment","unit":null,"formula":"AE * (AI * Powder-rate-per-sqft)","hidden":false,"blank":false,"kind":"calculated","value":"5.167958656330749354005167958656331"}",
+        "{"letter":"AW","name":"Foam Cost","group":"Surface Treatment","unit":null,"formula":"AF * AI * Foam Cost","hidden":true,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"AX","name":"Soft Anodize Cost","group":"Surface Treatment","unit":null,"formula":"AG * (AH * Soft-Anodize-rate-per-sqin)","hidden":false,"blank":false,"kind":"calculated","value":"12.40310077519379844961240310077519"}",
+        "{"letter":"AY","name":"Total Process Cost","group":"Process Total","unit":null,"formula":"AL + AM + AN + AO + AP + AQ + AR + AS + AT + AU + AV + AW + AX","hidden":false,"blank":false,"kind":"calculated","value":"99.92299741602067183462532299741602"}",
+        "{"number":4,"name":"Sub Total","subHeadings":[],"total":{"letters":["BB"],"value":"377.738992248062015503875968992248","shownLinesSum":null}}",
+        "{"letter":"AZ","name":"BO Cost / Fasteners","group":null,"unit":null,"formula":"T * U","hidden":false,"blank":false,"kind":"calculated","value":"10"}",
+        "{"letter":"BA","name":"Material Cost + Total Process Cost + Others","group":null,"unit":null,"formula":"AK + AY + AZ","hidden":false,"blank":false,"kind":"calculated","value":"125.912997416020671834625322997416"}",
+        "{"letter":"BB","name":"Sub Total 1","group":null,"unit":null,"formula":"BA * H","hidden":false,"blank":false,"kind":"calculated","value":"377.738992248062015503875968992248"}",
+        "{"number":5,"name":"Rejection, Overheads & Logistics","subHeadings":[],"total":{"letters":["BC","BD","BE","BF"],"value":"73.65910348837209302325581395348836","shownLinesSum":null}}",
+        "{"letter":"BC","name":"Rejection","group":null,"unit":null,"formula":"0","hidden":false,"blank":false,"kind":"calculated","value":"0"}",
+        "{"letter":"BD","name":"OH Profit","group":null,"unit":null,"formula":"BB * OH Profit %","hidden":false,"blank":false,"kind":"calculated","value":"45.32867906976744186046511627906976"}",
+        "{"letter":"BE","name":"Inspection & Packing","group":null,"unit":null,"formula":"BB * Inspection & Packing %","hidden":false,"blank":false,"kind":"calculated","value":"9.4434748062015503875968992248062"}",
+        "{"letter":"BF","name":"Transportation","group":null,"unit":null,"formula":"BB * Transport %","hidden":false,"blank":false,"kind":"calculated","value":"18.8869496124031007751937984496124"}",
+        "{"number":6,"name":"Pricing","subHeadings":[],"total":{"letters":["BG"],"value":"451.3980957364341085271317829457364","shownLinesSum":null}}",
+        "{"letter":"BG","name":"Unit Production Price (INR)","group":null,"unit":null,"formula":"BB + BC + BD + BE + BF","hidden":false,"blank":false,"kind":"calculated","value":"451.3980957364341085271317829457364"}",
+        "{"letter":"BH","name":"Exchange Rate USD","group":null,"unit":null,"formula":"ExchangeRate-USD","hidden":false,"blank":false,"kind":"calculated","value":null}",
+        "{"letter":"BI","name":"Exchange Rate EUR","group":null,"unit":null,"formula":"ExchangeRate-EUR","hidden":false,"blank":false,"kind":"calculated","value":null}",
+        "{"letter":"BJ","name":"Unit Production Price (USD)","group":null,"unit":"$","formula":"BG / BH","hidden":false,"blank":false,"kind":"calculated","value":null}",
+        "{"letter":"BK","name":"Unit Production Price (EUR)","group":null,"unit":"€","formula":"BG / BI","hidden":false,"blank":false,"kind":"calculated","value":null}",
+      ]
+    `);
+  });
+
+  it('both never saved: every working', () => {
+    expect(workingsOf(working({ exchange: worlds['both never saved'] }))).toMatchInlineSnapshot(`
+      [
+        "M: (2 × 100 × 200 × 7.85) / 1000000",
+        "O: IF(7.85 > 0, 0.3140 - 0.2, 0)",
+        "AH: (200 × 100 × 2) / 645",
+        "AI: 62.0155 / 144",
+        "I: none",
+        "AK: (0.3140 × 60) - (0.1140 × 25)",
+        "AL: 10 × 0.5",
+        "AM: 4 × 2",
+        "AN: (2 + 1 + 1) × 3",
+        "AO: 0.2 × 40 × 3",
+        "AP: none",
+        "AQ: (0.2 × 10) × 1",
+        "AR: (0.4307 × 6) × 0",
+        "AS: (0.2 × 8) × 1",
+        "AT: 1 × ((62.0155 / 2) × 0.25)",
+        "AU: none",
+        "AV: 1 × (0.4307 × 12)",
+        "AW: 0 × 0.4307 × 9",
+        "AX: 1 × (62.0155 × 0.2)",
+        "AY: 5.0000 + 8.0000 + 12.0000 + 24.0000 + 15 + 2.0000 + 0.0000 + 1.6000 + 7.7519 + 7 + 5.1680 + 0.0000 + 12.4031",
+        "AZ: 2 × 5",
+        "BA: 15.9900 + 99.9230 + 10.0000",
+        "BB: 125.9130 × 3",
+        "BC: 0",
+        "BD: 377.7390 × 12%",
+        "BE: 377.7390 × 2.5%",
+        "BF: 377.7390 × 5%",
+        "BG: 377.7390 + 0.0000 + 45.3287 + 9.4435 + 18.8869",
+        "BH: —",
+        "BI: —",
+        "BJ: 451.3981 / —",
+        "BK: 451.3981 / —",
+      ]
+    `);
   });
 });

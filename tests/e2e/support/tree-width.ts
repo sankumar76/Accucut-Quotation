@@ -8,7 +8,9 @@ import { answerChunk, stopRoutes } from '../../support/controls-route-handler';
  */
 
 export const DEFAULT_WIDTH = 320;
-export const MINIMUM = 240;
+/** The least width with a mouse (DEF-227 (b), the delivery lead's choice of 2026-12-17; it was 240). A finger from 1024 px has 300 (F-1): `TOUCH_MINIMUM`. */
+export const MINIMUM = 248;
+export const TOUCH_MINIMUM = 300;
 export const MAXIMUM = 400;
 export const FORM_MINIMUM = 232;
 /** Sub-pixel layout: a width is compared within one pixel. */

@@ -6,8 +6,10 @@
 
 /** The width when nobody has chosen one, and what a reset gives. */
 export const TREE_WIDTH_DEFAULT = 320;
-/** The least width: below it the indent, the arrow cell and a name leave no room. */
-export const TREE_WIDTH_MIN = 240;
+/** The least width with a mouse: below it the indent, the arrow cell and a name leave no room (248, DEF-227; it was 240). */
+export const TREE_WIDTH_MIN = 248;
+/** The least number that is read from storage as a width. Widths from here up to the least are shown as the least and never rewritten (UX-AC-15.8). */
+const STORED_WIDTH_LEAST = 240;
 /** The most width, however much room there is. */
 export const TREE_WIDTH_MAX = 400;
 /** The form never gets less than one section card (14.5 rem), the minimum of the card grid and of the drawing region. */
@@ -25,7 +27,7 @@ export function treeWidthCeiling(workspaceWidth: number | null): number {
 }
 
 /**
- * The one function that decides every width on the page (UX-AC-15.3, 15.4, 15.6): a number that is not one gives 320, a fraction is rounded to a whole pixel, and the result is held between 240 and the effective
+ * The one function that decides every width on the page (UX-AC-15.3, 15.4, 15.6): a number that is not one gives 320, a fraction is rounded to a whole pixel, and the result is held between 248 and the effective
  * maximum. It clamps what is shown and never what is stored: a stored 400 on a window with room for 360 shows 360 and comes back as 400 on a bigger window.
  */
 export function clampTreeWidth(value: number, workspaceWidth: number | null): number {
@@ -34,11 +36,11 @@ export function clampTreeWidth(value: number, workspaceWidth: number | null): nu
   return Math.max(TREE_WIDTH_MIN, Math.min(treeWidthCeiling(workspaceWidth), whole));
 }
 
-/** A stored width is the integer in plain digits, from 240 to 400; anything else (missing, "abc", "300.5", "1000", spaces, an exponent) is ignored and the default is used. */
+/** A stored width is the integer in plain digits, from 240 to 400 (a number under the least is shown as the least, and stays as stored); anything else (missing, "abc", "320.5", "1000", spaces, an exponent) is ignored and the default is used. */
 export function parseStoredTreeWidth(raw: string | null | undefined): number | null {
   if (raw === null || raw === undefined || !/^\d{1,4}$/.test(raw)) return null;
   const width = Number(raw);
-  return width >= TREE_WIDTH_MIN && width <= TREE_WIDTH_MAX ? width : null;
+  return width >= STORED_WIDTH_LEAST && width <= TREE_WIDTH_MAX ? width : null;
 }
 
 /** Per browser and per signed-in user, so two engineers who share a PC each keep their own (UX-AC-15.8). One number for every estimate. */

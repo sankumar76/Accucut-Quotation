@@ -138,7 +138,7 @@ describe('the preview writes nothing (AC-9, NFR-041)', () => {
 });
 
 describe('a file of 2,000 rows (NFR-037)', () => {
-  it('previews against 2,000 stored customers in one read, and the time is in the failure message', async () => {
+  it('previews against 2,000 stored customers in one read, and CI records the time on every run', async () => {
     const seeded = Array.from({ length: 2_000 }, (_, index) => ({ shortName: `EX${String(index).padStart(5, '0')}`, name: `Example Company Number ${index} Ltd`, state: 'Example State' }));
     await db.owner.query(
       `INSERT INTO customers (name, short_name, state)
@@ -150,6 +150,8 @@ describe('a file of 2,000 rows (NFR-037)', () => {
     const answer = await preview(file);
     const ms = Math.round(performance.now() - started);
     expect(answer.totals).toMatchObject({ rowsRead: 2_000, toUpdate: 200, noChange: 1_800, problemRows: 0 });
+    // NFR-037, AC-10 and ADR-023 decision 9 (4): CI records the time on every green run, and does not gate on 10 s. One line: the route, the row count and the milliseconds, and no value and no file name (NFR-041).
+    process.stdout.write(`\n${JSON.stringify({ route: '/api/v1/customers/import/preview', rows: 2_000, ms })}\n`);
     // The agreed budget is 30 s (AC-10, test strategy): the measured time is in the message, and a slow runner is not a false red below it.
     expect(ms, `2,000 rows against 2,000 customers took ${ms} ms`).toBeLessThan(30_000);
   });

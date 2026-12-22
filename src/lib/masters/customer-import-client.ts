@@ -2,7 +2,6 @@ import { ACCEPT_JSON, isRecord, sendJson, type Fetch, type Outcome, type Refusal
 
 import { CUSTOMER_IMPORT_MAX_ROWS, CUSTOMER_IMPORT_PREVIEW_VERSION } from './customer-import-limits';
 import type { CustomerImportPreview, ImportRefusal } from './customer-import-preview';
-import type { CustomerImportResult } from './customer-import-result';
 
 /**
  * The browser's side of the customer import's preview (STORY-14.02, SCR-28; `POST /api/v1/customers/import/preview`): send the file and read the answer. Nothing here decides anything: the file's
@@ -78,66 +77,6 @@ export function previewRefusalOf(code: string, title: string, body: Readonly<Rec
 
 const SERVICE_UNAVAILABLE = 503;
 const BUSY_CODE = 'EXPORT_BUSY';
-
-export const CUSTOMER_IMPORT_CONFIRM_PATH = '/api/v1/customers/import/confirm';
-
-/** The header that carries the preview's token. Its own spelling here, because the module that names it holds zod, which the page does not carry (NFR-009); a test holds the two equal. */
-export const CONFIRM_TOKEN_HEADER = 'Import-Preview-Token';
-
-/** What the screen can tell apart in an answer of the confirm (ux-spec 0.45, "What each answer of the server shows"). */
-export type ConfirmRefusal =
-  | { readonly kind: 'wrong-password' }
-  | { readonly kind: 'locked' }
-  /** 409 IMPORT_PREVIEW_EXPIRED: the screen is "Preview expired". */
-  | { readonly kind: 'expired' }
-  /** 409 IMPORT_PREVIEW_CHANGED, IMPORT_FILE_CHANGED or IMPORT_CONFLICT: the screen is "Preview out of date". */
-  | { readonly kind: 'out-of-date' }
-  /** 403: the person is no longer an Admin; the page is drawn again by the server as SCR-26. */
-  | { readonly kind: 'forbidden' }
-  /** 503, MALFORMED_UPLOAD and anything the screen has no words for: "Import failed". */
-  | { readonly kind: 'failed' };
-
-const FORBIDDEN_STATUS = 403;
-const CONFLICT_STATUS = 409;
-const OUT_OF_DATE_CODES: ReadonlySet<string> = new Set(['IMPORT_PREVIEW_CHANGED', 'IMPORT_FILE_CHANGED', 'IMPORT_CONFLICT']);
-
-/** Which state of SCR-28 a refused confirm shows. The server's own words are not used: the screen has the sentences of the spec. */
-export function confirmRefusalOf(httpStatus: number, code: string): ConfirmRefusal {
-  if (code === 'STEP_UP_FAILED') return { kind: 'wrong-password' };
-  if (code === 'STEP_UP_LOCKED') return { kind: 'locked' };
-  if (httpStatus === CONFLICT_STATUS && code === 'IMPORT_PREVIEW_EXPIRED') return { kind: 'expired' };
-  if (httpStatus === CONFLICT_STATUS && OUT_OF_DATE_CODES.has(code)) return { kind: 'out-of-date' };
-  if (httpStatus === FORBIDDEN_STATUS) return { kind: 'forbidden' };
-  return { kind: 'failed' };
-}
-
-function isResult(body: unknown): body is CustomerImportResult {
-  return (
-    isRecord(body) &&
-    body['version'] === CUSTOMER_IMPORT_PREVIEW_VERSION &&
-    typeof body['replayed'] === 'boolean' &&
-    typeof body['previewId'] === 'string' &&
-    typeof body['fileName'] === 'string' &&
-    isRecord(body['previewed']) &&
-    isRecord(body['applied']) &&
-    Array.isArray(body['added']) &&
-    Array.isArray(body['restored']) &&
-    Array.isArray(body['skipped']) &&
-    Array.isArray(body['warnings'])
-  );
-}
-
-/**
- * `POST /api/v1/customers/import/confirm` (STORY-14.03): the multipart form `password`, `acknowledged`, `file` **in that order** (the server reads the password first and checks it before it takes the rest of the body), with
- * the preview's token in the header. The password goes in this one request and is kept nowhere. Nothing here decides anything: the server judges the password, the token, the file and the rows.
- */
-export async function sendImportConfirm(input: { readonly file: File; readonly password: string; readonly acknowledged: string; readonly token: string }, doFetch: Fetch = fetch): Promise<Outcome<CustomerImportResult>> {
-  const form = new FormData();
-  form.append('password', input.password);
-  form.append('acknowledged', input.acknowledged);
-  form.append('file', input.file);
-  return sendJson(doFetch, CUSTOMER_IMPORT_CONFIRM_PATH, { method: 'POST', headers: { ...ACCEPT_JSON, [CONFIRM_TOKEN_HEADER]: input.token }, body: form }, (body) => (isResult(body) ? body : null));
-}
 
 /**
  * `POST /api/v1/customers/import/preview`: the one file as a multipart form under the name `file`. The browser sets the content type, its boundary and its own `Origin`.

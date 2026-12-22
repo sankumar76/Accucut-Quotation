@@ -32,7 +32,7 @@ import { claimsFor, sha256Hex, signImportToken } from './customer-import-token';
 export interface PreviewPlan {
   readonly rows: ReadonlyArray<ImportPreviewRow>;
   readonly totals: ImportPreviewTotals;
-  /** The database's `now()` at the preview (the hand paths write the application's clock; ADR-023 12.2.6). */
+  /** The database's `now()` at the preview, so the comparison with `customers.updated_at` at the confirm uses one clock. */
   readonly previewedAt: Date;
 }
 
@@ -60,31 +60,27 @@ export interface CustomerImportService {
 
 const unreadable = (): ImportRefusedError => new ImportRefusedError({ code: 'IMPORT_FILE_UNREADABLE' });
 
-/**
- * Reads and checks a file in the reading thread (steps 1, 3 and 4 above), the same way for the preview and for the confirm (STORY-14.03 AC-3: "the same bytes are re-read at Confirm and the same rules apply, so the rows are the
- * rows previewed"). Throws `ImportRefusedError` for a file that cannot be imported and `ExportBusyError` when the pool is busy.
- */
-export async function readImportWorkbook(builder: ExportBuilder, bytes: Uint8Array<ArrayBuffer>): Promise<Extract<WorkbookReading, { outcome: 'read' }>> {
-  if (!checkZipDirectory(bytes).ok) throw unreadable();
-  const place = builder.admit(0);
-  try {
-    const reading = await place.read(bytes);
-    if (reading.outcome === 'refused') throw new ImportRefusedError(reading.refusal);
-    return reading;
-  } catch (error) {
-    // A thread that was ended (the heap or the time ran out: a hostile archive) or failed is a file that cannot be opened. A bundle that is not installed is a mistake in the install, and stays a 500.
-    if (error instanceof ExportThreadError && error.reason !== 'missing') throw unreadable();
-    throw error;
-  } finally {
-    place.release();
-  }
-}
-
 export function createCustomerImportService({ builder, planner, authSecret, newId }: CustomerImportDependencies): CustomerImportService {
+  async function read(bytes: Uint8Array<ArrayBuffer>): Promise<Extract<WorkbookReading, { outcome: 'read' }>> {
+    if (!checkZipDirectory(bytes).ok) throw unreadable();
+    const place = builder.admit(0);
+    try {
+      const reading = await place.read(bytes);
+      if (reading.outcome === 'refused') throw new ImportRefusedError(reading.refusal);
+      return reading;
+    } catch (error) {
+      // A thread that was ended (the heap or the time ran out: a hostile archive) or failed is a file that cannot be opened. A bundle that is not installed is a mistake in the install, and stays a 500.
+      if (error instanceof ExportThreadError && error.reason !== 'missing') throw unreadable();
+      throw error;
+    } finally {
+      place.release();
+    }
+  }
+
   return {
     async preview(caller, bytes) {
       const fileSha256 = sha256Hex(bytes);
-      const reading = await readImportWorkbook(builder, bytes);
+      const reading = await read(bytes);
       const plan = await planner.plan(reading);
       const claims = claimsFor({
         previewId: newId(),

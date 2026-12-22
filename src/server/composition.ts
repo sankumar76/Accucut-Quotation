@@ -51,7 +51,6 @@ import { createMailer } from './mail/send';
 import { createMailTransport } from './mail/transport';
 import { createDownloadMarkerService, type DownloadMarkerService } from './services/download-marker-service';
 import { createPreviewPlanner } from './services/customer-import-planner';
-import { createCustomerImportConfirmer, type CustomerImportConfirmer } from './services/customer-import-confirm-service';
 import { createCustomerImportService, type CustomerImportService } from './services/customer-import-service';
 import { createExportService, type ExportService } from './services/export-service';
 import { createMastersService, type MastersService } from './services/masters-service';
@@ -99,7 +98,6 @@ let costDetailsService: CostDetailsService | undefined;
 let exportService: ExportService | undefined;
 let exportBuilder: ExportBuilder | undefined;
 let customerImportService: CustomerImportService | undefined;
-let customerImportConfirmer: CustomerImportConfirmer | undefined;
 let downloadMarkerService: DownloadMarkerService | undefined;
 let settingsService: SettingsService | undefined;
 let mailService: MailService | undefined;
@@ -560,23 +558,6 @@ export function getCustomerImportService(): CustomerImportService {
     newId: randomUUID,
   });
   return customerImportService;
-}
-
-/**
- * The customer import's confirm (STORY-14.03): the write of the rows the preview showed, in one transaction with its audit entries. It re-reads the file in the same pool of places as the preview and verifies the
- * preview's token with the same key. The password is checked by the route, with `getStepUpService`, before this service sees the request.
- */
-export function getCustomerImportConfirmer(): CustomerImportConfirmer {
-  customerImportConfirmer ??= createCustomerImportConfirmer({
-    builder: getExportBuilder(),
-    transactions: createTransactionRunner(runtimeClient()),
-    customers: createCustomerImportMethods(runtimeClient()),
-    audit: getAuditService(),
-    authSecret: loadAppEnv().AUTH_SECRET,
-    newId: randomUUID,
-    clock: systemClock,
-  });
-  return customerImportConfirmer;
 }
 
 /**
