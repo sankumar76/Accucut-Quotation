@@ -120,7 +120,8 @@ describe('AC-1, AC-6 (T2): adding a customer', () => {
     const created = await db.mastersService.createCustomer(by(), { name: 'Invented Works', shortName: shortNameOf('Invented Works'), phone: ' +99 555 0142 ', email: 'buying@invented.example.test', address: null });
     expect(created).toMatchObject({ phone: '+99 555 0142', email: 'buying@invented.example.test', address: null });
     const entry = defined((await entriesFor(db, created.id))[0]);
-    expect(entry.after).toMatchObject({ contact: ['phone', 'email'] });
+    // CR-04 (AQP-582 AC-7): the entry names the fields given in `details`, in the order of CUSTOMER_AUDIT_DETAILS ("phones" is the phone list); `contact` is the key of entries written before CR-04 and is never written again.
+    expect(entry.after).toMatchObject({ contact: [], details: ['email', 'phones'] });
     expect(entry.after_text).not.toContain('invented.example.test');
     expect(entry.after_text).not.toContain('555 0142');
   });
@@ -224,8 +225,8 @@ describe('AC-2, AC-6 (T2): editing a customer', () => {
     const entry = defined((await entriesFor(db, customer.id)).at(-1));
     const old = defined(customer.rates.find((rate) => rate.processItemId === FIRST_ITEM));
     expect(entry).toMatchObject({ event: 'master.edited', object_type: 'customer', object_label: 'Invented Works' });
-    expect(entry.before).toEqual({ name: 'Invented Works', shortName: shortNameOf('Invented Works'), contact: [], rates: [{ processItemId: FIRST_ITEM, name: old.name, unit: old.unit, value: old.value }] });
-    expect(entry.after).toEqual({ name: 'Invented Works', shortName: shortNameOf('Invented Works'), contact: [], rates: [{ processItemId: FIRST_ITEM, name: old.name, unit: old.unit, value: '7.50' }] });
+    expect(entry.before).toEqual({ name: 'Invented Works', shortName: shortNameOf('Invented Works'), contact: [], details: [], rates: [{ processItemId: FIRST_ITEM, name: old.name, unit: old.unit, value: old.value }] });
+    expect(entry.after).toEqual({ name: 'Invented Works', shortName: shortNameOf('Invented Works'), contact: [], details: [], rates: [{ processItemId: FIRST_ITEM, name: old.name, unit: old.unit, value: '7.50' }] });
   });
 
   it('lists the same items on both sides, in the order of the table, when several rates change', async () => {
@@ -248,8 +249,9 @@ describe('AC-2, AC-6 (T2): editing a customer', () => {
     expect(updated).toMatchObject({ name: 'Renamed Works', phone: null, email: 'new@invented.example.test', address: '1 Invented Road' });
     const entry = defined((await entriesFor(db, customer.id)).at(-1));
     expect(entry).toMatchObject({ event: 'master.edited', object_label: 'Renamed Works' });
-    expect(entry.before).toEqual({ name: 'Invented Works', shortName: shortNameOf('Invented Works'), contact: ['phone', 'email', 'address'], rates: [] });
-    expect(entry.after).toEqual({ name: 'Renamed Works', shortName: shortNameOf('Invented Works'), contact: ['phone', 'email', 'address'], rates: [] });
+    // The three fields that changed are named in `details` on both sides (address, e-mail and the phone list, in the order of CUSTOMER_AUDIT_DETAILS); no value is kept.
+    expect(entry.before).toEqual({ name: 'Invented Works', shortName: shortNameOf('Invented Works'), contact: [], details: ['address', 'email', 'phones'], rates: [] });
+    expect(entry.after).toEqual({ name: 'Renamed Works', shortName: shortNameOf('Invented Works'), contact: [], details: ['address', 'email', 'phones'], rates: [] });
     expect(`${entry.before_text}${entry.after_text}`).not.toMatch(/invented\.example|Invented Road|555 0142/);
   });
 

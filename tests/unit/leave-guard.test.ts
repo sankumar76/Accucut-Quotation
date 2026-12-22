@@ -175,6 +175,42 @@ function setUp(startState?: unknown) {
   return { ...page, gate, asked, navigated, handle, typeSomething, saveIt, click, unload, pressBack };
 }
 
+describe('SQR-03: a guard that is installed before anything is typed, and told where the page is, arms when something is typed', () => {
+  function installedClean() {
+    const page = fakePage();
+    const gate = createSaveGate();
+    const handle = installLeaveGuard({ env: page.env, gate, ask: () => undefined, navigate: () => undefined });
+    return { ...page, gate, handle };
+  }
+
+  it('pushes its history entry when the first change is typed, so Back lands on the guard and not on the page before', () => {
+    const { gate, handle, history } = installedClean();
+    handle.committed();
+    expect(history.pushed).toBe(0);
+    gate.mark(PART, 'form', true);
+    expect(history.pushed).toBe(1);
+    expect(history.pushedStates).toEqual([expect.objectContaining({ [GUARD_MARK]: HERE })]);
+  });
+
+  it('pushes it once, however many times the form is marked again', () => {
+    const { gate, handle, history } = installedClean();
+    handle.committed();
+    gate.mark(PART, 'form', true);
+    gate.mark(PART, 'form', true);
+    expect(history.pushed).toBe(1);
+  });
+
+  it('a guard installed AFTER the notice is armed by `committed()`: the path the customer page used to take (install when dirty) left it unarmed', () => {
+    const page = fakePage();
+    const gate = createSaveGate();
+    gate.mark(PART, 'form', true);
+    const handle = installLeaveGuard({ env: page.env, gate, ask: () => undefined, navigate: () => undefined });
+    expect(page.history.pushed).toBe(0);
+    handle.committed();
+    expect(page.history.pushed).toBe(1);
+  });
+});
+
 describe('AC-4: a closed tab or a reload', () => {
   it('shows the browser prompt only while something is unsaved', () => {
     const { unload, typeSomething, saveIt } = setUp();

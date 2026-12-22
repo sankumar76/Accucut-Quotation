@@ -1,15 +1,14 @@
 'use client';
 
-import { Plus, SearchX, Users } from 'lucide-react';
+import { SearchX, Users } from 'lucide-react';
 
 import { Icon } from '@/components/shared/icon';
 import { EmptyState, SkeletonBlock } from '@/components/shared/states';
-import { Button } from '@/components/ui/button';
 import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
+import { AddCustomerLink } from './customer-add-link';
 import { CustomerList } from './customer-list';
 import {
-  ADD_CUSTOMER,
   CUSTOMERS_EMPTY_DESCRIPTION,
   CUSTOMERS_EMPTY_TITLE,
   CUSTOMERS_ERROR_TITLE,
@@ -36,15 +35,6 @@ export interface CustomerResultsProps {
   readonly changeSaved: boolean;
 }
 
-function AddButton({ onAdd }: { readonly onAdd: (byKeyboard: boolean) => void }) {
-  return (
-    <Button data-action="add" onClick={(event) => onAdd(event.detail === 0)}>
-      <Icon icon={Plus} />
-      {ADD_CUSTOMER}
-    </Button>
-  );
-}
-
 export function CustomerResults({ customers, changeSaved }: CustomerResultsProps) {
   const { list } = customers;
   if (list.status === 'error') {
@@ -64,7 +54,7 @@ export function CustomerResults({ customers, changeSaved }: CustomerResultsProps
           icon={<Icon icon={Users} size="state" />}
           title={CUSTOMERS_EMPTY_TITLE}
           description={CUSTOMERS_EMPTY_DESCRIPTION}
-          action={<AddButton onAdd={customers.onAdd} />}
+          action={<AddCustomerLink />}
         />
       </div>
     );
@@ -76,12 +66,12 @@ export function CustomerResults({ customers, changeSaved }: CustomerResultsProps
           icon={<Icon icon={SearchX} size="state" />}
           title={noCustomerMatchTitle(list.query)}
           description={CUSTOMERS_NO_MATCH_DESCRIPTION}
-          action={<AddButton onAdd={customers.onAdd} />}
+          action={<AddCustomerLink />}
         />
       </div>
     );
   }
   const onDelete = (item: CustomerSummaryRow, button: HTMLButtonElement, byKeyboard: boolean): void =>
     customers.remove.onDelete({ id: item.id, name: item.name }, button, byKeyboard);
-  return <CustomerList items={list.shown} onEdit={customers.onEdit} pendingOpener={customers.remove.loader.pending ? customers.remove.pressed : null} onDelete={onDelete} />;
+  return <CustomerList items={list.shown} onEdit={customers.onEdit} onOpen={customers.onOpen} pendingOpener={customers.remove.loader.pending ? customers.remove.pressed : null} onDelete={onDelete} />;
 }

@@ -212,7 +212,9 @@ const ROWS: ReadonlyArray<RouteRow> = [
     screen: 'SCR-12',
     nav: { group: 'Masters', label: 'Customers', order: 20, icon: 'users-round' },
   },
-  { path: '/masters/customers/[id]', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-12' },
+  // CR-04 story 14.01 (AQP-593, AQP-594): the customer page and the New customer page are SCR-27 (the page that replaces the Add customer dialog); the Admin only, refused before anything is read.
+  { path: '/masters/customers/[id]', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-27' },
+  { path: '/masters/customers/new', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-27' },
   { path: '/api/v1/customers', kind: 'api', methods: ['GET', 'POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/customers/[id]', kind: 'api', methods: ['PATCH', 'DELETE'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/customers/[id]/reset-rates', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },

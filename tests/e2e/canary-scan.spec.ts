@@ -7,7 +7,7 @@ import { SEED_PROCESS_ITEMS } from '../../prisma/seed/config/seed-ids';
 import { XLSX_MIME } from '../../src/server/export/export-model';
 import { forbiddenCalculated } from '../support/calculated-values';
 import { canaryMasters, forbiddenStrings, NEGATIVE_CONTROL_SENTINEL, PROCESS_CANARY_RATES } from '../support/canary-masters';
-import { CUSTOMER_CANARIES, CUSTOMER_CANARY_PHONE, CUSTOMER_CANARY_VALUES } from '../support/customer-canary';
+import { CUSTOMER_CANARIES, CUSTOMER_CANARY_DETAIL_VALUES, CUSTOMER_CANARY_PHONE, CUSTOMER_CANARY_VALUES } from '../support/customer-canary';
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 import { EXCHANGE_RATE_CANARIES } from '../support/exchange-rate-canary';
 import { MATERIAL_CANARIES } from '../support/material-master-canary';
@@ -278,6 +278,10 @@ test('AC-7 (control with real data, STORY-02.02): the same scan finds the canary
   for (const value of CUSTOMER_CANARY_VALUES) expect(found.has(value), `the scan finds the customer rate ${value}`).toBe(true);
   // The phone number is Confidential, not a sentinel of the forbidden list: it is looked for in the same responses by plain text.
   expect(recorder.responses.some((response) => (response.body ?? '').includes(CUSTOMER_CANARY_PHONE)), 'the Admin is sent the phone number').toBe(true);
+  // CR-04 story 14.01 (AC-9): the five new details are in what the Admin is sent (the control), so the Engineer test below proves something when it finds none.
+  for (const detail of CUSTOMER_CANARY_DETAIL_VALUES) {
+    expect(recorder.responses.some((response) => (response.body ?? '').includes(detail)), `the Admin is sent the detail ${detail}`).toBe(true);
+  }
   expect(recorder.unreadable, 'responses the scan could not read').toEqual([]);
 });
 
@@ -357,7 +361,11 @@ test('AC-5, AC-7 (STORY-02.02): the options list an Engineer is sent names the c
   expect(ours.map((option) => option['name']).sort()).toEqual(CUSTOMER_CANARIES.map((customer) => customer.name).sort());
   for (const option of ours) expect(Object.keys(option).sort(), 'no contact detail and no rate').toEqual(['id', 'name']);
   expect(answer.body ?? '').not.toContain(CUSTOMER_CANARY_PHONE);
+  for (const detail of CUSTOMER_CANARY_DETAIL_VALUES) expect(answer.body ?? '').not.toContain(detail);
   await recorder.settled();
+  // Nothing the Engineer was sent (the options answer, the pages, their scripts) holds a detail or the phone number.
+  const everything = recorder.responses.map((response) => response.body ?? '').join('\n');
+  for (const detail of [CUSTOMER_CANARY_PHONE, ...CUSTOMER_CANARY_DETAIL_VALUES]) expect(everything, `the Engineer is sent no ${detail}`).not.toContain(detail);
   expect(sentences(recorder, forbidden)).toEqual([]);
 });
 

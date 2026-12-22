@@ -59,6 +59,7 @@ const REPOSITORIES = {
     // STORY-08.06 (NFR-002): the checkpoints of the configuration, for the Admin only; no Engineer view reads or writes them.
     'config-checkpoint-repository',
     'config-repository',
+    'customer-phone-repository',
     'customer-repository',
     // STORY-02.08 (NFR-002): the customers' rate values moved or listed when a Process Master default changes. Restricted; no Engineer view reads or writes them.
     'default-propagation-repository',

@@ -39,7 +39,22 @@ import type { CustomerRow } from '@/lib/masters/customers-client';
 
 const CUTTING: CustomerRate = { processItemId: '00000000-0000-4000-8000-000400000001', name: 'Cutting-Rate-per-Sec', unit: 'per second', defaultValue: '1.37', value: '1.37' };
 const OH_PROFIT: CustomerRate = { processItemId: '00000000-0000-4000-8000-000400000013', name: 'OH Profit %', unit: '%', defaultValue: '11.00', value: '11.00' };
-const CUSTOMER: CustomerRow = { id: 'c1', name: 'Invented Works', shortName: 'INVWORKS', phone: '+99 555 0142', email: null, address: null, rates: [CUTTING, OH_PROFIT] };
+const CUSTOMER: CustomerRow = {
+  id: 'c1',
+  name: 'Invented Works',
+  shortName: 'INVWORKS',
+  phone: '+99 555 0142',
+  email: null,
+  address: null,
+  customerType: null,
+  state: null,
+  pincode: null,
+  country: null,
+  gstin: null,
+  phones: ['+99 555 0142'],
+  warnings: [],
+  rates: [CUTTING, OH_PROFIT],
+};
 const VALUES = { name: 'Invented Works', shortName: 'INVWORKS', phone: '+99 555 0142', email: '', address: '' };
 
 describe('CR-01 item 6 (AQP-390), AC-14: the short name', () => {

@@ -57,10 +57,16 @@ export const FAILED_ADD_CUSTOMER_MESSAGE = 'We could not add the customer.';
 export const FAILED_WRITE_KEEPS_FORM_BODY = 'Check your connection and try again. What you typed is still in the form.';
 export const FAILED_WRITE_BODY = 'Check your connection and try again.';
 
-/** After an add: the sentence under the page header, replaced by the next one. Each add writes exactly one audit entry, so the clause is always true. */
-export const customerAddedNotice = (name: string): PageNotice => ({
+/** "1 rate differs from the defaults." / "2 rates differ from the defaults.": the page header's and the notice's one sentence for rates that are the customer's own. */
+const ratesDifferSentence = (differ: number): string => `${differ} ${differ === 1 ? 'rate differs' : 'rates differ'} from the defaults.`;
+
+/**
+ * After an add: the sentence under the page header, replaced by the next one. `differ` is how many of the saved rates differ from the defaults (a rate typed equal to its default does not count), so the notice
+ * never says "Every rate starts at the current default." about a customer that was added with a rate of its own (SQR-06). Each add writes exactly one audit entry, so the last clause is always true.
+ */
+export const customerAddedNotice = (name: string, differ: number): PageNotice => ({
   tone: 'success',
-  text: `${name} was added. Every rate starts at the current default. The change is in the audit log.`,
+  text: `${name} was added. ${differ === 0 ? 'Every rate starts at the current default.' : ratesDifferSentence(differ)} The change is in the audit log.`,
 });
 
 // ---- The edit page ------------------------------------------------------------------------------------------------------------
@@ -87,8 +93,7 @@ export const RESET_ACTION = 'Reset to defaults';
 
 export const FAILED_SAVE_CUSTOMER_MESSAGE = 'We could not save the changes.';
 
-export const editDescription = (differ: number): string =>
-  differ === 0 ? 'Every rate is at its default.' : `${differ} ${differ === 1 ? 'rate differs' : 'rates differ'} from the defaults.`;
+export const editDescription = (differ: number): string => (differ === 0 ? 'Every rate is at its default.' : ratesDifferSentence(differ));
 
 /** After a save that changed something. A save that finds nothing changed writes no entry on the server, so the sentence makes no claim about the audit log. */
 export const customerSavedNotice = (name: string): PageNotice => ({ tone: 'success', text: `${name} was saved.` });
@@ -143,4 +148,4 @@ export const RESET_FAILED_MESSAGE = 'We could not reset the rates.';
 
 /** The second paragraph of the reset dialog, always shown: what is typed and not saved is replaced too, and the details are not (ux-spec v0.25). */
 export const RESET_TYPED_NOTE =
-  'A rate value you have typed on this page and not yet saved is replaced too. The details (name, phone, e-mail, address) stay as typed.';
+  'A rate value you have typed on this page and not yet saved is replaced too. The customer details and phone numbers stay as typed. Approved estimates are not affected.';

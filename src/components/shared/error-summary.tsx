@@ -14,6 +14,8 @@ export interface ErrorSummaryProps {
   /** The bold first line, for example "3 things need fixing before this task can be assigned." */
   readonly title: string;
   readonly items: ReadonlyArray<ErrorSummaryItem>;
+  /** The element id the summary can be focused by: a form that moves focus to the summary after a refusal gives one (SQR-07). */
+  readonly focusId?: string;
 }
 
 /** Puts focus on the control a message is about, instead of only scrolling to it (the control is what the person fixes next). */
@@ -29,10 +31,10 @@ function goToField(event: MouseEvent<HTMLAnchorElement>, fieldId: string): void 
  * need fixing and lists each message as a link to its field. The same messages are also under their fields, so the summary is a map and never the only
  * place a message is. It shows nothing when there is nothing to fix.
  */
-export function ErrorSummary({ title, items }: ErrorSummaryProps) {
+export function ErrorSummary({ title, items, focusId }: ErrorSummaryProps) {
   if (items.length === 0) return null;
   return (
-    <Notice tone="danger" title={title}>
+    <Notice tone="danger" title={title} {...(focusId === undefined ? {} : { focusId })}>
       <ul className="mt-s-1 list-disc pl-s-5">
         {items.map((item) => (
           <li key={item.fieldId}>

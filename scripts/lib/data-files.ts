@@ -53,6 +53,8 @@ export const ALLOWED_DATA_FILES: ReadonlyArray<AllowedDataFile> = [
   { path: '.claude/settings.json', reason: 'Agent tooling configuration' },
   { path: 'Agents/.mcp.json', reason: 'Agent tooling configuration' },
   { path: 'Agents/.claude/settings.json', reason: 'Agent tooling configuration' },
+  // Operations scripts: SQL statements that hold structure and a rule, never customer data.
+  { path: 'scripts/sql/cr04-phone-resync.sql', reason: 'CR-04 (AQP-588): the one-statement re-copy of customers.phone into customer_phones for a rollback of the image; statements only, no values' },
 ];
 
 function hasDataExtension(path: string): boolean {

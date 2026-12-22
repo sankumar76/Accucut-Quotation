@@ -88,13 +88,13 @@ describe('AC-1: a customer used by no estimate is soft-deleted', () => {
     expect(entries[0]?.after).toBeNull();
   });
 
-  it('keeps in the entry the name, the names of the contact fields given and never their values, and every rate', async () => {
+  it('keeps in the entry the name, the names of the fields given and never their values, and every rate', async () => {
     const before = harness.auditWorld.audit.committed.length;
     await DELETE(request('DELETE'), withId(ALPHA));
     const entry = defined(entriesSince(before)[0]);
     const state = customerSide(entry.before);
     expect(state.name).toBe('Canary-Customer-Alpha');
-    expect(state.contact).toEqual(['phone']);
+    expect(state.details).toEqual(['phones']);
     expect(state.rates).toHaveLength(15);
     expect(JSON.stringify(entry)).not.toContain(CUSTOMER_CANARY_PHONE);
   });

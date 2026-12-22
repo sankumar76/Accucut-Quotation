@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { CUSTOMER_CANARIES, CUSTOMER_CANARY_PHONE, CUSTOMER_RECIPE_ID } from '../support/customer-canary';
+import { CUSTOMER_CANARIES, CUSTOMER_CANARY_DETAIL_VALUES, CUSTOMER_CANARY_PHONE, CUSTOMER_RECIPE_ID } from '../support/customer-canary';
 import { defined } from '../support/defined';
 import { harness, holdSessionClock, releaseSessionClock } from '../support/session-harness';
 
@@ -213,5 +213,6 @@ describe('AC-8 (NFR-002): one strict answer with no rate, cost or formula', () =
     const text = JSON.stringify(body);
     for (const customer of CUSTOMER_CANARIES) for (const rate of customer.rates) expect(text).not.toContain(rate.value);
     expect(text).not.toContain(CUSTOMER_CANARY_PHONE);
+    for (const detail of CUSTOMER_CANARY_DETAIL_VALUES) expect(text).not.toContain(detail);
   });
 });
