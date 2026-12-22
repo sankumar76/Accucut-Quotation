@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { TOUCH_LINK } from '@/components/shared/touch-link';
 import { cn } from '@/lib/cn';
-import { formatCount, formatFigure, formatRupees, NO_FIGURE } from '@/lib/money';
+import { formatCount, formatFigure, formatRupees } from '@/lib/money';
 import type { NodeCostsView } from '@/server/views/schemas/node-costs';
 
 import {
@@ -29,6 +29,7 @@ import {
   GO_TO_ESTIMATE_TO_CALCULATE,
   GO_TO_ESTIMATE_TO_RECALCULATE,
   NOT_APPLICABLE_NOTE,
+  NOT_AVAILABLE,
   NOT_CALCULATED_BODY,
   NOT_CALCULATED_TITLE,
   ROW_EYEBROW,
@@ -118,10 +119,10 @@ function RowBox({ view }: { readonly view: NodeCostsView }) {
           <span>{BOX_TAG}</span>
           <ColumnTag letter={details.letters.unitPrice} kind="output" />
         </p>
-        <p className="text-heading font-semibold tracking-tight text-ink [overflow-wrap:anywhere] tabular-nums">{formatRupees(price?.value ?? null)}</p>
-        <p className="text-label text-ink-2">{boxFigureNote(details.letters.unitPrice, details.count === null ? NO_FIGURE : formatCount(details.count))}</p>
+        <p className="text-heading font-semibold tracking-tight text-ink [overflow-wrap:anywhere] tabular-nums">{price?.value == null ? <span className="italic">{NOT_AVAILABLE}</span> : formatRupees(price.value)}</p>
+        <p className="text-label text-ink-2">{boxFigureNote(details.letters.unitPrice, details.count === null ? null : formatCount(details.count))}</p>
         {usd === undefined || eur === undefined ? null : (
-          <p className="text-label text-ink-2 tabular-nums">{boxCurrencies(formatFigure(usd.value), formatFigure(eur.value), usd.letter, eur.letter)}</p>
+          <p className="text-label text-ink-2 tabular-nums">{boxCurrencies(usd.value === null ? NOT_AVAILABLE : formatFigure(usd.value), eur.value === null ? NOT_AVAILABLE : formatFigure(eur.value), usd.letter, eur.letter)}</p>
         )}
         <p className="text-label text-ink-2">{BOX_ROUNDING}</p>
       </CardContent>
@@ -198,6 +199,7 @@ export function CostDetails({ view, code, calculatedAt, tree }: CostDetailsProps
         body
       ) : (
         <div className={TREE_COLUMN_LAYOUT}>
+          {/* The tree's list is its own Suspense boundary, inside `CostTree` (AQP-567, DEF-200): the panel and its summary are the tree's first paint and the body is in its column beside it. */}
           <CostTree code={code} nodes={tree} openSlNo={view.row.slNo} {...(view.rowsWithoutDetails === undefined ? {} : { withoutDetails: view.rowsWithoutDetails })} />
           {body}
         </div>

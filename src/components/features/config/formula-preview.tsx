@@ -10,6 +10,7 @@ import {
   NO_SAMPLE_LINE,
   NO_SAMPLE_TITLE,
   PREVIEW_HEADING,
+  PREVIEW_NOT_AVAILABLE,
   PREVIEW_RESULT_LABEL,
   PREVIEW_WAITING,
   SAMPLE_FAILED_LINE,
@@ -24,7 +25,7 @@ import type { CheckState } from './use-formula-check';
 
 /**
  * The preview and the "Used by" list beside the editor (STORY-08.02 AC-1, AC-3, AC-8; SCR-18): the result of the formula on a row of the latest calculated estimate, the values it was worked out from, and the
- * fields that read this column. "The preview changes nothing" is in the words and in the code: it only shows what the check answered. A division by zero is the dash (AC-8).
+ * fields that read this column. "The preview changes nothing" is in the words and in the code: it only shows what the check answered. A division by zero reads Not available (AC-8).
  */
 
 export type SampleState =
@@ -43,9 +44,10 @@ export interface FormulaPreviewProps {
   readonly usedBy: ReadonlyArray<FedFieldView> | null;
 }
 
-/** An operand's value as the preview prints it: at most four decimals, no trailing zeros, the dash for no figure. */
+/** An operand's value as the preview prints it: at most four decimals, no trailing zeros, "Not available" for no figure (`formatCount` says `NO_FIGURE` for a `null` and for text that is no decimal; a real 0 is a figure). */
 function operandText(value: string | null): string {
-  return formatCount(value === null ? null : value.replace(/(\.\d{4})\d+$/, '$1'));
+  const figure = formatCount(value === null ? null : value.replace(/(\.\d{4})\d+$/, '$1'));
+  return figure === NO_FIGURE ? PREVIEW_NOT_AVAILABLE : figure;
 }
 
 function RowPicker({ rows, rowId, onRow }: { readonly rows: ReadonlyArray<SampleRowView>; readonly rowId: string | null; readonly onRow: (id: string) => void }) {
@@ -76,7 +78,7 @@ function Result({ check }: { readonly check: CheckState }) {
       ))}
       <dt className="font-semibold text-ink">{PREVIEW_RESULT_LABEL}</dt>
       <dd className="text-right font-mono font-semibold tabular-nums text-ink" data-testid="preview-result">
-        {preview.value === null ? NO_FIGURE : preview.shown}
+        {preview.value === null ? PREVIEW_NOT_AVAILABLE : preview.shown}
       </dd>
     </dl>
   );

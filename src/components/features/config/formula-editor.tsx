@@ -113,7 +113,7 @@ function Breadcrumb({ letter, label }: { readonly letter: string; readonly label
   );
 }
 
-/** "Shows in the cost details as <formula>": the formula as typed, read only, in the mono face; a faint dash while the formula is empty or does not check (nothing is stored and nothing is checked here). */
+/** "Shows in the cost details as <formula>": the formula as typed, read only, in the mono face; nothing visible, and the hidden words No formula, while the formula is empty or does not check (nothing is stored and nothing is checked here). */
 function ShowsIn({ text, shown }: { readonly text: string; readonly shown: boolean }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-s-4 gap-y-s-1 text-body">
@@ -121,12 +121,7 @@ function ShowsIn({ text, shown }: { readonly text: string; readonly shown: boole
       {shown ? (
         <code className={cn('font-mono text-ink [overflow-wrap:anywhere]')}>{text}</code>
       ) : (
-        <>
-          <span aria-hidden="true" className="text-ink-3">
-            —
-          </span>
-          <span className="sr-only">{NOTHING_TO_SHOW}</span>
-        </>
+        <span className="sr-only">{NOTHING_TO_SHOW}</span>
       )}
     </div>
   );

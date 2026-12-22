@@ -27,7 +27,7 @@ export interface MasterSearchBoxProps {
 export function MasterSearchBox({ id, label, placeholder, query, onChange, inputRef }: MasterSearchBoxProps) {
   return (
     <CardContent className="border-b border-border">
-      <div className="flex max-w-120 flex-col gap-s-2">
+      <div className="flex flex-col gap-s-2">
         <Label htmlFor={id}>{label}</Label>
         <div className="relative">
           <Icon icon={Search} size="small" className="pointer-events-none absolute top-1/2 left-s-3 -translate-y-1/2 text-ink-2" />

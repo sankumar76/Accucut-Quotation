@@ -35,26 +35,26 @@ const tree = (over: { readonly edit?: boolean; readonly completeness?: Readonly<
 
 describe('a row of the review\'s tree shows its status', () => {
   for (const completeness of ['COMPLETE', 'PARTIAL', 'EMPTY'] as const) {
-    it(`${completeness}: the icon follows the name on the first line, and the link's own name says the status`, () => {
+    it(`${completeness}: the icon follows the name on the first line, and the link's own name says the status (and, nothing being calculated, "No figure yet" last: N-4)`, () => {
       const html = row(completeness);
       expect(html).toContain(`data-completeness="${completeness}"`);
-      expect(html).toContain(`aria-label="Part 1.1.1 Name 1.1.1, ${WORDS[completeness]}"`);
+      expect(html).toContain(`aria-label="Part 1.1.1 Name 1.1.1, ${WORDS[completeness]}, No figure yet"`);
       expect(html.indexOf('Name 1.1.1</span>')).toBeLessThan(html.indexOf('data-completeness='));
-      // The second line (count, figure, cost details) is the review's own and is not touched.
-      expect(html).toContain('View cost details');
+      // The second line (count, figure) is the review's own and is not touched here; nothing is calculated in this state, so there is no cost-details link (UX ruling of 16 Dec 2026, DEF-216).
+      expect(html).not.toContain('View cost details');
     });
   }
 
   it('draws no icon and keeps the old name when the status is not known (the island has not read the tree yet, or the page\'s read failed)', () => {
     const html = row(undefined);
     expect(html).not.toContain('data-completeness');
-    expect(html).toContain('aria-label="Part 1.1.1 Name 1.1.1"');
+    expect(html).toContain('aria-label="Part 1.1.1 Name 1.1.1, No figure yet"');
     expect(html).not.toContain('No inputs yet');
   });
 
   it('says "Missing inputs" in the link\'s name and draws the triangle after the status icon, for a row a refused Recalculate named', () => {
     const html = row('EMPTY', { missing: true });
-    expect(html).toContain('aria-label="Part 1.1.1 Name 1.1.1, No inputs yet, Missing inputs"');
+    expect(html).toContain('aria-label="Part 1.1.1 Name 1.1.1, No inputs yet, Missing inputs, No figure yet"');
     expect(html.indexOf('data-completeness=')).toBeLessThan(html.indexOf('lucide-triangle-alert'));
   });
 });

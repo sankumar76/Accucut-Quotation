@@ -1,9 +1,7 @@
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect } from '@playwright/test';
 
-import { CUSTOMER_CANARIES } from '../support/customer-canary';
-import { defined } from '../support/defined';
-
-import { E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureCanaryCustomers, signInWithoutThePage, useFreshAddress } from './support/auth';
+import { useFreshAddress } from './support/auth';
+import { leadWithTask, PRODUCTION_HEADERS } from './support/production-lead';
 import { addMainAssemblyButton, openTreePanel } from './support/review-tree';
 import { PRODUCTION_URL } from './support/servers';
 import { test } from './support/test';
@@ -22,27 +20,6 @@ test.use({ baseURL: PRODUCTION_URL, storageState: { cookies: [], origins: [] } }
 test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
-
-const HEADERS = { origin: PRODUCTION_URL, 'content-type': 'application/json' };
-const CUSTOMER = defined(CUSTOMER_CANARIES[0]);
-
-async function leadWithTask(page: Page, testInfo: TestInfo): Promise<{ readonly code: string; readonly estimateId: string }> {
-  await ensureCanaryCustomers();
-  await signInWithoutThePage(page, E2E_LEAD.email, E2E_PASSWORD);
-  const context = (await (await page.request.get('/api/v1/options/assign-context')).json()) as { engineers: ReadonlyArray<{ id: string; name: string }> };
-  const engineer = defined(context.engineers.find((candidate) => candidate.name === E2E_ENGINEER.name));
-  const created = await page.request.post('/api/v1/tasks', {
-    headers: HEADERS,
-    data: { engineerId: engineer.id, customerId: CUSTOMER.id, folderPath: `\\\\e2e-server\\e2e-share\\RFQ-prod-${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`, deadline: '2099-12-31T10:00', title: 'Invented timing case', subject: 'Invented subject' },
-  });
-  expect(created.status()).toBe(201);
-  const task = (await created.json()) as { code: string; estimate: { id: string } };
-  const main = await page.request.post(`/api/v1/estimates/${task.estimate.id}/nodes`, { headers: HEADERS, data: { parentId: null, nodeKind: 'MAIN_ASSEMBLY' } });
-  expect(main.status()).toBe(201);
-  const mainId = defined(((await main.json()) as { nodeId: string | null }).nodeId);
-  for (let index = 0; index < 2; index += 1) expect((await page.request.post(`/api/v1/estimates/${task.estimate.id}/nodes`, { headers: HEADERS, data: { parentId: mainId, nodeKind: 'PART' } })).status()).toBe(201);
-  return { code: task.code, estimateId: task.estimate.id };
-}
 
 const line = (text: string): void => {
   // eslint-disable-next-line no-console -- the measurement of AQP-488 (product cost of the island on the production server), read from the CI log
@@ -66,7 +43,7 @@ test.describe('the editing island on the production server (observe-only timings
 
   test('after Restore: the restored page drawn, then the tree controls', async ({ page }, testInfo) => {
     const { code, estimateId } = await leadWithTask(page, testInfo);
-    const ignored = await page.request.post(`/api/v1/estimates/${estimateId}/ignore`, { headers: HEADERS, data: { remarks: 'Invented remarks.' } });
+    const ignored = await page.request.post(`/api/v1/estimates/${estimateId}/ignore`, { headers: PRODUCTION_HEADERS, data: { remarks: 'Invented remarks.' } });
     expect(ignored.status()).toBe(200);
     const response = await page.goto(`/estimates/${code}`);
     expect(response?.status()).toBe(200);

@@ -2,7 +2,7 @@ import { expect, type Browser, type BrowserContext, type Locator, type Page, typ
 
 import { defined } from '../support/defined';
 
-import { createDisposableUser, E2E_ADMIN, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
+import { createDisposableUser, E2E_ADMIN, ensureCanaryExchangeRates, makeNodeAPart, readEstimateState, useFreshAddress } from './support/auth';
 import { controlIdFor } from '../../src/components/features/estimate-workspace/field-ids';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { expectFocusedClearOfStickyBars, expectNoAxeViolations, horizontalOverflow, waitForAnimationsToFinish } from './support/design-system';
@@ -198,6 +198,8 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
 
   test('AC-2: every row shows its own figure with its count beside it, and the legend says so', async ({ page }, testInfo) => {
     const { owner, code } = await engineerWithEstimate(testInfo);
+    // Exchange rates are global rows that other specs seed and nothing deletes, so whether this calculation has a saved dollar and euro rate would depend on the order the specs ran in: they are saved first, so the row line always has them.
+    await ensureCanaryExchangeRates();
     await calculateWithoutThePage(page, owner);
     await openAsLead(page, testInfo, code);
     await openTreePanel(page);
@@ -234,7 +236,9 @@ test.describe('AC-1, AC-2, AC-3: a calculated estimate, as a Lead', () => {
     await expect(inputs.locator('#part-form-title')).toContainText('1');
     await expect(form).toHaveAccessibleName(/^1/);
     await expect(inputs).toContainText('You can correct inputs. Any change clears every calculated figure; press Recalculate to see them again.');
-    await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ ([\d,]+\.\d{2}|—) · € ([\d,]+\.\d{2}|—) · count [\d,.]+ nos/);
+    // This test saves the exchange rates before the calculation, so the dollar and euro figures always show and the line draws no bare dash. The words "Not available" for a figure that cannot be worked out (UX ruling of 20 Dec 2026, 12.2 item 4) are pinned by the unit tests that render ReviewRowLine.
+    await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: ₹ [\d,]+\.\d{2} \(B[A-Z]\) · \$ [\d,]+\.\d{2} · € [\d,]+\.\d{2} · count [\d,.]+ nos/);
+    await expect(inputs.locator('[data-row-line]')).not.toContainText('—');
     // DEF-174 slice 2 (ux-spec 0.41 LT-8): while the estimate is editable the block is the Engineer's form: the intro line is there, an empty box does not say "Not entered", and the surface treatments are the list button.
     await expect(inputs).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
     await expect(inputs.getByText('Not entered')).toHaveCount(0);
@@ -389,7 +393,7 @@ test.describe('AC-6: not calculated', () => {
    * The case took 25 s and more and failed both attempts on a loaded runner (GitHub issue 871, DL-518): a serial group on one page, the set-up (the Engineer's estimate and second row, the Lead's page) in a hook and the three steps (the notice and the
    * buttons; choosing the second row; the refused value and the Ignored estimate) as three cases, in the original order. Every assertion of the one case is in one of them; the limit is not touched. A retry re-runs the group.
    */
-  test.describe('shows the notice as a status, "Not calculated", dashes, Calculate as the primary button, and Approve and Download off with their reasons', () => {
+  test.describe('shows the notice as a status, "Not calculated" in the tiles and no dash, Calculate as the primary button, and Approve and Download off with their reasons', () => {
     test.describe.configure({ mode: 'serial' });
 
     let context: BrowserContext;
@@ -413,12 +417,15 @@ test.describe('AC-6: not calculated', () => {
       await context.close();
     });
 
-    test('shows the notice as a status, "Not calculated", dashes, Calculate as the primary button, and Approve and Download off with their reasons', async () => {
+    test('shows the notice as a status, "Not calculated" in the tiles and no dash, Calculate as the primary button, and Approve and Download off with their reasons', async () => {
       const notice = page.getByRole('status').filter({ hasText: 'The Engineer has not calculated this estimate yet.' });
       await expect(notice).toBeVisible();
       // AC-10 (STORY-06.04; ux-spec v0.29 "SCR-06 interim and final words"): exactly two sentences, the second naming the button, which now works. The third sentence of 0.28 is gone.
       await expect(notice).toHaveText('The Engineer has not calculated this estimate yet. Press Calculate to see costs.');
       await expect(tiles(page)).toContainText('Not calculated');
+      // UX ruling of 20 Dec 2026, 11.3: the Tool Cost tile says it in words as the Total tile does, and no tile holds a bare dash.
+      await expect(toolCostTile(page)).toContainText('Not calculated');
+      await expect(tiles(page)).not.toContainText('—');
       await expect(page.getByText('How the total is built')).toHaveCount(0);
       await expect(page.getByText('Calculating from this screen is not available yet.')).toHaveCount(0);
       await expect(page.locator('#review-calculate')).toHaveText('Calculate');
@@ -438,9 +445,12 @@ test.describe('AC-6: not calculated', () => {
     test('choosing the second row moves the choice, the focus, the status line and the fold, and the page is as clean for axe as before', async () => {
       const inputs = page.locator('#row-inputs');
       // AQP-488 (DEF-131 Stage 1; ruling 2026-11-27, RO-2, RO-15, RO-16, RO-17): choosing the second row. The first is open to begin with; the link goes to ?row=2#row-inputs, `aria-current` moves, the focus is on the form's
-      // title, the choice is said once, below 1024 px the tree folds, and the page is as clean for axe as before. The state is "not calculated", so the row line has a dash and the count.
+      // title, the choice is said once, below 1024 px the tree folds, and the page is as clean for axe as before. The state is "not calculated", so the row line is the count alone: no "This row", no dash and no link (UX ruling of 20 Dec 2026, 11.1).
       await expect(inputs.locator('form[data-part-form]')).toBeVisible();
-      await expect(inputs.locator('[data-row-line]')).toContainText(/^This row: — · count /);
+      const rowLine = inputs.locator('[data-row-line]');
+      await expect(rowLine).toHaveText(/^count [\d,.]+ nos$/);
+      await expect(rowLine).not.toContainText('—');
+      await expect(rowLine.locator('a')).toHaveCount(0);
       await expect(inputs.getByRole('status').filter({ hasText: 'Showing the inputs of' })).toHaveCount(0);
       await openTreePanel(page);
       await expect(treePanel(page).locator('a[aria-current="true"]')).toHaveAttribute('href', /\?row=1#row-inputs$/);
