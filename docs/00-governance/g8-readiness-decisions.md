@@ -257,6 +257,7 @@ Status key: **Met**; **Open (team)**, meaning a team owner closes it with no dec
 - **Owed before sign-off:** the release notes' PRF-N2-08 line and, under S6 (a), the iPad line (product-manager, G8 record C5); DEF-152 and DEF-131 on their records (QA, C7). The one question (iOS version, swipe or arrow, the `1.234` message at steps 2 and 7, the device for H-2 step 5) is asked once and holds nothing (C6).
 - **Decision 5:** read out as it stands above, plus the iPad gap under S6 and FLK-1178-01 (S17). RISK-058: N-5's zip, copy before 2027-01-04T06:39:30Z or let it expire (S15).
 - **What G8 approves:** the product at N-5. Not a go-live and not a deployment; H1 has its own decision.
+- **Your answer to the one question (22 Dec, later; DL-938 addendum):** iOS 27.0.1; Safari's Back arrow; the message "Enter 0 or more, with up to 2 decimals." appeared. **H-2 step 5 was not done** (no touch-screen device). DEF-131 still closes only under your iPad choice (S6). S1 and S20 are reworded to match; nothing else changes, and the recommendation stays CONDITIONAL GO.
 
 ### 3.1 CR-04 release unit: items for its G8-or-later record (added 2026-12-15)
 
