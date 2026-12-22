@@ -3,7 +3,17 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
-## G8 recommendation (2026-12-22, master, DL-938)
+## G8 DECISION: GO (2026-12-22, signed by the delivery lead; master, DL-939)
+
+**G8 is GO for Release 1 at N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368`.** The delivery lead, Santhosh, signed in writing on 22 Dec 2026: "G8: Yes to S1–S5 and S7–S20 (every row marked Pass was run by my tester; 2A step 5 and the tablet items were not). S6: (a). S15: keep." Master checked the source under DL-007 and ruled the outcome GO (DL-939; the G8 entry in `docs/00-governance/gate-log.md`).
+
+- **What this means:** DEF-152 is closed (S1). DEF-131 is closed for G8, accepted and not met by a pass (S6 (a)). The iPad items go to the first update's hand checks (RISK-062). DEF-171, DEF-238 and DEF-087 / DEF-163 / DEF-173 stay open Sev-2s on the delivery lead's word.
+- **S15 keep:** the delivery lead copies the package of record before 2027-01-04T06:39:30Z and checks its SHA-256 (RISK-058 stays open until then).
+- **Last records, not conditions:** QA closes DEF-152, DEF-131 and DEF-200 and reconciles Jira (C7). The product-manager commits the final release notes with DL-939 (5)'s three corrections and drops the draft labels.
+- **Risks:** RISK-060, RISK-003, RISK-007, RISK-008 and RISK-026 are closed.
+- **G8 approves the product only.** No agent deploys or releases anything. Hosting release H1 (the website), CR-04 and the first update are each a separate decision. The post-G8 steps are listed in the G8 entry (steps 1 to 10).
+
+## G8 recommendation (2026-12-22, master, DL-938) — superseded by the decision above
 
 **G8: master recommends CONDITIONAL GO on N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368`. Not decided: G8 is the delivery lead's approval.** The record is the G8 entry in `docs/00-governance/gate-log.md`. It becomes a GO when the delivery lead answers "yes" in writing to sign-off lines S1 to S20 and the release-notes lines of C5 are in. The hand checks of 22 Dec (`docs/07-qa/hand-checks-N5-543cb520-results.md`) are H-1 PASS (iPhone), H-2 PASS on A9 (1) to (3), H-6 PASS and H-7 PASS. The iPad items were not run (RISK-062, the delivery lead's choice S6). G8 approves the product only: it is not a deployment.
 
@@ -3170,7 +3180,7 @@ Jira **Done** today (15): AQP-291, 292, 294, 148, 300, 301, 298, 293, 299, 295, 
 | G2 Product Definition   | ⚠️ CONDITIONAL GO (attempt 2; attempt 1 NO-GO) | 2026-11-01 | docs/00-governance/gate-log.md § G2 – Product Definition — 2026-11-01 (attempt 2) |
 | G3 Solution Design      | ⚠️ CONDITIONAL GO (attempt 1; APPROVED AQP-1 10491; override DL-010) | 2026-11-01 | docs/00-governance/gate-log.md § G3 – Solution Design — 2026-11-01 |
 | G4 Backlog Ready        | ⚠️ CONDITIONAL GO (attempt 2; attempt 1 NO-GO) | 2026-11-02 | docs/00-governance/gate-log.md § G4 – Backlog Ready — 2026-11-02 (attempt 2) |
-| G8 Release Readiness    | ⏳ Pending | | |
+| G8 Release Readiness    | ✅ GO (attempt 1; master recommended CONDITIONAL GO, DL-938; APPROVED by the delivery lead in writing, DL-939) | 2026-12-22 | docs/00-governance/gate-log.md § G8 – Release Readiness — Release 1 at N-5 |
 
 ## Story Board (current sprint)
 
