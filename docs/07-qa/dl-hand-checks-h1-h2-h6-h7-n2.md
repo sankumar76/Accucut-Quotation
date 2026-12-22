@@ -2,6 +2,9 @@
 
 **VERSION 1.4 FOR THE DELIVERY LEAD (21 Dec 2026, after the iPhone report and master's DL-937).** Only section 2 (H-1) and the H-1 part of the record table (section 6) changed; every other section is the text of 1.3. Run H-1 on the hosted preview deployed from `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (section 0a), as before.
 
+### Results recorded 22 Dec 2026 (QA; the steps are not changed, so the version stays 1.4)
+The delivery lead's tester filled in the guide on **22 Dec 2026 (about 05:00 ET)** on the deployment of `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (typed in full), with an **iPhone 17 Pro Max (Safari 27.0.1; iOS version not written down)**, a **PC (Windows 11 Pro, Chrome 159.0.8154.113)** and **Excel desktop 2611**. Every row was recorded **Pass**, except **L-H1-3 and L-H1-4, "No iPad" (not done)**. The "What I saw" column was empty, so the record is Pass or not done and nothing more. Section 6 holds the rows; QA's reading, with the gaps, is `docs/07-qa/hand-checks-N5-543cb520-results.md`. **QA proposes** that H-1 (steps 1 to 11) is PASS under DL-937 (7) and that the iPad lines are a known gap that does not decide H-1; **master rules**. Not covered by the guide: L-4a and L-10 (optional by the sheet), Part D (no pass term), and the sheet's H-7 step 3 (close the file without saving).
+
 ### What changed in 1.4
 - **Why.** On 21 Dec the delivery lead ran E1 and E2 on an iPhone (Safari, drawer form of the tree). **No leave dialog appeared, and the words typed were kept** when the row was opened again. Master ruled (DL-937) that this is **not a product defect**: the page saves a text when its box is left and every 30 s, a leave with nothing unsaved goes through with no question **by design**, and "words kept" means "words saved". The old sheet's rule "H-1 fails if a dialog does not appear" was written for a state its steps did not reliably produce. That is a **step-sheet error** (Sev-4, documentation; no DEF number, no Jira Bug, as on 7 Dec). QA's analysis: `docs/07-qa/h1-no-dialog-analysis-2026-12-21.md`.
 - **Part A held, H-1 not yet PASS.** E1 and E2 part A (nothing typed was lost, the page could be left) is recorded as held on 21 Dec (section 6, "Report received"). H-1 is **not** recorded PASS: the dialog steps still have to be shown on the real iPhone, once.
@@ -401,16 +404,20 @@ On the hosted preview **deployed from N-5**, a **new download made now** (never 
 
 Fill this in and send it back (or send the failing step as in section 1). Use "pass", "fail", "known limit seen (A1, B2, C1, C2, E1 and so on)" or "not done" per row.
 
+**Filled in by QA on 22 Dec 2026 from the coordinator's relay of the delivery lead's tester guide (a separate document, revision 283); nothing was run by QA.** Every result below is the tester's own "Pass" or "Not done". The guide's "What I saw" column was **empty on every row**, so no row carries a note, a measurement, a "known limit seen" or a "not drawn". The relay is the coordinator's rendering (DL-007); master did not see the guide. The per-check reading is `docs/07-qa/hand-checks-N5-543cb520-results.md`.
+
 | Field | Value |
 |-------|-------|
-| Date and time | |
-| Commit the deployment shows (must be `543cb520`, full SHA below, or a docs-only successor) | |
-| Full commit SHA the deployment shows, copied in full (target: `543cb5209a25ce718ec5084fb7ce2b02a56b6368`) | |
-| PC or laptop used for H-2, H-6 and H-7: model, OS version, browser and its version | |
-| Desktop Excel version used for H-7 | |
-| Who ran it | |
+| Date and time | The guide was filled in on **22 Dec 2026, at about 05:00 (ET)**, as relayed. The time of each step was not given |
+| Commit the deployment shows (must be `543cb520`, full SHA below, or a docs-only successor) | **`543cb520`** |
+| Full commit SHA the deployment shows, copied in full (target: `543cb5209a25ce718ec5084fb7ce2b02a56b6368`) | **`543cb5209a25ce718ec5084fb7ce2b02a56b6368`**, typed in full; it equals the target (QA compared the 40 characters). DL-836 (3) is met **on the tester's written word**; QA did not read the hosting dashboard. Written once for the whole session, not at each check |
+| PC or laptop used for H-2, H-6 and H-7: model, OS version, browser and its version | PC: **Windows 11 Pro, Chrome 159.0.8154.113** (model not stated) |
+| Desktop Excel version used for H-7 | **Excel desktop, version 2611** |
+| Who ran it | The delivery lead's tester (name not recorded here) |
+| Phone | **iPhone 17 Pro Max, Safari 27.0.1. The iOS version was NOT written down** (see the results note: Safari's number follows the iOS number since 2025, which would suggest iOS 27.0.x; that is QA's inference, not a record) |
+| iPad | **None used** ("No iPad") |
 
-### Report received 21 Dec 2026 (recorded by QA from the coordinator's relay; nothing run)
+### Report received 21 Dec 2026 (recorded by QA from the coordinator's relay; nothing run; kept as history, superseded for H-1 by the 22 Dec report below)
 | Item | Value |
 |------|-------|
 | Device | **iPhone**, Safari, the **drawer** form of the parts tree. Model, iOS version and Safari version: **not stated** |
@@ -419,84 +426,90 @@ Fill this in and send it back (or send the failing step as in section 1). Use "p
 | What was done and seen | In the old E1 step 3 and E2 step 1, words typed and not saved, then Back or another row: **no dialog**; on going back into the row **the words were kept**. The way of going back (swipe or arrow) was **not given** |
 | Grade (DL-937 (A)) | **No product defect.** A step-sheet error (Sev-4, documentation; no DEF number) |
 | **E1 and E2 part A** | **HELD**: nothing typed was lost, and the page could be left (the delivery lead's words, relayed) |
-| Dialog term (old E1 steps 4 to 7, E2 steps 2 to 5) | **Not yet shown on a device.** Steps 2 to 11 of section 2 are owed, once, on the iPhone |
-| H-1 | **NOT recorded as PASS.** G8-C-DEF152-IOS and DEF-152 stay open until steps 1 to 11 are reported (DL-937 (C), (7)) |
+| Dialog term (old E1 steps 4 to 7, E2 steps 2 to 5) | Owed on the iPhone: steps 2 to 11 of section 2. **Reported on 22 Dec, below** |
+| H-1 | Not recorded PASS on 21 Dec. **22 Dec: see below** |
 
-### H-1 (device columns: A is required, B is an optional extra). Steps 1 to 11 of section 2 (version 1.4); the report above is not entered in these cells.
+### Report received 22 Dec 2026 (recorded by QA from the coordinator's relay; nothing run)
 
-| Item | Device A (model, OS, Safari version): | Device B, optional (model, OS, Safari version): |
+**Guide row to sheet line.** The guide's rows are the tester's own numbering; the mapping to this sheet is QA's reading and is listed in full in `docs/07-qa/hand-checks-N5-543cb520-results.md` section 2. Every row the guide has was recorded **Pass**, except 1C.3 and 1C.4, recorded "No iPad".
+
+### H-1 (device columns: A is required, B is an optional extra). Steps 1 to 11 of section 2 (version 1.4)
+
+| Item | Device A (model, OS, Safari version): **iPhone 17 Pro Max, iOS not written down, Safari 27.0.1** | Device B, optional (model, OS, Safari version): |
 |------|------|------|
-| How you went back at each Back (edge swipe or Safari's Back arrow) | | |
-| Step 1 (part A: words, tap outside, Back; no dialog; words there) | | |
-| Step 2 | | |
-| Step 3 | | |
-| Step 4 | | |
-| Step 5 | | |
-| Step 6 | | |
-| Step 7 | | |
-| Step 8 | | |
-| Step 9 | | |
-| Step 10 | | |
-| Step 11 | | |
-| Title versus address at each Back or Forward | | |
-| L-H1-1 leave dialog shape | | |
-| L-H1-2 phone drawer, levels 3 and 4 (iPhone) | | |
-| L-H1-3 iPad landscape, tree at least 300 px | | |
-| L-H1-4 iPad Lead's rows, figures inside | | |
-| Note | | |
+| How you went back at each Back (edge swipe or Safari's Back arrow) | **Not written down** (the "What I saw" column is empty). Not a pass term; QA asks once | not used |
+| Step 1 (part A: words, tap outside, Back; no dialog; words there) | **Pass** (guide 1A step 1) | |
+| Step 2 | **Pass** (1A step 2). The message under the box is the Expect of this step; no wording was recorded | |
+| Step 3 | **Pass** (1A step 3): the leave dialog appeared | |
+| Step 4 | **Pass** (1A step 4) | |
+| Step 5 | **Pass** (1A step 5): the dialog stayed open with its "not saved" line | |
+| Step 6 | **Pass** (1A step 6) | |
+| Step 7 | **Pass** (1B step 1) | |
+| Step 8 | **Pass** (1B step 2): the dialog at once, drawer open behind it | |
+| Step 9 | **Pass** (1B step 3) | |
+| Step 10 | **Pass** (1B step 4): row 1 opened, drawer closed, QTY per Assy back to its earlier value | |
+| Step 11 | **Pass** (1B step 5) | |
+| Title versus address at each Back or Forward | **Pass** at every Back and Forward ("matched"); the timing words ("at once", "within 5 s") were not written down | |
+| L-H1-1 leave dialog shape | **Pass** (1C.1), seen on the iPhone only (the iPad half, about 560 px at most, was not seen) | |
+| L-H1-2 phone drawer, levels 3 and 4 (iPhone) | **Pass** (1C.2) | |
+| L-H1-3 iPad landscape, tree at least 300 px | **Not done: "No iPad"** (1C.3) | |
+| L-H1-4 iPad Lead's rows, figures inside | **Not done: "No iPad"** (1C.4) | |
+| Note | No note. iPad lines not done (the sheet's own words: they do not decide H-1) | |
 
 ### H-2, H-6, H-7 (PC)
 
+"PC" below means Windows 11 Pro, Chrome 159.0.8154.113 (Excel 2611 for H-7). The guide gives the devices once, not row by row; where a row could have been done on the phone as well, the cell says so.
+
 | Check and step | PC or device (model, OS, browser version) | Pass / fail / known limit seen / not done | Note |
 |----------------|-------------------------------------------|-------------------------------------------|------|
-| H-2 step 1 (pointer outside) | | | |
-| H-2 step 2 (one row) | | | |
-| H-2 step 3 (five rows, no row moves) | | | |
-| H-2 step 4 (keyboard) | | | |
-| H-2 step 5 (touch) | | | |
-| L-1 Draft, nothing calculated | | | |
-| L-2 Prepared, figures and link | | | |
-| L-3 card top and scroll end | | | |
-| L-4 action bar | | | |
-| L-5 figures inside rows; 248 and 256 | | | |
-| L-6 level 4 name column | | | |
-| L-7 Engineer's levels 1 to 4 (248, 256, 292, 320) | | | |
-| L-8 flagged rows, levels 3 and 4 | | | |
-| L-9 flagged level 5 at 256 and above | | | |
-| L-9 flagged level 5 at 248 (and 252, 255 if set) | | | |
-| L-10 level 6 and deeper (if added) | | | |
-| L-11 Lead's tree unchanged by Part C | | | |
-| Part D touch floor 300 / 768 mouse | | | |
-| H-6 Task queue | | | |
-| H-6 My tasks | | | |
-| H-6 estimate header and "Calculated ..." line | | | |
-| H-6 Audit | | | |
-| H-6 Settings, Last backup | | | |
-| L-12 folder block | | | |
-| L-13 Account profile | | | |
-| L-14 403 card and dialogs | | | |
-| L-15 stage summary, formula box | | | |
-| L-16 "How the total is built": assembly rows empty BG, no dash | | | |
-| L-17 cost details: no dash, "Not available" sentence at the foot | | | |
-| L-18 export page: assembly rows empty BG and Tool Cost, no dash | | | |
-| L-19 page no wider than 1600 px at 1920; no sideways scroll | | | |
-| L-20 Tool Cost and Total tiles: Not calculated, figure, Cleared | | | |
-| L-21 phone cards at 360 px: names whole, BG on screen, no sideways scroll, one-line assembly card, total row | | | |
-| L-22 phone cards at 320 px: the same | | | |
-| L-23 table unchanged from 768 px; cards at 767 px | | | |
-| L-24 Admin formula preview: "Not available" where no figure (or "not drawn") | | | |
-| L-25 "Shows in the cost details as": nothing after the label with no formula | | | |
-| L-26 fields list: input formula cell empty, no dash, two "No formula" in words | | | |
-| H-7 step 1 (Download in the bar) | | | |
-| H-7 (a) no repair prompt | | | |
-| H-7 (b) two tabs, styled | | | |
-| H-7 (c) labels readable | | | |
-| H-7 (d) row 1 frozen | | | |
-| H-7 (e) picture and cell height | | | |
-| H-7 (f) formulas in the bar | | | |
-| H-7 (g) numbers, dates, formats, columns | | | |
-| H-7 (h) Total Tool Cost matches | | | |
-| H-7 step 4 (Download turned off when out of date) | | | |
+| H-2 step 1 (pointer outside) | PC | **Pass** (guide 2A.1) | |
+| H-2 step 2 (one row) | PC | **Pass** (2A.2) | |
+| H-2 step 3 (five rows, no row moves) | PC | **Pass** (2A.3) | |
+| H-2 step 4 (keyboard) | PC | **Pass** (2A.4) | |
+| H-2 step 5 (touch) | **Not stated.** The sheet says an iPad or a tablet; there was no iPad | **Pass** (2A.5, "finger") | Device to be asked once. Sheet allowance: "if no tablet is at hand, write 'step 5 not done'" |
+| L-1 Draft, nothing calculated | PC | **Pass** (2B.1) | |
+| L-2 Prepared, figures and link | PC | **Pass** (2B.2) | |
+| L-3 card top and scroll end | PC | **Pass** (2B.3) | |
+| L-4 action bar | PC | **Pass** (2B.4) | L-4a (failed Recalculate) not in the guide; the sheet makes it a CI check unless QA gives a way, and QA gave none |
+| L-5 figures inside rows; 248 and 256 | PC | **Pass** (2B.5) | |
+| L-6 level 4 name column | PC | **Pass** (2B.6) | |
+| L-7 Engineer's levels 1 to 4 (248, 256, 292, 320) | PC | **Pass** (2C, row for L-7) | |
+| L-8 flagged rows, levels 3 and 4 | PC | **Pass** (2C, row for L-8) | |
+| L-9 flagged level 5 at 256 and above | PC | **Pass** (2C, row for L-9) | The guide has one L-9 row; QA reads it as both L-9 rows of this table |
+| L-9 flagged level 5 at 248 (and 252, 255 if set) | PC | **Pass** (same guide row) | No "known limit seen" (B2, A1, A2) was written, so it is not known whether the known limit was seen |
+| L-10 level 6 and deeper (if added) | | **Not reported** (not in the guide) | Optional, "not part of the pass" |
+| L-11 Lead's tree unchanged by Part C | PC | **Pass** (2C, row for L-11) | |
+| Part D touch floor 300 / 768 mouse | | **Not reported** (not in the guide) | Sheet: "only if you have the device; no new pass terms". The 300 px floor needs a finger at 1024 px or wider (iPad); the 768 mouse look can be done on the PC |
+| H-6 Task queue | PC | **Pass** (3A, the five date rows) | |
+| H-6 My tasks | PC | **Pass** (3A, the five date rows) | |
+| H-6 estimate header and "Calculated ..." line | PC | **Pass** (3A, the five date rows) | |
+| H-6 Audit | PC | **Pass** (3A, the five date rows) | |
+| H-6 Settings, Last backup | PC | **Pass** (3A, the five date rows) | It is not written whether a date was shown or "no date shown" (both are a pass) |
+| L-12 folder block | PC | **Pass** (3B.1) | |
+| L-13 Account profile | PC | **Pass** (3B.2) | |
+| L-14 403 card and dialogs | PC | **Pass** (3B.3) | |
+| L-15 stage summary, formula box | PC | **Pass** (3B.4) | |
+| L-16 "How the total is built": assembly rows empty BG, no dash | PC | **Pass** (2D.1) | |
+| L-17 cost details: no dash, "Not available" sentence at the foot | PC | **Pass** (2D.2) | |
+| L-18 export page: assembly rows empty BG and Tool Cost, no dash | PC | **Pass** (2D.3) | |
+| L-19 page no wider than 1600 px at 1920; no sideways scroll | PC | **Pass** (2D.5) | |
+| L-20 Tool Cost and Total tiles: Not calculated, figure, Cleared | PC | **Pass** (2D.4) | |
+| L-21 phone cards at 360 px: names whole, BG on screen, no sideways scroll, one-line assembly card, total row | Not stated (the PC's responsive mode or the iPhone; both are allowed by the sheet) | **Pass** (2E.1) | "Quantity 0" mark and "not drawn" cases not noted |
+| L-22 phone cards at 320 px: the same | Not stated (as L-21) | **Pass** (2E.2) | |
+| L-23 table unchanged from 768 px; cards at 767 px | PC (responsive mode) | **Pass** (2E.3) | |
+| L-24 Admin formula preview: "Not available" where no figure (or "not drawn") | PC | **Pass** (2F.2) | The guide's order is L-26, L-24, L-25 |
+| L-25 "Shows in the cost details as": nothing after the label with no formula | PC | **Pass** (2F.3) | |
+| L-26 fields list: input formula cell empty, no dash, two "No formula" in words | PC | **Pass** (2F.1) | |
+| H-7 step 1 (Download in the bar) | PC, Excel 2611 | **Pass** (4, step 1) | The guide's step 1 holds the points (a) to (h), which are this sheet's step 2. Sheet step 3 (close without saving) has no row in the guide or in this table |
+| H-7 (a) no repair prompt | PC, Excel 2611 | **Pass** | |
+| H-7 (b) two tabs, styled | PC, Excel 2611 | **Pass** | |
+| H-7 (c) labels readable | PC, Excel 2611 | **Pass** | |
+| H-7 (d) row 1 frozen | PC, Excel 2611 | **Pass** | |
+| H-7 (e) picture and cell height | PC, Excel 2611 | **Pass** | |
+| H-7 (f) formulas in the bar | PC, Excel 2611 | **Pass** | |
+| H-7 (g) numbers, dates, formats, columns | PC, Excel 2611 | **Pass** | |
+| H-7 (h) Total Tool Cost matches | PC, Excel 2611 | **Pass** | |
+| H-7 step 4 (Download turned off when out of date) | PC | **Pass** (4, step 4) | |
 
 ## 7. What QA does with the result
 
