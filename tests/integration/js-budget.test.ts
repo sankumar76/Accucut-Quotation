@@ -34,6 +34,8 @@ import {
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const APP_PATHS = ['/(portal)/page', '/(portal)/about/page', '/(portal)/account/page', '/(portal)/queue/page', '/(portal)/design-system/page', '/(portal)/users/page', '/(portal)/audit/page', '/(portal)/config/fields/page', '/(portal)/settings/page','/(portal)/masters/materials/page', '/(portal)/masters/process/page', '/(public)/sign-in/page', '/_not-found/page', '/api/auth/[...nextauth]/route'];
+// The rows the check writes: one per page of the route manifest (25) and the `not-found` row. A new page changes this number, and then it is changed here on purpose (tests/unit/js-budget-routes.test.ts pins the pages).
+const ROWS = 26;
 const OVERRUN_BYTES = 210_000;
 const LIMIT = 200_000;
 
@@ -251,14 +253,14 @@ describe('the entry point scripts/check-js-budget.ts', () => {
     expect(passing.summary).toContain('### JS budget (NFR-009)');
     expect(passing.summary).toContain('| Route | Result | Viewer | Files | Raw bytes | Gzip bytes | Limit | Headroom | Note |');
     for (const route of ['/', '/about', '/account', '/assign', '/audit', '/config/checkpoints', '/config/fields', '/config/fields/[id]/formula', '/config/fields/new', '/design-system', '/estimates/[code]', '/estimates/[code]/costs/[slNo]', '/estimates/[code]/export', '/forgot-password', '/masters/customers', '/masters/customers/[id]', '/masters/customers/new', '/masters/materials', '/masters/process', '/queue', '/reset-password', '/settings', '/sign-in', '/users', 'not-found']) expect(passing.summary).toContain(`| ${route} | pass |`);
-    expect(passing.summary).toContain('all 25 rows are within their limit');
+    expect(passing.summary).toContain(`all ${ROWS} rows are within their limit`);
   });
 
   it('exits 1 for a planted overrun, and the summary and the log name the route', () => {
     expect(overrun.code).toBe(1);
     expect(overrun.summary).toMatch(/\| \/queue \| FAIL \|/);
     expect(overrun.output).toContain('FAIL  /queue');
-    expect(overrun.output).toContain('1 of 25 rows failed');
+    expect(overrun.output).toContain(`1 of ${ROWS} rows failed`);
   });
 
   it('fails the routes that need sign-in, and says why, when no credentials were provided; it never prints a credential', () => {
@@ -283,6 +285,6 @@ describe('the entry point scripts/check-js-budget.ts', () => {
     expect(noRecords.output).toContain('/estimates/[code]/export');
     expect(noRecords.output).toContain('/config/fields/[id]/formula');
     expect(noRecords.output).toContain('a dynamic segment needs a record made from invented data, and none could be made');
-    expect(noRecords.output).toContain('5 of 25 rows failed');
+    expect(noRecords.output).toContain(`5 of ${ROWS} rows failed`);
   });
 });
