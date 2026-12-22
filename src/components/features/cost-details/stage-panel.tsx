@@ -4,7 +4,7 @@ import { Icon } from '@/components/shared/icon';
 import { formatFigure } from '@/lib/money';
 import type { NodeCostsLine, NodeCostsStage } from '@/server/views/schemas/node-costs';
 
-import { hiddenLinesNote, roundingNote, STAGE_TOTAL_LABEL } from './cost-details-texts';
+import { hiddenLinesNote, NOT_AVAILABLE, roundingNote, STAGE_TOTAL_LABEL } from './cost-details-texts';
 import { WorkingLineItem } from './working-line';
 
 /**
@@ -44,7 +44,7 @@ export function StagePanel({ stage, unitPriceLetter }: StagePanelProps) {
   const { total } = stage;
   return (
     <details open data-stage={stage.number} className="group/stage overflow-hidden rounded-lg border border-border bg-surface">
-      <summary className="flex min-h-13 cursor-pointer list-none items-center gap-s-3 bg-surface-2 px-s-3 py-s-2 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-s-3 bg-surface-2 px-s-3 py-s-2 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" data-stage-number="" className="inline-flex size-[28px] flex-none items-center justify-center rounded-md bg-nav font-mono text-label font-medium text-on-fill">
           {stage.number}
         </span>
@@ -52,7 +52,7 @@ export function StagePanel({ stage, unitPriceLetter }: StagePanelProps) {
         {total === null ? null : (
           <span className="tabular-nums">
             <span className="sr-only">{`${STAGE_TOTAL_LABEL}: `}</span>
-            {formatFigure(total.value)}
+            {total.value === null ? <span className="italic">{NOT_AVAILABLE}</span> : formatFigure(total.value)}
           </span>
         )}
         <Icon icon={ChevronDown} size="default" aria-hidden="true" className="flex-none text-ink-2 transition-transform group-open/stage:rotate-180" />

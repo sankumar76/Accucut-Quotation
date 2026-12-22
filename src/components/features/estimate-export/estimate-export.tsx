@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
-import { formatCount, formatFigure, formatRupees, NO_FIGURE } from '@/lib/money';
+import { formatCount, formatFigure, formatRupees } from '@/lib/money';
 import { formatIst } from '@/lib/time';
 import type { ExportFiguresView, ExportSummaryView } from '@/server/views/schemas/export';
 
@@ -161,7 +161,7 @@ function RowsCard({ summary }: { readonly summary: ExportSummaryView }) {
               <TableRow key={row.slNo}>
                 <TableCell className="tabular-nums">{row.slNo}</TableCell>
                 <TableCell className={cn('min-w-0', BREAK_LONG_NAMES)}>{row.name === '' ? PART_NAME_FALLBACK : row.name}</TableCell>
-                <TableCell className="text-right tabular-nums">{row.count === null ? NO_FIGURE : formatCount(row.count)}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.count === null ? null : formatCount(row.count)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -211,8 +211,8 @@ function FigureRowsCard({ summary, figures }: { readonly summary: ExportSummaryV
                     ) : null}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{formatCount(row.count)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatFigure(row.bg)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatFigure(row.toolCost)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{row.bg === null ? null : formatFigure(row.bg)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{row.toolCost === null ? null : formatFigure(row.toolCost)}</TableCell>
                 </TableRow>
               );
             })}

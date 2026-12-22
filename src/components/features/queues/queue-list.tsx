@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { DownloadChip } from '@/components/shared/download-chip';
-import { FOLDER_LINK_NOTE, FolderPath } from '@/components/shared/folder-path';
+import { FOLDER_LINK_NOTE } from '@/components/shared/folder-path';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { TOUCH_LINK } from '@/components/shared/touch-link';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import type { QueueRowData } from '@/lib/tasks/queue-client';
 import { remarksPreview } from '@/lib/tasks/remarks-preview';
 import { formatIst } from '@/lib/time';
 
+import { FolderBlock } from './folder-block';
 import { lateTextFor, OVERDUE_CARD_CLASS, OVERDUE_ROW_CLASS, OVERDUE_TINT_CLASS, OverdueMarker } from './overdue-marker';
 import {
   CARD_DEADLINE_LABEL,
@@ -36,8 +37,8 @@ import {
 /**
  * The tasks of SCR-03 (STORY-04.02 AC-3, AC-6, AC-7): a table from 768 px, which scrolls inside its own container only, and one card for each task below it.
  * Both are drawn from the same rows, in the order the server sent them (deadline, then code). **The task code is the one link of a row that goes to the task**
- * (rows are not clickable as a whole, so a keyboard and a screen reader meet one link for the task); the folder is the shared `FolderPath` (its `file:` link
- * and Copy path), whose explanation is said once above the list. An Engineer's list has no Engineer or Customer column, and its Folder and Assigned by columns drop out of the table below 1024 px.
+ * (rows are not clickable as a whole, so a keyboard and a screen reader meet one link for the task); the folder is the one `FolderBlock` of the lists (the path as text, with "Open folder" and "Copy path" under it, DEF-218),
+ * whose explanation of a blocked link is said once above the list. An Engineer's list has no Engineer or Customer column, and its Folder and Assigned by columns drop out of the table below 1024 px.
  * A Lead's and an Admin's table has five columns at every width, the last of them the sticky Actions column (`ManagerTable`, DEF-077). Deadlines are shown in IST.
  * A Lead and an Admin have one action on an open row, "Reassign or change deadline" (STORY-04.07 AC-1): a link to SCR-04 in edit mode for that task, with the task's code in its
  * accessible name. A closed row says "Closed" in place of it (STORY-04.05 AC-5, UX-20; an approved task cannot be reassigned, A-14). So the Actions column is drawn for a Lead and an
@@ -67,9 +68,9 @@ const CHIP_WRAPS = '[&_[data-slot=badge]]:h-auto [&_[data-slot=badge]]:min-h-s-5
 /** The page address of a task: its code, in the workspace's path (SCR-05). */
 const taskHref = (code: string): string => `/estimates/${encodeURIComponent(code)}`;
 
-/** The folder as a link and Copy path (a UNC path), or as plain text and Copy path (a drive path, a web address, any stored path that has no link). */
+/** The folder as one block: the path as text, and under it Open folder (a UNC path only) and Copy path (a drive path, a web address, any stored path that has no link has Copy path alone). */
 function Folder({ task }: { readonly task: QueueRowData }) {
-  return <FolderPath path={task.folderPath} url={task.folderUrl} showNote={false} />;
+  return <FolderBlock path={task.folderPath} url={task.folderUrl} />;
 }
 
 function TaskCell({ task }: { readonly task: QueueRowData }) {

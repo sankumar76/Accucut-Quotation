@@ -72,7 +72,7 @@ export function CustomerRatesTable({ customerName, rates, inputs, errors, onChan
               {rate.name}
             </TableHead>
             <TableCell className="text-right text-ink-2 tabular-nums">{formatDefaultValue(rate.defaultValue, rate.unit)}</TableCell>
-            <TableCell className="min-w-44 align-top">
+            <TableCell className="min-w-[176px] align-top">
               <RateInput
                 rate={rate}
                 customerName={customerName}

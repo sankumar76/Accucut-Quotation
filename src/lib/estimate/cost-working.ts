@@ -32,7 +32,7 @@ import { typedFieldValue } from './row-calculator';
  * does not, the record cannot be explained and this throws (a fault in the data, a 500 with fixed words), instead of printing a working that does not reproduce the figure beside it.
  *
  * **What the working prints (UX SCR-07, UX-01):** inputs and rates as typed (a percent rate as its percentage, 11%), calculated values to 4 decimals, so the arithmetic repeated by hand gives
- * the printed figure. A division by zero is the dash. Pure: it reads nothing and writes nothing.
+ * the printed figure. An operand or a value with no figure is the words "Not available" in the working (UX ruling of 20 Dec 2026, 15.9); the result of a division by zero has no value, and the zero it divided by is printed as the number it is. Pure: it reads nothing and writes nothing.
  */
 
 /** A row's stored values by field ID, as the record keeps them: full-precision decimal text, words, or `null` for no figure. */
@@ -74,7 +74,7 @@ export interface WorkingLine {
   readonly working: string | null;
   /** The stored value: decimal text, or `null` for no figure (a division by zero) or for a value left blank. */
   readonly value: string | null;
-  /** True where the value is left empty on purpose (the material rate of a "Not applicable" row), so the screen shows an empty cell and not the dash. */
+  /** True where the value is left empty on purpose (the material rate of a "Not applicable" row), so the screen shows an empty cell and not the words "Not available". */
   readonly blank: boolean;
   /** True for a treatment line whose flag is not selected: it is still calculated and exported as 0, and the screen does not list it. */
   readonly hidden: boolean;
@@ -111,6 +111,8 @@ export class WorkingMismatchError extends Error {
   }
 }
 
+/** What a worked line prints for an operand that has no value (an exchange rate never saved, or a figure that could not be worked out). The same word as `NOT_AVAILABLE` of the screens, which `lib` may not import (`not-available-word.test.ts`). */
+export const WORKING_NOT_AVAILABLE = 'Not available';
 const DECIMAL_TEXT = /^-?\d+(\.\d+)?$/;
 const WORKING_PLACES = 4;
 const ZERO_TEXT = '0';
@@ -118,7 +120,7 @@ const ZERO_TEXT = '0';
 const decimalOf = (text: string | null | undefined): Value => (text !== undefined && text !== null && DECIMAL_TEXT.test(text) ? new Decimal(text) : null);
 const fourPlaces = (text: string | null | undefined): string => {
   const value = decimalOf(text);
-  return value === null ? NO_FIGURE : value.toFixed(WORKING_PLACES);
+  return value === null ? WORKING_NOT_AVAILABLE : value.toFixed(WORKING_PLACES);
 };
 
 type SnapshotMaterial = WorkingSnapshot['materials'][number];
@@ -200,20 +202,20 @@ function operandTextOf(document: ConfigDocument, input: CostWorkingInput, materi
       case 'field': {
         const field = findFieldById(document, reference.id);
         if (field?.kind === 'output') return fourPlaces(input.outputs[reference.id]);
-        if (field?.kind === 'auto') return lookup !== undefined && field.id === lookup.id ? material.pricePerKg : NO_FIGURE;
+        if (field?.kind === 'auto') return lookup !== undefined && field.id === lookup.id ? material.pricePerKg : WORKING_NOT_AVAILABLE;
         return typedText(input.inputs, reference.id);
       }
       case 'rate': {
         const rate = input.snapshot.rates.find((candidate) => candidate.id === reference.id);
-        if (rate === undefined) return NO_FIGURE;
+        if (rate === undefined) return WORKING_NOT_AVAILABLE;
         return isPercentRate(rate.name) ? `${rate.value}%` : rate.value;
       }
       case 'material':
         return MATERIAL_TEXT[reference.key](material);
       case 'exchange':
-        return input.snapshot.exchangeRates[reference.currency === 'USD' ? 'usd' : 'eur'] ?? NO_FIGURE;
+        return input.snapshot.exchangeRates[reference.currency === 'USD' ? 'usd' : 'eur'] ?? WORKING_NOT_AVAILABLE;
       default:
-        return NO_FIGURE;
+        return WORKING_NOT_AVAILABLE;
     }
   };
 }

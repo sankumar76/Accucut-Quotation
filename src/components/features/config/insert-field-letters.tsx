@@ -103,7 +103,7 @@ export function LettersAfterInsert({ state, labels }: { readonly state: LettersS
       {state.kind === 'failed' ? (
         <Notice tone="warn">{LETTERS_FAILED}</Notice>
       ) : (
-        <div role="region" aria-label={LETTERS_REGION_LABEL} tabIndex={0} className="max-h-60 min-w-0 overflow-auto rounded-md border border-border bg-surface-2 p-s-3">
+        <div role="region" aria-label={LETTERS_REGION_LABEL} tabIndex={0} className="max-h-(--list-max-h) min-w-0 overflow-auto rounded-md border border-border bg-surface-2 p-s-3">
           {state.kind === 'waiting' ? <p className="text-ink-2">{LETTERS_WAITING}</p> : null}
           {state.kind === 'loading' ? <p className="text-ink-2">{LETTERS_LOADING}</p> : null}
           {state.kind === 'ready' ? <LetterList rows={withTypedLabels(letterRows(state.preview), labels)} /> : null}

@@ -21,13 +21,16 @@ export const NODE_KIND_ICON: Readonly<Record<NodeKind, LucideIcon>> = {
  * The 24 px tile the glyph sits on (the SCR-05 mock-up's `.kind-ic`, DEF-081 ruling 1): a fixed footprint, so the rows line up whatever the glyph. The tile is decoration; the glyph carries the kind, and the
  * glyph's ink on the tile's fill keeps 3:1 (non-text contrast) for every kind.
  */
-const TILE = 'inline-flex size-s-5 shrink-0 items-center justify-center rounded-sm';
+export const NODE_KIND_TILE = 'inline-flex size-s-5 shrink-0 items-center justify-center rounded-sm';
+
+/** The width of the glyph's line, for every kind. */
+export const NODE_KIND_STROKE_WIDTH = 1.75;
 
 /**
  * The fill and ink of each kind's tile, from the existing colour tokens (DEF-081 ruling 3): a second cue after the shape, each pair with its contrast promised by the design system. The Part and the Fastener
  * tints are close (the palette has no blue), so the shape, the tooltip and the legend are what tell those two apart.
  */
-const NODE_KIND_TINT: Readonly<Record<NodeKind, string>> = {
+export const NODE_KIND_TINT: Readonly<Record<NodeKind, string>> = {
   MAIN_ASSEMBLY: 'bg-primary-soft text-primary-ink',
   SUB_ASSEMBLY: 'bg-accent-soft text-accent-ink',
   PART: 'bg-surface-2 text-ink-2',
@@ -49,8 +52,8 @@ export interface NodeKindIconProps {
 export function NodeKindIcon({ kind, label, className }: NodeKindIconProps) {
   const named = label === undefined ? {} : { role: 'img', 'aria-label': label };
   return (
-    <span className={cn(TILE, NODE_KIND_TINT[kind], className)}>
-      <Icon icon={NODE_KIND_ICON[kind]} size="default" strokeWidth={1.75} data-node-kind={kind} {...named}>
+    <span className={cn(NODE_KIND_TILE, NODE_KIND_TINT[kind], className)}>
+      <Icon icon={NODE_KIND_ICON[kind]} size="default" strokeWidth={NODE_KIND_STROKE_WIDTH} data-node-kind={kind} {...named}>
         {label === undefined ? null : <title>{label}</title>}
       </Icon>
     </span>
