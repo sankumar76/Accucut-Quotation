@@ -1,24 +1,25 @@
-# Release Notes — Accucut RFQ Portal, Release 1 (G8 draft)
+# Release Notes — Accucut RFQ Portal, Release 1
 
-> **DRAFT. Not final.** Written from the release plan (section 5.5 and later), the PRD, master's G8 readiness decisions
+> Written from the release plan (section 5.5 and later), the PRD, master's G8 readiness decisions
 > (decision 5) and the decision log (DL-753, DL-755, DL-758, DL-776, DL-780, DL-785, DL-803, DL-804, DL-805). The frozen
 > head, the package of record, the regression of record and the readings were filled in for N on 15 December 2026 (DL-803) and are
 > restated for N-5, `543cb520`, on 21 December 2026 (DL-932; KG-10 restated on the delivery lead's answer A to DL-930).
 > On 21 December 2026 one more known limit, KG-13 (DEF-238, Sev-2: a deadline time typed by keyboard can lose a digit), is added on the delivery lead's
 > "Fix in first update" (DL-935). Nothing else in the notes moves.
-> Two lines marked `<<...>>` are still placeholders, the G8 sign-off date and the gate-log reference, and must be filled
-> from the G8 record before this file is final. Nothing in it is a promise of a date.
+> The two placeholders, the G8 sign-off date and the gate-log reference, are filled from the G8 record: the delivery lead
+> signed G8 on 22 December 2026. The sign-off also takes in the iPad known gap (S6, choice (a)) and the package copy
+> (S15, keep). Nothing in it is a promise of a date.
 > Written for the delivery lead and the customer's managing director. No cost figures, no personal data, no addresses.
 
 | Field | Value |
 |-------|-------|
 | Product and version | Accucut RFQ Portal, Release 1 (the About page reads "Version No: 1.0") |
-| Release date | `<<G8 sign-off date, YYYY-MM-DD>>` (there is no go-live date in this file; see "What G8 does and does not approve") |
+| Release date | 2026-12-22, the G8 sign-off date (there is no go-live date in this file; see "What G8 does and does not approve") |
 | Owner | product-manager |
-| G8 decision | `<<gate-log ref for the G8 record>>` · Human approver: Santhosh (delivery lead) |
+| G8 decision | the G8 record in `docs/00-governance/gate-log.md`, signed 22 Dec 2026 (DL-939) · Human approver: Santhosh (delivery lead) |
 | Frozen head (N-5) | `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (the squash of PR #1182, AQP-643, on `master`; the frozen head of record, DL-932). It replaces N, `eadb32e024554aa4d8ecf13b15314374f9d3a213` (DL-803), which is an ancestor of it and is now reference only |
 | Build the hand checks run on | N-5, the frozen head above (the squash of PR #1182, AQP-643; Windows package run 50742183291). The earlier hand-check builds, N-quadruple-prime `eeec42227edc1f6bdac8bb743e5398bdab1b66f6` (PR #1180) and N-triple-prime `2370748edd2e46c7c0e971fce7b4f3683dd3160e` (PR #1178), are not the build of record (DL-910, DL-919) |
-| Package of record | `accucut-0.1.0-543cb52-win-x64.zip`, SHA-256 `5c2aea7ffa851d46bc7682f7f0c4d01ea5c584198f656bf15bf5d6fc23402b99` (the Windows install package built from N-5, Windows package run 50742183291, artifact `accucut-windows-package`; the zip's own hash, not the artifact's). The run's install-script tests (Pester) passed: 639 passed, 0 failed. **Keep this exact file: it cannot be rebuilt byte-identical, and its CI copy expires on 2027-01-04 (RISK-058).** See "Deployment & Rollback" |
+| Package of record | `accucut-0.1.0-543cb52-win-x64.zip`, SHA-256 `5c2aea7ffa851d46bc7682f7f0c4d01ea5c584198f656bf15bf5d6fc23402b99` (the Windows install package built from N-5, Windows package run 50742183291, artifact `accucut-windows-package`; the zip's own hash, not the artifact's). The run's install-script tests (Pester) passed: 639 passed, 0 failed. **Keep this exact file: it cannot be rebuilt byte-identical, and its CI copy expires on 2027-01-04 (RISK-058).** At the G8 sign-off of 22 December 2026 the delivery lead decided to keep it (S15) and will copy the package from run 50742183291 before 2027-01-04 (the artifact expires 2027-01-04T06:39:30Z), checking the zip's own SHA-256 against this record. See "Deployment & Rollback" |
 | Regression of record | CI run 50742183282, N-5's push run on `master`, attempt 1: 7 of 7 jobs green; end-to-end tests 3,012 passed, 184 skipped, 0 failed, 1 flaky. The one flaky test is FLK-1178-01, the known pre-existing flake in `estimate-review-action-bar.spec.ts` (it failed once and passed on its retry; accepted by the coordinator, recorded on #1179 and in the DL-312 list, to be fixed after G8) |
 
 ## What G8 does and does not approve
@@ -178,6 +179,7 @@ The full list of defects closed in the final review and the regression is in QA'
 | Defect | Summary |
 |--------|---------|
 | DEF-200 (AQP-567, #1033) | The Lead's and Admin's cost view sometimes missed its 200 ms page-speed limit by a little on slower test machines. The fix loads the parts tree on that page in slices just after the first paint. **Fix merged, pass at the frozen head (N-5), 2 of 2 Nightlies, no misses (DL-932): the cost view's median blocking time was 97 ms (Nightly 50746850173) and 116 ms (scheduled Nightly 50749545261), against the 200 ms line; DEF-200 can close.** (A third run, 50749033467, was cancelled; it is neither a pass nor a miss.) It closes when two `master` Nightlies after the frozen head each pass on the cost view (at most 200 ms, median of 5); that is now met. If the cost view alone misses after sign-off, nothing is reverted: DEF-200 stays open and the miss goes to the delivery lead the same day. Only a new regression caused by the fix is a reason to revert; that is done by a new pull request, and its package is not installed until master has read it and the delivery lead agrees (DL-806, DL-781 (iv)) |
+| DEF-152 (AQP-508, #848, Sev-1) | **Words typed in a row of the parts tree could be lost after going Back.** On the Lead's review page, after a row link in the parts tree was pressed and then Back was pressed, choosing "Keep editing" could show the first row's saved text and drop what had been typed in the second row. It was found in the final review in a pending change (#845), never on `master` (QA's own run on the earlier `master` did not show it), and the fix merged with that change (`e67ec7ee`). **The check on a real phone passed (H-1, 22 December 2026):** on an iPhone 17 Pro Max, iOS 27.0.1, Safari 27.0.1, on the release build (N-5, `543cb520`), going back with Safari's Back arrow, all 11 steps passed: nothing typed was lost, the question appeared when something was unsaved, "Keep editing" kept the words, "Leave without saving" left the page, and "Save draft and leave" kept the page open with the not-saved message, as expected when a value cannot be saved (step 5 of the sheet). The edge swipe was not tried and no iPad was used (see "Not checked on a real iPad" under Known Issues). The defect was closed at the G8 sign-off of 22 December 2026 (S1; DL-938 (1), DL-939) |
 | DEF-087, DEF-163, DEF-173 (three Sev-2 defects on the Windows route: backup restore, safe database updates, the update from a folder path) | The fixes are merged and proven by the Windows automatic checks (Stage 13). **Real-hardware proof is deferred with the local install** (DL-753, DL-755). They are not waived as defects. DEF-163's and NFR-010's proof on the website is an H1 release item |
 | Other closed defects | See QA's G8 regression summary |
 
@@ -203,6 +205,20 @@ new surprise. "First update" means the update that follows go-live (release plan
 | **UX-DEV-1** (G8-C-ENGGHOST) | The Engineer's first wait on the estimate screen shows three grey bars, not the cards drawn in the SCR-05 mock-up. A design deviation, open at the freeze | None needed; the screen works | After G8 (#836 is parked until then) |
 | **SCR07FIG** (G8-C-SCR07FIG, DEF-136, Sev-4) | On SCR-07 the tree rows show no count or figure. The Lead reads them on the cost review (SCR-06) | Use SCR-06 | Not scheduled |
 | **RISK-016** (red, score 16) | **The whole-order count is typed by hand on every row, and the portal cannot check it.** An assembly's count must be the count for the whole order (2 frames, 3 pipes on each frame, 4 lids on each pipe are typed 2, 6 and 24) | Engineers and Leads check the counts; the quantity warning catches a 0 | None; a business risk the delivery lead holds |
+
+### Not checked on a real iPad (known gap; accepted by the delivery lead at the G8 sign-off, S6 choice (a))
+
+No iPad was available for the final hand checks, so nothing that needs a tablet was checked by a person. The delivery
+lead accepted this on 22 December 2026 (S6, choice (a); master's recommendation, DL-938 (2) and (3)), with this line in
+the notes. It is a known gap, not a known fault: no failure was seen. It has no ID of its own.
+
+| Item | What was and was not checked | If you see a problem | Planned follow-up |
+|------|------------------------------|----------------------|-------------------|
+| **The finger on a tablet: tapping a Lead's tree row to show its toolbar** (DEF-131, A9 (4)) | **Not checked by hand, and no automatic test uses a finger on the Lead's tree.** On the Lead's review page (SCR-06), a finger tap on a tree row is meant to show that row's toolbar on a tablet. Only the mouse steps were checked (steps 1 to 4 passed on a PC with a mouse). The finger step (step 5) was never done: there was no touch-screen device, and it was first marked Pass by mistake. The toolbar's touch rule is tested with a finger on the Engineer's tree (`tests/e2e/estimate-tree-names.spec.ts`, TS-8, at tablet and phone sizes), and the Lead's tree uses the same toolbar | Tell the Admin | Moves to the first update's hand checks, on a real iPad |
+| **The parts tree on an iPad held sideways** (1024 px wide or more, with a finger) | Checked with a finger at that width in a desktop browser and by automatic tests, **not on a real iPad** | If the tree looks squeezed or a figure runs past its row, tell the Admin | Moves to the first update's hand checks |
+| **The leave dialog's width on an iPad** (about 560 px at most, narrower than the screen) | Checked in a desktop browser and by automatic tests, **not on a real iPad**. The iPhone half passed on a real phone | Tell the Admin | Moves to the first update's hand checks |
+
+The leave dialog itself (DEF-152) was checked on a real iPhone and passed (see Fixed Issues).
 
 ### Windows install only (not used for the current go-live)
 
@@ -255,7 +271,9 @@ customer is on the website):
   in security notice GHSA-2756-j7rr-9464; the portal cannot reach the flaw, but the package is void.
 - **Keep the package of record (RISK-058).** The zip cannot be rebuilt byte-identical: each build writes the time it was
   built into the package, so a later build, even of N-5, has a different SHA-256. This exact file must be kept. Its copy in
-  the automatic checks expires on 2027-01-04, so it must be copied to a safe place before then. Every later `master` build
+  the automatic checks expires on 2027-01-04, so it must be copied to a safe place before then. **At the G8 sign-off of 22 December 2026 the
+  delivery lead decided to keep it (S15). They will copy the package from run 50742183291 before 2027-01-04 (the artifact
+  expires 2027-01-04T06:39:30Z) and check the zip's own SHA-256 against this record.** Every later `master` build
   makes a package with another name and hash; none of them is the package of record, and none is installed or deployed
   on that basis (DL-805). When the install test runs, it uses the package of the head it is run on, read under its own
   run and named by its own SHA-256.
@@ -283,19 +301,19 @@ customer is on the website):
 | Checkpoints that include master data (CR-03; closes KG-9) | A release of its own, after G8 | After G8, carried in the website's first deploy. No date |
 | Hosting release H1 (the website, the customer's route to go-live) | Its own release decision | After G8 and CR-04. A forecast, not a date (release plan 5.6.1) |
 | Real mailbox send and switching e-mail on (STORY-09.08, AQP-355) | The go-live mailbox is to be decided later (DL-374); the delivery lead tests MAIL-1 to MAIL-4 on the web portal after G8 (DL-755) | When a mailbox is chosen: one real send, then the switch is turned on |
-| The first update: DEF-171, DEF-238 (Sev-2, KG-13; the delivery lead's "Fix in first update", DL-935; #1188), the test-limit fixes (#545), the dependency batch, CI rebalance (#865), the first-load recovery and the trim item | Not fixable before G8 under the freeze | The first update (release plan 5.7). No date |
+| The first update: DEF-171, DEF-238 (Sev-2, KG-13; the delivery lead's "Fix in first update", DL-935; #1188), the test-limit fixes (#545), the dependency batch, CI rebalance (#865), the first-load recovery, the trim item, and the hand checks on a real iPad (the finger tap on a tree row's toolbar, the tree held sideways, the leave dialog's width) | Not fixable before G8 under the freeze (the iPad checks: no iPad was at hand) | The first update (release plan 5.7). No date |
 | Pre-filled rates (FR-114) | Parked by the delivery lead (OQ-PM-18); the customer types the values | In no release |
 | Dark mode (FR-090), use without internet (FR-092, the next release), drawing input, plating cost calculation (BC-01) | Outside scope A, or open | Later; not scheduled |
 | A Windows go-live (the install trial from the start) | The customer chose the website for now | Only if the customer chooses a local install (DL-753) |
 
-## Evidence for this release (to fill at G8)
+## Evidence for this release
 
 | Item | Value |
 |------|-------|
 | Final review (three reviewers) and QA's regression summary | `docs/07-qa/final-review-g8.md`, `docs/07-qa/g8-regression-summary.md` |
 | Frozen head N-5 | `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (DL-932). Replaces N, `eadb32e024554aa4d8ecf13b15314374f9d3a213` (DL-803), now reference only |
 | Regression of record | CI run 50742183282 (N-5's push, attempt 1): 7 of 7 jobs green; 3,012 passed, 184 skipped, 0 failed, 1 flaky (FLK-1178-01, the known pre-existing flake, accepted by the coordinator). Earlier, for N: CI run 49601252772, 2,931 passed, 98 skipped, 0 failed, 0 flaky (reference only) |
-| Windows package and hash | `accucut-0.1.0-543cb52-win-x64.zip`, SHA-256 `5c2aea7ffa851d46bc7682f7f0c4d01ea5c584198f656bf15bf5d6fc23402b99`, Windows package run 50742183291 (Pester 639 passed, 0 failed), artifact `accucut-windows-package`. Cannot be rebuilt byte-identical; keep this file, its CI copy expires 2027-01-04 (RISK-058). The package built from N (`accucut-0.1.0-eadb32e-win-x64.zip`, run 49601252752) is reference only |
+| Windows package and hash | `accucut-0.1.0-543cb52-win-x64.zip`, SHA-256 `5c2aea7ffa851d46bc7682f7f0c4d01ea5c584198f656bf15bf5d6fc23402b99`, Windows package run 50742183291 (Pester 639 passed, 0 failed), artifact `accucut-windows-package`. Cannot be rebuilt byte-identical; keep this file, its CI copy expires 2027-01-04 (RISK-058); the delivery lead decided to keep it (S15) and will copy the package from run 50742183291 before 2027-01-04, checking the zip's own SHA-256. The package built from N (`accucut-0.1.0-eadb32e-win-x64.zip`, run 49601252752) is reference only |
 | NFR-009 reading on N-5 | Measurement Nightly 50742698156 (the product code is N-5; Wi-Fi profile, median of 5, in the runner window). The Lead's 500-row page, page-busy time (TBT) against the 200 ms line: Draft 267 ms, Prepared 514 ms (427 to 601), Approved 409 ms, over the line and accepted under KG-10; LCP 386 / 425 / 411 ms against 2,000 ms. The 1-row and 53-row pages are within both lines. Cost view 71 ms, customers 23, queue 3, assign 0 and the Engineer's 500-part page 38 ms (DL-930 (3)) |
 | NFR-009 reading on N (reference) | Nightly 49592047468 (its head has the same tree as N, DL-803). Lighthouse, Wi-Fi profile: cost view TBT median 83 ms against 200 ms; every route within 200 ms; CLS 0.000 in 10 of 10 cost-view reports (as relayed, DL-802 (4)) |
 | NFR-010 reading on N (reference) | The same Nightly, job "Capacity and latency (NFR-010, NFR-011)", green: 25 users, 0 errors on every line. Page reads and the part save: p95 12 to 44 ms against the 500 ms line. With a 500-part export running: p95 up to 340 ms against 500 ms. (The same run's separate "CI feedback time" job is red; that is the G8-C-CI item listed above) |
@@ -305,12 +323,13 @@ customer is on the website):
 ## Issues for other roles
 
 1. **master.** Decision 5 was corrected on 15 December (DL-796): KG-2 reads DL-755 (2)(d), PRF-811-04 left the list, DEF-171
-   carries no date and KG-12 is added; STD-F-03 was corrected to 200 by DL-804 (it read 196). This draft follows it.
+   carries no date and KG-12 is added; STD-F-03 was corrected to 200 by DL-804 (it read 196). These notes follow it.
    **KG-11 is left out** of these notes: master ruled N the frozen head of record (DL-803), so the drop DL-796 (e) planned
    applies; the never-install statement stays. PRF-811-04 returns only if N's Lighthouse reading misses on
    `/estimates/[code]` (DL-780 (a4)); the reading on N (Nightly 49592047468) is within the limits, so it does not.
-   **The two remaining placeholders** (the G8 sign-off date and the gate-log reference) are filled when the G8 record is
-   written.
+   **The two placeholders** (the G8 sign-off date and the gate-log reference) are filled (22 December 2026): the date is
+   2026-12-22 and the reference is the G8 record in `docs/00-governance/gate-log.md`, signed 22 Dec 2026 (DL-939), the number
+   master's G8 record gives.
 2. **qa-engineer (answers received, ec1d8811).** KG-2b is dropped: the forgot-password page fix merged in #715 (squash
    `810da064`, an ancestor of `master` `4ccfe42c`, checked). RISK-031 is closed (8 December, DL-662) and is left out.
    STD-F-03 is 200, recounted on N by reviewer-standards (DL-804). The release plan's KG-2b row still carries its
