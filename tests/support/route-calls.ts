@@ -285,6 +285,9 @@ function estimateCall(method: HttpMethod, path: string, context: CallContext): V
     // of the upload is a text file called a picture: it passes the role, the estimate, the state and the part, and is refused by its content, 415, which changes nothing and repeats
     // at any state. The success path (a stored picture, the revisions, the same file again) is tested against the service and against PostgreSQL. Removing a picture the part
     // does not have changes nothing and answers 200. The picture the route serves is the canary's own (its ID is the estimate's too), a file and not JSON.
+    // STORY-14.02: the customer import's preview. The valid call is a text file called a workbook: it passes the role and is refused by its content (422 IMPORT_FILE_UNREADABLE) before a place is taken or a customer is read, so the role matrix needs no workbook and no database for it.
+    case 'POST /api/v1/customers/import/preview':
+      return { id, upload: { fileName: 'invented-customers.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: PLAIN_TEXT }, status: 422 };
     case 'PUT /api/v1/estimates/[id]/nodes/[nodeId]/image':
       return { id, upload: { fileName: 'invented-notes.png', type: 'image/png', bytes: PLAIN_TEXT }, status: 415 };
     case 'DELETE /api/v1/estimates/[id]/nodes/[nodeId]/image':

@@ -1,4 +1,5 @@
 import { buildWorkbook } from '../../src/server/export/build-workbook';
+import { readCustomerWorkbook } from '../../src/server/export/read-customer-workbook';
 import type { ExportModel } from '../../src/server/export/export-model';
 import type { ExportBuilder, ExportPlace } from '../../src/server/export/thread-runner';
 
@@ -34,6 +35,7 @@ export function inProcessBuilder(build: (model: ExportModel) => Promise<Uint8Arr
           built.push(model);
           return build(model);
         },
+        read: (bytes) => readCustomerWorkbook(bytes),
         release() {
           if (released) return;
           released = true;

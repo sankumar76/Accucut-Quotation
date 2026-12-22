@@ -15,6 +15,7 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/masters/process': ['ADMIN'], // Masters
   '/masters/customers': ['ADMIN'],
   '/masters/customers/[id]': ['ADMIN'], // SCR-27, the customer page
+  '/masters/customers/import': ['ADMIN'], // SCR-28, the customer import (CR-04, STORY-14.02): the Admin's alone (BR-094)
   '/masters/customers/new': ['ADMIN'], // SCR-27, the New customer page (CR-04 story 14.01)
   '/masters/materials': ['ADMIN'],
   '/config/fields': ['ADMIN', 'LEAD'], // Field and formula configuration: Admin edits, Lead views
@@ -66,6 +67,7 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/api/v1/customers': ['ADMIN'], // SCR-12 (STORY-02.02): the Admin's alone (BR-004); an Engineer reads only the options list (names, no contact detail or rate)
   '/api/v1/customers/[id]': ['ADMIN'],
   '/api/v1/customers/[id]/reset-rates': ['ADMIN'],
+  '/api/v1/customers/import/preview': ['ADMIN'], // SCR-28 (STORY-14.02): reads a file and writes nothing, and is refused before a byte of the body is read for any other role
   // The API behind Assign task (SPEC section 5.1, SCR-04; architecture section 6 rows "Create task" and "Assign context", STORY-04.01): a Lead and an Admin assign, an Engineer never does (BR-004, CR-33).
   // Two rows, one per method, because the roles differ (STORY-04.02): the queue read is for every role (an Engineer is answered with their own tasks), the assignment is not.
   'GET /api/v1/tasks': ['ADMIN', 'LEAD', 'ENGINEER'],

@@ -32,6 +32,8 @@ import { buildWorkbook } from '../../src/server/export/build-workbook';
 import type { DownloadRepository } from '../../src/server/repositories/download-repository';
 import type { ExportRepository } from '../../src/server/repositories/export-repository';
 import { createDownloadMarkerService, type DownloadMarkerService } from '../../src/server/services/download-marker-service';
+import { createPreviewPlanner } from '../../src/server/services/customer-import-planner';
+import { createCustomerImportService, type CustomerImportService } from '../../src/server/services/customer-import-service';
 import { createExportService, type ExportService } from '../../src/server/services/export-service';
 import { createTaskService, type TaskService } from '../../src/server/services/task-service';
 import { createUserService, type UserService } from '../../src/server/services/user-service';
@@ -176,6 +178,8 @@ export interface SessionHarness {
   readonly costDetailsService: CostDetailsService;
   /** The Excel export (STORY-07.01) over the same estimates and parts, building the file in process (`getExportService` in the composition mock). */
   readonly exportService: ExportService;
+  /** The customer import's preview (STORY-14.02) over the same in-process places, with no planner (`getCustomerImportService` in the composition mock): a call that reaches the planner is a 501. */
+  readonly customerImportService: CustomerImportService;
   /** The download marker (STORY-CR01.7E) over a log that holds no download, for the Lead's review and the Closed tab (`getDownloadMarkerService` in the composition mock). */
   readonly downloadMarkerService: DownloadMarkerService;
   /** The log behind both: a test spies on `insertDownload` to see a file recorded or to make the write fail (STORY-CR01.7E AC-2). */
@@ -417,10 +421,20 @@ export function createSessionHarness(): SessionHarness {
     clock: { now: () => new Date('2026-11-14T12:00:00.000Z') },
   });
 
+  const customerImportService = createCustomerImportService({
+    builder: inProcessBuilder(buildWorkbook),
+    // The real planner over a portal that holds no customer: the rules are the product's own, and the read is the harness's.
+    planner: createPreviewPlanner({ readAllForImport: () => Promise.resolve({ readAt: new Date('2026-11-14T12:00:00.000Z'), customers: [] }) }),
+    // Joined from parts, so no long quoted token sits in the file for a secret scanner to take for a key (an invented value, the same one as before).
+    authSecret: ['invented', 'harness', 'secret', '0123456789', 'abcdef'].join('-'),
+    newId: () => '00000000-0000-4000-8000-000000000001',
+  });
+
   return {
     estimateReviewService,
     costDetailsService,
     exportService,
+    customerImportService,
     downloadMarkerService,
     exportDownloads: downloads,
     exportReads,

@@ -134,6 +134,17 @@ export const DATA_SCREENS: ReadonlyArray<DataScreen> = [
     },
   },
   {
+    page: '/masters/customers/import',
+    screen: 'SCR-28',
+    states: {
+      loading: proof(`${FEATURES}masters/customer-import-texts.ts`, 'CHECKING_TITLE'),
+      empty: na('The page is the form to choose a file; it holds no list that could be empty. An empty file is a refusal, "Nothing to import".'),
+      noMatch: na(NO_SEARCH),
+      errorLoad: proof(`${FEATURES}masters/customer-import-texts.ts`, 'COULD_NOT_CHECK_TITLE'),
+      saved: na('The preview saves nothing; the result of the import is story 14.03.'),
+    },
+  },
+  {
     page: '/masters/customers/[id]',
     screen: 'SCR-27',
     states: {

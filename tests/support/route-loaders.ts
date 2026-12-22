@@ -50,6 +50,7 @@ export const API_LOADERS: Readonly<Record<string, Loader>> = {
   '/api/v1/customers': () => import('@/app/api/v1/customers/route'),
   '/api/v1/customers/[id]': () => import('@/app/api/v1/customers/[id]/route'),
   '/api/v1/customers/[id]/reset-rates': () => import('@/app/api/v1/customers/[id]/reset-rates/route'),
+  '/api/v1/customers/import/preview': () => import('@/app/api/v1/customers/import/preview/route'),
   '/api/v1/options/customers': () => import('@/app/api/v1/options/customers/route'),
   '/api/v1/tasks': () => import('@/app/api/v1/tasks/route'),
   '/api/v1/tasks/[id]': () => import('@/app/api/v1/tasks/[id]/route'),
@@ -102,5 +103,6 @@ export const PAGE_LOADERS: Readonly<Record<string, Loader>> = {
   '/masters/materials': () => import('@/app/(portal)/masters/materials/page'),
   '/masters/customers': () => import('@/app/(portal)/masters/customers/page'),
   '/masters/customers/[id]': () => import('@/app/(portal)/masters/customers/[id]/page'),
+  '/masters/customers/import': () => import('@/app/(portal)/masters/customers/import/page'),
   '/masters/customers/new': () => import('@/app/(portal)/masters/customers/new/page'),
 };

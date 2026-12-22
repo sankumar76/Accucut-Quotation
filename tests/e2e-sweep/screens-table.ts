@@ -72,6 +72,7 @@ export const SWEEP_ROWS: ReadonlyArray<SweepRow> = [
   { route: '/masters/customers', readyCss: '[data-item-id]', screen: 'SCR-12 Customers', roles: ['ADMIN'], primary: [{ kind: 'link', name: 'Add customer' }] },
   { route: '/masters/customers/[id]', screen: 'SCR-27 Customer', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Edit customer' }] },
   { route: '/masters/customers/new', screen: 'SCR-27 New customer', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Add customer' }] },
+  { route: '/masters/customers/import', screen: 'SCR-28 Customer import', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Preview import' }] },
   { route: '/config/fields', readyCss: '[data-field-id]', screen: 'SCR-17 Fields and formulas', roles: ['ADMIN', 'LEAD'], primary: [], noPrimaryActionBecause: 'the page is a list of fields; each row has its own links' },
   { route: '/config/fields/[id]/formula', screen: 'SCR-18 Formula editor', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Save formula', exact: true }] },
   { route: '/config/fields/new', screen: 'SCR-19 Add field', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Next', exact: true }] },

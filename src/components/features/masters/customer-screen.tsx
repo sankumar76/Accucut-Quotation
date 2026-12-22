@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card';
 import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
 import { AddCustomerLink } from './customer-add-link';
+import { ImportCustomersLink } from './customer-import-link';
 import { LOADING_CUSTOMER } from './customer-record-texts';
 import { CustomerResults } from './customer-results';
 import {
@@ -48,7 +49,13 @@ export function CustomerScreen({ initialItems }: CustomerScreenProps) {
 
   return (
     <>
-      <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={<AddCustomerLink />} />
+      <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={
+          <div className="flex flex-wrap gap-s-3">
+            <ImportCustomersLink />
+            <AddCustomerLink />
+          </div>
+        }
+      />
       {remove.loader.failed ? <MasterDialogsFailed title={FAILED_CONFIRMATION_TITLE} /> : null}
       {notice === null ? null : (
         <Notice tone={notice.tone} role="status" className={BREAK_LONG_NAMES} {...(notice.title === undefined ? {} : { title: notice.title })}>

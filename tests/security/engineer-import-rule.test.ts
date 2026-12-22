@@ -59,6 +59,8 @@ const REPOSITORIES = {
     // STORY-08.06 (NFR-002): the checkpoints of the configuration, for the Admin only; no Engineer view reads or writes them.
     'config-checkpoint-repository',
     'config-repository',
+    // STORY-14.02 (CR-04, NFR-002, NFR-041): one read of every customer's contact details for the import preview, for the Admin's planner only. No Engineer view reads it.
+    'customer-import-repository',
     'customer-phone-repository',
     'customer-repository',
     // STORY-02.08 (NFR-002): the customers' rate values moved or listed when a Process Master default changes. Restricted; no Engineer view reads or writes them.
@@ -124,6 +126,11 @@ const SERVICES = {
     'config-structure-service',
     // STORY-06.03 (AC-8, NFR-002): the cost details of one row read the calculation record and answer with formulas, rate values and costs, for the Lead and the Admin only.
     'cost-details-service',
+    // STORY-14.02 (CR-04, NFR-040): the customer import reads an uploaded file and plans its changes to every customer, for the Admin only; its token key comes from `AUTH_SECRET`. No Engineer view imports either file.
+    // The planner of the same preview: the file's rows against every customer. Admin only.
+    'customer-import-planner',
+    'customer-import-service',
+    'customer-import-token',
     'customer-service',
     // STORY-02.08 (NFR-002): the changed default's reach into the customers' rates, for the Process Master's Admin routes only.
     'default-propagation-service',
