@@ -3,6 +3,10 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## G8 recommendation (2026-12-22, master, DL-938)
+
+**G8: master recommends CONDITIONAL GO on N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368`. Not decided: G8 is the delivery lead's approval.** The record is the G8 entry in `docs/00-governance/gate-log.md`. It becomes a GO when the delivery lead answers "yes" in writing to sign-off lines S1 to S20 and the release-notes lines of C5 are in. The hand checks of 22 Dec (`docs/07-qa/hand-checks-N5-543cb520-results.md`) are H-1 PASS (iPhone), H-2 PASS on A9 (1) to (3), H-6 PASS and H-7 PASS. The iPad items were not run (RISK-062, the delivery lead's choice S6). G8 approves the product only: it is not a deployment.
+
 ## Daily update (2026-12-19, N-double-prime FROZEN, ready for hand checks, orchestrator)
 
 **Head of record: N-double-prime `9b230d3be87dae21fc12720f1d6b38171e57a89a`, frozen by master (DL-908).** It is #1157's squash, and origin/master is this commit. It supersedes N-prime `cc89d87b`, which is now an ancestor. The pause 27 resume point below is history.
