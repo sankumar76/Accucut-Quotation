@@ -6,7 +6,7 @@
 | Severity | **Sev-3 Moderate (FINAL)**, graded by master in DL-820 (4): SE-1 Sev-3 (the class of DEF-223 LV-5a), SE-2 Sev-3. The grade was interim in DL-819 (6) and is final now. The name cannot be read as a word; every action stays reachable; nothing scrolls sideways. |
 | Priority | **P2 (Jira Medium).** Closed by the SAME single fix PR as DEF-223 (DL-819 (6), (7); DL-820 (1)), merged before N-prime. |
 | Type | Product (conformance; shared cause with DEF-223 LV-5a). Not a test defect and not an environment issue. |
-| Status | **Fixed on `master` (#1144, squashed `ec9fb15b`, AQP-652); CI green at N-double-prime `9b230d3b` (regression of record 50437507785, attempt 1: 0 failed, 0 retries). The hand look (H-6 look lines) is pending. Reconciled 2026-12-19 (qa-engineer, DL-903); Jira AQP-652 still reads To Do. The file said New.** Earlier: **New** (2026-12-17). Final since DL-820 (4). |
+| Status | **22 Dec 2026 (qa-engineer): the hand look was done in part and PASSED on the phone drawer (H-1 L-H1-2); the tablet line L-H1-3 (the tree floor of 300 px with a finger, iPad) was NOT DONE and is part of the S6 (a) known gap. NOT closed here: it stays Fixed, CI-proven, not Verified, until the first update's tablet look. Jira AQP-652 still reads To Do. Section "Hand look at N-5" below.**  Earlier: **Fixed on `master` (#1144, squashed `ec9fb15b`, AQP-652); CI green at N-double-prime `9b230d3b` (regression of record 50437507785, attempt 1: 0 failed, 0 retries). The hand look (H-6 look lines) is pending. Reconciled 2026-12-19 (qa-engineer, DL-903); Jira AQP-652 still reads To Do. The file said New.** Earlier: **New** (2026-12-17). Final since DL-820 (4). |
 | Found by / date | ux-expert, measured SCR-05 record `docs/03-ux/scr05-tree-levels-3-4-04764222-2026-12-17.md` (120 page loads, 1,920 row readings), 2026-12-17; graded by master in DL-819 (6) (interim) and DL-820 (4) (final); filed and updated by qa-engineer. QA ran no browser, build or test: the figures are the ux-expert's. |
 | Build / commit | master `04764222` (production build). The reading stands for `41aa1e20` (its diff touches only `account-screen.tsx` and its tests), per DL-820 evidence. |
 | Environment | Local production build, worker off, e-mail off, invented data only (six invented tasks, row name "Invented text"). Role Engineer. Widths 320, 360, 768, 1024 and 1366 px; mouse and finger. |
@@ -45,3 +45,8 @@ ONE fix PR closes DEF-225 (SE-1 and SE-2) and DEF-223 (DL-819 (6), (7)); DL-820 
 | Fixed | developer | | |
 | Regression test added (incl. the toolbar assertion) | developer | | |
 | Verified | qa-engineer | | |
+
+## Hand look at N-5 (22 Dec 2026; qa-engineer; records only, nothing run, no browser, no build, no dispatch)
+- **Pass (the delivery lead's tester, relayed):** L-H1-2, the phone drawer at levels 3 and 4 (SE-1: each name a readable column, never one or two letters a line; no sideways scroll; iPhone 17 Pro Max).
+- **Not done:** L-H1-3, the iPad held wide (1024 px or wider), tree floor 300 px with a finger (DL-819 F-1). It is part of the S6 (a) known gap accepted at the G8 sign-off on 22 Dec 2026, to be read again on the first update's own hand checks.
+- **To close:** QA verifies L-H1-3 on a tablet (or master and the delivery lead rule it closed on the phone look). Until then the Jira Bug stays open.

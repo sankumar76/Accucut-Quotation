@@ -9,6 +9,16 @@
 | Update, 22 Dec (later) | **The delivery lead answered the once-only question** (relayed by the coordinator): **H-2 step 5 (finger) was NOT DONE** (no touch-screen device; the earlier Pass was a mistake, corrected in the guide); **iOS 27.0.1**; **Safari's Back arrow** at 1A and 1B, not a swipe; the message **"Enter 0 or more, with up to 2 decimals."** appeared after typing 1.234. Master's DL-938 (`5cdd22e0`) was read; this file's wording follows it. The "not stated" fields below are replaced, and H-2 step 5 is corrected, in sections 1, 3, 5, 7 and 9 |
 | Status | **Reading only. Every grade below is QA's proposal; master ruled on them in DL-938 (22 Dec).** The sheet's section 6 is filled in (it is a record of what was relayed) |
 
+## Signed 22 Dec 2026
+
+The delivery lead signed G8 in writing on 22 Dec 2026, verbatim: "G8: Yes to S1-S5 and S7-S20 (every row marked Pass was run by my tester; 2A step 5 and the tablet items were not). S6: (a). S15: keep." What that does to this file (added by QA after the sign-off; records only, nothing run; sections 1 to 9 below are the reading as it stood before the sign-off and are not rewritten):
+
+- **H-1 (section 5):** the delivery lead signed line S1, so the "open before closing" items (a) and (b) of section 5 are met. **DEF-152 is closed, Verified** (Jira AQP-508 Done) and G8-C-DEF152-IOS is closed in QA's records. Residual for the first update's hand checks (RISK-039): the iOS edge swipe, and Firefox.
+- **H-2 (section 7):** S6 (a) accepts A9 (4), the finger tap on a tablet, as not met by a pass. **DEF-131 is closed for G8** (Jira AQP-488 Done): A9 (1) to (3) met by hand; A9 (4) moves to the first update's hand checks. H-2 step 5 stays "not done".
+- **iPad lines (section 6):** L-H1-3, L-H1-4, the iPad half of L-H1-1, Part D's touch half and A9 (4) are the known gap (RISK-062), accepted under S6 (a) with a release-notes line; they are read again on the first update's own hand checks. Because of them DEF-223 (AQP-650), DEF-225 (AQP-652) and DEF-227 (AQP-654) stay open at Fixed, CI-proven, not Verified, with their phone and mouse looks recorded as Pass.
+- **S20:** every row recorded Pass was run by the tester and held; H-2 step 5 and the tablet items were not run.
+- **Other records updated the same day:** DEF-200 closed at 2 of 2 on N-5 (Jira AQP-567 Done); DEF-216 verified by the hand look (Jira AQP-643 Done). **Unchanged:** DEF-188 (Sev-3, open, hardening window), DEF-238 (Sev-2, open, first update), DEF-171 (Sev-2, open, first update), DEF-087, DEF-163 and DEF-173 (Sev-2, carried under S5, real-hardware proof deferred with the local install).
+
 ## 1. Per-check verdicts
 
 | Check | Defect / line | Recorded | QA reading (proposal) | Evidence and its limit |
