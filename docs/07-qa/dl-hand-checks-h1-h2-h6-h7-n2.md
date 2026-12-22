@@ -3,7 +3,7 @@
 **VERSION 1.4 FOR THE DELIVERY LEAD (21 Dec 2026, after the iPhone report and master's DL-937).** Only section 2 (H-1) and the H-1 part of the record table (section 6) changed; every other section is the text of 1.3. Run H-1 on the hosted preview deployed from `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (section 0a), as before.
 
 ### Results recorded 22 Dec 2026 (QA; the steps are not changed, so the version stays 1.4)
-The delivery lead's tester filled in the guide on **22 Dec 2026 (about 05:00 ET)** on the deployment of `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (typed in full), with an **iPhone 17 Pro Max (Safari 27.0.1; iOS version not written down)**, a **PC (Windows 11 Pro, Chrome 159.0.8154.113)** and **Excel desktop 2611**. Every row was recorded **Pass**, except **L-H1-3 and L-H1-4, "No iPad" (not done)**. The "What I saw" column was empty, so the record is Pass or not done and nothing more. Section 6 holds the rows; QA's reading, with the gaps, is `docs/07-qa/hand-checks-N5-543cb520-results.md`. **QA proposes** that H-1 (steps 1 to 11) is PASS under DL-937 (7) and that the iPad lines are a known gap that does not decide H-1; **master rules**. Not covered by the guide: L-4a and L-10 (optional by the sheet), Part D (no pass term), and the sheet's H-7 step 3 (close the file without saving).
+The delivery lead's tester filled in the guide on **22 Dec 2026 (about 05:00 ET)** on the deployment of `543cb5209a25ce718ec5084fb7ce2b02a56b6368` (typed in full), with an **iPhone 17 Pro Max (iOS 27.0.1, Safari 27.0.1)**, a **PC (Windows 11 Pro, Chrome 159.0.8154.113)** and **Excel desktop 2611**. Every row was recorded **Pass**, except **L-H1-3 and L-H1-4, "No iPad" (not done)**, and **H-2 step 5 (finger), which the delivery lead corrected on 22 Dec to NOT DONE: there was no touch-screen device, and the earlier Pass was a mistake**. The "What I saw" column was empty, so the record is Pass or not done and nothing more. **The delivery lead then answered the once-only question (22 Dec, relayed):** iOS **27.0.1**; every Back in 1A and 1B was **Safari's Back arrow**, not an edge swipe; and the message **"Enter 0 or more, with up to 2 decimals."** appeared after typing 1.234. Section 6 holds the rows; QA's reading, with the gaps, is `docs/07-qa/hand-checks-N5-543cb520-results.md`. **Master's DL-938 (22 Dec):** H-1 is PASS on the iPhone under DL-937 (7) (DEF-152 closes when the delivery lead signs the line at the G8 sign-off); the iPad lines are a known gap and not a G8 term; H-2 passes on A9 (1) to (3), and A9 (4) (a finger on a tablet) is not shown, now on any device. Not covered by the guide: L-4a and L-10 (optional by the sheet), Part D (no pass term), and the sheet's H-7 step 3 (close the file without saving).
 
 ### What changed in 1.4
 - **Why.** On 21 Dec the delivery lead ran E1 and E2 on an iPhone (Safari, drawer form of the tree). **No leave dialog appeared, and the words typed were kept** when the row was opened again. Master ruled (DL-937) that this is **not a product defect**: the page saves a text when its box is left and every 30 s, a leave with nothing unsaved goes through with no question **by design**, and "words kept" means "words saved". The old sheet's rule "H-1 fails if a dialog does not appear" was written for a state its steps did not reliably produce. That is a **step-sheet error** (Sev-4, documentation; no DEF number, no Jira Bug, as on 7 Dec). QA's analysis: `docs/07-qa/h1-no-dialog-analysis-2026-12-21.md`.
@@ -404,7 +404,7 @@ On the hosted preview **deployed from N-5**, a **new download made now** (never 
 
 Fill this in and send it back (or send the failing step as in section 1). Use "pass", "fail", "known limit seen (A1, B2, C1, C2, E1 and so on)" or "not done" per row.
 
-**Filled in by QA on 22 Dec 2026 from the coordinator's relay of the delivery lead's tester guide (a separate document, revision 283); nothing was run by QA.** Every result below is the tester's own "Pass" or "Not done". The guide's "What I saw" column was **empty on every row**, so no row carries a note, a measurement, a "known limit seen" or a "not drawn". The relay is the coordinator's rendering (DL-007); master did not see the guide. The per-check reading is `docs/07-qa/hand-checks-N5-543cb520-results.md`.
+**Filled in by QA on 22 Dec 2026 from the coordinator's relay of the delivery lead's tester guide (a separate document, revision 283); nothing was run by QA.** Every result below is the tester's own "Pass" or "Not done". The guide's "What I saw" column was **empty on every row**, so no row carries a note, a measurement, a "known limit seen" or a "not drawn". The relay is the coordinator's rendering (DL-007); master did not see the guide. **Answers and a correction of 22 Dec (the delivery lead, once-only question, relayed by the coordinator):** (1) **H-2 step 5 (finger) was NOT DONE**, because there was no touch-screen device; the earlier "Pass" was a mistake, and the guide's row now reads "Not done". (2) The phone is an **iPhone 17 Pro Max, iOS 27.0.1, Safari 27.0.1**. (3) 1A and 1B were done with **Safari's Back arrow, not a swipe**. (4) The message **"Enter 0 or more, with up to 2 decimals."** appeared after typing 1.234. The per-check reading is `docs/07-qa/hand-checks-N5-543cb520-results.md`.
 
 | Field | Value |
 |-------|-------|
@@ -414,8 +414,8 @@ Fill this in and send it back (or send the failing step as in section 1). Use "p
 | PC or laptop used for H-2, H-6 and H-7: model, OS version, browser and its version | PC: **Windows 11 Pro, Chrome 159.0.8154.113** (model not stated) |
 | Desktop Excel version used for H-7 | **Excel desktop, version 2611** |
 | Who ran it | The delivery lead's tester (name not recorded here) |
-| Phone | **iPhone 17 Pro Max, Safari 27.0.1. The iOS version was NOT written down** (see the results note: Safari's number follows the iOS number since 2025, which would suggest iOS 27.0.x; that is QA's inference, not a record) |
-| iPad | **None used** ("No iPad") |
+| Phone | **iPhone 17 Pro Max, iOS 27.0.1, Safari 27.0.1** (the iOS version was not in the guide; the delivery lead gave it on 22 Dec) |
+| iPad | **None used** ("No iPad"). **No touch-screen device of any kind was used** (22 Dec answer), so H-2 step 5 is not done either |
 
 ### Report received 21 Dec 2026 (recorded by QA from the coordinator's relay; nothing run; kept as history, superseded for H-1 by the 22 Dec report below)
 | Item | Value |
@@ -431,20 +431,20 @@ Fill this in and send it back (or send the failing step as in section 1). Use "p
 
 ### Report received 22 Dec 2026 (recorded by QA from the coordinator's relay; nothing run)
 
-**Guide row to sheet line.** The guide's rows are the tester's own numbering; the mapping to this sheet is QA's reading and is listed in full in `docs/07-qa/hand-checks-N5-543cb520-results.md` section 2. Every row the guide has was recorded **Pass**, except 1C.3 and 1C.4, recorded "No iPad".
+**Guide row to sheet line.** The guide's rows are the tester's own numbering; the mapping to this sheet is QA's reading and is listed in full in `docs/07-qa/hand-checks-N5-543cb520-results.md` section 2. Every row the guide has was recorded **Pass**, except 1C.3 and 1C.4, recorded "No iPad", and **2A step 5 (finger), corrected by the delivery lead on 22 Dec to "Not done"**.
 
 ### H-1 (device columns: A is required, B is an optional extra). Steps 1 to 11 of section 2 (version 1.4)
 
-| Item | Device A (model, OS, Safari version): **iPhone 17 Pro Max, iOS not written down, Safari 27.0.1** | Device B, optional (model, OS, Safari version): |
+| Item | Device A (model, OS, Safari version): **iPhone 17 Pro Max, iOS 27.0.1, Safari 27.0.1** | Device B, optional (model, OS, Safari version): |
 |------|------|------|
-| How you went back at each Back (edge swipe or Safari's Back arrow) | **Not written down** (the "What I saw" column is empty). Not a pass term; QA asks once | not used |
+| How you went back at each Back (edge swipe or Safari's Back arrow) | **Safari's Back arrow at every Back of 1A and 1B** (the delivery lead, 22 Dec); no edge swipe. The edge swipe was not tried | not used |
 | Step 1 (part A: words, tap outside, Back; no dialog; words there) | **Pass** (guide 1A step 1) | |
-| Step 2 | **Pass** (1A step 2). The message under the box is the Expect of this step; no wording was recorded | |
+| Step 2 | **Pass** (1A step 2). The message **"Enter 0 or more, with up to 2 decimals." appeared** after typing 1.234 (the delivery lead, 22 Dec) | |
 | Step 3 | **Pass** (1A step 3): the leave dialog appeared | |
 | Step 4 | **Pass** (1A step 4) | |
 | Step 5 | **Pass** (1A step 5): the dialog stayed open with its "not saved" line | |
 | Step 6 | **Pass** (1A step 6) | |
-| Step 7 | **Pass** (1B step 1) | |
+| Step 7 | **Pass** (1B step 1). The same message appeared (22 Dec answer: "after typing 1.234"; the answer does not name the step) | |
 | Step 8 | **Pass** (1B step 2): the dialog at once, drawer open behind it | |
 | Step 9 | **Pass** (1B step 3) | |
 | Step 10 | **Pass** (1B step 4): row 1 opened, drawer closed, QTY per Assy back to its earlier value | |
@@ -466,7 +466,7 @@ Fill this in and send it back (or send the failing step as in section 1). Use "p
 | H-2 step 2 (one row) | PC | **Pass** (2A.2) | |
 | H-2 step 3 (five rows, no row moves) | PC | **Pass** (2A.3) | |
 | H-2 step 4 (keyboard) | PC | **Pass** (2A.4) | |
-| H-2 step 5 (touch) | **Not stated.** The sheet says an iPad or a tablet; there was no iPad | **Pass** (2A.5, "finger") | Device to be asked once. Sheet allowance: "if no tablet is at hand, write 'step 5 not done'" |
+| H-2 step 5 (touch) | **None.** The sheet says an iPad or a tablet; there was no iPad and no touch-screen device | **Not done.** The guide first showed Pass (2A.5, "finger"); the delivery lead corrected it on 22 Dec: the Pass was a mistake, and the guide's row now reads "Not done" | The sheet's own allowance: "if no tablet is at hand, write 'step 5 not done'". A9 (4) is not shown on any device |
 | L-1 Draft, nothing calculated | PC | **Pass** (2B.1) | |
 | L-2 Prepared, figures and link | PC | **Pass** (2B.2) | |
 | L-3 card top and scroll end | PC | **Pass** (2B.3) | |
