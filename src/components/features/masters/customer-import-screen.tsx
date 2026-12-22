@@ -20,9 +20,6 @@ import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
 import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-limits';
 
 import { FileLayoutHelp } from './customer-import-file-help';
-import { CustomerImportDownloadNotice, CustomerListHelpDownload } from './customer-import-download-view';
-import { CustomerListDownloadButton } from './customer-list-download-view';
-import { resetBefore, useCustomerListDownload, type CustomerListDownloadState } from './use-customer-list-download';
 import {
   announcement,
   BUSY_TEXT,
@@ -56,7 +53,10 @@ import {
   refusalSentence,
   type RefusalGroup,
 } from './customer-import-texts';
+import type { ConfirmDialogProps } from './customer-import-confirm-dialog';
+import { IMPORT_FAILED_TEXT, IMPORT_FAILED_TITLE, OUT_OF_DATE_TEXT, OUT_OF_DATE_TITLE } from './customer-import-confirm-texts';
 import type { PreviewViewProps } from './customer-import-preview-view';
+import type { ResultViewProps } from './customer-import-result-view';
 import { fileSizeText, useCustomerImport, type ImportPhase } from './use-customer-import';
 
 /**
@@ -69,7 +69,11 @@ import { fileSizeText, useCustomerImport, type ImportPhase } from './use-custome
 /** The preview step's code is fetched after the page is up, by a bare `import()` (NFR-009: the page is held to 200 KB of first-load JavaScript, and the Choose step needs none of the six tabs). */
 const loadPreviewView = (): Promise<ComponentType<PreviewViewProps>> => import('./customer-import-preview-view').then((module) => module.CustomerImportPreviewView);
 
-const stepIndex = (phase: ImportPhase): number => (phase.step === 'preview' ? 1 : 0);
+/** The password dialog and the result are fetched after the page is up too: the dialog as soon as a preview is shown (it opens on the press of Import), the result when there is one. */
+const loadConfirmDialog = (): Promise<ComponentType<ConfirmDialogProps>> => import('./customer-import-confirm-dialog').then((module) => module.CustomerImportConfirmDialog);
+const loadResultView = (): Promise<ComponentType<ResultViewProps>> => import('./customer-import-result-view').then((module) => module.CustomerImportResultView);
+
+const stepIndex = (phase: ImportPhase): number => (phase.step === 'result' ? 2 : phase.step === 'preview' ? 1 : 0);
 
 function Steps({ current }: { readonly current: number }) {
   return (
@@ -115,12 +119,6 @@ function refusalNotice(refusal: PreviewRefusal) {
 /** The refusals whose card carries the primary button in its foot (the three header refusals, as drawn); the others have it in a row under the card (or alone). */
 const HEADER_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_MISSING', 'IMPORT_HEADING_TWICE', 'IMPORT_COLUMN_UNNAMED'];
 
-/**
- * The refusals that offer the current list beside "Choose another file" (ux-spec 0.11.14 part 8; AQP-585 AC-8): the file's own layout is what is wrong, and the current list is the template that has the right one. Not "too many
- * rows" or "cannot be opened": the template does not help there.
- */
-const TEMPLATE_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_MISSING', 'IMPORT_HEADING_TWICE', 'IMPORT_COLUMN_UNNAMED', 'IMPORT_SHEET_MISSING', 'IMPORT_NO_ROWS'];
-
 function ChooseAnotherButton({ onClick }: { readonly onClick: () => void }) {
   return (
     <Button onClick={onClick}>
@@ -148,19 +146,13 @@ function ChipGroup({ group }: { readonly group: RefusalGroup }) {
 
 /**
  * The page of a whole-file refusal below the notice: the card "What does not match" with its groups (each label an `h3`) and the paragraph, and "Choose another file" as the primary button, in the card's foot for the
- * three header refusals and in a row under the card, or alone, for the others. No file box and no "How this import works" (0.11.14 part 3). In five refusals "Download the current list" is beside the primary button, with
- * the same words and states as elsewhere, and after a download the one line of what the list holds and that it is the template (0.11.14 part 8).
+ * three header refusals and in a row under the card, or alone, for the others. No file box, no "How this import works", no download control and no placeholder for one (0.11.14 part 3; the download is story 14.04's).
  */
-export function RefusalPage({ refusal, onChooseAnother, download }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void; readonly download: CustomerListDownloadState }) {
+function RefusalPage({ refusal, onChooseAnother }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void }) {
   const detail = refusalDetail(refusal);
   const inFoot = HEADER_REFUSALS.includes(refusal.code);
   const titleId = useId();
-  const buttons = (
-    <>
-      <ChooseAnotherButton onClick={onChooseAnother} />
-      {TEMPLATE_REFUSALS.includes(refusal.code) ? <CustomerListDownloadButton download={download} /> : null}
-    </>
-  );
+  const button = <ChooseAnotherButton onClick={onChooseAnother} />;
   return (
     <>
       {detail.title === null ? null : (
@@ -176,11 +168,10 @@ export function RefusalPage({ refusal, onChooseAnother, download }: { readonly r
             {detail.note === null ? null : <p>{detail.note}</p>}
             {detail.template === null ? null : <ChipGroup group={detail.template} />}
           </CardContent>
-          {inFoot ? <CardFooter>{buttons}</CardFooter> : null}
+          {inFoot ? <CardFooter>{button}</CardFooter> : null}
         </Card>
       )}
-      {inFoot ? null : <div className="flex flex-wrap gap-s-3">{buttons}</div>}
-      <CustomerImportDownloadNotice state={download.state} place="refusal" />
+      {inFoot ? null : <div className="flex flex-wrap gap-s-3">{button}</div>}
     </>
   );
 }
@@ -194,19 +185,15 @@ function uploadProblem(phase: ImportPhase): string | null {
 }
 
 export function CustomerImportScreen() {
-  const { phase, file, choose: chooseFile, remove: removeFile, preview: previewFile, cancel: cancelImport } = useCustomerImport();
-  // One download of the current list for the whole screen: the file help, the preview's card and the refusal page share it, so what one did is what the others show (story 14.04).
-  const download = useCustomerListDownload();
-  // The line belongs to the page on which the button was pressed (ux-spec 0.11.18 part 1, Lifetime): it goes back to idle when "Choose another file" is pressed (it removes the file), when a file is chosen, replaced or
-  // removed, when Preview import is pressed, and when Cancel import or Back to customers is pressed. A refusal or a preview that comes later never opens with a line, a failure or a busy notice of an earlier page.
-  const choose = resetBefore(download.reset, chooseFile);
-  const remove = resetBefore(download.reset, removeFile);
-  const preview = resetBefore(download.reset, previewFile);
-  const cancel = resetBefore(download.reset, cancelImport);
+  const { phase, file, choose, remove, preview, cancel, confirm, openConfirm, closeConfirm, confirmImport, previewAgain } = useCustomerImport();
   const { Component: PreviewView, failed: previewViewFailed } = useLazyComponent<PreviewViewProps>(loadPreviewView, phase.step === 'preview');
+  const { Component: ConfirmDialog } = useLazyComponent<ConfirmDialogProps>(loadConfirmDialog, phase.step === 'preview');
+  const { Component: ResultView, failed: resultViewFailed } = useLazyComponent<ResultViewProps>(loadResultView, phase.step === 'result');
   const input = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
   const focusChoose = useRef(false);
+  const focusPreviewButton = useRef(false);
   const hintId = useId();
   const whyDisabledId = useId();
   const problem = uploadProblem(phase);
@@ -215,7 +202,8 @@ export function CustomerImportScreen() {
   const checkingSlow = useDelayedSpinner(reading);
   const showChosen = file !== null && problem === null;
   const refusedFile = phase.step === 'refused' && phase.refusal.kind === 'file' ? phase.refusal.refusal : null;
-  const noticeShows = phase.step === 'failed' || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
+  const confirmNotice = phase.step === 'preview' && (confirm.failed || confirm.outOfDate);
+  const noticeShows = phase.step === 'failed' || confirmNotice || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
 
   // Focus goes to the notice when a check ends without a preview, once for each answer: the phase is a new object for each one, and nothing here runs while the Admin types or chooses.
   // After "Choose another file" the Choose state is back and focus goes to "Choose file"; the file dialog is not opened by itself (0.11.14 part 3).
@@ -224,8 +212,12 @@ export function CustomerImportScreen() {
     else if (phase.step === 'choose' && (focusChoose.current || phase.notice === 'cancelled')) {
       focusChoose.current = false;
       chooseButton.current?.focus();
+    } else if (phase.step === 'chosen' && focusPreviewButton.current) {
+      // After "Preview again" the button that was pressed is gone: focus goes to "Preview import", the next thing the Admin presses (ux-spec 0.60 part 4).
+      focusPreviewButton.current = false;
+      previewButton.current?.focus();
     }
-  }, [phase, noticeShows]);
+  }, [phase, noticeShows, confirm.failed, confirm.outOfDate]);
 
   return (
     <>
@@ -245,12 +237,47 @@ export function CustomerImportScreen() {
           {EXPIRED_TEXT}
         </Notice>
       ) : null}
+      {phase.step === 'preview' && confirm.failed ? (
+        <Notice tone="danger" title={IMPORT_FAILED_TITLE} focusId={NOTICE_ID}>
+          {IMPORT_FAILED_TEXT}
+        </Notice>
+      ) : null}
+      {phase.step === 'preview' && confirm.outOfDate ? (
+        <Notice tone="warn" title={OUT_OF_DATE_TITLE} role="alert" focusId={NOTICE_ID}>
+          {OUT_OF_DATE_TEXT}
+        </Notice>
+      ) : null}
       {phase.step === 'failed' ? (
         <Notice tone="danger" title={COULD_NOT_CHECK_TITLE} focusId={NOTICE_ID}>
           {COULD_NOT_CHECK_TEXT}
         </Notice>
       ) : null}
       {phase.step === 'refused' ? refusalNotice(phase.refusal) : null}
+      {phase.step === 'result' ? (
+        ResultView === null ? (
+          <div aria-busy="true" className="flex flex-col gap-s-4">
+            {resultViewFailed ? (
+              <Notice tone="danger" title={COULD_NOT_CHECK_TITLE}>
+                {COULD_NOT_CHECK_TEXT}
+              </Notice>
+            ) : (
+              <Card className="flex flex-col gap-s-3 p-s-4">
+                <Skeleton className="h-s-4 w-full" />
+                <Skeleton className="h-s-4 w-full" />
+              </Card>
+            )}
+          </div>
+        ) : (
+          <ResultView
+            result={phase.result}
+            preview={phase.preview}
+            onChooseAnother={() => {
+              focusChoose.current = true;
+              remove();
+            }}
+          />
+        )
+      ) : null}
       {phase.step === 'preview' ? (
         PreviewView === null ? (
           <div aria-busy="true" className="flex flex-col gap-s-4">
@@ -266,14 +293,20 @@ export function CustomerImportScreen() {
             )}
           </div>
         ) : (
-          <PreviewView preview={phase.preview} fileName={file?.name ?? 'the file'} fileSize={file === null ? '' : fileSizeText(file.size)} onCancel={cancel} download={download}
+          <PreviewView preview={phase.preview} fileName={file?.name ?? 'the file'} fileSize={file === null ? '' : fileSizeText(file.size)} onCancel={cancel}
+            confirm={confirm}
+            onImport={openConfirm}
+            onPreviewAgain={() => {
+              focusPreviewButton.current = true;
+              previewAgain();
+            }}
             onChooseAnother={() => {
               focusChoose.current = true;
               remove();
             }}
           />
         )
-      ) : refusedFile === null ? (
+      ) : phase.step === 'result' ? null : refusedFile === null ? (
         <>
           <Notice tone="warn" title={HOW_IT_WORKS_TITLE}>
             <ul className="list-disc pl-s-5">
@@ -345,18 +378,14 @@ export function CustomerImportScreen() {
                   </Button>
                 )}
               </div>
-              <FileLayoutHelp>
-                <CustomerListHelpDownload download={download} />
-              </FileLayoutHelp>
+              <FileLayoutHelp />
             </CardContent>
             <CardFooter>
               <Button variant="secondary" asChild>
-                <Link href="/masters/customers" onClick={download.reset}>
-                  {CANCEL}
-                </Link>
+                <Link href="/masters/customers">{CANCEL}</Link>
               </Button>
               <span className="flex-1" />
-              <Button disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
+              <Button ref={previewButton} disabled={file === null || reading} loading={checkingSlow} {...(reading && !checkingSlow ? { 'aria-busy': true } : {})} {...(file === null ? { 'aria-describedby': whyDisabledId } : {})} onClick={preview}>
                 {reading ? null : <Icon icon={Search} />}
                 {reading ? CHECKING_BUTTON : PREVIEW_BUTTON}
               </Button>
@@ -372,13 +401,13 @@ export function CustomerImportScreen() {
       ) : (
         <RefusalPage
           refusal={refusedFile}
-          download={download}
           onChooseAnother={() => {
             focusChoose.current = true;
             remove();
           }}
         />
       )}
+      {ConfirmDialog !== null && phase.step === 'preview' ? <ConfirmDialog state={confirm} totals={phase.preview.totals} onSubmit={confirmImport} onClose={closeConfirm} /> : null}
       {reading ? (
         <div aria-busy="true" className="flex flex-col gap-s-4">
           <p className="sr-only" role="status">

@@ -194,9 +194,9 @@ describe('AC-5: no review code reaches the Engineer', () => {
     const dialogFile = folder.find((file) => file.path === RECALCULATE_DIALOG)?.text ?? '';
     expect(dialogFile).toMatch(/^\s*['"]use client['"]/m);
     expect(dialogFile.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')).not.toMatch(/schemas\/|estimate-review|@\/server\/|calculation-|row-outputs|product-totals|figure-state/);
-    // The action bar imports the button; the Approve button imports the one id of the "Calculated ..." line (`recalculate-ids.ts`, constants only) so that focus can go there after "Show the new figures".
+    // The action bar imports the button; the Approve button and the "Calculated ..." line itself (`calculated-line.tsx`, under the tiles since AQP-646) import the one id of the line (`recalculate-ids.ts`, constants only) so that focus can go there after "Show the new figures".
     const importers = ALL.filter((file) => file.path !== RECALCULATE_BUTTON && /estimate-recalculate\//.test(file.text)).map((file) => file.path);
-    expect(importers).toEqual([APPROVE_BUTTON, 'src/components/features/estimate-review/review-actions.tsx']);
+    expect(importers).toEqual([APPROVE_BUTTON, 'src/components/features/estimate-review/calculated-line.tsx', 'src/components/features/estimate-review/review-actions.tsx']);
     expect(ALL.filter((file) => file.path === APPROVE_BUTTON).every((file) => !/estimate-recalculate\/recalculate-button/.test(file.text))).toBe(true);
   });
 

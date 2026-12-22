@@ -23,29 +23,25 @@ export interface StoredFile {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** Set only for a file the portal made and names itself: the answer is then an attachment of this name. */
   readonly fileName?: string | undefined;
-  /** Extra headers a route adds (STORY-14.04: the number of customers in the customer list). The fixed headers below are set over them, so none can be replaced. */
-  readonly headers?: Readonly<Record<string, string>> | undefined;
 }
 
 /** What a download route's schema must give: the type and the bytes (and, for a file the portal names, its name), read back from the parsed answer so nothing is taken on trust. */
-export const STORED_FILE_SHAPE = z.object({ mime: z.string(), bytes: z.instanceof(Uint8Array), fileName: z.string().optional(), headers: z.record(z.string(), z.string()).optional() });
+export const STORED_FILE_SHAPE = z.object({ mime: z.string(), bytes: z.instanceof(Uint8Array), fileName: z.string().optional() });
 
 export function fileResponse(file: StoredFile, requestId: string): Response {
   // A name that is not one the export makes throws inside `attachmentDisposition` (a mistake in the code), before any response exists.
   const disposition = file.fileName === undefined ? 'inline' : attachmentDisposition(file.fileName);
-  // The route's extra headers go in first and the fixed ones are `set` over them, so no route can replace one, in any capitals.
-  const headers = new Headers(file.headers);
-  for (const [name, value] of Object.entries({
-    'Content-Type': file.mime,
-    'Content-Length': String(file.bytes.byteLength),
-    'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': NO_STORE,
-    'Content-Disposition': disposition,
-    'Content-Security-Policy': API_CONTENT_SECURITY_POLICY,
-    'Cross-Origin-Resource-Policy': 'same-origin',
-    [REQUEST_ID_HEADER]: requestId,
-  })) {
-    headers.set(name, value);
-  }
-  return new Response(file.bytes, { status: 200, headers });
+  return new Response(file.bytes, {
+    status: 200,
+    headers: {
+      'Content-Type': file.mime,
+      'Content-Length': String(file.bytes.byteLength),
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': NO_STORE,
+      'Content-Disposition': disposition,
+      'Content-Security-Policy': API_CONTENT_SECURITY_POLICY,
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      [REQUEST_ID_HEADER]: requestId,
+    },
+  });
 }

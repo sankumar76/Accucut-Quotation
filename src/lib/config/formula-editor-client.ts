@@ -25,7 +25,7 @@ export interface FormulaPreviewView {
   readonly estimateCode: string;
   readonly slNo: string | null;
   readonly value: string | null;
-  /** Two decimals, or the dash. */
+  /** Two decimals, or Not available. */
   readonly shown: string;
   readonly operands: ReadonlyArray<PreviewOperandView>;
 }

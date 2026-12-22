@@ -88,7 +88,7 @@ describe('the file after any other answer', () => {
 
 const TOTALS = { rowsRead: 1, toAdd: 1, toUpdate: 0, toRestore: 0, noChange: 0, problemRows: 0, rowsWithWarnings: 0, clearedFields: 0, customersWithClearedFields: 0, removedNumbers: 0, customersWithRemovedNumbers: 0, spellingChanges: 0 };
 const previewOf = (expiresAt: string): CustomerImportPreview => ({
-  version: 1,
+  version: 2,
   token: 'invented.token',
   previewId: '22222222-2222-4222-8222-222222222222',
   previewedAt: '2026-12-14T10:00:00.000Z',
@@ -133,12 +133,30 @@ describe('the preview step (AC-10)', () => {
     expect(hook.render()).toMatchObject({ phase: { step: 'choose', notice: 'expired' }, file: null });
   });
 
-  it('a preview that is already past its time on arrival expires at once', async () => {
+  it('is still there just before its 30 minutes are up, and gone just after (AC-9; SQR-583-50)', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-14T11:00:00.000Z'));
+    vi.setSystemTime(new Date('2026-12-14T10:00:00.000Z'));
     const hook = await previewWith('2026-12-14T10:30:00.000Z');
-    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(30 * 60 * 1000 - 1);
+    expect(hook.render().phase.step).toBe('preview');
+    vi.advanceTimersByTime(2);
     expect(hook.render().phase).toMatchObject({ step: 'choose', notice: 'expired' });
+  });
+
+  it('counts the server\'s own interval from when the answer arrives, so a browser clock that is wrong changes nothing (SQR-583-50)', async () => {
+    vi.useFakeTimers();
+    // The browser's clock is two hours fast, and the server's preview was made at 10:00 and expires at 10:30.
+    vi.setSystemTime(new Date('2026-12-14T12:00:00.000Z'));
+    const fast = await previewWith('2026-12-14T10:30:00.000Z');
+    vi.advanceTimersByTime(30 * 60 * 1000 - 1);
+    expect(fast.render().phase.step).toBe('preview');
+    vi.advanceTimersByTime(2);
+    expect(fast.render().phase).toMatchObject({ step: 'choose', notice: 'expired' });
+    // And two hours slow: the preview still goes after its 30 minutes, not after two and a half hours.
+    vi.setSystemTime(new Date('2026-12-14T07:30:00.000Z'));
+    const slow = await previewWith('2026-12-14T10:30:00.000Z');
+    vi.advanceTimersByTime(30 * 60 * 1000 + 1);
+    expect(slow.render().phase).toMatchObject({ step: 'choose', notice: 'expired' });
   });
 
   it('leaving the screen clears the timer', async () => {

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
+import { OUT_OF_DATE_TEXT } from '@/components/features/masters/customer-import-confirm-texts';
+
 import {
+  P11_CHANGED_OR_DELETED,
+  P11_TAKEN,
   SPELLING_FOOT,
+  actionChangedSentence,
   cardBadges,
   firstTab,
   howReadLines,
+  losesData,
   nothingToImport,
   reasonSentence,
   summaryLines,
@@ -60,6 +66,48 @@ describe('the reasons (AC-8), in the spec\'s sentences', () => {
     expect(say({ code: 'P02', column: 'Customer Name' })).toBe('Customer Name is empty.');
     expect(say({ code: 'P03', column: 'Customer Code', limit: 10 })).toBe('Customer Code is longer than 10 characters.');
     expect(say({ code: 'P04', column: 'Address' })).toBe('Address has a character that cannot be printed (a hidden or control character).');
+  });
+
+  it('P11 says the customer changed after the preview and where to look (STORY-14.03, SCR-28 "Skipped rows"; ux-spec 0.60 part 1, name-only for "taken")', () => {
+    expect(say({ code: 'P11', column: 'Customer Code' })).toBe('Changed after the preview: this customer was changed or deleted in the meantime. Check the Customers list and import this row again.');
+    expect(say({ code: 'P11', column: 'Customer Name', taken: true })).toBe(
+      'Changed after the preview: this name was taken by another customer in the meantime. Check the Customers list and import this row again.',
+    );
+    expect(P11_TAKEN).toBe(say({ code: 'P11', column: 'Customer Name', taken: true }));
+    expect(P11_CHANGED_OR_DELETED).toBe(say({ code: 'P11', column: 'Customer Code' }));
+  });
+
+  describe('the third P11 sentence, a row whose action is not the one the preview showed (ux-spec 0.61 part 2)', () => {
+    const changedTo = (was: 'add' | 'update' | 'restore' | 'noChange' | 'problem', now: 'add' | 'update' | 'restore' | 'noChange') => say({ code: 'P11', column: 'Customer Code', was, now });
+
+    it('says each of the five examples of the spec, word for word', () => {
+      expect(changedTo('problem', 'add')).toBe('Changed after the preview: this row was to be skipped, and it would now be added. Preview the file again and import this row.');
+      expect(changedTo('update', 'restore')).toBe('Changed after the preview: this row was to be updated, and it would now be brought back. Preview the file again and import this row.');
+      expect(changedTo('add', 'update')).toBe('Changed after the preview: this row was to be added, and it would now be updated. Preview the file again and import this row.');
+      expect(changedTo('noChange', 'update')).toBe('Changed after the preview: this row was to be left as it is, and it would now be updated. Preview the file again and import this row.');
+      expect(changedTo('update', 'noChange')).toBe('Changed after the preview: this row was to be updated, and it now matches the portal. Nothing more is needed for it.');
+    });
+
+    it('is made for every pair of different actions, with words only from the fixed lists, and never for a pair of equal actions', () => {
+      const was = ['add', 'update', 'restore', 'noChange', 'problem'] as const;
+      const now = ['add', 'update', 'restore', 'noChange'] as const;
+      for (const before of was) {
+        for (const after of now) {
+          const sentence = actionChangedSentence(before, after);
+          if (before === after) expect(sentence).toBeNull();
+          else expect(sentence).toMatch(/^Changed after the preview: this row was to be (added|updated|brought back|skipped|left as it is), and (it would now be (added|updated|brought back)\. Preview the file again and import this row|it now matches the portal\. Nothing more is needed for it)\.$/);
+        }
+      }
+    });
+
+    it('a P11 that holds only one of the two members, or equal ones, falls back to the changed-or-deleted sentence', () => {
+      expect(say({ code: 'P11', column: 'Customer Code', was: 'add' })).toBe(P11_CHANGED_OR_DELETED);
+      expect(say({ code: 'P11', column: 'Customer Code', was: 'update', now: 'update' })).toBe(P11_CHANGED_OR_DELETED);
+    });
+
+    it('rule 1 comes before rule 2: a reason that is "taken" gets the taken sentence even with was and now', () => {
+      expect(say({ code: 'P11', column: 'Customer Name', taken: true, was: 'add', now: 'update' })).toBe(P11_TAKEN);
+    });
   });
 
   it('P05 names the other row and its Code, and says both rows are skipped', () => {
@@ -125,6 +173,23 @@ describe('the warnings (AC-8)', () => {
   });
 });
 
+describe('which rows lose data (ux-spec 0.58 part 1; SQR-583-47)', () => {
+  const phones = (removedCount: number, entries: Array<{ number: string; status: 'kept' | 'new' | 'removed' }> = []) => ({ changed: removedCount > 0 || entries.length > 0, stored: [], entries, removedCount, allRemoved: false });
+
+  it('is true for a cleared field, for a removed number, for a swap of one number for another, and for both', () => {
+    expect(losesData({ clearedFields: 1, phones: phones(0) })).toBe(true);
+    expect(losesData({ clearedFields: 0, phones: phones(2) })).toBe(true);
+    expect(losesData({ clearedFields: 0, phones: phones(1, [{ number: '00000 00002', status: 'new' }, { number: '00000 00001', status: 'removed' }]) })).toBe(true);
+    expect(losesData({ clearedFields: 3, phones: phones(1) })).toBe(true);
+  });
+
+  it('is false for an added number, for the same numbers in a new order, and for a change that clears nothing (a spelling or a value)', () => {
+    expect(losesData({ clearedFields: 0, phones: phones(0, [{ number: '00000 00001', status: 'kept' }, { number: '00000 00002', status: 'new' }]) })).toBe(false);
+    expect(losesData({ clearedFields: 0, phones: phones(0, [{ number: '00000 00002', status: 'kept' }, { number: '00000 00001', status: 'kept' }]) })).toBe(false);
+    expect(losesData({ clearedFields: 0, phones: phones(0) })).toBe(false);
+  });
+});
+
 describe('the tiles, the tabs and the summary', () => {
   it('the tiles are the six numbers of the mock-up, in its order', () => {
     expect(tiles(TOTALS).map((tile) => [tile.label, tile.value])).toEqual([
@@ -142,10 +207,58 @@ describe('the tiles, the tabs and the summary', () => {
     expect(tabCount('problems', TOTALS)).toBe(2);
   });
 
-  it('opens on the first tab that has rows', () => {
-    expect(firstTab(TOTALS)).toBe('add');
-    expect(firstTab({ ...TOTALS, toAdd: 0, toUpdate: 0 })).toBe('problems');
-    expect(firstTab({ ...TOTALS, toAdd: 0, toUpdate: 0, problemRows: 0, noChange: 0 })).toBe('noChange');
+  describe('the tab the preview opens on (AC-6, UXA-13, R-C4-1): To update when a row clears or removes, then To restore, then Problems, then To add, then To update', () => {
+    const rows = (...list: ImportPreviewRow[]) => ({ rows: list });
+    const updateRow = (more: Partial<Extract<ImportPreviewRow, { kind: 'update' }>> = {}): Extract<ImportPreviewRow, { kind: 'update' }> => ({
+      kind: 'update',
+      excelRow: 4,
+      shortName: 'EXPUMP',
+      name: 'Example',
+      warnings: [],
+      spellingChange: null,
+      changes: [],
+      phones: { changed: false, stored: [], entries: [], removedCount: 0, allRemoved: false },
+      clearedFields: 0,
+      ...more,
+    });
+    const removing = { changed: true, stored: ['00000 00001', '00000 00002'], entries: [], removedCount: 1, allRemoved: false };
+
+    it('opens on To update when an update clears a field, ahead of everything else', () => {
+      expect(firstTab({ totals: { ...TOTALS, toRestore: 1 }, ...rows(updateRow({ clearedFields: 1 })) })).toBe('update');
+    });
+
+    it('opens on To update when an update removes a phone number, even with no field cleared', () => {
+      expect(firstTab({ totals: TOTALS, ...rows(updateRow({ phones: removing })) })).toBe('update');
+    });
+
+    it('does not open on To update for an update that only changes a value: five adds, four such updates and two problems open on Problems', () => {
+      expect(firstTab({ totals: TOTALS, ...rows(updateRow()) })).toBe('problems');
+    });
+
+    it('opens on To restore, before Problems and To add', () => {
+      expect(firstTab({ totals: { ...TOTALS, toRestore: 1 }, ...rows() })).toBe('restore');
+    });
+
+    it('opens on Problems when there are problem rows and nothing to restore, before To add', () => {
+      expect(firstTab({ totals: { ...TOTALS, toUpdate: 0 }, ...rows() })).toBe('problems');
+    });
+
+    it('opens on To add when there are adds and no problem, no restore and no clearing update', () => {
+      expect(firstTab({ totals: { ...TOTALS, toUpdate: 0, problemRows: 0 }, ...rows() })).toBe('add');
+    });
+
+    it('opens on To update when the updates only change values and there is nothing else to look at', () => {
+      expect(firstTab({ totals: { ...TOTALS, toAdd: 0, problemRows: 0 }, ...rows(updateRow()) })).toBe('update');
+    });
+
+    it('opens on To restore, not To update, for a restore row that clears data when no update row does (SQR-583-64 (a); ux-spec 0.59)', () => {
+      const restoreThatClears: ImportPreviewRow = { ...updateRow({ clearedFields: 1 }), kind: 'restore', storedName: 'Example', ratesDiffer: 0 };
+      expect(firstTab({ totals: { ...TOTALS, toUpdate: 0, toRestore: 1 }, ...rows(restoreThatClears) })).toBe('restore');
+    });
+
+    it('opens on No change when nothing else has rows', () => {
+      expect(firstTab({ totals: { ...ZERO, noChange: 3 }, ...rows() })).toBe('noChange');
+    });
   });
 
   it('is "nothing to import" only when no row would be written and none is a problem', () => {
@@ -248,11 +361,15 @@ describe('the summary notice (ux-spec 0.57 part 5)', () => {
 
   it('line 5, problem rows, and line 6, warnings (no bold lead)', () => {
     const [one] = lines({ problemRows: 1 });
-    expect(said(one ?? { lead: null, rest: '' })).toBe('1 problem row will be skipped. The other rows are imported.');
+    expect(said(one ?? { lead: null, rest: '' })).toBe('1 problem row will be skipped. No other row is imported.');
     expect(one?.lead).toBe('1 problem row will be skipped.');
+    const [withAdd] = lines({ problemRows: 1, toAdd: 1 });
+    expect(said(withAdd ?? { lead: null, rest: '' })).toBe('1 problem row will be skipped. The other rows are imported.');
     expect(labels(one ?? { links: [] })).toEqual(['See the problem rows']);
     const [many] = lines({ problemRows: 3 });
-    expect(said(many ?? { lead: null, rest: '' })).toBe('3 problem rows will be skipped. The other rows are imported.');
+    expect(said(many ?? { lead: null, rest: '' })).toBe('3 problem rows will be skipped. No other row is imported.');
+    expect(said(lines({ problemRows: 3, toUpdate: 2 })[0] ?? { lead: null, rest: '' })).toBe('3 problem rows will be skipped. The other rows are imported.');
+    expect(said(lines({ problemRows: 3, toRestore: 1 }).at(-1) ?? { lead: null, rest: '' })).toBe('3 problem rows will be skipped. The other rows are imported.');
     const [warn1] = lines({ rowsWithWarnings: 1 });
     expect(warn1?.lead).toBeNull();
     expect(said(warn1 ?? { lead: null, rest: '' })).toBe('1 row has a warning. It is imported as typed.');
@@ -284,6 +401,15 @@ describe('the foot of a Code spelling change (ux-spec 0.57 part 6)', () => {
   });
 });
 
+describe('the body of the Preview out of date notice (ux-spec 0.62 part 1, 0.11.8)', () => {
+  it('names a name that is now taken, and no short name: under ADR-023 12.2 only a name can be taken', () => {
+    expect(OUT_OF_DATE_TEXT).toBe(
+      'Nothing was changed. A customer may have been edited, added, deleted or given a name that is now taken, since you previewed or while the import ran. Preview the file again to see what it would do now.',
+    );
+    expect(OUT_OF_DATE_TEXT).not.toContain('short name');
+  });
+});
+
 describe('the badges of an update card', () => {
   const update = (more: Record<string, unknown> = {}): Extract<ImportPreviewRow, { kind: 'update' }> => ({
     kind: 'update',
@@ -302,7 +428,13 @@ describe('the badges of an update card', () => {
     expect(cardBadges(update())).toEqual([]);
     expect(cardBadges(update({ clearedFields: 2 })).map((badge) => badge.text)).toEqual(['2 fields cleared']);
     expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 1, allRemoved: false } })).map((badge) => badge.text)).toEqual(['Removes 1 phone number']);
-    expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 2, allRemoved: true } })).map((badge) => badge.text)).toEqual(['Removes all phone numbers']);
+    expect(cardBadges(update({ phones: { changed: true, stored: [], entries: [], removedCount: 2, allRemoved: true } })).map((badge) => badge.text)).toEqual(['Removes 2 phone numbers']);
     expect(cardBadges(update({ spellingChange: { from: 'EXPUMP', to: 'ExPump' } })).map((badge) => badge.text)).toEqual(['Short name spelling changes']);
+  });
+
+  it('come in the order of the mock-up: the restore, the spelling change, the fields cleared, the numbers removed (SQR-583-58 (b); ux-spec 0.59)', () => {
+    const restore = { ...update({ clearedFields: 2, spellingChange: { from: 'EXOLD', to: 'ExOld' }, phones: { changed: true, stored: [], entries: [], removedCount: 1, allRemoved: false } }), kind: 'restore', storedName: 'Example', ratesDiffer: 0 } as const;
+    expect(cardBadges(restore).map((badge) => badge.text)).toEqual(['Deleted customer, comes back', 'Short name spelling changes', '2 fields cleared', 'Removes 1 phone number']);
+    expect(cardBadges(update({ clearedFields: 1, spellingChange: { from: 'EXPUMP', to: 'ExPump' } })).map((badge) => badge.text)).toEqual(['Short name spelling changes', '1 field cleared']);
   });
 });

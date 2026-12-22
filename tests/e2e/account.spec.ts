@@ -4,7 +4,9 @@ import { expect, type APIRequestContext, type Browser, type Locator, type Page, 
 
 // `useFreshAddress` is a helper of this suite whose name starts with `use` but is not a React hook; the alias keeps the hooks rule from reading it as one.
 import { createDisposableUser, E2E_PASSWORD, signInThroughThePage, signInWithoutThePage, useFreshAddress as setFreshAddress } from './support/auth';
-import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
+import { expectPageTitle } from './support/axe-settle';
+import { expectNoAxeViolations, horizontalOverflow, TABLET_MIN_WIDTH, TOUCH_TARGET, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
+import { ACCOUNT_PAGE_TITLE } from './support/page-titles';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
 
@@ -110,6 +112,61 @@ async function signedInOnAnotherDevice(browser: Browser, person: Person, passwor
   return page;
 }
 
+/**
+ * SCR-23 mock-up (`docs/03-ux/screens/SCR-23.html`, `screens.css` `dl.meta`): a two-column grid, `max-content 1fr`, with a 16 px column gap (AQP-647, DEF-220). The rule is
+ * checked, not a font's glyph width (the mock-up's 36.2 px for "E-mail" is a Windows measure; CI draws with other fonts): the labels share one column, that column is as
+ * wide as the widest label's own text, it is far below the 96 px of #1130, every value starts one gap after it, and all values start at one x.
+ */
+const MOCK_UP_COLUMN_GAP = 16;
+const MOCK_UP_TOLERANCE = 1;
+/** The 96 px that #1130 drew is far above this; the mock-up's column is the width of one short word. */
+const LABEL_COLUMN_CEILING = 60;
+
+interface ProfileBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  /** For a label: the width of its own text, which is what `max-content` gives the column. */
+  readonly text: number;
+}
+
+async function profileBoxes(profile: Locator, tag: 'dt' | 'dd'): Promise<ProfileBox[]> {
+  return profile.locator(tag).evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return { x: box.x, y: box.y, width: box.width, text: range.getBoundingClientRect().width };
+    }),
+  );
+}
+
+/** From 768 px the profile reads as the mock-up's two columns at the width the window has now; below it the label stays above its value, as at N. */
+async function expectProfileLabelColumn(page: Page, profile: Locator): Promise<void> {
+  const [labels, values] = await Promise.all([profileBoxes(profile, 'dt'), profileBoxes(profile, 'dd')]);
+  expect(labels).toHaveLength(3);
+  expect(values).toHaveLength(3);
+  if ((page.viewportSize()?.width ?? 0) < TABLET_MIN_WIDTH) {
+    labels.forEach((label, index) => expect(values[index]?.y ?? 0).toBeGreaterThan(label.y));
+    return;
+  }
+  const column = labels[0]?.width ?? 0;
+  const widest = Math.max(...labels.map((label) => label.text));
+  // One column: the three labels are equally wide and start at one x.
+  for (const label of labels) {
+    expect(Math.abs(label.width - column)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+    expect(Math.abs(label.x - (labels[0]?.x ?? 0))).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+  }
+  // The column is as wide as the widest label's own text (max-content), and nowhere near 96 px.
+  expect(Math.abs(column - widest)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+  expect(column).toBeLessThanOrEqual(LABEL_COLUMN_CEILING);
+  // Every value starts one gap after the column, at one x.
+  for (const value of values) {
+    expect(Math.abs(value.x - (labels[0]?.x ?? 0) - column - MOCK_UP_COLUMN_GAP)).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+    expect(Math.abs(value.x - (values[0]?.x ?? 0))).toBeLessThanOrEqual(MOCK_UP_TOLERANCE);
+  }
+}
+
 test.describe('the change (AC-2, AC-3)', () => {
   test('names a wrong current password and a mismatch, then changes the password: the old one is refused, the new one signs in, this browser stays in and another device is out', async ({ page, browser }, testInfo) => {
     const person = await createDisposableUser('password', testInfo);
@@ -128,6 +185,14 @@ test.describe('the change (AC-2, AC-3)', () => {
     await expect(profile).toContainText(person.name);
     await expect(profile).toContainText(person.email);
     await expect(profile).toContainText('Engineer');
+    // AQP-647 (DEF-220): the label column and the value offset are the mock-up's at this width and at 1024 px, the width the projects do not have.
+    await expectProfileLabelColumn(page, profile);
+    if ((page.viewportSize()?.width ?? 0) >= TABLET_MIN_WIDTH) {
+      const own = page.viewportSize();
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await expectProfileLabelColumn(page, profile);
+      if (own !== null) await page.setViewportSize(own);
+    }
     await waitUntilHydrated(page, 'form[aria-label="Change password"]', 'onSubmit');
 
     // Nothing typed: the three empty-field messages and the summary, and nothing is sent.
@@ -332,6 +397,8 @@ test.describe('"Set a new password" (AC-5, AC-7)', () => {
     await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
     await waitUntilHydrated(page, 'form[aria-label="Change password"]', 'onSubmit');
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // DEF-161 finding 2 (AQP-525, DL-877): the title ("Your account", not the heading's "Set a new password") is in place before the scan.
+    await expectPageTitle(page, ACCOUNT_PAGE_TITLE);
     await expectNoAxeViolations(page);
 
     // Every other page opens this one, and every other API route says so.

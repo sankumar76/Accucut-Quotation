@@ -1,7 +1,5 @@
 import type { WorkbookReading } from '../../lib/masters/customer-import-reading';
 
-import { buildCustomerList } from './build-customer-list';
-import { buildCustomerListTaskSchema, isBuildCustomerListTask } from './customer-list-model';
 import { buildWorkbook } from './build-workbook';
 import { exportModelSchema } from './export-model';
 import { readCustomerWorkbook } from './read-customer-workbook';
@@ -21,8 +19,6 @@ export type ThreadMessage =
   | { readonly ok: false; readonly errorName: string };
 
 /**
- * A third task, **writing the customer list** (STORY-14.04, `build-customer-list.ts`), is told apart by its own `task` member (`customer-list-model.ts`) and read through its strict schema like the estimate's model.
- *
  * The second task of the thread (STORY-14.02, sizing r7 3.2): **reading** an uploaded customer workbook. It is told apart from a build by its `task` member, which an `ExportModel` does not have. The thread is given
  * the bytes and never a path, and answers with the parsed rows or the refusal of the whole file (`read-customer-workbook.ts`).
  */
@@ -48,20 +44,6 @@ export async function runExportThread(port: ThreadPort, data: unknown): Promise<
   if (isReadTask(data)) {
     try {
       port.postMessage({ ok: true, reading: await readCustomerWorkbook(data.bytes) });
-    } catch (error) {
-      port.postMessage({ ok: false, errorName: error instanceof Error ? error.name : 'NonError' });
-    }
-    return;
-  }
-  if (isBuildCustomerListTask(data)) {
-    const task = buildCustomerListTaskSchema.safeParse(data);
-    if (!task.success) {
-      port.postMessage({ ok: false, errorName: INVALID_MODEL });
-      return;
-    }
-    try {
-      const bytes = await buildCustomerList(task.data);
-      port.postMessage({ ok: true, bytes }, [bytes.buffer]);
     } catch (error) {
       port.postMessage({ ok: false, errorName: error instanceof Error ? error.name : 'NonError' });
     }

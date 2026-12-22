@@ -8,8 +8,6 @@ import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
 import { AddCustomerLink } from './customer-add-link';
 import { CustomerList } from './customer-list';
-import { EMPTY_LIST_NOTE, EMPTY_NOTE_ID } from './customer-list-download-texts';
-import { ImportCustomersLink } from './customer-import-link';
 import {
   CUSTOMERS_EMPTY_DESCRIPTION,
   CUSTOMERS_EMPTY_TITLE,
@@ -56,18 +54,7 @@ export function CustomerResults({ customers, changeSaved }: CustomerResultsProps
           icon={<Icon icon={Users} size="state" />}
           title={CUSTOMERS_EMPTY_TITLE}
           description={CUSTOMERS_EMPTY_DESCRIPTION}
-          action={
-            <>
-              <div className="flex flex-wrap justify-center gap-s-3">
-                <ImportCustomersLink />
-                <AddCustomerLink />
-              </div>
-              {/* The download stays in the header and gives the headings only: it is the template. The note describes the header button while the list is empty (ux-spec 0.11.18 part 2 (d)). */}
-              <p id={EMPTY_NOTE_ID} className="max-w-prose text-label text-ink-2">
-                {EMPTY_LIST_NOTE}
-              </p>
-            </>
-          }
+          action={<AddCustomerLink />}
         />
       </div>
     );

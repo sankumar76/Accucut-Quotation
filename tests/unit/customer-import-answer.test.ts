@@ -102,11 +102,16 @@ describe('the preview answer schema (AQP-599)', () => {
   it('a reason or a warning has no member that could hold a cell value (DL-622 (6) (i))', () => {
     expect(importReasonSchema.safeParse({ code: 'P09', column: 'Email', several: true, value: 'a@example.invalid' }).success).toBe(false);
     expect(importWarningSchema.safeParse({ code: 'W01', column: 'GSTIN', value: '22EXPMP' }).success).toBe(false);
-    expect(Object.keys(importReasonSchema.shape).sort()).toEqual(['code', 'column', 'holderCode', 'holderDeleted', 'limit', 'numbers', 'otherCode', 'otherRow', 'restoring', 'several', 'why']);
-    // `why` is one of the closed words of an unreadable cell (never the value) and `restoring` is the literal true, so neither can hold a cell value.
+    expect(Object.keys(importReasonSchema.shape).sort()).toEqual(['code', 'column', 'holderCode', 'holderDeleted', 'limit', 'now', 'numbers', 'otherCode', 'otherRow', 'restoring', 'several', 'taken', 'was', 'why']);
+    // `why` is one of the closed words of an unreadable cell (never the value); `restoring` and `taken` (the confirm's P11, STORY-14.03) are the literal true, so none of them can hold a cell value.
+    expect(importReasonSchema.safeParse({ code: 'P11', column: 'Customer Name', taken: 'EXOLD' }).success).toBe(false);
     expect(importReasonSchema.safeParse({ code: 'P10', column: 'Pincode', why: '12345.5' }).success).toBe(false);
     expect(importReasonSchema.safeParse({ code: 'P10', column: 'Pincode', why: 'fraction' }).success).toBe(true);
     expect(importReasonSchema.safeParse({ code: 'P06', column: 'Customer Name', restoring: 'EXOLD' }).success).toBe(false);
+    // `was` and `now` (ADR-023 12.2.4) are names of actions from closed lists, never a value; `problem` can be what the preview showed and never what a row would now be.
+    expect(importReasonSchema.safeParse({ code: 'P11', column: 'Customer Code', was: 'problem', now: 'update' }).success).toBe(true);
+    expect(importReasonSchema.safeParse({ code: 'P11', column: 'Customer Code', was: 'problem', now: 'problem' }).success).toBe(false);
+    expect(importReasonSchema.safeParse({ code: 'P11', column: 'Customer Code', was: 'EXOLD', now: 'update' }).success).toBe(false);
   });
 
   it('names the closed lists: P07 is retired and never a code, P11 is the confirm\'s, and a code outside the lists is refused', () => {
@@ -118,7 +123,7 @@ describe('the preview answer schema (AQP-599)', () => {
 
   it('a problem row has at least one reason, and the version is pinned', () => {
     expect(importPreviewRowSchema.safeParse({ kind: 'problem', excelRow: 3, shortName: null, name: null, reasons: [] }).success).toBe(false);
-    expect(customerImportPreviewSchema.safeParse({ ...preview, version: 2 }).success).toBe(false);
+    expect(customerImportPreviewSchema.safeParse({ ...preview, version: 1 }).success).toBe(false);
   });
 
   it('a row starts at Excel row 2 (row 1 is the headings), and a count is never negative', () => {
@@ -162,7 +167,7 @@ describe('the refusals of a whole file (AQP-599, ADR-023 finalise item 1)', () =
 
 describe('the token claims (AQP-599, AC-9)', () => {
   const claims = {
-    v: 1,
+    v: 2,
     previewId: '0b8bb0a6-4a42-4f1c-8a2e-6d0a3f1b9c10',
     actorId: 'actor-1',
     fileSha256: 'a'.repeat(64),
@@ -171,10 +176,11 @@ describe('the token claims (AQP-599, AC-9)', () => {
     clearedFields: 4,
     removedNumbers: 4,
     restored: 2,
+    intents: 'aurruunnpp',
   };
 
-  it('has exactly the nine claims of ADR-023 and no member that holds a customer value', () => {
-    expect(Object.keys(customerImportTokenClaimsSchema.shape).sort()).toEqual(['actorId', 'clearedFields', 'expiresAt', 'fileSha256', 'previewId', 'previewedAt', 'removedNumbers', 'restored', 'v']);
+  it('has exactly the ten claims of ADR-023 and no member that holds a customer value', () => {
+    expect(Object.keys(customerImportTokenClaimsSchema.shape).sort()).toEqual(['actorId', 'clearedFields', 'expiresAt', 'fileSha256', 'intents', 'previewId', 'previewedAt', 'removedNumbers', 'restored', 'v']);
     expect(customerImportTokenClaimsSchema.parse(claims)).toEqual(claims);
   });
 
@@ -184,7 +190,7 @@ describe('the token claims (AQP-599, AC-9)', () => {
     expect(customerImportTokenClaimsSchema.safeParse({ ...claims, fileSha256: 'a'.repeat(63) }).success).toBe(false);
     expect(customerImportTokenClaimsSchema.safeParse({ ...claims, previewId: 'not-a-uuid' }).success).toBe(false);
     expect(customerImportTokenClaimsSchema.safeParse({ ...claims, restored: -1 }).success).toBe(false);
-    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, v: 2 }).success).toBe(false);
+    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, v: 1 }).success).toBe(false);
   });
 
   it('lives a fixed 30 minutes from the preview', () => {

@@ -2,7 +2,15 @@ import { createHmac } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { CUSTOMER_IMPORT_PREVIEW_LIFE_MS } from '@/lib/masters/customer-import-token';
+import { CUSTOMER_IMPORT_PREVIEW_VERSION, type ImportPreviewRowKind } from '@/lib/masters/customer-import-preview';
+import {
+  CUSTOMER_IMPORT_PREVIEW_LIFE_MS,
+  IMPORT_INTENT_OF_KIND,
+  customerImportTokenClaimsSchema,
+  intentsOf,
+  kindsOfIntents,
+  previewedOfClaims,
+} from '@/lib/masters/customer-import-token';
 import { claimsFor, importTokenKey, sha256Hex, signImportToken, verifyImportToken, type TokenInput } from '@/server/services/customer-import-token';
 
 /**
@@ -20,6 +28,7 @@ const input: TokenInput = {
   clearedFields: 4,
   removedNumbers: 3,
   restored: 2,
+  intents: 'aurnprpa',
 };
 const at = (minutes: number): Date => new Date(PREVIEWED.getTime() + minutes * 60_000);
 
@@ -30,9 +39,9 @@ describe('the claims of a preview (AC-9)', () => {
     expect(new Date(claims.expiresAt).getTime() - new Date(claims.previewedAt).getTime()).toBe(CUSTOMER_IMPORT_PREVIEW_LIFE_MS);
   });
 
-  it('hold the three totals and the hash, and nothing else that is about a customer', () => {
+  it('hold the three totals, the intents and the hash, and nothing else that is about a customer', () => {
     expect(claimsFor(input)).toEqual({
-      v: 1,
+      v: 2,
       previewId: input.previewId,
       actorId: 'actor-1',
       fileSha256: input.fileSha256,
@@ -41,6 +50,7 @@ describe('the claims of a preview (AC-9)', () => {
       clearedFields: 4,
       removedNumbers: 3,
       restored: 2,
+      intents: 'aurnprpa',
     });
   });
 
@@ -103,18 +113,97 @@ describe('signing and checking a token (AC-9)', () => {
     expect(verifyImportToken(`${notJson}.${notJsonMac}`, SECRET, 'actor-1', at(5))).toEqual({ ok: false, reason: 'invalid' });
   });
 
-  it('holds no customer value: the signed payload names only the nine claims', () => {
+  it('holds no customer value: the signed payload names only the ten claims', () => {
     const [payload] = token.split('.') as [string];
     expect(Object.keys(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as object).sort()).toEqual([
       'actorId',
       'clearedFields',
       'expiresAt',
       'fileSha256',
+      'intents',
       'previewId',
       'previewedAt',
       'removedNumbers',
       'restored',
       'v',
     ]);
+  });
+});
+
+describe('the intents of a preview (ADR-023 12.2.1; AQP-583)', () => {
+  const KINDS: ReadonlyArray<ImportPreviewRowKind> = ['add', 'update', 'restore', 'noChange', 'problem'];
+
+  it('is version 2: the version of the answer and of the token is one number', () => {
+    expect(CUSTOMER_IMPORT_PREVIEW_VERSION).toBe(2);
+    expect(claimsFor(input).v).toBe(CUSTOMER_IMPORT_PREVIEW_VERSION);
+  });
+
+  it('names each kind of row by one letter, a u r n p, and reads the letters back to the kinds', () => {
+    expect(IMPORT_INTENT_OF_KIND).toEqual({ add: 'a', update: 'u', restore: 'r', noChange: 'n', problem: 'p' });
+    for (const [kind, letter] of [['add', 'a'], ['update', 'u'], ['restore', 'r'], ['noChange', 'n'], ['problem', 'p']] as const) {
+      expect(intentsOf([{ kind }])).toBe(letter);
+      expect(kindsOfIntents(letter)).toEqual([kind]);
+    }
+    const rows = KINDS.map((kind) => ({ kind }));
+    expect(intentsOf(rows)).toBe('aurnp');
+    expect(kindsOfIntents('aurnp')).toEqual(KINDS);
+    expect(kindsOfIntents(intentsOf([...rows, ...rows.slice().reverse()]))).toEqual([...KINDS, ...KINDS.slice().reverse()]);
+  });
+
+  it('reads a letter that is not one of the five as a problem row, which the confirm never writes (the schema\'s pattern keeps one out of a verified token)', () => {
+    expect(kindsOfIntents('axq')).toEqual(['add', 'problem', 'problem']);
+  });
+
+  it('gives every previewed total from the verified token: the counts of the letters, and the three claims', () => {
+    const claims = claimsFor(input);
+    expect(previewedOfClaims(claims)).toEqual({ toAdd: 2, toUpdate: 1, restored: 2, noChange: 1, problemRows: 2, clearedFields: 4, removedNumbers: 3 });
+  });
+
+  it('a token of 2,000 rows signs, checks and gives its intents back, in at most 4,096 bytes', () => {
+    const letters = 'aurnp';
+    const intents = Array.from({ length: 2_000 }, (_, index) => letters[index % letters.length]).join('');
+    const big = claimsFor({ ...input, intents, restored: 400, clearedFields: 1_999, removedNumbers: 1_999 });
+    const token = signImportToken(big, SECRET);
+    expect(Buffer.byteLength(token, 'utf8')).toBeLessThanOrEqual(4_096);
+    const verdict = verifyImportToken(token, SECRET, 'actor-1', at(5));
+    expect(verdict).toEqual({ ok: true, claims: big });
+    expect(kindsOfIntents(big.intents)).toHaveLength(2_000);
+  });
+
+  it('is part of what the MAC proves: one changed letter makes the token invalid', () => {
+    const token = signImportToken(claimsFor(input), SECRET);
+    const [payload, mac] = token.split('.') as [string, string];
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { intents: string };
+    // 'a' (add) to 'u' (update) in the first place: the totals and the count of r letters are the same, only the MAC can tell.
+    const changed = Buffer.from(JSON.stringify({ ...claims, intents: `u${claims.intents.slice(1)}` })).toString('base64url');
+    expect(verifyImportToken(`${changed}.${mac}`, SECRET, 'actor-1', at(5))).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('refuses intents that are empty, over 2,000, or hold another letter', () => {
+    const claims = claimsFor(input);
+    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, intents: '', restored: 0 }).success).toBe(false);
+    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, intents: 'a'.repeat(2_001), restored: 0 }).success).toBe(false);
+    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, intents: 'aurx', restored: 1 }).success).toBe(false);
+    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, intents: 'AURNP', restored: 1 }).success).toBe(false);
+    expect(customerImportTokenClaimsSchema.safeParse({ ...claims, intents: 'a'.repeat(2_000), restored: 0 }).success).toBe(true);
+  });
+
+  it('is invalid when restored is not the number of r letters, even when the MAC is right', () => {
+    expect(() => claimsFor({ ...input, restored: 3 })).toThrow();
+    expect(() => claimsFor({ ...input, restored: 1 })).toThrow();
+    const payload = Buffer.from(JSON.stringify({ ...claimsFor(input), restored: 1 })).toString('base64url');
+    const mac = createHmac('sha256', importTokenKey(SECRET)).update(payload).digest('base64url');
+    expect(verifyImportToken(`${payload}.${mac}`, SECRET, 'actor-1', at(5))).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('is invalid for a version-1 token, signed correctly: no intents, and the old version', () => {
+    const withoutIntents = Object.fromEntries(Object.entries(claimsFor(input)).filter(([claim]) => claim !== 'intents'));
+    const old = Buffer.from(JSON.stringify({ ...withoutIntents, v: 1 })).toString('base64url');
+    const mac = createHmac('sha256', importTokenKey(SECRET)).update(old).digest('base64url');
+    expect(verifyImportToken(`${old}.${mac}`, SECRET, 'actor-1', at(5))).toEqual({ ok: false, reason: 'invalid' });
+    // Even with the intents added, the version alone refuses it.
+    const stillOld = Buffer.from(JSON.stringify({ ...claimsFor(input), v: 1 })).toString('base64url');
+    const stillOldMac = createHmac('sha256', importTokenKey(SECRET)).update(stillOld).digest('base64url');
+    expect(verifyImportToken(`${stillOld}.${stillOldMac}`, SECRET, 'actor-1', at(5))).toEqual({ ok: false, reason: 'invalid' });
   });
 });

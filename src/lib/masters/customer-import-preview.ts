@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 import { UNREADABLE_WHY } from './customer-import-cells';
-import { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, IMPORT_FILE_TOO_LARGE_MESSAGE } from './customer-import-limits';
+import { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, CUSTOMER_IMPORT_PREVIEW_VERSION, IMPORT_FILE_TOO_LARGE_MESSAGE } from './customer-import-limits';
 
 // Written in `customer-import-limits.ts`, which has no import, so the page's client code can read them without zod; re-exported so every other file reads them from here as before.
-export { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, IMPORT_FILE_TOO_LARGE_MESSAGE };
+export { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, CUSTOMER_IMPORT_PREVIEW_VERSION, IMPORT_FILE_TOO_LARGE_MESSAGE };
 
 /**
  * The answer of `POST /api/v1/customers/import/preview` (STORY-14.02, AQP-599; sizing r7 sections 3.3 to 3.5; ux-spec 0.47 SCR-28): the one shape the import screen (14.02), the confirm
@@ -15,8 +15,7 @@ export { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, IMPORT_FILE_T
  * the cell from the parsed row, never from the reason. The preview as a whole is private to the Admin who started it (BR-083): it is streamed, `no-store`, and never logged.
  */
 
-/** Bumped when the shape of the answer or of the token changes, so a screen and a server of two releases never read each other's shape as their own. */
-export const CUSTOMER_IMPORT_PREVIEW_VERSION = 1;
+/** `CUSTOMER_IMPORT_PREVIEW_VERSION` (2, ADR-023 12.2.2) is bumped when the shape of the answer or of the token changes, so a screen and a server of two releases never read each other's shape as their own. It is written in `customer-import-limits.ts` and re-exported above. */
 
 /** The fixed life of a preview: 30 minutes from the moment it was made (ASSUMPTION-84, NFR-041). */
 export const CUSTOMER_IMPORT_PREVIEW_LIFE_MINUTES = 30;
@@ -40,6 +39,12 @@ export type ImportWarningCode = (typeof IMPORT_WARNING_CODES)[number];
 /** The importable fields that a diff names (Code and Name never clear: P01, P02). The phone list is its own member of a row, because it is a list. */
 export const IMPORT_FIELDS = ['shortName', 'name', 'customerType', 'address', 'state', 'pincode', 'country', 'email', 'gstin'] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
+
+/** The actions a P11 names when the action of a row is not the one the preview showed (ADR-023 12.2.4): what the preview showed (`was`) and what the row would now be (`now`). Names of actions, never a cell value (NFR-041). */
+export const IMPORT_WAS_ACTIONS = ['add', 'update', 'restore', 'noChange', 'problem'] as const;
+export const IMPORT_NOW_ACTIONS = ['add', 'update', 'restore', 'noChange'] as const;
+export type ImportWasAction = (typeof IMPORT_WAS_ACTIONS)[number];
+export type ImportNowAction = (typeof IMPORT_NOW_ACTIONS)[number];
 
 const excelRow = z.number().int().min(2);
 const count = z.number().int().min(0);
@@ -65,6 +70,11 @@ export const importReasonSchema = z.strictObject({
   why: z.enum(UNREADABLE_WHY).optional(),
   /** P06 on a row that would bring a deleted customer back: the sentence says that this deleted customer is not brought back. */
   restoring: z.literal(true).optional(),
+  /** P11 on a row that was an add: the Code or the Name was taken after the preview. Without it (and without `was` and `now`), a customer the row would change was changed or deleted. Only the confirm makes a P11 (STORY-14.03). */
+  taken: z.literal(true).optional(),
+  /** P11 on a row whose action changed after the preview: the action the preview showed, and the one the row would now have. They come together, and only on this P11 (ADR-023 12.2.4). */
+  was: z.enum(IMPORT_WAS_ACTIONS).optional(),
+  now: z.enum(IMPORT_NOW_ACTIONS).optional(),
 });
 export type ImportReason = z.infer<typeof importReasonSchema>;
 

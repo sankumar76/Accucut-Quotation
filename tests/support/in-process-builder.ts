@@ -1,6 +1,4 @@
-import { buildCustomerList } from '../../src/server/export/build-customer-list';
 import { buildWorkbook } from '../../src/server/export/build-workbook';
-import type { CustomerListModel } from '../../src/server/export/customer-list-model';
 import { readCustomerWorkbook } from '../../src/server/export/read-customer-workbook';
 import type { ExportModel } from '../../src/server/export/export-model';
 import type { ExportBuilder, ExportPlace } from '../../src/server/export/thread-runner';
@@ -16,19 +14,15 @@ export interface InProcessBuilder extends ExportBuilder {
   open(): number;
   /** The models that were built, oldest first. */
   readonly built: ExportModel[];
-  /** The customer lists that were built (STORY-14.04), oldest first. */
-  readonly builtLists: CustomerListModel[];
 }
 
 export function inProcessBuilder(build: (model: ExportModel) => Promise<Uint8Array<ArrayBuffer>> = buildWorkbook, refuse?: (partCount: number) => Error | null): InProcessBuilder {
   const admitted: number[] = [];
   const built: ExportModel[] = [];
-  const builtLists: CustomerListModel[] = [];
   let open = 0;
   return {
     admitted,
     built,
-    builtLists,
     open: () => open,
     admit(partCount): ExportPlace {
       const refusal = refuse?.(partCount) ?? null;
@@ -40,10 +34,6 @@ export function inProcessBuilder(build: (model: ExportModel) => Promise<Uint8Arr
         build: (model) => {
           built.push(model);
           return build(model);
-        },
-        buildCustomerList: (model) => {
-          builtLists.push(model);
-          return buildCustomerList(model);
         },
         read: (bytes) => readCustomerWorkbook(bytes),
         release() {

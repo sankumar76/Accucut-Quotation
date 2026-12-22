@@ -73,7 +73,7 @@ function ResetDescription({ customer }: { readonly customer: CustomerRow }) {
       <div className="flex flex-col gap-s-3">
         <p>{resetDescription(customer.rates.length, differing.length)}</p>
         {differing.length === 0 ? null : (
-          <ul aria-label="Rates that will be replaced" className="flex max-h-60 flex-col gap-s-1 overflow-y-auto pl-s-5 text-body text-ink list-disc">
+          <ul aria-label="Rates that will be replaced" className="flex max-h-(--list-max-h) flex-col gap-s-1 overflow-y-auto pl-s-5 text-body text-ink list-disc">
             {differing.map((rate) => (
               <li key={rate.processItemId} className={BREAK_LONG_NAMES}>
                 {rate.name} <span className="tabular-nums">{rateWords(rate, rate.value)}</span>

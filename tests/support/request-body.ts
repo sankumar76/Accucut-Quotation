@@ -13,7 +13,7 @@ export interface RecipeBody {
 
 export function bodyOfRecipe(method: string, recipe: RecipeBody): { readonly headers: Record<string, string>; readonly body?: BodyInit } {
   if (method === 'GET' || method === 'HEAD') return { headers: {} };
-  if (recipe.upload !== undefined) return { headers: {}, body: uploadForm(recipe.upload.bytes, recipe.upload.fileName, recipe.upload.type) };
+  if (recipe.upload !== undefined) return { headers: { ...recipe.upload.headers }, body: uploadForm(recipe.upload.bytes, recipe.upload.fileName, recipe.upload.type, 'file', recipe.upload.fields) };
   if (recipe.body === undefined) return { headers: {} };
   return { headers: { 'content-type': 'application/json' }, body: JSON.stringify(recipe.body) };
 }

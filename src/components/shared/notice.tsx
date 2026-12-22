@@ -27,8 +27,8 @@ export interface NoticeProps {
   /** Bold first line. Optional: a short notice can be one sentence in `children`. */
   readonly title?: string;
   readonly children?: ReactNode;
-  /** Overrides the default live-region role of the tone. `'none'` draws no role at all, for a notice inside a live region that is already in the page (a status inside a status is read twice). */
-  readonly role?: 'alert' | 'status' | 'none';
+  /** Overrides the default live-region role of the tone. */
+  readonly role?: 'alert' | 'status';
   readonly className?: string;
   /** Lets a script put focus on the notice itself (an error summary does this after a refusal): both are given, or neither. */
   readonly focusId?: string;
@@ -42,7 +42,7 @@ export interface NoticeProps {
  */
 export function Notice({ tone, title, children, role, className, focusId }: NoticeProps) {
   const glyph = TONE_ICON[tone];
-  const liveRole = role === 'none' ? undefined : (role ?? TONE_ROLE[tone]);
+  const liveRole = role ?? TONE_ROLE[tone];
   return (
     <Alert tone={tone} role={liveRole} className={cn(BREAK_LONG_NAMES, focusId === undefined ? undefined : 'outline-none', className)} {...(focusId === undefined ? {} : { id: focusId, tabIndex: -1 })}>
       <Icon icon={glyph} className="mt-s-1 shrink-0" />

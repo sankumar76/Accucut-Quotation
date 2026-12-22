@@ -221,8 +221,8 @@ const ROWS: ReadonlyArray<RouteRow> = [
   // STORY-14.02 (CR-04, SCR-28). The customer import's page and its preview route: the Admin only, and the route is refused before a byte of the body is read (BR-094, NFR-040). The confirm route is story 14.03's.
   { path: '/masters/customers/import', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-28' },
   { path: '/api/v1/customers/import/preview', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
-  // STORY-14.04 (CR-04, SCR-12, SCR-28). The customer list's download: the active customers in the import's columns, for the Admin only, refused before anything is read (BR-094, NFR-040); each download is one audit entry.
-  { path: '/api/v1/customers/export', kind: 'api', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
+  // STORY-14.03 (CR-04, AQP-613): the confirm. The Admin only, refused before a byte of the body is read; the password is the first part of the body and is checked with the shared step-up check before the rest is read (DL-739).
+  { path: '/api/v1/customers/import/confirm', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/options/customers', kind: 'api', methods: ['GET'], roles: ALL_ROLES, status: 'implemented', stage: 'R1' },
   // STORY-04.01 (SCR-04). A Lead and an Admin assign (BR-004); an Engineer is refused on all three, with 403 for the routes and SCR-26 for the page (AC-5). The
   // options route is for the same two roles, so it is in no Engineer's list and the cost scan never calls it as an Engineer. Reassign (`PATCH /tasks/{id}`) is story 04.07's, below.

@@ -13,7 +13,7 @@ import {
  * confirm (14.03) checks. HMAC-SHA-256 over the claims, with a key derived by HKDF from the existing `AUTH_SECRET` under the label `accucut/cr04-import-preview`, so **no new secret** is added on either set-up and
  * a token made for this use cannot be read as one made for another.
  *
- * The token is integrity, not secrecy. It holds the claims of `customerImportTokenClaimsSchema` and **no customer value**: the Admin, the file's hash, the two times and three counts. What it proves is that this
+ * The token is integrity, not secrecy. It holds the claims of `customerImportTokenClaimsSchema` and **no customer value**: the Admin, the file's hash, the two times, three counts and one action letter for each row (`intents`). What it proves is that this
  * Admin previewed this exact file within the last 30 minutes and was shown these totals.
  *
  * Form: `<claims as base64url JSON>.<MAC as base64url>`. The MAC is over the first part exactly as sent, so no canonical form of the JSON is needed. A token is checked in this order, and each failure is one
@@ -43,11 +43,13 @@ export interface TokenInput {
   readonly previewId: string;
   readonly actorId: string;
   readonly fileSha256: string;
-  /** The database's `now()` at the preview (one clock for the comparison with `customers.updated_at`). */
+  /** The database's `now()` at the preview (the hand paths write the application's clock; ADR-023 12.2.6). */
   readonly previewedAt: Date;
   readonly clearedFields: number;
   readonly removedNumbers: number;
   readonly restored: number;
+  /** One letter per row: the action the preview showed (`intentsOf(plan.rows)`). */
+  readonly intents: string;
 }
 
 /** The claims of a preview: `expiresAt` is `previewedAt` plus 30 minutes, fixed from the preview and never moved. */
@@ -62,6 +64,7 @@ export function claimsFor(input: TokenInput): CustomerImportTokenClaims {
     clearedFields: input.clearedFields,
     removedNumbers: input.removedNumbers,
     restored: input.restored,
+    intents: input.intents,
   });
 }
 

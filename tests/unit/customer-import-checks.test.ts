@@ -98,6 +98,15 @@ describe('P01 to P04: the Code and the Name (AC-8)', () => {
     expect(checkImportRow(row({ ...GOOD, address: 'Line one\r\nLine two' })).reasons).toEqual([]);
     expect(checkImportRow(row({ ...GOOD, state: 'Line one\nLine two' })).reasons).toEqual([{ code: 'P04', column: 'State' }]);
   });
+
+  it('a line break in an Address does not join the two halves of a hidden character around it: the form accepts that Address, so the import does too (SQR-583-78, BR-092)', () => {
+    // A high surrogate, a line break and a low surrogate are three characters; with the break taken out they would be U+E0001 (LANGUAGE TAG), a format character.
+    for (const lineBreak of ['\n', '\r\n', '\r']) {
+      expect(checkImportRow(row({ ...GOOD, address: `Plot 3 \uDB40${lineBreak}\uDC01 Road` })).reasons, JSON.stringify(lineBreak)).toEqual([]);
+    }
+    // The same two characters side by side are a real pair, a hidden character, and so P04.
+    expect(checkImportRow(row({ ...GOOD, address: 'Plot 3 \u{E0001} Road' })).reasons).toEqual([{ code: 'P04', column: 'Address' }]);
+  });
 });
 
 describe('P08: a value over its limit is never cut (AC-4, AC-8)', () => {

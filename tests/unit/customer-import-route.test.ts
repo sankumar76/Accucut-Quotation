@@ -29,7 +29,7 @@ const ENGINEER: AuthenticatedUser = { ...ADMIN, id: 'u-eng', role: 'ENGINEER' };
 const URL_OF_ROUTE = `${APP_ORIGIN}/api/v1/customers/import/preview`;
 
 const PREVIEW: CustomerImportPreview = {
-  version: 1,
+  version: 2,
   token: 'invented.token',
   previewId: '22222222-2222-4222-8222-222222222222',
   previewedAt: '2026-12-13T10:00:00.000Z',

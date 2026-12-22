@@ -59,6 +59,9 @@ test.describe('AC-1 and AC-5: the cleared state', () => {
 
     await expect(clearedNotice(page)).toContainText('Every calculated figure, on every row, is cleared with it. They show again after you press Recalculate. Until then Approve and lock and the Excel download stay off.');
     await expect(tiles(page).getByText('Cleared', { exact: true }).first()).toHaveCSS('font-style', 'italic');
+    // UX ruling of 20 Dec 2026, 11.3: the Tool Cost tile says "Cleared" in words, in italic, as the Total tile does, and has no dash.
+    await expect(toolCostTile(page).getByText('Cleared', { exact: true })).toHaveCSS('font-style', 'italic');
+    await expect(toolCostTile(page)).not.toContainText('—');
     await expect(tiles(page)).toContainText('An input changed, so every calculated figure is cleared. Press Recalculate to see them again.');
     await expect(tiles(page)).toContainText('Cleared with the total.');
     await expect(tiles(page)).toContainText('You set it when you approve, after Recalculate.');

@@ -1,11 +1,15 @@
+import type { StoredReason } from '@/lib/masters/customer-import-result';
+
 import { plural } from './customer-import-texts';
 import type {
   CustomerImportPreview,
   ImportField,
+  ImportNowAction,
   ImportPreviewRow,
   ImportPreviewTotals,
   ImportReason,
   ImportWarning,
+  ImportWasAction,
 } from '@/lib/masters/customer-import-preview';
 
 /**
@@ -23,7 +27,15 @@ export const SUMMARY_TITLE = 'Check these before you confirm.';
 export const HOW_READ_TITLE = 'How your file was read';
 export const SHOW_MORE = 'Show 50 more';
 export const PAGE_SIZE = 50;
-export const CLEAR_FILTER = 'Show only rows that clear data';
+export const CLEAR_FILTER = 'Show only rows that clear or remove data';
+/** Beside the box when it is disabled: no row of To update loses data. */
+export const NO_ROW_LOSES_DATA = 'No row here clears or removes data.';
+
+/**
+ * Whether a row of To update or To restore loses data: it clears a field or removes a phone number (R-C4-1). The one test behind the amber edge, the filter, the box's enabled state and the opening tab (ux-spec 0.58 part 1).
+ * It lives here, and not beside the answer's schemas, because those build zod and the lazy preview chunk must stay free of it.
+ */
+export const losesData = (row: { readonly clearedFields: number; readonly phones: { readonly removedCount: number } }): boolean => row.clearedFields > 0 || row.phones.removedCount > 0;
 export const ACTIONS_REGION = 'Import actions';
 
 export type PreviewTab = 'add' | 'update' | 'restore' | 'problems' | 'warnings' | 'noChange';
@@ -81,9 +93,18 @@ export function tiles(totals: ImportPreviewTotals): ReadonlyArray<{ readonly lab
 export const tabCount = (tab: PreviewTab, totals: ImportPreviewTotals): number =>
   ({ add: totals.toAdd, update: totals.toUpdate, restore: totals.toRestore, problems: totals.problemRows, warnings: totals.rowsWithWarnings, noChange: totals.noChange })[tab];
 
-/** The tab the preview opens on: the first one that has rows, so the Admin never opens on an empty panel. */
-export function firstTab(totals: ImportPreviewTotals): PreviewTab {
-  return TAB_ORDER.find((tab) => tabCount(tab, totals) > 0) ?? 'noChange';
+/**
+ * The tab the preview opens on (AC-6, UXA-13): the rows that lose or skip something come first, because a wrong file that empties fields is the main risk of the feature (R-C4-1).
+ * To update when a row clears a field or removes a number, then To restore, then Problems, then To add, then To update; No change when nothing else has rows.
+ */
+export function firstTab(preview: { readonly totals: ImportPreviewTotals; readonly rows: ReadonlyArray<ImportPreviewRow> }): PreviewTab {
+  const { totals, rows } = preview;
+  if (rows.some((row) => row.kind === 'update' && losesData(row))) return 'update';
+  if (totals.toRestore > 0) return 'restore';
+  if (totals.problemRows > 0) return 'problems';
+  if (totals.toAdd > 0) return 'add';
+  if (totals.toUpdate > 0) return 'update';
+  return 'noChange';
 }
 
 /** True when nothing would be written and nothing is wrong: every row matches the portal. */
@@ -151,7 +172,9 @@ export function summaryLines(preview: Pick<CustomerImportPreview, 'totals' | 'ro
     });
   }
   if (totals.problemRows > 0) {
-    lines.push({ lead: `${plural(totals.problemRows, 'problem row', 'problem rows')} will be skipped.`, rest: ' The other rows are imported.', links: linksTo(['problems']) });
+    // With no row to add, update or restore the other rows are not imported: the sentence says what is true (ux-spec 0.60 part 2).
+    const imported = totals.toAdd + totals.toUpdate + totals.toRestore > 0;
+    lines.push({ lead: `${plural(totals.problemRows, 'problem row', 'problem rows')} will be skipped.`, rest: imported ? ' The other rows are imported.' : ' No other row is imported.', links: linksTo(['problems']) });
   }
   if (totals.rowsWithWarnings > 0) {
     const one = totals.rowsWithWarnings === 1;
@@ -198,8 +221,29 @@ export const FIELD_LABEL: Readonly<Record<ImportField, string>> = {
   gstin: 'GSTIN',
 };
 
+/**
+ * The three sentences of P11, the problem of the confirm (ux-spec 0.60 part 1, 0.61 part 2). P11 is the one reason that is not fixed in the file: the Admin goes to the portal and looks at the Customers list. Only a Name can be
+ * taken now (a Code is how a row finds its own customer, ADR-023 12.2.3), so the first sentence names the name alone.
+ */
+export const P11_TAKEN = 'Changed after the preview: this name was taken by another customer in the meantime. Check the Customers list and import this row again.';
+export const P11_CHANGED_OR_DELETED = 'Changed after the preview: this customer was changed or deleted in the meantime. Check the Customers list and import this row again.';
+
+/** What the preview showed, in the names the screen already uses for the groups: fixed words, never typed text, so no pair can produce a word outside the lists (ux-spec 0.61 part 2). */
+const WAS_WORDS: Readonly<Record<ImportWasAction, string>> = { add: 'added', update: 'updated', restore: 'brought back', problem: 'skipped', noChange: 'left as it is' };
+const NOW_WORDS: Readonly<Record<Exclude<ImportNowAction, 'noChange'>, string>> = { add: 'added', update: 'updated', restore: 'brought back' };
+
+/**
+ * The third P11 sentence: a row whose action is not the one the preview showed. A row that would now be written ends `Preview the file again and import this row.`; a row that now changes nothing ends
+ * `Nothing more is needed for it.` (the right action is none). `null` for a pair of equal actions: a row whose action is the same as in the preview is never given it.
+ */
+export function actionChangedSentence(was: ImportWasAction, now: ImportNowAction): string | null {
+  if (was === now) return null;
+  if (now === 'noChange') return `Changed after the preview: this row was to be ${WAS_WORDS[was]}, and it now matches the portal. Nothing more is needed for it.`;
+  return `Changed after the preview: this row was to be ${WAS_WORDS[was]}, and it would now be ${NOW_WORDS[now]}. Preview the file again and import this row.`;
+}
+
 /** The sentence of one reason (P01 to P10). `row` is the problem row it is on, which carries the one cell the spec quotes (the Email cell of P09). */
-export function reasonSentence(reason: ImportReason, row: Extract<ImportPreviewRow, { kind: 'problem' }>): string {
+export function reasonSentence(reason: ImportReason | StoredReason, row: { readonly emailCell?: string | null | undefined }): string {
   const column = reason.column ?? 'This cell';
   switch (reason.code) {
     case 'P01':
@@ -226,8 +270,11 @@ export function reasonSentence(reason: ImportReason, row: Extract<ImportPreviewR
       if (reason.why === 'fraction') return `${column} has digits after the decimal point.`;
       if (reason.why === 'negative' || reason.why === 'unsafe') return `${column} holds a negative number or a number that is too large to be kept exactly. Format the cell as Text and type it again.`;
       return `${column} holds a date, a true or false value or an error. Enter text or a number.`;
+    case 'P11':
+      // The confirm's own problem (a row that changed after the preview): it never comes in a preview, and the result screen draws it (STORY-14.03). Three sentences, chosen in this order (ux-spec 0.60 part 1, 0.61 part 2).
+      if (reason.taken === true) return P11_TAKEN;
+      return (reason.was === undefined || reason.now === undefined ? null : actionChangedSentence(reason.was, reason.now)) ?? P11_CHANGED_OR_DELETED;
     default:
-      // P11 is the confirm's problem (a row that changed after the preview) and never comes in a preview.
       return `${column} has a problem.`;
   }
 }
@@ -255,15 +302,27 @@ export function warningSentence(warning: ImportWarning, row: ImportPreviewRow): 
   }
 }
 
-/** The badges on the header of an update or restore card. */
-export function cardBadges(row: Extract<ImportPreviewRow, { kind: 'update' | 'restore' }>): ReadonlyArray<{ readonly text: string; readonly tone: 'warn' | 'info' | 'neutral' }> {
-  const badges: Array<{ text: string; tone: 'warn' | 'info' | 'neutral' }> = [];
-  if (row.kind === 'restore') badges.push({ text: 'Deleted customer, comes back', tone: 'info' });
-  if (row.clearedFields > 0) badges.push({ text: plural(row.clearedFields, 'field cleared', 'fields cleared'), tone: 'warn' });
-  if (row.phones.removedCount > 0) badges.push({ text: row.phones.allRemoved ? 'Removes all phone numbers' : `Removes ${plural(row.phones.removedCount, 'phone number', 'phone numbers')}`, tone: 'warn' });
-  if (row.spellingChange !== null) badges.push({ text: 'Short name spelling changes', tone: 'neutral' });
+/** The icon a badge draws before its words (the view maps each name to a lucide icon): an alert, a minus, a pencil and an undo arrow, as in the mock-up. */
+export type CardBadgeIcon = 'alert' | 'minus' | 'edit' | 'undo';
+
+export interface CardBadge {
+  readonly text: string;
+  readonly tone: 'warn' | 'info';
+  readonly icon: CardBadgeIcon;
+}
+
+/** The badges on the header of an update or restore card (AC-6), in the order of the mock-up: restore, spelling, fields cleared, numbers removed (ux-spec 0.59, SQR-583-58 (b)). The count of removed numbers is always said, also when every number goes ("Removes 2 phone numbers"); the After cell says "All phone numbers will be removed". */
+export function cardBadges(row: Extract<ImportPreviewRow, { kind: 'update' | 'restore' }>): ReadonlyArray<CardBadge> {
+  const badges: CardBadge[] = [];
+  if (row.kind === 'restore') badges.push({ text: 'Deleted customer, comes back', tone: 'info', icon: 'undo' });
+  if (row.spellingChange !== null) badges.push({ text: 'Short name spelling changes', tone: 'info', icon: 'edit' });
+  if (row.clearedFields > 0) badges.push({ text: plural(row.clearedFields, 'field cleared', 'fields cleared'), tone: 'warn', icon: 'alert' });
+  if (row.phones.removedCount > 0) badges.push({ text: `Removes ${plural(row.phones.removedCount, 'phone number', 'phone numbers')}`, tone: 'warn', icon: 'minus' });
   return badges;
 }
+
+/** The muted label in the header of a card that clears no field and removes no number. */
+export const NO_FIELD_CLEARED = 'No field is cleared';
 
 export const SPELLING_FOOT = (from: string, to: string): string => `Excel file names made after this import start with ${to}. Earlier files keep ${from}.`;
 export const RATES_FOOT = (differ: number): string =>

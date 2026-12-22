@@ -9,7 +9,6 @@ import type { ImportPreviewTotals, ImportRefusal } from '@/lib/masters/customer-
 export const IMPORT_TITLE = 'Import customers from Excel';
 export const IMPORT_DESCRIPTION = 'Add new customers, update known ones and bring deleted ones back, from your customer list. Nothing is saved until you confirm with your password.';
 export const IMPORT_META_DESCRIPTION = 'Import customers from an Excel file after checking a preview.';
-export const IMPORT_BUTTON = 'Import from Excel';
 export const IMPORT_STEPS = ['Choose the file', 'Check the preview', 'Result'] as const;
 
 export const HOW_IT_WORKS_TITLE = 'How this import works';

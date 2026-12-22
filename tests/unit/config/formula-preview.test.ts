@@ -7,7 +7,7 @@ import { seedConfig, seedFieldAt, SEED_PROCESS_ITEMS } from '../../support/seed-
 
 /**
  * STORY-08.02 AC-1, AC-3 and AC-8: the preview of an edited formula on a stored row. It works the formula out once from the values the calculation stored, at full precision and as two decimals, says what it
- * read, shows the dash for a division by zero or a missing figure, and writes nothing. Every figure is invented.
+ * read, reads "Not available" for a division by zero or a missing figure, and writes nothing. Every figure is invented.
  */
 
 const RATES = SEED_PROCESS_ITEMS.map(({ id, name }) => ({ id, name }));
@@ -81,18 +81,47 @@ describe('AC-3: the result on the sample row, at full precision and as two decim
   });
 });
 
-describe('AC-8 (BR-039): a division by zero is the dash, never a crash', () => {
-  it('shows the dash and no value for P / Q when Q is 0', () => {
-    expect(previewOf('P / Q', 'AL', ROW_ONE)).toMatchObject({ value: null, shown: '—' });
+describe('AC-8 (BR-039): a division by zero reads Not available, never a crash', () => {
+  it('reads Not available and no value for P / Q when Q is 0', () => {
+    expect(previewOf('P / Q', 'AL', ROW_ONE)).toMatchObject({ value: null, shown: 'Not available' });
   });
 
-  it('shows the dash for a field the row has no figure for, and for a material the snapshot does not hold', () => {
-    expect(previewOf('AK * 2', 'AL', row('3', {}, {}))).toMatchObject({ value: null, shown: '—' });
-    expect(previewOf('Material-Price-per-kg', 'AL', ROW_TWO)).toMatchObject({ value: null, shown: '—' });
+  it('reads Not available for a field the row has no figure for, and for a material the snapshot does not hold', () => {
+    expect(previewOf('AK * 2', 'AL', row('3', {}, {}))).toMatchObject({ value: null, shown: 'Not available' });
+    expect(previewOf('Material-Price-per-kg', 'AL', ROW_TWO)).toMatchObject({ value: null, shown: 'Not available' });
   });
 
-  it('shows the dash when a rate was never in the calculation', () => {
-    expect(previewOf('P * Plating-rate-per-sqin', 'AL', ROW_ONE)).toMatchObject({ value: null, shown: '—' });
+  it('reads Not available when a rate was never in the calculation', () => {
+    expect(previewOf('P * Plating-rate-per-sqin', 'AL', ROW_ONE)).toMatchObject({ value: null, shown: 'Not available' });
+  });
+});
+
+// UX ruling of 20 Dec 2026, 17.2 and 17.4 B1+ and B2 (DL-926 (3)(a); E3 of DL-921): the library says the word where there is no figure and keeps `null` for the data; a figure that is there is identical, and a real 0 is a figure.
+describe('B1+ (17.2): an operand with no figure keeps `null`, and the word is never in the data', () => {
+  it('has value null for the rate the calculation never read, beside shown "Not available", and a value of 96 for P', () => {
+    const preview = previewOf('P * Plating-rate-per-sqin', 'AL', ROW_ONE);
+    expect(preview).toMatchObject({ value: null, shown: 'Not available' });
+    expect(preview.operands.map((operand) => operand.value)).toEqual(['96', null]);
+    expect(preview.operands.map((operand) => operand.name)).toEqual(['P Cutting Time', 'Plating-rate-per-sqin']);
+  });
+
+  it('never puts the word in the value of the result or of an operand', () => {
+    const operandValues = previewOf('P / Q', 'AL', ROW_ONE).operands.map((operand) => operand.value);
+    expect(operandValues).toEqual(['96', '0']);
+    expect(previewOf('P / Q', 'AL', ROW_ONE).value).toBeNull();
+  });
+});
+
+describe('B2 (17.4): a figure that is there is identical, and a real 0 is a figure', () => {
+  it('gives shown "0.00" and a value that is not null for a result of exactly zero (P * Q with Q 0)', () => {
+    const preview = previewOf('P * Q', 'AL', ROW_ONE);
+    expect(preview.value).not.toBeNull();
+    expect(preview.value).toBe('0');
+    expect(preview.shown).toBe('0.00');
+  });
+
+  it('has value "0" and never null for an operand of 0', () => {
+    expect(previewOf('P * Q', 'AL', ROW_ONE).operands.map((operand) => operand.value)).toEqual(['96', '0']);
   });
 });
 
