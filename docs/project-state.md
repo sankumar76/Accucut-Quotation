@@ -12,6 +12,7 @@
 - **Last records, not conditions:** QA closes DEF-152, DEF-131 and DEF-200 and reconciles Jira (C7). The product-manager commits the final release notes with DL-939 (5)'s three corrections and drops the draft labels.
 - **Risks:** RISK-060, RISK-003, RISK-007, RISK-008 and RISK-026 are closed.
 - **G8 approves the product only.** No agent deploys or releases anything. Hosting release H1 (the website), CR-04 and the first update are each a separate decision. The post-G8 steps are listed in the G8 entry (steps 1 to 10).
+- **CR-04 merges one story at a time (DL-940, 22 Dec):** #1100, then 14.01 #1101, then 14.02 #1106, 14.03 #1112 and 14.04 #1110 with the #1114 commit, each squash-merged on fully green CI with its delta review (DL-747); branches updated only by GitHub's update-branch. This replaces the "one release unit" merge rule: no H1 deployment until 14.02, 14.03, 14.04 and the #1114 commit are all on `master`. G8's head of record stays N-5 `543cb520`.
 
 ## G8 recommendation (2026-12-22, master, DL-938) — superseded by the decision above
 
