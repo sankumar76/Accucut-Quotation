@@ -37,8 +37,8 @@ export function checkCheckpointName(typed: string): CheckpointNameCheck {
   return checked.value === null ? { ok: false, message: CHECKPOINT_NAME_REQUIRED_MESSAGE } : { ok: true, name: checked.value };
 }
 
-/** 409 `NOTHING_TO_REVERT` (AC-4): the checkpoint holds the same configuration as the current one. No password was asked for. */
-export const NOTHING_TO_REVERT_MESSAGE = 'This checkpoint is the same as the current configuration.';
+/** 409 `NOTHING_TO_REVERT` (AC-4; ux-spec 0.88 words): a revert to this checkpoint would change neither the configuration nor the master data. Not "the same as now": a customer or an exchange rate added after the checkpoint is not undone, and is not the same. No password was asked for. */
+export const NOTHING_TO_REVERT_MESSAGE = 'A revert to this checkpoint would change nothing.';
 
 /** 409 `CONFIG_VERSION_CHANGED` for a revert: another save came first (AC-4). Nothing was reverted and nothing was overwritten. */
 export function revertVersionChangedMessage(currentVersion: number): string {

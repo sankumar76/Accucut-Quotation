@@ -252,7 +252,7 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
     asked.count = 0;
     const versions = await versionNumbers();
     const checkpointsBefore = await countOf('config_checkpoints');
-    await expect(checkpoints.revertToCheckpoint(admin, checkpointTwoId, { password: RIGHT, baseVersion: 4, baseMasterState: null })).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'This checkpoint is the same as the current configuration.' });
+    await expect(checkpoints.revertToCheckpoint(admin, checkpointTwoId, { password: RIGHT, baseVersion: 4, baseMasterState: null })).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'A revert to this checkpoint would change nothing.' });
     expect(asked.count).toBe(0);
     expect(await versionNumbers()).toEqual(versions);
     expect(await countOf('config_checkpoints')).toBe(checkpointsBefore);
@@ -266,7 +266,7 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
     expect((await versionRow(5)).reason).toBe('Reverted to version 3');
     const entries = await auditEntries();
     expect(entries).toHaveLength(2);
-    expect(entries[1]).toMatchObject({ object_label: expect.stringMatching(/^Checkpoint "Before revert to 'Before AY edit', /), before: { version: 4 }, after: { version: 5, copiedFrom: 3, undoCheckpointId: answer.undoCheckpointId } });
+    expect(entries[1]).toMatchObject({ object_label: expect.stringMatching(/^Checkpoint "Before revert to 'Before AY edit', /), before: { version: 4 }, after: { version: 5, copiedFrom: 3, masters: false, counts: null } });
   });
 });
 

@@ -186,7 +186,7 @@ describe('AC-C33a-1 and AC-C33a-8: the revert, by the checkpoint ID', () => {
     expect((await revert(firstCheckpointId, { password: WRONG, baseVersion: 1, baseMasterState: 'a'.repeat(64) })).status).toBe(409);
     const same = await revert(firstCheckpointId, { password: WRONG, baseVersion: 1, ...NO_MASTERS });
     expect(same.status).toBe(409);
-    expect(await asJson(same)).toMatchObject({ code: 'NOTHING_TO_REVERT', title: 'This checkpoint is the same as the current configuration.' });
+    expect(await asJson(same)).toMatchObject({ code: 'NOTHING_TO_REVERT', title: 'A revert to this checkpoint would change nothing.' });
     expect(await currentVersion()).toBe(1);
   });
 
@@ -224,7 +224,7 @@ describe('AC-C33a-1 and AC-C33a-8: the revert, by the checkpoint ID', () => {
       actorId: harness.idOf.ADMIN,
       objectType: 'config_version',
       objectLabel: 'Checkpoint "Invented First"',
-      after: { version: 3, copiedFrom: 1, undoCheckpointId },
+      after: { version: 3, copiedFrom: 1, masters: false, counts: null },
     });
     expect(JSON.stringify(entries)).not.toContain(HARNESS_PASSWORD);
     expect(JSON.stringify(Object.values(logged).map((fn) => fn.mock.calls))).not.toContain(HARNESS_PASSWORD);

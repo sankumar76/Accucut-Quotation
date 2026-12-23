@@ -268,7 +268,7 @@ describe('AC-C33a-1: the order of the checks, so a refusal costs nothing', () =>
 
   it('answers 409 NOTHING_TO_REVERT for a checkpoint whose configuration is today\'s, asks no password and stores nothing', async () => {
     const same = world({ seedCheckpoints: true, versions: [record(1, seedConfig), record(2, withInsert(seedConfig)), record(3, seedConfig)] });
-    expect(await rejection(same.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 3, ...BASE }))).toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'This checkpoint is the same as the current configuration.' });
+    expect(await rejection(same.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 3, ...BASE }))).toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'A revert to this checkpoint would change nothing.' });
     expect(same.passwords).toEqual([]);
     expect(same.inserts).toEqual([]);
     expect(same.masters.calls).toEqual({ locks: 0, applies: 0 });
