@@ -37,6 +37,10 @@ const record = (id: string, name: string, savedBy: string | null): CheckpointRec
   versionNumber: 1,
   createdAt: new Date('2026-11-06T10:00:00.000Z'),
   createdByName: savedBy,
+  createdBy: savedBy === null ? null : '00000000-0000-4000-8000-0eee00000001',
+  kind: 'MANUAL',
+  masterSnapshotId: null,
+  contentHash: null,
 });
 
 interface World {
@@ -46,17 +50,17 @@ interface World {
   /** What happened, in order: `find`, `password`, `lock`, `audit`, `hide`. */
   readonly order: string[];
   readonly passwords: string[];
-  /** How many times the configuration or a master was asked for anything: a delete reads neither. */
-  readonly reads: { configurations: number; masters: number };
+  /** How many times the configuration, a master or a snapshot was asked for anything: a delete reads none. */
+  readonly reads: { configurations: number; masters: number; snapshots: number };
 }
 
 function world(options: { readonly auditFails?: boolean } = {}): World {
-  const reads = { configurations: 0, masters: 0 };
-  const counting = <T extends object>(kind: 'configurations' | 'masters'): T =>
+  const reads = { configurations: 0, masters: 0, snapshots: 0 };
+  const counting = <T extends object>(kind: 'configurations' | 'masters' | 'snapshots'): T =>
     new Proxy({} as T, {
       get: () => () => {
         reads[kind] += 1;
-        return Promise.reject(new Error('A delete reads no configuration and no master.'));
+        return Promise.reject(new Error('A delete reads no configuration, no master and no snapshot.'));
       },
     });
   const checkpoints = createFakeCheckpointRepository({ findLatestRef: () => Promise.resolve({ id: '00000000-0000-4000-8000-0ccc00000001', number: 1 }) }, [
@@ -99,6 +103,7 @@ function world(options: { readonly auditFails?: boolean } = {}): World {
     configurations: counting('configurations'),
     checkpoints: logging,
     masters: counting('masters'),
+    snapshots: counting('snapshots'),
     stepUp: {
       verifyStepUp(_caller, password) {
         order.push('password');
@@ -236,10 +241,10 @@ describe('AC-C37-4 and AC-C37-1: one transaction, the entry first, the hide once
     expect(entries(w)).toHaveLength(3);
   });
 
-  it('reads no configuration and no master, and changes no other checkpoint (rule x item 4)', async () => {
+  it('reads no configuration, no master and no snapshot, and changes no other checkpoint (rule x item 4)', async () => {
     const w = world();
     await w.service.deleteCheckpoint(ADMIN, MANUAL_ID, { password: RIGHT });
-    expect(w.reads).toEqual({ configurations: 0, masters: 0 });
+    expect(w.reads).toEqual({ configurations: 0, masters: 0, snapshots: 0 });
     expect([...w.checkpoints.hidden.keys()]).toEqual([MANUAL_ID]);
     expect(w.checkpoints.rows).toHaveLength(4);
   });

@@ -13,6 +13,7 @@ import { createConfigVersionCache } from '@/server/services/config-service';
 
 import { createFakeAuditWorld } from '../../support/fake-audit';
 import { createFakeCheckpointRepository, type FakeCheckpointRepository } from '../../support/fake-checkpoints';
+import { createFakeMasterSnapshotRepository, type FakeMasterSnapshotRepository } from '../../support/fake-master-snapshots';
 import { defined } from '../../support/defined';
 import { inputAfterAx } from '../../support/insert-specs';
 import { SEED_PROCESS_ITEMS, seedConfig } from '../../support/seed-config';
@@ -45,6 +46,7 @@ interface World {
   readonly service: ConfigCheckpointService;
   readonly versions: ConfigVersionRecord[];
   readonly checkpoints: FakeCheckpointRepository;
+  readonly snapshots: FakeMasterSnapshotRepository;
   readonly inserts: Array<{ baseNumber: number; snapshot: unknown; reason: string; createdBy: string }>;
   readonly reads: { latest: number; byId: number; checkpointInserts: number; checkpointLists: number };
   readonly passwords: string[];
@@ -78,7 +80,8 @@ function world(options: { readonly versions?: ReadonlyArray<ConfigVersionRecord>
     },
     readVersionUse: () => Promise.resolve({ savedByName: null, estimatesInUse: 0 }),
   };
-  const fake = createFakeCheckpointRepository(configurations);
+  const snapshots = createFakeMasterSnapshotRepository();
+  const fake = createFakeCheckpointRepository(configurations, [], snapshots.hashOf);
   const checkpoints: FakeCheckpointRepository = {
     ...fake,
     insertCheckpoint: (checkpoint) => {
@@ -95,6 +98,7 @@ function world(options: { readonly versions?: ReadonlyArray<ConfigVersionRecord>
     configurations,
     checkpoints,
     masters: { listProcessItems: () => Promise.resolve(options.rates ?? RATES) },
+    snapshots,
     stepUp: {
       verifyStepUp(_caller, password) {
         passwords.push(password);
@@ -108,7 +112,7 @@ function world(options: { readonly versions?: ReadonlyArray<ConfigVersionRecord>
     audit: createAuditService({ audit: audit.audit }),
     cache: createConfigVersionCache(),
   });
-  return { service, versions, checkpoints: fake, inserts, reads, passwords, audit };
+  return { service, versions, checkpoints: fake, snapshots, inserts, reads, passwords, audit };
 }
 
 type Refusal = Error & { code?: string; httpStatus?: number; currentVersion?: number; fields?: ReadonlyArray<{ field: string; message: string }> };
@@ -144,7 +148,7 @@ describe('AC-2: save a checkpoint', () => {
     const saved = await w.service.saveCheckpoint(ADMIN, { name: '  Before   AY insert ' });
     expect(saved).toMatchObject({ name: 'Before AY insert', versionId: idOf(2), versionNumber: 2, savedBy: 'Invented Admin' });
     expect(saved.savedAt).toBe('2026-11-06T10:00:00.000Z');
-    expect(Object.keys(saved).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    expect(Object.keys(saved).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
     expect(w.versions).toHaveLength(2);
     expect(w.inserts).toEqual([]);
     expect(w.passwords).toEqual([]);
@@ -176,7 +180,7 @@ describe('AC-2: save a checkpoint', () => {
   it('two checkpoints saved with no change between them both name the same version', async () => {
     const w = world();
     await w.service.saveCheckpoint(ADMIN, { name: 'First' });
-    await w.service.saveCheckpoint(ADMIN, { name: 'Second' });
+    await w.service.saveCheckpoint(ADMIN, { name: 'Second', confirmSameState: true });
     expect(w.checkpoints.rows.map((row) => row.versionId)).toEqual([idOf(2), idOf(2)]);
   });
 });
@@ -185,18 +189,18 @@ describe('AC-3: the list', () => {
   it('answers each checkpoint newest first with its version, time and person, and no snapshot', async () => {
     const w = world();
     await w.service.saveCheckpoint(ADMIN, { name: 'Older' });
-    await w.service.saveCheckpoint(ADMIN, { name: 'Newer' });
+    await w.service.saveCheckpoint(ADMIN, { name: 'Newer', confirmSameState: true });
     const { checkpoints } = await w.service.listCheckpoints(ADMIN);
     expect(checkpoints.map((row) => row.name)).toEqual(['Newer', 'Older']);
-    for (const row of checkpoints) expect(Object.keys(row).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    for (const row of checkpoints) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
   });
 
   it('shows the seed checkpoint with no person', async () => {
-    const seed: CheckpointRecord = { id: '00000000-0000-4000-8000-0ddd00000000', name: 'Original configuration', versionId: idOf(1), versionNumber: 1, createdAt: new Date('2026-11-01T00:00:00.000Z'), createdByName: null };
+    const seed: CheckpointRecord = { id: '00000000-0000-4000-8000-0ddd00000000', name: 'Original configuration', versionId: idOf(1), versionNumber: 1, createdAt: new Date('2026-11-01T00:00:00.000Z'), createdByName: null, createdBy: null, kind: 'MANUAL', masterSnapshotId: null, contentHash: null };
     const w = world();
     const checkpoints = createFakeCheckpointRepository({ findLatestRef: () => Promise.resolve({ id: idOf(2), number: 2 }) }, [seed]);
     const service = createConfigCheckpointService({ ...depsOf(w), checkpoints });
-    expect((await service.listCheckpoints(ADMIN)).checkpoints).toEqual([{ id: seed.id, name: 'Original configuration', versionId: idOf(1), versionNumber: 1, savedAt: '2026-11-01T00:00:00.000Z', savedBy: null }]);
+    expect((await service.listCheckpoints(ADMIN)).checkpoints).toEqual([{ id: seed.id, name: 'Original configuration', versionId: idOf(1), versionNumber: 1, savedAt: '2026-11-01T00:00:00.000Z', savedBy: null, kind: 'MANUAL', scope: 'configuration-only', current: false, protected: true }]);
   });
 });
 
@@ -209,7 +213,7 @@ function depsOf(w: World): Parameters<typeof createConfigCheckpointService>[0] {
     findById: (id) => Promise.resolve(w.versions.find((each) => each.id === id) ?? null),
     readVersionUse: () => Promise.resolve({ savedByName: null, estimatesInUse: 0 }),
   };
-  return { configurations, checkpoints: w.checkpoints, masters: { listProcessItems: () => Promise.resolve(RATES) }, stepUp: { verifyStepUp: () => Promise.resolve() }, transactions: w.audit.transactions, audit: createAuditService({ audit: w.audit.audit }), cache: createConfigVersionCache() };
+  return { configurations, checkpoints: w.checkpoints, masters: { listProcessItems: () => Promise.resolve(RATES) }, snapshots: w.snapshots, stepUp: { verifyStepUp: () => Promise.resolve() }, transactions: w.audit.transactions, audit: createAuditService({ audit: w.audit.audit }), cache: createConfigVersionCache() };
 }
 
 describe('AC-4: the order of the checks, so a refusal costs nothing', () => {

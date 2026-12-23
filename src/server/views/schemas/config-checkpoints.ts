@@ -15,7 +15,8 @@ import { stepUpPasswordSchema } from './step-up';
 const MAX_TYPED_NAME_LENGTH = 1_000;
 
 /** `POST /api/v1/config/checkpoints`. */
-export const checkpointBodySchema = z.strictObject({ name: z.string().max(MAX_TYPED_NAME_LENGTH) });
+/** `confirmSameState` is true only when the Admin was shown the 409 `CHECKPOINT_SAME_STATE` and chose to save anyway (CR-03 AC-C32-4); it is false when it is left out. */
+export const checkpointBodySchema = z.strictObject({ name: z.string().max(MAX_TYPED_NAME_LENGTH), confirmSameState: z.boolean().default(false) });
 
 /** The path parameter of `POST /api/v1/config/versions/{id}/revert`: a version's ID, which is a UUID. */
 export const versionIdParamsSchema = z.strictObject({ id: z.uuid() });
@@ -29,7 +30,11 @@ export const deleteCheckpointBodySchema = z.strictObject({ password: stepUpPassw
 /** `POST /api/v1/config/versions/{id}/revert`: the person's own password (the step-up), and the number of the version the screen showed as current. */
 export const revertBodySchema = z.strictObject({ password: stepUpPasswordSchema, baseVersion: z.number().int().min(1) });
 
-/** One checkpoint: the name, the version it names (the revert is by this ID), when it was saved (an ISO 8601 instant in UTC) and by whom (`null` for the seed checkpoint). */
+/**
+ * One checkpoint: the name, the version number it names, when it was saved (an ISO 8601 instant in UTC) and by whom (`null` for the seed checkpoint), how it came about (`kind`), what it holds (`scope`), whether it is the
+ * state the portal is in now (`current`, decided by the server) and whether it is the original checkpoint, which cannot be deleted (`protected`; true exactly when no person saved it). No snapshot and no hash (NFR-002).
+ * `versionId` is **transitional**: the revert is by it until C3-3 (AQP-671) makes the revert by the checkpoint's own ID and removes the key.
+ */
 export const checkpointSchema = z.strictObject({
   id: z.uuid(),
   name: z.string().min(1),
@@ -37,9 +42,13 @@ export const checkpointSchema = z.strictObject({
   versionNumber: z.number().int().min(1),
   savedAt: z.iso.datetime(),
   savedBy: z.string().min(1).nullable(),
+  kind: z.enum(['MANUAL', 'AUTO_BEFORE_REVERT']),
+  scope: z.enum(['configuration-and-masters', 'configuration-only']),
+  current: z.boolean(),
+  protected: z.boolean(),
 });
 
-/** `GET /api/v1/config/checkpoints`: every checkpoint, newest first. */
+/** `GET /api/v1/config/checkpoints`: every checkpoint that has not been deleted, newest first. */
 export const checkpointsSchema = z.strictObject({ checkpoints: z.array(checkpointSchema).readonly() });
 
 /** `POST /api/v1/config/versions/{id}/revert`: the number of the version the revert made, the number it copied and the ID of the version that was latest before it (the target of the undo). */

@@ -117,8 +117,6 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/components/features/config/use-checkpoints-revert.ts',
     'src/components/features/config/use-revert.ts',
     'src/components/features/config/use-save-checkpoint.ts',
-    // CR-03 C3-7 (AQP-675): the checkpoint repository reads the kinds and scopes a delete keeps (words, never a value) from `lib/config/checkpoint-delete`; it is blocked for every Engineer view like the service.
-    'src/server/repositories/config-checkpoint-repository.ts',
     'src/server/services/config-checkpoint-service.ts',
     'src/components/features/config/fields-screen.tsx',
     'src/components/features/config/fields-table.tsx',
@@ -129,6 +127,10 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/components/features/config/use-formula-check.ts',
     'src/components/features/config/use-save-formula.ts',
     'src/server/composition.ts',
+    // CR-03 (AQP-669, AQP-670): the checkpoint repository names the kind and scope of a checkpoint (lib/config/checkpoint.ts, and the words of a delete in lib/config/checkpoint-delete.ts, AQP-675), and the builder of the master snapshot names the shape of the five masters (lib/config/master-snapshot.ts).
+    // Both are on the Engineer import block list (`engineer-import-rule.test.ts`), and nothing they return reaches an answer but a name, a flag and a count.
+    'src/server/repositories/config-checkpoint-repository.ts',
+    'src/server/repositories/master-snapshot-repository.ts',
     'src/server/services/config-edit-service.ts',
     'src/server/services/config-read-service.ts',
     // The barrel re-exports every schema file for tests and server code; an `engineer-*` view may not import it (`engineer-import-rule.test.ts`).

@@ -90,6 +90,37 @@ export function isLockNotAvailable(error: unknown, depth = 0): boolean {
   return isLockNotAvailable(error['cause'], depth + 1);
 }
 
+/** PostgreSQL's codes for a serialization failure (a `REPEATABLE READ` transaction met a row another one committed after it began) and for a foreign key violation. */
+const SERIALIZATION_FAILURE = '40001';
+const FOREIGN_KEY_VIOLATION = '23503';
+/** Prisma's own code for a transaction that failed on a write conflict or a deadlock, when the PostgreSQL code did not come through. */
+const PRISMA_WRITE_CONFLICT = 'P2034';
+
+/** The driver-adapter cause of an error Prisma raised, or of the error itself when it is the driver's own. */
+function driverCauseOf(error: Record<string, unknown>): Record<string, unknown> | undefined {
+  const adapterError = isRecord(error['meta']) ? error['meta']['driverAdapterError'] : undefined;
+  const driverCause = isRecord(adapterError) ? adapterError['cause'] : undefined;
+  return isRecord(driverCause) ? driverCause : undefined;
+}
+
+/** Is this (or an error it wraps) the serialization failure of a `REPEATABLE READ` transaction? The caller may run the whole transaction again. */
+export function isSerializationFailure(error: unknown, depth = 0): boolean {
+  if (!isRecord(error) || depth > MAX_CAUSE_DEPTH) return false;
+  if (error['code'] === SERIALIZATION_FAILURE || error['code'] === PRISMA_WRITE_CONFLICT) return true;
+  if (driverCauseOf(error)?.['originalCode'] === SERIALIZATION_FAILURE) return true;
+  return isSerializationFailure(error['cause'], depth + 1);
+}
+
+/** Is this a foreign key violation of the constraint with this name? Both the driver's own error and Prisma's wrapping of it name the constraint. */
+export function isForeignKeyViolationOf(error: unknown, constraint: string): boolean {
+  if (!isRecord(error)) return false;
+  if (error['code'] === FOREIGN_KEY_VIOLATION) return error['constraint'] === constraint;
+  const cause = driverCauseOf(error);
+  if (cause === undefined || cause['originalCode'] !== FOREIGN_KEY_VIOLATION) return false;
+  const named = cause['constraint'];
+  return isRecord(named) && named['index'] === constraint;
+}
+
 /** Prisma's code for an update or delete of a row that is not there. */
 const RECORD_NOT_FOUND = 'P2025';
 

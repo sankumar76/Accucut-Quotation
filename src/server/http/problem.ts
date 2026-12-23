@@ -9,6 +9,8 @@ import { MALFORMED_UPLOAD_CODE, type ImportRefusal } from '../../lib/masters/cus
 
 import {
   ActiveAdminExistsError,
+  CheckpointNameTakenError,
+  CheckpointSameStateError,
   ConfigVersionChangedError,
   CalculateBlockedError,
   AppError,
@@ -75,6 +77,10 @@ export interface Problem {
   readonly currentAdmin?: { readonly id: string; readonly name: string };
   /** Extension member of the 409 of a configuration edit made from an older version (STORY-08.02 AC-9): the number of the latest version. */
   readonly currentVersion?: number;
+  /** Extension member of the 409 `CHECKPOINT_SAME_STATE` (CR-03 AC-C32-4): the ID and name of the checkpoint that holds the current state already. */
+  readonly sameAs?: { readonly id: string; readonly name: string };
+  /** Extension member of the 409 `CHECKPOINT_NAME_TAKEN` (DL-959): whether the checkpoint that holds the name is in the list or in Deleted checkpoints. It names no checkpoint. */
+  readonly where?: 'listed' | 'deleted';
   /** Extension member of the refusal to delete a rate a formula uses (STORY-02.01 AC-4): each formula's column letter and label. */
   readonly usedBy?: ReadonlyArray<FormulaUse>;
   /** Extension member of the refusal to delete a field something uses (STORY-08.04 AC-2): every use, a formula with its text in display form. Admin only (NFR-002). */
@@ -171,6 +177,9 @@ export function problemFromAppError(error: AppError, requestId: string): Problem
     const base = problem(error.httpStatus, error.code, error.message, requestId);
     return error.currentAdmin === null ? base : { ...base, currentAdmin: error.currentAdmin };
   }
+  // Built key by key: the ID and the name of the checkpoint, which the list shows already, and nothing more.
+  if (error instanceof CheckpointNameTakenError) return { ...problem(error.httpStatus, error.code, error.message, requestId), where: error.where };
+  if (error instanceof CheckpointSameStateError) return { ...problem(error.httpStatus, error.code, error.message, requestId), sameAs: { id: error.sameAs.id, name: error.sameAs.name } };
   if (error instanceof ConfigVersionChangedError) return { ...problem(error.httpStatus, error.code, error.message, requestId), currentVersion: error.currentVersion };
   if (error instanceof ProcessItemInUseError) {
     return { ...problem(error.httpStatus, error.code, error.message, requestId), usedBy: error.usedBy.map(({ letter, label }) => ({ letter, label })) };

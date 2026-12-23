@@ -5,13 +5,13 @@
  * Nothing here holds a rate, a formula, a price or a snapshot: a checkpoint is a name, a kind, a scope and a person (NFR-002, NFR-042).
  */
 
-/** The two kinds a checkpoint can be (`ck_config_checkpoints_kind`). The seed is not a kind: it is the row with no creator. */
-export const CHECKPOINT_KINDS = ['MANUAL', 'AUTO_BEFORE_REVERT'] as const;
-export type CheckpointKind = (typeof CHECKPOINT_KINDS)[number];
+import type { CheckpointKind, CheckpointScope } from './checkpoint';
+
+/** The two kinds a checkpoint can be (`ck_config_checkpoints_kind`). The seed is not a kind: it is the row with no creator. The type is `CheckpointKind` in `checkpoint.ts`. */
+export const CHECKPOINT_KINDS = ['MANUAL', 'AUTO_BEFORE_REVERT'] as const satisfies readonly CheckpointKind[];
 
 /** What a checkpoint holds, as a word and never as a value: a row with a stored master state holds both, one without holds the configuration only (every row before CR-03, and the seed). */
-export const CHECKPOINT_SCOPES = ['configuration-and-masters', 'configuration-only'] as const;
-export type CheckpointScope = (typeof CHECKPOINT_SCOPES)[number];
+export const CHECKPOINT_SCOPES = ['configuration-and-masters', 'configuration-only'] as const satisfies readonly CheckpointScope[];
 
 /** The 404 `CHECKPOINT_NOT_FOUND`: an unknown checkpoint, or one that is deleted already. No password was asked for. */
 export const CHECKPOINT_NOT_FOUND_MESSAGE = 'That checkpoint is not in the list.';

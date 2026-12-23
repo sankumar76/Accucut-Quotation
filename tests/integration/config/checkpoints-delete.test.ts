@@ -4,11 +4,13 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { STEP_UP_LOCKED_MESSAGE } from '@/lib/auth/step-up';
+import { CHECKPOINT_NAME_IN_DELETED_MESSAGE, CHECKPOINT_NAME_TAKEN_MESSAGE } from '@/lib/config/checkpoint';
 import { CHECKPOINT_BUSY_CODE, CHECKPOINT_NAME_TAKEN_CODE, CHECKPOINT_NOT_FOUND_CODE, CHECKPOINT_PROTECTED_CODE, StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createPasswordHasher } from '@/server/auth/password-hasher';
 import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createAuditService, type AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import { createConfigEditService, type ConfigEditCaller, type ConfigEditService } from '@/server/services/config-edit-service';
@@ -71,6 +73,7 @@ function build(over: { checkpoints?: ConfigCheckpointRepository; audit?: AuditSe
     configurations: configurations(),
     checkpoints: over.checkpoints ?? realCheckpoints(),
     masters: db.masterRepository,
+    snapshots: createMasterSnapshotRepository(db.prisma),
     stepUp: stepUp(over.hasher),
     transactions: db.transactions,
     audit: over.audit ?? db.audit,
@@ -309,15 +312,18 @@ describe('AC-C37-1 and AC-C37-4: a Delete hides one checkpoint, writes one entry
     expect(await hideEntries(made.id)).toHaveLength(1);
   });
 
-  it('a name that was deleted can be used at once, and a visible name that differs only in capitals is refused (AC-CR3-24 (c))', async () => {
-    const made = await checkpoint({ name: 'Invented Before AUDIT' });
+  it('a name that was deleted stays taken, in any letter case, and a listed name that differs only in capitals is refused too (AC-CR3-24 (c), AC-CR3-29, DL-959)', async () => {
+    const made = await checkpoint({ name: 'Invented Name Held' });
     const service = build();
-    expect(await refusal(service.saveCheckpoint(admin, { name: 'invented before audit' }))).toMatchObject({ httpStatus: 409, code: CHECKPOINT_NAME_TAKEN_CODE });
+    // While the checkpoint is listed, the refusal says so: the name is in the list.
+    expect(await refusal(service.saveCheckpoint(admin, { name: 'invented name held' }))).toMatchObject({ httpStatus: 409, code: CHECKPOINT_NAME_TAKEN_CODE, where: 'listed', message: CHECKPOINT_NAME_TAKEN_MESSAGE });
     await service.deleteCheckpoint(admin, made.id, { password: RIGHT });
-    const saved = await service.saveCheckpoint(admin, { name: 'invented before audit' });
-    expect(saved.name).toBe('invented before audit');
-    const visible = await db.owner.query("SELECT count(*) AS n FROM config_checkpoints WHERE lower(name) = 'invented before audit' AND hidden_at IS NULL");
-    expect(Number(defined(visible.rows[0]).n)).toBe(1);
+    // After the delete the name is still taken, now by a checkpoint in Deleted checkpoints: the sentence says where (the delivery lead's words), and no row is written.
+    for (const name of ['invented name held', 'INVENTED NAME HELD', 'Invented Name Held']) {
+      expect(await refusal(service.saveCheckpoint(admin, { name })), name).toMatchObject({ httpStatus: 409, code: CHECKPOINT_NAME_TAKEN_CODE, where: 'deleted', message: CHECKPOINT_NAME_IN_DELETED_MESSAGE });
+    }
+    const rows = await db.owner.query("SELECT id, hidden_at IS NOT NULL AS hidden FROM config_checkpoints WHERE lower(name) = 'invented name held'");
+    expect(rows.rows).toEqual([{ id: made.id, hidden: true }]);
   });
 });
 
@@ -536,7 +542,7 @@ describe('AC-C37-7: two at once, in fixed interleavings (DL-952 C3)', () => {
   it.each([
     { label: '(d1) the delete commits', short: 'd1', rollsBack: false },
     { label: '(d2) the delete rolls back', short: 'd2', rollsBack: true },
-  ])('$label: a save of the same name while the delete is in flight waits for it, and never leaves two visible checkpoints of that name', async ({ short, rollsBack }) => {
+  ])('$label: a save of the same name is refused either way, never waits, and no two rows ever share the name (AC-CR3-29, DL-959, Addendum 3 point 4)', async ({ short, rollsBack }) => {
     const name = `${short} Invented race name`;
     const made = await checkpoint({ name });
     const holding = latch();
@@ -553,23 +559,20 @@ describe('AC-C37-7: two at once, in fixed interleavings (DL-952 C3)', () => {
       .deleteCheckpoint(admin, made.id, { password: RIGHT })
       .catch((error: unknown) => error);
     await reached.promise;
-    const saving = build()
-      .saveCheckpoint(admin, { name: name.toUpperCase() })
-      .catch((error: unknown) => error);
-    await until(someoneIsWaiting, 'the save to wait for the delete');
+    // The hide is written and not committed: the save's snapshot still sees a listed checkpoint, a hide changes no indexed column, and the save is refused at once, without waiting for the delete (the name is held either way).
+    expect(await refusal(build().saveCheckpoint(admin, { name: name.toUpperCase() }))).toMatchObject({ httpStatus: 409, code: CHECKPOINT_NAME_TAKEN_CODE, where: 'listed' });
     holding.open();
     const deleted = await deleting;
-    const saved = await saving;
-    const visible = Number(defined((await db.owner.query<{ n: string }>('SELECT count(*) AS n FROM config_checkpoints WHERE lower(name) = lower($1) AND hidden_at IS NULL', [name])).rows[0]).n);
-    expect(visible).toBe(1);
+    // After the delete has ended, the same save is refused again, and the place it names is the true one: Deleted checkpoints after a commit, the list after a rollback.
+    expect(await refusal(build().saveCheckpoint(admin, { name: name.toUpperCase() }))).toMatchObject({ httpStatus: 409, code: CHECKPOINT_NAME_TAKEN_CODE, where: rollsBack ? 'listed' : 'deleted' });
+    const rows = await db.owner.query<{ id: string }>('SELECT id FROM config_checkpoints WHERE lower(name) = lower($1)', [name]);
+    expect(rows.rows.map((row) => row.id)).toEqual([made.id]);
     if (rollsBack) {
       expect(deleted).toMatchObject({ message: 'Injected fault: the delete rolls back.' });
-      expect(saved).toMatchObject({ httpStatus: 409, code: CHECKPOINT_NAME_TAKEN_CODE });
       expect(await isHidden(made.id)).toBe(false);
       expect(await hideEntries(made.id)).toEqual([]);
     } else {
       expect(deleted).toBeUndefined();
-      expect(saved).toMatchObject({ name: name.toUpperCase() });
       expect(await isHidden(made.id)).toBe(true);
       expect(await hideEntries(made.id)).toHaveLength(1);
     }

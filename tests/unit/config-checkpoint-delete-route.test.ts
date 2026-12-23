@@ -46,7 +46,7 @@ const remove = (id: string, body: unknown, over: Record<string, string> = {}): P
   route.DELETE(new Request(`${ORIGIN}/api/v1/config/checkpoints/${id}`, { method: 'DELETE', headers: { ...headers, ...over }, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
 
 const adminCaller = () => ({ user: { id: harness.idOf.ADMIN, name: 'Invented Admin', role: 'ADMIN' as const }, requestId: 'req-0000a0a0' });
-const saved = async (name: string): Promise<string> => (await harness.configCheckpointService.saveCheckpoint(adminCaller(), { name })).id;
+const saved = async (name: string): Promise<string> => (await harness.configCheckpointService.saveCheckpoint(adminCaller(), { name, confirmSameState: true })).id;
 const entries = () => harness.auditWorld.audit.committed.filter((entry) => entry.event === 'config.checkpoint_hidden');
 
 beforeAll(holdSessionClock);
@@ -114,6 +114,10 @@ describe('AC-C37-3: the body, and the order of the refusals', () => {
       versionNumber: 1,
       createdAt: new Date('2026-11-06T10:00:00.000Z'),
       createdByName: null,
+      createdBy: null,
+      kind: 'MANUAL',
+      masterSnapshotId: null,
+      contentHash: null,
     });
     const before = entries().length;
     const missing = await remove(NO_ONE, { password: WRONG });

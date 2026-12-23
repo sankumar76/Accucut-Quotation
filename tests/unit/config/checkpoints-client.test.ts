@@ -10,7 +10,7 @@ import { CONFIG_VERSION_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE }
  * base version, the password); these files only turn its answers into values the screen can show. Every name is invented.
  */
 
-const ROW = { id: '00000000-0000-4000-8000-0ddd00000001', name: 'Before AY insert', versionId: '00000000-0000-4000-8000-0ccc00000007', versionNumber: 7, savedAt: '2026-11-01T11:30:00.000Z', savedBy: 'Invented Admin' };
+const ROW = { id: '00000000-0000-4000-8000-0ddd00000001', name: 'Before AY insert', versionId: '00000000-0000-4000-8000-0ccc00000007', versionNumber: 7, savedAt: '2026-11-01T11:30:00.000Z', savedBy: 'Invented Admin', kind: 'MANUAL', scope: 'configuration-and-masters', current: false, protected: false } as const;
 
 const answer = (status: number, body: unknown): typeof fetch => () => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } }));
 const problem = (status: number, code: string, title: string, extra: Record<string, unknown> = {}): typeof fetch => answer(status, { type: 'about:blank', title, status, code, ...extra });
@@ -19,6 +19,9 @@ describe('the three calls', () => {
   it('reads the list, a row by row, and refuses an answer that is not a list of rows', async () => {
     expect(await listCheckpoints(answer(200, { checkpoints: [ROW] }))).toEqual({ status: 'ok', value: [ROW] });
     expect(await listCheckpoints(answer(200, { checkpoints: [{ ...ROW, versionNumber: 'seven' }] }))).toEqual({ status: 'failed' });
+    // The flags of the server are required, and read as the server sends them (AQP-670).
+    for (const broken of [{ kind: 'OTHER' }, { scope: 'everything' }, { current: 'yes' }, { protected: 1 }]) expect(await listCheckpoints(answer(200, { checkpoints: [{ ...ROW, ...broken }] }))).toEqual({ status: 'failed' });
+    expect(await listCheckpoints(answer(200, { checkpoints: [{ ...ROW, kind: 'AUTO_BEFORE_REVERT', scope: 'configuration-only', current: true, protected: true }] }))).toMatchObject({ status: 'ok' });
     expect(await listCheckpoints(answer(200, { rows: [] }))).toEqual({ status: 'failed' });
   });
 
@@ -34,10 +37,20 @@ describe('the three calls', () => {
       sent = { url: String(url), init };
       return answer(201, ROW)(url, init);
     };
-    expect(await saveCheckpoint('Before AY insert', doFetch)).toEqual({ status: 'ok', value: ROW });
+    expect(await saveCheckpoint('Before AY insert', false, doFetch)).toEqual({ status: 'ok', value: ROW });
     expect(sent?.url).toBe('/api/v1/config/checkpoints');
     expect(sent?.init?.method).toBe('POST');
-    expect(JSON.parse(String(sent?.init?.body))).toEqual({ name: 'Before AY insert' });
+    expect(JSON.parse(String(sent?.init?.body))).toEqual({ name: 'Before AY insert', confirmSameState: false });
+  });
+
+  it('sends the confirmation of a same-state warning when it is asked to', async () => {
+    let sent: RequestInit | undefined;
+    const doFetch: typeof fetch = (url, init) => {
+      sent = init;
+      return answer(201, ROW)(url, init);
+    };
+    await saveCheckpoint('Before AY insert', true, doFetch);
+    expect(JSON.parse(String(sent?.body))).toEqual({ name: 'Before AY insert', confirmSameState: true });
   });
 
   it('reverts by version ID with the password and the base version in the body, and reads the answer', async () => {
@@ -58,14 +71,35 @@ describe('the three calls', () => {
 
 describe('AC-2: what the screen shows after a save', () => {
   it('a saved checkpoint is the saved notice with its name', async () => {
-    expect(phaseAfterSave(await saveCheckpoint('x', answer(201, ROW)))).toEqual({ saved: ROW });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, answer(201, ROW)))).toEqual({ saved: ROW });
   });
 
   it('a name the server refuses is its sentence under the name field, for the empty, the long and the taken name alike', async () => {
-    expect(phaseAfterSave(await saveCheckpoint('', problem(422, 'VALIDATION_FAILED', 'Check the form.', { errors: [{ field: 'name', message: 'Enter a name for this checkpoint.' }] })))).toEqual({ nameError: 'Enter a name for this checkpoint.' });
-    expect(phaseAfterSave(await saveCheckpoint('x', problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name already exists. Names must be unique.')))).toEqual({
+    expect(phaseAfterSave(await saveCheckpoint('', false, problem(422, 'VALIDATION_FAILED', 'Check the form.', { errors: [{ field: 'name', message: 'Enter a name for this checkpoint.' }] })))).toEqual({ nameError: 'Enter a name for this checkpoint.' });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name already exists. Names must be unique.')))).toEqual({
       nameError: 'A checkpoint with this name already exists. Names must be unique.',
     });
+  });
+
+  it('a name in Deleted checkpoints is the same kind of refusal, with the place from the where member and not from the words (DL-959)', async () => {
+    const IN_DELETED = 'A checkpoint with this name is in Deleted checkpoints.';
+    const LISTED = 'A checkpoint with this name already exists. Names must be unique.';
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', IN_DELETED, { where: 'deleted' })))).toEqual({ nameError: IN_DELETED, inDeleted: true });
+    // The place is the member's: other words with where deleted still say deleted, and the deleted words with where listed do not.
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', 'Another sentence.', { where: 'deleted' })))).toEqual({ nameError: 'Another sentence.', inDeleted: true });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', IN_DELETED, { where: 'listed' })))).toEqual({ nameError: IN_DELETED });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', LISTED)))).toEqual({ nameError: LISTED });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', LISTED, { where: 'elsewhere' })))).toEqual({ nameError: LISTED });
+  });
+
+  it('a same-state refusal is the warning that names the earlier checkpoint, and it is not an error under the field (AC-C32-4)', async () => {
+    const refused = problem(409, 'CHECKPOINT_SAME_STATE', 'This state already has a checkpoint.', { sameAs: { id: ROW.id, name: 'After rework column' } });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, refused))).toEqual({ sameState: { name: 'After rework column' } });
+  });
+
+  it('a same-state refusal that names nothing is said under the field in the words of the server, so the Admin is never shown a warning with an empty name', async () => {
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_SAME_STATE', 'This state already has a checkpoint.')))).toEqual({ nameError: 'This state already has a checkpoint.' });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_SAME_STATE', 'This state already has a checkpoint.', { sameAs: { id: ROW.id, name: '' } })))).toMatchObject({ nameError: expect.any(String) });
   });
 
   it('a lost answer says so and asks the screen to read the list again, because the save may have gone through', async () => {

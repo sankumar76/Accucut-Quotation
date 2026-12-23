@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findFieldByKey } from '@/lib/fields/registry';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
+import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import { createImageRepository } from '@/server/repositories/image-repository';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
@@ -86,6 +87,7 @@ beforeAll(async () => {
   checkpoints = createConfigCheckpointService({
     configurations: configurations(),
     checkpoints: createConfigCheckpointRepository(db.prisma),
+    snapshots: createMasterSnapshotRepository(db.prisma),
     masters: db.masterRepository,
     stepUp,
     transactions: db.transactions,
@@ -170,5 +172,20 @@ describe('AC-6: a revert touches no estimate data', () => {
     const costs = await world.review.getCosts(world.lead, fresh.estimateId);
     expect(costs.configurationNumber).toBe(5);
     expect(defined(costs.totals).totalPrice).toBe(defined(approvedBefore.costs.totals).totalPrice);
+  });
+});
+
+describe('AQP-670 AC-C32-3 (NFR-026): a save of a checkpoint and a master save write no configuration version and touch no estimate', () => {
+  it('leaves every version, estimate, calculation and approval as it was, whatever state the masters are in', async () => {
+    const versions = await versionNumbers();
+    const before = await fingerprint();
+    // Another state than the checkpoint of beforeAll (and than the one the revert left): the exchange rate moves, which is what a master save does.
+    await world.db.owner.query("UPDATE exchange_rates SET inr_value = inr_value + 1 WHERE currency = 'USD'");
+    const changedMasters = await fingerprint();
+    expect(changedMasters['exchange_rates']).not.toEqual(before['exchange_rates']);
+    const saved = await checkpoints.saveCheckpoint(admin, { name: 'Invented After A Master Save' });
+    expect(saved).toMatchObject({ scope: 'configuration-and-masters', current: true });
+    expect(await versionNumbers()).toEqual(versions);
+    expect(await fingerprint()).toEqual(changedMasters);
   });
 });
