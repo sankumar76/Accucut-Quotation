@@ -17,6 +17,7 @@ import { approvedValuesOf, calculatedEstimateOf, exportCellsOf, openApprovedWorl
 import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher } from '../../support/builders/user';
 import { defined } from '../../support/defined';
+import { revertDependenciesOver } from '../../support/revert-dependencies';
 import { inputAfterAx } from '../../support/insert-specs';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
 
@@ -43,7 +44,7 @@ const configurations = () => createConfigRepository(world.db.prisma);
 const UNTOUCHED = ['estimates', 'estimate_nodes', 'calculations', 'calculation_rows', 'approvals', 'process_items', 'materials', 'exchange_rates', 'treatments', 'customers', 'customer_rates', 'part_images'] as const;
 
 const made = { approved: '', draft: '' };
-let checkpointVersionId = '';
+let checkpointId = '';
 let insertedId = '';
 let approvedBefore: Awaited<ReturnType<typeof approvedValuesOf>>;
 let formBefore: Awaited<ReturnType<EstimateService['getForm']>>;
@@ -87,6 +88,7 @@ beforeAll(async () => {
     configurations: configurations(),
     checkpoints: createConfigCheckpointRepository(db.prisma),
     masters: db.masterRepository,
+    ...revertDependenciesOver(db.prisma),
     stepUp,
     transactions: db.transactions,
     audit: db.audit,
@@ -96,7 +98,7 @@ beforeAll(async () => {
   admin = { user: { id: world.admin.actorId, name: world.admin.actorLabel, role: 'ADMIN' }, requestId: 'req-0000beef' };
 
   // Version 1: the checkpoint, an approved estimate and a Draft.
-  checkpointVersionId = (await checkpoints.saveCheckpoint(admin, { name: 'Invented Before Edits' })).versionId;
+  checkpointId = (await checkpoints.saveCheckpoint(admin, { name: 'Invented Before Edits' })).id;
   const calculated = await calculatedEstimateOf(world);
   made.approved = calculated.estimateId;
   await db.owner.query('UPDATE estimate_nodes SET inputs = inputs || jsonb_build_object($1::text, $2::text) WHERE estimate_id = $3::uuid', [PART_NO.id, 'Invented-PN-0001', made.approved]);
@@ -130,8 +132,8 @@ describe('AC-6: a revert touches no estimate data', () => {
     const before = await fingerprint();
     // The change is real: the layout of version 4 is not the one of version 1.
     expect(fieldIdsOf(await estimates.getForm(engineer(), made.draft))).toContain(insertedId);
-    const answer = await checkpoints.revert(admin, checkpointVersionId, { password: RIGHT, baseVersion: 4 });
-    expect(answer).toMatchObject({ version: 5, copiedFrom: 1 });
+    const answer = await checkpoints.revertToCheckpoint(admin, checkpointId, { password: RIGHT, baseVersion: 4, baseMasterState: null });
+    expect(answer).toMatchObject({ scope: 'configuration-only', configuration: { copiedFrom: 1, version: 5 } });
     expect(await versionNumbers()).toEqual([1, 2, 3, 4, 5]);
     const { rows } = await world.db.owner.query<{ same: boolean }>('SELECT (a.snapshot = b.snapshot) AS same FROM config_versions a, config_versions b WHERE a.number = 5 AND b.number = 1');
     expect(rows).toEqual([{ same: true }]);
