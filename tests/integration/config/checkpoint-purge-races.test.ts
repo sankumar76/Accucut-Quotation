@@ -82,7 +82,7 @@ describe('permanent delete against another permanent delete and against a held r
       await first.query('BEGIN');
       await second.query('BEGIN');
       await first.query(PURGE, [p1]);
-      // P1 holds the lock. The second purge is started and waits behind it: SHARE ROW EXCLUSIVE conflicts with itself, a weaker SHARE mode would not queue it.
+      // P1 holds the lock. The second purge is started and waits behind it. The queue wait kills a missing lock or a ROW EXCLUSIVE one; the lock-mode assertions kill SHARE (P1's own snapshot delete already holds ROW EXCLUSIVE, which conflicts with SHARE too).
       expect(await snapshotLockModes(await pidOf(first))).toContain('ShareRowExclusiveLock');
       const purge = second.query(PURGE, [p2]);
       await untilQueuedOnSnapshots(db);

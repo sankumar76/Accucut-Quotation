@@ -105,11 +105,13 @@ export async function openCheckpointGuardDatabase(options: MigratedScratchOption
 }
 
 /**
- * Waits until some session is queued (not granted) for a lock on `master_snapshots`, so a test fixes the order of two sessions with `pg_locks` and not with a sleep. Looks as the owner, who sees every session's locks.
+ * Waits until some session is queued (not granted) for a lock on `master_snapshots`, so a test fixes the order of two sessions with `pg_locks` and not with a sleep. Looks as the owner, who sees every session's locks, and only in this test's own database (`pg_locks` is cluster-wide).
  */
 export async function untilQueuedOnSnapshots(db: Pick<CheckpointGuardDatabase, 'owner'>): Promise<void> {
   for (let attempt = 0; attempt < 400; attempt += 1) {
-    const queued = await db.owner.query("SELECT 1 FROM pg_locks WHERE NOT granted AND relation = 'public.master_snapshots'::regclass");
+    const queued = await db.owner.query(
+      "SELECT 1 FROM pg_locks WHERE NOT granted AND relation = 'public.master_snapshots'::regclass AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+    );
     if (queued.rowCount !== null && queued.rowCount > 0) return;
     await new Promise((resolve) => setTimeout(resolve, 5));
   }

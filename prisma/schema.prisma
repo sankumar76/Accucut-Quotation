@@ -130,7 +130,7 @@ model ConfigCheckpoint {
 }
 
 /// The master data a checkpoint holds, stored once per distinct state (CR-03, AQP-669; ADR-022 Decision 1). `contentHash` is the SHA-256 of the canonical JSON of `snapshot` (`src/lib/config/master-snapshot-hash.ts`), so two
-/// equal states are one row. Immutable for every role (the runtime role holds SELECT and INSERT only, and the shared trigger refuses UPDATE, DELETE and TRUNCATE for the owner too). The CHECKs (the hash is 64 lower-case hexadecimal
+/// equal states are one row. Immutable for every role (the runtime role holds SELECT and INSERT only; the shared trigger refuses UPDATE and TRUNCATE for the owner too; a DELETE is bound by the foreign key of `config_checkpoints` and a one-row statement trigger, and only `purge_hidden_checkpoint(uuid)` makes one, for a snapshot no checkpoint names). The CHECKs (the hash is 64 lower-case hexadecimal
 /// characters, the snapshot is a JSON object) are hand-written in the migration. Class Restricted (NFR-002, NFR-036): it holds rates and prices, so only server code for the Admin reads it, and no answer or log line carries its content.
 model MasterSnapshot {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
