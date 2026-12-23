@@ -417,6 +417,15 @@ function field({ id, label, col, type = 'text', value = '', unit = '', hint = ''
   else control = `<input class="input${error ? ' is-error' : ''}" type="${type}" ${attrs} value="${esc(value)}">`;
   return `<div class="field${wide ? ' field-wide' : ''}"><label class="field-label" for="${id}">${label}${tag}</label>${control}${hint ? `<span class="field-hint" id="${hid}">${hint}</span>` : ''}${error ? `<span class="field-error" id="${eid}">${icon('alertc', 14)}<span>${error}</span></span>` : ''}</div>`;
 }
+/* The one sentence every password dialog ends its locked message with (AC-CR3-37, ADR-022 Addendum 1 point 4): the lock is shared by every action that asks for the password.
+   Version 0.88: the locked state is drawn on Cancel approval, Remove price and the Admin hand-over as well (the product-owner's decision on AQP-675). */
+const LOCK_SHARED = 'Other actions that ask for your password are paused for that time too.';
+/* A password field in its locked state: disabled, with the alert under it. what = what did not happen, in the dialog's own words. */
+function lockedPasswordField({ id, hint = '', what }) {
+  const f = field({ id, label: 'Your password', type: 'password', value: '', hint, extra: 'disabled' });
+  const i = f.lastIndexOf('</div>');
+  return f.slice(0, i) + `<span class="field-error" role="alert">${icon('lock', 14)}<span>Too many wrong passwords. Try again in 15 minutes. ${what} ${LOCK_SHARED}</span></span>` + f.slice(i);
+}
 function selectField({ id, label, col, options, value, hint = '', error = '', wide = false, required = true }) {
   const tag = col ? ` <span class="col-tag"><span class="sr-only">Excel column </span>${col}</span>` : '';
   const hid = hint ? `${id}-h` : '', eid = error ? `${id}-e` : '';
@@ -462,4 +471,4 @@ const PW = {
   sameUser: "The password cannot be the same as the user's e-mail address.",
 };
 
-module.exports = { PW, SIG, ARR, OUT, fs, icon, P, PEOPLE, RATES, MAT, FX, TREAT, TCOL, NODES, isAssy, ASSY_LETTERS, MAX_DEPTH, TOO_DEEP, ITEMS, BL, TOOL, BN, sigma, descendants, children, APPROVED, OVERRIDE_REASON, shown, roundCase, isParent, get, calc, fmt, inr, usd, eur, TASKS, CLOSED, IGNORED, CUSTOMERS, KIND_NAME, KIND_SHORT, CHILD_KINDS, kindKey, kindName, kindTag, kindIcon, KIND_ICON, parentNo, dlChip, NOW, esc, page, badge, STATUS, notice, crumbs, pageHead, field, selectField, stIcon, skeletonRows, emptyState, reviewNote, pathLink, TIP_COPY, TIP_NOLINK, isUnc, sidebar, topbar, FO_TEXT };
+module.exports = { PW, SIG, ARR, OUT, fs, icon, P, PEOPLE, RATES, MAT, FX, TREAT, TCOL, NODES, isAssy, ASSY_LETTERS, MAX_DEPTH, TOO_DEEP, ITEMS, BL, TOOL, BN, sigma, descendants, children, APPROVED, OVERRIDE_REASON, shown, roundCase, isParent, get, calc, fmt, inr, usd, eur, TASKS, CLOSED, IGNORED, CUSTOMERS, KIND_NAME, KIND_SHORT, CHILD_KINDS, kindKey, kindName, kindTag, kindIcon, KIND_ICON, parentNo, dlChip, NOW, esc, page, badge, STATUS, notice, crumbs, pageHead, field, LOCK_SHARED, lockedPasswordField, selectField, stIcon, skeletonRows, emptyState, reviewNote, pathLink, TIP_COPY, TIP_NOLINK, isUnc, sidebar, topbar, FO_TEXT };
