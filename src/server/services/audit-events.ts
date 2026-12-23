@@ -5,6 +5,7 @@ import { roleLabel } from '../../lib/auth/roles';
 import { CUSTOMER_LIST_FILE_NAME } from '../../lib/export/customer-list-file-name';
 import { describeDeleteAfter, describeDeleteBefore } from '../../lib/config/field-delete-audit';
 import { describeInsertAudit, describeInsertBefore } from '../../lib/config/field-insert-audit';
+import { describeCheckpointRestore } from '../../lib/config/checkpoint-restore';
 import { describeRevertAfter, describeRevertBefore } from '../../lib/config/revert';
 import { MAX_REASON_LENGTH } from '../../lib/estimate/approve-price';
 import { IGNORE_REMARKS_MAX_LENGTH } from '../../lib/estimate/ignore-words';
@@ -535,6 +536,13 @@ const deletedAfterState = z.strictObject({
 const revertedBeforeState = z.strictObject({ version: z.number().int().positive() });
 const revertedAfterState = z.strictObject({ version: z.number().int().positive(), copiedFrom: z.number().int().positive() });
 
+/**
+ * CR-03 C3-8 (AQP-678), `config.checkpoint_restored`: what a Restore keeps. Before is the kind of checkpoint and when it was deleted; after is that it is listed again. The object is the checkpoint, so its name is in the
+ * label and its ID is the entry's own object ID. No key exists for a rate, a formula, a price or a snapshot (NFR-042).
+ */
+const checkpointRestoredBeforeState = z.strictObject({ kind: z.enum(['MANUAL', 'AUTO_BEFORE_REVERT']), deletedAt: z.iso.datetime() });
+const checkpointRestoredAfterState = z.strictObject({ listed: z.literal(true) });
+
 export const AUDIT_EVENTS = {
   // ---- Wired in this story: the six user events of the Users screen (STORY-01.04) -----------------------------------------
   'user.created': defineEvent({
@@ -773,6 +781,20 @@ export const AUDIT_EVENTS = {
     before: revertedBeforeState,
     after: revertedAfterState,
     describe: (before, after) => ({ before: describeRevertBefore(before), after: describeRevertAfter(after) }),
+  }),
+
+  // ---- Wired in CR-03 C3-8 (AQP-678): a checkpoint restored (put back in the list) ---------------------------------------------
+  // One entry per Restore, written **before** the one-row `UPDATE` that shows the checkpoint again, in the same transaction: the database refuses a restore whose `config.checkpoint_restored` entry is not written yet
+  // (ADR-022 Addendum 2 point 1.3, `config_checkpoints_guard_update`). The object is the checkpoint (`Checkpoint "Before AY insert"`). The key is the text of `CHECKPOINT_RESTORED_EVENT`, which
+  // `tests/unit/config/checkpoint-restore-audit.test.ts` pins.
+  'config.checkpoint_restored': defineEvent({
+    objectType: 'config_checkpoint',
+    category: 'config_change',
+    kindLabel: 'Checkpoint restore',
+    status: 'wired',
+    before: checkpointRestoredBeforeState,
+    after: checkpointRestoredAfterState,
+    describe: (before) => describeCheckpointRestore(before),
   }),
 
   // ---- Declared for later stories: each adds the call, the shapes, the words and the test --------------------------------
