@@ -65,14 +65,23 @@ describe('AC-C31-5: the hash of a master snapshot', () => {
 
   it('is one value for two equal states, however their keys were ordered', () => {
     const original = snapshot();
-    const reordered = {
+    // The same values with every object's keys written in another order, typed as a snapshot (no assertion).
+    const reordered: MasterSnapshot = {
       treatments: original.treatments,
-      materials: original.materials.map((material) => Object.fromEntries(Object.entries(material).reverse())),
+      materials: original.materials.map((material) => ({
+        deletedAt: material.deletedAt,
+        scrapRate: material.scrapRate,
+        specificGravity: material.specificGravity,
+        pricePerKg: material.pricePerKg,
+        materialConsidered: material.materialConsidered,
+        materialInDrawing: material.materialInDrawing,
+        id: material.id,
+      })),
       exchangeRates: original.exchangeRates,
       customerRates: original.customerRates.map((entry) => ({ rates: Object.fromEntries(Object.entries(entry.rates).reverse()), customerId: entry.customerId })),
       processItems: original.processItems,
       formatVersion: original.formatVersion,
-    } as MasterSnapshot;
+    };
     expect(Object.keys(reordered)).not.toEqual(Object.keys(original));
     expect(hashMasterSnapshot(reordered)).toBe(hashMasterSnapshot(snapshot()));
   });
