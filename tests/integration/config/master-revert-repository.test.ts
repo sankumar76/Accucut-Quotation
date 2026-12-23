@@ -343,3 +343,17 @@ describe('AC-C33a-4: the locks', () => {
     expect(order).toEqual(['first holds', 'first ends', 'second holds']);
   });
 });
+
+describe('AC-C33a-1: the reads the refusal needs', () => {
+  it('lists the names held by rows no snapshot restores (the system and hidden materials, the system treatments), and no ordinary row', async () => {
+    const tag = `H${String((tagNumber += 1))}`;
+    await db.owner.query("INSERT INTO treatments (name, is_system) VALUES ($1, true)", [`Invented ${tag} system treatment`]);
+    await db.owner.query("INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate, is_hidden) VALUES ($1, 'Invented considered', '1.0000', '7.8000', '5.0000', true)", [`Invented ${tag} hidden material`]);
+    const ordinary = await addTreatment(`Invented ${tag} ordinary treatment`);
+    const held = await repository().listHeldNames();
+    expect(held.treatments).toContain(`Invented ${tag} system treatment`);
+    expect(held.materials).toContain(`Invented ${tag} hidden material`);
+    expect(held.treatments).not.toContain(`Invented ${tag} ordinary treatment`);
+    expect(ordinary).toEqual(expect.any(String));
+  });
+});
