@@ -3,6 +3,18 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-23, CR-04 complete, records PR #1194 merged, CR-03 starting, orchestrator)
+
+- **CR-04 is complete on `master`.** The four stories went in one at a time (DL-940): 14.01 #1101 (`5a9f32f1`), 14.02 #1106 (`e5bee5ff`), 14.03 #1112 (`fb3d4c33`), and 14.04 #1110 with the #1114 commit (`bf9b3a34`). Each was squashed on green CI after a delta review at merge with no Blocker, Critical or Major finding. Jira AQP-582 to AQP-585 are Done and #1114 is closed. The Minor follow-ups are in #1193. `/masters/customers/[id]` first-load JS is 199,641 of 200,000 B, so the headroom is thin.
+- **DL-941 pre-update check:** QA reran the planted-row proof against `bf9b3a34` (SQR-42) and it matched. The delivery lead ran the check on 23 Dec and both copies pass (recorded by QA and master). The hosted preview is updated to `bf9b3a34`. The demo copy waits for the delivery lead's backup. H1 stays on hold while the delivery lead checks the hosting items with the customer.
+- **Records PR #1194** (DL-944 route, master's GO DL-945) is squash-merged as `980f8f61`. The branch is kept and was brought up to date as `d36816f9`.
+- **Push-check slip (DL-945 (vii)):** twice a push went ahead after the push check had flagged something.
+  - At `f73bc0e1`, one word for the session temp folder in the DL-944 row, removed in `f59698c7`.
+  - At Step B `377037f6`, older records-line text only: 243 occurrences under `docs/` both before and after, none new.
+  - No user-folder path, hosting URL or other project's name was flagged.
+  - The coordinator ruled that the old mentions stay. **From now on, a flag means stop and look before pushing, even when it is expected to be harmless.**
+- **Next:** CR-03 "Checkpoints include master data" (DL-527), with the delivery lead's soft-delete addition: PRD, then ADR-022, the SCR-21 mock-up for the delivery lead, stories, and a test-first build. Merge before the H1 data-move rehearsal (R-C3-5).
+
 ## G8 DECISION: GO (2026-12-22, signed by the delivery lead; master, DL-939)
 
 **G8 is GO for Release 1 at N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368`.** The delivery lead, Santhosh, signed in writing on 22 Dec 2026: "G8: Yes to S1–S5 and S7–S20 (every row marked Pass was run by my tester; 2A step 5 and the tablet items were not). S6: (a). S15: keep." Master checked the source under DL-007 and ruled the outcome GO (DL-939; the G8 entry in `docs/00-governance/gate-log.md`).
