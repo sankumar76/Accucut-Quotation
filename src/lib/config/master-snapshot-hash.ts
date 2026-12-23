@@ -27,8 +27,7 @@ function canonicalValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalValue);
   if (typeof value === 'object') {
     const sorted: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort(compareCodeUnits)) {
-      const member = (value as Record<string, unknown>)[key];
+    for (const [key, member] of Object.entries(value).sort(([left], [right]) => compareCodeUnits(left, right))) {
       if (member === undefined) throw new Error('A snapshot cannot hold undefined.');
       sorted[key] = canonicalValue(member);
     }
