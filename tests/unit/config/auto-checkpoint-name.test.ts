@@ -5,7 +5,8 @@ import { AUTOMATIC_NAME_MAX_ATTEMPT, AUTOMATIC_NAME_MAX_LENGTH, automaticCheckpo
 /**
  * CR-03 C3-3b (AQP-672) AC-C33b-6: the name of the automatic "Before revert" checkpoint (ADR-022 Addendum 1 point 3, A3). One pure function: the text is `Before revert to '<target>', dd/mm/yyyy, hh:mm IST`, at most 100
  * code points (the CHECK on the column counts code points), the time is the revert transaction's own time in IST, a target over 58 code points is cut to 57 and ends with `…`, and a clash among visible names adds ` (2)`,
- * ` (3)` ... up to ` (20)` with the target cut further so the total still fits. Every name here is invented.
+ * ` (3)` ... with the target cut further so the total still fits. A clash counts every checkpoint, listed or deleted (AC-CR3-29, DL-959): the tries go up to ` (1000)`, a backstop and not a rule, because a revert is never stopped
+ * by a name. Every name here is invented.
  */
 
 /** 17:00 in India on 6 November 2026 (IST is UTC+05:30 all year), the example the time formatter's own tests use. */
@@ -64,11 +65,23 @@ describe('AC-C33b-6: the length, 100 code points at most', () => {
   });
 });
 
-describe('AC-C33b-6: a clash among visible names', () => {
+describe('AC-C33b-6 and AC-CR3-29: a clash with the name of any checkpoint, listed or deleted', () => {
   it('adds a counter from the second try on, and none on the first', () => {
     expect(name('Invented checkpoint', 1)).toBe("Before revert to 'Invented checkpoint', 06/11/2026, 17:00 IST");
     expect(name('Invented checkpoint', 2)).toBe("Before revert to 'Invented checkpoint', 06/11/2026, 17:00 IST (2)");
     expect(name('Invented checkpoint', 20)).toBe("Before revert to 'Invented checkpoint', 06/11/2026, 17:00 IST (20)");
+  });
+
+  it('goes on past 20, to the backstop of 1000: tries 21, 999 and 1000 are named', () => {
+    expect(name('Invented checkpoint', 21)).toBe("Before revert to 'Invented checkpoint', 06/11/2026, 17:00 IST (21)");
+    expect(name('Invented checkpoint', 999)).toBe("Before revert to 'Invented checkpoint', 06/11/2026, 17:00 IST (999)");
+    expect(name('Invented checkpoint', 1000)).toBe("Before revert to 'Invented checkpoint', 06/11/2026, 17:00 IST (1000)");
+  });
+
+  it('keeps 51 code points of the target at the backstop: " (1000)" is 7 code points, so a long target is cut to 50 and the ellipsis', () => {
+    const result = name('a'.repeat(80), 1000);
+    expect(result).toBe(`Before revert to '${'a'.repeat(50)}…', 06/11/2026, 17:00 IST (1000)`);
+    expect(codePoints(result)).toBe(AUTOMATIC_NAME_MAX_LENGTH);
   });
 
   it('cuts a long target further to make room: 53 and the ellipsis for " (2)", 52 and the ellipsis for " (10)"', () => {
@@ -83,13 +96,17 @@ describe('AC-C33b-6: a clash among visible names', () => {
     expect(name(target, 10)).toBe(`Before revert to '${'a'.repeat(52)}…', 06/11/2026, 17:00 IST (10)`);
   });
 
-  it('gives 20 different names of 100 code points or fewer for the longest target, one for each try', () => {
+  it('gives a different name of 100 code points or fewer for every try up to the backstop, for the longest target', () => {
     const names = Array.from({ length: AUTOMATIC_NAME_MAX_ATTEMPT }, (_, index) => name('\u{1F600}'.repeat(100), index + 1));
     expect(new Set(names).size).toBe(AUTOMATIC_NAME_MAX_ATTEMPT);
     for (const each of names) expect(codePoints(each)).toBeLessThanOrEqual(AUTOMATIC_NAME_MAX_LENGTH);
   });
 
-  it('refuses a try that is not 1 to 20, so the caller must fail as an integrity error and the revert rolls back', () => {
-    for (const attempt of [0, -1, 21, 1.5, Number.NaN]) expect(() => name('Invented checkpoint', attempt)).toThrow(RangeError);
+  it('has a backstop of 1000 tries', () => {
+    expect(AUTOMATIC_NAME_MAX_ATTEMPT).toBe(1000);
+  });
+
+  it('refuses a try that is not 1 to 1000, so only a defect reaches it: the caller fails as an integrity error and the revert rolls back', () => {
+    for (const attempt of [0, -1, 1001, 1.5, Number.NaN]) expect(() => name('Invented checkpoint', attempt)).toThrow(RangeError);
   });
 });

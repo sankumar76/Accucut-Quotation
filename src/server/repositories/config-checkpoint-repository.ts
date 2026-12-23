@@ -154,7 +154,7 @@ export interface ConfigCheckpointRepository {
   readStoredSnapshot(masterSnapshotId: string, tx?: Transaction): Promise<MasterSnapshot>;
   /**
    * The automatic "Before revert" checkpoint (kind `AUTO_BEFORE_REVERT`) in the revert's transaction: the row that names an already stored snapshot. It does not write `master_snapshots` (`upsertMasterSnapshot` does, DL-957 C7).
-   * Returns the new checkpoint's ID, or `null` when the name is held by a listed checkpoint (the caller tries the next name).
+   * Returns the new checkpoint's ID, or `null` when the name is held by any checkpoint, listed or deleted, in any letter case (the caller tries the next name).
    */
   insertAutomaticCheckpoint(checkpoint: NewAutomaticCheckpoint, tx: Transaction): Promise<string | null>;
   /** The transaction's own time (`now()`, the same instant `created_at` takes), read once: the time in the automatic checkpoint's name and in the delete warning's "the revert of dd/mm/yyyy hh:mm" agree. */

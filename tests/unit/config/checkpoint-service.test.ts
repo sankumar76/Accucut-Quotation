@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { documentsEqual } from '@/lib/config/revert';
 import { insertFields } from '@/lib/config/field-insert';
-import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
+import { AUTOMATIC_NAME_MAX_ATTEMPT, automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
 import { REVERT_BASE_CHANGED_CODE, REVERT_REFUSED_CODE, StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { parseConfigDocument, type ConfigDocument } from '@/lib/fields/schema';
 import type { CheckpointRecord } from '@/server/repositories/config-checkpoint-repository';
@@ -384,5 +384,48 @@ describe('AC-C33a-1: the races', () => {
     expect(w.inserts).toEqual([]);
     expect(w.masters.calls).toMatchObject({ applies: 0 });
     expect(w.snapshots.calls.upserts).toBe(0);
+  });
+});
+
+describe('AC-CR3-29: the automatic checkpoint\'s name never stops a revert', () => {
+  /** The fake world's clock is 2026-11-06T10:00:00Z; the names the revert to "Original configuration" would try, for tries `from` to `to`. */
+  const AT = new Date('2026-11-06T10:00:00.000Z');
+  const triedNames = (from: number, to: number): string[] => Array.from({ length: to - from + 1 }, (_, index) => automaticCheckpointName({ targetName: 'Original configuration', at: AT, attempt: from + index }));
+  const holding = (w: ReturnType<typeof world>, names: ReadonlyArray<string>): void => {
+    names.forEach((name, index) => w.checkpoints.rows.push({ id: `00000000-0000-4000-8000-0eee${String(index + 1).padStart(8, '0')}`, name, versionId: idOf(1), versionNumber: 1, createdAt: new Date('2026-11-01T00:00:00.000Z'), createdByName: 'Invented Admin', createdBy: null, kind: 'MANUAL', masterSnapshotId: null, contentHash: null }));
+  };
+
+  it('takes the next free name when the first names are held by other checkpoints (listed or deleted look the same to the insert: one row holds the name)', async () => {
+    const w = world({ seedCheckpoints: true });
+    holding(w, triedNames(1, 3));
+    const answer = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE });
+    expect(defined(w.checkpoints.rows.find((row) => row.id === answer.undoCheckpointId)).name).toBe(triedNames(4, 4)[0]);
+  });
+
+  it('is not stopped at 20 any more: 25 names held, the revert is named with (26)', async () => {
+    const w = world({ seedCheckpoints: true });
+    holding(w, triedNames(1, 25));
+    const answer = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE });
+    expect(defined(w.checkpoints.rows.find((row) => row.id === answer.undoCheckpointId)).name).toMatch(/ IST \(26\)$/);
+    expect(w.inserts).toHaveLength(1);
+  });
+
+  it('uses the last try of the backstop: the first 999 names held, the revert is named with (1000)', async () => {
+    const w = world({ seedCheckpoints: true });
+    holding(w, triedNames(1, AUTOMATIC_NAME_MAX_ATTEMPT - 1));
+    const answer = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE });
+    expect(defined(w.checkpoints.rows.find((row) => row.id === answer.undoCheckpointId)).name).toMatch(/ IST \(1000\)$/);
+  });
+
+  it('at the backstop (all 1000 names held, which only a defect can cause) fails as an integrity error and the revert takes everything back: no version, no entry', async () => {
+    const w = world({ seedCheckpoints: true });
+    holding(w, triedNames(1, AUTOMATIC_NAME_MAX_ATTEMPT));
+    const stored = w.checkpoints.rows.length;
+    const failure = await rejection(w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE }));
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toHaveProperty('httpStatus');
+    expect(w.inserts).toEqual([]);
+    expect(w.checkpoints.rows).toHaveLength(stored);
+    expect(w.audit.audit.committed).toEqual([]);
   });
 });
