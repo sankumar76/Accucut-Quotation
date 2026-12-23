@@ -10,7 +10,7 @@ import { removePrice } from '@/lib/estimates/remove-price-client';
 import { PASSWORD_REQUIRED_MESSAGE } from '@/lib/users/validation';
 
 import { REMOVE_ALERT_ID, REMOVE_PASSWORD_FIELD_ID } from './remove-ids';
-import { KEEP_LABEL, PASSWORD_HINT, PASSWORD_LABEL, REMOVE_LABEL, REMOVE_UNCONFIRMED, removeIntro, REMOVING_LABEL, removeTitle } from './remove-texts';
+import { KEEP_LABEL, PASSWORD_HINT, PASSWORD_LABEL, REMOVE_LABEL, REMOVE_UNCONFIRMED, removeIntro, removeLockedMessage, REMOVING_LABEL, removeTitle } from './remove-texts';
 import { GuardedForm } from '@/components/shared/guarded-form';
 import { SubmitButton } from '@/components/shared/submit-button';
 
@@ -94,7 +94,7 @@ function useRemove(props: RemoveDialogProps, inFlightRef: RefObject<boolean>) {
       setPasswordError(outcome.title);
       return setPhase(EDITING);
     }
-    if (outcome.code === STEP_UP_LOCKED_CODE || outcome.httpStatus === TOO_MANY_STATUS) return setPhase({ kind: 'locked', message: outcome.title });
+    if (outcome.code === STEP_UP_LOCKED_CODE || outcome.httpStatus === TOO_MANY_STATUS) return setPhase({ kind: 'locked', message: removeLockedMessage(outcome.title) });
     // A 409 (the page is out of date) and anything else: the server's own sentence, and the page is drawn again.
     setPhase({ kind: 'refused', message: outcome.title });
     return onStale();
@@ -109,21 +109,22 @@ function useRemove(props: RemoveDialogProps, inFlightRef: RefObject<boolean>) {
 
 type Removing = ReturnType<typeof useRemove>;
 
-/** The danger alerts of the states that stop or fail the removal, in the words of the spec and the server. */
-function Alerts({ phase }: { readonly phase: Phase }) {
+/** The lock (429), under the password field as ux-spec 0.88 draws it: the server's sentence, what was not done, and the shared sentence. It takes focus and is read out by its role: the person needs to read why they cannot go on. */
+function LockedAlert({ message }: { readonly message: string }) {
   const alert = useRef<HTMLDivElement>(null);
-  const locked = phase.kind === 'locked';
-  // The person needs to read why they cannot go on: focus goes to the alert, which is read out by its role.
   useEffect(() => {
-    if (locked) alert.current?.focus();
-  }, [locked]);
+    alert.current?.focus();
+  }, []);
+  return (
+    <div id={REMOVE_ALERT_ID} ref={alert} tabIndex={-1} className="rounded-md">
+      <Notice tone="danger">{message}</Notice>
+    </div>
+  );
+}
+
+/** The danger alerts of the other states that fail the removal, in the words of the spec and the server. */
+function Alerts({ phase }: { readonly phase: Phase }) {
   switch (phase.kind) {
-    case 'locked':
-      return (
-        <div id={REMOVE_ALERT_ID} ref={alert} tabIndex={-1} className="rounded-md">
-          <Notice tone="danger">{phase.message}</Notice>
-        </div>
-      );
     case 'refused':
       return <Notice tone="danger">{phase.message}</Notice>;
     case 'unconfirmed':
@@ -137,6 +138,7 @@ function RemoveForm({ props, removing }: { readonly props: RemoveDialogProps; re
   const { phase, password, passwordError } = removing;
   const passwordField = useRef<HTMLInputElement>(null);
   const saving = phase.kind === 'saving';
+  const locked = phase.kind === 'locked';
 
   // A password that was refused takes focus back to its field.
   useEffect(() => {
@@ -158,15 +160,16 @@ function RemoveForm({ props, removing }: { readonly props: RemoveDialogProps; re
             name="password"
             required
             autoComplete="current-password"
-            disabled={saving}
+            disabled={saving || locked}
             value={password}
             onChange={(event) => removing.setPassword(event.target.value)}
           />
         )}
       </FormField>
+      {phase.kind === 'locked' ? <LockedAlert message={phase.message} /> : null}
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{KEEP_LABEL}</AlertDialogCancel>
-        <SubmitButton variant="danger" loading={saving}>
+        <SubmitButton variant="danger" loading={saving} disabled={locked}>
           {saving ? REMOVING_LABEL : REMOVE_LABEL}
         </SubmitButton>
       </AlertDialogFooter>

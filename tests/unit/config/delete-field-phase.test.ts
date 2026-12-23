@@ -45,9 +45,9 @@ describe('the delete (AC-3, AC-4)', () => {
     });
   });
 
-  it('shows a block above the field with "The field is not deleted." after the server\'s sentence, and does not read the list again', () => {
+  it('shows a block above the field with "The field was not deleted." and the shared sentence after the server\'s sentence, and does not read the list again', () => {
     expect(phaseAfterDelete(refusal(429, 'STEP_UP_LOCKED', 'Too many wrong passwords. Try again in 15 minutes.'))).toEqual({
-      phase: { kind: 'locked', message: 'Too many wrong passwords. Try again in 15 minutes. The field is not deleted.' },
+      phase: { kind: 'locked', message: 'Too many wrong passwords. Try again in 15 minutes. The field was not deleted. Other actions that ask for your password are paused for that time too.' },
       passwordError: null,
       stale: false,
     });
