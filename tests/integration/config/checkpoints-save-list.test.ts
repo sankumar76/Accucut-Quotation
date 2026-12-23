@@ -15,8 +15,8 @@ import { defined } from '../../support/defined';
 /**
  * AQP-670 (CR-03 C3-2), AC-C32-1 to AC-C32-6 against real PostgreSQL in a throwaway database, as the runtime role, through the real service and repositories: a save stores the checkpoint with its master snapshot and
  * no configuration version; a save refused after its snapshot was written (the unique index beating the name check) leaves the `master_snapshots` row count as it was (C7 (ii)); the same-state warning and the list's "Current"
- * are one function over real hashes; a configuration only row is never Current; a hidden checkpoint is in no read (one test per repository method); a name is unique among the visible rows under concurrency, a hide that
- * commits first frees it; two saves racing for one name give one 201 and one 409; and the one retry on a serialization failure (`40001`) really runs against PostgreSQL. Every name and value is invented.
+ * are one function over real hashes; a configuration only row is never Current; a hidden checkpoint is in no read but the name check (one test per repository method); a name is unique across listed and deleted rows (DL-959), also under concurrency, and a hide frees
+ * nothing; two saves racing for one name give one 201 and one 409; and the one retry on a serialization failure (`40001`) really runs against PostgreSQL. Every name and value is invented.
  */
 
 let db: CalculationDatabase;
@@ -181,7 +181,7 @@ describe('AC-C32-2: the list, with the server\'s Current and protected', () => {
   });
 });
 
-describe('AC-C32-5: a hidden checkpoint is in no read, one test for each repository method', () => {
+describe('AC-C32-5: a hidden checkpoint is in no read but the name check, one test for each repository method', () => {
   let hiddenId = '';
   let hiddenName = '';
 
@@ -214,10 +214,29 @@ describe('AC-C32-5: a hidden checkpoint is in no read, one test for each reposit
     expect(checkpoints.some((row) => row.id === hiddenId)).toBe(false);
   });
 
-  it('does not hold its name: the name is free for a new checkpoint, in any letter case', async () => {
+  it('holds its name (DL-959): a save of it in any letter case is 409 where deleted with the delivery lead\'s sentence, and no snapshot or checkpoint row is written', async () => {
     await changeMasterData();
-    const reused = await service.saveCheckpoint(admin, { name: hiddenName.toUpperCase() });
-    expect(reused.id).not.toBe(hiddenId);
+    const snapshots = await count('master_snapshots');
+    const checkpoints = await count('config_checkpoints');
+    for (const name of [hiddenName, hiddenName.toUpperCase(), `  ${hiddenName.toLowerCase()}  `]) {
+      await expect(service.saveCheckpoint(admin, { name, confirmSameState: true })).rejects.toMatchObject({
+        httpStatus: 409,
+        code: 'CHECKPOINT_NAME_TAKEN',
+        where: 'deleted',
+        message: 'A checkpoint with this name is in Deleted checkpoints.',
+      });
+    }
+    expect(await count('master_snapshots')).toBe(snapshots);
+    expect(await count('config_checkpoints')).toBe(checkpoints);
+  });
+
+  it('findNameHolder tells the place of a name and nothing of the row: deleted, listed (in any letter case) or nobody', async () => {
+    const listedName = uniqueName('holder listed');
+    await service.saveCheckpoint(admin, { name: listedName, confirmSameState: true });
+    expect(await checkpointRepository.findNameHolder(hiddenName)).toBe('deleted');
+    expect(await checkpointRepository.findNameHolder(hiddenName.toUpperCase())).toBe('deleted');
+    expect(await checkpointRepository.findNameHolder(listedName.toUpperCase())).toBe('listed');
+    expect(await checkpointRepository.findNameHolder(uniqueName('holder nobody'))).toBeNull();
   });
 
   it('a hidden row\'s hidden_by is never in a row the repository returns', async () => {
@@ -225,18 +244,20 @@ describe('AC-C32-5: a hidden checkpoint is in no read, one test for each reposit
   });
 });
 
-describe('AC-C32-6: a name is unique among the visible rows under concurrency', () => {
-  it('a hide that commits first frees the name: an insert that waited on the uncommitted hide is stored', async () => {
+describe('AC-C32-6 and DL-959: a name is unique across listed and deleted rows under concurrency', () => {
+  it('save versus hide: the name stays taken whichever commits first, and an insert that waited on the uncommitted hide is refused as null', async () => {
     await changeMasterData();
     const name = uniqueName('save versus hide');
     const hidden = (await service.saveCheckpoint(admin, { name })).id;
     const snapshotId = defined((await snapshotOf(hidden)).master_snapshot_id);
     await hide(hidden, { commit: false });
-    // The repository insert is the backstop: it waits on the uncommitted row of the same name (ON CONFLICT against the partial index) and, once the hide commits, finds the name free.
+    // The repository insert is the backstop: it waits on the uncommitted hide of the row that holds the name (ON CONFLICT against the full index) and, once the hide commits, still finds the name taken: a hide frees nothing.
     const waiting = db.transactions.run((tx) => checkpointRepository.insertCheckpoint({ name: name.toUpperCase(), createdBy: admin.user.id, versionId: latestVersionId, masterSnapshotId: snapshotId }, tx));
     await new Promise((resolve) => setTimeout(resolve, 300));
     await db.runtime.query('COMMIT');
-    expect(await waiting).toMatchObject({ name: name.toUpperCase() });
+    expect(await waiting).toBeNull();
+    // The service answers the same, and says the name is now in Deleted checkpoints.
+    await expect(service.saveCheckpoint(admin, { name: name.toUpperCase(), confirmSameState: true })).rejects.toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_NAME_TAKEN', where: 'deleted' });
   });
 
   it('ON CONFLICT DO NOTHING is the backstop: a name another request stored first is refused as null, and nothing else is stored', async () => {
@@ -263,7 +284,7 @@ describe('AC-C32-6: a name is unique among the visible rows under concurrency', 
     const before = await count('master_snapshots');
     const blind = createConfigCheckpointService({
       configurations: createConfigRepository(db.prisma),
-      checkpoints: { ...checkpointRepository, listCheckpoints: () => Promise.resolve([]) },
+      checkpoints: { ...checkpointRepository, findNameHolder: () => Promise.resolve(null), listCheckpoints: () => Promise.resolve([]) },
       snapshots: snapshotRepository,
       masters: db.masterRepository,
       stepUp: { verifyStepUp: () => Promise.resolve() },
@@ -271,7 +292,7 @@ describe('AC-C32-6: a name is unique among the visible rows under concurrency', 
       audit: db.audit,
       cache: createConfigVersionCache(),
     });
-    await expect(blind.saveCheckpoint(admin, { name: name.toUpperCase() })).rejects.toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_NAME_TAKEN' });
+    await expect(blind.saveCheckpoint(admin, { name: name.toUpperCase() })).rejects.toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_NAME_TAKEN', where: 'listed' });
     expect(await count('master_snapshots')).toBe(before);
   });
 
@@ -282,7 +303,7 @@ describe('AC-C32-6: a name is unique among the visible rows under concurrency', 
     const outcomes = await Promise.allSettled([service.saveCheckpoint(admin, { name }), service.saveCheckpoint(admin, { name })]);
     expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
     const refused = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
-    expect(refused?.reason).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_NAME_TAKEN' });
+    expect(refused?.reason).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_NAME_TAKEN', where: 'listed' });
     expect(await count('config_checkpoints')).toBe(rows + 1);
   });
 

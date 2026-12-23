@@ -5,7 +5,7 @@ import { canonicalCheckpointName } from '../../src/lib/config/checkpoint';
 
 /**
  * An in-memory `ConfigCheckpointRepository` for the tests that run the real service or the real routes without a database (STORY-08.06, CR-03 AQP-670). It behaves as the table does: a checkpoint names the version it is
- * given, a name is unique ignoring letter case **among the rows that are not hidden**, rows are only added (a hide is `hide`, the one change a row takes), and the list is newest first and leaves a hidden row out.
+ * given, a name is unique ignoring letter case **across every row, the hidden ones included** (DL-959: the full unique index), rows are only added (a hide is `hide`, the one change a row takes), and the list is newest first and leaves a hidden row out.
  * `hashOf` stands for the join to `master_snapshots`. Every member is a plain function, so a security test can spy on each one. Every name is invented.
  */
 
@@ -31,12 +31,13 @@ export function createFakeCheckpointRepository(
   const rows: CheckpointRecord[] = [...seed];
   const hidden = new Set<string>();
   const visible = (): CheckpointRecord[] => rows.filter((row) => !hidden.has(row.id));
+  const sameName = (left: string, right: string): boolean => canonicalCheckpointName(left).toLowerCase() === canonicalCheckpointName(right).toLowerCase();
   return {
     rows,
     hide: (id) => void hidden.add(id),
     restore: (id) => void hidden.delete(id),
     async insertCheckpoint({ name, createdBy, versionId, masterSnapshotId, kind = 'MANUAL' }) {
-      if (visible().some((row) => canonicalCheckpointName(row.name).toLowerCase() === name.toLowerCase())) return null;
+      if (rows.some((row) => sameName(row.name, name))) return null;
       const latest = await configurations.findLatestRef();
       const row: CheckpointRecord = {
         id: `00000000-0000-4000-8000-0ddd${String(rows.length + 1).padStart(8, '0')}`,
@@ -54,6 +55,12 @@ export function createFakeCheckpointRepository(
       return row;
     },
     listCheckpoints: () => Promise.resolve([...visible()].reverse()),
+    findNameHolder: (name) => {
+      const holders = rows.filter((row) => sameName(row.name, name));
+      // A listed row first, as the real lookup orders them (only the transitional partial index can hold two).
+      if (holders.some((row) => !hidden.has(row.id))) return Promise.resolve('listed');
+      return Promise.resolve(holders.length > 0 ? 'deleted' : null);
+    },
     findNameOfVersion: (versionId) => Promise.resolve([...visible()].reverse().find((row) => row.versionId === versionId)?.name ?? null),
   };
 }

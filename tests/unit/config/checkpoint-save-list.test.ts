@@ -119,10 +119,43 @@ describe('AC-C32-4 and the order of a save: role, name rules, name taken, same s
     await w.service.saveCheckpoint(ADMIN, { name: 'Invented taken' });
     const writes = w.snapshots.calls.upserts;
     // The state is the same as the first one's too: the name is checked first, so the Admin never confirms the warning and is then refused for the name.
-    expect(await rejection(w.service.saveCheckpoint(ADMIN, { name: 'INVENTED TAKEN' }))).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_NAME_TAKEN' });
-    expect(await rejection(w.service.saveCheckpoint(ADMIN, { name: 'invented  taken', confirmSameState: true }))).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN' });
+    expect(await rejection(w.service.saveCheckpoint(ADMIN, { name: 'INVENTED TAKEN' }))).toMatchObject({
+      httpStatus: 409,
+      code: 'CHECKPOINT_NAME_TAKEN',
+      where: 'listed',
+      message: 'A checkpoint with this name already exists. Names must be unique.',
+    });
+    expect(await rejection(w.service.saveCheckpoint(ADMIN, { name: 'invented  taken', confirmSameState: true }))).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN', where: 'listed' });
     expect(w.snapshots.calls.upserts).toBe(writes);
     expect(w.checkpoints.rows).toHaveLength(1);
+  });
+
+  it('answers 409 CHECKPOINT_NAME_TAKEN with where deleted and the delivery lead\'s sentence for the name of a deleted checkpoint, before the same-state warning, and writes nothing (DL-959)', async () => {
+    const w = world();
+    const first = await w.service.saveCheckpoint(ADMIN, { name: 'Invented in the bin' });
+    w.checkpoints.hide(first.id);
+    const writes = w.snapshots.calls.upserts;
+    for (const request of [{ name: 'Invented in the bin' }, { name: 'INVENTED  IN THE BIN', confirmSameState: true }]) {
+      expect(await rejection(w.service.saveCheckpoint(ADMIN, request))).toMatchObject({
+        httpStatus: 409,
+        code: 'CHECKPOINT_NAME_TAKEN',
+        where: 'deleted',
+        message: 'A checkpoint with this name is in Deleted checkpoints.',
+      });
+    }
+    expect(w.snapshots.calls.upserts).toBe(writes);
+    expect(w.checkpoints.rows).toHaveLength(1);
+  });
+
+  it('says where listed when the insert itself finds the name taken (the backstop of the unique index), and keeps the sentence true', async () => {
+    const w = world();
+    // Another request stored the name after this one looked: the lookup saw nothing, the insert returns null.
+    const insert = w.checkpoints.insertCheckpoint;
+    w.checkpoints.insertCheckpoint = () => {
+      w.checkpoints.insertCheckpoint = insert;
+      return Promise.resolve(null);
+    };
+    expect(await rejection(w.service.saveCheckpoint(ADMIN, { name: 'Invented backstop' }))).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_NAME_TAKEN', where: 'listed' });
   });
 
   it('answers 409 CHECKPOINT_SAME_STATE naming the newest checkpoint of that state, and writes nothing', async () => {
@@ -239,16 +272,18 @@ describe('AC-C32-2: the list, with the server\'s own Current and protected', () 
   });
 });
 
-describe('AC-C32-5: a hidden checkpoint is in no read of the service', () => {
-  it('is left out of the list, of Current, of the same-state warning and of the name check', async () => {
+describe('AC-C32-5 and DL-959: a hidden checkpoint is in no read of the service but the name check', () => {
+  it('is left out of the list, of Current and of the same-state warning, but not of the name check (DL-959)', async () => {
     const w = world();
     const first = await w.service.saveCheckpoint(ADMIN, { name: 'Invented to hide' });
     w.checkpoints.hide(first.id);
     expect((await w.service.listCheckpoints(ADMIN)).checkpoints).toEqual([]);
-    // Same state as the hidden row: no warning. Same name as the hidden row: free.
-    const again = await w.service.saveCheckpoint(ADMIN, { name: 'INVENTED TO HIDE' });
+    // Same state as the hidden row: no warning. Same name as the hidden row: still taken, and the answer says where.
+    expect(await rejection(w.service.saveCheckpoint(ADMIN, { name: 'INVENTED TO HIDE' }))).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_NAME_TAKEN', where: 'deleted' });
+    expect(w.checkpoints.rows).toHaveLength(1);
+    const again = await w.service.saveCheckpoint(ADMIN, { name: 'Invented another name' });
     expect(again.id).not.toBe(first.id);
-    expect((await w.service.listCheckpoints(ADMIN)).checkpoints.map((row) => row.name)).toEqual(['INVENTED TO HIDE']);
+    expect((await w.service.listCheckpoints(ADMIN)).checkpoints.map((row) => row.name)).toEqual(['Invented another name']);
   });
 });
 

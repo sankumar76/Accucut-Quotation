@@ -15,8 +15,8 @@ export const GET = withRoute({
 
 /**
  * `POST /api/v1/config/checkpoints` (STORY-08.06 AC-2, AC-9): a name for the **current latest** version and the master data as they are now, 201 with the row. No new configuration version, no password (FR-080 lists only revert) and no audit entry
- * (decision D-1: nothing in the configuration changed). A name that is empty or too long is 422 with the sentence for the field; a name already used in any letter case among the checkpoints that are not deleted is 409
- * `CHECKPOINT_NAME_TAKEN`; a state that a checkpoint holds already is 409 `CHECKPOINT_SAME_STATE` (with `sameAs`) unless the body says `confirmSameState: true`, and nothing is written in either case.
+ * (decision D-1: nothing in the configuration changed). A name that is empty or too long is 422 with the sentence for the field; a name already used in any letter case, by a listed or by a deleted checkpoint (DL-959), is 409
+ * `CHECKPOINT_NAME_TAKEN` with `where: 'listed' | 'deleted'`; a state that a checkpoint holds already is 409 `CHECKPOINT_SAME_STATE` (with `sameAs`) unless the body says `confirmSameState: true`, and nothing is written in either case.
  */
 export const POST = withRoute({
   route: '/api/v1/config/checkpoints',

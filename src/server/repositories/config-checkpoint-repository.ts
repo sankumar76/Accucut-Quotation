@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { CheckpointKind, CheckpointScope } from '../../lib/config/checkpoint';
+import type { CheckpointNamePlace } from '../../lib/errors';
 
 import { isForeignKeyViolationOf, isSerializationFailure, withDatabaseErrors } from './database-errors';
 import type { PrismaClient } from './prisma-client';
@@ -14,8 +15,8 @@ import { clientFor, type Transaction } from './transaction';
  * It lives beside `config-repository.ts`, not in it, because that file holds the one writer of `config_versions` and its guard test (`version-writer-architecture.test.ts`) reads it as exactly that. This file
  * writes a different table and never writes `config_versions`.
  *
- * **A hidden checkpoint (`hidden_at IS NOT NULL`, "Deleted checkpoints") is in no read here**: every read goes through `VISIBLE`, so the list, "Current", the same-state warning and the lookups of a revert never see one,
- * and `hidden_by` is never read. **"Current" is one function** (`isCurrentCheckpoint`), used by the list and by the save's same-state check, so the two cannot disagree.
+ * **A hidden checkpoint (`hidden_at IS NOT NULL`, "Deleted checkpoints") is in no read here but one**: every read goes through `VISIBLE`, so the list, "Current", the same-state warning and the lookups of a revert never see one,
+ * and `hidden_by` is never read. The exception is `findNameHolder`, which tells only whether a name is held by a listed or a deleted row (one name across both, DL-959) and returns nothing else of the row. **"Current" is one function** (`isCurrentCheckpoint`), used by the list and by the save's same-state check, so the two cannot disagree.
  *
  * No method reads a snapshot's content: a checkpoint's list and its answers hold a name, a number, a time, a person's name and a hash, never a formula or a rate (NFR-002).
  */
@@ -53,7 +54,7 @@ export interface NewCheckpoint {
 
 /**
  * The one visibility rule of every read in this file: a checkpoint that was not hidden. C3-8 (Deleted checkpoints) and C3-7 (hide) add their own reads next to it and use the opposite on purpose; nothing else
- * may read a hidden row.
+ * may read a hidden row, except `findNameHolder` (the name rule, DL-959), which reads whether one exists.
  */
 export const VISIBLE = { hiddenAt: null } as const;
 
@@ -97,10 +98,15 @@ const CHECKPOINT_ROW = z.strictObject({
 
 export interface ConfigCheckpointRepository {
   /**
-   * Stores a checkpoint that names this version and this master snapshot, in the caller's transaction when `tx` is given. Returns the new row, or `null` when the name is taken by another **visible** checkpoint in any
-   * letter case (the partial unique index on `lower(name)` settles it, so two requests that race for one name cannot both be stored, and a hide that commits first frees the name).
+   * Stores a checkpoint that names this version and this master snapshot, in the caller's transaction when `tx` is given. Returns the new row, or `null` when the name is taken by any checkpoint, listed or deleted, in any
+   * letter case (the unique index on `lower(name)` settles it, so two requests that race for one name cannot both be stored, and a hide never frees a name).
    */
   insertCheckpoint(checkpoint: NewCheckpoint, tx?: Transaction): Promise<CheckpointRecord | null>;
+  /**
+   * Who holds this name, in any letter case: `'listed'` (a checkpoint in the list), `'deleted'` (one in Deleted checkpoints) or `null` (nobody). One indexed lookup on `lower(name)`, the unique index's own expression, so the
+   * check and the index cannot disagree about what is the same name. It returns the place and nothing of the row. `name` is the stored form (`canonicalCheckpointName`).
+   */
+  findNameHolder(name: string, tx?: Transaction): Promise<CheckpointNamePlace | null>;
   /** Every visible checkpoint, newest first (`created_at`, then ID), with the hash of its master data and no snapshot. */
   listCheckpoints(tx?: Transaction): Promise<ReadonlyArray<CheckpointRecord>>;
   /** The name of the newest visible checkpoint that names this version, or `null` when it has none (an undo has no checkpoint). Pass `tx` to read inside the caller's transaction. */
@@ -112,7 +118,7 @@ export function createConfigCheckpointRepository(db: PrismaClient): ConfigCheckp
   return {
     insertCheckpoint({ name, createdBy, versionId, masterSnapshotId, kind = 'MANUAL' }, tx) {
       return withDatabaseErrors(async () => {
-        // Parameterised; the casts give each parameter a type. `ON CONFLICT DO NOTHING` covers the unique visible name in any letter case.
+        // Parameterised; the casts give each parameter a type. `ON CONFLICT DO NOTHING` covers the unique name in any letter case, whether the holder is listed or deleted.
         const rows = await clientFor(db, tx).$queryRaw`
           WITH inserted AS (
             INSERT INTO config_checkpoints (name, config_version_id, created_by, master_snapshot_id, kind)
@@ -129,6 +135,17 @@ export function createConfigCheckpointRepository(db: PrismaClient): ConfigCheckp
           LEFT JOIN master_snapshots snapshots ON snapshots.id = inserted.master_snapshot_id`;
         const row = z.array(CHECKPOINT_ROW).parse(rows)[0];
         return row ?? null;
+      });
+    },
+
+    findNameHolder(name, tx) {
+      return withDatabaseErrors(async () => {
+        // A listed holder first: the full index allows one row per name, and only the unmerged partial index of the first CR-03 migration could ever hold a listed and a deleted one.
+        const rows = await clientFor(db, tx).$queryRaw`
+          SELECT (hidden_at IS NOT NULL) AS "deleted" FROM config_checkpoints WHERE lower(name) = lower(${name}::text) ORDER BY (hidden_at IS NOT NULL) LIMIT 1`;
+        const row = z.array(z.strictObject({ deleted: z.boolean() })).parse(rows)[0];
+        if (row === undefined) return null;
+        return row.deleted ? 'deleted' : 'listed';
       });
     },
 

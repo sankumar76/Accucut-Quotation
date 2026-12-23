@@ -1,7 +1,7 @@
-import { CheckpointSameStateError, ConfigVersionChangedError, CHECKPOINT_NAME_TAKEN_CODE, ConflictError, DatabaseBusyError, FieldValidationError, NOTHING_TO_REVERT_CODE, NotFoundError } from '../../lib/errors';
+import { CheckpointNameTakenError, CheckpointSameStateError, ConfigVersionChangedError, ConflictError, DatabaseBusyError, FieldValidationError, NOTHING_TO_REVERT_CODE, NotFoundError, type CheckpointNamePlace } from '../../lib/errors';
 import {
-  canonicalCheckpointName,
   checkCheckpointName,
+  CHECKPOINT_NAME_IN_DELETED_MESSAGE,
   CHECKPOINT_NAME_TAKEN_MESSAGE,
   CHECKPOINT_SAME_STATE_MESSAGE,
   NOTHING_TO_REVERT_MESSAGE,
@@ -135,8 +135,9 @@ function viewOf(row: CheckpointRecord, current: boolean): CheckpointView {
 /** A save runs once and, on a conflict a second run cures (`isRetryableSaveConflict`), once more. */
 const SAVE_ATTEMPTS = 2;
 
-function nameKey(name: string): string {
-  return canonicalCheckpointName(name).toLowerCase();
+/** The 409 for a name that a checkpoint holds, with the sentence for the place it is in. */
+function nameTaken(where: CheckpointNamePlace): CheckpointNameTakenError {
+  return new CheckpointNameTakenError(where, where === 'deleted' ? CHECKPOINT_NAME_IN_DELETED_MESSAGE : CHECKPOINT_NAME_TAKEN_MESSAGE);
 }
 
 /** The version with this ID, parsed (and cached like every version), or the 404 of an ID that is none. */
@@ -151,16 +152,17 @@ async function versionOrNotFound(configurations: ConfigRepository, versionId: st
 
 export function createConfigCheckpointService({ configurations, checkpoints, masters, snapshots, stepUp, transactions, audit, cache }: ConfigCheckpointDependencies): ConfigCheckpointService {
   /**
-   * One run of the save, in one `REPEATABLE READ` transaction (C7), in this order, so a refusal writes nothing: the latest version; the name among the visible checkpoints (409 `CHECKPOINT_NAME_TAKEN`); today's master
-   * data and its hash; the same-state check, by the same function the list uses (409 `CHECKPOINT_SAME_STATE` unless confirmed); then the snapshot row and the checkpoint row. A refusal after the snapshot row (the unique
+   * One run of the save, in one `REPEATABLE READ` transaction (C7), in this order, so a refusal writes nothing: the latest version; the name among every checkpoint, listed or deleted (409 `CHECKPOINT_NAME_TAKEN`, with
+   * `where`); today's master data and its hash; the same-state check, by the same function the list uses (409 `CHECKPOINT_SAME_STATE` unless confirmed); then the snapshot row and the checkpoint row. A refusal after the snapshot row (the unique
    * index beating the name check) rolls it back with the rest.
    */
   async function saveOnce(caller: ConfigEditCaller, name: string, confirmSameState: boolean, tx: Transaction): Promise<CheckpointView> {
     const latest = await configurations.findLatestRef(tx);
     if (latest === null) throw new ConfigVersionMissingError();
+    // One name across the list and Deleted checkpoints (DL-959), asked of the database with the unique index's own `lower()`, so the check and the index cannot disagree.
+    const holder = await checkpoints.findNameHolder(name, tx);
+    if (holder !== null) throw nameTaken(holder);
     const visible = await checkpoints.listCheckpoints(tx);
-    const key = nameKey(name);
-    if (visible.some((row) => nameKey(row.name) === key)) throw new ConflictError(CHECKPOINT_NAME_TAKEN_MESSAGE, { code: CHECKPOINT_NAME_TAKEN_CODE });
 
     const today = await snapshots.readMasterSnapshot(tx);
     const todayHash = hashMasterSnapshot(today);
@@ -170,7 +172,8 @@ export function createConfigCheckpointService({ configurations, checkpoints, mas
 
     const { id: masterSnapshotId } = await snapshots.upsertMasterSnapshot(tx, today, caller.user.id);
     const stored = await checkpoints.insertCheckpoint({ name, createdBy: caller.user.id, versionId: latest.id, masterSnapshotId }, tx);
-    if (stored === null) throw new ConflictError(CHECKPOINT_NAME_TAKEN_MESSAGE, { code: CHECKPOINT_NAME_TAKEN_CODE });
+    // The backstop (another request stored the name after the lookup): a listed holder is the safe thing to say, and its sentence is true in either place.
+    if (stored === null) throw nameTaken('listed');
     // It names the latest version and holds today's master data, so it is Current by the definition itself.
     return viewOf(stored, true);
   }

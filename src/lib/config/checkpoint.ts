@@ -14,8 +14,13 @@ export const CHECKPOINT_NAME_MAX_LENGTH = 100;
 
 export const CHECKPOINT_NAME_REQUIRED_MESSAGE = 'Enter a name for this checkpoint.';
 export const CHECKPOINT_NAME_TOO_LONG_MESSAGE = `Use ${String(CHECKPOINT_NAME_MAX_LENGTH)} characters or fewer.`;
-/** The 409 `CHECKPOINT_NAME_TAKEN` (the masters' pattern, AC-2). */
+/** The 409 `CHECKPOINT_NAME_TAKEN` for a name that a listed checkpoint has (the masters' pattern, AC-2). */
 export const CHECKPOINT_NAME_TAKEN_MESSAGE = 'A checkpoint with this name already exists. Names must be unique.';
+/** The 409 `CHECKPOINT_NAME_TAKEN` for a name that a deleted checkpoint has (DL-959; the delivery lead's words, with the full stop). It names no checkpoint. */
+export const CHECKPOINT_NAME_IN_DELETED_MESSAGE = 'A checkpoint with this name is in Deleted checkpoints.';
+
+/** The address of the Deleted checkpoints view (ux-spec SCR-21 item 11; the API's own family is `/api/v1/config/checkpoints/deleted`). The refused name's link goes here. */
+export const DELETED_CHECKPOINTS_PATH = '/config/checkpoints/deleted';
 
 /** The one form in which a name is stored and compared: compatibility forms folded, surrounding spaces removed and every run of white space one space. */
 export function canonicalCheckpointName(value: string): string {
