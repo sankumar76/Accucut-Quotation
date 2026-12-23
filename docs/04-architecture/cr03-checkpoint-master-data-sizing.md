@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Author | solution-architect |
-| Date | 2026-12-01; **v2 2026-12-23**: the checkpoint delete (DL-949, FR-141) is designed and sized, the delivery lead's four delete answers (all A) are applied, and the order against AQP-667 (ADR-025) is set; **v3 2026-12-23**: ADR-022 Addendum 1 (the ux-expert's SCR-21 assumptions A1 to A7) adds the revert preview read and the server's same-state check, +7 to 11 h; **v4 2026-12-23**: ADR-022 Addendum 2 adds the delivery lead's Deleted checkpoints (Restore, Delete permanently), closes DL-952 C1 in the database, gives the seed its install-time snapshot and drops SCR-21's "What it holds" column, +21 to 29.5 h; **v5 2026-12-23**: DL-957 (Addendum 2 Accepted, C6 to C8) and DL-958 (Q-del-5 = A: the seed stays configuration only, way (b) dropped, C3-1 −1 to −1.5 h); C6's interleaving and C7's writer tests, +1 to 1.5 h; C8's critical paths checked and restated; a plan for up to four developers (C3-1 and C3-3 split, C3-4 and C3-7 started against agreed shapes) and the shared files they meet in (section 4, "v5"); **v6 2026-12-23**: DL-959 (one name across listed and deleted checkpoints; ADR-022 Addendum 3): C3-1c keeps the existing full name index, the restore name clash is dropped, and the #1200 review findings QLT-01 to QLT-03 are folded in, +5 to 7 h (with PRD 0.87's automatic-name rule and the NFR-033 test split), so 93.5 to 136 h; three developers 42 to 60.5 h, with the same critical path (section 4, "v6") |
-| Status | Proposed. The design is recorded in **ADR-022** (Accepted 2026-12-23, DL-952), its **Addendum 1** (v3), its **Addendum 2** (v4; Accepted by DL-957, v5) and its **Addendum 3** (v6; DL-959, Proposed). Where this note and ADR-022 differ, ADR-022 wins |
+| Date | 2026-12-01; **v2 2026-12-23**: the checkpoint delete (DL-949, FR-141) is designed and sized, the delivery lead's four delete answers (all A) are applied, and the order against AQP-667 (ADR-025) is set; **v3 2026-12-23**: ADR-022 Addendum 1 (the ux-expert's SCR-21 assumptions A1 to A7) adds the revert preview read and the server's same-state check, +7 to 11 h; **v4 2026-12-23**: ADR-022 Addendum 2 adds the delivery lead's Deleted checkpoints (Restore, Delete permanently), closes DL-952 C1 in the database, gives the seed its install-time snapshot and drops SCR-21's "What it holds" column, +21 to 29.5 h; **v5 2026-12-23**: DL-957 (Addendum 2 Accepted, C6 to C8) and DL-958 (Q-del-5 = A: the seed stays configuration only, way (b) dropped, C3-1 −1 to −1.5 h); C6's interleaving and C7's writer tests, +1 to 1.5 h; C8's critical paths checked and restated; a plan for up to four developers (C3-1 and C3-3 split, C3-4 and C3-7 started against agreed shapes) and the shared files they meet in (section 4, "v5"); **v6 2026-12-23**: DL-959 (one name across listed and deleted checkpoints; ADR-022 Addendum 3, **Accepted by DL-960**): C3-1c keeps the existing full name index, the restore name clash is dropped, and the #1200 review findings QLT-01 to QLT-03 are folded in, +5 to 7 h (with PRD 0.87's automatic-name rule and the NFR-033 test split), so 93.5 to 136 h; three developers 42 to 60.5 h, with the same critical path (section 4, "v6") |
+| Status | Proposed. The design is recorded in **ADR-022** (Accepted 2026-12-23, DL-952), its **Addendum 1** (v3), its **Addendum 2** (v4; Accepted by DL-957, v5) and its **Addendum 3** (v6; DL-959; **Accepted by DL-960**, CONDITIONAL GO, C13 to C19). Where this note and ADR-022 differ, ADR-022 wins |
 | Decision it sizes | Delivery lead, 2026-12-02: a checkpoint saves and restores the worksheet set-up **and** the master data. Estimates, their history, approvals and audit trail are not reverted. Built after G8, before or alongside H1 |
 | Code read | `origin/master` at `be8d37f1`. All `file:line` references below are to that commit. v2 re-read the checkpoint migration, service, repository, step-up service and audit events at records-u `025684ec` (ADR-022, "Code read") |
 | Not covered | The FR wording. The product-manager writes it in parallel |
@@ -224,7 +224,7 @@ Master's v4 figures and DL-958's restatement are both right. **v5 differs from D
 | `prisma/schema.prisma`, the migration folder | C3-1c only | No conflict |
 | Route folders under `src/app/api/v1/config/checkpoints/` | One folder per route | No conflict; C3-3a removes `src/app/api/v1/config/versions/[id]/revert/route.ts` |
 
-### v6: one name across listed and deleted checkpoints (DL-959; ADR-022 Addendum 3), with the #1200 review folded in
+### v6: one name across listed and deleted checkpoints (DL-959; ADR-022 Addendum 3, Accepted by DL-960), with the #1200 and #1203 reviews folded in
 
 **What changed.** The delivery lead's rule (DL-959) is that a checkpoint name is unique, ignoring case, across listed and deleted checkpoints together. OQ-PM-37 A is superseded. C3-1c therefore keeps the existing full index `uq_config_checkpoints_name_lower` (`20261120120000_config_checkpoints/migration.sql:29`), which no merged migration narrows, and drops its partial index. A save of a deleted checkpoint's name gets 409 `CHECKPOINT_NAME_TAKEN` with `where: 'deleted'` and the delivery lead's sentence. A restore can no longer meet a name clash. The reviewer-quality findings QLT-01 to QLT-03 on #1200 are folded into the same rework, so the migration changes once. **Decided by the product-manager (PRD 0.87, OQ-PM-41, A-CR3-19):** a permanently deleted name is free again. The automatic "Before revert" name counts deleted names too and has no fixed cap (AC-CR3-29; Addendum 3 point 7a), and the NFR-033 volume verdict runs alone in `tests/perf/` (point 7d). The exact code and tests per branch are in ADR-022 Addendum 3 point 8.
 
@@ -261,6 +261,19 @@ With the C3-1 and C3-3 splits (three developers), **95 to 137.5 h**; with the di
 4. C3-6a, 7.5–11 h.
 
 **About 23 to 33.5 h, 3 to 4.5 working days.** This assumes C3-3a, C3-3b, C3-4 and C3-7 finish beside it, as they do in the v5 plan. CI runs and merge waits are not counted.
+
+**#1203 review (ADR-022 Addendum 3 points 7e and 7f; added after DL-960).** C3-3a gains **+1 to 1.5 h** for QLT-01, the removal lock (`lockMaterialsForRemoval` after the master table locks and before the count, and its three interleavings), and **+1.5 to 2.5 h** for QLT-03, the verdict seed at the NFR-011 volume in `tests/perf/` (materials, treatments, 25 open `tree500` estimates, the renames and the production hash cost). The other #1203 findings (QLT-02, QLT-04, QLT-05) are the developer's fixes and are not sized here.
+
+| | v6 | With the #1203 review |
+|---|---|---|
+| C3-3a | 19.5–29.5 | **22–33.5** |
+| Total, one developer per story | 93.5–136 | **96–140** |
+| Total with the splits (three developers) | 95–137.5 | **97.5–141.5** |
+| C3-1c → C3-2 → C3-8 → C3-9 → C3-6a | 42–60.5 | 42–60.5 |
+| C3-1c → C3-3a → C3-6a | 39–58.5 | **41.5–62.5** |
+| **Three developers, end to end** | 42–60.5 | **42–62.5 (about 5.25 to 8 working days)** |
+
+**The critical path in the plan figures:** at the low end it is still lane B's chain (42 h). **At the high end it moves to C3-1c → C3-3a → C3-6a (62.5 h)**, because the #1203 fixes fall on C3-3a. **From today's status, lane B still binds.** C3-3a is nearly done, so developer 1's remaining work is about 8 to 13 h (C3-1c's rework 2.5–4.5 h, then C3-3a's Addendum 3 changes and the #1203 fixes; QLT-02, QLT-04 and QLT-05 are estimated at 2–3 h and not counted above). That is less than lane B's 15.5 to 22.5 h before C3-6a. The remaining 23 to 33.5 h stand.
 
 ## 5. Hardening-window UX item: warn when this version already has a checkpoint
 

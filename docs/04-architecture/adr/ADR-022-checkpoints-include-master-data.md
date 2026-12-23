@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date) is Accepted** by master's view **DL-957** (CONDITIONAL GO, C6 to C12; C6, C7 and C8 are answered in this edit, C9 is met by DL-958). It adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. The delivery lead answered Q-del-5 (OQ-PM-40) **A** (DL-958): "Original configuration" stays configuration only, and a revert to it leaves all master data alone. **Addendum 3 (same date, Proposed)** applies DL-959: a name is unique ignoring case across listed and deleted checkpoints (OQ-PM-37 A superseded), so C3-1c keeps the existing full index `uq_config_checkpoints_name_lower`; it also folds in the #1200 review findings QLT-01 to QLT-03. Where an addendum and the body differ, the later addendum wins |
+| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date) is Accepted** by master's view **DL-957** (CONDITIONAL GO, C6 to C12; C6, C7 and C8 are answered in this edit, C9 is met by DL-958). It adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. The delivery lead answered Q-del-5 (OQ-PM-40) **A** (DL-958): "Original configuration" stays configuration only, and a revert to it leaves all master data alone. **Addendum 3 (same date) is Accepted** by master's view **DL-960** (CONDITIONAL GO, C13 to C19). It applies DL-959: a name is unique ignoring case across listed and deleted checkpoints (OQ-PM-37 A superseded), so C3-1c keeps the existing full index `uq_config_checkpoints_name_lower`; it also folds in the #1200 review findings QLT-01 to QLT-03, and the #1203 review's removal lock (point 7f) and verdict seed (point 7e). Where an addendum and the body differ, the later addendum wins |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); Santhosh, the delivery lead (scope: DL-527, DL-530, DL-531, DL-949; the four delete answers below) |
 | Related | CR-03 (DL-527); DL-528 (the R1 SCR-21 notice); DL-530 and DL-531 (OQ-PM-20 to OQ-PM-29, A-CR3-1); DL-949 (the delete is a hide); DL-952 (this ADR accepted, C1 to C5); PRD v0.84 section 6.7, rule (x), FR-078 to FR-080 (CR-03 wording), FR-141, AC-CR3-1 to AC-CR3-26, NFR-004, NFR-007, NFR-026, NFR-033 to NFR-036, NFR-042 to NFR-044; BR-076 to BR-080, BR-106 (proposed); ADR-004 (versioned registry), ADR-007 (immutable calculations), ADR-008 (role projection), ADR-009 (step-up), ADR-018 (`recordMany`), ADR-025 (migration lock bound, AQP-667); sizing `cr03-checkpoint-master-data-sizing.md` (v4 of this date); RISK-042, RISK-043, RISK-063, RISK-064, RISK-065; architecture 9.7.2 (CR-03 rollback runbook, DL-952 C4); R-C3-1 to R-C3-11 (sizing section 3); DL-951 (ADR-025 accepted, C2 merge order); DL-953 (the Deleted checkpoints scope); DL-957 (Addendum 2 accepted, C6 to C12); DL-958 (Q-del-5 = A; C8's figures restated); PRD v0.86 (FR-142, rules (viii), (xi) and (xii), A-CR3-18, NFR-045); RISK-066; sizing v5 |
@@ -168,7 +168,8 @@ C3-1's migration file is written from its first commit with `SET LOCAL lock_time
   - A delete frees no space (NFR-034).
   - ~~No path un-hides a row: the guard refuses it for every role, the owner included. The support person recovers a hidden state by hand (A-CR3-7): an `INSERT` of a new checkpoint that names the kept `config_version_id` and `master_snapshot_id` under a new name. No screen is built for it (DL-949 (3)).~~ **Superseded by Addendum 2 point 3 (DL-957):** Restore un-hides one row through the guard, paired with its audit entry, and replaces the recovery by hand.
   - During an image rollback to R1/R2 code, hidden checkpoints are listed again (Decision 1 point 8).
-  - A schema rollback is impossible after a hidden name has been reused; the way back is the release backup.
+  - ~~A schema rollback is impossible after a hidden name has been reused; the way back is the release backup.~~ **Superseded by Addendum 3 (DL-959, DL-960):** the full name index is never dropped, so names never stop a schema rollback.
+  - **The owner role can still insert a checkpoint that is already hidden (Addendum 3, DL-960 C18).** QLT-01's column `INSERT` grant closes that path for the runtime role (DL-952 C1 now covers `INSERT` as well as `UPDATE` for `accucut_app`). The owner holds every privilege on its own tables, and no `INSERT` trigger refuses a hidden row. **No such trigger is added**, for two reasons. The owner also owns the triggers and can disable or drop them with DDL, so a trigger would not bind it anyway (Decision 1 point 5 says the same of every immutable table). And a trigger that refused hidden rows on insert would break `pg_restore` of a database that holds deleted checkpoints, which runs as the owner: the data move (`data-move.md`) and an R-B restore. The residual is accepted. It needs the owner's credentials, which only the support person holds, and that is the same trust every owner action already has, the dropping of a trigger included. The portal itself connects as `accucut_app`, never as the owner (`deploy/db/create-roles.psql`).
 - **If an answer is ever reopened** (all four are decided; this is the reversal cost only):
 
   | Question | Change |
@@ -604,7 +605,7 @@ Written as **architecture section 9.7.2**, for the hosted and the Windows target
 
 ## Addendum 3 (2026-12-23): one name across listed and deleted checkpoints (DL-959), and the #1200 review folded in
 
-**Status.** Proposed 2026-12-23, for master's record. It applies the delivery lead's rule as master recorded it in **DL-959** (records-u `929802a8`), with the product-manager's PRD 0.87 (`f208d241`: OQ-PM-41 and A-CR3-19 decide that a purged name is free; AC-CR3-29 rewritten) and the ux-expert's ux-spec 0.87 (`a3a46758`: the two save refusals drawn, with the link). It also folds the reviewer-quality findings QLT-01 to QLT-03 on PR #1200 (review 6481325367, head `60bcce0d`) into the same rework, so the one CR-03 migration is changed once. Some of the code is built: C3-1c is draft PR #1200, C3-2 is PR #1201 and C3-7 is PR #1202, and none of them is merged. Nothing in this addendum changes a merged file or a frozen migration.
+**Status.** **Accepted** 2026-12-23 by master's view **DL-960** (CONDITIONAL GO, conditions C13 to C19; records-u `8016c3b3`). C13, C17 and C18 are the architect's and are met in this edit (C17 in test strategy 0.55, section 8.3). C14 to C16 are the developer's, on #1203, and C19 is the reviewers'. This edit also adds points 7e and 7f for the #1203 review (QLT-03 and QLT-01). It was Proposed earlier the same day. It applies the delivery lead's rule as master recorded it in **DL-959** (records-u `929802a8`), with the product-manager's PRD 0.87 (`f208d241`: OQ-PM-41 and A-CR3-19 decide that a purged name is free; AC-CR3-29 rewritten) and the ux-expert's ux-spec 0.87 (`a3a46758`: the two save refusals drawn, with the link). It also folds the reviewer-quality findings QLT-01 to QLT-03 on PR #1200 (review 6481325367, head `60bcce0d`) into the same rework, so the one CR-03 migration is changed once. Some of the code is built: C3-1c is draft PR #1200, C3-2 is PR #1201 and C3-7 is PR #1202, and none of them is merged. Nothing in this addendum changes a merged file or a frozen migration.
 
 **Source.** The delivery lead's words (DL-959 (1)): "the main list cannot have a name that already has that name in either the main list or deleted checkpoint list". **OQ-PM-37's answer A ("a deleted name is free"; DL-950 (4), A-CR3-5) is superseded.** Code read: `origin/master` `prisma/migrations/20261120120000_config_checkpoints/migration.sql:29, :49`; `src/server/repositories/config-checkpoint-repository.ts:65`; `src/server/repositories/config-repository.ts:105`; every file under `prisma/migrations/` on `origin/master` (`git grep`); and, read only with `git show`, `origin/feat/AQP-669-cr03-snapshot-model` (`60bcce0d`), `origin/feat/AQP-670-cr03-save-list` (`537ebab6`), `origin/feat/AQP-675-cr03-delete-hide` (`d6af21d7`), `origin/feat/AQP-671-cr03-revert` (`1749ae61`) and `origin/feat/AQP-672-revert-name` (`538c8860`). The migration file and `checkpoint-hide-guard.test.ts` are byte-identical on all four CR-03 code branches that carry them, because #1201, #1202 and the C3-3a branch are built on #1200.
 
@@ -735,6 +736,73 @@ The ux-expert draws the refusal as `A checkpoint with this name is in Deleted ch
 4. **If the alone run is ever above 5 s**, the fix is in the apply (the set-based statements, ADR-022 Decision 3), not in the bound.
 
 The alone figure of 2.6 to 3.1 s already meets NFR-033 with about 40 % margin. Addendum 1 point 1's preview budget (p95 2 s or less) follows the same split in C3-3b.
+
+### 7e. The seed of the NFR-033 verdict (#1203 review QLT-03, accepted)
+
+The reviewer is right. The draft volume test seeds only the customers, the items and the rates. So it never runs the material scan, the renames, the soft-delete or the treatments delete, and its hash cost is `TEST_HASH_COST`. **The verdict test (`tests/perf/checkpoint-revert-volume.test.ts`, test strategy 8.3) uses this seed.** It is inserted set-based as the owner in `beforeAll`, as the draft does. It is not made through the HTTP `seedMasters` of `tests/perf/load/seed-masters.ts`, which needs a running server and is the load check's.
+
+1. **The NFR-011 master counts** (PRD NFR-011, `prd.md:315`):
+   - 500 customers;
+   - 50 Process Master items (the migration's 15 plus 35);
+   - 25,000 customer rate rows;
+   - 200 materials and 50 Treatment / Color entries, each besides the system and hidden rows;
+   - the 2 exchange rates.
+
+   The names and the invented values come from `tests/perf/load/plan.ts` (`customerName`, `processItemName`, `materialName`, `treatmentName`, `INVENTED_RATE`, `INVENTED_MATERIAL`, `INVENTED_EXCHANGE_RATES`), so the load check and this test share one source of the figures (ADR-014: every figure invented).
+2. **Open estimates with 500-node parts.** There are 25 open estimates (a mix of Draft and Prepared), each with the `tree500` fixture (`tests/support/builders/tree500.ts`, through `addTree500Estimate` of `tests/support/export-perf-world.ts`), so 12,500 `estimate_nodes` rows. Each part names one of the 200 seeded materials, spread across them. **25 is an architect's planning assumption:** NFR-011 gives no estimate count, and 25 is NFR-010's concurrent users, one open estimate each. If the product-manager sets an estimate volume later, the seed follows it. Add 5 Approved and 5 Quoted estimates of the same shape. The revert never writes them, and the preview's `lockedBlocked` count reads them (C3-3b's budget, test strategy 8.3 (b)).
+3. **What each run disturbs, after the baseline checkpoint**, so the revert does the whole of its work:
+   - every customer's cell and every default (as the draft does);
+   - **one material added after the checkpoint and named by no open estimate**, so the scan runs over every `estimate_nodes` row, finds nothing (the worst case) and the soft-delete runs;
+   - one material deleted since the checkpoint (it is undeleted);
+   - a two-name swap in the materials, in the treatments and in the Process Master (the two-phase rename);
+   - one treatment added (it is deleted);
+   - both exchange rates changed.
+4. **The production password-hash cost**, with `createPasswordHasher()` from `@/server/auth/password-hasher` for the Admin's password and the step-up service, as #1202's NFR-044 test does. The clock covers the whole call, as now.
+5. **5 runs or more**, with the C16 rules (test strategy 8.3). The integration file in the pull-request path may keep its lighter seed, because it is a regression bound and not the verdict. It still covers the removed-material scan in one smaller case, so the code path is tested on every pull request.
+
+### 7f. The revert locks the materials it will remove (#1203 review QLT-01, Critical): the statement order
+
+**The finding is right.** A part writer holds material M `FOR SHARE` (`lockMaterialForUse`). That takes `ROW SHARE` on `materials`, which does not conflict with the revert's `SHARE ROW EXCLUSIVE`. So the revert can count 0 open estimates for M while a part save naming M is uncommitted, and then soft-delete M after the save commits. That breaks refusal (a) and BR-053. The manual delete closed the same race with a row lock before its scan (`masters-service.ts:247-249`).
+
+**The fix fits ADR-022's lock order, at one place only: after the master table locks and before the count.** The revert's transaction runs in **READ COMMITTED** (the service passes no isolation; DL-960 C14 pins it). Its statements, in this order:
+
+1. `SELECT ... FROM config_checkpoints WHERE id = $1 AND hidden_at IS NULL FOR SHARE` (the visible target; Decision 3).
+2. `LOCK TABLE process_items, materials, treatments, exchange_rates, customers, customer_rates IN SHARE ROW EXCLUSIVE MODE`, in that fixed order (`lockMasters`).
+3. Under the locks, the reads of `readAndPlan`: the current version, the target version, today's masters (`readMasterSnapshot`), their hash and the base check (409 `REVERT_BASE_CHANGED`), then the target's stored snapshot. The set `removed` is computed from these: **every material the apply will soft-delete**, which is each material live today that is either absent from the target or deleted in it (the reviewer's "target-deleted live rows" included). The developer checks that `removedMaterialIds` returns both kinds.
+4. **New, only when `removed` is not empty:** `SELECT id FROM materials WHERE id = ANY($removed::uuid[]) ORDER BY id FOR UPDATE`. This is a new repository method, `lockMaterialsForRemoval(removed, tx)` in `master-revert-repository.ts`. The rows are taken in **ascending ID order**, the order of every multi-material lock in the product (Unlock and Cancel approval take them `FOR SHARE` in ascending ID order, `estimate-repository.ts:142`, `deleted-masters.ts:13`).
+5. `countOpenEstimatesByMaterial(removed, tx)`. It is a new statement, so under READ COMMITTED it takes a fresh snapshot after step 4's lock is granted, and it sees the part save that held M and has now committed. Nothing else needs re-reading: the masters cannot change under step 2's table locks.
+6. `listHeldNames`, the plan, then `assertReady`. A refusal (422 `REVERT_REFUSED`) rolls back and releases every lock.
+7. `readTransactionTime`; `upsertMasterSnapshot` (`ROW EXCLUSIVE` on `master_snapshots`, held to commit); the automatic checkpoint insert, looped (point 7a).
+8. `insertVersionAfter`, if the configuration differs.
+9. `applyMasterSnapshot`. Its soft-delete of M now meets M's row lock, which the revert itself holds.
+10. The audit entries; then commit.
+
+**The early read before the password** (`readAndPlan(..., undefined)`) takes no lock, as now. It is advisory, and step 5 decides.
+
+**Why this order and no other.** Locking the rows **before** step 2 would invert the order of the manual material writers (table lock `SHARE ROW EXCLUSIVE`, then the row `FOR UPDATE`, `masters-service.ts:247`). A manual delete holding the table lock would wait for the revert's row while the revert waits for the table: a deadlock. After step 2, no material writer can hold or want the table lock, so the only rows the revert can wait on are those held `FOR SHARE` by estimate writers.
+
+**No new deadlock, pair by pair.**
+
+| Other transaction | What it holds and waits for | Cycle? |
+|---|---|---|
+| A part save (`saveInputs`) naming M | The estimate row `FOR UPDATE`, then **one** material `FOR SHARE` (`estimate-inputs.ts:178`: one material field per form). After that it writes only estimate tables and `audit_log` (a `KEY SHARE` on a `users` row). It never asks for a master table lock or a second material | **No.** The revert waits for its commit (milliseconds), then counts it. A save that starts after step 4 waits for the revert's commit, then `FOR SHARE ... AND deleted_at IS NULL` re-checks the updated row and finds M deleted: "Choose a material", as with a manual delete |
+| Unlock and Cancel approval | The estimate and task rows, the customer `FOR SHARE`, then the materials `FOR SHARE` **in ascending ID order** | **No.** Both sides take materials in ascending ID order, so neither can hold a higher ID while waiting for a lower one. The revert holds no customer row lock |
+| A manual material, treatment, rate or exchange-rate edit or delete, the customer import, another revert | They take their master table lock first | **No.** They wait at step 2's table locks before any row; the revert holds no row they hold |
+| Calculate | No table lock, no material row lock (sizing R-C3-2) | No |
+| The hide (C3-7) | `FOR NO KEY UPDATE NOWAIT` on a checkpoint row; no master lock | No. Against the revert's target it is 409 `CHECKPOINT_BUSY` at once, as now |
+| The purge (C3-9) | A checkpoint row, then `SHARE ROW EXCLUSIVE` on `master_snapshots` with a 200 ms `lock_timeout`; no master lock, no material row | No. Step 4 comes before step 7's upsert, so it adds no time during which the revert holds `ROW EXCLUSIVE` on `master_snapshots` |
+| A checkpoint save (C3-2) | Plain reads (its `REPEATABLE READ` snapshot), then `ROW EXCLUSIVE` on `master_snapshots`; no material row | No |
+
+**The cost.** Step 4 waits at most for the part writers that hold a removed material when it runs. That is one short transaction each, while the revert holds the master table locks, so master saves wait that much longer (NFR-010). That is the same order as the revert's own hold, which NFR-033 bounds. When no material is removed, step 4 does not run.
+
+**Tests (C3-3a, #1203; the reviewer's, with one addition):**
+
+- **Part save first.** Hold a real `saveInputs` naming M (added after the checkpoint), uncommitted (`createHoldingRunner`, the pattern of `material-race.test.ts`). Start the revert and wait until it waits on the row (`untilALockWaits`). Commit the save. Expect 422 `REVERT_REFUSED` with M in `materialsInUse`, M still live, and the fingerprint unchanged.
+- **Revert first (added).** Hold the revert after step 4 (a test hook in the transaction, or the holding runner). Start a part save naming M. It waits; the revert commits. The save is refused with "Choose a material" and M is deleted.
+- **Ascending order (added).** An Unlock whose parts name M1 and M2, where the revert removes both, started in both orders. No `40P01` in either order.
+- The test pins READ COMMITTED (DL-960 C14).
+
+**Hours:** C3-3a +1 to 1.5 for point 7f and +1.5 to 2.5 for point 7e (sizing v6, "#1203 review").
 
 ### 8. Effect on the built stories: the exact code and tests to change
 
