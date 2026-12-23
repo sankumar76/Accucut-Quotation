@@ -22,7 +22,7 @@ import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher } from '../../support/builders/user';
 import { defined } from '../../support/defined';
 import { inputAfterAx } from '../../support/insert-specs';
-import { revertDependenciesOver } from '../../support/revert-dependencies';
+import { revertDependenciesOver, saveMasterCheckpointByHand } from '../../support/revert-dependencies';
 
 /**
  * AQP-671 (CR-03 C3-3a; ADR-022 Decision 3 and Addenda 1 and 2; DL-952 C2 and C3, DL-957 C6) at the service, against real PostgreSQL in a throwaway database, as the runtime role, with the real step-up, the real
@@ -118,16 +118,7 @@ function holdingAudit(): { readonly audit: AuditService; readonly reached: Promi
   };
 }
 
-/** The checkpoint of the C3-2 save, made by hand: today's masters stored by hash in one transaction, then a checkpoint on the latest version that names them. */
-async function masterCheckpoint(name: string): Promise<string> {
-  const { id: snapshotId } = await db().transactions.run(async (tx) => revertDependenciesOver(db().prisma).snapshots.upsertMasterSnapshot(tx, await builder().readMasterSnapshot(tx), admin.user.id));
-  const { rows } = await db().owner.query<{ id: string }>(
-    `INSERT INTO config_checkpoints (name, config_version_id, created_by, master_snapshot_id)
-     SELECT $1::text, id, $2::uuid, $3::uuid FROM config_versions ORDER BY number DESC LIMIT 1 RETURNING id::text AS id`,
-    [name, admin.user.id, snapshotId],
-  );
-  return defined(rows[0]).id;
-}
+const masterCheckpoint = (name: string): Promise<string> => saveMasterCheckpointByHand(db(), admin.user.id, name);
 
 const countOf = async (table: string): Promise<number> => Number(defined((await db().owner.query<{ count: string }>(`SELECT count(*) FROM ${table}`)).rows[0]).count);
 const latestNumber = async (): Promise<number> => defined((await db().owner.query<{ number: number }>('SELECT max(number)::int AS number FROM config_versions')).rows[0]).number;
