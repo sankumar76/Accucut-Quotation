@@ -7,6 +7,7 @@ import { createConfigCheckpointRepository } from '@/server/repositories/config-c
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import { createDeletedCheckpointRepository, type DeletedCheckpointRepository } from '@/server/repositories/deleted-checkpoint-repository';
 import { createMasterSnapshotRepository, type MasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
+import type { TransactionRunner } from '@/server/repositories/transaction';
 import type { AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
@@ -49,13 +50,13 @@ function stepUp() {
   return createStepUpService({ users: db.users, throttles: db.throttles, hasher: createTestHasher(), clock: systemClock, keySecret: KEY_SECRET });
 }
 
-function build(over: { deleted?: DeletedCheckpointRepository; audit?: AuditService; snapshots?: MasterSnapshotRepository } = {}): DeletedCheckpointService {
+function build(over: { deleted?: DeletedCheckpointRepository; audit?: AuditService; snapshots?: MasterSnapshotRepository; transactions?: TransactionRunner } = {}): DeletedCheckpointService {
   return createDeletedCheckpointService({
     deleted: over.deleted ?? deleted,
     configurations: configurations(),
     snapshots: over.snapshots ?? snapshots,
     stepUp: stepUp(),
-    transactions: db.transactions,
+    transactions: over.transactions ?? db.transactions,
     audit: over.audit ?? db.audit,
   });
 }
@@ -346,12 +347,46 @@ describe('AC-C38-4: all or nothing, over faults between and after the entry and 
     expect(await count('config.checkpoint_restored', id)).toBe(0);
   });
 
-  it('a fault after the update leaves the checkpoint deleted and no entry', async () => {
-    const { id } = await savedAndDeleted('fault after');
-    const failing = build({ snapshots: { ...snapshots, readMasterSnapshot: () => Promise.reject(new Error('invented fault after')) } });
-    expect(await rejection(failing.restoreCheckpoint(admin, id, { password: RIGHT }))).toMatchObject({ message: 'invented fault after' });
+  it('a fault in the read of today\'s master data comes before the lock: the checkpoint stays deleted and no entry is written', async () => {
+    const { id } = await savedAndDeleted('fault read');
+    const failing = build({ snapshots: { ...snapshots, readMasterSnapshot: () => Promise.reject(new Error('invented fault read')) } });
+    expect(await rejection(failing.restoreCheckpoint(admin, id, { password: RIGHT }))).toMatchObject({ message: 'invented fault read' });
     expect(await hiddenAt(id)).not.toBeNull();
     expect(await count('config.checkpoint_restored', id)).toBe(0);
+  });
+
+  it('a fault after both the entry and the un-hide, inside the transaction, rolls both back', async () => {
+    const { id } = await savedAndDeleted('fault after');
+    const failing = build({
+      transactions: {
+        run: (work, options) =>
+          db.transactions.run(async (tx) => {
+            await work(tx);
+            throw new Error('invented fault after both');
+          }, options),
+      },
+    });
+    expect(await rejection(failing.restoreCheckpoint(admin, id, { password: RIGHT }))).toMatchObject({ message: 'invented fault after both' });
+    expect(await hiddenAt(id)).not.toBeNull();
+    expect(await count('config.checkpoint_restored', id)).toBe(0);
+  });
+
+  it('a row restored and committed on another connection between the look-up and the lock is 404, with no new entry: the lock reads only deleted rows (QLT-05)', async () => {
+    const { id } = await savedAndDeleted('restored meanwhile');
+    const racing = build({
+      deleted: {
+        ...deleted,
+        findDeleted: async (checkpointId, tx) => {
+          const found = await deleted.findDeleted(checkpointId, tx);
+          await service.restoreCheckpoint(admin, checkpointId, { password: RIGHT });
+          return found;
+        },
+      },
+    });
+    expect(await rejection(racing.restoreCheckpoint(admin, id, { password: RIGHT }))).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    expect(await hiddenAt(id)).toBeNull();
+    // Only the first restore wrote an entry.
+    expect(await count('config.checkpoint_restored', id)).toBe(1);
   });
 
   it('an audit entry that cannot be written leaves the checkpoint deleted', async () => {
@@ -372,7 +407,8 @@ describe('AC-C38-4: all or nothing, over faults between and after the entry and 
 });
 
 describe('AC-C38-7: the interleavings (e), (f) and (i), with a second connection', () => {
-  async function purgeAttempt(client: Client, id: string): Promise<'purged' | 'refused'> {
+  /** Runs the permanent delete as the service would (the entry, then the function) and answers `purged`, or the SQLSTATE that refused it: a test asserts which, not only that it failed (QLT-04). */
+  async function purgeAttempt(client: Client, id: string): Promise<string> {
     await client.query('BEGIN');
     try {
       await client.query(
@@ -383,9 +419,9 @@ describe('AC-C38-7: the interleavings (e), (f) and (i), with a second connection
       await client.query('SELECT public.purge_hidden_checkpoint($1::uuid)', [id]);
       await client.query('COMMIT');
       return 'purged';
-    } catch {
+    } catch (error) {
       await client.query('ROLLBACK');
-      return 'refused';
+      return error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'no code';
     }
   }
 
@@ -414,10 +450,11 @@ describe('AC-C38-7: the interleavings (e), (f) and (i), with a second connection
     const restoring = build({ audit: gatedAudit(held.wait, reached.release) }).restoreCheckpoint(admin, id, { password: RIGHT });
     await reached.wait;
     const purging = await connection();
-    expect(await purgeAttempt(purging, id)).toBe('refused');
+    // The restore holds the row: the function's delete waits for it and gives up at its own 200 ms lock_timeout (55P03). After the commit the row is listed, so no hidden checkpoint matches (P0002).
+    expect(await purgeAttempt(purging, id)).toBe('55P03');
     held.release();
     await restoring;
-    expect(await purgeAttempt(purging, id)).toBe('refused');
+    expect(await purgeAttempt(purging, id)).toBe('P0002');
     expect(await hiddenAt(id)).toBeNull();
     expect(await rowOf(id)).toBeDefined();
   });
