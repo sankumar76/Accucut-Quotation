@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { MASTER_SNAPSHOT_FORMAT_VERSION, type MasterSnapshot, type SnapshotCustomerRates } from '../../lib/config/master-snapshot';
+import { hashMasterSnapshot } from '../../lib/config/master-snapshot-hash';
 
 import { withDatabaseErrors } from './database-errors';
 import type { PrismaClient } from './prisma-client';
@@ -8,7 +9,7 @@ import { clientFor, createTransactionRunner, type Transaction } from './transact
 
 /**
  * The builder of the master snapshot (CR-03, AQP-669 C3-1b; ADR-022 Decision 1 point 6 and Decision 3; sizing note section 2). It reads the five masters in **one `REPEATABLE READ` transaction**, so
- * what it returns is one consistent moment: a master write that commits while it reads is not half seen. It only reads, and only tables that exist today.
+ * what it returns is one consistent moment: a master write that commits while it reads is not half seen. The builder only reads; `upsertMasterSnapshot` below is the one function of the application that writes `master_snapshots` (a source scan fails CI on a second one).
  *
  * What the snapshot holds is the explicit column list of `lib/config/master-snapshot.ts`; this file names each column once, so a column added to a master later is not in a snapshot until someone adds it
  * here and to that shape. A row that comes back with a key the shape does not know is refused (strict schemas below), not passed on.
@@ -28,6 +29,13 @@ export interface MasterSnapshotRepository {
    * consistency: the revert (C3-3) takes the master table locks first and reads under them, so no writer can commit between the five reads.
    */
   readMasterSnapshot(tx?: Transaction): Promise<MasterSnapshot>;
+  /**
+   * The ONLY way to a snapshot ID (ADR-022 Addendum 2 point 3; AQP-670). Stores the state under the SHA-256 of its canonical JSON, which this function computes itself (a caller cannot hand in a hash that does not
+   * match), and returns the ID of the row: the new one, or the one a state with the same hash already has. `tx` is required: the row and the checkpoint that names it are one transaction, so a refused save leaves no
+   * row, and the checkpoint insert that follows sees it. Two requests racing for a new state both get the one row (`ON CONFLICT DO NOTHING`, then a read of the winner). In a `REPEATABLE READ` transaction a winner that
+   * committed after this one began cannot be read: PostgreSQL then raises `40001`, and the save retries the whole transaction once (`isRetryableSaveConflict`).
+   */
+  upsertMasterSnapshot(tx: Transaction, snapshot: MasterSnapshot, createdBy: string): Promise<{ readonly id: string }>;
 }
 
 const PROCESS_ITEM_ROW = z.strictObject({ id: z.uuid(), name: z.string(), unit: z.string(), defaultValue: z.string() });
@@ -56,6 +64,28 @@ function groupByCustomer(rows: ReadonlyArray<z.infer<typeof CUSTOMER_RATE_ROW>>)
     }
   }
   return grouped;
+}
+
+const SNAPSHOT_ID_ROW = z.strictObject({ id: z.uuid() });
+
+/** The one writer of `master_snapshots` in application code. */
+async function upsertMasterSnapshot(db: PrismaClient, tx: Transaction, snapshot: MasterSnapshot, createdBy: string): Promise<{ readonly id: string }> {
+  const client = clientFor(db, tx);
+  const contentHash = hashMasterSnapshot(snapshot);
+  const content = JSON.stringify(snapshot);
+  const inserted = z.array(SNAPSHOT_ID_ROW).parse(
+    await client.$queryRaw`
+      INSERT INTO master_snapshots (content_hash, snapshot, created_by)
+      VALUES (${contentHash}::text, ${content}::jsonb, ${createdBy}::uuid)
+      ON CONFLICT (content_hash) DO NOTHING
+      RETURNING id::text AS "id"`,
+  );
+  const stored = inserted[0];
+  if (stored !== undefined) return { id: stored.id };
+  const existing = z.array(SNAPSHOT_ID_ROW).parse(await client.$queryRaw`SELECT id::text AS "id" FROM master_snapshots WHERE content_hash = ${contentHash}::text`)[0];
+  // A row that was there when the insert met it cannot be gone a statement later (the rows are immutable and only an unreferenced one is purged, C6): if it is, the caller's retry starts again.
+  if (existing === undefined) throw new Error('The master snapshot that holds this state could not be read after it was found.');
+  return { id: existing.id };
 }
 
 export function createMasterSnapshotRepository(db: PrismaClient): MasterSnapshotRepository {
@@ -101,6 +131,10 @@ export function createMasterSnapshotRepository(db: PrismaClient): MasterSnapshot
       // A timeout of the database becomes `DatabaseBusyError` here, as in every repository (architecture ruling R4). The runner wraps its own transaction the same way.
       if (tx !== undefined) return withDatabaseErrors(() => read(tx));
       return createTransactionRunner(db).run(read, { isolation: 'repeatable-read' });
+    },
+
+    upsertMasterSnapshot(tx, snapshot, createdBy) {
+      return withDatabaseErrors(() => upsertMasterSnapshot(db, tx, snapshot, createdBy));
     },
   };
 }

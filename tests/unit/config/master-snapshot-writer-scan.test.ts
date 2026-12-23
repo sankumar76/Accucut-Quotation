@@ -1,0 +1,74 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+/**
+ * CR-03 (AQP-670 AC-C32-1; ADR-022 Addendum 2 point 3): `upsertMasterSnapshot` is the ONLY writer of `master_snapshots` in application code. A second writer, in a service, a script or a seed, could store a row whose hash does
+ * not match its content, or a second row for one state, and a checkpoint would then hold a state the list cannot match. This scan reads every source file under `src/` and `scripts/` and fails CI on a third writer: an `INSERT`
+ * into `master_snapshots` anywhere but inside the body of `upsertMasterSnapshot`, or any write through the Prisma model (`masterSnapshot.create`, `createMany`, `upsert`, `update`, `updateMany`, `delete`, `deleteMany`).
+ * (A purge that deletes an unreferenced snapshot is a different statement, C6, and is not an insert.) The migrations and the tests are outside this scan: they build fixtures as the owner or the runtime role on purpose.
+ */
+
+const ROOT = process.cwd();
+const SCANNED_DIRECTORIES = ['src', 'scripts'];
+const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs|sql)$/;
+const WRITER_FILE = ['src', 'server', 'repositories', 'master-snapshot-repository.ts'].join('/');
+const INSERT_INTO_SNAPSHOTS = /INSERT\s+INTO\s+(?:public\.)?"?master_snapshots\b/gi;
+const PRISMA_WRITE = /\.masterSnapshot\s*\.\s*(?:create|createMany|createManyAndReturn|upsert|update|updateMany|delete|deleteMany)\s*\(/g;
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return entry.name === 'generated' || entry.name === 'node_modules' ? [] : sourceFiles(path);
+    return SOURCE_FILE.test(entry.name) ? [path] : [];
+  });
+}
+
+const files = SCANNED_DIRECTORIES.flatMap((directory) => sourceFiles(join(ROOT, directory))).map((path) => ({
+  path: relative(ROOT, path).split(sep).join('/'),
+  text: readFileSync(path, 'utf8'),
+}));
+
+/** The text of one top-level function declaration, from its `function` line to the first closing brace in column 0. */
+function bodyOf(text: string, name: string): { start: number; end: number } {
+  const start = text.indexOf(`function ${name}(`);
+  if (start < 0) return { start: -1, end: -1 };
+  const close = text.indexOf('\n}', start);
+  return { start, end: close < 0 ? text.length : close + 2 };
+}
+
+describe('the one writer of master_snapshots', () => {
+  it('scans real files (a scan of nothing proves nothing)', () => {
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.some((file) => file.path === WRITER_FILE)).toBe(true);
+  });
+
+  it('finds an INSERT into master_snapshots in exactly one place: the body of upsertMasterSnapshot', () => {
+    const hits = files.flatMap((file) => [...file.text.matchAll(INSERT_INTO_SNAPSHOTS)].map((match) => ({ path: file.path, index: match.index })));
+    expect(hits.map((hit) => hit.path)).toEqual([WRITER_FILE]);
+    const writer = files.find((file) => file.path === WRITER_FILE);
+    const body = bodyOf(writer?.text ?? '', 'upsertMasterSnapshot');
+    expect(body.start).toBeGreaterThanOrEqual(0);
+    const [hit] = hits;
+    expect(hit?.index).toBeGreaterThan(body.start);
+    expect(hit?.index).toBeLessThan(body.end);
+  });
+
+  it('finds no write through the Prisma model of the table', () => {
+    const hits = files.filter((file) => PRISMA_WRITE.test(file.text)).map((file) => file.path);
+    PRISMA_WRITE.lastIndex = 0;
+    expect(hits).toEqual([]);
+  });
+
+  it('would fail on a third writer (the patterns match what they are meant to)', () => {
+    for (const text of ['INSERT INTO master_snapshots (content_hash)', 'insert\n  into "master_snapshots"', 'INSERT INTO public.master_snapshots']) {
+      expect(text.match(INSERT_INTO_SNAPSHOTS)).not.toBeNull();
+    }
+    for (const text of ['db.masterSnapshot.create({', 'tx.masterSnapshot\n.upsert(']) {
+      PRISMA_WRITE.lastIndex = 0;
+      expect(PRISMA_WRITE.test(text)).toBe(true);
+    }
+    expect('SELECT id FROM master_snapshots'.match(INSERT_INTO_SNAPSHOTS)).toBeNull();
+  });
+});
