@@ -114,7 +114,10 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/components/features/config/checkpoints-table.tsx',
     'src/components/features/config/revert-dialog.tsx',
     'src/components/features/config/use-checkpoint-data.ts',
+    'src/components/features/config/use-checkpoints-delete.ts',
     'src/components/features/config/use-checkpoints-revert.ts',
+    // CR-03 C3-7: the delete dialog's hook imports the delete client module (names and a password in, nothing out).
+    'src/components/features/config/use-delete-checkpoint.ts',
     'src/components/features/config/use-revert.ts',
     'src/components/features/config/use-save-checkpoint.ts',
     'src/server/services/config-checkpoint-service.ts',

@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck, History, Lock } from 'lucide-react';
+import { CircleCheck, History, Lock, Trash2 } from 'lucide-react';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { Icon } from '@/components/shared/icon';
@@ -24,6 +24,7 @@ import {
   TABLE_CAPTION,
   TABLE_REGION_LABEL,
 } from './checkpoints-texts';
+import { DELETE_ROW_LABEL, DELETE_ROW_SR } from './delete-checkpoint-texts';
 
 /**
  * The rows of SCR-21 (STORY-08.06 AC-3, AC-10; CR-03 AQP-670; mock-up SCR-21): a table from 768 px, where it scrolls inside its own named, focusable region and never the page, and a card for each checkpoint below it. It
@@ -32,11 +33,17 @@ import {
  * checkpoint has no person: its text says it was made when the portal was installed, and a screen reader is told "No person, original configuration".
  */
 
+const ICON_BUTTON = 'fine-wide:size-(--control-h-row)';
+
 export interface CheckpointsTableProps {
   readonly rows: ReadonlyArray<CheckpointRow>;
   readonly onRevert: (row: CheckpointRow, byKeyboard: boolean) => void;
   /** The row whose dialog's code is still loading: its Revert keeps its pressed look and says it is busy (UX spec 7.3.1 rule 11). */
   readonly pressedRowId: string | null;
+  /** The Admin pressed Delete on a row (CR-03 C3-7): the screen opens the delete dialog. Without it no Delete is drawn; the original configuration never has one. */
+  readonly onDelete?: ((row: CheckpointRow, byKeyboard: boolean) => void) | undefined;
+  /** The row whose delete dialog's code is still loading: its Delete keeps its pressed look and says it is busy (UX spec 7.3.1 rule 11). */
+  readonly pressedDeleteId?: string | null | undefined;
 }
 
 /** The tags under a name: Current, Automatic, Always kept (an icon and words, never colour alone). */
@@ -89,10 +96,48 @@ function RevertButton({ row, onRevert, pressed }: { readonly row: CheckpointRow;
   );
 }
 
-/** The action cell: Revert on every row but the one the server says is Current. */
-function RowAction({ row, onRevert, pressedRowId }: Omit<CheckpointsTableProps, 'rows'> & { readonly row: CheckpointRow }) {
-  if (row.current) return null;
-  return <RevertButton row={row} onRevert={onRevert} pressed={pressedRowId === row.id} />;
+/**
+ * "Delete" for one checkpoint (CR-03 C3-7; ux-spec 0.87 item 1): the bin icon, named `Delete checkpoint <name>`, 36 px high, on a table row; a card (below 768 px) adds the word beside the icon. The original configuration has none.
+ */
+function DeleteButton({ row, onDelete, pressed, withWord }: { readonly row: CheckpointRow; readonly onDelete: NonNullable<CheckpointsTableProps['onDelete']>; readonly pressed: boolean; readonly withWord: boolean }) {
+  return (
+    <Button
+      variant="secondary"
+      {...(withWord ? { className: 'self-start' } : { size: 'icon' as const, className: ICON_BUTTON })}
+      data-action="delete"
+      aria-haspopup="dialog"
+      {...(pressed ? ({ 'aria-busy': true } as const) : {})}
+      onClick={(event) => onDelete(row, event.detail === 0)}
+    >
+      <Icon icon={Trash2} />
+      {withWord ? (
+        <>
+          {DELETE_ROW_LABEL}
+          <span className="sr-only">
+            {' '}
+            {DELETE_ROW_SR} {row.name}
+          </span>
+        </>
+      ) : (
+        <span className="sr-only">
+          {DELETE_ROW_LABEL} {DELETE_ROW_SR} {row.name}
+        </span>
+      )}
+    </Button>
+  );
+}
+
+/** The action cell: Revert on every row but the one the server says is Current, and Delete on every row but the original configuration (both are 8 px apart). */
+function RowAction({ row, onRevert, pressedRowId, onDelete, pressedDeleteId, withWord }: Omit<CheckpointsTableProps, 'rows'> & { readonly row: CheckpointRow; readonly withWord: boolean }) {
+  const revert = row.current ? null : <RevertButton row={row} onRevert={onRevert} pressed={pressedRowId === row.id} />;
+  const remove = onDelete === undefined || row.protected ? null : <DeleteButton row={row} onDelete={onDelete} pressed={pressedDeleteId === row.id} withWord={withWord} />;
+  if (revert === null && remove === null) return null;
+  return (
+    <div className="flex items-start gap-s-2">
+      {revert}
+      {remove}
+    </div>
+  );
 }
 
 function CheckpointsTable(props: CheckpointsTableProps) {
@@ -120,7 +165,7 @@ function CheckpointsTable(props: CheckpointsTableProps) {
               <div className="text-label text-ink-2">{configurationVersionLine(row.versionNumber)}</div>
             </TableCell>
             <TableCell className="align-top">
-              <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} />
+              <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} onDelete={props.onDelete} pressedDeleteId={props.pressedDeleteId} withWord={false} />
             </TableCell>
           </TableRow>
         ))}
@@ -142,7 +187,7 @@ function CheckpointCards(props: CheckpointsTableProps) {
             {formatIst(new Date(row.savedAt))} <SavedBy row={row} />
           </p>
           <p className="text-label text-ink-2">{configurationVersionLine(row.versionNumber)}</p>
-          <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} />
+          <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} onDelete={props.onDelete} pressedDeleteId={props.pressedDeleteId} withWord />
         </li>
       ))}
     </ul>
