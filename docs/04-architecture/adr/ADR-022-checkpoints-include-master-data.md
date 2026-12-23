@@ -1,8 +1,8 @@
-# ADR-022: Checkpoints include master data (CR-03), with a hide-only delete (superseded in part by Addendum 2: Deleted checkpoints, Restore and Delete permanently; by Addendum 3: one name across listed and deleted checkpoints; and by Addendum 4: live materials only in a snapshot)
+# ADR-022: Checkpoints include master data (CR-03), with a hide-only delete (superseded in part by Addendum 2: Deleted checkpoints, Restore and Delete permanently; by Addendum 3: one name across listed and deleted checkpoints; by Addendum 4: live materials only in a snapshot; and, if accepted, by Addendum 5: the revert reads once, under the locks)
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date) is Accepted** by master's view **DL-957** (CONDITIONAL GO, C6 to C12; C6, C7 and C8 are answered in this edit, C9 is met by DL-958). It adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. The delivery lead answered Q-del-5 (OQ-PM-40) **A** (DL-958): "Original configuration" stays configuration only, and a revert to it leaves all master data alone. **Addendum 3 (same date) is Accepted** by master's view **DL-960** (CONDITIONAL GO, C13 to C19). It applies DL-959: a name is unique ignoring case across listed and deleted checkpoints (OQ-PM-37 A superseded), so C3-1c keeps the existing full index `uq_config_checkpoints_name_lower`; it also folds in the #1200 review findings QLT-01 to QLT-03, and the #1203 review's removal lock (point 7f) and verdict seed (point 7e). **Addendum 4 (same date) is Accepted** by master's view **DL-961** (CONDITIONAL GO, C20 to C27): a master snapshot holds live materials only, so a checkpoint is Current again after a revert that soft-deletes a material it lacks (the merged hash does not change); the revert's audit grain (counts as shown, one entry per master record); the Deleted checkpoints page address; the AQP-675 T1 hours and the AQP-677 rollback wording; and a note for master on Addendum 3 points 7e and 7f. Where an addendum and the body differ, the later addendum wins |
+| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date) is Accepted** by master's view **DL-957** (CONDITIONAL GO, C6 to C12; C6, C7 and C8 are answered in this edit, C9 is met by DL-958). It adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. The delivery lead answered Q-del-5 (OQ-PM-40) **A** (DL-958): "Original configuration" stays configuration only, and a revert to it leaves all master data alone. **Addendum 3 (same date) is Accepted** by master's view **DL-960** (CONDITIONAL GO, C13 to C19). It applies DL-959: a name is unique ignoring case across listed and deleted checkpoints (OQ-PM-37 A superseded), so C3-1c keeps the existing full index `uq_config_checkpoints_name_lower`; it also folds in the #1200 review findings QLT-01 to QLT-03, and the #1203 review's removal lock (point 7f) and verdict seed (point 7e). **Addendum 4 (same date) is Accepted** by master's view **DL-961** (CONDITIONAL GO, C20 to C27): a master snapshot holds live materials only, so a checkpoint is Current again after a revert that soft-deletes a material it lacks (the merged hash does not change); the revert's audit grain (counts as shown, one entry per master record); the Deleted checkpoints page address; the AQP-675 T1 hours and the AQP-677 rollback wording; and a note for master on Addendum 3 points 7e and 7f. **Addendum 5 (same date) is Proposed**, for master's view: for NFR-033 (#1203), the revert drops its early read and checks the password inside its one transaction after the plan, on its own connection (Addendum 3 point 7f's order revised; the refusal order the Admin sees is unchanged); a clarification of 7f step 3; the revert's own transaction budget (20 s); and, kept apart, a recommendation to master on how NFR-033 is measured. Where an addendum and the body differ, the later addendum wins |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); Santhosh, the delivery lead (scope: DL-527, DL-530, DL-531, DL-949; the four delete answers below) |
 | Related | CR-03 (DL-527); DL-528 (the R1 SCR-21 notice); DL-530 and DL-531 (OQ-PM-20 to OQ-PM-29, A-CR3-1); DL-949 (the delete is a hide); DL-952 (this ADR accepted, C1 to C5); PRD v0.84 section 6.7, rule (x), FR-078 to FR-080 (CR-03 wording), FR-141, AC-CR3-1 to AC-CR3-26, NFR-004, NFR-007, NFR-026, NFR-033 to NFR-036, NFR-042 to NFR-044; BR-076 to BR-080, BR-106 (proposed); ADR-004 (versioned registry), ADR-007 (immutable calculations), ADR-008 (role projection), ADR-009 (step-up), ADR-018 (`recordMany`), ADR-025 (migration lock bound, AQP-667); sizing `cr03-checkpoint-master-data-sizing.md` (v4 of this date); RISK-042, RISK-043, RISK-063, RISK-064, RISK-065; architecture 9.7.2 (CR-03 rollback runbook, DL-952 C4); R-C3-1 to R-C3-11 (sizing section 3); DL-951 (ADR-025 accepted, C2 merge order); DL-953 (the Deleted checkpoints scope); DL-957 (Addendum 2 accepted, C6 to C12); DL-958 (Q-del-5 = A; C8's figures restated); PRD v0.86 (FR-142, rules (viii), (xi) and (xii), A-CR3-18, NFR-045); RISK-066; sizing v5 |
@@ -1046,3 +1046,125 @@ DL-960 (`8016c3b3`) accepted Addendum 3 as it stood. Points 7e and 7f were added
 - **developer:** point 1's table, on #1201 first, then merged forward into #1203; point 2 (b)'s integration case in C3-3a's pull request.
 - **master:** point 6, and this addendum's view.
 - **product-manager:** nothing is asked. PRD rule (v) stands as written. The PM may add, in plain words, that a deleted material is not part of the master data a checkpoint compares.
+
+## Addendum 5 (2026-12-23): the revert reads once, under the locks (NFR-033), its own transaction budget, and a measurement recommendation for master
+
+**Status.** **Proposed** 2026-12-23, for master's view. Points 1 to 3 are design: point 1 changes Addendum 3 point 7f's statement order (the password check moves into the transaction, after the plan, and the early read goes); point 2 clarifies 7f step 3; point 3 gives the revert its own transaction budget. **Point 4 is a recommendation to master about how NFR-033 is measured. It changes no design and is kept apart on purpose.** No migration, route, error code, privilege, lock mode, lock order or isolation changes. NFR-033's 5 s, the 7e seed, the production hash cost and C16's reading rule are unchanged. Point 5 lists, for the record, the developer's cuts that need no addendum (being built now).
+
+**Why.** PR #1203 (AQP-671, C3-3a) misses NFR-033 at head `3ca468ae`. The reading of record (C15, C16, C27) on the development PC (i7-10510U, 8 threads, 23.8 GB): 5,358, 5,549, 5,534, 5,465 and 6,068 ms, p95 6,068 ms, with the PC at about 34 % CPU before the run and 57 % during it from outside load. An earlier run, not of record, at about 25 % CPU read p95 4,602 ms; before the set-based customer-cell write (`ca08e1ad`) the reading was p95 10,217 ms. Separately, under moderate load the revert's transaction ran past the runner's 10 s default twice: in the 999-names-held case and in the pull-request path's volume file.
+
+**Where the time goes** (the architect's reading of statement timing on one run at about 25 % CPU, rounded; no log is kept in the repository). The timer covers `revertToCheckpoint` only, called directly (no HTTP layer), including the password check at production cost and excluding the test's own reads before and after. Of about 4 to 4.6 s:
+
+| Part | About | Code |
+|---|---|---|
+| The early read and plan, before the password, no lock: today's masters (25,000 rate rows), their hash, the target's stored snapshot, the open-estimate count, the held names, the plan | 0.7 to 1.2 s | `config-checkpoint-service.ts:373` into `:220-243` |
+| The password check (one argon2id at production cost, about 0.26 s on this PC, test strategy 8.2) and the opening statements of the transaction | about 0.3 s | `:376`, `:281-283` |
+| **The same read, plan and count again**, under the locks (7f steps 3 to 6) | 0.65 to 1.2 s | `:284` |
+| The undo checkpoint, the version, the apply up to the cell write | 0.65 to 0.9 s | `:290-293` |
+| The 25,000-cell `UPDATE` (the physical cost of 25,000 row versions with three indexes) | 0.6 to 1.2 s | `master-revert-repository.ts:144-147` |
+| The rest of the apply, the audit entry, `COMMIT` | 0.3 to 0.4 s | `:148-229`, `:295` |
+
+The early read exists so that a refusal costs no password attempt (rule (iv), Addendum 1 point 5; the service header `:61-65`). It duplicates 7f steps 3 to 6 in full, and those decide anyway (7f, "It is advisory, and step 5 decides"). It is a third to a half of the revert.
+
+**Code read** (through `git show`, `feat/AQP-671-cr03-revert` at `3ca468ae`): `src/server/services/config-checkpoint-service.ts:61-73, 220-245, 267-277, 279-313, 367-386`; `src/server/services/step-up-service.ts:41-45, 71-111`; `src/server/services/auth-service.ts:42-45`; `src/server/repositories/transaction.ts:37-77, 92-119`; `src/server/repositories/prisma-client.ts:41-49`; `src/server/repositories/config-checkpoint-repository.ts:245-279`; `src/server/repositories/master-snapshot-repository.ts:73-128`; `src/server/repositories/master-revert-repository.ts:133-168, 247-273`; `tests/perf/checkpoint-revert-volume.test.ts:207-227`.
+
+### 1. One read, under the locks; the password check after the plan (replaces 7f's order and its "early read" paragraph)
+
+**Decision.** `revertToCheckpoint` drops the early `readAndPlan(checkpoint, request, undefined)` (`:373`) and the pre-transaction `findVisibleTarget` (`:369`; step 1 below gives the same 404). After the role check (`assertMayEditConfiguration`, `:368`, unchanged) it opens the revert's one transaction at once. Inside it, **`verifyStepUp(caller, request.password)` runs after `assertReady` and before anything is written**, called **without `tx`**, so it uses its own pooled connection as it does today and its throttle writes (`login_throttles`) commit on their own whatever the revert does. **7f's statement list becomes:**
+
+1. `SELECT ... FROM config_checkpoints WHERE id = $1 AND hidden_at IS NULL FOR SHARE` (`lockVisibleTarget`). None: 404 `CHECKPOINT_NOT_FOUND`.
+2. `LOCK TABLE process_items, materials, treatments, exchange_rates, customers, customer_rates IN SHARE ROW EXCLUSIVE MODE` (`lockMasters`), unchanged.
+3. Under the locks: the current version, the target version, today's masters (`readMasterSnapshot(tx)`), their hash and the base check (409 `REVERT_BASE_CHANGED`), then the target's stored snapshot (see point 2). `removed` is computed from these, unchanged.
+4. `lockMaterialsForRemoval(removed, tx)`, only when `removed` is not empty, ascending ID, unchanged.
+5. `countOpenEstimatesByMaterial(removed, tx)`, unchanged (a fresh statement snapshot under READ COMMITTED, C14).
+6. `listHeldNames`, the plan, `assertReady`: 409 `NOTHING_TO_REVERT`, 422 `REVERT_REFUSED`. Rolled back, no password asked.
+7. **New place: `verifyStepUp`**, on its own connection: 422 `STEP_UP_FAILED` or 429 `STEP_UP_LOCKED` throws, the revert rolls back and every lock is released; the failed attempt stays counted.
+8. to 11. Unchanged from 7f steps 7 to 10: `readTransactionTime`, `upsertMasterSnapshot`, the automatic checkpoint; `insertVersionAfter`; `applyMasterSnapshot`; the audit entries; commit.
+
+7f's paragraph "**The early read before the password** ... takes no lock, as now. It is advisory, and step 5 decides" (`:780`) is **withdrawn**: there is no early read. The service header (`config-checkpoint-service.ts:61-69`) is rewritten to this order by the developer.
+
+**What the Admin sees is unchanged, in the same order:** 401 or 403 (the route, then the role), 404, 409 `REVERT_BASE_CHANGED`, 409 `NOTHING_TO_REVERT`, 422 `REVERT_REFUSED`, then 422 `STEP_UP_FAILED` or 429 `STEP_UP_LOCKED`, then the result. A refusal still costs no password attempt (rule (iv)), and a wrong password still writes nothing of the revert. The only difference is in a race, and it is better: a base that moves between the early read and the locked read used to be found after the password attempt was spent; now it is found before the password is asked. The password still reaches `verifyStepUp` and nowhere else, and nothing Restricted is answered or logged. Today's code already reads the masters before the password (the early read), so what is read before the password is unchanged.
+
+**The extra lock hold.** The password check (one argon2id at `ARGON2_COST` plus about four short statements; about 0.3 s on the development PC) now runs while the six table locks are held. At the 25 % load the hold goes from about 3 to 3.3 s to about 3.3 to 3.6 s per successful revert, while the whole call gets shorter by the early read (point 5's figures). A master save, a material edit or the customer import that arrives during a revert queues that much longer, as it already queues for the rest of the revert. During step 7 a revert holds two pooled connections (its transaction's and the check's) of the `app` pool's 10. A revert is Admin-only and two reverts serialise on the first table lock, so at most one revert is in step 7 at a time; if the pool were exhausted, the check would wait up to the pool's 5 s and then fail as busy, rolling the revert back.
+
+**The cost of a wrong password.** Before: no lock and no transaction. Now: steps 1 to 6 under the table locks, about 1 to 1.5 s at the NFR-011 volume, then a rollback. It is bounded by the step-up throttle (`STEP_UP_POLICY`: 5 failures, then the block of `THROTTLE_POLICY`), so at most five such holds per Admin per block, and only an Admin can reach it. Accepted: it is the same order of hold as one successful revert, and the route is the Admin's own.
+
+**No new deadlock.** The check reads `users` (the Admin's own credentials, a plain `SELECT`) and writes `login_throttles`. The revert's transaction takes no lock on `login_throttles` and only `KEY SHARE` on the Admin's `users` row (the audit entry's foreign key, step 10, after the check has finished), which a plain read does not conflict with. The check waits for nothing the revert holds, so the revert cannot wait for itself. 7f's pair table is otherwise unchanged.
+
+**Options not chosen.**
+
+| Option | Why not |
+|---|---|
+| Keep the early read and run argon2id beside it, recording the attempt only once the plan is known | It saves only the password time (about 0.25 s), and it needs `StepUpService` split into a check and a record, a wider change to critical code than point 1 |
+| The password first, then one read | A refused or nothing-to-revert target would cost a password attempt: it breaks rule (iv) |
+| Take the password out of the timer | It changes 7e point 4 ("the clock covers the whole call") and C16's method, and NFR-033 is the time the Admin waits. It saves nothing in use |
+
+**Tests (C3-3a, #1203).** The existing ones keep their meaning and are updated where they spy on the call order: a refused or nothing-to-revert target leaves the throttle untouched; a wrong password leaves every master, version and checkpoint row unchanged. New: (a) a wrong password inside the transaction leaves the failure counted and the locks released (a master save started right after it commits without waiting); (b) the sixth try is 429 and rolls back the same way; (c) a base changed before the revert's step 3 is 409 with the throttle untouched. 7f's three interleaving tests and the reviewer's addition stay as they are, green on real PostgreSQL. **Review:** the step-up is critical code under CLAUDE.md section 9 (2), so the change has a focused security-and-quality review before merge.
+
+### 2. Clarification of 7f step 3: the target's stored snapshot
+
+A `master_snapshots` row is immutable (no `UPDATE`, `DELETE` or `TRUNCATE` for any role; only the purge removes an unreferenced row, C6), and once step 1 holds the target checkpoint `FOR SHARE`, the row it names stays referenced until the revert ends. So **step 3 may use the target's snapshot read earlier in the same request, when the `master_snapshot_id` that step 1 returns is the one it was read for, and reads it again otherwise.** No guarantee changes. With point 1 accepted there is no earlier read and step 3 reads the snapshot once; the clarification covers the order of Addendum 3 as it stands until point 1 is built (the developer's cut A2).
+
+### 3. The revert's own transaction budget
+
+**Decision.** A constant beside `IMPORT_TRANSACTION_BUDGET` in `src/server/repositories/transaction.ts`, passed by the revert's `transactions.run(..., { isolation: 'read-committed', budget: REVERT_TRANSACTION_BUDGET })` (`config-checkpoint-service.ts:380`) and by nothing else:
+
+| Field | Value | Why |
+|---|---|---|
+| `maxWaitMilliseconds` | 5,000 | As every call (the runner's default) |
+| `timeoutMilliseconds` | **20,000** | See below |
+| `statementTimeoutMilliseconds` | 10,000 | The pool's own value (`prisma-client.ts:47`). The longest statement of the revert is about 1.2 s. Nothing needs more |
+
+**Why 20 s.**
+
+- The revert's transaction takes about 3 to 3.3 s at the 25 % load and about 4 to 4.5 s at the reading's load. In the pull-request path, with 14 database files at once, it ran past 10 s. The 10 s default (`transaction.ts:75-77`, ruling R4) was set for short transactions; the revert at the NFR-011 volume is a legitimately long one, as the import's confirm is.
+- 20 s is four times NFR-033's whole call. It covers the parallel pull-request path, whose whole-call regression bound is 15 s (8.3 (c)); a 15 s transaction budget would leave that path no margin.
+- It stays under `idleInTransactionTimeoutMillis` (30 s) and under `CUSTOMER_IMPORT_CHANGE_MARGIN_MS` (30 s, `transaction.ts:60-65`). The revert writes `customer_rates` and not `customers.updated_at`, so that margin does not strictly bind it, but staying under it keeps the rule "no customer-data writer outlives the margin" simple.
+- 30 s would double the worst lock hold below for no measured need.
+- This is a product limit sized from the server's numbers, not a test timeout widened to pass under load (DL-057). It goes in with the name fix (point 5, A1) and not instead of it.
+
+**The worst-case lock hold.** A revert can now hold its six table locks (`SHARE ROW EXCLUSIVE`) for up to 20 s before the runner rolls it back, against up to 10 s today. Normally it holds them for about 3 to 4.5 s. A master writer queued behind it keeps its own 10 s budget, so if a revert ever ran past 10 s that writer fails with `DatabaseBusyError` ("busy, try again") rather than waiting; it does not hang. The purge still yields within its 200 ms `lock_timeout` (C6), and a checkpoint save takes no master table lock. Accepted for a rare Admin-only action. This is the sizing note's R-C3-2 (concurrency with master edits), whose mitigation now has a stated ceiling. No register risk is raised or rescored.
+
+**The 999-names-held case** is not a budget question. Each held name costs one round trip in today's loop (`:270-273`), so 999 held names are about 1,000 statements in the transaction. The developer's cut A1 (point 5) finds the first free name in one lookup. After A1 that case costs two or three statements more than a normal revert.
+
+### 4. For master: how NFR-033 is measured (a recommendation, no design change)
+
+**The finding.** A reading on the shared development PC is not a sound verdict on the customer's server:
+
+- Load alone moved the same code family's p95 from 4,602 ms (about 25 % CPU) to 6,068 ms (57 %), a 32 % swing, larger than the 21 % gap to the bound.
+- At 5 runs the nearest-rank p95 is the maximum, so one noisy run decides (6,068 ms against 5,358 to 5,549 ms for the other four).
+- The PC is a 15 W laptop processor running PostgreSQL in a container on Windows. It is neither the Windows Server of ADR-015 nor the hosted target of ADR-021.
+- Test strategy section 10 (DL-057) already says "CI is the reference run. A timeout seen only on a loaded local machine is fixed under this rule and holds no gate". C15 makes a local reading a merge hold, so the two pull against each other.
+
+**Recommended to master** (each keeps the 5 s, the 7e seed, the production hash cost and C16's first-reading rule):
+
+1. **The judged reading of NFR-033 is taken on the production host before G8**, or on a staging VM of the same size and processor class, with the record naming which. Test strategy 8.2 already does this for NFR-010's own-password line. The NFR is about the customer's server.
+2. **The merge-hold readings (C15, C17) are taken on a fixed reference machine:** a manually started CI job (PostgreSQL 17 service, `npm run test:perf` on this file alone), outside the required checks, with the runner's size and processor recorded. It removes desktop load; it is not the customer's server either, which is why item 1 still judges.
+3. **If the development PC stays the merge-hold machine, a stated load ceiling**, written as C16's non-timing cause before the run: the reading counts only if the PC's average CPU over the 60 s before the run is at most 15 %, sampled again during the run and recorded beside the durations. A run above the ceiling is not of record, and the reason is written before the re-run.
+4. **Prospectively, by master's ruling: `RUNS` 20**, with the nearest-rank p95 (the 19th value) judged and the median reported. C16 already allows "5 or more", but test strategy 8.3 forbids changing the number of runs as the fix for a miss. So this applies from a head after the fixes, set before that head's first sample, and never re-reads the `3ca468ae` miss.
+5. **Run hygiene, outside the timer:** `VACUUM (ANALYZE) customer_rates` after each run's disturbance, so run n does not carry about 50,000 more dead rows than run 1. A production table under autovacuum would not.
+
+**The architect's recommendation:** 1 as the verdict, 2 for the merge holds, 3 only as the fallback, and 4 and 5 from the next head. If master rules, the architect writes it into test strategy 8.3 (and C16's text) in a follow-up edit; nothing in 8.3 changes with this addendum.
+
+### 5. For the record: the cuts that need no addendum (the developer, C3-3a, being built)
+
+| Cut | What | Expected saving (25 % load) |
+|---|---|---|
+| A1 | The automatic name: try attempt 1 as now; on a conflict, one statement asks which of the candidates 2 to 1000 (the pure namer's) are held, with the unique index's own `lower(name)`; insert the first free one; `ON CONFLICT DO NOTHING` still decides, and a lost race repeats the lookup from that attempt. Point 7a's "the first free name" and DL-959 hold | 0 s in the verdict test; several seconds in the 999-held case |
+| A2 | Point 2's reuse of the stored snapshot (until point 1 is built) | 0.08 to 0.15 s |
+| A3 | The hash computed once per snapshot object, inside `master-snapshot-hash.ts`; the upsert reuses it and stores the canonical text. "The function computes it itself" (Addendum 2 point 3) stays true | 0.05 to 0.12 s |
+| A4 | The 25,000 cells sent once, not three times: the update and insert of `customer-rates-write` in one statement, or the three rate statements reading the cells from the stored `master_snapshots` row the request already validated. The step names and `afterStep` stay | 0.05 to 0.25 s |
+| A5 (if measured worth it) | The builder's customer rates aggregated in SQL (`json_agg`, ordered by customer ID) in place of 25,000 rows. Shape, sort and hash text unchanged, **proven by a test that compares the old reader and the new on the 7e seed**, because every stored checkpoint's Current depends on the hash | 0.15 to 0.35 s with two reads; half with point 1 |
+
+**Expected result** (estimates, at the reading's load of about 57 % CPU): tier A alone, p95 about 5.0 to 5.7 s, which is not a reliable pass on that PC; with point 1, p95 about 3.6 to 4.8 s. Held in reserve, each needing its own addendum: the open-estimate count reading only the material fields (shared with the delete guard, BR-053), and dropping `idx_customer_rates_customer_id`, which the unique (customer, item) index covers (a migration under ADR-025).
+
+### 6. Hours
+
+C3-3a: point 1, about +2 to 3 h (the service order, the header, three tests, the order spies) plus the focused review; point 3, +0.5 h. Tier A is already in the developer's hands. The sizing note is not re-issued for this addendum; v7's totals gain +2.5 to 3.5 h on the C3-1c → C3-3a → C3-6a chain if master accepts point 1.
+
+### 7. Issues for other roles
+
+- **master:** this addendum's view (points 1 to 3), and a ruling on point 4's measurement before the next reading of record. A new head after the fixes takes a new first reading under C16 in any case.
+- **developer (#1203):** point 1 after master's view; point 3 and tier A now.
+- **Reviewers:** the focused security-and-quality review of point 1 (CLAUDE.md section 9 (2), the step-up).
+- **scrum-master:** AQP-671's scope gains point 1 and its tests.
