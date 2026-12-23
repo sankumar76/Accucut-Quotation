@@ -264,7 +264,10 @@ export function createConfigCheckpointRepository(db: PrismaClient): ConfigCheckp
     readTransactionTime(tx) {
       return withDatabaseErrors(async () => {
         const rows = await clientFor(db, tx).$queryRaw`SELECT now() AS "at"`;
-        return z.array(z.strictObject({ at: z.coerce.date() })).parse(rows)[0]?.at ?? new Date();
+        const row = z.array(z.strictObject({ at: z.coerce.date() })).parse(rows)[0];
+        // `SELECT now()` always answers one row; a client-side clock would be a different time from the database's, so there is no fallback.
+        if (row === undefined) throw new Error('The database did not answer its transaction time.');
+        return row.at;
       });
     },
 

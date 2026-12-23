@@ -10,7 +10,8 @@ import {
 } from '../../lib/config/checkpoint';
 import type { MasterSnapshot } from '../../lib/config/master-snapshot';
 import { hashMasterSnapshot } from '../../lib/config/master-snapshot-hash';
-import { planMasterRevert, removedMaterialIds, type RevertTargetConfiguration } from '../../lib/config/revert-plan';
+import type { ConfigDocument } from '../../lib/fields/schema';
+import { customersToDefault, planMasterRevert, removedMaterialIds, type RevertTargetConfiguration } from '../../lib/config/revert-plan';
 import type { AutomaticCheckpointNamer, MasterRevertPlan, RevertMasterCounts, RevertResult as MasterRevertResult } from '../../lib/config/revert-plan-types';
 import {
   CheckpointSameStateError,
@@ -56,15 +57,18 @@ import type { StepUpService } from './step-up-service';
  * **Saving a checkpoint** names the version that is the latest when the insert runs, in one statement. It stores **no version**, asks **no password** (FR-080 lists only revert) and writes **no audit entry**: nothing in
  * the configuration changed, and the checkpoint row itself records who and when, immutably (decision D-1 of the story).
  *
- * **A revert, in this order** (AC-4; a refusal costs nothing, and a target that cannot be reverted to never asks for a password):
- *   1. the role (above), then the target: 404 for a version that is none. A revert is by **version ID**, so an undo, which has no checkpoint, works (architecture section 16.4 item 8);
- *   2. the base version: 409 `CONFIG_VERSION_CHANGED` when the screen was opened on a version that is no longer the latest;
- *   3. the target against the current configuration: 409 `NOTHING_TO_REVERT` when its content is the same; then against today's Process master: 422 naming each field that reads a rate the master no longer has (AC-5);
- *   4. **the password**, through `verifyStepUp` on its own throttle key: 422 `STEP_UP_FAILED`, 429 `STEP_UP_LOCKED`;
- *   5. one transaction: the new version, **a copy of the target's snapshot** stored through the one writer `insertVersionAfter` (only if the version the checks read is still the latest, so two reverts, or a revert and a
- *      save, cannot both win: 409 `CONFIG_VERSION_CHANGED`, which also covers a save that landed while the password was being checked), and the audit entry `config.reverted`. A failure in either rolls back both.
- * A revert never edits or deletes a version, and touches no estimate, calculation, approval, master or image: a calculation names the version it was made with (NFR-026), so an approved estimate keeps its figures and
- * layout (AC-6), and a Draft uses the reverted layout from its next calculation. The password reaches `verifyStepUp` and nowhere else.
+ * **A revert, in this order** (ADR-022 Addendum 3 point 7f; a refusal costs nothing, and a target that cannot be reverted to never asks for a password). The early part reads and takes no lock:
+ *   1. the role (above), then the target: 404 `CHECKPOINT_NOT_FOUND` for a checkpoint that is none or is hidden. An undo is a checkpoint like any other (the automatic one);
+ *   2. the base: 409 `REVERT_BASE_CHANGED` when the screen was opened on a version or a master state that is no longer today's;
+ *   3. the plan: 409 `NOTHING_TO_REVERT` when the target equals today, 422 `REVERT_REFUSED` naming what blocks it (a material in use by an open estimate, a name collision, a field without a rate);
+ *   4. **the password**, through `verifyStepUp` on its own throttle key: 422 `STEP_UP_FAILED`, 429 `STEP_UP_LOCKED`.
+ * Then **one transaction** (`READ COMMITTED`, DL-960 C14), in this order: the target checkpoint `FOR SHARE` (a hide or a permanent delete that got there first makes this a 404, and one that comes later waits); the six
+ * master tables `SHARE ROW EXCLUSIVE`; the re-read and re-plan under those locks (the early answers are not trusted); a row lock on every material the apply will remove, in ID order, and only then the count of open
+ * estimates that use them (QLT-01); today's state stored as the automatic checkpoint; **a copy of the target's snapshot** as the new version through `insertVersionAfter` (only if the version the plan read is still the
+ * latest: 409 `REVERT_BASE_CHANGED` otherwise); the set-based apply of the five masters; and the audit entry `config.reverted`. A failure anywhere rolls back all of it.
+ * A revert never edits or deletes a version, and touches no estimate, calculation, approval or image: a calculation names the version it was made with (NFR-026), so an approved estimate keeps its figures and
+ * layout (AC-6), and a Draft uses the reverted layout from its next calculation. It does write the masters (a checkpoint with master data) and a material it removes is soft-deleted, never erased. The password reaches
+ * `verifyStepUp` and nowhere else.
  */
 
 /**
@@ -212,14 +216,15 @@ export function createConfigCheckpointService({
    * early one, before the password. A base that is not the request's is the 409 here, whichever of the two reads found it.
    */
   async function readAndPlan(checkpoint: CheckpointTarget, request: RevertRequest, tx: Transaction | undefined): Promise<RevertState> {
-    const withMasters = checkpoint.masterSnapshotId !== null;
+    const snapshotId = checkpoint.masterSnapshotId;
+    const withMasters = snapshotId !== null;
     const current = await getCurrentVersion(configurations, cache, tx);
     const target = await versionOrNotFound(configurations, checkpoint.versionId, cache, tx);
     const currentMasters = withMasters || tx !== undefined ? await snapshots.readMasterSnapshot(tx) : null;
     const masterState = withMasters && currentMasters !== null ? hashMasterSnapshot(currentMasters) : null;
     if (request.baseVersion !== current.number || request.baseMasterState !== masterState) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE);
 
-    const targetMasters = withMasters ? await checkpoints.readStoredSnapshot(checkpoint.masterSnapshotId ?? '', tx) : null;
+    const targetMasters = snapshotId !== null ? await checkpoints.readStoredSnapshot(snapshotId, tx) : null;
     const planCurrentMasters = withMasters ? currentMasters : null;
     const removed = planCurrentMasters !== null && targetMasters !== null ? removedMaterialIds(planCurrentMasters, targetMasters) : [];
     // Step 4 (ADR-022 Addendum 3 point 7f): under the table locks and before the count, every material the apply will remove is row-locked, so a part save in flight is waited for and then counted.
@@ -230,7 +235,7 @@ export function createConfigCheckpointService({
       target: targetConfiguration,
       currentMasters: planCurrentMasters,
       targetMasters,
-      rates: withMasters ? [] : (await masters.listProcessItems()).map(({ id, name }) => ({ id, name })),
+      rates: withMasters ? [] : (await masters.listProcessItems(tx)).map(({ id, name }) => ({ id, name })),
       openEstimatesByMaterial: await masterRevert.countOpenEstimatesByMaterial(removed, tx),
       heldNames: withMasters ? await masterRevert.listHeldNames(tx) : { materials: [], treatments: [] },
     });
@@ -241,6 +246,26 @@ export function createConfigCheckpointService({
   function assertReady(plan: MasterRevertPlan): asserts plan is Extract<MasterRevertPlan, { outcome: 'ready' }> {
     if (plan.outcome === 'nothing-to-revert') throw new ConflictError(NOTHING_TO_REVERT_MESSAGE, { code: NOTHING_TO_REVERT_CODE });
     if (plan.outcome === 'refused') throw new RevertRefusedError(plan.refusals, REVERT_REFUSED_MESSAGE);
+  }
+
+  /** The new version, a copy of the target's snapshot, only if the version the plan read is still the latest (two reverts, or a revert and a save, cannot both win). Its number. */
+  async function insertRevertedVersion(caller: ConfigEditCaller, checkpoint: CheckpointTarget, current: { readonly number: number }, target: { readonly number: number; readonly document: ConfigDocument }, tx: Transaction): Promise<number> {
+    const reason = revertReason(checkpoint.kind === 'AUTO_BEFORE_REVERT' ? null : checkpoint.name, target.number);
+    const stored = await configurations.insertVersionAfter({ baseNumber: current.number, snapshot: target.document, reason, createdBy: caller.user.id }, tx);
+    if (stored === null) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE);
+    return stored.number;
+  }
+
+  /** Today's state, stored by its hash, as the automatic checkpoint "before the revert" (ADR-022 7f step 7). The name is tried with a counter until one is free. */
+  async function saveUndoCheckpoint(caller: ConfigEditCaller, targetName: string, versionId: string, today: MasterSnapshot, tx: Transaction): Promise<string> {
+    const at = await checkpoints.readTransactionTime(tx);
+    const { id: masterSnapshotId } = await snapshots.upsertMasterSnapshot(tx, today, caller.user.id);
+    for (let attempt = 1; attempt <= AUTOMATIC_NAME_MAX_ATTEMPT; attempt += 1) {
+      const id = await checkpoints.insertAutomaticCheckpoint({ name: nameAutomaticCheckpoint({ targetName, at, attempt }), createdBy: caller.user.id, versionId, masterSnapshotId }, tx);
+      if (id !== null) return id;
+    }
+    // Twenty names taken is not reachable in use (reverts serialise on the locks); it is an integrity error that rolls the revert back.
+    throw new Error('No free name was found for the automatic checkpoint.');
   }
 
   async function revertInTransaction(caller: ConfigEditCaller, checkpointId: string, request: RevertRequest, tx: Transaction): Promise<RevertResult> {
@@ -254,28 +279,10 @@ export function createConfigCheckpointService({
     if (currentMasters === null) throw new Error('The revert did not read today\'s master data.');
 
     // Before any change: today's state as the automatic checkpoint (always with master data, even for a configuration only target).
-    const at = await checkpoints.readTransactionTime(tx);
-    const { id: masterSnapshotId } = await snapshots.upsertMasterSnapshot(tx, currentMasters, caller.user.id);
-    let undoCheckpointId: string | null = null;
-    for (let attempt = 1; attempt <= AUTOMATIC_NAME_MAX_ATTEMPT && undoCheckpointId === null; attempt += 1) {
-      undoCheckpointId = await checkpoints.insertAutomaticCheckpoint(
-        { name: nameAutomaticCheckpoint({ targetName: checkpoint.name, at, attempt }), createdBy: caller.user.id, versionId: current.id, masterSnapshotId },
-        tx,
-      );
-    }
-    // Twenty names taken is not reachable in use (reverts serialise on the locks); it is an integrity error that rolls the revert back.
-    if (undoCheckpointId === null) throw new Error('No free name was found for the automatic checkpoint.');
+    const undoCheckpointId = await saveUndoCheckpoint(caller, checkpoint.name, current.id, currentMasters, tx);
 
-    let version = current.number;
-    if (plan.configuration !== null) {
-      const stored = await configurations.insertVersionAfter(
-        { baseNumber: current.number, snapshot: target.document, reason: revertReason(checkpoint.kind === 'AUTO_BEFORE_REVERT' ? null : checkpoint.name, target.number), createdBy: caller.user.id },
-        tx,
-      );
-      if (stored === null) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE);
-      version = stored.number;
-    }
-    if (plan.masters !== null && targetMasters !== null) await masterRevert.applyMasterSnapshot(targetMasters, caller.user.id, tx);
+    const version = plan.configuration === null ? current.number : await insertRevertedVersion(caller, checkpoint, current, target, tx);
+    if (plan.masters !== null && targetMasters !== null) await masterRevert.applyMasterSnapshot(targetMasters, caller.user.id, tx, { customersToDefault: customersToDefault(currentMasters, targetMasters) });
 
     await audit.record(tx, {
       event: 'config.reverted',

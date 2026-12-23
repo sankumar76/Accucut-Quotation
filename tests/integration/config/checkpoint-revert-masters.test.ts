@@ -36,7 +36,7 @@ import { revertDependenciesOver, saveMasterCheckpointByHand } from '../../suppor
  * test (DL-957 C6 case 5) in both orders. Every name and password is invented, and every figure is a placeholder (ADR-014).
  *
  * A revert takes the six table locks before it reads anything, so it does not meet the `40001` that `upsertMasterSnapshot` can raise under REPEATABLE READ when C3-2's save races another writer: the revert's own
- * conflicts are `40P01` and `55P03`, which the service answers as 409 `REVERT_BASE_CHANGED`.
+ * conflicts are `40P01` (answered as 409 `REVERT_BASE_CHANGED`) and `55P03` (a lock not granted within a lock timeout: not in `isConcurrencyFailure`, so it is not answered as 409; only a test role with a `lock_timeout` raises it).
  */
 
 let world: ApprovedWorld;
@@ -506,19 +506,12 @@ describe('DL-952 C3 and DL-957 C6 (j): a revert that holds its checkpoint, again
     expect(await countOf('config_checkpoints')).toBe(automatic);
   });
 
-  /** Resolves once at least `count` lock requests of this database wait (the purge, then a save queued behind it). */
-  async function untilWaiters(count: number): Promise<void> {
-    const deadline = Date.now() + 5_000;
-    while (Date.now() < deadline) {
-      const { rows } = await db().owner.query<{ n: number }>(
-        'SELECT count(*)::int AS n FROM pg_locks l WHERE NOT l.granted AND l.pid IN (SELECT pid FROM pg_stat_activity WHERE datname = current_database())',
-      );
-      if (defined(rows[0]).n >= count) return;
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 10);
-      });
-    }
-    throw new Error(`Fewer than ${String(count)} lock requests waited: the purge or the save did not queue.`);
+  /** How many lock requests of this database wait now (the purge, and a save queued behind it). */
+  async function waiterCount(): Promise<number> {
+    const { rows } = await db().owner.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM pg_locks l WHERE NOT l.granted AND l.pid IN (SELECT pid FROM pg_stat_activity WHERE datname = current_database())',
+    );
+    return defined(rows[0]).n;
   }
 
   /** The service's permanent delete, as one transaction on the runtime connection: the entry, then the function; a refusal rolls the entry back. Answers 'deleted' or the error's SQLSTATE. */
@@ -542,6 +535,8 @@ describe('DL-952 C3 and DL-957 C6 (j): a revert that holds its checkpoint, again
   async function revertHeldWithPurgeQueued(label: string) {
     const target = await masterCheckpoint(`Invented ${label} Target`);
     const hidden = await hiddenCheckpointOnToday();
+    // A first save pays the cold costs (connection, plans) so the one that races the purge reaches its lock well inside the function's 200 ms, also on a loaded machine.
+    await checkpoints.saveCheckpoint(admin, { name: `Invented ${label} Warm-up`, confirmSameState: true });
     const holding = holdingAudit();
     const reverting = buildCheckpoints({ audit: holding.audit })
       .revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
@@ -550,15 +545,30 @@ describe('DL-952 C3 and DL-957 C6 (j): a revert that holds its checkpoint, again
         (error: unknown) => error,
       );
     await holding.reached;
-    const purging = purgeInTransaction(hidden.id);
+    let purging = purgeInTransaction(hidden.id);
     await untilALockWaits(db());
     const startedSave = performance.now();
+    let saveSettled = false;
     const saving = checkpoints.saveCheckpoint(admin, { name: `Invented ${label} Save`, confirmSameState: true }).then(
       (view) => ({ view, waitedMilliseconds: performance.now() - startedSave }),
       (error: unknown) => ({ error }),
     );
-    // Both the purge and the save now wait: the purge for the revert's ROW EXCLUSIVE, the save behind the purge's queued request.
-    await untilWaiters(2);
+    void saving.then(() => {
+      saveSettled = true;
+    });
+    // The save has to reach its lock while a purge request is still queued, and the function's own 200 ms limit (DL-957 C6) is shorter than the save's reads take on a loaded machine. So a purge that was refused before the
+    // save got there is asked again, until both wait: the purge for the revert's ROW EXCLUSIVE, the save behind the purge's queued request. Every refused attempt is asserted to be the 55P03 of a revert that holds the lock.
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      if ((await waiterCount()) >= 2) break;
+      if (saveSettled) throw new Error('The save finished before it queued behind a purge request: the race was missed (a machine too loaded for the 200 ms window).');
+      if (Date.now() > deadline) throw new Error('The purge and the save did not queue together.');
+      const state = await Promise.race([purging, new Promise<string>((resolve) => setTimeout(() => resolve('pending'), 5))]);
+      if (state !== 'pending') {
+        expect(state).toBe(LOCK_NOT_AVAILABLE);
+        purging = purgeInTransaction(hidden.id);
+      }
+    }
     return { hidden, holding, reverting, purging, saving };
   }
 

@@ -10,6 +10,7 @@ import type { TransactionOptions, TransactionRunner } from '@/server/repositorie
 import { createAuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
+import { REVERT_BASE_CHANGED_CODE } from '@/lib/errors';
 import { createConfigVersionCache } from '@/server/services/config-service';
 
 import { defined } from '../../support/defined';
@@ -60,7 +61,7 @@ interface Recorded {
 }
 
 /** The service over spies: a target that holds master data (`target`), today's masters (`today`), and every call of the revert's statements logged in order. */
-function world(today: MasterSnapshot, target: MasterSnapshot) {
+function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown) {
   const recorded: Recorded = { events: [], isolations: [], locked: [] };
   const versions: ConfigVersionRecord[] = [{ id: VERSION_ID, number: 1, snapshot: seedConfig, createdBy: null, reason: 'Invented', createdAt: new Date('2026-11-05T09:00:00.000Z') }];
   const configurations: ConfigRepository = {
@@ -107,6 +108,7 @@ function world(today: MasterSnapshot, target: MasterSnapshot) {
   const transactions: TransactionRunner = {
     run: (work, options) => {
       recorded.isolations.push(options?.isolation);
+      if (rejectTransactionWith !== undefined) return Promise.reject(rejectTransactionWith instanceof Error ? rejectTransactionWith : new Error('rejected'));
       return audit.transactions.run((tx) => work(tx), options);
     },
   };
@@ -160,5 +162,28 @@ describe('QLT-01: the revert locks the materials it will remove, after the table
     const w = world(today, target);
     await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
     expect(w.recorded.isolations).toEqual(['read-committed']);
+  });
+});
+
+describe('QLT-05: a lost race inside the revert transaction is REVERT_BASE_CHANGED (409), nothing else is', () => {
+  const today = withMaterials([material(KEPT), material(ADDED_LATER)]);
+  const target = withMaterials([material(KEPT)]);
+  const LOST_RACES: ReadonlyArray<readonly [string, Error]> = [
+    ['a top-level 40P01', Object.assign(new Error('deadlock detected'), { code: '40P01' })],
+    ['a top-level 40001', Object.assign(new Error('could not serialize access'), { code: '40001' })],
+    ['Prisma P2034', Object.assign(new Error('write conflict'), { code: 'P2034' })],
+    ['the P2010 raw shape (cause 40P01)', Object.assign(new Error('Raw query failed.'), { code: 'P2010', meta: { driverAdapterError: { cause: { originalCode: '40P01' } } } })],
+    ['a wrapper whose cause is a deadlock', new Error('wrapper', { cause: Object.assign(new Error('deadlock detected'), { code: '40P01' }) })],
+  ];
+
+  it.each(LOST_RACES)('answers 409 REVERT_BASE_CHANGED for %s', async (_name, error) => {
+    const w = world(today, target, error);
+    await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request)).rejects.toMatchObject({ httpStatus: 409, code: REVERT_BASE_CHANGED_CODE });
+  });
+
+  it('lets any other error through unchanged', async () => {
+    const error = Object.assign(new Error('boom'), { code: '23505' });
+    const w = world(today, target, error);
+    await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request)).rejects.toBe(error);
   });
 });

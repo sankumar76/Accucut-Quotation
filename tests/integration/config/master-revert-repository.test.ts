@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { customersToDefault } from '@/lib/config/revert-plan';
 import type { MasterSnapshot } from '@/lib/config/master-snapshot';
 import { createMasterRevertRepository, MASTER_APPLY_STEPS, MASTER_LOCK_ORDER, type MasterApplyStep } from '@/server/repositories/master-revert-repository';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
@@ -122,7 +123,8 @@ async function disturb(world: World): Promise<{ readonly lateCustomer: string; r
 async function apply(target: MasterSnapshot, afterStep?: (step: MasterApplyStep) => void): Promise<void> {
   await db.transactions.run(async (tx) => {
     await repository().lockMasters(tx);
-    await repository().applyMasterSnapshot(target, admin, tx, afterStep === undefined ? {} : { afterStep });
+    const today = await builder().readMasterSnapshot(tx);
+    await repository().applyMasterSnapshot(target, admin, tx, { customersToDefault: customersToDefault(today, target), ...(afterStep === undefined ? {} : { afterStep }) });
   });
 }
 

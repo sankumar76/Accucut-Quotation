@@ -73,6 +73,28 @@ export function removedMaterialIds(current: MasterSnapshot, target: MasterSnapsh
   return planMaterials(current.materials, target.materials).removed.map((row) => row.id);
 }
 
+/** A configuration only target: nothing to revert when the configuration is the same, refused (rule c) when a formula reads a rate today's Process Master does not hold, ready otherwise. */
+function planConfigurationOnly(input: PlanMasterRevertInput, configurationEqual: boolean, configuration: { readonly copiedFrom: number; readonly newVersion: number } | null): MasterRevertPlan {
+  if (configurationEqual) return { outcome: 'nothing-to-revert' };
+  const fields = fieldsWithoutRate(input.target.document, input.rates);
+  if (fields.length > 0) {
+    return {
+      outcome: 'refused',
+      refusals: { materialsInUse: emptyRefusalGroup<MaterialInUse>(), nameCollisions: emptyRefusalGroup<NameCollision>(), fieldsWithoutRate: { total: fields.length, rows: fields.slice(0, REFUSAL_ROWS_LIMIT) } },
+    };
+  }
+  return { outcome: 'ready', configuration, masters: null, changedKeys: null };
+}
+
+/**
+ * The customers the apply gives the restored default to (#1203 review QLT-04): those today holds a cell for that the target does not hold at all, i.e. a customer added after the checkpoint. The same set `planCustomerRates`
+ * counts `added` for, taken from today's state before any write, so the writes cannot disagree with the counts (a customer whose every cell belonged to a removed item has no row left to find once the apply has removed it).
+ */
+export function customersToDefault(current: MasterSnapshot, target: MasterSnapshot): ReadonlyArray<string> {
+  const held = new Set(target.customerRates.map((entry) => entry.customerId));
+  return current.customerRates.map((entry) => entry.customerId).filter((customerId) => !held.has(customerId));
+}
+
 /** The target's own formulas read a rate the target's own Process Master does not hold: a corrupt checkpoint, not something the Admin can act on (rule vii). Carries field letters only. */
 export class RevertSnapshotIntegrityError extends Error {
   readonly fields: ReadonlyArray<FieldWithoutRate>;
@@ -283,17 +305,7 @@ export function planMasterRevert(input: PlanMasterRevertInput): MasterRevertPlan
   const configurationEqual = documentsEqual(current.snapshot, target.snapshot);
   const configuration = configurationEqual ? null : { copiedFrom: target.number, newVersion: current.number + 1 };
 
-  if (currentMasters === null || targetMasters === null) {
-    if (configurationEqual) return { outcome: 'nothing-to-revert' };
-    const fields = fieldsWithoutRate(target.document, input.rates);
-    if (fields.length > 0) {
-      return {
-        outcome: 'refused',
-        refusals: { materialsInUse: emptyRefusalGroup<MaterialInUse>(), nameCollisions: emptyRefusalGroup<NameCollision>(), fieldsWithoutRate: { total: fields.length, rows: fields.slice(0, REFUSAL_ROWS_LIMIT) } },
-      };
-    }
-    return { outcome: 'ready', configuration, masters: null, changedKeys: null };
-  }
+  if (currentMasters === null || targetMasters === null) return planConfigurationOnly(input, configurationEqual, configuration);
 
   const materials = planMaterials(currentMasters.materials, targetMasters.materials);
   const customerRates = planCustomerRates(currentMasters, targetMasters);
