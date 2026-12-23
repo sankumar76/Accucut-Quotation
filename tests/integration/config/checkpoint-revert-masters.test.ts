@@ -1,0 +1,483 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import type { MasterSnapshot } from '@/lib/config/master-snapshot';
+import { UNLOCK_MATERIAL_DELETED_MESSAGE } from '@/lib/estimate/unlock-words';
+import { MATERIAL_DELETED_CODE } from '@/lib/estimate/calculate-words';
+import { StepUpFailed } from '@/lib/errors';
+import { systemClock } from '@/lib/time';
+import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
+import { createConfigRepository } from '@/server/repositories/config-repository';
+import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
+import type { AuditService } from '@/server/services/audit-service';
+import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
+import type { ConfigEditCaller } from '@/server/services/config-edit-service';
+import { createConfigStructureService } from '@/server/services/config-structure-service';
+import { createConfigVersionCache } from '@/server/services/config-service';
+import { createStepUpService } from '@/server/services/step-up-service';
+
+import { auditOf, currentCalculationOf, requestFor, statusOf, untilALockWaits } from '../../support/approval-helpers';
+import { approvedValuesOf, calculatedEstimateOf, changeTheMasters, openApprovedWorld, totalOfANewCalculation, type ApprovedWorld } from '../../support/approved-world';
+import { KEY_SECRET } from '../../support/audit-database';
+import { createTestHasher } from '../../support/builders/user';
+import { defined } from '../../support/defined';
+import { inputAfterAx } from '../../support/insert-specs';
+import { revertDependenciesOver } from '../../support/revert-dependencies';
+
+/**
+ * AQP-671 (CR-03 C3-3a; ADR-022 Decision 3 and Addenda 1 and 2; DL-952 C2 and C3, DL-957 C6) at the service, against real PostgreSQL in a throwaway database, as the runtime role, with the real step-up, the real
+ * audit service and the real master services: **a revert to a checkpoint that holds master data**. A checkpoint is saved on today's masters; the Admin's services then change every master and store a version; the
+ * revert brings both back in one transaction, after an automatic checkpoint of today's state, and its undo brings today's state back exactly. What it must not do is what is asserted around it: an open estimate
+ * using a material it would remove refuses it before any password, an approved estimate and its file are untouched, a Draft's next calculation reads the restored rates, a failed audit entry takes everything back
+ * (the masters, the snapshot, the automatic checkpoint), two reverts or a revert and a master edit leave one winner and no half state, and a revert that holds the checkpoint row takes the permanent delete's lock
+ * test (DL-957 C6 case 5) in both orders. Every name and password is invented, and every figure is a placeholder (ADR-014).
+ *
+ * A revert takes the six table locks before it reads anything, so it does not meet the `40001` that `upsertMasterSnapshot` can raise under REPEATABLE READ when C3-2's save races another writer: the revert's own
+ * conflicts are `40P01` and `55P03`, which the service answers as 409 `REVERT_BASE_CHANGED`.
+ */
+
+let world: ApprovedWorld;
+let checkpoints: ConfigCheckpointService;
+let structure: ReturnType<typeof createConfigStructureService>;
+let admin: ConfigEditCaller;
+const asked = { count: 0 };
+
+const RIGHT = 'Tn4#vLm8@Qz-masters';
+const WRONG = 'Not-the-right-1!';
+const REASON = 'Invented reason for the unlock.';
+const LOCK_NOT_AVAILABLE = '55P03';
+
+const db = () => world.db;
+const configurations = () => createConfigRepository(db().prisma);
+const builder = () => createMasterSnapshotRepository(db().prisma);
+const readMasters = (): Promise<MasterSnapshot> => builder().readMasterSnapshot();
+const masterStateNow = async (): Promise<string> => hashMasterSnapshot(await readMasters());
+
+function stepUp() {
+  const real = createStepUpService({ users: db().users, throttles: db().throttles, hasher: createTestHasher(), clock: systemClock, keySecret: KEY_SECRET });
+  return {
+    verifyStepUp: (caller: Parameters<typeof real.verifyStepUp>[0], password: string) => {
+      asked.count += 1;
+      return real.verifyStepUp(caller, password);
+    },
+  };
+}
+
+/** The checkpoint service over the real repositories, with the audit service and a gate that holds each caller at the password step until every party has arrived. */
+function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void> } = {}): ConfigCheckpointService {
+  const real = stepUp();
+  return createConfigCheckpointService({
+    configurations: configurations(),
+    checkpoints: createConfigCheckpointRepository(db().prisma),
+    masters: db().masterRepository,
+    ...revertDependenciesOver(db().prisma),
+    stepUp: {
+      verifyStepUp: async (caller, password) => {
+        await over.gate?.();
+        return real.verifyStepUp(caller, password);
+      },
+    },
+    transactions: db().transactions,
+    audit: over.audit ?? db().audit,
+    cache: createConfigVersionCache(),
+  });
+}
+
+function gateOf(parties: number): () => Promise<void> {
+  let arrived = 0;
+  const waiting: Array<() => void> = [];
+  return () =>
+    new Promise<void>((resolve) => {
+      arrived += 1;
+      waiting.push(resolve);
+      if (arrived >= parties) for (const release of waiting) release();
+    });
+}
+
+/** An audit service whose `record` (the last statement of the revert) stops until `release` is called, so the revert's transaction stays open with every lock it holds. */
+function holdingAudit(): { readonly audit: AuditService; readonly reached: Promise<void>; readonly release: () => void } {
+  let release: () => void = () => undefined;
+  let reach: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  return {
+    audit: {
+      ...db().audit,
+      record: async (tx, entry) => {
+        reach();
+        await held;
+        return db().audit.record(tx, entry);
+      },
+    },
+    reached,
+    release,
+  };
+}
+
+/** The checkpoint of the C3-2 save, made by hand: today's masters stored by hash in one transaction, then a checkpoint on the latest version that names them. */
+async function masterCheckpoint(name: string): Promise<string> {
+  const { id: snapshotId } = await db().transactions.run(async (tx) => revertDependenciesOver(db().prisma).snapshots.upsertMasterSnapshot(tx, await builder().readMasterSnapshot(tx), admin.user.id));
+  const { rows } = await db().owner.query<{ id: string }>(
+    `INSERT INTO config_checkpoints (name, config_version_id, created_by, master_snapshot_id)
+     SELECT $1::text, id, $2::uuid, $3::uuid FROM config_versions ORDER BY number DESC LIMIT 1 RETURNING id::text AS id`,
+    [name, admin.user.id, snapshotId],
+  );
+  return defined(rows[0]).id;
+}
+
+const countOf = async (table: string): Promise<number> => Number(defined((await db().owner.query<{ count: string }>(`SELECT count(*) FROM ${table}`)).rows[0]).count);
+const latestNumber = async (): Promise<number> => defined((await db().owner.query<{ number: number }>('SELECT max(number)::int AS number FROM config_versions')).rows[0]).number;
+const versionSnapshot = async (number: number): Promise<unknown> => defined((await db().owner.query<{ snapshot: unknown }>('SELECT snapshot FROM config_versions WHERE number = $1', [number])).rows[0]).snapshot;
+const revertEntries = async () =>
+  (await db().owner.query<{ before: unknown; after: Record<string, unknown> }>("SELECT before, after FROM audit_log WHERE event = 'config.reverted' ORDER BY created_at, id")).rows;
+
+/** Every row of the tables a revert writes, as one digest each, plus the three tables that hold its own record. A refusal or a rollback leaves each of them as it was. */
+async function fingerprint(): Promise<Record<string, string>> {
+  const tables = ['process_items', 'materials', 'treatments', 'exchange_rates', 'customers', 'customer_rates', 'config_versions', 'config_checkpoints', 'master_snapshots', 'audit_log', 'estimates', 'estimate_nodes', 'calculations', 'approvals'];
+  const result: Record<string, string> = {};
+  for (const table of tables) {
+    const { rows } = await db().owner.query<{ digest: string }>(`SELECT coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), 'empty') AS digest FROM ${table} t`);
+    result[table] = defined(rows[0]).digest;
+  }
+  return result;
+}
+
+/** The target state: the masters that were there when the baseline checkpoint was saved, and the id of the material and the exchange rate the tests touch. */
+const state = {
+  baseline: '',
+  baselineMasters: undefined as unknown as MasterSnapshot,
+  baselineTotal: '',
+  disturbedMasters: undefined as unknown as MasterSnapshot,
+  disturbedTotal: '',
+  materialId: '',
+  lateEstimate: undefined as unknown as Awaited<ReturnType<typeof calculatedEstimateOf>>,
+  undoCheckpointId: '',
+  approvedBefore: undefined as unknown as Awaited<ReturnType<typeof approvedValuesOf>>,
+};
+
+beforeAll(async () => {
+  world = await openApprovedWorld();
+  const real = stepUp();
+  const cache = createConfigVersionCache();
+  structure = createConfigStructureService({ configurations: configurations(), masters: db().masterRepository, stepUp: real, transactions: db().transactions, audit: db().audit, cache });
+  checkpoints = buildCheckpoints();
+  await db().owner.query('UPDATE users SET password_hash = $1 WHERE id = $2::uuid', [await createTestHasher().hash(RIGHT), world.admin.actorId]);
+  admin = { user: { id: world.admin.actorId, name: world.admin.actorLabel, role: 'ADMIN' }, requestId: 'req-0000beef' };
+
+  // The baseline: an estimate over a material of its own, calculated, and a checkpoint on the masters as they are.
+  const first = await calculatedEstimateOf(world);
+  state.materialId = first.materialId;
+  state.baselineTotal = await totalOfANewCalculation(world, state.materialId);
+  state.baseline = await masterCheckpoint('Invented Masters Baseline');
+  state.baselineMasters = await readMasters();
+
+  // Every master changed through the Admin's services, a material and a treatment added with an estimate that uses them (open: Prepared), and a version stored.
+  await changeTheMasters(world, state.materialId);
+  state.lateEstimate = await calculatedEstimateOf(world);
+  state.disturbedTotal = await totalOfANewCalculation(world, state.materialId);
+  await structure.insertFields(admin, { spec: inputAfterAx({ label: 'Invented Masters Input' }), baseVersion: await latestNumber() });
+  state.disturbedMasters = await readMasters();
+}, 300_000);
+
+afterAll(async () => {
+  await world.db.close();
+});
+
+describe('the disturbance is real, so the revert has something to undo', () => {
+  it('the figures a calculation reads from the masters changed, and today\'s masters are not the baseline\'s', () => {
+    expect(state.disturbedTotal).not.toBe(state.baselineTotal);
+    expect(hashMasterSnapshot(state.disturbedMasters)).not.toBe(hashMasterSnapshot(state.baselineMasters));
+  });
+});
+
+describe('AC-C33a-1: a revert that would remove a material an open estimate uses is refused before the password, and nothing is written', () => {
+  it('answers 422 REVERT_REFUSED with the material\'s name and the number of open estimates, and no figure; asks no password; every table is as it was', async () => {
+    const before = await fingerprint();
+    asked.count = 0;
+    const refusal = (await checkpoints
+      .revertToCheckpoint(admin, state.baseline, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
+      .catch((error: unknown) => error)) as Error & { refusals?: { materialsInUse: { total: number; rows: Array<{ name: string; openEstimates: number }> } } };
+    expect(refusal).toMatchObject({ httpStatus: 422, code: 'REVERT_REFUSED' });
+    expect(defined(refusal.refusals).materialsInUse).toEqual({ total: 1, rows: [{ name: state.lateEstimate.materialName, openEstimates: 1 }] });
+    expect(Object.keys(defined(refusal.refusals)).sort()).toEqual(['fieldsWithoutRate', 'materialsInUse', 'nameCollisions']);
+    expect(JSON.stringify(defined(refusal.refusals).materialsInUse)).not.toMatch(/price|scrap|gravity/i);
+    expect(asked.count).toBe(0);
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('answers 409 REVERT_BASE_CHANGED, before the refusal, for a master state that is not today\'s (a master changed since the window was opened)', async () => {
+    const before = await fingerprint();
+    await expect(
+      checkpoints.revertToCheckpoint(admin, state.baseline, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: hashMasterSnapshot(state.baselineMasters) }),
+    ).rejects.toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('a wrong password for a revert that is allowed stores nothing either (the estimate is approved first, so the material is no longer in use)', async () => {
+    const calculation = await currentCalculationOf(db(), state.lateEstimate.estimateId);
+    await db().approvalService.approve(world.lead, state.lateEstimate.estimateId, requestFor(db(), calculation));
+    state.approvedBefore = await approvedValuesOf(world, state.lateEstimate.estimateId);
+    const before = await fingerprint();
+    await expect(checkpoints.revertToCheckpoint(admin, state.baseline, { password: WRONG, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })).rejects.toBeInstanceOf(StepUpFailed);
+    expect(await fingerprint()).toEqual(before);
+  });
+});
+
+describe('AC-C33a-2 to AC-C33a-8: the revert of configuration and masters, in one transaction after an automatic checkpoint', () => {
+  let stateBefore: MasterSnapshot;
+  let answer: Awaited<ReturnType<ConfigCheckpointService['revertToCheckpoint']>>;
+  let estimateTables: Record<string, string>;
+
+  it('answers the preview shapes: the configuration copy, the counts of each master list, and the undo checkpoint; the password is asked once', async () => {
+    stateBefore = await readMasters();
+    const tables = await fingerprint();
+    estimateTables = Object.fromEntries(['estimates', 'estimate_nodes', 'calculations', 'approvals'].map((table) => [table, defined(tables[table])]));
+    asked.count = 0;
+    answer = await checkpoints.revertToCheckpoint(admin, state.baseline, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: hashMasterSnapshot(stateBefore) });
+    expect(asked.count).toBe(1);
+    expect(answer).toMatchObject({ scope: 'configuration-and-masters', configuration: { copiedFrom: 1, version: 3 }, estimates: null });
+    const masters = defined(answer.masters);
+    expect(masters.processRates.changed).toBeGreaterThan(0);
+    expect(masters.materials.removed).toBe(1);
+    expect(masters.treatments.removed).toBeGreaterThan(0);
+    expect(masters.exchangeRates.changed).toBeGreaterThan(0);
+    state.undoCheckpointId = answer.undoCheckpointId;
+  });
+
+  it('brings the masters back to the baseline: every list equal, but for the material added after, which stays listed as deleted', async () => {
+    const now = await readMasters();
+    expect(hashMasterSnapshot({ ...now, materials: now.materials.filter((row) => row.id !== state.lateEstimate.materialId) })).toBe(hashMasterSnapshot(state.baselineMasters));
+    const { rows } = await db().owner.query<{ deleted: boolean }>('SELECT deleted_at IS NOT NULL AS deleted FROM materials WHERE id = $1::uuid', [state.lateEstimate.materialId]);
+    expect(rows).toEqual([{ deleted: true }]);
+    expect(await versionSnapshot(3)).toEqual(await versionSnapshot(1));
+  });
+
+  it('stored today\'s state as the automatic checkpoint first: its snapshot is the state before the revert, on the version that was latest, by the Admin', async () => {
+    const { rows } = await db().owner.query<{ name: string; version: number; kind: string; created_by: string; content_hash: string }>(
+      `SELECT c.name, v.number AS version, c.kind, c.created_by::text, s.content_hash
+       FROM config_checkpoints c JOIN config_versions v ON v.id = c.config_version_id JOIN master_snapshots s ON s.id = c.master_snapshot_id WHERE c.id = $1::uuid`,
+      [state.undoCheckpointId],
+    );
+    expect(rows).toEqual([{ name: expect.stringMatching(/^Before revert to 'Invented Masters Baseline', /), version: 2, kind: 'AUTO_BEFORE_REVERT', created_by: admin.user.id, content_hash: hashMasterSnapshot(stateBefore) }]);
+  });
+
+  it('wrote one config.reverted entry with the counts and the undo checkpoint, and no price, rate, formula or password', async () => {
+    const entry = defined((await revertEntries()).at(-1));
+    expect(entry.before).toEqual({ version: 2 });
+    expect(entry.after).toEqual({ version: 3, copiedFrom: 1, masters: answer.masters, undoCheckpointId: state.undoCheckpointId });
+    expect(JSON.stringify(entry)).not.toMatch(/password|formula|price/i);
+    expect(JSON.stringify(entry)).not.toContain(RIGHT);
+  });
+
+  it('touched no estimate, calculation or approval, and the approved estimate shows and exports exactly what it did', async () => {
+    const tables = await fingerprint();
+    for (const [table, digest] of Object.entries(estimateTables)) expect(tables[table], table).toBe(digest);
+    expect(await approvedValuesOf(world, state.lateEstimate.estimateId)).toEqual(state.approvedBefore);
+  });
+
+  it('a Draft\'s next calculation reads the restored rates: the total is the baseline\'s again, and not the disturbed one', async () => {
+    expect(await totalOfANewCalculation(world, state.materialId)).toBe(state.baselineTotal);
+  });
+
+  it('Unlock of the approved estimate whose material the revert soft-deleted is 409 MATERIAL_DELETED, in the unlock\'s words, with nothing written', async () => {
+    const before = await fingerprint();
+    await expect(world.unlock.unlock(world.lead, state.lateEstimate.estimateId, { reason: REASON, audit: auditOf(db()) })).rejects.toMatchObject({
+      httpStatus: 409,
+      code: MATERIAL_DELETED_CODE,
+      message: UNLOCK_MATERIAL_DELETED_MESSAGE,
+    });
+    expect(await fingerprint()).toEqual(before);
+    expect(await statusOf(db(), state.lateEstimate.estimateId)).toBe('APPROVED');
+  });
+
+  it('undoes it: a revert to the automatic checkpoint brings back the state from before, exactly (the same hash), and the version content of version 2', async () => {
+    const undo = await checkpoints.revertToCheckpoint(admin, state.undoCheckpointId, { password: RIGHT, baseVersion: 3, baseMasterState: await masterStateNow() });
+    expect(undo).toMatchObject({ scope: 'configuration-and-masters', configuration: { copiedFrom: 2, version: 4 } });
+    expect(undo.undoCheckpointId).not.toBe(state.undoCheckpointId);
+    expect(await masterStateNow()).toBe(hashMasterSnapshot(stateBefore));
+    expect(await versionSnapshot(4)).toEqual(await versionSnapshot(2));
+    // The material the revert soft-deleted is back, (the configuration of version 2 has an input a new estimate must fill in, so no new calculation is made here).
+    expect((await db().owner.query('SELECT 1 FROM materials WHERE id = $1::uuid AND deleted_at IS NULL', [state.lateEstimate.materialId])).rowCount).toBe(1);
+  });
+});
+
+describe('AC-C33a-8: a revert that changes the masters only, and the same again', () => {
+  let target = '';
+
+  it('stores no version when the configuration is the same: the answer says so, the version stays, and the entry has no copiedFrom', async () => {
+    target = await masterCheckpoint('Invented Masters Only');
+    await db().owner.query("UPDATE exchange_rates SET inr_value = '77.7700' WHERE currency = 'USD'");
+    const versions = await countOf('config_versions');
+    const answer = await checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() });
+    expect(answer).toMatchObject({ scope: 'configuration-and-masters', configuration: null });
+    expect(defined(answer.masters).exchangeRates).toEqual({ changed: 1, added: 0, removed: 0 });
+    expect(await countOf('config_versions')).toBe(versions);
+    expect(defined((await revertEntries()).at(-1)).after).toMatchObject({ version: 4, copiedFrom: null, undoCheckpointId: answer.undoCheckpointId });
+  });
+
+  it('the same revert again is 409 NOTHING_TO_REVERT, asks no password and stores nothing', async () => {
+    const before = await fingerprint();
+    asked.count = 0;
+    await expect(checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })).rejects.toMatchObject({
+      httpStatus: 409,
+      code: 'NOTHING_TO_REVERT',
+    });
+    expect(asked.count).toBe(0);
+    expect(await fingerprint()).toEqual(before);
+  });
+});
+
+describe('AC-C33a-7: the whole is one transaction, and two writers leave one winner', () => {
+  let target = '';
+
+  async function disturbOnce(value: string): Promise<void> {
+    await db().owner.query("UPDATE exchange_rates SET inr_value = $1 WHERE currency = 'USD'", [value]);
+  }
+
+  it('a failed audit entry takes everything back: the masters, the snapshot, the automatic checkpoint and the version are as they were', async () => {
+    target = await masterCheckpoint('Invented Rollback Target');
+    await disturbOnce('55.5500');
+    const before = await fingerprint();
+    const failing = buildCheckpoints({ audit: { ...db().audit, record: () => Promise.reject(new Error('Invented audit failure.')) } });
+    await expect(failing.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })).rejects.toThrow('Invented audit failure.');
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('two reverts from the same base at once: one wins, the other is 409 REVERT_BASE_CHANGED, and one automatic checkpoint is stored', async () => {
+    const gate = gateOf(2);
+    const [first, second] = [buildCheckpoints({ gate }), buildCheckpoints({ gate })];
+    const request = { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() };
+    const automatic = await countOf('config_checkpoints');
+    const outcomes = await Promise.allSettled([first.revertToCheckpoint(admin, target, request), second.revertToCheckpoint(admin, target, request)]);
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    expect(defined(outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')).reason).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect(await countOf('config_checkpoints')).toBe(automatic + 1);
+    expect(await masterStateNow()).toBe(hashMasterSnapshot(await snapshotOf(target)));
+  });
+
+  it('a master edit that commits while the revert waits for the table locks wins: the revert sees the new state under the locks and is 409 REVERT_BASE_CHANGED, with nothing stored', async () => {
+    await disturbOnce('56.5600');
+    const request = { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() };
+    await db().owner.query('BEGIN');
+    try {
+      await db().owner.query("UPDATE exchange_rates SET inr_value = '66.6600' WHERE currency = 'USD'");
+      const reverting = checkpoints.revertToCheckpoint(admin, target, request).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      await untilALockWaits(db());
+      await db().owner.query('COMMIT');
+      expect(await reverting).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    } finally {
+      await db().owner.query('ROLLBACK').catch(() => undefined);
+    }
+    const { rows } = await db().owner.query<{ value: string }>("SELECT inr_value::text AS value FROM exchange_rates WHERE currency = 'USD'");
+    expect(rows).toEqual([{ value: '66.6600' }]);
+  });
+
+  async function snapshotOf(checkpointId: string): Promise<MasterSnapshot> {
+    const { rows } = await db().owner.query<{ snapshot: MasterSnapshot }>('SELECT s.snapshot FROM config_checkpoints c JOIN master_snapshots s ON s.id = c.master_snapshot_id WHERE c.id = $1::uuid', [checkpointId]);
+    return defined(rows[0]).snapshot;
+  }
+});
+
+describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint, against the hide and the permanent delete', () => {
+  const PURGE = 'SELECT public.purge_hidden_checkpoint($1::uuid)';
+  let counter = 0;
+
+  /** A state no checkpoint holds yet (a unique exchange rate), a checkpoint on it, and that checkpoint hidden, as the service's order is: the entry, then the UPDATE. */
+  async function hiddenCheckpointOnToday(): Promise<{ id: string; snapshotId: string }> {
+    counter += 1;
+    await db().owner.query("UPDATE exchange_rates SET inr_value = $1 WHERE currency = 'USD'", [`${String(30 + counter)}.1234`]);
+    const id = await masterCheckpoint(`Invented Hidden ${String(counter)}`);
+    await auditEntry('config.checkpoint_hidden', id);
+    await db().runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [id, admin.user.id]);
+    const { rows } = await db().owner.query<{ snapshotId: string }>('SELECT master_snapshot_id::text AS "snapshotId" FROM config_checkpoints WHERE id = $1::uuid', [id]);
+    return { id, snapshotId: defined(rows[0]).snapshotId };
+  }
+
+  async function auditEntry(event: string, checkpointId: string): Promise<void> {
+    await db().runtime.query(
+      `INSERT INTO audit_log (actor_id, actor_label, event, object_type, object_id, object_label, request_id)
+       VALUES ($1::uuid, 'Invented Admin', $2, 'config_checkpoint', $3::uuid, 'Checkpoint "Invented"', 'req-0a0b0c0d')`,
+      [admin.user.id, event, checkpointId],
+    );
+  }
+
+  const exists = async (table: 'config_checkpoints' | 'master_snapshots', id: string): Promise<boolean> => (await db().owner.query(`SELECT 1 FROM ${table} WHERE id = $1::uuid`, [id])).rowCount === 1;
+
+  /** A visible target to revert to, which differs from today's state and has today's configuration, so the revert is a masters-only one. */
+  async function visibleTarget(name: string): Promise<string> {
+    const id = await masterCheckpoint(name);
+    await db().owner.query("UPDATE exchange_rates SET inr_value = '9.9900' WHERE currency = 'USD'");
+    return id;
+  }
+
+  it('(a) the revert holds the row FOR SHARE first: a hide of that checkpoint waits for it (lock timeout), and goes through once the revert has committed; then a revert to it is 404 and writes nothing', async () => {
+    const target = await visibleTarget('Invented Held Target');
+    const holding = holdingAudit();
+    const reverting = buildCheckpoints({ audit: holding.audit })
+      .revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    await holding.reached;
+    await auditEntry('config.checkpoint_hidden', target);
+    await db().runtime.query("SET lock_timeout = '300ms'");
+    await expect(db().runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [target, admin.user.id])).rejects.toMatchObject({ code: LOCK_NOT_AVAILABLE });
+    await db().runtime.query('RESET lock_timeout');
+    holding.release();
+    expect(await reverting).toBeUndefined();
+    await db().runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [target, admin.user.id]);
+
+    const before = await fingerprint();
+    await expect(checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })).rejects.toMatchObject({
+      httpStatus: 404,
+      code: 'CHECKPOINT_NOT_FOUND',
+    });
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('(j) 5a: the revert has stored its automatic checkpoint first: the permanent delete of a hidden checkpoint on the same state cannot take the table lock (55P03), the snapshot stays, and the revert commits referring to it', async () => {
+    const target = await masterCheckpoint('Invented Purge Race Target');
+    // Today's state is then the one the hidden checkpoint holds (a rate no other checkpoint has), so the revert's automatic checkpoint names that same snapshot row.
+    const hidden = await hiddenCheckpointOnToday();
+    await auditEntry('config.checkpoint_deleted', hidden.id);
+    const holding = holdingAudit();
+    const reverting = buildCheckpoints({ audit: holding.audit })
+      .revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
+      .then(
+        (answer) => answer,
+        (error: unknown) => error,
+      );
+    await holding.reached;
+    await expect(db().runtime.query(PURGE, [hidden.id])).rejects.toMatchObject({ code: LOCK_NOT_AVAILABLE });
+    holding.release();
+    const answer = (await reverting) as { undoCheckpointId?: string };
+    expect(answer.undoCheckpointId).toEqual(expect.any(String));
+    expect(await exists('master_snapshots', hidden.snapshotId)).toBe(true);
+    const { rows } = await db().owner.query<{ snapshotId: string }>('SELECT master_snapshot_id::text AS "snapshotId" FROM config_checkpoints WHERE id = $1::uuid', [answer.undoCheckpointId]);
+    expect(rows).toEqual([{ snapshotId: hidden.snapshotId }]);
+    // The delete is not lost: once the revert has committed it goes through, and the snapshot stays because the automatic checkpoint still holds it.
+    await db().runtime.query(PURGE, [hidden.id]);
+    expect(await exists('config_checkpoints', hidden.id)).toBe(false);
+    expect(await exists('master_snapshots', hidden.snapshotId)).toBe(true);
+  });
+
+  it('(j) 5b: the permanent delete committed first: the revert stores the snapshot again under the same hash, and commits', async () => {
+    const target = await masterCheckpoint('Invented Purge First Target');
+    const hidden = await hiddenCheckpointOnToday();
+    await auditEntry('config.checkpoint_deleted', hidden.id);
+    await db().runtime.query(PURGE, [hidden.id]);
+    expect(await exists('master_snapshots', hidden.snapshotId)).toBe(false);
+    const today = await masterStateNow();
+    const answer = await checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: today });
+    const { rows } = await db().owner.query<{ hash: string }>('SELECT s.content_hash AS hash FROM config_checkpoints c JOIN master_snapshots s ON s.id = c.master_snapshot_id WHERE c.id = $1::uuid', [answer.undoCheckpointId]);
+    expect(rows).toEqual([{ hash: today }]);
+  });
+});
