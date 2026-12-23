@@ -361,7 +361,7 @@ describe('AC-C33a-8: the revert of a configuration only checkpoint: one version 
       objectLabel: 'Checkpoint "Before AY insert"',
       requestId: ADMIN.requestId,
       before: { version: 3 },
-      after: { version: 4, copiedFrom: 2, masters: null, undoCheckpointId: revert.undoCheckpointId },
+      after: { version: 4, copiedFrom: 2, masters: false, counts: null, undoCheckpointId: revert.undoCheckpointId },
     });
     expect(defined(w.inserts[0]).reason).toBe('Reverted to checkpoint "Before AY insert" (version 2)');
     expect(JSON.stringify(row)).not.toMatch(/password|formula/i);

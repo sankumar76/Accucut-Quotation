@@ -153,6 +153,22 @@ export class ConfigVersionChangedError extends ConflictError {
 /** The `code` of the 409 of a checkpoint name that another checkpoint has, in any letter case (STORY-08.06 AC-2). The screen shows the sentence under the name field. */
 export const CHECKPOINT_NAME_TAKEN_CODE = 'CHECKPOINT_NAME_TAKEN';
 
+/** Where the checkpoint that holds a name is: in the list, or in Deleted checkpoints (DL-959: one name across both). */
+export type CheckpointNamePlace = 'listed' | 'deleted';
+
+/**
+ * 409 `CHECKPOINT_NAME_TAKEN` (STORY-08.06 AC-2; DL-959): nothing was written. `where` says whether the checkpoint that holds the name is listed or deleted, so the screen can offer the way to Deleted checkpoints
+ * without reading the sentence. It names no checkpoint: the sentence is the whole answer.
+ */
+export class CheckpointNameTakenError extends ConflictError {
+  constructor(
+    readonly where: CheckpointNamePlace,
+    message: string,
+  ) {
+    super(message, { code: CHECKPOINT_NAME_TAKEN_CODE });
+  }
+}
+
 /** The `code` of the 409 of a save whose state (configuration and master data) a checkpoint holds already (CR-03 AC-C32-4). The screen asks the Admin to confirm; the problem body names the checkpoint (`sameAs`). */
 export const CHECKPOINT_SAME_STATE_CODE = 'CHECKPOINT_SAME_STATE';
 

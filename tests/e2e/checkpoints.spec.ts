@@ -41,9 +41,10 @@ interface Answer {
   readonly body: unknown;
 }
 
-const problem = (status: number, code: string, title: string): Answer => ({ status, body: { type: 'about:blank', title, status, code, requestId: 'req-00000000' } });
+const problem = (status: number, code: string, title: string, extra: Record<string, unknown> = {}): Answer => ({ status, body: { type: 'about:blank', title, status, code, requestId: 'req-00000000', ...extra } });
 const WRONG_PASSWORD = problem(422, 'STEP_UP_FAILED', 'That password is not correct.');
-const NAME_TAKEN = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name already exists. Names must be unique.');
+const NAME_TAKEN = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name already exists. Names must be unique.', { where: 'listed' });
+const NAME_IN_DELETED = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name is in Deleted checkpoints.', { where: 'deleted' });
 const REVERTED: Answer = { status: 200, body: { scope: 'configuration-only', configuration: { copiedFrom: 7, version: 10 }, masters: null, estimates: null, undoCheckpointId: id(9) } };
 
 const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answer) =>
@@ -216,6 +217,9 @@ test.describe('the Admin', () => {
     await expect(page.getByText('Enter a name for this checkpoint.')).toBeVisible();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(field).toBeFocused();
+    // Name missing is drawn like the other refusals of the name: the notice above the form, and no link.
+    await expect(page.getByRole('alert').filter({ hasText: 'Choose a different name.' })).toContainText('Nothing was saved.');
+    await expect(page.getByRole('link', { name: 'Open Deleted checkpoints' })).toHaveCount(0);
     expect(sent).toEqual([]);
   });
 
@@ -228,6 +232,9 @@ test.describe('the Admin', () => {
     await page.getByRole('button', { name: 'Save checkpoint' }).click();
     await expect(page.getByText('A checkpoint with this name already exists. Names must be unique.')).toBeVisible();
     await expect(field).toBeFocused();
+    // The danger notice of ux-spec 0.87 stands above the form, and a name in the list has no link (DL-959).
+    await expect(page.getByRole('alert').filter({ hasText: 'Choose a different name.' })).toContainText('Nothing was saved.');
+    await expect(page.getByRole('link', { name: 'Open Deleted checkpoints' })).toHaveCount(0);
     // The name is sent trimmed and with single spaces, so the server compares what will be stored.
     expect(sent).toEqual([{ name: 'after rework column', confirmSameState: false }]);
 
@@ -239,6 +246,27 @@ test.describe('the Admin', () => {
       { name: 'after rework column', confirmSameState: false },
       { name: 'After rework column 2', confirmSameState: false },
     ]);
+  });
+
+  test('DL-959: a name that is in Deleted checkpoints is the delivery lead\'s sentence under the field and a notice with the link Open Deleted checkpoints (to the Deleted checkpoints address), which typing another name takes away', async ({ page }) => {
+    await answerReads(page);
+    const { sent } = await answerSave(page, [NAME_IN_DELETED]);
+    await openCheckpoints(page);
+    const field = page.getByLabel('Save as a checkpoint');
+    await field.fill('Before AY insert');
+    await page.getByRole('button', { name: 'Save checkpoint' }).click();
+    await expect(page.getByText('A checkpoint with this name is in Deleted checkpoints.')).toBeVisible();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    const notice = page.getByRole('alert').filter({ hasText: 'Choose a different name.' });
+    await expect(notice).toContainText('Nothing was saved.');
+    const link = notice.getByRole('link', { name: 'Open Deleted checkpoints' });
+    await expect(link).toHaveAttribute('href', '/config/checkpoints/deleted');
+    expect(sent).toEqual([{ name: 'Before AY insert', confirmSameState: false }]);
+    // Typing another name takes the refusal away, the notice and the link with it.
+    await field.fill('Before AY insert 2');
+    await expect(page.getByRole('link', { name: 'Open Deleted checkpoints' })).toHaveCount(0);
+    await expect(page.getByText('Choose a different name.')).toHaveCount(0);
   });
 
   test('AC-4, AC-7, AC-10: Revert opens an alertdialog that says what happens, with a labelled password; a wrong password is announced under the field, emptied, with focus back on it; the right one closes the dialog with the sentence, the undo and focus on the heading; axe 0', async ({ page }) => {

@@ -2,9 +2,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { SaveForm } from '@/components/features/config/checkpoints-screen';
 import { CheckpointsList } from '@/components/features/config/checkpoints-table';
 import {
+  CHOOSE_ANOTHER_NAME,
+  DELETED_CHECKPOINTS_LINK,
   DO_NOT_SAVE,
+  NOTHING_SAVED,
   KEEP_LABEL,
   PASSWORD_HINT,
   PASSWORD_LABEL,
@@ -18,6 +22,8 @@ import {
   SAVE_HINT,
   VERSION_HELP,
 } from '@/components/features/config/checkpoints-texts';
+import { DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
+import type { SaveCheckpoint } from '@/components/features/config/use-save-checkpoint';
 import type { CheckpointRow } from '@/lib/config/checkpoints-client';
 import { revertedMessage } from '@/lib/config/checkpoint';
 
@@ -135,6 +141,45 @@ describe('AC-C32-4: the words of the same-state warning (the screen is drawn in 
       "A new version is made only when a formula is changed, a field is added or deleted, or you revert. A checkpoint also holds the master data: process rates, materials, exchange rates, the Treatment / Color list and each customer's own rates. A change to master data does not make a new version.",
     );
     expect(SAVE_HINT).toBe('A checkpoint saves the configuration and the master data as they are now. It never changes an estimate.');
+  });
+});
+
+describe('DL-959: a refused name is a danger notice above the form, with the link only for a name in Deleted checkpoints (ux-spec 0.87)', () => {
+  const form = (overrides: Partial<SaveCheckpoint>): string =>
+    renderToStaticMarkup(
+      createElement(SaveForm, {
+        save: { name: 'Invented name', setName: () => undefined, error: null, nameRefusal: null, notice: null, sameState: null, saving: false, inputRef: { current: null }, submit: () => Promise.resolve(), dismissSameState: () => undefined, ...overrides },
+      }),
+    );
+
+  it('has the words of the mock-up', () => {
+    expect([CHOOSE_ANOTHER_NAME, NOTHING_SAVED, DELETED_CHECKPOINTS_LINK]).toEqual(['Choose a different name.', 'Nothing was saved.', 'Open Deleted checkpoints']);
+  });
+
+  it('draws no notice and no link while the name is not refused', () => {
+    const html = form({});
+    expect(html).not.toContain('Choose a different name.');
+    expect(html).not.toContain('Open Deleted checkpoints');
+  });
+
+  it('draws the notice, the sentence under the field and no link for a name in the list', () => {
+    const html = form({ error: 'A checkpoint with this name already exists. Names must be unique.', nameRefusal: { inDeleted: false } });
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('Choose a different name.');
+    expect(html).toContain('Nothing was saved.');
+    expect(html).toContain('A checkpoint with this name already exists. Names must be unique.');
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).not.toContain('Open Deleted checkpoints');
+  });
+
+  it('draws the link to Deleted checkpoints when the server said the name is there, whatever the sentence says', () => {
+    const html = form({ error: 'Another sentence.', nameRefusal: { inDeleted: true } });
+    expect(html).toContain('Open Deleted checkpoints');
+    expect(html).toContain(`href="${DELETED_CHECKPOINTS_PATH}"`);
+  });
+
+  it('draws no link for the words of Deleted checkpoints when the server did not say deleted', () => {
+    expect(form({ error: 'A checkpoint with this name is in Deleted checkpoints.', nameRefusal: { inDeleted: false } })).not.toContain('Open Deleted checkpoints');
   });
 });
 

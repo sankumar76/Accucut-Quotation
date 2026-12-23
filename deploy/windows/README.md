@@ -408,8 +408,28 @@ update stops with `P3009` (Prisma's "failed migrations" refusal). Do **not** run
 one transaction. A file that stops partway (an error, a closed window, a power cut) leaves the statements before the stop in the database, and Prisma marks the file
 as failed and refuses every later update until that is cleared. Every migration added from DEF-163 on starts with `BEGIN;` and ends with `COMMIT;`, so a file that
 stops leaves nothing behind (a test enforces it). The 31 older files are not wrapped; that matters only for a database that is partway through one of them.
+Since ADR-025 (DEF-239), every new file also holds `SET LOCAL lock_timeout = '5s';` right after `BEGIN;` (a test enforces it too), so a migration that has to wait more than
+5 seconds for a lock another session holds gives up, instead of waiting for ever. The two applied files that came after DEF-163 are not changed; no lock wait is possible on a new database.
 Because of the wrap, Prisma's own error for a wrapped file is "current transaction is aborted, commands ignored until end of transaction block", not the real cause (a test
 pins this text). To see the real cause, run that `migration.sql` with `psql -v ON_ERROR_STOP=1 -f migration.sql` against a **copy** of the database, never the live one.
+
+**The two messages that the update prints for a blocked migration (ADR-025, DEF-239).** Before it runs `prisma migrate deploy`, the update runs a small read-only check
+(`migrate\migrate-preflight.mjs`). It never ends a session and never clears a failed mark; both stay with a person. You may see one of these two texts in the update window and in
+`C:\Accucut\logs\update-*.log`:
+
+1. **"MIGRATIONS NOT STARTED. Nothing was changed."** is **not** P3009. Another database session has kept a transaction open for at least 10 seconds while holding locks, and the
+   migration would have had to wait for it. The text names the session (`pid`, role, application, tables) and nothing of the update was written, so there is nothing to clear.
+   The previous release is running again (the update says so). Most often the session is a query screen or `psql` left inside a transaction, or a backup that is running.
+   Ask the person to finish it (`COMMIT` or `ROLLBACK`, or close the tool). If no one owns it, the database administrator (the `postgres` account; the owner role may not end another
+   role's session) ends it with `SELECT pg_terminate_backend(<pid>);`, with the pid from the text. Then run the update again. If the text says the pre-flight "could not connect to the
+   database or read its sessions", check that PostgreSQL is running and that `MIGRATE_DATABASE_URL` in `migrate.env` is right; nothing was changed either.
+2. **"THE MIGRATIONS STOPPED at <name>."** comes after Prisma's own error, when `migrate deploy` itself failed. For a wrapped file Prisma's message is "current transaction is aborted,
+   commands ignored until end of transaction block" and hides the cause; this text lists the sessions that hold locks now, or "none". The file kept nothing. If a session is listed, end it as
+   above, then clear the failed mark (Way B, step 4 below, `migrate resolve --rolled-back <name>`) and run the update again. If none is listed, a lock was held for a moment only, or the
+   statement failed: find it on a **copy** of the database, as above. A lock taken in the seconds between the check and the statement ends in this text; it is rare.
+
+   **A file marked `-- non-transactional:`** (for example `CREATE INDEX CONCURRENTLY`) is not in one transaction, so a lock timeout can leave an **invalid index** behind. Before
+   `migrate resolve --rolled-back`, drop it as the owner: `DROP INDEX CONCURRENTLY IF EXISTS "<index>";` (the name is in that `migration.sql`), then clear the failed mark and update again.
 
 **First, make sure nothing of the update is still running.** Closing the window does not stop `node` or the schema engine, and a statement that PostgreSQL has already been sent
 runs on. (They keep the deploy lock until they exit, so a new install, update or restore is refused meanwhile.) Do not look for the program by its path: the migration runs

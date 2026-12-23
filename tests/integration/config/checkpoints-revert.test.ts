@@ -133,7 +133,7 @@ describe('AC-1: the table', () => {
   it('refuses a name that differs only by letter case, in the table itself (unique index on lower(name))', async () => {
     const version = await versionRow(1);
     await db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('Invented Case', $1::uuid)", [version.id]);
-    await expect(db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('INVENTED case', $1::uuid)", [version.id])).rejects.toMatchObject({ code: '23505', constraint: 'uq_config_checkpoints_visible_name_lower' });
+    await expect(db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('INVENTED case', $1::uuid)", [version.id])).rejects.toMatchObject({ code: '23505', constraint: 'uq_config_checkpoints_name_lower' });
   });
 
   it('refuses an empty name and a 101-character name in the table itself (CHECK), and accepts 100 counted in code points', async () => {
@@ -243,7 +243,7 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
     const entry = defined(entries[0]);
     expect(entry).toMatchObject({ actor_id: admin.user.id, object_type: 'config_version', object_id: versionTwoId, object_label: 'Checkpoint "Before AY edit"' });
     expect(entry.before).toEqual({ version: 3 });
-    expect(entry.after).toEqual({ version: 4, copiedFrom: 2, masters: null, undoCheckpointId });
+    expect(entry.after).toEqual({ version: 4, copiedFrom: 2, masters: false, counts: null, undoCheckpointId });
     expect(JSON.stringify(entry)).not.toContain(RIGHT);
     expect(JSON.stringify(entry)).not.toMatch(/password|formula/i);
   });

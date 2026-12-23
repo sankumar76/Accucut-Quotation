@@ -2,15 +2,19 @@
 -- master data, and a checkpoint can be hidden (it leaves the list) without its saved content ever being opened to change.
 --
 -- WHAT IT DOES
---   1. `master_snapshots` (new, class Restricted): id, content_hash (SHA-256, UNIQUE), snapshot (JSONB object), created_by, created_at. Immutable: UPDATE, DELETE and TRUNCATE are revoked from the runtime role and refused
---      to every role, the owner included, by the shared trigger function. The hide never touches it. It is written by the save (C3-2) and by the revert's automatic checkpoint (C3-3) only, through one repository function.
+--   1. `master_snapshots` (new, class Restricted): id, content_hash (SHA-256, UNIQUE), snapshot (JSONB object), created_by, created_at. Immutable: UPDATE, DELETE and TRUNCATE are revoked from the runtime role; UPDATE and TRUNCATE are refused
+--      to every role, the owner included, by the shared trigger function; a DELETE is bound by the foreign key of `config_checkpoints` and a one-row statement trigger, and only the purge function (point 8) removes a snapshot that
+--      no checkpoint names. The hide never touches it. It is written by the save (C3-2) and by the revert's automatic checkpoint (C3-3) only, through one repository function.
 --   2. `config_checkpoints` gets `master_snapshot_id` (nullable FK, no cascade: NULL is "configuration only", every row saved before CR-03 and the seed, never back-filled), `kind` (MANUAL by default, or AUTO_BEFORE_REVERT),
 --      `hidden_at` and `hidden_by` (both set or both empty; the FK of the second names a user). The seed is not a kind: it stays "created_by IS NULL".
---   3. The name rule (OQ-PM-37 A): `uq_config_checkpoints_name_lower` (every row) is replaced by `uq_config_checkpoints_visible_name_lower`, unique over lower(name) among the rows that are not hidden, so a hidden checkpoint's
---      name is free at once. Existing rows are all visible and already unique, so the build cannot fail. `ON CONFLICT DO NOTHING` with no target, which the save uses, covers the partial index unchanged.
---   4. The one grant: `GRANT UPDATE ("hidden_at", "hidden_by")` to the runtime role. The table-wide UPDATE, DELETE and TRUNCATE stay revoked. (A locking read, FOR SHARE and FOR NO KEY UPDATE, needs UPDATE on at least one
---      column in PostgreSQL 17, which the two columns give; the revert and the delete serialise on it.)
---   5. The narrow trigger exception. The old row trigger is replaced by `trg_config_checkpoints_forbid_delete` (the shared function, unchanged behaviour) and `trg_config_checkpoints_guard_update`
+--   3. The name rule (DL-959, ADR-022 Addendum 3, which supersedes OQ-PM-37 A): a checkpoint name is unique ignoring letter case across every row, listed and deleted (hidden) together. The index that does it is
+--      `uq_config_checkpoints_name_lower` over lower(name), made by 20261120120000 and KEPT here: this file builds, drops and changes no index on names, so it cannot fail on names, and a hidden row keeps its name. A
+--      permanently deleted checkpoint's name is free again, because its row is gone (A-CR3-19). `ON CONFLICT DO NOTHING` with no target, which the save uses, covers the index unchanged.
+--   4. The grants (least privilege, DL-952 C1 and C2; QLT-01 of the review of PR #1200). UPDATE: `GRANT UPDATE ("hidden_at", "hidden_by")` to the runtime role; the table-wide UPDATE, DELETE and TRUNCATE stay revoked. (A
+--      locking read, FOR SHARE and FOR NO KEY UPDATE, needs UPDATE on at least one column in PostgreSQL 17, which the two columns give; the revert and the delete serialise on it.) INSERT: the table-wide INSERT of the runtime
+--      role (the default privileges of deploy/db/create-roles.psql) is revoked and granted back on the five columns a save names (`name`, `config_version_id`, `created_by`, `master_snapshot_id`, `kind`). So the runtime role can
+--      store no row that is already hidden, with a time it chose and no audit entry, and can choose neither a checkpoint's ID nor its saved time (both take their defaults).
+--   5. The narrow trigger exception. The old row trigger is replaced by `trg_config_checkpoints_guard_delete` (`config_checkpoints_guard_delete()`, point 8) and `trg_config_checkpoints_guard_update`
 --      (`config_checkpoints_guard_update()`), which lets one change through: the hide of one non-seed checkpoint, with `hidden_at` equal to the transaction's own `now()`, every other column (any column added later too, by the
 --      `to_jsonb` comparison) unchanged, and the checkpoint's `config.checkpoint_hidden` audit entry already written (one more of them than `config.checkpoint_restored` entries). A statement trigger
 --      (`trg_config_checkpoints_one_row_update`, transition table) refuses a statement that changes more than one row (DL-952 C1). All of it binds the owner too.
@@ -29,27 +33,29 @@
 -- `idx_audit_log_object` (20261222120000) serves the guard's count of a checkpoint's audit entries. A test asserts it exists.
 --
 -- ORDER AGAINST AQP-667 (ADR-025, DL-951 C2): the `SET LOCAL lock_timeout` line below is written by hand; the guard of AQP-667 will enforce it on this folder once it is merged. A wait for any lock this file needs
--- (the ACCESS EXCLUSIVE lock of ALTER TABLE on config_checkpoints is the one that can wait) stops after 5 s and the whole file rolls back. It takes no lock on audit_log.
+-- (the ACCESS EXCLUSIVE lock of ALTER TABLE on config_checkpoints can wait; so can the SHARE ROW EXCLUSIVE lock that each of the two new foreign keys to `users` takes, which waits for any open writer of `users` and blocks
+-- writes to `users` while the file runs: the RISK-063 diagnostic should look at `users` too) stops after 5 s and the whole file rolls back. It takes no lock on audit_log.
 --
 -- REPLACEMENT OF A TRIGGER: DROP TRIGGER and CREATE TRIGGER on `config_checkpoints` are in this one transaction, so no statement can run between them.
 --
 -- ROLLBACK
 --   Image rollback (the normal case): NO schema change. The previous release (R2) never names the new columns or the new table: it saves with `ON CONFLICT DO NOTHING`, lists and reverts by version ID, and keeps working
---   on the migrated schema (proved by tests/integration/config/checkpoint-master-data-migration.test.ts). While it runs it lists hidden checkpoints again and can revert to them (configuration only), and two rows may
---   show one name. That lasts until the roll-forward; the release notes say so (DL-952 C4, architecture 9.7.2).
---   Schema rollback (drop the columns and the table, restore the full unique index and the old trigger): possible ONLY while no hidden name has been reused. After a hidden checkpoint's name is saved again, two rows
---   hold one name in any letter case and the full unique index can no longer be built: the statement below fails, the transaction rolls back and nothing changes. The way back after a reuse is the release backup
---   (`update.ps1` takes it before migrating). Run the block in this order, as the owner, in one transaction; the last statement forgets the migration (the folder name is the final one).
---   Lost on a schema rollback: every snapshot (the checkpoints keep their name, version and creator) and every hide (a hidden checkpoint is listed again). A checkpoint that was deleted permanently stays gone; the way back
---   to it is the release backup too (a backup made before the delete still holds it, DL-957 (7)).
+--   on the migrated schema (proved by tests/integration/config/checkpoint-master-data-migration.test.ts and checkpoint-insert-grant.test.ts). While it runs it lists hidden checkpoints again and can revert to them (configuration
+--   only). A save of a deleted checkpoint's name is refused by the same index, with that release's own sentence, which is true because that release lists the row. That lasts until the roll-forward; the release notes say so
+--   (DL-952 C4, architecture 9.7.2).
+--   Schema rollback (drop the columns and the table, restore the old trigger and the table-wide INSERT grant): always possible as far as names go, because the name index is never dropped and no name can be reused while its row
+--   exists. Run the block below as written, as the owner: it carries its own BEGIN, the 5 s lock limit and COMMIT, and its last statement forgets the migration (the folder name is the final one).
+--   Lost on a schema rollback: every snapshot (the checkpoints keep their name, version and creator) and every hide (a hidden checkpoint is listed again). A checkpoint that was deleted permanently stays gone, and its name
+--   stays free; the way back to it is the release backup (`update.ps1` takes it before migrating; a backup made before the delete still holds it, DL-957 (7)).
 -- SCHEMA ROLLBACK SQL BEGIN
+--   BEGIN;
+--   SET LOCAL lock_timeout = '5s';
 --   DROP TRIGGER "trg_config_checkpoints_one_row_delete" ON "config_checkpoints";
 --   DROP TRIGGER "trg_config_checkpoints_one_row_update" ON "config_checkpoints";
 --   DROP TRIGGER "trg_config_checkpoints_guard_update" ON "config_checkpoints";
 --   DROP TRIGGER "trg_config_checkpoints_guard_delete" ON "config_checkpoints";
 --   CREATE TRIGGER "trg_config_checkpoints_forbid_change" BEFORE UPDATE OR DELETE ON "config_checkpoints" FOR EACH ROW EXECUTE FUNCTION "forbid_immutable_change"();
---   DROP INDEX "uq_config_checkpoints_visible_name_lower";
---   CREATE UNIQUE INDEX "uq_config_checkpoints_name_lower" ON "config_checkpoints"(lower("name"));
+--   GRANT INSERT ON "config_checkpoints" TO "accucut_app";
 --   ALTER TABLE "config_checkpoints" DROP COLUMN "master_snapshot_id", DROP COLUMN "kind", DROP COLUMN "hidden_at", DROP COLUMN "hidden_by";
 --   DROP TABLE "master_snapshots";
 --   DROP FUNCTION "purge_hidden_checkpoint"(uuid);
@@ -57,8 +63,9 @@
 --   DROP FUNCTION "config_checkpoints_guard_update"();
 --   DROP FUNCTION "one_row_per_statement"();
 --   DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261223100000_checkpoint_master_data';
+--   COMMIT;
 -- SCHEMA ROLLBACK SQL END
---   (Dropping the columns drops the column grant, the two checks, the two foreign keys and the new index with them.)
+--   (Dropping the columns drops the column grants, the two checks, the two foreign keys and the new index with them. The table-wide INSERT is granted first, so the runtime role keeps saving in between.)
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
@@ -78,7 +85,8 @@ ALTER TABLE "master_snapshots" ADD CONSTRAINT "ck_master_snapshots_content_hash"
 ALTER TABLE "master_snapshots" ADD CONSTRAINT "ck_master_snapshots_snapshot_is_object" CHECK (jsonb_typeof("snapshot") = 'object');
 ALTER TABLE "master_snapshots" ADD CONSTRAINT "fk_master_snapshots_created_by" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
 
--- Immutable like `config_versions`: the runtime role keeps SELECT and INSERT (the default privileges) and loses the rest, and the shared trigger function refuses every change for every role.
+-- Immutable like `config_versions`: the runtime role keeps SELECT and INSERT (the default privileges) and loses the rest. UPDATE and TRUNCATE are refused to every role by the shared trigger function below; a DELETE is
+-- not (see the comment after it): it is bound by the foreign key and the one-row trigger, and only `purge_hidden_checkpoint` makes one.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "master_snapshots" FROM "accucut_app";
 
 -- UPDATE is refused to every role by the shared function. DELETE is NOT refused by a trigger: the one function below removes a snapshot that no checkpoint names (point 8 of the header), and two things guard it for every
@@ -107,12 +115,13 @@ ALTER TABLE "config_checkpoints" ADD CONSTRAINT "fk_config_checkpoints_hidden_by
 
 CREATE INDEX "idx_config_checkpoints_master_snapshot_id" ON "config_checkpoints"("master_snapshot_id");
 
--- 3. The name rule: unique ignoring letter case among the checkpoints that are not hidden. Hand-written: Prisma cannot declare an expression index with a predicate.
-DROP INDEX "uq_config_checkpoints_name_lower";
-CREATE UNIQUE INDEX "uq_config_checkpoints_visible_name_lower" ON "config_checkpoints"(lower("name")) WHERE "hidden_at" IS NULL;
+-- 3. The name rule needs no statement here: `uq_config_checkpoints_name_lower` (20261120120000), unique over lower("name") across every row, hidden ones included, stays exactly as it is (DL-959, ADR-022 Addendum 3).
 
--- 4. The one grant. Column privileges only: the table-wide UPDATE, DELETE and TRUNCATE stay revoked (20261120120000).
+-- 4. The grants. Column privileges only: the table-wide UPDATE, DELETE and TRUNCATE stay revoked (20261120120000), and the table-wide INSERT is narrowed to the five columns a save names. `hidden_at`, `hidden_by`, `id` and
+-- `created_at` are not among them, so the runtime role cannot store a hidden row, choose an ID or choose a saved time (QLT-01). Every run-time INSERT names only these columns: the save, the seed, and the automatic checkpoint.
 GRANT UPDATE ("hidden_at", "hidden_by") ON "config_checkpoints" TO "accucut_app";
+REVOKE INSERT ON "config_checkpoints" FROM "accucut_app";
+GRANT INSERT ("name", "config_version_id", "created_by", "master_snapshot_id", "kind") ON "config_checkpoints" TO "accucut_app";
 
 -- 5a. One row per statement (DL-952 C1): a transition table holds what the statement changed, and the function refuses more than one row, for every role. The trigger names the table "changed".
 CREATE FUNCTION "one_row_per_statement"() RETURNS trigger

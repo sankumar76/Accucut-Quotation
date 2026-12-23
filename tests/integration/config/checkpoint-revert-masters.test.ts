@@ -263,7 +263,7 @@ describe('AC-C33a-2 to AC-C33a-8: the revert of configuration and masters, in on
   it('wrote one config.reverted entry with the counts and the undo checkpoint, and no price, rate, formula or password', async () => {
     const entry = defined((await revertEntries()).at(-1));
     expect(entry.before).toEqual({ version: 2 });
-    expect(entry.after).toEqual({ version: 3, copiedFrom: 1, masters: answer.masters, undoCheckpointId: state.undoCheckpointId });
+    expect(entry.after).toEqual({ version: 3, copiedFrom: 1, masters: true, counts: answer.masters, undoCheckpointId: state.undoCheckpointId });
     expect(JSON.stringify(entry)).not.toMatch(/password|formula|price/i);
     expect(JSON.stringify(entry)).not.toContain(RIGHT);
   });

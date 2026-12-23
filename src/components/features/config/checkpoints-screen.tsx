@@ -1,6 +1,7 @@
 'use client';
 
 import { CircleAlert, History, RotateCcw } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
 import { FormField } from '@/components/shared/form-field';
@@ -13,15 +14,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { CurrentVersion } from '@/lib/config/checkpoints-client';
-import { CHECKPOINT_NAME_MAX_LENGTH } from '@/lib/config/checkpoint';
+import { CHECKPOINT_NAME_MAX_LENGTH, DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
 import { formatIst } from '@/lib/time';
 
 import { CheckpointsList } from './checkpoints-table';
 import {
   CHECKPOINTS_DESCRIPTION,
   CHECKPOINTS_TITLE,
+  CHOOSE_ANOTHER_NAME,
   CURRENT_LOADING_LABEL,
   CURRENT_TITLE,
+  DELETED_CHECKPOINTS_LINK,
   DIALOG_FAILED_LINE,
   DO_NOT_SAVE,
   EMPTY_DESCRIPTION,
@@ -34,6 +37,7 @@ import {
   LEGEND_KEPT,
   LIST_TITLE,
   LOADING_LABEL,
+  NOTHING_SAVED,
   REVERTED_TITLE,
   SAME_STATE_TITLE,
   sameStateSentence,
@@ -98,7 +102,8 @@ function CurrentCard({ current }: { readonly current: CurrentVersion | null }) {
 }
 
 /**
- * The form that saves a checkpoint (AC-2; CR-03 AQP-670): one labelled name field, the hint, the help line on what makes a version, the sentence when the name is refused, the same-state warning when the portal says a
+ * The form that saves a checkpoint (AC-2; CR-03 AQP-670): one labelled name field, the hint, the help line on what makes a version, the sentence when the name is refused (with the danger notice "Choose a different name."
+ * above the form, and, when the server says the name is in Deleted checkpoints, the link to it: DL-959, ux-spec 0.87), the same-state warning when the portal says a
  * checkpoint holds this state already, and the buttons. The warning is the server's answer to Save (409 `CHECKPOINT_SAME_STATE`, naming the checkpoint): the screen compares nothing. While it shows, Save checkpoint is
  * replaced by **Save anyway** and **Do not save**, and focus is on the warning. The help line and the error are drawn here, not by `FormField`, because the spec puts the help line between the hint and the error; the
  * field names its hint, the help line and the error, in that order.
@@ -119,6 +124,18 @@ export function SaveForm({ save }: { readonly save: SaveCheckpoint }) {
         void save.submit();
       }}
     >
+      {save.nameRefusal === null ? null : (
+        <Notice tone="danger" title={CHOOSE_ANOTHER_NAME}>
+          <span className="block">{NOTHING_SAVED}</span>
+          {save.nameRefusal.inDeleted ? (
+            <span className="block">
+              <Link href={DELETED_CHECKPOINTS_PATH} className="font-semibold text-primary-ink underline underline-offset-2">
+                {DELETED_CHECKPOINTS_LINK}
+              </Link>
+            </span>
+          ) : null}
+        </Notice>
+      )}
       <div className={FIELD_BOX}>
         <FormField id={NAME_ID} label={SAVE_LABEL} hint={SAVE_HINT}>
           {(control) => (

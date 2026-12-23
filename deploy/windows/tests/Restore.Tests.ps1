@@ -1024,7 +1024,7 @@ Describe 'the whole restore on the real install of stage 13 (AC-9: real services
         $oldMigrate = Join-Path $old 'migrate'
         New-Item -ItemType Directory -Path (Join-Path $oldMigrate 'prisma\migrations') -Force | Out-Null
         foreach ($name in $all) { if ($name -ne $newest) { Copy-Item -LiteralPath (Join-Path $releaseMigrations $name) -Destination (Join-Path $oldMigrate "prisma\migrations\$name") -Recurse } }
-        foreach ($file in 'prisma\schema.prisma', 'prisma.config.mjs', 'ensure-seed-version.mjs') { Copy-Item -LiteralPath (Join-Path $release "migrate\$file") -Destination (Join-Path $oldMigrate $file) }
+        foreach ($file in 'prisma\schema.prisma', 'prisma.config.mjs', 'migrate-preflight.mjs', 'ensure-seed-version.mjs') { Copy-Item -LiteralPath (Join-Path $release "migrate\$file") -Destination (Join-Path $oldMigrate $file) }
         & "$env:SystemRoot\System32\cmd.exe" /c mklink /J "$oldMigrate\node_modules" "$release\migrate\node_modules" | Out-Null
         Test-Path -LiteralPath (Join-Path $oldMigrate 'node_modules\prisma\build\index.js') | Should -BeTrue
 

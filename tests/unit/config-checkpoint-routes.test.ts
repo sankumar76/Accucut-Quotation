@@ -290,6 +290,28 @@ describe('AC-C32-4: the same-state warning, as the route answers it', () => {
   });
 
   it('is answered after the name check: a taken name is 409 CHECKPOINT_NAME_TAKEN even for the same state', async () => {
-    expect(await asJson(await save({ name: 'invented fifth' }))).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN' });
+    expect(await asJson(await save({ name: 'invented fifth' }))).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN', where: 'listed' });
+  });
+});
+
+describe('DL-959: one name across listed and deleted checkpoints, as the route answers it', () => {
+  it('answers 409 CHECKPOINT_NAME_TAKEN with where listed and the masters\' sentence for a name in the list', async () => {
+    const refusal = await save({ name: 'INVENTED FIFTH' });
+    expect(refusal.status).toBe(409);
+    expect(await asJson(refusal)).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN', where: 'listed', title: 'A checkpoint with this name already exists. Names must be unique.' });
+  });
+
+  it('answers 409 CHECKPOINT_NAME_TAKEN with where deleted and the delivery lead\'s sentence for the name of a deleted checkpoint, and stores nothing', async () => {
+    const fifth = harness.checkpointRepository.rows.find((row) => row.name === 'Invented Fifth');
+    expect(fifth).toBeDefined();
+    harness.checkpointRepository.hide(fifth?.id ?? '');
+    const rows = harness.checkpointRepository.rows.length;
+    const refusal = await save({ name: 'invented   fifth', confirmSameState: true });
+    expect(refusal.status).toBe(409);
+    const body = await asJson(refusal);
+    expect(body).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN', where: 'deleted', title: 'A checkpoint with this name is in Deleted checkpoints.' });
+    // The body names no checkpoint: the sentence is the whole answer (ux-spec 0.87).
+    expect(Object.keys(body).sort()).toEqual(['code', 'requestId', 'status', 'title', 'type', 'where']);
+    expect(harness.checkpointRepository.rows).toHaveLength(rows);
   });
 });
