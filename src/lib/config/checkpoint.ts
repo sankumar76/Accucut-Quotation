@@ -50,3 +50,12 @@ export const stepUpFailedLine = (serverSentence: string): string => `${serverSen
 
 /** The server's sentence for a block is "Too many wrong passwords. Try again in 15 minutes."; SCR-21 adds that nothing was changed (AC-4, proposed words). */
 export const stepUpLockedLine = (serverSentence: string): string => `${serverSentence} The configuration is not changed.`;
+
+/** How a checkpoint came about: named by the Admin, or made by the portal before a revert (CR-03, ADR-022). */
+export type CheckpointKind = 'MANUAL' | 'AUTO_BEFORE_REVERT';
+
+/** What a checkpoint holds: the configuration and the master data, or the configuration alone (every checkpoint saved before CR-03, and the original one). */
+export type CheckpointScope = 'configuration-and-masters' | 'configuration-only';
+
+/** 409 `CHECKPOINT_SAME_STATE` (CR-03, AC-C32-4): a checkpoint already holds the configuration and the master data as they are now. The Admin may save another anyway; nothing was written. */
+export const CHECKPOINT_SAME_STATE_MESSAGE = 'This state already has a checkpoint.';

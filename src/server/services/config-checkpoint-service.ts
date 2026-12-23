@@ -1,10 +1,21 @@
-import { ConfigVersionChangedError, CHECKPOINT_NAME_TAKEN_CODE, ConflictError, FieldValidationError, NOTHING_TO_REVERT_CODE, NotFoundError } from '../../lib/errors';
-import { checkCheckpointName, CHECKPOINT_NAME_TAKEN_MESSAGE, NOTHING_TO_REVERT_MESSAGE, revertVersionChangedMessage } from '../../lib/config/checkpoint';
+import { CheckpointSameStateError, ConfigVersionChangedError, CHECKPOINT_NAME_TAKEN_CODE, ConflictError, DatabaseBusyError, FieldValidationError, NOTHING_TO_REVERT_CODE, NotFoundError } from '../../lib/errors';
+import {
+  canonicalCheckpointName,
+  checkCheckpointName,
+  CHECKPOINT_NAME_TAKEN_MESSAGE,
+  CHECKPOINT_SAME_STATE_MESSAGE,
+  NOTHING_TO_REVERT_MESSAGE,
+  revertVersionChangedMessage,
+  type CheckpointKind,
+  type CheckpointScope,
+} from '../../lib/config/checkpoint';
+import { hashMasterSnapshot } from '../../lib/config/master-snapshot-hash';
 import { planRevert, revertAuditObjectLabel, revertReason, unusableMessage } from '../../lib/config/revert';
-import type { ConfigCheckpointRepository, CheckpointRecord } from '../repositories/config-checkpoint-repository';
+import { isCurrentCheckpoint, isRetryableSaveConflict, scopeOfCheckpoint, type ConfigCheckpointRepository, type CheckpointRecord } from '../repositories/config-checkpoint-repository';
 import type { ConfigRepository } from '../repositories/config-repository';
 import type { MasterRepository } from '../repositories/master-repository';
-import type { TransactionRunner } from '../repositories/transaction';
+import type { MasterSnapshotRepository } from '../repositories/master-snapshot-repository';
+import type { Transaction, TransactionRunner } from '../repositories/transaction';
 
 import type { AuditService } from './audit-service';
 import { assertMayEditConfiguration, type ConfigEditCaller } from './config-edit-service';
@@ -33,16 +44,26 @@ import type { StepUpService } from './step-up-service';
  * layout (AC-6), and a Draft uses the reverted layout from its next calculation. The password reaches `verifyStepUp` and nowhere else.
  */
 
-/** One checkpoint as the screen reads it: the name, the version it names (the revert is by this ID), when it was saved and by whom. No snapshot. */
+/**
+ * One checkpoint as the screen reads it: the name, the version it names, when it was saved and by whom, what it holds and whether it is the state the portal is in now (CR-03, AQP-670). No snapshot and no hash: a
+ * checkpoint holds rates and prices, and the Admin is told only whether it matches.
+ */
 export interface CheckpointView {
   readonly id: string;
   readonly name: string;
+  /** The version the checkpoint names. **Transitional**: the revert is by this ID until C3-3 (AQP-671) makes it by the checkpoint's own ID and removes this key. */
   readonly versionId: string;
   readonly versionNumber: number;
   /** An ISO 8601 instant in UTC; the screen shows IST. */
   readonly savedAt: string;
   /** The name of the person who saved it; `null` for the seed checkpoint, which no person saved. */
   readonly savedBy: string | null;
+  readonly kind: CheckpointKind;
+  readonly scope: CheckpointScope;
+  /** The server decides (`isCurrentCheckpoint`): the screen compares nothing. A configuration only checkpoint is never Current. */
+  readonly current: boolean;
+  /** True exactly for the original checkpoint, which no person saved and which cannot be deleted. */
+  readonly protected: boolean;
 }
 
 export interface CheckpointsView {
@@ -52,6 +73,8 @@ export interface CheckpointsView {
 
 export interface SaveCheckpointRequest {
   readonly name: string;
+  /** True when the Admin chose to save a state that a checkpoint holds already (the 409 `CHECKPOINT_SAME_STATE` was shown and confirmed). */
+  readonly confirmSameState?: boolean | undefined;
 }
 
 export interface RevertRequest {
@@ -71,9 +94,9 @@ export interface RevertResult {
 }
 
 export interface ConfigCheckpointService {
-  /** `GET /config/checkpoints`: every checkpoint, newest first. */
+  /** `GET /config/checkpoints`: every visible checkpoint, newest first, with the server's own "Current". */
   listCheckpoints(caller: ConfigEditCaller): Promise<CheckpointsView>;
-  /** `POST /config/checkpoints`: a name for the latest version. No new version, no password, no audit entry. */
+  /** `POST /config/checkpoints`: a name for the latest version and the master data as they are now. No new version, no password, no audit entry. */
   saveCheckpoint(caller: ConfigEditCaller, request: SaveCheckpointRequest): Promise<CheckpointView>;
   /** `POST /config/versions/{id}/revert`: one new version equal to the target's snapshot, and its audit entry, after the checks and the password. */
   revert(caller: ConfigEditCaller, versionId: string, request: RevertRequest): Promise<RevertResult>;
@@ -84,6 +107,8 @@ export interface ConfigCheckpointDependencies {
   readonly checkpoints: ConfigCheckpointRepository;
   /** The Process Master: its rates are the names a formula may use, which decide whether a target can still be used. */
   readonly masters: Pick<MasterRepository, 'listProcessItems'>;
+  /** The master data a save stores and the list compares: the builder, and `upsertMasterSnapshot`, the only way to a snapshot ID. */
+  readonly snapshots: Pick<MasterSnapshotRepository, 'readMasterSnapshot' | 'upsertMasterSnapshot'>;
   /** The password check of a revert (STORY-06.14): the person's own password, on its own throttle key. */
   readonly stepUp: Pick<StepUpService, 'verifyStepUp'>;
   readonly transactions: TransactionRunner;
@@ -92,8 +117,26 @@ export interface ConfigCheckpointDependencies {
   readonly cache?: ConfigVersionCache | undefined;
 }
 
-function viewOf(row: CheckpointRecord): CheckpointView {
-  return { id: row.id, name: row.name, versionId: row.versionId, versionNumber: row.versionNumber, savedAt: row.createdAt.toISOString(), savedBy: row.createdByName };
+function viewOf(row: CheckpointRecord, current: boolean): CheckpointView {
+  return {
+    id: row.id,
+    name: row.name,
+    versionId: row.versionId,
+    versionNumber: row.versionNumber,
+    savedAt: row.createdAt.toISOString(),
+    savedBy: row.createdByName,
+    kind: row.kind,
+    scope: scopeOfCheckpoint(row),
+    current,
+    protected: row.createdBy === null,
+  };
+}
+
+/** A save runs once and, on a conflict a second run cures (`isRetryableSaveConflict`), once more. */
+const SAVE_ATTEMPTS = 2;
+
+function nameKey(name: string): string {
+  return canonicalCheckpointName(name).toLowerCase();
 }
 
 /** The version with this ID, parsed (and cached like every version), or the 404 of an ID that is none. */
@@ -106,22 +149,55 @@ async function versionOrNotFound(configurations: ConfigRepository, versionId: st
   }
 }
 
-export function createConfigCheckpointService({ configurations, checkpoints, masters, stepUp, transactions, audit, cache }: ConfigCheckpointDependencies): ConfigCheckpointService {
+export function createConfigCheckpointService({ configurations, checkpoints, masters, snapshots, stepUp, transactions, audit, cache }: ConfigCheckpointDependencies): ConfigCheckpointService {
+  /**
+   * One run of the save, in one `REPEATABLE READ` transaction (C7), in this order, so a refusal writes nothing: the latest version; the name among the visible checkpoints (409 `CHECKPOINT_NAME_TAKEN`); today's master
+   * data and its hash; the same-state check, by the same function the list uses (409 `CHECKPOINT_SAME_STATE` unless confirmed); then the snapshot row and the checkpoint row. A refusal after the snapshot row (the unique
+   * index beating the name check) rolls it back with the rest.
+   */
+  async function saveOnce(caller: ConfigEditCaller, name: string, confirmSameState: boolean, tx: Transaction): Promise<CheckpointView> {
+    const latest = await configurations.findLatestRef(tx);
+    if (latest === null) throw new ConfigVersionMissingError();
+    const visible = await checkpoints.listCheckpoints(tx);
+    const key = nameKey(name);
+    if (visible.some((row) => nameKey(row.name) === key)) throw new ConflictError(CHECKPOINT_NAME_TAKEN_MESSAGE, { code: CHECKPOINT_NAME_TAKEN_CODE });
+
+    const today = await snapshots.readMasterSnapshot(tx);
+    const todayHash = hashMasterSnapshot(today);
+    // The list is newest first, so the first match is the newest checkpoint that holds this state.
+    const same = visible.find((row) => isCurrentCheckpoint(row, latest.id, todayHash));
+    if (same !== undefined && !confirmSameState) throw new CheckpointSameStateError({ id: same.id, name: same.name }, CHECKPOINT_SAME_STATE_MESSAGE);
+
+    const { id: masterSnapshotId } = await snapshots.upsertMasterSnapshot(tx, today, caller.user.id);
+    const stored = await checkpoints.insertCheckpoint({ name, createdBy: caller.user.id, versionId: latest.id, masterSnapshotId }, tx);
+    if (stored === null) throw new ConflictError(CHECKPOINT_NAME_TAKEN_MESSAGE, { code: CHECKPOINT_NAME_TAKEN_CODE });
+    // It names the latest version and holds today's master data, so it is Current by the definition itself.
+    return viewOf(stored, true);
+  }
+
   return {
     async listCheckpoints(caller) {
       assertMayEditConfiguration(caller.user);
-      return { checkpoints: (await checkpoints.listCheckpoints()).map(viewOf) };
+      const rows = await checkpoints.listCheckpoints();
+      const latest = await configurations.findLatestRef();
+      // Today's master data is read and hashed once for the whole list.
+      const todayHash = hashMasterSnapshot(await snapshots.readMasterSnapshot());
+      return { checkpoints: rows.map((row) => viewOf(row, latest !== null && isCurrentCheckpoint(row, latest.id, todayHash))) };
     },
 
     async saveCheckpoint(caller, request) {
       assertMayEditConfiguration(caller.user);
       const checked = checkCheckpointName(request.name);
       if (!checked.ok) throw new FieldValidationError([{ field: 'name', message: checked.message }]);
-      // A checkpoint names the latest version, so one must exist (the seed step has run); the insert below names the latest at its own moment.
-      if ((await configurations.findLatestRef()) === null) throw new ConfigVersionMissingError();
-      const stored = await checkpoints.insertCheckpoint({ name: checked.name, createdBy: caller.user.id });
-      if (stored === null) throw new ConflictError(CHECKPOINT_NAME_TAKEN_MESSAGE, { code: CHECKPOINT_NAME_TAKEN_CODE });
-      return viewOf(stored);
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          return await transactions.run((tx) => saveOnce(caller, checked.name, request.confirmSameState === true, tx), { isolation: 'repeatable-read' });
+        } catch (error) {
+          if (!isRetryableSaveConflict(error)) throw error;
+          // The second run reads the database afresh. If that fails the same way, the portal is busy: the Admin may try again.
+          if (attempt >= SAVE_ATTEMPTS) throw new DatabaseBusyError({ cause: error });
+        }
+      }
     },
 
     async revert(caller, versionId, request) {

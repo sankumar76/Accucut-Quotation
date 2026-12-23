@@ -111,8 +111,9 @@ describe('AC-2: the save', () => {
     const response = await save({ name: '  Invented   First ' });
     expect(response.status).toBe(201);
     const body = await asJson(response);
-    expect(Object.keys(body).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
-    expect(body).toMatchObject({ name: 'Invented First', versionNumber: 1, savedBy: 'Invented Admin' });
+    // `versionId` is transitional: the revert is by it until C3-3 (AQP-671), which removes the key.
+    expect(Object.keys(body).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
+    expect(body).toMatchObject({ name: 'Invented First', versionNumber: 1, savedBy: 'Invented Admin', kind: 'MANUAL', scope: 'configuration-and-masters', current: true, protected: false });
     expect(harness.auditWorld.audit.committed).toHaveLength(entries);
     expect(await currentVersion()).toBe(1);
   });
@@ -131,6 +132,7 @@ describe('AC-2: the save', () => {
     ['no name', {}],
     ['a name that is not a string', { name: 12 }],
     ['an unknown key beside the name', { name: 'Invented Strict', versionId: 'x' }],
+    ['a confirmation that is not a boolean', { name: 'Invented Strict', confirmSameState: 'yes' }],
   ])('refuses %s as a form error', async (_what, body) => {
     expect((await save(body)).status).toBe(422);
   });
@@ -144,12 +146,12 @@ describe('AC-2: the save', () => {
 
 describe('AC-3: the list', () => {
   it('answers the checkpoints newest first as a strict object, with no snapshot', async () => {
-    await save({ name: 'Invented Second' });
+    await save({ name: 'Invented Second', confirmSameState: true });
     const body = await asJson(await list());
     expect(Object.keys(body)).toEqual(['checkpoints']);
     const rows = z.array(record).parse(body['checkpoints']);
     expect(rows.map((row) => row['name'])).toEqual(['Invented Second', 'Invented First']);
-    for (const row of rows) expect(Object.keys(row).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    for (const row of rows) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
   });
 });
 
@@ -243,5 +245,26 @@ describe('AC-5: a target that can no longer be used, as the route answers it', (
     expect(text).not.toContain('Cutting-Rate-per-Sec');
     expect(text).not.toContain(WRONG);
     expect(await currentVersion()).toBe(4);
+  });
+});
+
+describe('AC-C32-4: the same-state warning, as the route answers it', () => {
+  it('answers 409 CHECKPOINT_SAME_STATE with the checkpoint it repeats in sameAs, writes nothing, and saves when the body confirms', async () => {
+    // The last describe of the file: the configuration is at version 4 after the reverts above, and no checkpoint names it yet.
+    expect((await save({ name: 'Invented Fourth' })).status).toBe(201);
+    const rows = harness.checkpointRepository.rows.length;
+    const refusal = await save({ name: 'Invented Fifth' });
+    expect(refusal.status).toBe(409);
+    const body = await asJson(refusal);
+    expect(body).toMatchObject({ code: 'CHECKPOINT_SAME_STATE', title: 'This state already has a checkpoint.', sameAs: { name: 'Invented Fourth' } });
+    expect(Object.keys(z.record(z.string(), z.unknown()).parse(body['sameAs'])).sort()).toEqual(['id', 'name']);
+    expect(harness.checkpointRepository.rows).toHaveLength(rows);
+    const confirmed = await save({ name: 'Invented Fifth', confirmSameState: true });
+    expect(confirmed.status).toBe(201);
+    expect(await asJson(confirmed)).toMatchObject({ name: 'Invented Fifth', current: true });
+  });
+
+  it('is answered after the name check: a taken name is 409 CHECKPOINT_NAME_TAKEN even for the same state', async () => {
+    expect(await asJson(await save({ name: 'invented fifth' }))).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN' });
   });
 });
