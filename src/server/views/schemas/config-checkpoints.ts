@@ -17,11 +17,18 @@ const MAX_TYPED_NAME_LENGTH = 1_000;
 /** `POST /api/v1/config/checkpoints`. */
 export const checkpointBodySchema = z.strictObject({ name: z.string().max(MAX_TYPED_NAME_LENGTH) });
 
-/** The path parameter of `POST /api/v1/config/versions/{id}/revert`: a version's ID, which is a UUID. */
-export const versionIdParamsSchema = z.strictObject({ id: z.uuid() });
+/** The path parameter of `POST /api/v1/config/checkpoints/{id}/revert`: a checkpoint's ID, which is a UUID. */
+export const checkpointIdParamsSchema = z.strictObject({ id: z.uuid() });
 
-/** `POST /api/v1/config/versions/{id}/revert`: the person's own password (the step-up), and the number of the version the screen showed as current. */
-export const revertBodySchema = z.strictObject({ password: stepUpPasswordSchema, baseVersion: z.number().int().min(1) });
+/**
+ * `POST /api/v1/config/checkpoints/{id}/revert` (CR-03; ADR-022 Addendum 1 point 1): the person's own password (the step-up), the number of the version the screen showed as current, and the opaque identity of the master
+ * data it showed (`null` for a configuration only checkpoint). The identity is the preview's `base.masterState`: 64 lower-case hexadecimal digits, never shown or parsed by the screen and never logged.
+ */
+export const revertBodySchema = z.strictObject({
+  password: stepUpPasswordSchema,
+  baseVersion: z.number().int().min(1),
+  baseMasterState: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+});
 
 /** One checkpoint: the name, the version it names (the revert is by this ID), when it was saved (an ISO 8601 instant in UTC) and by whom (`null` for the seed checkpoint). */
 export const checkpointSchema = z.strictObject({
@@ -36,9 +43,17 @@ export const checkpointSchema = z.strictObject({
 /** `GET /api/v1/config/checkpoints`: every checkpoint, newest first. */
 export const checkpointsSchema = z.strictObject({ checkpoints: z.array(checkpointSchema).readonly() });
 
-/** `POST /api/v1/config/versions/{id}/revert`: the number of the version the revert made, the number it copied and the ID of the version that was latest before it (the target of the undo). */
+const listCounts = z.strictObject({ changed: z.number().int().min(0), added: z.number().int().min(0), removed: z.number().int().min(0) });
+
+/**
+ * `POST /api/v1/config/checkpoints/{id}/revert`: what the revert did, with the shapes of the preview. Counts and IDs only: no rate, price, formula or snapshot value has a key here (NFR-002). `configuration` is null when
+ * the set-up was the same (a master-data-only revert); `masters` and `estimates` are null for a configuration only checkpoint (`estimates` is also null until the estimate counts are wired, C3-3b); `undoCheckpointId` is the
+ * automatic checkpoint that undoes this revert.
+ */
 export const revertAnswerSchema = z.strictObject({
-  version: z.number().int().min(1),
-  copiedFrom: z.number().int().min(1),
-  undoVersionId: z.uuid(),
+  scope: z.enum(['configuration-and-masters', 'configuration-only']),
+  configuration: z.strictObject({ copiedFrom: z.number().int().min(1), version: z.number().int().min(1) }).nullable(),
+  masters: z.strictObject({ processRates: listCounts, customerRates: listCounts, materials: listCounts, treatments: listCounts, exchangeRates: listCounts }).nullable(),
+  estimates: z.strictObject({ draft: z.number().int().min(0), prepared: z.number().int().min(0), lockedBlocked: z.number().int().min(0) }).nullable(),
+  undoCheckpointId: z.uuid(),
 });

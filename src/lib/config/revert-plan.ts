@@ -68,6 +68,11 @@ export interface PlanMasterRevertInput {
   readonly heldNames: HeldNames;
 }
 
+/** The IDs of the live materials a revert to `target` would soft-delete: the ones to look up for refusal (a). Pure; the caller asks the database which of them an open estimate uses. */
+export function removedMaterialIds(current: MasterSnapshot, target: MasterSnapshot): ReadonlyArray<string> {
+  return planMaterials(current.materials, target.materials).removed.map((row) => row.id);
+}
+
 /** The target's own formulas read a rate the target's own Process Master does not hold: a corrupt checkpoint, not something the Admin can act on (rule vii). Carries field letters only. */
 export class RevertSnapshotIntegrityError extends Error {
   readonly fields: ReadonlyArray<FieldWithoutRate>;

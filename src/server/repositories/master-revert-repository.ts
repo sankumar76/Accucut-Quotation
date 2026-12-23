@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { MasterSnapshot } from '../../lib/config/master-snapshot';
+import type { HeldNames } from '../../lib/config/revert-plan';
 
 import { withDatabaseErrors } from './database-errors';
 import type { PrismaClient } from './prisma-client';
@@ -64,6 +65,8 @@ export interface MasterRevertRepository {
    * the material's ID as JSON text in a part's inputs), for the refusal "a material the revert removes is used by an open estimate". Counts only: no estimate code, no figure.
    */
   countOpenEstimatesByMaterial(materialIds: ReadonlyArray<string>, tx?: Transaction): Promise<ReadonlyMap<string, number>>;
+  /** The names rows outside every snapshot hold (the system and hidden materials, the system treatments): taken, though never restored, so a name that comes back cannot be the same. Names only. */
+  listHeldNames(tx?: Transaction): Promise<HeldNames>;
 }
 
 /** The order the six tables are locked in. Every other writer locks one of them, so any order is safe against them; two reverts need the same order, which this is. */
@@ -80,6 +83,16 @@ const OPEN_ESTIMATE_COUNT_ROWS = z.array(z.strictObject({ id: z.uuid(), openEsti
 
 export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepository {
   return {
+    listHeldNames(tx) {
+      return withDatabaseErrors(async () => {
+        const client = clientFor(db, tx);
+        const materials = await client.$queryRaw`SELECT material_in_drawing AS "name" FROM materials WHERE is_system OR is_hidden`;
+        const treatments = await client.$queryRaw`SELECT name AS "name" FROM treatments WHERE is_system`;
+        const names = z.array(z.strictObject({ name: z.string() }));
+        return { materials: names.parse(materials).map((row) => row.name), treatments: names.parse(treatments).map((row) => row.name) };
+      });
+    },
+
     countOpenEstimatesByMaterial(materialIds, tx) {
       if (materialIds.length === 0) return Promise.resolve(new Map());
       return withDatabaseErrors(async () => {
