@@ -36,7 +36,7 @@ const WIRED_CALCULATION: ReadonlyArray<AuditEventName> = ['calculation.warning_a
 /** STORY-06.06: an estimate approved and locked; STORY-06.07: a price that differs from the calculated total; STORY-06.08: an approved estimate unlocked; STORY-06.12: an approval cancelled; STORY-06.13: the price of a cancelled approval removed. Registry order puts them before the quantity warning. */
 const WIRED_APPROVAL: ReadonlyArray<AuditEventName> = ['approval.approved', 'approval.price_overridden', 'approval.unlocked', 'approval.cancelled', 'approval.price_removed'];
 /** STORY-08.02: a formula of the field registry changed. Registry order puts it after the approval events and before the calculation event. */
-const WIRED_CONFIG: ReadonlyArray<AuditEventName> = ['config.formula_changed', 'config.field_inserted', 'config.field_deleted', 'config.reverted'];
+const WIRED_CONFIG: ReadonlyArray<AuditEventName> = ['config.formula_changed', 'config.field_inserted', 'config.field_deleted', 'config.reverted', 'config.checkpoint_hidden'];
 /** CR-01 item 6: the customer of an estimate changed (registry order puts it before the reassign); STORY-04.07: a task given to another Engineer, a new deadline, or both. */
 const WIRED_TASK: ReadonlyArray<AuditEventName> = ['estimate.customer_changed', 'estimate.quoted', 'estimate.ignored', 'estimate.restored', 'estimate.returned', 'task.reassigned'];
 /** DEF-131 stage 2: a Lead's or an Admin's change of inputs (and the Part Model picture) and of the tree. Registry order puts them last. */

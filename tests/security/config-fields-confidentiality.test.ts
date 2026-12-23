@@ -107,6 +107,8 @@ describe('only the Configuration routes, page and composition import the Configu
     // STORY-10.07 AC-4: its route-level error page, which imports only the screen's title and its load-error title (words, no data), and is the Admin's alone as the page is.
     'src/app/(portal)/config/checkpoints/error.tsx',
     'src/app/api/v1/config/checkpoints/route.ts',
+    // CR-03 C3-7 (AQP-675): the delete of a checkpoint, the Admin's alone like the two above; it answers 204 with no body.
+    'src/app/api/v1/config/checkpoints/[id]/route.ts',
     'src/app/api/v1/config/versions/[id]/revert/route.ts',
     'src/components/features/config/checkpoints-screen.tsx',
     'src/components/features/config/checkpoints-table.tsx',
@@ -115,6 +117,8 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/components/features/config/use-checkpoints-revert.ts',
     'src/components/features/config/use-revert.ts',
     'src/components/features/config/use-save-checkpoint.ts',
+    // CR-03 C3-7 (AQP-675): the checkpoint repository reads the kinds and scopes a delete keeps (words, never a value) from `lib/config/checkpoint-delete`; it is blocked for every Engineer view like the service.
+    'src/server/repositories/config-checkpoint-repository.ts',
     'src/server/services/config-checkpoint-service.ts',
     'src/components/features/config/fields-screen.tsx',
     'src/components/features/config/fields-table.tsx',

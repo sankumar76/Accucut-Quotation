@@ -378,6 +378,8 @@ const ROWS: ReadonlyArray<RouteRow> = [
   // none of the three routes is in any Engineer's list, so the cost scan calls all of them as routes an Engineer is refused (NFR-002). The page is a menu entry of the Configuration group.
   { path: '/api/v1/config/checkpoints', kind: 'api', methods: ['GET', 'POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
   { path: '/api/v1/config/versions/[id]/revert', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
+  // CR-03 C3-7 (AQP-675; ADR-022 Decision 4, FR-141): the delete of a checkpoint, which hides it, with the Admin's password. The Admin alone, and in no Engineer's list, like the rows above. The answer is 204 with no body.
+  { path: '/api/v1/config/checkpoints/[id]', kind: 'api', methods: ['DELETE'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
   {
     path: '/config/checkpoints',
     kind: 'page',

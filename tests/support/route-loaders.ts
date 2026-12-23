@@ -30,6 +30,7 @@ export const API_LOADERS: Readonly<Record<string, Loader>> = {
   '/api/v1/config/fields/[id]/references': () => import('@/app/api/v1/config/fields/[id]/references/route'),
   '/api/v1/config/insert-options': () => import('@/app/api/v1/config/insert-options/route'),
   '/api/v1/config/checkpoints': () => import('@/app/api/v1/config/checkpoints/route'),
+  '/api/v1/config/checkpoints/[id]': () => import('@/app/api/v1/config/checkpoints/[id]/route'),
   '/api/v1/config/versions/[id]/revert': () => import('@/app/api/v1/config/versions/[id]/revert/route'),
   '/api/v1/settings': () => import('@/app/api/v1/settings/route'),
   '/api/v1/settings/test-email': () => import('@/app/api/v1/settings/test-email/route'),

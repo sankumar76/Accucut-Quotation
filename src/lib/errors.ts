@@ -155,6 +155,15 @@ export const CHECKPOINT_NAME_TAKEN_CODE = 'CHECKPOINT_NAME_TAKEN';
 /** The `code` of the 409 of a revert to a version whose content is the current configuration already (STORY-08.06 AC-4): nothing would change, and no password was asked for. */
 export const NOTHING_TO_REVERT_CODE = 'NOTHING_TO_REVERT';
 
+/** The `code` of the 404 of a checkpoint that is none, or is deleted already (CR-03, AQP-675; ADR-022 Decision 4). No password was asked for. */
+export const CHECKPOINT_NOT_FOUND_CODE = 'CHECKPOINT_NOT_FOUND';
+
+/** The `code` of the 409 of the "Original configuration" checkpoint, which is never deleted (CR-03, AQP-675; OQ-PM-38 A). No password was asked for. */
+export const CHECKPOINT_PROTECTED_CODE = 'CHECKPOINT_PROTECTED';
+
+/** The `code` of the 409 of a checkpoint another change holds: a revert to it, or another delete of it, is running (CR-03, AQP-675; ADR-022 Decision 4 step 5.1). The refused call did not wait. */
+export const CHECKPOINT_BUSY_CODE = 'CHECKPOINT_BUSY';
+
 /** A password that does not meet the rule (STORY-01.05 AC-2, FR-098): the 422 names the part that failed, under the field it belongs to. */
 export const PASSWORD_RULE_CODE = 'PASSWORD_RULE';
 

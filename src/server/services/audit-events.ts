@@ -5,6 +5,7 @@ import { roleLabel } from '../../lib/auth/roles';
 import { CUSTOMER_LIST_FILE_NAME } from '../../lib/export/customer-list-file-name';
 import { describeDeleteAfter, describeDeleteBefore } from '../../lib/config/field-delete-audit';
 import { describeInsertAudit, describeInsertBefore } from '../../lib/config/field-insert-audit';
+import { CHECKPOINT_KINDS, CHECKPOINT_SCOPES, describeCheckpointHide } from '../../lib/config/checkpoint-delete';
 import { describeRevertAfter, describeRevertBefore } from '../../lib/config/revert';
 import { MAX_REASON_LENGTH } from '../../lib/estimate/approve-price';
 import { IGNORE_REMARKS_MAX_LENGTH } from '../../lib/estimate/ignore-words';
@@ -535,6 +536,13 @@ const deletedAfterState = z.strictObject({
 const revertedBeforeState = z.strictObject({ version: z.number().int().positive() });
 const revertedAfterState = z.strictObject({ version: z.number().int().positive(), copiedFrom: z.number().int().positive() });
 
+/**
+ * CR-03 C3-7 (AQP-675), `config.checkpoint_hidden`: what a Delete of a checkpoint keeps. Before is the kind of checkpoint, what it held as a word (never a value) and that it was listed; after is that it is not. The
+ * object is the checkpoint, so its name is in the label and its ID is the entry's own object ID. No key exists for a rate, a formula, a price or a snapshot (NFR-042).
+ */
+const checkpointHiddenBeforeState = z.strictObject({ kind: z.enum(CHECKPOINT_KINDS), scope: z.enum(CHECKPOINT_SCOPES), listed: z.literal(true) });
+const checkpointHiddenAfterState = z.strictObject({ listed: z.literal(false) });
+
 export const AUDIT_EVENTS = {
   // ---- Wired in this story: the six user events of the Users screen (STORY-01.04) -----------------------------------------
   'user.created': defineEvent({
@@ -773,6 +781,19 @@ export const AUDIT_EVENTS = {
     before: revertedBeforeState,
     after: revertedAfterState,
     describe: (before, after) => ({ before: describeRevertBefore(before), after: describeRevertAfter(after) }),
+  }),
+
+  // ---- Wired in CR-03 C3-7 (AQP-675): a checkpoint deleted (hidden) --------------------------------------------------------------
+  // One entry per Delete, written **before** the one-row `UPDATE` that hides the checkpoint, in the same transaction: the database refuses a hide that has no such entry (ADR-022 Addendum 2 point 1.3, `config_checkpoints_guard_update`).
+  // The object is the checkpoint (`Checkpoint "Before AY insert"`), whose ID the guard counts the entries by. The key is the text of `CHECKPOINT_HIDDEN_EVENT`, which `tests/unit/config/checkpoint-hide-audit.test.ts` pins.
+  'config.checkpoint_hidden': defineEvent({
+    objectType: 'config_checkpoint',
+    category: 'config_change',
+    kindLabel: 'Checkpoint delete',
+    status: 'wired',
+    before: checkpointHiddenBeforeState,
+    after: checkpointHiddenAfterState,
+    describe: describeCheckpointHide,
   }),
 
   // ---- Declared for later stories: each adds the call, the shapes, the words and the test --------------------------------

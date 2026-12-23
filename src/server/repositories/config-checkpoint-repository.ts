@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-import { withDatabaseErrors } from './database-errors';
+import { CHECKPOINT_KINDS, CHECKPOINT_SCOPES, type CheckpointKind, type CheckpointScope } from '../../lib/config/checkpoint-delete';
+
+import { isLockNotAvailable, withDatabaseErrors } from './database-errors';
 import type { PrismaClient } from './prisma-client';
 import { clientFor, type Transaction } from './transaction';
 
@@ -32,6 +34,32 @@ export interface NewCheckpoint {
   readonly createdBy: string;
 }
 
+/**
+ * A listed checkpoint as the delete reads it (CR-03, AQP-675): the name for the audit label, the kind and what it holds as a word for the entry's before state, and whether it is the original configuration (the row no
+ * person saved, `created_by IS NULL`, which is never deleted). No snapshot, no master value: the delete reads none (ADR-022 Decision 4).
+ */
+export interface CheckpointForDelete {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: CheckpointKind;
+  readonly scope: CheckpointScope;
+  readonly isOriginal: boolean;
+}
+
+/** What the locking read of a delete found: the row, now locked until the transaction ends; no listed row (another transaction hid it meanwhile); or a row another transaction holds (the lock was refused, not waited for). */
+export type HideLock =
+  | { readonly status: 'locked'; readonly checkpoint: CheckpointForDelete }
+  | { readonly status: 'gone' }
+  | { readonly status: 'busy' };
+
+const LOCKED_ROW = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.enum(CHECKPOINT_KINDS),
+  hasMasters: z.boolean(),
+  isOriginal: z.boolean(),
+});
+
 const INSERTED_ROW = z.strictObject({
   id: z.uuid(),
   name: z.string(),
@@ -51,6 +79,27 @@ export interface ConfigCheckpointRepository {
   listCheckpoints(): Promise<ReadonlyArray<CheckpointRecord>>;
   /** The name of the newest checkpoint that names this version, or `null` when it has none (an undo has no checkpoint). Pass `tx` to read inside the caller's transaction. */
   findNameOfVersion(versionId: string, tx?: Transaction): Promise<string | null>;
+  /**
+   * A **listed** checkpoint by ID, with no lock (CR-03, AQP-675): the pre-check of a delete, which refuses what is known before the password asks for one. `null` for an ID that is none or is deleted already, which are
+   * one answer on purpose. The delete's own locking read is `lockListedForHide`.
+   */
+  findListedForDelete(id: string): Promise<CheckpointForDelete | null>;
+  /**
+   * The first statement of a delete's transaction (ADR-022 Decision 4 step 5.1): the listed row is read and locked `FOR NO KEY UPDATE NOWAIT`, so a revert to it (which holds `FOR SHARE`) or another delete of it is
+   * refused at once as `busy` and never waited for, and a row hidden meanwhile is `gone`. Needs the transaction: a lock lives only as long as one.
+   */
+  lockListedForHide(id: string, tx: Transaction): Promise<HideLock>;
+  /**
+   * `UPDATE config_checkpoints SET hidden_at = now(), hidden_by = <person> WHERE id = <id> AND hidden_at IS NULL`, in the caller's transaction. Returns the number of rows it changed, which the service requires to be 1. `now()`
+   * is the transaction's own time: the database refuses any other (the guard of C3-1), and refuses a hide whose `config.checkpoint_hidden` entry is not written yet, so the entry comes first.
+   */
+  hideCheckpoint(request: { readonly id: string; readonly hiddenBy: string }, tx: Transaction): Promise<number>;
+}
+
+function forDelete(row: { id: string; name: string; kind: string; hasMasters: boolean; isOriginal: boolean }): CheckpointForDelete {
+  const kind = z.enum(CHECKPOINT_KINDS).parse(row.kind);
+  const scope: CheckpointScope = row.hasMasters ? CHECKPOINT_SCOPES[0] : CHECKPOINT_SCOPES[1];
+  return { id: row.id, name: row.name, kind, scope, isOriginal: row.isOriginal };
 }
 
 /** Builds the repository over a Prisma client (the runtime role's). Every method turns a pool or statement timeout into `DatabaseBusyError` (architecture ruling R4). */
@@ -85,6 +134,39 @@ export function createConfigCheckpointRepository(db: PrismaClient): ConfigCheckp
         });
         return rows.map((row) => ({ id: row.id, name: row.name, versionId: row.configVersionId, versionNumber: row.version.number, createdAt: row.createdAt, createdByName: row.creator?.name ?? null }));
       });
+    },
+
+    findListedForDelete(id) {
+      return withDatabaseErrors(async () => {
+        const row = await db.configCheckpoint.findFirst({ where: { id, hiddenAt: null }, select: { id: true, name: true, kind: true, masterSnapshotId: true, createdBy: true } });
+        if (row === null) return null;
+        return forDelete({ id: row.id, name: row.name, kind: row.kind, hasMasters: row.masterSnapshotId !== null, isOriginal: row.createdBy === null });
+      });
+    },
+
+    lockListedForHide(id, tx) {
+      return withDatabaseErrors(async () => {
+        try {
+          // The one statement that decides who wins (AC-CR3-26): `NOWAIT` raises 55P03 when a revert's `FOR SHARE` or another delete holds the row, and a row hidden and committed meanwhile no longer matches, so it is not found.
+          const rows = await clientFor(db, tx).$queryRaw`
+            SELECT id::text AS "id", name AS "name", kind AS "kind", (master_snapshot_id IS NOT NULL) AS "hasMasters", (created_by IS NULL) AS "isOriginal"
+            FROM config_checkpoints
+            WHERE id = ${id}::uuid AND hidden_at IS NULL
+            FOR NO KEY UPDATE NOWAIT`;
+          const row = z.array(LOCKED_ROW).parse(rows)[0];
+          return row === undefined ? { status: 'gone' } : { status: 'locked', checkpoint: forDelete(row) };
+        } catch (error) {
+          if (isLockNotAvailable(error)) return { status: 'busy' };
+          throw error;
+        }
+      });
+    },
+
+    hideCheckpoint({ id, hiddenBy }, tx) {
+      return withDatabaseErrors(() =>
+        // Parameterised. The column grant of the runtime role allows exactly these two columns; the guard in the database allows only this statement's shape (C3-1).
+        clientFor(db, tx).$executeRaw`UPDATE config_checkpoints SET hidden_at = now(), hidden_by = ${hiddenBy}::uuid WHERE id = ${id}::uuid AND hidden_at IS NULL`,
+      );
     },
 
     findNameOfVersion(versionId, tx) {
