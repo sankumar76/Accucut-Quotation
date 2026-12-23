@@ -116,7 +116,7 @@ describe('AC-1: the table', () => {
   it('refuses a name that differs only by letter case, in the table itself (unique index on lower(name))', async () => {
     const version = await versionRow(1);
     await db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('Invented Case', $1::uuid)", [version.id]);
-    await expect(db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('INVENTED case', $1::uuid)", [version.id])).rejects.toMatchObject({ code: '23505', constraint: 'uq_config_checkpoints_visible_name_lower' });
+    await expect(db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('INVENTED case', $1::uuid)", [version.id])).rejects.toMatchObject({ code: '23505', constraint: 'uq_config_checkpoints_name_lower' });
   });
 
   it('refuses an empty name and a 101-character name in the table itself (CHECK), and accepts 100 counted in code points', async () => {

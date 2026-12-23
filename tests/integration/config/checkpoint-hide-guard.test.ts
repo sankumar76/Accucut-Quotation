@@ -108,7 +108,7 @@ describe('the hide, and only the hide, is allowed (AC-C31-2)', { timeout: 180_00
       expect(rows.length).toBeGreaterThan(2);
     });
 
-    it('has_table_privilege(accucut_app, config_checkpoints, UPDATE) is false, so the runtime role has no table-wide UPDATE; nor DELETE, TRUNCATE', async () => {
+    it('has_table_privilege(accucut_app, config_checkpoints, UPDATE) is false, so the runtime role has no table-wide UPDATE; nor DELETE, TRUNCATE, nor a table-wide INSERT (five columns only: checkpoint-insert-grant.test.ts)', async () => {
       const privileges = (
         await db.runtime.query<{ update: boolean; delete: boolean; truncate: boolean; insert: boolean; select: boolean }>(
           `SELECT has_table_privilege('accucut_app', 'public.config_checkpoints', 'UPDATE') AS "update",
@@ -118,7 +118,7 @@ describe('the hide, and only the hide, is allowed (AC-C31-2)', { timeout: 180_00
                   has_table_privilege('accucut_app', 'public.config_checkpoints', 'SELECT') AS "select"`,
         )
       ).rows[0];
-      expect(privileges).toEqual({ update: false, delete: false, truncate: false, insert: true, select: true });
+      expect(privileges).toEqual({ update: false, delete: false, truncate: false, insert: false, select: true });
     });
 
     it('the grant is held by the runtime role and not through PUBLIC or another role: the owner is the table owner', async () => {
@@ -210,6 +210,17 @@ describe('the hide, and only the hide, is allowed (AC-C31-2)', { timeout: 180_00
         expect(refusal.code).toBe(INTEGRITY_VIOLATION);
       }
       expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
+    });
+
+    it('a hidden row re-stamped with NO new entry (one hide entry, no restore entry) is refused, as the runtime role and as the owner: the hide branch needs the row to be visible (QLT-03 a)', async () => {
+      const id = await visibleWithHideEntry();
+      await db.runtime.query(HIDE, [id, admin]);
+      // The counts are now 1 and 0, which is what a first hide needs; only `OLD.hidden_at IS NULL` stops a second stamp that writes no entry.
+      for (const client of [db.runtime, db.owner]) {
+        const refusal = await refusalOf(() => client.query(HIDE, [id, other]));
+        expect(refusal.code).toBe(INTEGRITY_VIOLATION);
+        expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
+      }
     });
 
     it('an un-hide with no restore entry, as the runtime role and as the owner: it is the restore branch that needs its own entry (below)', async () => {
@@ -386,16 +397,6 @@ describe('the hide, and only the hide, is allowed (AC-C31-2)', { timeout: 180_00
       }
     });
 
-    it('a restore whose name is now used by a listed checkpoint is refused by the name index (23505), and the row stays hidden (P-2)', async () => {
-      const id = await hiddenOne();
-      const name = (await db.owner.query<{ name: string }>('SELECT name FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]?.name ?? '';
-      await db.checkpoint({ name: name.toUpperCase(), versionId: versionOne, createdBy: admin });
-      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
-      const refusal = await refusalOf(() => db.runtime.query(UNHIDE, [id]));
-      expect(refusal.code).toBe(UNIQUE_VIOLATION);
-      expect(refusal.constraint).toBe('uq_config_checkpoints_visible_name_lower');
-      expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
-    });
   });
 
   describe('the audit pairing: no hide without its entry, in the database (DL-952 C1, Addendum 2 point 1)', () => {
@@ -447,36 +448,63 @@ describe('the hide, and only the hide, is allowed (AC-C31-2)', { timeout: 180_00
     });
   });
 
-  describe('the name rule: a hidden name is free again (AC-C31-3, OQ-PM-37 A)', () => {
-    it('the name index is unique over lower(name) among visible rows only', async () => {
+  describe('one name across listed and deleted checkpoints (AC-C31-3, DL-959, ADR-022 Addendum 3)', () => {
+    it('the name index is the one R2 made: unique over lower(name) across every row, with no WHERE', async () => {
       const definitions = (
         await db.owner.query<{ indexname: string; indexdef: string }>("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'config_checkpoints' AND indexdef LIKE '%lower(%'")
       ).rows;
       expect(definitions).toHaveLength(1);
       const [definition] = definitions;
-      expect(definition?.indexname).toBe('uq_config_checkpoints_visible_name_lower');
-      expect(definition?.indexdef).toMatch(/CREATE UNIQUE INDEX .* USING btree \(lower\(name\)\) WHERE \(hidden_at IS NULL\)/);
+      expect(definition?.indexname).toBe('uq_config_checkpoints_name_lower');
+      expect(definition?.indexdef).toMatch(/CREATE UNIQUE INDEX .* USING btree \(lower\(name\)\)$/);
+      expect(definition?.indexdef).not.toContain('WHERE');
     });
 
-    it('refuses a second visible checkpoint whose name differs only in capital letters, and accepts the name at once after a hide', async () => {
+    it('refuses a second row whose name differs only in capital letters, and a hidden row keeps its name: the name is still refused after a hide', async () => {
       const first = await db.checkpoint({ name: 'Invented Reusable Name', versionId: versionOne, createdBy: admin });
       const clash = await refusalOf(() => db.checkpoint({ name: 'INVENTED reusable NAME', versionId: versionOne, createdBy: admin }));
       expect(clash.code).toBe(UNIQUE_VIOLATION);
-      expect(clash.constraint).toBe('uq_config_checkpoints_visible_name_lower');
+      expect(clash.constraint).toBe('uq_config_checkpoints_name_lower');
 
       await db.audit({ event: HIDDEN_EVENT, checkpointId: first, actorId: admin });
       await db.runtime.query(HIDE, [first, admin]);
 
-      const reused = await db.checkpoint({ name: 'invented reusable name', versionId: versionOne, createdBy: admin });
-      expect(reused).not.toBe(first);
-      const again = await refusalOf(() => db.checkpoint({ name: 'Invented Reusable Name', versionId: versionOne, createdBy: admin }));
-      expect(again.code).toBe(UNIQUE_VIOLATION);
+      for (const name of ['invented reusable name', 'Invented Reusable Name', 'INVENTED REUSABLE NAME']) {
+        const again = await refusalOf(() => db.checkpoint({ name, versionId: versionOne, createdBy: admin }));
+        expect(again.code, name).toBe(UNIQUE_VIOLATION);
+        expect(again.constraint, name).toBe('uq_config_checkpoints_name_lower');
+      }
     });
 
-    it('the save statement of the previous release, ON CONFLICT DO NOTHING with no target, still covers the partial index', async () => {
-      await db.checkpoint({ name: 'Invented Taken Name', versionId: versionOne, createdBy: admin });
-      const result = await db.runtime.query('INSERT INTO config_checkpoints (name, config_version_id, created_by) VALUES ($1, $2::uuid, $3::uuid) ON CONFLICT DO NOTHING', ['invented taken name', versionOne, admin]);
-      expect(result.rowCount).toBe(0);
+    it('a listed checkpoint cannot take a hidden checkpoint\'s name in any letter case, so a restore never meets a clash and the row comes back under its own name', async () => {
+      const id = await visibleWithHideEntry();
+      const name = (await db.owner.query<{ name: string }>('SELECT name FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]?.name ?? '';
+      await db.runtime.query(HIDE, [id, admin]);
+      const refusal = await refusalOf(() => db.checkpoint({ name: name.toUpperCase(), versionId: versionOne, createdBy: admin }));
+      expect(refusal.code).toBe(UNIQUE_VIOLATION);
+      expect(refusal.constraint).toBe('uq_config_checkpoints_name_lower');
+
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+      expect((await db.runtime.query('UPDATE config_checkpoints SET hidden_at = NULL, hidden_by = NULL WHERE id = $1::uuid', [id])).rowCount).toBe(1);
+      expect(await db.hideState(id)).toEqual({ hidden: false, hiddenBy: null });
+      expect((await db.owner.query<{ name: string }>('SELECT name FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]?.name).toBe(name);
+    });
+
+    it('the hide changes no indexed column: it neither frees nor takes a name', async () => {
+      const id = await db.checkpoint({ name: 'Invented Stays Taken', versionId: versionOne, createdBy: admin });
+      await db.audit({ event: HIDDEN_EVENT, checkpointId: id, actorId: admin });
+      await db.runtime.query(HIDE, [id, admin]);
+      const refusal = await refusalOf(() => db.runtime.query('INSERT INTO config_checkpoints (name, config_version_id, created_by) VALUES ($1, $2::uuid, $3::uuid)', ['invented stays taken', versionOne, admin]));
+      expect(refusal.constraint).toBe('uq_config_checkpoints_name_lower');
+    });
+
+    it('the save statement of the previous release, ON CONFLICT DO NOTHING with no target, covers the full index, for a listed name and for a hidden one', async () => {
+      const listed = await db.checkpoint({ name: 'Invented Taken Name', versionId: versionOne, createdBy: admin });
+      const save = 'INSERT INTO config_checkpoints (name, config_version_id, created_by) VALUES ($1, $2::uuid, $3::uuid) ON CONFLICT DO NOTHING';
+      expect((await db.runtime.query(save, ['invented taken name', versionOne, admin])).rowCount).toBe(0);
+      await db.audit({ event: HIDDEN_EVENT, checkpointId: listed, actorId: admin });
+      await db.runtime.query(HIDE, [listed, admin]);
+      expect((await db.runtime.query(save, ['INVENTED TAKEN NAME', versionOne, admin])).rowCount).toBe(0);
     });
   });
 });

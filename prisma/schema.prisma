@@ -101,10 +101,12 @@ model ConfigVersion {
 
 /// A named checkpoint of the configuration (STORY-08.06; SPEC section 8.3, FR-078; architecture sections 5.1 and 5.6): a name for one configuration version, so the Admin can go back to it. From CR-03 (AQP-669, ADR-022) it
 /// can also name a master snapshot, and it can be hidden.
-/// Immutable like `config_versions`, with one exception that the database guards (trigger `config_checkpoints_guard_update`, hand-written): the runtime role holds UPDATE on `hidden_at` and `hidden_by` only, and a change is
-/// let through only as the hide of one non-seed checkpoint (`hidden_at` = the transaction's now(), every other column unchanged, its audit entry already written). DELETE and TRUNCATE are refused for every role. A checkpoint
-/// is never renamed. `created_by` is null for the seed checkpoint ("Original configuration", on version 1), which can never be hidden. The name is unique ignoring letter case among the checkpoints that are not hidden (a partial
-/// unique index on `lower(name)` where `hidden_at` is null, `uq_config_checkpoints_visible_name_lower`) and 1 to 100 characters (a CHECK); both are hand-written in the migrations, because Prisma cannot declare them.
+/// Immutable like `config_versions`, with two exceptions that the database guards (hand-written triggers `config_checkpoints_guard_update` and `config_checkpoints_guard_delete`): the runtime role holds UPDATE on `hidden_at` and
+/// `hidden_by` only, and a change is let through only as the hide of one non-seed checkpoint (`hidden_at` = the transaction's now(), every other column unchanged, its audit entry already written) or the restore of one hidden
+/// checkpoint (both columns emptied, its restore entry already written). The runtime role holds INSERT on five columns only (`name`, `config_version_id`, `created_by`, `master_snapshot_id`, `kind`), so it cannot store a
+/// hidden row. A row is removed only by `purge_hidden_checkpoint(uuid)`, for a hidden non-seed checkpoint whose deleted entry exists; TRUNCATE is refused for every role. A checkpoint is never renamed. `created_by` is null for
+/// the seed checkpoint ("Original configuration", on version 1), which can never be hidden. The name is unique ignoring letter case across every row, listed and deleted together (the full unique index on `lower(name)`,
+/// `uq_config_checkpoints_name_lower`, DL-959), and 1 to 100 characters (a CHECK); both are hand-written in the migrations, because Prisma cannot declare them.
 /// `masterSnapshotId` is null for a configuration-only checkpoint (every row saved before CR-03, and the seed); `kind` is MANUAL or AUTO_BEFORE_REVERT (a CHECK). Class Restricted (ADR-008): the Admin alone reads it.
 model ConfigCheckpoint {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

@@ -1,5 +1,7 @@
 import { Client } from 'pg';
 
+import { CHECKPOINT_DELETED_EVENT, CHECKPOINT_HIDDEN_EVENT, CHECKPOINT_RESTORED_EVENT } from '../../src/lib/config/checkpoint-audit-events';
+
 import { createMigratedScratchDatabase, type MigratedScratchOptions, type ScratchDatabase } from './scratch-database';
 
 /**
@@ -8,10 +10,10 @@ import { createMigratedScratchDatabase, type MigratedScratchOptions, type Scratc
  * the portal really uses. Everything inserted is invented (ADR-014); e-mail addresses use the reserved `.test` domain.
  */
 
-/** The two events the guard counts (`audit-events.ts` keys, pinned in `tests/unit/config/checkpoint-audit-events.test.ts`). */
-export const HIDDEN_EVENT = 'config.checkpoint_hidden';
-export const RESTORED_EVENT = 'config.checkpoint_restored';
-export const DELETED_EVENT = 'config.checkpoint_deleted';
+/** The three events the guards count: the constants of `src/lib/config/checkpoint-audit-events.ts`, which `tests/unit/config/checkpoint-audit-events.test.ts` pins to the migration's literals. */
+export const HIDDEN_EVENT = CHECKPOINT_HIDDEN_EVENT;
+export const RESTORED_EVENT = CHECKPOINT_RESTORED_EVENT;
+export const DELETED_EVENT = CHECKPOINT_DELETED_EVENT;
 
 export interface CheckpointGuardDatabase {
   readonly database: ScratchDatabase;
@@ -100,6 +102,18 @@ export async function openCheckpointGuardDatabase(options: MigratedScratchOption
       await database.drop();
     },
   };
+}
+
+/**
+ * Waits until some session is queued (not granted) for a lock on `master_snapshots`, so a test fixes the order of two sessions with `pg_locks` and not with a sleep. Looks as the owner, who sees every session's locks.
+ */
+export async function untilQueuedOnSnapshots(db: Pick<CheckpointGuardDatabase, 'owner'>): Promise<void> {
+  for (let attempt = 0; attempt < 400; attempt += 1) {
+    const queued = await db.owner.query("SELECT 1 FROM pg_locks WHERE NOT granted AND relation = 'public.master_snapshots'::regclass");
+    if (queued.rowCount !== null && queued.rowCount > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('No session queued for the snapshot table lock.');
 }
 
 /** What a rejected statement said, so a test can assert its SQLSTATE, constraint or text. Throws when the statement did not fail. */
