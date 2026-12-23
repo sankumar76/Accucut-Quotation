@@ -87,6 +87,8 @@ const REPOSITORIES = {
     'job-run-repository',
     'master-constraints',
     'master-repository',
+    // CR-03 (AQP-669, NFR-002): the builder of the master snapshot reads every master's rates and prices in one read, for the Admin's checkpoint and revert services only. No Engineer view reads it.
+    'master-snapshot-repository',
     'material-repository',
     // STORY-09.04 and 09.05: the overdue scan's candidate read and the daily digest's read (task code, title, folder, deadline, the Engineer's ID, the assigner's ID and name, never an address) and their stores. No Engineer view imports it.
     'overdue-repository',
