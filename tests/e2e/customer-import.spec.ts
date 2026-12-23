@@ -765,9 +765,10 @@ test.describe('The confirm and the result (AQP-584 AC-3, AC-8; ux-spec 0.45)', (
 
     // The confirm answers that the preview is out of date (ux-spec 0.60 part 4): "Preview again" returns to the chosen file with focus on "Preview import", and nothing is read until that is pressed.
     await page.route('**/api/v1/customers/import/confirm', (route) => route.fulfill(problem(409, 'IMPORT_PREVIEW_CHANGED', 'The file or the data changed since the preview.')));
+    // Counts the answers that are not 503: `pressPreview` presses again after a busy pool (503 EXPORT_BUSY), so counting every request could read 2 with nothing wrong (SQR-584-32).
     let previews = 0;
-    page.on('request', (request) => {
-      if (request.url().includes('/api/v1/customers/import/preview')) previews += 1;
+    page.on('response', (response) => {
+      if (response.request().method() === 'POST' && new URL(response.url()).pathname === PREVIEW_PATH && response.status() !== 503) previews += 1;
     });
     await importButton(page, 2).click();
     await passwordBox(page).fill(E2E_PASSWORD);
