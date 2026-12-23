@@ -124,7 +124,9 @@ async function apply(target: MasterSnapshot, afterStep?: (step: MasterApplyStep)
   await db.transactions.run(async (tx) => {
     await repository().lockMasters(tx);
     const today = await builder().readMasterSnapshot(tx);
-    await repository().applyMasterSnapshot(target, admin, tx, { customersToDefault: customersToDefault(today, target), ...(afterStep === undefined ? {} : { afterStep }) });
+    // The apply reads the customer cells from the stored row (AQP-671 A4), so the target is stored first, as the revert's own target is.
+    const { id: snapshotId } = await builder().upsertMasterSnapshot(tx, target, admin);
+    await repository().applyMasterSnapshot(target, admin, tx, { snapshotId, customersToDefault: customersToDefault(today, target), ...(afterStep === undefined ? {} : { afterStep }) });
   });
 }
 
@@ -243,6 +245,37 @@ describe('AC-C33a-2: an apply makes the five masters equal the target', () => {
     const target = await read();
     const before = await fingerprint();
     await apply(target);
+    expect(await fingerprint()).toEqual(before);
+  });
+});
+
+describe('AQP-671 A4 (architect analysis): the customer cells are read from the stored snapshot, not sent again', () => {
+  it('restores the cells of the stored row by its ID even when the call carries no cells of its own: a changed cell is put back, a cell added after is removed', async () => {
+    const world = await buildWorld();
+    const target = await read();
+    await db.owner.query("UPDATE customer_rates SET value = '6.5000' WHERE customer_id = $1::uuid AND process_item_id = $2::uuid", [world.customers.second, world.items.two]);
+    const lateItem = await addItem(`Invented ${world.tag} process cell late`, '4.0000');
+    await db.transactions.run(async (tx) => {
+      await repository().lockMasters(tx);
+      const { id: snapshotId } = await builder().upsertMasterSnapshot(tx, target, admin);
+      await repository().applyMasterSnapshot({ ...target, customerRates: [] }, admin, tx, { snapshotId, customersToDefault: [] });
+    });
+    const cell = async (customer: string, item: string): Promise<string | undefined> => (await db.owner.query<{ value: string }>('SELECT value::text AS value FROM customer_rates WHERE customer_id = $1::uuid AND process_item_id = $2::uuid', [customer, item])).rows[0]?.value;
+    expect(await cell(world.customers.second, world.items.two)).toBe(defined(target.customerRates.find((row) => row.customerId === world.customers.second)).rates[world.items.two]);
+    // The item added after is not in the stored row, so its cells go with its removal (step 1), not with the cells step.
+    expect(await cell(world.customers.second, lateItem)).toBeUndefined();
+  });
+
+  it('refuses an ID that names no stored snapshot, before it writes anything', async () => {
+    await buildWorld();
+    const target = await read();
+    const before = await fingerprint();
+    await expect(
+      db.transactions.run(async (tx) => {
+        await repository().lockMasters(tx);
+        await repository().applyMasterSnapshot(target, admin, tx, { snapshotId: '00000000-0000-4000-8000-00000000dead', customersToDefault: [] });
+      }),
+    ).rejects.toThrow(/snapshot/i);
     expect(await fingerprint()).toEqual(before);
   });
 });

@@ -40,7 +40,7 @@ import type { ConfigRepository } from '../repositories/config-repository';
 import type { MasterRepository } from '../repositories/master-repository';
 import type { MasterRevertRepository } from '../repositories/master-revert-repository';
 import type { MasterSnapshotRepository } from '../repositories/master-snapshot-repository';
-import type { Transaction, TransactionRunner } from '../repositories/transaction';
+import { REVERT_TRANSACTION_BUDGET, type Transaction, type TransactionRunner } from '../repositories/transaction';
 
 import type { AuditService } from './audit-service';
 import { assertMayEditConfiguration, type ConfigEditCaller } from './config-edit-service';
@@ -156,6 +156,12 @@ export const REVERT_BASE_CHANGED_MESSAGE = 'The configuration or the master data
 const REVERT_REFUSED_MESSAGE = 'This checkpoint cannot be restored as it is.';
 
 /** The state a revert reads, in one place, so the check before the password and the one under the locks are the same code. */
+/** The target's stored snapshot as the early read took it, and the ID of the row it came from. */
+interface EarlyTargetSnapshot {
+  readonly snapshotId: string;
+  readonly masters: MasterSnapshot;
+}
+
 interface RevertState {
   readonly current: ConfigVersion;
   readonly target: ConfigVersion;
@@ -215,9 +221,9 @@ export function createConfigCheckpointService({
 }: ConfigCheckpointDependencies): ConfigCheckpointService {
   /**
    * Reads what a revert to `checkpoint` needs and plans it. `tx` is given under the master locks (and then today's master data is always read, because the automatic checkpoint stores it); without it the read is the
-   * early one, before the password. A base that is not the request's is the 409 here, whichever of the two reads found it.
+   * early one, before the password, and its target snapshot is handed on as `early` for the read under the locks. A base that is not the request's is the 409 here, whichever of the two reads found it.
    */
-  async function readAndPlan(checkpoint: CheckpointTarget, request: RevertRequest, tx: Transaction | undefined): Promise<RevertState> {
+  async function readAndPlan(checkpoint: CheckpointTarget, request: RevertRequest, tx: Transaction | undefined, early?: EarlyTargetSnapshot): Promise<RevertState> {
     const snapshotId = checkpoint.masterSnapshotId;
     const withMasters = snapshotId !== null;
     const current = await getCurrentVersion(configurations, cache, tx);
@@ -226,7 +232,8 @@ export function createConfigCheckpointService({
     const masterState = withMasters && currentMasters !== null ? hashMasterSnapshot(currentMasters) : null;
     if (request.baseVersion !== current.number || request.baseMasterState !== masterState) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE);
 
-    const targetMasters = snapshotId !== null ? await checkpoints.readStoredSnapshot(snapshotId, tx) : null;
+    // A stored snapshot never changes, so the one the early read took is the same state under the locks as long as the locked checkpoint names the same snapshot row (AQP-671 A2); another row is read.
+    const targetMasters = snapshotId === null ? null : early !== undefined && early.snapshotId === snapshotId ? early.masters : await checkpoints.readStoredSnapshot(snapshotId, tx);
     const planCurrentMasters = withMasters ? currentMasters : null;
     const removed = planCurrentMasters !== null && targetMasters !== null ? removedMaterialIds(planCurrentMasters, targetMasters) : [];
     // Step 4 (ADR-022 Addendum 3 point 7f): under the table locks and before the count, every material the apply will remove is row-locked, so a part save in flight is waited for and then counted.
@@ -267,21 +274,34 @@ export function createConfigCheckpointService({
   async function saveUndoCheckpoint(caller: ConfigEditCaller, targetName: string, versionId: string, today: MasterSnapshot, tx: Transaction): Promise<string> {
     const at = await checkpoints.readTransactionTime(tx);
     const { id: masterSnapshotId } = await snapshots.upsertMasterSnapshot(tx, today, caller.user.id);
-    for (let attempt = 1; attempt <= AUTOMATIC_NAME_MAX_ATTEMPT; attempt += 1) {
-      const id = await checkpoints.insertAutomaticCheckpoint({ name: nameAutomaticCheckpoint({ targetName, at, attempt }), createdBy: caller.user.id, versionId, masterSnapshotId }, tx);
+    const insert = (attempt: number): Promise<string | null> =>
+      checkpoints.insertAutomaticCheckpoint({ name: nameAutomaticCheckpoint({ targetName, at, attempt }), createdBy: caller.user.id, versionId, masterSnapshotId }, tx);
+    // The first name is free in every ordinary revert: one insert, no lookup.
+    const first = await insert(1);
+    if (first !== null) return first;
+    // It is held (the same target reverted twice in a minute, a deleted undo point, an Admin's own checkpoint of that name). The database says in one statement which of the other names are held, case ignored as the unique index does; the
+    // insert of the first free one still decides (AQP-671 A1, ADR-022 Addendum 3 point 7a): its `ON CONFLICT DO NOTHING` meets the index over every checkpoint, listed and deleted (DL-959), so a refusal is a row that holds exactly that name
+    // (another request took it after the lookup) and the lookup is asked again from the next try. 999 held names are 3 round trips, not 1,000. A name never stops a revert (AC-CR3-29).
+    for (let from = 2; from <= AUTOMATIC_NAME_MAX_ATTEMPT; ) {
+      const names = Array.from({ length: AUTOMATIC_NAME_MAX_ATTEMPT - from + 1 }, (_, offset) => nameAutomaticCheckpoint({ targetName, at, attempt: from + offset }));
+      const held = new Set(await checkpoints.findHeldNamePositions(names, tx));
+      const free = names.findIndex((_name, position) => !held.has(position));
+      if (free === -1) break;
+      const attempt = from + free;
+      const id = await insert(attempt);
       if (id !== null) return id;
+      from = attempt + 1;
     }
-    // The insert's `ON CONFLICT DO NOTHING` meets the index over every checkpoint, listed and deleted (DL-959), so each refused try is a row that holds exactly that name and the loop ends at the first free one (AC-CR3-29: a name never
-    // stops a revert). Only a defect reaches the backstop, and then it is an integrity error that rolls the revert back.
+    // Only a defect reaches the backstop (every name up to the last held, or an insert that fails for another reason and is counted as a clash), and then it is an integrity error that rolls the revert back.
     throw new Error('No free name was found for the automatic checkpoint.');
   }
 
-  async function revertInTransaction(caller: ConfigEditCaller, checkpointId: string, request: RevertRequest, tx: Transaction): Promise<RevertResult> {
+  async function revertInTransaction(caller: ConfigEditCaller, checkpointId: string, request: RevertRequest, early: EarlyTargetSnapshot | null, tx: Transaction): Promise<RevertResult> {
     // The first statement: the visible checkpoint, `FOR SHARE`. A permanent delete or a hide waits for this transaction, and one that got there first makes this a 404 that writes nothing (DL-952 C2, C3).
     const checkpoint = await checkpoints.lockVisibleTarget(checkpointId, tx);
     if (checkpoint === null) throw notFound();
     await masterRevert.lockMasters(tx);
-    const state = await readAndPlan(checkpoint, request, tx);
+    const state = await readAndPlan(checkpoint, request, tx, early ?? undefined);
     assertReady(state.plan);
     const { current, target, currentMasters, targetMasters, plan } = state;
     if (currentMasters === null) throw new Error('The revert did not read today\'s master data.');
@@ -290,7 +310,10 @@ export function createConfigCheckpointService({
     const undoCheckpointId = await saveUndoCheckpoint(caller, checkpoint.name, current.id, currentMasters, tx);
 
     const version = plan.configuration === null ? current.number : await insertRevertedVersion(caller, checkpoint, current, target, tx);
-    if (plan.masters !== null && targetMasters !== null) await masterRevert.applyMasterSnapshot(targetMasters, caller.user.id, tx, { customersToDefault: customersToDefault(currentMasters, targetMasters) });
+    // The customer cells are read by the database from the stored snapshot row, not sent again (AQP-671 A4): that row is the one the locked checkpoint names, which is the state `targetMasters` was read from.
+    if (plan.masters !== null && targetMasters !== null && checkpoint.masterSnapshotId !== null) {
+      await masterRevert.applyMasterSnapshot(targetMasters, caller.user.id, tx, { snapshotId: checkpoint.masterSnapshotId, customersToDefault: customersToDefault(currentMasters, targetMasters) });
+    }
 
     await audit.record(tx, {
       event: 'config.reverted',
@@ -370,14 +393,17 @@ export function createConfigCheckpointService({
       if (checkpoint === null) throw notFound();
 
       // The checks that cost nothing, before the password: the base, nothing to revert, the refusals.
-      assertReady((await readAndPlan(checkpoint, request, undefined)).plan);
+      const early = await readAndPlan(checkpoint, request, undefined);
+      assertReady(early.plan);
 
       // The password, after every check that can fail on the target and before anything is written: a wrong password costs one of five attempts, a target that cannot be used costs none.
       await stepUp.verifyStepUp(caller, request.password);
 
       try {
         // READ COMMITTED is pinned (DL-960 C14): the count after the row locks must take a fresh snapshot, and a manual save of the automatic name that commits meanwhile must be found, not raise 40001.
-        return await transactions.run((tx) => revertInTransaction(caller, checkpointId, request, tx), { isolation: 'read-committed' });
+        // The budget is the revert's own (NFR-033: p95 5 s; 20 s to run, not the default 10 s that a loaded server can reach).
+        const reuse = checkpoint.masterSnapshotId !== null && early.targetMasters !== null ? { snapshotId: checkpoint.masterSnapshotId, masters: early.targetMasters } : null;
+        return await transactions.run((tx) => revertInTransaction(caller, checkpointId, request, reuse, tx), { isolation: 'read-committed', budget: REVERT_TRANSACTION_BUDGET });
       } catch (error) {
         // A deadlock or a serialization failure met a concurrent change: the same answer as a base that moved, and nothing was written.
         if (isConcurrencyFailure(error)) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE, { cause: error });

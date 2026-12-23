@@ -61,9 +61,10 @@ describe('the one writer of master_snapshots', () => {
     expect(hits).toEqual([]);
   });
 
-  it('is imported by the composition and the checkpoint service only: no master writer reaches it, so a master save is not slowed (NFR-010, AQP-670 AC-C32-8)', () => {
+  // The revert preview (AQP-672) names the repository only as a `Pick` of its read method, as a type: it reads today's masters and writes no snapshot. It is the one other importer.
+  it('is imported by the composition, the checkpoint service and the revert preview (a type of its read method) only: no master writer reaches it, so a master save is not slowed (NFR-010, AQP-670 AC-C32-8)', () => {
     const importers = files.filter((file) => /master-snapshot-repository['"]/.test(file.text) && file.path !== WRITER_FILE).map((file) => file.path);
-    expect(importers.sort()).toEqual(['src/server/composition.ts', 'src/server/services/config-checkpoint-service.ts']);
+    expect(importers.sort()).toEqual(['src/server/composition.ts', 'src/server/services/config-checkpoint-service.ts', 'src/server/services/config-revert-preview-service.ts']);
   });
 
   it('would fail on a third writer (the patterns match what they are meant to)', () => {

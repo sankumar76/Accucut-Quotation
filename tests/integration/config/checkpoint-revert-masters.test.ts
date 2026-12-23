@@ -8,7 +8,7 @@ import { UNLOCK_MATERIAL_DELETED_MESSAGE } from '@/lib/estimate/unlock-words';
 import { MATERIAL_DELETED_CODE } from '@/lib/estimate/calculate-words';
 import { StepUpFailed } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
-import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
+import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import type { TransactionRunner } from '@/server/repositories/transaction';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
@@ -68,11 +68,11 @@ function stepUp() {
 }
 
 /** The checkpoint service over the real repositories, with the audit service and a gate that holds each caller at the password step until every party has arrived. */
-function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void>; namer?: AutomaticCheckpointNamer; transactions?: TransactionRunner; at?: Date } = {}): ConfigCheckpointService {
+function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void>; namer?: AutomaticCheckpointNamer; transactions?: TransactionRunner; at?: Date; checkpoints?: ConfigCheckpointRepository } = {}): ConfigCheckpointService {
   const real = stepUp();
   return createConfigCheckpointService({
     configurations: configurations(),
-    checkpoints: createConfigCheckpointRepository(db().prisma),
+    checkpoints: over.checkpoints ?? createConfigCheckpointRepository(db().prisma),
     masters: db().masterRepository,
     ...revertDependenciesOver(db().prisma),
     ...(over.namer === undefined ? {} : { nameAutomaticCheckpoint: over.namer }),
@@ -783,7 +783,7 @@ describe('AC-CR3-29 (DL-959, ADR-022 Addendum 3 point 7a): a revert is never sto
     );
   }
 
-  const revert = async (checkpointId: string, over: { at?: Date } = { at: AT }) =>
+  const revert = async (checkpointId: string, over: { at?: Date; checkpoints?: ConfigCheckpointRepository } = { at: AT }) =>
     buildCheckpoints(over).revertToCheckpoint(admin, checkpointId, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() });
 
   const undoRow = async (id: string) => defined((await db().owner.query<{ name: string; kind: string; hidden: boolean }>('SELECT name, kind, hidden_at IS NOT NULL AS hidden FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]);
@@ -841,6 +841,30 @@ describe('AC-CR3-29 (DL-959, ADR-022 Addendum 3 point 7a): a revert is never sto
     const answer = await revert(id);
     expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 1000));
   }, LONG);
+
+  it('999 names held: three round trips for the name, not a thousand (AQP-671 A1): the first insert is refused, one lookup shows which names are held, the insert of the free one commits', async () => {
+    const name = 'Invented Name Three Trips';
+    const id = await target(name);
+    await hold(Array.from({ length: 999 }, (_, index) => triedName(name, index + 1)), false);
+    const real = createConfigCheckpointRepository(db().prisma);
+    const tried: string[] = [];
+    let lookups = 0;
+    const counting: ConfigCheckpointRepository = {
+      ...real,
+      insertAutomaticCheckpoint: (checkpoint, tx) => {
+        tried.push(checkpoint.name);
+        return real.insertAutomaticCheckpoint(checkpoint, tx);
+      },
+      findHeldNamePositions: (names, tx) => {
+        lookups += 1;
+        return real.findHeldNamePositions(names, tx);
+      },
+    };
+    const answer = await revert(id, { at: AT, checkpoints: counting });
+    expect(tried).toEqual([triedName(name, 1), triedName(name, 1000)]);
+    expect(lookups).toBe(1);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 1000));
+  });
 
   it('all 1000 names held (only a defect can cause it): an integrity error, not a refusal for a name, and everything is taken back', async () => {
     const name = 'Invented Name Backstop';

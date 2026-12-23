@@ -157,6 +157,12 @@ export interface ConfigCheckpointRepository {
    * Returns the new checkpoint's ID, or `null` when the name is held by any checkpoint, listed or deleted, in any letter case (the caller tries the next name).
    */
   insertAutomaticCheckpoint(checkpoint: NewAutomaticCheckpoint, tx: Transaction): Promise<string | null>;
+  /**
+   * Which of these names a checkpoint holds, listed or deleted, in any letter case: the positions (from 0, ascending) in `names` of the ones that are held. One statement for the whole list (`unnest ... WITH ORDINALITY`), on
+   * the unique index's own expression `lower(name)`, so the answer and the index cannot disagree. It tells nothing of the row. The automatic checkpoint's name search asks it once for every candidate name after the first
+   * (AQP-671 A1); the insert's `ON CONFLICT DO NOTHING` still decides, because another request may store a name between this lookup and that insert.
+   */
+  findHeldNamePositions(names: ReadonlyArray<string>, tx: Transaction): Promise<ReadonlyArray<number>>;
   /** The transaction's own time (`now()`, the same instant `created_at` takes), read once: the time in the automatic checkpoint's name and in the delete warning's "the revert of dd/mm/yyyy hh:mm" agree. */
   readTransactionTime(tx: Transaction): Promise<Date>;
 }
@@ -275,6 +281,17 @@ export function createConfigCheckpointRepository(db: PrismaClient): ConfigCheckp
           ON CONFLICT DO NOTHING
           RETURNING id::text AS "id"`;
         return z.array(z.strictObject({ id: z.uuid() })).parse(rows)[0]?.id ?? null;
+      });
+    },
+
+    findHeldNamePositions(names, tx) {
+      return withDatabaseErrors(async () => {
+        const rows = await clientFor(db, tx).$queryRaw`
+          SELECT (c.position - 1)::int AS "position"
+          FROM unnest(${[...names]}::text[]) WITH ORDINALITY AS c(name, position)
+          WHERE EXISTS (SELECT 1 FROM config_checkpoints k WHERE lower(k.name) = lower(c.name))
+          ORDER BY c.position`;
+        return z.array(z.strictObject({ position: z.number().int().nonnegative() })).parse(rows).map((row) => row.position);
       });
     },
 

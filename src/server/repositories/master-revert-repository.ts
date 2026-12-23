@@ -13,8 +13,9 @@ import { clientFor, type Transaction } from './transaction';
  *
  *   - `lockMasters` takes `LOCK TABLE ... IN SHARE ROW EXCLUSIVE MODE` on the six tables the revert writes, **in one fixed order** (the same mode every master writer already uses, so a master save and a revert queue behind
  *     each other and never deadlock on the order; two reverts serialise on the first table). Plain reads are not held up. A caller reads the masters and their hash **after** this, under the locks.
- *   - `applyMasterSnapshot` makes the five masters equal the target, **set-based**: every statement carries the whole list as one `jsonb_to_recordset` parameter, so the work is a fixed number of statements however many
- *     rows there are (NFR-033, R-C3-1: 500 customers x 50 items is 25,000 rate cells), and a name is never built into SQL (every value is a parameter).
+ *   - `applyMasterSnapshot` makes the five masters equal the target, **set-based**: every statement carries the whole list as one `jsonb_to_recordset` parameter (the customer-rate cells are read from the stored snapshot row by
+ *     its ID instead, `ApplyMasterSnapshotOptions.snapshotId`), so the work is a fixed number of statements however many rows there are (NFR-033, R-C3-1: 500 customers x 50 items is 25,000 rate cells), and a name is never
+ *     built into SQL (every value is a parameter).
  *
  * **What it writes** (the counts of `lib/config/revert-plan.ts` follow from the same rules): process items come back with their original IDs, and the ones the target lacks go with their customer rates (the runtime role
  * may delete them); a customer in the target gets exactly the target's cells, and a customer the target lacks keeps its values and gets the item's restored default for an item that came back; a material is restored or
@@ -51,6 +52,12 @@ export const MASTER_APPLY_STEPS = [
 export type MasterApplyStep = (typeof MASTER_APPLY_STEPS)[number];
 
 export interface ApplyMasterSnapshotOptions {
+  /**
+   * The stored snapshot row (`master_snapshots.id`) the target was read from, which is the row of the checkpoint the revert goes to. The customer-rate cells are the bulk of a snapshot (25,000 at the planning volume), and the
+   * three statements that write them read them from that row by this ID, so they are not sent to the database again for each statement (AQP-671 A4, architect analysis). The caller owns that `target` and the row are the same state;
+   * a row that does not exist is refused before anything is written.
+   */
+  readonly snapshotId: string;
   /** The customers the target does not hold, from the plan (`customersToDefault` in `revert-plan.ts`): each gets the restored default for a cell it lacks (#1203 review QLT-04). */
   readonly customersToDefault: ReadonlyArray<string>;
   /** Runs after each step, inside the transaction. For the fault-injection tests only; production passes nothing. */
@@ -84,21 +91,6 @@ export interface MasterRevertRepository {
 /** The order the six tables are locked in. Every other writer locks one of them, so any order is safe against them; two reverts need the same order, which this is. */
 export const MASTER_LOCK_ORDER = ['process_items', 'materials', 'treatments', 'exchange_rates', 'customers', 'customer_rates'] as const;
 
-/** The target's customer-rate cells as three parallel arrays (customer, item, value as text), so the whole list is three parameters and the statements read it with `unnest`, not by parsing a JSON document each time. */
-function rateCells(target: MasterSnapshot): { readonly customers: string[]; readonly items: string[]; readonly values: string[] } {
-  const customers: string[] = [];
-  const items: string[] = [];
-  const values: string[] = [];
-  for (const { customerId, rates } of target.customerRates) {
-    for (const [itemId, value] of Object.entries(rates)) {
-      customers.push(customerId);
-      items.push(itemId);
-      values.push(value);
-    }
-  }
-  return { customers, items, values };
-}
-
 type ApplyClient = ReturnType<typeof clientFor>;
 type StepDone = (step: MasterApplyStep) => Promise<void>;
 
@@ -130,10 +122,15 @@ async function applyProcessItems(client: ApplyClient, target: MasterSnapshot, do
  * 2. Customer rates. A customer the target holds gets exactly the target's cells: a cell it lists is written, one it does not list goes. `customersToDefault` are the customers the target does not hold (the plan's own
  * list, taken from today's state before any step ran, because step 1 has already removed the cells of a removed item and a customer whose every cell was one of those has no row left to find them by).
  */
-async function applyCustomerRates(client: ApplyClient, target: MasterSnapshot, customersToDefault: ReadonlyArray<string>, done: StepDone): Promise<void> {
-  const { customers, items, values } = rateCells(target);
+async function applyCustomerRates(client: ApplyClient, snapshotId: string, customersToDefault: ReadonlyArray<string>, done: StepDone): Promise<void> {
+  // The cells of the stored snapshot (`customerRates` is a list of `{ customerId, rates: { itemId: value } }`), one row each. The same expansion opens each of the three statements below: it is read by the database, never sent.
   await client.$executeRaw`
-    WITH t AS (SELECT * FROM unnest(${customers}::uuid[], ${items}::uuid[]) AS x(customer_id, item_id))
+    WITH t AS (
+      SELECT (c.entry ->> 'customerId')::uuid AS customer_id, r.item_id::uuid AS item_id
+      FROM master_snapshots s
+      CROSS JOIN LATERAL jsonb_array_elements(s.snapshot -> 'customerRates') AS c(entry)
+      CROSS JOIN LATERAL jsonb_each_text(c.entry -> 'rates') AS r(item_id, value)
+      WHERE s.id = ${snapshotId}::uuid)
     DELETE FROM customer_rates cr
     WHERE cr.customer_id IN (SELECT customer_id FROM t)
       AND NOT EXISTS (SELECT 1 FROM t WHERE t.customer_id = cr.customer_id AND t.item_id = cr.process_item_id)`;
@@ -142,13 +139,25 @@ async function applyCustomerRates(client: ApplyClient, target: MasterSnapshot, c
   // Only the cells that differ are written, as one join (not one index probe per cell): an UPDATE of the rows whose value changes, then an INSERT of the cells the customer lacks. A customer that no longer exists has no
   // rows to restore: the join to `customers` leaves its cells out.
   await client.$executeRaw`
+    WITH t AS (
+      SELECT (c.entry ->> 'customerId')::uuid AS customer_id, r.item_id::uuid AS item_id, r.value AS value
+      FROM master_snapshots s
+      CROSS JOIN LATERAL jsonb_array_elements(s.snapshot -> 'customerRates') AS c(entry)
+      CROSS JOIN LATERAL jsonb_each_text(c.entry -> 'rates') AS r(item_id, value)
+      WHERE s.id = ${snapshotId}::uuid)
     UPDATE customer_rates cr SET value = t.value::numeric, updated_at = now()
-    FROM unnest(${customers}::uuid[], ${items}::uuid[], ${values}::text[]) AS t(customer_id, item_id, value)
+    FROM t
     WHERE cr.customer_id = t.customer_id AND cr.process_item_id = t.item_id AND cr.value IS DISTINCT FROM t.value::numeric`;
   await client.$executeRaw`
+    WITH t AS (
+      SELECT (c.entry ->> 'customerId')::uuid AS customer_id, r.item_id::uuid AS item_id, r.value AS value
+      FROM master_snapshots s
+      CROSS JOIN LATERAL jsonb_array_elements(s.snapshot -> 'customerRates') AS c(entry)
+      CROSS JOIN LATERAL jsonb_each_text(c.entry -> 'rates') AS r(item_id, value)
+      WHERE s.id = ${snapshotId}::uuid)
     INSERT INTO customer_rates (customer_id, process_item_id, value)
     SELECT t.customer_id, t.item_id, t.value::numeric
-    FROM unnest(${customers}::uuid[], ${items}::uuid[], ${values}::text[]) AS t(customer_id, item_id, value)
+    FROM t
     JOIN customers c ON c.id = t.customer_id
     WHERE NOT EXISTS (SELECT 1 FROM customer_rates cr WHERE cr.customer_id = t.customer_id AND cr.process_item_id = t.item_id)
     ON CONFLICT (customer_id, process_item_id) DO NOTHING`;
@@ -285,9 +294,12 @@ export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepo
         const done = async (step: MasterApplyStep): Promise<void> => {
           await options.afterStep?.(step);
         };
+        // The row the customer cells are read from must exist: without it the three statements would find no cell, change nothing and look like a revert that worked. Nothing is written before this.
+        const stored = z.array(z.strictObject({ found: z.number().int() })).parse(await client.$queryRaw`SELECT 1::int AS "found" FROM master_snapshots WHERE id = ${options.snapshotId}::uuid`);
+        if (stored.length === 0) throw new Error('The master snapshot to apply is not stored.');
         // Five lists, one function each, in the order the steps are named (MASTER_APPLY_STEPS).
         await applyProcessItems(client, target, done);
-        await applyCustomerRates(client, target, options.customersToDefault, done);
+        await applyCustomerRates(client, options.snapshotId, options.customersToDefault, done);
         await applyMaterials(client, target, done);
         await applyTreatments(client, target, done);
         await applyExchangeRates(client, target, actorId, done);

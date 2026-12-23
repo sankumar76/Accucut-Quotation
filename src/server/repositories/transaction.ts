@@ -58,6 +58,22 @@ export const IMPORT_TRANSACTION_BUDGET: TransactionBudget = {
 };
 
 /**
+ * The revert of the configuration and the master data (CR-03, AQP-671; ADR-022 Addendum 3 point 7f). Its p95 target is 5 s at the planning volume (NFR-033: 500 customers x 50 items, 25,000 rate cells), so the 10 s default of
+ * the runner left a revert on a loaded server no more than twice its own target before Prisma ended the transaction in the middle of the apply. 20 s to run is four times the target; 10 s per statement is the pool's own limit, set here
+ * again so the budget says it. The wait for a connection stays 5 s as for every call.
+ *
+ * What the longer transaction costs, and why 20 s is the most it may be: the revert holds the six master table locks (SHARE ROW EXCLUSIVE) from the first statement to the commit, so every master write waits that long at most, and
+ * a revert is rare and Admin only. It must stay below both 30 s limits: the pool's idle-in-transaction limit (`POOL_SETTINGS.app.idleInTransactionTimeoutMillis`, 30 s), so a pause between two statements cannot end the session
+ * first, and the import's own 30 s (`CUSTOMER_IMPORT_CHANGE_MARGIN_MS`): the margin of the import preview's change check covers every writer of a customer row, and the revert writes customer rate cells, never a customer, so
+ * it does not have to raise that margin; a revert that ever wrote a customer row would have to stay below it.
+ */
+export const REVERT_TRANSACTION_BUDGET: TransactionBudget = {
+  maxWaitMilliseconds: 5_000,
+  timeoutMilliseconds: 20_000,
+  statementTimeoutMilliseconds: 10_000,
+};
+
+/**
  * How long before a preview's `previewedAt` a customer write still counts as "changed since the preview" (ADR-023 12.2.6, risk R-C4-15). A customer write sets `updated_at` to the start of its own transaction, so a writer that
  * began before the preview and committed after the preview had read is invisible to the preview and looks older than it. Such a write lasts at most the import's own transaction budget, and this margin **is** that budget, so
  * the two cannot drift: a customer writer whose transaction can run longer must raise the budget, and with it the margin.

@@ -51,6 +51,8 @@ interface World {
   readonly snapshots: FakeMasterSnapshotRepository;
   readonly inserts: Array<{ baseNumber: number; snapshot: unknown; reason: string; createdBy: string }>;
   readonly reads: { latest: number; byId: number; checkpointInserts: number; checkpointLists: number };
+  /** The automatic checkpoint's name search: every name an insert was tried with, in order, and how many times the database was asked which of a list of names are held (AQP-671 A1). */
+  readonly automatic: { readonly tried: string[]; lookups: number };
   readonly passwords: string[];
   readonly audit: ReturnType<typeof createFakeAuditWorld>;
   readonly masters: FakeRevertMasters;
@@ -75,10 +77,11 @@ const seeded = (): CheckpointRecord[] =>
   }));
 
 /** Two versions (the seed, and the seed with an input inserted) unless a test gives its own; `whenPasswordChecked` runs at the moment the password is checked. */
-function world(options: { readonly seedCheckpoints?: boolean; readonly versions?: ReadonlyArray<ConfigVersionRecord>; readonly rates?: typeof RATES; readonly whenPasswordChecked?: (versions: ConfigVersionRecord[]) => void; readonly stepUp?: (password: string) => void } = {}): World {
+function world(options: { readonly seedCheckpoints?: boolean; readonly versions?: ReadonlyArray<ConfigVersionRecord>; readonly rates?: typeof RATES; readonly whenPasswordChecked?: (versions: ConfigVersionRecord[]) => void; readonly stepUp?: (password: string) => void; readonly beforeAutomaticInsert?: (name: string, w: { readonly rows: CheckpointRecord[] }) => void } = {}): World {
   const versions = [...(options.versions ?? [record(1, seedConfig), record(2, withInsert(seedConfig))])];
   const inserts: World['inserts'] = [];
   const reads = { latest: 0, byId: 0, checkpointInserts: 0, checkpointLists: 0 };
+  const automatic: World['automatic'] = { tried: [], lookups: 0 };
   const passwords: string[] = [];
   const configurations: ConfigRepository = {
     insertSeedVersionIfNone: () => Promise.resolve(false),
@@ -113,6 +116,15 @@ function world(options: { readonly seedCheckpoints?: boolean; readonly versions?
       reads.checkpointLists += 1;
       return fake.listCheckpoints();
     },
+    insertAutomaticCheckpoint: (checkpoint, tx) => {
+      automatic.tried.push(checkpoint.name);
+      options.beforeAutomaticInsert?.(checkpoint.name, fake);
+      return fake.insertAutomaticCheckpoint(checkpoint, tx);
+    },
+    findHeldNamePositions: (names, tx) => {
+      automatic.lookups += 1;
+      return fake.findHeldNamePositions(names, tx);
+    },
   };
   const audit = createFakeAuditWorld();
   const revertMasters = createFakeRevertMasters();
@@ -136,7 +148,7 @@ function world(options: { readonly seedCheckpoints?: boolean; readonly versions?
     audit: createAuditService({ audit: audit.audit }),
     cache: createConfigVersionCache(),
   });
-  return { service, versions, checkpoints: fake, snapshots, inserts, reads, passwords, audit, masters: revertMasters };
+  return { service, versions, checkpoints: fake, snapshots, inserts, reads, automatic, passwords, audit, masters: revertMasters };
 }
 
 type Refusal = Error & { code?: string; httpStatus?: number; currentVersion?: number; fields?: ReadonlyArray<{ field: string; message: string }> };
@@ -391,8 +403,8 @@ describe('AC-CR3-29: the automatic checkpoint\'s name never stops a revert', () 
   /** The fake world's clock is 2026-11-06T10:00:00Z; the names the revert to "Original configuration" would try, for tries `from` to `to`. */
   const AT = new Date('2026-11-06T10:00:00.000Z');
   const triedNames = (from: number, to: number): string[] => Array.from({ length: to - from + 1 }, (_, index) => automaticCheckpointName({ targetName: 'Original configuration', at: AT, attempt: from + index }));
-  const holding = (w: ReturnType<typeof world>, names: ReadonlyArray<string>): void => {
-    names.forEach((name, index) => w.checkpoints.rows.push({ id: `00000000-0000-4000-8000-0eee${String(index + 1).padStart(8, '0')}`, name, versionId: idOf(1), versionNumber: 1, createdAt: new Date('2026-11-01T00:00:00.000Z'), createdByName: 'Invented Admin', createdBy: null, kind: 'MANUAL', masterSnapshotId: null, contentHash: null }));
+  const holding = (w: { readonly checkpoints: { readonly rows: CheckpointRecord[] } }, names: ReadonlyArray<string>, from = 0): void => {
+    names.forEach((name, index) => w.checkpoints.rows.push({ id: `00000000-0000-4000-8000-0eee${String(from + index + 1).padStart(8, '0')}`, name, versionId: idOf(1), versionNumber: 1, createdAt: new Date('2026-11-01T00:00:00.000Z'), createdByName: 'Invented Admin', createdBy: null, kind: 'MANUAL', masterSnapshotId: null, contentHash: null }));
   };
 
   it('takes the next free name when the first names are held by other checkpoints (listed or deleted look the same to the insert: one row holds the name)', async () => {
@@ -415,6 +427,50 @@ describe('AC-CR3-29: the automatic checkpoint\'s name never stops a revert', () 
     holding(w, triedNames(1, AUTOMATIC_NAME_MAX_ATTEMPT - 1));
     const answer = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE });
     expect(defined(w.checkpoints.rows.find((row) => row.id === answer.undoCheckpointId)).name).toMatch(/ IST \(1000\)$/);
+  });
+
+  it('asks the database once which of the names are held, instead of one insert per held name (AQP-671 A1): 999 held is the first try, one lookup and the last try', async () => {
+    const w = world({ seedCheckpoints: true });
+    holding(w, triedNames(1, AUTOMATIC_NAME_MAX_ATTEMPT - 1));
+    const answer = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE });
+    expect(w.automatic.tried).toEqual([triedNames(1, 1)[0], triedNames(AUTOMATIC_NAME_MAX_ATTEMPT, AUTOMATIC_NAME_MAX_ATTEMPT)[0]]);
+    expect(w.automatic.lookups).toBe(1);
+    expect(defined(w.checkpoints.rows.find((row) => row.id === answer.undoCheckpointId)).name).toMatch(/ IST \(1000\)$/);
+  });
+
+  it('asks nothing when the first name is free: one insert, no lookup', async () => {
+    const w = world({ seedCheckpoints: true });
+    await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE });
+    expect(w.automatic.tried).toEqual(triedNames(1, 1));
+    expect(w.automatic.lookups).toBe(0);
+  });
+
+  it('takes the first free name the lookup shows, case ignored: (1) and (2) held, one of them in other letters, the revert takes (3)', async () => {
+    const w = world({ seedCheckpoints: true });
+    holding(w, [triedNames(1, 1)[0] ?? '', defined(triedNames(2, 2)[0]).toUpperCase()]);
+    const answer = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE });
+    expect(defined(w.checkpoints.rows.find((row) => row.id === answer.undoCheckpointId)).name).toBe(triedNames(3, 3)[0]);
+    expect(w.automatic.lookups).toBe(1);
+  });
+
+  it('repeats the lookup after a lost race: the free name the lookup showed is taken before the insert, so that try is refused and the next lookup starts after it', async () => {
+    let lost = false;
+    const w = world({
+      seedCheckpoints: true,
+      beforeAutomaticInsert: (name, fake) => {
+        // The second insert is the one for the name the lookup showed (4): another request stores it, and 5, first.
+        if (name === triedNames(4, 4)[0] && !lost) {
+          lost = true;
+          holding({ checkpoints: fake }, triedNames(4, 5), 100);
+        }
+      },
+    });
+    holding(w, triedNames(1, 3));
+    const answer = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE });
+    expect(lost).toBe(true);
+    expect(w.automatic.tried).toEqual([triedNames(1, 1)[0], triedNames(4, 4)[0], triedNames(6, 6)[0]]);
+    expect(w.automatic.lookups).toBe(2);
+    expect(defined(w.checkpoints.rows.find((row) => row.id === answer.undoCheckpointId)).name).toBe(triedNames(6, 6)[0]);
   });
 
   it('at the backstop (all 1000 names held, which only a defect can cause) fails as an integrity error and the revert takes everything back: no version, no entry', async () => {

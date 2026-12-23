@@ -255,6 +255,15 @@ describe('AC-C32-5: a hidden checkpoint is in no read but the name check, one te
     expect(await checkpointRepository.findNameHolder(uniqueName('holder nobody'))).toBeNull();
   });
 
+  it('findHeldNamePositions answers for a whole list in one statement: the positions of the names a checkpoint holds, listed or deleted, in any letter case, and none for a list nobody holds (AQP-671 A1)', async () => {
+    const listedName = uniqueName('held positions listed');
+    await service.saveCheckpoint(admin, { name: listedName, confirmSameState: true });
+    const names = [uniqueName('held positions free one'), hiddenName.toUpperCase(), uniqueName('held positions free two'), listedName.toLowerCase(), `  ${listedName}  `.trim()];
+    expect(await db.transactions.run((tx) => checkpointRepository.findHeldNamePositions(names, tx))).toEqual([1, 3, 4]);
+    expect(await db.transactions.run((tx) => checkpointRepository.findHeldNamePositions([uniqueName('held positions nobody')], tx))).toEqual([]);
+    expect(await db.transactions.run((tx) => checkpointRepository.findHeldNamePositions([], tx))).toEqual([]);
+  });
+
   it('a hidden row\'s hidden_by is never in a row the repository returns', async () => {
     for (const row of await checkpointRepository.listCheckpoints()) expect(Object.keys(row)).not.toContain('hiddenBy');
   });

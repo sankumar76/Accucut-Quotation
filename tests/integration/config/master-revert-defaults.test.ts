@@ -47,7 +47,8 @@ describe('QLT-04: a customer whose every cell belongs to a removed item still ge
     await db.transactions.run(async (tx) => {
       const repository = createMasterRevertRepository(db.prisma);
       await repository.lockMasters(tx);
-      await repository.applyMasterSnapshot(target, admin, tx, { customersToDefault: customersToDefault(today, target) });
+      const { id: snapshotId } = await createMasterSnapshotRepository(db.prisma).upsertMasterSnapshot(tx, target, admin);
+      await repository.applyMasterSnapshot(target, admin, tx, { snapshotId, customersToDefault: customersToDefault(today, target) });
     });
 
     const { rows } = await db.owner.query<{ item: string; value: string }>('SELECT process_item_id::text AS item, value::text AS value FROM customer_rates WHERE customer_id = $1::uuid ORDER BY process_item_id', [customer]);

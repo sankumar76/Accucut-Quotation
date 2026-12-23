@@ -6,7 +6,7 @@ import type { MasterSnapshot, SnapshotMaterial } from '@/lib/config/master-snaps
 import { removedMaterialIds } from '@/lib/config/revert-plan';
 import type { ConfigRepository, ConfigVersionRecord } from '@/server/repositories/config-repository';
 import type { MasterRevertRepository } from '@/server/repositories/master-revert-repository';
-import type { TransactionOptions, TransactionRunner } from '@/server/repositories/transaction';
+import { REVERT_TRANSACTION_BUDGET, type TransactionOptions, type TransactionRunner } from '@/server/repositories/transaction';
 import { createAuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
@@ -57,12 +57,17 @@ const withMaterials = (materials: ReadonlyArray<SnapshotMaterial>): MasterSnapsh
 interface Recorded {
   readonly events: string[];
   readonly isolations: Array<TransactionOptions['isolation'] | undefined>;
+  readonly budgets: Array<TransactionOptions['budget'] | undefined>;
   readonly locked: Array<ReadonlyArray<string>>;
+  /** The IDs of the stored snapshots read, in order (the early read and, when it cannot be reused, the read under the locks). */
+  readonly storedReads: string[];
+  /** The options of every apply: the apply reads the customer cells from the stored snapshot it is told (A4), so that ID must be the locked checkpoint's. */
+  readonly applied: Array<Parameters<MasterRevertRepository['applyMasterSnapshot']>[3]>;
 }
 
 /** The service over spies: a target that holds master data (`target`), today's masters (`today`), and every call of the revert's statements logged in order. */
-function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown) {
-  const recorded: Recorded = { events: [], isolations: [], locked: [] };
+function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown, options: { readonly lockedSnapshotId?: string } = {}) {
+  const recorded: Recorded = { events: [], isolations: [], budgets: [], locked: [], storedReads: [], applied: [] };
   const versions: ConfigVersionRecord[] = [{ id: VERSION_ID, number: 1, snapshot: seedConfig, createdBy: null, reason: 'Invented', createdAt: new Date('2026-11-05T09:00:00.000Z') }];
   const configurations: ConfigRepository = {
     insertSeedVersionIfNone: () => Promise.resolve(false),
@@ -80,9 +85,12 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
     findVisibleTarget: () => Promise.resolve({ id: TARGET_ID, name: 'Invented Unit Target', versionId: VERSION_ID, versionNumber: 1, masterSnapshotId: TARGET_SNAPSHOT_ID, kind: 'MANUAL' as const }),
     lockVisibleTarget: () => {
       recorded.events.push('lock-target');
-      return Promise.resolve({ id: TARGET_ID, name: 'Invented Unit Target', versionId: VERSION_ID, versionNumber: 1, masterSnapshotId: TARGET_SNAPSHOT_ID, kind: 'MANUAL' as const });
+      return Promise.resolve({ id: TARGET_ID, name: 'Invented Unit Target', versionId: VERSION_ID, versionNumber: 1, masterSnapshotId: options.lockedSnapshotId ?? TARGET_SNAPSHOT_ID, kind: 'MANUAL' as const });
     },
-    readStoredSnapshot: () => Promise.resolve(target),
+    readStoredSnapshot: (snapshotId: string) => {
+      recorded.storedReads.push(snapshotId);
+      return Promise.resolve(target);
+    },
   };
   const masterRevert: MasterRevertRepository = {
     lockMasters: () => {
@@ -99,7 +107,8 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
       return Promise.resolve(new Map());
     },
     listHeldNames: () => Promise.resolve({ materials: [], treatments: [] }),
-    applyMasterSnapshot: () => {
+    applyMasterSnapshot: (_target, _actor, _tx, applyOptions) => {
+      recorded.applied.push(applyOptions);
       recorded.events.push('apply');
       return Promise.resolve();
     },
@@ -108,6 +117,7 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
   const transactions: TransactionRunner = {
     run: (work, options) => {
       recorded.isolations.push(options?.isolation);
+      recorded.budgets.push(options?.budget);
       if (rejectTransactionWith !== undefined) return Promise.reject(rejectTransactionWith instanceof Error ? rejectTransactionWith : new Error('rejected'));
       return audit.transactions.run((tx) => work(tx), options);
     },
@@ -162,6 +172,41 @@ describe('QLT-01: the revert locks the materials it will remove, after the table
     const w = world(today, target);
     await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
     expect(w.recorded.isolations).toEqual(['read-committed']);
+  });
+});
+
+describe('AQP-671 (architect analysis, transaction budget): the revert transaction has its own budget', () => {
+  it('runs with REVERT_TRANSACTION_BUDGET (5 s to wait, 20 s to run, 10 s per statement), so a loaded machine does not end it at the pool\'s default 10 s', async () => {
+    const w = world(withMaterials([material(KEPT), material(ADDED_LATER)]), withMaterials([material(KEPT)]));
+    await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
+    expect(w.recorded.budgets).toEqual([REVERT_TRANSACTION_BUDGET]);
+  });
+});
+
+describe('AQP-671 A4 (architect analysis): the apply reads the customer cells from the stored snapshot', () => {
+  it('is told the ID of the snapshot the locked checkpoint names, and sends no cells of its own', async () => {
+    const w = world(withMaterials([material(KEPT), material(ADDED_LATER)]), withMaterials([material(KEPT)]));
+    await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
+    expect(w.recorded.applied).toHaveLength(1);
+    expect(defined(w.recorded.applied[0]).snapshotId).toBe(TARGET_SNAPSHOT_ID);
+  });
+});
+
+describe('AQP-671 A2 (architect analysis): the target\'s stored snapshot is read once', () => {
+  const today = withMaterials([material(KEPT), material(ADDED_LATER)]);
+  const target = withMaterials([material(KEPT)]);
+
+  it('reads it in the early checks and reuses it under the locks when the locked checkpoint still names the same snapshot (a stored snapshot never changes)', async () => {
+    const w = world(today, target);
+    await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
+    expect(w.recorded.storedReads).toEqual([TARGET_SNAPSHOT_ID]);
+  });
+
+  it('reads the snapshot again under the locks when the locked checkpoint names another one', async () => {
+    const other = '00000000-0000-4000-8000-0eee0000ff02';
+    const w = world(today, target, undefined, { lockedSnapshotId: other });
+    await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
+    expect(w.recorded.storedReads).toEqual([TARGET_SNAPSHOT_ID, other]);
   });
 });
 
