@@ -1,4 +1,4 @@
-import type { DeletedCheckpointRecord, DeletedCheckpointRepository } from '../../src/server/repositories/deleted-checkpoint-repository';
+import type { DeletedCheckpointRecord, DeletedCheckpointRepository, PurgeOutcome } from '../../src/server/repositories/deleted-checkpoint-repository';
 
 import type { FakeCheckpointRepository } from './fake-checkpoints';
 
@@ -15,11 +15,15 @@ export interface FakeDeletedCheckpointRepository extends DeletedCheckpointReposi
   hold(id: string): void;
   release(id: string): void;
   /** How many times each method was called. */
-  readonly calls: { lists: number; finds: number; locks: number; restores: number };
+  readonly calls: { lists: number; finds: number; locks: number; restores: number; purgeLocks: number; purges: number };
   /** The next un-hide fails with this error (a fault between the audit entry and the un-hide). */
   failRestoreWith: Error | null;
   /** The next un-hide reports this many changed rows instead of doing its work (a fault the service must not accept). `null` is the true count. */
   restoreChanges: number | null;
+  /** The next permanent delete fails with this error (a fault inside the function, after the audit entry). */
+  failPurgeWith: Error | null;
+  /** The next permanent delete answers this instead of doing its work (`busy`: the function's table lock was not granted in 200 ms; `gone`: no hidden checkpoint had the ID). `null` is the true work. */
+  purgeAnswers: PurgeOutcome | null;
 }
 
 const FIRST_DELETED_AT = new Date('2026-11-10T08:00:00.000Z');
@@ -36,9 +40,11 @@ export function createFakeDeletedCheckpointRepository(checkpoints: FakeCheckpoin
   };
 
   const fake: FakeDeletedCheckpointRepository = {
-    calls: { lists: 0, finds: 0, locks: 0, restores: 0 },
+    calls: { lists: 0, finds: 0, locks: 0, restores: 0, purgeLocks: 0, purges: 0 },
     failRestoreWith: null,
     restoreChanges: null,
+    failPurgeWith: null,
+    purgeAnswers: null,
     deleteForTest(id, by = 'Invented Admin', at) {
       counter += 1;
       const deletedAt = at ?? new Date(FIRST_DELETED_AT.getTime() + counter * 60_000);
@@ -75,6 +81,27 @@ export function createFakeDeletedCheckpointRepository(checkpoints: FakeCheckpoin
       checkpoints.restore(id);
       meta.delete(id);
       return Promise.resolve(1);
+    },
+    lockDeletedForPurge(id) {
+      fake.calls.purgeLocks += 1;
+      if (held.has(id)) return Promise.resolve({ status: 'busy' });
+      const record = recordOf(id);
+      return Promise.resolve(
+        record === null ? { status: 'gone' } : { status: 'locked', checkpoint: { id: record.id, name: record.name, kind: record.kind, savedAt: record.createdAt, deletedAt: record.deletedAt } },
+      );
+    },
+    purgeCheckpoint(id) {
+      fake.calls.purges += 1;
+      const failure = fake.failPurgeWith;
+      if (failure !== null) {
+        fake.failPurgeWith = null;
+        return Promise.reject(failure);
+      }
+      if (fake.purgeAnswers !== null) return Promise.resolve(fake.purgeAnswers);
+      if (!meta.has(id)) return Promise.resolve('gone');
+      checkpoints.remove(id);
+      meta.delete(id);
+      return Promise.resolve('purged');
     },
   };
   return fake;

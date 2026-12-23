@@ -1,4 +1,5 @@
-import { CHECKPOINT_RESTORED_EVENT } from '../../lib/config/checkpoint-audit-events';
+import { CHECKPOINT_DELETED_EVENT, CHECKPOINT_RESTORED_EVENT } from '../../lib/config/checkpoint-audit-events';
+import { PURGE_BUSY_MESSAGE, purgedAuditLabel } from '../../lib/config/checkpoint-purge';
 import { DELETED_CHECKPOINT_NOT_FOUND_MESSAGE, RESTORE_BUSY_MESSAGE, restoredAuditLabel } from '../../lib/config/checkpoint-restore';
 import type { CheckpointKind, CheckpointScope } from '../../lib/config/checkpoint';
 import { hashMasterSnapshot } from '../../lib/config/master-snapshot-hash';
@@ -15,7 +16,7 @@ import type { CheckpointView } from './config-checkpoint-service';
 import type { StepUpService } from './step-up-service';
 
 /**
- * The Deleted checkpoints view and Restore (CR-03, AQP-678; FR-142; ADR-022 Decisions 1 and 4 and Addendums 2 and 3; AC-CR3-27 to AC-CR3-29, AC-CR3-33; NFR-004, NFR-011). Both are for the Admin alone
+ * The Deleted checkpoints view, Restore and Delete permanently (CR-03, AQP-678 and AQP-679; FR-142; ADR-022 Decisions 1 and 4 and Addendums 2 and 3; AC-CR3-27 to AC-CR3-29, AC-CR3-33; NFR-004, NFR-011). Both are for the Admin alone
  * (`assertMayEditConfiguration`, checked first, again, even though the route's manifest row refuses a Lead and an Engineer before this runs). Nothing this service answers holds a snapshot, a formula or a rate:
  * a checkpoint is a name, a number, a time, a person's name and, for the Admin, whether it matches the state the portal is in now.
  *
@@ -50,6 +51,11 @@ export interface RestoreCheckpointRequest {
   readonly password: string;
 }
 
+export interface PurgeCheckpointRequest {
+  /** The Admin's own password (NFR-004). It reaches `verifyStepUp` and nowhere else. */
+  readonly password: string;
+}
+
 export interface RestoreCheckpointResult {
   /** The checkpoint as the main list shows it, listed again. */
   readonly checkpoint: CheckpointView;
@@ -60,6 +66,11 @@ export interface DeletedCheckpointService {
   listDeletedCheckpoints(caller: ConfigEditCaller): Promise<DeletedCheckpointsView>;
   /** `POST /config/checkpoints/deleted/{id}/restore`: after the checks and the password, one audit entry, written first, and the one-row un-hide, in one transaction. */
   restoreCheckpoint(caller: ConfigEditCaller, checkpointId: string, request: RestoreCheckpointRequest): Promise<RestoreCheckpointResult>;
+  /**
+   * `DELETE /config/checkpoints/deleted/{id}` (ADR-022 Addendum 2 point 4.3): after the checks and the password, one `READ COMMITTED` transaction that locks the row, writes the one `config.checkpoint_deleted`
+   * entry and then calls `purge_hidden_checkpoint`. Answers nothing (204).
+   */
+  purgeCheckpoint(caller: ConfigEditCaller, checkpointId: string, request: PurgeCheckpointRequest): Promise<void>;
 }
 
 export interface DeletedCheckpointDependencies {
@@ -152,6 +163,44 @@ export function createDeletedCheckpointService({ deleted, configurations, snapsh
         const latest = await configurations.findLatestRef(tx);
         const todayHash = hashMasterSnapshot(await snapshots.readMasterSnapshot(tx));
         return { checkpoint: checkpointView(found, latest !== null && isCurrentCheckpoint(found, latest.id, todayHash)) };
+      });
+    },
+
+    /**
+     * **A permanent delete, in this order** (ADR-022 Addendum 2 point 4.3; a refusal that can be known first costs no password try):
+     *   1. the role;
+     *   2. the checkpoint among the **deleted** ones: unknown, listed, the original configuration (never deleted, so never here) or already removed is 404 `CHECKPOINT_NOT_FOUND`;
+     *   3. **the password** on the shared `stepup` key;
+     *   4. one transaction, **`READ COMMITTED`** (no isolation is named, so the function's orphan check takes a fresh snapshot after its table lock is granted, and the function refuses any other level):
+     *      the row is locked `FOR UPDATE NOWAIT` (busy is 409 `CHECKPOINT_BUSY`, gone is 404), the `config.checkpoint_deleted` entry is written **first**, because the database refuses the removal
+     *      without it, then `purge_hidden_checkpoint`. The function waits at most 200 ms for its table lock: that wait ends as `busy`, and the throw rolls the entry back, so nothing is written.
+     * Never a removed checkpoint without its entry, and never an entry with the checkpoint still there after the commit.
+     */
+    async purgeCheckpoint(caller, checkpointId, request) {
+      assertMayEditConfiguration(caller.user);
+      const found = await deleted.findDeleted(checkpointId);
+      if (found === null) throw notFound();
+
+      await stepUp.verifyStepUp(caller, request.password);
+
+      await transactions.run(async (tx) => {
+        const lock = await deleted.lockDeletedForPurge(checkpointId, tx);
+        if (lock.status === 'busy') throw new ConflictError(PURGE_BUSY_MESSAGE, { code: CHECKPOINT_BUSY_CODE });
+        if (lock.status === 'gone') throw notFound();
+        const locked = lock.checkpoint;
+        await audit.record(tx, {
+          event: CHECKPOINT_DELETED_EVENT,
+          actorId: caller.user.id,
+          actorLabel: caller.user.name,
+          requestId: caller.requestId,
+          object: { id: locked.id, label: purgedAuditLabel(locked.name) },
+          before: { kind: locked.kind, savedAt: locked.savedAt.toISOString(), deletedAt: locked.deletedAt.toISOString() },
+          after: { erased: true },
+        });
+        const outcome = await deleted.purgeCheckpoint(locked.id, tx);
+        // Both of these throw inside the transaction, so the entry is rolled back with them: a refused delete writes no entry.
+        if (outcome === 'busy') throw new ConflictError(PURGE_BUSY_MESSAGE, { code: CHECKPOINT_BUSY_CODE });
+        if (outcome === 'gone') throw notFound();
       });
     },
   };
