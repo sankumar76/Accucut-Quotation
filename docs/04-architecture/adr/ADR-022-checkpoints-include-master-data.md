@@ -1,8 +1,8 @@
-# ADR-022: Checkpoints include master data (CR-03), with a hide-only delete (superseded in part by Addendum 2: Deleted checkpoints, Restore and Delete permanently)
+# ADR-022: Checkpoints include master data (CR-03), with a hide-only delete (superseded in part by Addendum 2: Deleted checkpoints, Restore and Delete permanently; and by Addendum 3: one name across listed and deleted checkpoints)
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date) is Accepted** by master's view **DL-957** (CONDITIONAL GO, C6 to C12; C6, C7 and C8 are answered in this edit, C9 is met by DL-958). It adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. The delivery lead answered Q-del-5 (OQ-PM-40) **A** (DL-958): "Original configuration" stays configuration only, and a revert to it leaves all master data alone. Where an addendum and the body differ, the later addendum wins |
+| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date) is Accepted** by master's view **DL-957** (CONDITIONAL GO, C6 to C12; C6, C7 and C8 are answered in this edit, C9 is met by DL-958). It adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. The delivery lead answered Q-del-5 (OQ-PM-40) **A** (DL-958): "Original configuration" stays configuration only, and a revert to it leaves all master data alone. **Addendum 3 (same date, Proposed)** applies DL-959: a name is unique ignoring case across listed and deleted checkpoints (OQ-PM-37 A superseded), so C3-1c keeps the existing full index `uq_config_checkpoints_name_lower`; it also folds in the #1200 review findings QLT-01 to QLT-03. Where an addendum and the body differ, the later addendum wins |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); Santhosh, the delivery lead (scope: DL-527, DL-530, DL-531, DL-949; the four delete answers below) |
 | Related | CR-03 (DL-527); DL-528 (the R1 SCR-21 notice); DL-530 and DL-531 (OQ-PM-20 to OQ-PM-29, A-CR3-1); DL-949 (the delete is a hide); DL-952 (this ADR accepted, C1 to C5); PRD v0.84 section 6.7, rule (x), FR-078 to FR-080 (CR-03 wording), FR-141, AC-CR3-1 to AC-CR3-26, NFR-004, NFR-007, NFR-026, NFR-033 to NFR-036, NFR-042 to NFR-044; BR-076 to BR-080, BR-106 (proposed); ADR-004 (versioned registry), ADR-007 (immutable calculations), ADR-008 (role projection), ADR-009 (step-up), ADR-018 (`recordMany`), ADR-025 (migration lock bound, AQP-667); sizing `cr03-checkpoint-master-data-sizing.md` (v4 of this date); RISK-042, RISK-043, RISK-063, RISK-064, RISK-065; architecture 9.7.2 (CR-03 rollback runbook, DL-952 C4); R-C3-1 to R-C3-11 (sizing section 3); DL-951 (ADR-025 accepted, C2 merge order); DL-953 (the Deleted checkpoints scope); DL-957 (Addendum 2 accepted, C6 to C12); DL-958 (Q-del-5 = A; C8's figures restated); PRD v0.86 (FR-142, rules (viii), (xi) and (xii), A-CR3-18, NFR-045); RISK-066; sizing v5 |
@@ -22,7 +22,7 @@
 |---|---|---|
 | OQ-PM-35 (Q-del-1) | **A.** The checkpoint that matches the current state may be deleted. The confirmation warns: "This checkpoint matches the current state. After you change anything you cannot go back to it." | No refusal. The dialog reads the list's server `current` flag (C3-2) |
 | OQ-PM-36 (Q-del-2) | **A.** An automatic "Before revert" checkpoint may be deleted. The confirmation names the revert it undoes | No refusal. The dialog reads the automatic checkpoint's own name and time, which the revert writes (Decision 3) |
-| OQ-PM-37 (Q-del-3) | **A.** A deleted checkpoint's name is free again. The audit trail keeps both, told apart by date | The unique-name index counts visible checkpoints only (Decision 2) |
+| OQ-PM-37 (Q-del-3) | ~~**A.** A deleted checkpoint's name is free again. The audit trail keeps both, told apart by date~~ **Superseded by DL-959 (Addendum 3):** the name is unique across listed and deleted checkpoints | ~~The unique-name index counts visible checkpoints only (Decision 2)~~ The existing full index stays (Addendum 3 point 1) |
 | OQ-PM-38 (Q-del-4) | **A.** "Original configuration" can never be deleted. Its row has no Delete | A refusal before the password, and a database backstop (Decision 2) |
 
 ## Decision Drivers
@@ -63,8 +63,8 @@
 
 | Answer | Rule | In the migration |
 |---|---|---|
-| **A (decided)**: the name of a hidden checkpoint is free | Unique ignoring case **among visible checkpoints**. Hidden rows keep their names; two rows may share a name only if at most one is visible. A hidden row can never be shown again, so no later clash is possible | `DROP INDEX "uq_config_checkpoints_name_lower";` then `CREATE UNIQUE INDEX "uq_config_checkpoints_visible_name_lower" ON "config_checkpoints"(lower("name")) WHERE "hidden_at" IS NULL;`. Existing rows are all visible and already unique, so the build cannot fail. `insertCheckpoint`'s `ON CONFLICT DO NOTHING` has no conflict target, so it covers the partial index unchanged |
-| B (not chosen): the name stays taken | Unique ignoring case across every row, as today | No index change; `uq_config_checkpoints_name_lower` stays |
+| **A (decided, then superseded by DL-959; Addendum 3)**: the name of a hidden checkpoint is free | Unique ignoring case **among visible checkpoints**. Hidden rows keep their names; two rows may share a name only if at most one is visible. A hidden row can never be shown again, so no later clash is possible | `DROP INDEX "uq_config_checkpoints_name_lower";` then `CREATE UNIQUE INDEX "uq_config_checkpoints_visible_name_lower" ON "config_checkpoints"(lower("name")) WHERE "hidden_at" IS NULL;`. Existing rows are all visible and already unique, so the build cannot fail. `insertCheckpoint`'s `ON CONFLICT DO NOTHING` has no conflict target, so it covers the partial index unchanged |
+| B (**now the rule**, DL-959; Addendum 3): the name stays taken | Unique ignoring case across every row, as today | No index change; `uq_config_checkpoints_name_lower` stays |
 
 ### 4. How a delete and a revert of the same checkpoint are serialised (AC-CR3-26)
 
@@ -83,7 +83,7 @@ One new migration, after the 33 frozen files. Its first two statements are `BEGI
    - `master_snapshot_id` UUID NULL, FK to `master_snapshots`, no cascade. NULL means "configuration only": every pre-CR-03 row, never back-filled.
    - `kind` TEXT NOT NULL DEFAULT `'MANUAL'`, CHECK in (`MANUAL`, `AUTO_BEFORE_REVERT`). The seed is not a kind: it stays "`created_by` IS NULL", today's invariant, because an immutable row's `kind` cannot be set after the fact.
    - `hidden_at` TIMESTAMPTZ(6) NULL, and `hidden_by` UUID NULL, FK to `users` (the `<act>_by` naming rule, section 5.1). CHECK `("hidden_at" IS NULL) = ("hidden_by" IS NULL)`.
-3. **The name rule (OQ-PM-37 A):** the partial unique index of Option 3, row A.
+3. ~~**The name rule (OQ-PM-37 A):** the partial unique index of Option 3, row A.~~ **Superseded by Addendum 3 point 1 (DL-959):** the existing `uq_config_checkpoints_name_lower` over every row stays; the migration does not touch it.
 4. **Grants:** `GRANT UPDATE ("hidden_at", "hidden_by") ON "config_checkpoints" TO "accucut_app";`. These are column privileges only. The table-level `UPDATE`, `DELETE` and `TRUNCATE` stay revoked.
 5. **The narrow trigger exception.** `trg_config_checkpoints_forbid_change` (`BEFORE UPDATE OR DELETE`) is dropped and replaced by two triggers:
    - `trg_config_checkpoints_forbid_delete`, `BEFORE DELETE`, the shared `forbid_immutable_change` (unchanged behaviour);
@@ -451,7 +451,7 @@ Decision 1 point 5 made the hide one way. A restore reverses it for one row.
 
 - After a restore the row is listed again with its own name, saved time, kind and snapshot, and `current` is judged as for any row. It can be hidden again later (a new `config.checkpoint_hidden` entry; the counts allow it).
 - A restored configuration only checkpoint (point 8) is restored as configuration only.
-- **The name (P-2).** The partial unique index counts listed rows only, so an un-hide adds its name to the index. The route checks before the password whether a listed row has the same `lower(name)`: **409 `CHECKPOINT_NAME_TAKEN`** (the save's code), with `takenBy: { id, name }`, and nothing is asked or written. If a save or another restore takes the name in the meantime, the `UPDATE` raises `23505` on `uq_config_checkpoints_visible_name_lower`; the service maps it to the same 409, and the transaction, its audit entry included, rolls back.
+- ~~**The name (P-2).** The partial unique index counts listed rows only, so an un-hide adds its name to the index. The route checks before the password whether a listed row has the same `lower(name)`: **409 `CHECKPOINT_NAME_TAKEN`** (the save's code), with `takenBy: { id, name }`, and nothing is asked or written. If a save or another restore takes the name in the meantime, the `UPDATE` raises `23505` on `uq_config_checkpoints_visible_name_lower`; the service maps it to the same 409, and the transaction, its audit entry included, rolls back.~~ **Superseded by Addendum 3 point 3: a restore can no longer meet a clash.**
 - The seed is never hidden, so it is never restored.
 
 ### 4. Routes, shapes, errors and refusal order
@@ -469,14 +469,14 @@ The conventions are those of the delete route (Decision 4) and Addendum 1: stric
 ```
 
 - `matchesCurrent` is Addendum 1 point 6's predicate without the visibility filter (one repository function for both), for the P-3 warning. A deleted row is never `current` in the main list.
-- `nameInUse` is true when a listed checkpoint has the same name ignoring case, so the screen can say before Restore is pressed that it will be refused. The route still decides.
+- ~~`nameInUse` is true when a listed checkpoint has the same name ignoring case, so the screen can say before Restore is pressed that it will be refused. The route still decides.~~ (dropped, Addendum 3 point 3)
 - Cost: one query over the hidden rows (a few hundred at most) and today's hash, built once (the main list already does that). No pagination at this size; budget p95 1 s or less at the NFR-011 volume with 100 deleted checkpoints. Errors: 401, 403, 503 `DATABASE_BUSY`.
 
 **4.2 Restore.** `POST /api/v1/config/checkpoints/deleted/{id}/restore`, body `strictObject({ password })`. Service `restoreCheckpoint`. Order:
 
 1. the role (401, 403);
 2. the checkpoint among **deleted** rows by ID. Unknown, or listed (not deleted): **404 `CHECKPOINT_NOT_FOUND`**;
-3. a listed row has the name: **409 `CHECKPOINT_NAME_TAKEN`** with `takenBy`;
+3. ~~a listed row has the name: **409 `CHECKPOINT_NAME_TAKEN`** with `takenBy`;~~ (dropped, Addendum 3 point 3)
 4. `verifyStepUp`: 422 `STEP_UP_FAILED`, 429 `STEP_UP_LOCKED`;
 5. one transaction:
    1. `SELECT ... FROM config_checkpoints WHERE id = $1 AND hidden_at IS NOT NULL FOR NO KEY UPDATE NOWAIT`. No row (restored or purged meanwhile): 404. Locked (`55P03`, another restore or a permanent delete of it in flight): **409 `CHECKPOINT_BUSY`**;
@@ -503,7 +503,7 @@ The conventions are those of the delete route (Decision 4) and Addendum 1: stric
 |---|---|---|---|---|
 | `UNAUTHENTICATED` / `FORBIDDEN` | 401 / 403 | yes | yes | yes |
 | `CHECKPOINT_NOT_FOUND` | 404 | | yes (unknown or listed; restored or purged meanwhile) | yes (the same) |
-| `CHECKPOINT_NAME_TAKEN` | 409 | | yes, with `takenBy` | |
+| `CHECKPOINT_NAME_TAKEN` | 409 | | ~~yes, with `takenBy`~~ no (Addendum 3) | |
 | `CHECKPOINT_BUSY` | 409 | | yes | yes (also the function's lock wait) |
 | `STEP_UP_FAILED` / `STEP_UP_LOCKED` | 422 / 429 | | yes | yes |
 | `DATABASE_BUSY` | 503 | yes | yes | yes |
@@ -527,8 +527,8 @@ Every lock below is a row lock on one checkpoint, the master table locks of the 
 |---|---|---|
 | Restore and Delete permanently of one checkpoint | Both lock the row `NOWAIT`: the second gets 409 `CHECKPOINT_BUSY`. If the first commits, a later second gets 404 | (e) both orders |
 | Two restores, or two permanent deletes, of one checkpoint | The same: one 409, or a later 404 | (f) |
-| Restore and a save of the same name | The partial index orders them: the loser gets 409 `CHECKPOINT_NAME_TAKEN` (the save's `ON CONFLICT DO NOTHING`, or the restore's `23505`); with the winner rolled back, the loser succeeds | (g) both orders, with the winner committing and rolling back |
-| Two restores of two deleted rows with one name | The same index rule: one 409 | (h) |
+| ~~Restore and a save of the same name~~ (dropped, Addendum 3 point 4) | The partial index orders them: the loser gets 409 `CHECKPOINT_NAME_TAKEN` (the save's `ON CONFLICT DO NOTHING`, or the restore's `23505`); with the winner rolled back, the loser succeeds | (g) both orders, with the winner committing and rolling back |
+| ~~Two restores of two deleted rows with one name~~ (cannot exist, Addendum 3 point 4) | The same index rule: one 409 | (h) |
 | Restore and a hide of one checkpoint | The hide's `WHERE hidden_at IS NULL` matches no committed row while it is deleted: 404, then a hide works after the restore commits | (i) |
 | Restore, then a revert to it | A revert can lock it only after the restore commits (it is not listed before) | covered by (i) |
 | Delete permanently and a save or a revert that reuses the snapshot | Point 2: the table lock against `ROW EXCLUSIVE`; the snapshot stays if the writer was first | (j) cases 1 to 4: writer first, purge first, for a save and for a revert. **Case 5 (C6, DL-957):** a revert holds `ROW EXCLUSIVE` (held open by the test), the purge requests its lock and waits, then a save arrives and queues behind the purge. Variant 5a, the revert stays open past 200 ms: the purge answers 409 `CHECKPOINT_BUSY` and writes nothing (the checkpoint is still deleted, no `config.checkpoint_deleted` entry), the save then completes while the revert is still open, and the revert then commits. Variant 5b, the revert commits inside 200 ms: the purge commits (its snapshot stays if the revert's automatic checkpoint names it), then the save completes (re-inserting the state under a new ID if the purge removed it). In both: no `40P01`, every answer as designed, the save's wait at most the purge's `lock_timeout` plus a margin, and NFR-045's counts hold |
@@ -601,3 +601,240 @@ Written as **architecture section 9.7.2**, for the hosted and the Windows target
 - **product-manager:** P-1 to P-6; FR-141 extended or a new FR; AC-CR3-24 (e) and AC-CR3-25 rewritten (point 7); A-CR3-7 replaced; NFR-034's "a delete frees nothing" kept for the hide only; NFR-004 at nine actions; whether the two 1 s budgets become NFRs; the release-notes lines of DL-952 C4, now including Restore and Delete permanently; the scope change logged under rule 6.
 - **master:** RISK-064 restated (point 2); RISK-065 restated (a purge can re-open the schema way back; an R-B restore brings purged checkpoints back); `critical-review` on C3-8 and C3-9 (§9 (2): step-up actions, and C3-9 can lose data by design); whether point 1 meets DL-952 C1 as "closed in the database".
 - **scrum-master:** cut C3-8 and C3-9 with `critical-review`; C3-9 needs C3-1, C3-7 and C3-8's list.
+
+## Addendum 3 (2026-12-23): one name across listed and deleted checkpoints (DL-959), and the #1200 review folded in
+
+**Status.** Proposed 2026-12-23, for master's record. It applies the delivery lead's rule as master recorded it in **DL-959** (records-u `929802a8`), with the product-manager's PRD 0.87 (`f208d241`: OQ-PM-41 and A-CR3-19 decide that a purged name is free; AC-CR3-29 rewritten) and the ux-expert's ux-spec 0.87 (`a3a46758`: the two save refusals drawn, with the link). It also folds the reviewer-quality findings QLT-01 to QLT-03 on PR #1200 (review 6481325367, head `60bcce0d`) into the same rework, so the one CR-03 migration is changed once. Some of the code is built: C3-1c is draft PR #1200, C3-2 is PR #1201 and C3-7 is PR #1202, and none of them is merged. Nothing in this addendum changes a merged file or a frozen migration.
+
+**Source.** The delivery lead's words (DL-959 (1)): "the main list cannot have a name that already has that name in either the main list or deleted checkpoint list". **OQ-PM-37's answer A ("a deleted name is free"; DL-950 (4), A-CR3-5) is superseded.** Code read: `origin/master` `prisma/migrations/20261120120000_config_checkpoints/migration.sql:29, :49`; `src/server/repositories/config-checkpoint-repository.ts:65`; `src/server/repositories/config-repository.ts:105`; every file under `prisma/migrations/` on `origin/master` (`git grep`); and, read only with `git show`, `origin/feat/AQP-669-cr03-snapshot-model` (`60bcce0d`), `origin/feat/AQP-670-cr03-save-list` (`537ebab6`), `origin/feat/AQP-675-cr03-delete-hide` (`d6af21d7`), `origin/feat/AQP-671-cr03-revert` (`1749ae61`) and `origin/feat/AQP-672-revert-name` (`538c8860`). The migration file and `checkpoint-hide-guard.test.ts` are byte-identical on all four CR-03 code branches that carry them, because #1201, #1202 and the C3-3a branch are built on #1200.
+
+**The rule.** A checkpoint name is unique, ignoring letter case, across every row of `config_checkpoints`: listed and deleted (hidden) together. A save that uses a listed checkpoint's name is refused as today. A save that uses a deleted checkpoint's name is refused with "A checkpoint with this name is in Deleted checkpoints". **Decided by the product-manager (OQ-PM-41, A-CR3-19, PRD 0.87):** a permanently deleted checkpoint's name is free again, because its row is gone (point 7).
+
+### 1. The index: keep the one that exists (confirms master's read in DL-959)
+
+**Confirmed.** `origin/master` already has `uq_config_checkpoints_name_lower`, `CREATE UNIQUE INDEX ... ON "config_checkpoints"(lower("name"))`, over **all rows** (`20261120120000_config_checkpoints/migration.sql:29`). No merged migration drops or narrows it: `git grep` over `prisma/migrations/` on `origin/master` finds no other statement that names it. Only C3-1c's unmerged file drops it, in favour of `uq_config_checkpoints_visible_name_lower`.
+
+**Decision: C3-1c keeps `uq_config_checkpoints_name_lower` as it is.** The migration loses two statements (`DROP INDEX "uq_config_checkpoints_name_lower";` and `CREATE UNIQUE INDEX "uq_config_checkpoints_visible_name_lower" ... WHERE "hidden_at" IS NULL;`). The schema-rollback block loses its two matching lines. Nothing is added.
+
+- **No duplicates ignoring case can exist on any database.** Every checkpoint row ever written, the seed included, was written under that full index: the R2 migration's seed insert (`:49`), `ensure-seed-version` (`config-repository.ts:105`) and every R2 save (`config-checkpoint-repository.ts:65`). So no preflight and no rename is needed. **The migration never builds an index, so it cannot fail on names.** A preflight would check for something the database has refused since R1.
+- **Only scratch databases ever ran the draft file.** The draft file has never been merged, and a persistent database (the hosted preview, the demo copy, a Windows install) gets migrations only from `master`. A developer database or CI scratch database that applied the draft has a changed checksum for the edited file. It is reset, which loses test data only. *Assumption, for the coordinator to confirm:* nobody deployed the #1200 branch by hand to a persistent database.
+- **Rejected: a new full index under a new name.** It would build an index the table already has. The rollback would have to rebuild the old one. And a database that ran the draft would need a preflight. Keeping the existing index is the smallest and the only certain change.
+- **A small gain.** The hide and the restore now change no indexed column (the partial index's predicate named `hidden_at`). So they write no index entry and can be HOT updates.
+
+**`ON CONFLICT DO NOTHING` with no target** (the R2 save and C3-2's `insertCheckpoint`) covers the full index unchanged. The R2 image-rollback test of C3-1c (`checkpoint-master-data-migration.test.ts:319`) stays as it is.
+
+### 2. The problem code: one code, with a place
+
+**Decision: the existing `CHECKPOINT_NAME_TAKEN` (409), with a new extension member `where: 'listed' | 'deleted'`.** This is the smallest change:
+
+| `where` | `detail` (the server's sentence, shown under the name field as today) |
+|---|---|
+| `listed` | `A checkpoint with this name already exists. Names must be unique.` (unchanged, `lib/config/checkpoint.ts:18` on #1201) |
+| `deleted` | `A checkpoint with this name is in Deleted checkpoints.` (the delivery lead's words, DL-959 (3)) |
+
+Why not a separate code:
+
+- The screen already shows the server's sentence under the name field for `CHECKPOINT_NAME_TAKEN` (`checkpoints-client.ts`, "a name ... taken arrives as a refusal with the server's sentence"). With the same code, the screen path, the field focus and the client stay as they are.
+- A new code would add a constant in `errors.ts`, a client mapping, and rows in the route tests and the response scan, all for the same meaning: "this name is not available".
+- `where` follows the pattern of `sameAs` on `CHECKPOINT_SAME_STATE` (#1201 `problem.ts`): one subclass, `CheckpointNameTakenError(where)`, and one `problemFromAppError` line.
+- A consumer (a later link "Open Deleted checkpoints", an E2E case) branches on `where` and never on the sentence. That is the rule of architecture v0.78.
+
+**How the save decides `where` (C3-2).** The in-JavaScript scan of the listed rows (`visible.some(...)`, #1201 `config-checkpoint-service.ts:161-163`) is replaced by one indexed query in the repository, `findNameHolder(name, tx)`: `SELECT hidden_at IS NOT NULL AS deleted FROM config_checkpoints WHERE lower(name) = lower($1)`. It returns `'listed'`, `'deleted'` or `null`, and it runs inside the save's `REPEATABLE READ` transaction at the same point as today's check (before the same-state check). It uses `lower()`, the index's own expression, so the check and the index can never disagree about what counts as the same name. That closes a gap: a JavaScript `toLowerCase` and PostgreSQL's `lower()` under the database collation can differ on non-ASCII letters. The listed rows are still read for the same-state check, as today. **The backstop** is the insert's `ON CONFLICT DO NOTHING` returning `null`. Under `REPEATABLE READ` it is not reached in practice (point 4), and it answers `where: 'listed'`, whose sentence is true in either place.
+
+### 3. The restore guard and the restore service
+
+**A restore can no longer meet a name clash.** A deleted row's name stays in the index the whole time, so no listed row can hold it in any letter case. So:
+
+- **C3-1c group B2 (the guard's restore branch).** The guard function does not change: it never held name logic, and the index did that. **Its test changes:** "a restore whose name is now used by a listed checkpoint is refused by the name index (23505), and the row stays hidden (P-2)" (`checkpoint-hide-guard.test.ts:389-398`) cannot be set up any more, because its `db.checkpoint({ name: name.toUpperCase() })` is now refused. It is replaced by "a listed checkpoint cannot take a hidden checkpoint's name in any letter case (23505 on `uq_config_checkpoints_name_lower`), so a restore never meets a clash", in the name-rule group of point 8.
+- **C3-8's restore service drops** (none of it is cut yet):
+  - Addendum 2 point 4.2 step 3, the name check before the password, with its 409 `CHECKPOINT_NAME_TAKEN` and `takenBy`;
+  - the mapping of a `23505` in the un-hide to that 409. A `23505` there can no longer happen, so it would be an integrity error (500-class) and is not mapped;
+  - `nameInUse` in the Deleted list (point 4.1) and its query;
+  - interleavings (g) and (h) of point 6;
+  - the ux-spec state "Restore (name in use)" and the "Name in use" bin tag (DL-959 (3)).
+
+  Restore keeps: the role, 404, the password, then one transaction with the `NOWAIT` lock (409 `CHECKPOINT_BUSY`), the audit entry, and the one-row un-hide.
+- **Superseded in Addendum 2:** P-2, point 3's bullet "The name (P-2)", point 4.1's `nameInUse`, point 4.2 step 3, the `CHECKPOINT_NAME_TAKEN` row of the errors table (Restore column), and rows (g) and (h) of point 6. Also superseded: Decision 1 point 3, Option 3 row A, and Decision 2's "The name rule stays in the database" (it still does, with the full index).
+
+### 4. Races and locks
+
+The save runs in `REPEATABLE READ` (Addendum 2 point 2). Its order is: the name lookup (point 2), today's snapshot and the same-state check, `upsertMasterSnapshot` (`ROW EXCLUSIVE` on `master_snapshots`, held to commit), then the checkpoint insert.
+
+| Pair | What happens | Test |
+|---|---|---|
+| **A save against a hide** of the checkpoint holding that name | A hide changes no indexed column, so it never frees or takes a name. The save is refused whichever commits first. Only `where` can differ: it is the place as of the save's snapshot (`listed` if the hide committed after the snapshot was taken). Both sentences are true | C3-2, inverted (point 8) |
+| **A save against a purge** of the deleted checkpoint holding that name | The name is free only once the purge commits. The save's snapshot either predates that commit (the row is seen: 409 `where: 'deleted'`) or follows it (no row: the insert finds only a dead index entry and does not wait: 201). The save never inserts a name it has seen taken, so it never waits on the purge's row. So the purge's wait for `master_snapshots` (behind the save's `ROW EXCLUSIVE`) and the save's work cannot form a cycle. **The one cycle that was possible** needed the check and the index to disagree (point 2). Then the save's insert would wait on the purge's uncommitted delete while the purge waits on the save's lock. The SQL lookup removes that case. Even then, the purge's `lock_timeout` of 200 ms ends it first (409 `CHECKPOINT_BUSY`, nothing written), well before `deadlock_timeout` (1 s, the default, which nothing in the repository changes) | C3-9 adds interleaving **(l)**, in both orders: a purge held open, then a save of its name (409 `deleted`; after the purge commits, the same save again: 201); and a save whose snapshot follows the commit (201) |
+| **Two saves** of one new name | Unchanged. The second's insert waits on the first's uncommitted row. When the first commits, `ON CONFLICT DO NOTHING` under `REPEATABLE READ` meets a row its snapshot cannot see, so it raises `40001`. The save's one retry then sees the row in its lookup: 409 `where: 'listed'` | #1201's "two saves racing for one name" stays |
+| A restore against a save of its name | No longer a race: the name never leaves the index | (g) dropped |
+| Two restores of rows with one name | Cannot exist | (h) dropped |
+| A revert's automatic checkpoint against a deleted row that holds the automatic name | The clash counter (Addendum 1 point 3) now counts deleted names too, with no fixed cap (point 7a). That is the same mechanism. If that deleted row's purge is in flight, the revert's insert waits for it. The purge waits on the revert's `ROW EXCLUSIVE` and gives up at 200 ms (409 `CHECKPOINT_BUSY`), so the revert waits at most 0.2 s more, inside NFR-033's 5 s. Its insert then meets the live row and tries the next number | C3-3a, point 7a's two cases |
+
+**The hide, the restore and the purge keep their lock order** (Addendum 2 point 6). The name rule adds no lock.
+
+### 5. RISK-065: reduces, does not close
+
+RISK-065 had two limbs. **Limb (b) closes.** "Once a hidden checkpoint's name has been reused, a schema rollback can never rebuild the full index" cannot happen any more: the index is never dropped, and no name can be reused while its row exists. **Limb (a) reduces.** During an image rollback to R1/R2 code, deleted checkpoints are still listed again and can be reverted to by version. But "two rows may show one name" is gone. An R1/R2 save of a deleted checkpoint's name is refused by the same index, with R2's sentence "already exists", which is true, because R2 lists that row. What remains is the window effects (deleted rows listed, configuration only saves, CR-03 audit kinds without a category) and the loss a schema rollback brings by design (every snapshot and every hide). **Proposed to master:** P 2, I 2, score 4 (was 6), owner and triggers unchanged, with "a later migration that narrows `uq_config_checkpoints_name_lower`" added to its triggers. Master decides.
+
+The schema rollback is now always possible as far as names go. It is still not recommended (architecture 9.7.2). **Architecture 9.7.2 is updated (v0.84):** the "Why" no longer names the index swap; (ii) loses "two rows may show one name"; (iii)'s read-only query and its two outcomes are replaced by the statement that names never block the schema way back; the outline loses the index lines and gains the full `INSERT` grant (QLT-01).
+
+### 6. The #1200 review, folded into the same rework (QLT-01 to QLT-03)
+
+- **QLT-01 (Major), accepted as written.** The runtime role keeps table-wide `INSERT` through the default privileges (`deploy/db/create-roles.psql:58-59`). So it can insert a row that is already hidden, with any `hidden_at`, and no audit entry. That reopens through `INSERT` what Addendum 2 point 1 closed for `UPDATE`. **In C3-1c's migration:** `REVOKE INSERT ON "config_checkpoints" FROM "accucut_app";` then `GRANT INSERT ("name", "config_version_id", "created_by", "master_snapshot_id", "kind") ON "config_checkpoints" TO "accucut_app";`. The schema-rollback block gains `GRANT INSERT ON "config_checkpoints" TO "accucut_app";` (before the column drops; dropping a column drops its column grant). Every run-time insert names only those columns: R2's save and seed (`config-checkpoint-repository.ts:65`, `config-repository.ts:105`, the R2 migration's `:49`), C3-2's `insertCheckpoint`, and C3-3a's automatic checkpoint. So the image rollback keeps working. The grant also leaves out `id` and `created_at`, which no run-time insert names (they take their defaults), so the runtime role can no longer choose a checkpoint's saved time either. That closes the R2 residual the reviewer noted, at no extra cost. A test that inserts as the runtime role and names another column moves to the owner connection. **Tests:** over the runtime connection, `has_column_privilege(current_user, 'public.config_checkpoints', c, 'INSERT')` is false for `hidden_at` and `hidden_by`, and an insert naming either is `42501`; the R2 image-rollback test stays green. C3-6b adds the column grant to the `data-move.md` expected lines (`information_schema.role_column_grants`; the table-level row for `config_checkpoints` loses `I`).
+- **QLT-02 (Major), accepted.** Interleaving (k) runs concurrently, with two runtime connections in both orders. P1 purges C1 and holds its transaction open, P2 purges C2 and is queued (`untilQueued`), then P1 commits and P2 commits. Both rows and the shared snapshot are gone. It also asserts `pg_locks.mode = 'ShareRowExclusiveLock'` for the purge while it holds the lock, so a `SHARE` mutant fails. The database half of (e) and (f) (a held `FOR UPDATE NOWAIT`, so the purge's row delete gives `55P03` within about 200 ms) is optional here and otherwise C3-9's.
+- **QLT-03 (Major), accepted.** Three tests: (a) a hidden row re-stamped with no new entry, as the runtime role and as the owner, gives `23000` and an unchanged `hidden_by` (kills `OLD.hidden_at IS NULL`); (b) a hidden seed stored by the owner with its `config.checkpoint_deleted` entry gives `23000` on an owner `DELETE` and `P0002` from the purge (kills `created_by IS NOT NULL` in the delete guard and in the function); (c) `config_checkpoints_guard_delete` joins the pinned-`search_path` list.
+- **QLT-04 to QLT-07 (Minor and Nit)** are the developer's, and are best fixed in the same pass for the reviewer's reason (one migration). **QLT-06** matters to the runbook: the schema-rollback block gets its own `BEGIN;`, `SET LOCAL lock_timeout = '5s';` and `COMMIT;`, and the test runs the block as written. **QLT-04's** note on the `users` lock (the two new foreign keys take `SHARE ROW EXCLUSIVE` on `users` while the file runs) is added to the header for the RISK-063 diagnostic. They are sized in point 9.
+
+### 7. OP-959-1 / OQ-PM-41: a permanently deleted name is free again
+
+**Decided by the product-manager: free (PRD 0.87, `f208d241`; OQ-PM-41, A-CR3-19, FR-142, rule (xi) item 4; closed unless the delivery lead reverses it).** This addendum is built on that rule. Technically it is the default: the purge removes the row, so the index frees the name when the purge commits (point 4), with no extra part. To keep it taken would have needed a record of the name that outlives the row (a table of purged names, its own guard and grant, a lookup in the save, and words for a name that no list shows), about 3 to 4 h and a moving part that serves no stated need. The audit trail keeps both checkpoints, told apart by identity and time (`config.checkpoint_deleted` keeps the name in its label), which is AC-CR3-29's "two different checkpoints that had the one name".
+
+### 7a. AC-CR3-29: the automatic "Before revert" name never stops a revert
+
+**The rule changes with DL-959.** Addendum 1 point 3's clash rule counted visible names only. A deleted checkpoint now holds its name too, so **the clash rule counts every checkpoint, listed or deleted**. That is the index's own rule, and the insert's `ON CONFLICT DO NOTHING` meets both. The common way to reach a clash is now a deleted automatic checkpoint: the Admin deletes the undo point of a revert, then reverts to the same target within the same minute. PRD AC-CR3-29's last sentence sets the test: with a deleted checkpoint holding the name the automatic checkpoint would get, the revert still saves its undo point (AC-CR3-11).
+
+**The fixed cap of 20 tries is removed, because a cap is a refusal.** `auto-checkpoint-name.ts` on `feat/AQP-672-revert-name` refuses `attempt` above `AUTOMATIC_NAME_MAX_ATTEMPT = 20`, and the caller "fails as an integrity error and the revert rolls back". Under the new rule, 20 checkpoints (listed or deleted) holding the 20 names of one target and one minute would stop a revert for a name. That is unlikely, but AC-CR3-29 says "a revert is not stopped by a name". So:
+
+- **The caller (C3-3a) tries ` (2)`, ` (3)` and so on until the insert stores a row.** Each try is one `INSERT ... ON CONFLICT DO NOTHING` in the revert's transaction: one index probe, no wait in practice. Reverts serialise on the master locks, so only a manual save of that exact text, or a purge of a deleted row holding it (point 4: at most 0.2 s), can meet a try.
+- **The loop ends.** Each refused try is a distinct row that holds exactly that name, and the table holds a few hundred rows at most (NFR-011 volume with 100 checkpoints is the design figure). So the number of tries is at most the number of checkpoints holding that target's automatic names for that minute, plus one.
+- **The namer's bound becomes a backstop, not a rule:** `AUTOMATIC_NAME_MAX_ATTEMPT = 1000`. Only a defect can reach it (for example, an insert that fails for another reason and is counted as a clash), and then it is a 500-class integrity error that rolls the revert back. The length arithmetic holds: ` (1000)` is 7 code points, so the target still gets 51 of the 100. The namer's unit tests change their range cases from 20 to 1000, and gain one at 1000.
+- **Why not a name that cannot clash** (for example, the seconds, or a short ID)? The ux-expert's words and the delete warning (OQ-PM-36 A) read "the revert of dd/mm/yyyy hh:mm", and a counter is already drawn and tested. Removing the cap is the smaller change.
+- **Test (C3-3a; AC-CR3-29's last sentence):** a deleted checkpoint holds the exact name the revert's automatic checkpoint would get. The revert commits, its undo point is named with ` (2)`, and the deleted one is unchanged. A second case, with listed **and** deleted rows holding the first three names, gives ` (4)`.
+
+### 7b. PRD 6.7.16 row 5: the withdrawn release-notes lines are right
+
+**Confirmed: line (3) stays withdrawn, and line (2) loses the clause "two checkpoints may show one name".** There is no case left:
+
+- **The image rollback window (R-A).** The full index is never dropped, so the R1/R2 code saves under it. A save under a deleted checkpoint's name is refused with R2's sentence ("already exists"). That sentence is true and the Admin can act on it, because the R1/R2 list shows deleted checkpoints again (line (2)'s first clause, which stays).
+- **The schema rollback.** It no longer touches the index (point 1), so names can never stop it.
+- **R-B, a restore from a backup.** It replaces the whole database. A purged checkpoint comes back with the database as it was in that copy, including any later checkpoint of that name being absent (it was saved after the copy). So one name never has two rows. Line (4) stays as written.
+- **The data move.** It copies a whole database, which already satisfies the index. `pg_restore` rebuilds it on the target.
+
+**No new line is needed** for the name rule in the window. The product-manager may add, in plain words, "a name used by a deleted checkpoint stays taken while the previous version runs", but the list shows that checkpoint, so it is not needed to explain anything.
+
+### 7c. The save's sentence and the link (ux-spec 0.87, `a3a46758`)
+
+The ux-expert draws the refusal as `A checkpoint with this name is in Deleted checkpoints.`, with a full stop, and a link **Open Deleted checkpoints** in the same notice. That **is the server's `detail`, exactly, with the full stop** (point 2 is written with it). **The screen shows the link when `where` is `'deleted'`, and never by reading the sentence.** That link is the consumer that `where` exists for (architecture v0.78).
+
+**Do tests compare the exact string?** Yes, today's practice is exact, and it stays so:
+
+- the listed sentence is pinned once as a constant (`tests/unit/config/checkpoint-name.test.ts:51` on #1201), and compared exactly in the route test (`tests/unit/config-checkpoint-routes.test.ts:128`, the problem's `title`), the client test (`tests/unit/config/checkpoints-client.test.ts:79-80`) and the mocked E2E (`tests/e2e/checkpoints.spec.ts:47`, `:230`);
+- **C3-2 adds the deleted sentence the same way:** pinned once beside the other (`CHECKPOINT_NAME_IN_DELETED_MESSAGE`), with the full stop, then compared exactly in the route, client and E2E tests, where those tests read the constant or its text;
+- **the link is asserted by `where`**: the screen's unit test feeds `where: 'deleted'` with a different sentence and still expects the link, and `where: 'listed'` with the deleted sentence and expects none. That proves the screen does not branch on the words.
+
+### 7d. The NFR-033 volume test in CI (C3-3a, `tests/integration/config/checkpoint-revert-volume.test.ts`)
+
+**What was reported.** At 500 customers x 50 items, the 5 reverts give a p95 of 2.6 to 3.1 s when the file runs alone, and more than 5 s when 14 database test files run at once. The test asserts `p95 <= P95_LIMIT_MS` with `P95_LIMIT_MS = 5_000`, the NFR itself, in the pull-request path.
+
+**Ruling: the NFR is judged alone, on the timing path that already exists. The pull-request path keeps the correctness and a regression catcher. The NFR's 5 s stays as written.** This is the repository's own pattern (`tests/integration/calc/recalculate.test.ts` and `tests/perf/calc-500-nodes.test.ts` for NFR-008; the NFR-044 delete test on #1202):
+
+1. **`tests/perf/checkpoint-revert-volume.test.ts` (new) holds the NFR-033 verdict, p95 5 s or less, unchanged.** `vitest.perf.config.ts` runs `tests/perf/` with `fileParallelism: false` and nothing else, through `npm run test:perf`. It is run on demand: at C3-3's pull request (the result is recorded in the PR description), at the C3-6a review, and at the final full review before G8 (CLAUDE.md §9 (3)). A miss there is a finding against NFR-033, not a flaky test. The volume set-up moves there whole.
+2. **The integration file keeps the round trip at the volume** (every cell and every default put back, the injected-failure checks it has). It **prints** the measure against the NFR, and holds a loose bound of **15 s** (three times the NFR). That bound catches a real regression (a row-by-row apply would be many times slower) and does not fail under 14 files at once. To cut its runtime, it may drop to 3 reverts.
+3. **Not chosen:**
+   - running the integration file alone inside the normal CI stage (a serial project or a lock). It would slow every pull request, and the shared runner still does not measure the portal's server;
+   - a bound above 5 s presented as NFR-033. That would weaken the NFR.
+4. **If the alone run is ever above 5 s**, the fix is in the apply (the set-based statements, ADR-022 Decision 3), not in the bound.
+
+The alone figure of 2.6 to 3.1 s already meets NFR-033 with about 40 % margin. Addendum 1 point 1's preview budget (p95 2 s or less) follows the same split in C3-3b.
+
+### 8. Effect on the built stories: the exact code and tests to change
+
+**Rule for the developers:** the migration and its tests are changed **once, on #1200** (`feat/AQP-669-cr03-snapshot-model`), then merged forward into #1201, #1202 and `feat/AQP-671-cr03-revert` (all four carry identical copies). They are not edited on each branch.
+
+**C3-1c, PR #1200** (`prisma/migrations/20261223100000_checkpoint_master_data/migration.sql` and its tests):
+
+- **Migration:**
+  - delete section 3's two statements;
+  - header point 3: the name rule is now the existing full index, OQ-PM-37 superseded by DL-959;
+  - the ROLLBACK paragraph: delete "possible ONLY while no hidden name has been reused" and the reuse sentences;
+  - the rollback block: delete the `DROP INDEX "uq_config_checkpoints_visible_name_lower";` and `CREATE UNIQUE INDEX "uq_config_checkpoints_name_lower" ...` lines, add `BEGIN;`, the `lock_timeout` line, `COMMIT;` and the full `INSERT` grant (QLT-06, QLT-01);
+  - add the column `INSERT` grant (QLT-01);
+  - correct the header comments (QLT-04).
+- **`prisma/schema.prisma:106-107`:** the model comment names `uq_config_checkpoints_name_lower` over every row, and gets QLT-04's corrections. `npm run build` regenerates `src/generated/prisma`.
+- **`tests/integration/config/checkpoint-hide-guard.test.ts`:**
+  - the group "the name rule: a hidden name is free again (AC-C31-3, OQ-PM-37 A)" (`:450-481`) becomes "one name across listed and deleted (AC-C31-3, DL-959)":
+    - the index is `uq_config_checkpoints_name_lower`, over `lower(name)`, with **no** `WHERE`;
+    - a second row of the name in any letter case is refused (`23505`, that constraint), and **a hidden row keeps its name**: after a hide, an insert of the name in another case is still `23505`;
+    - R2's `ON CONFLICT DO NOTHING` covers the full index (rename only);
+  - the restore clash test (`:389-398`) is replaced as in point 3;
+  - QLT-03 (a);
+  - the column `INSERT` privilege tests (QLT-01).
+- **`tests/integration/config/checkpoint-master-data-migration.test.ts`:**
+  - `:46-51`: the header assertion matches the new rollback note (no "reused name"); "the release backup" stays for a purged checkpoint;
+  - `:216-227`: the index and trigger lists (QLT-03 (c), QLT-07);
+  - (b) `:352-396`: unchanged in what it asserts (the full index is still there after the rollback, under its old name). It now proves that the rollback never touches it, plus the restored table `INSERT` grant;
+  - **(c) `:398-420`** ("after a hidden name is reused, the full unique index cannot be rebuilt") **is replaced** by "a hidden checkpoint's name cannot be reused, and the schema rollback succeeds with hidden rows and after a purged name is saved again". It succeeds, and the purged name's new row stays;
+  - the block is run as written (QLT-06).
+- **`tests/integration/config/checkpoint-purge.test.ts`:**
+  - QLT-02's (k) and the lock-mode assertion;
+  - QLT-03 (b);
+  - QLT-05;
+  - one case: **after a purge commits, the purged name can be inserted** (A-CR3-19).
+
+**C3-2, PR #1201:**
+
+- **`src/server/repositories/config-checkpoint-repository.ts`:**
+  - add `findNameHolder` (point 2);
+  - the `insertCheckpoint` comment (`:100-101`, "taken by another **visible** checkpoint ... a hide that commits first frees the name") becomes "taken by any checkpoint, listed or deleted";
+  - `VISIBLE`'s file comment (`:17`) drops "the name check" from what it serves.
+- **`src/server/services/config-checkpoint-service.ts:154-173`:**
+  - `saveOnce` replaces `visible.some(...)` with `findNameHolder` and throws `CheckpointNameTakenError(where)`;
+  - the backstop at `:173` throws it with `listed`;
+  - the doc comment says "the name among every checkpoint".
+- **Errors and problem:**
+  - `src/lib/errors.ts`: `CheckpointNameTakenError` with `where`, beside `CheckpointSameStateError`;
+  - `src/lib/config/checkpoint.ts`: `CHECKPOINT_NAME_IN_DELETED_MESSAGE = 'A checkpoint with this name is in Deleted checkpoints.'`;
+  - `src/server/http/problem.ts`: the `where` extension member, key by key.
+- **`src/lib/config/checkpoints-client.ts`:** the `saveCheckpoint` comment. No code change: the sentence is shown as sent.
+- **`tests/support/fake-checkpoints.ts`:**
+  - the name is unique across **all** rows, hidden ones included (`:8`, `:39`: `visible()` becomes `rows`);
+  - add `findNameHolder`.
+- **`tests/unit/config/checkpoint-save-list.test.ts`:**
+  - `:117` "answers 409 CHECKPOINT_NAME_TAKEN before the same-state warning" gains the `deleted` case with its sentence and `where`;
+  - **`:242-253` inverts**: a hidden row is still left out of the list, of Current and of the same-state warning, but **not** of the name check. A save of `'INVENTED TO HIDE'` is 409, `where: 'deleted'`, with the delivery lead's sentence, and nothing is written.
+- **`tests/integration/config/checkpoints-save-list.test.ts`:**
+  - `:217-221` **inverts**: "does not hold its name" becomes "holds its name: a save of it in any letter case is 409 `where: 'deleted'`, and no snapshot or checkpoint row is written";
+  - **`:229-240` inverts**: "a hide that commits first frees the name" becomes "save versus hide: the name stays taken whichever commits first". The repository insert waiting on the uncommitted hide returns `null` (a conflict) after the hide commits, and the service answers 409;
+  - the group title at `:228` becomes "a name is unique across listed and deleted rows under concurrency".
+- **`tests/unit/http-problem.test.ts`:** the `where` member.
+- **`tests/unit/config-checkpoint-routes.test.ts`:** the 409 body with `where`.
+- **`tests/unit/config-checkpoints-screen.test.ts`:** the deleted sentence shown under the name field. **`tests/e2e/checkpoints.spec.ts`:** one mocked case at three widths.
+- **`tests/security/scanner.test.ts`** (if it lists problem members): `where` holds no value.
+
+**C3-7, PR #1202:**
+
+- **`tests/integration/config/checkpoints-delete.test.ts:312-322` inverts.** "a name that was deleted can be used at once, and a visible name that differs only in capitals is refused (AC-CR3-24 (c))" becomes "a deleted checkpoint keeps its name: a save of it in any letter case is refused 409 `CHECKPOINT_NAME_TAKEN`, and one row holds the name". On #1202 the save is still R2's, so the `where` assertion lands when #1201 merges into it.
+- `tests/support/fake-checkpoints.ts` on #1202 already treats names as unique across all rows (`:54`); no change.
+- **No service, route or repository code changes.** The delete never touched the name.
+- **The screen (not built):** the hide dialog's fourth line in ux-spec 0.86 (`The name "<name>" can be used again for a new checkpoint. If a new checkpoint takes it, you can restore this one only after that one is deleted.`) is untrue now. The ux-expert rewrites it before C3-7's screen is built.
+
+**C3-3a and C3-3b** (`feat/AQP-671-cr03-revert`, `feat/AQP-672-revert-name`): `src/lib/config/auto-checkpoint-name.ts:12`'s comment ("held by a visible checkpoint") becomes "held by any checkpoint, listed or deleted". Under point 7a, `AUTOMATIC_NAME_MAX_ATTEMPT` becomes a backstop of 1000 (its comment and its range tests change), and C3-3a's caller loops until the insert stores a row. C3-3a adds the two integration cases of point 7a and splits the NFR-033 volume test as point 7d.
+
+**C3-8 and C3-9 (not cut; DL-959 (2): the bin mock-up is approved, so they may be cut after this addendum):** C3-8 as point 3. C3-9 adds interleaving (l), the "purged name is free" case at the service, and the Delete permanently dialog's words on the name (ux-expert, point 7).
+
+**C3-5 (the revert dialog):** no change. The revert dialog does not speak of names. The words that change belong to other stories' screens: the save's sentence is the server's (C3-2), the hide dialog is C3-7's, the bin's restore states are C3-8's, and the permanent delete dialog is C3-9's. **0 h.**
+
+### 9. Hours (sizing note v6)
+
+| Story | Delta | From |
+|---|---|---|
+| C3-1c | **+2.5 to 4.5** | The name rule 0.5 to 1 (two statements and their rollback lines, the comments, the name-rule tests, the restore test, rollback (c) and the purge case); QLT-01 0.5 to 1; QLT-02 0.5 to 1; QLT-03 0.5; QLT-04 to QLT-07 0.5 to 1 |
+| C3-2 | **+2 to 2.5** | `findNameHolder`, the error with `where`, the problem member, the fake, two inverted and three extended tests (point 8), and the save notice's **Open Deleted checkpoints** link on `where` with its screen tests (point 7c) |
+| C3-3a (with C3-3b's namer, one pull request) | **+1 to 1.5** | The comment, the loop without a cap and the namer's backstop with its tests (point 7a), two integration cases, and the NFR-033 test split into `tests/perf/` and a loose integration bound (point 7d) |
+| C3-5 | 0 | Point 8 |
+| C3-7 | **+0.5** | One inverted integration test, and the merge-forward of #1200 |
+| C3-8 | **−1.5 to −2** | Point 3's drops: service and route −0.5 to −0.75, tests (g), (h) and the name cases −0.75 to −1, screen state and tag −0.25 to −0.5 |
+| C3-9 | **+0.5 to 1** | Interleaving (l) and the purged-name case |
+| C3-6a | **0 to −0.5** | The partial index and the restore clash leave the review |
+| C3-6b | **0 to −0.5** | 9.7.2 is simpler, written here in outline |
+
+**Total: +5 to 7 h** (the name rule, the link, the automatic name and the volume test split +3 to 3.5; the #1200 findings +2 to 3.5), so **93.5 to 136 h** with one developer per story, and **95 to 137.5 h** with the splits for three developers. **Three developers, end to end: 42 to 60.5 h (about 5.25 to 7.5 working days; v5 38.5 to 55.5).** **The critical path does not change its stories:** C3-1c → C3-2 → C3-8 → C3-9 → C3-6a, now 42 to 60.5 h. Developer 3's lane is half an hour shorter (41.5 to 60), and C3-1c → C3-3a → C3-6a is 39 to 58.5. Most of the increase is the #1200 findings on C3-1c, at the head of every path. C3-8's saving offsets most of C3-2's increase on the chain. Detail and the remaining hours from today's status are in `cr03-checkpoint-master-data-sizing.md` v6.
+
+### 10. Issues for other roles
+
+- **product-manager:** OQ-PM-41 / A-CR3-19 (free) is confirmed technically (point 7). PRD 6.7.16 row 5's withdrawals are confirmed (point 7b). AC-CR3-29's automatic-name sentence is met by point 7a. Nothing else is asked.
+- **ux-expert:**
+  - ux-spec 0.87 (`a3a46758`) has drawn the save refusals, the link, the hide dialog without the "name is free" line, and the bin without the name-in-use states. That matches this addendum; the link branches on `where` (point 7c);
+  - optional: the Delete permanently dialog may now say the name becomes free (A-CR3-19 is decided).
+- **master:** RISK-065 restated (point 5; proposed score 4). This addendum logged with DL-959. Whether QLT-01's fix counts toward DL-952 C1 as "closed in the database" for `INSERT` too.
+- **developer (C3-1c, C3-2, C3-7 owners):** point 8, with the migration changed once on #1200 and merged forward.
+- **scrum-master:** C3-8 and C3-9 cut to this addendum, with `critical-review`; C3-8's scope as point 3.
