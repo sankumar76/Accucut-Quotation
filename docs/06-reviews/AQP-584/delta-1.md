@@ -152,7 +152,7 @@ This is ADR-023 decision 3 and 12.2.3 in order.
 | S3 | Audit | Before side from the verified token only; `was` and `now` are fixed enum names; the integration canary search finds no contact value |
 | S4 | Answer and client | `isResult` checks `version === CUSTOMER_IMPORT_PREVIEW_VERSION`; nothing new from the browser is trusted |
 | S5 | Logs | No new log line |
-| S6 | Test data | Invented only (`EX*`, `example.invalid`, `00000 0000N`, `+99 555 016N`) |
+| S6 | Test data | Invented only (`EX*`, `example.invalid`, `00000 0000N`, `+99 555 0160` to `0169`) |
 
 ## 6. The two halves together (14.03 at `b49e9b95`, 14.02 at `35c3927c`)
 
