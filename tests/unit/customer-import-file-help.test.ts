@@ -5,7 +5,7 @@ import { CUSTOMER_IMPORT_HEADINGS } from '@/lib/masters/customer-import-headings
 
 /**
  * AQP-583 AC-11 (ux-spec 0.11.8 "The file layout", 0.11.14 part 7): the static help "What the file must look like", built from the one table of headings so that it cannot drift from the header rule. The words are the
- * mock-up's (SCR-28.html). No download button and no template sentence: those are 14.04's (AQP-585 AC-8).
+ * mock-up's (SCR-28.html). Its own words hold no download button and no template sentence: those are passed in as `children` by the screen (`CustomerListHelpDownload`, AQP-585 AC-8).
  */
 
 describe('the table of the 11 headings of the file', () => {
@@ -47,7 +47,7 @@ describe('the words around the table', () => {
     );
   });
 
-  it('holds no download control and no template sentence: those are story 14.04\'s', () => {
+  it('its own words hold no download control and no template sentence: the screen passes those as children', () => {
     const everything = [FILE_HELP_SUMMARY, FILE_HELP_TABLE_TITLE, ...FILE_HELP_PARAGRAPH, ...fileLayoutRows().flatMap((row) => [row.heading, row.holds])].join('\n');
     expect(everything).not.toMatch(/download/i);
     expect(everything).not.toContain('also the template');

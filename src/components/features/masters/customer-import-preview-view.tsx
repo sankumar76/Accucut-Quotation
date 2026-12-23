@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn';
 import type { CustomerImportPreview, ImportPreviewRow, ImportWarning } from '@/lib/masters/customer-import-preview';
 
 import { barSummary, IMPORT_BUTTON_ID, importButtonText, NOTHING_TO_WRITE, OUT_OF_DATE_BAR, PREVIEW_AGAIN, TICK_TO_CONTINUE, tickBoxText } from './customer-import-confirm-texts';
+import { CustomerImportDownloadCard } from './customer-import-download-card';
 import { CHOOSE_ANOTHER_FILE } from './customer-import-texts';
 import type { ConfirmState } from './use-customer-import';
 import {
@@ -57,6 +58,7 @@ import {
   type CardBadgeIcon,
   type PreviewTab,
 } from './customer-import-preview-texts';
+import type { CustomerListDownloadState } from './use-customer-list-download';
 
 /**
  * SCR-28's second step, "Check the preview" (STORY-14.02 AC-5 to AC-8, AC-10; ux-spec 0.11.8; the mock-up SCR-28.html): the tiles, the summary notice, "How your file was read" and the six tabs. It shows the answer
@@ -709,6 +711,8 @@ export interface PreviewViewProps {
   readonly onPreviewAgain: () => void;
   /** "Choose another file" of the Nothing to import state: the same step as Cancel import, with no notice. */
   readonly onChooseAnother: () => void;
+  /** The screen's one download of the current list (story 14.04), for the card above the tabs. */
+  readonly download: CustomerListDownloadState;
 }
 
 /**
@@ -778,12 +782,14 @@ function ImportBar({ preview, confirm, onCancel, onImport, onPreviewAgain }: Pic
   );
 }
 
-export function CustomerImportPreviewView({ preview, fileName, fileSize, onCancel, confirm, onImport, onPreviewAgain, onChooseAnother }: PreviewViewProps) {
+export function CustomerImportPreviewView({ preview, fileName, fileSize, onCancel, confirm, onImport, onPreviewAgain, onChooseAnother, download }: PreviewViewProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [tab, setTab] = useState<PreviewTab>(() => firstTab(preview));
   const summary = summaryLines(preview);
   const read = howReadLines(preview.howRead);
   const nothing = nothingToImport(preview.totals);
+  // The card of the current list stands only where a row is written (ux-spec 0.62, 0.11.21 part 2): not in "Nothing to import", and not in a preview of problem rows only, which writes nothing either.
+  const writes = preview.totals.toAdd + preview.totals.toUpdate + preview.totals.toRestore > 0;
 
   // Focus goes to the heading when the preview appears, so a keyboard or screen-reader user starts at the top of step 2 (0.11.8).
   useEffect(() => {
@@ -840,6 +846,7 @@ export function CustomerImportPreviewView({ preview, fileName, fileSize, onCance
           </ul>
         </Notice>
       ) : null}
+      {writes ? <CustomerImportDownloadCard totals={preview.totals} download={download} /> : null}
       {nothing ? (
         <div className="flex flex-wrap gap-s-3">
           <Button asChild>

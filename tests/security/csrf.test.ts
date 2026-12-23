@@ -70,6 +70,7 @@ vi.mock('@/server/composition', async () => {
     getCustomerImportService: () => shared.customerImportService,
     getCustomerImportConfirmer: () => shared.customerImportConfirmer,
     getStepUpService: () => shared.stepUpService,
+    getCustomerDownloadService: () => shared.customerDownloadService,
     getAccountService: () => shared.accountService,
     // STORY-09.07: the two public routes are loaded to be held to the origin check; a request that passes it has an empty body, so it is refused for its input before this is ever called.
     getPasswordResetService: () => {

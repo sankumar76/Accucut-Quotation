@@ -220,6 +220,8 @@ describe('AC-3: one test per event type (the wired events of the registry: six u
     'customer.import.confirmed': 'tests/integration/masters/customer-import-confirm.test.ts',
     // CR-04 story 14.01 (AQP-590): a customer restored by the import; the import itself is story 14.04, so the one test writes the entry through the real audit service and reads it back.
     'master.restored': 'tests/integration/masters/customer-details.test.ts',
+    // CR-04 story 14.04 (AQP-585): one entry per download of the customer list, written in the read's transaction; its one test reads the entry back from the audit table.
+    'customer.list.downloaded': 'tests/integration/masters/customer-download.test.ts',
     // CR-01 item 6: the customer of an estimate changed by a Lead or an Admin; the one test is the change's own, against the real estimate row lock.
     'estimate.customer_changed': 'tests/integration/estimates/customer.test.ts',
     // CR-01 item 7C (AQP-400): an approved estimate marked as quoted; the one test is the mark's own, against the real estimate row lock.

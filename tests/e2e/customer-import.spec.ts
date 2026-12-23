@@ -131,10 +131,10 @@ test('a workbook with a heading missing is refused whole, naming the heading, an
   // In the list of the 11 headings the missing one is marked by words too, not by colour alone (SQR-583-20); the group labels are h3 headings (ux-spec 0.11.14 part 2).
   await expect(page.getByText('Mobile (missing)')).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'The 11 headings, in the template' })).toBeVisible();
-  // The refusal page (0.11.14 part 3): no file box, no "How this import works", and "Choose another file" alone, as the primary button.
+  // The refusal page (0.11.14 part 3): no file box, no "How this import works", and "Choose another file" as the primary button, with "Download the current list" beside it (story 14.04: a heading missing is one of the five refusals that offer the template).
   await expect(page.getByRole('heading', { name: 'Choose the file' })).toHaveCount(0);
   await expect(page.getByText('How this import works')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download the current list' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
   expect(await horizontalOverflow(page)).toBe(0);
   await expectNoAxeViolations(page);
@@ -358,7 +358,7 @@ test('the disabled Preview import is tied to "Choose a file first." and the butt
 });
 
 test.describe('What the file must look like (AQP-583 AC-11)', () => {
-  test('is a closed details with the paragraph and the table of the 11 headings, keyboard-operable, scrolling inside its own region, and no download control', async ({ page }) => {
+  test('is a closed details with the paragraph and the table of the 11 headings, keyboard-operable, scrolling inside its own region, and the button and template line of the current list after it (story 14.04)', async ({ page }) => {
     await openImport(page);
     const details = page.locator('details').filter({ has: page.getByText('What the file must look like', { exact: true }) });
     await expect(details).not.toHaveAttribute('open', '');
@@ -373,8 +373,8 @@ test.describe('What the file must look like (AQP-583 AC-11)', () => {
     await expect(region.getByRole('row', { name: /Email/ })).toContainText('One e-mail address. A cell with more than one address is a problem row.');
     await expect(region.getByRole('row', { name: /^Customer Code/ })).toContainText('Yes');
     await expect(region.getByRole('row', { name: /^Mobile/ })).toContainText('No');
-    await expect(details.getByRole('button', { name: /download/i })).toHaveCount(0);
-    await expect(details).not.toContainText('also the template');
+    await expect(details.getByRole('button', { name: 'Download the current list' })).toBeVisible();
+    await expect(details).toContainText('The current list is also the template.');
     await region.focus();
     await expect(region).toBeFocused();
     // No box of its own (ux-spec 0.55 0.11.15 part 3): the border width of the details is 0, and the summary shows its native marker (SQR-583-26).
@@ -506,7 +506,7 @@ async function expectChangeLayout(page: Page, card: Locator, badges: ReadonlyArr
 }
 
 test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', () => {
-  test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll, no download control and no password box in the page', async ({ page }) => {
+  test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll, the card "Download the current list first" and no password box in the page', async ({ page }) => {
     // A measured reason (DL-229 (4)(b)): this one test makes six customers through the API, uploads two files and scans the page with axe about ten times. In CI run 49455376200 (head 717c3bb5) it took 9.4 s at 360 px,
     // 10.8 s at 1366 px and 14.2 s at 768 px, against the 30 s default, and the layout checks added for SQR-583-59 take a second or two more. 60 s is four times the slowest width; the three times of `test.slow()` was more than it needs.
     test.setTimeout(60_000);
@@ -519,7 +519,8 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     // The rule of AC-6: a row that clears or removes puts To update first, ahead of To restore, Problems and To add.
     await expect(page.getByRole('tab', { name: 'To update 4' })).toHaveAttribute('aria-selected', 'true');
     for (const tab of ['To add 2', 'Problems 2', 'Warnings 1', 'To restore 1']) await expect(page.getByRole('tab', { name: tab })).toBeVisible();
-    await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Download the current list first' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Download the current list' })).toHaveCount(1);
     await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
 
     // To update: the markers of what is cleared and removed, in words, by icon and by strike-through, in amber (AC-6).

@@ -39,7 +39,7 @@ export const CUSTOMER_PAGE_ERROR_TITLE = 'We could not load this customer';
 export const CUSTOMER_PAGE_ERROR_BODY = 'Check your connection and try again. If you just saved or reset this customer, that change was kept.';
 
 export const CUSTOMERS_EMPTY_TITLE = 'No customers yet';
-export const CUSTOMERS_EMPTY_DESCRIPTION = 'Add the first customer. It starts with every default rate.';
+export const CUSTOMERS_EMPTY_DESCRIPTION = 'Add the first customer, or import your customer list from Excel.';
 export const CUSTOMERS_NO_MATCH_DESCRIPTION = 'Check the spelling or add the customer.';
 export const noCustomerMatchTitle = (query: string): string => `No customer matches "${query.trim()}"`;
 

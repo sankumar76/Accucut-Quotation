@@ -9,7 +9,7 @@ import { FILE_HELP_PARAGRAPH, FILE_HELP_SUMMARY, FILE_HELP_TABLE_TITLE, fileLayo
  * paragraph and the table of the 11 headings built from `CUSTOMER_IMPORT_HEADINGS`. The table is the shared `Table`, whose region is named and focusable, so it scrolls by keyboard inside its own box and never
  * sideways across the page (360 px).
  *
- * `children` is the place after the table for what story 14.04 adds: the `Download the current list` button and the sentences about the template (AQP-585 AC-8). This story passes none, so there is no button,
+ * `children` is the place after the table for what story 14.04 adds: the `Download the current list` button and the sentences about the template (AQP-585 AC-8; `CustomerListHelpDownload`). With no children there is no button,
  * no placeholder and no gap.
  */
 export function FileLayoutHelp({ children }: { readonly children?: ReactNode }) {

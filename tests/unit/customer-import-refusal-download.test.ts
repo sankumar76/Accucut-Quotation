@@ -47,7 +47,7 @@ describe('the line belongs to the page it was made on: five events reset the dow
 
   it('the screen has one download state, and no action of the import hook reaches the page without the reset', () => {
     expect(source.match(/useCustomerListDownload\(\)/gu)).toHaveLength(1);
-    expect(source).toMatch(/const \{ phase, file, choose: chooseFile, remove: removeFile, preview: previewFile, cancel: cancelImport \} = useCustomerImport\(\)/u);
+    expect(source).toMatch(/const \{ phase, file, choose: chooseFile, remove: removeFile, preview: previewFile, cancel: cancelImport, confirm, openConfirm, closeConfirm, confirmImport, previewAgain \} = useCustomerImport\(\)/u);
   });
 });
 

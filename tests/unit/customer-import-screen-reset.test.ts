@@ -33,13 +33,15 @@ const world = vi.hoisted(() => {
       cancel: () => void log.push('cancel'),
     },
     reset: () => void log.push('reset'),
+    closed: { dialog: 'closed', passwordError: null, locked: false, failed: false, outOfDate: false } as const,
     PreviewStub: () => null,
   };
 });
 
 vi.mock('@/components/features/masters/use-customer-import', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/features/masters/use-customer-import')>()),
-  useCustomerImport: () => ({ phase: world.phase, file: world.file, ...world.raw }),
+  // The confirm's parts (STORY-14.03) are not under test here: a closed dialog and handlers that do nothing.
+  useCustomerImport: () => ({ phase: world.phase, file: world.file, ...world.raw, confirm: world.closed, openConfirm: () => undefined, closeConfirm: () => undefined, confirmImport: () => undefined, previewAgain: () => undefined }),
 }));
 vi.mock('@/components/features/masters/use-customer-list-download', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/features/masters/use-customer-list-download')>()),
@@ -68,7 +70,7 @@ const TOTALS: ImportPreviewTotals = {
   spellingChanges: 0,
 };
 // The screen reads the totals and the time the preview expires, and hands the rest to the lazy view, which is a stub here.
-const PREVIEW: CustomerImportPreview = { version: 1, token: 'invented.token', previewId: '22222222-2222-4222-8222-222222222222', previewedAt: '2026-12-14T10:00:00.000Z', expiresAt: '2026-12-14T10:30:00.000Z', totals: TOTALS, howRead: { ignoredColumns: [], shortNameReadAsCode: false }, rows: [] };
+const PREVIEW: CustomerImportPreview = { version: 2, token: 'invented.token', previewId: '22222222-2222-4222-8222-222222222222', previewedAt: '2026-12-14T10:00:00.000Z', expiresAt: '2026-12-14T10:30:00.000Z', totals: TOTALS, howRead: { ignoredColumns: [], shortNameReadAsCode: false }, rows: [] };
 
 type Found = ReactElement<Record<string, unknown>>;
 

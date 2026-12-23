@@ -61,6 +61,8 @@ const REPOSITORIES = {
     'config-repository',
     // STORY-14.02 (CR-04, NFR-002, NFR-041): one read of every customer's contact details for the import preview, for the Admin's planner only. No Engineer view reads it.
     'customer-import-repository',
+    // STORY-14.04 (CR-04, NFR-002, NFR-041): one read of every active customer's contact details for the customer list's download, for the Admin's service only. No Engineer view reads it.
+    'customer-download-repository',
     'customer-phone-repository',
     'customer-repository',
     // STORY-02.08 (NFR-002): the customers' rate values moved or listed when a Process Master default changes. Restricted; no Engineer view reads or writes them.
@@ -131,6 +133,8 @@ const SERVICES = {
     'customer-import-planner',
     // STORY-14.03 (AQP-614): the confirm of the same import: re-reads the file and writes the good rows in one transaction, for the Admin only.
     'customer-import-confirm-service',
+    // STORY-14.04 (CR-04, NFR-040): the customer list's download reads every active customer and writes the audit entry, for the Admin only. No Engineer view imports it.
+    'customer-download-service',
     'customer-import-service',
     'customer-import-token',
     'customer-service',

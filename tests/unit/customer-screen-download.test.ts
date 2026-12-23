@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
-import { closure } from '../support/import-closure';
+import { valueImportClosure } from '../support/client-import-graph';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
@@ -144,7 +144,7 @@ describe('the list page carries only what it says (NFR-009: /masters/customers i
   });
 
   it('reaches none of the import screen\'s words or views, the preview, the download client, exceljs or zod through any chain of imports, however deep (SQR-585-06)', () => {
-    const reached = closure(['src/components/features/masters/customer-screen.tsx']);
+    const reached = valueImportClosure(['src/components/features/masters/customer-screen.tsx']);
     const files = [...reached.keys()];
     // A scan that read nothing cannot pass: it follows the page into the results and the download's own view.
     expect(files).toContain('src/components/features/masters/customer-results.tsx');

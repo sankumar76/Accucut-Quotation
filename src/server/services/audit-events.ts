@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { AuditCategoryId } from '../../lib/audit/categories';
 import { roleLabel } from '../../lib/auth/roles';
+import { CUSTOMER_LIST_FILE_NAME } from '../../lib/export/customer-list-file-name';
 import { describeDeleteAfter, describeDeleteBefore } from '../../lib/config/field-delete-audit';
 import { describeInsertAudit, describeInsertBefore } from '../../lib/config/field-insert-audit';
 import { describeRevertAfter, describeRevertBefore } from '../../lib/config/revert';
@@ -894,6 +895,15 @@ export const AUDIT_EVENTS = {
     before: partDeletedBefore,
     after: partDeletedAfter,
     describe: (before) => ({ before: describeRowsDeleted(before), after: `Deleted ${describeRowsDeleted(before)}` }),
+  }),
+  // STORY-14.04 (CR-04, SCR-16): one entry for every download of the customer list. Who, when, how many customers and the file's name; **no Code, name or value** (BR-094, AC-3). The object is the list, not a customer.
+  'customer.list.downloaded': defineEvent({
+    objectType: 'customer-list',
+    category: 'customer_download',
+    status: 'wired',
+    before: z.null(),
+    after: z.strictObject({ customers: z.number().int().nonnegative(), fileName: z.string().regex(CUSTOMER_LIST_FILE_NAME) }),
+    describe: (_before, after) => ({ before: NO_DETAIL.before, after: `Downloaded ${after.customers.toLocaleString('en-US')} active customer${after.customers === 1 ? '' : 's'} as ${after.fileName}` }),
   }),
 } as const;
 
