@@ -58,6 +58,8 @@ const REPOSITORIES = {
     'calculation-repository',
     // STORY-08.06 (NFR-002): the checkpoints of the configuration, for the Admin only; no Engineer view reads or writes them.
     'config-checkpoint-repository',
+    // CR-03 C3-8 (NFR-002): the deleted checkpoints of the configuration and their restore, for the Admin only; no Engineer view reads or writes them.
+    'deleted-checkpoint-repository',
     'config-repository',
     // STORY-14.02 (CR-04, NFR-002, NFR-041): one read of every customer's contact details for the import preview, for the Admin's planner only. No Engineer view reads it.
     'customer-import-repository',
@@ -122,6 +124,8 @@ const SERVICES = {
     'cancel-approval-service',
     // STORY-08.06 (NFR-002): checkpoints and revert read whole configuration snapshots and save a version with the Admin's password. Admin only; no Engineer view imports it.
     'config-checkpoint-service',
+    // CR-03 C3-8 (NFR-002): the Deleted checkpoints list and the Restore with the Admin's password, for the Admin only; no Engineer view reads or writes them.
+    'deleted-checkpoint-service',
     // STORY-08.02 (NFR-002): the formula editor reads formulas, rate names and a stored calculation, and saves a version with the Admin's password. Admin only; no Engineer view imports it.
     'config-edit-service',
     'config-read-service',

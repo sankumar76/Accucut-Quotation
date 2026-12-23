@@ -15,6 +15,7 @@ import { createCalculationRepository } from './repositories/calculation-reposito
 import { createConfigCheckpointRepository } from './repositories/config-checkpoint-repository';
 import { createConfigRepository } from './repositories/config-repository';
 import { createCustomerDownloadMethods } from './repositories/customer-download-repository';
+import { createDeletedCheckpointRepository } from './repositories/deleted-checkpoint-repository';
 import { createCustomerImportMethods } from './repositories/customer-import-repository';
 import { createDownloadRepository } from './repositories/download-repository';
 import { createEstimateNodeRepository } from './repositories/estimate-node-repository';
@@ -43,6 +44,7 @@ import { createConfigEditService, type ConfigEditService } from './services/conf
 import { createConfigReadService, type ConfigReadService } from './services/config-read-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from './services/config-checkpoint-service';
 import { createConfigStructureService, type ConfigStructureService } from './services/config-structure-service';
+import { createDeletedCheckpointService, type DeletedCheckpointService } from './services/deleted-checkpoint-service';
 import { getCurrentVersion, getVersionById } from './services/config-service';
 import { createCostDetailsService, type CostDetailsService } from './services/cost-details-service';
 import { createEstimateReviewService, type EstimateReviewService } from './services/estimate-review-service';
@@ -91,6 +93,7 @@ let estimateService: EstimateService | undefined;
 let configReadService: ConfigReadService | undefined;
 let configStructureService: ConfigStructureService | undefined;
 let configCheckpointService: ConfigCheckpointService | undefined;
+let deletedCheckpointService: DeletedCheckpointService | undefined;
 let calculationService: CalculationService | undefined;
 let estimateReviewService: EstimateReviewService | undefined;
 let approvalService: ApprovalService | undefined;
@@ -344,6 +347,23 @@ export function getConfigCheckpointService(): ConfigCheckpointService {
     audit: getAuditService(),
   });
   return configCheckpointService;
+}
+
+/**
+ * Deleted checkpoints and Restore (CR-03, AQP-678): the list of the deleted checkpoints and the restore of one with the Admin's password (FR-142, FR-080). Restricted (ADR-008): the routes that call it are in the manifest for
+ * the Admin alone. It shares the runtime-role client, the step-up check and the audit service, so the audit entry and the un-hide are one transaction. It is not given the checkpoint repository: a Restore has no name
+ * step, and a service that cannot reach the name lookup cannot make one.
+ */
+export function getDeletedCheckpointService(): DeletedCheckpointService {
+  deletedCheckpointService ??= createDeletedCheckpointService({
+    deleted: createDeletedCheckpointRepository(runtimeClient()),
+    configurations: createConfigRepository(runtimeClient()),
+    snapshots: createMasterSnapshotRepository(runtimeClient()),
+    stepUp: getStepUpService(),
+    transactions: createTransactionRunner(runtimeClient()),
+    audit: getAuditService(),
+  });
+  return deletedCheckpointService;
 }
 
 /**
