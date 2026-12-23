@@ -15,7 +15,9 @@
 --      `to_jsonb` comparison) unchanged, and the checkpoint's `config.checkpoint_hidden` audit entry already written (one more of them than `config.checkpoint_restored` entries). A statement trigger
 --      (`trg_config_checkpoints_one_row_update`, transition table) refuses a statement that changes more than one row (DL-952 C1). All of it binds the owner too.
 --   6. `idx_config_checkpoints_master_snapshot_id`, the referencing side of the new FK.
---   7. The permanent delete (Addendum 2 point 2), the narrowest exception to "never deleted": ONE `SECURITY DEFINER` function, `purge_hidden_checkpoint(uuid)`, owned by accucut_owner, EXECUTE to the runtime role alone
+--   7. The restore: the guard also lets one hidden checkpoint be shown again (hidden_at and hidden_by back to NULL), every other column unchanged, the seed never, and only when its
+--      `config.checkpoint_restored` entries equal its `config.checkpoint_hidden` entries (the restore's entry is written first). Same statement trigger, same roles (Addendum 2 point 3).
+--   8. The permanent delete (Addendum 2 point 2), the narrowest exception to "never deleted": ONE `SECURITY DEFINER` function, `purge_hidden_checkpoint(uuid)`, owned by accucut_owner, EXECUTE to the runtime role alone
 --      (the pattern of `prune_heartbeat_runs`, 20261119120000). The runtime role keeps NO DELETE on either table. A row guard (`config_checkpoints_guard_delete`) lets a DELETE through only for a hidden, non-seed
 --      checkpoint whose `config.checkpoint_deleted` entry already exists, and a statement trigger bounds a DELETE to one row on each table. The function deletes that one checkpoint and then its snapshot, but only when
 --      no checkpoint, listed or hidden, still names it, under SHARE ROW EXCLUSIVE on `master_snapshots` (a writer's ROW EXCLUSIVE conflicts, so a save or a revert that reuses the snapshot is never orphaned). It must run
@@ -126,11 +128,13 @@ BEGIN
 END;
 $$;
 
--- 5b. The guard of an UPDATE. It lets the hide through and nothing else, and it answers every other change with the same SQLSTATE as `forbid_immutable_change` and a text that holds no value.
+-- 5b. The guard of an UPDATE. It lets the hide and the restore through and nothing else, and it answers every other change with the same SQLSTATE as `forbid_immutable_change` and a text that holds no value.
 -- A hide needs all of: the row is not hidden yet; both hide columns are set; `hidden_at` is the transaction's own now() (the caller cannot back-date it); the row is not the seed (created_by IS NOT NULL, OQ-PM-38 A);
 -- every other column is unchanged (the to_jsonb comparison pins a column added later too); and the audit pairing (DL-952 C1): the checkpoint's `config.checkpoint_hidden` entries are exactly one more than its
 -- `config.checkpoint_restored` entries. The audit log is append-only, so a count never goes back down, and the service writes the entry first and the UPDATE second, in one transaction. Counts that disagree by
 -- any other amount fail closed. The table is named in full because the search_path is pinned.
+-- A restore (Addendum 2 point 3) is the reverse: the row is hidden, both hide columns become NULL, every other column is unchanged, the row is not the seed, and the entries are equal in number and at least one
+-- (the service writes the `config.checkpoint_restored` entry first). It needs no time check: it stamps nothing.
 CREATE FUNCTION "config_checkpoints_guard_update"() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path = pg_catalog
@@ -150,7 +154,10 @@ BEGIN
         IF OLD.hidden_at IS NULL AND NEW.hidden_at IS NOT NULL AND NEW.hidden_by IS NOT NULL AND NEW.hidden_at = now() AND hidden_entries = restored_entries + 1 THEN
             RETURN NEW;
         END IF;
-        RAISE EXCEPTION 'Table "%" is immutable: this % is not the hide of one checkpoint with its audit entry.', TG_TABLE_NAME, TG_OP
+        IF OLD.hidden_at IS NOT NULL AND NEW.hidden_at IS NULL AND NEW.hidden_by IS NULL AND hidden_entries > 0 AND hidden_entries = restored_entries THEN
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION 'Table "%" is immutable: this % is not the hide or the restore of one checkpoint with its audit entry.', TG_TABLE_NAME, TG_OP
             USING ERRCODE = 'integrity_constraint_violation';
     END IF;
     RAISE EXCEPTION 'Table "%" is immutable: % is not allowed.', TG_TABLE_NAME, TG_OP

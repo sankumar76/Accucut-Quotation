@@ -212,10 +212,9 @@ describe('the hide, and only the hide, is allowed (AC-C31-2)', { timeout: 180_00
       expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
     });
 
-    it('an un-hide, as the runtime role and as the owner, even with a restore entry written (group A: nothing brings a hidden row back; the restore branch is group B)', async () => {
+    it('an un-hide with no restore entry, as the runtime role and as the owner: it is the restore branch that needs its own entry (below)', async () => {
       const id = await visibleWithHideEntry();
       await db.runtime.query(HIDE, [id, admin]);
-      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
       for (const client of [db.runtime, db.owner]) {
         const refusal = await refusalOf(() => client.query('UPDATE config_checkpoints SET hidden_at = NULL, hidden_by = NULL WHERE id = $1::uuid', [id]));
         expect(refusal.code).toBe(INTEGRITY_VIOLATION);
@@ -263,6 +262,139 @@ describe('the hide, and only the hide, is allowed (AC-C31-2)', { timeout: 180_00
       expect((await refusalOf(() => db.owner.query('TRUNCATE config_checkpoints'))).code).toBe(INTEGRITY_VIOLATION);
       const stillThere = await db.owner.query('SELECT 1 FROM config_checkpoints WHERE id = $1::uuid', [id]);
       expect(stillThere.rowCount).toBe(1);
+    });
+  });
+
+  /**
+   * AC-C31-9 (ADR-022 Addendum 2 point 3; AC-CR3-28, AC-CR3-34; DL-957 C11): the guard's reverse branch. The runtime role can un-hide ONE row paired with its restore entry; unpaired, more than one row, with any other
+   * column changed, the seed, or counts that disagree are refused. The service writes the restore entry first and the UPDATE second, as for a hide.
+   */
+  describe('the restore: the guard\'s reverse branch (AC-C31-9)', () => {
+    const UNHIDE = 'UPDATE config_checkpoints SET hidden_at = NULL, hidden_by = NULL WHERE id = $1::uuid';
+
+    /** A hidden checkpoint: entry, then the hide, as the service does. */
+    async function hiddenOne(): Promise<string> {
+      const id = await visibleWithHideEntry();
+      await db.runtime.query(HIDE, [id, admin]);
+      return id;
+    }
+
+    it('lets the runtime role and the owner restore one hidden row paired with its config.checkpoint_restored entry, and the row is listed again with every other column as it was', async () => {
+      for (const client of [db.runtime, db.owner]) {
+        const id = await hiddenOne();
+        const before = (await db.owner.query('SELECT name, config_version_id, created_by, created_at, master_snapshot_id, kind FROM config_checkpoints WHERE id = $1::uuid', [id])).rows;
+        await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+        expect((await client.query(UNHIDE, [id])).rowCount).toBe(1);
+        expect(await db.hideState(id)).toEqual({ hidden: false, hiddenBy: null });
+        expect((await db.owner.query('SELECT name, config_version_id, created_by, created_at, master_snapshot_id, kind FROM config_checkpoints WHERE id = $1::uuid', [id])).rows).toEqual(before);
+      }
+    });
+
+    it('a restored checkpoint can be hidden again with a new entry, and restored again (the counts allow it each time)', async () => {
+      const id = await hiddenOne();
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+      await db.runtime.query(UNHIDE, [id]);
+      await db.audit({ event: HIDDEN_EVENT, checkpointId: id, actorId: admin });
+      expect((await db.runtime.query(HIDE, [id, other])).rowCount).toBe(1);
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+      expect((await db.runtime.query(UNHIDE, [id])).rowCount).toBe(1);
+      expect(await db.hideState(id)).toEqual({ hidden: false, hiddenBy: null });
+    });
+
+    it('refuses a restore with no restore entry, as the runtime role and as the owner', async () => {
+      const id = await hiddenOne();
+      for (const client of [db.runtime, db.owner]) {
+        const refusal = await refusalOf(() => client.query(UNHIDE, [id]));
+        expect(refusal.code).toBe(INTEGRITY_VIOLATION);
+      }
+      expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
+    });
+
+    it('refuses a restore whose entry is about another checkpoint, of another object type, or of another event', async () => {
+      const id = await hiddenOne();
+      const neighbour = await visible();
+      await db.audit({ event: RESTORED_EVENT, checkpointId: neighbour, actorId: admin });
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin, objectType: 'user' });
+      await db.audit({ event: 'config.reverted', checkpointId: id, actorId: admin });
+      expect((await refusalOf(() => db.runtime.query(UNHIDE, [id]))).code).toBe(INTEGRITY_VIOLATION);
+    });
+
+    it('fails closed when the counts disagree: two restore entries for one hide cannot restore', async () => {
+      const id = await hiddenOne();
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+      expect((await refusalOf(() => db.runtime.query(UNHIDE, [id]))).code).toBe(INTEGRITY_VIOLATION);
+      expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
+    });
+
+    it('refuses to restore a row that no hide entry ever covered (a row stored already hidden: no entry at all, then a restore entry and no hide entry)', async () => {
+      const stored = await db.owner.query<{ id: string }>(
+        "INSERT INTO config_checkpoints (name, config_version_id, created_by, hidden_at, hidden_by) VALUES ('Invented pre-hidden', $1::uuid, $2::uuid, now(), $2::uuid) RETURNING id::text AS id",
+        [versionOne, admin],
+      );
+      const hiddenId = stored.rows[0]?.id ?? '';
+      // No entry of either kind: the counts are equal (0 and 0), which is not a pairing.
+      expect((await refusalOf(() => db.runtime.query(UNHIDE, [hiddenId]))).code).toBe(INTEGRITY_VIOLATION);
+      await db.audit({ event: RESTORED_EVENT, checkpointId: hiddenId, actorId: admin });
+      expect((await refusalOf(() => db.runtime.query(UNHIDE, [hiddenId]))).code).toBe(INTEGRITY_VIOLATION);
+    });
+
+    it('refuses a statement that restores more than one row, even when each alone would be allowed (one row per statement)', async () => {
+      for (const client of [db.runtime, db.owner]) {
+        const first = await hiddenOne();
+        const second = await hiddenOne();
+        await db.audit({ event: RESTORED_EVENT, checkpointId: first, actorId: admin });
+        await db.audit({ event: RESTORED_EVENT, checkpointId: second, actorId: admin });
+        const refusal = await refusalOf(() => client.query('UPDATE config_checkpoints SET hidden_at = NULL, hidden_by = NULL WHERE id IN ($1::uuid, $2::uuid)', [first, second]));
+        expect(refusal.code).toBe(INTEGRITY_VIOLATION);
+        expect(refusal.message).toContain('one row');
+        expect(await db.hideState(first)).toEqual({ hidden: true, hiddenBy: admin });
+        expect(await db.hideState(second)).toEqual({ hidden: true, hiddenBy: admin });
+      }
+    });
+
+    it('refuses a restore together with a change of any other column (the owner, who may name any column)', async () => {
+      const id = await hiddenOne();
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+      for (const change of ["name = name || ' x'", "kind = 'AUTO_BEFORE_REVERT'", `created_by = '${other}'::uuid`, `config_version_id = '${versionTwo}'::uuid`, `master_snapshot_id = '${snapshotId}'::uuid`]) {
+        const refusal = await refusalOf(() => db.owner.query(`UPDATE config_checkpoints SET hidden_at = NULL, hidden_by = NULL, ${change} WHERE id = $1::uuid`, [id]));
+        expect(refusal.code, change).toBe(INTEGRITY_VIOLATION);
+      }
+      expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
+    });
+
+    it('refuses a half restore (only one of the two hide columns emptied) and a move of a hidden row to another time or person', async () => {
+      const id = await hiddenOne();
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+      for (const set of ['hidden_at = NULL', 'hidden_by = NULL', "hidden_at = now() + interval '1 day'", `hidden_by = '${other}'::uuid`]) {
+        const refusal = await refusalOf(() => db.owner.query(`UPDATE config_checkpoints SET ${set} WHERE id = $1::uuid`, [id]));
+        expect(refusal.code, set).toBeDefined();
+      }
+      expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
+    });
+
+    it('never touches the seed: a seed row stored hidden by the owner, with both entries, cannot be restored', async () => {
+      const stored = await db.owner.query<{ id: string }>(
+        "INSERT INTO config_checkpoints (name, config_version_id, created_by, hidden_at, hidden_by) VALUES ('Invented hidden seed', $1::uuid, NULL, now(), $2::uuid) RETURNING id::text AS id",
+        [versionOne, admin],
+      );
+      const seed = stored.rows[0]?.id ?? '';
+      await db.audit({ event: HIDDEN_EVENT, checkpointId: seed, actorId: admin });
+      await db.audit({ event: RESTORED_EVENT, checkpointId: seed, actorId: admin });
+      for (const client of [db.runtime, db.owner]) {
+        expect((await refusalOf(() => client.query(UNHIDE, [seed]))).code).toBe(INTEGRITY_VIOLATION);
+      }
+    });
+
+    it('a restore whose name is now used by a listed checkpoint is refused by the name index (23505), and the row stays hidden (P-2)', async () => {
+      const id = await hiddenOne();
+      const name = (await db.owner.query<{ name: string }>('SELECT name FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]?.name ?? '';
+      await db.checkpoint({ name: name.toUpperCase(), versionId: versionOne, createdBy: admin });
+      await db.audit({ event: RESTORED_EVENT, checkpointId: id, actorId: admin });
+      const refusal = await refusalOf(() => db.runtime.query(UNHIDE, [id]));
+      expect(refusal.code).toBe(UNIQUE_VIOLATION);
+      expect(refusal.constraint).toBe('uq_config_checkpoints_visible_name_lower');
+      expect(await db.hideState(id)).toEqual({ hidden: true, hiddenBy: admin });
     });
   });
 
