@@ -1,8 +1,8 @@
 import type { Outcome } from '../api-client';
-import { CONFIG_VERSION_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
+import { REVERT_BASE_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
 
 import { stepUpFailedLine, stepUpLockedLine } from './checkpoint';
-import type { CheckpointRow, RevertedVersion } from './checkpoints-client';
+import type { CheckpointRow, RevertedCheckpoint } from './checkpoints-client';
 
 /**
  * What SCR-21 shows after each answer of the server (STORY-08.06 AC-2, AC-4, AC-7), as pure rules so they can be tested without a browser. A save answers the saved checkpoint, or the sentence for the name field; a
@@ -29,13 +29,13 @@ export function phaseAfterSave(outcome: Outcome<CheckpointRow>): SaveChange {
   return { nameError: outcome.fields['name'] ?? outcome.title };
 }
 
-export type RevertChange = { readonly reverted: RevertedVersion } | { readonly phase: RevertPhase; readonly passwordError: string | null; readonly stale: boolean };
+export type RevertChange = { readonly reverted: RevertedCheckpoint } | { readonly phase: RevertPhase; readonly passwordError: string | null; readonly stale: boolean };
 
 /** The refusals after which the configuration is not what the screen showed: the screen reads the current version and the lists again. */
-const NOT_WHAT_THE_SCREEN_SHOWED = new Set<string>([CONFIG_VERSION_CHANGED_CODE, 'NOTHING_TO_REVERT']);
+const NOT_WHAT_THE_SCREEN_SHOWED = new Set<string>([REVERT_BASE_CHANGED_CODE, 'NOTHING_TO_REVERT']);
 
-/** After `POST /config/versions/{id}/revert`. */
-export function phaseAfterRevert(outcome: Outcome<RevertedVersion>): RevertChange {
+/** After `POST /config/checkpoints/{id}/revert`. */
+export function phaseAfterRevert(outcome: Outcome<RevertedCheckpoint>): RevertChange {
   if (outcome.status === 'ok') return { reverted: outcome.value };
   if (outcome.status === 'failed') return { phase: { kind: 'unconfirmed' }, passwordError: null, stale: true };
   if (outcome.code === STEP_UP_FAILED_CODE) return { phase: { kind: 'confirm' }, passwordError: stepUpFailedLine(outcome.title), stale: false };

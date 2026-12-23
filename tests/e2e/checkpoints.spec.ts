@@ -21,13 +21,12 @@ import { test } from './support/test';
 const WRONG = 'Not-the-right-1!';
 const RIGHT = 'Invented-right-password-1';
 const id = (n: number): string => `00000000-0000-4000-8000-0ddd${String(n).padStart(8, '0')}`;
-const versionId = (n: number): string => `00000000-0000-4000-8000-0ccc${String(n).padStart(8, '0')}`;
 
 /** The mock-up's own story: "Before AY insert" is version 7, a formula edit made version 8, a revert made version 9, which is current; a revert now would make version 10. Newest first. */
 const ROWS = [
-  { id: id(3), name: 'After rework column', versionId: versionId(9), versionNumber: 9, savedAt: '2026-11-02T06:00:00.000Z', savedBy: 'Meera Iyer' },
-  { id: id(2), name: 'Before AY insert', versionId: versionId(7), versionNumber: 7, savedAt: '2026-11-01T11:30:00.000Z', savedBy: 'Meera Iyer' },
-  { id: id(1), name: 'Original configuration', versionId: versionId(1), versionNumber: 1, savedAt: '2026-10-20T04:30:00.000Z', savedBy: null },
+  { id: id(3), name: 'After rework column', versionNumber: 9, savedAt: '2026-11-02T06:00:00.000Z', savedBy: 'Meera Iyer' },
+  { id: id(2), name: 'Before AY insert', versionNumber: 7, savedAt: '2026-11-01T11:30:00.000Z', savedBy: 'Meera Iyer' },
+  { id: id(1), name: 'Original configuration', versionNumber: 1, savedAt: '2026-10-20T04:30:00.000Z', savedBy: null },
 ];
 const CURRENT = { number: 9, savedBy: 'Meera Iyer', savedAt: '2026-11-02T06:00:00.000Z', estimatesInUse: 3 };
 
@@ -39,7 +38,7 @@ interface Answer {
 const problem = (status: number, code: string, title: string): Answer => ({ status, body: { type: 'about:blank', title, status, code, requestId: 'req-00000000' } });
 const WRONG_PASSWORD = problem(422, 'STEP_UP_FAILED', 'That password is not correct.');
 const NAME_TAKEN = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name already exists. Names must be unique.');
-const REVERTED: Answer = { status: 200, body: { version: 10, copiedFrom: 7, undoVersionId: versionId(9) } };
+const REVERTED: Answer = { status: 200, body: { scope: 'configuration-only', configuration: { copiedFrom: 7, version: 10 }, masters: null, estimates: null, undoCheckpointId: id(9) } };
 
 const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answer) =>
   route.fulfill({ status: answer.status, contentType: answer.status < 300 ? 'application/json' : 'application/problem+json', body: JSON.stringify(answer.body) });
@@ -71,10 +70,10 @@ async function answerSave(page: Page, answers: ReadonlyArray<Answer>): Promise<{
   return { sent };
 }
 
-/** Answers the revert (`POST /config/versions/{id}/revert`) in turn, the last answer repeating. Returns the path and body of each request. */
+/** Answers the revert (`POST /config/checkpoints/{id}/revert`) in turn, the last answer repeating. Returns the path and body of each request. */
 async function answerRevert(page: Page, answers: ReadonlyArray<Answer>): Promise<{ readonly sent: Array<{ readonly path: string; readonly body: unknown }> }> {
   const sent: Array<{ path: string; body: unknown }> = [];
-  await page.route('**/api/v1/config/versions/*/revert', (route) => {
+  await page.route('**/api/v1/config/checkpoints/*/revert', (route) => {
     sent.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
     return fulfil(route, answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} });
   });
@@ -210,8 +209,8 @@ test.describe('the Admin', () => {
     await expect(dialog.getByText('That password is not correct. Try again.')).toBeVisible();
     await expect(password).toBeFocused();
     await expect(password).toHaveValue('');
-    expect(sent.map((request) => request.body)).toEqual([{ password: WRONG, baseVersion: 9 }]);
-    expect(sent[0]?.path).toBe(`/api/v1/config/versions/${versionId(7)}/revert`);
+    expect(sent.map((request) => request.body)).toEqual([{ password: WRONG, baseVersion: 9, baseMasterState: null }]);
+    expect(sent[0]?.path).toBe(`/api/v1/config/checkpoints/${id(2)}/revert`);
     await expectNoAxeViolations(page);
 
     // The right one, sent with Enter: the dialog closes, the success sentence and the undo show above the cards, and focus is on the page heading.
@@ -221,12 +220,12 @@ test.describe('the Admin', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Reverted to version 7. This is now configuration version 10.' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Revert to the version from before' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Checkpoints and versions' })).toBeFocused();
-    expect(sent.map((request) => request.body)).toEqual([{ password: WRONG, baseVersion: 9 }, { password: RIGHT, baseVersion: 9 }]);
+    expect(sent.map((request) => request.body)).toEqual([{ password: WRONG, baseVersion: 9, baseMasterState: null }, { password: RIGHT, baseVersion: 9, baseMasterState: null }]);
   });
 
   test('AC-7: "Revert to the version from before" is a revert like any other: the dialog is for the version that was latest before, the password is asked again, and it is sent on the version the revert made', async ({ page }) => {
     await answerReads(page);
-    const { sent } = await answerRevert(page, [REVERTED, { status: 200, body: { version: 11, copiedFrom: 9, undoVersionId: versionId(10) } }]);
+    const { sent } = await answerRevert(page, [REVERTED, { status: 200, body: { scope: 'configuration-only', configuration: { copiedFrom: 9, version: 11 }, masters: null, estimates: null, undoCheckpointId: id(10) } }]);
     await openCheckpoints(page);
     await revertButton(page, 'Before AY insert').click();
     await dialogOf(page).getByLabel('Your password').fill(RIGHT);
@@ -240,8 +239,8 @@ test.describe('the Admin', () => {
     await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Reverted to version 9. This is now configuration version 11.' })).toBeVisible();
     // The first revert was made on version 9 (the one the screen showed); the undo on 10 (the one the first revert made).
-    expect(sent.map((request) => request.body)).toEqual([{ password: RIGHT, baseVersion: 9 }, { password: RIGHT, baseVersion: 10 }]);
-    expect(sent[1]?.path).toBe(`/api/v1/config/versions/${versionId(9)}/revert`);
+    expect(sent.map((request) => request.body)).toEqual([{ password: RIGHT, baseVersion: 9, baseMasterState: null }, { password: RIGHT, baseVersion: 10, baseMasterState: null }]);
+    expect(sent[1]?.path).toBe(`/api/v1/config/checkpoints/${id(9)}/revert`);
   });
 
   test('AC-10: keyboard only: Revert opens with Enter, the safe button holds focus, and Escape closes with nothing sent and focus back on the Revert that opened it', async ({ page }) => {
@@ -291,6 +290,6 @@ test.describe('the Lead', () => {
     const origin = new URL(page.url()).origin;
     expect((await page.request.get('/api/v1/config/checkpoints')).status()).toBe(403);
     expect((await page.request.post('/api/v1/config/checkpoints', { headers: { origin }, data: { name: 'Invented' } })).status()).toBe(403);
-    expect((await page.request.post(`/api/v1/config/versions/${versionId(1)}/revert`, { headers: { origin }, data: { password: RIGHT, baseVersion: 1 } })).status()).toBe(403);
+    expect((await page.request.post(`/api/v1/config/checkpoints/${id(1)}/revert`, { headers: { origin }, data: { password: RIGHT, baseVersion: 1, baseMasterState: null } })).status()).toBe(403);
   });
 });

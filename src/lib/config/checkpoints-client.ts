@@ -1,7 +1,7 @@
 import { ACCEPT_JSON, isRecord, JSON_HEADERS, sendJson, type Fetch, type Outcome } from '../api-client';
 
 /**
- * The browser's side of the checkpoint routes (SCR-21; STORY-08.06): the list, the current version line, the save of a name and the revert. Nothing here decides anything: who may call, whether a name is free, whether
+ * The browser's side of the checkpoint routes (SCR-21; STORY-08.06): the list, the current version line, the save of a name and the revert (by the checkpoint's ID). Nothing here decides anything: who may call, whether a name is free, whether
  * the target can be used, whether the password is right and what the new version is are the server's, and this file only turns its answers into values the screen can show. It has no zod (NFR-009), and it keeps no
  * password: the revert takes it as an argument, puts it in the body of the one request, and the caller drops it after the answer.
  */
@@ -10,8 +10,6 @@ import { ACCEPT_JSON, isRecord, JSON_HEADERS, sendJson, type Fetch, type Outcome
 export interface CheckpointRow {
   readonly id: string;
   readonly name: string;
-  /** The version the checkpoint names. The revert is by this ID. */
-  readonly versionId: string;
   readonly versionNumber: number;
   /** An ISO 8601 instant in UTC; the screen shows IST. */
   readonly savedAt: string;
@@ -27,11 +25,19 @@ export interface CurrentVersion {
   readonly estimatesInUse: number;
 }
 
-/** What a revert answered: the version it made, the one it copied, and the version that was latest before (the undo's target). */
-export interface RevertedVersion {
-  readonly version: number;
+/** What a revert did to the configuration: the version it copied and the version that was made. `null` when the configuration was already the same (a master data only revert). */
+export interface RevertedConfiguration {
   readonly copiedFrom: number;
-  readonly undoVersionId: string;
+  readonly version: number;
+}
+
+/**
+ * What a revert answered (CR-03): whether it covered the configuration only or the master data too, what it did to the configuration, and the automatic checkpoint that undoes it. The counts per master list and
+ * the estimates it touched are the preview's business (C3-3b) and are not read here: this file keeps what the notice above the list says and what the undo needs.
+ */
+export interface RevertedCheckpoint {
+  readonly configuration: RevertedConfiguration | null;
+  readonly undoCheckpointId: string;
 }
 
 const CHECKPOINTS_PATH = '/api/v1/config/checkpoints';
@@ -42,9 +48,9 @@ const isWholeNumber = (value: unknown): value is number => typeof value === 'num
 
 function readRow(value: unknown): CheckpointRow | null {
   if (!isRecord(value)) return null;
-  const { id, name, versionId, versionNumber, savedAt, savedBy } = value;
-  if (!isText(id) || !isText(name) || !isText(versionId) || !isWholeNumber(versionNumber) || !isText(savedAt) || !(savedBy === null || isText(savedBy))) return null;
-  return { id, name, versionId, versionNumber, savedAt, savedBy };
+  const { id, name, versionNumber, savedAt, savedBy } = value;
+  if (!isText(id) || !isText(name) || !isWholeNumber(versionNumber) || !isText(savedAt) || !(savedBy === null || isText(savedBy))) return null;
+  return { id, name, versionNumber, savedAt, savedBy };
 }
 
 function readRows(body: unknown): ReadonlyArray<CheckpointRow> | null {
@@ -60,8 +66,12 @@ function readCurrent(body: unknown): CurrentVersion | null {
   return { number, savedBy, savedAt, estimatesInUse };
 }
 
-function readReverted(body: unknown): RevertedVersion | null {
-  return isRecord(body) && isWholeNumber(body['version']) && isWholeNumber(body['copiedFrom']) && isText(body['undoVersionId']) ? { version: body['version'], copiedFrom: body['copiedFrom'], undoVersionId: body['undoVersionId'] } : null;
+function readReverted(body: unknown): RevertedCheckpoint | null {
+  if (!isRecord(body) || !isText(body['undoCheckpointId'])) return null;
+  const configuration = body['configuration'];
+  if (configuration === null) return { configuration: null, undoCheckpointId: body['undoCheckpointId'] };
+  if (!isRecord(configuration) || !isWholeNumber(configuration['copiedFrom']) || !isWholeNumber(configuration['version'])) return null;
+  return { configuration: { copiedFrom: configuration['copiedFrom'], version: configuration['version'] }, undoCheckpointId: body['undoCheckpointId'] };
 }
 
 /** `GET /api/v1/config/checkpoints`: every checkpoint, newest first. */
@@ -80,9 +90,10 @@ export function saveCheckpoint(name: string, doFetch: Fetch = fetch): Promise<Ou
 }
 
 /**
- * `POST /api/v1/config/versions/{id}/revert` with the Admin's password and the number of the version the screen showed as current. A wrong password (422 `STEP_UP_FAILED`), a block (429 `STEP_UP_LOCKED`), a
- * version that moved on (409 `CONFIG_VERSION_CHANGED`), a target that is the current configuration (409 `NOTHING_TO_REVERT`) and a target that can no longer be used (422) arrive as refusals with the server's sentence.
+ * `POST /api/v1/config/checkpoints/{id}/revert` with the Admin's password, the number of the version the screen showed as current and the identity of the master data it showed (`null` for a configuration only
+ * checkpoint, and until the preview of C3-3b supplies one). A wrong password (422 `STEP_UP_FAILED`), a block (429 `STEP_UP_LOCKED`), a window that is out of date (409 `REVERT_BASE_CHANGED`), a checkpoint that is
+ * the current state (409 `NOTHING_TO_REVERT`), one that is gone (404 `CHECKPOINT_NOT_FOUND`) and one that cannot be used as it is (422 `REVERT_REFUSED`) arrive as refusals with the server's sentence.
  */
-export function revertToVersion(versionId: string, password: string, baseVersion: number, doFetch: Fetch = fetch): Promise<Outcome<RevertedVersion>> {
-  return sendJson(doFetch, `/api/v1/config/versions/${encodeURIComponent(versionId)}/revert`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ password, baseVersion }) }, readReverted);
+export function revertToCheckpoint(checkpointId: string, password: string, baseVersion: number, baseMasterState: string | null, doFetch: Fetch = fetch): Promise<Outcome<RevertedCheckpoint>> {
+  return sendJson(doFetch, `/api/v1/config/checkpoints/${encodeURIComponent(checkpointId)}/revert`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ password, baseVersion, baseMasterState }) }, readReverted);
 }

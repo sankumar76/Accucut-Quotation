@@ -54,7 +54,7 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/api/v1/config/fields/[id]/references': ['ADMIN'],
   // The checkpoint and revert routes (STORY-08.06 AC-9; architecture section 6 rows "Checkpoints" and "Revert": A, the revert with the password): the Admin alone.
   '/api/v1/config/checkpoints': ['ADMIN'],
-  '/api/v1/config/versions/[id]/revert': ['ADMIN'],
+  '/api/v1/config/checkpoints/[id]/revert': ['ADMIN'],
   // The API behind the Process master screen (SPEC section 9: masters are the Admin's, BR-004; architecture section 6 row "Process items", CR-33).
   '/api/v1/process-items': ['ADMIN'],
   '/api/v1/process-items/[id]': ['ADMIN'],

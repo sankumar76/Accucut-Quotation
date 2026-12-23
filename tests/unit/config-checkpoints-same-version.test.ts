@@ -17,7 +17,6 @@ import type { CheckpointRow, CurrentVersion } from '@/lib/config/checkpoints-cli
 const row = (id: number, name: string, versionNumber: number, savedBy: string | null = 'Invented Admin'): CheckpointRow => ({
   id: `00000000-0000-4000-8000-0ddd${String(id).padStart(8, '0')}`,
   name,
-  versionId: `00000000-0000-4000-8000-0ccc${String(versionNumber).padStart(8, '0')}`,
   versionNumber,
   savedAt: '2026-11-01T11:30:00.000Z',
   savedBy,

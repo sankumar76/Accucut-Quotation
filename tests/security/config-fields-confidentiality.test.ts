@@ -107,7 +107,7 @@ describe('only the Configuration routes, page and composition import the Configu
     // STORY-10.07 AC-4: its route-level error page, which imports only the screen's title and its load-error title (words, no data), and is the Admin's alone as the page is.
     'src/app/(portal)/config/checkpoints/error.tsx',
     'src/app/api/v1/config/checkpoints/route.ts',
-    'src/app/api/v1/config/versions/[id]/revert/route.ts',
+    'src/app/api/v1/config/checkpoints/[id]/revert/route.ts',
     'src/components/features/config/checkpoints-screen.tsx',
     'src/components/features/config/checkpoints-table.tsx',
     'src/components/features/config/revert-dialog.tsx',
@@ -125,6 +125,12 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/components/features/config/use-formula-check.ts',
     'src/components/features/config/use-save-formula.ts',
     'src/server/composition.ts',
+    // CR-03 (AQP-671): the server files that read the types of a checkpoint's master data and of the revert's plan (`lib/config/master-snapshot*`, `revert-plan*`). The three repositories are blocked for every Engineer
+    // view (`engineer-import-rule.test.ts`), and `problem.ts` carries the 422 `refusals` member as a type only: names and counts of what blocks a revert, never a rate, a price or a snapshot.
+    'src/server/http/problem.ts',
+    'src/server/repositories/config-checkpoint-repository.ts',
+    'src/server/repositories/master-revert-repository.ts',
+    'src/server/repositories/master-snapshot-repository.ts',
     'src/server/services/config-edit-service.ts',
     'src/server/services/config-read-service.ts',
     // The barrel re-exports every schema file for tests and server code; an `engineer-*` view may not import it (`engineer-import-rule.test.ts`).

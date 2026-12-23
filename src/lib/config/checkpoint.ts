@@ -40,8 +40,11 @@ export function revertVersionChangedMessage(currentVersion: number): string {
   return `The configuration was changed while you were reverting. It is now at configuration version ${String(currentVersion)}. Nothing was reverted; check the list and try again.`;
 }
 
-/** `Reverted to version 7. This is now configuration version 9.` (AC-7, proposed words). */
-export function revertedMessage(copiedFrom: number, version: number): string {
+/**
+ * `Reverted to version 7. This is now configuration version 9.` (AC-7, proposed words). A revert that changed master data only (CR-03: the configuration was already the same) made no version: the proposed words say so.
+ */
+export function revertedMessage(copiedFrom: number | null, version: number): string {
+  if (copiedFrom === null) return `Master data restored. The configuration stays at version ${String(version)}.`;
   return `Reverted to version ${String(copiedFrom)}. This is now configuration version ${String(version)}.`;
 }
 

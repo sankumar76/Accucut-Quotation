@@ -537,13 +537,13 @@ const revertedBeforeState = z.strictObject({ version: z.number().int().positive(
 const revertedListCounts = z.strictObject({ changed: z.number().int().nonnegative(), added: z.number().int().nonnegative(), removed: z.number().int().nonnegative() });
 /**
  * CR-03 (AQP-671): `copiedFrom` is `null` when the revert changed master data only (the configuration was the same, so no version was made and `version` is the one that stayed). `masters` and `undoCheckpointId` are
- * absent from an entry made before CR-03, so they are optional here, and `null` / present for one made now: the counts per list, and the ID of the automatic checkpoint that undoes the revert.
+ * absent from an entry made before CR-03, so they default to `null` on read, and are `null` / present for one made now: the counts per list, and the ID of the automatic checkpoint that undoes the revert.
  */
 const revertedAfterState = z.strictObject({
   version: z.number().int().positive(),
   copiedFrom: z.number().int().positive().nullable(),
-  masters: z.strictObject({ processRates: revertedListCounts, customerRates: revertedListCounts, materials: revertedListCounts, treatments: revertedListCounts, exchangeRates: revertedListCounts }).nullable().optional(),
-  undoCheckpointId: z.uuid().optional(),
+  masters: z.strictObject({ processRates: revertedListCounts, customerRates: revertedListCounts, materials: revertedListCounts, treatments: revertedListCounts, exchangeRates: revertedListCounts }).nullable().default(null),
+  undoCheckpointId: z.uuid().nullable().default(null),
 });
 
 export const AUDIT_EVENTS = {

@@ -41,10 +41,12 @@ vi.mock('@/server/composition', async () => {
 
 const ORIGIN = 'https://portal.example.test';
 const checkpointsRoute = await import('@/app/api/v1/config/checkpoints/route');
-const revertRoute = await import('@/app/api/v1/config/versions/[id]/revert/route');
+const revertRoute = await import('@/app/api/v1/config/checkpoints/[id]/revert/route');
 const currentRoute = await import('@/app/api/v1/config/current/route');
 
 const WRONG = 'Not-the-right-1!';
+const UNKNOWN_CHECKPOINT_ID = '00000000-0000-4000-8000-0ddd0000dead';
+const NO_MASTERS = { baseMasterState: null } as const;
 const CUTTING_RATE_ID = defined(SEED_PROCESS_ITEMS.find((item) => item.name === 'Cutting-Rate-per-Sec')).id;
 const record = z.record(z.string(), z.unknown());
 const asJson = async (response: Response) => record.parse(await response.json());
@@ -54,14 +56,14 @@ const list = (): Promise<Response> => checkpointsRoute.GET(new Request(`${ORIGIN
 const save = (body: unknown, over: Record<string, string> = {}): Promise<Response> =>
   checkpointsRoute.POST(new Request(`${ORIGIN}/api/v1/config/checkpoints`, { method: 'POST', headers: { ...headers, ...over }, body: JSON.stringify(body) }));
 const revert = (id: string, body: unknown, over: Record<string, string> = {}): Promise<Response> =>
-  revertRoute.POST(new Request(`${ORIGIN}/api/v1/config/versions/${id}/revert`, { method: 'POST', headers: { ...headers, ...over }, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+  revertRoute.POST(new Request(`${ORIGIN}/api/v1/config/checkpoints/${id}/revert`, { method: 'POST', headers: { ...headers, ...over }, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
 const currentVersion = async (): Promise<unknown> => (await asJson(await currentRoute.GET(new Request(`${ORIGIN}/api/v1/config/current`, { method: 'GET', headers: { origin: ORIGIN } }))))['number'];
 
 /** The Admin's own caller, for the one change the routes do not make (an insert, which makes version 2 to revert from). */
 const adminCaller = () => ({ user: { id: harness.idOf.ADMIN, name: 'Invented Admin', role: 'ADMIN' as const }, requestId: 'req-0000a0a0' });
 
-/** The version the first checkpoint names (the seed, version 1). */
-const firstVersionIdOf = (): string => harness.checkpointRepository.rows[0]?.versionId ?? '';
+/** The checkpoint saved first (it names the seed, version 1). */
+const firstCheckpointIdOf = (): string => harness.checkpointRepository.rows[0]?.id ?? '';
 
 beforeAll(holdSessionClock);
 afterAll(releaseSessionClock);
@@ -76,7 +78,7 @@ describe('AC-9: the Admin alone', () => {
   const calls: ReadonlyArray<readonly [string, () => Promise<Response>, number]> = [
     ['GET /api/v1/config/checkpoints', () => list(), 200],
     ['POST /api/v1/config/checkpoints', () => save({ name: '' }), 422],
-    ['POST /api/v1/config/versions/{id}/revert', () => revert('00000000-0000-4000-8000-0ccc0000f001', { password: HARNESS_PASSWORD, baseVersion: 9999 }), 409],
+    ['POST /api/v1/config/checkpoints/{id}/revert', () => revert(UNKNOWN_CHECKPOINT_ID, { password: HARNESS_PASSWORD, baseVersion: 1, baseMasterState: null }), 404],
   ];
 
   it.each(calls)('%s answers the Admin %s', async (_name, call, status) => {
@@ -153,23 +155,35 @@ describe('AC-3: the list', () => {
   });
 });
 
-describe('AC-4, AC-7 and AC-8: the revert', () => {
-  let firstVersionId = '';
+describe('AC-C33a-1 and AC-C33a-8: the revert, by the checkpoint ID', () => {
+  let firstCheckpointId = '';
+  let undoCheckpointId = '';
 
-  it('refuses a body with an unknown key, no password or no base version as a form error, and an ID that is no UUID', async () => {
-    firstVersionId = z.string().parse(defined(z.array(record).parse((await asJson(await list()))['checkpoints']).at(-1))['versionId']);
-    for (const body of [{ password: HARNESS_PASSWORD, baseVersion: 1, extra: true }, { baseVersion: 1 }, { password: HARNESS_PASSWORD }, { password: '', baseVersion: 1 }, { password: HARNESS_PASSWORD, baseVersion: 0 }]) {
-      expect((await revert(firstVersionId, body)).status).toBe(422);
-    }
-    expect((await revert('not-a-uuid', { password: HARNESS_PASSWORD, baseVersion: 1 })).status).toBe(422);
+  it('refuses a body with an unknown key, no password, no base version, a base master state that is not 64 hex digits or is missing, and an ID that is no UUID', async () => {
+    firstCheckpointId = z.string().parse(defined(z.array(record).parse((await asJson(await list()))['checkpoints']).at(-1))['id']);
+    const bodies = [
+      { password: HARNESS_PASSWORD, baseVersion: 1, ...NO_MASTERS, extra: true },
+      { baseVersion: 1, ...NO_MASTERS },
+      { password: HARNESS_PASSWORD, ...NO_MASTERS },
+      { password: HARNESS_PASSWORD, baseVersion: 1 },
+      { password: '', baseVersion: 1, ...NO_MASTERS },
+      { password: HARNESS_PASSWORD, baseVersion: 0, ...NO_MASTERS },
+      { password: HARNESS_PASSWORD, baseVersion: 1, baseMasterState: 'not-a-hash' },
+      { password: HARNESS_PASSWORD, baseVersion: 1, baseMasterState: 'A'.repeat(64) },
+    ];
+    for (const body of bodies) expect((await revert(firstCheckpointId, body)).status).toBe(422);
+    expect((await revert('not-a-uuid', { password: HARNESS_PASSWORD, baseVersion: 1, ...NO_MASTERS })).status).toBe(422);
   });
 
-  it('answers 404 for a version that is none, 409 CONFIG_VERSION_CHANGED for a stale base and 409 NOTHING_TO_REVERT for the current content, each with no password asked for', async () => {
-    expect((await revert('00000000-0000-4000-8000-00000000dead', { password: WRONG, baseVersion: 1 })).status).toBe(404);
-    const stale = await revert(firstVersionId, { password: WRONG, baseVersion: 7 });
+  it('answers 404 CHECKPOINT_NOT_FOUND for a checkpoint that is none, 409 REVERT_BASE_CHANGED for a stale base or a master state the target does not have, and 409 NOTHING_TO_REVERT for the current content, each with no password asked for', async () => {
+    const none = await revert(UNKNOWN_CHECKPOINT_ID, { password: WRONG, baseVersion: 1, ...NO_MASTERS });
+    expect(none.status).toBe(404);
+    expect(await asJson(none)).toMatchObject({ code: 'CHECKPOINT_NOT_FOUND' });
+    const stale = await revert(firstCheckpointId, { password: WRONG, baseVersion: 7, ...NO_MASTERS });
     expect(stale.status).toBe(409);
-    expect(await asJson(stale)).toMatchObject({ code: 'CONFIG_VERSION_CHANGED' });
-    const same = await revert(firstVersionId, { password: WRONG, baseVersion: 1 });
+    expect(await asJson(stale)).toMatchObject({ code: 'REVERT_BASE_CHANGED', title: 'The configuration or the master data changed while this window was open. Close it and look again.' });
+    expect((await revert(firstCheckpointId, { password: WRONG, baseVersion: 1, baseMasterState: 'a'.repeat(64) })).status).toBe(409);
+    const same = await revert(firstCheckpointId, { password: WRONG, baseVersion: 1, ...NO_MASTERS });
     expect(same.status).toBe(409);
     expect(await asJson(same)).toMatchObject({ code: 'NOTHING_TO_REVERT', title: 'This checkpoint is the same as the current configuration.' });
     expect(await currentVersion()).toBe(1);
@@ -178,68 +192,80 @@ describe('AC-4, AC-7 and AC-8: the revert', () => {
   it('answers a wrong password 422 STEP_UP_FAILED with the fixed sentence, writes nothing and holds no password', async () => {
     await harness.configStructureService.insertFields(adminCaller(), { spec: inputAfterAx({ label: 'Invented Route Input' }), baseVersion: 1 });
     const entries = harness.auditWorld.audit.committed.length;
-    const response = await revert(firstVersionId, { password: WRONG, baseVersion: 2 });
+    const checkpoints = harness.checkpointRepository.rows.length;
+    const response = await revert(firstCheckpointId, { password: WRONG, baseVersion: 2, ...NO_MASTERS });
     expect(response.status).toBe(422);
     const text = await response.text();
     expect(JSON.parse(text)).toMatchObject({ code: 'STEP_UP_FAILED', title: 'That password is not correct.' });
     expect(text).not.toContain(WRONG);
     expect(harness.auditWorld.audit.committed).toHaveLength(entries);
+    expect(harness.checkpointRepository.rows).toHaveLength(checkpoints);
     expect(await currentVersion()).toBe(2);
   });
 
-  it('reverts with the right password as version 3, answers {version, copiedFrom, undoVersionId}, writes one config.reverted entry, and holds no password anywhere', async () => {
+  it('reverts with the right password as version 3, answers the preview shapes with the undo checkpoint, writes one config.reverted entry and an automatic checkpoint, and holds no password anywhere', async () => {
     const before = harness.auditWorld.audit.committed.length;
-    const response = await revert(firstVersionId, { password: HARNESS_PASSWORD, baseVersion: 2 });
+    const response = await revert(firstCheckpointId, { password: HARNESS_PASSWORD, baseVersion: 2, ...NO_MASTERS });
     expect(response.status).toBe(200);
     const text = await response.text();
     const body = record.parse(JSON.parse(text));
-    expect(Object.keys(body).sort()).toEqual(['copiedFrom', 'undoVersionId', 'version']);
-    expect(body).toMatchObject({ version: 3, copiedFrom: 1 });
+    expect(Object.keys(body).sort()).toEqual(['configuration', 'estimates', 'masters', 'scope', 'undoCheckpointId']);
+    expect(body).toMatchObject({ scope: 'configuration-only', configuration: { copiedFrom: 1, version: 3 }, masters: null, estimates: null });
+    undoCheckpointId = z.uuid().parse(body['undoCheckpointId']);
+    const undo = defined(harness.checkpointRepository.rows.find((row) => row.id === undoCheckpointId));
+    expect(undo).toMatchObject({ versionNumber: 2 });
+    expect(undo.name).toMatch(/^Before revert to 'Invented First', /);
     expect(text).not.toContain(HARNESS_PASSWORD);
     const entries = harness.auditWorld.audit.committed.slice(before);
     expect(entries).toHaveLength(1);
-    expect(defined(entries[0])).toMatchObject({ event: 'config.reverted', actorId: harness.idOf.ADMIN, objectType: 'config_version', objectId: firstVersionId, objectLabel: 'Checkpoint "Invented Second"' });
-    // Two checkpoints name version 1 (saved with no change between); the Object names the newest.
+    expect(defined(entries[0])).toMatchObject({
+      event: 'config.reverted',
+      actorId: harness.idOf.ADMIN,
+      objectType: 'config_version',
+      objectLabel: 'Checkpoint "Invented First"',
+      after: { version: 3, copiedFrom: 1, undoCheckpointId },
+    });
     expect(JSON.stringify(entries)).not.toContain(HARNESS_PASSWORD);
     expect(JSON.stringify(Object.values(logged).map((fn) => fn.mock.calls))).not.toContain(HARNESS_PASSWORD);
     expect(await currentVersion()).toBe(3);
   });
 
-  it('undoes it: the undo version is a revert like any other and makes version 4 with the Object "Version 2"', async () => {
-    // The answer of the revert above named the version that was latest before it; the harness's second version has the predictable ID of its number.
-    const second = await asJson(await revert(`${firstVersionId.slice(0, -2)}02`, { password: HARNESS_PASSWORD, baseVersion: 3 }));
-    expect(second).toMatchObject({ version: 4, copiedFrom: 2 });
+  it('undoes it: the automatic checkpoint is a target like any other and makes version 4 with the Object naming it', async () => {
+    const second = await asJson(await revert(undoCheckpointId, { password: HARNESS_PASSWORD, baseVersion: 3, ...NO_MASTERS }));
+    expect(second).toMatchObject({ configuration: { copiedFrom: 2, version: 4 } });
     const entry = defined(harness.auditWorld.audit.committed.at(-1));
-    expect(entry).toMatchObject({ event: 'config.reverted', objectLabel: 'Version 2' });
+    expect(entry).toMatchObject({ event: 'config.reverted' });
+    expect(entry.objectLabel).toMatch(/^Checkpoint "Before revert to 'Invented First', /);
   });
 });
 
-describe('AC-4: five wrong passwords in a row lock the step-up, and nothing is reverted', () => {
+describe('AC-C33a-6: five wrong passwords in a row lock the step-up, and nothing is reverted', () => {
   it('answers 429 STEP_UP_LOCKED with the fixed sentence from the sixth try, even with the right password, and stores nothing', async () => {
     // Version 1 differs from version 4 (a copy of version 2), so every check before the password passes.
-    const target = firstVersionIdOf();
-    for (let attempt = 0; attempt < 5; attempt += 1) expect((await revert(target, { password: WRONG, baseVersion: 4 })).status).toBe(422);
-    const locked = await revert(target, { password: HARNESS_PASSWORD, baseVersion: 4 });
+    const target = firstCheckpointIdOf();
+    for (let attempt = 0; attempt < 5; attempt += 1) expect((await revert(target, { password: WRONG, baseVersion: 4, ...NO_MASTERS })).status).toBe(422);
+    const locked = await revert(target, { password: HARNESS_PASSWORD, baseVersion: 4, ...NO_MASTERS });
     expect(locked.status).toBe(429);
     expect(await asJson(locked)).toMatchObject({ code: 'STEP_UP_LOCKED', title: 'Too many wrong passwords. Try again in 15 minutes.' });
     expect(await currentVersion()).toBe(4);
   });
 });
 
-describe('AC-5: a target that can no longer be used, as the route answers it', () => {
-  it('answers 422 with one sentence for each field in `errors` (the title is the generic one), no rate name, and asks no password', async () => {
+describe('AC-C33a-1: a target that can no longer be used, as the route answers it', () => {
+  it('answers 422 REVERT_REFUSED with the title, the refusals member (field letters and labels, no rate name), and asks no password', async () => {
     // The Process master loses a rate that version 1 reads (this is the last test of the file: the lock test above needs version 1 usable).
     expect(await harness.masters.deleteProcessItem(CUTTING_RATE_ID, createTransactionHandle())).toBe(true);
-    const response = await revert(firstVersionIdOf(), { password: WRONG, baseVersion: 4 });
+    const response = await revert(firstCheckpointIdOf(), { password: WRONG, baseVersion: 4, ...NO_MASTERS });
     expect(response.status).toBe(422);
     const text = await response.text();
     const body = record.parse(JSON.parse(text));
-    expect(body['code']).toBe('VALIDATION_FAILED');
-    expect(body['title']).not.toContain('Process master');
-    const errors = z.array(record).parse(body['errors']);
-    expect(errors.length).toBeGreaterThan(0);
-    for (const error of errors) expect(error['message']).toMatch(/^[A-Z]{1,3} .+ uses a rate that is no longer in the Process master.$/);
-    expect(errors.map((error) => error['field'])).toContain('AL Cutting Cost');
+    expect(body).toMatchObject({ code: 'REVERT_REFUSED', title: 'This checkpoint cannot be restored as it is.' });
+    const refusals = record.parse(body['refusals']);
+    expect(Object.keys(refusals).sort()).toEqual(['fieldsWithoutRate', 'materialsInUse', 'nameCollisions']);
+    const fields = record.parse(refusals['fieldsWithoutRate']);
+    const rows = z.array(record).parse(fields['rows']);
+    expect(rows.map((row) => row['letter'])).toContain('AL');
+    expect(fields['total']).toBeGreaterThan(0);
     expect(text).not.toContain('Cutting-Rate-per-Sec');
     expect(text).not.toContain(WRONG);
     expect(await currentVersion()).toBe(4);

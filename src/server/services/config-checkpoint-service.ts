@@ -105,7 +105,7 @@ export interface ConfigCheckpointDependencies {
    * The one writer of `master_snapshots` the revert may call (DL-957 C7: C3-2's save and this automatic checkpoint are the only two): it stores today's state once by its hash and returns the stored row's ID, in the
    * caller's transaction.
    */
-  readonly snapshots: { upsertMasterSnapshot(tx: Transaction, snapshot: MasterSnapshot, createdBy: string): Promise<string> };
+  readonly snapshots: { upsertMasterSnapshot(tx: Transaction, snapshot: MasterSnapshot, createdBy: string): Promise<{ readonly id: string }> };
   /** The name of the automatic "Before revert" checkpoint (`automaticCheckpointName`, pure). */
   readonly nameAutomaticCheckpoint: AutomaticCheckpointNamer;
   /** The password check of a revert (STORY-06.14): the person's own password, on its own throttle key. */
@@ -211,7 +211,7 @@ export function createConfigCheckpointService({
 
     // Before any change: today's state as the automatic checkpoint (always with master data, even for a configuration only target).
     const at = await checkpoints.readTransactionTime(tx);
-    const masterSnapshotId = await snapshots.upsertMasterSnapshot(tx, currentMasters, caller.user.id);
+    const { id: masterSnapshotId } = await snapshots.upsertMasterSnapshot(tx, currentMasters, caller.user.id);
     let undoCheckpointId: string | null = null;
     for (let attempt = 1; attempt <= AUTOMATIC_NAME_MAX_ATTEMPT && undoCheckpointId === null; attempt += 1) {
       undoCheckpointId = await checkpoints.insertAutomaticCheckpoint(

@@ -1,4 +1,4 @@
-import type { CheckpointRecord, ConfigCheckpointRepository } from '../../src/server/repositories/config-checkpoint-repository';
+import type { CheckpointRecord, CheckpointTarget, ConfigCheckpointRepository } from '../../src/server/repositories/config-checkpoint-repository';
 import type { ConfigRepository } from '../../src/server/repositories/config-repository';
 
 import { canonicalCheckpointName } from '../../src/lib/config/checkpoint';
@@ -18,6 +18,13 @@ const SAVED_AT = new Date('2026-11-06T10:00:00.000Z');
 /** `configurations` is the repository of the same fake world: the latest version it holds is the one a new checkpoint names. */
 export function createFakeCheckpointRepository(configurations: Pick<ConfigRepository, 'findLatestRef'>, seed: ReadonlyArray<CheckpointRecord> = []): FakeCheckpointRepository {
   const rows: CheckpointRecord[] = [...seed];
+  const automatic = new Set<string>();
+  const versionNumbers = new Map<string, number>(rows.map((row) => [row.versionId, row.versionNumber]));
+  const targetOf = (id: string): CheckpointTarget | null => {
+    const row = rows.find((each) => each.id === id);
+    if (row === undefined) return null;
+    return { id: row.id, name: row.name, versionId: row.versionId, versionNumber: row.versionNumber, masterSnapshotId: null, kind: automatic.has(row.id) ? 'AUTO_BEFORE_REVERT' : 'MANUAL' };
+  };
   return {
     rows,
     async insertCheckpoint({ name, createdBy }) {
@@ -33,13 +40,23 @@ export function createFakeCheckpointRepository(configurations: Pick<ConfigReposi
         createdByName: createdBy === '' ? null : 'Invented Admin',
       };
       rows.push(row);
+      versionNumbers.set(latest.id, latest.number);
       return row;
     },
     listCheckpoints: () => Promise.resolve([...rows].reverse()),
-    findVisibleTarget: () => Promise.resolve(null),
-    lockVisibleTarget: () => Promise.resolve(null),
+    // Every fake row is a configuration only checkpoint (the in-memory world holds no master data); the revert's own automatic checkpoint is the one row that names a snapshot.
+    findVisibleTarget: (id) => Promise.resolve(targetOf(id)),
+    lockVisibleTarget: (id) => Promise.resolve(targetOf(id)),
     readStoredSnapshot: () => Promise.reject(new Error('The fake checkpoint repository holds no master snapshot.')),
-    insertAutomaticCheckpoint: () => Promise.resolve(null),
+    async insertAutomaticCheckpoint({ name, createdBy, versionId }) {
+      if (rows.some((row) => canonicalCheckpointName(row.name).toLowerCase() === name.toLowerCase())) return null;
+      const latest = await configurations.findLatestRef();
+      const id = `00000000-0000-4000-8000-0ddd${String(rows.length + 1).padStart(8, '0')}`;
+      const version = latest?.id === versionId ? latest.number : (versionNumbers.get(versionId) ?? 1);
+      rows.push({ id, name, versionId, versionNumber: version, createdAt: new Date(SAVED_AT.getTime() + rows.length * 60_000), createdByName: createdBy === '' ? null : 'Invented Admin' });
+      automatic.add(id);
+      return id;
+    },
     readTransactionTime: () => Promise.resolve(SAVED_AT),
     findNameOfVersion: (versionId) => Promise.resolve([...rows].reverse().find((row) => row.versionId === versionId)?.name ?? null),
   };
