@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Proposed** 2026-12-23, for `master` to log. Nothing is built: no migration, code or test changes with this ADR |
+| Status | **Proposed** 2026-12-23, for `master` to log. Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84); where the addendum and the body differ, the addendum wins |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); Santhosh, the delivery lead (scope: DL-527, DL-530, DL-531, DL-949; the four delete answers below) |
 | Related | CR-03 (DL-527); DL-528 (the R1 SCR-21 notice); DL-530 and DL-531 (OQ-PM-20 to OQ-PM-29, A-CR3-1); DL-949 (the delete is a hide); PRD v0.83 section 6.7, rule (x), FR-078 to FR-080 (CR-03 wording), FR-141, AC-CR3-1 to AC-CR3-26, NFR-004, NFR-007, NFR-026, NFR-033 to NFR-036, NFR-042 to NFR-044; BR-076 to BR-080, BR-106 (proposed); ADR-004 (versioned registry), ADR-007 (immutable calculations), ADR-008 (role projection), ADR-009 (step-up), ADR-018 (`recordMany`), ADR-025 (migration lock bound, AQP-667); sizing `cr03-checkpoint-master-data-sizing.md` (v2 of this date); RISK-042, RISK-043, RISK-063; R-C3-1 to R-C3-11 (sizing section 3); DL-951 (ADR-025 accepted, C2 merge order) |
@@ -206,3 +206,123 @@ C3-1's migration file is written from its first commit with `SET LOCAL lock_time
 - **Revert (C3-3):** a revert to a checkpoint hidden after its pre-checks returns 404 and writes nothing, in addition to the sizing's C3-3 tests.
 - **Go-live (R-C3-4, DL-949 (2)):** the size of one snapshot on the customer's real row counts, a count only. If it is above about 0.35 MB, the question goes back to the delivery lead.
 - **Review:** this ADR at the CR-03 combined review (C3-6a).
+
+## Addendum 1 (2026-12-23): answers to the ux-expert's SCR-21 assumptions A1 to A7
+
+**Source.** ux-spec 0.84, section "SCR-21 for CR-03", item 9 (records-u `d89904cb`), and the SCR-21 pages of that commit. Code re-read at the same commit: `config-checkpoint-service.ts`, `config-checkpoint-repository.ts:44-97`, `step-up-service.ts:41-111`, `auth-service.ts:42-45`, `lib/auth/step-up.ts`, `lib/auth/change-password.ts:18`, `lib/time.ts` (`formatIst`), `calculation-repository.ts:29-47` (`masterSnapshotSchema`), `estimate-use.ts`, `material-repository.ts:256-262`, `lib/estimate/state-machine.ts:15-18`, and the R2 checkpoint routes. Nothing is built.
+
+**NFR-002 for every route below.** Admin only (manifest `ADMIN_ONLY`, so `withRoute` answers a Lead or an Engineer 403 and a signed-out caller 401 before anything is read; the service calls `assertMayEditConfiguration` again). Every answer, problem body and log line holds **names, numbers of versions, counts, kinds and times only**: no rate, price, formula, default value, exchange rate or snapshot content. Every new route joins the response-scan test, and every new reader joins the Engineer import-rule block list (it already holds `config-checkpoint-service.ts`).
+
+| | Verdict | In one line |
+|---|---|---|
+| A1 | **CONFIRMED, and added to the design** | The preview read did not exist in this ADR. It is now `GET /api/v1/config/checkpoints/{id}/revert-preview` (point 1). It is most of the 7 to 11 h this addendum adds ("Hours") |
+| A2 | **CONFIRMED, with one limit** | The list counts of the dialog and of the result agree. The estimate counts may differ, because estimates are not part of the base (point 2) |
+| A3 | **CONFIRMED, with the length and clash rules** | `Before revert to '<target>', dd/mm/yyyy, hh:mm IST`, time from the revert's transaction, target cut to fit 100 code points, ` (2)` on a clash (point 3) |
+| A4 | **CONFIRMED** | The one `stepup` key of every step-up action, 5 wrong tries, 15 minutes, 429 `STEP_UP_LOCKED` (point 4) |
+| A5 | **CORRECTED: one more group** | The two refusals stand for a checkpoint with master data. A **configuration only** checkpoint keeps R2's refusal: a field reads a rate the Process master no longer has (point 5) |
+| A6 | **CORRECTED** | The list adds `kind`, `scope`, `current` and **`protected`** (a flag, not "`savedBy` is empty"), drops `versionId`, and a **configuration only row is never Current** (point 6) |
+| A7 | **CORRECTED: the server decides** | The save answers 409 `CHECKPOINT_SAME_STATE` with the earlier name unless the request confirms. The page does not compare, so a stale page cannot miss it (point 7) |
+
+### 1. A1: the revert preview read (new)
+
+ADR-022 did not name it, and PRD rule (i), AC-CR3-8 and AC-CR3-12 need it: the dialog counts the estimates "beforehand". It is added.
+
+**Route.** `GET /api/v1/config/checkpoints/{id}/revert-preview`, no body, manifest row `ADMIN_ONLY`, stage CR-03, service method `previewRevert` in `config-checkpoint-service.ts`. It asks no password, consumes no step-up attempt, takes no lock and writes nothing (no audit entry: nothing changed).
+
+**Order.** The role; then the visible checkpoint by ID, else **404** `CHECKPOINT_NOT_FOUND` (unknown or hidden). Then one `REPEATABLE READ READ ONLY` transaction, so every count and the base come from one moment: the current configuration and the target's (the version cache); for a checkpoint with master data, today's master snapshot and its hash (the C3-1 builder) and the target's `master_snapshots` row; then **the same pure plan the revert runs** (C3-3), and the estimate counts. A refusal is a fact about the state, not an error of the request, so it is a **200** with `outcome`. The only error answers are 401, 403, 404 and the existing 503 `DATABASE_BUSY`.
+
+**Answer (200).**
+
+```
+{
+  checkpoint:    { id, name, scope: 'configuration-and-masters' | 'configuration-only' },
+  outcome:       'ready' | 'nothing-to-revert' | 'refused',
+  base:          { version: number, masterState: string | null },
+  configuration: { copiedFrom: number, newVersion: number } | null,
+  masters:       { processRates, customerRates, materials, treatments, exchangeRates } | null,
+                 //  each { changed: number, added: number, removed: number }
+  estimates:     { draft: number, prepared: number, lockedBlocked: number } | null,
+  refusals:      { materialsInUse, nameCollisions, fieldsWithoutRate } | null
+}
+```
+
+- `base` is what the Admin consents to. `version` is the current configuration number. `masterState` is the SHA-256 hex of today's canonical master snapshot, **an opaque identity, not a value**: the screen never shows or parses it, and it is never logged. It is `null` for a configuration only target, whose revert touches no master. The revert sends both back (point 1, "Revert body").
+- `configuration` is `null` when the target's configuration equals today's (a revert that changes master data only, which is the delivery lead's own case). Otherwise `newVersion` is today's number plus 1, which the revert writes unless the base has moved, and then the revert is a 409 anyway.
+- `masters` is `null` for a configuration only target. `exchangeRates.added` and `.removed` are always 0 (sizing step 5).
+- `estimates` counts estimates, never names or figures. It is `null` for a configuration only target, and when `outcome` is not `ready`:
+  - `draft`, `prepared`: open estimates whose **latest calculation** used a key the revert changes: its customer's rate for a process item whose value changes, a material whose values change, or either exchange rate when one changes. This is read from `calculations.master_snapshot` (`customer.id`, `rates[].id`, `materials[].id`, `exchangeRates`) in **one grouped statement** against the plan's changed-key sets, with no value read. An open estimate with no calculation has no figures to keep and is not counted. A material the revert removes cannot be in use by an open estimate (that is a refusal, point 5).
+  - `lockedBlocked`: **Approved and Quoted** estimates (both carry a live approval and both can be unlocked, `state-machine.ts:15-18`) whose parts use a material the revert removes. It uses the same reading of the parts' materials as Unlock's `MATERIAL_DELETED` check, without the lock, so the count and the later refusal agree.
+- `refusals` is non-null only when `outcome` is `refused` (point 5).
+
+**Revert body and answer (C3-3, changed by this point).** `POST /api/v1/config/checkpoints/{id}/revert`, body `strictObject({ password, baseVersion: number, baseMasterState: string | null })`. A `baseVersion` or `baseMasterState` that no longer matches, before the password or under the master locks, and a `40P01`, are all **409 `REVERT_BASE_CHANGED`**: one code for the ux-expert's one sentence ("The configuration or the master data changed while this window was open..."). The R2 `CONFIG_VERSION_CHANGED` stays for the formula and field saves. The answer is **200**: `{ scope, configuration: { copiedFrom, version } | null, masters, estimates, undoCheckpointId }`, with the shapes of the preview. `undoCheckpointId` is the automatic checkpoint, which the "Undo this revert" link previews. `estimates` is counted again inside the revert's transaction, after the apply.
+
+**Cost at run time.** A preview of a checkpoint with master data reads one primary-key row and one snapshot row (de-TOASTed; see point 8 for its size), builds today's snapshot (the five master reads the list's `current` already makes, point 6), runs an O(n) diff by ID, one `estimate_nodes` scan for the materials the revert would remove (the delete guard's predicate, with all needles in one statement, and only when there is such a material), and one grouped statement over the open and locked estimates' calculations. It holds no lock, so it never slows a master save (NFR-010). **Budget: p95 2 s or less at the NFR-011 volume**, inside NFR-033's 5 s, because the revert re-runs the same plan. This is the architect's technical budget, not a new NFR, verified by the C3-3 timed test. A configuration only preview reads the two configurations and the Process master's names, as R2's revert does today.
+
+**Points for the ux-expert (screen states the mock-up does not draw yet).** (a) The dialog is loading while the preview runs, and the preview can fail (503 or no answer): two states. (b) `configuration` null: the line "Fields and formulas: version 7 is copied as a new version 10." needs a form for "the fields and formulas do not change; version 9 stays", and the result's title "The configuration is now version 10." the same. (c) `lockedBlocked` counts Quoted estimates too, so "1 Approved estimate" needs words that cover Quoted. (d) The words for `nothing-to-revert` on a configuration only row (point 6) speak of the fields and formulas only.
+
+### 2. A2: the dialog and the result agree
+
+**Confirmed for the five list rows.** The revert re-plans under the master locks and re-checks `masterState` there. If the hash and the version still equal the base, the inputs equal the preview's, so the plan and its counts are identical. If not, the answer is 409 and no result is shown. Exchange rates never add or remove a row. **The one limit: the estimate counts are not part of the base.** A Calculate between the preview and the revert can change them, and the result notice shows the revert's own counts. The dialog's words already say "use", not "will use"; they stay true.
+
+### 3. A3: the automatic checkpoint's name
+
+**Confirmed:** `Before revert to '<target name>', dd/mm/yyyy, hh:mm IST`, written by C3-3 through one pure function in `lib/config/` (unit tested). A revert writes it for a configuration only target too; the automatic checkpoint always holds master data (`scope` `configuration-and-masters`, `kind` `AUTO_BEFORE_REVERT`).
+
+- **The time** is the revert transaction's `now()`, read once in that transaction and formatted by `formatIst` (`lib/time.ts`, which already writes `06/11/2026, 17:00 IST`). The row's `created_at` default (`CURRENT_TIMESTAMP`) is the same transaction start, so the name and the saved time the delete warning reads (OQ-PM-36 A, "the revert of dd/mm/yyyy hh:mm") always show the same minute.
+- **Length.** The name CHECK is 1 to 100 code points (`char_length`). The fixed parts are 42 code points (`Before revert to '` 18, `', ` 3, the time 21). A target name over 58 code points is cut to 57 and ends with `…` (U+2026, one code point). The screen never shortens the stored name. The ux-expert may choose another end mark; the arithmetic stays the server's.
+- **A clash** among visible names (one target reverted twice within one minute, or an Admin's own checkpoint saved with that exact name) gets ` (2)`, ` (3)` and so on, and the target is cut further so the total stays 100 or fewer. The insert uses `ON CONFLICT DO NOTHING` against the partial index and tries the next number in the same transaction, up to ` (20)`, then fails as a 500-class integrity error, which rolls the revert back. Reverts serialise on the master locks, so the bound is never reached in use.
+- **An undo of an undo** nests the name (`Before revert to 'Before revert to '...`): true, and kept to 100 by the cut. The ux-expert may want to know; it needs no rule.
+
+### 4. A4: one throttle for every password
+
+**Confirmed.** The delete calls the same `verifyStepUp` (`step-up-service.ts:94`) on the same key, `stepUpThrottleKey(AUTH_SECRET, user.id)`: **one budget per person across every step-up action**, not only a revert and a delete (also cancel approval, remove price, formula save, field delete and the Admin hand-over). It allows 5 wrong tries (`STEP_UP_POLICY.failureLimit`), with no rolling window: the run of failures ends with a right password or with the block. The block lasts **15 minutes** (`BLOCK_MINUTES`, the value SCR-18 uses). A right password typed during the block is refused too. The codes are 422 `STEP_UP_FAILED` ("That password is not correct.") and 429 `STEP_UP_LOCKED` ("Too many wrong passwords. Try again in 15 minutes."), from `lib/auth/step-up.ts`. The screen adds its own second sentence ("Try again.", "The checkpoint is still in the list."). A request refused before the password (404, 409, 422 `REVERT_REFUSED`) costs no try.
+
+### 5. A5: the refusals before the password
+
+**Corrected: confirmed for a checkpoint with master data, plus one group for a configuration only checkpoint.**
+
+- **With master data:** exactly the sizing note's two: (a) a material the revert would remove (added after the checkpoint) is used by an open estimate (Draft or Prepared, BR-053); (b) a name that comes back collides with a row that is not in the checkpoint (process items, materials, treatments; customer rates are keyed and cannot collide). Rule (vii)'s check against the snapshot's own rates stays a 500-class integrity backstop, never a refusal shown to the Admin.
+- **Configuration only (R2's refusal, kept by rule vii and AC-CR3-16):** (c) a field of the target reads a rate today's Process master no longer has. The mock-up's refused state has no group for it; the ux-expert adds one (the field's letter and label, as R2 shows them).
+- **Order (rule iv):** the role, 404, `REVERT_BASE_CHANGED`, `NOTHING_TO_REVERT`, then the refusals, then the password.
+- **Shape**, the same in the preview's 200 and in the revert's **422 `REVERT_REFUSED`**: `{ materialsInUse: Group<{ name, openEstimates: number }>, nameCollisions: Group<{ list: 'process-items' | 'materials' | 'treatments', name }>, fieldsWithoutRate: Group<{ letter, label }> }`, where `Group<T> = { total: number, rows: T[] }`, at most 10 rows by name order (`ESTIMATE_USE_LIMIT`), and a group with `total` 0 is not drawn. No task code, figure or value. The screen says "and N more" when `total` is larger than the rows.
+
+### 6. A6: the list
+
+**Corrected.** `GET /api/v1/config/checkpoints` (C3-2) answers, newest first by `created_at` then `id`, **visible rows only**:
+
+```
+{ checkpoints: [{ id, name, versionNumber, savedAt, savedBy: string | null,
+                  kind: 'MANUAL' | 'AUTO_BEFORE_REVERT',
+                  scope: 'configuration-and-masters' | 'configuration-only',
+                  current: boolean, protected: boolean }] }
+```
+
+- **`protected`** is true exactly when `created_by IS NULL` (the seed, OQ-PM-38 A). The screen branches on it for "Always kept", "Made when the portal was installed" and the missing Delete button. It never branches on `savedBy` being null, which is display text (the rule of architecture v0.78: a consumer branches on data, never on a display string).
+- **`current`** is true when the row names the **latest configuration version** and has master data whose **hash equals today's**. **A configuration only row is never Current:** the server cannot know what master data it was saved with, so the line "Current means the configuration and the master data are the same as now" would be untrue for it (the DL-528 test). This settles PRD rule (v)'s "(my reading; the architect confirms)": the reading is not confirmed. A revert to such a row with an identical configuration is the `nothing-to-revert` outcome. After the CR-03 migration every row is configuration only, so nothing is Current until the first save.
+- **`versionId` is dropped**: the revert is by checkpoint ID, and the R2 route by version ID is replaced.
+- Hidden rows are never returned, and `hidden_by` is never named.
+- **Cost:** today's hash is built once per list read (the five master reads), and the predicate is one comparison per row. This is inside C3-2's hours.
+
+### 7. A7: the same-state warning, decided by the server
+
+**Corrected.** A check on the page alone misses a save made in another window or by another Admin. The server already builds the snapshot and the hash inside the save's transaction, so it decides at the cost of one indexed query.
+
+- **Route:** `POST /api/v1/config/checkpoints`, body `strictObject({ name, confirmSameState: boolean })`, default false.
+- **Order:**
+  1. the role;
+  2. the name rules (422);
+  3. the name taken among visible rows (409 `CHECKPOINT_NAME_TAKEN`, checked first so the Admin never confirms and is then refused for the name; the insert's `ON CONFLICT DO NOTHING` stays the backstop);
+  4. in the transaction, after the snapshot and the hash: unless `confirmSameState`, the newest visible row for which `current` would be true (the same predicate as point 6, one repository function for both) gives **409 `CHECKPOINT_SAME_STATE`**, with the problem body's `sameAs: { id, name }`, and nothing is written;
+  5. the insert, 201.
+- **The page does not compare.** It shows the warning on that 409, with `sameAs.name`. "Save anyway" re-sends with `confirmSameState: true`; "Do not save" closes the warning. Rule vi holds: the save is warned, never refused. Saving still asks no password and writes no audit entry.
+- Two saves of one state that race can both pass the check. That is accepted: it is a warning, and both rows then show Current.
+- **For the ux-expert:** the warning appears after the server answers (one request, about the cost of a save), not at the moment Save is pressed. The words, the buttons and the focus rule are unchanged.
+- **Cost:** 1 to 1.5 h in C3-2 (the flag, the query shared with `current`, the 409, the page change, and tests including a stale page).
+
+### 8. A finding while costing A1: the snapshot size at the NFR-011 ceiling
+
+The sizing's 0.2 to 0.35 MB per snapshot was worked at 200 customers x 15 rates (sizing section 2). **NFR-011's planning ceiling is 500 customers x 50 items, which is 25,000 customer rate rows. At that ceiling one snapshot is about 1.2 to 1.6 MB of JSON before TOAST compression** (about 50 to 65 bytes per rate, keyed by item ID), and about 0.4 to 0.5 MB at 500 customers x the 15 items of first set-up. Both are above DL-949 (2)'s line of "about 0.35 MB", which is the condition under which the delivery lead asked to be asked again. **Nothing in this design changes:** R-C3-4's go-live count of the customer's real rows still decides, as Verification says. Storage stays small either way: 100 distinct states at the ceiling are about 120 to 160 MB before compression on a 100 GB disk (NFR-034). It is raised to master for the record, so that the delivery lead is not surprised at go-live. The preview and revert budgets above were set at the ceiling.
+
+### Hours (sizing note v3)
+
+C3-2 +1 to 1.5 h (A7). C3-3 +4.5 to 7 h: the preview route, schema and manifest row, the two estimate-count statements, the base token on the revert, `REVERT_BASE_CHANGED`, the A3 name function, and their tests (read-only proof: no write, no step-up attempt, no audit entry; hidden gives 404; preview equal to the revert's list counts; the timed budget). C3-5 +1 to 1.5 h (the dialog's loading and failed states, the cases of point 1). C3-6a +0.5 to 1 h (the preview is a new Restricted read in the review). **The total moves from 60.5–88.5 h to 67.5–99.5 h (+7 to 11 h; likely about 83 h).** Detail in `cr03-checkpoint-master-data-sizing.md` v3.
