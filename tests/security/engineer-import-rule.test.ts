@@ -167,6 +167,8 @@ const SERVICES = {
     'rate-name-rules',
     // STORY-06.13 (NFR-002): remove price reads the approval's price (it is in the audit entry that keeps it), for the Admin only; no Engineer view imports it.
     'remove-price-service',
+    // CR-03 (AQP-673, NFR-002): the `master.*` entries of a revert hold the rates and prices of the rows it changed, written for the Admin's revert only. No Engineer view imports it.
+    'revert-audit-entries',
     // STORY-02.09: the Admin's Settings page (the last good backup and the server disk). It holds no cost data, but it is Admin only and no Engineer view imports it.
     'settings-service',
     // STORY-06.14: the password step-up check holds no cost data, but it is the guard of Admin-only actions (cancel an approval, remove a

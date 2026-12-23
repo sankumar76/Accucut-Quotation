@@ -461,6 +461,93 @@ Describe 'the migrate step (AC-1, AC-5)' {
     }
 }
 
+# ADR-025 (DEF-239, AQP-667): the pre-flight runs before `migrate deploy` and names the session in the way; a failed deploy gets the report. Every program is mocked: nothing runs, no database is read.
+Describe 'the migrate step and its pre-flight (ADR-025, AC-667-7)' {
+    BeforeAll {
+        $script:OwnerUrl = 'postgresql://accucut_owner:FAKEownerPassword1@127.0.0.1:5432/accucut'
+        $script:RefusalText = "MIGRATIONS NOT STARTED. Nothing was changed.`nAnother database session has kept a transaction open for at least 10 seconds while holding locks, and a migration would have to wait for it:`n  pid 4101   role accucut_app   application `"invented-query-screen`"   tables: customers"
+        $script:ReportText = 'THE MIGRATIONS STOPPED at 20261230100000_invented_probe.'
+    }
+
+    BeforeEach {
+        $script:Trace = [System.Collections.Generic.List[string]]::new()
+        # What each program returns: the exit codes of the pre-flight and of migrate deploy are set by the test; the report and the seed succeed.
+        $script:PreflightExit = 0
+        $script:PreflightOutput = 'migrate-preflight: no other session holds a table lock; the migrations may start.'
+        $script:DeployExit = 0
+        $script:ReportExit = 0
+        Mock -ModuleName AccucutOps Invoke-AccucutNative {
+            $joined = ($ArgumentList -join ' ')
+            if ($joined -like '*migrate-preflight.mjs*--report') { $script:Trace.Add('report'); return [pscustomobject]@{ ExitCode = $script:ReportExit; Output = $script:ReportText } }
+            if ($joined -like '*migrate-preflight.mjs') { $script:Trace.Add('preflight'); return [pscustomobject]@{ ExitCode = $script:PreflightExit; Output = $script:PreflightOutput } }
+            if ($joined -like '*migrate deploy*') { $script:Trace.Add('deploy'); return [pscustomobject]@{ ExitCode = $script:DeployExit; Output = 'prisma: current transaction is aborted, commands ignored until end of transaction block' } }
+            if ($joined -like '*ensure-seed-version.mjs') { $script:Trace.Add('seed'); return [pscustomobject]@{ ExitCode = 0; Output = 'seed ok' } }
+            throw "Unexpected program: $joined"
+        }
+    }
+
+    It 'runs the pre-flight, then migrate deploy, then ensure-seed-version, in that order, and never the report when all succeed' {
+        $result = Invoke-AccucutMigration -ReleaseDirectory 'C:\Accucut\releases\t1' -NodeExe 'C:\node\node.exe' -MigrateDatabaseUrl $script:OwnerUrl
+        $script:Trace -join ',' | Should -Be 'preflight,deploy,seed'
+        $result.Seed | Should -Be 'seed ok'
+        $result.Preflight | Should -BeLike '*no other session holds a table lock*'
+    }
+
+    It 'runs the pre-flight from the release''s migrate folder, as the same node, with the owner URL in the environment only' {
+        Invoke-AccucutMigration -ReleaseDirectory 'C:\Accucut\releases\t1' -NodeExe 'C:\node\node.exe' -MigrateDatabaseUrl $script:OwnerUrl | Out-Null
+        Should -Invoke Invoke-AccucutNative -ModuleName AccucutOps -Times 1 -Exactly -ParameterFilter {
+            $FilePath -eq 'C:\node\node.exe' -and ($ArgumentList -join ' ') -like '*releases\t1\migrate\migrate-preflight.mjs' -and
+            $WorkingDirectory -like '*releases\t1\migrate' -and $Environment['MIGRATE_DATABASE_URL'] -eq 'postgresql://accucut_owner:FAKEownerPassword1@127.0.0.1:5432/accucut'
+        }
+        Should -Invoke Invoke-AccucutNative -ModuleName AccucutOps -Times 0 -Exactly -ParameterFilter { ($ArgumentList -join ' ') -like '*FAKEownerPassword1*' -or ($ArgumentList -join ' ') -like '*postgresql://*' }
+    }
+
+    It 'a refusal (exit 3) throws the script''s own text, and migrate deploy, the seed and the report are never called' {
+        $script:PreflightExit = 3
+        $script:PreflightOutput = $script:RefusalText
+        { Invoke-AccucutMigration -ReleaseDirectory 'C:\Accucut\releases\t1' -NodeExe 'C:\node\node.exe' -MigrateDatabaseUrl $script:OwnerUrl } | Should -Throw '*MIGRATIONS NOT STARTED. Nothing was changed.*pid 4101*role accucut_app*'
+        $script:Trace -join ',' | Should -Be 'preflight'
+        Should -Invoke Invoke-AccucutNative -ModuleName AccucutOps -Times 0 -Exactly -ParameterFilter { ($ArgumentList -join ' ') -like '*migrate deploy*' }
+    }
+
+    It 'a pre-flight that could not read the database (exit 1) also stops before migrate deploy, with its text' {
+        $script:PreflightExit = 1
+        $script:PreflightOutput = "MIGRATIONS NOT STARTED. Nothing was changed.`nThe pre-flight could not connect to the database or read its sessions."
+        { Invoke-AccucutMigration -ReleaseDirectory 'C:\Accucut\releases\t1' -NodeExe 'C:\node\node.exe' -MigrateDatabaseUrl $script:OwnerUrl } | Should -Throw '*could not connect to the database*'
+        $script:Trace -join ',' | Should -Be 'preflight'
+    }
+
+    It 'a pre-flight that fails and prints nothing still stops, with a message that says nothing was changed' {
+        $script:PreflightExit = 7
+        $script:PreflightOutput = ''
+        { Invoke-AccucutMigration -ReleaseDirectory 'C:\Accucut\releases\t1' -NodeExe 'C:\node\node.exe' -MigrateDatabaseUrl $script:OwnerUrl } | Should -Throw '*Nothing was changed*exit code 7*'
+        $script:Trace -join ',' | Should -Be 'preflight'
+    }
+
+    It 'a failed migrate deploy calls the report with --report, then still throws, with Prisma''s message and the report in it, and the seed is not run' {
+        $script:DeployExit = 1
+        { Invoke-AccucutMigration -ReleaseDirectory 'C:\Accucut\releases\t1' -NodeExe 'C:\node\node.exe' -MigrateDatabaseUrl $script:OwnerUrl } |
+            Should -Throw '*failed with exit code 1*current transaction is aborted*THE MIGRATIONS STOPPED at 20261230100000_invented_probe.*'
+        $script:Trace -join ',' | Should -Be 'preflight,deploy,report'
+        Should -Invoke Invoke-AccucutNative -ModuleName AccucutOps -Times 1 -Exactly -ParameterFilter {
+            ($ArgumentList -join ' ') -like '*migrate-preflight.mjs --report' -and $Environment['MIGRATE_DATABASE_URL'] -like '*accucut_owner*'
+        }
+    }
+
+    It 'a failed migrate deploy still throws when the report itself fails (the deploy error is not lost)' {
+        $script:DeployExit = 1
+        $script:ReportExit = 1
+        { Invoke-AccucutMigration -ReleaseDirectory 'C:\Accucut\releases\t1' -NodeExe 'C:\node\node.exe' -MigrateDatabaseUrl $script:OwnerUrl } | Should -Throw '*failed with exit code 1*current transaction is aborted*'
+        $script:Trace -join ',' | Should -Be 'preflight,deploy,report'
+    }
+
+    It 'never ends a session or resolves a migration by itself: no program other than the pre-flight, migrate deploy and the seed is run, and migrate resolve is never an argument' {
+        $script:DeployExit = 1
+        try { Invoke-AccucutMigration -ReleaseDirectory 'C:\Accucut\releases\t1' -NodeExe 'C:\node\node.exe' -MigrateDatabaseUrl $script:OwnerUrl } catch { $null = $_ }
+        Should -Invoke Invoke-AccucutNative -ModuleName AccucutOps -Times 0 -Exactly -ParameterFilter { ($ArgumentList -join ' ') -like '*resolve*' -or ($ArgumentList -join ' ') -like '*pg_terminate_backend*' -or $FilePath -like '*psql*' }
+    }
+}
+
 Describe 'service accounts by SID' {
     It 'works out the SID of a service account from its name, as Windows does' {
         # The well-known SID of NT SERVICE\TrustedInstaller is the published example of this rule.
