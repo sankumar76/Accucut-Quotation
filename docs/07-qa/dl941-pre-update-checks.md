@@ -62,7 +62,7 @@ The check only reads. It writes no data, adds no table or column, and keeps no c
 
 ## Appendix: the developer's proof on a throwaway database, 22 Dec 2026
 
-The query was run by a developer on a throwaway PostgreSQL 17 database that was created for the purpose and removed afterwards. No repository file changed. Every customer below is invented, and one row was planted for each case. QA has not rerun it (no containers were used for this sheet); the counts below are the developer's.
+The query was run by a developer on a throwaway PostgreSQL 17 database that was created for the purpose and removed afterwards. No repository file changed. Every customer below is invented, and one row was planted for each case. QA reran it independently on 22 Dec 2026 against master bf9b3a34 (see "QA rerun" below); the runs table and the planted-customer table below are the developer's.
 
 **Runs**
 
@@ -93,6 +93,23 @@ The query was run by a developer on a throwaway PostgreSQL 17 database that was 
 | C13 | NBSP and U+3000 around the value | No | Trimmed away, as the code trims them |
 
 Result: 8 counted (C02, C03, C06, C07, C08, C09, C11, C12) and 5 not counted (C01, C04, C05, C10, C13). A restatement of the code's rule in Node agreed with the database on every case.
+
+**QA rerun, 22 Dec 2026, against master bf9b3a34 (task SQR-42)**
+
+QA reran the planted-row proof on its own throwaway PostgreSQL 17.11 container (UTF-8, search path `"$user", public`), built for the purpose and removed afterwards. No repository file changed and no real database was touched. The schema was built by applying, with psql, the 32 migrations on master that come before `20261222120000_customer_master_details` (the check runs before that migration reaches a database), in order, each with its row recorded in `_prisma_migrations`. The roles the migrations grant to were created empty. All data is invented: 7 audit rows, and 13 customers C01 to C13 with the cases of the table above (invented names and phones, `example.test` e-mails).
+
+The queries were taken from this sheet by line, not retyped, so the proof is of the text as printed.
+
+| Step | What was run | audit_log_rows | customer_master_details_applied | customers_with_hidden_or_control_characters |
+|---|---|---|---|---|
+| 1 | Section 2 plain query | 7 | 0 | 8 |
+| 2 | Section 3 form (`BEGIN READ ONLY;` query `ROLLBACK;`). psql printed BEGIN, the one-row table, ROLLBACK. | 7 | 0 | 8 |
+| 3 | Section 4 command (`PGOPTIONS` read-only session, on one line, run from Git Bash) | 7 | 0 | 8 |
+
+- **Counted customers.** A per-customer run of the same condition counted exactly C02, C03, C06, C07, C08, C09, C11 and C12, and did not count C01, C04, C05, C10 and C13. This is the table above, case for case.
+- **Writes are refused under both forms.** Inside the section 3 wrapper an `UPDATE` of a customer and an `INSERT` into the audit log each failed with "cannot execute ... in a read-only transaction", and the wrapper ended with ROLLBACK. Under the section 4 session setting an `UPDATE` and a `CREATE TABLE` each failed with the same message and exit code 1. Afterwards the planted data was unchanged (a customer's phone, the 7 audit rows, no new table).
+- **The migration applies cleanly on that data.** `20261222120000_customer_master_details` was applied with psql to the same database straight after the checks: it ran in one transaction, with no error and exit code 0. It added the five customer columns, created `customer_phones`, copied 15 phone entries from the 13 customers (two for C04, two for C09, one for each other customer, so the pieces split on a line break and the piece that was only a byte-order mark was dropped), wrote no audit entry (the audit log stayed at 7 rows), and built `idx_audit_log_object`. After its row was recorded, the section 3 form returned 7, 1 and 8: the second number then reads 1, which is why the check must be run before the update and never after.
+- **Result.** The counts, both forms, the write refusal and the clean migration all agree with the developer's proof. No difference was found, and the query was not changed.
 
 **Caveats recorded with the proof**
 
