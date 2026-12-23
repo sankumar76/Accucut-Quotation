@@ -33,7 +33,7 @@ const state = {
 };
 
 const open = (keys: ReturnType<typeof keysOf>) => world.db.transactions.run((tx) => previews.countOpenEstimates(keys, tx));
-const locked = (removed: ReadonlyArray<string>) => world.db.transactions.run((tx) => previews.countLockedEstimates(new Set(removed), tx));
+const locked = (removed: ReadonlyArray<string>) => world.db.transactions.run(async (tx) => (await previews.countEstimatesUsingMaterials(removed, tx)).locked);
 
 beforeAll(async () => {
   world = await openApprovedWorld();

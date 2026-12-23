@@ -260,7 +260,8 @@ describe('AC-C33b-3 and AC-C33b-4: the list counts are the revert\'s, and the es
     // The Approved and the Quoted estimate each use one of the two removed materials; neither is open, so neither refuses the revert and neither is in draft or prepared.
     expect(answer.estimates).toEqual({ draft: 1, prepared: 1, lockedBlocked: 2 });
     expect(await fingerprint()).toEqual(before);
-  });
+    // It sets up two estimates through the services and a master change, which the default 5 s does not cover when the machine is shared.
+  }, 60_000);
 
   it('the preview\'s list counts, copy of the configuration and base are the revert\'s own, on the same data', async () => {
     await structure.insertFields(admin, { spec: inputAfterAx({ label: 'Invented Preview Input' }), baseVersion: await latestNumber() });

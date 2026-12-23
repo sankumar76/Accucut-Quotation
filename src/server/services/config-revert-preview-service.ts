@@ -66,7 +66,7 @@ export interface ConfigRevertPreviewDependencies {
   /** The Process Master's IDs and names, read on the preview's transaction: the rates a configuration only target's formulas may read. */
   readonly masters: Pick<MasterRepository, 'listProcessItemNames'>;
   /** The two plan inputs only the database knows: which removed materials an open estimate uses, and which names rows outside every snapshot hold. */
-  readonly masterRevert: Pick<MasterRevertRepository, 'countOpenEstimatesByMaterial' | 'listHeldNames'>;
+  readonly masterRevert: Pick<MasterRevertRepository, 'listHeldNames'>;
   /** Today's master data (the C3-1b builder), read on the preview's transaction. */
   readonly masterSnapshots: Pick<MasterSnapshotRepository, 'readMasterSnapshot'>;
   /** The read-only mark and the two estimate-count statements. */
@@ -94,6 +94,8 @@ export function createConfigRevertPreviewService({ configurations, checkpoints, 
           const currentMasters = withMasters ? await masterSnapshots.readMasterSnapshot(tx) : null;
           const targetMasters = withMasters ? await checkpoints.readStoredSnapshot(checkpoint.masterSnapshotId ?? '', tx) : null;
           const removed = currentMasters !== null && targetMasters !== null ? removedMaterialIds(currentMasters, targetMasters) : [];
+          // One pass over the parts for the revert's refusal (a) and for `lockedBlocked`: the same materials, the ones the plan removes (`changedKeys.removedMaterials` is this list).
+          const used = await previews.countEstimatesUsingMaterials(removed, tx);
           const targetConfiguration: RevertTargetConfiguration = { id: target.id, number: target.number, snapshot: target.document, document: target.document };
           const plan = planMasterRevert({
             current: { id: current.id, number: current.number, snapshot: current.document },
@@ -101,7 +103,7 @@ export function createConfigRevertPreviewService({ configurations, checkpoints, 
             currentMasters,
             targetMasters,
             rates: withMasters ? [] : (await masters.listProcessItemNames(tx)).map(({ id, name }) => ({ id, name })),
-            openEstimatesByMaterial: await masterRevert.countOpenEstimatesByMaterial(removed, tx),
+            openEstimatesByMaterial: used.openByMaterial,
             heldNames: withMasters ? await masterRevert.listHeldNames(tx) : { materials: [], treatments: [] },
           });
 
@@ -115,8 +117,7 @@ export function createConfigRevertPreviewService({ configurations, checkpoints, 
           let estimates: RevertEstimateCounts | null = null;
           if (plan.changedKeys !== null) {
             const open = await previews.countOpenEstimates(plan.changedKeys, tx);
-            const lockedBlocked = await previews.countLockedEstimates(plan.changedKeys.removedMaterials, tx);
-            estimates = { draft: open.draft, prepared: open.prepared, lockedBlocked };
+            estimates = { draft: open.draft, prepared: open.prepared, lockedBlocked: used.locked };
           }
           return { checkpoint: identity, outcome: plan.outcome, base, configuration: plan.configuration, masters: plan.masters, estimates, refusals: null };
         },

@@ -40,9 +40,9 @@ export function createFakeRevertPreviewWorld(world: {
       calls.openCounts += 1;
       return Promise.resolve({ draft: 0, prepared: 0 });
     },
-    countLockedEstimates: () => {
+    countEstimatesUsingMaterials: () => {
       calls.lockedCounts += 1;
-      return Promise.resolve(0);
+      return Promise.resolve({ openByMaterial: new Map(), locked: 0 });
     },
   };
   return {
