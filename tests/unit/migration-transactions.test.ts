@@ -11,12 +11,16 @@ import { describe, expect, it } from 'vitest';
  * Prisma 7.10.1 `migrate deploy` sends and commits each statement of a migration file on its own, so a file that stops
  * partway leaves its earlier statements committed. Two rules follow, and this test holds both:
  *
- *  1. The 31 migrations applied at the time of the finding are FROZEN. `migrate deploy` never compares checksums, so an
+ *  1. The 33 migrations applied by 23 Dec 2026 are FROZEN (the 31 of the finding, and the two wrapped files applied since). `migrate deploy` never compares checksums, so an
  *     edit would change nothing on a database that already applied the file, and would make `migrate dev` offer a reset.
  *     Their text (headers included, wrong as some are) stays as it is; the correction lives in the docs.
  *  2. Every other migration wraps itself: `BEGIN;` as its first statement and `COMMIT;` as its last, nothing of
  *     transaction control in between. The one exception is a statement that cannot run in a transaction (for example
  *     `CREATE INDEX CONCURRENTLY`): it stands alone in its own file whose first line starts `-- non-transactional:`.
+ *  3. Every other migration also bounds how long it waits for a lock (ADR-025 Decisions 1 and 5; DEF-239; AQP-667): a wrapped
+ *     file's second statement, right after `BEGIN;`, is exactly `SET LOCAL lock_timeout = '5s';`; a non-transactional file is
+ *     exactly two statements, `SET lock_timeout = '5s';` and then the one statement. Another value needs an architect ruling,
+ *     recorded in LOCK_TIMEOUT_ALLOW_LIST with its reason (none exists).
  *
  * The `BEGIN` inside a PL/pgSQL function or a `DO` block is not a transaction, so the checker below reads the file as
  * PostgreSQL does (comments, quoted strings, quoted identifiers and dollar-quoted bodies are skipped) and looks at
@@ -25,7 +29,7 @@ import { describe, expect, it } from 'vitest';
 
 const MIGRATIONS_DIRECTORY = fileURLToPath(new URL('../../prisma/migrations/', import.meta.url));
 
-/** The migration folders that existed at `master` e4d7e6dd: the 31 that were applied. */
+/** The migration folders that existed at `master` e4d7e6dd (the 31 that were applied), then the two wrapped files applied since (ADR-025 Decision 5). */
 const FROZEN_NAMES: ReadonlyArray<string> = [
   '20261103080000_config_versions',
   '20261104100000_users_and_login_throttles',
@@ -58,6 +62,8 @@ const FROZEN_NAMES: ReadonlyArray<string> = [
   '20261123140000_estimate_node_kind',
   '20261123150000_estimate_status_quoted',
   '20261123160000_estimate_quoted_ignored',
+  '20261204100000_task_folder_path_free_text',
+  '20261222120000_customer_master_details',
 ];
 
 /**
@@ -96,6 +102,8 @@ const FROZEN_HASHES: Readonly<Record<string, string>> = {
   '20261123140000': 'a0c75964c26ee60fd31d51fb8514c3af4a35f9b244b7a24644e7e5dd12e004d2',
   '20261123150000': 'bc7aa197888c68d5f8f443a0ac94c62d71b0c3663644e1d13277b603f6d132c2',
   '20261123160000': '7ee243d6a9fa47d08626f4c8e695b96e06d2e4b6578a8e510ddc52b29a21763f',
+  '20261204100000': '1e33b8cd5cdc758ddd4930d9bcc7c4f07fe645ed7a20dfab6e65096d38ac5d46',
+  '20261222120000': '4cc36526313348446b1aa6dcadacd26b790d8dad278e72b771e29a9ceff74347',
 };
 
 const FROZEN_NAME_SET: ReadonlySet<string> = new Set(FROZEN_NAMES);
@@ -105,6 +113,23 @@ function timestampOf(folder: string): string {
 }
 
 const NON_TRANSACTIONAL_MARKER = /^-- non-transactional:/;
+
+/** How long a new migration may wait for a lock (ADR-025 Decision 1): under the app's 10 s `statement_timeout`, so a statement queued behind a waiting migration is held about 5 s and does not fail on its own limit. */
+const LOCK_TIMEOUT = '5s';
+
+/**
+ * A new migration that needs another value, with the architect's ruling as its reason (ADR-025 Decision 1). EMPTY: no such case exists.
+ * Do not add an entry without a ruling recorded in the decision log.
+ */
+interface LockTimeoutException {
+  readonly name: string;
+  readonly value: string;
+  readonly reason: string;
+}
+const LOCK_TIMEOUT_ALLOW_LIST: ReadonlyArray<LockTimeoutException> = [];
+
+/** A top-level statement that sets or resets `lock_timeout` in any form. */
+const LOCK_TIMEOUT_SETTER = /^(?:SET|RESET)\s+(?:(?:LOCAL|SESSION)\s+)?lock_timeout\b/i;
 /** The wrong claim that four of the frozen headers make (note section 5). A new file must not repeat it. */
 const FALSE_PREMISE = /Prisma runs the file in one/i;
 /** First words of a statement that controls a transaction. */
@@ -217,11 +242,20 @@ function isTransactionControl(statement: string): boolean {
   return TRANSACTION_CONTROL.has(firstWord(statement));
 }
 
+/** A statement with case, runs of white space and the spacing around `=` normalised, so `set   local lock_timeout='5s'` equals `SET LOCAL lock_timeout = '5s'`. */
+function normalised(statement: string): string {
+  return statement.replace(/\s+/g, ' ').replace(/ ?= ?/g, ' = ').trim().toLowerCase();
+}
+
+function isLockTimeoutSetter(statement: string): boolean {
+  return LOCK_TIMEOUT_SETTER.test(statement.trim());
+}
+
 /**
  * What is wrong with a NEW migration file, as a list of reasons (empty when it follows the rule). A file it cannot read
  * is reported, not thrown, so the failure names the file.
  */
-function transactionProblems(sql: string): string[] {
+function transactionProblems(sql: string, lockTimeout: string = LOCK_TIMEOUT): string[] {
   const problems: string[] = [];
   if (FALSE_PREMISE.test(sql)) {
     problems.push('says "Prisma runs the file in one" transaction, which Prisma 7.4.0 and later does not do');
@@ -239,8 +273,16 @@ function transactionProblems(sql: string): string[] {
 
   const firstLine = sql.replace(/^﻿/, '').split(/\r?\n/, 1)[0] ?? '';
   if (NON_TRANSACTIONAL_MARKER.test(firstLine)) {
-    if (statements.length !== 1) problems.push(`is marked non-transactional but holds ${statements.length} statements: it must hold exactly one`);
-    else if (isTransactionControl(statements[0] ?? '')) problems.push('is marked non-transactional but its one statement is transaction control');
+    if (statements.length !== 2) {
+      problems.push(`is marked non-transactional but holds ${statements.length} statements: it must hold exactly two, SET lock_timeout = '${lockTimeout}'; and then the one statement (ADR-025)`);
+      return problems;
+    }
+    const [setting = '', statement = ''] = statements;
+    if (normalised(setting) !== `set lock_timeout = '${lockTimeout}'`) {
+      problems.push(`is marked non-transactional but its first statement is not SET lock_timeout = '${lockTimeout}'; (SET LOCAL does nothing outside a transaction) (ADR-025)`);
+    }
+    if (isTransactionControl(statement)) problems.push('is marked non-transactional but its one statement is transaction control');
+    if (isLockTimeoutSetter(statement)) problems.push('is marked non-transactional but its one statement sets lock_timeout');
     return problems;
   }
 
@@ -248,7 +290,20 @@ function transactionProblems(sql: string): string[] {
   const last = statements[statements.length - 1] ?? '';
   if (!/^BEGIN$/i.test(first)) problems.push('does not start with BEGIN; (a statement that cannot run in a transaction stands alone in a file whose first line starts "-- non-transactional:")');
   if (!/^COMMIT$/i.test(last)) problems.push('does not end with COMMIT;');
-  if (statements.length < 3) problems.push('holds no statement between BEGIN; and COMMIT;');
+  const expectedLockTimeout = `set local lock_timeout = '${lockTimeout}'`;
+  const bounded = normalised(statements[1] ?? '') === expectedLockTimeout;
+  // Without a BEGIN; first there is no "right after BEGIN;" to judge, and the reason above already says what is wrong.
+  if (/^BEGIN$/i.test(first) && !bounded) {
+    const elsewhere = statements.some((statement, index) => index !== 1 && isLockTimeoutSetter(statement));
+    problems.push(
+      elsewhere
+        ? `sets lock_timeout in the wrong place: its second statement, right after BEGIN;, must be SET LOCAL lock_timeout = '${lockTimeout}'; (ADR-025)`
+        : `its second statement, right after BEGIN;, is not SET LOCAL lock_timeout = '${lockTimeout}'; (ADR-025: a migration waits for a lock at most ${lockTimeout})`,
+    );
+  } else if (bounded && statements.slice(2).some(isLockTimeoutSetter)) {
+    problems.push('sets lock_timeout again after its second statement, which would undo the bound (ADR-025)');
+  }
+  if (statements.slice(bounded ? 2 : 1, -1).length === 0) problems.push('holds no statement between BEGIN; and COMMIT;');
   if (statements.slice(1, -1).some(isTransactionControl)) problems.push('holds BEGIN, COMMIT, ROLLBACK or another transaction-control statement between its first and last statement');
   return problems;
 }
@@ -265,10 +320,10 @@ function readMigration(folder: string): string {
   return readFileSync(file, 'utf8');
 }
 
-describe('the 31 applied migrations are frozen (DEF-163, never edited after being applied)', () => {
-  it('holds 31 names and 31 checksums, one for each name and no other', () => {
-    expect(FROZEN_NAMES).toHaveLength(31);
-    expect(FROZEN_NAME_SET.size).toBe(31);
+describe('the 33 applied migrations are frozen (DEF-163, ADR-025 Decision 5: never edited after being applied)', () => {
+  it('holds 33 names and 33 checksums, one for each name and no other (AC-667-1)', () => {
+    expect(FROZEN_NAMES).toHaveLength(33);
+    expect(FROZEN_NAME_SET.size).toBe(33);
     expect(Object.keys(FROZEN_HASHES).sort()).toEqual(FROZEN_NAMES.map(timestampOf).sort());
   });
 
@@ -279,7 +334,7 @@ describe('the 31 applied migrations are frozen (DEF-163, never edited after bein
   });
 });
 
-describe('every new migration wraps itself in one transaction (DEF-163 rule, T1 and T6)', () => {
+describe('every new migration wraps itself in one transaction and bounds its lock wait (DEF-163 rule, T1 and T6; ADR-025, AC-667-1 and AC-667-2)', () => {
   const newFolders = migrationFolders().filter((name) => !FROZEN_NAME_SET.has(name));
 
   it('has no frozen name that is missing from the folder (nothing was deleted or renamed)', () => {
@@ -287,16 +342,28 @@ describe('every new migration wraps itself in one transaction (DEF-163 rule, T1 
     expect([...FROZEN_NAMES].filter((name) => !present.has(name))).toEqual([]);
   });
 
-  it('each starts with BEGIN; ends with COMMIT; and holds no transaction control between, or is one non-transactional statement alone (none exists yet when this list is empty)', () => {
+  it('keeps the allow-list of other lock_timeout values empty: no ruling exists (AC-667-1)', () => {
+    expect(LOCK_TIMEOUT_ALLOW_LIST).toEqual([]);
+  });
+
+  it('the value checked for each new folder is the 5 s bound, or its own entry in the allow-list', () => {
+    const allowed = new Map(LOCK_TIMEOUT_ALLOW_LIST.map((entry) => [entry.name, entry.value] as const));
+    expect(LOCK_TIMEOUT).toBe('5s');
+    expect(newFolders.every((name) => (allowed.get(name) ?? LOCK_TIMEOUT).length > 0)).toBe(true);
+  });
+
+  it('each starts with BEGIN; then SET LOCAL lock_timeout; ends with COMMIT; and holds no transaction control between, or is SET lock_timeout and one non-transactional statement (none exists yet when this list is empty)', () => {
+    const allowed = new Map(LOCK_TIMEOUT_ALLOW_LIST.map((entry) => [entry.name, entry.value] as const));
     const broken = newFolders
-      .map((name) => [name, transactionProblems(readMigration(name))] as const)
+      .map((name) => [name, transactionProblems(readMigration(name), allowed.get(name) ?? LOCK_TIMEOUT)] as const)
       .filter(([, problems]) => problems.length > 0);
     expect(Object.fromEntries(broken)).toEqual({});
   });
 });
 
 describe('the checker itself (a fixture for each refusal)', () => {
-  const wrapped = (body: string): string => `-- header\nBEGIN;\n${body}\nCOMMIT;\n`;
+  const BOUND = "SET LOCAL lock_timeout = '5s';";
+  const wrapped = (body: string): string => `-- header\nBEGIN;\n${BOUND}\n${body}\nCOMMIT;\n`;
 
   describe('accepts', () => {
     it('a wrapped file', () => {
@@ -304,7 +371,7 @@ describe('the checker itself (a fixture for each refusal)', () => {
     });
 
     it('a wrapped file with lower-case keywords and CRLF line ends', () => {
-      expect(transactionProblems('begin;\r\nalter table a add column b integer;\r\ncommit;\r\n')).toEqual([]);
+      expect(transactionProblems("begin;\r\nset local lock_timeout = '5s';\r\nalter table a add column b integer;\r\ncommit;\r\n")).toEqual([]);
     });
 
     it('a wrapped file holding a function whose body has BEGIN and END (a dollar-quoted body is not a transaction)', () => {
@@ -332,14 +399,32 @@ describe('the checker itself (a fixture for each refusal)', () => {
       expect(transactionProblems(wrapped('PREPARE p AS SELECT $1; EXECUTE p(1);'))).toEqual([]);
     });
 
-    it('one statement alone in a file whose first line is the non-transactional marker', () => {
-      expect(transactionProblems('-- non-transactional: CREATE INDEX CONCURRENTLY cannot run in a transaction\nCREATE INDEX CONCURRENTLY i ON a (b);\n')).toEqual([]);
+    it('a wrapped file whose lock_timeout line differs only in case and spacing (AC-667-1)', () => {
+      for (const line of ["set local lock_timeout = '5s'", "SET   LOCAL   lock_timeout='5s'", "Set Local LOCK_TIMEOUT =   '5s'"]) {
+        expect(transactionProblems(`BEGIN;\n${line};\nALTER TABLE a ADD COLUMN b integer;\nCOMMIT;\n`)).toEqual([]);
+      }
+    });
+
+    it('a wrapped file whose body then runs more statements and a function that mentions lock_timeout in its text', () => {
+      const body = "ALTER TABLE a ADD COLUMN b integer;\nCOMMENT ON COLUMN a.b IS 'SET LOCAL lock_timeout = 0;';";
+      expect(transactionProblems(wrapped(body))).toEqual([]);
+    });
+
+    it('a wrapped file with another value when the allow-list entry names it (the mechanism, not a use: the list is empty)', () => {
+      expect(transactionProblems("BEGIN;\nSET LOCAL lock_timeout = '20s';\nALTER TABLE a ADD COLUMN b integer;\nCOMMIT;\n", '20s')).toEqual([]);
+    });
+
+    it('a non-transactional file that is SET lock_timeout and then the one statement (AC-667-2)', () => {
+      expect(
+        transactionProblems("-- non-transactional: CREATE INDEX CONCURRENTLY cannot run in a transaction\nSET lock_timeout = '5s';\nCREATE INDEX CONCURRENTLY i ON a (b);\n"),
+      ).toEqual([]);
+      expect(transactionProblems("-- non-transactional: because\nset   lock_timeout='5s';\nALTER TYPE t ADD VALUE 'x';\n")).toEqual([]);
     });
   });
 
   describe('refuses', () => {
     it('a file with no wrap', () => {
-      const problems = transactionProblems('ALTER TABLE a ADD COLUMN b integer;\nCREATE INDEX i ON a (b);\n');
+      const problems = transactionProblems("SET LOCAL lock_timeout = '5s';\nALTER TABLE a ADD COLUMN b integer;\nCREATE INDEX i ON a (b);\n");
       expect(problems.join(' ')).toMatch(/does not start with BEGIN;/);
       expect(problems.join(' ')).toMatch(/does not end with COMMIT;/);
     });
@@ -349,17 +434,17 @@ describe('the checker itself (a fixture for each refusal)', () => {
     });
 
     it('a file that starts with BEGIN; but has no COMMIT;', () => {
-      const problems = transactionProblems('BEGIN;\nALTER TABLE a ADD COLUMN b integer;\nALTER TABLE a ADD COLUMN c integer;\n');
+      const problems = transactionProblems(`BEGIN;\n${BOUND}\nALTER TABLE a ADD COLUMN b integer;\nALTER TABLE a ADD COLUMN c integer;\n`);
       expect(problems).toEqual(['does not end with COMMIT;']);
     });
 
     it('a file that ends with COMMIT; but has no BEGIN;', () => {
-      const problems = transactionProblems('ALTER TABLE a ADD COLUMN b integer;\nALTER TABLE a ADD COLUMN c integer;\nCOMMIT;\n');
+      const problems = transactionProblems(`${BOUND}\nALTER TABLE a ADD COLUMN b integer;\nALTER TABLE a ADD COLUMN c integer;\nCOMMIT;\n`);
       expect(problems).toEqual([expect.stringMatching(/does not start with BEGIN;/)]);
     });
 
     it('a wrap with nothing inside', () => {
-      expect(transactionProblems('BEGIN;\nCOMMIT;\n')).toEqual(['holds no statement between BEGIN; and COMMIT;']);
+      expect(transactionProblems(`BEGIN;\n${BOUND}\nCOMMIT;\n`)).toEqual(['holds no statement between BEGIN; and COMMIT;']);
     });
 
     it('a second BEGIN; in the middle', () => {
@@ -380,18 +465,66 @@ describe('the checker itself (a fixture for each refusal)', () => {
       }
     });
 
-    it('a marked file that holds two statements', () => {
-      expect(transactionProblems('-- non-transactional: because\nCREATE INDEX CONCURRENTLY i ON a (b);\nCREATE INDEX CONCURRENTLY j ON a (c);\n')).toEqual([
-        'is marked non-transactional but holds 2 statements: it must hold exactly one',
+    it('a marked file that holds three statements', () => {
+      expect(
+        transactionProblems("-- non-transactional: because\nSET lock_timeout = '5s';\nCREATE INDEX CONCURRENTLY i ON a (b);\nCREATE INDEX CONCURRENTLY j ON a (c);\n"),
+      ).toEqual([expect.stringMatching(/holds 3 statements: it must hold exactly two/)]);
+    });
+
+    it('a marked file that holds one statement and no SET lock_timeout (AC-667-2)', () => {
+      expect(transactionProblems('-- non-transactional: because\nCREATE INDEX CONCURRENTLY i ON a (b);\n')).toEqual([expect.stringMatching(/holds 1 statements: it must hold exactly two/)]);
+    });
+
+    it('a marked file whose first statement is the wrong value, SET LOCAL, or something else (AC-667-2)', () => {
+      for (const first of ["SET lock_timeout = '30s'", "SET LOCAL lock_timeout = '5s'", "SET SESSION lock_timeout = '5s'", "SET statement_timeout = '5s'"]) {
+        expect(transactionProblems(`-- non-transactional: because\n${first};\nCREATE INDEX CONCURRENTLY i ON a (b);\n`)).toEqual([
+          expect.stringMatching(/first statement is not SET lock_timeout = '5s'/),
+        ]);
+      }
+    });
+
+    it('a marked file whose second statement is a BEGIN; or sets lock_timeout itself', () => {
+      expect(transactionProblems("-- non-transactional: because\nSET lock_timeout = '5s';\nBEGIN;\n")).toEqual(['is marked non-transactional but its one statement is transaction control']);
+      expect(transactionProblems("-- non-transactional: because\nSET lock_timeout = '5s';\nRESET lock_timeout;\n")).toEqual(['is marked non-transactional but its one statement sets lock_timeout']);
+    });
+
+    it('a wrapped file with no lock_timeout line (AC-667-1)', () => {
+      expect(transactionProblems('BEGIN;\nALTER TABLE a ADD COLUMN b integer;\nCOMMIT;\n')).toEqual([
+        expect.stringMatching(/second statement, right after BEGIN;, is not SET LOCAL lock_timeout = '5s';/),
       ]);
     });
 
+    it('a wrapped file with the wrong value, in any form (AC-667-1)', () => {
+      for (const line of ["SET LOCAL lock_timeout = '30s'", "SET LOCAL lock_timeout = 0", "SET LOCAL lock_timeout = '5000ms'", "SET lock_timeout = '5s'", "SET SESSION lock_timeout = '5s'", "SET LOCAL statement_timeout = '5s'"]) {
+        expect(transactionProblems(`BEGIN;\n${line};\nALTER TABLE a ADD COLUMN b integer;\nCOMMIT;\n`).join(' ')).toMatch(/second statement, right after BEGIN;, is not SET LOCAL lock_timeout = '5s';|wrong place/);
+        expect(transactionProblems(`BEGIN;\n${line};\nALTER TABLE a ADD COLUMN b integer;\nCOMMIT;\n`)).not.toEqual([]);
+      }
+    });
+
+    it('a wrapped file whose lock_timeout line is in the wrong place (AC-667-1)', () => {
+      const third = transactionProblems("BEGIN;\nALTER TABLE a ADD COLUMN b integer;\nSET LOCAL lock_timeout = '5s';\nCOMMIT;\n");
+      expect(third).toEqual([expect.stringMatching(/wrong place/)]);
+      const last = transactionProblems("BEGIN;\nALTER TABLE a ADD COLUMN b integer;\nCREATE INDEX i ON a (b);\nSET LOCAL lock_timeout = '5s';\nCOMMIT;\n");
+      expect(last).toEqual([expect.stringMatching(/wrong place/)]);
+      const before = transactionProblems("SET LOCAL lock_timeout = '5s';\nBEGIN;\nALTER TABLE a ADD COLUMN b integer;\nCOMMIT;\n");
+      expect(before.join(' ')).toMatch(/does not start with BEGIN;/);
+    });
+
+    it('a wrapped file that raises the bound again after its second statement', () => {
+      expect(transactionProblems(wrapped("SET LOCAL lock_timeout = 0;\nALTER TABLE a ADD COLUMN b integer;"))).toEqual([expect.stringMatching(/sets lock_timeout again/)]);
+      expect(transactionProblems(wrapped('RESET lock_timeout;\nALTER TABLE a ADD COLUMN b integer;'))).toEqual([expect.stringMatching(/sets lock_timeout again/)]);
+    });
+
+    it('a file that the allow-list gives another value, when its line says the 5 s value (the value must match its entry)', () => {
+      expect(transactionProblems(wrapped('ALTER TABLE a ADD COLUMN b integer;'), '20s')).toEqual([expect.stringMatching(/is not SET LOCAL lock_timeout = '20s';/)]);
+    });
+
     it('a marked file whose one statement is a BEGIN;', () => {
-      expect(transactionProblems('-- non-transactional: because\nBEGIN;\n')).toEqual(['is marked non-transactional but its one statement is transaction control']);
+      expect(transactionProblems("-- non-transactional: because\nSET lock_timeout = '5s';\nBEGIN;\n")).toEqual(['is marked non-transactional but its one statement is transaction control']);
     });
 
     it('a marker that is not on the first line', () => {
-      const problems = transactionProblems('-- a header\n-- non-transactional: because\nCREATE INDEX CONCURRENTLY i ON a (b);\n');
+      const problems = transactionProblems("-- a header\n-- non-transactional: because\nSET lock_timeout = '5s';\nCREATE INDEX CONCURRENTLY i ON a (b);\n");
       expect(problems.join(' ')).toMatch(/does not start with BEGIN;/);
     });
 
@@ -400,7 +533,7 @@ describe('the checker itself (a fixture for each refusal)', () => {
     });
 
     it('the false premise "Prisma runs the file in one" in a header', () => {
-      const problems = transactionProblems(`-- Prisma runs the file in one transaction.\nBEGIN;\nALTER TABLE a ADD COLUMN b integer;\nCOMMIT;\n`);
+      const problems = transactionProblems(`-- Prisma runs the file in one transaction.\nBEGIN;\n${BOUND}\nALTER TABLE a ADD COLUMN b integer;\nCOMMIT;\n`);
       expect(problems).toEqual([expect.stringContaining('Prisma runs the file in one')]);
     });
 
