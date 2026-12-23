@@ -9,17 +9,19 @@ import type { AutomaticCheckpointNamer } from './revert-plan-types';
  *  - **The time** is the revert transaction's own `now()`, read once by the caller and passed as `at`; `formatIst` writes it ("06/11/2026, 17:00 IST", 21 code points). This function reads no clock.
  *  - **The length** is 100 code points at most, the CHECK on `config_checkpoints.name` (`char_length`, which counts code points, not UTF-16 units). The fixed parts take 42, so a target of up to 58 code points stays whole; a longer one
  *    is cut to 57 and ends with `…` (U+2026, one code point). The stored target name is never changed, only its copy inside this name.
- *  - **A clash** (the name is already held by a visible checkpoint: the same target reverted twice in one minute, or an Admin's own checkpoint with that exact name) is met by the caller trying again with `attempt` 2, 3 ... 20. From
- *    the second try the name ends with ` (2)`, ` (3)` and so on, and the target is cut further so the whole still fits. Beyond 20 the caller fails as an integrity error and the revert rolls back, so a try above 20 is refused
- *    here as well.
+ *  - **A clash** (the name is already held by a checkpoint, listed or deleted, ignoring letter case: the same target reverted twice in one minute, a deleted undo point, or an Admin's own checkpoint with that exact name;
+ *    ADR-022 Addendum 3 point 7a, DL-959) is met by the caller trying again with `attempt` 2, 3 and so on. From the second try the name ends with ` (2)`, ` (3)` and so on, and the target is cut further so the whole still fits.
+ *    A revert is never stopped by a name (AC-CR3-29), so there is no cap in use: the caller stops at the first free name, and there are only as many tries as there are checkpoints holding that target's names for that minute.
+ *    `AUTOMATIC_NAME_MAX_ATTEMPT` is a backstop that only a defect can reach (an insert that fails for another reason and is counted as a clash); beyond it the caller fails as an integrity error and the revert rolls back,
+ *    so a try above it is refused here as well.
  *  - **An undo of an undo** nests the name (`Before revert to 'Before revert to '...`): true, and kept to 100 by the same cut.
  */
 
 /** The longest name a checkpoint can have, in code points (the column's CHECK). */
 export const AUTOMATIC_NAME_MAX_LENGTH = 100;
 
-/** The most tries for one name: the first without a counter, then ` (2)` to ` (20)`. */
-export const AUTOMATIC_NAME_MAX_ATTEMPT = 20;
+/** The backstop of tries for one name: the first without a counter, then ` (2)` to ` (1000)`. Not a rule: it is never met in use (see the header). ` (1000)` is 7 code points, so the target still gets 51 of the 100. */
+export const AUTOMATIC_NAME_MAX_ATTEMPT = 1000;
 
 const ELLIPSIS = '…';
 const HEAD = "Before revert to '";

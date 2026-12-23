@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
 import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
 import type { MasterSnapshot } from '@/lib/config/master-snapshot';
 import { UNLOCK_MATERIAL_DELETED_MESSAGE } from '@/lib/estimate/unlock-words';
@@ -64,13 +65,15 @@ function stepUp() {
 }
 
 /** The checkpoint service over the real repositories, with the audit service and a gate that holds each caller at the password step until every party has arrived. */
-function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void> } = {}): ConfigCheckpointService {
+function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void>; at?: Date } = {}): ConfigCheckpointService {
   const real = stepUp();
   return createConfigCheckpointService({
     configurations: configurations(),
     checkpoints: createConfigCheckpointRepository(db().prisma),
     masters: db().masterRepository,
     ...revertDependenciesOver(db().prisma),
+    // `at` pins the time in the automatic name, so a test can plant the names the revert will try (the real name reads the transaction's own minute).
+    ...(over.at === undefined ? {} : { nameAutomaticCheckpoint: ({ targetName, attempt }: { targetName: string; attempt: number }) => automaticCheckpointName({ targetName, at: defined(over.at), attempt }) }),
     stepUp: {
       verifyStepUp: async (caller, password) => {
         await over.gate?.();
@@ -470,5 +473,119 @@ describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint
     const answer = await checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: today });
     const { rows } = await db().owner.query<{ hash: string }>('SELECT s.content_hash AS hash FROM config_checkpoints c JOIN master_snapshots s ON s.id = c.master_snapshot_id WHERE c.id = $1::uuid', [answer.undoCheckpointId]);
     expect(rows).toEqual([{ hash: today }]);
+  });
+});
+
+describe('AC-CR3-29 (DL-959, ADR-022 Addendum 3 point 7a): a revert is never stopped by the name of its automatic checkpoint', () => {
+  const PURGE = 'SELECT public.purge_hidden_checkpoint($1::uuid)';
+  const AT = new Date('2026-12-23T08:30:00.000Z');
+  /** The two cases that walk the whole run of 1000 names make one insert for each, one after the other, so they get more than the default 5 s. */
+  const LONG = 60_000;
+  let counter = 0;
+
+  /** The name the revert to `target` tries on its `attempt`-th try, for the pinned time. */
+  const triedName = (target: string, attempt: number): string => automaticCheckpointName({ targetName: target, at: AT, attempt });
+
+  /** A checkpoint on today's masters, then a master changed to a value no other test uses, so a revert to the checkpoint has something to undo. Returns the checkpoint's ID. */
+  async function target(name: string): Promise<string> {
+    const id = await masterCheckpoint(name);
+    counter += 1;
+    await db().owner.query("UPDATE exchange_rates SET inr_value = $1 WHERE currency = 'USD'", [`${String(70 + counter)}.4321`]);
+    return id;
+  }
+
+  /** Rows that hold the names, in one statement: listed ones, or deleted ones (hidden by the Admin) when `deleted` is true. A name is held by a deleted row exactly as by a listed one: the index covers every row. */
+  async function hold(names: ReadonlyArray<string>, deleted: boolean): Promise<void> {
+    await db().owner.query(
+      `INSERT INTO config_checkpoints (name, config_version_id, created_by, hidden_at, hidden_by)
+       SELECT n, (SELECT id FROM config_versions ORDER BY number DESC LIMIT 1), $2::uuid, CASE WHEN $3::boolean THEN now() END, CASE WHEN $3::boolean THEN $2::uuid END
+       FROM unnest($1::text[]) AS n`,
+      [names, admin.user.id, deleted],
+    );
+  }
+
+  const revert = async (checkpointId: string, over: { at?: Date } = { at: AT }) =>
+    buildCheckpoints(over).revertToCheckpoint(admin, checkpointId, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() });
+
+  const undoRow = async (id: string) => defined((await db().owner.query<{ name: string; kind: string; hidden: boolean }>('SELECT name, kind, hidden_at IS NOT NULL AS hidden FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]);
+  const rowsNamed = async (name: string) => (await db().owner.query<{ hidden: boolean }>('SELECT hidden_at IS NOT NULL AS hidden FROM config_checkpoints WHERE lower(name) = lower($1) ORDER BY hidden_at NULLS FIRST', [name])).rows;
+
+  it('a deleted checkpoint holds the name the revert would use: the revert still stores its undo point, with (2), and the deleted checkpoint is unchanged', async () => {
+    const name = 'Invented Name Deleted';
+    const id = await target(name);
+    await hold([triedName(name, 1)], true);
+    const answer = await revert(id);
+    expect(await undoRow(answer.undoCheckpointId)).toEqual({ name: triedName(name, 2), kind: 'AUTO_BEFORE_REVERT', hidden: false });
+    expect(await rowsNamed(triedName(name, 1))).toEqual([{ hidden: true }]);
+  });
+
+  it('listed and deleted checkpoints hold the first three names: the undo point is named with (4)', async () => {
+    const name = 'Invented Name Mixed';
+    const id = await target(name);
+    await hold([triedName(name, 1), triedName(name, 3)], false);
+    await hold([triedName(name, 2)], true);
+    const answer = await revert(id);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 4));
+    for (const attempt of [1, 2, 3]) expect(await rowsNamed(triedName(name, attempt))).toHaveLength(1);
+  });
+
+  it('a deleted name in another letter case counts too (the index folds case)', async () => {
+    const name = 'Invented Name Case';
+    const id = await target(name);
+    await hold([triedName(name, 1).toUpperCase()], true);
+    const answer = await revert(id);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 2));
+  });
+
+  it('a purged name is free again: a deleted checkpoint is deleted permanently, and the next revert takes that very name, with no counter', async () => {
+    const name = 'Invented Name Purged';
+    const id = await target(name);
+    await hold([triedName(name, 1)], true);
+    const held = defined((await db().owner.query<{ id: string }>('SELECT id::text AS id FROM config_checkpoints WHERE name = $1', [triedName(name, 1)])).rows[0]).id;
+    await db().runtime.query(
+      `INSERT INTO audit_log (actor_id, actor_label, event, object_type, object_id, object_label, request_id)
+       VALUES ($1::uuid, 'Invented Admin', 'config.checkpoint_deleted', 'config_checkpoint', $2::uuid, 'Checkpoint "Invented"', 'req-0a0b0c0d')`,
+      [admin.user.id, held],
+    );
+    await db().runtime.query(PURGE, [held]);
+    expect(await rowsNamed(triedName(name, 1))).toEqual([]);
+    const answer = await revert(id);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 1));
+  });
+
+  it('999 names held, listed and deleted: the undo point takes the last try, (1000), and the revert commits', async () => {
+    const name = 'Invented Name Last Try';
+    const id = await target(name);
+    const names = Array.from({ length: 999 }, (_, index) => triedName(name, index + 1));
+    await hold(names.filter((_, index) => index % 2 === 0), false);
+    await hold(names.filter((_, index) => index % 2 === 1), true);
+    const answer = await revert(id);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 1000));
+  }, LONG);
+
+  it('all 1000 names held (only a defect can cause it): an integrity error, not a refusal for a name, and everything is taken back', async () => {
+    const name = 'Invented Name Backstop';
+    const id = await target(name);
+    await hold(Array.from({ length: 1000 }, (_, index) => triedName(name, index + 1)), true);
+    const before = await fingerprint();
+    const failure = await revert(id).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toHaveProperty('httpStatus');
+    expect(await fingerprint()).toEqual(before);
+  }, LONG);
+
+  it('with the real clock the same holds: the names of the minute the revert runs in are tried, whatever the minute', async () => {
+    const name = 'Invented Name Clock';
+    const id = await target(name);
+    const first = await revert(id, {});
+    await db().owner.query("UPDATE exchange_rates SET inr_value = '88.8888' WHERE currency = 'USD'");
+    const second = await revert(id, {});
+    const [one, two] = [await undoRow(first.undoCheckpointId), await undoRow(second.undoCheckpointId)];
+    expect(one.name).toMatch(/^Before revert to 'Invented Name Clock', \d\d\/\d\d\/\d{4}, \d\d:\d\d IST( \(2\))?$/);
+    expect(two.name).not.toBe(one.name);
+    expect(two.name.startsWith("Before revert to 'Invented Name Clock', ")).toBe(true);
   });
 });

@@ -219,7 +219,8 @@ export function createConfigCheckpointService({
         tx,
       );
     }
-    // Twenty names taken is not reachable in use (reverts serialise on the locks); it is an integrity error that rolls the revert back.
+    // The insert's `ON CONFLICT DO NOTHING` meets the index over every checkpoint, listed and deleted (DL-959), so each refused try is a row that holds exactly that name and the loop ends at the first free one (AC-CR3-29: a name never stops a
+    // revert). Only a defect reaches the backstop, and then it is an integrity error that rolls the revert back.
     if (undoCheckpointId === null) throw new Error('No free name was found for the automatic checkpoint.');
 
     let version = current.number;
