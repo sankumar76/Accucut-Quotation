@@ -266,7 +266,7 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
     expect((await versionRow(5)).reason).toBe('Reverted to version 3');
     const entries = await auditEntries();
     expect(entries).toHaveLength(2);
-    expect(entries[1]).toMatchObject({ object_label: expect.stringMatching(/^Checkpoint "Before revert to 'Before AY edit', /), before: { version: 4 }, after: { version: 5, copiedFrom: 3, masters: false, counts: null } });
+    expect(entries[1]).toMatchObject({ object_label: expect.stringMatching(/^Checkpoint "Before revert to 'Before AY edit', /), before: { version: 4 }, after: { version: 5, copiedFrom: 3, masters: true, counts: expect.any(Object) } });
   });
 });
 
