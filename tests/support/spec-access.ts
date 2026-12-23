@@ -22,6 +22,7 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/config/fields/[id]/formula': ['ADMIN'], // SCR-18, the formula editor: the Admin edits (STORY-08.02, NFR-001)
   '/config/fields/new': ['ADMIN'], // SCR-19, insert a field: the Admin alone (STORY-08.03 AC-1, NFR-001)
   '/config/checkpoints': ['ADMIN'], // Insert and delete fields, checkpoints: Admin
+  '/config/checkpoints/deleted': ['ADMIN'], // SCR-21, the Deleted checkpoints view: the Admin alone (CR-03 C3-8, FR-142, NFR-001)
   '/users': ['ADMIN'], // Users
   '/settings': ['ADMIN'], // Settings
   '/audit': ['ADMIN'], // Audit log
@@ -54,6 +55,9 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/api/v1/config/fields/[id]/references': ['ADMIN'],
   // The checkpoint and revert routes (STORY-08.06 AC-9; architecture section 6 rows "Checkpoints" and "Revert": A, the revert with the password): the Admin alone.
   '/api/v1/config/checkpoints': ['ADMIN'],
+  // The Deleted checkpoints list and the Restore (CR-03 C3-8, FR-142): the Admin alone.
+  '/api/v1/config/checkpoints/deleted': ['ADMIN'],
+  '/api/v1/config/checkpoints/deleted/[id]/restore': ['ADMIN'],
   '/api/v1/config/versions/[id]/revert': ['ADMIN'],
   // The API behind the Process master screen (SPEC section 9: masters are the Admin's, BR-004; architecture section 6 row "Process items", CR-33).
   '/api/v1/process-items': ['ADMIN'],

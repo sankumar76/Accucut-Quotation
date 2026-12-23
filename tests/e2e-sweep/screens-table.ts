@@ -77,6 +77,7 @@ export const SWEEP_ROWS: ReadonlyArray<SweepRow> = [
   { route: '/config/fields/[id]/formula', screen: 'SCR-18 Formula editor', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Save formula', exact: true }] },
   { route: '/config/fields/new', screen: 'SCR-19 Add field', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Next', exact: true }] },
   { route: '/config/checkpoints', screen: 'SCR-21 Checkpoints', roles: ['ADMIN'], primary: [{ kind: 'button', name: 'Save checkpoint' }] },
+  { route: '/config/checkpoints/deleted', screen: 'SCR-21 Deleted checkpoints', roles: ['ADMIN'], primary: [], noPrimaryActionBecause: 'the page is a list of deleted checkpoints, empty on the sweep\'s data; each row has its own Restore' },
 ];
 
 /** A page the sweep does not open, and why. The guard fails when a reason is empty or the page is in the table too. */

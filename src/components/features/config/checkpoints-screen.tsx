@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, History, RotateCcw } from 'lucide-react';
+import { CircleAlert, History, RotateCcw, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
@@ -52,6 +52,7 @@ import {
   UNDO_LABEL,
   VERSION_HELP,
 } from './checkpoints-texts';
+import { OPEN_BUTTON } from './deleted-checkpoints-texts';
 import { useCheckpointData, type CheckpointData } from './use-checkpoint-data';
 import { useCheckpointsRevert, type CheckpointsRevert } from './use-checkpoints-revert';
 import { useSaveCheckpoint, type SaveCheckpoint } from './use-save-checkpoint';
@@ -272,6 +273,12 @@ export function CheckpointsScreen() {
         <Card className="min-w-0 flex-1" aria-busy={data.status === 'loading' || undefined}>
           <CardHeader>
             <CardTitle>{LIST_TITLE}</CardTitle>
+            <Button asChild variant="secondary" className="ml-auto h-9">
+              <Link href={DELETED_CHECKPOINTS_PATH}>
+                <Icon icon={Trash2} />
+                {OPEN_BUTTON}
+              </Link>
+            </Button>
           </CardHeader>
           <ListBody data={data} revert={revert} />
         </Card>
