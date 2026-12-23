@@ -141,6 +141,9 @@ describe('AC-1: the table', () => {
     expect(rows).toEqual([
       { conname: 'fk_config_checkpoints_config_version_id', confdeltype: 'a' },
       { conname: 'fk_config_checkpoints_created_by', confdeltype: 'a' },
+      // CR-03 (AQP-669): who hid it, and the master snapshot it names. No cascade either.
+      { conname: 'fk_config_checkpoints_hidden_by', confdeltype: 'a' },
+      { conname: 'fk_config_checkpoints_master_snapshot_id', confdeltype: 'a' },
     ]);
   });
 });
