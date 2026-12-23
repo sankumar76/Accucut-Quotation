@@ -87,6 +87,8 @@ const REPOSITORIES = {
     'job-run-repository',
     'master-constraints',
     'master-repository',
+    // CR-03 (AQP-671, NFR-002): the revert's writes to the five masters (the set-based apply and the table locks) take a whole snapshot of rates and prices. For the Admin's revert service only.
+    'master-revert-repository',
     // CR-03 (AQP-669, NFR-002): the builder of the master snapshot reads every master's rates and prices in one read, for the Admin's checkpoint and revert services only. No Engineer view reads it.
     'master-snapshot-repository',
     'material-repository',
