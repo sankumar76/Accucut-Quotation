@@ -1,0 +1,106 @@
+import { z } from 'zod';
+
+import { MASTER_SNAPSHOT_FORMAT_VERSION, type MasterSnapshot, type SnapshotCustomerRates } from '../../lib/config/master-snapshot';
+
+import { withDatabaseErrors } from './database-errors';
+import type { PrismaClient } from './prisma-client';
+import { clientFor, createTransactionRunner, type Transaction } from './transaction';
+
+/**
+ * The builder of the master snapshot (CR-03, AQP-669 C3-1b; ADR-022 Decision 1 point 6 and Decision 3; sizing note section 2). It reads the five masters in **one `REPEATABLE READ` transaction**, so
+ * what it returns is one consistent moment: a master write that commits while it reads is not half seen. It only reads, and only tables that exist today.
+ *
+ * What the snapshot holds is the explicit column list of `lib/config/master-snapshot.ts`; this file names each column once, so a column added to a master later is not in a snapshot until someone adds it
+ * here and to that shape. A row that comes back with a key the shape does not know is refused (strict schemas below), not passed on.
+ *   - `process_items`: all rows. `customer_rates`: every row, grouped by customer ID: the customer's name and contact details are never read (the snapshot names a customer by its ID alone).
+ *   - `materials`: not the system rows and not the hidden "Not applicable" row, soft-deleted ones included with their `deleted_at` (UTC, microseconds).
+ *   - `treatments`: not the system rows ("Other", "Not applicable"). `exchange_rates`: the rows there are (none to two).
+ *   - Every list is sorted by its ID (the currency for the exchange rates) in the database: the lower-case hexadecimal text of a UUID sorts the same as its bytes, so the order is the one the hash expects.
+ *   - A decimal is read with `::text`, the form PostgreSQL stores for a `Decimal(18,4)` ("2.2500"), and never becomes a JavaScript number.
+ *
+ * Class Restricted (NFR-002): the result holds rates and prices. It is for the Admin's services only, so this file is on the Engineer import-rule block list, and it is never logged or put in an answer.
+ * Every caller must check the role first (`assertMayEditConfiguration`); this layer does not know who is asking.
+ */
+
+export interface MasterSnapshotRepository {
+  /**
+   * The five masters as one `MasterSnapshot`. Without `tx` it opens its own `REPEATABLE READ` transaction, which is how a save reads (C3-2). With `tx` it reads on the caller's transaction and the caller owns the
+   * consistency: the revert (C3-3) takes the master table locks first and reads under them, so no writer can commit between the five reads.
+   */
+  readMasterSnapshot(tx?: Transaction): Promise<MasterSnapshot>;
+}
+
+const PROCESS_ITEM_ROW = z.strictObject({ id: z.uuid(), name: z.string(), unit: z.string(), defaultValue: z.string() });
+const CUSTOMER_RATE_ROW = z.strictObject({ customerId: z.uuid(), processItemId: z.uuid(), value: z.string() });
+const MATERIAL_ROW = z.strictObject({
+  id: z.uuid(),
+  materialInDrawing: z.string(),
+  materialConsidered: z.string().nullable(),
+  pricePerKg: z.string(),
+  specificGravity: z.string(),
+  scrapRate: z.string(),
+  deletedAt: z.string().nullable(),
+});
+const TREATMENT_ROW = z.strictObject({ id: z.uuid(), name: z.string() });
+const EXCHANGE_RATE_ROW = z.strictObject({ currency: z.string(), inrValue: z.string() });
+
+/** Customer-rate rows come sorted by customer, then by item; one customer's rows are next to each other. */
+function groupByCustomer(rows: ReadonlyArray<z.infer<typeof CUSTOMER_RATE_ROW>>): ReadonlyArray<SnapshotCustomerRates> {
+  const grouped: Array<{ readonly customerId: string; readonly rates: Record<string, string> }> = [];
+  for (const row of rows) {
+    const last = grouped[grouped.length - 1];
+    if (last !== undefined && last.customerId === row.customerId) {
+      last.rates[row.processItemId] = row.value;
+    } else {
+      grouped.push({ customerId: row.customerId, rates: { [row.processItemId]: row.value } });
+    }
+  }
+  return grouped;
+}
+
+export function createMasterSnapshotRepository(db: PrismaClient): MasterSnapshotRepository {
+  async function read(tx: Transaction): Promise<MasterSnapshot> {
+    const client = clientFor(db, tx);
+    // Parameterless: no value reaches these statements. Run one after the other, not together: one transaction is one connection.
+    const processItems = await client.$queryRaw`
+      SELECT id::text AS "id", name AS "name", unit AS "unit", default_value::text AS "defaultValue"
+      FROM process_items
+      ORDER BY id`;
+    const customerRates = await client.$queryRaw`
+      SELECT customer_id::text AS "customerId", process_item_id::text AS "processItemId", value::text AS "value"
+      FROM customer_rates
+      ORDER BY customer_id, process_item_id`;
+    const materials = await client.$queryRaw`
+      SELECT id::text AS "id", material_in_drawing AS "materialInDrawing", material_considered AS "materialConsidered",
+             price_per_kg::text AS "pricePerKg", specific_gravity::text AS "specificGravity", scrap_rate::text AS "scrapRate",
+             to_char(deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "deletedAt"
+      FROM materials
+      WHERE NOT is_system AND NOT is_hidden
+      ORDER BY id`;
+    const treatments = await client.$queryRaw`
+      SELECT id::text AS "id", name AS "name"
+      FROM treatments
+      WHERE NOT is_system
+      ORDER BY id`;
+    const exchangeRates = await client.$queryRaw`
+      SELECT currency AS "currency", inr_value::text AS "inrValue"
+      FROM exchange_rates
+      ORDER BY currency`;
+    return {
+      formatVersion: MASTER_SNAPSHOT_FORMAT_VERSION,
+      processItems: z.array(PROCESS_ITEM_ROW).parse(processItems),
+      customerRates: groupByCustomer(z.array(CUSTOMER_RATE_ROW).parse(customerRates)),
+      materials: z.array(MATERIAL_ROW).parse(materials),
+      treatments: z.array(TREATMENT_ROW).parse(treatments),
+      exchangeRates: z.array(EXCHANGE_RATE_ROW).parse(exchangeRates),
+    };
+  }
+
+  return {
+    readMasterSnapshot(tx) {
+      // A timeout of the database becomes `DatabaseBusyError` here, as in every repository (architecture ruling R4). The runner wraps its own transaction the same way.
+      if (tx !== undefined) return withDatabaseErrors(() => read(tx));
+      return createTransactionRunner(db).run(read, { isolation: 'repeatable-read' });
+    },
+  };
+}
