@@ -168,26 +168,29 @@ function Alerts({ phase }: { readonly phase: Phase }) {
   }
 }
 
-/** The lock (429), under the password field as ux-spec 0.88 draws it: the server's sentence, what was not done, and the shared sentence. It takes focus and is read out by its role. */
+/** The lock (429), under the password field as ux-spec 0.88 draws it: the server's sentence, what was not done, and the shared sentence. It is read out by its role; focus is on "Keep the approval" (ux-spec 0.88). */
 function LockedAlert({ message }: { readonly message: string }) {
-  const alert = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    alert.current?.focus();
-  }, []);
   return (
-    <div id={CANCEL_ALERT_ID} ref={alert} tabIndex={-1} className="rounded-md">
+    <div id={CANCEL_ALERT_ID} className="rounded-md">
       <Notice tone="danger">{message}</Notice>
     </div>
   );
 }
 
-function CancelForm({ props, cancelling }: { readonly props: CancelDialogProps; readonly cancelling: Cancelling }) {
+/** The form of the dialog. Exported so a test can draw each of its states. */
+export function CancelForm({ props, cancelling }: { readonly props: CancelDialogProps; readonly cancelling: Cancelling }) {
   const { phase, reason, password, reasonError, passwordError } = cancelling;
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
   const saving = phase.kind === 'saving';
   const blocked = phase.kind === 'blocked';
   const locked = phase.kind === 'locked';
+
+  // The lock turns the password field off, which would drop focus to the page: "Keep the approval" holds it, as ux-spec 0.88 says, and the alert is read out by its role.
+  useEffect(() => {
+    if (locked) keep.current?.focus();
+  }, [locked]);
 
   // A reason the shape or the server refused takes focus back to the field; so does a password that was refused (the reason, which comes first on the screen, wins when both are).
   useEffect(() => {
@@ -223,7 +226,9 @@ function CancelForm({ props, cancelling }: { readonly props: CancelDialogProps; 
       </FormField>
       {phase.kind === 'locked' ? <LockedAlert message={phase.message} /> : null}
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={saving}>{KEEP_LABEL}</AlertDialogCancel>
+        <AlertDialogCancel ref={keep} disabled={saving}>
+          {KEEP_LABEL}
+        </AlertDialogCancel>
         <SubmitButton variant="danger" loading={saving} disabled={blocked || locked}>
           {saving ? CANCELLING_LABEL : CANCEL_LABEL}
         </SubmitButton>

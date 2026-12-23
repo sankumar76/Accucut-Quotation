@@ -109,14 +109,10 @@ function useRemove(props: RemoveDialogProps, inFlightRef: RefObject<boolean>) {
 
 type Removing = ReturnType<typeof useRemove>;
 
-/** The lock (429), under the password field as ux-spec 0.88 draws it: the server's sentence, what was not done, and the shared sentence. It takes focus and is read out by its role: the person needs to read why they cannot go on. */
+/** The lock (429), under the password field as ux-spec 0.88 draws it: the server's sentence, what was not done, and the shared sentence. It is read out by its role; focus is on "Keep the price" (ux-spec 0.88). */
 function LockedAlert({ message }: { readonly message: string }) {
-  const alert = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    alert.current?.focus();
-  }, []);
   return (
-    <div id={REMOVE_ALERT_ID} ref={alert} tabIndex={-1} className="rounded-md">
+    <div id={REMOVE_ALERT_ID} className="rounded-md">
       <Notice tone="danger">{message}</Notice>
     </div>
   );
@@ -134,11 +130,18 @@ function Alerts({ phase }: { readonly phase: Phase }) {
   }
 }
 
-function RemoveForm({ props, removing }: { readonly props: RemoveDialogProps; readonly removing: Removing }) {
+/** The form of the dialog. Exported so a test can draw each of its states. */
+export function RemoveForm({ props, removing }: { readonly props: RemoveDialogProps; readonly removing: Removing }) {
   const { phase, password, passwordError } = removing;
   const passwordField = useRef<HTMLInputElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
   const saving = phase.kind === 'saving';
   const locked = phase.kind === 'locked';
+
+  // The lock turns the password field off, which would drop focus to the page: "Keep the price" holds it, as ux-spec 0.88 says, and the alert is read out by its role.
+  useEffect(() => {
+    if (locked) keep.current?.focus();
+  }, [locked]);
 
   // A password that was refused takes focus back to its field.
   useEffect(() => {
@@ -168,7 +171,9 @@ function RemoveForm({ props, removing }: { readonly props: RemoveDialogProps; re
       </FormField>
       {phase.kind === 'locked' ? <LockedAlert message={phase.message} /> : null}
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={saving}>{KEEP_LABEL}</AlertDialogCancel>
+        <AlertDialogCancel ref={keep} disabled={saving}>
+          {KEEP_LABEL}
+        </AlertDialogCancel>
         <SubmitButton variant="danger" loading={saving} disabled={locked}>
           {saving ? REMOVING_LABEL : REMOVE_LABEL}
         </SubmitButton>

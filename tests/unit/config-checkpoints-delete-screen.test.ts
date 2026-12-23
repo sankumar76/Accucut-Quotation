@@ -22,7 +22,8 @@ vi.mock('@/components/ui/alert-dialog', async () => {
     AlertDialogHeader: part('div'),
     AlertDialogFooter: part('div'),
     AlertDialogTitle: part('h2'),
-    AlertDialogDescription: part('p'),
+    // The description is the one element the dialog's accessible description is read from.
+    AlertDialogDescription: (props: { children?: React.ReactNode }) => h('div', { 'data-description': '' }, props.children),
     AlertDialogCancel: part('button'),
   };
 });
@@ -93,6 +94,34 @@ describe('AC-C37-5: the two warnings, the current-state one first', () => {
   it('writes the moment of the revert in IST without a comma or a label', () => {
     expect(revertMoment('2026-11-02T06:00:00.000Z')).toBe('02/11/2026 11:30');
     expect(revertMoment('2026-11-02T18:29:00.000Z')).toBe('02/11/2026 23:59');
+  });
+});
+
+describe('QLT-06: the accessible description holds the warnings first, and the opening paragraph is not there twice', () => {
+  /** The text of the element the dialog is described by. */
+  const described = (html: string): string => {
+    const start = html.indexOf('<div data-description="">');
+    expect(start, 'the description element').toBeGreaterThan(-1);
+    // The description ends at the list of effects, which is outside it.
+    const end = html.indexOf('<ul', start);
+    return html.slice(start, end).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  };
+  const LEAD = 'The checkpoint moves to Deleted checkpoints. It is no longer in the list';
+
+  it('says the current-state warning, then the undo warning, then the opening paragraph, and the paragraph is on the page once', () => {
+    const html = decoded(panel({ kind: 'confirm' }, { target: { current: true, automatic: true } }));
+    const text = described(html);
+    expect(text.indexOf('matches the current state')).toBeGreaterThan(-1);
+    expect(text.indexOf('matches the current state')).toBeLessThan(text.indexOf('is the undo for the revert'));
+    expect(text.indexOf('is the undo for the revert')).toBeLessThan(text.indexOf(LEAD));
+    expect(html.split(LEAD).length - 1).toBe(1);
+    expect(html).not.toContain('sr-only');
+  });
+
+  it('holds only the opening paragraph for an ordinary checkpoint', () => {
+    const html = decoded(panel({ kind: 'confirm' }));
+    expect(described(html)).toContain(LEAD);
+    expect(html.split(LEAD).length - 1).toBe(1);
   });
 });
 

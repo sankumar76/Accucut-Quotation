@@ -12,7 +12,7 @@ import { stepUpLockedLine as fieldDeleteLockedLine } from '@/lib/config/field-de
 
 /**
  * CR-03 C3-7 (AQP-675), AC-C37-9 (AC-CR3-37; ux-spec 0.87 and 0.88 item 12; NFR-004): every password dialog that says the checks are paused ends with the one shared sentence, in the words the mock-ups draw. The lock itself and
- * the server's own sentence are not changed (`step-up-words.test.ts`). The dialogs of SCR-21 that this story adds (Delete) are in `tests/unit/config/delete-checkpoint-words.test.ts`. The words are written out here from the
+ * the server's own sentence are not changed (`step-up-words.test.ts`). The dialogs of SCR-21 that this story adds (Delete) are in `tests/unit/config-checkpoints-delete-screen.test.ts`. The words are written out here from the
  * spec, not imported, so a changed sentence fails a test.
  */
 

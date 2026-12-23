@@ -49,26 +49,37 @@ const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answ
     ? route.fulfill({ status: answer.status })
     : route.fulfill({ status: answer.status, contentType: answer.status < 300 ? 'application/json' : 'application/problem+json', body: JSON.stringify(answer.body) });
 
-/** Answers the two reads with the mock-up's data; the lists are answered in turn, the last repeating, so a list read after a delete can be another one. */
-async function answerReads(page: Page, lists: ReadonlyArray<ReadonlyArray<unknown>> = [ROWS]): Promise<{ readonly reads: { count: number } }> {
+/**
+ * Answers the two reads with the mock-up's data. The list is the full one until a delete has been answered with success or "not in the list" (`world.gone`), and `AFTER_DELETE` from then on: the list is read more than once
+ * on mount on the development server, so the answer follows the delete and never the number of reads.
+ */
+async function answerReads(page: Page): Promise<{ readonly reads: { count: number }; readonly world: { gone: boolean } }> {
   const reads = { count: 0 };
+  const world = { gone: false };
   await page.route('**/api/v1/config/current', (route) => fulfil(route, { status: 200, body: CURRENT }));
   await page.route('**/api/v1/config/checkpoints', (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     reads.count += 1;
-    return fulfil(route, { status: 200, body: { checkpoints: lists[Math.min(reads.count, lists.length) - 1] ?? ROWS } });
+    return fulfil(route, { status: 200, body: { checkpoints: world.gone ? AFTER_DELETE : ROWS } });
   });
-  return { reads };
+  return { reads, world };
 }
 
 /** Answers `DELETE /config/checkpoints/{id}` in turn, the last answer repeating. Returns the path and body of each request. `holdFirst` keeps the first answer back until it is released. */
-async function answerDelete(page: Page, answers: ReadonlyArray<Answer>, holdFirst?: Promise<void>): Promise<{ readonly sent: Array<{ readonly path: string; readonly body: unknown }> }> {
+async function answerDelete(
+  page: Page,
+  answers: ReadonlyArray<Answer>,
+  options: { readonly holdFirst?: Promise<void>; readonly world?: { gone: boolean } } = {},
+): Promise<{ readonly sent: Array<{ readonly path: string; readonly body: unknown }> }> {
   const sent: Array<{ path: string; body: unknown }> = [];
   await page.route('**/api/v1/config/checkpoints/*', async (route) => {
     if (route.request().method() !== 'DELETE') return route.fallback();
     sent.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
-    if (sent.length === 1 && holdFirst !== undefined) await holdFirst;
-    return fulfil(route, answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} });
+    if (sent.length === 1 && options.holdFirst !== undefined) await options.holdFirst;
+    const answer = answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} };
+    // From the moment the server has said the checkpoint is gone, the list does not hold it.
+    if (options.world !== undefined && (answer.status === 204 || answer.status === 404)) options.world.gone = true;
+    return fulfil(route, answer);
   });
   return { sent };
 }
@@ -147,6 +158,20 @@ test.describe('the Admin', () => {
     await expect(auto.getByText('matches the current state')).toHaveCount(0);
   });
 
+  test('AC-C37-5: the dialog is described by the warnings first and then the opening paragraph, once (the accessible description)', async ({ page }) => {
+    await answerReads(page);
+    await openCheckpoints(page);
+    const dialog = await openDelete(page, 'After rework column');
+    const describedBy = await dialog.getAttribute('aria-describedby');
+    expect(describedBy).not.toBeNull();
+    const description = page.locator(`[id="${describedBy ?? ''}"]`);
+    const text = (await description.innerText()).replace(/\s+/g, ' ');
+    expect(text.indexOf('This checkpoint matches the current state.')).toBe(0);
+    expect(text.indexOf('The checkpoint moves to Deleted checkpoints.')).toBeGreaterThan(text.indexOf('You can restore it from Deleted checkpoints.'));
+    // The opening paragraph is on the page once.
+    await expect(dialog.getByText('The checkpoint moves to Deleted checkpoints. It is no longer in the list')).toHaveCount(1);
+  });
+
   test('AC-C37-6: Escape closes the dialog with nothing sent', async ({ page }) => {
     await answerReads(page);
     const { sent } = await answerDelete(page, [DELETED]);
@@ -158,8 +183,8 @@ test.describe('the Admin', () => {
   });
 
   test('AC-C37-3: a wrong password is said under the field, which is emptied and focused, and the dialog stays; the right one deletes, closes the dialog, reads the list again and puts focus on the notice with its link', async ({ page }) => {
-    const { reads } = await answerReads(page, [ROWS, AFTER_DELETE]);
-    const { sent } = await answerDelete(page, [WRONG_PASSWORD, DELETED]);
+    const { reads, world } = await answerReads(page);
+    const { sent } = await answerDelete(page, [WRONG_PASSWORD, DELETED], { world });
     await openCheckpoints(page);
     const dialog = await openDelete(page, 'Before AY insert');
     const field = dialog.getByLabel('Your password');
@@ -192,9 +217,10 @@ test.describe('the Admin', () => {
     const dialog = await openDelete(page, 'Before AY insert');
     await dialog.getByLabel('Your password').fill(WRONG);
     await dialog.getByRole('button', { name: 'Delete checkpoint' }).click();
+    // The alert is read out by its role; focus is on the wrapper around it (`#delete-checkpoint-alert`), which has no role.
     const alert = dialog.getByRole('alert');
     await expect(alert).toContainText('Too many wrong passwords. Try again in 15 minutes. The checkpoint is still in the list. Other actions that ask for your password are paused for that time too.');
-    await expect(alert).toBeFocused();
+    await expect(dialog.locator('#delete-checkpoint-alert')).toBeFocused();
     await expect(dialog.getByLabel('Your password')).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Delete checkpoint' })).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Keep checkpoint' })).toBeEnabled();
@@ -226,7 +252,7 @@ test.describe('the Admin', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const { sent } = await answerDelete(page, [DELETED], held);
+    const { sent } = await answerDelete(page, [DELETED], { holdFirst: held });
     await openCheckpoints(page);
     const dialog = await openDelete(page, 'Before AY insert');
     await dialog.getByLabel('Your password').fill(RIGHT);
@@ -256,8 +282,8 @@ test.describe('the Admin', () => {
   });
 
   test('AC-C37-4: a checkpoint that is no longer in the list (404) closes the dialog with a warning above the list, which is read again and takes focus', async ({ page }) => {
-    await answerReads(page, [ROWS, AFTER_DELETE]);
-    await answerDelete(page, [NOT_FOUND]);
+    const { world } = await answerReads(page);
+    await answerDelete(page, [NOT_FOUND], { world });
     await openCheckpoints(page);
     const dialog = await openDelete(page, 'Before AY insert');
     await dialog.getByLabel('Your password').fill(RIGHT);

@@ -144,7 +144,8 @@ function useHandOver(props: HandOverDialogProps, inFlightRef: RefObject<boolean>
 
 type HandingOver = ReturnType<typeof useHandOver>;
 
-function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyArray<UserRow>; readonly handing: HandingOver }) {
+/** The form of the dialog. Exported so a test can draw each of its states. */
+export function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyArray<UserRow>; readonly handing: HandingOver }) {
   const { phase, chosenId, chosenError, password, passwordError } = handing;
   const passwordField = useRef<HTMLInputElement>(null);
   const alert = useRef<HTMLDivElement>(null);

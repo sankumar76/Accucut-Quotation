@@ -81,7 +81,6 @@ export function DeleteCheckpointPanel({ target, state }: { readonly target: Dele
     <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle className={BREAK_LONG_NAMES}>{deleteCheckpointTitle(target.name)}</AlertDialogTitle>
-        <AlertDialogDescription className="sr-only">{DELETE_LEAD}</AlertDialogDescription>
       </AlertDialogHeader>
       {phase.kind === 'busy' ? (
         <Notice tone="danger" title={BUSY_TITLE}>
@@ -94,8 +93,13 @@ export function DeleteCheckpointPanel({ target, state }: { readonly target: Dele
         </Notice>
       ) : null}
       {stopped === null ? null : <Notice tone="danger">{stopped}</Notice>}
-      <Warnings target={target} />
-      <p className="text-ink">{DELETE_LEAD}</p>
+      {/* One description: the warnings first, then the opening paragraph, so a screen reader hears the warnings when the dialog opens and the paragraph once (review QLT-06). */}
+      <AlertDialogDescription asChild>
+        <div className="flex flex-col gap-s-4">
+          <Warnings target={target} />
+          <p className="text-ink">{DELETE_LEAD}</p>
+        </div>
+      </AlertDialogDescription>
       <ul className="flex list-disc flex-col gap-s-1 pl-s-5 text-ink-2">
         {DELETE_EFFECTS.map((line) => (
           <li key={line}>{line}</li>
