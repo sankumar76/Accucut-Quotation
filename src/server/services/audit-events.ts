@@ -7,7 +7,8 @@ import { describeDeleteAfter, describeDeleteBefore } from '../../lib/config/fiel
 import { describeInsertAudit, describeInsertBefore } from '../../lib/config/field-insert-audit';
 import { describeCheckpointPurge } from '../../lib/config/checkpoint-purge';
 import { describeCheckpointRestore } from '../../lib/config/checkpoint-restore';
-import { describeRevertAfter, describeRevertBefore } from '../../lib/config/revert';
+import { describeRevertBefore } from '../../lib/config/revert';
+import { describeRevertEntryAfter } from '../../lib/config/revert-audit';
 import { MAX_REASON_LENGTH } from '../../lib/estimate/approve-price';
 import { IGNORE_REMARKS_MAX_LENGTH } from '../../lib/estimate/ignore-words';
 import { MAX_ENTRY_FIELDS } from '../../lib/estimate/input-change';
@@ -535,7 +536,29 @@ const deletedAfterState = z.strictObject({
 
 /** STORY-08.06: what a revert keeps (`config.reverted`). Before is the version that was current; after is the version the revert made and the one it copied. Numbers only. */
 const revertedBeforeState = z.strictObject({ version: z.number().int().positive() });
-const revertedAfterState = z.strictObject({ version: z.number().int().positive(), copiedFrom: z.number().int().positive() });
+/** The `after` of an entry written before CR-03, and of the R2 revert until C3-3a replaces it: the version made and the one copied. It stays valid for good, because the log is immutable and those entries stay readable. */
+const revertedAfterLegacy = z.strictObject({ version: z.number().int().positive(), copiedFrom: z.number().int().positive() });
+/** Most rows one list can change: far above NFR-011's ceiling of 25,000 rate rows, so a corrupt count is refused and a real one never is. */
+const REVERT_COUNT_MAX = 1_000_000;
+const revertCount = z.number().int().min(0).max(REVERT_COUNT_MAX);
+const revertListCounts = z.strictObject({ changed: revertCount, added: revertCount, removed: revertCount });
+/** An exchange rate is never added or removed by a revert (a rate the checkpoint had as "not set" is kept), so those two counts can only be 0. */
+const revertExchangeCounts = z.strictObject({ changed: revertCount, added: z.literal(0), removed: z.literal(0) });
+/**
+ * CR-03 (AQP-673, C3-4; ADR-022 Decision 3 "Audit"): what a revert with master data keeps in `after`. Counts per list and whether the target held master data: no key for a rate, a price, a name or a formula (NFR-002, NFR-042).
+ * `copiedFrom` is null when the set-up did not change, so no new version was made. `masters` and `counts` go together: `counts` is present exactly for a target that holds master data.
+ */
+const revertedAfterWithMasters = z
+  .strictObject({
+    version: z.number().int().positive(),
+    copiedFrom: z.number().int().positive().nullable(),
+    masters: z.boolean(),
+    counts: z
+      .strictObject({ processRates: revertListCounts, customerRates: revertListCounts, materials: revertListCounts, treatments: revertListCounts, exchangeRates: revertExchangeCounts })
+      .nullable(),
+  })
+  .refine((after) => after.masters === (after.counts !== null), { message: 'counts are present exactly when the target holds master data' });
+const revertedAfterState = z.union([revertedAfterLegacy, revertedAfterWithMasters]);
 
 /**
  * CR-03 C3-8 (AQP-678), `config.checkpoint_restored`: what a Restore keeps. Before is the kind of checkpoint and when it was deleted; after is that it is listed again. The object is the checkpoint, so its name is in the
@@ -788,7 +811,7 @@ export const AUDIT_EVENTS = {
     status: 'wired',
     before: revertedBeforeState,
     after: revertedAfterState,
-    describe: (before, after) => ({ before: describeRevertBefore(before), after: describeRevertAfter(after) }),
+    describe: (before, after) => ({ before: describeRevertBefore(before), after: describeRevertEntryAfter(after) }),
   }),
 
   // ---- Wired in CR-03 C3-8 (AQP-678): a checkpoint restored (put back in the list) ---------------------------------------------
