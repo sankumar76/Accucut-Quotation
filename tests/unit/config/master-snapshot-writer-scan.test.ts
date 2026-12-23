@@ -61,9 +61,9 @@ describe('the one writer of master_snapshots', () => {
     expect(hits).toEqual([]);
   });
 
-  it('is imported by the composition and the checkpoint service only: no master writer reaches it, so a master save is not slowed (NFR-010, AQP-670 AC-C32-8)', () => {
+  it('is imported by the composition, the checkpoint service and the Deleted checkpoints service (a read only type, AQP-678) only: no master writer reaches it, so a master save is not slowed (NFR-010, AQP-670 AC-C32-8)', () => {
     const importers = files.filter((file) => /master-snapshot-repository['"]/.test(file.text) && file.path !== WRITER_FILE).map((file) => file.path);
-    expect(importers.sort()).toEqual(['src/server/composition.ts', 'src/server/services/config-checkpoint-service.ts']);
+    expect(importers.sort()).toEqual(['src/server/composition.ts', 'src/server/services/config-checkpoint-service.ts', 'src/server/services/deleted-checkpoint-service.ts']);
   });
 
   it('would fail on a third writer (the patterns match what they are meant to)', () => {
