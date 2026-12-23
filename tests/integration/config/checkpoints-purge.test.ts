@@ -343,7 +343,8 @@ describe('AC-C39-1: a permanent delete removes the record, and the stored copy o
 describe('AC-C39-2: only from Deleted checkpoints, refusals before the password', () => {
   it('answers 404 for an unknown ID, a listed checkpoint, the original configuration and one already purged, asks for no password, and writes no entry', async () => {
     const listed = await save(uniqueName('listed for 404'));
-    const seed = defined((await db.owner.query<{ id: string }>('SELECT id::text AS id FROM config_checkpoints WHERE created_by IS NULL LIMIT 1')).rows[0]).id;
+    // The original configuration is the row no person saved (`created_by` null); this database has none, so one stands in for it.
+    const seed = defined((await db.owner.query<{ id: string }>('INSERT INTO config_checkpoints (name, config_version_id) VALUES ($1, $2::uuid) RETURNING id::text', [uniqueName('original stand-in'), db.configVersionId])).rows[0]).id;
     const purged = await savedAndDeleted('purged earlier');
     await service.purgeCheckpoint(admin, purged.id, { password: RIGHT });
     const entries = await count('config.checkpoint_deleted');
