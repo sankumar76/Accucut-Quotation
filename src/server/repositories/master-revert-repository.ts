@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { MasterSnapshot } from '../../lib/config/master-snapshot';
 
 import { withDatabaseErrors } from './database-errors';
@@ -57,6 +59,11 @@ export interface MasterRevertRepository {
   lockMasters(tx: Transaction): Promise<void>;
   /** Makes the five masters equal `target`, in the steps above, on the caller's transaction. `actorId` is the person recorded on an exchange rate. */
   applyMasterSnapshot(target: MasterSnapshot, actorId: string, tx: Transaction, options?: ApplyMasterSnapshotOptions): Promise<void>;
+  /**
+   * For each of these materials, how many **open** estimates (Draft or Prepared, BR-053) use it, in one statement; a material nobody uses is not in the map. The reading is the delete guard's (`material-repository.ts`:
+   * the material's ID as JSON text in a part's inputs), for the refusal "a material the revert removes is used by an open estimate". Counts only: no estimate code, no figure.
+   */
+  countOpenEstimatesByMaterial(materialIds: ReadonlyArray<string>, tx?: Transaction): Promise<ReadonlyMap<string, number>>;
 }
 
 /** The order the six tables are locked in. Every other writer locks one of them, so any order is safe against them; two reverts need the same order, which this is. */
@@ -69,8 +76,24 @@ function rateCells(target: MasterSnapshot): string {
   return JSON.stringify(cells);
 }
 
+const OPEN_ESTIMATE_COUNT_ROWS = z.array(z.strictObject({ id: z.uuid(), openEstimates: z.number().int().positive() }));
+
 export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepository {
   return {
+    countOpenEstimatesByMaterial(materialIds, tx) {
+      if (materialIds.length === 0) return Promise.resolve(new Map());
+      return withDatabaseErrors(async () => {
+        // The IDs as one JSON parameter; `position` finds each one's quoted, lower-case text in a part's inputs, the form PostgreSQL prints a JSON string in (a UUID holds nothing special to the search).
+        const rows = await clientFor(db, tx).$queryRaw`
+          SELECT m.id AS "id", count(DISTINCT e.id)::int AS "openEstimates"
+          FROM jsonb_array_elements_text(${JSON.stringify(materialIds.map((id) => id.toLowerCase()))}::jsonb) AS m(id)
+          JOIN estimate_nodes n ON position('"' || m.id || '"' IN lower(n.inputs::text)) > 0
+          JOIN estimates e ON e.id = n.estimate_id AND e.status IN ('DRAFT', 'PREPARED')
+          GROUP BY m.id`;
+        return new Map(OPEN_ESTIMATE_COUNT_ROWS.parse(rows).map((row) => [row.id, row.openEstimates]));
+      });
+    },
+
     lockMasters(tx) {
       // A fixed list of identifiers: no caller value reaches the statement, so the unsafe form is safe here (a table name cannot be a parameter).
       return withDatabaseErrors(async () => {

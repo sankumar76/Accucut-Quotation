@@ -3,6 +3,7 @@ import { blockedSummary, CALCULATE_BLOCKED_CODE } from './estimate/calculate-wor
 import type { PartView } from './estimate/part-view';
 import type { BlockedPart } from './estimate/calculate-check';
 import type { ImportRefusal } from './masters/customer-import-preview';
+import type { RevertRefusals } from './config/revert-plan-types';
 
 /**
  * Typed application errors. Throw one of these and let the single HTTP wrapper (`withRoute`, EPIC-01)
@@ -154,6 +155,36 @@ export const CHECKPOINT_NAME_TAKEN_CODE = 'CHECKPOINT_NAME_TAKEN';
 
 /** The `code` of the 409 of a revert to a version whose content is the current configuration already (STORY-08.06 AC-4): nothing would change, and no password was asked for. */
 export const NOTHING_TO_REVERT_CODE = 'NOTHING_TO_REVERT';
+
+/** The `code` of the 404 of a checkpoint that does not exist or is not in the list (hidden): the same answer for both, so a hidden one is not revealed (AC-CR3-19). */
+export const CHECKPOINT_NOT_FOUND_CODE = 'CHECKPOINT_NOT_FOUND';
+
+/**
+ * The `code` of the 409 of a revert whose base moved (CR-03, AQP-671; ADR-022 Addendum 1 point 1): the configuration version or the master data is not what the window was opened on, or a concurrent change was
+ * met under the master locks (a deadlock or a serialization failure). One code and one sentence for all of them. Nothing was written, no password attempt was used, and the sentence holds no number and no value.
+ */
+export const REVERT_BASE_CHANGED_CODE = 'REVERT_BASE_CHANGED';
+
+export class RevertBaseChangedError extends ConflictError {
+  constructor(message: string, options: { readonly cause?: unknown } = {}) {
+    super(message, { code: REVERT_BASE_CHANGED_CODE, ...options });
+  }
+}
+
+/** The `code` of the 422 of a revert that is refused before the password (ADR-022 Addendum 1 point 5). */
+export const REVERT_REFUSED_CODE = 'REVERT_REFUSED';
+
+/**
+ * A revert refused for a reason the Admin can act on, named in three groups of at most ten names with a total each (`RevertRefusals`): names and counts only, never a value (NFR-002). It costs no password attempt.
+ */
+export class RevertRefusedError extends AppError {
+  constructor(
+    readonly refusals: RevertRefusals,
+    message: string,
+  ) {
+    super(REVERT_REFUSED_CODE, 422, message);
+  }
+}
 
 /** A password that does not meet the rule (STORY-01.05 AC-2, FR-098): the 422 names the part that failed, under the field it belongs to. */
 export const PASSWORD_RULE_CODE = 'PASSWORD_RULE';

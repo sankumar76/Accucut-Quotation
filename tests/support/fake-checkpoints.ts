@@ -36,6 +36,11 @@ export function createFakeCheckpointRepository(configurations: Pick<ConfigReposi
       return row;
     },
     listCheckpoints: () => Promise.resolve([...rows].reverse()),
+    findVisibleTarget: () => Promise.resolve(null),
+    lockVisibleTarget: () => Promise.resolve(null),
+    readStoredSnapshot: () => Promise.reject(new Error('The fake checkpoint repository holds no master snapshot.')),
+    insertAutomaticCheckpoint: () => Promise.resolve(null),
+    readTransactionTime: () => Promise.resolve(SAVED_AT),
     findNameOfVersion: (versionId) => Promise.resolve([...rows].reverse().find((row) => row.versionId === versionId)?.name ?? null),
   };
 }

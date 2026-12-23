@@ -82,6 +82,22 @@ export function isRecordNotFound(error: unknown): boolean {
   return isRecord(error) && error['code'] === RECORD_NOT_FOUND;
 }
 
+/** PostgreSQL's codes for a deadlock and for a serialization failure, and Prisma's own code for both ("a write conflict or a deadlock"). */
+const CONCURRENCY_FAILURES: ReadonlyArray<unknown> = ['40P01', '40001', 'P2034'];
+
+/**
+ * Did this statement lose to a concurrent transaction: a deadlock (`40P01`) or a serialization failure (`40001`)? Looks through the driver's wrapping and the cause chain. A caller that can safely say "the state changed,
+ * look again" maps it to its own 409 (the revert's `REVERT_BASE_CHANGED`); every other error is none of its business.
+ */
+export function isConcurrencyFailure(error: unknown, depth = 0): boolean {
+  if (!isRecord(error) || depth > MAX_CAUSE_DEPTH) return false;
+  if (CONCURRENCY_FAILURES.includes(error['code'])) return true;
+  const adapterError = isRecord(error['meta']) ? error['meta']['driverAdapterError'] : undefined;
+  const driverCause = isRecord(adapterError) ? adapterError['cause'] : undefined;
+  if (isRecord(driverCause) && CONCURRENCY_FAILURES.includes(driverCause['originalCode'] ?? driverCause['code'])) return true;
+  return isConcurrencyFailure(error['cause'], depth + 1);
+}
+
 /** `DatabaseBusyError` (with the original as its cause) for a timeout; the same value for anything else. */
 export function translateDatabaseError(error: unknown): unknown {
   return isBusyError(error) ? new DatabaseBusyError({ cause: error }) : error;
