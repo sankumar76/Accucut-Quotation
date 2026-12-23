@@ -62,12 +62,7 @@
     });
     /* A details element that is open in some states only (SCR-25: the account menu is open in its default state, closed while the first-open states are shown). */
     doc.querySelectorAll('[data-open-in]').forEach(function (el) {
-      var o = el.getAttribute('data-open-in').split(/\s+/);
-      el.open = o.indexOf(name) !== -1 || o.indexOf(overlay) !== -1; // an overlay state can open it too (SCR-28 helpdl)
-    });
-    /* A block that is brought to the top in some states only (SCR-06: the table "How the total is built" in the phone frames). */
-    doc.querySelectorAll('[data-scroll-in]').forEach(function (el) {
-      if (el.getAttribute('data-scroll-in').split(/\s+/).indexOf(overlay) !== -1) setTimeout(function () { el.scrollIntoView(); }, 0);
+      el.open = el.getAttribute('data-open-in').split(/\s+/).indexOf(name) !== -1;
     });
     /* A menu button whose menu is drawn open in some states only (CR-01: the "+" of a parts-tree row, state "addmenu"). */
     doc.querySelectorAll('[data-expanded-in]').forEach(function (el) {
@@ -192,25 +187,22 @@
   }
 
   /* ---- Resizable tree panel (desktop, 1024 px and wider; AQP-426, UX-AC-15.x) ----
-     The separator is a div (a button may not take that role). 320 px by default, 248 to 400 with a mouse, 300 to 400 on touch (DL-822; ruling A5.12). Left and Right change it by 16 px, Shift 64 px,
-     Home the minimum, End 400, Enter and a double-click reset to 320; Escape during a drag restores the width the drag began with. No animation.
+     The separator is a div (a button may not take that role). 320 px by default, 240 to 400. Left and Right change it by 16 px, Shift 64 px,
+     Home 240, End 400, Enter and a double-click reset to 320; Escape during a drag restores the width the drag began with. No animation.
      The "Tree width" button opens three choices (Narrow 256, Standard 320, Wide 400) for a pointer that does not drag (WCAG 2.2 SC 2.5.7). */
   function initResize() {
     var handle = doc.querySelector('.tree-handle');
     var ws = doc.querySelector('.ws');
     if (!handle || !ws) return;
-    var max = 400, std = 320;
+    var min = 240, max = 400, std = 320;
     function width() { return ws.querySelector('.ws-tree').getBoundingClientRect().width; }
-    /* The minimum is 300 px on touch from 1024 px (the test of the "12 px mix": ruling Amendment 5, A5.12), 248 px with a mouse (DL-822; it was 240). */
-    function minWidth() { return doc.defaultView.matchMedia('(min-width: 1024px) and (not (pointer: fine))').matches ? 300 : 248; }
     function set(w) {
-      var min = minWidth(); w = Math.round(Math.max(min, Math.min(max, w)));
+      w = Math.round(Math.max(min, Math.min(max, w)));
       ws.style.setProperty('--tree-w', w + 'px');
-      handle.setAttribute('aria-valuemin', min); handle.setAttribute('aria-valuenow', w);
+      handle.setAttribute('aria-valuenow', w);
       handle.setAttribute('aria-valuetext', 'Parts tree ' + w + ' pixels wide');
       doc.querySelectorAll('input[name="tree-width"]').forEach(function (r) { r.checked = Number(r.value) === w; });
     }
-    handle.setAttribute('aria-valuemin', minWidth());
     var hit = handle.parentNode;
     hit.addEventListener('pointerdown', function (e) {
       e.preventDefault();
@@ -226,7 +218,7 @@
       var w = width(), step = e.shiftKey ? 64 : 16;
       if (e.key === 'ArrowLeft') { e.preventDefault(); set(w - step); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); set(w + step); }
-      else if (e.key === 'Home') { e.preventDefault(); set(minWidth()); }
+      else if (e.key === 'Home') { e.preventDefault(); set(min); }
       else if (e.key === 'End') { e.preventDefault(); set(max); }
       else if (e.key === 'Enter') { e.preventDefault(); set(std); }
     });
@@ -455,43 +447,9 @@
     });
   }
 
-
-  /* ---- CR-04: a click or tap anywhere on a customer row or card follows its name link (SCR-12 from H1) ---- */
-  function initRowLinks() {
-    doc.querySelectorAll('[data-href]').forEach(function (row) {
-      row.addEventListener('click', function (e) {
-        if (e.target.closest('a, button, input, select, textarea, label, summary')) return;   // a real control keeps its own effect
-        var sel = window.getSelection && window.getSelection().toString();
-        if (sel) return;                                                                       // selecting text must not navigate
-        location.href = row.getAttribute('data-href');
-      });
-    });
-  }
-
-  /* ---- CR-04: the tick box before Import (SCR-28): the Import button stays off until it is ticked ---- */
-  function initAck() {
-    doc.querySelectorAll("[data-ack]").forEach(function (box) {
-      var btn = doc.getElementById(box.getAttribute("data-ack"));
-      var why = doc.getElementById("go-why");
-      box.addEventListener("change", function () {
-        if (btn) btn.disabled = !box.checked;
-        if (why) why.hidden = box.checked;
-        var live = doc.getElementById("live-region");
-        if (live) live.textContent = box.checked ? "Import is now available." : "Import is off until the box is ticked.";
-      });
-    });
-  }
-
-  /* ---- CR-04: a button with data-goto moves the mock-up to that state (Import opens the password dialog, a download shows its progress) ---- */
-  function initGoto() {
-    doc.querySelectorAll('[data-goto]').forEach(function (btn) {
-      btn.addEventListener('click', function () { if (!btn.disabled) location.hash = btn.getAttribute('data-goto'); });
-    });
-  }
-
   function init() {
     if (params().embed) root.classList.add('is-embed');
-    initStates(); initToggles(); initTabs(); initEnterNext(); initCopy(); initPassword(); initResize(); initMulti(); initStages(); initOther(); initSticky(); initTree(); initRowLinks(); initAck(); initGoto();
+    initStates(); initToggles(); initTabs(); initEnterNext(); initCopy(); initPassword(); initResize(); initMulti(); initStages(); initOther(); initSticky(); initTree();
     window.addEventListener('hashchange', function () {
       if (params().embed) root.classList.add('is-embed');
       applyState(params().state || states[0].key);
