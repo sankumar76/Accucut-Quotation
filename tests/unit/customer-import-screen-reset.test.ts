@@ -1,7 +1,9 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { CustomerListDownload } from '@/components/features/masters/use-customer-list-download';
 import type { ImportPhase } from '@/components/features/masters/use-customer-import';
+import type { CustomerImportResult } from '@/lib/masters/customer-import-result';
 import type { CustomerImportPreview, ImportPreviewTotals } from '@/lib/masters/customer-import-preview';
 
 import { renderHook } from '../support/hook-harness';
@@ -33,6 +35,8 @@ const world = vi.hoisted(() => {
       cancel: () => void log.push('cancel'),
     },
     reset: () => void log.push('reset'),
+    // The state of the screen's one download; a test sets it.
+    download: { step: 'idle' } as CustomerListDownload,
     closed: { dialog: 'closed', passwordError: null, locked: false, failed: false, outOfDate: false } as const,
     PreviewStub: () => null,
   };
@@ -45,7 +49,7 @@ vi.mock('@/components/features/masters/use-customer-import', async (importOrigin
 }));
 vi.mock('@/components/features/masters/use-customer-list-download', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/features/masters/use-customer-list-download')>()),
-  useCustomerListDownload: () => ({ state: { step: 'idle' }, press: () => undefined, reset: world.reset }),
+  useCustomerListDownload: () => ({ state: world.download, press: () => undefined, reset: world.reset }),
 }));
 vi.mock('@/components/features/estimate-workspace/use-lazy-component', () => ({
   useLazyComponent: () => ({ Component: world.PreviewStub, failed: false, gaveUp: false, retry: () => undefined }),
@@ -112,6 +116,7 @@ const REFUSED: ImportPhase = { step: 'refused', refusal: { kind: 'file', refusal
 
 beforeEach(() => {
   world.log.length = 0;
+  world.download = { step: 'idle' };
   // The screen moves focus to the notice of a refusal; there is no page here.
   vi.stubGlobal('document', { getElementById: () => null });
 });
@@ -157,6 +162,30 @@ describe('what each event of the import screen runs (AC-8 (i))', () => {
   it('"Back to customers" (the Cancel link of the Choose page) is the reset itself: the screen is left', () => {
     const link = screen(CHOOSE, null).find((element) => element.props['href'] === '/masters/customers');
     expect(link?.props['onClick']).toBe(world.reset);
+  });
+});
+
+/** What the result step is given of the download (AQP-585 AC-8 (d); #1114): the screen only passes the state it holds, and the result view decides what to draw. */
+describe('the result step is given the copy that was downloaded before the import (AC-8 (d))', () => {
+  const RESULT = { replayed: false } as unknown as CustomerImportResult;
+  const RESULT_PHASE: ImportPhase = { step: 'result', result: RESULT, preview: PREVIEW };
+  const resultView = () => screen(RESULT_PHASE, FILE).find((element) => element.type === world.PreviewStub);
+
+  it('names the file of a download made before the import', () => {
+    world.download = { step: 'downloaded', fileName: 'Customer-Master-2026-12-12-1430.xlsx', count: 7 };
+    expect(resultView()?.props['downloadedFileName']).toBe('Customer-Master-2026-12-12-1430.xlsx');
+  });
+
+  it.each([['idle', { step: 'idle' }], ['preparing', { step: 'preparing' }], ['failed', { step: 'failed' }], ['busy', { step: 'busy' }]] as const)('gives no name when the download is %s: there is no copy to name', (_name, state) => {
+    world.download = state;
+    const view = resultView();
+    expect(view).toBeDefined();
+    expect(view?.props['downloadedFileName']).toBeNull();
+  });
+
+  it('"Choose another file" of the result resets the download first, then removes the file', () => {
+    handler(resultView(), 'onChooseAnother')();
+    expect(world.log).toEqual(['reset', 'remove']);
   });
 });
 

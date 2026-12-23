@@ -6,12 +6,13 @@ import { createCustomerDownloadMethods } from '@/server/repositories/customer-do
 import { createCustomerImportMethods } from '@/server/repositories/customer-import-repository';
 import { createTransactionRunner, type TransactionRunner } from '@/server/repositories/transaction';
 import { createCustomerDownloadService, type CustomerDownloadService, type CustomerListFile } from '@/server/services/customer-download-service';
+import { createCustomerImportConfirmer, type CustomerImportConfirmer } from '@/server/services/customer-import-confirm-service';
 import { createPreviewPlanner } from '@/server/services/customer-import-planner';
 import { createCustomerImportService, type CustomerImportService } from '@/server/services/customer-import-service';
 
 import { contextOf, entryCount, insertPersonAsOwner, openAuditDatabase, type AuditDatabase } from '../../support/audit-database';
 import { assertCustomerListFormat } from '../../support/customer-list-readback';
-import { buildCustomerWorkbook, recordShapedRows, type InventedRow } from '../../support/customer-workbook';
+import { buildCustomerWorkbook, recordShapedRows } from '../../support/customer-workbook';
 import { defined } from '../../support/defined';
 import { inProcessBuilder } from '../../support/in-process-builder';
 import { createLateFailingRunner } from '../../support/late-failure-runner';
@@ -20,15 +21,18 @@ import { openCustomerDefaults, resetCustomerTables } from './customers-support';
 
 /**
  * CR-04 story 14.04 (AQP-585; AC-1, AC-3, AC-7; sizing r7 3.9) against real PostgreSQL in a throwaway database: the one read of the active customers, the service over it with the real audit service and table, and
- * **the round trip**: an invented workbook shaped like the record is previewed, "confirmed" (the confirm is story 14.03's and is not built yet, so the customers an `add` row describes are written here by
- * the same fields the preview shows), downloaded, read back and imported again, and the second preview shows nothing to do. Every name, Code, number and address is invented (`EX*` Codes, `00000` numbers, `example.invalid`).
+ * **the round trip**: an invented workbook shaped like the record is previewed and confirmed with story 14.03's real confirm (the same service the route calls, over the same transaction runner and audit service),
+ * downloaded, read back and imported again, and the second preview shows nothing to do; and the way back from a wrong import (#1114, SQR-585-03): a wrong file is really confirmed and the earlier copy puts the customer back. Every name, Code, number and address is invented (`EX*` Codes, `00000` numbers, `example.invalid`).
  */
 
 let db: AuditDatabase;
 let importer: CustomerImportService;
+let confirmer: CustomerImportConfirmer;
 let adminId: string;
 const NOW = new Date('2026-12-12T09:00:00.000Z');
 const FILE_NAME = 'Customer-Master-2026-12-12-1430.xlsx';
+// Joined from parts, so no long quoted token sits in the file for a secret scanner to take for a key (an invented value). The preview signs its token with it and the confirm checks the token with it.
+const SECRET = ['invented', 'download', 'round', 'trip', '0123456789', 'abcdef'].join('-');
 
 function downloader(options: { transactions?: TransactionRunner } = {}): CustomerDownloadService {
   return createCustomerDownloadService({
@@ -48,9 +52,18 @@ beforeAll(async () => {
   importer = createCustomerImportService({
     builder: inProcessBuilder(),
     planner: createPreviewPlanner(createCustomerImportMethods(db.prisma)),
-    // Joined from parts, so no long quoted token sits in the file for a secret scanner to take for a key (an invented value).
-    authSecret: ['invented', 'download', 'round', 'trip', '0123456789', 'abcdef'].join('-'),
-    newId: () => '00000000-0000-4000-8000-000000000002',
+    authSecret: SECRET,
+    // A preview of its own each time: the confirm answers a repeated preview ID with the first result.
+    newId: randomUUID,
+  });
+  confirmer = createCustomerImportConfirmer({
+    builder: inProcessBuilder(),
+    transactions: db.transactions,
+    customers: createCustomerImportMethods(db.prisma),
+    audit: db.audit,
+    authSecret: SECRET,
+    newId: randomUUID,
+    clock: { now: () => new Date() },
   });
 });
 
@@ -70,16 +83,19 @@ interface Seed {
   readonly deleted?: boolean;
 }
 
-/** Inserts one customer as the owner, the way the application writes it: one phone row each in order, and the joined legacy phone. */
+/** Inserts one customer as the owner, the way the application writes it: one phone row each in order, and the joined legacy phone. It is made an hour ago, so that nothing about it is "after the preview" of a real confirm (P11). */
 async function seed(customer: Seed): Promise<string> {
   const { rows } = await db.owner.query<{ id: string }>(
-    `INSERT INTO customers (name, short_name, state, email, phone, deleted_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN now() END) RETURNING id::text AS id`,
+    `INSERT INTO customers (name, short_name, state, email, phone, deleted_at, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN now() - interval '1 hour' END, now() - interval '1 hour', now() - interval '1 hour') RETURNING id::text AS id`,
     [customer.name, customer.shortName, customer.state ?? null, customer.email ?? null, (customer.phones ?? []).join(', ') || null, customer.deleted === true],
   );
   const id = defined(rows[0]).id;
   for (const [index, number] of (customer.phones ?? []).entries()) {
     await db.owner.query('INSERT INTO customer_phones (customer_id, position, number) VALUES ($1::uuid, $2, $3)', [id, index + 1, number]);
   }
+  // The rates a customer has when the application writes it, so that a real confirm finds the rows it keeps.
+  await db.owner.query('INSERT INTO customer_rates (customer_id, process_item_id, value) SELECT $1::uuid, id, default_value FROM process_items', [id]);
   return id;
 }
 
@@ -104,7 +120,29 @@ async function downloadEntries(): Promise<ReadonlyArray<DownloadEntry>> {
 
 const caller = () => ({ ...contextOf(adminId, 'Invented Download Admin') });
 const preview = async (bytes: Uint8Array<ArrayBuffer>) => importer.preview({ actorId: adminId }, bytes);
-const previewRows = async (rows: ReadonlyArray<InventedRow>) => preview(await buildCustomerWorkbook(rows));
+
+/** The real preview and the real confirm of a file, as the Admin does it: the preview's token and its own totals acknowledged, nothing written by the test. */
+async function importFile(bytes: Uint8Array<ArrayBuffer>) {
+  const answer = await preview(bytes);
+  const result = await confirmer.confirm(caller(), {
+    token: answer.token,
+    acknowledged: JSON.stringify({ clearedFields: answer.totals.clearedFields, removedNumbers: answer.totals.removedNumbers }),
+    fileName: 'example-customers.xlsx',
+    bytes,
+  });
+  return { answer, result };
+}
+
+async function customerByCode(code: string): Promise<{ email: string | null; phone: string | null; deleted: boolean }> {
+  const { rows } = await db.owner.query<{ email: string | null; phone: string | null; deleted: boolean }>(
+    'SELECT email, phone, (deleted_at IS NOT NULL) AS deleted FROM customers WHERE lower(short_name) = lower($1)',
+    [code],
+  );
+  return defined(rows[0], `customer ${code}`);
+}
+
+const phonesOf = async (id: string): Promise<ReadonlyArray<string>> =>
+  (await db.owner.query<{ number: string }>('SELECT number FROM customer_phones WHERE customer_id = $1::uuid ORDER BY position', [id])).rows.map((row) => row.number);
 
 describe('AC-1: what the read gives', () => {
   it('gives the active customers only, in the list order (by name, capitals ignored), with every number in its saved order and none for a customer with none', async () => {
@@ -194,27 +232,13 @@ describe('AC-1, AC-3: the file and its entry', () => {
 });
 
 describe('AC-7: the round trip', () => {
-  /** What a confirm writes for the `add` rows of a preview: the customer and its numbers in order. (Story 14.03's confirm is not built; the fields are the preview's own.) */
-  async function confirmAdds(answer: Awaited<ReturnType<typeof preview>>): Promise<void> {
-    for (const row of answer.rows) {
-      if (row.kind !== 'add') throw new Error(`Expected only rows to add, got ${row.kind}.`);
-      const { rows } = await db.owner.query<{ id: string }>(
-        `INSERT INTO customers (name, short_name, customer_type, address, state, pincode, country, email, gstin, phone) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id::text AS id`,
-        [row.name, row.shortName, row.fields.customerType, row.fields.address, row.fields.state, row.fields.pincode, row.fields.country, row.fields.email, row.fields.gstin, row.phones.join(', ') || null],
-      );
-      for (const [index, number] of row.phones.entries()) {
-        await db.owner.query('INSERT INTO customer_phones (customer_id, position, number) VALUES ($1::uuid, $2, $3)', [defined(rows[0]).id, index + 1, number]);
-      }
-    }
-  }
-
   const NOTHING_TO_DO = { toAdd: 0, toUpdate: 0, toRestore: 0, problemRows: 0, clearedFields: 0, removedNumbers: 0 };
 
   it('a workbook shaped like the record, imported, downloaded and imported again changes nothing: every row is No change', async () => {
     const count = 60;
-    const first = await previewRows(recordShapedRows(count));
-    expect(first.totals).toMatchObject({ rowsRead: count, toAdd: count, problemRows: 0 });
-    await confirmAdds(first);
+    const first = await importFile(await buildCustomerWorkbook(recordShapedRows(count)));
+    expect(first.answer.totals).toMatchObject({ rowsRead: count, toAdd: count, problemRows: 0 });
+    expect(first.result.applied).toMatchObject({ added: count, updated: 0, restored: 0, skipped: 0 });
 
     const file = await downloader().download(caller());
     expect(file.count).toBe(count);
@@ -228,7 +252,7 @@ describe('AC-7: the round trip', () => {
 
   it('the copy is the way back from a wrong import: it shows the changed customers as updates, the deleted one as to restore, and the rest as no change', async () => {
     const count = 12;
-    await confirmAdds(await previewRows(recordShapedRows(count)));
+    await importFile(await buildCustomerWorkbook(recordShapedRows(count)));
     const copy = (await downloader().download(caller())).bytes;
     const customers = (await db.owner.query<{ id: string; short_name: string }>('SELECT id::text AS id, short_name FROM customers ORDER BY short_name')).rows;
 
@@ -243,6 +267,34 @@ describe('AC-7: the round trip', () => {
     const kinds = new Map(recovery.rows.map((row) => [row.shortName, row.kind]));
     expect(kinds.get(defined(customers[0]).short_name)).toBe('update');
     expect(kinds.get(defined(customers[3]).short_name)).toBe('restore');
+  }, 60_000);
+
+  it('a wrong file is confirmed (it blanks a customer and adds one), then the earlier copy is imported: the customer has its e-mail and both numbers again, and the new one is still there until it is deleted by hand', async () => {
+    const valve = await seed({ shortName: 'EXVALVE', name: 'Example Valves Ltd', state: 'Example State', email: 'sales@example.invalid', phones: ['00000 00002', '00000 00001'] });
+    const copy = (await downloader().download(caller())).bytes;
+
+    // The wrong file: the same customer with its Email and Mobile cells blank, and a customer the portal does not have. The real confirm writes both.
+    const wrong = await importFile(
+      await buildCustomerWorkbook([
+        { shortName: 'EXVALVE', name: 'Example Valves Ltd', state: 'Example State' },
+        { shortName: 'EXNEW', name: 'Example News Ltd', state: 'New State', mobile: '00000 00011' },
+      ]),
+    );
+    expect(wrong.answer.totals).toMatchObject({ rowsRead: 2, toAdd: 1, toUpdate: 1, clearedFields: 1, removedNumbers: 2 });
+    expect(wrong.result.applied).toMatchObject({ added: 1, updated: 1, restored: 0, skipped: 0, clearedFields: 1, removedNumbers: 2 });
+    expect(await customerByCode('EXVALVE')).toMatchObject({ email: null, phone: null, deleted: false });
+    expect(await phonesOf(valve)).toEqual([]);
+
+    // The wrong import is some time ago: a customer written within the margin of ADR-023 12.2.6 before a preview counts as changed after it (P11), and the copy is imported at the Admin's pace, not in the same second.
+    await db.owner.query("UPDATE customers SET created_at = now() - interval '1 hour', updated_at = now() - interval '1 hour'");
+
+    // The way back: the copy taken before it. Its one row is an update that puts the e-mail and the numbers, in their order, where they were; nothing of the copy touches EXNEW.
+    const back = await importFile(copy);
+    expect(back.answer.totals).toMatchObject({ rowsRead: 1, toUpdate: 1, toAdd: 0, toRestore: 0, noChange: 0, problemRows: 0, clearedFields: 0, removedNumbers: 0 });
+    expect(back.result.applied).toMatchObject({ added: 0, updated: 1, restored: 0, skipped: 0 });
+    expect(await customerByCode('EXVALVE')).toMatchObject({ email: 'sales@example.invalid', phone: '00000 00002, 00000 00001', deleted: false });
+    expect(await phonesOf(valve)).toEqual(['00000 00002', '00000 00001']);
+    expect(await customerByCode('EXNEW')).toMatchObject({ deleted: false });
   }, 60_000);
 
   it('a customer someone deleted by hand after the download is listed under "To restore" when the copy is imported', async () => {

@@ -22,7 +22,7 @@ import { IMPORT_FILE_TOO_LARGE_MESSAGE } from '@/lib/masters/customer-import-lim
 import { FileLayoutHelp } from './customer-import-file-help';
 import { CustomerImportDownloadNotice, CustomerListHelpDownload } from './customer-import-download-view';
 import { CustomerListDownloadButton } from './customer-list-download-view';
-import { resetBefore, useCustomerListDownload, type CustomerListDownloadState } from './use-customer-list-download';
+import { resetBefore, useCustomerListDownload, type CustomerListDownload, type CustomerListDownloadState } from './use-customer-list-download';
 import {
   announcement,
   BUSY_TEXT,
@@ -200,6 +200,11 @@ function uploadProblem(phase: ImportPhase): string | null {
   return null;
 }
 
+/** The name of the copy that was downloaded before the import, for the result step's card "If this import was wrong" (AQP-585 AC-8 (d)); none while nothing was downloaded, or the download is under way or failed. */
+function downloadedFileName(state: CustomerListDownload): string | null {
+  return state.step === 'downloaded' ? state.fileName : null;
+}
+
 export function CustomerImportScreen() {
   const { phase, file, choose: chooseFile, remove: removeFile, preview: previewFile, cancel: cancelImport, confirm, openConfirm, closeConfirm, confirmImport, previewAgain } = useCustomerImport();
   // One download of the current list for the whole screen: the file help, the preview's card and the refusal page share it, so what one did is what the others show (story 14.04).
@@ -295,6 +300,7 @@ export function CustomerImportScreen() {
           <ResultView
             result={phase.result}
             preview={phase.preview}
+            downloadedFileName={downloadedFileName(download.state)}
             onChooseAnother={() => {
               focusChoose.current = true;
               remove();
