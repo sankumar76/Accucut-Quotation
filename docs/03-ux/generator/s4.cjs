@@ -123,15 +123,22 @@ function scr20() {
 
 /* ============================ SCR-21 Checkpoints ============================ */
 /* CR-03 (DL-527, DL-950): a checkpoint holds the configuration and the master data; it can be reverted to and deleted (hidden).
-   Figures on this page are names and counts only: no rate, price or formula value is drawn (NFR-002). */
+   Figures on this page are names and counts only: no rate, price or formula value is drawn (NFR-002).
+   Version 0.85 (ADR-022 Addendum 1, 2026-12-23): the revert dialog opens with a read-only preview (loading, failed, ready, nothing to revert,
+   refused with up to three groups, something changed); the same-state warning comes from the server's answer to Save; a Configuration only row
+   is never Current; "Always kept" follows the server's protected flag. */
 function scr21() {
   const N1 = 'After rework column', N2 = "Before revert to 'Before AY insert', 02/11/2026, 11:30 IST", N3 = 'Before AY insert', N4 = 'Before the cutting change', N5 = 'Original configuration';
-  const NEW1 = 'Quote batch 12', NEWAUTO = "Before revert to 'Before AY insert', 02/11/2026, 15:42 IST";
-  /* kind: manual, auto, seed. scope: cm (configuration and master data), c (configuration only). show / hide: states where the row appears or not. */
+  const N6 = 'Before the rate review';
+  const NEW1 = 'Quote batch 12', NEWAUTO = "Before revert to 'Before AY insert', 02/11/2026, 15:42 IST", NEWAUTOM = "Before revert to 'Before the rate review', 02/11/2026, 15:42 IST";
+  /* kind: manual, auto, seed. scope: cm (configuration and master data), c (configuration only). show / hide: states where the row appears or not.
+     curShow: states where the Current label is added; revHide: states where the Revert button is not drawn. */
   const CPS = [
     { n: NEW1, kind: 'manual', scope: 'cm', ver: 9, at: '02/11/2026, 15:10 IST', by: 'Meera Iyer', cur: true, show: 'saved', rev: null, del: 'delete' },
     { n: NEWAUTO, kind: 'auto', scope: 'cm', ver: 9, at: '02/11/2026, 15:42 IST', by: 'Meera Iyer', cur: false, show: 'reverted', rev: 'revert', del: 'deleteauto' },
-    { n: N1, kind: 'manual', scope: 'cm', ver: 9, at: '02/11/2026, 14:20 IST', by: 'Meera Iyer', cur: true, curHide: 'reverted', rev: null, revShow: 'reverted', del: 'deletecurrent' },
+    { n: NEWAUTOM, kind: 'auto', scope: 'cm', ver: 9, at: '02/11/2026, 15:42 IST', by: 'Meera Iyer', cur: false, show: 'revertedm', rev: 'revertm', del: 'deleteauto' },
+    { n: N1, kind: 'manual', scope: 'cm', ver: 9, at: '02/11/2026, 14:20 IST', by: 'Meera Iyer', cur: true, curHide: 'reverted revertedm', rev: null, revShow: 'reverted revertedm', del: 'deletecurrent' },
+    { n: N6, kind: 'manual', scope: 'cm', ver: 9, at: '02/11/2026, 13:05 IST', by: 'Meera Iyer', cur: false, curShow: 'revertedm', rev: 'revertm', revHide: 'revertedm', del: 'delete' },
     { n: N2, kind: 'auto', scope: 'cm', ver: 8, at: '02/11/2026, 11:30 IST', by: 'Meera Iyer', cur: false, rev: 'revert', del: 'deleteauto' },
     { n: N3, kind: 'manual', scope: 'cm', ver: 7, at: '01/11/2026, 17:00 IST', by: 'Meera Iyer', cur: false, hide: 'deleted deletegone', rev: 'revert', del: 'delete' },
     { n: N4, kind: 'manual', scope: 'c', ver: 3, at: '28/10/2026, 15:40 IST', by: 'Meera Iyer', cur: false, rev: 'revertold', del: 'delete' },
@@ -140,6 +147,7 @@ function scr21() {
   const badges = (c) => {
     const b = [];
     if (c.cur) b.push(c.curHide ? `<span data-hide="${c.curHide}">${badge('success', 'Current', 'checkc')}</span>` : badge('success', 'Current', 'checkc'));
+    if (c.curShow) b.push(`<span data-show="${c.curShow}" hidden>${badge('success', 'Current', 'checkc')}</span>`);
     if (c.kind === 'auto') b.push(badge('neutral', 'Automatic', 'history'));
     if (c.kind === 'seed') b.push(`<span class="badge badge-neutral" title="The original configuration is always kept">${icon('lock', 12)} Always kept</span>`);
     return b.length ? `<div class="row" style="gap:var(--s-2);margin-top:var(--s-1)">${b.join('')}</div>` : '';
@@ -152,7 +160,8 @@ function scr21() {
     const href = c.rev ? `#state=${c.rev}` : '#state=revert';
     const html = `<a class="btn btn-secondary" href="${href}" ${text ? '' : 'style="height:36px" '}aria-label="Revert to ${esc(c.n)}">${icon('undo', 16)} Revert</a>`;
     if (c.revShow) return `<span data-show="${c.revShow}" hidden>${html}</span>`;
-    return c.cur ? '' : html;
+    if (c.cur) return '';
+    return c.revHide ? `<span data-hide="${c.revHide}">${html}</span>` : html;
   };
   const delBtn = (c, text) => (c.del ? (text
     ? `<a class="btn btn-secondary" href="#state=${c.del}" aria-label="Delete checkpoint ${esc(c.n)}">${icon('trash', 18)} Delete</a>`
@@ -161,32 +170,64 @@ function scr21() {
   const rows = CPS.map((c) => `<tr${vis(c)}><td><span class="t-strong">${esc(c.n)}</span>${badges(c)}</td><td>${holds(c)}</td><td>${saved(c)}</td><td class="t-right col-actions"><div class="row" style="justify-content:flex-end;gap:var(--s-2)">${revBtn(c, false)}${delBtn(c, false)}</div></td></tr>`).join('');
   const cards = CPS.map((c) => `<article class="card task-card"${vis(c)}><div class="t-strong">${esc(c.n)}</div>${badges(c).replace(' style="gap:var(--s-2);margin-top:var(--s-1)"', '')}<div>${holds(c)}</div><div class="t-label t-muted">Saved ${c.kind === 'seed' ? c.by + ', ' + c.at : c.at + ' by ' + c.by}</div><div class="row">${revBtn(c, true)}${delBtn(c, true)}</div></article>`).join('');
 
-  const LIST = 'default saved nameerr samestate revert revertold revertblocked pwerr revertlocked reverted delete deletecurrent deleteauto deletepwerr deletelocked deleting deletebusy deletefail deleted deletegone';
+  /* every state in which the list is drawn behind the page or a dialog */
+  const LIST = 'default saved nameerr saving samestate revertloading revertfail revert revertm revertold revertnone revertchanged revertblocked revertblockedmany revertblockedold pwerr revertlocked reverted revertedm delete deletecurrent deleteauto deletepwerr deletelocked deleting deletebusy deletefail deleted deletegone';
   const PWHINT = 'The password you sign in with. A revert or a delete is checked with it each time.';
   const show = (html, st) => html.replace('<div class="field"', `<div class="field" data-show="${st}" hidden`);
   const pwField = (id, errs, ex, val) => { const f = field({ id, label: 'Your password', type: 'password', value: val || '', hint: PWHINT, extra: ex || '' }); const i = f.lastIndexOf('</div>'); return f.slice(0, i) + errs + f.slice(i); };
   const wrongPw = (st) => `<span class="field-error" data-show="${st}" hidden>${icon('alertc', 14)}<span>That password is not correct. Try again.</span></span>`;
-  const lockedTxt = (what) => `<span class="field-error" role="alert">${icon('lock', 14)}<span>Too many wrong passwords. Try again in 15 minutes. ${what}</span></span>`;
-  const ul = (items) => `<ul class="stack-sm" style="list-style:disc;padding-left:var(--s-5)">${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+  /* A4 (ADR-022 Addendum 1): one throttle for every action that asks for the password, so a lock can come from another action. */
+  const lockedTxt = (what) => `<span class="field-error" role="alert">${icon('lock', 14)}<span>Too many wrong passwords. Try again in 15 minutes. ${what} Other actions that ask for your password are paused for that time too.</span></span>`;
+  const ul = (items) => `<ul class="stack-sm" style="list-style:disc;padding-left:var(--s-5)">${items.filter(Boolean).map((i) => `<li>${i}</li>`).join('')}</ul>`;
   const h3 = (t) => `<h3 class="t-body t-strong">${t}</h3>`;
+
+  /* ---- estimate words (A1: the preview answers draft, prepared and lockedBlocked; lockedBlocked is Approved and Quoted together) ---- */
+  const num = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const openSubject = (d, p) => ({ text: [d ? num(d, 'Draft estimate', 'Draft estimates') : '', p ? num(p, 'Prepared estimate', 'Prepared estimates') : ''].filter(Boolean).join(' and '), one: d + p === 1 });
+  const openDialogLine = (d, p) => { if (!d && !p) return ''; const s = openSubject(d, p); return `${s.text} ${s.one ? 'uses' : 'use'} master data that changes. ${s.one ? 'It keeps its figures until its next Calculate, which uses' : 'They keep their figures until their next Calculate, which uses'} the restored values.`; };
+  const openResultLine = (d, p) => { if (!d && !p) return ''; const s = openSubject(d, p); return `${s.text} ${s.one ? 'uses' : 'use'} the restored values from ${s.one ? 'its' : 'their'} next Calculate.`; };
+  const lockDialogLine = (n) => (!n ? '' : n === 1 ? '1 estimate that is Approved or Quoted uses a material that is removed. It keeps its figures, but it cannot be unlocked until that material is back.' : `${n} estimates that are Approved or Quoted use a material that is removed. They keep their figures, but they cannot be unlocked until that material is back.`);
+  const lockResultLine = (n) => (!n ? '' : `${n === 1 ? '1 estimate that is Approved or Quoted cannot' : `${n} estimates that are Approved or Quoted cannot`} be unlocked until the material that was removed is back.`);
 
   /* ---- revert dialog, a checkpoint that holds master data (counts only) ---- */
   const COUNTS = [['Process rates', 2, 0, 0], ['Customer rates', 12, 0, 0], ['Materials', 1, 0, 1], ['Treatment / Color list', 0, 1, 0], ['Exchange rates', 1, 0, 0]];
-  const countTable = `<div class="table-wrap"><table class="table"><caption class="sr-only">Master data this revert changes, counts only</caption><thead><tr><th scope="col">Master list</th><th scope="col" class="num">Changed</th><th scope="col" class="num">Added</th><th scope="col" class="num">Removed</th></tr></thead><tbody>${COUNTS.map((r) => `<tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:var(--fs-body);color:var(--ink);background:none">${r[0]}</th><td class="num">${r[1]}</td><td class="num">${r[2]}</td><td class="num">${r[3]}</td></tr>`).join('')}</tbody></table></div>`;
-  const revertBody = `<p class="t-body">The fields and formulas and the master data go back to the way they were when this checkpoint was saved. It is done in one step: either all of it changes, or none of it.</p>
-    ${h3('What changes')}${ul(['Fields and formulas: version 7 is copied as a new version 10.', 'Master data, as counts. No value is shown here.'])}${countTable}
-    ${h3('What does not change')}${ul(['Estimates, approvals and the audit log are not touched. Nothing is recalculated.', '2 Draft estimates and 1 Prepared estimate use master data that changes. They keep their figures until their next Calculate, which uses the restored values.', '1 Approved estimate uses a material that is removed. It keeps its figures, but it cannot be unlocked until that material is back.', 'Customer names and contact details, and the mail settings, are not part of a checkpoint and stay as they are.'])}
+  /* a revert to a checkpoint saved on the same configuration version: only master data changes (configuration is null in the preview) */
+  const COUNTS_M = [['Process rates', 1, 0, 0], ['Customer rates', 4, 0, 0], ['Materials', 1, 0, 0], ['Treatment / Color list', 0, 0, 0], ['Exchange rates', 1, 0, 0]];
+  const countTable = (counts) => `<div class="table-wrap"><table class="table"><caption class="sr-only">Master data this revert changes, counts only</caption><thead><tr><th scope="col">Master list</th><th scope="col" class="num">Changed</th><th scope="col" class="num">Added</th><th scope="col" class="num">Removed</th></tr></thead><tbody>${counts.map((r) => `<tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:var(--fs-body);color:var(--ink);background:none">${r[0]}</th><td class="num">${r[1]}</td><td class="num">${r[2]}</td><td class="num">${r[3]}</td></tr>`).join('')}</tbody></table></div>`;
+  const revertBody = (o) => `<p class="t-body">${o.masterOnly ? 'The master data goes back to the way it was when this checkpoint was saved. The fields and formulas are the same as they are now, so they do not change. It is done in one step: either all of it changes, or none of it.' : 'The fields and formulas and the master data go back to the way they were when this checkpoint was saved. It is done in one step: either all of it changes, or none of it.'}</p>
+    ${h3('What changes')}${ul([o.masterOnly ? 'Fields and formulas: no change. The configuration stays at version 9, and no new version is made.' : 'Fields and formulas: version 7 is copied as a new version 10.', 'Master data, as counts. No value is shown here.'])}${countTable(o.counts)}
+    ${h3('What does not change')}${ul(['Estimates, approvals and the audit log are not touched. Nothing is recalculated.', openDialogLine(o.d, o.p), lockDialogLine(o.lock), 'Customer names and contact details, and the mail settings, are not part of a checkpoint and stay as they are.'])}
     ${h3('Undo')}<p class="t-body">Before it changes anything, the portal saves the current state as an automatic checkpoint. Revert to that one to undo this revert.</p>
-    ${show(pwField('rpw', wrongPw('pwerr')), 'revert pwerr')}${show(pwField('rpw-l', lockedTxt('The state is unchanged.'), 'disabled'), 'revertlocked')}`;
-  const revertFoot = `<a class="btn btn-secondary" href="#state=default" data-autofocus>Keep the current state</a><button class="btn btn-primary" type="button" data-show="revert pwerr" hidden>${icon('undo', 18)} Revert</button><button class="btn btn-primary" type="button" disabled data-show="revertlocked" hidden>${icon('undo', 18)} Revert</button>`;
+    ${o.pw}`;
+  const keepBtn = '<a class="btn btn-secondary" href="#state=default" data-autofocus>Keep the current state</a>';
+  const revertFoot = `${keepBtn}<button class="btn btn-primary" type="button" data-show="revert pwerr" hidden>${icon('undo', 18)} Revert</button><button class="btn btn-primary" type="button" disabled data-show="revertlocked" hidden>${icon('undo', 18)} Revert</button>`;
+  const revertFootPlain = `${keepBtn}<button class="btn btn-primary" type="button">${icon('undo', 18)} Revert</button>`;
+  /* ---- while the preview read runs, and when it fails (A1) ---- */
+  const loadingBody = `<div aria-busy="true"><p class="t-body" role="status">Checking what this revert would change. This check does not change anything.</p>${skeletonRows(4, 3)}</div>`;
+  const loadingFoot = `${keepBtn}<button class="btn btn-primary" type="button" disabled>${icon('undo', 18)} Revert</button>`;
+  const failBody = notice('danger', 'xc', '<strong>We could not check what this revert would change.</strong><span>The portal is busy or did not answer. This was only a check: nothing was changed, and your password was not asked for. Try again.</span>', 'alert');
+  const failFoot = `${keepBtn}<button class="btn btn-primary" type="button">${icon('undo', 18)} Try again</button>`;
   /* ---- revert dialog, a checkpoint saved before CR-03 ---- */
   const oldBody = `${notice('info', 'info', '<strong>Configuration only: master data is not changed.</strong><span>This checkpoint was saved before checkpoints held master data, so the rates, materials and lists stay as they are now.</span>')}
     ${ul(['Fields and formulas: version 3 is copied as a new version 10.', 'Estimates are not touched. Approved estimates keep the layout and values they were approved with.', 'A draft estimate uses the reverted layout from its next calculation.', 'Before it changes anything, the portal saves the current state as an automatic checkpoint. Revert to that one to undo this revert.'])}
     ${pwField('rpw-o', '')}`;
-  /* ---- revert refused before the password ---- */
-  const blockedBody = `<p class="t-body">The revert has not started, and your password was not asked for. Fix the points below, then try again.</p>
-    ${h3('A material that this checkpoint does not have is in use')}<p class="t-body">Open estimates (Draft or Prepared) still use it, so it cannot be removed.</p>${ul(['Brushed grey sheet: used by 2 open estimates'])}
-    ${h3('A name would be used twice')}<p class="t-body">A name that comes back with this checkpoint is already taken by a row that the checkpoint does not have. Rename or remove the newer row first.</p>${ul(['Treatment "Textured grey": a treatment with this name was added since'])}`;
+  /* ---- nothing to revert (the preview's outcome nothing-to-revert); this is the Configuration only wording ---- */
+  const noneBody = notice('info', 'info', `<strong>Nothing to revert.</strong><span>The fields and formulas of "${N4}" are the same as they are now. This checkpoint holds the configuration only, so there is no master data to restore either.</span>`);
+  /* ---- something changed while the window was open (409 REVERT_BASE_CHANGED) ---- */
+  const changedBody = notice('warn', 'alert', '<strong>Something changed since you opened this.</strong><span>Close this window and open Revert again to see the new counts. Nothing was changed.</span>', 'alert');
+  /* ---- revert refused before the password: up to three groups, at most 10 rows each, then "and N more" ---- */
+  const refusedIntro = '<p class="t-body">The revert has not started, and your password was not asked for. Fix the points below, then try again.</p>';
+  const group = (title, intro, items, total) => `${h3(title)}<p class="t-body">${intro}</p>${ul(items)}${total > items.length ? `<p class="t-body t-muted">and ${total - items.length} more. Fix these first, then try again to see the rest.</p>` : ''}`;
+  const matIntro = 'Open estimates (Draft or Prepared) still use it, so it cannot be removed.';
+  const nameIntro = 'A name that comes back with this checkpoint is already taken by a row that the checkpoint does not have. Rename or remove the newer row first.';
+  const nameRows = ['Treatment "Textured grey": a treatment with this name was added since'];
+  const MATS = [['Satin steel sheet', 1], ['Matt black sheet', 2], ['Brushed grey sheet', 2], ['Ribbed alloy plate', 1], ['Frosted alloy sheet', 3], ['Pearl white sheet', 1], ['Dark green plate', 1], ['Bronze alloy sheet', 1], ['Ridged steel plate', 2], ['Copper-tone sheet', 1]]
+    .sort((a, b) => a[0].localeCompare(b[0])).map((m) => `${m[0]}: used by ${num(m[1], 'open estimate', 'open estimates')}`);
+  const blockedBody = refusedIntro + group('A material that this checkpoint does not have is in use', matIntro, ['Brushed grey sheet: used by 2 open estimates'], 1) + group('A name would be used twice', nameIntro, nameRows, 1);
+  const blockedManyBody = refusedIntro + group('A material that this checkpoint does not have is in use', matIntro, MATS, 14) + group('A name would be used twice', nameIntro, nameRows, 1);
+  const fieldRow = (code, label) => `<span class="col-tag"><span class="sr-only">Excel column </span>${code}</span> ${label}`;
+  const blockedOldBody = refusedIntro + group('A field reads a rate that the Process master no longer has', 'This checkpoint holds the configuration only, so its fields are checked against today\'s Process master. Add the missing rate again, then try again.', [fieldRow('AW', 'Foam Cost'), fieldRow('AX', 'Soft Anodize Cost')], 2);
+  const backFoot = '<a class="btn btn-secondary" href="#state=default" data-autofocus>Back to the list</a>';
   /* ---- delete dialogs ---- */
   const warnCur = notice('warn', 'alert', 'This checkpoint matches the current state. After you change anything you cannot go back to it.');
   const warnAuto = notice('warn', 'alert', 'This checkpoint is the undo for the revert of 02/11/2026 11:30. After you delete it you cannot undo that revert.');
@@ -200,11 +241,13 @@ function scr21() {
   const plainFoot = `<a class="btn btn-secondary" href="#state=default" data-autofocus data-show="delete deletepwerr deletebusy deletefail" hidden>Keep checkpoint</a><button class="btn btn-danger" type="button" data-show="delete deletepwerr deletebusy deletefail" hidden>${icon('trash', 18)} Delete checkpoint</button>
     <a class="btn btn-secondary" href="#state=default" data-show="deletelocked" hidden>Keep checkpoint</a><button class="btn btn-danger" type="button" disabled data-show="deletelocked" hidden>${icon('trash', 18)} Delete checkpoint</button>
     <button class="btn btn-secondary" type="button" disabled data-show="deleting" hidden>Keep checkpoint</button><button class="btn btn-danger" type="button" disabled aria-busy="true" data-show="deleting" hidden>${icon('loader', 18)} Deleting</button>`;
+  /* One revert dialog whose body changes with the preview's answer, so every revert state is drawn at the same (wide) width. */
   const modal = (show2, title, ic, body, foot, wide) => dlg(show2, title, ic, body, foot, { role: 'alertdialog', wide });
 
   const main = `<main class="page" id="main">
    ${pageHead({ title: 'Checkpoints and versions', sub: 'Save the configuration (fields and formulas) and the master data under a name, and go back to them later. Checkpoints never touch estimate data.' })}
-   <div data-show="reverted" hidden>${notice('success', 'checkc', `<strong>Reverted to "${N3}". The configuration is now version 10.</strong><span>Master data restored, as counts:</span>${ul(COUNTS.map((r) => `${r[0]}: ${r[1]} changed, ${r[2]} added, ${r[3]} removed`))}<span>Estimates are unchanged. 2 Draft estimates and 1 Prepared estimate use the restored values from their next Calculate. 1 Approved estimate cannot be unlocked until the material that was removed is back.</span><span>Changed your mind? <a href="#state=revert">Undo this revert</a>. It opens the revert dialog for the automatic checkpoint saved a moment ago.</span>`, 'status')}</div>
+   <div data-show="reverted" hidden>${notice('success', 'checkc', `<strong>Reverted to "${N3}". The configuration is now version 10.</strong><span>Master data restored, as counts:</span>${ul(COUNTS.map((r) => `${r[0]}: ${r[1]} changed, ${r[2]} added, ${r[3]} removed`))}<span>Estimates are unchanged. ${openResultLine(2, 1)} ${lockResultLine(2)}</span><span>Changed your mind? <a href="#state=revert">Undo this revert</a>. It opens the revert dialog for the automatic checkpoint saved a moment ago.</span>`, 'status')}</div>
+   <div data-show="revertedm" hidden>${notice('success', 'checkc', `<strong>Reverted to "${N6}". The configuration stays at version 9.</strong><span>The fields and formulas did not change, so no new version was made. Master data restored, as counts:</span>${ul(COUNTS_M.map((r) => `${r[0]}: ${r[1]} changed, ${r[2]} added, ${r[3]} removed`))}<span>Estimates are unchanged. ${openResultLine(1, 1)}</span><span>Changed your mind? <a href="#state=revertm">Undo this revert</a>. It opens the revert dialog for the automatic checkpoint saved a moment ago.</span>`, 'status')}</div>
    <div data-show="saved" hidden>${notice('success', 'checkc', `<strong>Checkpoint "${NEW1}" saved.</strong><span>It holds the configuration and the master data as they are now.</span>`, 'status')}</div>
    <div data-show="deleted" hidden>${notice('success', 'checkc', `<strong>Checkpoint "${N3}" deleted.</strong><span>It is removed from the list and you can no longer revert to it. Its record is kept for the audit trail. The name can be used again.</span>`, 'status')}</div>
    <div data-show="deletegone" hidden>${notice('warn', 'alert', `<strong>Checkpoint "${N3}" is no longer in the list.</strong><span>It may already have been deleted in another window. The list is up to date.</span>`, 'alert')}</div>
@@ -214,24 +257,32 @@ function scr21() {
      <dl class="meta" data-show="reverted" hidden><dt>Configuration version</dt><dd class="t-strong">10</dd><dt>Saved</dt><dd>02/11/2026, 15:42 IST by Meera Iyer (a revert to checkpoint "${N3}")</dd><dt>In use by</dt><dd>No estimate yet. The 3 open estimates use it from their next Calculate. 1 approved estimate on version 7</dd></dl>
      <div class="field"><label class="field-label" for="cpn">Save as a checkpoint</label><input class="input" id="cpn" placeholder="Name, for example Before AY insert" aria-describedby="cpn-h cpn-v cpn-e"${''}><span class="field-hint" id="cpn-h">A checkpoint saves the configuration and the master data as they are now. It never changes an estimate.</span><span class="field-hint" id="cpn-v">A new version is made only when a formula is changed, a field is added or deleted, or you revert. A checkpoint also holds the master data: process rates, materials, exchange rates, the Treatment / Color list and each customer's own rates. A change to master data does not make a new version.</span><span class="field-error" id="cpn-e" data-show="nameerr" hidden>${icon('alertc', 14)} Enter a name for this checkpoint.</span></div>
      <div data-show="samestate" hidden role="alert" tabindex="-1">${notice('warn', 'alert', `<strong>This state already has a checkpoint.</strong><span>The fields, formulas and master data are the same as in checkpoint "${N1}". Save "${NEW1}" anyway?</span>`)}</div>
-     <button class="btn btn-primary" type="button" data-hide="samestate">${icon('save', 18)} Save checkpoint</button>
+     <button class="btn btn-primary" type="button" data-hide="samestate saving">${icon('save', 18)} Save checkpoint</button>
+     <div data-show="saving" hidden><button class="btn btn-primary" type="button" disabled aria-busy="true">${icon('loader', 18)} Saving</button><p class="t-label t-muted" role="status">Saving the checkpoint. Please wait.</p></div>
      <div class="row" data-show="samestate" hidden><button class="btn btn-primary" type="button">${icon('save', 18)} Save anyway</button><a class="btn btn-secondary" href="#state=default">Do not save</a></div></div></section>
     <section class="card split-main" aria-labelledby="cp-t" style="flex-basis:520px"><div class="card-head"><h2 id="cp-t" class="t-sub">Saved checkpoints</h2></div>
      <div data-show="${LIST}"><div class="table-wrap is-master hide-mobile" style="--actions-w:172px"><table class="table"><caption class="sr-only">Saved checkpoints</caption><thead><tr><th scope="col">Checkpoint</th><th scope="col">What it holds</th><th scope="col">Saved</th><th scope="col" class="col-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="stack show-mobile" style="padding:var(--s-4)">${cards}</div>
-      <p class="t-label t-muted" style="padding:var(--s-3) var(--s-5) var(--s-4)"><strong>Current</strong> means the configuration and the master data are the same as now. <strong>Automatic</strong> means the portal saved it just before a revert, so that the revert can be undone. The original configuration is always kept.</p></div>
+      <p class="t-label t-muted" style="padding:var(--s-3) var(--s-5) var(--s-4)"><strong>Current</strong> means the configuration and the master data are the same as now. A "Configuration only" checkpoint is never marked Current, because the master data it was saved with is not known. <strong>Automatic</strong> means the portal saved it just before a revert, so that the revert can be undone. The original configuration is always kept.</p></div>
      <div data-show="empty" hidden>${emptyState({ ic: 'history', title: 'No checkpoints yet', text: 'Save one before you change formulas or master data, so you can go back.', action: '' })}</div>
      <div data-show="loading" hidden aria-busy="true"><p class="sr-only" role="status">Loading checkpoints</p>${skeletonRows(3, 4)}</div>
      <div data-show="error" hidden>${emptyState({ ic: 'alert', title: 'We could not load the checkpoints', text: 'Try again. Nothing was changed.', action: '<button class="btn btn-secondary" type="button">' + icon('undo', 18) + ' Try again</button>' })}</div></section></div>
-   ${modal('revert pwerr revertlocked', `Revert to "${N3}"?`, 'undo', revertBody, revertFoot, true)}
-   ${modal('revertold', `Revert to "${N4}"?`, 'undo', oldBody, `<a class="btn btn-secondary" href="#state=default" data-autofocus>Keep the current state</a><button class="btn btn-primary" type="button">${icon('undo', 18)} Revert</button>`, false)}
-   ${modal('revertblocked', `Cannot revert to "${N3}" yet`, 'alert', blockedBody, '<a class="btn btn-secondary" href="#state=default" data-autofocus>Back to the list</a>', false)}
+   ${modal('revertloading', `Revert to "${N3}"?`, 'undo', loadingBody, loadingFoot, true)}
+   ${modal('revertfail', `Revert to "${N3}"?`, 'undo', failBody, failFoot, true)}
+   ${modal('revert pwerr revertlocked', `Revert to "${N3}"?`, 'undo', revertBody({ counts: COUNTS, d: 2, p: 1, lock: 2, pw: `${show(pwField('rpw', wrongPw('pwerr')), 'revert pwerr')}${show(pwField('rpw-l', lockedTxt('The state is unchanged.'), 'disabled'), 'revertlocked')}` }), revertFoot, true)}
+   ${modal('revertm', `Revert to "${N6}"?`, 'undo', revertBody({ masterOnly: true, counts: COUNTS_M, d: 1, p: 1, lock: 0, pw: pwField('rpw-m', '') }), revertFootPlain, true)}
+   ${modal('revertold', `Revert to "${N4}"?`, 'undo', oldBody, revertFootPlain, true)}
+   ${modal('revertnone', 'Nothing to revert', 'info', noneBody, backFoot, true)}
+   ${modal('revertchanged', `Revert to "${N3}"?`, 'undo', changedBody, backFoot, true)}
+   ${modal('revertblocked', `Cannot revert to "${N3}" yet`, 'alert', blockedBody, backFoot, true)}
+   ${modal('revertblockedmany', `Cannot revert to "${N3}" yet`, 'alert', blockedManyBody, backFoot, true)}
+   ${modal('revertblockedold', `Cannot revert to "${N4}" yet`, 'alert', blockedOldBody, backFoot, true)}
    ${modal(PLAIN, `Delete checkpoint "${N3}"?`, 'trash', plainBody, plainFoot, false)}
    ${modal('deletecurrent', `Delete checkpoint "${N1}"?`, 'trash', `${warnCur}${delText(N1)}${pwField('dpw-c', '')}`, delFoot('deletecurrent'), false)}
    ${modal('deleteauto', `Delete checkpoint "${N2}"?`, 'trash', `${warnAuto}${delText(N2)}${pwField('dpw-a', '')}`, delFoot('deleteauto'), false)}
-   ${reviewNote('Release 2 (FR-077 to FR-080), redrawn for <strong>CR-03 (FR-078, FR-079, FR-080, FR-141), for your review before any code</strong>. A checkpoint now holds the configuration and the master data; a row says which. A revert and a delete both ask for the password. Delete hides the checkpoint: it leaves the list and cannot be reverted to, and its record is kept. The Original configuration has no Delete. All names and counts are invented; no rate or value is shown (NFR-002).')}
+   ${reviewNote('Release 2 (FR-077 to FR-080), redrawn for <strong>CR-03 (FR-078, FR-079, FR-080, FR-141), for your review before any code</strong>. A checkpoint now holds the configuration and the master data; a row says which. A revert and a delete both ask for the password. Delete hides the checkpoint: it leaves the list and cannot be reverted to, and its record is kept. The Original configuration has no Delete. <strong>Version 0.85 follows ADR-022 Addendum 1:</strong> the revert dialog first asks the portal for a read-only preview (states: Revert, checking; Revert, check failed; master data only; nothing to revert; something changed; refused with up to three groups), the same-state warning appears after the portal answers Save, and a Configuration only row is never Current. All names and counts are invented; no rate or value is shown (NFR-002).')}
   </main>`;
-  return page({ id: 'SCR-21', file: 'SCR-21.html', name: 'Checkpoints and versions', title: 'Checkpoints', desc: 'Save named checkpoints of the configuration and master data, revert to one, or delete one.', role: 'admin', active: 'versions', states: ['default', 'saved', 'nameerr:Name missing', 'samestate:Same state warning', 'revert:Revert dialog', 'revertold:Revert, configuration only', 'revertblocked:Revert refused', 'pwerr:Wrong password (revert)', 'revertlocked:Too many attempts (revert)', 'reverted:After revert', 'delete:Delete dialog', 'deletecurrent:Delete, matches current state', 'deleteauto:Delete, undo point', 'deletepwerr:Delete, wrong password', 'deletelocked:Delete, too many attempts', 'deleting:Deleting', 'deletebusy:Delete, checkpoint busy', 'deletefail:Delete, no answer', 'deleted:After delete', 'deletegone:Delete, checkpoint gone', 'empty', 'loading', 'error'], roleLabel: 'Admin', release: 'R2; CR-03 (draft, for review)', frs: 'FR-077 to 080, 141', body: main });
+  return page({ id: 'SCR-21', file: 'SCR-21.html', name: 'Checkpoints and versions', title: 'Checkpoints', desc: 'Save named checkpoints of the configuration and master data, revert to one, or delete one.', role: 'admin', active: 'versions', states: ['default', 'saved', 'nameerr:Name missing', 'saving:Saving (waiting for the portal)', 'samestate:Same state warning', 'revertloading:Revert (checking)', 'revertfail:Revert (check failed)', 'revert:Revert dialog', 'revertm:Revert (master data only)', 'revertold:Revert (configuration only)', 'revertnone:Revert (nothing to revert)', 'revertchanged:Revert (something changed)', 'revertblocked:Revert refused', 'revertblockedmany:Revert refused (many rows)', 'revertblockedold:Revert refused (configuration only)', 'pwerr:Wrong password (revert)', 'revertlocked:Too many attempts (revert)', 'reverted:After revert', 'revertedm:After revert (master data only)', 'delete:Delete dialog', 'deletecurrent:Delete (matches current state)', 'deleteauto:Delete (undo point)', 'deletepwerr:Delete (wrong password)', 'deletelocked:Delete (too many attempts)', 'deleting:Deleting', 'deletebusy:Delete (checkpoint busy)', 'deletefail:Delete (no answer)', 'deleted:After delete', 'deletegone:Delete (checkpoint gone)', 'empty', 'loading', 'error'], roleLabel: 'Admin', release: 'R2; CR-03 (draft, for review)', frs: 'FR-077 to 080, 141', body: main });
 }
 
 /* ============================ SCR-22 E-mail previews ============================ */
