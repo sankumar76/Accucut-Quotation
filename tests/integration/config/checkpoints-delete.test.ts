@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { STEP_UP_LOCKED_MESSAGE } from '@/lib/auth/step-up';
 import { CHECKPOINT_NAME_IN_DELETED_MESSAGE, CHECKPOINT_NAME_TAKEN_MESSAGE } from '@/lib/config/checkpoint';
-import { CHECKPOINT_BUSY_CODE, CHECKPOINT_NAME_TAKEN_CODE, CHECKPOINT_NOT_FOUND_CODE, CHECKPOINT_PROTECTED_CODE, StepUpFailed, StepUpLocked } from '@/lib/errors';
+import { CHECKPOINT_BUSY_CODE, CHECKPOINT_NAME_TAKEN_CODE, CHECKPOINT_NOT_FOUND_CODE, CHECKPOINT_PROTECTED_CODE, CHECKPOINT_SAME_STATE_CODE, StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createPasswordHasher } from '@/server/auth/password-hasher';
 import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
@@ -577,6 +577,32 @@ describe('AC-C37-7: two at once, in fixed interleavings (DL-952 C3)', () => {
       expect(await hideEntries(made.id)).toHaveLength(1);
     }
   });
+});
+
+describe('AC-C37-2 and AC-CR3-19: a deleted checkpoint leaves every list', () => {
+  it('is out of the list, never Current, never the checkpoint of the same-state warning, and not found by the revert lookup, once deleted by the service', async () => {
+    const service = build();
+    const name = 'Invented Leaves Every List';
+    const saved = await service.saveCheckpoint(admin, { name, confirmSameState: true });
+    const rowOf = async () => (await service.listCheckpoints(admin)).checkpoints.find((row) => row.id === saved.id);
+    // Before the delete it is Current, the second save of the same state is warned about it, and the revert lookup names it (the newest checkpoint of its version).
+    expect(await rowOf()).toMatchObject({ current: true });
+    expect(await refusal(service.saveCheckpoint(admin, { name: 'Invented Second Of Same State' }))).toMatchObject({ httpStatus: 409, code: CHECKPOINT_SAME_STATE_CODE, sameAs: { id: saved.id, name } });
+    expect(await realCheckpoints().findNameOfVersion(saved.versionId)).toBe(name);
+
+    await service.deleteCheckpoint(admin, saved.id, { password: RIGHT });
+
+    expect(await rowOf()).toBeUndefined();
+    const after = (await service.listCheckpoints(admin)).checkpoints;
+    expect(after.map((row) => row.name)).not.toContain(name);
+    // The same state is no longer held by a listed checkpoint, so a save of it is not warned about the deleted one: it is stored, and is Current.
+    const again = await service.saveCheckpoint(admin, { name: 'Invented Saved After The Delete' });
+    expect(again).toMatchObject({ current: true });
+    expect(await realCheckpoints().findNameOfVersion(saved.versionId)).toBe('Invented Saved After The Delete');
+    // The deleted row is still in the table, with its name taken (rule xi), and no listed row holds it.
+    expect((await db.owner.query('SELECT 1 FROM config_checkpoints WHERE id = $1::uuid AND hidden_at IS NOT NULL', [saved.id])).rowCount).toBe(1);
+  });
+
 });
 
 describe('the locking read of the repository', () => {
