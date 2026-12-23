@@ -81,6 +81,17 @@ describe('AC-2: what the screen shows after a save', () => {
     });
   });
 
+  it('a name in Deleted checkpoints is the same kind of refusal, with the place from the where member and not from the words (DL-959)', async () => {
+    const IN_DELETED = 'A checkpoint with this name is in Deleted checkpoints.';
+    const LISTED = 'A checkpoint with this name already exists. Names must be unique.';
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', IN_DELETED, { where: 'deleted' })))).toEqual({ nameError: IN_DELETED, inDeleted: true });
+    // The place is the member's: other words with where deleted still say deleted, and the deleted words with where listed do not.
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', 'Another sentence.', { where: 'deleted' })))).toEqual({ nameError: 'Another sentence.', inDeleted: true });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', IN_DELETED, { where: 'listed' })))).toEqual({ nameError: IN_DELETED });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', LISTED)))).toEqual({ nameError: LISTED });
+    expect(phaseAfterSave(await saveCheckpoint('x', false, problem(409, 'CHECKPOINT_NAME_TAKEN', LISTED, { where: 'elsewhere' })))).toEqual({ nameError: LISTED });
+  });
+
   it('a same-state refusal is the warning that names the earlier checkpoint, and it is not an error under the field (AC-C32-4)', async () => {
     const refused = problem(409, 'CHECKPOINT_SAME_STATE', 'This state already has a checkpoint.', { sameAs: { id: ROW.id, name: 'After rework column' } });
     expect(phaseAfterSave(await saveCheckpoint('x', false, refused))).toEqual({ sameState: { name: 'After rework column' } });

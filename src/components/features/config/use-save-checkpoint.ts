@@ -24,10 +24,17 @@ export interface SameStateWarning {
   readonly newName: string;
 }
 
+/** A refused name, for the notice above the form (ux-spec 0.87): `inDeleted` adds the link to Deleted checkpoints. It is the server's `where`, never read from the sentence. */
+export interface NameRefusal {
+  readonly inDeleted: boolean;
+}
+
 export interface SaveCheckpoint {
   readonly name: string;
   readonly setName: (name: string) => void;
   readonly error: string | null;
+  /** Set with `error` when a name is refused (by the rules or by the server); `null` otherwise. */
+  readonly nameRefusal: NameRefusal | null;
   /** The sentence shown after a save, or after a lost answer; `null` when there is none. */
   readonly notice: { readonly tone: 'success' | 'danger'; readonly text: string } | null;
   /** The warning that a checkpoint holds this state already; `null` when there is none. */
@@ -43,6 +50,7 @@ export interface SaveCheckpoint {
 export function useSaveCheckpoint({ onChanged }: { readonly onChanged: () => void }): SaveCheckpoint {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [nameRefusal, setNameRefusal] = useState<NameRefusal | null>(null);
   const [notice, setNotice] = useState<SaveCheckpoint['notice']>(null);
   const [sameState, setSameState] = useState<SameStateWarning | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,12 +64,14 @@ export function useSaveCheckpoint({ onChanged }: { readonly onChanged: () => voi
     if (!checked.ok) {
       setSameState(null);
       setError(checked.message);
+      setNameRefusal({ inDeleted: false });
       inputRef.current?.focus();
       return;
     }
     const confirm = sameState !== null && sameState.newName === checked.name;
     inFlight.current = true;
     setError(null);
+    setNameRefusal(null);
     setSaving(true);
     const change = phaseAfterSave(await saveCheckpoint(checked.name, confirm));
     inFlight.current = false;
@@ -80,6 +90,7 @@ export function useSaveCheckpoint({ onChanged }: { readonly onChanged: () => voi
     setSameState(null);
     if ('nameError' in change) {
       setError(change.nameError);
+      setNameRefusal({ inDeleted: change.inDeleted === true });
       inputRef.current?.focus();
       return;
     }
@@ -92,9 +103,11 @@ export function useSaveCheckpoint({ onChanged }: { readonly onChanged: () => voi
     setName: (next) => {
       setName(next);
       setError(null);
+      setNameRefusal(null);
       setSameState(null);
     },
     error,
+    nameRefusal,
     notice,
     sameState,
     saving,
