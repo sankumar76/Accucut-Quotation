@@ -23,11 +23,17 @@ const RIGHT = 'Invented-right-password-1';
 const id = (n: number): string => `00000000-0000-4000-8000-0ddd${String(n).padStart(8, '0')}`;
 
 /** The mock-up's own story: "Before AY insert" is version 7, a formula edit made version 8, a revert made version 9, which is current; a revert now would make version 10. Newest first. */
+// `current` and `protected` are the server's (AQP-670): the screen compares nothing.
+const MASTERS = { kind: 'MANUAL', scope: 'configuration-and-masters', protected: false } as const;
 const ROWS = [
-  { id: id(3), name: 'After rework column', versionNumber: 9, savedAt: '2026-11-02T06:00:00.000Z', savedBy: 'Meera Iyer' },
-  { id: id(2), name: 'Before AY insert', versionNumber: 7, savedAt: '2026-11-01T11:30:00.000Z', savedBy: 'Meera Iyer' },
-  { id: id(1), name: 'Original configuration', versionNumber: 1, savedAt: '2026-10-20T04:30:00.000Z', savedBy: null },
+  { id: id(3), name: 'After rework column', versionNumber: 9, savedAt: '2026-11-02T06:00:00.000Z', savedBy: 'Meera Iyer', ...MASTERS, current: true },
+  { id: id(2), name: 'Before AY insert', versionNumber: 7, savedAt: '2026-11-01T11:30:00.000Z', savedBy: 'Meera Iyer', ...MASTERS, current: false },
+  { id: id(1), name: 'Original configuration', versionNumber: 1, savedAt: '2026-10-20T04:30:00.000Z', savedBy: null, kind: 'MANUAL', scope: 'configuration-only', current: false, protected: true },
 ];
+const SAME_STATE = (earlier: string): Answer => ({
+  status: 409,
+  body: { type: 'about:blank', title: 'This state already has a checkpoint.', status: 409, code: 'CHECKPOINT_SAME_STATE', requestId: 'req-00000000', sameAs: { id: id(3), name: earlier } },
+});
 const CURRENT = { number: 9, savedBy: 'Meera Iyer', savedAt: '2026-11-02T06:00:00.000Z', estimatesInUse: 3 };
 
 interface Answer {
@@ -109,8 +115,13 @@ test.describe('the Admin', () => {
     await expect(revertButton(page, 'Before AY insert')).toBeVisible();
     await expect(revertButton(page, 'Original configuration')).toBeVisible();
     await expect(page.locator('[data-item-id]:visible').getByText('Current', { exact: true })).toBeVisible();
-    // The seed checkpoint has no person.
-    await expect(page.locator('[data-item-id]:visible').filter({ hasText: 'Original configuration' })).toContainText('No person');
+    // The seed checkpoint has no person, says it was made when the portal was installed, and is always kept. There is no "What it holds" column.
+    const seed = page.locator('[data-item-id]:visible').filter({ hasText: 'Original configuration' });
+    await expect(seed).toContainText('No person');
+    await expect(seed).toContainText('Made when the portal was installed');
+    await expect(seed.getByText('Always kept')).toBeVisible();
+    await expect(page.getByText('What it holds')).toHaveCount(0);
+    await expect(page.getByText('Configuration version 7').first()).toBeVisible();
 
     const wide = (testInfo.project.use.viewport?.width ?? 0) >= 768;
     if (wide) await expect(page.getByRole('region', { name: 'Saved checkpoints, scrollable' })).toHaveAttribute('tabindex', '0');
@@ -119,37 +130,81 @@ test.describe('the Admin', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('AQP-528 (DL-528): the current version is already saved: the notice names the newest checkpoint on it, the help line is shown, Save stays enabled and sends its request, and a 100-character name with no break wraps; no sideways scroll, axe 0', async ({ page }) => {
-    // The name has no space or hyphen to break at (RISK-028, NFR-016); it is the first row, so it is the checkpoint on version 9 that the notice names.
-    const longName = 'Q'.repeat(100);
-    const rows = [{ ...ROWS[0], name: longName }, ROWS[1], ROWS[2]];
-    await answerReads(page, { list: { status: 200, body: { checkpoints: rows } } });
+  test('AC-C32-4: the help line says that a checkpoint holds the master data, and Save sends the name with confirmSameState false', async ({ page }) => {
+    await answerReads(page);
     const { sent } = await answerSave(page, [{ status: 201, body: { ...ROWS[1], name: 'Another checkpoint' } }]);
     await openCheckpoints(page);
-
-    const notice = page.getByRole('status').filter({ hasText: 'have not changed since checkpoint' });
-    await expect(notice).toHaveText(`The fields and formulas have not changed since checkpoint "${longName}" (version 9). A new checkpoint will name version 9 too.`);
-    await expect(page.getByText('A new version is made only when a formula is changed, a field is added or deleted, or you revert. Master data, such as process rates, materials and exchange rates, is not part of a checkpoint, so a revert does not change it.')).toBeVisible();
+    await expect(page.getByText("A new version is made only when a formula is changed, a field is added or deleted, or you revert. A checkpoint also holds the master data: process rates, materials, exchange rates, the Treatment / Color list and each customer's own rates. A change to master data does not make a new version.")).toBeVisible();
     await expect(page.getByLabel('Save as a checkpoint')).toHaveAttribute('aria-describedby', 'checkpoint-name-hint checkpoint-name-help');
-    // Polite and not blocking: not an alert, nothing to press, and Save is enabled.
-    await expect(page.getByRole('alert').filter({ hasText: 'have not changed' })).toHaveCount(0);
-    await expect(notice.getByRole('button')).toHaveCount(0);
-    const save = page.getByRole('button', { name: 'Save checkpoint' });
-    await expect(save).toBeEnabled();
+    // The screen compares nothing, so there is no notice before Save is pressed, however the rows look.
+    await expect(page.getByRole('alert').filter({ hasText: 'This state already has a checkpoint.' })).toHaveCount(0);
+    await page.getByLabel('Save as a checkpoint').fill('Another checkpoint');
+    await page.getByRole('button', { name: 'Save checkpoint' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Checkpoint "Another checkpoint" saved.' })).toBeVisible();
+    expect(sent).toEqual([{ name: 'Another checkpoint', confirmSameState: false }]);
+  });
 
-    // The name wraps inside the notice (which is no wider than the card) and the page does not scroll sideways.
-    const box = await notice.boundingBox();
+  test('AC-C32-4: the same-state warning after Save names the earlier checkpoint (a 100-character name wraps), takes focus, replaces Save checkpoint with Save anyway and Do not save; Save anyway sends the confirmation; no sideways scroll, axe 0', async ({ page }) => {
+    // The name has no space or hyphen to break at (RISK-028, NFR-016).
+    const longName = 'Q'.repeat(100);
+    await answerReads(page);
+    const { sent } = await answerSave(page, [SAME_STATE(longName), { status: 201, body: { ...ROWS[1], name: 'Quote batch 12' } }]);
+    await openCheckpoints(page);
+    await page.getByLabel('Save as a checkpoint').fill('Quote batch 12');
+    await page.getByRole('button', { name: 'Save checkpoint' }).click();
+
+    const warning = page.getByRole('alert').filter({ hasText: 'This state already has a checkpoint.' });
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText(`The fields, formulas and master data are the same as in checkpoint "${longName}". Save "Quote batch 12" anyway?`);
+    await expect(warning).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Save checkpoint' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save anyway' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Do not save' })).toBeEnabled();
+    const box = await warning.boundingBox();
     const viewport = page.viewportSize();
     expect(box).not.toBeNull();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport?.width ?? 0);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
+    expect(sent).toEqual([{ name: 'Quote batch 12', confirmSameState: false }]);
 
-    // Save sends the request it always sent; the notice does not ask for anything first.
-    await page.getByLabel('Save as a checkpoint').fill('Another checkpoint');
-    await save.click();
-    await expect(page.getByRole('status').filter({ hasText: 'Checkpoint "Another checkpoint" saved.' })).toBeVisible();
-    expect(sent).toEqual([{ name: 'Another checkpoint' }]);
+    await page.getByRole('button', { name: 'Save anyway' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Checkpoint "Quote batch 12" saved.' })).toBeVisible();
+    await expect(warning).toHaveCount(0);
+    expect(sent).toEqual([
+      { name: 'Quote batch 12', confirmSameState: false },
+      { name: 'Quote batch 12', confirmSameState: true },
+    ]);
+  });
+
+  test('AC-C32-4: Do not save takes the warning away and sends nothing; typing another name takes it away too and brings Save checkpoint back, and that name is sent without the confirmation', async ({ page }) => {
+    await answerReads(page);
+    const { sent } = await answerSave(page, [SAME_STATE('After rework column'), SAME_STATE('After rework column'), { status: 201, body: { ...ROWS[1], name: 'Quote batch 13' } }]);
+    await openCheckpoints(page);
+    const field = page.getByLabel('Save as a checkpoint');
+    await field.fill('Quote batch 12');
+    await page.getByRole('button', { name: 'Save checkpoint' }).click();
+    const warning = page.getByRole('alert').filter({ hasText: 'This state already has a checkpoint.' });
+    await expect(warning).toBeVisible();
+    await page.getByRole('button', { name: 'Do not save' }).click();
+    await expect(warning).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save checkpoint' })).toBeVisible();
+    await expect(field).toHaveValue('Quote batch 12');
+    expect(sent).toHaveLength(1);
+
+    // The same refusal again, then another name: the answer belonged to the earlier name.
+    await page.getByRole('button', { name: 'Save checkpoint' }).click();
+    await expect(warning).toBeVisible();
+    await field.fill('Quote batch 13');
+    await expect(warning).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save anyway' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save checkpoint' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Checkpoint "Quote batch 13" saved.' })).toBeVisible();
+    expect(sent).toEqual([
+      { name: 'Quote batch 12', confirmSameState: false },
+      { name: 'Quote batch 12', confirmSameState: false },
+      { name: 'Quote batch 13', confirmSameState: false },
+    ]);
   });
 
   test('AC-2, AC-10: Name missing says "Enter a name for this checkpoint." under the field, puts focus on it and sends nothing', async ({ page }) => {
@@ -174,13 +229,16 @@ test.describe('the Admin', () => {
     await expect(page.getByText('A checkpoint with this name already exists. Names must be unique.')).toBeVisible();
     await expect(field).toBeFocused();
     // The name is sent trimmed and with single spaces, so the server compares what will be stored.
-    expect(sent).toEqual([{ name: 'after rework column' }]);
+    expect(sent).toEqual([{ name: 'after rework column', confirmSameState: false }]);
 
     await field.fill('After rework column 2');
     await page.getByRole('button', { name: 'Save checkpoint' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Checkpoint "After rework column 2" saved.' })).toBeVisible();
     await expect(field).toHaveValue('');
-    expect(sent).toEqual([{ name: 'after rework column' }, { name: 'After rework column 2' }]);
+    expect(sent).toEqual([
+      { name: 'after rework column', confirmSameState: false },
+      { name: 'After rework column 2', confirmSameState: false },
+    ]);
   });
 
   test('AC-4, AC-7, AC-10: Revert opens an alertdialog that says what happens, with a labelled password; a wrong password is announced under the field, emptied, with focus back on it; the right one closes the dialog with the sentence, the undo and focus on the heading; axe 0', async ({ page }) => {
@@ -264,7 +322,7 @@ test.describe('the Admin', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Checkpoints and versions' })).toBeVisible();
     await expect(page.getByText('Loading checkpoints')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'No checkpoints yet' })).toBeVisible();
-    await expect(page.getByText('Save one before you change formulas, so you can go back.')).toBeVisible();
+    await expect(page.getByText('Save one before you change formulas or master data, so you can go back.')).toBeVisible();
   });
 
   test('AC-10: Error shows "We could not load the checkpoints" with "Try again", which reads again and shows the list', async ({ page }) => {

@@ -19,22 +19,24 @@ export const estimatesInUseLine = (count: number): string => (count === 1 ? '1 e
 /** The save form. */
 export const SAVE_LABEL = 'Save as a checkpoint';
 export const SAVE_PLACEHOLDER = 'Name, for example Before AY insert';
-export const SAVE_HINT = 'A checkpoint names the configuration as it is now. It never changes an estimate.';
+export const SAVE_HINT = 'A checkpoint saves the configuration and the master data as they are now. It never changes an estimate.';
 export const SAVE_BUTTON = 'Save checkpoint';
 export const SAVING_BUTTON = 'Saving';
 export const savedNotice = (name: string): string => `Checkpoint "${name}" saved.`;
 export const SAVED_TITLE = 'Saved';
 
 /**
- * The same-version notice and the one help line (AQP-528, DL-528; UX spec SCR-21 "Same version"). Each sentence is true in every case where it can appear (ux-spec rule): the notice speaks of fields and formulas only,
- * never "nothing has changed", because master data, users and estimates can change without a new version. The help line is two constants so that CR-03 (checkpoints that include master data, DL-527) replaces the second.
- * `name` is the checkpoint's name as listed, in straight double quotes and never shortened; the number is written without separators.
+ * The one help line and the same-state warning (CR-03, AQP-670; UX spec SCR-21 "Same-state warning", ADR-022 Addendum 1 point 7). The help line says what makes a version and that a checkpoint also holds the master data. The
+ * warning is shown after the portal answers Save with 409 `CHECKPOINT_SAME_STATE`, which names the checkpoint that holds the state already (`sameAs`); the words say "are the same as", never "have not changed since", because
+ * the state may have changed and come back. `name` is the checkpoint's name as listed, in straight double quotes and never shortened.
  */
-export const sameVersionNotice = (name: string, versionNumber: number): string =>
-  `The fields and formulas have not changed since checkpoint "${name}" (version ${String(versionNumber)}). A new checkpoint will name version ${String(versionNumber)} too.`;
-export const VERSION_HELP_START = 'A new version is made only when a formula is changed, a field is added or deleted, or you revert.';
-export const VERSION_HELP_MASTER_DATA = 'Master data, such as process rates, materials and exchange rates, is not part of a checkpoint, so a revert does not change it.';
-export const VERSION_HELP = `${VERSION_HELP_START} ${VERSION_HELP_MASTER_DATA}`;
+export const VERSION_HELP =
+  "A new version is made only when a formula is changed, a field is added or deleted, or you revert. A checkpoint also holds the master data: process rates, materials, exchange rates, the Treatment / Color list and each customer's own rates. A change to master data does not make a new version.";
+export const SAME_STATE_TITLE = 'This state already has a checkpoint.';
+export const sameStateSentence = (earlierName: string, newName: string): string =>
+  `The fields, formulas and master data are the same as in checkpoint "${earlierName}". Save "${newName}" anyway?`;
+export const SAVE_ANYWAY = 'Save anyway';
+export const DO_NOT_SAVE = 'Do not save';
 export const SAVE_UNCONFIRMED = 'The portal did not answer, so it is not known whether the checkpoint was saved. Look at the list before you try again.';
 
 /** The list. */
@@ -44,10 +46,18 @@ export const TABLE_REGION_LABEL = 'Saved checkpoints, scrollable';
 export const CARDS_LABEL = 'Saved checkpoints';
 export const LOADING_LABEL = 'Loading checkpoints';
 export const EMPTY_TITLE = 'No checkpoints yet';
-export const EMPTY_DESCRIPTION = 'Save one before you change formulas, so you can go back.';
+export const EMPTY_DESCRIPTION = 'Save one before you change formulas or master data, so you can go back.';
+export const LEGEND_CURRENT = 'means the configuration and the master data are the same as now.';
+export const LEGEND_AUTOMATIC = 'means the portal saved it just before a revert, so that the revert can be undone.';
+export const LEGEND_KEPT = 'The original configuration is always kept.';
 export const ERROR_TITLE = 'We could not load the checkpoints';
 export const ERROR_RETRY = 'Try again';
 export const CURRENT_VERSION_TAG = 'Current';
+export const AUTOMATIC_TAG = 'Automatic';
+export const ALWAYS_KEPT_TAG = 'Always kept';
+export const ALWAYS_KEPT_TITLE = 'The original configuration is always kept';
+export const SEED_MADE = 'Made when the portal was installed';
+export const configurationVersionLine = (versionNumber: number): string => `Configuration version ${String(versionNumber)}`;
 export const REVERT_ROW_LABEL = 'Revert';
 
 /** The success notice after a revert, and its undo (AC-7). */
