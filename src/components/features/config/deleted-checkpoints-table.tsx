@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck, History, Undo2, User } from 'lucide-react';
+import { CircleCheck, History, Trash2, Undo2, User } from 'lucide-react';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { Icon } from '@/components/shared/icon';
@@ -17,6 +17,8 @@ import {
   deletedLine,
   MANUAL_TAG,
   MATCHES_CURRENT_TAG,
+  PURGE_ROW_LABEL,
+  purgeRowAriaLabel,
   RESTORE_ROW_LABEL,
   restoreRowAriaLabel,
   savedLine,
@@ -27,14 +29,18 @@ import {
 /**
  * The rows of Deleted checkpoints (CR-03, AQP-678; mock-up SCR-21 state `bin`): a table from 768 px, where it scrolls inside its own named, focusable region and never the page, and a card for each checkpoint below it.
  * It draws the rows it is given and decides nothing: **Matches the current state** is the server's flag (`row.matchesCurrent`). The kind is an icon and a word, **Manual** or **Automatic**, never colour alone.
- * Restore opens the dialog of the screen and is named for the checkpoint ("Restore checkpoint Before AY insert"). The other action of a deleted row, Delete permanently, is the next story's (C3-9).
+ * Restore and Delete permanently, one above the other and both 36 px high, open the dialogs of the screen and are named for the checkpoint ("Restore checkpoint Before AY insert", "Delete permanently: Before AY insert").
+ * Both are always offered (ux-spec SCR-21 item 11): a restore is never refused for its name, so no row needs a reason on it.
  */
 
 export interface DeletedCheckpointsTableProps {
   readonly rows: ReadonlyArray<DeletedCheckpointRow>;
   readonly onRestore: (row: DeletedCheckpointRow, byKeyboard: boolean) => void;
-  /** The row whose dialog's code is still loading: its Restore keeps its pressed look and says it is busy (UX spec 7.3.1 rule 11). */
+  readonly onPurge: (row: DeletedCheckpointRow, byKeyboard: boolean) => void;
+  /** The row whose Restore dialog's code is still loading: its Restore keeps its pressed look and says it is busy (UX spec 7.3.1 rule 11). */
   readonly pressedRowId: string | null;
+  /** The same for Delete permanently. */
+  readonly pressedPurgeRowId: string | null;
 }
 
 /** The labels under a name: Manual or Automatic always, and "Matches the current state" only when the server says so (an icon and words). */
@@ -70,6 +76,33 @@ function RestoreButton({ row, onRestore, pressed }: { readonly row: DeletedCheck
       <Icon icon={Undo2} />
       {RESTORE_ROW_LABEL}
     </Button>
+  );
+}
+
+function PurgeButton({ row, onPurge, pressed }: { readonly row: DeletedCheckpointRow; readonly onPurge: DeletedCheckpointsTableProps['onPurge']; readonly pressed: boolean }) {
+  return (
+    <Button
+      variant="secondary"
+      className="h-9 self-start"
+      data-action="purge"
+      aria-haspopup="dialog"
+      aria-label={purgeRowAriaLabel(row.name)}
+      {...(pressed ? ({ 'aria-busy': true } as const) : {})}
+      onClick={(event) => onPurge(row, event.detail === 0)}
+    >
+      <Icon icon={Trash2} />
+      {PURGE_ROW_LABEL}
+    </Button>
+  );
+}
+
+/** The two actions of a row, one above the other. */
+function RowActions({ row, props }: { readonly row: DeletedCheckpointRow; readonly props: DeletedCheckpointsTableProps }) {
+  return (
+    <div className="flex flex-col items-start gap-s-2">
+      <RestoreButton row={row} onRestore={props.onRestore} pressed={props.pressedRowId === row.id} />
+      <PurgeButton row={row} onPurge={props.onPurge} pressed={props.pressedPurgeRowId === row.id} />
+    </div>
   );
 }
 
@@ -110,7 +143,7 @@ function DeletedTable(props: DeletedCheckpointsTableProps) {
               <div className="text-label text-ink-2">by {row.deletedBy}</div>
             </TableCell>
             <TableCell className="align-top">
-              <RestoreButton row={row} onRestore={props.onRestore} pressed={props.pressedRowId === row.id} />
+              <RowActions row={row} props={props} />
             </TableCell>
           </TableRow>
         ))}
@@ -119,7 +152,7 @@ function DeletedTable(props: DeletedCheckpointsTableProps) {
   );
 }
 
-/** A card for each checkpoint below 768 px: the name, its labels, when it was saved and deleted and by whom, then Restore. */
+/** A card for each checkpoint below 768 px: the name, its labels, when it was saved and deleted and by whom, then Restore and Delete permanently. */
 function DeletedCards(props: DeletedCheckpointsTableProps) {
   return (
     <ul aria-label={CARDS_LABEL} className="flex flex-col">
@@ -129,7 +162,7 @@ function DeletedCards(props: DeletedCheckpointsTableProps) {
           <Tags row={row} />
           <p className={cn('text-label text-ink-2', BREAK_LONG_NAMES)}>{savedLine(formatIst(new Date(row.savedAt)), row.savedBy)}</p>
           <p className={cn('text-label text-ink-2', BREAK_LONG_NAMES)}>{deletedLine(formatIst(new Date(row.deletedAt)), row.deletedBy)}</p>
-          <RestoreButton row={row} onRestore={props.onRestore} pressed={props.pressedRowId === row.id} />
+          <RowActions row={row} props={props} />
         </li>
       ))}
     </ul>

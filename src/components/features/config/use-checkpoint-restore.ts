@@ -82,6 +82,7 @@ export function useCheckpointRestore({ readAgain, listFailed }: CheckpointRestor
     setOpen,
     target,
     restored,
+    clearRestored: () => setRestored(null),
     loader,
     pressedRowId: loader.pending && pressed?.action === RESTORE_ACTION ? pressed.itemId : null,
     onRestore,

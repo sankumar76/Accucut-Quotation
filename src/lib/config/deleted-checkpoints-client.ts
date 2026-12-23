@@ -31,6 +31,9 @@ export interface RestoredCheckpoint {
 
 const DELETED_PATH = '/api/v1/config/checkpoints/deleted';
 
+/** What a permanent delete answers: nothing (204). The value only says it worked. */
+export type Purged = true;
+
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isWholeNumber = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
 
@@ -66,4 +69,12 @@ export function listDeletedCheckpoints(doFetch: Fetch = fetch): Promise<Outcome<
  */
 export function restoreDeletedCheckpoint(id: string, password: string, doFetch: Fetch = fetch): Promise<Outcome<RestoredCheckpoint>> {
   return sendJson(doFetch, `${DELETED_PATH}/${encodeURIComponent(id)}/restore`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ password }) }, readRestored);
+}
+
+/**
+ * `DELETE /api/v1/config/checkpoints/deleted/{id}` with the Admin's password in the body (CR-03, AQP-679): the permanent delete. The answers are the restore's, with the same codes: a wrong password (422 `STEP_UP_FAILED`), a
+ * block (429 `STEP_UP_LOCKED`), a checkpoint another change holds (409 `CHECKPOINT_BUSY`) and a checkpoint that is no longer deleted (404 `CHECKPOINT_NOT_FOUND`). A success has no body (204).
+ */
+export function purgeDeletedCheckpoint(id: string, password: string, doFetch: Fetch = fetch): Promise<Outcome<Purged>> {
+  return sendJson(doFetch, `${DELETED_PATH}/${encodeURIComponent(id)}`, { method: 'DELETE', headers: JSON_HEADERS, body: JSON.stringify({ password }) }, (body) => (body === undefined ? true : null));
 }

@@ -117,7 +117,8 @@ test.describe('the Admin', () => {
     await expect(rows(page).filter({ hasText: 'Matches the current state' })).toHaveCount(1);
     await expect(rows(page).nth(0)).toContainText('Matches the current state');
     for (const row of ROWS) await expect(restoreButton(page, row.name)).toBeVisible();
-    await expect(page.getByText('Delete permanently')).toHaveCount(0);
+    // C3-9 (AQP-679) adds the second action of each row: a Delete permanently button named for its checkpoint (its own spec, checkpoints-purge.spec.ts, holds its cases).
+    for (const row of ROWS) await expect(page.getByRole('button', { name: `Delete permanently: ${row.name}` })).toBeVisible();
 
     const wide = (testInfo.project.use.viewport?.width ?? 0) >= 768;
     if (wide) await expect(page.getByRole('region', { name: 'Deleted checkpoints, newest deleted first, scrollable' })).toHaveAttribute('tabindex', '0');

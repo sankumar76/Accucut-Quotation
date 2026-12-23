@@ -31,9 +31,13 @@ import {
   MATCHES_CURRENT_TAG,
   AUTOMATIC_TAG,
   OPEN_LIST_LINK,
+  PURGE_DIALOG_FAILED_LINE,
+  PURGED_LINE,
+  purgedTitle,
   RESTORED_LINE,
   restoredTitle,
 } from './deleted-checkpoints-texts';
+import { useCheckpointPurge, type CheckpointPurge } from './use-checkpoint-purge';
 import { useCheckpointRestore, type CheckpointRestore } from './use-checkpoint-restore';
 import { useDeletedCheckpoints, type DeletedCheckpointsData } from './use-deleted-checkpoints';
 
@@ -46,6 +50,7 @@ import { useDeletedCheckpoints, type DeletedCheckpointsData } from './use-delete
 
 const SKELETON_ROWS = 3;
 export const RESTORED_NOTICE_ID = 'deleted-checkpoints-restored';
+export const PURGED_NOTICE_ID = 'deleted-checkpoints-purged';
 
 /** The dialog, once its code is here (not in the first load, NFR-009). The checkpoint it is about stays set after it closes, so its text does not change while the panel fades out. */
 function RestoreDialogHost({ restore }: { readonly restore: CheckpointRestore }) {
@@ -54,8 +59,15 @@ function RestoreDialogHost({ restore }: { readonly restore: CheckpointRestore })
   return <Dialog open={restore.open} onOpenChange={restore.setOpen} target={restore.target} onRestored={restore.onRestored} onStale={restore.onStale} onCloseAutoFocus={restore.onCloseAutoFocus} />;
 }
 
+/** The Delete permanently dialog, once its code is here (not in the first load, NFR-009). */
+function PurgeDialogHost({ purge }: { readonly purge: CheckpointPurge }) {
+  const Dialog = purge.loader.Overlay;
+  if (Dialog === null || purge.target === null) return null;
+  return <Dialog open={purge.open} onOpenChange={purge.setOpen} target={purge.target} onPurged={purge.onPurged} onStale={purge.onStale} onCloseAutoFocus={purge.onCloseAutoFocus} />;
+}
+
 /** What the list card shows: the error with "Try again", the skeleton, the empty state, or the rows with their footnote. */
-function ListBody({ data, restore }: { readonly data: DeletedCheckpointsData; readonly restore: CheckpointRestore }) {
+function ListBody({ data, restore, purge }: { readonly data: DeletedCheckpointsData; readonly restore: CheckpointRestore; readonly purge: CheckpointPurge }) {
   if (data.status === 'error' && data.rows === null) {
     return (
       <ErrorState
@@ -75,7 +87,19 @@ function ListBody({ data, restore }: { readonly data: DeletedCheckpointsData; re
   if (data.rows.length === 0) return <EmptyState icon={<Icon icon={History} size="state" />} title={EMPTY_TITLE} description={EMPTY_DESCRIPTION} />;
   return (
     <>
-      <DeletedCheckpointsList rows={data.rows} onRestore={restore.onRestore} pressedRowId={restore.pressedRowId} />
+      <DeletedCheckpointsList
+        rows={data.rows}
+        onRestore={(row, byKeyboard) => {
+          purge.clearPurged();
+          restore.onRestore(row, byKeyboard);
+        }}
+        onPurge={(row, byKeyboard) => {
+          restore.clearRestored();
+          purge.onPurge(row, byKeyboard);
+        }}
+        pressedRowId={restore.pressedRowId}
+        pressedPurgeRowId={purge.pressedRowId}
+      />
       <p className="px-s-5 pb-s-4 pt-s-3 text-label text-ink-2">
         {FOOTNOTE} <strong>{MATCHES_CURRENT_TAG}</strong> {FOOTNOTE_MATCHES} <strong>{AUTOMATIC_TAG}</strong> {FOOTNOTE_AUTOMATIC}
       </p>
@@ -87,7 +111,9 @@ export function DeletedCheckpointsScreen() {
   const data = useDeletedCheckpoints();
   const { read } = data;
   const restore = useCheckpointRestore({ readAgain: data.refresh, listFailed: data.status === 'error' });
+  const purge = useCheckpointPurge({ readAgain: data.refresh, listFailed: data.status === 'error' });
   const restored = restore.restored;
+  const purged = purge.purged;
 
   // The first read starts when the screen opens: the status is `loading` already, so nothing is set first.
   useEffect(() => {
@@ -98,6 +124,9 @@ export function DeletedCheckpointsScreen() {
   useEffect(() => {
     if (restored !== null) document.getElementById(RESTORED_NOTICE_ID)?.focus();
   }, [restored]);
+  useEffect(() => {
+    if (purged !== null) document.getElementById(PURGED_NOTICE_ID)?.focus();
+  }, [purged]);
 
   return (
     <>
@@ -120,14 +149,21 @@ export function DeletedCheckpointsScreen() {
           </span>
         </Notice>
       )}
+      {purged === null ? null : (
+        <Notice tone="success" title={purgedTitle(purged)} focusId={PURGED_NOTICE_ID}>
+          {PURGED_LINE}
+        </Notice>
+      )}
       {restore.loader.failed ? <Notice tone="danger">{DIALOG_FAILED_LINE}</Notice> : null}
+      {purge.loader.failed ? <Notice tone="danger">{PURGE_DIALOG_FAILED_LINE}</Notice> : null}
       <Card aria-busy={data.status === 'loading' || undefined} aria-labelledby="deleted-list-title">
         <CardHeader>
           <CardTitle id="deleted-list-title">{LIST_TITLE}</CardTitle>
         </CardHeader>
-        <ListBody data={data} restore={restore} />
+        <ListBody data={data} restore={restore} purge={purge} />
       </Card>
       <RestoreDialogHost restore={restore} />
+      <PurgeDialogHost purge={purge} />
     </>
   );
 }
