@@ -45,6 +45,16 @@
       el.classList.toggle('is-error', on);
       if (on) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
     });
+    /* A field that shows a name the person typed in some states only (SCR-21 save: a name the portal refused).
+       data-fill-in is a JSON map of state to text. The field is marked invalid in those states, as data-error-in does. */
+    doc.querySelectorAll('[data-fill-in]').forEach(function (el) {
+      var map = JSON.parse(el.getAttribute('data-fill-in'));
+      if (el.__fill === undefined) el.__fill = el.value;
+      var key = Object.prototype.hasOwnProperty.call(map, overlay) ? overlay : (Object.prototype.hasOwnProperty.call(map, name) ? name : null);
+      el.value = key === null ? el.__fill : map[key];
+      el.classList.toggle('is-error', key !== null);
+      if (key !== null) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+    });
     doc.querySelectorAll('fieldset[data-lock]').forEach(function (fs) {
       fs.disabled = fs.getAttribute('data-lock').split(/\s+/).indexOf(name) !== -1;
     });
@@ -81,7 +91,8 @@
   function initStates() {
     var holder = doc.querySelector('.rb-states');
     var listed = (doc.body.getAttribute('data-states') || 'default').split(',');
-    states = listed.map(function (s) { var p = s.split(':'); return { key: p[0].trim(), label: (p[1] || p[0]).trim() }; });
+    /* the label is everything after the first colon, so a colon inside a label (SCR-12 "Preview: to add") is kept */
+    states = listed.map(function (s) { var p = s.split(':'); return { key: p[0].trim(), label: (p.length > 1 && p.slice(1).join(':').trim() ? p.slice(1).join(':') : p[0]).trim() }; });
     if (holder) {
       holder.textContent = '';
       states.forEach(function (s) {
