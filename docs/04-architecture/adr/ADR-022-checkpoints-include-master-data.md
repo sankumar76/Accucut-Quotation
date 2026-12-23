@@ -2,10 +2,10 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Proposed** 2026-12-23, for `master` to log. Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84); where the addendum and the body differ, the addendum wins |
+| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date, Proposed, for master's view)** adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. Where an addendum and the body differ, the later addendum wins |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); Santhosh, the delivery lead (scope: DL-527, DL-530, DL-531, DL-949; the four delete answers below) |
-| Related | CR-03 (DL-527); DL-528 (the R1 SCR-21 notice); DL-530 and DL-531 (OQ-PM-20 to OQ-PM-29, A-CR3-1); DL-949 (the delete is a hide); PRD v0.83 section 6.7, rule (x), FR-078 to FR-080 (CR-03 wording), FR-141, AC-CR3-1 to AC-CR3-26, NFR-004, NFR-007, NFR-026, NFR-033 to NFR-036, NFR-042 to NFR-044; BR-076 to BR-080, BR-106 (proposed); ADR-004 (versioned registry), ADR-007 (immutable calculations), ADR-008 (role projection), ADR-009 (step-up), ADR-018 (`recordMany`), ADR-025 (migration lock bound, AQP-667); sizing `cr03-checkpoint-master-data-sizing.md` (v2 of this date); RISK-042, RISK-043, RISK-063; R-C3-1 to R-C3-11 (sizing section 3); DL-951 (ADR-025 accepted, C2 merge order) |
+| Related | CR-03 (DL-527); DL-528 (the R1 SCR-21 notice); DL-530 and DL-531 (OQ-PM-20 to OQ-PM-29, A-CR3-1); DL-949 (the delete is a hide); DL-952 (this ADR accepted, C1 to C5); PRD v0.84 section 6.7, rule (x), FR-078 to FR-080 (CR-03 wording), FR-141, AC-CR3-1 to AC-CR3-26, NFR-004, NFR-007, NFR-026, NFR-033 to NFR-036, NFR-042 to NFR-044; BR-076 to BR-080, BR-106 (proposed); ADR-004 (versioned registry), ADR-007 (immutable calculations), ADR-008 (role projection), ADR-009 (step-up), ADR-018 (`recordMany`), ADR-025 (migration lock bound, AQP-667); sizing `cr03-checkpoint-master-data-sizing.md` (v4 of this date); RISK-042, RISK-043, RISK-063, RISK-064, RISK-065; architecture 9.7.2 (CR-03 rollback runbook, DL-952 C4); R-C3-1 to R-C3-11 (sizing section 3); DL-951 (ADR-025 accepted, C2 merge order) |
 | Code read | Records worktree `docs/AQP-1-records-u` at `025684ec`: `prisma/migrations/20261120120000_config_checkpoints/migration.sql`; `20261103080000_config_versions/migration.sql:30-50` (`forbid_immutable_change`); `src/server/services/config-checkpoint-service.ts`; `src/server/repositories/config-checkpoint-repository.ts:44-97`; `src/server/services/step-up-service.ts:24-111`; `src/server/services/audit-events.ts:534-536, 765-777`; `src/server/http/route-manifest.ts:377-382`; `src/server/repositories/config-repository.ts:21`. The sizing's `file:line` references are at `be8d37f1`; the ones used here were re-read at `025684ec` |
 
 ## Context
@@ -94,6 +94,8 @@ One new migration, after the 33 frozen files. Its first two statements are `BEGI
      - `OLD.created_by IS NOT NULL` (**OQ-PM-38 A**: the seed can never be hidden, by any role or path).
 
    The truncate trigger is unchanged. The owner can still drop a trigger with DDL; that is a migration, as section 5.1 already says for every immutable table.
+
+   **Changed by Addendum 2:** the guard also requires `NEW.hidden_at = now()` and a paired audit entry, a statement trigger refuses a statement that changes more than one row (DL-952 C1), the guard gains the restore transition, and `DELETE` is allowed through one `SECURITY DEFINER` function only (Addendum 2 points 1 to 3).
 6. **The snapshot holds** an explicit column list per master: `process_items` (id, name, unit, default value); `customer_rates` by customer ID (values only; no `customers` column but the ID, and no `customer_phones` data, the R-C4-6 cross-test); `materials` (all values and `deleted_at`, not the hidden or system rows); `treatments` (not the system rows); `exchange_rates`.
 7. **The seed** is unchanged: `ensure-seed-version` and the R2 migration insert it with `created_by` NULL and `kind` defaults to `MANUAL`.
 8. **Rollback note (DL-531 C3).** An **image rollback** (the normal case) needs no schema change. The R1/R2 code ignores the new columns and keeps working. While it runs, it lists hidden checkpoints again and can revert to them by version ID, configuration only, and two rows may show one name. That holds until the roll-forward, and the release notes say so. A **schema rollback** (drop the columns, the table and the function, and restore the full index and the old trigger) is possible only while no hidden name has been reused. After a reuse, the full unique index cannot be rebuilt, and the way back is the release backup (`update.ps1` takes it before migrating). Both are proven on an invented copy in C3-1.
@@ -326,3 +328,249 @@ The sizing's 0.2 to 0.35 MB per snapshot was worked at 200 customers x 15 rates 
 ### Hours (sizing note v3)
 
 C3-2 +1 to 1.5 h (A7). C3-3 +4.5 to 7 h: the preview route, schema and manifest row, the two estimate-count statements, the base token on the revert, `REVERT_BASE_CHANGED`, the A3 name function, and their tests (read-only proof: no write, no step-up attempt, no audit entry; hidden gives 404; preview equal to the revert's list counts; the timed budget). C3-5 +1 to 1.5 h (the dialog's loading and failed states, the cases of point 1). C3-6a +0.5 to 1 h (the preview is a new Restricted read in the review). **The total moves from 60.5–88.5 h to 67.5–99.5 h (+7 to 11 h; likely about 83 h).** Detail in `cr03-checkpoint-master-data-sizing.md` v3.
+
+## Addendum 2 (2026-12-23): Deleted checkpoints (Restore, Delete permanently), DL-952 C1, and "Configuration only" on the live site
+
+**Status.** Proposed, for master's view. Nothing is built.
+
+**Source.** The delivery lead's scope addition, relayed by the coordinator: "Yes, Keep Hide - but give an option for the admin to delete the hidden checkpoints if required. (similar to recycle bin and delete temporarily)". Master's DL-952 C1 and C4. The ux-expert's relay of the delivery lead's SCR-21 mock-up review (remove the "What it holds" column). Code read at records-u `b92e9e60`: `prisma/migrations/20261120120000_config_checkpoints/migration.sql`; `20261106090000_audit_log/migration.sql` (`object_id` UUID with no foreign key, the append-only triggers); `20261222120000_customer_master_details/migration.sql:88` (`idx_audit_log_object`); `20261119120000_prune_heartbeat_runs/migration.sql` (the one existing `SECURITY DEFINER` removal: no widening argument, pinned `search_path`, owner `accucut_owner`, `EXECUTE` to `accucut_app` alone); `20261114120000_calculations/migration.sql:26` (`calculations.master_snapshot` is its own JSONB, no link to a checkpoint); `src/server/repositories/config-repository.ts:20-105` (the seed and its checkpoint in one transaction); `scripts/ensure-seed-version.ts`; `src/server/services/config-checkpoint-service.ts:126-170`; `src/server/services/audit-events.ts:765-777`; `src/server/http/route-manifest.ts:376-382`; `src/components/features/audit/` (no link is built from an `object_id`); `hosting-h1-dual-target.md` 12.3 (A-HR-3) and the FR-091 row; `data-move.md` section 5.
+
+**The working reading (the product-manager writes the rules in parallel).** A **Deleted checkpoints** view lists the hidden checkpoints. An Admin can **Restore** one (it is listed again) or **Delete permanently** (its row goes, and its stored master state goes too unless another checkpoint, listed or deleted, holds the same state). Both are Admin only, ask for the password on the shared `stepup` key (Addendum 1 point 4), and write one audit entry each that keeps the name, the kind and the dates, and no value. **Assumed PM rules, and where the design depends on them:**
+
+| ID | Assumed rule | Design point that depends on it |
+|---|---|---|
+| P-1 | Restore is in | Point 3 and the restore route. If it is out, C3-8 shrinks to the list (about 3 to 4 h less) and the guard keeps its one-way rule |
+| P-2 | A restored name that clashes with a listed checkpoint is refused (409); nothing renames it | Point 3. **Refusal is simpler and safer than rename-on-restore**: a name is checkpoint content that the guard pins (DL-949 (3)), and no rename exists anywhere in the product. A rename-on-restore needs a second guard exception for `name`, a naming rule and its own words. Note for the PM: there is no rename of a listed checkpoint either, so the Admin's way out is to delete the listed one first, or to leave this one deleted |
+| P-3 | A "Before revert" checkpoint and one that matches the current state may be deleted permanently, with a warning | Point 4. No refusal. The list carries `kind` and `matchesCurrent` for the warnings |
+| P-4 | No automatic purge, no "delete all", one checkpoint per request | Point 2. The function takes one ID; a statement trigger refuses more than one row |
+| P-5 | The audit entry keeps the name and the dates; I add the kind (manual or automatic), as AC-CR3-21 does for the hide. None of them is a value | Point 5. The PM may drop the kind; the shape then loses one key |
+| P-6 | "Original configuration" holds the master data as installed (point 8, way (b)) | Point 8. If the PM keeps it configuration only, C3-1 loses 1 to 1.5 h and one "Configuration only" row exists on every database |
+
+**NFR-002 for every route below.** As Addendum 1: `ADMIN_ONLY` manifest rows, `assertMayEditConfiguration` again in the service, names, kinds, counts and times only, every route in the response scan, and the new code in `config-checkpoint-service.ts` and `config-checkpoint-repository.ts`, both on the Engineer import-rule block list.
+
+### 1. DL-952 C1 closed in the database (the hide, and the restore of point 3)
+
+Master named two residuals of the column grant: a runtime-role statement can hide many rows at once with no audit entry, and the role chooses the `hidden_at` value. **Both are closed in the database, not accepted.** In C3-1's one migration:
+
+1. **One row per statement.** Two statement-level triggers, `trg_config_checkpoints_one_row_update` (`AFTER UPDATE`) and `trg_config_checkpoints_one_row_delete` (`AFTER DELETE`), each `REFERENCING OLD TABLE AS changed FOR EACH STATEMENT` (PostgreSQL transition tables, which may not be declared on a trigger with more than one event or on an `UPDATE OF` column list), call one function `one_row_per_statement()` (`SET search_path = pg_catalog`). It raises `integrity_constraint_violation` when `changed` holds more than one row. It binds every role, the owner included. The same trigger is put on `master_snapshots` for `DELETE` (point 2).
+2. **The guard requires `NEW.hidden_at = now()`** (the transaction's start time) on a hide, so the role cannot back-date or forward-date it. The service writes `hidden_at = now()` in the same transaction. `hidden_by` stays the service's choice (an FK to `users`): it has the same trust as every audit entry's `actor_id`, which the service also supplies. That residual is accepted in writing here, because the database cannot know the signed-in person.
+3. **Every hide and every restore is paired with its audit entry, in the database.** The guard counts the entries of that checkpoint in `audit_log` (`object_type = 'config_checkpoint'`, `object_id = OLD.id`, through `idx_audit_log_object`, a few index rows):
+   - a hide is allowed only when the `config.checkpoint_hidden` entries are exactly one more than the `config.checkpoint_restored` entries;
+   - a restore is allowed only when the two counts are equal.
+
+   `audit_log` is append-only for every role, so a count can never go back down. **The service therefore writes the audit entry first and then the `UPDATE`**, in one transaction (a change to Decision 4 step 5, whose order was hide then entry; nothing else changes). A hide or a restore with no entry is now refused by the database, for any role and any path, which closes RISK-064's "a hidden checkpoint with no `config.checkpoint_hidden` entry". A runtime-role statement that writes a fake entry first is still recorded as a hide by that entry, which is the property wanted.
+   - The event names are SQL literals in the guard. A unit test pins them to the `audit-events.ts` keys, so a rename fails CI.
+   - `idx_audit_log_object` is in `20261222120000_customer_master_details` (CR-04), which is before C3-1 in the migration order on both lines. If C3-1 ever ran without it, the counts would be sequential scans of `audit_log`: correct, slower. C3-1's migration test asserts the index exists.
+
+**Cost:** about 1 to 1.5 h in C3-1 (functions and their refusal tests as the runtime role and the owner), and 0.5 h in C3-7 (the order swap and its fault-injection cases).
+
+### 2. Delete permanently: the narrowest exception to "never deleted"
+
+Today `DELETE` is refused on `config_checkpoints` and `master_snapshots` by the grant (runtime role) and by `forbid_immutable_change` (every role). A permanent delete must open both tables a little.
+
+**Options.**
+
+| Option | What | Verdict |
+|---|---|---|
+| **2-P1. One `SECURITY DEFINER` function, `purge_hidden_checkpoint(p_id uuid)`, plus a row guard on `DELETE` (chosen)** | The runtime role keeps no `DELETE` on either table and gets `EXECUTE` on one function, the pattern of `prune_heartbeat_runs` (20261119120000). The function deletes one hidden, non-seed checkpoint and then its snapshot if nothing else references it. A row guard refuses every other `DELETE`, for the owner too | **Chosen.** No table privilege is widened. The snapshot sweep needs a table lock that only the owner may take, which a definer function gives without granting it |
+| 2-P2. `GRANT DELETE` on both tables to the runtime role, with guard triggers | The service deletes directly | Rejected. The runtime role could delete any unreferenced snapshot and any hidden checkpoint by plain SQL, and it cannot take the lock the sweep needs (`LOCK TABLE ... SHARE ROW EXCLUSIVE` needs `UPDATE`, `DELETE` or `TRUNCATE`, and `DELETE` on `master_snapshots` would have to be granted for it) |
+| 2-P3. The function also writes the audit entry | The SQL builds the entry | Rejected. It would move an audit shape out of the `audit-events.ts` registry (its Zod shapes, words and tests) into SQL: two sources of one shape. The guard's existence check (below) gives the same "no delete without its entry" guarantee |
+
+**The function (C3-1's migration).**
+
+- `LANGUAGE plpgsql`, `VOLATILE`, `SECURITY DEFINER`, `SET search_path = pg_catalog, pg_temp`, `SET lock_timeout = '5s'`, every table named in full (`public.…`). Owner `accucut_owner`, `REVOKE ALL ... FROM PUBLIC`, `GRANT EXECUTE ... TO accucut_app`, both in the role-existence `DO` blocks of 20261119120000. It returns nothing.
+- Its one argument is a checkpoint ID, which can name at most one row (the primary key), so no caller value widens it.
+- Body, in order:
+  1. `DELETE FROM public.config_checkpoints WHERE id = p_id AND hidden_at IS NOT NULL AND created_by IS NOT NULL RETURNING master_snapshot_id`. No row: raise `no_data_found` (the service maps it to 404; it cannot normally happen, because the service locked the row first).
+  2. When the returned snapshot ID is not null: `LOCK TABLE public.master_snapshots IN SHARE ROW EXCLUSIVE MODE`, then `DELETE FROM public.master_snapshots WHERE id = <it> AND NOT EXISTS (SELECT 1 FROM public.config_checkpoints WHERE master_snapshot_id = <it>)`. The count covers listed **and** deleted checkpoints, so a state still held by any row stays.
+- **The row guards on `DELETE`** replace `trg_config_checkpoints_forbid_delete` (Decision 1 point 5):
+  - `config_checkpoints_guard_delete()`, `BEFORE DELETE FOR EACH ROW`: allows the row only when `OLD.hidden_at IS NOT NULL` (never a listed checkpoint), `OLD.created_by IS NOT NULL` (never the seed; it cannot be hidden either) and **a `config.checkpoint_deleted` entry exists for `OLD.id`** in `audit_log`. A checkpoint ID is a random UUID that never returns, so that entry can only record this deletion. Every other `DELETE` raises `integrity_constraint_violation`, for every role.
+  - `master_snapshots` keeps `forbid_immutable_change` for `UPDATE` and `TRUNCATE`. Its `DELETE` trigger is dropped, and two things guard it instead: the foreign key from `config_checkpoints` (no cascade, `NO ACTION`), so a referenced snapshot cannot go for any role; and the one-row statement trigger of point 1. The runtime role still has no `DELETE`. An owner may remove an unreferenced snapshot by hand; that removes nothing any checkpoint uses.
+  - `TRUNCATE` stays refused on both tables.
+- **New index:** `idx_config_checkpoints_master_snapshot_id`, for the reference count and the foreign-key check (the referencing side is indexed, as every FK in this schema is).
+
+**Least privilege, proven over the runtime role (the DL-951 C1 and DL-952 C2 pattern).** The migration test asserts: `has_table_privilege('accucut_app', t, 'DELETE')` is false for both tables; `has_function_privilege('accucut_app', 'purge_hidden_checkpoint(uuid)', 'EXECUTE')` is true and is false for `PUBLIC`; the function's owner is `accucut_owner` and it is `prosecdef`; a direct `DELETE` by the runtime role is refused by privilege; as the owner, a `DELETE` of a listed row, of the seed, of a hidden row with no `config.checkpoint_deleted` entry, of two hidden rows in one statement, and a `TRUNCATE` are each refused; a referenced snapshot cannot be deleted.
+
+**The reference count and its race with a save or a revert that reuses the snapshot.** A save (C3-2) and a revert's automatic checkpoint (C3-3) both reuse a `master_snapshots` row by hash. The race: the purge decides "no reference" while a save is about to name the same row.
+
+- **Rule (C3-2 and C3-3; one repository function, `upsertMasterSnapshot`):** a writer obtains a snapshot ID **only** by running `INSERT INTO master_snapshots ... ON CONFLICT (content_hash) DO NOTHING RETURNING id` (then, on a conflict, `SELECT id ... WHERE content_hash = $1`), in the same transaction that inserts the checkpoint, before that insert. That `INSERT` takes `ROW EXCLUSIVE` on `master_snapshots` whether or not it inserts, and holds it to commit.
+- `SHARE ROW EXCLUSIVE`, which the purge takes, conflicts with `ROW EXCLUSIVE` and with itself. So:
+  - **a writer first:** the purge waits for it to commit, then counts and sees the new checkpoint: the snapshot stays;
+  - **the purge first:** the writer's upsert waits until the purge commits, then finds no live row and inserts the state again under a new ID (the state is stored again; nothing is lost; the hash rule still de-duplicates later saves);
+  - **two purges** of different checkpoints that share one snapshot: each deletes its own row, then they take the table lock in turn. The first still sees the other's row (its delete is not committed) and keeps the snapshot; the second sees none and removes it. No orphan, in either order.
+- **Backstops:** the foreign key (a `23503` rolls the whole purge back, an integrity error that the tests prove never happens through the service); and in the writer, a `23503` on `fk_config_checkpoints_master_snapshot_id` or a `40001` (the save runs `REPEATABLE READ`) is retried once as a whole transaction (a save writes no audit entry and is idempotent), then answered 503 `DATABASE_BUSY`. The revert does not retry: it already holds the master locks, and the rule above means it cannot meet the race. A test proves that.
+- **A wait** for the table lock is bounded by the function's `lock_timeout` of 5 s (a revert holds `ROW EXCLUSIVE` for its length, p95 5 s or less). A `55P03` is answered 409 `CHECKPOINT_BUSY`, with nothing written. The purge holds the lock for milliseconds, so a save waits at most that long (NFR-010).
+
+**What references a checkpoint ID or a snapshot ID, and how each survives a permanent delete.**
+
+| Reference | Where | After a permanent delete |
+|---|---|---|
+| `config_checkpoints.master_snapshot_id` | FK to `master_snapshots`, no cascade | The only reference to a snapshot. The sweep removes the snapshot only when no row, listed or deleted, still names it |
+| `config_checkpoints.config_version_id` | FK to `config_versions` | **The version is never deleted.** Calculations (`calculations.config_version_id`), other checkpoints and the "In use by N estimates" count name it. Versions stay fully immutable |
+| Audit entries naming the checkpoint (`config.checkpoint_hidden`, `config.checkpoint_restored`, `config.checkpoint_deleted`, and `config.reverted` if C3-4 makes the checkpoint its object) | `audit_log.object_id` UUID with **no foreign key**; `object_label` is text written at the time (`Checkpoint "<name>"`) | Every entry stays and reads as before. SCR-16 builds no link from an `object_id` (checked), so nothing dangles. The deleted entry keeps the name and the dates (point 5) |
+| The "Before revert" link | No column: the automatic checkpoint names its target only in its name text (Addendum 1 point 3), and the revert's answer carries `undoCheckpointId`, held by the page | A deleted or purged undo point gives 404 `CHECKPOINT_NOT_FOUND` at its preview, which the page shows as "This undo point was deleted" (ux-expert). A purge of a target leaves its automatic checkpoint's name as text |
+| Estimates, calculations, approvals | `calculations.master_snapshot` is the calculation's own frozen JSONB; approvals name a calculation | Not touched. No estimate names a checkpoint or a `master_snapshots` row |
+| Backups and the data move | Every weekly and release copy, and the data-move manifest | See "Backup story" below |
+
+**Effect on RISK-064, RISK-065, the runbook and backups.**
+
+- **RISK-064 (master's, restated by this addendum's proposal).** The exception widens from "one one-way update" to "a hide and a restore, each paired with its audit entry, and a delete through one function". Against that, three residuals master named are now closed in the database: the multi-row change, the back-dated `hidden_at`, and a hidden checkpoint with no entry. A permanent delete without its entry is refused by the guard. I propose P 2, I 4 (score 8) unchanged, with the function, the delete guard and the event-name literals added to its triggers ("any later migration that touches ..."). Master decides.
+- **RISK-065.** An image rollback to R1/R2 code is unaffected by this addendum: that code never calls the function, and a purged checkpoint is simply absent. A schema rollback must also drop the function and the new guards. A purge can **re-open** the schema way back (it may remove the hidden twin of a reused name). After any permanent delete, an R-B restore from the release backup brings the purged checkpoint back in the state it had in that backup. The runbook (architecture 9.7.2, point 9) says so.
+- **Backup story (honest words).** A permanent delete erases the row and the snapshot from the live database only. **Every backup taken before it still holds them**: on Windows up to 2 years (section 9.5), on the website for the provider's retention. A restore from such a copy brings them back. So the words may say "removed from the portal", and must not say "erased everywhere" (the DL-528 test). The data move needs no change of method; its expected-privilege lines gain `master_snapshots` (S/I) and the `EXECUTE` grant on the function (`information_schema.role_routine_grants`), in C3-6b.
+- **NFR-034.** A permanent delete frees the snapshot's storage when nothing else holds the state (autovacuum reuses it; the file does not shrink). The rule "a delete frees nothing" stays true for the hide only.
+
+**NFR-002.** The function returns nothing and its errors carry no value. The routes answer names, kinds and times. The snapshot is never read by the purge path (the sweep deletes it by ID without reading it).
+
+### 3. Restore (un-hide), without weakening C1
+
+Decision 1 point 5 made the hide one way. A restore reverses it for one row.
+
+**Options.**
+
+| Option | What | Verdict |
+|---|---|---|
+| **3-R1. The guard allows the reverse transition, paired with its entry (chosen)** | `OLD.hidden_at IS NOT NULL`, `NEW.hidden_at IS NULL`, `NEW.hidden_by IS NULL`, every other column pinned as for a hide, and the `config.checkpoint_restored` count equal to the `config.checkpoint_hidden` count (point 1.3). Through the existing column grant | **Chosen.** No new privilege, no second function. C1 holds for it: one row per statement, and no restore without its entry |
+| 3-R2. A second `SECURITY DEFINER` function, with the guard allowing an un-hide only as the table owner | The runtime role could not un-hide by plain SQL | Rejected. With the audit pairing in the guard, a plain-SQL restore is recorded anyway, so a second definer function adds a moving part for no gained control |
+| 3-R3. Restore as a new row (`INSERT` naming the kept version and snapshot under the same or a new name; the hidden row stays hidden) | The A-CR3-7 support recovery as a feature | Rejected. The deleted row stays in the Deleted list beside its copy, two IDs mean one state, and the restore's audit pairing would be lost |
+
+**Rules.**
+
+- After a restore the row is listed again with its own name, saved time, kind and snapshot, and `current` is judged as for any row. It can be hidden again later (a new `config.checkpoint_hidden` entry; the counts allow it).
+- A restored configuration only checkpoint (point 8) is restored as configuration only.
+- **The name (P-2).** The partial unique index counts listed rows only, so an un-hide adds its name to the index. The route checks before the password whether a listed row has the same `lower(name)`: **409 `CHECKPOINT_NAME_TAKEN`** (the save's code), with `takenBy: { id, name }`, and nothing is asked or written. If a save or another restore takes the name in the meantime, the `UPDATE` raises `23505` on `uq_config_checkpoints_visible_name_lower`; the service maps it to the same 409, and the transaction, its audit entry included, rolls back.
+- The seed is never hidden, so it is never restored.
+
+### 4. Routes, shapes, errors and refusal order
+
+The conventions are those of the delete route (Decision 4) and Addendum 1: strict bodies, the manifest row, refusals that can be known before the password, then `verifyStepUp` on the shared key, then one `READ COMMITTED` transaction that takes its row lock `NOWAIT` first. Deleted checkpoints are a collection of their own, `/api/v1/config/checkpoints/deleted`. Its static segment takes precedence over `[id]` in the App Router, so no existing route changes. One manifest row each, `ADMIN_ONLY`, stage CR-03.
+
+**4.1 The list.** `GET /api/v1/config/checkpoints/deleted`, no body, no password, no lock, no audit entry. Service `listDeletedCheckpoints`. Order: the role, then the read. The answer, newest deleted first (`hidden_at DESC, id DESC`):
+
+```
+{ checkpoints: [{ id, name, versionNumber, savedAt, savedBy: string | null,
+                  deletedAt, deletedBy: string,
+                  kind: 'MANUAL' | 'AUTO_BEFORE_REVERT',
+                  scope: 'configuration-and-masters' | 'configuration-only',
+                  matchesCurrent: boolean, nameInUse: boolean }] }
+```
+
+- `matchesCurrent` is Addendum 1 point 6's predicate without the visibility filter (one repository function for both), for the P-3 warning. A deleted row is never `current` in the main list.
+- `nameInUse` is true when a listed checkpoint has the same name ignoring case, so the screen can say before Restore is pressed that it will be refused. The route still decides.
+- Cost: one query over the hidden rows (a few hundred at most) and today's hash, built once (the main list already does that). No pagination at this size; budget p95 1 s or less at the NFR-011 volume with 100 deleted checkpoints. Errors: 401, 403, 503 `DATABASE_BUSY`.
+
+**4.2 Restore.** `POST /api/v1/config/checkpoints/deleted/{id}/restore`, body `strictObject({ password })`. Service `restoreCheckpoint`. Order:
+
+1. the role (401, 403);
+2. the checkpoint among **deleted** rows by ID. Unknown, or listed (not deleted): **404 `CHECKPOINT_NOT_FOUND`**;
+3. a listed row has the name: **409 `CHECKPOINT_NAME_TAKEN`** with `takenBy`;
+4. `verifyStepUp`: 422 `STEP_UP_FAILED`, 429 `STEP_UP_LOCKED`;
+5. one transaction:
+   1. `SELECT ... FROM config_checkpoints WHERE id = $1 AND hidden_at IS NOT NULL FOR NO KEY UPDATE NOWAIT`. No row (restored or purged meanwhile): 404. Locked (`55P03`, another restore or a permanent delete of it in flight): **409 `CHECKPOINT_BUSY`**;
+   2. `audit.record(config.checkpoint_restored)`;
+   3. `UPDATE config_checkpoints SET hidden_at = NULL, hidden_by = NULL WHERE id = $1 AND hidden_at IS NOT NULL`, exactly 1 row, else rollback as an integrity error; a `23505` is the 409 of step 3.
+6. **200** with `{ checkpoint: <the main list's row shape> }`, so the page can show it in SCR-21 without guessing.
+
+**4.3 Delete permanently.** `DELETE /api/v1/config/checkpoints/deleted/{id}`, body `strictObject({ password })` (the pattern of `DELETE /config/fields/{id}` and Decision 4). Service `purgeCheckpoint`. Order:
+
+1. the role (401, 403);
+2. the checkpoint among deleted rows by ID: unknown or listed, **404 `CHECKPOINT_NOT_FOUND`**. There is no other refusal before the password (P-3; the seed is never deleted, so it is never here);
+3. `verifyStepUp`: 422, 429;
+4. one transaction:
+   1. `SELECT kind, name, created_at, hidden_at FROM config_checkpoints WHERE id = $1 AND hidden_at IS NOT NULL FOR UPDATE NOWAIT`: no row, 404; `55P03`, **409 `CHECKPOINT_BUSY`**. (`FOR UPDATE` needs the column `UPDATE` grant the role already has; C2 proves it over the runtime role);
+   2. `audit.record(config.checkpoint_deleted)` with the values read in step 1;
+   3. `SELECT public.purge_hidden_checkpoint($1)`. A `55P03` from its table lock is the same 409; any other error rolls back as an integrity error.
+5. **204.** The page reloads the Deleted list.
+
+**Budgets.** Restore and Delete permanently are each dominated by the password hash, as a hide is: **p95 1 s or less** at the NFR-011 volume with 100 checkpoints, the NFR-044 figure. The purge adds one snapshot delete (a TOASTed row of up to about 1.6 MB, Addendum 1 point 8), which is a few milliseconds. These are the architect's budgets; the PM may make them NFRs. Verified by timed integration tests in C3-8 and C3-9.
+
+**Errors, summed up.**
+
+| Code | Status | List | Restore | Delete permanently |
+|---|---|---|---|---|
+| `UNAUTHENTICATED` / `FORBIDDEN` | 401 / 403 | yes | yes | yes |
+| `CHECKPOINT_NOT_FOUND` | 404 | | yes (unknown or listed; restored or purged meanwhile) | yes (the same) |
+| `CHECKPOINT_NAME_TAKEN` | 409 | | yes, with `takenBy` | |
+| `CHECKPOINT_BUSY` | 409 | | yes | yes (also the function's lock wait) |
+| `STEP_UP_FAILED` / `STEP_UP_LOCKED` | 422 / 429 | | yes | yes |
+| `DATABASE_BUSY` | 503 | yes | yes | yes |
+
+A request refused before the password costs no step-up try (Addendum 1 point 4). NFR-004's step-up actions become nine.
+
+### 5. The audit entries
+
+Both in `audit-events.ts`, `objectType: 'config_checkpoint'`, `category: 'config_change'`, Admin only, the object `{ id, label: 'Checkpoint "<name>"' }`:
+
+- **`config.checkpoint_restored`**, `kindLabel: 'Checkpoint restore'`. Before `strictObject({ kind, deletedAt: datetime })`, after `strictObject({ listed: literal(true) })`.
+- **`config.checkpoint_deleted`**, `kindLabel: 'Checkpoint permanent delete'`. Before `strictObject({ kind, savedAt: datetime, deletedAt: datetime })`, after `strictObject({ erased: literal(true) })`.
+
+They hold the name (in the label), the kind and the dates, and no rate, formula, price or snapshot content, because no key exists for one (NFR-042). SCR-16 filters by the two kind labels (FR-079). Whether the stored state was also removed is not recorded: the entry is written before the function runs (point 1.3), and the words do not need it (point 6).
+
+### 6. The lock order, extending DL-952 C3
+
+Every lock below is a row lock on one checkpoint, the master table locks of the revert (Decision 3), and the `master_snapshots` table lock of the purge. A listed row and a deleted row are never the same row at one moment, so most pairs never meet. No transaction takes a master lock after the `master_snapshots` lock, and the purge takes no master lock, so no cycle exists.
+
+| Pair | What happens | Test (fixed interleaving, as C3) |
+|---|---|---|
+| Restore and Delete permanently of one checkpoint | Both lock the row `NOWAIT`: the second gets 409 `CHECKPOINT_BUSY`. If the first commits, a later second gets 404 | (e) both orders |
+| Two restores, or two permanent deletes, of one checkpoint | The same: one 409, or a later 404 | (f) |
+| Restore and a save of the same name | The partial index orders them: the loser gets 409 `CHECKPOINT_NAME_TAKEN` (the save's `ON CONFLICT DO NOTHING`, or the restore's `23505`); with the winner rolled back, the loser succeeds | (g) both orders, with the winner committing and rolling back |
+| Two restores of two deleted rows with one name | The same index rule: one 409 | (h) |
+| Restore and a hide of one checkpoint | The hide's `WHERE hidden_at IS NULL` matches no committed row while it is deleted: 404, then a hide works after the restore commits | (i) |
+| Restore, then a revert to it | A revert can lock it only after the restore commits (it is not listed before) | covered by (i) |
+| Delete permanently and a save or a revert that reuses the snapshot | Point 2: the table lock against `ROW EXCLUSIVE`; the snapshot stays if the writer was first | (j) writer first, purge first, for a save and for a revert |
+| Two permanent deletes of rows that share a snapshot | Point 2: no orphan, either order | (k) |
+| Delete permanently and a hide or a revert of another checkpoint | Different rows; only the snapshot rule of (j) applies | none needed |
+
+The C3 cases (a) to (d) are unchanged.
+
+### 7. Effect on Decision 4, Addendum 1 and the PRD words
+
+- Decision 4 step 5: the audit entry now comes before the `UPDATE` (point 1.3).
+- Decision 1 point 5's "one way" and Consequences' "no path un-hides a row" are **superseded** by points 1 and 3. A-CR3-7's recovery by hand is replaced by the Restore feature.
+- AC-CR3-24 (e) ("no screen or request brings a deleted checkpoint back") and AC-CR3-25 ("can no longer be restored"; "never 'permanently deleted'") become untrue once this ships. The PM rewrites them; the ux-expert rewrites the hide dialog's words (it moves the checkpoint to Deleted checkpoints).
+
+### 8. Can "Configuration only" be made impossible on the live site? (the delivery lead's SCR-21 review)
+
+**Facts from the code and the H1 plan.**
+
+- A configuration only checkpoint is a row with `master_snapshot_id` NULL. Today they are made by the frozen R2 migration's seed insert (for a database already holding version 1), by `ensure-seed-version` (`config-repository.ts:89-105`, the seed and its checkpoint in one transaction), and by every R2 save. All of these exist on the preview and the demo copy.
+- **The live site starts on a new, empty database** (A-HR-3, `hosting-h1-dual-target.md` 12.3). Its release job runs `prisma migrate deploy` and then `ensure-seed-version` (the FR-091 row). So on a live database that is first created by a release that already holds CR-03, CR-03's migration runs on an empty `config_checkpoints`, and the first checkpoint is the seed, made by `ensure-seed-version` afterwards.
+
+**(a) Snapshot today's masters for the seed and every pre-CR-03 checkpoint in the migration: rejected.** The masters at those save times are unknown, so the snapshot would be a guess labelled as a fact: a revert to such a checkpoint would put back master data that the checkpoint never held. That breaks DL-527 (4) (f), PRD rule (viii) and the DL-528 test. On the live site it would also do nothing: the table is empty when the migration runs.
+
+**(b) Live starts with no pre-CR-03 checkpoint, and the seed gets a real snapshot: chosen, if P-6 holds.** `ensure-seed-version` builds the master snapshot (the C3-1 builder) inside its one transaction and stores the seed with it. **That snapshot is a fact, not a guess:** on a fresh install the seed is made right after the migrations, when the masters are exactly what the migrations put there (the 15 Process Master items at 0, and the lists as installed). "Original configuration" then means "the portal as installed, master data included". **Consequence for the PM (P-6):** a revert to it puts the master data back to the install state (rates at 0, later materials soft-deleted, later items removed). The preview's counts show that before the password, and refusal (a) blocks it while an open estimate uses a later material. If the PM prefers the seed to stay configuration only, live has exactly one such row, and nothing else in this point changes.
+
+**It is impossible on live only under three conditions**, which the server cannot enforce for all time:
+
+1. the live database is first created by a release that holds CR-03 (CR-03 merges before H1's first production release; if go-live comes first, the seed and every save before CR-03 are configuration only on live too);
+2. P-6 as above;
+3. no image rollback to pre-CR-03 code happens on live. During that window an R1/R2 save writes a row with `master_snapshot_id` NULL (RISK-065, architecture 9.7.2).
+
+**The preview and the demo copy** keep their pre-CR-03 checkpoints, configuration only, after the migration, unless their databases are made new before CR-03 deploys (test data only, RISK-054; the delivery lead's choice, not needed).
+
+**So the server handling stays,** and the column stays nullable. Making it `NOT NULL` would make the migration fail on every database that holds an R2 checkpoint, and would break the image rollback. The handling is cheap, because R2's configuration only revert, with its refusal (Addendum 1 point 5 (c)), is today's code path. **What can go is the screen's share:** the "What it holds" column and the row label are dropped from SCR-21. The case is shown only where it happens: one short note in the revert dialog and its preview ("This checkpoint was saved before checkpoints held master data. Only the fields and formulas go back."), the refusal group (c) shown only when the preview returns it, and the Deleted list's `scope` read only by the dialog. The API keeps `scope` (the dialog needs it).
+
+**Hours.** Dropping the column and the row label saves **0.5 to 1 h** in C3-5. Way (b) adds **1 to 1.5 h** to C3-1 (the seed snapshot inside `ensure-seed-version`'s transaction, and a test that the seed's snapshot equals the installed masters). A full removal of the configuration only path (server, preview outcome, refusal group, states, tests: about 3 to 5 h) is **not** recommended: it needs the `NOT NULL` column, so the preview and the demo copy rebuilt, and it leaves the image-rollback window unhandled.
+
+### 9. DL-952 C4: the rollback runbook
+
+Written as **architecture section 9.7.2**, for the hosted and the Windows targets: (i) the image rollback first; (ii) the window effects; (iii) the read-only query that shows whether a deleted name has been reused, and that after a reuse only the release backup restores the old schema. It includes this addendum's effects (the function, purged rows, the restore). The release-notes lines are the product-manager's (C4).
+
+### 10. Stories and hours (sizing note v4)
+
+- **C3-1** +4.5 to 6.5 h: point 1 (1 to 1.5), point 2's function, guards, index and grants (1.5 to 2), point 3's restore branch and the audit pairing (1 to 1.5), way (b)'s seed snapshot (1 to 1.5). Its privilege and guard tests run as the runtime role and as the owner.
+- **C3-2** +0.5 to 1 h: `upsertMasterSnapshot`'s rule and the save's one retry.
+- **C3-3** +0.5 to 1 h: the automatic checkpoint uses `upsertMasterSnapshot`; interleaving (j) for a revert.
+- **C3-5** −0.5 to −1 h: no "What it holds" column (point 8).
+- **C3-7** +0.5 h: the audit-first order and its fault cases.
+- **New C3-8, Deleted checkpoints list and Restore (critical)**, 6.5 to 8.5 h; **new C3-9, Delete permanently (critical)**, 7 to 9.5 h.
+- **C3-6a** +1.5 to 2.5 h (the function, the guards and the pairing by name); **C3-6b** +0.5 to 1 h.
+
+**The total moves from 67.5–99.5 h to 88.5–129 h (+21 to 29.5 h; likely about 108 h).** Detail, lanes and the critical path in `cr03-checkpoint-master-data-sizing.md` v4.
+
+### 11. Issues for other roles
+
+- **ux-expert** (before C3-8 and C3-9; the build must match the design): the way into Deleted checkpoints from SCR-21 (for example a link with the count); the list with its empty, loading and failed states; each row's name, saved and deleted times and people, Automatic mark, the "matches the current state" and "name in use" marks; the Restore dialog with the password, its name-taken state (with `takenBy.name`; there is no rename, so the words point to deleting the listed one first), busy and step-up states, and its success notice; the Delete permanently dialog with the password, the warnings for an automatic and a current-matching checkpoint, "this cannot be undone", and honest backup words ("Backup copies made before today still hold it"), its busy and step-up states and success notice; "This undo point was deleted" on the revert result's undo link; SCR-16's two new kinds; the hide dialog's words (it now moves a checkpoint to Deleted checkpoints); SCR-21 without the "What it holds" column, and the one configuration only note in the revert dialog (point 8).
+- **product-manager:** P-1 to P-6; FR-141 extended or a new FR; AC-CR3-24 (e) and AC-CR3-25 rewritten (point 7); A-CR3-7 replaced; NFR-034's "a delete frees nothing" kept for the hide only; NFR-004 at nine actions; whether the two 1 s budgets become NFRs; the release-notes lines of DL-952 C4, now including Restore and Delete permanently; the scope change logged under rule 6.
+- **master:** RISK-064 restated (point 2); RISK-065 restated (a purge can re-open the schema way back; an R-B restore brings purged checkpoints back); `critical-review` on C3-8 and C3-9 (§9 (2): step-up actions, and C3-9 can lose data by design); whether point 1 meets DL-952 C1 as "closed in the database".
+- **scrum-master:** cut C3-8 and C3-9 with `critical-review`; C3-9 needs C3-1, C3-7 and C3-8's list.
