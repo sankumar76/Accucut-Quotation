@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | Author | solution-architect |
-| Date | 2026-12-01 |
-| Status | Proposed. This is a sizing note, not yet an ADR. ADR-022 is written when CR-03 is approved |
+| Date | 2026-12-01; **v2 2026-12-23**: the checkpoint delete (DL-949, FR-141) is designed and sized, the delivery lead's four delete answers (all A) are applied, and the order against AQP-667 (ADR-025) is set |
+| Status | Proposed. The design is now recorded in **ADR-022** (Proposed, 2026-12-23). Where this note and ADR-022 differ, ADR-022 wins |
 | Decision it sizes | Delivery lead, 2026-12-02: a checkpoint saves and restores the worksheet set-up **and** the master data. Estimates, their history, approvals and audit trail are not reverted. Built after G8, before or alongside H1 |
-| Code read | `origin/master` at `be8d37f1`. All `file:line` references below are to that commit |
+| Code read | `origin/master` at `be8d37f1`. All `file:line` references below are to that commit. v2 re-read the checkpoint migration, service, repository, step-up service and audit events at records-u `025684ec` (ADR-022, "Code read") |
 | Not covered | The FR wording. The product-manager writes it in parallel |
 
 ## 1. How it works today
@@ -18,7 +18,7 @@
 
 ## 2. What CR-03 needs (proposed design)
 
-**Data model. One new migration**, wrapped in `BEGIN;`/`COMMIT;` as the DEF-163 rule requires (`tests/unit/migration-transactions.test.ts`). The 31 applied migrations are frozen by SHA-256, so `20261120120000` is **not** edited.
+**Data model. One new migration**, wrapped in `BEGIN;`/`COMMIT;` as the DEF-163 rule requires (`tests/unit/migration-transactions.test.ts`), **with `SET LOCAL lock_timeout = '5s';` as its second statement (ADR-025 Decision 1; v2)**. The applied migrations are frozen by SHA-256 (31 today, 33 once AQP-667 merges), so `20261120120000` is **not** edited.
 - A new table `master_snapshots`: `id`, `content_hash` (SHA-256, UNIQUE), `snapshot` (JSONB, CHECK that it is an object), `created_by`, `created_at`. The table is immutable, with the usual `REVOKE UPDATE, DELETE, TRUNCATE` and `forbid_immutable_change` triggers. Class **Restricted**.
 - `config_checkpoints` gets two new columns: `master_snapshot_id` (nullable FK, no cascade) and `kind` (`MANUAL`, or `AUTO_BEFORE_REVERT`, the automatic checkpoint described below). `ADD COLUMN` is DDL, so the row triggers do not fire. Existing checkpoints get NULL, which means "configuration only". They cannot be backfilled, because nobody knows what the masters held then.
 - **What the snapshot holds:** `process_items` (id, name, unit, default value); `customer_rates` grouped by customer; `materials` (all values and `deleted_at`, but not the hidden or system rows); `treatments` (not the system rows); `exchange_rates`. **It leaves out customer identity and contact data.** That data is Confidential personal data, an immutable table could never erase it, and estimates refer to customers by FK (see OQ-CR03-1).
@@ -81,6 +81,13 @@
 - **(g)** DL-528's notice is replaced under CR-03 (see section 5).
 - **(h) Order against H1.** Either order works technically. **Recommendation: merge CR-03 before the H1 data-move rehearsal**, so the rehearsal's manifest already includes `master_snapshots`. If CR-03 runs alongside H1, re-run the rehearsal after CR-03 merges (R-C3-5). The release plan decides.
 
+**The delete, a hide (v2; DL-949, FR-141; full design in ADR-022 Decisions 1 to 4).** The delivery lead answered all four delete questions **A** (OQ-PM-35 to OQ-PM-38, 23 Dec): the current checkpoint and an automatic one may be deleted, each with a warning; a hidden name is free again; "Original configuration" can never be deleted.
+- **Storage: two columns on `config_checkpoints`, not a separate table.** `hidden_at` and `hidden_by` go in C3-1's one migration. The runtime role gets a column `UPDATE` grant on those two only. The row trigger is split: `DELETE` stays forbidden by `forbid_immutable_change`, and a new `BEFORE UPDATE` guard allows one change only. That change is a one-way hide of a row that is not the seed, with every other column pinned (`to_jsonb(NEW) - hidden = to_jsonb(OLD) - hidden`). `master_snapshots` is never touched. A separate hide table was rejected because a partial index cannot express "unique among visible" across two tables (ADR-022 option 2B).
+- **Name rule (OQ-PM-37 A):** `uq_config_checkpoints_name_lower` becomes `... ON (lower(name)) WHERE hidden_at IS NULL`. Under B it would have stayed as it is.
+- **Route:** `DELETE /api/v1/config/checkpoints/{id}` with `{password}`. The order is the role, then 404 (unknown or hidden), then 409 `CHECKPOINT_PROTECTED` (the seed, `created_by IS NULL`), then the password on the shared `stepup` key. One transaction follows: `FOR NO KEY UPDATE NOWAIT` (409 `CHECKPOINT_BUSY` while a revert to it, or another delete, is in flight), the one-row `UPDATE`, and `config.checkpoint_hidden` (kind "Checkpoint delete", no values). The answer is 204.
+- **Revert gains one statement:** its transaction first takes `FOR SHARE` on its visible checkpoint, so it cannot revert to a row that was hidden after its checks.
+- **Every Admin-facing read filters `hidden_at IS NULL`** (the list, "Current", the repeated-save warning, revert).
+
 ## 3. Risks
 
 | ID | Risk | Mitigation |
@@ -93,28 +100,43 @@
 | R-C3-6 | **Rate confidentiality (NFR-002)** and a public repository | The new repository and the snapshot builder go on the blocked list of `tests/security/engineer-import-rule.test.ts`. Only the Admin's routes answer, and their answers and notices carry names and counts, never values. Tests use placeholder figures only, and the migration seeds no rate (ADR-014). The snapshot is never logged |
 | R-C3-7 | Personal data in an immutable table | Customer contact data is not snapshotted (OQ-CR03-1) |
 | R-C3-8 | Old checkpoints have no master data | Labelled "Configuration only", and they revert the configuration as they do today |
+| R-C3-9 (v2) | **The hide's trigger exception weakens the checkpoint table's immutability** (a guard bug could let a name, version or snapshot link change) | The guard pins every column but the two hide columns through a `jsonb` comparison, so a later column is pinned too. Only a column grant is given. Migration tests run as the runtime role and as the owner, one refusal per column, plus un-hide, re-hide, seed hide, `DELETE` and `TRUNCATE`. C3-1 is in the combined review (C3-6a) |
+| R-C3-10 (v2) | **A reused name makes a schema rollback impossible** (the full unique index cannot be rebuilt) | An image rollback needs no schema change and stays the normal way back. In the R1/R2 code, hidden rows are listed again until the roll-forward, and the release notes say so. After a reuse, the schema way back is the release backup. Proven on an invented copy in C3-1 (ADR-022 Decision 1 point 8) |
+| R-C3-11 (v2) | **CR-03's migration deployed before AQP-667's pre-flight exists** (RISK-063) | The file carries the `lock_timeout` line from its first commit. AQP-667 is planned to merge first. If C3-1 is ready first, it does not wait, and its first preview deploy follows RISK-063's interim rule (DL-951 C2) |
 
-**Open questions (product-manager, needed before the stories are Ready).**
-- **OQ-CR03-1:** Are customers (name, short name, contacts) reverted? Recommendation: no. Only their rates are reverted.
-- **OQ-CR03-2:** When a material added after the checkpoint is in use: refuse the revert (recommended), or keep that row?
-- **OQ-CR03-3:** Accept that an approved estimate cannot be unlocked while its material is deleted (today's rule)?
-- **OQ-CR03-4:** Are the settings (mail) master data? Recommendation: no.
-- **OQ-CR03-5:** Show the automatic "Before revert …" checkpoint in the list? Recommendation: yes, marked "Automatic".
+**Open questions: none left (v2).** The architect's OQ-CR03-1 to OQ-CR03-5 were answered on 2 Dec as recommended (DL-530, DL-531; PRD OQ-PM-21, 26, 27, 28, 29). The delete questions OQ-PM-35 to OQ-PM-38 were answered **A** on 23 Dec (relayed by the coordinator; the decision-log row is master's). PRD AC-CR3-24 is to be rewritten to those answers (product-manager).
 
 ## 4. Sizing (8 h per developer-day, test-first; the tests are inside each story)
 
+**v2 (23 Dec): the delete is one new story, C3-7, plus small additions folded into C3-1, C3-2, C3-3, C3-6a and C3-6b.** The 1 Dec hours are shown in brackets where a row changed.
+
 | Story | Scope | Tests | Migration | Hours |
 |---|---|---|---|---|
-| C3-1 Snapshot model | `master_snapshots`, the two `config_checkpoints` columns, triggers and grants. Snapshot builder (REPEATABLE READ), canonical JSON and hash as a pure function in `lib`, de-duplication | Migration test (BEGIN/COMMIT rule, immutability, grants). Unit tests of the canonical hash (key order, decimal text). Integration: the snapshot equals the tables | **Yes, the only one** | 7–10 |
-| C3-2 Save and list with masters | Save writes the pair. The list returns `current` and `scope`. The table uses the server's flag | Unit tests of the service and the route schema. Integration: change one rate, and the checkpoint stops being Current and shows Revert | No | 5–7 |
-| C3-3 **Revert with masters (critical)** | Pure plan and refusals. Locks, set-based apply, automatic checkpoint, route by checkpoint ID, path for old checkpoints | Round trip and undo, deep-equal per master. Injected failure at each step. Revert against an edit, and two reverts. Refusals. Name swap. Exchange rate not unset. Approved calculation and approval rows identical (extend `checkpoints-estimates.test.ts`). A draft's next Calculate uses the restored values | No | 16–24 |
+| C3-1 Snapshot model | `master_snapshots`, the `config_checkpoints` columns, triggers and grants. Snapshot builder (REPEATABLE READ), canonical JSON and hash as a pure function in `lib`, de-duplication. **v2:** the `lock_timeout` line; `hidden_at`, `hidden_by` and their CHECK and FK; the column grant; the trigger split and the guard function; the partial unique name index; the rollback note | Migration test (BEGIN/COMMIT and `lock_timeout` rules, immutability, grants). Unit tests of the canonical hash (key order, decimal text). Integration: the snapshot equals the tables. **v2:** the guard as the runtime role and the owner (one hide accepted; every pinned column, un-hide, re-hide, seed hide, `DELETE` and `TRUNCATE` refused); `has_column_privilege` on exactly two columns; a hidden name reused, and a visible duplicate refused; image and schema rollback on an invented copy | **Yes, the only one** | **9.5–13.5** (7–10) |
+| C3-2 Save and list with masters | Save writes the pair. The list returns `current` and `scope`. The table uses the server's flag. **v2:** every list, "Current" and repeated-save read leaves out hidden rows | Unit tests of the service and the route schema. Integration: change one rate, and the checkpoint stops being Current and shows Revert. **v2:** a hidden row is in no list, is never Current and is never named by the warning | No | **5.5–8** (5–7) |
+| C3-3 **Revert with masters (critical)** | Pure plan and refusals. Locks, set-based apply, automatic checkpoint (its name holds the target and the time, which the C3-7 dialog reads), route by checkpoint ID, path for old checkpoints. **v2:** visible-only lookup; `FOR SHARE` on the checkpoint as the first statement of the transaction | Round trip and undo, deep-equal per master. Injected failure at each step. Revert against an edit, and two reverts. Refusals. Name swap. Exchange rate not unset. Approved calculation and approval rows identical (extend `checkpoints-estimates.test.ts`). A draft's next Calculate uses the restored values. **v2:** a revert to a checkpoint hidden after its pre-checks gives 404 and writes nothing | No | **17–25.5** (16–24) |
 | C3-4 Audit | `config.reverted` counts, `master.*` rows through `recordMany`, words on SCR-16 | Unit tests of the shapes. Integration: one entry per changed row, no values in `config.reverted` | No | 4–6 |
 | C3-5 SCR-21 | Dialog text (configuration and masters, drafts on their next Calculate), counts in the notice, undo, label for old checkpoints. The ux-expert's mock-up first | Unit tests of the screen. E2E at three widths. Confidentiality scan | No | 5–8 |
-| C3-6a Combined security-and-quality review (§9 (2)) | One reviewer pass over C3-1 to C3-5: data loss, transactions, lock order, NFR-002, step-up and audit. Then the fixes of any Blocker or Critical finding, and the re-review | The reviewer re-runs the injected-failure and concurrency suites | No | 4–6 (review 2–3, fixes and re-review 2–3) |
-| C3-6b Documentation | ADR-022, architecture sections 4.5, 5.1, 6 and 8, the data-move manifest line, README rollback note | n/a | No | 2–3 |
-| **Total** | | | **1 migration** | **43–64 h = 5.5–8 developer-days (likely about 6.5)** |
+| **C3-7 Delete (hide) a checkpoint (critical, v2)** | Service `deleteCheckpoint`: role, 404, 409 `CHECKPOINT_PROTECTED` for the seed, password on the shared `stepup` key, then one transaction (`NOWAIT` lock, 409 `CHECKPOINT_BUSY`, one-row hide, the audit entry); repository `hideCheckpoint`; route `DELETE /api/v1/config/checkpoints/{id}` and its manifest row (`ADMIN_ONLY`); the event `config.checkpoint_hidden` ("Checkpoint delete" on SCR-16). SCR-21: the Delete button (none on the seed row), the dialog with the password, the "matches the current state" warning (OQ-PM-35 A) and the "undo point of the revert of …" warning (OQ-PM-36 A), the success notice, the AC-CR3-25 words. The ux-expert's mock-up first (not counted). Service and route 3.5–4.5 h, tests 5–7 h, screen 3–4 h | Written first. AC-CR3-18 to AC-CR3-26, one case each, on real PostgreSQL with invented values: row counts and checksums unchanged; not revertable by any path; step-up (none, wrong, locked); exactly one entry, Admin-only, none on refusal; a fault injected between the hide and the entry, and after both; role matrix, response scan, import-rule list; the current, automatic, reused-name and seed cases; two deletes, and a delete against a revert, started together; NFR-044 timed at the NFR-011 volume with 100 checkpoints. Screen unit tests and E2E at three widths | No (its columns are in C3-1) | **11.5–15.5** |
+| C3-6a Combined security-and-quality review (§9 (2)) | One reviewer pass over C3-1 to C3-5 **and C3-7**: data loss, transactions, lock order, NFR-002, step-up and audit, **and the C3-1 guard**. Then the fixes of any Blocker or Critical finding, and the re-review | The reviewer re-runs the injected-failure and concurrency suites, the delete's included | No | **5.5–8** (4–6) |
+| C3-6b Documentation | ADR-022 (written, v2) kept to the build; architecture sections 4.5, 5.1, 6 and 8 as built; the data-move manifest line; README rollback note, **including the hidden-rows effect of an image rollback (R-C3-10)** | n/a | No | **2.5–4** (2–3) |
+| **Total** | | | **1 migration** | **60.5–88.5 h = 7.5–11 developer-days (likely about 74 h, 9.25 days).** It was 43–64 h. The delete adds 17.5–24.5 h: C3-7 11.5–15.5, plus 6–9 folded into other stories |
 
-The critical path is C3-1 → C3-3 → C3-6a. C3-2, C3-4 and C3-5 can run in parallel with C3-3, so two developers need about 4 to 5 working days end to end.
+**Not in the total:** AQP-667 (ADR-025's story, 11.5 h, 9 to 14), which has its own Jira story. CR-03 and AQP-667 together come to 69.5–102.5 h.
+
+**Critical stories (§9 (2), DL-949 (7)):** **C3-3** (the revert, data-loss ground) and **C3-7** (the delete, a step-up action) carry `critical-review`. C3-1 is not labelled by DL-949, but its guard decides whether the delete can open a checkpoint's content. So the one combined review (C3-6a) covers it by name, and the scrum-master checks it by its actions (DL-302).
+
+**Order and critical path (two developers).**
+
+| Lane | Stories, in order | Hours |
+|---|---|---|
+| A | C3-1 → C3-3 → C3-4 | 30.5–45 |
+| B | **AQP-667** (during C3-1; it touches no CR-03 file) → C3-2 (after C3-1) → C3-7 (after C3-1 and C3-2) → C3-5 | 31–45.5 (AQP-667 at 9–14) |
+| Both | C3-6a, the combined review of C3-1, C3-3 and C3-7 (and a read of the rest), then the fixes. C3-6b is the architect's, beside the review | 5.5–8 |
+
+- **The critical path is C3-1 → C3-3 → C3-6a** (32–47 h). C3-7 runs beside C3-3 and needs only C3-1's migration and C3-2's visible-only reads.
+- **AQP-667 lands before C3-1 merges, or in the same change** (ADR-025 Decision 5; DL-951 C2). It starts in lane B on day 1, so it is normally merged before C3-1 is ready. C3-1's file carries `SET LOCAL lock_timeout = '5s';` from its first commit either way. If C3-1 is ready first, it does not wait, and its first preview deploy follows RISK-063's interim rule. The CR-03 package for the customer's server carries both.
+- **End to end**, two developers need about 37 to 54 working hours each, about **4.5 to 7 working days** (likely about 6). It was 4 to 5, without AQP-667 and the delete. A third developer shortens lane B by taking C3-5 and AQP-667, but not the critical path.
 
 ## 5. Hardening-window UX item: warn when this version already has a checkpoint
 

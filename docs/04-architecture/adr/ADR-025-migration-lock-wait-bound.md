@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Proposed** 2026-12-23, for `master` to log. Nothing is built: no migration, script or test is changed by this ADR |
+| Status | **Accepted** 2026-12-23 by master's view DL-951, with conditions C1 to C3 on its story (Jira AQP-667). Proposed earlier the same day. Nothing is built yet. DL-951 (4) (a): the NFR-012 driver below holds for the lock **wait** only; how long a file then holds a lock is set by that file's sizing (Decision 2) |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); the delivery lead (scheduling) |
 | Related | DEF-239 (the incident, `docs/07-qa/defects/DEF-239-*.md`); DEF-163 (Jira AQP-527, GitHub #898) and the migration transaction rule (#901, `migration-transactions-note.md`); the deploy lock (#903, `Enter-AccucutDeployLock`); FR-091 (install and update); NFR-012 (availability), NFR-013 (recovery); ADR-015 (Windows runtime), ADR-021 (two deploy targets); `hosting-h1-dual-target.md` sections 12.2 and 13; `data-move.md`; architecture sections 3 (`db` row), 5.6, 9.7 and 9.9 |
