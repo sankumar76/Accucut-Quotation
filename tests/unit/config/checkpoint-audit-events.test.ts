@@ -21,9 +21,10 @@ describe('the event names the checkpoint guards count', () => {
     for (const literal of literals) expect(known.has(literal ?? ''), `${literal ?? ''} is not one of the three event names`).toBe(true);
   });
 
-  it('the guard counts the hide and the restore entries as SQL literals equal to the constants', () => {
+  it('the guards count the hide and the restore entries, and the delete guard looks for the deleted entry, as SQL literals equal to the constants', () => {
     expect(sql).toContain(`event = '${CHECKPOINT_HIDDEN_EVENT}'`);
     expect(sql).toContain(`event = '${CHECKPOINT_RESTORED_EVENT}'`);
+    expect(sql).toContain(`event = '${CHECKPOINT_DELETED_EVENT}'`);
   });
 
   it('the guards look at the checkpoint object type, by the constant', () => {

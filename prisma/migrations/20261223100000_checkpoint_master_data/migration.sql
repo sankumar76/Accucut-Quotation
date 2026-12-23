@@ -15,6 +15,14 @@
 --      `to_jsonb` comparison) unchanged, and the checkpoint's `config.checkpoint_hidden` audit entry already written (one more of them than `config.checkpoint_restored` entries). A statement trigger
 --      (`trg_config_checkpoints_one_row_update`, transition table) refuses a statement that changes more than one row (DL-952 C1). All of it binds the owner too.
 --   6. `idx_config_checkpoints_master_snapshot_id`, the referencing side of the new FK.
+--   7. The permanent delete (Addendum 2 point 2), the narrowest exception to "never deleted": ONE `SECURITY DEFINER` function, `purge_hidden_checkpoint(uuid)`, owned by accucut_owner, EXECUTE to the runtime role alone
+--      (the pattern of `prune_heartbeat_runs`, 20261119120000). The runtime role keeps NO DELETE on either table. A row guard (`config_checkpoints_guard_delete`) lets a DELETE through only for a hidden, non-seed
+--      checkpoint whose `config.checkpoint_deleted` entry already exists, and a statement trigger bounds a DELETE to one row on each table. The function deletes that one checkpoint and then its snapshot, but only when
+--      no checkpoint, listed or hidden, still names it, under SHARE ROW EXCLUSIVE on `master_snapshots` (a writer's ROW EXCLUSIVE conflicts, so a save or a revert that reuses the snapshot is never orphaned). It must run
+--      in READ COMMITTED (it refuses any other isolation), so the orphan check takes a fresh snapshot after the lock is granted. Its own `lock_timeout` is 200 ms (DL-957 C6): the purge yields to a save and a revert, and a
+--      timeout is SQLSTATE 55P03. `master_snapshots` keeps its UPDATE and TRUNCATE refusals; its DELETE is bound by the foreign key (a referenced snapshot cannot go for any role) and the one-row trigger.
+--
+-- THE FUNCTION'S OWNER AND GRANT are guarded by the existence of their roles, as in 20261119120000: a cluster that never ran deploy/db/create-roles.psql must not stop every migration.
 --
 -- `idx_audit_log_object` (20261222120000) serves the guard's count of a checkpoint's audit entries. A test asserts it exists.
 --
@@ -30,16 +38,20 @@
 --   Schema rollback (drop the columns and the table, restore the full unique index and the old trigger): possible ONLY while no hidden name has been reused. After a hidden checkpoint's name is saved again, two rows
 --   hold one name in any letter case and the full unique index can no longer be built: the statement below fails, the transaction rolls back and nothing changes. The way back after a reuse is the release backup
 --   (`update.ps1` takes it before migrating). Run the block in this order, as the owner, in one transaction; the last statement forgets the migration (the folder name is the final one).
---   Lost on a schema rollback: every snapshot (the checkpoints keep their name, version and creator) and every hide (a hidden checkpoint is listed again).
+--   Lost on a schema rollback: every snapshot (the checkpoints keep their name, version and creator) and every hide (a hidden checkpoint is listed again). A checkpoint that was deleted permanently stays gone; the way back
+--   to it is the release backup too (a backup made before the delete still holds it, DL-957 (7)).
 -- SCHEMA ROLLBACK SQL BEGIN
+--   DROP TRIGGER "trg_config_checkpoints_one_row_delete" ON "config_checkpoints";
 --   DROP TRIGGER "trg_config_checkpoints_one_row_update" ON "config_checkpoints";
 --   DROP TRIGGER "trg_config_checkpoints_guard_update" ON "config_checkpoints";
---   DROP TRIGGER "trg_config_checkpoints_forbid_delete" ON "config_checkpoints";
+--   DROP TRIGGER "trg_config_checkpoints_guard_delete" ON "config_checkpoints";
 --   CREATE TRIGGER "trg_config_checkpoints_forbid_change" BEFORE UPDATE OR DELETE ON "config_checkpoints" FOR EACH ROW EXECUTE FUNCTION "forbid_immutable_change"();
 --   DROP INDEX "uq_config_checkpoints_visible_name_lower";
 --   CREATE UNIQUE INDEX "uq_config_checkpoints_name_lower" ON "config_checkpoints"(lower("name"));
 --   ALTER TABLE "config_checkpoints" DROP COLUMN "master_snapshot_id", DROP COLUMN "kind", DROP COLUMN "hidden_at", DROP COLUMN "hidden_by";
 --   DROP TABLE "master_snapshots";
+--   DROP FUNCTION "purge_hidden_checkpoint"(uuid);
+--   DROP FUNCTION "config_checkpoints_guard_delete"();
 --   DROP FUNCTION "config_checkpoints_guard_update"();
 --   DROP FUNCTION "one_row_per_statement"();
 --   DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261223100000_checkpoint_master_data';
@@ -67,8 +79,10 @@ ALTER TABLE "master_snapshots" ADD CONSTRAINT "fk_master_snapshots_created_by" F
 -- Immutable like `config_versions`: the runtime role keeps SELECT and INSERT (the default privileges) and loses the rest, and the shared trigger function refuses every change for every role.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "master_snapshots" FROM "accucut_app";
 
-CREATE TRIGGER "trg_master_snapshots_forbid_change"
-    BEFORE UPDATE OR DELETE ON "master_snapshots"
+-- UPDATE is refused to every role by the shared function. DELETE is NOT refused by a trigger: the one function below removes a snapshot that no checkpoint names (point 8 of the header), and two things guard it for every
+-- other caller: the foreign key from `config_checkpoints` (no cascade, so a referenced snapshot cannot go) and the one-row statement trigger. The runtime role has no DELETE privilege at all.
+CREATE TRIGGER "trg_master_snapshots_forbid_update"
+    BEFORE UPDATE ON "master_snapshots"
     FOR EACH ROW EXECUTE FUNCTION "forbid_immutable_change"();
 
 CREATE TRIGGER "trg_master_snapshots_forbid_truncate"
@@ -144,12 +158,29 @@ BEGIN
 END;
 $$;
 
--- 5c. The old row trigger (UPDATE and DELETE, for every row) is replaced by one for DELETE (unchanged behaviour), the guard, and the statement trigger. The TRUNCATE trigger stays as it was.
+-- 5c. The guard of a DELETE (Addendum 2 point 2): a row goes only when it is hidden (never a listed checkpoint), it is not the seed, and its `config.checkpoint_deleted` entry already exists. A checkpoint ID is a random
+-- UUID that never returns, so that entry can only record this deletion. Every other DELETE is refused, for every role.
+CREATE FUNCTION "config_checkpoints_guard_delete"() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = pg_catalog
+AS $$
+BEGIN
+    IF OLD.hidden_at IS NOT NULL AND OLD.created_by IS NOT NULL AND EXISTS (
+        SELECT 1 FROM public.audit_log WHERE object_type = 'config_checkpoint' AND object_id = OLD.id AND event = 'config.checkpoint_deleted'
+    ) THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'Table "%" is immutable: this % is not the permanent delete of one hidden checkpoint with its audit entry.', TG_TABLE_NAME, TG_OP
+        USING ERRCODE = 'integrity_constraint_violation';
+END;
+$$;
+
+-- The old row trigger (UPDATE and DELETE, for every row) is replaced by the delete guard, the update guard, and the statement triggers. The TRUNCATE trigger stays as it was.
 DROP TRIGGER "trg_config_checkpoints_forbid_change" ON "config_checkpoints";
 
-CREATE TRIGGER "trg_config_checkpoints_forbid_delete"
+CREATE TRIGGER "trg_config_checkpoints_guard_delete"
     BEFORE DELETE ON "config_checkpoints"
-    FOR EACH ROW EXECUTE FUNCTION "forbid_immutable_change"();
+    FOR EACH ROW EXECUTE FUNCTION "config_checkpoints_guard_delete"();
 
 CREATE TRIGGER "trg_config_checkpoints_guard_update"
     BEFORE UPDATE ON "config_checkpoints"
@@ -159,5 +190,78 @@ CREATE TRIGGER "trg_config_checkpoints_one_row_update"
     AFTER UPDATE ON "config_checkpoints"
     REFERENCING OLD TABLE AS changed
     FOR EACH STATEMENT EXECUTE FUNCTION "one_row_per_statement"();
+
+CREATE TRIGGER "trg_config_checkpoints_one_row_delete"
+    AFTER DELETE ON "config_checkpoints"
+    REFERENCING OLD TABLE AS changed
+    FOR EACH STATEMENT EXECUTE FUNCTION "one_row_per_statement"();
+
+CREATE TRIGGER "trg_master_snapshots_one_row_delete"
+    AFTER DELETE ON "master_snapshots"
+    REFERENCING OLD TABLE AS changed
+    FOR EACH STATEMENT EXECUTE FUNCTION "one_row_per_statement"();
+
+-- 6. The permanent delete. The one argument is a checkpoint ID, which names at most one row (the primary key), so no caller value widens it. Every table is named in full and the search_path is pinned, the usual
+-- defence of a SECURITY DEFINER function. The function writes no audit entry (the registry owns the shapes; the delete guard above requires the service to have written it first).
+--   1. Deletes the one hidden, non-seed checkpoint (the row guard checks its entry). No such row: no_data_found, which the service maps to 404 (it cannot normally happen: the service locked the row first).
+--   2. When the checkpoint named a snapshot: takes SHARE ROW EXCLUSIVE on master_snapshots, which conflicts with a writer's ROW EXCLUSIVE and with itself, then deletes that snapshot only if no checkpoint names it.
+--      The count is read by a statement that starts AFTER the lock is granted, which is why the function needs READ COMMITTED (a REPEATABLE READ snapshot would predate a writer that committed while this waited).
+-- The wait for that lock is bounded by the function's own lock_timeout of 200 ms (DL-957 C6): a purge that meets a revert (which holds ROW EXCLUSIVE for seconds) stops with 55P03, which the service answers as
+-- 409 CHECKPOINT_BUSY with nothing written. The SET clause applies only while the function runs.
+CREATE FUNCTION public.purge_hidden_checkpoint(p_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+SET lock_timeout = '200ms'
+AS $$
+DECLARE
+    snapshot_id uuid;
+BEGIN
+    IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'purge_hidden_checkpoint runs in READ COMMITTED only.'
+            USING ERRCODE = 'invalid_transaction_state';
+    END IF;
+
+    DELETE FROM public.config_checkpoints
+    WHERE id = p_id AND hidden_at IS NOT NULL AND created_by IS NOT NULL
+    RETURNING master_snapshot_id INTO snapshot_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No hidden checkpoint to delete.' USING ERRCODE = 'no_data_found';
+    END IF;
+
+    IF snapshot_id IS NOT NULL THEN
+        LOCK TABLE public.master_snapshots IN SHARE ROW EXCLUSIVE MODE;
+        DELETE FROM public.master_snapshots
+        WHERE id = snapshot_id AND NOT EXISTS (SELECT 1 FROM public.config_checkpoints WHERE master_snapshot_id = snapshot_id);
+    END IF;
+END;
+$$;
+
+COMMENT ON FUNCTION public.purge_hidden_checkpoint(uuid) IS
+  'Permanently deletes one hidden, non-seed checkpoint whose config.checkpoint_deleted entry exists, and its snapshot when no checkpoint names it. SECURITY DEFINER, READ COMMITTED only, lock_timeout 200 ms. The one removal the runtime role may make from config_checkpoints and master_snapshots (CR-03, AQP-669).';
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'accucut_owner') THEN
+    ALTER FUNCTION public.purge_hidden_checkpoint(uuid) OWNER TO accucut_owner;
+  ELSE
+    RAISE NOTICE 'The role accucut_owner does not exist in this cluster, so purge_hidden_checkpoint(uuid) stays with the role that ran the migration. Run deploy/db/create-roles.psql and set the owner again.';
+  END IF;
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.purge_hidden_checkpoint(uuid) FROM PUBLIC;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'accucut_app') THEN
+    GRANT EXECUTE ON FUNCTION public.purge_hidden_checkpoint(uuid) TO accucut_app;
+  ELSE
+    RAISE NOTICE 'The role accucut_app does not exist in this cluster, so it was not granted EXECUTE on purge_hidden_checkpoint(uuid). Run deploy/db/create-roles.psql and grant it again.';
+  END IF;
+END
+$$;
 
 COMMIT;

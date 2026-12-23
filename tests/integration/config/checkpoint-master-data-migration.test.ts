@@ -122,7 +122,6 @@ describe('master_snapshots (AC-C31-1)', { timeout: 180_000 }, () => {
 
   describe.each([
     ['UPDATE', "UPDATE master_snapshots SET snapshot = '{\"changed\": true}'::jsonb WHERE id = $1::uuid"],
-    ['DELETE', 'DELETE FROM master_snapshots WHERE id = $1::uuid'],
     ['TRUNCATE', 'TRUNCATE master_snapshots CASCADE'],
   ])('%s', (command, statement) => {
     it('is refused to the runtime role, by privilege', async () => {
@@ -134,6 +133,21 @@ describe('master_snapshots (AC-C31-1)', { timeout: 180_000 }, () => {
       const refusal = await refusalOf(() => db.owner.query(statement, command === 'TRUNCATE' ? [] : [snapshotId]));
       expect(refusal.code).toBe(INTEGRITY_VIOLATION);
       expect(refusal.message).toContain('master_snapshots');
+    });
+  });
+
+  describe('DELETE', () => {
+    it('is refused to the runtime role, by privilege', async () => {
+      const refusal = await refusalOf(() => db.runtime.query('DELETE FROM master_snapshots WHERE id = $1::uuid', [snapshotId]));
+      expect(refusal.code).toBe(INSUFFICIENT_PRIVILEGE);
+    });
+
+    it('is refused to the owner for a snapshot a checkpoint names: the foreign key, with no cascade (the purge function is the only caller that may remove an unnamed one)', async () => {
+      const version = await db.version(1);
+      await db.checkpoint({ name: 'Invented snapshot holder', versionId: version, createdBy: admin, snapshotId });
+      const refusal = await refusalOf(() => db.owner.query('DELETE FROM master_snapshots WHERE id = $1::uuid', [snapshotId]));
+      expect(refusal.code).toBe('23503');
+      expect(refusal.constraint).toBe('fk_config_checkpoints_master_snapshot_id');
     });
   });
 
