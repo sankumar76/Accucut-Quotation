@@ -2,12 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
 import type { MasterSnapshot } from '@/lib/config/master-snapshot';
+import type { AutomaticCheckpointNamer } from '@/lib/config/revert-plan-types';
 import { UNLOCK_MATERIAL_DELETED_MESSAGE } from '@/lib/estimate/unlock-words';
 import { MATERIAL_DELETED_CODE } from '@/lib/estimate/calculate-words';
 import { StepUpFailed } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import type { TransactionRunner } from '@/server/repositories/transaction';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import type { AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
@@ -22,6 +24,7 @@ import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher } from '../../support/builders/user';
 import { defined } from '../../support/defined';
 import { inputAfterAx } from '../../support/insert-specs';
+import { createHoldingRunner } from '../../support/hold-before-commit';
 import { revertDependenciesOver, saveMasterCheckpointByHand } from '../../support/revert-dependencies';
 
 /**
@@ -64,20 +67,21 @@ function stepUp() {
 }
 
 /** The checkpoint service over the real repositories, with the audit service and a gate that holds each caller at the password step until every party has arrived. */
-function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void> } = {}): ConfigCheckpointService {
+function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void>; namer?: AutomaticCheckpointNamer; transactions?: TransactionRunner } = {}): ConfigCheckpointService {
   const real = stepUp();
   return createConfigCheckpointService({
     configurations: configurations(),
     checkpoints: createConfigCheckpointRepository(db().prisma),
     masters: db().masterRepository,
     ...revertDependenciesOver(db().prisma),
+    ...(over.namer === undefined ? {} : { nameAutomaticCheckpoint: over.namer }),
     stepUp: {
       verifyStepUp: async (caller, password) => {
         await over.gate?.();
         return real.verifyStepUp(caller, password);
       },
     },
-    transactions: db().transactions,
+    transactions: over.transactions ?? db().transactions,
     audit: over.audit ?? db().audit,
     cache: createConfigVersionCache(),
   });
@@ -376,7 +380,7 @@ describe('AC-C33a-7: the whole is one transaction, and two writers leave one win
   }
 });
 
-describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint, against the hide and the permanent delete', () => {
+describe('DL-952 C3 and DL-957 C6 (j): a revert that holds its checkpoint, against the hide and the permanent delete', () => {
   const PURGE = 'SELECT public.purge_hidden_checkpoint($1::uuid)';
   let counter = 0;
 
@@ -434,7 +438,7 @@ describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint
     expect(await fingerprint()).toEqual(before);
   });
 
-  it('(j) 5a: the revert has stored its automatic checkpoint first: the permanent delete of a hidden checkpoint on the same state cannot take the table lock (55P03), the snapshot stays, and the revert commits referring to it', async () => {
+  it('(j) revert first: the revert has stored its automatic checkpoint first: the permanent delete of a hidden checkpoint on the same state cannot take the table lock (55P03), the snapshot stays, and the revert commits referring to it', async () => {
     const target = await masterCheckpoint('Invented Purge Race Target');
     // Today's state is then the one the hidden checkpoint holds (a rate no other checkpoint has), so the revert's automatic checkpoint names that same snapshot row.
     const hidden = await hiddenCheckpointOnToday();
@@ -460,7 +464,7 @@ describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint
     expect(await exists('master_snapshots', hidden.snapshotId)).toBe(true);
   });
 
-  it('(j) 5b: the permanent delete committed first: the revert stores the snapshot again under the same hash, and commits', async () => {
+  it('(j) purge first: the permanent delete committed first: the revert stores the snapshot again under the same hash, and commits', async () => {
     const target = await masterCheckpoint('Invented Purge First Target');
     const hidden = await hiddenCheckpointOnToday();
     await auditEntry('config.checkpoint_deleted', hidden.id);
@@ -470,5 +474,185 @@ describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint
     const answer = await checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: today });
     const { rows } = await db().owner.query<{ hash: string }>('SELECT s.content_hash AS hash FROM config_checkpoints c JOIN master_snapshots s ON s.id = c.master_snapshot_id WHERE c.id = $1::uuid', [answer.undoCheckpointId]);
     expect(rows).toEqual([{ hash: today }]);
+  });
+
+  /** The state of every table a revert writes but the checkpoints (a hide changes those), as digests. */
+  async function stableFingerprint(): Promise<Record<string, string>> {
+    return Object.fromEntries(Object.entries(await fingerprint()).filter(([table]) => table !== 'config_checkpoints'));
+  }
+
+  it('(b) a hide holds its row lock and the revert waits at FOR SHARE: once the hide commits the revert is 404 CHECKPOINT_NOT_FOUND from the locking read, and writes nothing (DL-952 C2)', async () => {
+    const target = await visibleTarget('Invented Hide Held Target');
+    await auditEntry('config.checkpoint_hidden', target);
+    const request = { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() };
+    const before = await stableFingerprint();
+    const automatic = await countOf('config_checkpoints');
+    let reverting: Promise<unknown> = Promise.resolve();
+    await db().runtime.query('BEGIN');
+    try {
+      await db().runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [target, admin.user.id]);
+      // The pre-password read still sees the checkpoint as listed (the hide is not committed); only the locking read can find it hidden.
+      reverting = checkpoints.revertToCheckpoint(admin, target, request).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      await untilALockWaits(db());
+      await db().runtime.query('COMMIT');
+    } finally {
+      await db().runtime.query('ROLLBACK').catch(() => undefined);
+    }
+    expect(await reverting).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    expect(await stableFingerprint()).toEqual(before);
+    expect(await countOf('config_checkpoints')).toBe(automatic);
+  });
+
+  /** Resolves once at least `count` lock requests of this database wait (the purge, then a save queued behind it). */
+  async function untilWaiters(count: number): Promise<void> {
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      const { rows } = await db().owner.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM pg_locks l WHERE NOT l.granted AND l.pid IN (SELECT pid FROM pg_stat_activity WHERE datname = current_database())',
+      );
+      if (defined(rows[0]).n >= count) return;
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 10);
+      });
+    }
+    throw new Error(`Fewer than ${String(count)} lock requests waited: the purge or the save did not queue.`);
+  }
+
+  /** The service's permanent delete, as one transaction on the runtime connection: the entry, then the function; a refusal rolls the entry back. Answers 'deleted' or the error's SQLSTATE. */
+  async function purgeInTransaction(checkpointId: string): Promise<string> {
+    await db().runtime.query('BEGIN');
+    try {
+      await auditEntry('config.checkpoint_deleted', checkpointId);
+      await db().runtime.query(PURGE, [checkpointId]);
+      await db().runtime.query('COMMIT');
+      return 'deleted';
+    } catch (error) {
+      await db().runtime.query('ROLLBACK');
+      return String((error as { code?: unknown }).code);
+    }
+  }
+
+  const deletedEntries = async (checkpointId: string): Promise<number> =>
+    (await db().owner.query("SELECT 1 FROM audit_log WHERE event = 'config.checkpoint_deleted' AND object_id = $1::uuid", [checkpointId])).rowCount ?? 0;
+
+  /** A revert held open after its automatic checkpoint (ROW EXCLUSIVE on master_snapshots, held to commit), and the permanent delete of a hidden checkpoint on the same state queued behind it. */
+  async function revertHeldWithPurgeQueued(label: string) {
+    const target = await masterCheckpoint(`Invented ${label} Target`);
+    const hidden = await hiddenCheckpointOnToday();
+    const holding = holdingAudit();
+    const reverting = buildCheckpoints({ audit: holding.audit })
+      .revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
+      .then(
+        (answer) => answer,
+        (error: unknown) => error,
+      );
+    await holding.reached;
+    const purging = purgeInTransaction(hidden.id);
+    await untilALockWaits(db());
+    const startedSave = performance.now();
+    const saving = checkpoints.saveCheckpoint(admin, { name: `Invented ${label} Save`, confirmSameState: true }).then(
+      (view) => ({ view, waitedMilliseconds: performance.now() - startedSave }),
+      (error: unknown) => ({ error }),
+    );
+    // Both the purge and the save now wait: the purge for the revert's ROW EXCLUSIVE, the save behind the purge's queued request.
+    await untilWaiters(2);
+    return { hidden, holding, reverting, purging, saving };
+  }
+
+  const SAVE_MARGIN_MILLISECONDS = 1_500;
+  const PURGE_LOCK_TIMEOUT_MILLISECONDS = 200;
+
+  it('(j) case 5a, the revert stays open past 200 ms: the purge is refused (55P03, nothing written, the checkpoint stays deleted), the queued save completes while the revert is still open within the lock timeout and a margin, and the revert commits; no 40P01', async () => {
+    const { hidden, holding, reverting, purging, saving } = await revertHeldWithPurgeQueued('Case5a');
+    expect(await purging).toBe(LOCK_NOT_AVAILABLE);
+    const saved = await saving;
+    expect(saved, 'the save was refused or failed').toHaveProperty('view');
+    expect(('waitedMilliseconds' in saved ? saved.waitedMilliseconds : Number.POSITIVE_INFINITY)).toBeLessThan(PURGE_LOCK_TIMEOUT_MILLISECONDS + SAVE_MARGIN_MILLISECONDS);
+    // The save finished while the revert still holds its transaction open: the revert has not answered.
+    const stillOpen = await Promise.race([reverting.then(() => 'answered'), Promise.resolve('open')]);
+    expect(stillOpen).toBe('open');
+    expect(await exists('config_checkpoints', hidden.id)).toBe(true);
+    expect(await deletedEntries(hidden.id)).toBe(0);
+    holding.release();
+    const answer = (await reverting) as { undoCheckpointId?: string };
+    expect(answer.undoCheckpointId, 'the revert did not commit').toEqual(expect.any(String));
+    expect(await exists('master_snapshots', hidden.snapshotId)).toBe(true);
+  });
+
+  it('(j) case 5b, the revert commits inside 200 ms: the purge then commits (its snapshot stays, the revert\'s automatic checkpoint names it), and the queued save completes; no 40P01', async () => {
+    const { hidden, holding, reverting, purging, saving } = await revertHeldWithPurgeQueued('Case5b');
+    holding.release();
+    const answer = (await reverting) as { undoCheckpointId?: string };
+    expect(answer.undoCheckpointId, 'the revert did not commit').toEqual(expect.any(String));
+    expect(await purging, 'the purge did not get its lock: the revert was slower than the purge lock timeout').toBe('deleted');
+    const saved = await saving;
+    expect(saved, 'the save was refused or failed').toHaveProperty('view');
+    expect(await exists('config_checkpoints', hidden.id)).toBe(false);
+    expect(await deletedEntries(hidden.id)).toBe(1);
+    expect(await exists('master_snapshots', hidden.snapshotId)).toBe(true);
+    const { rows } = await db().owner.query<{ snapshotId: string }>('SELECT master_snapshot_id::text AS "snapshotId" FROM config_checkpoints WHERE id = $1::uuid', [answer.undoCheckpointId]);
+    expect(rows).toEqual([{ snapshotId: hidden.snapshotId }]);
+  });
+});
+
+describe('DL-960 C14 (AC-CR3-29): a manual save of the exact automatic name, held open, while the revert stores its automatic checkpoint', () => {
+  let round = 0;
+
+  /** A target, then a changed state with a checkpoint stored on it (so neither the held save nor the revert waits for the other's snapshot row), and the automatic name the revert will try first. */
+  async function setUp(): Promise<{ target: string; name: string; namer: AutomaticCheckpointNamer }> {
+    round += 1;
+    const target = await masterCheckpoint(`Invented C14 Target ${String(round)}`);
+    await db().owner.query("UPDATE exchange_rates SET inr_value = $1 WHERE currency = 'USD'", [`${String(40 + round)}.7777`]);
+    await masterCheckpoint(`Invented C14 Today ${String(round)}`);
+    const name = `Invented Held Automatic Name ${String(round)}`;
+    return { target, name, namer: ({ attempt }) => (attempt === 1 ? name : `${name} (${String(attempt)})`) };
+  }
+
+  const nameOf = async (checkpointId: string): Promise<{ name: string; kind: string }> =>
+    defined((await db().owner.query<{ name: string; kind: string }>('SELECT name, kind FROM config_checkpoints WHERE id = $1::uuid', [checkpointId])).rows[0]);
+
+  it.each([
+    { how: 'commits', commits: true },
+    { how: 'rolls back', commits: false },
+  ])('the holder $how: the revert waits for the name, then names its undo point (2) or the base name, and is never stopped by a name or a 40001 (READ COMMITTED)', async ({ commits }) => {
+    const { target, name, namer } = await setUp();
+    let release: () => void = () => undefined;
+    let abandon: (error: Error) => void = () => undefined;
+    const hold = new Promise<void>((resolve, reject) => {
+      release = resolve;
+      abandon = reject;
+    });
+    let reached: () => void = () => undefined;
+    const isHolding = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    // A real REPEATABLE READ save of the exact name, with its work done and its transaction open.
+    const holder = buildCheckpoints({ transactions: createHoldingRunner(db(), hold, reached) })
+      .saveCheckpoint(admin, { name, confirmSameState: true })
+      .then(
+        () => 'saved',
+        () => 'rolled back',
+      );
+    await Promise.race([isHolding, holder]);
+
+    const reverting = buildCheckpoints({ namer })
+      .revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
+      .then(
+        (answer) => answer,
+        (error: unknown) => error,
+      );
+    // The revert's insert of the same name waits for the holder's uncommitted row.
+    await untilALockWaits(db());
+    if (commits) release();
+    else abandon(new Error('Invented rollback of the held save.'));
+    expect(await holder).toBe(commits ? 'saved' : 'rolled back');
+    const answer = (await reverting) as { undoCheckpointId?: string };
+    expect(answer.undoCheckpointId, 'the revert was stopped').toEqual(expect.any(String));
+    expect(await nameOf(defined(answer.undoCheckpointId))).toEqual({ name: commits ? `${name} (2)` : name, kind: 'AUTO_BEFORE_REVERT' });
+    const manual = await db().owner.query("SELECT 1 FROM config_checkpoints WHERE name = $1 AND kind = 'MANUAL'", [name]);
+    expect(manual.rowCount).toBe(commits ? 1 : 0);
   });
 });
