@@ -57,11 +57,15 @@ function withDatabase(connectionUrl: string, database: string): string {
 }
 
 /** Migration folders in order, as Prisma applies them. The folder name starts with a timestamp. */
-function migrationScripts(): string[] {
+function migrationFolders(): string[] {
   return readdirSync(MIGRATIONS_DIRECTORY)
     .filter((name) => statSync(join(MIGRATIONS_DIRECTORY, name)).isDirectory())
-    .sort()
-    .map((name) => readFileSync(join(MIGRATIONS_DIRECTORY, name, 'migration.sql'), 'utf8'));
+    .sort();
+}
+
+/** The text of one migration folder's file. */
+export function readMigrationScript(folder: string): string {
+  return readFileSync(join(MIGRATIONS_DIRECTORY, folder, 'migration.sql'), 'utf8');
 }
 
 async function withClient<T>(url: string, action: (client: Client) => Promise<T>): Promise<T> {
@@ -92,8 +96,27 @@ export async function createEmptyScratchDatabase(): Promise<ScratchDatabase> {
   };
 }
 
-export async function createMigratedScratchDatabase(): Promise<ScratchDatabase> {
+export interface MigratedScratchOptions {
+  /**
+   * Stop before this migration folder: it and every later one are not applied. For a test that needs a database as an earlier release left it (rows in place), then applies the migration under test itself with
+   * `applyMigration` (CR-03 C3-1: checkpoints saved before master data was part of them).
+   */
+  readonly stopBefore?: string;
+}
+
+/** Applies one migration folder to a scratch database, as the owner, the way the other migrations were applied. */
+export async function applyMigration(database: ScratchDatabase, folder: string): Promise<void> {
+  await withClient(database.ownerUrl, (client) => client.query(readMigrationScript(folder)));
+}
+
+export async function createMigratedScratchDatabase(options: MigratedScratchOptions = {}): Promise<ScratchDatabase> {
   const scratch = await createEmptyScratchDatabase();
+  const folders = migrationFolders();
+  if (options.stopBefore !== undefined && !folders.includes(options.stopBefore)) {
+    await scratch.drop();
+    throw new Error('The migration to stop before is not a folder of prisma/migrations.');
+  }
+  const stop = options.stopBefore === undefined ? folders.length : folders.indexOf(options.stopBefore);
   try {
     await withClient(scratch.ownerUrl, async (client) => {
       // What the role script sets up in the main database: the runtime role may use the schema and
@@ -102,7 +125,7 @@ export async function createMigratedScratchDatabase(): Promise<ScratchDatabase> 
       await client.query(
         `ALTER DEFAULT PRIVILEGES FOR ROLE ${OWNER_ROLE} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${RUNTIME_ROLE}`,
       );
-      for (const script of migrationScripts()) await client.query(script);
+      for (const folder of folders.slice(0, stop)) await client.query(readMigrationScript(folder));
     });
   } catch (error) {
     await scratch.drop();

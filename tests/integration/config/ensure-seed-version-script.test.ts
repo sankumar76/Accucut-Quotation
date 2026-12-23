@@ -84,6 +84,18 @@ describe('scripts/ensure-seed-version.ts (AC-6)', { timeout: 120_000 }, () => {
     expect(await seedCheckpoints()).toEqual([{ name: 'Original configuration', number: 1, created_by: null }]);
   });
 
+  it('CR-03 AC-C31-4 (Q-del-5 A): the seed checkpoint stays configuration only: no person, no master snapshot, kind MANUAL, not hidden, and no snapshot is made at install', async () => {
+    const client = new Client({ connectionString: database.ownerUrl });
+    await client.connect();
+    try {
+      const seed = await client.query('SELECT created_by, master_snapshot_id, kind, hidden_at, hidden_by FROM config_checkpoints');
+      expect(seed.rows).toEqual([{ created_by: null, master_snapshot_id: null, kind: 'MANUAL', hidden_at: null, hidden_by: null }]);
+      expect((await client.query('SELECT count(*)::int AS n FROM master_snapshots')).rows).toEqual([{ n: 0 }]);
+    } finally {
+      await client.end();
+    }
+  });
+
   it('AC-6: without MIGRATE_DATABASE_URL it fails, names the variable and prints no value', () => {
     const { status, stderr } = runStep({});
     expect(status).toBe(1);

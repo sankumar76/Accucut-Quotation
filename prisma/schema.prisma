@@ -38,7 +38,9 @@ model User {
   updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   configVersions    ConfigVersion[]
-  configCheckpoints ConfigCheckpoint[]
+  configCheckpoints ConfigCheckpoint[] @relation("CheckpointCreator")
+  checkpointsHidden ConfigCheckpoint[] @relation("CheckpointHider")
+  masterSnapshots   MasterSnapshot[]
   auditEntries      AuditLog[]
   exchangeRates     ExchangeRate[]
   tasksToDo         Task[]               @relation("TaskEngineer")
@@ -97,22 +99,49 @@ model ConfigVersion {
   @@map("config_versions")
 }
 
-/// A named checkpoint of the configuration (STORY-08.06; SPEC section 8.3, FR-078; architecture sections 5.1 and 5.6): a name for one configuration version, so the Admin can go back to it.
-/// Immutable like `config_versions`: a trigger refuses UPDATE, DELETE and TRUNCATE for every role and the runtime role holds no such grant, so a checkpoint is never renamed or removed. `created_at` only.
-/// `created_by` is null for the seed checkpoint ("Original configuration", on version 1). The name is unique ignoring letter case (a unique index on `lower(name)`) and 1 to 100 characters (a CHECK); both are
-/// hand-written in the migration, because Prisma cannot declare them. Class Restricted (ADR-008): the Admin alone reads it.
+/// A named checkpoint of the configuration (STORY-08.06; SPEC section 8.3, FR-078; architecture sections 5.1 and 5.6): a name for one configuration version, so the Admin can go back to it. From CR-03 (AQP-669, ADR-022) it
+/// can also name a master snapshot, and it can be hidden.
+/// Immutable like `config_versions`, with one exception that the database guards (trigger `config_checkpoints_guard_update`, hand-written): the runtime role holds UPDATE on `hidden_at` and `hidden_by` only, and a change is
+/// let through only as the hide of one non-seed checkpoint (`hidden_at` = the transaction's now(), every other column unchanged, its audit entry already written). DELETE and TRUNCATE are refused for every role. A checkpoint
+/// is never renamed. `created_by` is null for the seed checkpoint ("Original configuration", on version 1), which can never be hidden. The name is unique ignoring letter case among the checkpoints that are not hidden (a partial
+/// unique index on `lower(name)` where `hidden_at` is null, `uq_config_checkpoints_visible_name_lower`) and 1 to 100 characters (a CHECK); both are hand-written in the migrations, because Prisma cannot declare them.
+/// `masterSnapshotId` is null for a configuration-only checkpoint (every row saved before CR-03, and the seed); `kind` is MANUAL or AUTO_BEFORE_REVERT (a CHECK). Class Restricted (ADR-008): the Admin alone reads it.
 model ConfigCheckpoint {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name            String
-  configVersionId String   @map("config_version_id") @db.Uuid
-  createdBy       String?  @map("created_by") @db.Uuid
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String
+  configVersionId  String    @map("config_version_id") @db.Uuid
+  createdBy        String?   @map("created_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  masterSnapshotId String?   @map("master_snapshot_id") @db.Uuid
+  kind             String    @default("MANUAL")
+  hiddenAt         DateTime? @map("hidden_at") @db.Timestamptz(6)
+  hiddenBy         String?   @map("hidden_by") @db.Uuid
 
-  version ConfigVersion @relation(fields: [configVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_config_checkpoints_config_version_id")
-  creator User?         @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_config_checkpoints_created_by")
+  version        ConfigVersion   @relation(fields: [configVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_config_checkpoints_config_version_id")
+  creator        User?           @relation("CheckpointCreator", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_config_checkpoints_created_by")
+  hider          User?           @relation("CheckpointHider", fields: [hiddenBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_config_checkpoints_hidden_by")
+  masterSnapshot MasterSnapshot? @relation(fields: [masterSnapshotId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_config_checkpoints_master_snapshot_id")
 
   @@index([configVersionId], map: "idx_config_checkpoints_config_version_id")
+  @@index([masterSnapshotId], map: "idx_config_checkpoints_master_snapshot_id")
   @@map("config_checkpoints")
+}
+
+/// The master data a checkpoint holds, stored once per distinct state (CR-03, AQP-669; ADR-022 Decision 1). `contentHash` is the SHA-256 of the canonical JSON of `snapshot` (`src/lib/config/master-snapshot-hash.ts`), so two
+/// equal states are one row. Immutable for every role (the runtime role holds SELECT and INSERT only, and the shared trigger refuses UPDATE, DELETE and TRUNCATE for the owner too). The CHECKs (the hash is 64 lower-case hexadecimal
+/// characters, the snapshot is a JSON object) are hand-written in the migration. Class Restricted (NFR-002, NFR-036): it holds rates and prices, so only server code for the Admin reads it, and no answer or log line carries its content.
+model MasterSnapshot {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contentHash String   @map("content_hash")
+  snapshot    Json
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  creator     User               @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_master_snapshots_created_by")
+  checkpoints ConfigCheckpoint[]
+
+  @@unique([contentHash], map: "uq_master_snapshots_content_hash")
+  @@map("master_snapshots")
 }
 
 /// One record of who changed what and when (STORY-01.07, FR-011, NFR-007; architecture sections 5.1 and 8).
