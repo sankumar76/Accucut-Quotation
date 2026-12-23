@@ -65,6 +65,10 @@ import { createTaskMail } from './services/task-mail';
 import { createTaskService, type TaskService } from './services/task-service';
 import { createUnlockService, type UnlockService } from './services/unlock-service';
 import { createUserService, type UserService } from './services/user-service';
+import { createMasterRevertRepository } from './repositories/master-revert-repository';
+import { createMasterSnapshotRepository } from './repositories/master-snapshot-repository';
+import { createRevertPreviewRepository } from './repositories/revert-preview-repository';
+import { createConfigRevertPreviewService, type ConfigRevertPreviewService } from './services/config-revert-preview-service';
 
 /**
  * Where the pieces are put together for the web process (a composition root). Services and repositories take
@@ -637,4 +641,23 @@ export function getMailService(): MailService {
     clock: systemClock,
   });
   return mailService;
+}
+
+let configRevertPreviewService: ConfigRevertPreviewService | undefined;
+
+/**
+ * The revert preview (CR-03, AQP-672 C3-3b): what a revert to a checkpoint would change, read only, for the Admin alone (Restricted, ADR-008). It asks no password and writes nothing, so it takes no step-up service and no audit
+ * service: its transaction is `REPEATABLE READ READ ONLY`, on the runtime-role client.
+ */
+export function getConfigRevertPreviewService(): ConfigRevertPreviewService {
+  configRevertPreviewService ??= createConfigRevertPreviewService({
+    configurations: createConfigRepository(runtimeClient()),
+    checkpoints: createConfigCheckpointRepository(runtimeClient()),
+    masters: createMasterRepository(runtimeClient()),
+    masterRevert: createMasterRevertRepository(runtimeClient()),
+    masterSnapshots: createMasterSnapshotRepository(runtimeClient()),
+    previews: createRevertPreviewRepository(runtimeClient()),
+    transactions: createTransactionRunner(runtimeClient()),
+  });
+  return configRevertPreviewService;
 }

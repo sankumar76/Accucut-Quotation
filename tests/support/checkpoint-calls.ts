@@ -26,6 +26,8 @@ export function checkpointCall(method: HttpMethod, path: string): ValidCall | un
       return { id: FIRST_VERSION_ID, body: { name: '' }, status: 422 };
     case 'POST /api/v1/config/checkpoints/[id]/revert':
       return { id: UNKNOWN_CHECKPOINT_ID, body: { password: HARNESS_PASSWORD, baseVersion: 1, baseMasterState: null }, status: 404 };
+    case 'GET /api/v1/config/checkpoints/[id]/revert-preview':
+      return { id: UNKNOWN_CHECKPOINT_ID, status: 404 };
     default:
       return undefined;
   }

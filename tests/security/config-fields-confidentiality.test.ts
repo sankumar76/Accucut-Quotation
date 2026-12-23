@@ -108,6 +108,7 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/app/(portal)/config/checkpoints/error.tsx',
     'src/app/api/v1/config/checkpoints/route.ts',
     'src/app/api/v1/config/checkpoints/[id]/revert/route.ts',
+    'src/app/api/v1/config/checkpoints/[id]/revert-preview/route.ts',
     'src/components/features/config/checkpoints-screen.tsx',
     'src/components/features/config/checkpoints-table.tsx',
     'src/components/features/config/revert-dialog.tsx',
@@ -131,6 +132,10 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/server/repositories/config-checkpoint-repository.ts',
     'src/server/repositories/master-revert-repository.ts',
     'src/server/repositories/master-snapshot-repository.ts',
+    // CR-03 (AQP-672): the revert preview reads the plan's types and keys (counts, names and IDs only; the answer's schema is a strict object with no value key). Both server files are blocked for every Engineer view.
+    'src/server/repositories/revert-preview-repository.ts',
+    'src/server/services/config-revert-preview-service.ts',
+    'src/server/views/schemas/config-revert-preview.ts',
     'src/server/services/config-edit-service.ts',
     'src/server/services/config-read-service.ts',
     // The barrel re-exports every schema file for tests and server code; an `engineer-*` view may not import it (`engineer-import-rule.test.ts`).
