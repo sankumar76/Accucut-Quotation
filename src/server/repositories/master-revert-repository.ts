@@ -73,8 +73,12 @@ export interface MasterRevertRepository {
    * the material's ID as JSON text in a part's inputs), for the refusal "a material the revert removes is used by an open estimate". Counts only: no estimate code, no figure.
    */
   countOpenEstimatesByMaterial(materialIds: ReadonlyArray<string>, tx?: Transaction): Promise<ReadonlyMap<string, number>>;
-  /** The names rows outside every snapshot hold (the system and hidden materials, the system treatments): taken, though never restored, so a name that comes back cannot be the same. Names only. */
-  listHeldNames(tx?: Transaction): Promise<HeldNames>;
+  /**
+   * The names rows outside the snapshot hold: the system and hidden materials, the system treatments, **and the soft-deleted materials the target does not hold** (ADR-022 Addendum 4 point 5, DL-961 C22). They are taken
+   * in the unique index though never restored, so a name that comes back cannot be the same, and a clash with one must be refusal (b), not a `23505` (a 500) at the apply. A deleted material whose ID the target holds is
+   * left out: it comes back as itself. Today's snapshot lists live materials only, so these names are not in it. Names only.
+   */
+  listHeldNames(targetMaterialIds: ReadonlyArray<string>, tx?: Transaction): Promise<HeldNames>;
 }
 
 /** The order the six tables are locked in. Every other writer locks one of them, so any order is safe against them; two reverts need the same order, which this is. */
@@ -214,10 +218,12 @@ const OPEN_ESTIMATE_COUNT_ROWS = z.array(z.strictObject({ id: z.uuid(), openEsti
 
 export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepository {
   return {
-    listHeldNames(tx) {
+    listHeldNames(targetMaterialIds, tx) {
       return withDatabaseErrors(async () => {
         const client = clientFor(db, tx);
-        const materials = await client.$queryRaw`SELECT material_in_drawing AS "name" FROM materials WHERE is_system OR is_hidden`;
+        const materials = await client.$queryRaw`
+          SELECT material_in_drawing AS "name" FROM materials
+          WHERE is_system OR is_hidden OR (deleted_at IS NOT NULL AND NOT (id = ANY(${[...targetMaterialIds]}::uuid[])))`;
         const treatments = await client.$queryRaw`SELECT name AS "name" FROM treatments WHERE is_system`;
         const names = z.array(z.strictObject({ name: z.string() }));
         return { materials: names.parse(materials).map((row) => row.name), treatments: names.parse(treatments).map((row) => row.name) };

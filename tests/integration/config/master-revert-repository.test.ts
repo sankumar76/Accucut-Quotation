@@ -157,8 +157,9 @@ describe('AC-C33a-2: an apply makes the five masters equal the target', () => {
     const after = await read();
     expect(hashMasterSnapshot(withoutLate(after, late))).toBe(hashMasterSnapshot(withoutLate(target, late)));
     expect(withoutLate(after, late)).toEqual(withoutLate(target, late));
-    // The material added after is still listed, now deleted: the state is not the target's byte for byte, and a plan against the target sees nothing left to do.
-    expect(after.materials.find((row) => row.id === lateMaterial)?.deletedAt).not.toBeNull();
+    // The material added after is soft-deleted in the table (read from the table: a snapshot that no longer lists the row would answer undefined, and undefined passes not.toBeNull(); ADR-022 Addendum 4, DL-961 C22).
+    const late_ = await one<{ deleted: boolean }>('SELECT deleted_at IS NOT NULL AS deleted FROM materials WHERE id = $1::uuid', [lateMaterial]);
+    expect(late_.deleted).toBe(true);
   });
 
   it('process items come back with their original IDs, and the item added after goes with its customer rates', async () => {
@@ -352,10 +353,22 @@ describe('AC-C33a-1: the reads the refusal needs', () => {
     await db.owner.query("INSERT INTO treatments (name, is_system) VALUES ($1, true)", [`Invented ${tag} system treatment`]);
     await db.owner.query("INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate, is_hidden) VALUES ($1, 'Invented considered', '1.0000', '7.8000', '5.0000', true)", [`Invented ${tag} hidden material`]);
     const ordinary = await addTreatment(`Invented ${tag} ordinary treatment`);
-    const held = await repository().listHeldNames();
+    const held = await repository().listHeldNames([]);
     expect(held.treatments).toContain(`Invented ${tag} system treatment`);
     expect(held.materials).toContain(`Invented ${tag} hidden material`);
     expect(held.treatments).not.toContain(`Invented ${tag} ordinary treatment`);
     expect(ordinary).toEqual(expect.any(String));
+  });
+
+  it('ADR-022 Addendum 4 point 5: also the names of soft-deleted materials the target does not hold, and not one the target holds (it comes back as itself)', async () => {
+    const tag = `D${String((tagNumber += 1))}`;
+    const gone = await addMaterial(`Invented ${tag} deleted and not held`, '1.0000', true);
+    const comesBack = await addMaterial(`Invented ${tag} deleted and held`, '1.0000', true);
+    const live = await addMaterial(`Invented ${tag} live`, '1.0000');
+    const held = await repository().listHeldNames([comesBack, live]);
+    expect(held.materials).toContain(`Invented ${tag} deleted and not held`);
+    expect(held.materials).not.toContain(`Invented ${tag} deleted and held`);
+    expect(held.materials).not.toContain(`Invented ${tag} live`);
+    expect(gone).toEqual(expect.any(String));
   });
 });

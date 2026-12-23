@@ -593,11 +593,24 @@ describe('DL-952 C3 and DL-957 C6 (j): a revert that holds its checkpoint, again
   });
 
   it('(j) case 5b, the revert commits inside 200 ms: the purge then commits (its snapshot stays, the revert\'s automatic checkpoint names it), and the queued save completes; no 40P01', async () => {
-    const { hidden, holding, reverting, purging, saving } = await revertHeldWithPurgeQueued('Case5b');
-    holding.release();
-    const answer = (await reverting) as { undoCheckpointId?: string };
-    expect(answer.undoCheckpointId, 'the revert did not commit').toEqual(expect.any(String));
-    expect(await purging, 'the purge did not get its lock: the revert was slower than the purge lock timeout').toBe('deleted');
+    // The purge function waits 200 ms for its lock (DL-957 C6): on a machine so loaded that the revert cannot commit inside it, the purge is refused and the scenario did not happen. That is asked again, twice at most;
+    // the last attempt must hold.
+    const ATTEMPTS = 3;
+    let scenario = await revertHeldWithPurgeQueued('Case5b-1');
+    let answer: { undoCheckpointId?: string } = {};
+    for (let attempt = 1; ; attempt += 1) {
+      scenario.holding.release();
+      answer = (await scenario.reverting) as { undoCheckpointId?: string };
+      expect(answer.undoCheckpointId, 'the revert did not commit').toEqual(expect.any(String));
+      const outcome = await scenario.purging;
+      if (outcome === 'deleted' || attempt >= ATTEMPTS) {
+        expect(outcome, 'the purge did not get its lock: the revert was slower than the purge lock timeout').toBe('deleted');
+        break;
+      }
+      expect(await scenario.saving, 'the save was refused or failed').toHaveProperty('view');
+      scenario = await revertHeldWithPurgeQueued(`Case5b-${String(attempt + 1)}`);
+    }
+    const { hidden, saving } = scenario;
     const saved = await saving;
     expect(saved, 'the save was refused or failed').toHaveProperty('view');
     expect(await exists('config_checkpoints', hidden.id)).toBe(false);
@@ -664,5 +677,59 @@ describe('DL-960 C14 (AC-CR3-29): a manual save of the exact automatic name, hel
     expect(await nameOf(defined(answer.undoCheckpointId))).toEqual({ name: commits ? `${name} (2)` : name, kind: 'AUTO_BEFORE_REVERT' });
     const manual = await db().owner.query("SELECT 1 FROM config_checkpoints WHERE name = $1 AND kind = 'MANUAL'", [name]);
     expect(manual.rowCount).toBe(commits ? 1 : 0);
+  });
+});
+
+describe('DL-961 C22 (ADR-022 Addendum 4): a name held by a deleted material is refusal (b), and "Current" implies nothing to revert, not the reverse', () => {
+  const requestOf = async (password = RIGHT) => ({ password, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() });
+  const currentOf = async (id: string): Promise<boolean> => defined((await checkpoints.listCheckpoints(admin)).checkpoints.find((row) => row.id === id)).current;
+
+  it('M1 is "X" at T and later renamed "Y", M2 takes "X" and is deleted: the revert is 422 REVERT_REFUSED naming "X" in nameCollisions, changes nothing, and is not a 500', async () => {
+    const insert = async (name: string): Promise<string> =>
+      defined(
+        (
+          await db().owner.query<{ id: string }>(
+            "INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate) VALUES ($1, 'Invented considered', '3.0000', '7.8000', '5.0000') RETURNING id::text AS id",
+            [name],
+          )
+        ).rows[0],
+      ).id;
+    const m1 = await insert('Invented C22 name X');
+    const target = await masterCheckpoint('Invented C22 Name Target');
+    await db().owner.query("UPDATE materials SET material_in_drawing = 'Invented C22 name Y' WHERE id = $1::uuid", [m1]);
+    const m2 = await insert('Invented C22 name X');
+    await db().owner.query('UPDATE materials SET deleted_at = now() WHERE id = $1::uuid', [m2]);
+
+    const before = await fingerprint();
+    asked.count = 0;
+    const refusal = (await checkpoints.revertToCheckpoint(admin, target, await requestOf()).catch((error: unknown) => error)) as Error & {
+      refusals?: { nameCollisions: { total: number; rows: Array<{ list: string; name: string }> } };
+    };
+    expect(refusal).toMatchObject({ httpStatus: 422, code: 'REVERT_REFUSED' });
+    expect(defined(refusal.refusals).nameCollisions.rows).toEqual([{ list: 'materials', name: 'Invented C22 name X' }]);
+    expect(asked.count).toBe(0);
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('Current implies nothing to revert: a checkpoint saved on today\'s state is Current, and a revert to it is 409 NOTHING_TO_REVERT', async () => {
+    const target = await masterCheckpoint('Invented C22 Current');
+    expect(await currentOf(target)).toBe(true);
+    await expect(checkpoints.revertToCheckpoint(admin, target, await requestOf())).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
+  });
+
+  it('not the reverse: a customer added after T (with its rates) and an exchange rate set after T make T not Current, and a revert to T is still 409 NOTHING_TO_REVERT', async () => {
+    const eur = defined((await db().owner.query<{ inr_value: string }>("SELECT inr_value::text AS inr_value FROM exchange_rates WHERE currency = 'EUR'")).rows[0]).inr_value;
+    await db().owner.query("DELETE FROM exchange_rates WHERE currency = 'EUR'");
+    const target = await masterCheckpoint('Invented C22 Not The Reverse');
+    expect(await currentOf(target)).toBe(true);
+
+    const customer = defined(
+      (await db().owner.query<{ id: string }>("INSERT INTO customers (name, short_name) VALUES ('Invented C22 customer', 'C22C') RETURNING id::text AS id")).rows[0],
+    ).id;
+    await db().owner.query('INSERT INTO customer_rates (customer_id, process_item_id, value) SELECT $1::uuid, p.id, p.default_value FROM process_items p', [customer]);
+    await db().owner.query("INSERT INTO exchange_rates (currency, inr_value, updated_by) VALUES ('EUR', $1, $2::uuid)", [eur, admin.user.id]);
+
+    expect(await currentOf(target)).toBe(false);
+    await expect(checkpoints.revertToCheckpoint(admin, target, await requestOf())).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
   });
 });

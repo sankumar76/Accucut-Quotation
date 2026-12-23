@@ -237,7 +237,7 @@ export function createConfigCheckpointService({
       targetMasters,
       rates: withMasters ? [] : (await masters.listProcessItems(tx)).map(({ id, name }) => ({ id, name })),
       openEstimatesByMaterial: await masterRevert.countOpenEstimatesByMaterial(removed, tx),
-      heldNames: withMasters ? await masterRevert.listHeldNames(tx) : { materials: [], treatments: [] },
+      heldNames: targetMasters !== null ? await masterRevert.listHeldNames(targetMasters.materials.map((row) => row.id), tx) : { materials: [], treatments: [] },
     });
     return { current, target, currentMasters, targetMasters, masterState, plan };
   }
