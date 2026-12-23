@@ -195,4 +195,16 @@ describe('AC-C33b-8: nothing is logged and the source holds no logger', () => {
       expect(source, file).not.toMatch(/\blogger\b|\bconsole\./);
     }
   });
+
+  it('the service names no step-up or audit service and the repository holds no write statement and no row lock: a preview has nothing to ask and nothing to record, and its two counts are one statement each', () => {
+    const root = process.cwd();
+    const service = readFileSync(join(root, 'src/server/services/config-revert-preview-service.ts'), 'utf8');
+    expect(service).not.toMatch(/step-up-service|verifyStepUp|audit-service|audit\.record/);
+    // The code without its comments: the header names the statements it does not make.
+    const repository = readFileSync(join(root, 'src/server/repositories/revert-preview-repository.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(repository).not.toMatch(/INSERT INTO|UPDATE \w+ SET|DELETE FROM|TRUNCATE|FOR SHARE|FOR UPDATE|\$executeRaw`/);
+    expect(repository.match(/\$queryRaw`/g)).toHaveLength(2);
+    expect(repository.match(/\$executeRawUnsafe\(/g)).toHaveLength(1);
+    expect(repository.match(/GROUP BY o\.status/g)).toHaveLength(1);
+  });
 });
