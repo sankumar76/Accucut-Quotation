@@ -1,12 +1,14 @@
-# Before you update the preview site or the demo copy: a short read-only check (DL-941)
+# Before you update the hosted preview or the demo copy: a short read-only check (DL-941)
 
-Owner: QA. Date: 2026-12-22. Story: AQP-582 (customer details, CR-04). Time needed: about 10 minutes per set-up.
+Owner: QA. Date: 2026-12-22. Revised: 2026-12-23 (see DEF-239 and section 7). Story: AQP-582 (customer details, CR-04). Time needed: about 10 minutes per set-up.
+
+**On a web query screen, use ONLY the plain query in section 2.** Never paste the `BEGIN READ ONLY` ... `ROLLBACK` form there. A web screen may run each statement separately and leave a transaction open, which can stall the update that follows (this happened on 23 Dec 2026; see DEF-239 and section 7).
 
 ## 1. What this is and why
 
-The next update changes the layout of the portal's database, and before it does we want to read three numbers from each database that holds data worth keeping (the preview site and the demo copy). The check only reads: it changes nothing, it sends nothing anywhere, and it returns three counts and no customer names, phone numbers or other values.
+The next update changes the layout of the portal's database, and before it does we want to read three numbers from each database that holds data worth keeping (the hosted preview and the demo copy). The check only reads: it changes nothing, it sends nothing anywhere, and it returns three counts and no customer names, phone numbers or other values.
 
-Please do not run the update (the Sync fork step on the preview site, or the update of the demo copy) until we tell you that all of the customer import work is in. Run this check just before that update, on each set-up, and send us the three numbers.
+Please do not run the update (the Sync fork step on the hosted preview, or the update of the demo copy) until we tell you that all of the customer import work is in. Run this check just before that update, on each set-up, and send us the three numbers.
 
 ## 2. The query
 
@@ -16,21 +18,24 @@ This is the one query for both set-ups. It is a single SELECT, so it cannot chan
 WITH k AS (SELECT '[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+' AS ws, '[\u0001-\u001F\u007F-\u009F\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F]' AS bad) SELECT (SELECT count(*) FROM audit_log) AS audit_log_rows, (SELECT count(*) FROM _prisma_migrations WHERE right(migration_name, 24) = '_customer_master_details') AS customer_master_details_applied, (SELECT count(*) FROM customers c, k WHERE regexp_replace(c.name, '\A' || k.ws || '|' || k.ws || '\Z', '', 'g') ~ k.bad OR EXISTS (SELECT 1 FROM regexp_split_to_table(c.phone, '[,;/\r\n]+') AS p(piece) WHERE regexp_replace(p.piece, '\A' || k.ws || '|' || k.ws || '\Z', '', 'g') ~ k.bad)) AS customers_with_hidden_or_control_characters
 ```
 
-## 3. The preview site
+## 3. The hosted preview (web query screen: plain query only)
 
-1. Open your hosting dashboard's database query screen for the preview site's database. Use the screen that lets you type or paste an SQL query. Do not use a screen that edits table rows.
-2. If the screen allows several statements at once, paste the version below. It asks the database to treat the whole thing as read-only and to undo it afterwards, so nothing can be written even by mistake. (`BEGIN READ ONLY;` is the first line and `ROLLBACK;` is the last line. The query is the line between them.)
+1. Open your hosting dashboard's database query screen for the hosted preview's database. Use the screen that lets you type or paste an SQL query. Do not use a screen that edits table rows.
+2. **Paste ONLY the plain query from section 2, on its own: no `BEGIN`, no `ROLLBACK`, nothing before or after it.** It is a single SELECT, so it cannot change anything and it opens no transaction that stays open. A web query screen may run each statement as a separate request. If it does, `BEGIN READ ONLY;` leaves that screen's session open inside a transaction, holding a lock on the customers table, and a `ROLLBACK;` typed afterwards may reach a different session and not end it. That is what stalled the update on 23 Dec 2026.
+3. Press Run.
+4. You should see one row with three columns: `audit_log_rows`, `customer_master_details_applied` and `customers_with_hidden_or_control_characters`.
+5. If the screen shows an error message instead of a row, copy the error line as it is and send it to us. Do not try to fix it. An error line holds no customer data.
+6. Send us the three numbers (see section 5). A screenshot of the one result row is fine.
+
+### The wrapped form: command line (psql) only, never a web screen
+
+The version below asks the database to treat the whole thing as read-only and to undo it afterwards. It is safe only where all the lines run together as one script in one session, such as psql reading a file or a pasted block. (`BEGIN READ ONLY;` is the first line and `ROLLBACK;` is the last line. The query is the line between them.) The appendix refers to it as "the section 3 form". The delivery lead does not need it: the plain query is enough on every set-up.
 
 ```sql
 BEGIN READ ONLY;
 WITH k AS (SELECT '[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+' AS ws, '[\u0001-\u001F\u007F-\u009F\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F]' AS bad) SELECT (SELECT count(*) FROM audit_log) AS audit_log_rows, (SELECT count(*) FROM _prisma_migrations WHERE right(migration_name, 24) = '_customer_master_details') AS customer_master_details_applied, (SELECT count(*) FROM customers c, k WHERE regexp_replace(c.name, '\A' || k.ws || '|' || k.ws || '\Z', '', 'g') ~ k.bad OR EXISTS (SELECT 1 FROM regexp_split_to_table(c.phone, '[,;/\r\n]+') AS p(piece) WHERE regexp_replace(p.piece, '\A' || k.ws || '|' || k.ws || '\Z', '', 'g') ~ k.bad)) AS customers_with_hidden_or_control_characters;
 ROLLBACK;
 ```
-
-3. Press Run.
-4. You should see one row with three columns: `audit_log_rows`, `customer_master_details_applied` and `customers_with_hidden_or_control_characters`. Some screens show only the result of the last statement. If you see only "ROLLBACK", "success" or an empty result, that is the screen's way of showing the last line, not a problem with the database. In that case paste only the plain query from section 2 on its own, with no BEGIN and no ROLLBACK, and press Run again. It is a SELECT, so it is just as safe.
-5. If the screen shows an error message instead of a row, copy the error line as it is and send it to us. Do not try to fix it. An error line holds no customer data.
-6. Send us the three numbers (see section 5). A screenshot of the one result row is fine.
 
 ## 4. The demo copy
 
@@ -44,7 +49,7 @@ The command must stay on one line when you paste it. It prints a small table wit
 
 ## 5. What to send back, and how we read it
 
-Send the three numbers for each set-up, with the name of the set-up (preview or demo copy):
+Send the three numbers for each set-up, with the name of the set-up (hosted preview or demo copy):
 
 | Number | What it is | How we grade it |
 |---|---|---|
@@ -58,7 +63,49 @@ If the first or second number says stop, send the numbers and wait. Nothing need
 
 ## 6. It changes nothing
 
-The check only reads. It writes no data, adds no table or column, and keeps no copy of what it reads; the read-only wrapper and the read-only session setting make that a rule of the database as well as of the query.
+The check only reads. It writes no data, adds no table or column, and keeps no copy of what it reads. The query is a single SELECT. Where it is run through psql, the read-only wrapper (section 3, command-line form) or the read-only session setting (section 4) also make that a rule of the database as well as of the query.
+
+## 7. If an update seems stuck (a migration that does not finish)
+
+An update whose database change waits for a long time (the 23 Dec 2026 case waited about 30 minutes) is most often waiting for a lock that another session holds. Everything below only reads. Run each query on its own, as a plain query, in the same kind of query screen as above. Nothing here ends or changes a session.
+
+**Step 1. Find the sessions that are waiting, and who blocks them.**
+
+```sql
+SELECT pid, state, wait_event_type, wait_event, now() - query_start AS waiting_for, pg_blocking_pids(pid) AS blocked_by FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0
+```
+
+If it returns no row, no session is waiting on a lock, and the delay has another cause: send us the situation and wait. If it returns a row, the `blocked_by` column lists the process numbers (pids) of the sessions in the way.
+
+**Step 2. Look at the blocking session.** Put the pid or pids from `blocked_by` in the list in place of the placeholder in angle brackets.
+
+```sql
+SELECT pid, state, application_name, now() - xact_start AS transaction_open_for, now() - state_change AS in_this_state_for FROM pg_stat_activity WHERE pid IN (<pid from blocked_by>)
+```
+
+The pattern seen on 23 Dec 2026 is `state = 'idle in transaction'`: a session that began a transaction, read from the customers table, and is now doing nothing, with its transaction still open. It holds a lock that the update's database change must wait behind. A web query screen's own session looks like this when it ran `BEGIN READ ONLY;` as a separate statement.
+
+**Step 3. Decide.** Ending a blocking session is the delivery lead's decision, never ours or the update's. Before ending one, check that it is `idle in transaction`, that it is not the update itself, and that it is not a session the portal needs. Ending an idle-in-transaction session that only read data changes no data; the lock is released and the waiting update goes on by itself. Typing `ROLLBACK;` in a web query screen is not a reliable way to end it, because that statement may run in a different session. QA does not run it; the command, if you decide to use it, is `SELECT pg_terminate_backend(<pid>)`. Tell us the pid's state and what you did, so the incident record is complete.
+
+The update's database change runs in one transaction (QA's rerun on 22 Dec 2026), so a stall of this kind does not leave it half applied.
+
+QA wrote these two queries from the PostgreSQL documentation (`pg_stat_activity` and `pg_blocking_pids`, available from PostgreSQL 9.6) and did not run them against a database on 23 Dec 2026.
+
+## 8. Results, 23 Dec 2026 (run by the delivery lead)
+
+The delivery lead ran the check on both set-ups on 23 Dec 2026, just before the update. Counts are as relayed to QA.
+
+| Set-up | Query used | audit_log_rows | customer_master_details_applied | customers_with_hidden_or_control_characters | Grade |
+|---|---|---|---|---|---|
+| The hosted preview | The plain query (section 2) | 126 | 0 | 0 | **Pass** |
+| The demo copy | On the demo database (the form was not recorded) | 50 | 0 | 0 | **Pass** |
+
+Reading: both audit logs are far below the 1,000,000 stop line; the second number 0 means the update's database change had not been applied before the check, so the update was safe to start; the third number 0 means no customer holds a hidden or control character, so no form will ask for a name or phone fix because of it.
+
+What happened next:
+
+- **The hosted preview was then updated to master `bf9b3a34`, and the deploy is good.** The update's database change `20261222120000_customer_master_details` first stalled for about 30 minutes on a lock held by a leftover transaction; see DEF-239. The delivery lead ended that read-only session and the change then completed. No data was changed by the stall or by ending the session.
+- **The demo copy has not been updated yet.** It waits for the delivery lead's backup, taken first. If the demo copy's data changes before its update (for example new customers or imports), run the plain query again just before updating it, because the three numbers describe the data at the time of the check.
 
 ## Appendix: the developer's proof on a throwaway database, 22 Dec 2026
 
@@ -117,4 +164,5 @@ The queries were taken from this sheet by line, not retyped, so the proof is of 
 - The table names are not qualified, so the database's search path must include its public area.
 - The short name is not counted. QA's decision (22 Dec 2026): the new code does not change the short-name rule (it has refused control and hidden characters since the short name was introduced), and the short names created by the earlier migration are generated from letters and digits only, so no form will newly ask for a short-name fix. If the delivery lead wants it counted anyway, one more clause is needed in the customers condition: `OR regexp_replace(c.short_name, '\A' || k.ws || '|' || k.ws || '\Z', '', 'g') ~ k.bad`. It must be re-proved by a developer before the sheet carries it.
 - Deleted customers are counted.
+- **The wrapped form was proved only in psql, not in a web query screen.** The 22 Dec 2026 proofs ran the wrapped form where psql ran all the lines in one session. Neither proof ran it through a hosting provider's web query screen, and on 23 Dec 2026 that screen ran it one statement at a time and left a transaction open (DEF-239). The wrapped form is now marked command-line only, and the web-screen steps use the plain query only.
 - Both forms were re-proved by a developer on a throwaway PostgreSQL 17.11 on 22 Dec 2026 (the first proof ran the plain query only). The wrapped form of section 3 returns 7, 0 and 8 on the planted data, and psql 17 prints BEGIN, then the result table, then ROLLBACK; this was the same from Git Bash and PowerShell 5.1. The section 4 command (with the `PGOPTIONS` setting) also returns 7, 0 and 8, and works in Git Bash, PowerShell 5.1 and cmd.exe, but only when it is on one line. A write is refused under both forms. psql 14 and older were not tested; the fallback in section 3 step 4 covers a screen that shows only the last result. The demo copy's database user and database names are the delivery lead's, and were not checked.
