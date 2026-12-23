@@ -378,6 +378,8 @@ const ROWS: ReadonlyArray<RouteRow> = [
   // none of the three routes is in any Engineer's list, so the cost scan calls all of them as routes an Engineer is refused (NFR-002). The page is a menu entry of the Configuration group.
   { path: '/api/v1/config/checkpoints', kind: 'api', methods: ['GET', 'POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
   { path: '/api/v1/config/checkpoints/[id]/revert', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
+  // CR-03 (AQP-672 C3-3b; ADR-022 Addendum 1 point 1): the revert preview, read only, no password and no audit entry; the Admin alone, like the revert it previews. Counts, names and one opaque hash, never a value (NFR-002).
+  { path: '/api/v1/config/checkpoints/[id]/revert-preview', kind: 'api', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
   {
     path: '/config/checkpoints',
     kind: 'page',

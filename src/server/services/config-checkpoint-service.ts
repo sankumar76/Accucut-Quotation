@@ -298,7 +298,7 @@ export function createConfigCheckpointService({
       requestId: caller.requestId,
       object: { id: target.id, label: revertAuditObjectLabel(checkpoint.name, target.number) },
       before: { version: current.number },
-      after: { version, copiedFrom: plan.configuration === null ? null : target.number, masters: plan.masters !== null, counts: auditCounts(plan.masters), undoCheckpointId },
+      after: { version, copiedFrom: plan.configuration === null ? null : target.number, masters: plan.masters !== null, counts: auditCounts(plan.masters) },
     });
     const scope: CheckpointScope = checkpoint.masterSnapshotId === null ? 'configuration-only' : 'configuration-and-masters';
     return {

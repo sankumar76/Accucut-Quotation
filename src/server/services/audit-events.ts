@@ -545,7 +545,6 @@ const revertExchangeCounts = z.strictObject({ changed: revertCount, added: z.lit
 /**
  * CR-03 (AQP-673, C3-4; ADR-022 Decision 3 "Audit"): what a revert with master data keeps in `after`. Counts per list and whether the target held master data: no key for a rate, a price, a name or a formula (NFR-002, NFR-042).
  * `copiedFrom` is null when the set-up did not change, so no new version was made. `masters` and `counts` go together: `counts` is present exactly for a target that holds master data.
- * `undoCheckpointId` (AQP-671, C3-3a) is the automatic checkpoint the revert stored first, so the history can name the point that undoes it; an id only, and absent from an entry that has none.
  */
 const revertedAfterWithMasters = z
   .strictObject({
@@ -555,7 +554,6 @@ const revertedAfterWithMasters = z
     counts: z
       .strictObject({ processRates: revertListCounts, customerRates: revertListCounts, materials: revertListCounts, treatments: revertListCounts, exchangeRates: revertExchangeCounts })
       .nullable(),
-    undoCheckpointId: z.uuid().nullable().optional(),
   })
   .refine((after) => after.masters === (after.counts !== null), { message: 'counts are present exactly when the target holds master data' });
 const revertedAfterState = z.union([revertedAfterLegacy, revertedAfterWithMasters]);

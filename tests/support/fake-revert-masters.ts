@@ -1,3 +1,5 @@
+import { MASTER_SNAPSHOT_FORMAT_VERSION, type MasterSnapshot } from '../../src/lib/config/master-snapshot';
+import type { MasterSnapshotRepository } from '../../src/server/repositories/master-snapshot-repository';
 import type { ConfigCheckpointDependencies } from '../../src/server/services/config-checkpoint-service';
 
 /**
@@ -6,14 +8,19 @@ import type { ConfigCheckpointDependencies } from '../../src/server/services/con
  * is `tests/integration/config/master-revert-repository.test.ts` and `checkpoint-revert-masters.test.ts`, against PostgreSQL.
  */
 
+export const EMPTY_MASTER_SNAPSHOT: MasterSnapshot = { formatVersion: MASTER_SNAPSHOT_FORMAT_VERSION, processItems: [], customerRates: [], materials: [], treatments: [], exchangeRates: [] };
+
 export interface FakeRevertMasters extends Pick<ConfigCheckpointDependencies, 'masterRevert'> {
   readonly calls: { locks: number; applies: number };
+  /** Today's master data for the preview: an empty state (a world with no masters). */
+  readonly masterSnapshots: Pick<MasterSnapshotRepository, 'readMasterSnapshot'>;
 }
 
 export function createFakeRevertMasters(): FakeRevertMasters {
   const calls = { locks: 0, applies: 0 };
   return {
     calls,
+    masterSnapshots: { readMasterSnapshot: () => Promise.resolve(EMPTY_MASTER_SNAPSHOT) },
     masterRevert: {
       lockMasters: () => {
         calls.locks += 1;

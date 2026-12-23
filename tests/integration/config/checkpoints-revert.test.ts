@@ -243,7 +243,7 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
     const entry = defined(entries[0]);
     expect(entry).toMatchObject({ actor_id: admin.user.id, object_type: 'config_version', object_id: versionTwoId, object_label: 'Checkpoint "Before AY edit"' });
     expect(entry.before).toEqual({ version: 3 });
-    expect(entry.after).toEqual({ version: 4, copiedFrom: 2, masters: false, counts: null, undoCheckpointId });
+    expect(entry.after).toEqual({ version: 4, copiedFrom: 2, masters: false, counts: null });
     expect(JSON.stringify(entry)).not.toContain(RIGHT);
     expect(JSON.stringify(entry)).not.toMatch(/password|formula/i);
   });

@@ -349,7 +349,7 @@ describe('AC-C33a-8: the revert of a configuration only checkpoint: one version 
     const answer = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(2), { password: RIGHT, baseVersion: 3, ...BASE }).catch(() => null);
     expect(answer).toBeNull();
     w.versions.push(record(3, seedConfig));
-    const revert = await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(2), { password: RIGHT, baseVersion: 3, ...BASE });
+    await w.service.revertToCheckpoint(ADMIN, checkpointIdOf(2), { password: RIGHT, baseVersion: 3, ...BASE });
     const [row] = w.audit.audit.appended;
     expect(w.audit.audit.committed).toHaveLength(1);
     expect(row).toMatchObject({
@@ -361,7 +361,7 @@ describe('AC-C33a-8: the revert of a configuration only checkpoint: one version 
       objectLabel: 'Checkpoint "Before AY insert"',
       requestId: ADMIN.requestId,
       before: { version: 3 },
-      after: { version: 4, copiedFrom: 2, masters: false, counts: null, undoCheckpointId: revert.undoCheckpointId },
+      after: { version: 4, copiedFrom: 2, masters: false, counts: null },
     });
     expect(defined(w.inserts[0]).reason).toBe('Reverted to checkpoint "Before AY insert" (version 2)');
     expect(JSON.stringify(row)).not.toMatch(/password|formula/i);

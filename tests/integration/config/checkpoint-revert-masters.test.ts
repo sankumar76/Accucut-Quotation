@@ -263,7 +263,7 @@ describe('AC-C33a-2 to AC-C33a-8: the revert of configuration and masters, in on
   it('wrote one config.reverted entry with the counts and the undo checkpoint, and no price, rate, formula or password', async () => {
     const entry = defined((await revertEntries()).at(-1));
     expect(entry.before).toEqual({ version: 2 });
-    expect(entry.after).toEqual({ version: 3, copiedFrom: 1, masters: true, counts: answer.masters, undoCheckpointId: state.undoCheckpointId });
+    expect(entry.after).toEqual({ version: 3, copiedFrom: 1, masters: true, counts: answer.masters });
     expect(JSON.stringify(entry)).not.toMatch(/password|formula|price/i);
     expect(JSON.stringify(entry)).not.toContain(RIGHT);
   });
@@ -311,7 +311,7 @@ describe('AC-C33a-8: a revert that changes the masters only, and the same again'
     expect(answer).toMatchObject({ scope: 'configuration-and-masters', configuration: null });
     expect(defined(answer.masters).exchangeRates).toEqual({ changed: 1, added: 0, removed: 0 });
     expect(await countOf('config_versions')).toBe(versions);
-    expect(defined((await revertEntries()).at(-1)).after).toMatchObject({ version: 4, copiedFrom: null, undoCheckpointId: answer.undoCheckpointId });
+    expect(defined((await revertEntries()).at(-1)).after).toMatchObject({ version: 4, copiedFrom: null, masters: true });
   });
 
   it('the same revert again is 409 NOTHING_TO_REVERT, asks no password and stores nothing', async () => {
