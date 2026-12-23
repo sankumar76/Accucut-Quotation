@@ -1171,9 +1171,13 @@ function Grant-AccucutInstallFolderAccess {
 
 function Invoke-AccucutMigration {
     <#
-    The `migrate` step (architecture sections 5.6 and 9.9): `prisma migrate deploy` as the owner role, then ensure-seed-version.
-    The owner's connection string is passed in the child's environment only, never on a command line. Both programs come from the release
+    The `migrate` step (architecture sections 5.6 and 9.9; ADR-025, DEF-239): the pre-flight, then `prisma migrate deploy` as the owner role, then ensure-seed-version.
+    The owner's connection string is passed in the child's environment only, never on a command line. All three programs come from the release
     (migrate\), so the server needs no npm and no network.
+    The pre-flight (migrate-preflight.mjs) only reads: it refuses, before anything is written, when another database session has held locks in an open transaction for
+    10 seconds, and its text names the session. A refusal throws that text and `migrate deploy` is never started. When `migrate deploy` fails, the same program runs
+    with --report and its text (the unfinished migration, the sessions holding locks now, what to do) is added to the error. Nothing here ends a session or runs
+    `migrate resolve`: both stay a person's decision (ADR-025 Decision 4). update.ps1 is not edited: it calls this function, and its `catch` writes the text to the log.
     #>
     [CmdletBinding()]
     param(
@@ -1192,11 +1196,28 @@ function Invoke-AccucutMigration {
         NODE_ENV                    = 'production'
     }
     $prismaCli = Join-Path $migrate 'node_modules\prisma\build\index.js'
-    $deploy = Invoke-AccucutNative -FilePath $NodeExe -WorkingDirectory $migrate -Environment $environment `
+    $preflightProgram = Join-Path $migrate 'migrate-preflight.mjs'
+
+    # Exit 0: nothing is in the way. Exit 3: a session is in the way (the text names it). Exit 1: the database could not be read. Both refusals stop here, with nothing changed.
+    $preflight = Invoke-AccucutNative -FilePath $NodeExe -WorkingDirectory $migrate -Environment $environment -ArgumentList @($preflightProgram) -AllowFailure
+    if ($preflight.ExitCode -ne 0) {
+        if ([string]::IsNullOrWhiteSpace($preflight.Output)) {
+            throw "MIGRATIONS NOT STARTED. Nothing was changed. The migration pre-flight failed with exit code $($preflight.ExitCode) and printed nothing."
+        }
+        throw $preflight.Output
+    }
+
+    $deploy = Invoke-AccucutNative -FilePath $NodeExe -WorkingDirectory $migrate -Environment $environment -AllowFailure `
         -ArgumentList @($prismaCli, 'migrate', 'deploy', '--config', (Join-Path $migrate 'prisma.config.mjs'))
+    if ($deploy.ExitCode -ne 0) {
+        # Prisma's own message for a wrapped file is "current transaction is aborted ...", which hides the cause (DEF-163). The report names the unfinished migration and the sessions that hold locks.
+        $report = Invoke-AccucutNative -FilePath $NodeExe -WorkingDirectory $migrate -Environment $environment -ArgumentList @($preflightProgram, '--report') -AllowFailure
+        throw "'$([System.IO.Path]::GetFileName($NodeExe))' failed with exit code $($deploy.ExitCode) (prisma migrate deploy).`n$($deploy.Output)`n$($report.Output)"
+    }
+
     $seed = Invoke-AccucutNative -FilePath $NodeExe -WorkingDirectory $migrate -Environment $environment `
         -ArgumentList @((Join-Path $migrate 'ensure-seed-version.mjs'))
-    return [pscustomobject]@{ Deploy = $deploy.Output; Seed = $seed.Output }
+    return [pscustomobject]@{ Preflight = $preflight.Output; Deploy = $deploy.Output; Seed = $seed.Output }
 }
 
 #endregion
