@@ -1,5 +1,6 @@
 import type { Outcome } from '../api-client';
-import { CONFIG_VERSION_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
+import { isRecord } from '../api-client';
+import { CHECKPOINT_SAME_STATE_CODE, CONFIG_VERSION_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
 
 import { stepUpFailedLine, stepUpLockedLine } from './checkpoint';
 import type { CheckpointRow, RevertedVersion } from './checkpoints-client';
@@ -20,12 +21,27 @@ export type RevertPhase =
   | { readonly kind: 'stopped'; readonly message: string }
   | { readonly kind: 'unconfirmed' };
 
-export type SaveChange = { readonly saved: CheckpointRow } | { readonly nameError: string } | { readonly unconfirmed: true };
+export type SaveChange =
+  | { readonly saved: CheckpointRow }
+  | { readonly nameError: string }
+  /** A checkpoint holds this state already (409 `CHECKPOINT_SAME_STATE`): the warning names it, and the Admin saves anyway or does not. Nothing was written. */
+  | { readonly sameState: { readonly name: string } }
+  | { readonly unconfirmed: true };
 
-/** After `POST /config/checkpoints`. A refusal of any kind is said under the name field, in the server's words. */
+/** The name of the checkpoint the 409 `sameAs` member names, or `null` when the answer does not name one. */
+function sameAsName(body: Readonly<Record<string, unknown>>): string | null {
+  const sameAs = body['sameAs'];
+  return isRecord(sameAs) && typeof sameAs['name'] === 'string' && sameAs['name'] !== '' ? sameAs['name'] : null;
+}
+
+/** After `POST /config/checkpoints`. A same-state refusal is the warning; any other refusal is said under the name field, in the server's words. */
 export function phaseAfterSave(outcome: Outcome<CheckpointRow>): SaveChange {
   if (outcome.status === 'ok') return { saved: outcome.value };
   if (outcome.status === 'failed') return { unconfirmed: true };
+  if (outcome.code === CHECKPOINT_SAME_STATE_CODE) {
+    const name = sameAsName(outcome.body);
+    if (name !== null) return { sameState: { name } };
+  }
   return { nameError: outcome.fields['name'] ?? outcome.title };
 }
 

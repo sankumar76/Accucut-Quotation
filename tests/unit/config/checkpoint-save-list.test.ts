@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CHECKPOINT_SAME_STATE_CODE, DatabaseBusyError } from '@/lib/errors';
 import type { ConfigRepository } from '@/server/repositories/config-repository';
+import { createTransactionHandle } from '@/server/repositories/transaction';
 import { createAuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
@@ -151,7 +152,7 @@ describe('AC-C32-4 and the order of a save: role, name rules, name taken, same s
     w.snapshots.today = inventedMasterState('2.0000');
     expect(await w.service.saveCheckpoint(ADMIN, { name: 'Invented after a rate change' })).toMatchObject({ current: true });
     expect(w.snapshots.stored.size).toBe(2);
-    await w.configurations.insertVersionAfter({ baseNumber: 1, snapshot: {}, reason: 'Invented', createdBy: ADMIN.user.id });
+    await w.configurations.insertVersionAfter({ baseNumber: 1, snapshot: {}, reason: 'Invented', createdBy: ADMIN.user.id }, createTransactionHandle());
     expect(await w.service.saveCheckpoint(ADMIN, { name: 'Invented after a formula change' })).toMatchObject({ versionNumber: 2 });
   });
 
