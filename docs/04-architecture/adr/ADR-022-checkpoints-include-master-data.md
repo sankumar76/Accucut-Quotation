@@ -1,8 +1,8 @@
-# ADR-022: Checkpoints include master data (CR-03), with a hide-only delete (superseded in part by Addendum 2: Deleted checkpoints, Restore and Delete permanently; and by Addendum 3: one name across listed and deleted checkpoints)
+# ADR-022: Checkpoints include master data (CR-03), with a hide-only delete (superseded in part by Addendum 2: Deleted checkpoints, Restore and Delete permanently; by Addendum 3: one name across listed and deleted checkpoints; and by Addendum 4: live materials only in a snapshot)
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date) is Accepted** by master's view **DL-957** (CONDITIONAL GO, C6 to C12; C6, C7 and C8 are answered in this edit, C9 is met by DL-958). It adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. The delivery lead answered Q-del-5 (OQ-PM-40) **A** (DL-958): "Original configuration" stays configuration only, and a revert to it leaves all master data alone. **Addendum 3 (same date) is Accepted** by master's view **DL-960** (CONDITIONAL GO, C13 to C19). It applies DL-959: a name is unique ignoring case across listed and deleted checkpoints (OQ-PM-37 A superseded), so C3-1c keeps the existing full index `uq_config_checkpoints_name_lower`; it also folds in the #1200 review findings QLT-01 to QLT-03, and the #1203 review's removal lock (point 7f) and verdict seed (point 7e). Where an addendum and the body differ, the later addendum wins |
+| Status | **Accepted** 2026-12-23 by master's view **DL-952**, with conditions C1 to C5 (C1 and C4 are answered in Addendum 2 points 1 and 9; C2, C3 and C5 are the developer's and the scrum-master's). Nothing is built: no migration, code or test changes with this ADR. **Addendum 1 (same date)** answers the ux-expert's SCR-21 assumptions A1 to A7 (ux-spec 0.84). **Addendum 2 (same date) is Accepted** by master's view **DL-957** (CONDITIONAL GO, C6 to C12; C6, C7 and C8 are answered in this edit, C9 is met by DL-958). It adds the delivery lead's "Deleted checkpoints" scope (Restore and Delete permanently), closes DL-952 C1, and answers whether "Configuration only" can be made impossible on the live site. The delivery lead answered Q-del-5 (OQ-PM-40) **A** (DL-958): "Original configuration" stays configuration only, and a revert to it leaves all master data alone. **Addendum 3 (same date) is Accepted** by master's view **DL-960** (CONDITIONAL GO, C13 to C19). It applies DL-959: a name is unique ignoring case across listed and deleted checkpoints (OQ-PM-37 A superseded), so C3-1c keeps the existing full index `uq_config_checkpoints_name_lower`; it also folds in the #1200 review findings QLT-01 to QLT-03, and the #1203 review's removal lock (point 7f) and verdict seed (point 7e). **Addendum 4 (same date) is Proposed**, for master's view: a master snapshot holds live materials only, so a checkpoint is Current again after a revert that soft-deletes a material it lacks (the merged hash does not change); the revert's audit grain (counts as shown, one entry per master record); the Deleted checkpoints page address; the AQP-675 T1 hours and the AQP-677 rollback wording; and a note for master on Addendum 3 points 7e and 7f. Where an addendum and the body differ, the later addendum wins |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); Santhosh, the delivery lead (scope: DL-527, DL-530, DL-531, DL-949; the four delete answers below) |
 | Related | CR-03 (DL-527); DL-528 (the R1 SCR-21 notice); DL-530 and DL-531 (OQ-PM-20 to OQ-PM-29, A-CR3-1); DL-949 (the delete is a hide); DL-952 (this ADR accepted, C1 to C5); PRD v0.84 section 6.7, rule (x), FR-078 to FR-080 (CR-03 wording), FR-141, AC-CR3-1 to AC-CR3-26, NFR-004, NFR-007, NFR-026, NFR-033 to NFR-036, NFR-042 to NFR-044; BR-076 to BR-080, BR-106 (proposed); ADR-004 (versioned registry), ADR-007 (immutable calculations), ADR-008 (role projection), ADR-009 (step-up), ADR-018 (`recordMany`), ADR-025 (migration lock bound, AQP-667); sizing `cr03-checkpoint-master-data-sizing.md` (v4 of this date); RISK-042, RISK-043, RISK-063, RISK-064, RISK-065; architecture 9.7.2 (CR-03 rollback runbook, DL-952 C4); R-C3-1 to R-C3-11 (sizing section 3); DL-951 (ADR-025 accepted, C2 merge order); DL-953 (the Deleted checkpoints scope); DL-957 (Addendum 2 accepted, C6 to C12); DL-958 (Q-del-5 = A; C8's figures restated); PRD v0.86 (FR-142, rules (viii), (xi) and (xii), A-CR3-18, NFR-045); RISK-066; sizing v5 |
@@ -906,3 +906,143 @@ The reviewer is right. The draft volume test seeds only the customers, the items
 - **master:** RISK-065 restated (point 5; proposed score 4). This addendum logged with DL-959. Whether QLT-01's fix counts toward DL-952 C1 as "closed in the database" for `INSERT` too.
 - **developer (C3-1c, C3-2, C3-7 owners):** point 8, with the migration changed once on #1200 and merged forward.
 - **scrum-master:** C3-8 and C3-9 cut to this addendum, with `critical-review`; C3-8's scope as point 3.
+
+## Addendum 4 (2026-12-23): "Current" after a revert, the revert's audit grain, the Deleted checkpoints address, and small confirmations
+
+**Status.** **Proposed** 2026-12-23, for master's view. It changes no migration, route, error code, privilege, lock or lock order. It answers the CR-03 design batch: the C3-3a developer's "Current" finding, the C3-2, C3-3 and C3-4 developers' questions (the three open questions on AQP-673), the AQP-675 task T1 hours, the AQP-677 rollback wording, the Deleted checkpoints page address, and a note for master on Addendum 3 points 7e and 7f. It is an addendum and not a clarification under Addendum 3, because Addendum 3 is Accepted (DL-960) and point 1 below changes what a snapshot holds (point 6 explains why that matters).
+
+**Code read** (only through `git show`): `origin/master` at `b325c05d` (`src/lib/config/master-snapshot.ts`, `master-snapshot-hash.ts`, merged in #1196; `src/lib/config/revert-audit.ts`, `src/server/services/revert-audit-entries.ts` and `tests/unit/audit-revert-entry.test.ts:149-154`, merged in #1198; `src/server/services/masters-service.ts:316-357`; `src/server/repositories/customer-repository.ts:12-30`); `origin/feat/AQP-670-cr03-save-list` at `4f6f5b99` (#1201: `src/server/repositories/master-snapshot-repository.ts`, the builder; `config-checkpoint-repository.ts:67-73`, `isCurrentCheckpoint`; `config-checkpoint-service.ts:156-188`; `src/lib/config/checkpoint.ts:23`); `origin/feat/AQP-671-cr03-revert` at `5b99bbb1` (#1203: `src/lib/config/revert-plan.ts`, `materialAction`, `planMaterials`, `refusalsOf`, `planMasterRevert`; `src/server/repositories/master-revert-repository.ts:86-93`, `listHeldNames`, and `:180-203`, the material steps of the apply; `tests/integration/config/master-revert-repository.test.ts:159`); `origin/feat/AQP-675-cr03-delete-hide` at `89d9fb29` (`src/lib/auth/step-up.ts`).
+
+### 1. "Current" after a revert (the C3-3a developer's finding)
+
+**The finding is right.** The builder reads soft-deleted materials into the snapshot with their `deletedAt` (`master-snapshot-repository.ts`, the materials read). A revert soft-deletes every live material the target does not hold live, with `deleted_at = now()` (`master-revert-repository.ts:200-202`). A material is never hard-deleted, so the row stays in every later snapshot, and the target, which lacks it, never has today's hash again. The same happens with no revert at all: save T, add a material, delete it. T is never Current again, and a new save is not warned, although it stores nothing the Admin can see or use differently.
+
+**After a revert to T, three things can make the present differ from T.** Each is something a revert never removes:
+
+- (a) a material that T does not hold live, now soft-deleted (by the revert or by hand);
+- (b) a customer added after T, with its rates. Customers are never reverted (DL-531), and creating a customer writes one rate row per Process Master item (`customer-repository.ts`), so the snapshot holds them;
+- (c) an exchange rate set after T, where T had it "not set". A rate is never unset (sizing step 5).
+
+**Options.**
+
+| Option | What | Verdict |
+|---|---|---|
+| **O1. The snapshot holds live materials only (chosen)** | The builder leaves soft-deleted materials out. The hash, the canonical form, the shape and `formatVersion` stay as merged | **Chosen.** It fixes (a) in one line of the builder, with no change to merged code. The content hash stays the hash of the stored content |
+| O2. Hash a projection without deleted rows; the snapshot keeps them | `hashMasterSnapshot` drops deleted materials before hashing | Rejected. `content_hash` would no longer be the hash of the stored bytes. The de-duplication would merge states whose stored rows differ. The plan and the apply would also have to ignore deleted-row differences, or the preview would show "1 changed" on a row the list calls Current. It changes merged C3-1a code |
+| O3. Current means "a revert to it would change nothing" (the plan's `nothing-to-revert`) | One target-relative predicate for the list, the warning and the preview | Rejected. It is relative to the target, so it cannot be one hash per state. The list would have to load and plan every candidate's snapshot on each read: up to about 1.6 MB each at the NFR-011 ceiling (Addendum 1 point 8), and most CR-03 checkpoints name the latest version. It is also wrong for (b). The same-state warning would tell the Admin that a state holding a new customer's rates is "already saved" as T, which talks them out of the only save that keeps those rates |
+| O4. Ignore only the soft-deleted materials that the checkpoint lacks (as asked) | | Target-relative, so it has O3's problem for a hash. O1 gives the same answer for every target without one |
+
+**Decision.**
+
+1. **A master snapshot holds live materials only.** The builder's materials read becomes `WHERE NOT is_system AND NOT is_hidden AND deleted_at IS NULL`. This loses nothing:
+   - a soft-deleted material is not master data the Admin sees or can choose;
+   - nothing reads its values except a revert to a checkpoint that holds it live, and that checkpoint holds its own values;
+   - no path but a revert brings a material back (checked: `origin/master` has no undelete of a material). Customers are different: a deleted customer keeps its rate rows and can come back through the customer import (CR-04). So **the snapshot keeps every customer's rates, deleted customers' included**, as built.
+2. **Unchanged:** `hashMasterSnapshot`, `canonicalJson`, `MasterSnapshot` and `MASTER_SNAPSHOT_FORMAT_VERSION = 1`. `SnapshotMaterial.deletedAt` stays in the shape, and the builder now always writes `null`. A stored snapshot with a non-null `deletedAt` (only a scratch database can hold one, see below) is still read. The plan already treats such a row as "not live in the target" (`materialAction`), so a revert to it still does the right thing.
+3. **`isCurrentCheckpoint` and the same-state check are unchanged in code.** Current is still "names the latest version, and holds master data whose hash equals today's" (Addendum 1 point 6), and the warning still uses the same function (point 7). With point 1, after a revert to T, today's hash equals T's **unless (b) or (c) holds**.
+4. **The rule between Current and the preview.** If a row is Current, its preview answers `nothing-to-revert`. The converse does not hold. When (b) or (c) holds, the row is not Current and its preview still answers `nothing-to-revert`. Both statements are true: the present holds rates that T does not, and a new save would keep them. This is PRD rule (v) as written ("Current when both the worksheet version and the master data match today's"). The words that must stay true in both cases are the ux-expert's (point 8).
+5. **The revert's name check gains the deleted rows (C3-3a).** Today's snapshot no longer lists deleted materials, but they still hold their names in the unique index. So `refusalsOf`'s "staying" list would miss them, and a name clash with one would reach the apply as a `23505` (a 500) instead of refusal (b). **`listHeldNames(targetMaterialIds, tx)`** now also returns the names of soft-deleted materials whose ID the target does not hold: `WHERE is_system OR is_hidden OR (deleted_at IS NOT NULL AND NOT (id = ANY($ids::uuid[])))`. A deleted row that the target holds live is left out, because it comes back as itself. Example for the test: at T, M1 is live as "X". Later M1 is renamed "Y", a new M2 takes "X", and M2 is deleted. A revert to T is refused with `nameCollisions` naming "X".
+6. **Counts and times.** An undelete is still counted `added` (point 2 (c)). When a revert, or its undo, soft-deletes a material again, the row gets the new time, not its first deletion time. No screen shows that time, and the audit trail keeps both entries.
+
+**Safe for stored hashes.** `master_snapshots` exists only in C3-1c's unmerged migration (`20261223100000_checkpoint_master_data`, #1200), and no persistent database has run it (DL-960; the orchestrator confirmed). On a scratch or CI database, a stored row for a state that included deleted materials simply never matches again, and the next save stores the state afresh. No reset is needed, though a reset is harmless. Nothing is deployed.
+
+**Effect on built code.**
+
+| Where | Branch, PR | Change |
+|---|---|---|
+| C3-1a: `src/lib/config/master-snapshot.ts`, `master-snapshot-hash.ts` | `master` (#1196, merged) | **None.** The `deletedAt` member's comment may say "always null from the builder (ADR-022 Addendum 4)" the next time the file is touched; no pull request is needed for it |
+| The builder, `src/server/repositories/master-snapshot-repository.ts` | `feat/AQP-670-cr03-save-list` (#1201), merged forward into `feat/AQP-671-cr03-revert` (#1203) | `AND deleted_at IS NULL` in the materials read; the header bullet "soft-deleted ones included with their `deleted_at`" becomes "live rows only (Addendum 4)". `tests/integration/config/master-snapshot-repository.test.ts`: the case that expects the deleted row with its time (`:150-157` on #1203) inverts (the row is absent), plus one new case: add a material, then delete it, and the hash equals the hash before the add |
+| `isCurrentCheckpoint`, `saveOnce` (same-state check) | #1201 | **No code change.** One integration case: save T, add a material, delete it. T is Current in the list, and a save is 409 `CHECKPOINT_SAME_STATE` naming T |
+| `revert-plan.ts` | #1203 | No logic change. The header's "A deleted one stays deleted" says the snapshot holds live materials only. One unit case for point 5 |
+| `master-revert-repository.ts`, `listHeldNames` | #1203 | It takes the target's material IDs; the SQL of point 5 |
+| Tests on #1203 | #1203 | `tests/integration/config/master-revert-repository.test.ts:159` reads `materials.deleted_at` from the table. In the snapshot the row is now absent, and `undefined` passes `not.toBeNull()`, so as written the test would pass for the wrong reason. **The developer's case:** a revert soft-deletes a material added after T, then T is Current in the list and a save is warned. Point 5's name case runs on real PostgreSQL |
+
+### 2. The C3-2, C3-3 and C3-4 developers' questions (AQP-673 open questions 1 to 3)
+
+**(a) The SCR-16 words for a revert that changes master data only (the ux-expert decides).** ux-spec 0.87 item 6 gives the counts sentence, but not the version words for this case. The dialog says `The configuration stays at version 9, and no new version is made.`, and the notice says `The configuration stays at version 9.` (SCR-21 for CR-03, "A revert that changes master data only" and item 4). **Recommendation:** `Version 9 stays (the fields and formulas did not change)`, followed by `. Master data restored (CR-03), as counts: ...` as built. The built `Version 9 (no new version made)` has the shape of the R2 form `Version 9 (from version 7)`, which a reader takes to mean "version 9 was made". The recommended words follow the notice's verb. **Effect:** one string in `describeKeptVersion` (`src/lib/config/revert-audit.ts`, on `master` from #1198) and its case in `tests/unit/config/revert-audit.test.ts`, in a follow-up pull request on AQP-673 once the ux-expert agrees.
+
+**(b) Exchange-rate pair entries, against the counts (mine).** **There are two grains, on purpose.**
+
+- **The counts** are the plan's `RevertMasterCounts`. They are what the dialog and the notice show, and Addendum 1 point 2 binds the entry's counts to the notice's. For exchange rates, `changed` is the number of currencies changed (0 to 2). For customer rates, it is the number of cells.
+- **The `master.*` entries** are one per master record, the grain of the ordinary edit:
+  - Process Master items, materials and treatments: one entry for each row added, changed or removed;
+  - customers: one entry for each customer with at least one changed value on an item that exists both before and after (`changedRatesStates`). Cells that come or go with their item are covered by that item's own entry, as an ordinary item add or delete writes it (`masters-service.ts:316-357`: one entry for the item, none per customer);
+  - exchange rates: **one `exchange_rate` entry for the pair** when `exchangeRates.changed > 0`, because the Exchange Rate Master's state is the pair (`audit-events.ts:403-408`).
+- **So `changedRowTotal(counts)` is the notice's total, not the number of entries.** **Effect** (follow-up pull request on AQP-673, 0.5 to 0.75 h):
+  - its comment (`revert-audit.ts:47`) and the header of `revert-audit-entries.ts:13` are corrected;
+  - the unit case "writes as many entries as the counts say" (`tests/unit/audit-revert-entry.test.ts:152-154`) is replaced by one that counts records;
+  - **the integration case in C3-3a's pull request asserts that the entry count equals** the Process Master items, materials and treatments touched, plus the customers with a changed value, plus 1 if any exchange rate changed.
+
+**(c) A soft-deleted material brought back (mine): `added`. Confirmed.** It goes back into the list the Admin sees, which is the mirror of a soft-delete counted `removed`. Its entry is `master.created` with `before` null, on the same object ID, the mirror of the manual delete's `master.deleted` (`masters-service.ts:260`). Under point 1 the plan sees it the same way: absent from today's snapshot, live in the target. **No code change.**
+
+### 3. AQP-675 task T1: the shared password-lock sentence
+
+**Confirmed at 1.5 to 2.5 h (was 1 to 2 h; +0.5 h).**
+
+- The constant and its words test are built (`89d9fb29`: `STEP_UP_SHARED_LOCK_SENTENCE` and `withSharedLockSentence` in `src/lib/auth/step-up.ts`).
+- What is left is **five dialogs, not two**: SCR-18, SCR-20, Cancel approval, Remove price and the Admin hand-over. Each wraps the line it shows with `withSharedLockSentence` and gets one words test, about 0.2 to 0.3 h each. The hand-over dialog shows the server's `detail`, so it wraps that line at display; the server is not changed.
+- One cross-action case: a lock begun on a field delete refuses a correct password on Cancel approval, with the same words. 0.25 to 0.5 h.
+- No E2E spec asserts the locked words (checked over `tests/`). The server's message and the 429 body stay as they are.
+
+Two small corrections for the scrum-master and the developer:
+
+- the built names (`STEP_UP_SHARED_LOCK_SENTENCE`, `withSharedLockSentence`) stand over the story text's `STEP_UP_LOCK_SHARED_NOTE`;
+- the constant's comment names the configuration and checkpoint password actions only. It leaves out Cancel approval, Remove price and the hand-over, which share the one `stepup` lock (Addendum 1 point 4), and T1 adds them.
+
+**C3-7 moves from 13.5–18.5 h to 14–19 h.**
+
+### 4. AQP-677: the rollback wording (R-C3-10)
+
+**R-C3-10 stays closed (v6).** The full name index is never dropped, so no name can block a schema rollback. **The wording for the README rollback note (AC-C36b-2), confirmed:**
+
+> The normal way back is the image rollback (R-A): the previous release's image or zip, with no change to the database. While the previous version runs, deleted checkpoints are listed again, a checkpoint saved then holds the fields and formulas only, and the new audit kinds show on SCR-16 without a category or detail words. Names never block a rollback: the name rule of the previous version is kept. A schema rollback is possible but is not recommended. It removes every stored master state and every delete (deleted checkpoints are listed again for good), and it is only for removing the CR-03 schema itself. The release backup (R-B) is the way back to the database exactly as it was before the release. It loses every change made after that backup, and it brings back any checkpoint deleted permanently since.
+
+**One correction to AC-C36b-2:** "a rollback of the schema needs the release backup if later migrations changed data the old code cannot read" does not fit CR-03. Its migration changes no data that the R1/R2 code reads: it adds a table and columns, narrows the runtime role's `INSERT` and swaps triggers. The last two sentences above replace it. Architecture 9.7.2 already says the same and does not change. The sizing row R-C3-10 is restated to match (sizing v7).
+
+### 5. The page address of Deleted checkpoints
+
+**Confirmed: `/config/checkpoints/deleted`**, the constant `DELETED_CHECKPOINTS_PATH` (`src/lib/config/checkpoint.ts:23` on #1201).
+
+- It sits under the SCR-21 page and mirrors the API collection `/api/v1/config/checkpoints/deleted` (Addendum 2 point 4).
+- No dynamic page segment exists under `/config/checkpoints`, so nothing clashes.
+- **C3-8 (AQP-678) adds:**
+  - `src/app/(portal)/config/checkpoints/deleted/page.tsx`, whose first statement is `authorizePage('/config/checkpoints/deleted')`;
+  - a page row in `route-manifest.ts` beside the SCR-21 row (`kind: 'page'`, `ADMIN_ONLY`, stage CR-03), so a Lead or an Engineer gets SCR-26 with 403 and a signed-out visitor is sent to sign-in;
+  - **no `loading.tsx`** (QLT-72, `tests/security/loading-boundaries.test.ts`).
+- The save notice's link and SCR-21's way in use the constant only.
+
+### 6. For master: Addendum 3 points 7e and 7f were added after DL-960
+
+DL-960 (`8016c3b3`) accepted Addendum 3 as it stood. Points 7e and 7f were added afterwards in `d19cca13`, for the #1203 review:
+
+- **7e, the seed of the NFR-033 verdict** (#1203 QLT-03, Major). The NFR-011 master counts (500 customers, 50 items, 25,000 rate rows, 200 materials, 50 treatments, 2 exchange rates), 25 open `tree500` estimates plus 5 Approved and 5 Quoted, the disturbances that make the revert do all of its work, the production password-hash cost, and 5 runs or more. **It holds one architect's planning assumption:** 25 open estimates (NFR-011 gives no estimate count; 25 is NFR-010's users).
+- **7f, the removal lock** (#1203 QLT-01, Critical). The revert takes `FOR UPDATE` on the materials it will remove, in ascending ID order, after the six master table locks and before its open-estimate count. The transaction is READ COMMITTED (DL-960 C14 pins it), and there are three interleaving tests. It adds row locks after the table locks and leaves DL-952 C3's order as it is.
+- **Hours:** C3-3a +2.5 to 4 h (sizing v6, "#1203 review": 96 to 140 h).
+- **Asked of master:** log both, as part of DL-960's acceptance or as a new entry, with the 25-estimate assumption. This addendum (Proposed) is also for master's view.
+
+### 7. Hours (sizing note v7)
+
+| Story | Delta | From |
+|---|---|---|
+| C3-2 (#1201) | **+0.75 to 1.25** | The builder line, its two test cases, and the Current and same-state case (point 1) |
+| C3-3a (#1203) | **+0.75 to 1.25** | `listHeldNames` with the target's IDs, the plan comment, the name case, the corrected `:159` assertion and the developer's case (point 1) |
+| C3-4 follow-up (AQP-673) | **+0.75 to 1** | The SCR-16 words 0.25 (point 2 (a)); the comments and the entry-count tests 0.5 to 0.75 (point 2 (b)) |
+| C3-7 (AQP-675) | **+0.5** | T1 (point 3) |
+| C3-6b, C3-8 | 0 | Point 4 is a wording; point 5 is already C3-8's page |
+
+**Total +2.75 to 4 h:** 96–140 h becomes **98.75–144 h** with one developer per story, and 100.25–145.5 h with the splits. Three developers, end to end: **42.75 to 63.75 h** (about 5.5 to 8 working days). The chains are lane B (C3-1c → C3-2 → C3-8 → C3-9 → C3-6a) at 42.75 to 61.75 h, and C3-1c → C3-3a → C3-6a at 42.25 to 63.75 h. **From today's status, lane B still binds:** about **23.25 to 33.5 h** remain (was 23 to 33.5), because C3-2's rework still runs beside C3-1c's. The C3-4 follow-up falls on no chain. Detail in `cr03-checkpoint-master-data-sizing.md` v7.
+
+### 8. Issues for other roles
+
+- **ux-expert:**
+  - (1) SCR-16's words for a revert that changes master data only (point 2 (a)).
+  - (2) The `nothing-to-revert` sentence for a checkpoint with master data, `This checkpoint is the same as the current state, so there is nothing to revert.`, is untrue when (b) or (c) holds (point 1, decision 4). Recommended: `A revert to this checkpoint would change nothing.` and `Its fields, formulas and master data are the same as they are now.`
+  - (3) In "After a revert", `the target of the revert becomes Current in the list` holds unless a customer was added, or an exchange rate set, after the checkpoint was saved. The mock-up may stay as drawn; the spec qualifies the sentence.
+- **product-owner and scrum-master:**
+  - AQP-677 AC-C36b-2's sentence (point 4);
+  - AQP-675 T1 at 1.5 to 2.5 h and the constant's name (point 3);
+  - an AQP-673 follow-up pull request for point 2 (a) and (b);
+  - AQP-678's page items (point 5).
+- **developer:** point 1's table, on #1201 first, then merged forward into #1203; point 2 (b)'s integration case in C3-3a's pull request.
+- **master:** point 6, and this addendum's view.
+- **product-manager:** nothing is asked. PRD rule (v) stands as written. The PM may add, in plain words, that a deleted material is not part of the master data a checkpoint compares.
