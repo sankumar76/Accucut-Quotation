@@ -102,11 +102,16 @@ describe('the preview answer schema (AQP-599)', () => {
   it('a reason or a warning has no member that could hold a cell value (DL-622 (6) (i))', () => {
     expect(importReasonSchema.safeParse({ code: 'P09', column: 'Email', several: true, value: 'a@example.invalid' }).success).toBe(false);
     expect(importWarningSchema.safeParse({ code: 'W01', column: 'GSTIN', value: '22EXPMP' }).success).toBe(false);
-    expect(Object.keys(importReasonSchema.shape).sort()).toEqual(['code', 'column', 'holderCode', 'holderDeleted', 'limit', 'numbers', 'otherCode', 'otherRow', 'restoring', 'several', 'why']);
-    // `why` is one of the closed words of an unreadable cell (never the value) and `restoring` is the literal true, so neither can hold a cell value.
+    expect(Object.keys(importReasonSchema.shape).sort()).toEqual(['code', 'column', 'holderCode', 'holderDeleted', 'limit', 'now', 'numbers', 'otherCode', 'otherRow', 'restoring', 'several', 'taken', 'was', 'why']);
+    // `why` is one of the closed words of an unreadable cell (never the value); `restoring` and `taken` (the confirm's P11, STORY-14.03) are the literal true, so none of them can hold a cell value.
+    expect(importReasonSchema.safeParse({ code: 'P11', column: 'Customer Name', taken: 'EXOLD' }).success).toBe(false);
     expect(importReasonSchema.safeParse({ code: 'P10', column: 'Pincode', why: '12345.5' }).success).toBe(false);
     expect(importReasonSchema.safeParse({ code: 'P10', column: 'Pincode', why: 'fraction' }).success).toBe(true);
     expect(importReasonSchema.safeParse({ code: 'P06', column: 'Customer Name', restoring: 'EXOLD' }).success).toBe(false);
+    // `was` and `now` (ADR-023 12.2.4) are names of actions from closed lists, never a value; `problem` can be what the preview showed and never what a row would now be.
+    expect(importReasonSchema.safeParse({ code: 'P11', column: 'Customer Code', was: 'problem', now: 'update' }).success).toBe(true);
+    expect(importReasonSchema.safeParse({ code: 'P11', column: 'Customer Code', was: 'problem', now: 'problem' }).success).toBe(false);
+    expect(importReasonSchema.safeParse({ code: 'P11', column: 'Customer Code', was: 'EXOLD', now: 'update' }).success).toBe(false);
   });
 
   it('names the closed lists: P07 is retired and never a code, P11 is the confirm\'s, and a code outside the lists is refused', () => {

@@ -5,7 +5,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { IMPORT_BUTTON_ID } from '@/components/features/masters/customer-import-confirm-texts';
 import { CustomerImportPreviewView, PreviewPanel } from '@/components/features/masters/customer-import-preview-view';
+import type { ConfirmState } from '@/components/features/masters/use-customer-import';
 import type { CustomerImportPreview, ImportPreviewRow, ImportPreviewTotals } from '@/lib/masters/customer-import-preview';
 
 /**
@@ -94,8 +96,12 @@ function previewOf(rows: ReadonlyArray<ImportPreviewRow>, totals: Partial<Import
   };
 }
 
-const html = (preview: CustomerImportPreview) =>
-  renderToStaticMarkup(createElement(CustomerImportPreviewView, { preview, fileName: 'example-customers.xlsx', fileSize: '48 KB', onCancel: () => undefined, onChooseAnother: () => undefined }));
+const CLOSED: ConfirmState = { dialog: 'closed', passwordError: null, locked: false, failed: false, outOfDate: false };
+
+const html = (preview: CustomerImportPreview, confirm: ConfirmState = CLOSED) =>
+  renderToStaticMarkup(
+    createElement(CustomerImportPreviewView, { preview, fileName: 'example-customers.xlsx', fileSize: '48 KB', onCancel: () => undefined, confirm, onImport: () => undefined, onPreviewAgain: () => undefined, onChooseAnother: () => undefined }),
+  );
 
 describe('the head of the step', () => {
   const markup = html(previewOf([add(2), update, problem], { clearedFields: 1, customersWithClearedFields: 1, removedNumbers: 1, customersWithRemovedNumbers: 1, spellingChanges: 1, rowsWithWarnings: 1 }));
@@ -120,12 +126,68 @@ describe('the head of the step', () => {
     expect(markup).toContain('1 row has a warning. It is imported as typed.');
   });
 
-  it('holds "Cancel import" alone in the action bar: no Import button, no password, no download (AC-5, DL-748)', () => {
-    expect(markup).toContain('aria-label="Import actions"');
-    expect(markup).toContain('Cancel import');
-    expect(markup).not.toMatch(/>\s*Import\s*</);
+  it('has no password box in the page (the dialog holds it) and no download of the problem rows (DL-748)', () => {
     expect(markup).not.toMatch(/type="password"/);
     expect(markup).not.toMatch(/Download/i);
+  });
+});
+
+describe('the action bar (STORY-14.03 AC-3; the mock-up "Import actions")', () => {
+  const loses = previewOf([add(2), update, restore], { clearedFields: 4, customersWithClearedFields: 2, removedNumbers: 4, customersWithRemovedNumbers: 2 });
+
+  it('holds the tick box with the counts, its line, "Cancel import" and an Import button that is off until the box is ticked', () => {
+    const markup = html(loses);
+    expect(markup).toContain('aria-label="Import actions"');
+    expect(markup).toContain('I have checked the 4 fields and 4 phone numbers that will be cleared or removed.');
+    expect(markup).toContain('Tick the box to continue.');
+    expect(markup).toContain('Cancel import');
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*aria-describedby="[^"]*"[^>]*>(?:<svg.*?<\/svg>)?Import 3 customers<\/button>|<button[^>]*aria-describedby="[^"]*"[^>]*disabled=""[^>]*>(?:<svg.*?<\/svg>)?Import 3 customers<\/button>/s);
+  });
+
+  it('has no tick box when the preview clears no field and removes no number, and the Import button is on', () => {
+    const markup = html(previewOf([add(2), add(3)]));
+    expect(markup).not.toContain('I have checked');
+    expect(markup).not.toContain('Tick the box');
+    const button = /<button[^>]*>(?:(?!<button).)*?Import 2 customers<\/button>/s.exec(markup)?.[0] ?? '';
+    expect(button).not.toBe('');
+    expect(button).not.toContain('disabled=""');
+  });
+
+  it('gives the Import button the ID the password dialog returns focus to when it closes (AC-8)', () => {
+    const markup = html(previewOf([add(2), add(3)]));
+    const button = /<button[^>]*>(?:(?!<button).)*?Import 2 customers<\/button>/s.exec(markup)?.[0] ?? '';
+    expect(button).toContain(`id="${IMPORT_BUTTON_ID}"`);
+  });
+
+  it('says "Import 1 customer" for one', () => {
+    expect(html(previewOf([add(2)]))).toContain('Import 1 customer<');
+  });
+
+  it('with every row a problem there is nothing to import: the button is off and says why', () => {
+    const markup = html(previewOf([problem]));
+    expect(markup).toContain('No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.');
+    expect(markup).not.toContain('Fix the skipped rows');
+    expect(markup).not.toContain('type="checkbox"');
+    // The button names the sentence as its description, so a screen reader reads why it is off.
+    const id = /<span id="([^"]+)"[^>]*>No row can be imported/.exec(markup)?.[1];
+    expect(id).toBeDefined();
+    expect(markup).toContain(`aria-describedby="${id ?? ''}"`);
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>(?:<svg.*?<\/svg>)?Import 0 customers<\/button>/s);
+  });
+
+  it('is held while the password dialog is open: it says what the import does and both buttons are off', () => {
+    const markup = html(loses, { ...CLOSED, dialog: 'password' });
+    expect(markup).toContain('Adds 1, updates 1, brings back 1, skips 0.');
+    expect(markup).not.toContain('I have checked');
+    expect(markup.match(/<button[^>]*disabled=""/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('says the preview is out of date and offers "Preview again" in place of Import', () => {
+    const markup = html(loses, { ...CLOSED, outOfDate: true });
+    expect(markup).toContain('This preview is out of date, so Import is not available.');
+    expect(markup).toContain('Preview again');
+    expect(markup).toContain('Cancel import');
+    expect(markup).not.toMatch(/Import 3 customers/);
   });
 });
 

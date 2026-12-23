@@ -5,6 +5,7 @@ import type {
   ImportFieldChange,
   ImportPhoneList,
   ImportPreviewRow,
+  ImportPreviewRowKind,
   ImportPreviewTotals,
   ImportReason,
   ImportSpellingChange,
@@ -45,12 +46,19 @@ export interface StoredCustomer {
   readonly phones: ReadonlyArray<string>;
   readonly deleted: boolean;
   readonly ratesDiffer: number;
+  /**
+   * Set only by the confirm (STORY-14.03 AC-6): the customer's `updated_at` or `created_at` is later than the preview's `previewedAt` less the margin of ADR-023 12.2.6 (a hand edit, a delete or a restore since, an add since,
+   * and any phone change bumps `updated_at`). The preview never sets it.
+   */
+  readonly changedSincePreview?: boolean;
 }
 
 export interface ImportPlan {
   /** Every row that was read, in the order of the file. */
   readonly rows: ReadonlyArray<ImportPreviewRow>;
   readonly totals: ImportPreviewTotals;
+  /** The stored customer each update or restore row was matched to, by Excel row. The confirm writes to these IDs and to no other. */
+  readonly matches: ReadonlyMap<number, string>;
 }
 
 const DIFF_FIELDS: ReadonlyArray<Exclude<ImportField, 'shortName'>> = ['name', 'customerType', 'address', 'state', 'pincode', 'country', 'email', 'gstin'];
@@ -82,6 +90,7 @@ function crossReasons(
   nameGroups: ReadonlyMap<string, ReadonlyArray<number>>,
   matched: StoredCustomer | undefined,
   storedByName: ReadonlyMap<string, ReadonlyArray<StoredCustomer>>,
+  shown: ImportPreviewRowKind | undefined,
 ): ImportReason[] {
   const found: ImportReason[] = [];
   if (row.shortName !== null) {
@@ -94,7 +103,10 @@ function crossReasons(
     // Another customer of the portal, active or deleted, that holds the name (a customer is never its own other).
     const holders = (storedByName.get(key) ?? []).filter((holder) => holder !== matched);
     const holder = holders.find((one) => !one.deleted) ?? holders[0];
-    if (holder !== undefined) {
+    if (holder?.changedSincePreview === true && shown !== undefined && shown !== 'problem') {
+      // The confirm only (BR-096; ADR-023 12.2.3 rule 1, 12.3.3): the preview did not show this row as a problem row, so no other customer held its Name then; the holder was added, renamed or deleted after the preview, so the name was taken in the meantime. A row the preview showed as a problem row falls through to P06 against the customers as they are now. Only a Name can be taken: a Code is how a row finds its own customer.
+      found.push({ code: 'P11', column: HEADING_OF.name, taken: true });
+    } else if (holder !== undefined) {
       found.push({
         code: 'P06',
         column: HEADING_OF.name,
@@ -223,8 +235,23 @@ function totalsOf(rows: ReadonlyArray<ImportPreviewRow>): ImportPreviewTotals {
   };
 }
 
-/** Plans the preview of a file against every stored customer. */
-export function planImport(file: ReadonlyArray<RawImportRow>, customers: ReadonlyArray<StoredCustomer>): ImportPlan {
+/**
+ * Plans a file against every stored customer. The preview gives customers with no `changedSincePreview` and no `previewed`. The confirm gives both, and each row then gets **one** outcome, in the order of ux-spec 0.61
+ * (section 0.11.20 part 2) and ADR-023 12.2.3, after working out its **natural action**: the action it would have if nothing had changed since the preview.
+ *
+ *  1. **Taken.** The preview did not show the row as a problem row, and its Name is held by another customer that was added or changed since: P11 with `taken`. A row the preview showed as a problem row never gets `taken` (12.3.3):
+ *     it keeps its reasons as they are now (the file's own, and P05 or P06 against the customers as they are now), or goes on to rule 2.
+ *  2. **Action changed.** Otherwise, a natural action that is not a problem and is not the one the preview showed (`previewed`, one kind per row in file order): P11 with `was` and `now`. A natural no change against anything else
+ *     is skipped this way too.
+ *  3. **Changed or deleted.** Otherwise, a natural update or restore whose customer changed since: P11 with neither member.
+ *  4. Otherwise the natural action stands: a problem row keeps the reasons of the file, a no change stays, a write is written.
+ *
+ * A Code is never "taken": a Code that now belongs to a customer added since is that row's own customer, so its action is now an update and rule 2 says so. Every row written therefore has the action the preview showed, a
+ * customer unchanged since, the same bytes and the same rules, so its diff is the one the preview showed (12.2.3).
+ */
+export function planImport(file: ReadonlyArray<RawImportRow>, customers: ReadonlyArray<StoredCustomer>, previewed?: ReadonlyArray<ImportPreviewRowKind>): ImportPlan {
+  // The binding is one action for each row: a list of another length would leave the rows beyond it unbound (written whatever they now are). The confirm answers 409 before it gets here; this is the planner's own defence.
+  if (previewed !== undefined && previewed.length !== file.length) throw new Error('previewed does not fit the file');
   const parsed = file.map(checkImportRow);
   const codeGroups = groupIndexes(parsed, (row) => (row.shortName === null ? null : codeKey(row.shortName)));
   const nameGroups = groupIndexes(parsed, (row) => (row.name === null ? null : nameKey(row.name)));
@@ -236,13 +263,24 @@ export function planImport(file: ReadonlyArray<RawImportRow>, customers: Readonl
     storedByName.set(key, [...(storedByName.get(key) ?? []), customer]);
   }
 
+  const matches = new Map<number, string>();
   const rows = parsed.map((row, index): ImportPreviewRow => {
     const matched = row.shortName === null ? undefined : byCode.get(codeKey(row.shortName));
-    const reasons = [...row.reasons, ...crossReasons(row, index, parsed, codeGroups, nameGroups, matched, storedByName)];
+    const reasons = [...row.reasons, ...crossReasons(row, index, parsed, codeGroups, nameGroups, matched, storedByName, previewed?.[index])];
     if (reasons.length > 0) return problemRow(row, reasons);
-    return matched === undefined ? addRow(row, row.warnings) : matchedRow(row, matched);
+    const natural = matched === undefined ? addRow(row, row.warnings) : matchedRow(row, matched);
+    const shown = previewed?.[index];
+    if (shown !== undefined && natural.kind !== 'problem' && natural.kind !== shown) {
+      return problemRow(row, [{ code: 'P11', column: HEADING_OF.shortName, was: shown, now: natural.kind }]);
+    }
+    // A row with nothing to write stays "no change" whatever happened to the customer since; one that would write to a changed customer is P11.
+    if (matched?.changedSincePreview === true && (natural.kind === 'update' || natural.kind === 'restore')) {
+      return problemRow(row, [{ code: 'P11', column: HEADING_OF.shortName }]);
+    }
+    if (matched !== undefined && (natural.kind === 'update' || natural.kind === 'restore')) matches.set(row.excelRow, matched.id);
+    return natural;
   });
-  return { rows, totals: totalsOf(rows) };
+  return { rows, totals: totalsOf(rows), matches };
 }
 
 /** How often each reason and warning code occurs in the answer, for the one summary log line: counts of codes (P03: 2), never a value, a name or a Code (NFR-041). */

@@ -33,6 +33,7 @@ import type { DownloadRepository } from '../../src/server/repositories/download-
 import type { ExportRepository } from '../../src/server/repositories/export-repository';
 import { createDownloadMarkerService, type DownloadMarkerService } from '../../src/server/services/download-marker-service';
 import { createPreviewPlanner } from '../../src/server/services/customer-import-planner';
+import { createCustomerImportConfirmer, type CustomerImportConfirmer } from '../../src/server/services/customer-import-confirm-service';
 import { createCustomerImportService, type CustomerImportService } from '../../src/server/services/customer-import-service';
 import { createExportService, type ExportService } from '../../src/server/services/export-service';
 import { createTaskService, type TaskService } from '../../src/server/services/task-service';
@@ -180,6 +181,8 @@ export interface SessionHarness {
   readonly exportService: ExportService;
   /** The customer import's preview (STORY-14.02) over the same in-process places, with no planner (`getCustomerImportService` in the composition mock): a call that reaches the planner is a 501. */
   readonly customerImportService: CustomerImportService;
+  /** The confirm of the same import (STORY-14.03): the real checks before the database, and a database that is never reached (a call that reaches it throws). */
+  readonly customerImportConfirmer: CustomerImportConfirmer;
   /** The download marker (STORY-CR01.7E) over a log that holds no download, for the Lead's review and the Closed tab (`getDownloadMarkerService` in the composition mock). */
   readonly downloadMarkerService: DownloadMarkerService;
   /** The log behind both: a test spies on `insertDownload` to see a file recorded or to make the write fail (STORY-CR01.7E AC-2). */
@@ -430,11 +433,25 @@ export function createSessionHarness(): SessionHarness {
     newId: () => '00000000-0000-4000-8000-000000000001',
   });
 
+  const neverReached = (): never => {
+    throw new Error('The harness confirm reached the database.');
+  };
+  const customerImportConfirmer = createCustomerImportConfirmer({
+    builder: inProcessBuilder(buildWorkbook),
+    transactions: { run: neverReached },
+    customers: new Proxy({}, { get: neverReached }) as never,
+    audit: new Proxy({}, { get: neverReached }) as never,
+    authSecret: ['invented', 'harness', 'secret', '0123456789', 'abcdef'].join('-'),
+    newId: () => '00000000-0000-4000-8000-000000000001',
+    clock: { now: () => new Date('2026-11-14T12:00:00.000Z') },
+  });
+
   return {
     estimateReviewService,
     costDetailsService,
     exportService,
     customerImportService,
+    customerImportConfirmer,
     downloadMarkerService,
     exportDownloads: downloads,
     exportReads,

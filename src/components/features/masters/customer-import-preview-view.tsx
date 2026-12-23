@@ -1,6 +1,6 @@
 'use client';
 
-import { Minus, Pencil, Plus, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react';
+import { Lock, Minus, Pencil, Plus, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import Link from 'next/link';
@@ -16,7 +16,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
 import type { CustomerImportPreview, ImportPreviewRow, ImportWarning } from '@/lib/masters/customer-import-preview';
 
+import { barSummary, IMPORT_BUTTON_ID, importButtonText, NOTHING_TO_WRITE, OUT_OF_DATE_BAR, PREVIEW_AGAIN, TICK_TO_CONTINUE, tickBoxText } from './customer-import-confirm-texts';
 import { CHOOSE_ANOTHER_FILE } from './customer-import-texts';
+import type { ConfirmState } from './use-customer-import';
 import {
   ACTIONS_REGION,
   BACK_TO_CUSTOMERS,
@@ -58,8 +60,8 @@ import {
 
 /**
  * SCR-28's second step, "Check the preview" (STORY-14.02 AC-5 to AC-8, AC-10; ux-spec 0.11.8; the mock-up SCR-28.html): the tiles, the summary notice, "How your file was read" and the six tabs. It shows the answer
- * and decides nothing; the password, the tick box and the Import button are story 14.03's, so the action bar holds "Cancel import" alone. There is no control that downloads the problem rows: the Admin fixes the file
- * and imports again (DL-748). The values come from the rows of the one answer; a reason never carries a cell value.
+ * and decides nothing; the action bar holds the tick box (only when the preview clears a field or removes a phone number), "Cancel import" and "Import N customers", which opens the password dialog of the screen
+ * (STORY-14.03). There is no control that downloads the problem rows: the Admin fixes the file and imports again (DL-748). The values come from the rows of the one answer; a reason never carries a cell value.
  *
  * Its code is fetched after the page is up (`useLazyComponent` in the screen; NFR-009): the Choose step, which every visit shows, has no use for it.
  */
@@ -68,7 +70,7 @@ type Row<K extends ImportPreviewRow['kind']> = Extract<ImportPreviewRow, { kind:
 
 const EMPTY_CELL = <span className="text-ink-2">Empty</span>;
 const NOT_ENTERED = <span className="text-ink-2">Not entered</span>;
-const valueOf = (value: string | null): ReactNode => (value === null || value === '' ? EMPTY_CELL : <span className="[overflow-wrap:anywhere]">{value}</span>);
+export const valueOf = (value: string | null): ReactNode => (value === null || value === '' ? EMPTY_CELL : <span className="[overflow-wrap:anywhere]">{value}</span>);
 
 /** A list of rows in pages of 50: "Show 50 more" shows the next page and tells a screen reader how many rows came. */
 function Paged<T>({ items, children, label }: { readonly items: ReadonlyArray<T>; readonly children: (shown: ReadonlyArray<T>) => ReactNode; readonly label: string }) {
@@ -126,7 +128,7 @@ function WarningNotes({ row }: { readonly row: Exclude<ImportPreviewRow, Row<'pr
 }
 
 /** The one place a value of the file's own wrapping rule lives: names, Codes, headings and sentences wrap at any letter (WCAG 1.4.10, 360 px). */
-const WRAP = '[overflow-wrap:anywhere]';
+export const WRAP = '[overflow-wrap:anywhere]';
 
 /** State, Pincode and Country that have a value, joined by a comma and a space; `null` when none has. */
 const placesOf = (fields: Row<'add'>['fields']): string | null => [fields.state, fields.pincode, fields.country].filter((part) => part !== null).join(', ') || null;
@@ -142,7 +144,7 @@ const WRAP_BADGE = 'h-auto min-h-s-5 py-s-1 whitespace-normal';
 const BADGE_ICON: Readonly<Record<CardBadgeIcon, LucideIcon>> = { alert: TriangleAlert, minus: Minus, edit: Pencil, undo: Undo2 };
 
 /** A table from 768 px and the same rows as cards below it: the table is `display: none` on a phone (not hidden by sight alone), so a screen reader hears one of the two (ux-spec 0.57 part 10). */
-function TableAndCards({ table, cards }: { readonly table: ReactNode; readonly cards: ReactNode }) {
+export function TableAndCards({ table, cards }: { readonly table: ReactNode; readonly cards: ReactNode }) {
   return (
     <>
       <div className="max-md:hidden">{table}</div>
@@ -152,7 +154,7 @@ function TableAndCards({ table, cards }: { readonly table: ReactNode; readonly c
 }
 
 /** The card list: an `ul` named like the table's caption, one `li` with the shared Card for each row, 16 px between them; shown below 768 px only. */
-function CardList({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function CardList({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <ul role="list" aria-label={label} className="flex list-none flex-col gap-s-4 p-0 md:hidden">
       {children}
@@ -699,11 +701,84 @@ export interface PreviewViewProps {
   readonly fileName: string;
   readonly fileSize: string;
   readonly onCancel: () => void;
+  /** The confirm's own state: the bar is held while the dialog is open, and says "out of date" when the server said the preview changed. */
+  readonly confirm: ConfirmState;
+  /** "Import N customers": opens the password dialog. */
+  readonly onImport: () => void;
+  /** "Preview again" of the out-of-date bar. */
+  readonly onPreviewAgain: () => void;
   /** "Choose another file" of the Nothing to import state: the same step as Cancel import, with no notice. */
   readonly onChooseAnother: () => void;
 }
 
-export function CustomerImportPreviewView({ preview, fileName, fileSize, onCancel, onChooseAnother }: PreviewViewProps) {
+/**
+ * The action bar (SCR-28, "Import actions"): the tick box and its line when the preview clears a field or removes a phone number (UXQ-2), "Cancel import" and "Import N customers", which stays off until the box is
+ * ticked. While the password dialog is open the bar is held and says what the import does; when the server said the preview is out of date, Import is gone and "Preview again" takes its place.
+ */
+function ImportBar({ preview, confirm, onCancel, onImport, onPreviewAgain }: Pick<PreviewViewProps, 'preview' | 'confirm' | 'onCancel' | 'onImport' | 'onPreviewAgain'>) {
+  const { totals } = preview;
+  const [ticked, setTicked] = useState(false);
+  const tickId = useId();
+  const whyId = useId();
+  const customers = totals.toAdd + totals.toUpdate + totals.toRestore;
+  const needsTick = totals.clearedFields > 0 || totals.removedNumbers > 0;
+  const held = confirm.dialog !== 'closed';
+  if (confirm.outOfDate) {
+    return (
+      <div role="region" aria-label={ACTIONS_REGION} className="flex flex-wrap items-center gap-s-3 border-t border-border pt-s-4">
+        <span className="text-label text-ink-2">{OUT_OF_DATE_BAR}</span>
+        <span className="flex-1" />
+        <Button variant="secondary" onClick={onCancel}>
+          <Icon icon={X} />
+          {CANCEL_IMPORT}
+        </Button>
+        <Button onClick={onPreviewAgain}>{PREVIEW_AGAIN}</Button>
+      </div>
+    );
+  }
+  const blocked = held || customers === 0 || (needsTick && !ticked);
+  const describedBy = needsTick && !ticked ? whyId : customers === 0 ? whyId : undefined;
+  return (
+    <div role="region" aria-label={ACTIONS_REGION} className="flex flex-wrap items-center gap-s-3 border-t border-border pt-s-4">
+      {held ? (
+        <span role="status" className="text-label text-ink-2">
+          {barSummary(totals.toAdd, totals.toUpdate, totals.toRestore, totals.problemRows)}
+        </span>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col gap-s-1">
+          {needsTick ? (
+            <>
+              <div className="flex items-start gap-s-2">
+                <Checkbox id={tickId} checked={ticked} onCheckedChange={(next) => setTicked(next === true)} />
+                <label htmlFor={tickId}>{tickBoxText(totals.clearedFields, totals.removedNumbers)}</label>
+              </div>
+              {ticked ? null : (
+                <span id={whyId} className="pl-s-6 text-label text-ink-2">
+                  {TICK_TO_CONTINUE}
+                </span>
+              )}
+            </>
+          ) : customers === 0 ? (
+            <span id={whyId} className="text-label text-ink-2">
+              {NOTHING_TO_WRITE}
+            </span>
+          ) : null}
+        </div>
+      )}
+      {held ? <span className="flex-1" /> : null}
+      <Button variant="secondary" disabled={held} onClick={onCancel}>
+        <Icon icon={X} />
+        {CANCEL_IMPORT}
+      </Button>
+      <Button id={IMPORT_BUTTON_ID} disabled={blocked} onClick={onImport} {...(describedBy === undefined || held ? {} : { 'aria-describedby': describedBy })}>
+        <Icon icon={Lock} />
+        {importButtonText(customers)}
+      </Button>
+    </div>
+  );
+}
+
+export function CustomerImportPreviewView({ preview, fileName, fileSize, onCancel, confirm, onImport, onPreviewAgain, onChooseAnother }: PreviewViewProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [tab, setTab] = useState<PreviewTab>(() => firstTab(preview));
   const summary = summaryLines(preview);
@@ -792,12 +867,7 @@ export function CustomerImportPreviewView({ preview, fileName, fileSize, onCance
       </Tabs>
       )}
       {nothing ? null : (
-      <div role="region" aria-label={ACTIONS_REGION} className="flex flex-wrap items-center gap-s-3 border-t border-border pt-s-4">
-        <Button variant="secondary" onClick={onCancel}>
-          <Icon icon={X} />
-          {CANCEL_IMPORT}
-        </Button>
-      </div>
+      <ImportBar preview={preview} confirm={confirm} onCancel={onCancel} onImport={onImport} onPreviewAgain={onPreviewAgain} />
       )}
     </>
   );

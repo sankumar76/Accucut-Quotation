@@ -6,6 +6,7 @@ import { buildCustomerWorkbook, inventedRow, type InventedRow } from '../support
 
 import { API, JSON_HEADERS, makeCustomerWith } from './support/customers';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, tokenColour } from './support/design-system';
+import { E2E_PASSWORD } from './support/auth';
 import { ADMIN_STATE } from './support/servers';
 import { test } from './support/test';
 
@@ -505,7 +506,7 @@ async function expectChangeLayout(page: Page, card: Locator, badges: ReadonlyArr
 }
 
 test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', () => {
-  test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll and no download or Import control', async ({ page }) => {
+  test('shows the heading with focus, the tiles, the six tabs with their counts, the update and restore cards with their markers and the filter, and on each of the tabs the table from 768 px and the cards below it, with no sideways scroll, no download control and no password box in the page', async ({ page }) => {
     // A measured reason (DL-229 (4)(b)): this one test makes six customers through the API, uploads two files and scans the page with axe about ten times. In CI run 49455376200 (head 717c3bb5) it took 9.4 s at 360 px,
     // 10.8 s at 1366 px and 14.2 s at 768 px, against the 30 s default, and the layout checks added for SQR-583-59 take a second or two more. 60 s is four times the slowest width; the three times of `test.slow()` was more than it needs.
     test.setTimeout(60_000);
@@ -519,7 +520,7 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(page.getByRole('tab', { name: 'To update 4' })).toHaveAttribute('aria-selected', 'true');
     for (const tab of ['To add 2', 'Problems 2', 'Warnings 1', 'To restore 1']) await expect(page.getByRole('tab', { name: tab })).toBeVisible();
     await expect(page.getByRole('button', { name: /download/i })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Import$/ })).toHaveCount(0);
+    await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
 
     // To update: the markers of what is cleared and removed, in words, by icon and by strike-through, in amber (AC-6).
     const clears = changeCard(page, world.clearsEmail.name);
@@ -654,5 +655,168 @@ test.describe('The preview (AQP-583 AC-5, AC-8, AC-10; ux-spec 0.57 part 10)', (
     await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
     await expect(previewButton(page)).toBeDisabled();
+
+    // A file whose every row fails (no Customer Code, P01) has nothing to import (ux-spec 0.60 part 2): the summary says no other row is imported, Import 0 customers is off and says why, there is no tick box, and Cancel import is the way back.
+    await chooseRows(page, [inventedRow({ shortName: '', name: 'Example Problem Alpha Ltd' }), inventedRow({ shortName: '', name: 'Example Problem Beta Ltd' }), inventedRow({ shortName: '', name: 'Example Problem Gamma Ltd' })]);
+    await expect(page.getByText('No other row is imported.')).toBeVisible();
+    const nothing = page.getByRole('button', { name: 'Import 0 customers' });
+    await expect(nothing).toBeDisabled();
+    await expect(nothing).toHaveAccessibleDescription('No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.');
+    await expect(page.getByText('No row can be imported. Fix the problem rows in your file, then press Cancel import and choose the file again.')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /I have checked/ })).toHaveCount(0);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Cancel import' }).click();
+    await expect(page.getByText('The import was cancelled. Nothing was changed.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
+  });
+});
+
+test.describe('The confirm and the result (AQP-584 AC-3, AC-8; ux-spec 0.45)', () => {
+  const importButton = (page: Page, customers: number): Locator => page.getByRole('button', { name: customers === 1 ? 'Import 1 customer' : `Import ${customers} customers` });
+  const passwordBox = (page: Page): Locator => page.getByLabel('Your password', { exact: true });
+
+  /** Two new customers with a Code and a name no other run has (the three screen sizes and the retries never meet). */
+  const twoNewRows = (): { readonly rows: ReadonlyArray<InventedRow>; readonly codes: readonly [string, string] } => {
+    const tag = randomBytes(3).toString('hex').toUpperCase();
+    const codes: readonly [string, string] = [`EXCA${tag}`, `EXCB${tag}`];
+    return { codes, rows: codes.map((code, index) => inventedRow({ shortName: code, name: `Example Confirm ${index === 0 ? 'Alpha' : 'Beta'} ${tag} Ltd`, mobile: '' })) };
+  };
+
+  test('a wrong password says so and saves nothing, the right one saves, and the result names what was added', async ({ page }) => {
+    await openImport(page);
+    const { rows, codes } = twoNewRows();
+    await chooseRows(page, rows);
+    // Nothing is cleared or removed, so there is no tick box and Import is on.
+    await expect(page.getByText('I have checked')).toHaveCount(0);
+    await expect(importButton(page, 2)).toBeEnabled();
+    await importButton(page, 2).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Confirm the import with your password' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('This import adds 2, updates 0 and brings back 0 customers')).toBeVisible();
+    await expect(page.getByText('Adds 2, updates 0, brings back 0, skips 0.')).toBeVisible();
+    await expect(passwordBox(page)).toBeFocused();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+
+    // An empty box sends nothing and says the password is needed (no attempt is counted). The message is not an alert (ux-spec 0.60 part 3): the box is invalid and described by it, and focus stays in the box.
+    let sent = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/customers/import/confirm')) sent += 1;
+    });
+    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(dialog.getByText('Enter your password.', { exact: true })).toBeVisible();
+    await expect(passwordBox(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(passwordBox(page)).toHaveAccessibleDescription('Enter your password.');
+    await expect(passwordBox(page)).toBeFocused();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    expect(sent).toBe(0);
+
+    // A wrong password: the message under the box (described by it, not an alert), an empty box that has focus, and the dialog stays open.
+    await passwordBox(page).fill(`${E2E_PASSWORD}-wrong`);
+    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(dialog.getByText('That password is not correct. Try again.', { exact: true })).toBeVisible();
+    await expect(passwordBox(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(passwordBox(page)).toHaveAccessibleDescription('That password is not correct. Try again.');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await expect(passwordBox(page)).toHaveValue('');
+    await expect(passwordBox(page)).toBeFocused();
+
+    // Escape closes the dialog and focus returns to Import.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(importButton(page, 2)).toBeFocused();
+
+    // The right password: the result.
+    await importButton(page, 2).click();
+    await passwordBox(page).fill(E2E_PASSWORD);
+    await dialog.getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(page.getByText('Import finished.')).toBeVisible();
+    await expect(page.getByText('2 customers were saved: 2 added, 0 updated and 0 brought back.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Result' })).toBeFocused();
+    await expect(page.getByText('Customers added (2)')).toBeVisible();
+    // The Added card draws each Short name twice, in the table (from 768 px) and in the phone card (below it); only the one the width shows counts, and exactly one of them is shown.
+    for (const code of codes) await expect(page.getByText(code, { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await expect(page.getByText('Applied and previewed')).toBeVisible();
+    // The password is nowhere in the page.
+    expect(await page.content()).not.toContain(E2E_PASSWORD);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: 'Import another file' }).click();
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
+  });
+
+  test('a preview that clears a field or removes a number holds Import off until the box is ticked', async ({ page }) => {
+    await openImport(page);
+    const world = await makeChangeWorld(page);
+    await chooseRows(page, [world.rows.clearsEmail, world.rows.emptiesMobile]);
+    const tick = page.getByRole('checkbox', { name: 'I have checked the 1 field and 2 phone numbers that will be cleared or removed.' });
+    await expect(tick).toBeVisible();
+    await expect(importButton(page, 2)).toBeDisabled();
+    await expect(page.getByText('Tick the box to continue.')).toBeVisible();
+    await expect(importButton(page, 2)).toHaveAccessibleDescription('Tick the box to continue.');
+    await tick.check();
+    await expect(importButton(page, 2)).toBeEnabled();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+
+    // The confirm answers that the preview is out of date (ux-spec 0.60 part 4): "Preview again" returns to the chosen file with focus on "Preview import", and nothing is read until that is pressed.
+    await page.route('**/api/v1/customers/import/confirm', (route) => route.fulfill(problem(409, 'IMPORT_PREVIEW_CHANGED', 'The file or the data changed since the preview.')));
+    let previews = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/customers/import/preview')) previews += 1;
+    });
+    await importButton(page, 2).click();
+    await passwordBox(page).fill(E2E_PASSWORD);
+    await page.getByRole('dialog', { name: 'Confirm the import with your password' }).getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(page.getByText('This preview is out of date, so Import is not available.')).toBeVisible();
+    await page.getByRole('button', { name: 'Preview again' }).click();
+    await expect(previewButton(page)).toBeFocused();
+    await expect(previewButton(page)).toBeEnabled();
+    await expect(page.getByText('example-customers.xlsx').first()).toBeVisible();
+    await expect(page.getByText('This preview is out of date, so Import is not available.')).toHaveCount(0);
+    expect(previews).toBe(0);
+    await pressPreview(page);
+    await expect(tick).toBeVisible();
+    expect(previews).toBe(1);
+
+    // The confirm answers (through the test server) with a row whose action changed after the preview (ux-spec 0.60 part 1): the Skipped rows card holds the sentence of the pair, and "Rows skipped" is higher than previewed.
+    // The audit words of the same case are asserted against the real database in tests/integration/masters/customer-import-confirm.test.ts (ADR-023 12.2.8).
+    await page.unroute('**/api/v1/customers/import/confirm');
+    const changed = { code: 'P11', column: 'Customer Code', was: 'problem', now: 'add' };
+    await page.route('**/api/v1/customers/import/confirm', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          version: 2,
+          replayed: false,
+          previewId: '0b8bb0a6-4a42-4f1c-8a2e-6d0a3f1b9c10',
+          fileName: 'example-customers.xlsx',
+          previewed: { toAdd: 0, toUpdate: 2, restored: 0, noChange: 0, problemRows: 0, clearedFields: 1, removedNumbers: 2 },
+          applied: { added: 0, updated: 1, restored: 0, noChange: 0, skipped: 1, clearedFields: 0, removedNumbers: 0, rowsWithWarnings: 0 },
+          added: [],
+          restored: [],
+          skipped: [{ excelRow: 3, shortName: 'EXCHGD', name: 'Example Changed Ltd', reasons: [changed] }],
+          warnings: [],
+        }),
+      }),
+    );
+    await tick.check();
+    await importButton(page, 2).click();
+    await passwordBox(page).fill(E2E_PASSWORD);
+    await page.getByRole('dialog', { name: 'Confirm the import with your password' }).getByRole('button', { name: 'Import 2 customers' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Result' })).toBeFocused();
+    const sentence = 'Changed after the preview: this row was to be skipped, and it would now be added. Preview the file again and import this row.';
+    await expect(page.getByText(sentence, { exact: true }).filter({ visible: true })).toHaveCount(1);
+    const compare = page.getByRole('region', { name: 'Applied and previewed' });
+    await expect(compare.getByRole('row', { name: /Rows skipped/ })).toContainText('Higher');
+    await expect(compare.getByRole('row', { name: /Fields cleared/ })).toContainText('Lower');
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Import another file' }).click();
+    await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused();
   });
 });

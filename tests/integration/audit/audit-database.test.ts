@@ -216,6 +216,8 @@ describe('AC-3: one test per event type (the wired events of the registry: six u
     'approval.price_removed': 'tests/integration/approval/remove-price.test.ts',
     // STORY-01.09: the Admin role handed over; the one test is the hand-over's own, which needs the one-Admin index, two people's rows and a second connection to watch the swap.
     'user.admin_handed_over': 'tests/integration/users/admin-handover.test.ts',
+    // CR-04 story 14.03 (AQP-617): the import's one summary entry, written in the confirm's own transaction; the test is the confirm's, against the real audit service and database.
+    'customer.import.confirmed': 'tests/integration/masters/customer-import-confirm.test.ts',
     // CR-04 story 14.01 (AQP-590): a customer restored by the import; the import itself is story 14.04, so the one test writes the entry through the real audit service and reads it back.
     'master.restored': 'tests/integration/masters/customer-details.test.ts',
     // CR-01 item 6: the customer of an estimate changed by a Lead or an Admin; the one test is the change's own, against the real estimate row lock.
