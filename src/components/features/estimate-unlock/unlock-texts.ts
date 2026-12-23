@@ -12,6 +12,17 @@ export const unlockIntro = (engineerName: string | null): string =>
   `Unlocking returns the estimate to Draft so inputs can be changed, and reopens the task in ${engineerName === null ? 'the Engineer' : engineerName}'s Open queue. The unlock is logged with your reason.`;
 
 export const REASON_LABEL = 'Reason for unlocking';
+
+/** "Send back to Engineer" (CR-02 AQP-521, DL-523): the dialog of a Prepared estimate shares this file and the unlock's dialog code, so the button needs no second client file in the first load of the page. */
+export const sendBackTitle = (code: string): string => `Send back ${code} to the Engineer`;
+export const SEND_BACK_INTRO =
+  "Sending back returns the estimate to Draft, clears its figures and reopens the task in the Engineer's Open queue, so the inputs can be changed. It is logged with your reason.";
+export const SEND_BACK_REASON_LABEL = 'Reason for sending back';
+export const SEND_BACK_KEEP_LABEL = 'Keep it prepared';
+export const SEND_BACK_LABEL = 'Send back';
+export const SENDING_BACK_LABEL = 'Sending back';
+export const SEND_BACK_UNCONFIRMED =
+  'We could not confirm that it was sent back. It may have gone through, and the page is being updated to show it. If this window stays open, press Send back again. An estimate can only be sent back once, so pressing again cannot send it back twice.';
 export const REASON_HINT = 'Enter a reason. It is kept in the audit log.';
 export const KEEP_LOCKED_LABEL = 'Keep it locked';
 export const UNLOCK_LABEL = 'Unlock';

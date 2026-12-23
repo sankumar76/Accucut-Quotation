@@ -1,10 +1,10 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { IGNORE_REMARKS_MAX_LENGTH } from '../../src/lib/estimate/ignore-words';
 import { validateTextInput } from '../../src/lib/estimate/validation';
 
 import { approvedEstimate } from './support/approved-estimate';
-import { createDisposableUser, useFreshAddress } from './support/auth';
+import { connectToTestDatabase, createDisposableUser, useFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, isDesktopProject, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import {
@@ -20,6 +20,9 @@ import {
 } from './support/ignored';
 import { control, openForm, partForm } from './support/part-form';
 import { markQuotedThroughTheApi } from './support/quoted';
+import { openTreePanel } from './support/review-tree';
+import { traceWrites, traceWritesOfEachCase } from './support/write-trace'; // [AQP-561 writes]
+import { test } from './support/test';
 
 /**
  * CR-01 item 7D (AQP-401; AC-1 to AC-10; FR-109, FR-102; NFR-016 to NFR-018; the ux-expert's comment 12944 and its 12 acceptance checks): Ignore and Restore on SCR-06, the Ignored tab of SCR-03, the Engineer's notice and
@@ -39,6 +42,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.beforeEach(async ({ context }) => {
   await useFreshAddress(context);
 });
+
+traceWritesOfEachCase(); // [AQP-561 writes]
 
 const REMARKS = 'Not taken forward.\nThe customer chose another supplier.';
 /** What a Lead typed, with markup in it and a line break: an Engineer must read it as typed. */
@@ -65,6 +70,35 @@ const keepIgnoredOf = (dialog: Locator) => dialog.getByRole('button', { name: 'K
 const ignoreSubmitOf = (dialog: Locator) => dialog.getByRole('button', { name: /^(Ignore RFQ|Ignoring)$/ });
 const restoreSubmitOf = (dialog: Locator) => dialog.getByRole('button', { name: /^(Restore RFQ|Restoring)$/ });
 const remarksOf = (dialog: Locator) => dialog.locator('#ignore-remarks');
+
+/**
+ * AQP-561 cause step (DEF-194, DL-647 (1), DL-665): a Restore the page does not show within the wait. `readIfRestoreNotShown` runs the SAME wait, unchanged, and when it runs out prints ONE line (the stored status and Ignored layer,
+ * the estimate's, task's and restore entries' row IDs (fixture data), and what the page shows) and then throws the same error. The requests of the case, with their answers and times, are printed by `support/write-trace.ts`
+ * when the case fails. Kept until DEF-194 closes, then removed by a one-file PR. // [AQP-561 restore]
+ */ // [AQP-561 restore]
+const STORED_RESTORE_SQL = "SELECT e.status::text AS status, e.ignored_at IS NOT NULL AS ignored_at_set, e.task_id::text AS task_id, (SELECT coalesce(string_agg(a.id::text, ','), '') FROM audit_log a WHERE a.event = 'estimate.restored' AND a.object_id = e.id) AS restored_ids FROM estimates e WHERE e.id = $1::uuid"; // [AQP-561 restore]
+async function readStoredRestore(estimateId: string): Promise<string> { // [AQP-561 restore]
+  const client = await connectToTestDatabase(); // [AQP-561 restore]
+  try { // [AQP-561 restore]
+    const { rows } = await client.query<{ status: string; ignored_at_set: boolean; task_id: string; restored_ids: string }>(STORED_RESTORE_SQL, [estimateId]); // [AQP-561 restore]
+    const row = rows[0]; // [AQP-561 restore]
+    if (row === undefined) return `stored=missing estimate=${estimateId}`; // [AQP-561 restore]
+    return `stored=${row.status} ignoredAtSet=${String(row.ignored_at_set)} estimate=${estimateId} task=${row.task_id} restoredEntries=[${row.restored_ids}]`; // [AQP-561 restore]
+  } finally { // [AQP-561 restore]
+    await client.end(); // [AQP-561 restore]
+  } // [AQP-561 restore]
+} // [AQP-561 restore]
+async function readIfRestoreNotShown(page: Page, estimateId: string, testInfo: TestInfo, label: string, wait: () => Promise<void>): Promise<void> { // [AQP-561 restore]
+  try { // [AQP-561 restore]
+    await wait(); // [AQP-561 restore]
+  } catch (error) { // [AQP-561 restore]
+    const stored = await readStoredRestore(estimateId).catch(() => 'stored=unread'); // [AQP-561 restore]
+    const badge = await badgeOf(page).getAttribute('data-status', { timeout: 1000 }).catch(() => 'unread'); // [AQP-561 restore]
+    const dialogs = await page.getByRole('alertdialog').count().catch(() => -1); // [AQP-561 restore]
+    process.stdout.write(`[AQP-561 restore] ${testInfo.project.name} ${label} ${stored} pageBadge=${String(badge)} pageDialogs=${String(dialogs)}${String.fromCharCode(10)}`); // [AQP-561 restore]
+    throw error; // [AQP-561 restore]
+  } // [AQP-561 restore]
+} // [AQP-561 restore]
 
 /** The sentence the shared rule gives for a text, read from the rule and not copied (DL-219): the hidden-character sentence changes in one place when it is made to name the character. */
 function sharedMessage(text: string): string {
@@ -169,9 +203,35 @@ test.describe('AC-2, AC-8: the Ignore dialog', () => {
   });
 });
 
+/**
+ * AQP-488 (DL-388, the DEF-053 and DEF-128 pattern): the case that ignores and then restores was one test of 24 to 28 s on the development server (#800's runs: the review page now draws the inputs block beside the tree, whose form is
+ * fetched after each load) and failed its 30 s on both attempts of a loaded runner. It is **two cases on one page, in one serial group**, split at its natural state boundary: the estimate is made, the page opened and hydrated once in
+ * beforeAll (the same person, address and viewport as every case of this file); case A is everything up to the end of the ignored state (the ignore, its status, notice, read-only page, layer, scan); case B is the Restore dialog,
+ * the restore and the restored state. Every assertion of the old case is kept, in the same order, in A or B. A failure of A skips B and a retry runs the group again from beforeAll. No timeout is set, raised or lowered, and no wait
+ * is added. The split is lane 2's (9f28c7a0 on the stage 2 branch), taken here without its stage 2 lines.
+ */
 test.describe('AC-1, AC-4, AC-5, AC-8, AC-10: ignore, then restore, with the keyboard alone', () => {
-  test('a Prepared estimate is ignored with remarks: the heading takes focus, the polite status is said, the notice names who, when and the remarks, the badge is dashed, the page is read-only with no action bar; Restore RFQ opens a dialog, restores nothing by itself, and brings the estimate back as Prepared', async ({ page }, testInfo) => {
-    const { code, owner, lead } = await openedForIgnoring(page, 'PREPARED', testInfo);
+  test.describe.configure({ mode: 'serial' });
+
+  let context: BrowserContext;
+  let page: Page;
+  let made: Awaited<ReturnType<typeof openedForIgnoring>>;
+
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const { baseURL, viewport, hasTouch } = testInfo.project.use;
+    context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...(baseURL === undefined ? {} : { baseURL }), ...(viewport === undefined ? {} : { viewport }), ...(hasTouch === undefined ? {} : { hasTouch }) });
+    await useFreshAddress(context);
+    traceWrites(context); // [AQP-561 writes]
+    page = await context.newPage();
+    made = await openedForIgnoring(page, 'PREPARED', testInfo);
+  });
+
+  test.afterAll(async () => {
+    await context.close();
+  });
+
+  test('a Prepared estimate is ignored with remarks: the heading takes focus, the polite status is said, the notice names who, when and the remarks, the badge is dashed, the page is read-only with no action bar', async () => {
+    const { code, owner, lead } = made;
     await page.route(IGNORE_ROUTE, async (route) => {
       await new Promise<void>((resolve) => {
         setTimeout(resolve, SLOW_MILLISECONDS);
@@ -214,7 +274,7 @@ test.describe('AC-1, AC-4, AC-5, AC-8, AC-10: ignore, then restore, with the key
     const notice = noticeOf(page);
     await expect(notice).toBeVisible();
     await expect(notice.getByRole('status')).toBeVisible();
-    await expect(notice).toContainText(/Ignored on \d{2} \w{3} \d{4}, \d{2}:\d{2} IST by /);
+    await expect(notice).toContainText(/Ignored on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST by /);
     await expect(notice).toContainText(`by ${lead.name}.`);
     await expect(notice).toContainText(/Remarks: Not taken forward\.\s*The customer chose another supplier\./);
     await expect(notice).toContainText('This RFQ is read-only. It cannot be changed, calculated, approved, marked as quoted or downloaded until it is restored. It was Prepared when it was ignored. Restore puts it back as Prepared.');
@@ -239,6 +299,12 @@ test.describe('AC-1, AC-4, AC-5, AC-8, AC-10: ignore, then restore, with the key
     await expectNoAxeViolations(page);
     await page.unroute(IGNORE_ROUTE);
 
+  });
+
+  test('Restore RFQ opens a dialog, restores nothing by itself, and brings the estimate back as Prepared', async ({}, testInfo) => {
+    const { code, owner, lead } = made;
+    // The page is as case A left it: ignored, read-only, the Restore button live.
+    await expect(badgeOf(page)).toHaveAttribute('data-status', 'IGNORED');
     // Restore: the notice's button opens a dialog and restores nothing by itself.
     let restores = 0;
     await page.route(RESTORE_ROUTE, async (route) => {
@@ -265,14 +331,23 @@ test.describe('AC-1, AC-4, AC-5, AC-8, AC-10: ignore, then restore, with the key
 
     await page.keyboard.press('Tab');
     await expect(restoreSubmitOf(restoreDialog)).toBeFocused();
+    // Observe-only timestamps (nothing is asserted on them): how long the restored page takes to be drawn, and then to be editable (the editing island fetched and swapped in), as a person waits for it.
+    const pressedAt = Date.now();
     await page.keyboard.press('Enter');
-    await expect(restoreDialog).toHaveCount(0);
+    await readIfRestoreNotShown(page, owner.id, testInfo, 'dialog still open', () => expect(restoreDialog).toHaveCount(0)); // [AQP-561 restore]
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await expect(announcerOf(page)).toHaveText(`${code} restored. It is back as Prepared, in Open.`);
     await expect(noticeOf(page)).toHaveCount(0);
     await expect(actionBar(page)).toBeVisible();
+    const drawnAt = Date.now();
     await expect(badgeOf(page)).toHaveAttribute('data-status', 'PREPARED');
     expect(restores).toBe(1);
+    // The tree's foot is in the page from 768 px and in the drawer below that (DEF-174 slice 3b).
+    await openTreePanel(page);
+    await expect(page.getByRole('button', { name: 'Add main assembly' })).toBeVisible();
+    const editableAt = Date.now();
+    // eslint-disable-next-line no-console -- the measurement of AQP-488 (product cost of the island after Restore), read from the CI log
+    console.log(`[AQP-488 restore timing] ${testInfo.project.name}: page drawn ${String(drawnAt - pressedAt)} ms after the press, tree controls ${String(editableAt - drawnAt)} ms after that`);
     expect(await readLayer(owner.id)).toMatchObject({
       status: 'PREPARED',
       ignoredAtSet: false,
@@ -292,7 +367,7 @@ test.describe('AC-8: the Restore dialog follows the status underneath', () => {
     const dialog = restoreDialogOf(page, code);
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('It goes back to Draft, the status it had when it was ignored, and returns to');
-    await expect(dialog).toContainText(/Its deadline, \d{2} \w{3} \d{4}, \d{2}:\d{2} IST, has passed, so it will also show as Overdue\./);
+    await expect(dialog).toContainText(/Its deadline, \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST, has passed, so it will also show as Overdue\./);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(restoreButton(page)).toBeFocused();
@@ -308,7 +383,7 @@ test.describe('AC-8: the Restore dialog follows the status underneath', () => {
   });
 
   test('an Approved estimate goes back to the Closed tab, and never says Overdue, even past its deadline', async ({ page }, testInfo) => {
-    const { code } = await openedIgnored(page, 'APPROVED', testInfo, { overdue: true });
+    const { code, owner } = await openedIgnored(page, 'APPROVED', testInfo, { overdue: true });
     await expect(noticeOf(page)).toContainText('It was Approved when it was ignored. Restore puts it back as Approved.');
     await restoreButton(page).click();
     const dialog = restoreDialogOf(page, code);
@@ -316,7 +391,7 @@ test.describe('AC-8: the Restore dialog follows the status underneath', () => {
     await expect(dialog).not.toContainText('Overdue');
     await restoreSubmitOf(dialog).click();
     await expect(announcerOf(page)).toHaveText(`${code} restored. It is back as Approved, in Closed.`);
-    await expect(badgeOf(page)).toHaveAttribute('data-status', 'APPROVED');
+    await readIfRestoreNotShown(page, owner.id, testInfo, 'badge not APPROVED', () => expect(badgeOf(page)).toHaveAttribute('data-status', 'APPROVED')); // [AQP-561 restore]
   });
 });
 
@@ -440,8 +515,8 @@ test.describe('AC-3, AC-10: the Ignored tab of the queue, for a Lead', () => {
     const tabs = page.getByRole('tab');
     await expect(tabs).toHaveCount(4);
     await expect(tabs.nth(0)).toContainText('Open');
-    await expect(tabs.nth(1)).toContainText('Closed');
-    await expect(tabs.nth(2)).toContainText('Overdue');
+    await expect(tabs.nth(1)).toContainText('Overdue');
+    await expect(tabs.nth(2)).toContainText('Closed');
     await expect(tabs.nth(3)).toContainText('Ignored');
     await expect(tabs.nth(3)).toHaveAttribute('aria-selected', 'true');
     const boxes = await Promise.all([0, 1, 2, 3].map(async (index) => defined(await tabs.nth(index).boundingBox())));
@@ -521,7 +596,7 @@ test.describe('AC-7, AC-8, AC-9, AC-10: what the Engineer is shown', () => {
     await signInAs(page, owner);
     // The notice (its own words, the remarks as typed), the badge, read-only inputs that stay focusable, no controls that change anything.
     await page.goto(`/estimates/${code}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(code);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
     const notice = noticeOf(page);
     await expect(notice).toContainText(`This task was ignored on`);
     await expect(notice).toContainText(`by ${lead.name}.`);

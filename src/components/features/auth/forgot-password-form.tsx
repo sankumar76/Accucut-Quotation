@@ -5,13 +5,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { REQUEST_FAILED_BODY, REQUEST_FAILED_TITLE } from '@/lib/auth/password-reset';
 import { SIGN_IN_PATH } from '@/lib/auth/return-path';
 import { forgotResultOf, requestResetLink, type ForgotResult } from '@/lib/auth/reset-client';
 import { emailProblem } from '@/lib/auth/sign-in-validation';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The request page of SCR-02 (STORY-09.07 AC-1 to AC-4): one field, "Send reset link". The answer is the one fixed sentence whoever was asked about (the server never says whether the address
@@ -80,7 +81,7 @@ export function ForgotPasswordForm() {
       ) : (
         <Card>
           <CardContent>
-            <form noValidate aria-label="Request a reset link" onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-s-4">
+            <GuardedForm noValidate aria-label="Request a reset link" onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-s-4">
               <FormField id="email" label="E-mail" {...(emailError === null ? {} : { error: emailError })}>
                 {(control) => (
                   <Input
@@ -100,15 +101,15 @@ export function ForgotPasswordForm() {
                   />
                 )}
               </FormField>
-              <Button type="submit" loading={submitting} className="w-full">
+              <SubmitButton loading={submitting} className="w-full">
                 {submitting ? 'Sending' : 'Send reset link'}
-              </Button>
+              </SubmitButton>
               <p>
                 <Link href={SIGN_IN_PATH} className={LINK_CLASSES}>
                   {BACK_TO_SIGN_IN}
                 </Link>
               </p>
-            </form>
+            </GuardedForm>
           </CardContent>
         </Card>
       )}

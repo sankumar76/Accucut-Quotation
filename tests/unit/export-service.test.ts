@@ -15,6 +15,7 @@ import { createExportService, type ExportDependencies } from '@/server/services/
 import { inProcessBuilder } from '../support/in-process-builder';
 import { defined } from '../support/defined';
 import { pngOfDimensions, smallWebp } from '../support/pictures';
+import { loadWorkbook } from '../support/xlsx-parts';
 import { seedConfig, seedFieldAt } from '../support/seed-config';
 
 /**
@@ -39,7 +40,7 @@ const unitPriceId = seedFieldAt('BG').id;
 
 const node = (id: string, parentId: string | null, sortIndex: number, inputs: Record<string, unknown> = {}, imageId: string | null = null): NodeRecord => ({ id, parentId, sortIndex, nodeKind: parentId === null ? 'MAIN_ASSEMBLY' : 'PART', revision: 1, inputs, imageId });
 
-const STEEL = { materialInDrawing: 'Invented steel', pricePerKg: '82.5' };
+const STEEL = { materialInDrawing: 'Invented steel', pricePerKg: '82.5', specificGravity: '7.85', scrapRate: '30' };
 const row = (n: number, slNo: string, parentId: string | null, sortIndex: number, imageId: string | null = null, name = `Part ${slNo}`) => ({
   id: `00000000-0000-4000-8000-0000000007${String(n).padStart(2, '0')}`,
   nodeId: `00000000-0000-4000-8000-0000000008${String(n).padStart(2, '0')}`,
@@ -60,6 +61,8 @@ const FIGURES: ExportFigures = {
   // Read in the stored order, which is not the tree's.
   rows: [row(3, '2', null, 1, IMAGE_B), row(2, '1.1', row(1, '1', null, 0).nodeId, 0), row(1, '1', null, 0, IMAGE_A)],
   materials: [STEEL],
+  rates: [],
+  exchangeRates: { usd: '83.5', eur: '90.25' },
   // BG 100.5 + 200.5 + 300.5 = 601.5; the total Tool Cost 5 and BN = 601.5 / 5 (stored at full precision).
   productValues: { totalPrice: '601.5', pricePerToolCost: '120.3', toolCostTotal: '5' },
   warnings: [],
@@ -405,6 +408,27 @@ describe('getFile: the calculation\'s rows, in the version it was made with (AC-
     expect(model.rows.map((entry) => entry.cells['BG'])).toEqual([100.5, 200.5, 300.5]);
   });
 
+  it('AQP-518: gives the model a second tab of formulas with a row for each row of the first, in the same order, written for sheet rows 2, 3 and 4, and the numbers of the calculation\'s own snapshot in them', async () => {
+    const { service, builder } = world();
+    await service.getFile(LEAD, ESTIMATE_ID);
+    const model = defined(builder.built[0]);
+    expect(model.formulaSheet?.sheetName).toBe('With formulas');
+    expect(model.formulaSheet?.rows).toHaveLength(model.rows.length);
+    // Steel's gravity 7.85 and scrap rate 30 are written into the formulas as numbers; the unit price BG of each row is the stored figure, not a formula that reads another.
+    expect(model.formulaSheet?.rows.map((entry) => entry['AK']?.formula)).toEqual(['IFERROR(M2 * I2 - O2 * 30, "")', 'IFERROR(M3 * I3 - O3 * 30, "")', 'IFERROR(M4 * I4 - O4 * 30, "")']);
+    expect(model.formulaSheet?.rows.map((entry) => entry['BG']?.result)).toEqual([100.5, 200.5, 300.5]);
+    expect(model.formulaSheet?.rows.map((entry) => entry['BH']?.formula)).toEqual(['83.5', '83.5', '83.5']);
+  });
+
+  it('AQP-518: the bytes are a workbook of two tabs, the sheet of values first and unchanged', async () => {
+    const { service } = world();
+    const file = await service.getFile(LEAD, ESTIMATE_ID);
+    const workbook = await loadWorkbook(file.bytes);
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Quotation', 'With formulas']);
+    expect(workbook.getWorksheet('Quotation')?.getCell('BG2').value).toBe(100.5);
+    expect(workbook.getWorksheet('With formulas')?.getCell('BG2').value).toMatchObject({ formula: expect.any(String), result: 100.5 });
+  });
+
   it('reads the registry version the calculation was made with, not the one in force now', async () => {
     const { service, current, byId } = world();
     await service.getFile(LEAD, ESTIMATE_ID);
@@ -438,10 +462,9 @@ describe('getFile: the pictures (AC-4, AC-5)', () => {
     expect(model.rows.map((entry) => entry.picture)).toEqual([1, null, 0]);
   });
 
-  it('takes the picture a row recorded, never a newer one: the ID comes from the calculation\'s row, and the node table is not asked for it', async () => {
-    const { service, listNodes, readMany } = world({}, [node('x', null, 0, {}, IMAGE_WEBP)]);
+  it('takes the picture a row recorded, never a newer one: the ID comes from the calculation\'s row, and the node table is read for the kind of each part only (CR-02 item 1), never for a picture', async () => {
+    const { service, readMany } = world({}, [node('x', null, 0, {}, IMAGE_WEBP)]);
     await service.getFile(LEAD, ESTIMATE_ID);
-    expect(listNodes).not.toHaveBeenCalled();
     expect(readMany.mock.calls.flatMap(([, ids]) => ids)).not.toContain(IMAGE_WEBP);
   });
 
@@ -709,8 +732,11 @@ describe('the model sent to the thread holds only what the file shows', () => {
     const { service, builder } = world();
     await service.getFile(LEAD, ESTIMATE_ID);
     const model: ExportModel = defined(builder.built[0]);
-    expect(Object.keys(model).sort()).toEqual(['columns', 'footer', 'pictureColumn', 'pictures', 'rows', 'sheetName']);
+    expect(Object.keys(model).sort()).toEqual(['columns', 'footer', 'formulaSheet', 'pictureColumn', 'pictures', 'rows', 'sheetName']);
     expect(JSON.stringify(model.rows)).not.toMatch(/00000000-0000-4000-8000-0000000008/);
+    // The formula tab holds formulas and the stored figures they show, and nothing of the record: its rates and exchange rates are numbers inside the formulas, never named.
+    expect(Object.keys(defined(model.formulaSheet)).sort()).toEqual(['rows', 'sheetName']);
+    expect(JSON.stringify(model.formulaSheet)).not.toMatch(/00000000-0000-4000-8000|masterSnapshot|exchangeRates|rates/);
   });
 });
 

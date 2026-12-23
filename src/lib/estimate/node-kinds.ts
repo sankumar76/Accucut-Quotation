@@ -14,16 +14,23 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 export type ParentKind = NodeKind | 'TOP';
 
 /**
- * Which kinds a new row may have under each kind of parent (SPEC 6.1, tests 14.30). One table, one source. Only **new** adds are checked against it: a legacy tree that is deeper
+ * Which kinds a new row may have under each kind of parent (SPEC 6.1, tests 14.30; CR-02 item 2, AQP-517: a Sub-Assembly may also hold Sub-Assemblies, to any depth). One table, one source. Only **new** adds are checked against it: a legacy tree that is deeper
  * than this allows stays as it is (AC-6), and a move within one parent never changes a tree's shape.
  */
 export const ALLOWED_CHILDREN: Readonly<Record<ParentKind, ReadonlyArray<NodeKind>>> = Object.freeze({
   TOP: Object.freeze<NodeKind[]>(['MAIN_ASSEMBLY']),
   MAIN_ASSEMBLY: Object.freeze<NodeKind[]>(['SUB_ASSEMBLY', 'PART', 'FASTENER']),
-  SUB_ASSEMBLY: Object.freeze<NodeKind[]>(['PART', 'FASTENER']),
+  SUB_ASSEMBLY: Object.freeze<NodeKind[]>(['SUB_ASSEMBLY', 'PART', 'FASTENER']),
   PART: Object.freeze<NodeKind[]>(['FASTENER']),
   FASTENER: Object.freeze<NodeKind[]>([]),
 });
+
+/**
+ * The deepest a tree may grow when a row is **added** (CR-02 item 2, AQP-517; assumption A2): 10 levels, a Main Assembly being level 1. Depth was unlimited, but a Sub-Assembly may now hold Sub-Assemblies, and the Sl. No of a deep row is
+ * kept in records that bound its length (60 characters in the audit trail, 100 in a calculation). At 10 levels an Sl. No is at most 49 characters even with the 2,000 parts an estimate may hold. Only a new add is refused: a legacy tree that
+ * is deeper stays as it is, and a move never changes a row's depth (it stays under its own parent).
+ */
+export const MAX_TREE_DEPTH = 10;
 
 /** The name of each stored kind, as it is shown (the PART's name depends on its siblings: `nodeKindLabel`). */
 export const NODE_KIND_NAMES: Readonly<Record<NodeKind, string>> = Object.freeze({
@@ -41,6 +48,16 @@ export function isAllowedChild(parent: NodeKind | null, child: NodeKind): boolea
 /** The first kind the table allows under this parent, or null when it allows none (a Fastener). The interim "Add sub-part" button of the existing screen uses it until the "+" menu (3C). */
 export function firstAllowedChild(parent: NodeKind): NodeKind | null {
   return ALLOWED_CHILDREN[parent][0] ?? null;
+}
+
+/**
+ * The IDs of the rows that hold at least one PART directly (AQP-449, DEF-092): the "+" menu of such a row names its Part item "Sub-part", because the Part it adds will be the second (`nodeKindLabel`). Only PART children
+ * count; Sub-Assembly and Fastener children and the Parts of a deeper row do not.
+ */
+export function parentIdsHoldingPart(nodes: ReadonlyArray<{ readonly parentId: string | null; readonly nodeKind: NodeKind }>): ReadonlySet<string> {
+  const holders = new Set<string>();
+  for (const node of nodes) if (node.nodeKind === 'PART' && node.parentId !== null) holders.add(node.parentId);
+  return holders;
 }
 
 /** What `nodeKindLabel` needs of a row: its place and its stored kind. */

@@ -180,7 +180,7 @@ describe('AC-1, AC-7: one outbox message per candidate, by user ID, with the ass
     const deadlineAt = new Date('2026-11-06T18:00:00.000Z');
     store.candidates = [candidate({ deadlineAt })];
     await runOverdueScan(dependencies, new Date(deadlineAt.getTime() + MILLISECONDS_PER_MINUTE));
-    expect(store.calls.enqueueAll[0]?.[0]?.bodyText).toContain('It was due on 06 Nov 2026, 23:30 IST.');
+    expect(store.calls.enqueueAll[0]?.[0]?.bodyText).toContain('It was due on 06/11/2026, 23:30 IST.');
   });
 });
 

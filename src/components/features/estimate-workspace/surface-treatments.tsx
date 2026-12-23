@@ -13,6 +13,7 @@ import type { FormField } from '@/lib/estimates/form-client';
 import { textOf } from '@/lib/estimates/form-values';
 import { isFlagOn } from '@/lib/estimate/treatment-value';
 
+import { TreatmentChips } from './surface-chips';
 import { SURFACE_HINT, SURFACE_LABEL, surfaceSelectedText } from './surface-texts';
 
 export interface SurfaceTreatmentsProps {
@@ -26,6 +27,8 @@ export interface SurfaceTreatmentsProps {
   readonly editable: boolean;
   /** One flag was chosen or left: it is saved on its own, as `1` or `0`. */
   readonly onToggle: (field: FormField, chosen: boolean) => void;
+  /** The Lead's and the Admin's read-only view (AQP-488, DEF-131; UX ruling `lead-admin-edit-inputs-2026-11-27.md` 3.4): the chosen ones as chips, always visible, no pop-over, no checkbox and no hint. */
+  readonly review?: boolean;
 }
 
 /** Arrow keys move between the choices of the list (AC-2); Space chooses or leaves one (the checkbox's own key) and Escape closes the list (the popover's own). */
@@ -43,11 +46,13 @@ function moveBetweenChoices(event: KeyboardEvent<HTMLElement>): void {
  * chosen as text ("2 selected: Primer, Foam"). A chosen treatment is stored as 1 and one that is not as 0; choosing none is valid. The registry's flags are the list, so a treatment the registry adds
  * appears with no change here.
  */
-export function SurfaceTreatments({ id, fields, texts, editable, onToggle }: SurfaceTreatmentsProps) {
+export function SurfaceTreatments({ id, fields, texts, editable, onToggle, review = false }: SurfaceTreatmentsProps) {
   const labelId = `${id}-label`;
   const valueId = `${id}-value`;
   const hintId = `${id}-hint`;
   const chosen = fields.filter((field) => isFlagOn(textOf(field, texts)));
+
+  if (review) return <TreatmentChips fields={fields} texts={texts} marker={{ 'data-treatments': '' }} labelId={labelId} />;
 
   return (
     <div data-treatments="" className="flex min-w-0 flex-col gap-s-2">

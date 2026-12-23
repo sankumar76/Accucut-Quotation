@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { z } from 'zod';
 
 import { expectNoAxeViolations, horizontalOverflow, ROW_TARGET, TOUCH_TARGET } from './support/design-system';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 import {
   API,
   JSON_HEADERS,

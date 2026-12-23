@@ -22,7 +22,7 @@ export const CANCEL_REASSIGN = 'Cancel';
 /** Marks the task's own Engineer in the list when they are no longer active (the list is the active Engineers). */
 export const NOT_ACTIVE_SUFFIX = ' (not active)';
 
-export const FOLDER_LOCKED_LABEL = 'Network folder path';
+export const FOLDER_LOCKED_LABEL = 'Folder path or link';
 export const TITLE_LOCKED_LABEL = 'Title';
 export const NOTES_LOCKED_LABEL = 'Notes';
 export const NONE_WRITTEN = 'None written';
@@ -48,7 +48,7 @@ export function reassignSummaryTitle(count: number): string {
   return count === 1 ? '1 thing needs fixing before this change can be saved.' : `${count} things need fixing before this change can be saved.`;
 }
 
-/** "Task Q-2026-0324 is now with Meera Nair, due 04 Nov 2026, 12:00 IST." (the success notice, a polite status). */
+/** "Task Q-2026-0324 is now with Meera Nair, due 04/11/2026, 12:00 IST." (the success notice, a polite status). */
 export function reassignedTitle(code: string, engineerName: string, deadlineAt: Date): string {
   return `Task ${code} is now with ${engineerName}, due ${formatIst(deadlineAt)}.`;
 }

@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { E2E_CANARY, E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureCanaryUser, signInThroughThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.04 T6, AC-6, and the architect's guardrail 4 (TD-06, GitHub #80), on the PRODUCTION build (`next start`), not the

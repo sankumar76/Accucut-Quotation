@@ -1,11 +1,13 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { FIELD_ID_NAMESPACE, seedId } from '../../prisma/seed/config/seed-sections-and-stages';
 import { columnLetterToIndex } from '../../src/lib/columns';
+import { defined } from '../support/defined';
 
 import { E2E_PASSWORD } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-08.02 (AC-1 to AC-7, AC-9, AC-10; FR-022, FR-023, FR-073, FR-080; NFR-016 to NFR-018): SCR-18 "Formula editor" at 360x800, 768x1024 and 1366x768 on the development server, as the E2E Admin and the E2E
@@ -18,6 +20,7 @@ import { ADMIN_STATE, SIGNED_IN_STATE } from './support/servers';
  * here, so no test goes through its page (#459, #486). Every figure is the database's own.
  */
 
+const PHONE_MAX = 767;
 const AL_ID_PATTERN = /\/config\/fields\/[0-9a-f-]{36}\/formula$/;
 const SAVED = 'P * Cutting-Rate-per-Sec';
 const VALID_LINE = 'The formula is valid. It uses P (Cutting Time) and the rate Cutting-Rate-per-Sec. Column AL feeds AY.';
@@ -29,6 +32,20 @@ const WRONG_LINE = 'That password is not correct. Try again.';
 const box = (page: Page): Locator => page.getByRole('combobox', { name: /^Formula/ });
 const saveButton = (page: Page): Locator => page.getByRole('button', { name: 'Save formula', exact: true });
 const liveRegion = (page: Page): Locator => page.locator('#formula-check');
+/** The read-only line "Shows in the cost details as <formula>" (AQP-479, DEF-122): its row, from the label. */
+const showsIn = (page: Page): Locator => page.getByText('Shows in the cost details as', { exact: true }).locator('xpath=..');
+/** What a person sees in an element: its text with every `.sr-only` part left out, trimmed (the hidden words are for assistive technology). */
+const textOutsideSrOnly = (element: Locator): Promise<string> =>
+  element.evaluate((root) => {
+    const seen: string[] = [];
+    const walk = (node: Node): void => {
+      if (node instanceof Element && node.classList.contains('sr-only')) return;
+      if (node.nodeType === Node.TEXT_NODE) seen.push(node.textContent ?? '');
+      node.childNodes.forEach(walk);
+    };
+    walk(root);
+    return seen.join('').trim();
+  });
 
 /** The editor of Cutting Cost (AL), reached the way an Admin reaches it: from "Edit formula" beside the field on SCR-17. */
 /** The ID of a seed field, made from the seed's own rule (the same one the security tests' recipes use); the Playwright process cannot load the registry behind it. */
@@ -63,6 +80,14 @@ test.describe('the Admin', () => {
     await openEditor(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Edit formula: AL Cutting Cost' })).toBeVisible();
     await expect(box(page)).toHaveValue(SAVED);
+    // AQP-479 (DEF-122; UX spec SCR-18, the mock-up): a breadcrumb, the intro, a card headed "Formula" with its Output tag, the label "Formula for AL" and the formula echoed as the cost details will show it.
+    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await expect(crumbs.getByRole('link', { name: 'Fields and formulas' })).toHaveAttribute('href', '/config/fields');
+    await expect(crumbs.locator('[aria-current="page"]')).toHaveText('AL Cutting Cost');
+    await expect(page.getByRole('main')).toContainText('Type letters, rate names, numbers, + - * / and brackets. SUM, MIN, MAX, ROUND and IF are available.');
+    await expect(page.locator('[data-slot="card-header"]').filter({ hasText: 'Formula' })).toContainText('Output');
+    await expect(page.locator('label[for="formula-text"]')).toContainText('Formula for');
+    await expect(showsIn(page).locator('code')).toHaveText(SAVED);
     const region = liveRegion(page);
     await expect(region).toHaveAttribute('aria-live', 'polite');
     await expect(region).toContainText(VALID_LINE);
@@ -87,9 +112,16 @@ test.describe('the Admin', () => {
       await expect(box(page)).toHaveAttribute('aria-invalid', 'true');
       await expect(saveButton(page)).toBeDisabled();
     }
+    // While the formula does not check, the echo shows nothing visible and no formula (UX ruling of 20 Dec 2026, 17.6).
+    await expect(showsIn(page).locator('code')).toHaveCount(0);
+    // B7 (17.6): the row holds its label and nothing else that is seen; the hidden words say "No formula"; no dash.
+    expect(await textOutsideSrOnly(showsIn(page))).toBe('Shows in the cost details as');
+    await expect(showsIn(page).locator('.sr-only')).toHaveText('No formula');
+    await expect(showsIn(page)).not.toContainText('—');
     await expectNoAxeViolations(page);
     await typeFormula(page, 'P * Cutting-Rate-per-Sec * 2');
     await expect(liveRegion(page)).toContainText('The formula is valid.');
+    await expect(showsIn(page).locator('code')).toHaveText('P * Cutting-Rate-per-Sec * 2');
     await expect(box(page)).not.toHaveAttribute('aria-invalid', 'true');
     await expect(saveButton(page)).toBeEnabled();
   });
@@ -148,7 +180,7 @@ test.describe('the Admin', () => {
     await expect(page.getByLabel('Try it on a sample row')).toHaveCount(0);
   });
 
-  test('AC-1, AC-3, AC-8: the preview names the sample estimate, offers its rows, shows the result of the formula, and the dash for no figure', async ({ page }) => {
+  test('AC-1, AC-3, AC-8: the preview names the sample estimate, offers its rows, shows the result of the formula, and Not available for no figure', async ({ page }) => {
     await page.route('**/api/v1/config/sample-rows', (route) =>
       route.fulfill({
         status: 200,
@@ -163,10 +195,19 @@ test.describe('the Admin', () => {
         uses: [],
         feeds: [{ letter: 'AY', label: 'Total Process Cost' }],
         note: null,
-        preview: { estimateCode: 'Q-2026-0318', slNo: '1.1', value, shown, operands: [{ name: 'P Cutting Time', value: '96' }] },
+        preview: {
+          estimateCode: 'Q-2026-0318',
+          slNo: '1.1',
+          value,
+          shown,
+          operands: [
+            { name: 'P Cutting Time', value: '96' },
+            { name: 'Cutting-Rate-per-Sec', value: null },
+          ],
+        },
       });
       const text = (route.request().postDataJSON() as { text: string }).text;
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(text.includes('/ 0') ? answer('—', null) : answer('45.12', '45.12')) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(text.includes('/ 0') ? answer('Not available', null) : answer('45.12', '45.12')) });
     });
     await openEditor(page);
     await expect(page.getByText('Sample rows come from the latest calculated estimate, Q-2026-0318. The preview changes nothing.')).toBeVisible();
@@ -174,7 +215,31 @@ test.describe('the Admin', () => {
     await expect(page.getByRole('option', { name: '1.1 Base frame' })).toBeAttached();
     await expect(page.getByTestId('preview-result')).toHaveText('45.12');
     await typeFormula(page, 'P / 0');
-    await expect(page.getByTestId('preview-result')).toHaveText('—');
+    await expect(page.getByTestId('preview-result')).toHaveText('Not available');
+
+    // B4 (17.4; UX ruling of 20 Dec 2026): the operand with no value reads the word too, and the whole preview holds no dash.
+    const list = page.locator('dl[aria-label="Preview"]');
+    await expect(list.locator('dt', { hasText: 'Cutting-Rate-per-Sec' }).locator('xpath=following-sibling::dd[1]')).toHaveText('Not available');
+    await expect(list.locator('dt', { hasText: 'P Cutting Time' }).locator('xpath=following-sibling::dd[1]')).toHaveText('96');
+    await expect(page.getByRole('heading', { level: 2, name: 'Preview', exact: true }).locator('xpath=..')).not.toContainText('—');
+    // On a phone (the `mobile` project, 360 px) the word is on one line, inside the screen, and the page does not scroll sideways.
+    if ((page.viewportSize()?.width ?? 0) <= PHONE_MAX) {
+      const result = page.getByTestId('preview-result');
+      const lines = await result.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines, 'the result is on one line').toBe(1);
+      const resultBox = defined(await result.boundingBox());
+      expect(resultBox.x + resultBox.width).toBeLessThanOrEqual(defined(page.viewportSize()).width);
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    }
+    // B6 (17.4): axe is clean with the word in the preview at 360 and at 1280 px.
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectNoAxeViolations(page);
+    }
   });
 
   test('AC-6: BL edits like any other: SUM(BG) with its note, and a field with no formula has no Edit formula', async ({ page }) => {

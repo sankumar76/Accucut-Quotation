@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+
+import { test } from './support/test';
 
 /**
  * Scaffold smoke test: proves the three screen-size projects run and that the page does not scroll
@@ -7,9 +9,11 @@ import { expect, test } from '@playwright/test';
 
 const VIEWPORT_WIDTHS: Readonly<Record<string, number>> = { mobile: 360, tablet: 768, desktop: 1366 };
 
-test('home page loads at this project\'s width without horizontal scroll (NFR-016)', async ({ page }, testInfo) => {
+test('home address loads at this project\'s width, on the landing page, without horizontal scroll (NFR-016)', async ({ page }, testInfo) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Accucut RFQ Portal' })).toBeVisible();
+  // "/" redirects to the landing page (AQP-530); the saved person is a Lead.
+  await expect(page).toHaveURL(/\/queue$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Task queue' })).toBeVisible();
 
   const expectedWidth = VIEWPORT_WIDTHS[testInfo.project.name];
   expect(page.viewportSize()?.width).toBe(expectedWidth);

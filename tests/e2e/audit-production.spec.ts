@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { E2E_AUDIT_CANARY_LABEL, E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureAuditCanaryEntry, signInThroughThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.07 AC-7 (CR-33, negative), on the PRODUCTION build (`next start`), not the development server, for the reason the Users

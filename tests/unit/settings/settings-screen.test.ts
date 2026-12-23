@@ -13,7 +13,7 @@ import type { AlertSettingsView, BackupStatusView } from '@/server/services/sett
  */
 
 const GOOD: BackupStatusView = {
-  // 2026-10-31 20:30 UTC is Sunday 01 Nov 2026, 02:00 IST, the example of the spec.
+  // 2026-10-31 20:30 UTC is Sunday 01/11/2026, 02:00 IST, the example of the spec.
   lastGoodBackupAt: '2026-10-31T20:30:00.000Z',
   backupLate: false,
   diskReading: { freePercent: 74, readAt: '2026-11-07T09:00:00.000Z', ageSeconds: 3 * 3600, stale: false },
@@ -33,7 +33,7 @@ describe('AC-1: a good backup and no warning', () => {
     expect(html).toContain('<h1');
     expect(html).toContain('>Settings</h1>');
     expect(html).toContain('Last good backup');
-    expect(html).toContain('Sunday 01 Nov 2026, 02:00 IST. Finished without errors.');
+    expect(html).toContain('Sunday 01/11/2026, 02:00 IST. Finished without errors.');
     expect(html).toContain('Server disk');
     expect(html).toContain('74 % free. Read 3 hours ago.');
     expect(html).toContain('Backups are kept on the same server.');
@@ -52,7 +52,7 @@ describe('AC-2: "Backup late"', () => {
     expect(html).toContain('Backup late');
     expect(html).toContain('No backup has finished for 8 days. Ask Accucut IT to check the weekly backup.');
     expect(html).toMatch(/data-slot="alert"[^>]*>\s*<svg/);
-    expect(html).toContain('Sunday 01 Nov 2026, 02:00 IST. Finished without errors.');
+    expect(html).toContain('Sunday 01/11/2026, 02:00 IST. Finished without errors.');
   });
 });
 
@@ -91,7 +91,7 @@ describe('AC-4: the server disk', () => {
 
   it('a reading more than 3 days old shows its date in IST and does not say it was read "ago" as if it were fresh', () => {
     const html = render({ ...GOOD, diskReading: { freePercent: 55, readAt: '2026-11-03T09:00:00.000Z', ageSeconds: 4 * 86_400, stale: true } });
-    expect(html).toContain('55 % free when it was last read, on 03 Nov 2026, 14:30 IST.');
+    expect(html).toContain('55 % free when it was last read, on 03/11/2026, 14:30 IST.');
     expect(html).toContain('That is more than 3 days ago, so it may be out of date.');
     expect(html).not.toContain('Read 4 days ago');
   });
@@ -176,7 +176,7 @@ describe('STORY-09.02 AC-1: the e-mail alerts card replaces the placeholder', ()
   });
 
   it('keeps the Last backup lines unchanged', () => {
-    expect(html).toContain('Sunday 01 Nov 2026, 02:00 IST. Finished without errors.');
+    expect(html).toContain('Sunday 01/11/2026, 02:00 IST. Finished without errors.');
     expect(html).toContain('Backups are kept on the same server.');
   });
 });

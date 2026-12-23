@@ -22,15 +22,15 @@ const SPACER = { slNo: '2.3', label: 'Spacer' };
 describe('the notice above the tiles (AC-3)', () => {
   it('is the sentence of the UX spec for two rows, word for word', () => {
     expect(QUANTITY_WARNING_TITLE).toBe('Quantity warning on this calculation.');
-    expect(quantityWarningWhen('Priya Nair', '05 Nov 2026, 10:42 IST', [ARM, SPACER])).toBe(
-      'Priya Nair went ahead on 05 Nov 2026, 10:42 IST with 0 in QTY per Assy on 2 rows: 2.2 Support arm and 2.3 Spacer.',
+    expect(quantityWarningWhen('Priya Nair', '05/11/2026, 10:42 IST', [ARM, SPACER])).toBe(
+      'Priya Nair went ahead on 05/11/2026, 10:42 IST with 0 in QTY per Assy on 2 rows: 2.2 Support arm and 2.3 Spacer.',
     );
     expect(quantityWarningMeaning(2)).toBe('Each of these rows costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.');
     expect(QUANTITY_TAG).toBe('Quantity 0');
   });
 
   it('says "row" and "This row costs" for one row', () => {
-    expect(quantityWarningWhen('Priya Nair', '05 Nov 2026, 10:42 IST', [ARM])).toBe('Priya Nair went ahead on 05 Nov 2026, 10:42 IST with 0 in QTY per Assy on 1 row: 2.2 Support arm.');
+    expect(quantityWarningWhen('Priya Nair', '05/11/2026, 10:42 IST', [ARM])).toBe('Priya Nair went ahead on 05/11/2026, 10:42 IST with 0 in QTY per Assy on 1 row: 2.2 Support arm.');
     expect(quantityWarningMeaning(1)).toBe('This row costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.');
   });
 
@@ -39,7 +39,7 @@ describe('the notice above the tiles (AC-3)', () => {
     const many = Array.from({ length: 13 }, (_, index) => ({ slNo: String(index + 1), label: '' }));
     expect(warnedRowsList(many)).toBe('1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 3 more rows');
     expect(warnedRowsList(many.slice(0, 11))).toBe('1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 1 more row');
-    expect(quantityWarningWhen('Priya Nair', '05 Nov 2026, 10:42 IST', many)).toContain('on 13 rows: 1, 2');
+    expect(quantityWarningWhen('Priya Nair', '05/11/2026, 10:42 IST', many)).toContain('on 13 rows: 1, 2');
   });
 });
 

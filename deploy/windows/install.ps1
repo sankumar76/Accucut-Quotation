@@ -935,7 +935,9 @@ function Invoke-AccucutInstall {
         [ValidateSet('Ask', 'Yes', 'No')][string]$DefenderExclusion = 'Ask',
         [ValidateRange(10, 1800)][int]$HealthTimeoutSeconds = 180,
         [switch]$BatchRightPolicyConfirmed,
-        [Parameter(Mandatory)][string]$Release
+        [Parameter(Mandatory)][string]$Release,
+        # The deploy lock (DEF-163), held by the caller. The failure path below lets it go before it removes the install folder, because the lock file is inside that folder and is open with no sharing.
+        [object]$DeployLock
     )
 
     $paths = Get-AccucutPaths -Root $Root
@@ -1113,6 +1115,7 @@ function Invoke-AccucutInstall {
             if ($created.Database -or $created.Roles) {
                 Undo-AccucutInstallDatabase -PsqlPath $psql -Connection $connection -Created $created -DatabaseName $script:DatabaseName -LogFile $logFile
             }
+            if ($null -ne $DeployLock) { Exit-AccucutDeployLock -Lock $DeployLock }
             Remove-AccucutInstallRoot -Root $Root -LogFile $logFile
         }
         throw
@@ -1172,7 +1175,17 @@ function Invoke-AccucutInstallSecondHalf {
     Assert-AccucutTrustedPath -Path $release -Root $Root -ProtectedRoot
     Assert-AccucutTrustedNoLinks -Path $release
     Import-AccucutTrustedModule -Root $Root -Release $release
-    Invoke-AccucutInstall -Root $Root -Release $release @InstallParameter
+    # The deploy lock (DEF-163): the file <Root>\deploy.lock, taken right after the module is loaded and before the install changes anything, and let go in a finally
+    # block. If an update or restore is running, this stops with nothing changed. (The first half does not take it: it runs this half as a child process, which would then
+    # be refused.) The trust checks above have shown that the root belongs to Administrators or SYSTEM and that no one else can write in it. The install's own failure path
+    # lets the lock go itself, before it removes the folder that holds the lock file; the finally block then does nothing.
+    $deployLock = Enter-AccucutDeployLock -Path (Get-AccucutPaths -Root $Root).DeployLock
+    try {
+        Invoke-AccucutInstall -Root $Root -Release $release -DeployLock $deployLock @InstallParameter
+    }
+    finally {
+        Exit-AccucutDeployLock -Lock $deployLock
+    }
 }
 
 function Get-AccucutInstallChildArgument {

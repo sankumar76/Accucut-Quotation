@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { Outcome } from '@/lib/api-client';
-import type { NodeKind } from '@/lib/estimate/node-kinds';
-import { addPart, deletePart, loadTree, movePart, treeFromRefusal, type PartItem, type TreeAnswer } from '@/lib/estimates/tree-client';
+import { nodeKindLabel, type NodeKind } from '@/lib/estimate/node-kinds';
+import type { PartFormSeed } from '@/lib/estimates/part-form-seed';
+import { addPart, deletePart, loadTree, movePart, parseTreeAnswer, treeFromRefusal, type PartItem, type TreeAnswer } from '@/lib/estimates/tree-client';
+import { addedAnnouncement, deletedAnnouncement, rowNameOf } from '@/lib/estimates/row-name';
 import { deleteGuardOf, partsRemoved, siblingsOf } from '@/lib/estimates/tree-moves';
 
 import { ESTIMATE_IGNORED_CODE } from '../estimate-ignore/ignore-codes';
-import { addedMessage, deletedMessage, renumberedMessage, TREE_CHANGING } from './estimate-texts';
+import { deletedMessage, renumberedMessage, TREE_CHANGING } from './estimate-texts';
 
 /**
  * How long a change to the tree (a move, an add or a delete) is waited for before the screen stops waiting, aborts the request and reads the tree again (AQP-343, DEF-040, DL-340). It is **longer than the
@@ -34,14 +36,28 @@ export type TreeProblem =
 export interface DeleteTarget {
   readonly id: string;
   readonly slNo: string;
+  /** The row's name as the dialog says it: its Description, else its Part No., else its kind's own name (AQP-446). */
+  readonly name: string;
   readonly revision: number;
   readonly parentId: string | null;
+  /** The rows under it, in reading order, each by its number and its name (the dialog lists them: DEF-099). */
+  readonly under: ReadonlyArray<{ readonly slNo: string; readonly name: string }>;
   /** The part and every sub-part. */
   readonly parts: number;
   /** The fingerprint of those parts with their revisions, as the dialog showed them. */
   readonly subtree: string;
   /** The IDs of those parts: the open row stays open unless it is one of them. */
   readonly removedIds: ReadonlyArray<string>;
+}
+
+/**
+ * The person's own move of a row (QLT-839-04, QLT-841-01): the revision it was sent with and the one the move's own, direct answer gave that row. Never made from a tree read again after a lost answer. A new object
+ * for each move, so the form's effect runs once for it.
+ */
+export interface OwnMove {
+  readonly id: string;
+  readonly sent: number;
+  readonly revision: number;
 }
 
 const slNoOf = (nodes: ReadonlyArray<PartItem>, id: string | null): string => nodes.find((node) => node.id === id)?.slNo ?? '';
@@ -80,13 +96,24 @@ async function withinLimit<T>(run: (signal: AbortSignal) => Promise<T>, open: Se
  * What the parts tree holds and what its buttons do (STORY-05.02 AC-1 to AC-6). The tree is read when the panel appears. Every change is one request, one at a time
  * (`busy`), and the screen shows what the server answers: the new tree, and for a part or a count that changed under the person the fresh tree with a notice, so a
  * second edit never overwrites the first (AC-6). A change is announced in words for a screen reader (`announcement`: "Part renumbered to 1.2"). The part
- * selected is the one the buttons are for; until one is chosen it is the first. Focus is not moved here: the tree moves it with the arrow keys.
+ * selected is the one the buttons are for; until one is chosen it is `options.initialSelectedId` (the review's address), else the first. Focus is not moved here: the tree moves it with the arrow keys.
  */
-export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
-  const [nodes, setNodes] = useState<ReadonlyArray<PartItem> | null>(null);
+/** What only the review's editing island asks of the hook (DEF-131 stage 2T). */
+export interface PartsTreeOptions {
+  /** The row the page opened on (the review's `?row=`): a row the tree does not hold falls back to the first, as before. */
+  readonly initialSelectedId?: string | null;
+  /** Told after every change this person made that went through (an add, a move, a delete): the island asks the page to be drawn again when that took the figures from current to cleared. */
+  readonly onWrote?: () => void;
+  /** The page's seed (DEF-141): when it names this estimate and carries a tree the reader accepts, the tree starts from it and is not read; every later read (Try again, a 409, a change) goes to the server as ever. */
+  readonly seed?: PartFormSeed | undefined;
+}
+
+export function usePartsTree(estimateId: string, onServerIgnored?: () => void, options: PartsTreeOptions = {}) {
+  const [seeded] = useState(() => (options.seed !== undefined && options.seed.estimateId === estimateId ? parseTreeAnswer(options.seed.tree) : null));
+  const [nodes, setNodes] = useState<ReadonlyArray<PartItem> | null>(seeded === null ? null : seeded.nodes);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(options.initialSelectedId ?? null);
   const [busy, setBusy] = useState(false);
   // A change has been open for more than `TREE_STATUS_DELAY_MS`: the screen says so.
   const [waiting, setWaiting] = useState(false);
@@ -96,7 +123,7 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
   const openRequests = useRef(new Set<AbortController>());
   const gone = useRef(false);
   // True once the tree has been read, so a later read that fails is told (the tree on screen may be out of date) and not left silent.
-  const treeRead = useRef(false);
+  const treeRead = useRef(seeded !== null);
   const [problem, setProblem] = useState<TreeProblem | null>(null);
   const [announcement, setAnnouncement] = useState('');
   // The delete the dialog is about, and whether it is open: the dialog keeps its words while it fades out, so the target is not cleared on close.
@@ -106,8 +133,11 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
   const focusAfterAdd = useRef<string | null>(null);
   // The row that was moved, so that its move handle takes the focus once the tree is drawn in the new order (CR-01 item 3D, AC-8): a row that changes place in the page can lose the focus it had. A new object for every move, so the same row moved twice is two requests.
   const [movedFocus, setMovedFocus] = useState<{ readonly id: string } | null>(null);
+  // The person's own move of a row and the revision its answer gave that row (QLT-839-04): the open part's form takes it as one of its own saves, so its next save is not refused 409 for a revision this move made.
+  const [ownMove, setOwnMove] = useState<OwnMove | null>(null);
 
   useEffect(() => {
+    if (seeded !== null && attempt === 0) return undefined;
     let cancelled = false;
     void loadTree(estimateId).then((outcome) => {
       if (cancelled) return;
@@ -122,7 +152,7 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
     return () => {
       cancelled = true;
     };
-  }, [estimateId, attempt]);
+  }, [estimateId, attempt, seeded]);
 
   useEffect(() => {
     gone.current = false;
@@ -146,8 +176,12 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
    * While a change is on its way the buttons that would start another are `aria-disabled` (`TreePanel`, `RowActions`), so a press is not offered; after `TREE_STATUS_DELAY_MS` the screen says what is going on
    * (`waiting`, and the same words in the live line). A call that still gets here during that time (a menu choice already made) is refused with that line on screen.
    */
-  async function change(send: (signal: AbortSignal) => Promise<Outcome<TreeAnswer>>, onDone: (answer: TreeAnswer) => void, landed: Landed): Promise<boolean> {
+  async function change(send: (signal: AbortSignal) => Promise<Outcome<TreeAnswer>>, done: (answer: TreeAnswer, direct: boolean) => void, landed: Landed): Promise<boolean> {
     if (inFlight.current) return false;
+    const onDone = (answer: TreeAnswer, direct: boolean): void => {
+      done(answer, direct);
+      options.onWrote?.();
+    };
     inFlight.current = true;
     setBusy(true);
     setProblem(null);
@@ -171,10 +205,10 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
   }
 
   /** Shows what the server answered. */
-  function settle(outcome: Outcome<TreeAnswer>, onDone: (answer: TreeAnswer) => void): boolean {
+  function settle(outcome: Outcome<TreeAnswer>, onDone: (answer: TreeAnswer, direct: boolean) => void): boolean {
     if (outcome.status === 'ok') {
       setNodes(outcome.value.nodes);
-      onDone(outcome.value);
+      onDone(outcome.value, true);
       return true;
     }
     if (outcome.status === 'refused' && outcome.httpStatus === 409 && outcome.code === ESTIMATE_IGNORED_CODE && onServerIgnored !== undefined) {
@@ -199,7 +233,7 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
   }
 
   /** After a change that nothing answered: the tree as the server has it now, and what that says about the change (see `change`). */
-  async function settleAfterLimit(before: ReadonlyArray<PartItem>, onDone: (answer: TreeAnswer) => void, landed: Landed): Promise<boolean> {
+  async function settleAfterLimit(before: ReadonlyArray<PartItem>, onDone: (answer: TreeAnswer, direct: boolean) => void, landed: Landed): Promise<boolean> {
     const reread = await withinLimit((signal) => loadTree(estimateId, undefined, signal), openRequests.current);
     if (gone.current) return false;
     if (reread.value.status !== 'ok') {
@@ -210,7 +244,7 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
     setNodes(fresh);
     const answer = landed(fresh, before);
     if (answer !== null) {
-      onDone(answer);
+      onDone(answer, false);
       return true;
     }
     setProblem({ kind: sameTree(fresh, before) ? 'failed' : 'changed' });
@@ -219,12 +253,13 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
 
   /** Adds a row of this kind last under the row `parentId` (null: the top level, "Add main assembly"). The new row is opened and takes the focus. The server decides whether the kind is allowed there (CR-01 item 3C). */
   function addUnder(parentId: string | null, nodeKind: NodeKind): void {
+    const before = nodes ?? [];
     void change(
       (signal) => addPart(estimateId, { parentId, nodeKind }, undefined, signal),
       (answer) => {
         focusAfterAdd.current = answer.nodeId;
         setSelectedId(answer.nodeId);
-        setAnnouncement(addedMessage(slNoOf(answer.nodes, answer.nodeId)));
+        setAnnouncement(addedAnnouncement(before, answer.nodes, answer.nodeId ?? ''));
       },
       // Exactly one row is new in the tree read again, and it is under the row it was added to.
       (fresh, before) => {
@@ -256,8 +291,11 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
     const { revision, parentId, slNo } = row;
     void change(
       (signal) => movePart(estimateId, { nodeId: id, revision, parentId, index }, undefined, signal),
-      (answer) => {
+      (answer, direct) => {
         setMovedFocus({ id });
+        // Only the move's own answer proves that this move wrote: a tree read again after a lost answer shows a changed number, and not who changed it.
+        const moved = direct ? answer.nodes.find((node) => node.id === id) : undefined;
+        if (moved !== undefined) setOwnMove({ id, sent: revision, revision: moved.revision });
         setAnnouncement(renumberedMessage(slNoOf(answer.nodes, id)));
       },
       // A move always changes the part's number (it goes to another place among its siblings), so a part with the number it had was not moved.
@@ -271,20 +309,21 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
     // While a change is on its way the "-" is not offered (`aria-disabled`); this is the guard behind it.
     if (row === undefined || nodes === null || inFlight.current) return;
     setProblem(null);
-    setDeleting({ id: row.id, slNo: row.slNo, revision: row.revision, parentId: row.parentId, ...deleteGuardOf(nodes, row.id), removedIds: partsRemoved(nodes, row.id).map((part) => part.id) });
+    setDeleting({ id: row.id, slNo: row.slNo, name: rowNameOf(row.label, nodeKindLabel(row, nodes)), under: partsRemoved(nodes, row.id).filter((part) => part.id !== row.id).map((part) => ({ slNo: part.slNo, name: rowNameOf(part.label, nodeKindLabel(part, nodes)) })), revision: row.revision, parentId: row.parentId, ...deleteGuardOf(nodes, row.id), removedIds: partsRemoved(nodes, row.id).map((part) => part.id) });
     setDeleteOpen(true);
   }
 
   async function confirmDelete(): Promise<void> {
     if (deleting === null) return;
     const { id, revision, parts, subtree, parentId, removedIds } = deleting;
+    const before = nodes ?? [];
     // The dialog closes whatever the server says: on a refusal the notice and the fresh tree are on the page, which is where the person has to look.
     await change(
       (signal) => deletePart(estimateId, { nodeId: id, revision, parts, subtree }, undefined, signal),
-      () => {
+      (answer) => {
         // The open row stays open unless it went with the deleted ones; then its parent is open (the first row, at the top).
         setSelectedId((current) => (current !== null && removedIds.includes(current) ? parentId : current));
-        setAnnouncement(deletedMessage(parts));
+        setAnnouncement(deletedAnnouncement(deletedMessage(parts), before, answer.nodes));
       },
       // The part is no longer in the tree read again.
       (fresh) => (fresh.some((node) => node.id === id) ? null : { nodes: fresh, nodeId: null }),
@@ -300,6 +339,11 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
     setNodes((current) => (current === null ? current : current.map((node) => (node.id === saved.id ? { ...node, revision: saved.revision, completeness: saved.completeness } : node))));
   }
 
+  /** The person left Description or Part No. with a new text: the row's name in the tree is this now, with no wait for the save (AQP-447, NAME-4). A reload shows what the server holds, which is the same. */
+  function applyLabel(id: string, label: string): void {
+    setNodes((current) => (current === null ? current : current.map((node) => (node.id === id ? { ...node, label } : node))));
+  }
+
   const cancelDelete = (): void => setDeleteOpen(false);
   const readAgain = (): void => {
     setLoadFailed(false);
@@ -311,11 +355,17 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
     nodes,
     loadFailed,
     selected,
+    /** The tree on screen is the page's seed, not a read of the server (the one predicate: the seed names this estimate and the reader accepts its tree). Only the review's island asks, to hand its form the seed only with a tree that came from it (ARC-811-01). */
+    fromSeed: seeded !== null,
+    /** The row that was chosen, by its ID, even before the tree is read (the island's first paint draws the page's rows). */
+    selectedId,
     busy,
     waiting,
     movedFocus,
+    ownMove,
     problem,
     announcement,
+    announce: setAnnouncement,
     deleting,
     deleteOpen,
     select: setSelectedId,
@@ -326,6 +376,7 @@ export function usePartsTree(estimateId: string, onServerIgnored?: () => void) {
     confirmDelete,
     cancelDelete,
     applySaved,
+    applyLabel,
     readAgain,
   };
 }

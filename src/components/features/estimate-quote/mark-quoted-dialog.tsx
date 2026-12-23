@@ -8,12 +8,13 @@ import { DownloadChip } from '@/components/shared/download-chip';
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { markEstimateQuoted } from '@/lib/estimates/mark-quoted-client';
 import type { DownloadChipData } from '@/lib/export/download-marker-view';
 
 import { MARK_QUOTED_ALERT_ID } from './mark-quoted-ids';
 import { ALREADY_QUOTED_CODE, MARK_QUOTED_NO_UNDO, MARK_QUOTED_SUBMIT_LABEL, MARK_QUOTED_UNCONFIRMED, MARKING_LABEL, markQuotedIntro, markQuotedTitle, NOT_YET_LABEL } from './mark-quoted-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Mark as quoted" (CR-01 item 7C, AQP-400; AC-3, AC-4, AC-9; UX spec SCR-06 "Mark as quoted"): the dialog a Lead or an Admin opens on an approved estimate. It says that the quote should have been sent to the customer, that the
@@ -97,7 +98,7 @@ function MarkQuotedForm({ props, inFlightRef }: { readonly props: MarkQuotedDial
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle className={BREAK_LONG_NAMES}>{markQuotedTitle(code)}</AlertDialogTitle>
         <AlertDialogDescription className={BREAK_LONG_NAMES}>{markQuotedIntro(customerName)}</AlertDialogDescription>
@@ -107,12 +108,12 @@ function MarkQuotedForm({ props, inFlightRef }: { readonly props: MarkQuotedDial
       <Alert phase={phase} />
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{NOT_YET_LABEL}</AlertDialogCancel>
-        <Button type="submit" loading={saving} disabled={phase.kind === 'refused'}>
+        <SubmitButton loading={saving} disabled={phase.kind === 'refused'}>
           <Icon icon={Send} size="large" />
           {saving ? MARKING_LABEL : MARK_QUOTED_SUBMIT_LABEL}
-        </Button>
+        </SubmitButton>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

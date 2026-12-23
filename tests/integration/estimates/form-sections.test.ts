@@ -13,6 +13,7 @@ import { openAuthDatabase, type AuthDatabase } from '../../support/auth-database
 import { canaryPartInputs, canaryRateFieldId, CANARY_PLANTED_RATE, CANARY_UNKNOWN_KEY } from '../../support/canary-part-inputs';
 import { defined } from '../../support/defined';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.04 T6 (AC-1 to AC-5, AC-7) against real PostgreSQL in a throwaway database: the estimate service over the real repositories, for the fields of sections 03 to 08. What only the
@@ -72,7 +73,7 @@ async function setUpPart(): Promise<string> {
     [arjunId, leadId, PATH],
   );
   estimateId = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
-  return (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+  return makePart(db.owner, (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
 }
 
 async function row(nodeId: string): Promise<{ readonly inputs: Record<string, unknown>; readonly revision: number }> {

@@ -6,7 +6,6 @@ import { FormField } from '@/components/shared/form-field';
 import { Notice } from '@/components/shared/notice';
 import { PasswordInput } from '@/components/shared/password-input';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { roleLabel } from '@/lib/auth/roles';
 import { HAND_OVER_WRONG_PASSWORD_MESSAGE } from '@/lib/users/hand-over';
@@ -27,6 +26,8 @@ import {
   PASSWORD_HINT,
   PASSWORD_LABEL,
 } from './hand-over-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Hand over the Admin role?" (STORY-01.09 AC-1, AC-2, AC-10; UX spec SCR-14 "Hand over" and "Hand over: wrong password"): the dialog the Admin opens from the Users page. It shows a choice of the **other active people**, whatever
@@ -157,7 +158,7 @@ function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyAr
   }, [candidates, chosenId, dropChoice]);
 
   return (
-    <form noValidate onSubmit={(event) => void handing.submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void handing.submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle>{HAND_OVER_TITLE}</AlertDialogTitle>
         <AlertDialogDescription>{HAND_OVER_WARNING}</AlertDialogDescription>
@@ -204,11 +205,11 @@ function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyAr
       </FormField>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{CANCEL_LABEL}</AlertDialogCancel>
-        <Button type="submit" variant="danger" loading={saving} disabled={candidates.length === 0}>
+        <SubmitButton variant="danger" loading={saving} disabled={candidates.length === 0}>
           {saving ? CONFIRMING_LABEL : CONFIRM_LABEL}
-        </Button>
+        </SubmitButton>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

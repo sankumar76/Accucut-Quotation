@@ -1,8 +1,10 @@
-import { expect, test, type Page, type Response } from '@playwright/test';
+import { expect, type Page, type Response } from '@playwright/test';
 
 import { createDisposableUser, E2E_ADMIN, readEstimateState, readWarningRecord, saveCanaryQuantity, setCanaryQuantity, useFreshAddress, type E2eUser } from './support/auth';
 import { calculateAnywayWithoutThePage, engineerWithEstimate, signInAs } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
+import { closeDrawer, openTreePanel } from './support/review-tree';
+import { test } from './support/test';
 
 /**
  * STORY-06.10 (AC-1 to AC-5, AC-7, AC-8; FR-104; NFR-002, NFR-016 to NFR-018): the quantity warning for a Lead and an Admin, SCR-06 and SCR-08, at 360x800, 768x1024 and 1366x768. Each test makes an Engineer of its
@@ -29,7 +31,7 @@ const CHANGED = 'The list changed. Something changed after you pressed Calculate
 const NOTICE_TITLE = 'Quantity warning on this calculation.';
 const NOTICE_MEANING = 'This row costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.';
 const APPROVE_LINE = 'This calculation has a quantity warning. 1 Invented text costs 0 in this estimate. Approving is not stopped, and there is no box to tick.';
-const WENT_AHEAD = /went ahead on \d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} IST with 0 in QTY per Assy on 1 row: 1 Invented text\./;
+const WENT_AHEAD = /went ahead on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST with 0 in QTY per Assy on 1 row: 1 Invented text\./;
 
 const recalculateButton = (page: Page) => page.locator('#review-calculate');
 const dialog = (page: Page) => page.getByRole('alertdialog');
@@ -37,6 +39,8 @@ const goBack = (page: Page) => dialog(page).getByRole('button', { name: 'Go back
 const goAhead = (page: Page, label: 'Recalculate anyway' | 'Calculate anyway' = 'Recalculate anyway') => dialog(page).getByRole('button', { name: label, exact: true });
 const notice = (page: Page) => page.getByRole('status').filter({ hasText: NOTICE_TITLE });
 const marks = (page: Page) => page.locator('[data-quantity-tag]');
+// The mark of the tree: "How the total is built" is above the tree and closed (AQP-488), so the first mark in the page is no longer one that can be seen.
+const treeMark = (page: Page) => page.locator('[data-review-tree] [data-quantity-tag]').first();
 const isRecalculate = (response: Response): boolean => response.request().method() === 'POST' && /\/api\/v1\/estimates\/[^/]+\/recalculate$/.test(new URL(response.url()).pathname);
 /** True for the press that carries the acknowledgement ("Recalculate anyway"), false for the first press. */
 const isAcknowledged = (request: { postData(): string | null }): boolean => request.postData()?.includes('acknowledge') === true;
@@ -60,7 +64,7 @@ async function openAs(page: Page, person: E2eUser, code: string): Promise<void> 
   await signInAs(page, person);
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(code);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
 }
 
 /** The Engineer went ahead, an input then changed (so the figures are cleared and the Lead may Recalculate), and a Lead opens the estimate. */
@@ -152,7 +156,10 @@ test.describe('AC-1: the Lead is asked again, even though the Engineer already w
     await page.route('**/api/v1/estimates/*/recalculate', (route) => (isAcknowledged(route.request()) ? route.abort() : route.continue()));
     await goAhead(page).click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(page.getByRole('alert').filter({ hasText: 'We could not calculate this estimate.' })).toBeVisible();
+    // DEF-232 (D-2, DL-844 (6)): the spec's sentence, whole (ux-spec SCR-06 Error row); the withdrawn "Nothing was changed" is not there, because the press is a write.
+    const failed = page.getByRole('alert').filter({ hasText: 'We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.' });
+    await expect(failed).toBeVisible();
+    await expect(failed).not.toContainText('Nothing was changed');
     await expect(recalculateButton(page)).toBeFocused();
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 1 });
   });
@@ -178,9 +185,13 @@ test.describe('AC-2, AC-3: "Recalculate anyway" makes the Lead\'s own calculatio
     await expect(notice(page)).toContainText(WENT_AHEAD);
     await expect(notice(page)).toContainText(NOTICE_MEANING);
     // The mark is in the tree and in "How the total is built" (closed, so counted and not looked at), with its words.
-    await expect(marks(page)).toHaveCount(2);
-    await expect(marks(page).first()).toContainText('Quantity 0');
-    await expect(marks(page).first()).toBeVisible();
+    // The tree, the table and, since AQP-488, the row line of the open row (the warned item is the first row).
+    // Below 768 px the tree is the drawer, which is only in the page while it is open (DEF-174 slice 3b): it is opened to read the mark and closed again.
+    await openTreePanel(page);
+    await expect(marks(page)).toHaveCount(3);
+    await expect(treeMark(page)).toContainText('Quantity 0');
+    await expect(treeMark(page)).toBeVisible();
+    await closeDrawer(page);
 
     expect(await readEstimateState(owner.id)).toEqual({ status: 'PREPARED', calculations: 2 });
     const record = await readWarningRecord(owner.id);
@@ -197,7 +208,7 @@ test.describe('AC-2, AC-3: "Recalculate anyway" makes the Lead\'s own calculatio
     await expect(recalculateButton(page)).toHaveCount(0);
     await expect(notice(page)).toContainText(`${owner.name} went ahead on`);
     await expect(notice(page)).toContainText(WENT_AHEAD);
-    await expect(marks(page)).toHaveCount(2);
+    await expect(marks(page)).toHaveCount(3);
     const costs = await page.request.get(`/api/v1/estimates/${owner.id}/costs`);
     expect(costs.status()).toBe(200);
     expect(((await costs.json()) as { warning: { madeBy: string } }).warning.madeBy).toBe(owner.name);
@@ -283,8 +294,11 @@ test.describe('AC-8: keyboard, focus and accessibility at this width', () => {
     const lead = await createDisposableUser('axe', testInfo, 'LEAD');
     await openAs(page, lead, code);
     await expect(notice(page)).toBeVisible();
-    await expect(marks(page).first()).toBeVisible();
+    await openTreePanel(page);
+    await expect(treeMark(page)).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+    await closeDrawer(page);
     await expectNoAxeViolations(page);
   });
 });

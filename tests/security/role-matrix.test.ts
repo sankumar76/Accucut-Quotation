@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { HOME_PATH } from '@/lib/auth/return-path';
 import type { RoleName } from '@/lib/auth/roles';
 import { allowsRole, ROUTE_MANIFEST, type HttpMethod, type RouteRow } from '@/server/http/route-manifest';
 
@@ -62,6 +63,10 @@ vi.mock('@/server/composition', async () => {
     getAdminHandoverService: () => shared.adminHandoverService,
     getCostDetailsService: () => shared.costDetailsService,
     getExportService: () => shared.exportService,
+    getCustomerImportService: () => shared.customerImportService,
+    getCustomerImportConfirmer: () => shared.customerImportConfirmer,
+    getStepUpService: () => shared.stepUpService,
+    getCustomerDownloadService: () => shared.customerDownloadService,
     getAccountService: () => shared.accountService,
     getSessionCookieIssuer: () => shared.sessionCookieIssuer,
   };
@@ -120,6 +125,8 @@ const RETURN_AFTER_STALE_SESSION: Readonly<Record<string, string>> = {
   '/masters/materials': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fmaterials',
   '/masters/customers': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers',
   '/masters/customers/[id]': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2F%5Bid%5D',
+  '/masters/customers/import': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2Fimport',
+  '/masters/customers/new': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fcustomers%2Fnew',
 };
 
 /** The ID an allowed role opens a page with: a page with a dynamic segment needs a record that exists (an invented ID is SCR-26 "not found"); the others take any text. */
@@ -386,7 +393,9 @@ describe('AC-2 and AC-4: pages, as each role and signed out', () => {
 
   it.each(pageRows.flatMap((row) => ROLES.map((role) => [`${row.path} as ${role}`, row, role] as const)))('%s', async (_name, row, role) => {
     harness.signInAs(role);
-    expect(await callPage(row, pageIdFor(row))).toBe(expectedRoles(row.path).includes(role) ? 'renders' : 'forbidden');
+    // "/" is a redirect to the landing page for every role it allows (AQP-530); every other implemented page renders.
+    const allowed = row.path === '/' ? `redirect:${HOME_PATH}` : 'renders';
+    expect(await callPage(row, pageIdFor(row))).toBe(expectedRoles(row.path).includes(role) ? allowed : 'forbidden');
   });
 
   it('SCR-12 edit page: an invented ID is "not found" for the Admin and the same "no access" as a real one for the other roles (CR-33)', async () => {

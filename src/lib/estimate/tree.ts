@@ -70,6 +70,18 @@ export function siblingIndex(nodes: ReadonlyArray<PlacedNode>, id: string): numb
   return node === undefined ? -1 : (childrenByParent(nodes).get(node.parentId) ?? []).findIndex((sibling) => sibling.id === id);
 }
 
+/** The level of a node: 1 at the top, 2 under it, and so on; 0 for `null` (the top level itself) and for an ID that is not in the list. A parent that cannot be reached from the top stops the walk. */
+export function levelOf(nodes: ReadonlyArray<PlacedNode>, id: string | null): number {
+  const parents = new Map(nodes.map((node) => [node.id, node.parentId]));
+  let level = 0;
+  let at = id;
+  while (at !== null && parents.has(at) && level <= nodes.length) {
+    level += 1;
+    at = parents.get(at) ?? null;
+  }
+  return level;
+}
+
 /** How many nodes sit directly under this parent (null: the top level). */
 export function childCount(nodes: ReadonlyArray<PlacedNode>, parentId: string | null): number {
   return nodes.filter((node) => node.parentId === parentId).length;

@@ -66,7 +66,7 @@ afterAll(async () => {
 });
 
 describe('AC-1: the two migration files', () => {
-  it('runs each as one transaction: no BEGIN;, COMMIT; or ROLLBACK; statement of its own, so Prisma wraps it', () => {
+  it('holds no BEGIN;, COMMIT; or ROLLBACK; statement of its own in either file; neither is atomic under `prisma migrate deploy`, which commits each statement on its own (DEF-163)', () => {
     for (const sql of [addValue, columns]) expect(sql).not.toMatch(/^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
   });
 

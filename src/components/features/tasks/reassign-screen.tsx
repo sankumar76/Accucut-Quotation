@@ -45,6 +45,8 @@ import {
   TITLE_LOCKED_LABEL,
 } from './reassign-texts';
 import { useReassignForm } from './use-reassign-form';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * The edit mode of SCR-04, "Reassign or change deadline" (STORY-04.07 AC-2, AC-3, AC-6): the same page and the same two controls as assigning (the Engineer, and the deadline as a
@@ -95,7 +97,7 @@ function LockedFields({ task }: { readonly task: ReassignTaskData }) {
   return (
     <>
       <LockedField label={FOLDER_LOCKED_LABEL}>
-        {task.folderUrl === null ? <span className="font-mono">{task.folderPath}</span> : <FolderPath path={task.folderPath} url={task.folderUrl} />}
+        <FolderPath path={task.folderPath} url={task.folderUrl} />
       </LockedField>
       <LockedField label={TITLE_LOCKED_LABEL}>{task.title ?? <span className="text-ink-2">{NONE_WRITTEN}</span>}</LockedField>
       <LockedField label={NOTES_LOCKED_LABEL}>{task.notes ?? <span className="text-ink-2">{NONE_WRITTEN}</span>}</LockedField>
@@ -165,7 +167,7 @@ export function ReassignScreen({ task, engineers }: ReassignScreenProps) {
           {FAILED_REASSIGN_BODY}
         </Notice>
       ) : null}
-      <form noValidate aria-label={REASSIGN_TITLE} onSubmit={(event) => void form.submit(event)}>
+      <GuardedForm noValidate aria-label={REASSIGN_TITLE} onSubmit={(event) => void form.submit(event)}>
         <Card>
           <CardHeader>
             <CardTitle>{`Task ${task.code}`}</CardTitle>
@@ -179,13 +181,13 @@ export function ReassignScreen({ task, engineers }: ReassignScreenProps) {
             <Button variant="secondary" asChild>
               <Link href="/queue">{CANCEL_REASSIGN}</Link>
             </Button>
-            <Button type="submit" loading={form.submitting}>
+            <SubmitButton loading={form.submitting}>
               {form.submitting ? null : <Icon icon={Save} />}
               {form.submitting ? SUBMITTING_REASSIGN : SUBMIT_REASSIGN}
-            </Button>
+            </SubmitButton>
           </CardFooter>
         </Card>
-      </form>
+      </GuardedForm>
     </>
   );
 }

@@ -27,7 +27,7 @@ export function DialogOverlay({ className, ...props }: ComponentProps<typeof Dia
 }
 
 export const DIALOG_PANEL_CLASSES =
-  'fixed top-1/2 left-1/2 z-(--z-drawer) flex max-h-[calc(100dvh-2*var(--s-4))] w-[calc(100%-2*var(--s-4))] max-w-120 -translate-x-1/2 -translate-y-1/2 flex-col gap-s-4 overflow-y-auto rounded-lg border border-border bg-surface p-s-5 shadow-overlay data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in';
+  'fixed top-1/2 left-1/2 z-(--z-drawer) flex max-h-[calc(100dvh-2*var(--s-4))] w-[calc(100%-2*var(--s-4))] max-w-(--dialog-w) -translate-x-1/2 -translate-y-1/2 flex-col gap-s-4 overflow-y-auto rounded-lg border border-border bg-surface p-s-5 shadow-overlay data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in';
 
 /** The panel. Always give it a `DialogTitle`; give it a `DialogDescription`, or `aria-describedby={undefined}` when it has none. */
 export function DialogContent({ className, children, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {

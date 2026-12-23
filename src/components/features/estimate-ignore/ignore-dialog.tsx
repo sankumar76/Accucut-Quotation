@@ -8,7 +8,6 @@ import { FormField } from '@/components/shared/form-field';
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { checkIgnoreRemarks, IGNORE_REMARKS_TOO_LONG_MESSAGE } from '@/lib/estimate/ignore-words';
 import { ignoreEstimate } from '@/lib/estimates/ignore-client';
@@ -17,6 +16,8 @@ import { announce, prepareAnnouncer } from './announce';
 import { ALREADY_IGNORED_CODE } from './ignore-codes';
 import { IGNORE_ALERT_ID, IGNORE_REMARKS_FIELD_ID } from './ignore-ids';
 import { IGNORE_INTRO, IGNORE_SUBMIT_LABEL, IGNORE_UNCONFIRMED, IGNORING_LABEL, ignoredStatusLine, ignoreTitle, KEEP_IT_OPEN_LABEL, REMARKS_HINT, REMARKS_LABEL, REMARKS_REQUIRED_TAG } from './ignore-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Ignore" (CR-01 item 7D, AQP-401 AC-2, AC-8; UX 12944 section 3): the dialog a Lead or an Admin opens on an estimate that is not taken forward. It collects the remarks the Engineer will read and the audit log keeps;
@@ -142,7 +143,7 @@ function IgnoreForm({ props, inFlightRef }: { readonly props: IgnoreDialogProps;
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
         <AlertDialogTitle className={BREAK_LONG_NAMES}>{ignoreTitle(code)}</AlertDialogTitle>
         <AlertDialogDescription>{IGNORE_INTRO}</AlertDialogDescription>
@@ -172,12 +173,12 @@ function IgnoreForm({ props, inFlightRef }: { readonly props: IgnoreDialogProps;
       </FormField>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{KEEP_IT_OPEN_LABEL}</AlertDialogCancel>
-        <Button type="submit" loading={saving} disabled={phase.kind === 'refused'}>
+        <SubmitButton loading={saving} disabled={phase.kind === 'refused'}>
           <Icon icon={EyeOff} size="large" />
           {saving ? IGNORING_LABEL : IGNORE_SUBMIT_LABEL}
-        </Button>
+        </SubmitButton>
       </AlertDialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

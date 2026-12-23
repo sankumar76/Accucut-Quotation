@@ -13,6 +13,9 @@ const LOCK = 'LOCK TABLE process_items IN SHARE ROW EXCLUSIVE MODE';
 const INSERT_CUSTOMER = 'INSERT INTO customers (id, name, short_name, phone) VALUES ($1::uuid, $2, left(md5($2), 10), $3) ON CONFLICT DO NOTHING';
 const INSERT_RATES = `INSERT INTO customer_rates (customer_id, process_item_id, value)
   SELECT $1::uuid, id, default_value FROM process_items ON CONFLICT DO NOTHING`;
+const UPDATE_DETAILS = 'UPDATE customers SET customer_type = $2, state = $3, pincode = $4, country = $5, gstin = $6 WHERE id = $1::uuid';
+const INSERT_PHONE = `INSERT INTO customer_phones (customer_id, position, number)
+  SELECT $1::uuid, 1, $2 WHERE NOT EXISTS (SELECT 1 FROM customer_phones WHERE customer_id = $1::uuid AND position = 1)`;
 const UPDATE_RATE = 'UPDATE customer_rates SET value = $3 WHERE customer_id = $1::uuid AND process_item_id = $2::uuid';
 
 interface Call {
@@ -38,6 +41,8 @@ function expectedStatements(): Call[] {
     { text: INSERT_CUSTOMER, values: [customer.id, customer.name, customer.phone] },
     { text: INSERT_RATES, values: [customer.id] },
     ...customer.rates.map((rate) => ({ text: UPDATE_RATE, values: [customer.id, rate.processItemId, rate.value] })),
+    { text: UPDATE_DETAILS, values: [customer.id, customer.details.customerType, customer.details.state, customer.details.pincode, customer.details.country, customer.details.gstin] },
+    { text: INSERT_PHONE, values: [customer.id, customer.phone] },
   ]);
 }
 

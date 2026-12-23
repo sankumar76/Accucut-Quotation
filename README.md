@@ -225,7 +225,7 @@ shows that it can fail: the Admin is sent the canary rates by the same routes an
 | Coverage of the lines a pull request adds (CI stage 11, pull requests only) | `npx tsx scripts/check-changed-coverage.ts --base origin/master` (after the line above) |
 | Integration tests only (needs the database above) | `npx vitest run tests/integration` |
 | All tests | `npx vitest run` |
-| Build | `npx prisma generate && npx next build` |
+| Build (**the full build**: `npm run build`, which is the three commands on the right. The last one makes the export thread's bundle, `.next/export-worker.mjs`. **Never run `next build` alone for a portal people will use, a demo included**: it empties `.next`, and without the bundle every Download of a workbook fails with "We could not build the file". A server started from such a build writes one line at start-up that says so; the repair is `npx tsx scripts/build-export-worker.ts` in the same folder, with no rebuild) | `npx prisma generate && npx next build && npx tsx scripts/build-export-worker.ts` |
 | Hidden routes in the build (CI stage 9, after the build) | `npx tsx scripts/check-production-routes.ts` |
 | First-load JavaScript budget (CI stage 11b; needs the build and the database above; see "Performance checks") | `npx tsx scripts/check-js-budget.ts` |
 | End-to-end, three screen sizes (needs the database above; builds and serves the production build for the sign-in spec) | `npx playwright install chromium` once, then `npx playwright test` |
@@ -372,7 +372,7 @@ Admin to sign in as, and the portal allows **one active Admin**, so there are tw
   (never staging), and the password is never printed.
 
   ```sh
-  npx next build
+  npm run build
   # bash; in PowerShell set the two variables with $env:NAME = "value"
   export MEASUREMENT_ADMIN_EMAIL=perf-admin@example.test MEASUREMENT_ADMIN_PASSWORD=<an invented password of your choice>
   npx tsx scripts/ensure-measurement-user.ts
@@ -411,7 +411,9 @@ fails every pull request until it is deleted or accepted.
 documentation text about passwords (a sentence in the requirements file that names the hashing algorithms,
 and the BR-049 wording in the requirements catalogue), not credentials. The flagged text is deliberately not
 quoted here: quoting it makes the scan flag this file. On 2026-11-02 the delivery lead decided to accept
-exactly those six, then a seventh (an early commit of this README quoted the sentence), through
+exactly those six, then a seventh (an early commit of this README quoted the sentence), and on 2026-12-14
+an eighth (an invented test value in `tests/support/session-harness.ts`, in one commit of the customer import
+branch, AQP-583; the line was reworded in a later commit so the tip adds no finding), through
 `.gitleaks-baseline.json`, which CI stage 2 passes with `--baseline-path`. It is not an allow-list: no path
 or pattern is exempt, no rule is changed, and nothing was removed from history.
 
@@ -420,7 +422,7 @@ author, e-mail, date, message, entropy), never the matched text; the scan must u
 recognises an entry by those fields, the commit among them, so an accepted finding is accepted only in that
 commit and at that line. The same text on another line or in a new commit has no entry and fails the scan
 (this is Gitleaks' matching rule, confirmed by scanning with an edited copy of the baseline). The unit test
-`tests/unit/gitleaks-baseline.test.ts` pins the seven by fingerprint, which names the commit, and checks that
+`tests/unit/gitleaks-baseline.test.ts` pins the eight by fingerprint, which names the commit, and checks that
 each entry is consistent with its own fingerprint. What `scripts/secret-scan-control.ts` shows is narrower:
 with the baseline in use, a commit holding a fake GitHub-token-shaped string, built at run time, fails the
 scan, and a clean commit passes.
@@ -436,7 +438,7 @@ remains harmless. If the line has to keep text the rule flags, a new entry is ne
 the text a new commit that no entry names, so it takes two steps and two agreements:
 
 1. In the pull request, regenerate the baseline (below) so the branch commit has an entry. CI passes. The
-   delivery lead agrees this entry on the pull request in their own words, as for the first seven.
+   delivery lead agrees this entry on the pull request in their own words, as for the first eight.
 2. After the squash, `master` fails stage 2 until a second, baseline-only pull request adds an entry for the
    squash commit, which cannot be known before the merge. The delivery lead agrees that too. Until it merges,
    `master` is red and every other pull request fails the same stage, so do the second step the same day.

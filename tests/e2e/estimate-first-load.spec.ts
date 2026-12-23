@@ -1,11 +1,12 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 import { canaryTaskCodeFor } from '../support/estimate-recipe';
 
-import { ensureCanaryCustomers, ensureCanaryMaterials, useFreshAddress } from './support/auth';
+import { ensureCanaryCustomers, ensureCanaryMaterials, makeCanaryRootAPart, useFreshAddress } from './support/auth';
 import { waitUntilHydrated, widthOf } from './support/design-system';
 import { ScriptGate, SLOW_OPEN_WAIT_MILLISECONDS, SLOW_REQUEST_MILLISECONDS } from './support/lazy-load';
 import { isPhone, openForm, partForm, signInAsNewEngineer, waitForForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-05.13 (AQP-339, ADR-016 E1): what `/estimates/[code]` fetches after the first load, at 360x800, 768x1024 and 1366x768 on the development server. The phone's tree drawer is fetched
@@ -44,6 +45,8 @@ test.describe('AC-4: the part form fetches its fields', () => {
     await ensureCanaryCustomers();
     await ensureCanaryMaterials();
     const owner = await signInAsNewEngineer(page, testInfo);
+    // The row types a Length once the fields arrive: a Part (`makeCanaryRootAPart` says why).
+    await makeCanaryRootAPart(owner.id);
     const refuse = (route: Route) => route.abort('failed');
     await page.route('**/api/v1/estimates/*/form', refuse);
     await page.goto(`/estimates/${canaryTaskCodeFor(owner.id)}`);
@@ -158,6 +161,13 @@ test.describe('AC-2, AC-3: the phone drawer fetches its code on the first press'
     const tree = drawer(page).getByRole('navigation', { name: 'Parts tree' });
     await expect(tree.getByRole('link')).toHaveCount(1);
     await expect(tree.getByRole('link').first()).toHaveAttribute('aria-current', 'true');
+    // AQP-540: the row's toolbar buttons are their own chunk, asked for once the row has mounted, as part of this first open. Their arrival (the move handle is the first of them) is what "the first open is over" now includes; `waitForLoadState('networkidle')` below returns at once, as the page reached it long ago, so it does not wait for them.
+    const handle = tree.locator('[data-move-handle]');
+    await expect(handle).toBeAttached();
+    // The handle asks for the drag's code when the pointer comes to it (`preloadReorder`, AQP-406). Before this change the toolbar was in the drawer's own first paint, so that happened during the first open; now the handle arrives a moment later and the pointer meets it on the first press or, if the drawer is closed by then, on the second. It is a fetch of the first open, so it is made here, and the second press is judged without it.
+    // The pointer may already have met the handle when it was drawn (a count taken before the hover raced it in run 47381482844: 42 before and after), so the request is looked for by the drag code's own file, whichever came first.
+    await handle.hover();
+    await expect.poll(() => gate.urls.some((url) => url.includes('tree-reorder')), 'the drag code is asked for when the pointer comes to the handle').toBe(true);
     await page.keyboard.press('Escape');
     await expect(drawer(page)).toHaveCount(0);
     await page.waitForLoadState('networkidle');
@@ -166,6 +176,7 @@ test.describe('AC-2, AC-3: the phone drawer fetches its code on the first press'
     await drawerButton(page).click();
     await expect(drawer(page)).toBeVisible();
     await expect(tree.getByRole('link').first()).toHaveAttribute('aria-current', 'true');
-    expect(gate.urls.length, 'no script was requested for the second press').toBe(requested);
+    // The scripts the second press asked for, if any, are in the message.
+    expect(gate.urls.length, `no script was requested for the second press: ${gate.urls.slice(requested).join(' ')}`).toBe(requested);
   });
 });

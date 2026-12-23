@@ -264,7 +264,7 @@ describe('the service over the real repository, with a controlled clock (AC-1 to
 
 describe('the migration: the rollback note in its header, and the migration over the result', () => {
   // One test, because the table is gone between the two steps and the tidy-up before each test needs it.
-  it('the header holds one rollback statement that removes the table with its rows, and the migration then runs again, as `prisma migrate deploy` would, with its grants', async () => {
+  it('the header holds one rollback statement that removes the table with its rows, and the migration then runs again (in one message here; `prisma migrate deploy` sends each statement on its own, DEF-163), with its grants', async () => {
     await insert(good(daysAgo(1)));
     const statements = migration
       .split(/\r?\n/)

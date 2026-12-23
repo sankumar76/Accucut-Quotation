@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 import { CANCEL_LABEL, PASSWORD_DESCRIPTION, PASSWORD_FIELD_LABEL, PASSWORD_TITLE, SAVE_LABEL, SAVING_LABEL } from './formula-editor-texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * "Confirm with your password" (STORY-08.02 AC-4; SCR-18 password step; FR-080, NFR-004; ADR-009): the step-up every save of a formula asks for. The password is held only in this form's own state, is sent once with the
@@ -44,7 +46,7 @@ function PasswordForm({ pending, error, onSubmit }: Pick<FormulaPasswordDialogPr
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
+    <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <DialogHeader>
         <DialogTitle>{PASSWORD_TITLE}</DialogTitle>
         <DialogDescription>{PASSWORD_DESCRIPTION}</DialogDescription>
@@ -60,11 +62,11 @@ function PasswordForm({ pending, error, onSubmit }: Pick<FormulaPasswordDialogPr
             {CANCEL_LABEL}
           </Button>
         </DialogClose>
-        <Button type="submit" loading={pending} disabled={password === ''}>
+        <SubmitButton loading={pending} disabled={password === ''}>
           {pending ? SAVING_LABEL : SAVE_LABEL}
-        </Button>
+        </SubmitButton>
       </DialogFooter>
-    </form>
+    </GuardedForm>
   );
 }
 

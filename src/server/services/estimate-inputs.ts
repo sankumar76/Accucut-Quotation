@@ -1,5 +1,6 @@
 import { ConflictError, FieldValidationError, NotFoundError, type FieldProblem } from '../../lib/errors';
 import { readChoiceInput } from '../../lib/estimate/choice-value';
+import { createScopes, inScope, type FieldScope } from '../../lib/estimate/assembly-fields';
 import { buildFormSections, formFieldById, type FormFieldView, type FormSectionView } from '../../lib/estimate/form-fields';
 import { hiddenFieldIds, storedValueOf, zeroHiddenNumbers } from '../../lib/estimate/hidden-inputs';
 import { createCompletenessReader } from '../../lib/estimate/part-completeness';
@@ -12,7 +13,9 @@ import type { EstimateNodeRepository } from '../repositories/estimate-node-repos
 import type { MasterRepository } from '../repositories/master-repository';
 import type { Transaction, TransactionRunner } from '../repositories/transaction';
 
+import type { AuditContext } from './audit-service';
 import type { EstimateViewer } from './estimate-service';
+import type { InputChangeAudit } from './input-change-audit';
 
 /**
  * The part form's two routes and the one rule that shapes what a part's `inputs` may hold (STORY-05.03; architecture sections 4.8, 6 "Estimate form" and "Save inputs",
@@ -89,7 +92,7 @@ export interface EstimateInputsDependencies {
    * lock, in the transaction that writes. It reads no number, and the delete of a material takes the same row `FOR UPDATE`, so the two serialise. And the one read of a treatment's
    * name (`findTreatmentOptionById`, STORY-05.06): an ID and a name, no lock, because a part refers to a treatment by no key.
    */
-  readonly materials: Pick<MasterRepository, 'lockMaterialForUse' | 'findTreatmentOptionById'>;
+  readonly materials: Pick<MasterRepository, 'lockMaterialForUse' | 'findTreatmentOptionById' | 'listMaterialOptions' | 'findNotApplicableMaterialOption'>;
   /** The field registry a save is checked against: the latest version (cached per version by `getCurrentVersion`). */
   readonly currentConfiguration: () => Promise<ConfigDocument>;
   /**
@@ -104,24 +107,32 @@ export interface EstimateInputsDependencies {
   readonly lockForChange: (viewer: EstimateViewer, estimateId: string, tx: Transaction) => Promise<string>;
   /** Raises the estimate's `inputs_revision` by one, in the caller's transaction. */
   readonly bumpInputsRevision: (estimateId: string, tx: Transaction) => Promise<void>;
+  /** The trail of a Lead's or an Admin's save (DEF-131 stage 2): none for an Engineer's, and a refusal for a Lead's or an Admin's when the service has no audit. */
+  readonly traces: InputChangeAudit;
 }
 
 export interface EstimateInputs {
   /** The sections of the form and the time of the last save (`GET /api/v1/estimates/{id}/form`). The same for every role. */
   getForm(viewer: EstimateViewer, estimateId: string): Promise<EstimateForm>;
   /** Saves values into a part (`PATCH /api/v1/estimates/{id}/nodes/{nodeId}/inputs`). 404, 409 (not editable, or a stale revision), 422 under each field at fault. */
-  saveInputs(viewer: EstimateViewer, estimateId: string, request: SaveInputsRequest): Promise<SavedInputs>;
+  saveInputs(viewer: EstimateViewer, estimateId: string, request: SaveInputsRequest, audit?: AuditContext): Promise<SavedInputs>;
   /** Of what is stored in a part of this estimate, the values of fields of its form, in the registry the form is built from (`configurationFor`): what may be sent back. */
   visibleInputs(estimateId: string, inputs: Readonly<Record<string, unknown>>): Promise<Readonly<Record<string, string>>>;
+  /** The form as `getForm` builds it, from a configuration and a last-write time the caller already holds: no read (`getPartForm` reads them once for the form and the part). */
+  formOf(document: ConfigDocument, written: Date | null): EstimateForm;
+  /** The visible values as `visibleInputs` builds them, from a configuration the caller already holds: no read. */
+  visibleInputsOf(document: ConfigDocument, inputs: Readonly<Record<string, unknown>>, scope?: FieldScope): Readonly<Record<string, string>>;
 }
 
 /**
  * The stored values that are text and belong to a field a person types or chooses: anything else is not read. **A hidden number is read as 0** (STORY-05.05 AC-5; `zeroHiddenNumbers`): a
  * Fasteners Qty or Cost stored before Fasteners became "None" is never sent back as it was typed.
  */
-function typedValues(document: ConfigDocument, inputs: Readonly<Record<string, unknown>>): Record<string, string> {
+function typedValues(document: ConfigDocument, inputs: Readonly<Record<string, unknown>>, scope: FieldScope = null): Record<string, string> {
   const shown: Record<string, string> = {};
   for (const [fieldId, value] of Object.entries(zeroHiddenNumbers(document, inputs))) {
+    // A field outside the part's scope (an Assembly keeps eight, CR-02 item 1) is stored as it was and never sent back.
+    if (!inScope(scope, fieldId)) continue;
     const field = formFieldById(document, fieldId);
     if (field?.editable !== true) continue;
     if (field.rule.type === 'treatment') {
@@ -134,7 +145,7 @@ function typedValues(document: ConfigDocument, inputs: Readonly<Record<string, u
 }
 
 export function createEstimateInputs(dependencies: EstimateInputsDependencies): EstimateInputs {
-  const { nodes, materials, currentConfiguration, configurationFor, transactions, openForRead, lockForChange, bumpInputsRevision } = dependencies;
+  const { nodes, materials, currentConfiguration, configurationFor, transactions, openForRead, lockForChange, bumpInputsRevision, traces } = dependencies;
 
   /**
    * Treatment / Color: the shape first (`readTreatmentInput`, the browser's own rule), then the row. "Other" keeps the typed words; a listed entry and "Not applicable" take the row's name and
@@ -181,11 +192,11 @@ export function createEstimateInputs(dependencies: EstimateInputsDependencies): 
   }
 
   /** Every value read, in the order sent: the text to store for each field (`null` clears it) and every problem found, so one answer names them all. */
-  async function readValues(document: ConfigDocument, values: SaveInputsRequest['values'], stored: Readonly<Record<string, unknown>>, tx: Transaction) {
+  async function readValues(document: ConfigDocument, values: SaveInputsRequest['values'], stored: Readonly<Record<string, unknown>>, scope: FieldScope, tx: Transaction) {
     const problems: FieldProblem[] = [];
     const changes = new Map<string, StoredValue>();
     for (const [fieldId, typed] of Object.entries(values)) {
-      const field = formFieldById(document, fieldId);
+      const field = inScope(scope, fieldId) ? formFieldById(document, fieldId) : undefined;
       const check: SaveCheck = field === undefined ? { ok: false, message: FIELD_NOT_SAVABLE_MESSAGE } : await readValue(field, typed, stored[fieldId], tx);
       if (check.ok) changes.set(fieldId, check.value);
       else problems.push({ field: fieldId, message: check.message });
@@ -193,23 +204,31 @@ export function createEstimateInputs(dependencies: EstimateInputsDependencies): 
     return { problems, changes };
   }
 
+  const formOf = (document: ConfigDocument, written: Date | null): EstimateForm => ({ sections: buildFormSections(document), lastSavedAt: written === null ? null : written.toISOString() });
+
   return {
     async getForm(viewer, estimateId) {
       const id = await openForRead(viewer, estimateId);
       const [document, written] = await Promise.all([configurationFor(id), nodes.lastWrittenAt(id)]);
-      return { sections: buildFormSections(document), lastSavedAt: written === null ? null : written.toISOString() };
+      return formOf(document, written);
     },
 
-    async saveInputs(viewer, estimateId, request) {
+    async saveInputs(viewer, estimateId, request, audit) {
+      // A Lead's or an Admin's save is traced (DEF-131): asked first, so a service with no audit refuses it before anything is read or written. An Engineer's has no trace.
+      const trace = traces.traceFor(viewer, audit);
       // A registry version never changes, so it is read before the transaction: it holds neither a second connection nor the estimate's lock while it is read (review SQR-03).
       const document = await currentConfiguration();
       const completenessOf = createCompletenessReader(document);
+      const scopes = createScopes(document);
+      // The names of the materials, for the entry's words, read before the transaction too, and only when this save names the material field.
+      const materialNames = trace !== null && Object.keys(request.values).some((fieldId) => formFieldById(document, fieldId)?.rule.type === 'select') ? await traces.materialNames() : new Map<string, string>();
       return transactions.run(async (tx) => {
         const id = await lockForChange(viewer, estimateId, tx);
         const part = await nodes.findNode(id, request.nodeId, tx);
         if (part === null) throw new NotFoundError();
         if (part.revision !== request.revision) throw new ConflictError(PART_CHANGED_MESSAGE, { code: PART_CHANGED_CODE });
-        const { problems, changes } = await readValues(document, request.values, part.inputs, tx);
+        const scope = scopes.scopeOf(part);
+        const { problems, changes } = await readValues(document, request.values, part.inputs, scope, tx);
         if (problems.length > 0) throw new FieldValidationError(problems);
         // The save changes **only the keys it names** and writes the stored object back with every other key as it was: a value of a field that is not on the form now (another
         // story's, one the registry moved or hid, a non-text value) is never read, projected or dropped here (review SQR-01). A cleared value removes only its own key.
@@ -231,18 +250,24 @@ export function createEstimateInputs(dependencies: EstimateInputsDependencies): 
         // A hidden number set to 0 by the rule is part of a write that a change of a shown field makes (Fasteners becoming "None" is one), so it is a real change then and raises both revisions with it.
         const changed = [...changes.keys()].some((fieldId) => !hidden.has(fieldId) && !sameValue(part.inputs[fieldId] ?? null, next[fieldId] ?? null));
         if (!changed) {
-          return { id: part.id, revision: part.revision, completeness: completenessOf(part.inputs), inputs: typedValues(document, part.inputs) };
+          return { id: part.id, revision: part.revision, completeness: completenessOf(part.inputs, scope), inputs: typedValues(document, part.inputs, scope) };
         }
         // The write is conditional on the revision that was read, so a writer that skipped the estimate's lock is a 409 here and not a lost update (review SQR-02).
         const saved = await nodes.saveInputs(id, part.id, part.revision, next, tx);
         if (saved === null) throw new ConflictError(PART_CHANGED_MESSAGE, { code: PART_CHANGED_CODE });
         await bumpInputsRevision(id, tx);
-        return { id: saved.id, revision: saved.revision, completeness: completenessOf(saved.inputs), inputs: typedValues(document, saved.inputs) };
+        // The entry of a Lead's or an Admin's change, in this transaction: if it cannot be written, the save is rolled back with it.
+        if (trace !== null) await trace.audit.recordMany(tx, await trace.inputsChanged(tx, { estimateId: id, document, before: part, after: saved, materialNames }));
+        return { id: saved.id, revision: saved.revision, completeness: completenessOf(saved.inputs, scope), inputs: typedValues(document, saved.inputs, scope) };
       });
     },
 
     async visibleInputs(estimateId, inputs) {
       return typedValues(await configurationFor(estimateId), inputs);
     },
+
+    formOf,
+
+    visibleInputsOf: typedValues,
   };
 }

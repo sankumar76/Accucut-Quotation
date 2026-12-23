@@ -1,9 +1,11 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
 import { createDisposableUser, E2E_PASSWORD, readEstimateState, saveCanaryQuantity, signInWithoutThePage, useFreshAddress, type E2eUser } from './support/auth';
 import { calculateAsEngineer, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
-import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
+import { expectNoAxeViolations, horizontalOverflow, tokenColour } from './support/design-system';
+import { openTreePanel } from './support/review-tree';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-06.03 (AC-1 to AC-9; NFR-002): the cost details of a row, SCR-07, for a Lead and an Admin at `/estimates/<code>/costs/1`, at 360x800, 768x1024 and 1366x768. Each test makes an Engineer of its own with
@@ -49,10 +51,8 @@ test.beforeAll(async ({ browser }, testInfo) => {
 });
 
 const PHONE_MAX = 767;
-const DESKTOP_MIN = 1280;
-const STAGE_TITLES = ['1. Weights & Areas', '2. Material Cost', '3. Process Costs', '4. Sub Total', '5. Rejection, Overheads & Logistics', '6. Pricing'];
+const STAGE_TITLES = ['1 · Weights & Areas', '2 · Material Cost', '3 · Process Costs', '4 · Sub Total', '5 · Rejection, Overheads & Logistics', '6 · Pricing'];
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 1_000) <= PHONE_MAX;
-const isWide = (page: Page): boolean => (page.viewportSize()?.width ?? 0) >= DESKTOP_MIN;
 const stage = (page: Page, number: number) => page.locator(`details[data-stage="${number}"]`);
 
 /**
@@ -210,10 +210,101 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
     await signInAsLead(page, testInfo);
     await openCostDetails(page, code);
 
+    // AQP-452 (DEF-113; UX spec SCR-07, the mock-up): the breadcrumb "Task queue / <code> / Cost details <Sl. No>", the description, the row's heading and its one box.
+    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await expect(crumbs.getByRole('link', { name: 'Task queue' })).toHaveAttribute('href', '/queue');
+    await expect(crumbs.getByRole('link', { name: code })).toHaveAttribute('href', `/estimates/${code}`);
+    await expect(crumbs.locator('[aria-current="page"]')).toHaveText(/^Cost details \d/);
+    await expect(page.getByRole('main')).toContainText('Every calculated value for this row, in six stages, each with its formula. Lead and Admin only.');
+    await expect(page.getByRole('main')).toContainText('Cost details for one row');
+    await expect(page.getByRole('main').getByText('This row, on screen and in the Excel row')).toBeVisible();
+    // The parts tree column: a link for each row to its own cost details, the open row marked, names and kinds and no figure; from 1024 px it is a column of the tree's width.
+    const tree = page.getByRole('navigation', { name: 'Parts tree' });
+    if ((page.viewportSize()?.width ?? 0) < 1024) {
+      // Below 1024 px (AQP-491, DEF-137; ruling scr07-layout L7-1, L7-2): the panel is before the row heading, closed, and says the open row in its summary; opening it lists the rows.
+      const panel = page.locator('[data-cost-tree]');
+      const [treeTop, headingTop] = await Promise.all([panel.boundingBox(), page.getByText('Cost details for one row').boundingBox()]);
+      expect(treeTop?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(headingTop?.y ?? 0);
+      await expect(panel).not.toHaveAttribute('open', '');
+      await expect(panel.locator('summary')).toHaveText(/^Parts tree · \d+(\.\d+)* /);
+      await panel.locator('summary').click();
+      await expect(panel).toHaveAttribute('open', '');
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    }
+    await expect(tree.getByRole('link').first()).toHaveAttribute('aria-current', 'page');
+    await expect(tree.locator('[aria-current="page"]')).toHaveCount(1);
+    // No figure of any row: the text of the tree without its Sl. No. cells holds no number with decimals (a Sl. No. such as 1.10 is taken out first).
+    const treeText = await tree.evaluate((element) => {
+      const copy = element.cloneNode(true) as Element;
+      for (const cell of copy.querySelectorAll('[data-sl-no]')) cell.remove();
+      return copy.textContent ?? '';
+    });
+    expect(treeText).not.toMatch(/\d\.\d{2}/);
+    expect(treeText).not.toContain('₹');
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      const box = await page.locator('[data-cost-tree]').boundingBox();
+      expect(Math.round(box?.width ?? 0)).toBe(Number.parseInt(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tree-w')), 10));
+      // AQP-491 (DEF-136, ruling scr07-layout L7-3, L7-4): two columns, the tree 320 px and the right column 710 px (+-2, less any reserved scrollbar at 1366 px), the box above the first stage and as wide as the stage cards, no stage card under 600 px; the
+      // number and the name of a row have a visible gap.
+      expect(Math.round(box?.width ?? 0)).toBe(320);
+      const [column, boxCard, firstStage, lastStage] = await Promise.all([
+        page.locator('[data-cost-body]').boundingBox(),
+        page.locator('[data-slot="card"]').filter({ hasText: 'Unit Production Price' }).first().boundingBox(),
+        stage(page, 1).boundingBox(),
+        stage(page, 6).boundingBox(),
+      ]);
+      if (column === null || boxCard === null || firstStage === null || lastStage === null) throw new Error('a box is missing');
+      // L7-3 as amended 2026-12-15 (DL-792, DL-785, SQR-567-10): the right column is 710 px (+-2) at 1366 px, measured after any scrollbar the page keeps, so it is 695 px with a classic 15 px bar. The test does not read the bar (a reserved
+      // but empty `scrollbar-gutter: stable` gutter is not in `clientWidth`); it reads the layout relation, which holds either way: the column is what the grid's container leaves after the tree and the gap. The two absolute
+      // guards keep the relation from passing anything: the tree is 320 px (the check above) and the column is between 693 px (695 with a 15 px reserve, less 2) and 712 px (710 with none, plus 2).
+      if ((page.viewportSize()?.width ?? 0) === 1366) {
+        const grid = await page.locator('[data-cost-body]').evaluate((element) => {
+          const container = element.parentElement;
+          if (container === null) throw new Error('the cost body has no grid container');
+          const style = getComputedStyle(container);
+          const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
+          const contentWidth = container.getBoundingClientRect().width - edges.reduce((sum, edge) => sum + Number.parseFloat(style[edge]), 0);
+          return { contentWidth, columnGap: Number.parseFloat(style.columnGap) };
+        });
+        const treeWidth = box?.width ?? 0;
+        const expectedWidth = grid.contentWidth - treeWidth - grid.columnGap;
+        const figures = `grid container ${grid.contentWidth}, tree ${treeWidth}, column gap ${grid.columnGap}, right column ${column.width}, expected ${expectedWidth}`;
+        expect(Math.abs(column.width - expectedWidth), `the right column is the container less the tree and the gap (${figures})`).toBeLessThanOrEqual(2);
+        expect(column.width, `the right column is 693 to 712 px at 1366 px (${figures})`).toBeGreaterThanOrEqual(693);
+        expect(column.width, `the right column is 693 to 712 px at 1366 px (${figures})`).toBeLessThanOrEqual(712);
+      }
+      expect(boxCard.y + boxCard.height).toBeLessThanOrEqual(firstStage.y + 1);
+      expect(Math.abs(boxCard.width - firstStage.width)).toBeLessThanOrEqual(2);
+      expect(Math.min(firstStage.width, lastStage.width)).toBeGreaterThanOrEqual(600);
+      const gaps = await tree.getByRole('link').evaluateAll((links) => links.map((link) => (link.querySelector('[data-sl-no]')?.nextElementSibling?.getBoundingClientRect().left ?? 0) - (link.querySelector('[data-sl-no]')?.getBoundingClientRect().right ?? 0)));
+      for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(6);
+    }
+
     await expect(page.locator('details[data-stage]')).toHaveCount(6);
     for (const [index, title] of STAGE_TITLES.entries()) await expect(stage(page, index + 1).locator('summary')).toContainText(title);
     await expect(stage(page, 3).locator('summary')).toContainText(/Stage total: [\d,]+\.\d{2}/);
     await openAllStages(page);
+
+    // AQP-475 (DEF-114; UX spec SCR-07, the mock-up's .stage): each stage is a numbered card, with its badge, its heading, its total at the right of the heading and a chevron that turns when it is open; the lines
+    // are rows of the card; the sub-headings are capitals; the line of the price stays dark.
+    for (const number of [1, 2, 3, 4, 5, 6]) {
+      const summary = stage(page, number).locator('summary');
+      await expect(summary.locator('[data-stage-number]')).toHaveText(String(number));
+      const [badge, chevron, card] = await Promise.all([summary.locator('[data-stage-number]').boundingBox(), summary.locator('svg').boundingBox(), stage(page, number).boundingBox()]);
+      if (badge === null || chevron === null || card === null) throw new Error('a box is missing');
+      // AQP-491 (DEF-114 reopened): the tile is the mock-up's 28 px square with the digit whole, not a sliver.
+      expect(Math.abs(badge.width - 28)).toBeLessThanOrEqual(1);
+      expect(Math.abs(badge.height - 28)).toBeLessThanOrEqual(1);
+      expect(badge.x).toBeLessThan(chevron.x);
+      expect(chevron.x + chevron.width).toBeLessThanOrEqual(card.x + card.width);
+      // Tailwind 4 turns it with the `rotate` property, not `transform`.
+      await expect(summary.locator('svg')).toHaveCSS('rotate', '180deg');
+    }
+    const [title, figure] = await Promise.all([stage(page, 3).locator('summary > span').nth(1).boundingBox(), stage(page, 3).locator('summary span.tabular-nums').boundingBox()]);
+    if (title === null || figure === null) throw new Error('a box is missing');
+    expect(figure.x).toBeGreaterThanOrEqual(title.x + title.width - 1);
+    await expect(stage(page, 3).locator('h3').first()).toHaveCSS('text-transform', 'uppercase');
+    await expect(stage(page, 6).locator('li').filter({ hasText: /^Excel column BG/ })).toHaveCSS('background-color', await tokenColour(page, '--nav'));
 
     const material = stage(page, 2);
     await expect(material).toContainText('Excel column AK');
@@ -221,7 +312,7 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
     await expect(material.getByText(/^AK = \(.+ × .+\) - \(.+ × .+\) = [\d,]+\.\d{2}$/)).toBeVisible();
     await expect(stage(page, 1).getByText('O = IF(Material-Specific-Gravity > 0, M - N, 0)', { exact: true })).toBeVisible();
     await expect(stage(page, 6).getByText(/^BG = .+ = [\d,]+\.\d{2}$/)).toBeVisible();
-    await expect(page.getByText('Unit Production Price', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('This row, on screen and in the Excel row').first()).toBeVisible();
   });
 
   test('AC-2: a sentence says what the working prints and states the rounding rule', async ({ page }, testInfo) => {
@@ -246,15 +337,59 @@ test.describe('AC-1, AC-2: a calculated estimate, as a Lead', () => {
     await expect(page.getByRole('button', { name: /edit|save|change formula/i })).toHaveCount(0);
   });
 
-  test('AC-1: an Admin sees the same page, and the review of the estimate links to it from the row', async ({ page }, testInfo) => {
-    const { owner, code } = await engineerWithEstimate(testInfo);
-    await calculateAsEngineer(page, owner, code);
-    await signInAsLead(page, testInfo, 'ADMIN');
-    await page.goto(`/estimates/${code}`);
-    await page.getByRole('link', { name: /^View cost details for 1/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/estimates/${code}/costs/1$`));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cost details');
-    await expect(page.locator('details[data-stage]')).toHaveCount(6);
+  /**
+   * DEF-197 (AQP-564, DL-658 (c)): the `[AQP-564 phases]` lines of run 48099887208 put the time in the set-up and the reads before the press (16.5 s of 22.6 s on a phone, 9.4 of 14.9 s on a tablet, 10.0 of 13.1 s on a desktop),
+   * not in the navigation after it. The set-up (the Engineer's estimate and Calculate, the Admin's sign-in, the review page) is therefore the hook of a serial group of this one case, on one page, as c3b's is (DL-404, DL-631 (b));
+   * the hook has its own limit. The case keeps every statement it had, in its order, from the tree panel to the form: no assertion, wait, time-out, retry or `slow()` changed. A retry re-runs the group, hook included.
+   */
+  test.describe('AC-1 (Admin): a serial group of one case, its set-up in the hook (DEF-197)', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let context: BrowserContext;
+    let page: Page;
+    let code = '';
+
+    test.beforeAll(async ({ browser }, testInfo) => {
+      const { baseURL, viewport, hasTouch, storageState } = testInfo.project.use;
+      context = await browser.newContext({
+        ...(storageState === undefined ? {} : { storageState }),
+        ...(baseURL === undefined ? {} : { baseURL }),
+        ...(viewport === undefined ? {} : { viewport }),
+        ...(hasTouch === undefined ? {} : { hasTouch }),
+      });
+      await useFreshAddress(context);
+      page = await context.newPage();
+      const { owner, code: made } = await engineerWithEstimate(testInfo);
+      code = made;
+      await calculateAsEngineer(page, owner, code);
+    });
+
+    // The Admin side is its own hook, with its own limit (DL-634 (a)): sign-in and the review page.
+    test.beforeAll(async ({}, testInfo) => {
+      await signInAsLead(page, testInfo, 'ADMIN');
+      await page.goto(`/estimates/${code}`);
+    });
+
+    test.afterAll(async () => {
+      await context.close();
+    });
+
+    test('AC-1: an Admin sees the same page, and the review of the estimate links to it from the row', async () => {
+      // The row's link is in the tree: in the page from 768 px, in the drawer below that (DEF-174 slice 3b).
+      await openTreePanel(page);
+      await page.getByRole('link', { name: /^View cost details for 1/ }).click();
+      await expect(page).toHaveURL(new RegExp(`/estimates/${code}/costs/1$`));
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cost details');
+      await expect(page.locator('details[data-stage]')).toHaveCount(6);
+      // AQP-496 (DEF-139, RO-18): the row's header has the way back to this row's inputs, in the Lead's view of the estimate page.
+      const viewInputs = page.getByRole('link', { name: 'View inputs of 1', exact: false });
+      await expect(viewInputs).toHaveText('View inputs');
+      await expect(viewInputs).toHaveAttribute('href', `/estimates/${code}?row=1#row-inputs`);
+      await viewInputs.click();
+      await expect(page).toHaveURL(new RegExp(`/estimates/${code}\\?row=1#row-inputs$`));
+      await expect(page.locator('#row-inputs')).toBeVisible();
+      await expect(page.locator('#row-inputs form[data-part-form]')).toBeVisible();
+    });
   });
 
   test('a part that is not in the estimate, and an address that is no Sl. No, are "not found"', async ({ page }, testInfo) => {
@@ -309,7 +444,7 @@ test.describe('AC-7: the states with nothing current', () => {
       return { status: response.status, body: await response.text() };
     }, owner.id);
     expect(answer.status).toBe(200);
-    expect(JSON.parse(answer.body)).toEqual({ state: 'out-of-date', row: { nodeId: owner.id, slNo: '1', name: expect.any(String) }, details: null });
+    expect(JSON.parse(answer.body)).toEqual({ state: 'out-of-date', row: { nodeId: owner.id, slNo: '1', name: expect.any(String), kindLabel: expect.any(String) }, details: null });
     expect(answer.body).not.toMatch(/Material-Scrap-Rate|stages|formula|working/);
   });
 });
@@ -362,6 +497,12 @@ test.describe('AC-9: layout and accessibility', () => {
     await calculateAsEngineer(page, owner, code);
     await signInAsLead(page, testInfo);
     await openCostDetails(page, code);
+    // AQP-496 (RO-18): the link is in the row header at every width, and on a touch layout it is a control tall enough to press (NFR-017).
+    const viewInputs = page.getByRole('link', { name: /^View inputs of 1/ });
+    await expect(viewInputs).toBeVisible();
+    if (!(await page.evaluate(() => window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches))) {
+      expect((await viewInputs.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
 
     // The script of the phone's accordion runs after load; the assertions wait for it.
     if (isPhone(page)) {
@@ -371,15 +512,14 @@ test.describe('AC-9: layout and accessibility', () => {
       for (const number of [1, 2, 3, 4, 5, 6]) await expect(stage(page, number)).toHaveAttribute('open', '');
     }
 
-    // Layout: the box of the row and the stages are one column below 1280 px and sit side by side from 1280 px.
+    // Layout: the box of the row and the stages are one column at every width, the box above the stages (AQP-491, DEF-136 ruling: they no longer sit side by side from 1280 px; the case keeps its name).
     const box = page.locator('[data-slot="card"]').filter({ hasText: 'Unit Production Price' }).first();
     const boxRect = await box.boundingBox();
     const stagesRect = await stage(page, 1).boundingBox();
     expect(boxRect).not.toBeNull();
     expect(stagesRect).not.toBeNull();
     if (boxRect !== null && stagesRect !== null) {
-      if (isWide(page)) expect(stagesRect.x).toBeGreaterThanOrEqual(boxRect.x + boxRect.width - 1);
-      else expect(stagesRect.y).toBeGreaterThanOrEqual(boxRect.y + boxRect.height - 1);
+      expect(stagesRect.y).toBeGreaterThanOrEqual(boxRect.y + boxRect.height - 1);
     }
 
     // The keyboard: a summary takes focus, Enter folds the panel and Enter opens it again.

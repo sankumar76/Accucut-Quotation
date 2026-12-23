@@ -1,12 +1,14 @@
-import { expect, test as setup, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { ROUTE_MANIFEST } from '../../src/server/http/route-manifest';
 
 import { E2E_ADMIN, E2E_ENGINEER, E2E_LEAD, E2E_PASSWORD, ensureE2eAdmin, ensureE2eUsers, signInThroughThePage, useFreshAddress } from './support/auth';
+import { assignedEstimate } from './support/assigned-estimate';
 import { fillPath } from './support/canary-scan';
 import { waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL, PRODUCTION_URL, SIGNED_IN_STATE } from './support/servers';
+import { test as setup } from './support/test';
 
 /**
  * The set-up project: it makes sure the invented users exist, signs the Lead in on the development server, and
@@ -45,6 +47,18 @@ setup('create the E2E users and save a signed-in Lead', async ({ page, context }
   expect((await page.request.post(`${DEVELOPMENT_URL}/api/v1/tasks`, { headers, data: {} })).status()).toBe(422);
 
   await context.storageState({ path: SIGNED_IN_STATE });
+});
+
+/**
+ * The Lead's review page and its form (QLT-845-31, DL-494): the development server compiles `/estimates/[code]` and the form's chunks on the first request, and the first case of a worker that opens one paid for it and
+ * ran into its 30 s (the three leave-guard cases `:165`, `:204` and `:219` at tablet, twice in a row). One estimate (a task of the set-up Engineer, made through the API, no new person) is opened here, so no test pays.
+ */
+setup('warm the Lead review page and its form', async ({ page }, testInfo) => {
+  setup.setTimeout(SETUP_TIMEOUT);
+  await ensureE2eUsers(); // the set-up project runs in parallel: the users must exist before this test signs in the Lead (QLT-845-37)
+  const { code } = await assignedEstimate(page, testInfo, false);
+  await page.goto(`${DEVELOPMENT_URL}/estimates/${code}?row=1.1`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('form[data-part-form]')).toBeVisible({ timeout: COMPILE_TIMEOUT });
 });
 
 /**
@@ -134,17 +148,17 @@ async function warmTreatmentRoutes(page: Page, headers: Record<string, string>):
 }
 
 /**
- * The Customers list, the customer's page and their routes (STORY-02.02), compiled for the same reason, with the chunks of the Add customer dialog and
- * the reset dialog, which are fetched when a button first opens them. A customer of the set-up's own is added (a name that is taken is 422 and is read from
+ * The Customers list, the customer's page and their routes (STORY-02.02), compiled for the same reason, with the New customer page and
+ * the reset dialog, whose chunk is fetched when a button first opens it. A customer of the set-up's own is added (a name that is taken is 422 and is read from
  * the list instead), so the page of one customer can be opened. Nothing else is stored (an empty body is 422, an ID no customer has is 404).
  */
 async function warmCustomerRoutes(page: Page, headers: Record<string, string>): Promise<void> {
   await page.goto(`${DEVELOPMENT_URL}/masters/customers`);
   await expect(page.getByRole('heading', { level: 1, name: 'Customers' })).toBeVisible({ timeout: COMPILE_TIMEOUT });
-  await waitUntilHydrated(page, 'main button[data-action="add"]');
-  await page.getByRole('button', { name: 'Add customer' }).first().click();
-  await expect(page.getByRole('dialog', { name: 'Add customer' })).toBeVisible({ timeout: COMPILE_TIMEOUT });
-  await page.keyboard.press('Escape');
+  // CR-04: Add customer is a link to the New customer page; the page is compiled here.
+  await page.getByRole('link', { name: 'Add customer' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'New customer' })).toBeVisible({ timeout: COMPILE_TIMEOUT });
+  await waitUntilHydrated(page, 'main form', 'onSubmit');
   expect((await page.request.post(`${DEVELOPMENT_URL}/api/v1/customers`, { headers, data: {} })).status()).toBe(422);
   expect((await page.request.post(`${DEVELOPMENT_URL}/api/v1/customers`, { headers, data: { name: 'E2E set-up customer', shortName: 'E2ESETUP' } })).status()).toBeLessThan(500);
   const list: unknown = await (await page.request.get(`${DEVELOPMENT_URL}/api/v1/customers`)).json();
@@ -153,6 +167,8 @@ async function warmCustomerRoutes(page: Page, headers: Record<string, string>): 
   if (ours === undefined) throw new Error('The set-up customer is not in the list.');
   await page.goto(`${DEVELOPMENT_URL}/masters/customers/${ours.id}`);
   await expect(page.getByRole('heading', { level: 1, name: ours.name })).toBeVisible({ timeout: COMPILE_TIMEOUT });
+  await waitUntilHydrated(page, 'main button[data-action="edit-customer"]');
+  await page.getByRole('button', { name: 'Edit customer' }).click();
   await waitUntilHydrated(page, 'main button[data-action="reset"]');
   await page.getByRole('button', { name: 'Reset to defaults' }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible({ timeout: COMPILE_TIMEOUT });

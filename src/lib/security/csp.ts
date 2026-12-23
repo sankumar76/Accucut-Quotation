@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { TAB_SIGNED_IN_MARK_SCRIPT } from '@/lib/auth/tab-session-scripts';
 import { EARLY_INTENT_SCRIPT } from '@/lib/ui/early-intent-script';
 
 /**
@@ -9,8 +10,8 @@ import { EARLY_INTENT_SCRIPT } from '@/lib/ui/early-intent-script';
  * renders (it reads it from the policy on the request), and a script that a nonced script loads is trusted through it, so the
  * lazily loaded chunks of the dialogs work. `'self'` is kept for a browser that does not know `'strict-dynamic'`. There is no
  * `'unsafe-inline'`, and no `'unsafe-eval'` outside `next dev` (React's debugging tools in development need it; production never does).
- * The one inline script of our own, the early-tap script of the portal frame, is allowed by the SHA-256 hash of its text, computed here
- * from the exported constant, never copied by hand (AQP-188 G6 STD-01, DL-091): if the text changes, the policy and the page change together.
+ * The inline scripts of our own (the early-tap script of the portal frame, and the small tab-marker script of DEF-172) are allowed by the SHA-256 hash of their text, computed here
+ * from the exported constants, never copied by hand (AQP-188 G6 STD-01, DL-091): if the text changes, the policy and the page change together.
  *
  * Styles. `style-src` is `'self'` plus the nonce. The one loosening is `style-src-attr 'unsafe-inline'`: Radix UI and the floating-ui
  * placement code write `style="..."` attributes (the position of a menu, the height of a collapsible), and a style attribute cannot carry
@@ -20,8 +21,10 @@ import { EARLY_INTENT_SCRIPT } from '@/lib/ui/early-intent-script';
  *
  * Everything else comes from the portal's own origin: pictures are `'self'` and `blob:` (a pasted or chosen picture is previewed from a
  * `blob:` address), fonts are self-hosted (`next/font`), `connect-src` is `'self'` (the portal talks to its own API only). Nothing can
- * be framed (`frame-src 'none'`), nothing embeds the portal (`frame-ancestors 'none'`), no plug-in loads (`object-src 'none'`), and a
- * form posts to the portal only (`form-action 'self'`).
+ * be framed (`frame-src 'none'`), nothing embeds the portal (`frame-ancestors 'none'`), no plug-in loads (`object-src 'none'`), and no
+ * form is submitted by the browser at all (`form-action 'none'`, DEF-205): every request of the portal is a `fetch`, sign-in and sign-out included
+ * (`auth-client.ts`). A form pressed before React has hydrated it would otherwise be submitted natively, by GET, with its fields in the address (CWE-598);
+ * the policy refuses that before any request is made, and `GuardedForm` is the second layer (`method="post"`) for a browser or host that does not apply it.
  */
 
 const NONCE_BYTES = 16;
@@ -44,6 +47,9 @@ export function createNonce(): string {
 /** The source expression for the early-tap script: a hash of its exact text. The portal frame renders the constant as it is, with nothing around it. */
 export const EARLY_INTENT_SCRIPT_SOURCE = `'sha256-${createHash('sha256').update(EARLY_INTENT_SCRIPT, 'utf8').digest('base64')}'`;
 
+/** The same for the tab-marker script of the portal frame (DEF-172). */
+export const TAB_SIGNED_IN_MARK_SCRIPT_SOURCE = `'sha256-${createHash('sha256').update(TAB_SIGNED_IN_MARK_SCRIPT, 'utf8').digest('base64')}'`;
+
 /**
  * An answer that is data and not a page (a JSON body, a redirect, a stored file): nothing may load from it, nothing may frame it, and opened as a page it gets an opaque origin
  * (`sandbox`: no forms, no pop-ups, no navigation). `sandbox` is what ADR-013 and STORY-05.07 AC-5 ask of a picture download.
@@ -63,7 +69,7 @@ export interface PageCspOptions {
 }
 
 export function pageContentSecurityPolicy({ nonce, development }: PageCspOptions): string {
-  const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", EARLY_INTENT_SCRIPT_SOURCE, ...(development ? ["'unsafe-eval'"] : [])];
+  const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", EARLY_INTENT_SCRIPT_SOURCE, TAB_SIGNED_IN_MARK_SCRIPT_SOURCE, ...(development ? ["'unsafe-eval'"] : [])];
   const styleSources = development ? ["'self'", "'unsafe-inline'"] : ["'self'", `'nonce-${nonce}'`];
   // The development server talks to the browser over a web socket (hot reload); 'self' covers it in current browsers, `ws:` for the rest.
   const connectSources = development ? ["'self'", 'ws:', 'wss:'] : ["'self'"];
@@ -78,7 +84,7 @@ export function pageContentSecurityPolicy({ nonce, development }: PageCspOptions
     ['frame-src', ["'none'"]],
     ['object-src', ["'none'"]],
     ['base-uri', ["'self'"]],
-    ['form-action', ["'self'"]],
+    ['form-action', ["'none'"]],
     ['frame-ancestors', ["'none'"]],
   ];
   return directives.map(([name, sources]) => `${name} ${sources.join(' ')}`).join('; ');

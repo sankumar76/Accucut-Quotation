@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { expectNoAxeViolations, horizontalOverflow, TABLET_MIN_WIDTH } from './support/design-system';
 import { openProcessMaster, pressWithKeyboard, rowButton } from './support/masters';
 import { shortNameOf } from '../support/customer-short-name';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 import { JSON_HEADERS } from './support/treatments';
 
 /**

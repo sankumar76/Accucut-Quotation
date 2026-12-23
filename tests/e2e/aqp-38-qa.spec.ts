@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { Client } from 'pg';
 
 import { assertSafeDatabaseTarget } from '../support/db-guard';
@@ -7,6 +7,7 @@ import { createTestHasher } from '../support/builders/user';
 import { E2E_ENGINEER, E2E_PASSWORD, expectOnQueue, signInThroughThePage, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, waitUntilAccountMenuIsLive } from './support/design-system';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * QA acceptance checks for AQP-38 (STORY-01.01) AC-4, AC-6 and AC-8 at 360x800, 768x1024 and 1366x768, against the

@@ -1,4 +1,19 @@
-import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, MASTER_NAME_MAX_LENGTH, NAME_TOO_LONG_MESSAGE, normaliseDecimalText } from './master-rules';
+import {
+  ADDRESS_MAX_LENGTH,
+  canonicalGstin,
+  canonicalPhoneList,
+  customerDetailProblem,
+  CUSTOMER_AUDIT_DETAILS,
+  EMAIL_MAX_LENGTH,
+  controlCharacterMessage,
+  EMAIL_SEVERAL_MESSAGE,
+  HIDDEN_OR_CONTROL,
+  holdsSeveralAddresses,
+  PHONE_MAX_LENGTH,
+  tooLongMessage,
+  type CustomerAuditDetail,
+} from './customer-details';
+import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, MASTER_NAME_MAX_LENGTH, NAME_TOO_LONG_MESSAGE, normaliseDecimalText, withLeadingZero } from './master-rules';
 
 /**
  * What the Customers screens (SCR-12) and their routes share (STORY-02.02; SPEC section 4.2, architecture sections 5.1 and 6): the limits, the
@@ -18,10 +33,9 @@ export const CUSTOMER_NAME_MAX_LENGTH = MASTER_NAME_MAX_LENGTH;
  * refused until it is shortened.
  */
 export const CUSTOMER_SHORT_NAME_MAX_LENGTH = 10;
-export const PHONE_MAX_LENGTH = 30;
-/** The longest e-mail address there can be (RFC 5321: 254 characters). */
-export const EMAIL_MAX_LENGTH = 254;
-export const ADDRESS_MAX_LENGTH = 300;
+// The limits of the contact fields and of the five CR-04 details (Type, State, Pincode, Country, GSTIN), the warnings and the phone list are in `customer-details.ts` (CR-04, AQP-589); the old names stay here for the callers
+// that had them. The address limit is 500 since CR-04 (it was 300): a code-only change, the column is unbounded.
+export { ADDRESS_MAX_LENGTH, EMAIL_MAX_LENGTH, PHONE_MAX_LENGTH, tooLongMessage };
 
 /** AC-1: the words of the refusals, as the ux-spec SCR-12 gives them. */
 export const CUSTOMER_NAME_REQUIRED_MESSAGE = 'Enter the customer name.';
@@ -29,13 +43,11 @@ export const CUSTOMER_NAME_TAKEN_MESSAGE = 'A customer with this name already ex
 /** The short name's words (CR-01 item 6). The message for a taken short name names no other customer. */
 export const SHORT_NAME_REQUIRED_MESSAGE = 'Enter a short name.';
 export const SHORT_NAME_TOO_LONG_MESSAGE = `Keep the short name under ${CUSTOMER_SHORT_NAME_MAX_LENGTH} characters.`;
-export const SHORT_NAME_CONTROL_MESSAGE = 'Enter the short name without line breaks, hidden characters or other control characters.';
+export const SHORT_NAME_CONTROL_MESSAGE = controlCharacterMessage('short name');
 export const SHORT_NAME_TAKEN_MESSAGE = 'A customer with this short name already exists.';
 export const EMAIL_FORMAT_MESSAGE = 'Enter an e-mail address like name@company.com.';
 export const NOTHING_TO_CHANGE_CUSTOMER_MESSAGE = 'Change at least one of the details or a rate.';
 
-
-export const tooLongMessage = (limit: number): string => `Use ${limit} characters or fewer.`;
 
 /** The fields of the Details card, in the order the form draws them, so focus goes to the first one with a message. */
 export const CUSTOMER_FIELD_NAMES = ['name', 'shortName', 'phone', 'email', 'address'] as const;
@@ -58,6 +70,16 @@ export interface CustomerDetails {
   readonly phone: string | null;
   readonly email: string | null;
   readonly address: string | null;
+  /**
+   * CR-04 (AQP-582): the five new details and the phone list. A side that does not carry one of them (`undefined`) reads as empty, so a caller written before CR-04 compiles and reports no change for it. The
+   * repository and the page always carry all six; they stop being optional when the last caller of the old shape is gone.
+   */
+  readonly customerType?: string | null | undefined;
+  readonly state?: string | null | undefined;
+  readonly pincode?: string | null | undefined;
+  readonly country?: string | null | undefined;
+  readonly gstin?: string | null | undefined;
+  readonly phones?: ReadonlyArray<string> | undefined;
 }
 
 /** The part of the details a request asks to set. A contact field given as `null` is cleared. */
@@ -67,6 +89,13 @@ export interface CustomerFields {
   readonly phone?: string | null | undefined;
   readonly email?: string | null | undefined;
   readonly address?: string | null | undefined;
+  readonly customerType?: string | null | undefined;
+  readonly state?: string | null | undefined;
+  readonly pincode?: string | null | undefined;
+  readonly country?: string | null | undefined;
+  readonly gstin?: string | null | undefined;
+  /** The whole list as the page holds it: it replaces the stored one, order included (BR-099). */
+  readonly phones?: ReadonlyArray<string> | undefined;
 }
 
 /** The one form in which a name is stored and compared: compatibility forms folded, surrounding spaces removed, runs of spaces made one. */
@@ -89,11 +118,15 @@ export function contactValue(value: string | null | undefined): string | null {
 export function customerNameProblem(value: string): string | null {
   const trimmed = canonicalCustomerName(value);
   if (trimmed === '') return CUSTOMER_NAME_REQUIRED_MESSAGE;
-  return trimmed.length > CUSTOMER_NAME_MAX_LENGTH ? NAME_TOO_LONG_MESSAGE : null;
+  if (trimmed.length > CUSTOMER_NAME_MAX_LENGTH) return NAME_TOO_LONG_MESSAGE;
+  return customerNameControlProblem(value);
 }
 
-/** A line break, a tab, any other control character or a hidden format character (a zero-width space, a joiner, a bidi override): a short name is one line of visible text (assumption A-CR01-A2). A hidden character would let two short names that look alike both be stored. */
-const HIDDEN_OR_CONTROL = /[\p{Cc}\p{Cf}]/u;
+/** A name is one line of visible text. Judged on what was typed: the canonical form turns a line break or a tab into a space, so it would hide them (SQR-15). */
+export function customerNameControlProblem(value: string): string | null {
+  return HIDDEN_OR_CONTROL.test(value.trim()) ? controlCharacterMessage('customer name') : null;
+}
+
 /** Nothing a person can see: spaces, control and format characters only. */
 const NOTHING_VISIBLE = /^[\s\p{Cc}\p{Cf}]*$/u;
 
@@ -118,12 +151,14 @@ export function emailProblem(value: string): string | null {
   const trimmed = value.trim();
   if (trimmed === '') return null;
   if (trimmed.length > EMAIL_MAX_LENGTH) return tooLongMessage(EMAIL_MAX_LENGTH);
+  if (holdsSeveralAddresses(trimmed)) return EMAIL_SEVERAL_MESSAGE;
+  if (HIDDEN_OR_CONTROL.test(trimmed)) return EMAIL_FORMAT_MESSAGE;
   return EMAIL_PATTERN.test(trimmed) ? null : EMAIL_FORMAT_MESSAGE;
 }
 
-/** The message under the address field, or `null`: optional, at most 300 characters (AC-1). */
+/** The message under the address field, or `null`: optional, at most 500 characters (AC-1; 300 before CR-04). */
 export function addressProblem(value: string): string | null {
-  return value.trim().length > ADDRESS_MAX_LENGTH ? tooLongMessage(ADDRESS_MAX_LENGTH) : null;
+  return customerDetailProblem('address', value);
 }
 
 const FIELD_CHECKS: Readonly<Record<CustomerFieldName, (value: string) => string | null>> = {
@@ -159,6 +194,9 @@ export function withoutCustomerError(errors: CustomerErrors, field: CustomerFiel
   return Object.fromEntries(Object.entries(errors).filter(([name]) => name !== field));
 }
 
+/** The fields that are plain text beside the name, the short name and the contact fields: CR-04's five details, minus GSTIN, which has its own canonical form. */
+const NEW_TEXT_DETAILS = ['customerType', 'state', 'pincode', 'country'] as const;
+
 /**
  * What really changes when `wanted` is applied to a customer's details: only a field that is given and differs (the name compared in its
  * canonical form but with letter case kept, so "acme" to "Acme" counts; a contact field compared as stored, so "" and `null` are one value).
@@ -173,7 +211,30 @@ export function detailChangesFrom(before: CustomerDetails, wanted: CustomerField
     const given = wanted[field];
     if (given !== undefined && contactValue(given) !== before[field]) changes[field] = contactValue(given);
   }
+  for (const field of NEW_TEXT_DETAILS) {
+    const given = wanted[field];
+    if (given !== undefined && contactValue(given) !== (before[field] ?? null)) changes[field] = contactValue(given);
+  }
+  // GSTIN is stored in capital letters, so "00aaaaa0000a1z0" and "00AAAAA0000A1Z0" are one value.
+  if (wanted.gstin !== undefined && canonicalGstin(wanted.gstin) !== canonicalGstin(before.gstin)) changes.gstin = canonicalGstin(wanted.gstin);
+  // The phone list is compared as stored: trimmed, no empty row, no exact repeat, order kept. A different order is a change.
+  if (wanted.phones !== undefined) {
+    const list = canonicalPhoneList(wanted.phones);
+    const stored = canonicalPhoneList(before.phones ?? []);
+    if (list.length !== stored.length || list.some((number, index) => number !== stored[index])) changes.phones = list;
+  }
   return changes;
+}
+
+/**
+ * The names an audit entry keeps for a set of changes: the nine of `CUSTOMER_AUDIT_DETAILS`, in their order, **never a value** (AC-7). The name is not one of them. The legacy `phone` field of an older
+ * caller counts as `phones`, so an edit made through it is still named.
+ */
+export function changedAuditDetails(changes: CustomerFields): ReadonlyArray<CustomerAuditDetail> {
+  return CUSTOMER_AUDIT_DETAILS.filter((detail) => {
+    if (detail === 'phones') return changes.phones !== undefined || changes.phone !== undefined;
+    return changes[detail] !== undefined;
+  });
 }
 
 /** The names of the contact fields a set of changes touches, in the order of the form. */
@@ -205,7 +266,7 @@ export interface CustomerRate {
 
 /** The message for a typed rate, or null: a number of 0 or more with up to 2 decimals, for every rate, a percent rate included (AC-2 as amended, SPEC D-24). */
 export function rateProblem(value: string): string | null {
-  return DECIMAL_TEXT_PATTERN.test(value.trim()) ? null : DECIMAL_TEXT_MESSAGE;
+  return DECIMAL_TEXT_PATTERN.test(withLeadingZero(value.trim())) ? null : DECIMAL_TEXT_MESSAGE;
 }
 
 /** A typed rate as the stored text: no leading zeros and two decimals, so "0.5" and "00.50" are one value. Must satisfy `rateProblem` first. */

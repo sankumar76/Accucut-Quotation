@@ -2,8 +2,12 @@ import { createRequire } from 'node:module';
 
 import { describe, expect, it } from 'vitest';
 
+import { isAssemblyKind } from '../../src/lib/estimate/assembly-kind';
+import { buildTree500 } from '../support/builders/tree500';
+
 import {
   COST_CODE,
+  COST_ROW,
   CUSTOMER_COUNT,
   INVENTED_EXCHANGE_RATES,
   INVENTED_MATERIAL,
@@ -18,6 +22,7 @@ import {
   leadEmail,
   queueEngineerEmail,
   queueTaskCode,
+  seededNodeKind,
 } from '../../scripts/lib/lighthouse-data';
 
 /**
@@ -35,7 +40,7 @@ describe('the key screens of the Lighthouse run', () => {
       { path: '/assign', role: 'ADMIN' },
       { path: '/masters/customers', role: 'ADMIN' },
       { path: `/estimates/${WORKSPACE_CODE}`, role: 'ENGINEER' },
-      { path: `/estimates/${COST_CODE}/costs/1`, role: 'ADMIN' },
+      { path: `/estimates/${COST_CODE}/costs/${COST_ROW}`, role: 'ADMIN' },
     ]);
   });
 
@@ -45,6 +50,31 @@ describe('the key screens of the Lighthouse run', () => {
       expect(code).toMatch(/^Q-\d{4}-\d{4}$/);
       expect(code.startsWith(QUEUE_CODE_PREFIX)).toBe(false);
     }
+  });
+});
+
+describe('the row of the cost-details key screen (DEF-165, AC-B)', () => {
+  const nodes = buildTree500().nodes;
+  const kinds = new Map(nodes.map((node) => [node.sl, seededNodeKind(node.depth, nodes.some((other) => other.parentIndex === node.index))]));
+
+  it('is a row of the calculated estimate that the seed makes a Part, because an assembly row has no cost details and its page is a 404 (CR-02 item 1)', () => {
+    expect(kinds.has(COST_ROW)).toBe(true);
+    expect(kinds.get(COST_ROW)).toBe('PART');
+    expect(isAssemblyKind(kinds.get(COST_ROW))).toBe(false);
+  });
+
+  it('is not row 1, which the seed makes a Main Assembly (the address that answered 404)', () => {
+    expect(kinds.get('1')).toBe('MAIN_ASSEMBLY');
+    expect(COST_ROW).not.toBe('1');
+  });
+
+  it('gives the kinds that the backfill rule gives a migrated tree: depth 1 a Main Assembly, depth 2 with a child a Sub-Assembly, every other row a Part', () => {
+    expect(seededNodeKind(1, true)).toBe('MAIN_ASSEMBLY');
+    expect(seededNodeKind(1, false)).toBe('MAIN_ASSEMBLY');
+    expect(seededNodeKind(2, true)).toBe('SUB_ASSEMBLY');
+    expect(seededNodeKind(2, false)).toBe('PART');
+    expect(seededNodeKind(3, true)).toBe('PART');
+    expect(seededNodeKind(6, false)).toBe('PART');
   });
 });
 

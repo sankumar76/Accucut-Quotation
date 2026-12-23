@@ -184,6 +184,34 @@ describe('checkTarget: the not-found page and a page hidden in production', () =
   });
 });
 
+describe('checkTarget: a page that only redirects (AQP-530)', () => {
+  const home: RouteTarget = { route: '/', kind: 'redirect', path: '/', roles: ['ADMIN'], redirectTo: '/queue' };
+
+  it('passes "/" when every signed-in answer redirects to the landing page, without measuring it', async () => {
+    const { fetchPage } = fetcherOf({ 'anonymous /': redirect('/sign-in?callbackUrl=%2F'), 'ADMIN /': redirect('/queue') });
+    expect(await checkTarget(home, fetchPage, { read, limits: {} })).toEqual({
+      route: '/',
+      kind: 'redirect',
+      ok: true,
+      note: 'redirects to /queue as required (it serves no page of its own); not measured',
+    });
+  });
+
+  it('fails "/" when it redirects somewhere else, answers 200 or does not redirect a signed-in person', async () => {
+    const elsewhere = fetcherOf({ 'anonymous /': redirect(), 'ADMIN /': redirect('/users') });
+    expect(await checkTarget(home, elsewhere.fetchPage, { read, limits: {} })).toMatchObject({ ok: false, note: 'ADMIN got a redirect (HTTP 307 to /users), not a redirect to /queue' });
+    const served = fetcherOf({ 'anonymous /': redirect(), 'ADMIN /': page(200, htmlOf('a')) });
+    expect(await checkTarget(home, served.fetchPage, { read, limits: {} })).toMatchObject({ ok: false, note: 'ADMIN got HTTP 200, not a redirect to /queue' });
+    const open = fetcherOf({ 'anonymous /': page(200, htmlOf('a')) });
+    expect(await checkTarget(home, open.fetchPage, { read, limits: {} })).toMatchObject({ ok: false });
+  });
+
+  it('still fails any other page that redirects: only a target of kind "redirect" is allowed to', async () => {
+    const { fetchPage } = fetcherOf({ 'anonymous /queue': redirect(), 'ADMIN /queue': redirect('/queue2') });
+    expect(await checkTarget(target(), fetchPage, { read, limits: {} })).toMatchObject({ ok: false, note: 'ADMIN got a redirect (HTTP 307 to /queue2), not HTTP 200' });
+  });
+});
+
 describe('the table and the headline', () => {
   it('writes one row per route and names a failing row in the headline', async () => {
     const { fetchPage } = fetcherOf({ 'anonymous /sign-in': page(200, htmlOf('a')), 'anonymous /boom': page(500) });

@@ -1,9 +1,10 @@
 'use client';
 
-import { History, RotateCcw } from 'lucide-react';
+import { CircleAlert, History, RotateCcw } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { FormField } from '@/components/shared/form-field';
+import { FIELD_BOX, HINT_TEXT } from '@/components/shared/form-layout';
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { PageHeader } from '@/components/shared/page-header';
@@ -15,6 +16,7 @@ import type { CurrentVersion } from '@/lib/config/checkpoints-client';
 import { CHECKPOINT_NAME_MAX_LENGTH } from '@/lib/config/checkpoint';
 import { formatIst } from '@/lib/time';
 
+import { sameVersionCheckpoint, type SameVersion } from './checkpoints-same-version';
 import { CheckpointsList } from './checkpoints-table';
 import {
   CHECKPOINTS_DESCRIPTION,
@@ -35,14 +37,18 @@ import {
   SAVE_LABEL,
   SAVE_PLACEHOLDER,
   SAVED_TITLE,
+  sameVersionNotice,
   SAVING_BUTTON,
   SEED_SAVED_BY,
   UNDO_LABEL,
+  VERSION_HELP,
 } from './checkpoints-texts';
 import { useCheckpointData, type CheckpointData } from './use-checkpoint-data';
 import { useCheckpointsRevert, type CheckpointsRevert } from './use-checkpoints-revert';
 import { useSaveCheckpoint, type SaveCheckpoint } from './use-save-checkpoint';
 import { revertedMessage } from '@/lib/config/checkpoint';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 /**
  * SCR-21 "Checkpoints and versions" (STORY-08.06 AC-2, AC-3, AC-7, AC-10): the current configuration card with the form that saves a checkpoint, the list of checkpoints newest first with a Revert on each row but the
@@ -53,6 +59,9 @@ import { revertedMessage } from '@/lib/config/checkpoint';
 
 const SKELETON_ROWS = 4;
 const CURRENT_SKELETON_ROWS = 3;
+const NAME_ID = 'checkpoint-name';
+const HELP_ID = `${NAME_ID}-help`;
+const ERROR_ID = `${NAME_ID}-error`;
 
 /** The current configuration card (AC-3): the version, who saved it and when (IST), and how many estimates use it. */
 function CurrentCard({ current }: { readonly current: CurrentVersion | null }) {
@@ -82,10 +91,14 @@ function CurrentCard({ current }: { readonly current: CurrentVersion | null }) {
   );
 }
 
-/** The form that saves a checkpoint (AC-2): one labelled name field, the sentence under it when the name is refused, and one button. */
-function SaveForm({ save }: { readonly save: SaveCheckpoint }) {
+/**
+ * The form that saves a checkpoint (AC-2): one labelled name field, the hint, the help line on what makes a version, the sentence when the name is refused, the same-version notice when there is one (AQP-528,
+ * DL-528), and one button. The notice never blocks: Save stays enabled and the request is the same. The help line and the error are drawn here, not by `FormField`, because the spec puts the help line between the hint
+ * and the error; the field names its hint, the help line and the error, in that order.
+ */
+export function SaveForm({ save, sameVersion }: { readonly save: SaveCheckpoint; readonly sameVersion: SameVersion | null }) {
   return (
-    <form
+    <GuardedForm
       noValidate
       className="flex flex-col gap-s-3"
       onSubmit={(event) => {
@@ -93,24 +106,42 @@ function SaveForm({ save }: { readonly save: SaveCheckpoint }) {
         void save.submit();
       }}
     >
-      <FormField id="checkpoint-name" label={SAVE_LABEL} hint={SAVE_HINT} {...(save.error === null ? {} : { error: save.error })}>
-        {(control) => (
-          <Input
-            {...control}
-            ref={save.inputRef}
-            name="name"
-            autoComplete="off"
-            placeholder={SAVE_PLACEHOLDER}
-            maxLength={CHECKPOINT_NAME_MAX_LENGTH * 2}
-            value={save.name}
-            onChange={(event) => save.setName(event.target.value)}
-          />
+      <div className={FIELD_BOX}>
+        <FormField id={NAME_ID} label={SAVE_LABEL} hint={SAVE_HINT}>
+          {(control) => (
+            <Input
+              {...control}
+              ref={save.inputRef}
+              name="name"
+              autoComplete="off"
+              placeholder={SAVE_PLACEHOLDER}
+              maxLength={CHECKPOINT_NAME_MAX_LENGTH * 2}
+              value={save.name}
+              onChange={(event) => save.setName(event.target.value)}
+              aria-describedby={[control['aria-describedby'], HELP_ID, save.error === null ? undefined : ERROR_ID].filter((id) => id !== undefined).join(' ')}
+              aria-invalid={save.error === null ? undefined : true}
+            />
+          )}
+        </FormField>
+        <p id={HELP_ID} className={HINT_TEXT}>
+          {VERSION_HELP}
+        </p>
+        {save.error === null ? null : (
+          <p id={ERROR_ID} className="flex items-start gap-s-1 text-label font-semibold text-danger">
+            <Icon icon={CircleAlert} size="hint" className="mt-px shrink-0" />
+            {save.error}
+          </p>
         )}
-      </FormField>
-      <Button type="submit" className="self-start" loading={save.saving}>
+      </div>
+      {sameVersion === null ? null : (
+        <Notice tone="info" role="status">
+          {sameVersionNotice(sameVersion.name, sameVersion.number)}
+        </Notice>
+      )}
+      <SubmitButton className="self-start" loading={save.saving}>
         {save.saving ? SAVING_BUTTON : SAVE_BUTTON}
-      </Button>
-    </form>
+      </SubmitButton>
+    </GuardedForm>
   );
 }
 
@@ -186,7 +217,7 @@ export function CheckpointsScreen() {
           <CurrentCard current={data.current} />
           <Card>
             <CardContent>
-              <SaveForm save={save} />
+              <SaveForm save={save} sameVersion={sameVersionCheckpoint(data)} />
             </CardContent>
           </Card>
         </div>

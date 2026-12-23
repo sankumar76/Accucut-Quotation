@@ -33,7 +33,7 @@ const row = (status: EstimateStatus): QueueRowData => ({
 const header = (status: EstimateStatus): WorkspaceHeaderView => ({
   code: 'Q-2026-0042',
   status,
-  deadlineLabel: '12 Nov 2026, 17:00 IST',
+  deadlineLabel: '12/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-1',
   folderUrl: 'file:////invented-server/invented-share/RFQ-1',
   title: 'Hopper cover',

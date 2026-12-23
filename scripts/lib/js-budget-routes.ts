@@ -9,7 +9,9 @@
  * fails with its reason; nothing is dropped silently.
  */
 
-export type RouteKind = 'page' | 'not-found' | 'hidden';
+import { HOME_PATH } from '../../src/lib/auth/return-path';
+
+export type RouteKind = 'page' | 'not-found' | 'hidden' | 'redirect';
 
 /** A page route as the source describes it. `pattern` is the URL pattern, for example `/estimates/[id]`. */
 export interface PageRoute {
@@ -27,7 +29,15 @@ export interface RouteTarget {
   readonly path?: string;
   readonly roles: ReadonlyArray<string>;
   readonly problem?: string;
+  /** For a `redirect` target: the path every signed-in answer must redirect to. */
+  readonly redirectTo?: string;
 }
+
+/**
+ * The pages that serve no page of their own and answer a signed-in person with a redirect (AQP-530: "/" sends everyone to the landing page). They are requested,
+ * and each must redirect to the path given here; they are not measured, because there is no page JavaScript to count. Any other page that redirects still fails.
+ */
+export const REDIRECT_ONLY_PAGES: Readonly<Record<string, string>> = { '/': HOME_PATH };
 
 /** Until the route manifest exists, every route is opened as the Admin (STORY-10.10 AC-1). */
 export const DEFAULT_ROLES: ReadonlyArray<string> = ['ADMIN'];
@@ -127,14 +137,18 @@ function isDynamic(pattern: string): boolean {
 /**
  * Turns routes into requests. `recordPaths` holds, for a dynamic route, the path of a record the script created from
  * invented data (`'/estimates/[id]': '/estimates/<id>'`); without one the route fails (AC-2). `hidden` lists the routes
- * a production build must answer 404 for on purpose (`HIDDEN_IN_PRODUCTION`); they are requested and expected to be 404.
+ * a production build must answer 404 for on purpose (`HIDDEN_IN_PRODUCTION`); they are requested and expected to be 404. `redirectOnly` lists
+ * the pages that must redirect to a given path (`REDIRECT_ONLY_PAGES`); they are requested and expected to do that, and are not measured.
  */
 export function buildTargets(
   source: RouteSource,
   recordPaths: Readonly<Record<string, string>>,
   hidden: ReadonlySet<string>,
+  redirectOnly: Readonly<Record<string, string>> = REDIRECT_ONLY_PAGES,
 ): RouteTarget[] {
   const targets: RouteTarget[] = source.routes.map((route): RouteTarget => {
+    const redirectTo = redirectOnly[route.pattern];
+    if (redirectTo !== undefined) return { route: route.pattern, kind: 'redirect', path: route.pattern, roles: route.roles, redirectTo };
     const kind: RouteKind = hidden.has(route.pattern) ? 'hidden' : 'page';
     if (!isDynamic(route.pattern)) return { route: route.pattern, kind, path: route.pattern, roles: route.roles };
     const path = recordPaths[route.pattern];

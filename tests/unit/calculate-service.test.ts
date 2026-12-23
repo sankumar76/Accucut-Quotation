@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { CalculateBlockedError, ConflictError, ForbiddenError, NotFoundError } from '@/lib/errors';
+import { assemblyFieldIds } from '@/lib/estimate/assembly-fields';
+import type { ConfigDocument } from '@/lib/fields/schema';
 import { CalculateAckRequiredError } from '@/lib/estimate/calculate-ack-required-error';
 import { CALCULATE_MESSAGE } from '@/lib/estimate/calculate-words';
 import { createTransactionHandle, type Transaction } from '@/server/repositories/transaction';
@@ -56,11 +58,14 @@ const partNode = (id: string, parentId: string | null, sortIndex: number, inputs
   estimateId: ESTIMATE_ID,
   parentId,
   sortIndex,
+  // A Part, whatever sits under it: these rows hold every input, and an Assembly keeps eight (CR-02 item 1).
+  nodeKind: 'PART',
   revision: 1,
   inputs: { ...inputs, [fieldIdOf('material-in-drawing')]: INVENTED_MATERIAL_ID },
 });
 
-function fixture(options: { status?: FakeEstimate['status']; customer?: boolean; nodes?: FakeNode[]; engineerId?: string; masterScale?: number; auditService?: AuditService } = {}): Fixture {
+function fixture(options: { status?: FakeEstimate['status']; customer?: boolean; nodes?: FakeNode[]; engineerId?: string; masterScale?: number; auditService?: AuditService; document?: ConfigDocument } = {}): Fixture {
+  const document = options.document ?? seedConfig;
   const masters = createFakeMasterRepository(seedRecords());
   const scale = options.masterScale ?? 1;
   const rates = Object.fromEntries(SEED_PROCESS_ITEMS.map((item) => [item.id, String(Number(defined(TYPED_RATES[item.name], item.name)) * scale)]));
@@ -108,8 +113,8 @@ function fixture(options: { status?: FakeEstimate['status']; customer?: boolean;
     images: estimates.imageRepository,
     transactions: runner,
     materials: masters,
-    currentConfiguration: () => Promise.resolve(seedConfig),
-    configurationById: () => Promise.resolve(seedConfig),
+    currentConfiguration: () => Promise.resolve(document),
+    configurationById: () => Promise.resolve(document),
   });
   const configurationReads: Array<Transaction | undefined> = [];
   const audit = createAuditSink();
@@ -117,7 +122,7 @@ function fixture(options: { status?: FakeEstimate['status']; customer?: boolean;
     masters,
     currentConfiguration: (tx) => {
       configurationReads.push(tx);
-      return Promise.resolve({ id: CONFIG_VERSION_ID, document: seedConfig });
+      return Promise.resolve({ id: CONFIG_VERSION_ID, document });
     },
     storage: { calculations: world.repository, estimates: world.estimates, transactions: runner },
     workflow: { nodes: estimates.nodeRepository, transition: estimateService.transition, audit: options.auditService ?? audit.service },
@@ -205,6 +210,56 @@ describe('AC-2: a complete estimate is calculated, stored and prepared in one tr
     const f = fixture({ nodes: [partNode(PART_ONE, null, 0, stale)] });
     await f.service.calculate(ENGINEER, ESTIMATE_ID);
     expect(defined(defined(f.world.calculations[0]).rows[0]).inputs[fieldIdOf('fasteners-qty')]).toBe('0.00');
+  });
+
+  describe('CR-02 item 1 (A1, A1b): a Main Assembly keeps eight fields', () => {
+    const scope = assemblyFieldIds(seedConfig);
+    const eightFields = (): Record<string, unknown> => Object.fromEntries(Object.entries(completePartInputs()).filter(([fieldId]) => scope.has(fieldId)));
+    const assembly = (id: string, inputs: Record<string, unknown>): FakeNode => ({ ...partNode(id, null, 0, inputs), nodeKind: 'MAIN_ASSEMBLY' });
+
+    it('stores its row with its eight fields and no outputs, and it adds nothing to the product: the totals are those of the Part alone', async () => {
+      const together = fixture({ nodes: [assembly(PART_ONE, eightFields()), partNode(PART_TWO, PART_ONE, 0)] });
+      await together.service.calculate(ENGINEER, ESTIMATE_ID);
+      const alone = fixture({ nodes: [partNode(PART_TWO, null, 0)] });
+      await alone.service.calculate(ENGINEER, ESTIMATE_ID);
+      const [main, part] = defined(together.world.calculations[0]).rows;
+      expect(Object.keys(defined(main).inputs).length).toBeGreaterThan(0);
+      expect(Object.keys(defined(main).inputs).every((fieldId) => scope.has(fieldId))).toBe(true);
+      expect(defined(main).outputs).toEqual({});
+      expect(Object.keys(defined(part).outputs).length).toBeGreaterThan(0);
+      expect(defined(together.world.calculations[0]).productValues).toEqual(defined(alone.world.calculations[0]).productValues);
+    });
+
+    it('reads a value stored under a field it does not keep as 0: the same totals, and the stored value is not in the record', async () => {
+      const stale = { ...eightFields(), [fieldIdOf('length')]: '999.00', [fieldIdOf('weld')]: '9.00' };
+      const withStale = fixture({ nodes: [assembly(PART_ONE, stale), partNode(PART_TWO, PART_ONE, 0)] });
+      await withStale.service.calculate(ENGINEER, ESTIMATE_ID);
+      const clean = fixture({ nodes: [assembly(PART_ONE, eightFields()), partNode(PART_TWO, PART_ONE, 0)] });
+      await clean.service.calculate(ENGINEER, ESTIMATE_ID);
+      expect(defined(withStale.world.calculations[0]).productValues).toEqual(defined(clean.world.calculations[0]).productValues);
+      expect(defined(defined(withStale.world.calculations[0]).rows[0]).inputs[fieldIdOf('length')]).toBeUndefined();
+    });
+
+    it('leaves the Assembly out of the totals (QLT-16): with a unit price that divides by Length, the Assembly has no price, and BL is still the sum over the Part', async () => {
+      const lengthId = fieldIdOf('length');
+      // An Admin's version in which the unit price (BG) is 1 / Length: a row read from zeros has no price (a division by zero).
+      const dividing: ConfigDocument = { ...seedConfig, fields: seedConfig.fields.map((field) => (field.kind === 'output' && field.systemRole === 'unit-price' ? { ...field, formula: `1 / {{f:${lengthId}}}` } : field)) };
+      const withAssembly = fixture({ document: dividing, nodes: [assembly(PART_ONE, eightFields()), partNode(PART_TWO, PART_ONE, 0)] });
+      await withAssembly.service.calculate(ENGINEER, ESTIMATE_ID);
+      const alone = fixture({ document: dividing, nodes: [partNode(PART_TWO, null, 0)] });
+      await alone.service.calculate(ENGINEER, ESTIMATE_ID);
+      const total = defined(alone.world.calculations[0]).productValues.totalPrice;
+      expect(total).not.toBeNull();
+      expect(defined(withAssembly.world.calculations[0]).productValues.totalPrice).toBe(total);
+    });
+
+    it('does not need the fields it does not keep: an Assembly with its eight and nothing else calculates, and the same row as a Part is blocked', async () => {
+      const f = fixture({ nodes: [assembly(PART_ONE, eightFields())] });
+      await f.service.calculate(ENGINEER, ESTIMATE_ID);
+      expect(f.world.calculations).toHaveLength(1);
+      const asPart = fixture({ nodes: [partNode(PART_ONE, null, 0, eightFields())] });
+      await expect(asPart.service.calculate(ENGINEER, ESTIMATE_ID)).rejects.toBeInstanceOf(CalculateBlockedError);
+    });
   });
 
   it('works through a tree of several levels in reading order, each part with its Sl. No', async () => {

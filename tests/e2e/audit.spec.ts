@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { E2E_ADMIN, E2E_LEAD } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-01.07 T7 (AC-6, AC-8, AC-9): SCR-16 "Audit log" at 360x800, 768x1024 and 1366x768 on the development server, signed in
@@ -21,7 +22,7 @@ import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 test.use({ storageState: ADMIN_STATE });
 
 const FIRST_PASSWORD = 'invented-first-password-1';
-const IST_TIME = /\d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} IST/;
+const IST_TIME = /\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST/;
 /** UX spec SCR-16, written out. */
 const EMPTY_TITLE = 'No entries match';
 const EMPTY_TEXT = 'Try a wider date range or another event type.';
@@ -385,11 +386,11 @@ test.describe('by keyboard (AC-9)', () => {
     const event = page.getByLabel('Event', { exact: true });
     await event.focus();
     // An arrow key on a closed list moves to the next choice and applies it, as a person without a pointer does. ("All events" is first, then Approval, Unlock, Price override, Approval cancelled, Price removed, Quantity
-    // warning, Master data edit, User change, Task change and Configuration change; typing the letters instead depends on the pause between keys, which a busy machine stretches.) The result must follow the choice, and it must not depend on which of
+    // warning, Master data edit, Customer import and Customer download (CR-04: SCR-16 puts them after Master data edit and before User change), User change, Task change and Configuration change; typing the letters instead depends on the pause between keys, which a busy machine stretches.) The result must follow the choice, and it must not depend on which of
     // these kinds the other tests of the run have written (GitHub #491: no kind is left that no story writes): the person this test added is a "User change" entry, so it is on the list under "All events" and under
     // "User change" and under none of the others.
     await expect(entryOf(page, person.name)).toHaveCount(1);
-    for (const value of ['approval', 'unlock', 'price_override', 'approval_cancelled', 'price_removed', 'quantity_warning', 'master_data']) {
+    for (const value of ['approval', 'unlock', 'price_override', 'approval_cancelled', 'price_removed', 'quantity_warning', 'master_data', 'customer_import', 'customer_download']) {
       await page.keyboard.press('ArrowDown');
       await expect(event).toHaveValue(value);
       // The list has answered when it no longer shows this person: either another kind's entries or the empty state.

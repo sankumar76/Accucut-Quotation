@@ -50,10 +50,12 @@ const list = (role: RoleName, tasks: ReadonlyArray<QueueRowData>, asOf: string =
 const occurrences = (html: string, text: string): number => html.split(text).length - 1;
 
 describe('AC-1: three tabs with counts, and the sort note', () => {
-  it('has a tablist of Open, Closed, Overdue and Ignored, each with its count, and the first one selected', () => {
+  it('has a tablist of Open, Overdue, Closed and Ignored (FR-034), each with its count, and the first one selected', () => {
     const html = screen('LEAD', page([row()], { counts: { open: 5, closed: 1, overdue: 2, ignored: 3 } }));
     expect(html).toContain('role="tablist"');
     expect(occurrences(html, 'role="tab"')).toBe(4);
+    const order = ['>Open<', '>Overdue<', '>Closed<', '>Ignored<'].map((name) => html.indexOf(name.replace('<', '')));
+    expect(order.every((index) => index > 0) && order.every((index, place) => place === 0 || index > (order[place - 1] ?? 0))).toBe(true);
     expect(html).toMatch(/Ignored<span[^>]*>3<\/span>/);
     expect(html).toMatch(/aria-selected="true"[^>]*>Open<span[^>]*>5<\/span>/);
     expect(html).toMatch(/>Closed<span[^>]*>1<\/span>/);
@@ -101,11 +103,23 @@ describe('AC-3: the rows', () => {
     expect(occurrences(html, '<p id=')).toBe(0);
   });
 
-  it('shows a stored path that has no link as plain text, with no link and no Copy path', () => {
-    const html = list('LEAD', [row({ folderUrl: null })]);
-    expect(html).toContain('\\\\invented-server\\invented-share\\RFQ-1');
-    expect(html).not.toContain('href="file:');
-    expect(html).not.toContain('Copy path</button>');
+  it('DEF-173: says what a blocked link means only when a row has a link, and never puts the note for a path that is not a link in a row', () => {
+    const none = list('LEAD', [row({ folderUrl: null, folderPath: 'D:\\Projects\\RFQ-1' })]);
+    expect(none).not.toContain('Your browser may block links');
+    expect(none).not.toContain('This is not a link');
+    const some = list('LEAD', [row({ folderUrl: null, folderPath: 'D:\\Projects\\RFQ-1' }), row({ id: '00000000-0000-4000-8000-000000000002', code: 'Q-2026-0043' })]);
+    expect(occurrences(some, '<p class="px-s-4 pt-s-4 text-label text-ink-2">Your browser may block links to network folders.')).toBe(1);
+  });
+
+  it('DEF-173: shows a path that has no link (a drive path, a web address) as plain text with Copy path, and never as a link', () => {
+    for (const folderPath of ['D:\\Projects\\RFQ-1', 'https://example.test/rfq/RFQ-1', 'javascript:alert(1)']) {
+      const html = list('LEAD', [row({ folderUrl: null, folderPath })]);
+      expect(html, folderPath).toContain(folderPath);
+      expect(html, folderPath).not.toContain('href="file:');
+      expect(html, folderPath).not.toContain(`href="${folderPath}"`);
+      expect(html, folderPath).not.toContain('href="javascript:');
+      expect(occurrences(html, 'Copy path</button>'), folderPath).toBe(2);
+    }
   });
 
   it('gives a Lead and an Admin the Engineer column, the Customer and "Assigned by" as lines of the cells (DEF-077), and the "Assign task" button', () => {
@@ -167,13 +181,13 @@ describe('AC-3: the rows', () => {
 
 describe('AC-6: deadlines in IST', () => {
   it('shows 23:30 IST on the day it is set for, though that is 18:00 UTC', () => {
-    expect(list('LEAD', [row({ deadlineAt: '2026-11-09T18:00:00.000Z' })])).toContain('09 Nov 2026, 23:30 IST');
+    expect(list('LEAD', [row({ deadlineAt: '2026-11-09T18:00:00.000Z' })])).toContain('09/11/2026, 23:30 IST');
   });
 
   it('shows 03:00 IST on its day, which is the evening before in UTC', () => {
     const html = list('ENGINEER', [row({ deadlineAt: '2026-11-08T21:30:00.000Z' })]);
-    expect(html).toContain('09 Nov 2026, 03:00 IST');
-    expect(html).not.toContain('08 Nov 2026');
+    expect(html).toContain('09/11/2026, 03:00 IST');
+    expect(html).not.toContain('08/11/2026');
   });
 });
 

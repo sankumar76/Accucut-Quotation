@@ -42,13 +42,45 @@ describe('the load error of SCR-12 (ux-spec v0.24 and v0.26)', () => {
   });
 });
 
-describe('the Added notice that no flow sets (QLT-03)', () => {
-  it('no customer file reads or mentions ?added=1, useSearchParams or customerCreatedNotice', () => {
-    const files = readdirSync(MASTERS).filter((file) => /^(customer-.*\.tsx?|use-customers\.ts|use-customer-edit\.ts)$/.test(file));
+/** The one file that may read the address, and the two reads it may make (SQR-29, SQR-32, SQR-33): `edit`, which opens the form, and `added`, which can only suppress the Added notice the server built (it never makes it appear). */
+const ADDRESS_READER = 'use-edit-in-address.ts';
+const THE_EDIT_READ = "useSearchParams().get('edit')";
+const THE_ADDED_READ = "useSearchParams().get('added')";
+
+/** Whether a customer file breaks the rule: it reads the address anywhere but in the one allowed read, reads `added`, or builds the Added notice from anything but the server. */
+function breaksTheAddressRule(file: string, source: string): boolean {
+  if (/customerCreatedNotice/.test(source)) return true;
+  if (file !== ADDRESS_READER) return /useSearchParams|get\(['"]added['"]\)/.test(source);
+  const rest = source.split(THE_EDIT_READ).join('').split(THE_ADDED_READ).join('').replace("import { useSearchParams } from 'next/navigation';", '');
+  return /useSearchParams/.test(rest);
+}
+
+describe('the Added notice (QLT-03; CR-04 story 14.01 sets it from the New customer page only)', () => {
+  it('no customer file or hook reads the address except the one `edit` read, or uses customerCreatedNotice, and only the New customer page writes ?added=1', () => {
+    const files = readdirSync(MASTERS).filter((file) => /^(customer-.*\.tsx?|use-customers?.*\.tsx?|use-edit-in-address\.ts)$/.test(file));
     expect(files.length).toBeGreaterThan(5);
+    expect(files).toContain(ADDRESS_READER);
+    expect(files).toContain('use-customer-page.ts');
+    expect(files).toContain('use-customers.ts');
     for (const file of files) {
       const source = readFileSync(join(MASTERS, file), 'utf8');
-      expect(source, file).not.toMatch(/added=1|useSearchParams|customerCreatedNotice/);
+      expect(breaksTheAddressRule(file, source), file).toBe(false);
+      if (file !== 'customer-new-screen.tsx') expect(source, file).not.toMatch(/added=1/);
     }
+  });
+
+  it('the rule catches what it is for: a hook that reads `added` or anything else in any other customer file, and any third read in the allowed file', () => {
+    const edit = `import { useSearchParams } from 'next/navigation';\nconst x = ${THE_EDIT_READ};`;
+    expect(breaksTheAddressRule(ADDRESS_READER, edit)).toBe(false);
+    expect(breaksTheAddressRule(ADDRESS_READER, `${edit}\nconst y = ${THE_ADDED_READ};`)).toBe(false);
+    expect(breaksTheAddressRule(ADDRESS_READER, `${edit}\nconst y = useSearchParams().get('added') ?? '';`)).toBe(false);
+    expect(breaksTheAddressRule(ADDRESS_READER, `${edit}\nconst y = useSearchParams().get('added2');`)).toBe(true);
+    expect(breaksTheAddressRule(ADDRESS_READER, `${edit}\nconst p = useSearchParams();\nconst y = p.get('added');`)).toBe(true);
+    expect(breaksTheAddressRule(ADDRESS_READER, `${edit}\nconst y = useSearchParams().get('row');`)).toBe(true);
+    expect(breaksTheAddressRule(ADDRESS_READER, `${edit}\nconst y = useSearchParams();`)).toBe(true);
+    expect(breaksTheAddressRule('use-customer-notice.ts', edit)).toBe(true);
+    expect(breaksTheAddressRule('use-customer-notice.ts', "const a = useSearchParams().get('added');")).toBe(true);
+    expect(breaksTheAddressRule('customer-page.tsx', 'const n = customerCreatedNotice(name);')).toBe(true);
+    expect(breaksTheAddressRule('use-customers.ts', 'const rows = useRows();')).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import type { RoleName } from '../auth/roles';
  *   DRAFT      --CALCULATE (Engineer) / RECALCULATE (Lead, Admin)-->  PREPARED
  *   PREPARED   --EDIT, RECALCULATE (Lead, Admin)-->                   PREPARED
  *   PREPARED   --APPROVE (Lead, Admin)-->                             APPROVED
+ *   PREPARED   --RETURN (Lead, Admin)-->                              DRAFT      (CR-02 AQP-521, "Send back to Engineer": the estimate goes back to the Engineer with the Lead's reason)
  *   APPROVED   --UNLOCK (Lead, Admin) / CANCEL (Admin only)-->        DRAFT
  *   APPROVED   --EXPORT (Lead, Admin)-->                              APPROVED
  *   APPROVED   --MARK_QUOTED (Lead, Admin)-->                         QUOTED
@@ -47,7 +48,7 @@ export const stateOf = (row: { readonly status: EstimateStatus; readonly ignored
  * while the estimate is PREPARED: an edit of a DRAFT needs no transition and is not an event (see `canEditInputs`). `EXPORT` leaves the status as it is. `MARK_QUOTED` is the Lead's or
  * the Admin's mark that the quote went to the customer (CR-01 item 7). `IGNORE` and `RESTORE` set and clear the Ignored layer.
  */
-export const ESTIMATE_EVENTS = ['CALCULATE', 'RECALCULATE', 'EDIT', 'APPROVE', 'UNLOCK', 'CANCEL', 'EXPORT', 'MARK_QUOTED', 'IGNORE', 'RESTORE'] as const;
+export const ESTIMATE_EVENTS = ['CALCULATE', 'RECALCULATE', 'EDIT', 'APPROVE', 'UNLOCK', 'RETURN', 'CANCEL', 'EXPORT', 'MARK_QUOTED', 'IGNORE', 'RESTORE'] as const;
 export type EstimateEvent = (typeof ESTIMATE_EVENTS)[number];
 
 /** The events that act on the status; `IGNORE` and `RESTORE` act on the layer over it and are decided before the graph is asked. */
@@ -120,6 +121,7 @@ const EVENT_ROLES: Readonly<Record<EstimateEvent, ReadonlyArray<RoleName>>> = {
   EDIT: ['LEAD', 'ADMIN'],
   APPROVE: ['LEAD', 'ADMIN'],
   UNLOCK: ['LEAD', 'ADMIN'],
+  RETURN: ['LEAD', 'ADMIN'],
   CANCEL: ['ADMIN'],
   EXPORT: ['LEAD', 'ADMIN'],
   MARK_QUOTED: ['LEAD', 'ADMIN'],
@@ -149,6 +151,7 @@ function followOn(status: EstimateStatus, event: StatusEvent): TransitionDecisio
           return allow('DRAFT', 'PREPARED');
         case 'EDIT':
         case 'APPROVE':
+        case 'RETURN':
           return refuse('NOT_PREPARED');
         case 'CANCEL':
           // An approval kept through an unlock (architecture sections 4.8 and 4.10): the Admin may cancel it and the status does not change. Admin only: `EVENT_ROLES` refuses every other role first.
@@ -169,6 +172,8 @@ function followOn(status: EstimateStatus, event: StatusEvent): TransitionDecisio
           return allow('PREPARED', 'PREPARED');
         case 'APPROVE':
           return allow('PREPARED', 'APPROVED');
+        case 'RETURN':
+          return allow('PREPARED', 'DRAFT');
         case 'CANCEL':
           return allow('PREPARED', 'PREPARED');
         case 'UNLOCK':
@@ -183,6 +188,7 @@ function followOn(status: EstimateStatus, event: StatusEvent): TransitionDecisio
         case 'CALCULATE':
         case 'RECALCULATE':
         case 'EDIT':
+        case 'RETURN':
           return refuse('APPROVED_IS_LOCKED');
         case 'APPROVE':
           return refuse('ALREADY_APPROVED');
@@ -202,6 +208,7 @@ function followOn(status: EstimateStatus, event: StatusEvent): TransitionDecisio
         case 'RECALCULATE':
         case 'EDIT':
         case 'APPROVE':
+        case 'RETURN':
           return refuse('APPROVED_IS_LOCKED');
         case 'UNLOCK':
         case 'CANCEL':

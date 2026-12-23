@@ -142,7 +142,9 @@ describe('AC-1: a customer used by no estimate is soft-deleted', () => {
     expect(entry).toMatchObject({ event: 'master.deleted', actor_id: adminId, object_type: 'customer', object_id: alpha.id, object_label: 'Alpha Works', after: null });
     const before = customerSide(defined(entry).before);
     expect(before.name).toBe('Alpha Works');
-    expect(before.contact).toEqual(['phone']);
+    // CR-04 (AQP-582 AC-7): the fields held are named in `details` ("phones": the customer had a number); `contact` is the key of entries written before CR-04 and is never written again.
+    expect(before.contact).toEqual([]);
+    expect(before.details).toEqual(['phones']);
     expect(before.rates).toHaveLength(15);
     expect(`${defined(entry).before_text}`).not.toContain('555 0142');
   });

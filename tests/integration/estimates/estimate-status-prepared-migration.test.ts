@@ -10,7 +10,7 @@ import { createMigratedScratchDatabase, type ScratchDatabase } from '../../suppo
  * CR-01 item 7A (AQP-398, architecture section 4.12 b, ADR-019 Option A; AC-2): the migration `20261123100000_estimate_status_prepared` against real PostgreSQL, over a database that already holds
  * Submitted estimates. The scratch database has every migration applied, so the test first runs the **rollback note written in the migration's own header** (the statement is read from the file,
  * not copied), which gives back the enum as it was before: `SUBMITTED`, no `PREPARED`. It then plants the estimates an existing install could hold, one in each status, and runs the migration file
- * again, as `prisma migrate deploy` does. Every name and address is invented.
+ * again, as `prisma migrate deploy` does, except that the file goes in one message here (Prisma 7.4 and later sends each statement on its own: DEF-163). Every name and address is invented.
  */
 
 const migration = readFileSync(fileURLToPath(new URL('../../../prisma/migrations/20261123100000_estimate_status_prepared/migration.sql', import.meta.url)), 'utf8');
@@ -51,7 +51,7 @@ afterAll(async () => {
 });
 
 describe('the migration file', () => {
-  it('runs as one transaction: it holds no BEGIN;, COMMIT; or ROLLBACK; statement, so Prisma wraps it', () => {
+  it('holds no BEGIN;, COMMIT; or ROLLBACK; statement; it is one statement, so `prisma migrate deploy` has nothing to leave half done (DEF-163)', () => {
     expect(migration).not.toMatch(/^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
   });
 

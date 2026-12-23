@@ -262,7 +262,7 @@ describe('AC-4 (D-29; architecture section 4.10; 06.12, 06.13): BO2 follows the 
 });
 
 describe('AC-5 (FR-103): an override\'s reason is written into no cell and no sheet', () => {
-  it('the reason given with a different price is in none of the parts of the file, and the file has one sheet', async () => {
+  it('the reason given with a different price is in none of the parts of the file, and the file has its two sheets and no more', async () => {
     const reason = 'Rounded down to a whole figure for the customer quote';
     const estimateId = await calculatedCase(caseOf('CE-7').rows);
     await db.approvalService.approve(lead(), estimateId, { ...requestFor(db, await currentCalculationOf(db, estimateId), '29.99'), reason });
@@ -271,7 +271,7 @@ describe('AC-5 (FR-103): an override\'s reason is written into no cell and no sh
     expect(stored.rows).toEqual([{ override_reason: reason }]);
     expect(sheet.getCell(2, POSITION.bo).value).toBe(29.99);
     const workbook = await loadWorkbook(bytes);
-    expect(workbook.worksheets).toHaveLength(1);
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Quotation', 'With formulas']);
     for (const [name, text] of readXlsxParts(bytes)) {
       expect(text, name).not.toContain('Rounded down');
       expect(text, name).not.toContain(reason);

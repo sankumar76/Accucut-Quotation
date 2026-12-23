@@ -90,6 +90,7 @@ export function Button({ variant, size, asChild = false, loading = false, classN
   }
 
   return (
+    // eslint-disable-next-line no-restricted-syntax -- the shared Button is the one native <button> whose type is a prop; it defaults to "button", and a submit one is drawn by SubmitButton only (DEF-205)
     <button
       data-slot="button"
       data-size={dataSize}

@@ -5,7 +5,7 @@
  * it (a 15-minute lock-out, a 12-hour session) without waiting. Production passes `systemClock`.
  *
  * Times are stored in UTC and shown in `Asia/Kolkata` (coding standards section 10, "Dates"). `formatIst` (story 01.07) is the
- * one way a time reaches the screen; the whole-day helpers turn a date the person picked into the instants a filter needs.
+ * one way a time reaches the screen, and every date it prints is `dd/mm/yyyy` (CR-02 item 4, A4); the whole-day helpers turn a date the person picked into the instants a filter needs.
  * Story 04.01 adds the parsing of a deadline.
  */
 
@@ -58,7 +58,7 @@ const IST_LABEL = 'IST';
 const IST_PARTS = new Intl.DateTimeFormat('en-US', {
   timeZone: IST_TIME_ZONE,
   day: '2-digit',
-  month: 'short',
+  month: '2-digit',
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
@@ -71,30 +71,30 @@ function partOf(parts: ReadonlyArray<Intl.DateTimeFormatPart>, type: Intl.DateTi
   return found.value;
 }
 
+/** The date of formatted parts as every screen, e-mail and file writes it: `dd/mm/yyyy`, day first, two digits for day and month (CR-02 item 4). The one place the order is decided. */
+function dateOfParts(parts: ReadonlyArray<Intl.DateTimeFormatPart>): string {
+  return `${partOf(parts, 'day')}/${partOf(parts, 'month')}/${partOf(parts, 'year')}`;
+}
+
 /**
- * A time as the screens write it: "06 Nov 2026, 17:00 IST" (STORY-01.07 AC-6; UX spec SCR-16). The parts are put together
- * here, not taken from the locale's own pattern, so a change of the runtime's locale data ("Sept") cannot change the text.
+ * A time as the screens write it: "06/11/2026, 17:00 IST" (STORY-01.07 AC-6; UX spec SCR-16; CR-02 item 4). The parts are put together
+ * here, not taken from the locale's own pattern, so a change of the runtime's locale data cannot change the text.
  * An invalid date is a mistake in the code and throws.
  */
 export function formatIst(date: Date): string {
   if (Number.isNaN(date.getTime())) throw new RangeError('formatIst needs a valid date.');
   const parts = IST_PARTS.formatToParts(date);
-  const day = partOf(parts, 'day');
-  const month = partOf(parts, 'month');
-  const year = partOf(parts, 'year');
-  const hour = partOf(parts, 'hour');
-  const minute = partOf(parts, 'minute');
-  return `${day} ${month} ${year}, ${hour}:${minute} ${IST_LABEL}`;
+  return `${dateOfParts(parts)}, ${partOf(parts, 'hour')}:${partOf(parts, 'minute')} ${IST_LABEL}`;
 }
 
 /**
- * The day alone, as the subject of the daily digest writes it: "06 Nov 2026" (STORY-09.05 AC-4, SCR-22). Built from the same parts as `formatIst`, so the two cannot disagree. An invalid date is a
+ * The day alone, as the subject of the daily digest writes it: "06/11/2026" (STORY-09.05 AC-4, SCR-22; CR-02 item 4). Built from the same parts as `formatIst`, so the two cannot disagree. An invalid date is a
  * mistake in the code and throws.
  */
 export function formatIstDate(date: Date): string {
   if (Number.isNaN(date.getTime())) throw new RangeError('formatIstDate needs a valid date.');
   const parts = IST_PARTS.formatToParts(date);
-  return `${partOf(parts, 'day')} ${partOf(parts, 'month')} ${partOf(parts, 'year')}`;
+  return dateOfParts(parts);
 }
 
 /**
@@ -110,7 +110,7 @@ export function formatIstTime(date: Date): string {
 const IST_WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: IST_TIME_ZONE, weekday: 'long' });
 
 /**
- * A time with its weekday, as the Settings page writes the last good backup: "Sunday 01 Nov 2026, 02:00 IST" (STORY-02.09 AC-1; UX spec SCR-15). The weekday is the one in IST,
+ * A time with its weekday, as the Settings page writes the last good backup: "Sunday 01/11/2026, 02:00 IST" (STORY-02.09 AC-1; UX spec SCR-15). The weekday is the one in IST,
  * so 23:00 UTC on a Saturday reads Sunday. An invalid date throws, as in `formatIst`.
  */
 export function formatIstWithWeekday(date: Date): string {
@@ -166,7 +166,7 @@ export function istYearOf(instant: Date): number {
   return new Date(instant.getTime() + IST_OFFSET_MILLISECONDS).getUTCFullYear();
 }
 
-/** The instant the day after begins in IST: the exclusive end of the day, so "to 06 Nov" includes everything on 06 Nov. */
+/** The instant the day after begins in IST: the exclusive end of the day, so "to 06/11" includes everything on 06/11. */
 export function startOfNextIstDay(isoDate: string): Date {
   return new Date(startOfIstDay(isoDate).getTime() + MILLISECONDS_PER_DAY);
 }

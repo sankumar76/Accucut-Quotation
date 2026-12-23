@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_LEAD, E2E_PASSWORD, signInThroughThePage, useFreshAddress } from './support/auth';
 import { isDesktopProject, openDrawer, waitUntilAccountMenuIsLive, waitUntilHydrated } from './support/design-system';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * DEF-054 (AQP-384, STD-F-01) on the PRODUCTION build (`next start`), the artefact that ships: every page carries the Content Security Policy
@@ -125,24 +126,72 @@ for (const [path, referrerPolicy] of [
   });
 }
 
-test('DEF-054 (control): the recorder sees a violation, so an empty list means the policy is on and nothing broke', async ({ page }) => {
+test.describe('the control: the policy reports what it stops', () => {
+  test.use({ expectCspViolations: ['script-src-attr', 'style-src-elem'] });
+  test('DEF-054 (control): the recorder sees a violation, so an empty list means the policy is on and nothing broke', async ({ page }) => {
+    const violations = await recordViolations(page);
+    await page.goto('/forgot-password');
+    // Two things the policy must stop. (A script added from code is not one of them: `'strict-dynamic'` trusts what a trusted script adds, by design.)
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.textContent = 'body { outline: 5px solid red; }';
+      document.head.append(style);
+      const image = document.createElement('img');
+      image.setAttribute('onerror', 'window.__injected = true');
+      image.src = 'blob:control-that-does-not-exist';
+      document.body.append(image);
+    });
+    await expect.poll(async () => (await violations()).length).toBeGreaterThanOrEqual(2);
+    const seen = await violations();
+    expect(seen.some((entry) => entry.startsWith('style-src-elem'))).toBe(true);
+    expect(seen.some((entry) => entry.startsWith('script-src-attr'))).toBe(true);
+    expect(await page.evaluate(() => Reflect.get(window, '__injected'))).toBeUndefined();
+  });
+});
+
+/**
+ * QLT-1085-02 (#1086): the watch reaches every context of the worker, not only the one Playwright makes for a test. These two controls take their pages the way a `beforeAll` group does and
+ * the way a test that makes its own browser does, each adds a style element from code (which the policy stops), and each is judged `style-src-elem`: if either context were not watched, the
+ * test would fail as "expected a violation of style-src-elem and none was reported". The recorder of this file reads the page back, so the report has left the page before the test ends.
+ */
+async function addStyleElementAndWaitForTheEvent(page: Page): Promise<void> {
   const violations = await recordViolations(page);
   await page.goto('/forgot-password');
-  // Two things the policy must stop. (A script added from code is not one of them: `'strict-dynamic'` trusts what a trusted script adds, by design.)
   await page.evaluate(() => {
     const style = document.createElement('style');
     style.textContent = 'body { outline: 5px solid red; }';
     document.head.append(style);
-    const image = document.createElement('img');
-    image.setAttribute('onerror', 'window.__injected = true');
-    image.src = 'blob:control-that-does-not-exist';
-    document.body.append(image);
   });
-  await expect.poll(async () => (await violations()).length).toBeGreaterThanOrEqual(2);
-  const seen = await violations();
-  expect(seen.some((entry) => entry.startsWith('style-src-elem'))).toBe(true);
-  expect(seen.some((entry) => entry.startsWith('script-src-attr'))).toBe(true);
-  expect(await page.evaluate(() => Reflect.get(window, '__injected'))).toBeUndefined();
+  await expect.poll(async () => (await violations()).some((entry) => entry.startsWith('style-src-elem'))).toBe(true);
+}
+
+test.describe('the control: a context that Playwright did not make for the test is watched too (QLT-1085-02)', () => {
+  test.use({ expectCspViolations: ['style-src-elem'] });
+  let groupContext: BrowserContext | undefined;
+  let groupPage: Page | undefined;
+
+  test.beforeAll(async ({ browser }) => {
+    groupContext = await browser.newContext({ baseURL: PRODUCTION_URL });
+    groupPage = await groupContext.newPage();
+  });
+
+  test.afterAll(async () => {
+    await groupContext?.close();
+  });
+
+  test('DEF-054 (control): a page made in beforeAll and used with no fixture is watched', async () => {
+    if (groupPage === undefined) throw new Error('The beforeAll page was not made.');
+    await addStyleElementAndWaitForTheEvent(groupPage);
+  });
+
+  test('DEF-054 (control): a page the test makes with browser.newPage is watched', async ({ browser }) => {
+    const page = await browser.newPage({ baseURL: PRODUCTION_URL });
+    try {
+      await addStyleElementAndWaitForTheEvent(page);
+    } finally {
+      await page.close();
+    }
+  });
 });
 
 test('DEF-054: a redirect, a JSON answer and a static file carry the headers', async ({ page, request }) => {

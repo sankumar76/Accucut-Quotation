@@ -40,6 +40,10 @@ export interface UploadRecipe {
   readonly fileName: string;
   readonly type: string;
   readonly bytes: Uint8Array;
+  /** Text parts sent before the file, in order (the customer import's confirm: `password`, then `acknowledged`). */
+  readonly fields?: ReadonlyArray<readonly [name: string, value: string]>;
+  /** Headers the call carries beside the form's own (the confirm's token header). */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export interface CallContext {
@@ -150,9 +154,14 @@ function treatmentCall(method: HttpMethod, path: string): ValidCall | undefined 
 function customerCall(method: HttpMethod, path: string): ValidCall | undefined {
   switch (`${method} ${path}`) {
     case 'POST /api/v1/customers':
-      return { id: NO_RECIPE_ID, body: { name: 'Invented-customer-Z', shortName: 'INVZ' }, status: 201 };
+      // CR-04 (AC-9): the strict schema takes the five details and `phones`; every one of them is also sent, so a field that a role could write is exercised.
+      return {
+        id: NO_RECIPE_ID,
+        body: { name: 'Invented-customer-Z', shortName: 'INVZ', customerType: 'Invented type', state: 'Invented State', pincode: '999002', country: 'Invented Land', gstin: null, phones: ['+99 555 0143'] },
+        status: 201,
+      };
     case 'PATCH /api/v1/customers/[id]':
-      return { id: CUSTOMER_RECIPE_ID, body: { phone: '+99 555 0142' }, status: 200 };
+      return { id: CUSTOMER_RECIPE_ID, body: { phones: ['+99 555 0142'] }, status: 200 };
     case 'POST /api/v1/customers/[id]/reset-rates':
       return { id: CUSTOMER_RECIPE_ID, status: 200 };
     // STORY-02.07: the delete of the allowed role really deletes, so it names a customer of its own, not the canary the pages and the scan keep reading.
@@ -250,6 +259,10 @@ function estimateCall(method: HttpMethod, path: string, context: CallContext): V
       return { id, status: 409 };
     case 'POST /api/v1/estimates/[id]/unlock':
       return { id, body: { reason: 'Invented reason for the canary estimate.' }, status: 409 };
+    // CR-02 AQP-521: the canary estimate is never PREPARED (Calculate is refused for it at every state a test leaves it in), so a good reason is refused 409 by the state machine ("not prepared") for the two roles that may call it
+    // and writes nothing (no status move, no cleared figure, no audit entry). The refusal holds a fixed sentence and no figure, so the scan reads it. The rest of the order is `send-back-route.test.ts`'s.
+    case 'POST /api/v1/estimates/[id]/send-back':
+      return { id, body: { reason: 'Invented reason for the canary estimate.' }, status: 409 };
     // CR-01 item 7C: the canary estimate is never APPROVED (a Draft or a Prepared estimate at every state a test leaves it in), so a press is refused 409 by the state machine ("not approved") for the two roles that may
     // call it, writes nothing (no status move, no marker, no audit entry) and repeats. The refusal holds a fixed sentence and no figure, so the scan reads it. The rest of the order is `mark-quoted-route.test.ts`'s,
     // and the row lock and the CHECKs are `tests/integration/estimates/mark-quoted.test.ts`.
@@ -276,6 +289,20 @@ function estimateCall(method: HttpMethod, path: string, context: CallContext): V
     // of the upload is a text file called a picture: it passes the role, the estimate, the state and the part, and is refused by its content, 415, which changes nothing and repeats
     // at any state. The success path (a stored picture, the revisions, the same file again) is tested against the service and against PostgreSQL. Removing a picture the part
     // does not have changes nothing and answers 200. The picture the route serves is the canary's own (its ID is the estimate's too), a file and not JSON.
+    // STORY-14.02: the customer import's preview. The valid call is a text file called a workbook: it passes the role and is refused by its content (422 IMPORT_FILE_UNREADABLE) before a place is taken or a customer is read, so the role matrix needs no workbook and no database for it.
+    case 'POST /api/v1/customers/import/preview':
+      return { id, upload: { fileName: 'invented-customers.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: PLAIN_TEXT }, status: 422 };
+    // STORY-14.03: the customer import's confirm. The valid call is the Admin's own right password (`HARNESS_PASSWORD`, so the step-up passes and clears its count), no token and a text file: it is refused 409 IMPORT_PREVIEW_EXPIRED
+    // by the token before the file is read or the database is touched, so the role matrix needs no workbook and no database for it.
+    case 'POST /api/v1/customers/import/confirm':
+      return {
+        id,
+        upload: { fileName: 'invented-customers.xlsx', type: 'application/octet-stream', bytes: PLAIN_TEXT, fields: [['password', HARNESS_PASSWORD], ['acknowledged', '']] },
+        status: 409,
+      };
+    // STORY-14.04: the customer list's download. The valid call is a plain GET: the harness's portal holds no customer, so the file holds the headings only, and the entry is the harness's own.
+    case 'GET /api/v1/customers/export':
+      return { id, status: 200 };
     case 'PUT /api/v1/estimates/[id]/nodes/[nodeId]/image':
       return { id, upload: { fileName: 'invented-notes.png', type: 'image/png', bytes: PLAIN_TEXT }, status: 415 };
     case 'DELETE /api/v1/estimates/[id]/nodes/[nodeId]/image':

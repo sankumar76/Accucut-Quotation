@@ -53,7 +53,7 @@ describe('AC-2 (NFR-018): the kind icons', () => {
   it('draws a different shape for Main Assembly, Sub-Assembly, Part and Fastener, so the kind is told with no colour at all', () => {
     const shapes = NODE_KINDS.map((kind) => renderToStaticMarkup(createElement(NodeKindIcon, { kind })).match(/lucide-([a-z-]+)/)?.[1]);
     expect(new Set(shapes).size).toBe(4);
-    expect(shapes).toEqual(['layers', 'boxes', 'box', 'nut']);
+    expect(shapes).toEqual(['boxes', 'blocks', 'box', 'bolt']);
     expect(Object.keys(NODE_KIND_ICON).sort()).toEqual([...NODE_KINDS].sort());
   });
 
@@ -248,10 +248,10 @@ describe('AC-6 (NFR-002): the review tree is the same row, read-only', () => {
     for (const gone of ['role="tree"', 'treeitem', 'aria-level', 'aria-posinset', 'aria-setsize']) expect(html, gone).not.toContain(gone);
   });
 
-  it('puts the number and name on the first line and the figures, the count, the warning mark and the link on the second, with the legend of the icons at the foot', () => {
+  it('puts the number and name on the first line and the count, the warning mark and the link on the second, with the row\'s figure at its right end (DEF-174 slice 3a) and the legend of the icons at the foot', () => {
     const row = html.slice(html.indexOf('data-part-row="p1"'));
-    expect(row.indexOf('Plate')).toBeLessThan(row.indexOf('12.50'));
-    expect(row.indexOf('12.50')).toBeLessThan(row.indexOf('Quantity 0'));
+    expect(row.indexOf('Plate')).toBeLessThan(row.indexOf('Quantity 0'));
+    expect(row.indexOf('Quantity 0')).toBeLessThan(row.indexOf('12.50'));
     expect(html.indexOf('</nav>')).toBeLessThan(html.indexOf('data-tree-legend'));
   });
 

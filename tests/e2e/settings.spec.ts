@@ -1,8 +1,9 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { seedLateBackupAndFullDisk } from './support/job-runs';
 import { ADMIN_STATE, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-02.09 (AC-1, AC-2, AC-4, AC-5, AC-6, AC-7): SCR-15 "Settings", the Last backup line, at 360x800, 768x1024 and 1366x768 on the development server, as the E2E Admin and the E2E
@@ -39,7 +40,7 @@ test.describe('the Admin', () => {
 
     // The last good backup is the 9-day-old weekly row, written the way the spec writes it: a weekday, a date and a time in IST.
     await expect(main.getByText('Last good backup', { exact: true })).toBeVisible();
-    await expect(main.getByText(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} IST\. Finished without errors\.$/)).toBeVisible();
+    await expect(main.getByText(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST\. Finished without errors\.$/)).toBeVisible();
 
     const late = notice(page, 'Backup late');
     await expect(late).toContainText(LATE_SENTENCE);

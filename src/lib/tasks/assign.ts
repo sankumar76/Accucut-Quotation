@@ -1,6 +1,6 @@
 import { parseIstDateTime } from '../time';
 
-import { FOLDER_PATH_MAX_LENGTH, isUncPath } from './folder-path';
+import { FOLDER_PATH_MAX_LENGTH, folderPathProblem } from './folder-path';
 
 /**
  * The rules of "Assign task" (STORY-04.01 AC-3; UX spec SCR-04 "Form fields"; CR-01 item 6, AQP-390), written once and used twice: the form (`src/components/features/tasks`) runs
@@ -62,8 +62,11 @@ export const NOTES_MAX_LENGTH = 1_000;
 
 export const ENGINEER_MESSAGE = 'Choose an Engineer.';
 export const CUSTOMER_MESSAGE = 'Choose a customer.';
-export const FOLDER_PATH_MESSAGE = 'Enter the network folder path. It starts with two backslashes, like \\\\server\\share\\RFQ-123.';
-export const FOLDER_PATH_TOO_LONG_MESSAGE = `Keep the network folder path under ${FOLDER_PATH_MAX_LENGTH} characters.`;
+export const FOLDER_PATH_MESSAGE = 'Enter the folder path or link. Use a network path, a drive path or a web address.';
+export const FOLDER_PATH_TOO_LONG_MESSAGE = `Keep the folder path or link under ${FOLDER_PATH_MAX_LENGTH} characters.`;
+/** A control or hidden character: the character itself is never named, because it cannot be seen. */
+export const FOLDER_PATH_HIDDEN_MESSAGE = 'The folder path or link has a hidden character. Type it again instead of pasting it.';
+export const FOLDER_PATH_CREDENTIALS_MESSAGE = 'Remove the user name and password from the link. The folder is shown to everyone on the task and sent in e-mails.';
 export const DEADLINE_MESSAGE = 'Choose a deadline later than now.';
 export const TITLE_REQUIRED_MESSAGE = 'Enter a title.';
 export const TITLE_MESSAGE = `Keep the title under ${TITLE_MAX_LENGTH} characters.`;
@@ -88,9 +91,12 @@ export function joinDeadline(date: string, time: string): string {
   return date === '' || time === '' ? '' : `${date}T${time}`;
 }
 
+const PATH_MESSAGES = { form: FOLDER_PATH_MESSAGE, length: FOLDER_PATH_TOO_LONG_MESSAGE, hidden: FOLDER_PATH_HIDDEN_MESSAGE, credentials: FOLDER_PATH_CREDENTIALS_MESSAGE } as const;
+
+/** The message under the folder, or `undefined`. One message at most, in the order of `folderPathProblem`: the form, the length, a hidden character, a user name or password. */
 function pathProblem(path: string): string | undefined {
-  if (lengthOf(path) > FOLDER_PATH_MAX_LENGTH) return FOLDER_PATH_TOO_LONG_MESSAGE;
-  return isUncPath(path) ? undefined : FOLDER_PATH_MESSAGE;
+  const problem = folderPathProblem(path);
+  return problem === null ? undefined : PATH_MESSAGES[problem];
 }
 
 /** The message under the title, or `undefined`: required, and at most `TITLE_MAX_LENGTH` characters. */

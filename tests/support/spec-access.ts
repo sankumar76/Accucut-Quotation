@@ -14,7 +14,9 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/estimates/[code]/export': ['ADMIN', 'LEAD'], // Excel export (FR-070)
   '/masters/process': ['ADMIN'], // Masters
   '/masters/customers': ['ADMIN'],
-  '/masters/customers/[id]': ['ADMIN'], // SCR-12, the edit page
+  '/masters/customers/[id]': ['ADMIN'], // SCR-27, the customer page
+  '/masters/customers/import': ['ADMIN'], // SCR-28, the customer import (CR-04, STORY-14.02): the Admin's alone (BR-094)
+  '/masters/customers/new': ['ADMIN'], // SCR-27, the New customer page (CR-04 story 14.01)
   '/masters/materials': ['ADMIN'],
   '/config/fields': ['ADMIN', 'LEAD'], // Field and formula configuration: Admin edits, Lead views
   '/config/fields/[id]/formula': ['ADMIN'], // SCR-18, the formula editor: the Admin edits (STORY-08.02, NFR-001)
@@ -65,6 +67,9 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/api/v1/customers': ['ADMIN'], // SCR-12 (STORY-02.02): the Admin's alone (BR-004); an Engineer reads only the options list (names, no contact detail or rate)
   '/api/v1/customers/[id]': ['ADMIN'],
   '/api/v1/customers/[id]/reset-rates': ['ADMIN'],
+  '/api/v1/customers/import/confirm': ['ADMIN'], // SCR-28 (STORY-14.03): checks the Admin's password first and writes the good rows of the previewed file in one transaction; refused before a byte of the body is read for any other role
+  '/api/v1/customers/export': ['ADMIN'], // SCR-12, SCR-28 (STORY-14.04): the customer list as a file, refused before anything is read for any other role
+  '/api/v1/customers/import/preview': ['ADMIN'], // SCR-28 (STORY-14.02): reads a file and writes nothing, and is refused before a byte of the body is read for any other role
   // The API behind Assign task (SPEC section 5.1, SCR-04; architecture section 6 rows "Create task" and "Assign context", STORY-04.01): a Lead and an Admin assign, an Engineer never does (BR-004, CR-33).
   // Two rows, one per method, because the roles differ (STORY-04.02): the queue read is for every role (an Engineer is answered with their own tasks), the assignment is not.
   'GET /api/v1/tasks': ['ADMIN', 'LEAD', 'ENGINEER'],
@@ -82,6 +87,8 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   'GET /api/v1/estimates/[id]/unlock-preview': ['ADMIN', 'LEAD'],
   'POST /api/v1/estimates/[id]/unlock': ['ADMIN', 'LEAD'],
   // CR-01 item 7C (SCR-06's Mark as quoted; architecture section 4.12 c: A L): an Engineer is refused with the fixed 403 before the ID is looked at (NFR-002, CR-33).
+  // CR-02 AQP-521 (Send back to Engineer): the same two roles; an Engineer is refused with the fixed 403 before the ID is looked at.
+  'POST /api/v1/estimates/[id]/send-back': ['ADMIN', 'LEAD'],
   'POST /api/v1/estimates/[id]/quoted': ['ADMIN', 'LEAD'],
   // CR-01 item 7D (SCR-06's Ignore and Restore; architecture section 4.12 c: A L): an Engineer is refused with the fixed 403 before the ID is looked at (NFR-002, CR-33).
   'POST /api/v1/estimates/[id]/ignore': ['ADMIN', 'LEAD'],

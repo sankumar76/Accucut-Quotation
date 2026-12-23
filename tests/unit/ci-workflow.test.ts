@@ -181,14 +181,14 @@ describe('CI workflow', () => {
     expect(step).not.toMatch(/^\s*if:/m);
   });
 
-  it('AQP-276 AC-2 (AQP-227 AC-1): the shard count is one constant, the length of the matrix, and it is exactly [1, 2, 3, 4]', () => {
+  it('AQP-276 AC-2 (AQP-227 AC-1): the shard count is one constant, the length of the matrix, and it is exactly [1, 2, 3, 4, 5] (AQP-575)', () => {
     const list = /^ {8}shard: \[([\d, ]+)\]$/m.exec(jobText('e2e'))?.[1];
     expect(list, 'e2e job: matrix.shard must stay a one-line list at 8 spaces').toBeDefined();
     const shards = (list ?? '').split(',').map((entry) => Number(entry.trim()));
-    // Pinned to four shards (test strategy 10.5 item 12): a silent return to three fails here, and a fifth shard needs
+    // Pinned to five shards (test strategy 10.5 item 13): a silent return to four fails here, and a sixth shard needs
     // test strategy 10.5 to say so first, then this line. Nothing else in the strategy may change the count at run
     // time (`include`, `exclude`, `max-parallel`): tests/unit/ci-workflow-shards.test.ts.
-    expect(shards).toEqual([1, 2, 3, 4]);
+    expect(shards).toEqual([1, 2, 3, 4, 5]);
     // The total is read from the matrix, never written a second time.
     expect(WORKFLOW).not.toMatch(/--shard[= ]"?\d/);
     expect(WORKFLOW).not.toMatch(/\bSHARD_TOTAL:\s*'?\d/);

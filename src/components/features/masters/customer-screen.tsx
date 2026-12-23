@@ -1,28 +1,30 @@
 'use client';
 
-import { Plus } from 'lucide-react';
 import { useRef } from 'react';
 
-import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
 import { PageHeader } from '@/components/shared/page-header';
-import { Button } from '@/components/ui/button';
+import { SkeletonBlock } from '@/components/shared/states';
 import { Card } from '@/components/ui/card';
 import type { CustomerSummaryRow } from '@/lib/masters/customers-client';
 
+import { AddCustomerLink } from './customer-add-link';
+import { ImportCustomersLink } from './customer-import-link';
+import { DOWNLOAD_NOTE_ID, downloadNoteId, LIST_NOTE, SELECT_NOTE } from './customer-list-download-texts';
+import { CustomerListDownloadButton, CustomerListDownloadNotice, LIST_WORDS } from './customer-list-download-view';
+import { LOADING_CUSTOMER } from './customer-record-texts';
 import { CustomerResults } from './customer-results';
 import {
-  ADD_CUSTOMER,
   CUSTOMER_SEARCH_LABEL,
   CUSTOMER_SEARCH_PLACEHOLDER,
   CUSTOMERS_DESCRIPTION,
   CUSTOMERS_TITLE,
 } from './customer-texts';
 import { MasterDialogsFailed } from './master-dialogs-failed';
-import { isOpener } from './master-opener';
 import { MasterSearchBox } from './master-search-box';
-import { BREAK_LONG_NAMES, FAILED_CONFIRMATION_TITLE, FAILED_DIALOGS_TITLE } from './master-texts';
-import { useCustomers, type CustomersState } from './use-customers';
+import { BREAK_LONG_NAMES, FAILED_CONFIRMATION_TITLE } from './master-texts';
+import { useCustomerListDownload } from './use-customer-list-download';
+import { useCustomers } from './use-customers';
 
 /**
  * SCR-12 "Customer master", the list (STORY-02.02 AC-1, AC-8). It lays out the page and hands everything else to `useCustomers`: the list the server
@@ -36,51 +38,63 @@ import { useCustomers, type CustomersState } from './use-customers';
  * loading state is the list being read again.
  */
 
+const OPENING_ROWS = 4;
+
 export interface CustomerScreenProps {
   readonly initialItems: ReadonlyArray<CustomerSummaryRow>;
 }
 
-function AddCustomerButton({ customers }: { readonly customers: CustomersState }) {
-  const { dialog } = customers;
-  const busy = isOpener(dialog.pressed, null, 'add') && dialog.loader.pending;
-  return (
-    <Button data-action="add" {...(busy ? { 'aria-busy': true } : {})} onClick={(event) => customers.onAdd(event.detail === 0)}>
-      <Icon icon={Plus} />
-      {ADD_CUSTOMER}
-    </Button>
-  );
-}
-
 export function CustomerScreen({ initialItems }: CustomerScreenProps) {
   const customers = useCustomers(initialItems);
-  const { list, dialog, remove, notice } = customers;
+  const download = useCustomerListDownload();
+  const { list, remove, notice } = customers;
+  // The two muted lines are about the customers there are: with none, the empty state says what the download is for.
+  const hasCustomers = list.items.length > 0;
+  // The button names a note as its description only while that note is in the page (the error, the skeleton and the opening skeleton draw neither).
+  const describedBy = downloadNoteId({ hasCustomers, opening: customers.opening, failed: list.status === 'error', skeleton: list.showSkeleton });
   const search = useRef<HTMLInputElement>(null);
-  const Dialog = dialog.loader.shown ? dialog.loader.Overlay : null;
   const DeleteDialogs = remove.loader.shown ? remove.loader.Overlay : null;
 
   return (
     <>
-      <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={<AddCustomerButton customers={customers} />} />
-      {dialog.loader.failed ? <MasterDialogsFailed title={FAILED_DIALOGS_TITLE} /> : null}
+      <PageHeader title={CUSTOMERS_TITLE} description={CUSTOMERS_DESCRIPTION} actions={
+          <div className="flex flex-wrap gap-s-3">
+            <CustomerListDownloadButton download={download} {...(describedBy === undefined ? {} : { describedBy })} />
+            <ImportCustomersLink />
+            <AddCustomerLink />
+          </div>
+        }
+      />
+      <CustomerListDownloadNotice state={download.state} words={LIST_WORDS} />
       {remove.loader.failed ? <MasterDialogsFailed title={FAILED_CONFIRMATION_TITLE} /> : null}
       {notice === null ? null : (
         <Notice tone={notice.tone} role="status" className={BREAK_LONG_NAMES} {...(notice.title === undefined ? {} : { title: notice.title })}>
           {notice.text}
         </Notice>
       )}
-      <Card aria-busy={list.status === 'loading' || undefined}>
-        <MasterSearchBox
-          id="customer-search"
-          label={CUSTOMER_SEARCH_LABEL}
-          placeholder={CUSTOMER_SEARCH_PLACEHOLDER}
-          query={list.query}
-          onChange={list.setQuery}
-          inputRef={search}
-        />
-        <CustomerResults customers={customers} changeSaved={notice !== null} />
-      </Card>
-      {Dialog === null ? null : (
-        <Dialog open={dialog.open} onClose={() => dialog.setOpen(false)} onSaved={customers.onSaved} onCloseAutoFocus={customers.onCloseAutoFocus} />
+      {customers.opening ? (
+        // The customer page's Loading state (SCR-27), in place of the list's card until the page arrives: four skeleton rows, `aria-busy`, a hidden "Loading customer" in a polite live region, no spinner (SQR-08).
+        <Card>
+          <SkeletonBlock rows={OPENING_ROWS} delayMs={0} label={LOADING_CUSTOMER} />
+        </Card>
+      ) : (
+        <Card aria-busy={list.status === 'loading' || undefined}>
+          <MasterSearchBox
+            id="customer-search"
+            label={CUSTOMER_SEARCH_LABEL}
+            placeholder={CUSTOMER_SEARCH_PLACEHOLDER}
+            query={list.query}
+            onChange={list.setQuery}
+            inputRef={search}
+          />
+          {hasCustomers ? (
+            <div className="flex flex-col gap-s-1 px-s-4 pt-s-3 text-label text-ink-2 md:px-s-5">
+              <p>{SELECT_NOTE}</p>
+              <p id={DOWNLOAD_NOTE_ID}>{LIST_NOTE}</p>
+            </div>
+          ) : null}
+          <CustomerResults customers={customers} changeSaved={notice !== null} />
+        </Card>
       )}
       {DeleteDialogs === null ? null : (
         <DeleteDialogs

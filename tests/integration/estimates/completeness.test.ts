@@ -9,6 +9,7 @@ import { createMasterRepository } from '@/server/repositories/master-repository'
 import { createTransactionRunner } from '@/server/repositories/transaction';
 import { createEstimateService, type EstimateService, type EstimateViewer } from '@/server/services/estimate-service';
 
+import { auditFor, withAuditContext } from '../../support/customer-change';
 import { insertPersonAsOwner } from '../../support/audit-database';
 import { openAuthDatabase, type AuthDatabase } from '../../support/auth-database';
 import { TREE500_NODE_COUNT } from '../../support/builders/tree500';
@@ -16,6 +17,7 @@ import { completePartInputs, fieldIdOf } from '../../support/complete-part';
 import { defined } from '../../support/defined';
 import { smallPng } from '../../support/pictures';
 import { seedConfig } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.11 AC-2, AC-3 (FR-057; FR-055) against real PostgreSQL in a throwaway database: the tree, the save of a part's inputs and a picture change answer the **same word** for the same part, by the
@@ -35,7 +37,8 @@ let taskCounter = 0;
 
 beforeAll(async () => {
   db = await openAuthDatabase();
-  service = createEstimateService({
+  service = withAuditContext(createEstimateService({
+    audit: auditFor(db),
     estimates: createEstimateRepository(db.prisma),
     nodes: createEstimateNodeRepository(db.prisma),
     images: createImageRepository(db.prisma),
@@ -43,7 +46,7 @@ beforeAll(async () => {
     materials: createMasterRepository(db.prisma),
     currentConfiguration: () => Promise.resolve(seedConfig),
     configurationById: () => Promise.resolve(seedConfig),
-  });
+  }));
   leadId = await insertPersonAsOwner(db, 'Completeness Lead', 'LEAD');
   arjunId = await insertPersonAsOwner(db, 'Completeness Arjun', 'ENGINEER');
 });
@@ -67,7 +70,7 @@ async function setUpParts(parts: number): Promise<string[]> {
   );
   estimateId = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
   const ids: string[] = [];
-  for (let index = 0; index < parts; index += 1) ids.push((await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
+  for (let index = 0; index < parts; index += 1) ids.push(await makePart(db.owner, (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId));
   return ids;
 }
 

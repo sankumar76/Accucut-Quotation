@@ -17,6 +17,8 @@ const state = {
   revision: 1,
   inputs: {} as Record<string, string>,
   sent: [] as SentSave[],
+  /** For each save in `sent`, in order: was it asked to survive the page going away (`keepalive`)? */
+  keepalive: [] as boolean[],
   hold: null as Promise<void> | null,
   /** The number (1 is the first save since `reset`) of the save that waits for `hold`, or 0 for the next one. */
   holdAt: 0,
@@ -24,6 +26,7 @@ const state = {
   failAfterHold: false,
   refuseNext: false,
   ignoredNext: false,
+  lockedNext: null as string | null,
   churn: false,
 };
 
@@ -35,12 +38,14 @@ export const partServer = {
     state.revision = 1;
     state.inputs = { ...inputs };
     state.sent = [];
+    state.keepalive = [];
     state.hold = null;
     state.holdAt = 0;
     state.failNext = false;
     state.failAfterHold = false;
     state.refuseNext = false;
     state.ignoredNext = false;
+    state.lockedNext = null;
     state.churn = false;
   },
   /** The nth save since `reset` (1 is the first) waits until the returned function is called. */
@@ -65,6 +70,10 @@ export const partServer = {
   ignoreNextSave(): void {
     state.ignoredNext = true;
   },
+  /** The next save is refused 409 with this code (`ESTIMATE_APPROVED_IS_LOCKED` or `ESTIMATE_NOT_EDITABLE`): the estimate was approved, or taken out of the editable states, while a Lead or an Admin typed (ED-12). Nothing is stored. */
+  lockNextSave(code: string): void {
+    state.lockedNext = code;
+  },
   /** While on, somebody else saves just before every save of this tab arrives, so every save is refused with 409. */
   churn(on: boolean): void {
     state.churn = on;
@@ -85,6 +94,9 @@ export const partServer = {
   get sent(): ReadonlyArray<SentSave> {
     return state.sent;
   },
+  get keepalive(): ReadonlyArray<boolean> {
+    return state.keepalive;
+  },
   get inputs(): Readonly<Record<string, string>> {
     return state.inputs;
   },
@@ -92,8 +104,9 @@ export const partServer = {
     return state.revision;
   },
   load: (): Promise<Outcome<PartInputs>> => Promise.resolve({ status: 'ok', value: view() }),
-  async save(_estimateId: string, _nodeId: string, request: SaveInputsRequest): Promise<Outcome<PartInputs>> {
+  async save(_estimateId: string, _nodeId: string, request: SaveInputsRequest, _doFetch?: unknown, keepalive = false): Promise<Outcome<PartInputs>> {
     state.sent.push({ revision: request.revision, values: { ...request.values } });
+    state.keepalive.push(keepalive);
     if (state.failNext) {
       state.failNext = false;
       return { status: 'failed' };
@@ -101,6 +114,11 @@ export const partServer = {
     if (state.ignoredNext) {
       state.ignoredNext = false;
       return { status: 'refused', httpStatus: 409, code: 'ESTIMATE_IGNORED', title: 'This estimate is ignored. Restore it first.', fields: {}, body: {} };
+    }
+    if (state.lockedNext !== null) {
+      const code = state.lockedNext;
+      state.lockedNext = null;
+      return { status: 'refused', httpStatus: 409, code, title: 'This estimate can no longer be changed.', fields: {}, body: {} };
     }
     if (state.refuseNext) {
       state.refuseNext = false;

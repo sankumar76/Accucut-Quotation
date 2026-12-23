@@ -1,10 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { E2E_PASSWORD, readEstimateState, useFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { APPROVED_PRICE, approvedEstimate, cancelThroughTheApi, latestApprovalIdOf, readCancel, signInAsTheAdmin, unlockThroughTheApi } from './support/approved-estimate';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-06.12 (AC-1 to AC-10; FR-107, NFR-002, NFR-004, NFR-007, NFR-016 to NFR-018): Cancel approval, SCR-06 and its dialog, for the Admin at `/estimates/<code>`, at 360x800, 768x1024 and 1366x768. Each test makes an
@@ -48,7 +49,7 @@ async function openedAsAdmin(page: Page, testInfo: Parameters<typeof approvedEst
   const admin = await signInAsTheAdmin(page);
   const response = await page.goto(`/estimates/${approved.code}`);
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(approved.code);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${approved.code}`);
   await expect(cancelButton(page)).toBeEnabled();
   await waitUntilHydrated(page, '#review-cancel');
   return { ...approved, admin };
@@ -61,13 +62,24 @@ async function openDialog(page: Page, code: string): Promise<Locator> {
   return dialog;
 }
 
+/**
+ * An estimate approved through the API by a Lead of the test's own and then cancelled through the API by the Admin, with the Admin signed in when this returns. It is the world the views of a cancelled approval start
+ * from (AC-6, AC-7), so the Lead's case and the Engineer's case spend their 30 s on the view and not on a second cancel through the dialog, which the Admin's case makes (DEF-084).
+ */
+async function cancelledByTheAdmin(page: Page, testInfo: Parameters<typeof approvedEstimate>[1]) {
+  const approved = await approvedEstimate(page, testInfo);
+  const admin = await signInAsTheAdmin(page);
+  expect(await cancelThroughTheApi(page, approved.owner.id, REASON), 'the Admin\'s cancel').toBe(200);
+  return { ...approved, admin };
+}
+
 test.describe('AC-1, AC-2, AC-8: the button and the dialog', () => {
   test('a Lead has no button and is told who can, and a direct request is the 403; the Admin has a danger button beside Unlock, and the dialog opens with focus on "Keep the approval", asks for the reason and the password, keeps focus inside, scrolls no way sideways, has no axe violation, and Escape sends nothing', async ({ page }, testInfo) => {
     const approved = await approvedEstimate(page, testInfo);
     // The Lead who approved is signed in: the page has the line and no button, and a request made by hand is the fixed 403.
     const asLead = await page.goto(`/estimates/${approved.code}`);
     expect(asLead?.status()).toBe(200);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(approved.code);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${approved.code}`);
     await expect(page.getByText('Only the Admin can cancel an approval.')).toBeVisible();
     await expect(cancelButton(page)).toHaveCount(0);
     const approvalId = await latestApprovalIdOf(approved.owner.id);
@@ -127,8 +139,8 @@ test.describe('AC-1, AC-2, AC-8: the button and the dialog', () => {
 });
 
 test.describe('AC-3, AC-6, AC-7: a good cancel', () => {
-  test('shows "Cancelling" while it is under way, then the Draft with the notice, BO "Approval cancelled", Recalculate and Approve off; a Lead sees the same with no button; the Engineer sees no price; the password is in no audit row', async ({ page }, testInfo) => {
-    const { code, owner, lead, admin } = await openedAsAdmin(page, testInfo);
+  test('the Admin\'s cancel shows "Cancelling" while it is under way, then the Draft with the notice, BO "Approval cancelled", Recalculate and Approve off; the password is in no audit row', async ({ page }, testInfo) => {
+    const { code, owner, admin } = await openedAsAdmin(page, testInfo);
     await page.route(CANCEL_ROUTE, async (route) => {
       await new Promise<void>((resolve) => {
         setTimeout(resolve, SLOW_MILLISECONDS);
@@ -154,7 +166,7 @@ test.describe('AC-3, AC-6, AC-7: a good cancel', () => {
     const notice = noticeOf(page);
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(`by ${admin.name}.`);
-    await expect(notice).toContainText(/Approval cancelled on \d{2} \w{3} \d{4}, \d{2}:\d{2} IST by /);
+    await expect(notice).toContainText(/Approval cancelled on \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} IST by /);
     await expect(notice).toContainText(`Reason: ${REASON}`);
     await expect(notice).toContainText(`The estimate is a Draft and the task is back in ${owner.name}'s Open queue.`);
     await expect(notice).toContainText('The price stays on screen, marked "Approval cancelled", and is not in the Excel file.');
@@ -170,16 +182,20 @@ test.describe('AC-3, AC-6, AC-7: a good cancel', () => {
     // STORY-07.07: Download is now the link (no reason line under it), so the page is shorter and the focused notice leaves the folder link half behind the sticky top bar at 768 px. The scan reads the page where it stands, so it is made from the top, as after a page load (the same step as insert-field.spec.ts).
     await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page);
+  });
 
-    // AC-6: a Lead sees the same, with no button, and is told only the Admin can remove it.
+  test('AC-6: a Lead sees the same, with no button, and is told only the Admin can remove it', async ({ page }, testInfo) => {
+    const { code, lead, admin } = await cancelledByTheAdmin(page, testInfo);
     await signInAs(page, lead);
     await page.goto(`/estimates/${code}`);
     await expect(noticeOf(page)).toContainText(`by ${admin.name}.`);
     await expect(noticeOf(page)).toContainText('Only the Admin can remove it.');
     await expect(tiles(page)).toContainText('Approval cancelled');
     await expect(cancelButton(page)).toHaveCount(0);
+  });
 
-    // The Engineer, on the same address, finds the estimate editable again and sees no price (NFR-002).
+  test('AC-7 (NFR-002): the Engineer finds the estimate editable again and sees no price', async ({ page }, testInfo) => {
+    const { code, owner } = await cancelledByTheAdmin(page, testInfo);
     await signInAs(page, owner);
     const own = await page.goto(`/estimates/${code}`);
     expect(own?.status()).toBe(200);

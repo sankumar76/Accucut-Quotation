@@ -42,6 +42,8 @@ import {
   testSentBody,
   TESTING_LABEL,
 } from './texts';
+import { GuardedForm } from '@/components/shared/guarded-form';
+import { SubmitButton } from '@/components/shared/submit-button';
 
 export interface AlertsCardProps {
   readonly initial: { readonly alertsEnabled: boolean; readonly senderName: string; readonly senderAddress: string };
@@ -136,7 +138,7 @@ export function AlertsCard({ initial, emailEnabled, adminAddress }: AlertsCardPr
 
   return (
     <Card>
-      <form noValidate aria-label={ALERTS_HEADING} onSubmit={(event) => void onSubmit(event)}>
+      <GuardedForm noValidate aria-label={ALERTS_HEADING} onSubmit={(event) => void onSubmit(event)}>
         <CardHeader>
           <CardTitle>{ALERTS_HEADING}</CardTitle>
         </CardHeader>
@@ -214,15 +216,15 @@ export function AlertsCard({ initial, emailEnabled, adminAddress }: AlertsCardPr
           </div>
         </CardContent>
         <CardFooter>
-          <Button type="submit" loading={saving} disabled={testing}>
+          <SubmitButton loading={saving} disabled={testing}>
             {saving ? SAVING_LABEL : SAVE_LABEL}
-          </Button>
+          </SubmitButton>
           <Button type="button" variant="secondary" loading={testing} disabled={saving} onClick={() => void onTest()}>
             {testing ? TESTING_LABEL : TEST_LABEL}
           </Button>
           <p className="min-w-0 basis-full text-label text-ink-3">{testHint(adminAddress)}</p>
         </CardFooter>
-      </form>
+      </GuardedForm>
     </Card>
   );
 }

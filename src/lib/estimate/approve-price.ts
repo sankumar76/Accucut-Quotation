@@ -1,3 +1,4 @@
+import { withLeadingZero } from '../masters/master-rules';
 import { toTwoPlaces } from '../money';
 
 import { textTooLongMessage, validateTextInput, type InputCheck } from './validation';
@@ -21,7 +22,7 @@ export const PRICE_MESSAGE = 'Enter a price in rupees, 0 or more, with up to 2 d
 export const MAX_REASON_LENGTH = 500;
 
 /** Is this text a price the server would accept? Surrounding spaces are ignored. */
-export const isPrice = (text: string): boolean => PRICE_PATTERN.test(text.trim());
+export const isPrice = (text: string): boolean => PRICE_PATTERN.test(withLeadingZero(text.trim()));
 
 /**
  * What the field starts with: the calculated total (BL) as rupees with two decimals. BL is held to more places than a price takes, so it is rounded half away from zero, as a screen shows it (`toTwoPlaces`);

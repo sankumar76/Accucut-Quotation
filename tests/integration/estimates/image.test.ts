@@ -9,11 +9,13 @@ import { createTransactionRunner } from '@/server/repositories/transaction';
 import { createEstimateService, ESTIMATE_NOT_EDITABLE_CODE, type EstimateService, type EstimateViewer } from '@/server/services/estimate-service';
 import { sha256Of } from '@/server/services/image-service';
 
+import { auditFor, withAuditContext } from '../../support/customer-change';
 import { insertPersonAsOwner } from '../../support/audit-database';
 import { openAuthDatabase, type AuthDatabase } from '../../support/auth-database';
 import { defined } from '../../support/defined';
 import { jpegOfSize, PLAIN_TEXT, pngOfSize, smallGif, smallPng, smallWebp, SVG_TEXT } from '../../support/pictures';
 import { seedConfig } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.07 T6 (AC-1, AC-2, AC-4, AC-5, AC-6, AC-7; ADR-013; NFR-005) against real PostgreSQL in a throwaway database: the estimate service over the real repositories. What only the
@@ -41,7 +43,8 @@ const nodeRepository = (): ReturnType<typeof createEstimateNodeRepository> => cr
 const imageRepository = (): ReturnType<typeof createImageRepository> => createImageRepository(db.prisma);
 
 const buildService = (estimates = estimateRepository()): EstimateService =>
-  createEstimateService({
+  withAuditContext(createEstimateService({
+    audit: auditFor(db),
     estimates,
     nodes: nodeRepository(),
     images: imageRepository(),
@@ -49,7 +52,7 @@ const buildService = (estimates = estimateRepository()): EstimateService =>
     materials: createMasterRepository(db.prisma),
     currentConfiguration: () => Promise.resolve(seedConfig),
     configurationById: () => Promise.resolve(seedConfig),
-  });
+  }));
 
 beforeAll(async () => {
   db = await openAuthDatabase();
@@ -78,8 +81,8 @@ async function setUpEstimate(status: 'DRAFT' | 'PREPARED' | 'APPROVED' = 'DRAFT'
   );
   const estimate = await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id]);
   const estimateId = defined(estimate.rows[0]).id;
-  const first = (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
-  const second = (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+  const first = await makePart(db.owner, (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
+  const second = await makePart(db.owner, (await service.addPart(arjun(), estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
   if (status !== 'DRAFT') await db.owner.query('UPDATE estimates SET status = $2::estimate_status WHERE id = $1::uuid', [estimateId, status]);
   return { estimateId, first, second };
 }

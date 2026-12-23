@@ -33,13 +33,13 @@ const dto = (tasks: ReadonlyArray<DailyDigestTask> = [task()], overrides: Partia
 describe('AC-4: the words of the message, in HTML and in plain text', () => {
   it('has the subject with the IST date, the count at the time of the run, a row per task and the "Open my tasks" link, in both bodies', () => {
     const { subject, html, text } = renderDailyDigest(dto());
-    expect(subject).toBe('Your overdue tasks, 20 Nov 2026');
+    expect(subject).toBe('Your overdue tasks, 20/11/2026');
     const lines = [
       'You have 1 overdue task as of 11:00 IST today.',
       'Q-2026-0042',
       'Hopper cover',
       'Invented Boss',
-      '20 Nov 2026, 06:00 IST',
+      '20/11/2026, 06:00 IST',
       '5 h',
       `${ORIGIN}/estimates/Q-2026-0042`,
       'Open my tasks',
@@ -95,7 +95,7 @@ describe('AC-4: the words of the message, in HTML and in plain text', () => {
 
   it('writes a 23:30 IST deadline as 23:30 IST on its own day, not the UTC day (NFR-015)', () => {
     const { text } = renderDailyDigest(dto([task({ deadlineAt: new Date('2026-11-19T18:00:00.000Z') })]));
-    expect(text).toContain('19 Nov 2026, 23:30 IST');
+    expect(text).toContain('19/11/2026, 23:30 IST');
   });
 
   it('escapes user text in HTML: a title or a name with markup cannot change the message', () => {

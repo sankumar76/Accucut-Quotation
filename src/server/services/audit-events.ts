@@ -2,16 +2,21 @@ import { z } from 'zod';
 
 import type { AuditCategoryId } from '../../lib/audit/categories';
 import { roleLabel } from '../../lib/auth/roles';
+import { CUSTOMER_LIST_FILE_NAME } from '../../lib/export/customer-list-file-name';
 import { describeDeleteAfter, describeDeleteBefore } from '../../lib/config/field-delete-audit';
 import { describeInsertAudit, describeInsertBefore } from '../../lib/config/field-insert-audit';
 import { describeRevertAfter, describeRevertBefore } from '../../lib/config/revert';
 import { MAX_REASON_LENGTH } from '../../lib/estimate/approve-price';
 import { IGNORE_REMARKS_MAX_LENGTH } from '../../lib/estimate/ignore-words';
+import { MAX_ENTRY_FIELDS } from '../../lib/estimate/input-change';
+import { NODE_KIND_NAMES, NODE_KINDS } from '../../lib/estimate/node-kinds';
 import { ESTIMATE_STATUSES, type EstimateStatus } from '../../lib/estimate/state-machine';
 import { taskStatusOf } from '../../lib/estimate/task-status';
 import { QTY_ZERO_CODE } from '../../lib/estimate/warning-copy';
 import { FIELD_KINDS } from '../../lib/fields/types';
 import { formatRupees } from '../../lib/money';
+import { CUSTOMER_AUDIT_DETAILS, type CustomerAuditDetail } from '../../lib/masters/customer-details';
+import { appliedWords, customerImportSummaryAfterSchema, importPreviewedSchema, previewedWords } from '../../lib/masters/customer-import-result';
 import { CONTACT_FIELD_NAMES, type ContactFieldName } from '../../lib/masters/customers';
 import { EXCHANGE_RATE_FIELDS, EXCHANGE_RATE_LABELS } from '../../lib/masters/exchange-rates';
 import { RUPEE } from '../../lib/masters/master-rules';
@@ -114,6 +119,34 @@ function defineEvent<Before extends StoredShape, After extends StoredShape>(
 // ---- Shape of the estimate's customer change (SCR-16 "Task change"; CR-01 item 6) --------------------------------------------------
 /** The customer an estimate was for or is for: the name and the short name, or null for an estimate that had none. Names only: no contact detail and no rate. */
 const estimateCustomerState = z.strictObject({ customer: z.strictObject({ name: z.string().min(1), shortName: z.string().min(1) }).nullable() });
+
+// ---- The shapes of a Lead's or an Admin's changes of inputs, pictures and the tree (DEF-131 stage 2; architecture note lead-admin-input-edit-2026-11-27, sections 3.4 and 3.9) ----------------------------------
+// Every state is strict, so no figure, rate, formula or input value of a deleted row has a key to sit in (NFR-002, NFR-007). The actor's role is kept in the after state (an entry has no role column and a role can change
+// later), and it can only be a Lead or an Admin: the Engineer's own writes are not audited.
+const inputActorRole = z.enum(['LEAD', 'ADMIN']);
+/** The most rows a delete entry lists; a bigger delete says so (`truncated`) and keeps the count. */
+export const DELETED_ROWS_LISTED = 100;
+const inputField = z.strictObject({ letter: z.string().min(1).max(10), label: z.string().min(1).max(200), value: z.string().max(2_000).nullable() });
+const inputPart = z.strictObject({ slNo: z.string().min(1).max(60), name: z.string().max(200) });
+const inputsBefore = z.strictObject({ part: inputPart, fields: z.array(inputField).min(1).max(MAX_ENTRY_FIELDS) });
+const inputsAfter = z.strictObject({ actorRole: inputActorRole, part: inputPart, fields: z.array(inputField).min(1).max(MAX_ENTRY_FIELDS) });
+const treeKind = z.enum(NODE_KINDS);
+const treeRow = z.strictObject({ slNo: z.string().min(1).max(60), name: z.string().max(200), kind: treeKind });
+const partAddedAfter = z.strictObject({ actorRole: inputActorRole, part: z.strictObject({ slNo: z.string().min(1).max(60), kind: treeKind }), parent: inputPart.nullable() });
+const partMovedBefore = z.strictObject({ part: treeRow });
+const partMovedAfter = z.strictObject({ actorRole: inputActorRole, part: treeRow });
+// Two shapes and no optional key (an optional key is not JSON): the whole list, or the first rows of it with `truncated: true`.
+const deletedList = { part: treeRow, rows: z.number().int().min(1), list: z.array(treeRow).max(DELETED_ROWS_LISTED) };
+const partDeletedBefore = z.union([z.strictObject(deletedList), z.strictObject({ ...deletedList, truncated: z.literal(true) })]);
+const partDeletedAfter = z.strictObject({ actorRole: inputActorRole });
+
+const describeRow = (row: { readonly slNo: string; readonly name: string }): string => (row.name === '' ? row.slNo : `${row.slNo} ${row.name}`);
+/** "1.4 Top cover: Length 450; Width Not entered": the part, then each changed field with its text (a blank is "Not entered"). */
+const describeInputFields = (state: z.output<typeof inputsBefore>): string => `${describeRow(state.part)}: ${state.fields.map((field) => `${field.label} ${field.value ?? 'Not entered'}`).join('; ')}`;
+function describeRowsDeleted(before: z.output<typeof partDeletedBefore>): string {
+  const under = before.rows - 1;
+  return under === 0 ? describeRow(before.part) : `${describeRow(before.part)} and ${String(under)} ${under === 1 ? 'row' : 'rows'} under it`;
+}
 
 /** "Brightwater Controls (BWC)", or "No customer" for an estimate that had none. */
 function describeEstimateCustomer(state: z.output<typeof estimateCustomerState>): string {
@@ -243,7 +276,7 @@ const describeWarnedRow = (row: z.output<typeof warnedRow>): string => (row.labe
 const assignmentState = z.strictObject({ engineer: z.strictObject({ id: z.string().min(1), name: z.string().min(1) }), deadlineAt: z.iso.datetime() });
 
 /**
- * "Arjun Rao to Meera Nair" for an Engineer and "03 Nov 2026, 17:00 IST to 04 Nov 2026, 12:00 IST" for a deadline (SCR-16, AC-4), split at the arrow of "Before to after". A change of both gives both on each side,
+ * "Arjun Rao to Meera Nair" for an Engineer and "03/11/2026, 17:00 IST to 04/11/2026, 12:00 IST" for a deadline (SCR-16, AC-4), split at the arrow of "Before to after". A change of both gives both on each side,
  * the Engineer first: one entry for one save (decision D-g). An entry whose two sides are equal (a save that changed nothing writes none) shows both, so the words are never empty.
  */
 function describeReassigned(before: z.output<typeof assignmentState>, after: z.output<typeof assignmentState>): AuditChangeText {
@@ -311,29 +344,58 @@ const customerRateState = z.strictObject({
 });
 
 /**
- * A customer as the log keeps it. `contact` names the contact fields that were given (a create) or changed (an edit), the same list on both sides, and
- * **never their values**: the log is append-only, a phone number or an address is personal data, and erasure waits on Q-26 (data minimisation, as for the
+ * A customer as the log keeps it. `details` (CR-04, AQP-582 AC-7, sizing 3.7) names the fields that were given (a create) or changed (an edit or a restore), the same list on both sides, and **never their values**:
+ * exactly the nine names of `CUSTOMER_AUDIT_DETAILS`, each shown on SCR-16 in one word (`CUSTOMER_DETAIL_WORDS`). `name` is not one of them: it shows through the Name the entry keeps. `via: 'import'` (optional) says the
+ * entry was written by the Excel import; a hand add has none, and every entry written before CR-04 still parses. `contact` is the key of an entry written before CR-04 (`phone`, `email`, `address`): it stays readable and
+ * is never written again. In both, the log is append-only, a phone number or an address is personal data, and erasure waits on Q-26 (data minimisation, as for the
  * user events). The ID and the name label the entry; `name` is kept in the state as well, so an edit shows the old name and the new one. `shortName` (CR-01 item 6, AQP-390) is kept beside it: it is
  * class Internal and not contact data, so its value may be logged. It reads as null from an entry written before CR-01 (the key is absent there), so such an entry still reads; every entry written now has it.
  */
 const customerState = z.strictObject({
   name: z.string().min(1),
   shortName: z.string().min(1).nullable().default(null),
-  contact: z.array(z.enum(CONTACT_FIELD_NAMES)),
+  contact: z.array(z.enum(CONTACT_FIELD_NAMES)).default([]),
+  details: z.array(z.enum(CUSTOMER_AUDIT_DETAILS)).default([]),
+  via: z.literal('import').exactOptional(),
   rates: z.array(customerRateState),
 });
 
 const CONTACT_WORDS: Readonly<Record<ContactFieldName, string>> = { phone: 'Phone', email: 'E-mail', address: 'Address' };
+
+/**
+ * The one map from the nine names of `details` to the words of SCR-16 "Customer entries" (ux-spec 0.45): the Code, not "short name"; "Phone numbers", not "phones". The list is closed: a field the log does not
+ * know is a defect, not a new word, and a unit test pins the nine pairs.
+ */
+export const CUSTOMER_DETAIL_WORDS: Readonly<Record<CustomerAuditDetail, string>> = {
+  shortName: 'Code',
+  customerType: 'Customer type',
+  address: 'Address',
+  state: 'State',
+  pincode: 'Pincode',
+  country: 'Country',
+  email: 'E-mail',
+  gstin: 'GSTIN',
+  phones: 'Phone numbers',
+};
 
 /** "Cutting-Rate-per-Sec ₹ 0.50" and "OH Profit % 11.00 %": the rate and its value in the unit's own form. */
 function describeCustomerRate(rate: z.output<typeof customerRateState>): string {
   return `${rate.name} ${rate.unit === PERCENT_UNIT ? formatDefaultValue(rate.value, rate.unit) : `${RUPEE} ${rate.value}`}`;
 }
 
-/** "Brightwater Controls (BWC); Contact: Phone, E-mail; Cutting-Rate-per-Sec ₹ 0.50": the name and short name, the contact fields, and the rates the entry lists. */
-function describeCustomer(state: z.output<typeof customerState>): string {
+/** What leads the names of the fields in a customer entry: "Fields changed" for an edit, "Fields given" for an add (a given field was not changed from anything). */
+const FIELDS_CHANGED = 'Fields changed';
+const FIELDS_GIVEN = 'Fields given';
+
+/**
+ * "Brightwater Controls (BWC). Fields changed: Address, Phone numbers; Cutting-Rate-per-Sec ₹ 0.50": the name and short name (the only values kept), the names of the fields, and the rates the entry lists. An entry written
+ * before CR-04 reads as before: "Brightwater Controls (BWC); Contact: Phone, E-mail; ...". The names of the fields are on the *after* side only (SCR-16: `<Name> (<Code>) → <Name> (<Code>). Fields changed: Address`), so
+ * `fieldsLabel` is given for that side and left out for the *before* side.
+ */
+function describeCustomer(state: z.output<typeof customerState>, fieldsLabel?: string): string {
   const contact = state.contact.length === 0 ? [] : [`Contact: ${state.contact.map((field) => CONTACT_WORDS[field]).join(', ')}`];
-  const label = state.shortName === null ? state.name : `${state.name} (${state.shortName})`;
+  const base = state.shortName === null ? state.name : `${state.name} (${state.shortName})`;
+  const label = state.details.length === 0 || fieldsLabel === undefined ? base : `${base}. ${fieldsLabel}: ${state.details.map((field) => CUSTOMER_DETAIL_WORDS[field]).join(', ')}`;
   return [label, ...contact, ...state.rates.map(describeCustomerRate)].join('; ');
 }
 
@@ -382,10 +444,10 @@ function masterShapeOf(objectType: string): StoredShape | undefined {
  */
 const masterState = z.union([processItemState, materialState, exchangeRateState, treatmentState, customerState]);
 
-function wordsOf<T extends z.ZodType>(shape: T, describe: (state: z.output<T>) => string): (state: unknown) => string | null {
-  return (state) => {
+function wordsOf<T extends z.ZodType>(shape: T, describe: (state: z.output<T>, fieldsLabel?: string) => string): (state: unknown, fieldsLabel?: string) => string | null {
+  return (state, fieldsLabel) => {
     const parsed = shape.safeParse(state);
-    return parsed.success ? describe(parsed.data) : null;
+    return parsed.success ? describe(parsed.data, fieldsLabel) : null;
   };
 }
 
@@ -399,18 +461,40 @@ const MASTER_WORDS = {
   exchange_rate: wordsOf(MASTER_SHAPES.exchange_rate, describeExchangeRates),
   treatment: wordsOf(MASTER_SHAPES.treatment, (state) => state.name),
   customer: wordsOf(MASTER_SHAPES.customer, describeCustomer),
-} as const satisfies { readonly [K in keyof typeof MASTER_SHAPES]: (state: unknown) => string | null };
+} as const satisfies { readonly [K in keyof typeof MASTER_SHAPES]: (state: unknown, fieldsLabel?: string) => string | null };
 
 /** The same table as a Map, so a stored object type such as "toString" finds nothing: a Map has no inherited members (deny by default). */
-const MASTER_WORDS_BY_TYPE: ReadonlyMap<string, (state: unknown) => string | null> = new Map(Object.entries(MASTER_WORDS));
+const MASTER_WORDS_BY_TYPE: ReadonlyMap<string, (state: unknown, fieldsLabel?: string) => string | null> = new Map(Object.entries(MASTER_WORDS));
 
 /** "Not added", the master's words, or "Deleted" for one entry; `NO_DETAIL` when the object type is unknown or the state does not fit it. */
 function describeMasterChange(objectType: string, before: unknown, after: unknown): AuditChangeText {
   const words = MASTER_WORDS_BY_TYPE.get(objectType);
   if (words === undefined) return NO_DETAIL;
   const beforeWords = before === null ? 'Not added' : words(before);
-  const afterWords = after === null ? 'Deleted' : words(after);
+  // The names of the fields a customer entry carries are on the after side: "Fields given" for an add, "Fields changed" for an edit (SQR-10).
+  const afterWords = after === null ? 'Deleted' : words(after, before === null ? FIELDS_GIVEN : FIELDS_CHANGED);
   return beforeWords === null || afterWords === null ? NO_DETAIL : { before: beforeWords, after: afterWords };
+}
+
+/** "Restored by import. Fields the file changed: Address, E-mail": what a restore entry says after "Deleted →"; with no field named, "Restored by import." (SCR-16, DL-742). */
+function describeRestored(objectType: string, after: unknown): string {
+  const customer = objectType === 'customer' ? customerState.safeParse(after) : null;
+  const fields = customer?.success === true ? customer.data.details.map((field) => CUSTOMER_DETAIL_WORDS[field]) : [];
+  return fields.length === 0 ? 'Restored by import.' : `Restored by import. Fields the file changed: ${fields.join(', ')}`;
+}
+
+/**
+ * A restore entry's words (SCR-16, ux-spec 0.45): `Deleted → Restored by import. Fields the file changed: ...`. When the same import changed the spelling of the Code, the before side is the customer as it was
+ * deleted, `<Name> (EXLATHE)`, and the after side reads `<Name> (ExLathe). Restored by import. Fields the file changed: Code, ...`: the old and the new spelling are the only values shown.
+ */
+function describeRestoreChange(objectType: string, before: unknown, after: unknown): AuditChangeText {
+  const restored = describeRestored(objectType, after);
+  const was = objectType === 'customer' ? customerState.safeParse(before) : null;
+  const now = objectType === 'customer' ? customerState.safeParse(after) : null;
+  if (was?.success === true && now?.success === true && was.data.shortName !== now.data.shortName) {
+    return { before: describeCustomer({ ...was.data, details: [], rates: [] }), after: `${describeCustomer({ ...now.data, details: [], rates: [] })}. ${restored}` };
+  }
+  return { before: 'Deleted', after: restored };
 }
 
 // With STORY-06.13 no event of Release 1 is left declared and unwired. A story that declares one for a later story adds an entry with `status: 'reserved'`, schemas that accept any JSON (`z.json()`) and
@@ -547,6 +631,29 @@ export const AUDIT_EVENTS = {
     after: z.null(),
     forMasterShape: (shape) => ({ before: shape, after: z.null() }),
     describe: (before, after, objectType) => describeMasterChange(objectType, before, after),
+  }),
+  // CR-04 (sizing note r7, section 3.7; DL-740 (2)): a customer someone deleted, brought back by the Excel import. A kind of its own, not an ordinary update. The state is the customer's usual one (the Code and the Name,
+  // the names of the fields the file changed, `via: 'import'`); the entry holds no value, and SCR-16 reads it as "Restored by import". Written by the import's confirm step (story 14.04); registered here with its words
+  // so the customer page's origin line (section 4.4) and the audit screen already know it.
+  'master.restored': defineEvent({
+    objectType: GENERIC_MASTER_TYPE,
+    category: 'master_data',
+    status: 'wired',
+    before: masterState,
+    after: masterState,
+    forMasterShape: (shape) => ({ before: shape, after: shape }),
+    describe: (before, after, objectType) => describeRestoreChange(objectType, before, after),
+  }),
+  // CR-04 story 14.03 (AQP-617; sizing r7 3.7; ux-spec 0.45 "Customer entries"): one summary entry for each import that was applied, written in the confirm's own transaction beside the entries of the customers. Its `object_id`
+  // is the preview's ID, which is what makes it the idempotency record of a repeated confirm (sizing 3.6 step 3.1a). Before: the totals the preview showed and the token proves. After: the file name (path and control
+  // characters removed, at most 100 characters), the counts written, the Codes of the customers added and restored, and each skipped row with its Excel row, its Code and its reason codes. **No cell value has a key to sit in.**
+  'customer.import.confirmed': defineEvent({
+    objectType: 'customer-import',
+    category: 'customer_import',
+    status: 'wired',
+    before: importPreviewedSchema,
+    after: customerImportSummaryAfterSchema,
+    describe: (before, after) => ({ before: previewedWords(before), after: appliedWords(after) }),
   }),
 
   // ---- Wired in STORY-06.06: an estimate approved and locked -------------------------------------------------------------------
@@ -726,6 +833,18 @@ export const AUDIT_EVENTS = {
     describe: (before, after) => ({ before: `Ignored. Remarks: ${before.remarks}`, after: describeStatus(after.status) }),
   }),
 
+  // ---- Wired in CR-02 AQP-521: a Prepared estimate sent back to the Engineer ---------------------------------------------------
+  // One entry, in the send-back's own transaction (under the estimate's row lock): the status before (PREPARED, the only status the machine returns from), the status after (DRAFT) and the Lead's reason, which is the
+  // reason of an unlock by the same rule (1 to 500 code points). Who sent it back and when are the entry's own columns. A refusal writes no entry. No figure has a key to sit in (NFR-002).
+  'estimate.returned': defineEvent({
+    objectType: 'estimate',
+    category: 'task_change',
+    status: 'wired',
+    before: z.strictObject({ status: z.literal('PREPARED') }),
+    after: z.strictObject({ status: z.literal('DRAFT'), reason: reasonText }),
+    describe: (_before, after) => ({ before: 'Prepared', after: `Sent back to the Engineer. Reason: ${after.reason}` }),
+  }),
+
   // ---- Wired in STORY-04.07: a task given to another Engineer, a new deadline, or both ----------------------------------------------
   // One entry for one save (decision D-g), in the change's own transaction under the task's and the estimate's row locks: the Engineer (ID and name) and the deadline before and after. The actor is the Lead or
   // the Admin who saved; the object is the task code. A save that changed nothing writes no entry.
@@ -736,6 +855,55 @@ export const AUDIT_EVENTS = {
     before: assignmentState,
     after: assignmentState,
     describe: describeReassigned,
+  }),
+
+  // ---- Wired in DEF-131 stage 2: a Lead or an Admin changes a part's inputs or picture, or the tree --------------------------------------------
+  // Written only when the person who writes is a Lead or an Admin (an Engineer's own writes are not audited), in the write's own transaction under the estimate's row lock, so the write fails when the entry cannot be
+  // written. The object is the estimate, labelled with the task code. A write that changes nothing writes no entry. The picture goes through `estimate.inputs_changed` as the Part Model field, with the words
+  // "Picture added", "Picture replaced" or "Picture removed" and never its bytes or its file name.
+  'estimate.inputs_changed': defineEvent({
+    objectType: 'estimate',
+    category: 'input_change',
+    status: 'wired',
+    before: inputsBefore,
+    after: inputsAfter,
+    describe: (before, after) => ({ before: describeInputFields(before), after: describeInputFields(after) }),
+  }),
+  'estimate.part_added': defineEvent({
+    objectType: 'estimate',
+    category: 'input_change',
+    status: 'wired',
+    before: z.strictObject({}),
+    after: partAddedAfter,
+    describe: (_before, after) => ({
+      before: NO_DETAIL.before,
+      after: `Added ${NODE_KIND_NAMES[after.part.kind]} ${after.part.slNo} ${after.parent === null ? 'at the top' : `under ${describeRow(after.parent)}`}`,
+    }),
+  }),
+  'estimate.part_moved': defineEvent({
+    objectType: 'estimate',
+    category: 'input_change',
+    status: 'wired',
+    before: partMovedBefore,
+    after: partMovedAfter,
+    describe: (before, after) => ({ before: describeRow(before.part), after: `Moved ${describeRow(before.part)} to ${after.part.slNo}` }),
+  }),
+  'estimate.part_deleted': defineEvent({
+    objectType: 'estimate',
+    category: 'input_change',
+    status: 'wired',
+    before: partDeletedBefore,
+    after: partDeletedAfter,
+    describe: (before) => ({ before: describeRowsDeleted(before), after: `Deleted ${describeRowsDeleted(before)}` }),
+  }),
+  // STORY-14.04 (CR-04, SCR-16): one entry for every download of the customer list. Who, when, how many customers and the file's name; **no Code, name or value** (BR-094, AC-3). The object is the list, not a customer.
+  'customer.list.downloaded': defineEvent({
+    objectType: 'customer-list',
+    category: 'customer_download',
+    status: 'wired',
+    before: z.null(),
+    after: z.strictObject({ customers: z.number().int().nonnegative(), fileName: z.string().regex(CUSTOMER_LIST_FILE_NAME) }),
+    describe: (_before, after) => ({ before: NO_DETAIL.before, after: `Downloaded ${after.customers.toLocaleString('en-US')} active customer${after.customers === 1 ? '' : 's'} as ${after.fileName}` }),
   }),
 } as const;
 

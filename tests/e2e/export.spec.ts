@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { istDayMonthYearOf } from '../../src/lib/time';
 import { loadWorkbook, readXlsxParts } from '../support/xlsx-parts';
@@ -9,6 +9,7 @@ import { createDisposableUser, putPictureOnCanaryPart, setCanarySubject, useFres
 import { calculateWithoutThePage, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
+import { test } from './support/test';
 
 /**
  * STORY-07.01 (AC-2 to AC-7; NFR-002, NFR-027): the Excel export, SCR-10, for a Lead and an Admin at `/estimates/<code>/export`, at 360x800, 768x1024 and 1366x768. Each test makes an Engineer of its own with an

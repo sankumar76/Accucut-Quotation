@@ -35,7 +35,7 @@ describe('AC-2: the words of the message, in HTML and in plain text', () => {
       'Invented Boss',
       PATH,
       FOLDER_URL,
-      '06 Nov 2026, 17:00 IST',
+      '06/11/2026, 17:00 IST',
       'Open the task',
       'https://portal.example.com/estimates/Q-2026-0042',
     ]) {
@@ -58,6 +58,20 @@ describe('AC-2: the words of the message, in HTML and in plain text', () => {
     expect(html).not.toContain('file:');
     expect(text).not.toMatch(/copy the path/i);
   });
+
+  it.each(['D:\\Projects\\RFQ 123', 'https://example.test/sites/rfq?a=1&b=2', '<img src=x onerror=alert(1)>', 'javascript:alert("x")', '=HYPERLINK("https://example.test")'])(
+    'DEF-173: shows the folder "%s" as escaped plain text in the HTML and as it is in the text, with no link made from it',
+    (folderPath) => {
+      const { html, text } = renderTaskAssigned(dto({ folderPath, folderUrl: null }));
+      expect(text).toContain(`Folder: ${folderPath}`);
+      expect(html).toContain(`Folder: ${folderPath.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')}`);
+      expect(html).not.toContain('<img src=x');
+      expect(text).toContain('Copy it and paste it into File Explorer or your browser.');
+      expect(html).toContain('Copy it and paste it into File Explorer or your browser.');
+      expect(text).not.toContain('If the link does not open');
+      expect(html.match(/href="[^"]*"/g)).toEqual(['href="https://portal.example.com/estimates/Q-2026-0042"']);
+    },
+  );
 
   it('leaves out the title and the notes when none were given', () => {
     const { text } = renderTaskAssigned(dto({ title: null, notes: null }));
@@ -98,12 +112,12 @@ describe('AC-2: what a person typed is text, never markup', () => {
 describe('AC-8 (NFR-015): the deadline is the IST time, not the UTC date', () => {
   it('reads 23:30 IST on that date for 18:00 UTC', () => {
     const { html, text } = renderTaskAssigned(dto({ deadlineAt: new Date('2026-11-06T18:00:00.000Z') }));
-    expect(text).toContain('06 Nov 2026, 23:30 IST');
-    expect(html).toContain('06 Nov 2026, 23:30 IST');
+    expect(text).toContain('06/11/2026, 23:30 IST');
+    expect(html).toContain('06/11/2026, 23:30 IST');
   });
 
   it('reads the next IST day for 20:00 UTC', () => {
-    expect(renderTaskAssigned(dto({ deadlineAt: new Date('2026-11-06T20:00:00.000Z') })).text).toContain('07 Nov 2026, 01:30 IST');
+    expect(renderTaskAssigned(dto({ deadlineAt: new Date('2026-11-06T20:00:00.000Z') })).text).toContain('07/11/2026, 01:30 IST');
   });
 });
 

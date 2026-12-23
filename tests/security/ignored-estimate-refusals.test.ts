@@ -60,6 +60,10 @@ vi.mock('@/server/composition', async () => {
     getAdminHandoverService: () => shared.adminHandoverService,
     getCostDetailsService: () => shared.costDetailsService,
     getExportService: () => shared.exportService,
+    getCustomerImportService: () => shared.customerImportService,
+    getCustomerImportConfirmer: () => shared.customerImportConfirmer,
+    getStepUpService: () => shared.stepUpService,
+    getCustomerDownloadService: () => shared.customerDownloadService,
     getAccountService: () => shared.accountService,
     getSessionCookieIssuer: () => shared.sessionCookieIssuer,
   };
@@ -162,6 +166,7 @@ describe('AC-6: the list is built from the route manifest', () => {
       'POST /api/v1/estimates/[id]/approve',
       'POST /api/v1/estimates/[id]/unlock',
       'POST /api/v1/estimates/[id]/quoted',
+      'POST /api/v1/estimates/[id]/send-back',
       'POST /api/v1/estimates/[id]/approval/cancel',
       'POST /api/v1/estimates/[id]/approval/remove-price',
       'PUT /api/v1/estimates/[id]/customer',

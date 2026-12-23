@@ -39,8 +39,8 @@ describe('AC-3: the summary and the success line', () => {
   });
 
   it('names the task, the Engineer and the deadline in IST (23:30 IST is 18:00 UTC on the same day)', () => {
-    expect(reassignedTitle('Q-2026-0324', 'Invented Meera', new Date('2026-11-04T06:30:00.000Z'))).toBe('Task Q-2026-0324 is now with Invented Meera, due 04 Nov 2026, 12:00 IST.');
-    expect(reassignedTitle('Q-2026-0324', 'Invented Meera', new Date('2026-11-09T18:00:00.000Z'))).toContain('09 Nov 2026, 23:30 IST');
+    expect(reassignedTitle('Q-2026-0324', 'Invented Meera', new Date('2026-11-04T06:30:00.000Z'))).toBe('Task Q-2026-0324 is now with Invented Meera, due 04/11/2026, 12:00 IST.');
+    expect(reassignedTitle('Q-2026-0324', 'Invented Meera', new Date('2026-11-09T18:00:00.000Z'))).toContain('09/11/2026, 23:30 IST');
   });
 });
 

@@ -34,10 +34,16 @@ export const DECIMAL_TEXT_MESSAGE = 'Enter a number, 0 or more, with up to 2 dec
 export const RUPEE = '₹';
 
 /**
- * A typed number as the stored text: no leading zeros, and two decimals ("003.37" is "3.37"). Two spellings of one number therefore
- * compare equal. The text must already satisfy `DECIMAL_TEXT_PATTERN`.
+ * A number typed with no digit before the point (".5") is "0.5" (AQP-523). It is the one change made to what a person typed before it is checked, on the screen and at the server, so the patterns stay as strict as they were:
+ * "5." and "-.5" are still refused, because only a leading point gets the zero. The text should be trimmed first.
+ */
+export const withLeadingZero = (text: string): string => text.replace(/^\./, '0.');
+
+/**
+ * A typed number as the stored text: no leading zeros, and two decimals ("003.37" is "3.37", ".5" is "0.50"). Two spellings of one number therefore
+ * compare equal. The text must already satisfy `DECIMAL_TEXT_PATTERN` once a leading point is given its zero.
  */
 export function normaliseDecimalText(value: string): string {
-  const [whole = '0', fraction = ''] = value.trim().split('.');
+  const [whole = '0', fraction = ''] = withLeadingZero(value.trim()).split('.');
   return `${whole.replace(/^0+(?=\d)/, '')}.${fraction.padEnd(2, '0')}`;
 }

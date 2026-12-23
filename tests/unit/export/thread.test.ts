@@ -41,7 +41,7 @@ describe('runExportThread (the thread entry\'s only logic)', () => {
     expect(posted).toHaveLength(1);
     const [only] = posted;
     expect(only?.message.ok).toBe(true);
-    if (only?.message.ok !== true) throw new Error('expected a file');
+    if (only === undefined || !('bytes' in only.message)) throw new Error('expected a file');
     expect(only.transfer).toEqual([only.message.bytes.buffer]);
     const workbook = await loadWorkbook(only.message.bytes);
     expect(workbook.getWorksheet(SHEET_NAME)?.columnCount).toBe(67);

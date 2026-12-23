@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { Outcome } from '@/lib/api-client';
-import { loadPartInputs, PART_CHANGED_CODE, savePartInputs, type FormField, type PartInputs } from '@/lib/estimates/form-client';
+import { loadPartInputs, PART_CHANGED_CODE, parsePartInputs, savePartInputs, type FormField, type PartInputs } from '@/lib/estimates/form-client';
 import { fieldVisibility, readTyped, watchersOf } from '@/lib/estimates/form-values';
 import { planAfterNewerPart, type FieldConflict } from '@/lib/estimates/part-conflict';
+import type { PartFormSeed } from '@/lib/estimates/part-form-seed';
 import type { FlushMode, SaveGate } from '@/lib/estimates/save-gate';
 import type { Completeness } from '@/lib/estimates/tree-client';
+import { PART_NAME_KEYS } from '@/lib/estimate/part-name-keys';
 import { systemClock } from '@/lib/time';
 
 import { ESTIMATE_IGNORED_CODE } from '../estimate-ignore/ignore-codes';
@@ -28,10 +30,16 @@ export type PartProblem = OtherProblem | { readonly kind: 'conflict'; readonly f
 /** A save that finds the part changed reads it again and sends again what nobody else touched; a part that changes three times in a row is told to the person instead of looped on. */
 const MAX_REFRESHES = 2;
 
+/** A picture change that nobody else's write came between raises the part's revision by one (the server's rule, `image-service.ts`). */
+const ONE_WRITE = 1;
+
+/** The 409 codes of an estimate that is approved (`ESTIMATE_APPROVED_IS_LOCKED`, `state-machine.ts`) or no longer editable by this person (`ESTIMATE_NOT_EDITABLE`, `estimate-service.ts`): the server's words, read as codes. */
+const LOCKED_CODES: ReadonlyArray<string> = ['ESTIMATE_APPROVED_IS_LOCKED', 'ESTIMATE_NOT_EDITABLE'];
+
 /** What a field holds when nothing is stored for it: its default (Fasteners: "None"), or nothing. A blank over a default is the default, so leaving the box alone changes nothing. */
 const standIn = (field: Pick<FormField, 'defaultValue'>, value: string | null): string | null => value ?? field.defaultValue;
 
-/** The part the form is for: the tree's own facts about it. Its `revision` is the one a save is sent with, so a move or a save keeps the tree and the form in step. */
+/** The part the form is for: the tree's own facts about it. Its `revision` is only the form's starting guess before its values are read: a save is sent with the revision of the values the form holds (the seed's, the load's, its own saves' and a conflict re-read's), never the row's (DEF-148). */
 export interface PartTarget {
   readonly id: string;
   readonly slNo: string;
@@ -57,12 +65,18 @@ export interface UsePartValuesProps {
   readonly onSaved: (saved: SavedPart) => void;
   /** The server says the part is not as the person saw it: the tree is read again. */
   readonly onChanged: () => void;
+  /** The person left Description or Part No. with a changed text: the row's name in the tree is now this (its Description, else its Part No., else an empty text; AQP-447, NAME-4). */
+  readonly onNamed: (id: string, label: string) => void;
   /** The server refused a save with the 409 of an ignored estimate (CR-01 item 7D): the page says so once, in one alert, and nothing more is sent. */
   readonly onServerIgnored: () => void;
+  /** A Lead's or an Admin's save was refused with the 409 of an estimate that is approved or no longer editable (DEF-131, ED-12): the block turns read-only and what was typed stays on screen. Absent for the Engineer, whose form is unchanged. */
+  readonly onLocked?: (() => void) | undefined;
   /** A save changed the part, at this time. */
   readonly onWrote: (at: string) => void;
   /** Told about every save in flight and every field that shows a value that is not saved, so Calculate waits for the saves and does not go over such a field (STORY-05.09, review SQR-01). */
   readonly gate: SaveGate;
+  /** The part's values as the page handed them over (the Lead's review, DEF-141): the form starts with them and reads nothing. Absent for the Engineer. */
+  readonly seed?: PartFormSeed | undefined;
 }
 
 /**
@@ -81,25 +95,36 @@ export interface UsePartValuesProps {
  * of Save draft only in what it says. Nothing under a field and no alert, because the person may be typing in it: a value the rule refuses is left unsent and unsaved, the text shown is not rewritten, and a failure
  * is one polite status (`autosaveFailedAt`, `use-autosave-trail.ts`). A conflict pauses it until the person has chosen.
  */
-export function usePartValues({ estimateId, part, editable, fields, onSaved, onChanged, onServerIgnored, onWrote, gate }: UsePartValuesProps) {
+export function usePartValues({ estimateId, part, editable, fields, onSaved, onChanged, onNamed, onServerIgnored, onLocked, onWrote, gate, seed }: UsePartValuesProps) {
   const partId = part.id;
-  const [stored, setStored] = useState<Loaded<PartInputs>>(LOADING);
-  const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
+  // The part's values as a page handed them over (the Lead's review, DEF-141): the form starts with them and reads nothing; a read after that (a conflict, Try again) goes to the server as ever.
+  // The seed's values start the form only when the seed's revision is the row's (`part.revision`) at mount; otherwise the part is read from the server (QLT-836-01). A form that cannot save keeps its seed whatever the row says.
+  const [seeded] = useState(() => {
+    const given = seed !== undefined && seed.estimateId === estimateId && seed.partId === part.id ? parsePartInputs(seed.part) : null;
+    return given !== null && (!editable || given.revision === part.revision) ? given : null;
+  });
+  const [stored, setStored] = useState<Loaded<PartInputs>>(seeded === null ? LOADING : { status: 'ready', value: seeded });
+  const [texts, setTexts] = useState<Readonly<Record<string, string>>>(seeded === null ? {} : seeded.inputs);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [problem, setProblem] = useState<PartProblem | null>(null);
   const [announcement, setAnnouncement] = useState('');
   // The fields whose last save did not go through (not refused under the field, which has its own message): what is typed there is kept, but it is not stored, so the count leaves it out (STORY-05.11 AC-7).
   const [unstored, setUnstored] = useState<ReadonlySet<string>>(new Set());
   // The server's last word on the part: the polite "Part 1.1 is complete." is said only when a save makes it `COMPLETE`, not on every save (STORY-05.11 AC-8).
-  const completenessRef = useRef<Completeness>('EMPTY');
+  const completenessRef = useRef<Completeness>(seeded === null ? 'EMPTY' : seeded.completeness);
   const [attempt, setAttempt] = useState(0);
   const [autosaveFailedAt, trail] = useAutosaveTrail();
 
-  // What a save reads when it runs, not when it was asked for: the text of every field, the values the server holds and the revision to send.
-  const textsRef = useRef<Readonly<Record<string, string>>>({});
-  const heldRef = useRef<Readonly<Record<string, string>>>({});
-  const revisionRef = useRef<number>(part.revision);
+  // What a save reads when it runs, not when it was asked for: the text of every field, the values the server holds and the revision of those values (DEF-148).
+  // The revision a save sends is the one of the values this form holds: the seed's, the load's, its own saves' and a conflict re-read's. It is never taken from the tree's row: a tree read that shows a newer
+  // revision for the part says somebody else changed it, and the save that follows must then be answered 409 and go through `reconcile`, not carry the new revision over values this form has not seen.
+  const textsRef = useRef<Readonly<Record<string, string>>>(seeded === null ? {} : seeded.inputs);
+  const heldRef = useRef<Readonly<Record<string, string>>>(seeded === null ? {} : seeded.inputs);
+  const revisionRef = useRef<number>(seeded === null ? part.revision : seeded.revision);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
+  // How many leaves (`gate.flush('leave')`: the tab hidden, the page left) have saves in the queue that are not yet run: while there is one, the saves that go out ask the browser to finish them even if the page goes away
+  // (STORY-05.10 AC-7a, AC-7b). A count, not a flag, so the end of an earlier leave's queue does not take it from a later leave's saves.
+  const leavingRef = useRef(0);
   // The fields that hold a newer value from somewhere else, until the person chooses: nothing sends them, so their text cannot overwrite the newer one by a blur or by Save draft (AC-6).
   const conflictRef = useRef<ReadonlySet<string>>(new Set());
   // The text of each field that a save in the queue is about to send or is sending, so the same text is not queued twice.
@@ -107,16 +132,21 @@ export function usePartValues({ estimateId, part, editable, fields, onSaved, onC
   // A number for each field, raised whenever a save of it is queued and whenever it falls into conflict: a save is sent only while it still holds the field's latest number.
   const ticketsRef = useRef(new Map<string, number>());
 
-  useEffect(() => {
-    revisionRef.current = part.revision;
-  }, [part.revision]);
-
   // What is typed here is gone with the form (it is read from the server when the part is chosen again), so nothing of it is unsaved once it is off the screen or read again.
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
     conflictRef.current = new Set();
     let cancelled = false;
+    if (seeded !== null && attempt === 0) {
+      // Nothing to read: the values came with the page. The same two steps a read ends with, for a form that has nothing typed yet.
+      gate.forget(partId);
+      trail.reset();
+      return () => {
+        live.current = false;
+        gate.forget(partId);
+      };
+    }
     void loadPartInputs(estimateId, partId).then((outcome) => {
       if (cancelled) return;
       setStored(loadedFrom(outcome));
@@ -124,6 +154,7 @@ export function usePartValues({ estimateId, part, editable, fields, onSaved, onC
         gate.forget(partId);
         trail.reset();
         heldRef.current = outcome.value.inputs;
+        revisionRef.current = outcome.value.revision;
         textsRef.current = outcome.value.inputs;
         completenessRef.current = outcome.value.completeness;
         setTexts(outcome.value.inputs);
@@ -134,7 +165,7 @@ export function usePartValues({ estimateId, part, editable, fields, onSaved, onC
       live.current = false;
       gate.forget(partId);
     };
-  }, [estimateId, partId, attempt, gate, trail]);
+  }, [estimateId, partId, attempt, gate, trail, seeded]);
 
   /** A field shows a value the server does not hold (or no longer does). A form that is no longer on the screen has nothing to show, so it is not marked. */
   const mark = (fieldId: string, unsaved: boolean): void => {
@@ -200,6 +231,12 @@ export function usePartValues({ estimateId, part, editable, fields, onSaved, onC
     if (outcome.status === 'refused' && outcome.httpStatus === 409 && outcome.code === ESTIMATE_IGNORED_CODE) {
       mark(fieldId, false);
       onServerIgnored();
+      return;
+    }
+    // The estimate was approved, quoted or taken out of the editable states elsewhere while a Lead or an Admin typed (ED-12): nothing was stored, and the block says so and stops offering the edit. What was typed stays shown.
+    if (onLocked !== undefined && outcome.status === 'refused' && outcome.httpStatus === 409 && outcome.code !== undefined && LOCKED_CODES.includes(outcome.code)) {
+      mark(fieldId, false);
+      onLocked();
       return;
     }
     mark(fieldId, true);
@@ -306,7 +343,7 @@ export function usePartValues({ estimateId, part, editable, fields, onSaved, onC
     // A save that was queued before a 409 can run after the re-read has found a newer value in this field: it sends nothing over the newer value, while the person has not chosen (review SQR-01) and after they
     // have, because the choice made it out of date (its ticket was taken from it, review SQR-13). A choice to keep the typed text is a new save with a new ticket.
     if (conflictRef.current.has(fieldId) || (ticketsRef.current.get(fieldId) ?? 0) !== ticket) return;
-    const outcome = await savePartInputs(estimateId, partId, { revision: revisionRef.current, values: { [fieldId]: value } });
+    const outcome = await savePartInputs(estimateId, partId, { revision: revisionRef.current, values: { [fieldId]: value } }, undefined, leavingRef.current > 0);
     if (outcome.status === 'refused' && outcome.httpStatus === 409 && outcome.code === PART_CHANGED_CODE && refreshed < MAX_REFRESHES) {
       await reconcile(fieldId, refreshed + 1);
       return;
@@ -345,7 +382,21 @@ export function usePartValues({ estimateId, part, editable, fields, onSaved, onC
     // the box alone changes nothing and a part with nothing typed stays EMPTY (STORY-05.04 AC-3).
     showText(field.id, standIn(field, check.value) ?? '');
     if (standIn(field, settledValue(field)) === standIn(field, check.value)) return;
+    nameRow(field, check.value ?? '');
     queueSave(field, check.value ?? '');
+  }
+
+  /**
+   * The tree's row takes its name when a field that names it is left with a new text (AQP-447, DEF-090; ruling item 2): not on each key, and without waiting for the save. The name is the first of Description and
+   * Part No. that holds a text, the committed one for the field just left and what the server holds for the other, so clearing Description falls back to Part No. (the server's rule, `partNameOf`).
+   */
+  function nameRow(left: FormField, value: string): void {
+    if (left.nameKey === undefined) return;
+    const textOf = (key: (typeof PART_NAME_KEYS)[number]): string => {
+      const field = fields.find((candidate) => candidate.nameKey === key);
+      return (field === undefined ? '' : field.id === left.id ? value : (settledValue(field) ?? '')).trim();
+    };
+    onNamed(partId, PART_NAME_KEYS.map(textOf).find((text) => text !== '') ?? '');
   }
 
   /** Queues the save of one field's value, behind the saves already queued. `automatic` is the 30-second save's (STORY-05.10): a failure of it is told quietly. */
@@ -429,25 +480,48 @@ export function usePartValues({ estimateId, part, editable, fields, onSaved, onC
     return turn;
   }
 
-  /** A picture was added, replaced or removed: the part's revision moved, so the next save is sent with the new one, and the tree and Calculate's list are told with what the part holds. */
-  function pictureSaved(saved: { readonly revision: number; readonly completeness: Completeness }): void {
-    revisionRef.current = saved.revision;
+  /** A picture was added, replaced or removed: the part's revision moved by one, so the next save is sent with the new one, and the tree and Calculate's list are told with what the part holds. It is taken only when this request changed the picture (the same picture again is no write: the server answers the current revision) and is exactly one ahead; a revision further on is somebody else's change as well (DEF-148, QLT-839-01): the picture's save does not
+   * show this form their values, so the revision of the values it holds stays, and the next save is answered 409 and read again. */
+  function pictureSaved(saved: { readonly revision: number; readonly completeness: Completeness }, changed: boolean): void {
+    if (changed && saved.revision === revisionRef.current + ONE_WRITE) revisionRef.current = saved.revision;
     onWrote(systemClock.now().toISOString());
     reportSaved({ id: partId, revision: saved.revision, completeness: saved.completeness, inputs: heldRef.current });
   }
 
   /**
+   * The person's own move of this part (QLT-839-04, QLT-841-01): the tree hands over the revision the move was sent with (`sent`) and the one its own answer gave (`revision`). A move that wrote raises the part's
+   * revision by one and changes none of its values, so it is one of the form's own saves, but only when it is PROVEN to be: `revision` is exactly `sent` plus one (a move that wrote nothing answers the revision it was sent
+   * with, when somebody else had already put the rows in that order), and `sent` is the revision of the values this form holds (a row that was one ahead of the form says somebody else wrote too, and the form has not
+   * seen their values). It is taken in turn, after every save already asked for, so the next save is not refused 409 for a revision the person's own move made (and a value typed without leaving its field is not lost to
+   * a re-read that a page leave cannot wait for). Anything else is not taken: the next save is answered 409 and read again.
+   */
+  function ownMoved(move: { readonly sent: number; readonly revision: number }): void {
+    void inTurn(async () => {
+      if (move.revision === move.sent + ONE_WRITE && move.sent === revisionRef.current) revisionRef.current = move.revision;
+    });
+  }
+
+  /**
    * Save draft (STORY-05.08 AC-1, AC-5): leave every field again, as if the person had tabbed through the form. A field that is the same after normalisation sends nothing (AC-2); one still being typed in,
    * and one whose last save failed, is sent. A field the registry hides is left alone, as it is by every save. Not a second save path: each goes through `commit`. `auto` is the 30-second save: the same
-   * fields, through `autosaveField`, and nothing at all while a conflict waits for the person to choose (STORY-05.10 AC-6).
+   * fields, through `autosaveField`, and nothing at all while a conflict waits for the person to choose (STORY-05.10 AC-6). `leave` (the tab became hidden, or the page is being left; AC-7a to AC-7e) is `auto`
+   * with the requests asked to survive the page going away: a text already on its way is not queued again (`queueSave`), so a hide and then a leave send it once.
    */
   function sendAgain(mode: FlushMode = 'draft'): void {
-    if (!live.current || (mode === 'auto' && conflictRef.current.size > 0)) return;
+    if (!live.current || (mode !== 'draft' && conflictRef.current.size > 0)) return;
+    const leaving = mode === 'leave';
+    if (leaving) leavingRef.current += 1;
     const shown = fieldVisibility(fields, textsRef.current);
     for (const field of fields) {
       if (!shown(field) || textsRef.current[field.id] === undefined) continue;
-      if (mode === 'auto') autosaveField(field);
-      else commit(field);
+      if (mode === 'draft') commit(field);
+      else autosaveField(field);
+    }
+    if (leaving) {
+      const done = (): void => {
+        leavingRef.current -= 1;
+      };
+      void queueRef.current.then(done, done);
     }
   }
   const sendAgainRef = useRef(sendAgain);
@@ -486,6 +560,7 @@ export function usePartValues({ estimateId, part, editable, fields, onSaved, onC
     resolveConflict,
     inTurn,
     pictureSaved,
+    ownMoved,
     readAgain: (): void => {
       setStored(LOADING);
       setAttempt((count) => count + 1);

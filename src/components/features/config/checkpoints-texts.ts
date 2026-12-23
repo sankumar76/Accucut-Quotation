@@ -24,6 +24,17 @@ export const SAVE_BUTTON = 'Save checkpoint';
 export const SAVING_BUTTON = 'Saving';
 export const savedNotice = (name: string): string => `Checkpoint "${name}" saved.`;
 export const SAVED_TITLE = 'Saved';
+
+/**
+ * The same-version notice and the one help line (AQP-528, DL-528; UX spec SCR-21 "Same version"). Each sentence is true in every case where it can appear (ux-spec rule): the notice speaks of fields and formulas only,
+ * never "nothing has changed", because master data, users and estimates can change without a new version. The help line is two constants so that CR-03 (checkpoints that include master data, DL-527) replaces the second.
+ * `name` is the checkpoint's name as listed, in straight double quotes and never shortened; the number is written without separators.
+ */
+export const sameVersionNotice = (name: string, versionNumber: number): string =>
+  `The fields and formulas have not changed since checkpoint "${name}" (version ${String(versionNumber)}). A new checkpoint will name version ${String(versionNumber)} too.`;
+export const VERSION_HELP_START = 'A new version is made only when a formula is changed, a field is added or deleted, or you revert.';
+export const VERSION_HELP_MASTER_DATA = 'Master data, such as process rates, materials and exchange rates, is not part of a checkpoint, so a revert does not change it.';
+export const VERSION_HELP = `${VERSION_HELP_START} ${VERSION_HELP_MASTER_DATA}`;
 export const SAVE_UNCONFIRMED = 'The portal did not answer, so it is not known whether the checkpoint was saved. Look at the list before you try again.';
 
 /** The list. */

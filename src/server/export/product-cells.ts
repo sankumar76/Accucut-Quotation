@@ -32,7 +32,7 @@ export const TOTAL_TOOL_COST_LABEL = 'Total Tool Cost';
 const ROWS_BELOW_THE_LAST_PART = 2;
 /** Row 1 is the header, so the first part is in row 2. */
 const HEADER_ROW = 1;
-const FIRST_NODE_ROW = HEADER_ROW + 1;
+export const FIRST_NODE_ROW = HEADER_ROW + 1;
 
 /** The four figures of the product's cells, each as the decimal text it is stored as, or `null` for no figure. */
 export interface ProductFigures {

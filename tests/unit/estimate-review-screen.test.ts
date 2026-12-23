@@ -30,7 +30,7 @@ const LEAD = { id: '00000000-0000-4000-8000-0000000001ed', role: 'LEAD' } as con
 const HEADER: WorkspaceHeaderView = {
   code: 'Q-2026-0318',
   status: 'PREPARED',
-  deadlineLabel: '12 Nov 2026, 17:00 IST',
+  deadlineLabel: '12/11/2026, 17:00 IST',
   folderPath: '\\\\invented-server\\invented-share\\RFQ-0318',
   folderUrl: null,
   title: 'Invented cabinet',
@@ -56,7 +56,7 @@ const render = (
   ignored: { at: string; byName: string; remarks: string } | null = null,
 ): string =>
   renderToStaticMarkup(
-    createElement(EstimateReview, { header, estimateId: REVIEW_ESTIMATE_ID, customer, costs, calculatedAt: costs.calculatedAt === null ? null : '05 Nov 2026, 10:42 IST', viewerRole, download, quoted, ignored, engineerName: 'Invented Engineer', deadlinePassed: false }),
+    createElement(EstimateReview, { header, estimateId: REVIEW_ESTIMATE_ID, customer, costs, calculatedAt: costs.calculatedAt === null ? null : '05/11/2026, 10:42 IST', viewerRole, userId: '00000000-0000-4000-8000-0000000001ed', download, quoted, ignored, engineerName: 'Invented Engineer', deadlinePassed: false }),
   );
 
 const countOf = (html: string, text: string): number => html.split(text).length - 1;
@@ -80,19 +80,25 @@ describe('AC-1: the tiles', () => {
     expect(countOf(html, 'File cell BL2')).toBe(1);
   });
 
-  it('BN with its figure when a Tool Cost was entered, and its file cell once', async () => {
+  it('CR-02 item 5: the middle tile is Tool Cost, the total of the Tool Cost column, and "Price per Tool Cost" and its column BN are not on the page', async () => {
     const html = render(await current({ toolCostTotal: '5', pricePerToolCost: '6' }));
-    expect(html).toContain('Price per Tool Cost');
-    expect(html).toContain('>6.00<');
-    expect(html).toContain('BL divided by the total Tool Cost');
-    expect(countOf(html, 'File cell BN2')).toBe(1);
+    expect(html).toContain('>Tool Cost<');
+    expect(html).toContain('₹ 5.00');
+    expect(html).not.toContain('Price per Tool Cost');
+    expect(html).not.toContain('File cell BN2');
+    // The column tags of the tiles section are exactly two, BL and BO: the Tool Cost tile has none.
+    const start = html.indexOf('aria-label="Totals"');
+    const tilesHtml = html.slice(start, html.indexOf('</section>', start));
+    expect(countOf(tilesHtml, 'Excel column </span>')).toBe(2);
+    expect(tilesHtml).toContain('Excel column </span>BL');
+    expect(tilesHtml).toContain('Excel column </span>BO');
   });
 
-  it('BN is a dash with the sentence when no Tool Cost was entered, and the file cell is named once, in the sentence', async () => {
+  it('CR-02 item 5: Tool Cost shows 0.00 when no Tool Cost was entered on any part (a total of nothing is a zero, not a dash)', async () => {
     const html = render(await current({ toolCostTotal: '0', pricePerToolCost: null }));
-    expect(html).toContain('No Tool Cost entered on any part, so there is nothing to divide by. File cell BN2 is left empty.');
-    expect(html).toContain('>—<');
-    expect(countOf(html, 'File cell BN2')).toBe(1);
+    expect(html).toContain('>Tool Cost<');
+    expect(html).toContain('₹ 0.00');
+    expect(html).not.toContain('nothing to divide by');
   });
 
   it('BO is "Not set yet" before an approval, once, with its file cell once', async () => {
@@ -146,9 +152,10 @@ describe('AC-2: every row shows its own BG with its count beside it, and a paren
     expect(html).toContain("Each figure is that row&#x27;s own BG. The count for the whole order (QTY per Assy) is shown beside it and is already included. The estimate total adds every row&#x27;s BG.");
   });
 
-  it('each row also has its figure in US dollars and in euros', async () => {
+  it('the open row\'s "This row" line has its figure in US dollars and in euros (the tree row no longer says them: ux-spec 0.41, "Even rows")', async () => {
     const html = render(await costsOf({ rows: [{ sl: '1', h: '1', cost: '1', bg: '800' }], bl: '800' }));
-    expect(html).toContain('In US dollars $ 10.00, in euros € 8.89');
+    expect(html).toContain('$ 10.00 · € 8.89');
+    expect(html).not.toContain('In US dollars');
   });
 
   it('shows the Sl. No and the name of each part, and "Part" for one with no name', async () => {
@@ -158,9 +165,11 @@ describe('AC-2: every row shows its own BG with its count beside it, and a paren
     for (const slNo of ['1', '1.1', '1.1.1']) expect(html).toContain(`>${slNo}</span>`);
   });
 
-  it('the tree folds away as a panel that is open: no script is needed for the drawer', async () => {
+  it('the tree is a card with its title and row count, in the page the server draws; the phone\'s drawer and the tablet\'s panel are the column\'s (DEF-174 slice 3b, LT-1, LT-6)', async () => {
     const html = render(await current());
-    expect(html).toMatch(/<details[^>]*open=""[^>]*>\s*<summary[^>]*>Parts tree<\/summary>/);
+    // The head says the title and the row count; the open row is named by the "Parts tree" button of the column under 1024 px (AQP-488, LT-6).
+    expect(html).toMatch(/data-slot="card-header"[^>]*>\s*<h2[^>]*>Parts tree<\/h2>\s*<span[^>]*>\d+ rows?<\/span>/);
+    expect(html).not.toMatch(/<details[^>]*data-review-tree/);
     expect(html).not.toContain('<script');
   });
 });
@@ -169,7 +178,9 @@ describe('AC-3: "How the total is built"', () => {
   it('CE-1: one line for each row (Sl. No, part, count, BG) ending with the total, 30.00, which is the BL tile', async () => {
     const html = render(await current());
     const table = html.slice(html.indexOf('How the total is built'));
-    expect(table).toContain('How the total is built (the BG of every row added up)');
+    // AQP-468 (ux-expert ruling 2026-11-28): the heading is exactly "How the total is built"; the suffix is gone.
+    expect(table).toContain('How the total is built');
+    expect(table).not.toContain('(the BG of every row added up)');
     for (const heading of ['Sl. No', 'Part', 'QTY per Assy', 'Excel column </span>BG']) expect(table).toContain(heading);
     for (const figure of ['0.00', '6.00', '24.00']) expect(table).toContain(`>${figure}</td>`);
     expect(table).toContain('Total (the sum of the BG column)');
@@ -196,12 +207,12 @@ describe('AC-3: "How the total is built"', () => {
   });
 
   it('the line "Calculated … · configuration version …" is in the bar', async () => {
-    expect(render(await current())).toContain('Calculated 05 Nov 2026, 10:42 IST · configuration version 9');
+    expect(render(await current())).toContain('Calculated 05/11/2026, 10:42 IST · configuration version 9');
   });
 });
 
 describe('AC-6: not calculated', () => {
-  it('says so in an info notice that is a live region, shows "Not calculated" on BL, dashes in the tree and no table, and shows no figure', async () => {
+  it('says so in an info notice that is a live region, shows "Not calculated" on BL, no dash in the tree and no table, and shows no figure', async () => {
     const html = render(await current({ calculated: false }));
     // AC-10 (STORY-06.04; ux-spec v0.29 "SCR-06 interim and final words"): exactly two sentences, the second naming the button that now works. The 0.28 third sentence is withdrawn (the two disabled buttons say it).
     expect(html).toContain('The Engineer has not calculated this estimate yet. Press Calculate to see costs.');
@@ -210,9 +221,11 @@ describe('AC-6: not calculated', () => {
     expect(html).toMatch(/role="status"[^>]*>[\s\S]*The Engineer has not calculated/);
     expect(html).toContain('Not calculated');
     expect(html).not.toContain('How the total is built');
-    expect(withoutIcons(html)).not.toMatch(/\d+\.\d\d/);
+    // Text and attributes (an aria-label, a title) are read; only the classes of the page (a size such as 0.06em) are not a figure (QLT-800-02).
+    expect(withoutIcons(html).replace(/\sclass="[^"]*"/g, '')).not.toMatch(/\d+\.\d\d/);
     expect(html).not.toContain('₹');
-    expect(countOf(html, '>—<')).toBeGreaterThanOrEqual(4);
+    // No bare dash anywhere on the page in this state (UX ruling of 20 Dec 2026: none in the tree, N-1; none in the row line, 11.1; the Tool Cost tile says "Not calculated", 11.3).
+    expect(countOf(html, '>—<')).toBe(0);
   });
 
   it('the primary button is Calculate and it works (AC-10: enabled, with no "not available yet" reason), and Approve and Download are disabled, each described by its reason', async () => {
@@ -231,7 +244,70 @@ describe('AC-6: not calculated', () => {
     expect(html).toContain('Calculate first. Approving is available once the figures have been calculated.');
     expect(html).toContain('Calculate or Recalculate first. There is no file until a calculation is current.');
     expect(html).not.toContain('Calculating from this screen is not available yet.');
-    expect(html).not.toContain('Calculated 05 Nov');
+    expect(html).not.toContain('Calculated 05/11');
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 11.3 (T-1): the Tool Cost tile says what the Total tile says while the figures are withheld, in the same italic words: "Not calculated" before the first Calculate, "Cleared" while they are cleared.
+describe('11.3: the Tool Cost tile is words, not a dash, while the figures are withheld', () => {
+  const tilesOf = (html: string): string => html.slice(html.indexOf('aria-label="Totals"'), html.indexOf('</section>', html.indexOf('aria-label="Totals"')));
+
+  it('says "Not calculated" twice (Total and Tool Cost) in the tiles before the first Calculate, in italic, and has no bare dash', async () => {
+    const tiles = tilesOf(render(await current({ calculated: false })));
+    expect(countOf(tiles, '>Not calculated<')).toBe(2);
+    expect(countOf(tiles, '<span class="italic">Not calculated</span>')).toBe(2);
+    expect(tiles).not.toContain('>—<');
+  });
+
+  it('says "Cleared" twice in the tiles while the figures are cleared, with "Cleared with the total." once (the Tool Cost tile\'s note), and has no bare dash', async () => {
+    const tiles = tilesOf(render(await current({ bl: '1234567.89', inputsRevision: 4 })));
+    expect(countOf(tiles, '<span class="italic">Cleared</span>')).toBe(2);
+    expect(countOf(tiles, 'Cleared with the total.')).toBe(1);
+    expect(tiles).not.toContain('>—<');
+  });
+
+  it('shows the tool cost as rupees, not words, while the figures are current', async () => {
+    const tiles = tilesOf(render(await current()));
+    expect(tiles).not.toContain('Not calculated');
+    expect(tiles).not.toContain('>Cleared<');
+  });
+});
+
+// UX ruling of 20 Dec 2026, section 12.2 items 1 and 5 (DL-915, DL-916): while the figures are current, a total that cannot be worked out (`null`) says "Not available" in the tile's big line, in italic, with no dash and no note; a real 0 stays a figure
+// (`₹ 0.00`, pinned above). The real page is rendered, with the one total set to `null`.
+describe('12.2 items 1 and 5: a total that cannot be worked out says "Not available" in its tile', () => {
+  const tilesOf = (html: string): string => html.slice(html.indexOf('aria-label="Totals"'), html.indexOf('</section>', html.indexOf('aria-label="Totals"')));
+  const withTotals = async (change: Partial<NonNullable<CostsView['totals']>>): Promise<string> => {
+    const costs = await current();
+    expect(costs.state).toBe('current');
+    return tilesOf(render({ ...costs, totals: { ...defined(costs.totals), ...change } }));
+  };
+  const ITALIC = '<span class="italic">Not available</span>';
+
+  it('item 1: a Tool Cost total of null reads "Not available" in italic, once, with no dash and no note', async () => {
+    const tiles = await withTotals({ toolCostTotal: null });
+    expect(countOf(tiles, ITALIC)).toBe(1);
+    expect(tiles).not.toContain('>—<');
+    expect(tiles).not.toContain('Cleared with the total.');
+    // The Tool Cost tile is the one that says it: its own heading comes before the word, and the Total tile before that holds a figure.
+    expect(tiles.indexOf('Tool Cost')).toBeLessThan(tiles.indexOf(ITALIC));
+    expect(tiles).toContain('₹');
+  });
+
+  it('item 5: a Total Unit Production Price of null reads "Not available" in italic, once, with no dash', async () => {
+    const tiles = await withTotals({ totalPrice: null });
+    expect(countOf(tiles, ITALIC)).toBe(1);
+    expect(tiles).not.toContain('>—<');
+    expect(tiles.indexOf(ITALIC)).toBeLessThan(tiles.indexOf('Tool Cost'));
+  });
+
+  it('both null: the word twice and no dash; a real 0 total stays a figure and never the word', async () => {
+    const both = await withTotals({ totalPrice: null, toolCostTotal: null });
+    expect(countOf(both, ITALIC)).toBe(2);
+    expect(both).not.toContain('>—<');
+    const zero = await withTotals({ toolCostTotal: '0' });
+    expect(zero).toContain('₹ 0.00');
+    expect(zero).not.toContain('Not available');
   });
 });
 
@@ -244,10 +320,17 @@ describe('AC-1, AC-4 and AC-5: the cleared state', () => {
     expect(html).toContain('You set it when you approve, after Recalculate.');
     expect(countOf(html, '>Cleared<')).toBeGreaterThanOrEqual(4);
     expect(html).toContain('24 nos');
-    expect(withoutIcons(html)).not.toMatch(/\d+\.\d\d/);
+    expect(withoutIcons(html).replace(/\sclass="[^"]*"/g, '')).not.toMatch(/\d+\.\d\d/);
     expect(html).not.toContain('How the total is built');
     expect(html).toContain('>Recalculate</button>');
     expect(html).toContain('Recalculate first. Approving is available once the figures have been calculated again.');
+  });
+
+  it('DEF-168: the notice is a place focus can go to: its own id, tabindex -1, the live region inside it; and it is not drawn while the figures are current', async () => {
+    const html = render(await current({ bl: '1234567.89', inputsRevision: 4 }));
+    expect(html).toMatch(/<div id="review-cleared-notice" tabindex="-1"[^>]*>[\s\S]*?role="status"[\s\S]*?The total is cleared because an input changed\./);
+    expect(countOf(html, 'id="review-cleared-notice"')).toBe(1);
+    expect(render(await current({ bl: '1234567.89' }))).not.toContain('review-cleared-notice');
   });
 
   it('AC-5: the notice is a live region with its title and body; the primary Recalculate is enabled; Approve and Download are disabled, each described by its reason', async () => {
@@ -282,8 +365,16 @@ describe('AC-1, AC-4 and AC-5: the cleared state', () => {
 describe('AC-9: the tiles show a skeleton while a recalculation is under way, with no script', () => {
   it('each tile figure is drawn with a hidden-while-busy figure and a skeleton that appears when the bar is busy (a CSS rule, so nothing is sent to the browser)', async () => {
     const html = render(await current({ bl: '1234567.89', inputsRevision: 4 }));
-    expect(countOf(html, 'data-slot="skeleton"')).toBe(3);
-    expect(html).toContain('group-has-[[aria-busy=true]]/review');
+    // The tiles' three; the inputs block under them has skeletons of its own while its form is read (AQP-488).
+    expect(countOf(html.slice(0, html.indexOf('data-review-columns')), 'data-slot="skeleton"')).toBe(3);
+    expect(html).toContain('group-has-[[data-recalculating=true]]/review');
+  });
+
+  it('QLT-G8-01: the figures hide for a recalculation only, so a busy stand-in or a pending press elsewhere in the review leaves them visible', async () => {
+    const html = render(await current({ bl: '1234567.89', inputsRevision: 4 }));
+    // Nothing in the review's markup reacts to a bare `aria-busy`: each of the three figures is hidden by the recalculation key and by no other.
+    expect(html).not.toContain('has-[[aria-busy');
+    expect(countOf(html, 'group-has-[[data-recalculating=true]]/review:invisible')).toBe(3);
   });
 });
 
@@ -323,12 +414,12 @@ describe('STORY-06.06 AC-5: the approved state', () => {
 
   it('the notice names the approver and the time, BO shows the price, and Unlock replaces Approve and lock', async () => {
     const html = render(await current({ approval: { price: '12600.00', approverName: 'Invented Kiran' } }), undefined, APPROVED_HEADER);
-    expect(html).toContain('Approved and locked on 05 Nov 2026, 11:20 IST by Invented Kiran.');
+    expect(html).toContain('Approved and locked on 05/11/2026, 11:20 IST by Invented Kiran.');
     expect(html).toContain('Locked. Values stay as approved even if rates change later.');
     expect(html).toContain('Only the Admin can cancel an approval.');
     expect(html).toContain('id="review-approved-notice"');
     expect(html).toContain('₹ 12,600.00');
-    expect(html).toContain('Approved by Invented Kiran, 05 Nov 2026, 11:20 IST.');
+    expect(html).toContain('Approved by Invented Kiran, 05/11/2026, 11:20 IST.');
     expect(countOf(html, 'File cell BO2')).toBe(1);
     expect(countOf(html, 'Not set yet')).toBe(0);
     expect(html).not.toContain('id="review-approve"');
@@ -361,7 +452,7 @@ describe('STORY-06.07 AC-3 (UX spec SCR-06 "Content"): BO shows the difference f
   it('a lower price with a reason: "₹ 29.99 lower than the calculated total (₹ 12,629.99)." and "Reason given: …", under the approver line', async () => {
     const html = render(await current({ approval: { ...LOWER, reason: REASON } }), undefined, APPROVED_HEADER);
     expect(html).toContain('₹ 12,600.00');
-    expect(html).toContain('Approved by Invented Kiran, 05 Nov 2026, 11:20 IST.');
+    expect(html).toContain('Approved by Invented Kiran, 05/11/2026, 11:20 IST.');
     expect(html).toContain('₹ 29.99 lower than the calculated total (₹ 12,629.99).');
     expect(html).toContain(`Reason given: ${REASON}`);
     expect(html).not.toContain('No reason given.');
@@ -474,7 +565,7 @@ describe('STORY-06.08 AC-3, AC-12 (UX spec SCR-06 "Draft after unlock" and "Unlo
     const html = render(await current({ approval: { price: '12600.00', approverName: 'Invented Meera', unlock: UNLOCK } }), undefined, DRAFT_HEADER);
     expect(html).toContain('id="review-unlocked-notice"');
     expect(html).toContain('tabindex="-1"');
-    expect(html).toContain('Unlocked on 05 Nov 2026, 12:05 IST by Invented Kiran.');
+    expect(html).toContain('Unlocked on 05/11/2026, 12:05 IST by Invented Kiran.');
     expect(html).toContain('Reason: The customer changed the quantity.');
     expect(html).toContain('The figures below are still the ones from the approval. As soon as you change an input every calculated figure is cleared. Recalculate to bring them up to date.');
     expect(html).toContain('The price approved earlier stays until a new approval replaces it.');
@@ -484,7 +575,7 @@ describe('STORY-06.08 AC-3, AC-12 (UX spec SCR-06 "Draft after unlock" and "Unlo
 
   it('Unlocked and changed: the same notice with the sentence that an input has changed, and BL is cleared', async () => {
     const html = render(await current({ inputsRevision: 4, approval: { price: '12600.00', unlock: UNLOCK } }), undefined, DRAFT_HEADER);
-    expect(html).toContain('Unlocked on 05 Nov 2026, 12:05 IST by Invented Kiran.');
+    expect(html).toContain('Unlocked on 05/11/2026, 12:05 IST by Invented Kiran.');
     expect(html).toContain('An input has changed since, so every calculated figure is cleared. Recalculate to bring them up to date.');
     expect(html).not.toContain('The figures below are still the ones from the approval.');
     expect(html).toContain('An input changed, so every calculated figure is cleared.');
@@ -502,7 +593,7 @@ describe('STORY-06.08 AC-3, AC-12 (UX spec SCR-06 "Draft after unlock" and "Unlo
     const html = render(await current({ approval: { price: '12600.00', approverName: 'Invented Meera', unlock: UNLOCK } }), undefined, DRAFT_HEADER);
     expect(html).toContain('₹ 12,600.00');
     expect(countOf(html, 'Approved earlier')).toBe(1);
-    expect(html).toContain('Approved by Invented Meera, 05 Nov 2026, 11:20 IST.');
+    expect(html).toContain('Approved by Invented Meera, 05/11/2026, 11:20 IST.');
     expect(html).toContain('It stays until a new approval replaces it.');
     expect(countOf(html, 'File cell BO2')).toBe(1);
     expect(html).not.toContain('Not set yet');
@@ -587,6 +678,26 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
     }
   });
 
+  it('AQP-646 TL-20 (A2.5): the Lead\'s sentence is the last line of the Approved Quote Price tile, after "File cell BO2", and not in the action bar; the Admin has neither', async () => {
+    for (const header of [DRAFT_HEADER, HEADER]) {
+      const lead = render(await current({ approval: { ...STANDING, unlock: UNLOCK } }), undefined, header, 'LEAD');
+      const sentence = lead.indexOf('Only the Admin can cancel an approval.');
+      expect(sentence).toBeGreaterThan(lead.indexOf('File cell BO2'));
+      expect(lead.indexOf('File cell BO2')).toBeGreaterThan(lead.indexOf('Approved earlier'));
+      // The tiles come before the bar; the sentence is among the tiles.
+      expect(sentence).toBeLessThan(lead.indexOf('id="review-actions"'));
+      expect(lead).toContain('File cell BO2</p><p class="text-label text-ink-2">Only the Admin can cancel an approval.</p>');
+      const admin = render(await current({ approval: { ...STANDING, unlock: UNLOCK } }), undefined, header, 'ADMIN');
+      expect(admin).not.toContain('Only the Admin can cancel an approval.');
+    }
+  });
+
+  it('AQP-646 TL-20: an estimate that is ignored draws no bar, and the Lead\'s sentence is not drawn either (as before)', async () => {
+    const html = render(await current({ approval: { ...STANDING, unlock: UNLOCK } }), undefined, HEADER, 'LEAD', { kind: 'none' }, null, { at: '2026-11-05T06:30:00.000Z', byName: 'Invented Lead', remarks: 'Invented remarks.' });
+    expect(html).not.toContain('id="review-actions"');
+    expect(html).not.toContain('Only the Admin can cancel an approval.');
+  });
+
   it('no approval, no button and no line: BO is "Not set yet"', async () => {
     for (const role of ['ADMIN', 'LEAD'] as const) {
       const html = render(await current(), undefined, HEADER, role);
@@ -599,7 +710,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
     const html = render(await current({ approval: { ...STANDING, cancel: CANCEL } }), undefined, DRAFT_HEADER, 'ADMIN');
     expect(html).toContain('id="review-cancelled-notice"');
     expect(html).toContain('tabindex="-1"');
-    expect(html).toContain('Approval cancelled on 05 Nov 2026, 13:05 IST by Invented Meera.');
+    expect(html).toContain('Approval cancelled on 05/11/2026, 13:05 IST by Invented Meera.');
     expect(html).toContain('Reason: The wrong customer was priced.');
     expect(html).toContain('The estimate is a Draft and the task is back in Invented Priya&#x27;s Open queue.');
     expect(html).toContain('The price stays on screen, marked &quot;Approval cancelled&quot;, and is not in the Excel file.');
@@ -615,7 +726,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
     const html = render(await current({ approval: { ...STANDING, cancel: CANCEL } }), undefined, DRAFT_HEADER, 'ADMIN');
     // Once in the tile and once in the notice's sentence about the price (with its quotes) and its title: count the label alone, in bold.
     expect(countOf(html, '<strong class="block text-ink">Approval cancelled</strong>')).toBe(1);
-    expect(html).toContain('Approved by Invented Kiran, 05 Nov 2026, 11:20 IST.');
+    expect(html).toContain('Approved by Invented Kiran, 05/11/2026, 11:20 IST.');
     expect(countOf(html, 'File cell BO2')).toBe(1);
     expect(html).not.toContain('Approved earlier');
     expect(html).not.toContain('It stays until a new approval replaces it.');
@@ -623,7 +734,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
 
   it('AC-6: a Lead sees the same, with no button and "Only the Admin can remove it."', async () => {
     const html = render(await current({ approval: { ...STANDING, cancel: CANCEL } }), undefined, DRAFT_HEADER, 'LEAD');
-    expect(html).toContain('Approval cancelled on 05 Nov 2026, 13:05 IST by Invented Meera.');
+    expect(html).toContain('Approval cancelled on 05/11/2026, 13:05 IST by Invented Meera.');
     expect(html).toContain('Only the Admin can remove it.');
     expect(html).not.toContain('id="review-cancel"');
     expect(html).not.toContain('Only the Admin can cancel an approval.');
@@ -643,7 +754,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
 
   it('a Prepared estimate whose approval was cancelled from Approved (and then recalculated) says nothing that is no longer true about its status or its queue', async () => {
     const html = render(await current({ approval: { ...STANDING, cancel: CANCEL } }), undefined, HEADER, 'ADMIN');
-    expect(html).toContain('Approval cancelled on 05 Nov 2026, 13:05 IST by Invented Meera.');
+    expect(html).toContain('Approval cancelled on 05/11/2026, 13:05 IST by Invented Meera.');
     expect(html).not.toContain('The estimate is a Draft');
     expect(html).not.toContain('Open queue');
   });
@@ -659,7 +770,7 @@ describe('STORY-06.12 AC-1, AC-6, AC-10 (UX spec SCR-06 "Approved (Admin)", "App
   it('the cancelled price stays whatever the state of the figures: cleared figures change nothing about BO or the notice', async () => {
     const html = render(await current({ inputsRevision: 4, approval: { ...STANDING, cancel: CANCEL } }), undefined, DRAFT_HEADER, 'ADMIN');
     expect(html).toContain('₹ 12,600.00');
-    expect(html).toContain('Approval cancelled on 05 Nov 2026, 13:05 IST by Invented Meera.');
+    expect(html).toContain('Approval cancelled on 05/11/2026, 13:05 IST by Invented Meera.');
   });
 });
 
@@ -709,7 +820,7 @@ describe('STORY-06.13 AC-1, AC-3, AC-6 (UX spec SCR-06 "Approval cancelled (Admi
       const html = render(await current({ priceRemoved: REMOVED }), undefined, DRAFT_HEADER, role);
       expect(html).toContain('id="review-price-removed-notice"');
       expect(html).toContain('tabindex="-1"');
-      expect(html).toContain('The approved price was removed on 05 Nov 2026, 12:20 IST by Invented Meera.');
+      expect(html).toContain('The approved price was removed on 05/11/2026, 12:20 IST by Invented Meera.');
       expect(html).toContain('The audit log keeps it.');
       expect(html).toContain('Approve again, after a Recalculate, to set a price.');
       expect(html).toContain('Not set yet');
@@ -731,7 +842,7 @@ describe('STORY-06.13 AC-1, AC-3, AC-6 (UX spec SCR-06 "Approval cancelled (Admi
 
   it('AC-3: the removed state is the same whatever the state of the figures (cleared figures change nothing)', async () => {
     const html = render(await current({ inputsRevision: 4, priceRemoved: REMOVED }), undefined, DRAFT_HEADER, 'ADMIN');
-    expect(html).toContain('The approved price was removed on 05 Nov 2026, 12:20 IST by Invented Meera.');
+    expect(html).toContain('The approved price was removed on 05/11/2026, 12:20 IST by Invented Meera.');
     expect(html).toContain('Not set yet');
   });
 });
@@ -739,7 +850,7 @@ describe('STORY-06.13 AC-1, AC-3, AC-6 (UX spec SCR-06 "Approval cancelled (Admi
 describe('STORY-06.10 AC-3, AC-4: the quantity warning on the calculation in view', () => {
   // CE-1 has a 0 on its item (Sl. No 1): the one warned row. The words are the UX spec's (v0.30, SCR-06 "Warning on this calculation").
   const WARNED = [{ code: 'QTY_ZERO', nodeId: nodeIdOfRow(CE1.rows, '1'), slNo: '1', label: 'Invented frame' }];
-  const NOTICE_WHEN = 'Invented Lead went ahead on 05 Nov 2026, 10:42 IST with 0 in QTY per Assy on 1 row: 1 Invented frame.';
+  const NOTICE_WHEN = 'Invented Lead went ahead on 05/11/2026, 10:42 IST with 0 in QTY per Assy on 1 row: 1 Invented frame.';
   const NOTICE_MEANING = 'This row costs 0 in this estimate. Approving is not stopped. Check that the zeros are meant.';
   const notice = (html: string): string => defined(/<div[^>]*role="status"[^>]*>(?:(?!<\/div><\/div>)[\s\S])*?Quantity warning on this calculation\.[\s\S]*?<\/div><\/div>/.exec(html))[0];
 
@@ -754,16 +865,20 @@ describe('STORY-06.10 AC-3, AC-4: the quantity warning on the calculation in vie
 
   it('names a Lead who recalculated with that calculation\'s own time (the Lead\'s name comes from the view; the time is the calculation\'s)', async () => {
     const html = render(await current({ warnings: WARNED, madeBy: 'Invented Meera' }));
-    expect(html).toContain('Invented Meera went ahead on 05 Nov 2026, 10:42 IST');
+    expect(html).toContain('Invented Meera went ahead on 05/11/2026, 10:42 IST');
     expect(html).not.toContain('Invented Lead went ahead');
   });
 
   it('each warned row carries the mark "Quantity 0" (icon and words) in the tree and in "How the total is built", and a row that did not go ahead does not', async () => {
     const html = render(await current({ warnings: WARNED }));
     // The tree and the table: one mark each, and only on the warned row (the item), not on 1.1 and 1.1.1.
-    expect(countOf(html, 'data-quantity-tag=""')).toBe(2);
-    expect(countOf(html, 'Quantity 0')).toBe(2);
-    const tree = html.slice(html.indexOf('Parts tree'), html.indexOf('How the total is built'));
+    // The tree, the table and, since AQP-488 (ruling 2026-11-27 section 3.3), the row line of the open row, which is the warned row when it is the first.
+    const row = html.slice(html.indexOf('data-row-line'), html.indexOf('</p>', html.indexOf('data-row-line')));
+    // In this fixture the open row is the warned item, so its row line carries the mark: one more than the tree's and the table's two (QLT-800-05).
+    expect(countOf(row, 'Quantity 0')).toBe(1);
+    expect(countOf(html, 'data-quantity-tag=""')).toBe(3);
+    expect(countOf(html, 'Quantity 0')).toBe(3);
+    const tree = html.slice(html.indexOf('data-review-tree'), html.indexOf('id="row-inputs"'));
     expect(countOf(tree, 'Quantity 0')).toBe(1);
     expect(tree.indexOf('Quantity 0')).toBeLessThan(tree.indexOf('1.1'));
   });
@@ -926,7 +1041,7 @@ describe('CR-01 item 7C, AC-1, AC-4, AC-5, AC-6 (AQP-400; UX spec SCR-06 "Mark a
   it('AC-5, AC-6: a quoted estimate shows the Quoted notice with who and when, in place of the Approved notice; it stays locked, Unlock is still offered, and the way to the file stays', async () => {
     const html = render(await current({ approval: STANDING }), undefined, QUOTED_HEADER, 'LEAD', { kind: 'none' }, MARKER);
     expect(html).toContain('id="review-quoted-notice"');
-    expect(html).toContain('Quoted on 23 Nov 2026, 10:00 IST by Invented Kiran.');
+    expect(html).toContain('Quoted on 23/11/2026, 10:00 IST by Invented Kiran.');
     expect(html).toContain('The quote was sent to Invented Customer. This is the last status; the estimate stays locked at the approved figures.');
     expect(html).not.toContain('id="review-approved-notice"');
     expect(html).not.toContain('id="review-approve"');
@@ -976,6 +1091,33 @@ describe('STORY-CR01.7E AC-5: the download marker in the header', () => {
     expect(countOf(render(costs, undefined, undefined, 'LEAD', { kind: 'downloaded', count: 2, last: LAST }), 'Downloaded 2×')).toBe(1);
     const amber = render(costs, undefined, undefined, 'ADMIN', { kind: 'changed', count: 2, last: LAST });
     expect(countOf(amber, 'Changed since download')).toBe(1);
-    expect(amber).toContain('Last downloaded by Invented Lead, 23 Nov 2026, 10:00 IST');
+    expect(amber).toContain('Last downloaded by Invented Lead, 23/11/2026, 10:00 IST');
+  });
+});
+
+describe('AQP-646 TL-19 (UX ruling scr06-tree-look-2026-12-16, A2.7): the calculated line is a visible line under the tiles, not a line of the bar', () => {
+  const LINE = 'Calculated 05/11/2026, 10:42 IST · configuration version';
+
+  it('the same element, id and text, directly after the tiles and before the columns, left aligned, 8 px under them, and not inside the action bar', async () => {
+    const html = render(await current());
+    const line = /<p id="review-calculated"[^>]*>[\s\S]*?<\/p>/.exec(html)?.[0] ?? '';
+    expect(line).toContain('tabindex="-1"');
+    expect(line).toContain(LINE);
+    expect(line).toContain('text-label');
+    expect(line).toContain('text-ink-2');
+    expect(countOf(html, 'id="review-calculated"')).toBe(1);
+    const at = html.indexOf('id="review-calculated"');
+    expect(at).toBeGreaterThan(html.indexOf('aria-label="Totals"'));
+    expect(at).toBeLessThan(html.indexOf('data-review-columns'));
+    expect(at).toBeLessThan(html.indexOf('id="review-actions"'));
+    // The tiles and the line share one wrapper whose gap is the 8 px of the ruling.
+    expect(html).toMatch(/<div class="flex flex-col gap-s-2"><section aria-label="Totals"/);
+    expect(html).toContain('</section><p id="review-calculated"');
+  });
+
+  it('a never-calculated estimate has no line (the tile and the notice say so)', async () => {
+    const html = render(await current({ calculated: false }));
+    expect(html).not.toContain('id="review-calculated"');
+    expect(html).not.toContain('Calculated 05/11');
   });
 });

@@ -1,10 +1,11 @@
-import { expect, test, type Page, type Request, type TestInfo } from '@playwright/test';
+import { expect, type Page, type Request, type TestInfo } from '@playwright/test';
 
 import { defined } from '../support/defined';
 
 import { useFreshAddress } from './support/auth';
 import { horizontalOverflow } from './support/design-system';
 import { ALPHA_MATERIAL, control, expectFormAccessible, isPatchOfInputs, isPhone, leastFieldHeight, NUMBER_RULE, nextSave, openForm, partForm, showTree, tree, waitForForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-05.03 T8 (AC-1 to AC-6, AC-8, AC-9; review SQR-11): the part form of SCR-05 for an Engineer, at 360x800, 768x1024 and 1366x768 on the development server. Each test
@@ -293,7 +294,7 @@ test.describe('AC-1, AC-2, AC-3, AC-8: what the form shows', () => {
 
   test('AC-2, AC-3, AC-8: the label stays "QTY per Assy" with the hint; Sl. No. and Material Considered are read-only; no rate, price, cost or formula is on the form', async ({ page }, testInfo) => {
     await openForm(page, testInfo);
-    await expect(control(page, 'H')).toHaveAccessibleDescription(QTY_HINT);
+    await expect(control(page, 'H')).toHaveAccessibleDescription(`${QTY_HINT} nos`);
     await expect(partForm(page).getByText(QTY_HINT)).toBeVisible();
     await expect(control(page, 'A')).toHaveAttribute('readonly', '');
     await expect(control(page, 'A')).toHaveValue('1');
@@ -429,8 +430,10 @@ test.describe('AC-4, AC-5, AC-7: typing, refusing and saving', () => {
     await expect(control(page, 'L')).toHaveValue('3.00');
 
     await showTree(page);
+    // A mouse shows the toolbar of the hovered row, not of the open one (AQP-448), so the pointer goes on the row first; on a touch screen the open row shows it.
+    await tree(page).getByRole('link').first().hover();
     await tree(page).getByRole('button', { name: /^Delete 1 / }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Delete row 1?' });
+    const dialog = page.getByRole('alertdialog', { name: /^Delete 1 .+\?$/ });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Delete row' }).click();
     await expect(dialog).toHaveCount(0);

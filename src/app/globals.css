@@ -41,6 +41,11 @@
   --radius-pill: 999px;
   --control-h: 44px;
   --control-h-row: 36px;
+  /* The least height of a heading chip (UX spec 0.11.15 part 2): not a control, so not 44 px. A named token, as the scale is replaced (`--spacing-*: initial`) and `min-h-7` would draw nothing (#395). */
+  --chip-h: 28px;
+  /* The line a row of the parts tree keeps under it for its toolbar, whether the toolbar is in view or not (DEF-129, DEF-132; UX ruling tree-toolbar-no-shift-2026-11-27): the toolbar is its buttons (36 px, or 44 px below 1024 px), their 2 px
+     border and a 2 px gap above it, so showing or hiding the toolbar moves no row. 40 px from 1024 px with a fine pointer, 48 px for a mouse in a narrower window. Used by a mouse only (`mouse:`); a finger gets the toolbar on the selected row alone. */
+  --tree-slot-h: 48px;
   /* The least height of a multi-line box: about three lines of body text. A named token, as the spacing scale is replaced (`--spacing-*: initial`) and a default size such as `min-h-24` does nothing (#395). */
   --textarea-min-h: 96px;
   /* The compact layout of the input and output screens (CR-01 item 1, UX spec section 0.9; AQP-388). The number of each: a field is 36 px high from 1024 px with a fine pointer (44 px, `--control-h`, stays below it and for a finger,
@@ -52,12 +57,20 @@
   --topbar-h: 64px;
   --side-w: 248px;
   --drawer-w: 288px;
-  /* The parts tree beside the form from 1024 px (UX spec SCR-05 "Layout rules": 288 px). */
-  --tree-w: 288px;
+  /* The parts tree beside the form from 1024 px: 320 px, as the SCR-05 mock-up draws it (DEF-081 ruling item 11; the spec's 288 px is the thing to update). Names wrap at 288 px. */
+  --tree-w: 320px;
   /* The reserved drawing region after the form of SCR-05 (STORY-10.06, FR-087, UD-4): 0px now, 340px when a drawing viewer is added. The one place its width is set; nothing in the product overrides it. */
   --drawing-region-width: 0px;
-  --page-max: 1320px;
+  --page-max: 1600px;
   --menu-w: 264px;
+  /* The width of the column of the pages a signed-out person uses (SCR-01, SCR-02, SCR-04: the design's `.auth-card`, 440 px; AQP-459, AQP-510): the heading and the form, centred in the main region from 768 px up. The page's 16 px gutters come on top of it. A named token, as the spacing scale is replaced (`--spacing-*: initial`) and `max-w-120` draws nothing (#395). */
+  --column-w: 440px;
+  /* The width of a dialog's panel: the design's `.modal` (560 px; the mock-up's `max-width`). The panel is the whole window less a 16 px gutter on each side up to it. A named token, as the spacing scale is replaced (`--spacing-*: initial`) and a size such as `max-w-120` draws nothing (AQP-644). */
+  --dialog-w: 560px;
+  /* The narrow page of the design (`.page.is-narrow`, 760 px): the width of the plain frame round a system page, and (less twice the page's own padding: 16, 24 or 32 px) of the system card inside it, centred (SCR-26: 728, 712 or 696 px). */
+  --page-narrow-w: 760px;
+  /* The tallest a list in a panel or a dialog grows before it scrolls (the letters of the insert-field step, the suggestions of the formula editor, the rates a reset replaces): 240 px, about eight lines. */
+  --list-max-h: 240px;
   --switch-w: 52px;
   --switch-travel: 20px;
   --logo-size: 56px;
@@ -65,9 +78,10 @@
   --drawer-max: 88vw;
 
   /* Stacking order, lowest to highest: the sticky Actions column of a masters table (inside the isolated scroll region of its
-     table, so it never competes with the rest), the sticky bar, the dim behind a drawer, the drawer, menus and pickers (which
+     table, so it never competes with the rest), the resize handle of the parts tree (above the form beside it, below every bar), the sticky bar, the dim behind a drawer, the drawer, menus and pickers (which
      may open from inside a drawer), and the skip link. Used as `z-(--z-bar)` and so on. */
   --z-sticky-cell: 1;
+  --z-handle: 2;
   --z-bar: 30;
   --z-overlay: 40;
   --z-drawer: 50;
@@ -282,6 +296,25 @@
   }
 }
 
+@media (min-width: 1024px) and (pointer: fine) {
+  :root {
+    --tree-slot-h: 40px;
+  }
+}
+
+/* The two kinds of pointer of the parts tree's row toolbar (AQP-448, DEF-091; UX ruling 2026-11-26 item 3). `mouse:` is a pointer that hovers and points finely; `touch:` is every other pointer, so that no device is left
+   with neither. They are not tied to a width (a phone with a mouse is a mouse, a 1366 px touch screen is a finger). */
+@custom-variant mouse {
+  @media (hover: hover) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant touch {
+  @media not ((hover: hover) and (pointer: fine)) {
+    @slot;
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -326,12 +359,123 @@
   }
 }
 
+/* The parts tree's resize handle while it is dragged (AQP-426, UX-AC-15.9): the cursor is col-resize over the whole page, text cannot be selected, the grip is the primary colour and its tooltip is gone. Set on <html> by the handle for the length of the gesture. */
+html[data-tree-resizing],
+html[data-tree-resizing] * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+html[data-tree-resizing] [data-tree-hit] [data-tree-grip] {
+  background-color: var(--primary);
+}
+
+html[data-tree-resizing] [data-tree-hit] [role='tooltip'] {
+  display: none;
+}
+
+/* The cost view alone keeps the room of the document's scrollbar (AQP-567, SQR-567-10): from 1024 px its parts tree is a column that fills when the list streams in, so on a short row the page had no scrollbar at first and got one when the list arrived, and with classic scrollbars the whole page moved sideways by the bar's width. The document is what scrolls (the app shell has no scroll container of its own), and `data-cost-tree` is the mark of the tree's panel, which is in the first paint. From 1024 px only (SQR-567-13): the bug is only from there, and below it the menu drawer locks the page's scrolling and adds the bar's width as a margin, so the room would be taken twice. No other page asks for this. */
+@media (min-width: 1024px) {
+  html:has([data-cost-tree]) {
+    scrollbar-gutter: stable;
+  }
+}
+
 /* The loading shimmer of the Skeleton component. */
 @layer components {
+  /*
+   * The plain frame round a system page (system-page-frame.tsx) is the narrow page of the design (`.page.is-narrow`, 760 px), centred. These two are classes, not utility strings, on purpose: the card and the frame are in
+   * `app/error.tsx`, a client component that every page loads, and three arbitrary-value utilities for the card's three widths cost about 48 bytes of gzip JavaScript on every route (NFR-009, Stage 11b, RISK-060, AQP-644).
+   */
+  .page-narrow {
+    margin-inline: auto;
+    max-width: var(--page-narrow-w);
+  }
+
+  /* The system card (SCR-26): centred, and capped at the narrow page less twice the page's own padding (16, 24 or 32 px at the widths of Tailwind's `md` and `lg`): 728, 712 and 696 px. */
+  .system-card {
+    margin-inline: auto;
+    width: 100%;
+    max-width: calc(var(--page-narrow-w) - 2 * var(--s-4));
+  }
+
+  @media (min-width: 48rem) {
+    .system-card {
+      max-width: calc(var(--page-narrow-w) - 2 * var(--s-5));
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .system-card {
+      max-width: calc(var(--page-narrow-w) - 2 * var(--s-6));
+    }
+  }
+
+  /*
+   * The "+" menu of a parts-tree row opens in line under its row (AQP-451, DEF-094; UX spec section 0.9 row 3): its content is a block in the row's own group, not a floating panel. Radix still wraps it in a
+   * positioning element that is `fixed` and moved by an inline transform; this takes that element out of the floating position, for the in-line menu only (`data-inline-menu`, add-node-menu-panel.tsx).
+   */
+  [data-radix-popper-content-wrapper]:has(> [data-inline-menu]) {
+    position: static !important;
+    transform: none !important;
+    min-width: 0 !important;
+  }
+
   .skeleton-shimmer {
     background: linear-gradient(90deg, var(--surface-2) 25%, var(--skeleton-hi) 50%, var(--surface-2) 75%);
     background-size: 200% 100%;
   }
+
+  /*
+   * The action bar of SCR-06 (AQP-646, DEF-219, conformance C-06; UX ruling scr06-tree-look-2026-12-16, Amendment 2, A2.6): the design's .actionbar, a sticky bar at the bottom of the window that holds buttons only, so one
+   * row is 69 px (a 1 px top border, 12 px above and below, a 44 px button) and a row more is 56 px more. Its element carries data-sticky-bar="bottom", so use-sticky-offsets.ts measures it and the tree card, the
+   * scroll padding and the focus keep clear of it. A class and not a string of utilities: it is in the review's server markup only, but the one place its numbers are written is here. The buttons sit to the right (the
+   * mock-up's spacer); 16 px at the sides, 32 px from 1280 px; below 768 px the buttons fill their row (flex: 1 1 auto); in a window under 521 px high (400 percent zoom of a laptop) the bar is not pinned, as a bar
+   * of 125 px or more would fill the view (WCAG 1.4.10, 2.4.11). The failed-Recalculate message, and the busy line while the page refreshes after it, are rows of the bar of their own: the unlayered rules after this block (A2.10, A2.12, A2.13).
+   */
+  .review-action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-bar);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--s-3);
+    padding: var(--s-3) var(--s-4);
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -4px 12px rgba(23, 24, 28, 0.08);
+  }
+
+  @media (min-width: 1280px) {
+    .review-action-bar {
+      padding-inline: var(--s-6);
+    }
+  }
+
+  @media (max-width: 767px) {
+    .review-action-bar > * {
+      flex: 1 1 auto;
+    }
+  }
+
+  @media (max-height: 520px) {
+    .review-action-bar {
+      position: static;
+    }
+  }
+}
+
+/* The failed-Recalculate message (UX ruling A2.10, A2.12, A2.13; DL-844 C7, DL-847): a row of its own above the buttons, so it is never a member of a button row. The wrapper that holds it stops being a box, so the button is a flex item of the bar as it is when there is no message. While the refresh that follows a failed press runs, the busy line is a second row of its own between the message and the buttons (order -1; the message is -2, the buttons 0): never a member of a button row. Unlayered, so the utilities of the alert and the layered bar rules cannot beat it. Keyed on hooks the markup already has (the Recalculate wrapper is the only bar child that holds a data-slot="alert"; the first-open failure lines of the other buttons carry none): nothing in RecalculateButton or the bar changes. The busy-line rule sets only order, flex and min-width, which the idle sr-only paragraph (absolutely positioned) ignores; it must never set display, position, margin, padding, width or height, or it would un-hide the empty line. */
+.review-action-bar > div:has(> [data-slot='alert']) { display: contents; }
+.review-action-bar > div:has(> [data-slot='alert']) > button { width: auto; }
+.review-action-bar > div > [data-slot='alert'] { order: -2; flex: 0 0 100%; min-width: 0; padding: var(--s-2) var(--s-3); gap: var(--s-2); font-size: var(--fs-label); line-height: var(--lh-label); }
+.review-action-bar > div > [data-slot='alert'] > svg { width: 16px; height: 16px; margin-top: 0; }
+.review-action-bar > div > [data-slot='alert'] [data-slot='alert-description'] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.review-action-bar > div:has(> [data-slot='alert']) > p { order: -1; flex: 0 0 100%; min-width: 0; }
+@media (max-width: 767px) {
+  .review-action-bar > div:has(> [data-slot='alert']) > button { flex: 1 1 auto; }
 }
 
 /* Shimmer, spin and slide transitions are off for people who ask for less motion (UX spec section 8, AC-6). */
@@ -343,4 +487,80 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The deep rows of the parts tree, in the three looks (AQP-650, DEF-223, DEF-225; UX ruling scr06-tree-look-2026-12-16, A5.9, A5.17, A5.21). Unlayered on purpose (a utility class would beat a layered rule), and keyed on the hooks the shared list and its rows already carry, so the Engineer's tree, the Lead's review tree and the cost-details tree all take them and no class is added to a first-load file. */
+/* A figure that does not fit on its line hangs to the left (H): the count and the tag of a row that has a figure stay on one line, the line is packed to the end, and the free space goes before the figure. */
+[data-tree-fig]:has(> [data-tree-figure]) > :not([data-tree-figure]) { white-space: nowrap; }
+[data-tree-fig]:has(> [data-tree-figure]) { justify-content: flex-end; }
+[data-tree-fig] > :has(+ [data-tree-figure]) { margin-right: auto; }
+/* A count that is alone on its line (a row with no figure) hangs left the same way when it does not fit, and stays where it is when it does (A5.21). */
+[data-tree-fig]:not(:has(> [data-tree-figure])):has(> :only-child) { justify-content: flex-end; }
+[data-tree-fig]:not(:has(> [data-tree-figure])) > :only-child { margin-right: auto; }
+
+/* Look A, below 768 px: every row from level 3 starts where level 2 starts, with no indent and no line. */
+@media (width < 768px) {
+  [data-part-row] [data-part-row] > ul { margin-left: 0; padding-left: 0; border-left-width: 0; }
+}
+
+/* Look M, from 1024 px with a finger: the nesting stays with a step of 5 px (4 of margin and the 1 px line) from level 3, and the deep rows are the label size, 12 px on a 16 px line. The floor of the tree's width is 300 px here (DL-819 F-1, the same number as TREE_WIDTH_MIN_TOUCH in tree-width-gestures.ts): where the room is short the room wins, with 248 px (the gap and the form) kept for the form. The pointer logic of the handle and the menu is in the lazy controls. */
+@media (width >= 1024px) and (not (pointer: fine)) {
+  [data-part-row] [data-part-row] > ul { margin-left: var(--s-1); }
+  [data-part-row] [data-part-row] > ul [data-sl-no] + span,
+  [data-part-row] [data-part-row] > ul [data-tree-figure] { font-size: var(--fs-label); line-height: var(--lh-label); }
+  [data-review-columns] { grid-template-columns: max(min(300px, 100% - 248px), var(--tree-w)) minmax(0, 1fr); }
+  #parts-tree-column { min-width: min(300px, 100% - 248px); }
+  [data-drawing-region] { max-width: calc(100% - max(min(300px, 100% - 248px), var(--tree-w)) - 14.5rem - 2 * var(--s-4)); }
+}
+
+/* The Engineer's row WRAPS on every look but 768 to 1023 px: a mouse or a finger from 1024 px, and phones below 768 px (AQP-653, AQP-656, DEF-226, DEF-228, F-1, F-1d; UX ruling A5.26, A5.27, A5.28, DL-829 to DL-831, DL-843). When the name cannot have 36 px on the line of the tile and the number, the name and the status icon go to a second line together: a level 4 row below a tree of 300 px, a level 3 row below 265 px, and no row of level 1 or 2 at 248 px or wider. The row decides from its own width and its own number, so there is no breakpoint to write. Unlayered, like the blocks above, so the utilities of the link cannot beat it, and keyed on the hooks the markup already has (the Engineer's link is the only one with data-part-id): nothing in TreeRowFace or TreeNode changes, and the Lead's row (a grid, no data-part-id) is not reached by this block: the Lead's row is the A5.29 block's, below, in every look; nor is 768 to 1023 px (the link is 526 px or wider there, so no row can wrap). DEF-229's named exception (the level 5 triangle row at a tree of 248 px) stays the mouse's alone: with a finger or on a phone the line has 134 px or more, so no cell needs it. The name's flex-basis is 62 px, 36 px of text and the 26 px it keeps for the icon (18 px and the 8 px gap); the icon takes those 26 px back with a negative margin, so its outer size in the line is 0 (8 + 18 - 26): it can never be the item that overflows, and so it can never sit alone on the second line. */
+@media (width < 768px), (width >= 1024px) {
+  a[data-part-id] { flex-wrap: wrap; row-gap: var(--s-1); }
+  a[data-part-id] > [data-sl-no] + span { flex: 1 1 62px; padding-right: 26px; }
+  a[data-part-id] > [data-completeness] { margin-left: -26px; }
+  /* Calculate named a missing input in this part: the triangle (16 px) follows the status icon, so the same two rules with its room added (8 + 16). Only the triangle is an svg child of the link without data-completeness: the kind tile's svg is inside its span. The name is never wider than the row (max-width: 100%), so a row narrower than the 86 px basis keeps the status icon and the triangle on the name's line and the name inside the row (A5.27). */
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-sl-no] + span { flex-basis: 86px; padding-right: 50px; max-width: 100%; }
+  a[data-part-id]:has(> svg:not([data-completeness])) > [data-completeness] { margin-left: -50px; }
+}
+
+/* The Lead's row (SCR-06) WRAPS by its own width (AQP-653, F-2; UX ruling A5.29, DL-850): when the name column would be under 41 px, the name and the status icon go to a line of their own and the cost line (the figure line and "View cost details") starts at the name's left edge under them. CSS only, 0 B of JavaScript, no markup change. Every look is reached (mouse, finger, phones): the row decides from its own width, never from the look, so there is no breakpoint to write; the Lead's rows only (the Engineer's link, with its data-part-id, is the A5.26 block's above). Each row is a container of its inline size; the 18 blocks below each say, for a level, the row width under which the row wraps (112 + 14 x level for a plain row, 136 + 14 x level for a row with the triangle, which is the 24 px the triangle and its gap add). A row of level L is inside L rows [data-part-row], so a block of level d reaches every row of level d and deeper; the blocks are written on one line each, deepest last, and a row with the triangle is more specific than every plain block (:has()), so it takes the 50 px values. A container query cannot read a custom property, so the limits are numbers; the values they set are custom properties read by the five rules above them, each with today's value as the fallback, so a row that does not wrap is as it is. Unlayered, like the blocks above, so the utilities of the markup cannot beat them. */
+[data-review-row] { container-type: inline-size; }
+[data-review-row] > a[data-row-link] { display: var(--lw-d, grid); flex-wrap: wrap; row-gap: var(--lw-g, normal); }
+[data-review-row] > a[data-row-link] > [data-row-name] { flex: var(--lw-n, 1 1 0%); padding-right: var(--lw-p, 0px); }
+[data-review-row] > a[data-row-link] > span:last-child:has(> [data-completeness]) { margin-left: var(--lw-m, 0px); }
+[data-review-row] > :is([data-tree-fig], [data-tree-cost-link]) { grid-column: var(--lw-c, 3 / span 2); padding-left: var(--lw-l, 0px); }
+@container (width < 154px) { :where([data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+@container (width < 168px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+@container (width < 182px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+@container (width < 196px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+@container (width < 210px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+@container (width < 224px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+@container (width < 238px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+@container (width < 252px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row] > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 26px; --lw-m: -26px; } }
+@container (width < 150px) { :where([data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 164px) { :where([data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 178px) { :where([data-part-row] [data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 192px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 206px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 220px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 234px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 248px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 262px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+@container (width < 276px) { :where([data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row] [data-part-row]) [data-review-row]:has(> a > span:last-child > svg:not([data-completeness])) > * { --lw-d: flex; --lw-g: var(--s-1); --lw-n: 1 1 100%; --lw-c: 1 / -1; --lw-l: var(--s-1); --lw-p: 50px; --lw-m: -50px; } }
+
+/* "How the total is built" on a phone (UX ruling scr06-no-dash-2026-12-20, section 16): below 768 px each row is a card, so the names keep their words whole and the BG is on screen with no sideways scroll. From 768 px nothing here applies. Unlayered on purpose, like the block above. */
+@media (width < 768px) {
+  [data-build-table] { display: block; }
+  [data-build-table] > thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-build-table] > tbody { display: block; }
+  [data-build-table] > tbody > tr:not([data-build-total]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'sl part part' 'count count price'; column-gap: var(--s-2); padding: var(--s-3) var(--s-2); }
+  [data-build-table] > tbody > tr > td { min-width: 0; padding: 0; text-align: left; }
+  [data-build-table] > tbody > tr:not([data-build-total]) > td:nth-child(1) { grid-area: sl; max-width: 8rem; overflow-wrap: anywhere; }
+  [data-build-table] > tbody > tr:not([data-build-total]) > td:nth-child(2) { grid-area: part; }
+  [data-build-table] > tbody > tr:not([data-build-total]) > td:nth-child(3) { grid-area: count; }
+  [data-build-table] > tbody > tr:not([data-build-total]) > td:nth-child(4) { grid-area: price; text-align: right; white-space: nowrap; }
+  [data-build-table] td[data-label]:not(:empty) { padding-top: var(--s-1); }
+  [data-build-table] td[data-label]:not(:empty)::before { content: attr(data-label); content: attr(data-label) / ''; display: block; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--ink-2); }
+  [data-build-table] > tbody > tr[data-build-total] { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-2); align-items: start; padding: var(--s-3) var(--s-2); background: var(--surface-2); }
+  [data-build-table] > tbody > tr[data-build-total] > td:last-child { text-align: right; white-space: nowrap; }
 }

@@ -60,6 +60,8 @@ const rowSchema = z.strictObject({
   slNo: z.string().min(1),
   /** The part's name as typed (Description, else Part No.), or an empty text when neither was typed. */
   name: z.string(),
+  /** The name of the row's kind (Main Assembly, Sub-Assembly, Part, Sub-part or Fastener), drawn in place of the name while the row has none (AQP-446). A word, never a figure. */
+  kindLabel: z.string().min(1),
 });
 
 const detailsSchema = z.strictObject({
@@ -84,6 +86,11 @@ export const nodeCostsSchema = z
     row: rowSchema,
     /** The six stages, only while the state is `current`; `null` in the other two states. */
     details: detailsSchema.nullable(),
+    /**
+     * The Sl. No of the rows of the estimate that have no cost details (CC2-01, CR-02 item 1): an assembly recorded under the new rule has no outputs, so no working. The key is there only when there is such a row and the
+     * state is `current`, and holds places, never a figure. The tree of SCR-07 draws these rows without a link.
+     */
+    rowsWithoutDetails: z.array(z.string().min(1)).readonly().optional(),
   })
   // The one rule that keeps a stage out of a cleared answer (FR-100): a stage is there exactly when the state is `current`, so an answer that holds both a stage and `none` or `out-of-date` cannot be made.
   .refine((answer) => (answer.state === 'current') === (answer.details !== null), { message: 'The stages are in the answer exactly when the state is current.' });

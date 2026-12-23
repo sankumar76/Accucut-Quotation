@@ -101,7 +101,7 @@ describe('the notice (AC-8)', () => {
 
   it('AC-8: it gives the time of the last failure in IST', () => {
     // 08:30 UTC is 14:00 IST.
-    expect(render(view())).toMatch(/Last failure: 19 Nov 2026, 14:00 IST/);
+    expect(render(view())).toContain('Last failure: 19/11/2026, 14:00 IST');
   });
 
   it.each([

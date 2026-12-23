@@ -17,7 +17,8 @@ import { looksPersonal, parseSchemaColumns, type SchemaColumn } from '../support
 /** The only places that may hold personal data, by table, and the columns each may hold. The architect owns this list. */
 const PERSONAL_DATA_ALLOWED: Readonly<Record<string, ReadonlyArray<string>>> = {
   users: ['name', 'email'],
-  customers: ['name', 'phone', 'email', 'address'],
+  // CR-04 (AQP-587, sizing note r7 section 2.1): the customer's pincode is part of its address, so it is allowed with it.
+  customers: ['name', 'phone', 'email', 'address', 'pincode'],
 };
 
 const RAISE_WITH_ARCHITECT = 'Personal data may live only in users (name, e-mail) and customers (name, phone, e-mail, address). Raise a new column with the architect before adding it.';

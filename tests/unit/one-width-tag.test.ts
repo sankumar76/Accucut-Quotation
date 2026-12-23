@@ -201,8 +201,8 @@ describe('the tests that carry @one-width, as Playwright lists them (AQP-199 AC-
         test.key.startsWith('aqp-38-qa.spec.ts > [AQP-38 AC-8] keyboard and screen reader on SCR-01 > ') ||
         test.key.startsWith('aqp-38-qa.spec.ts > [AQP-38 AC-3, AC-8] the locked and "could not be checked" states > '),
     );
-    // 6 SCR-01 tests, the account-menu test, 4 keyboard and screen-reader tests, 3 locked / 503 / network tests.
-    expect(keptAtThree).toHaveLength(14);
+    // 7 SCR-01 tests (the 7th, AQP-510, is the layout of the column), the account-menu test, 4 keyboard and screen-reader tests, 3 locked / 503 / network tests.
+    expect(keptAtThree).toHaveLength(15);
     for (const test of keptAtThree) {
       expect(test.tagged, test.key).toBe(false);
       expect(test.projects, test.key).toEqual([...WIDTH_PROJECTS].sort());
@@ -221,10 +221,10 @@ describe('Playwright projects and the tag (AQP-199 AC-3)', () => {
     expect(project('desktop')).not.toContain('grep');
   });
 
-  it('keeps one retry and forbidOnly in CI, and runs four workers in CI and two elsewhere', () => {
+  it('keeps one retry and forbidOnly in CI, and runs three workers in CI and two elsewhere (AQP-575)', () => {
     expect(config).toContain('retries: 1,');
     expect(config).toContain('forbidOnly: IN_CI,');
-    expect(config).toContain('const CI_WORKERS = 4;');
+    expect(config).toContain('const CI_WORKERS = 3;');
     expect(config).toContain('const LOCAL_WORKERS = 2;');
     expect(config).toContain('workers: IN_CI ? CI_WORKERS : LOCAL_WORKERS,');
   });

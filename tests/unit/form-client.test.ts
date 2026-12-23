@@ -52,6 +52,15 @@ describe('loadForm', () => {
     ]);
   });
 
+  it('AQP-447: reads the mark of a field that names the row, leaves it out of every other, and refuses a mark it does not know', async () => {
+    const text = { type: 'text', maxLength: 200, multiline: false };
+    const description = field({ id: OTHER_FIELD, letter: 'D', label: 'Description', nameKey: 'description', rule: text });
+    const outcome = await loadForm(ESTIMATE, () => Promise.resolve(json(200, { sections: [section([field(), description])], lastSavedAt: null })));
+    expect(outcome.status === 'ok' && outcome.value.sections[0]?.fields.map((entry) => entry.nameKey)).toEqual([undefined, 'description']);
+    const unknown = await loadForm(ESTIMATE, () => Promise.resolve(json(200, { sections: [section([field({ nameKey: 'anything' })])], lastSavedAt: null })));
+    expect(unknown.status).toBe('failed');
+  });
+
   it('reads every kind of rule', async () => {
     const rules = [
       { type: 'number', decimals: 2 },
@@ -145,6 +154,36 @@ describe('loadPartInputs and savePartInputs', () => {
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(String(init.body))).toEqual({ revision: 3, values: { [FIELD]: '12.5' } });
     expect(outcome).toEqual({ status: 'ok', value: { id: PART, revision: 4, completeness: 'PARTIAL', inputs: { [FIELD]: '12.50' } } });
+  });
+
+  describe('keepalive (STORY-05.10 AC-7b: the save on leaving the page)', () => {
+    const answer = { id: PART, revision: 4, completeness: 'PARTIAL', inputs: [{ fieldId: FIELD, value: '12.50' }] };
+    const sentWith = async (request: Parameters<typeof savePartInputs>[2], keepalive?: boolean): Promise<RequestInit> => {
+      const fetcher = vi.fn(() => Promise.resolve(json(200, answer)));
+      await savePartInputs(ESTIMATE, PART, request, fetcher, keepalive);
+      return (fetcher.mock.calls[0] as unknown as [string, RequestInit])[1];
+    };
+
+    it('an ordinary save does not ask for keepalive', async () => {
+      expect((await sentWith({ revision: 3, values: { [FIELD]: '12.5' } })).keepalive).toBeUndefined();
+    });
+
+    it('a save on leaving asks that the request survive the page going away, and is otherwise the same request (same method, headers, body, credentials)', async () => {
+      const init = await sentWith({ revision: 3, values: { [FIELD]: '12.5' } }, true);
+      expect(init).toMatchObject({ method: 'PATCH', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } });
+      expect(JSON.parse(String(init.body))).toEqual({ revision: 3, values: { [FIELD]: '12.5' } });
+    });
+
+    it('a body too big for the browser\'s keepalive limit (about 64 KB) is sent as an ordinary request, not refused by the browser before it is sent', async () => {
+      const init = await sentWith({ revision: 3, values: { [FIELD]: 'x'.repeat(61_000) } }, true);
+      expect(init.keepalive).toBeUndefined();
+      expect(init.method).toBe('PATCH');
+    });
+
+    it('the limit counts bytes, not characters', async () => {
+      expect((await sentWith({ revision: 3, values: { [FIELD]: '\u20ac'.repeat(21_000) } }, true)).keepalive).toBeUndefined();
+      expect((await sentWith({ revision: 3, values: { [FIELD]: '\u20ac'.repeat(1_000) } }, true)).keepalive).toBe(true);
+    });
   });
 
   it('carries the server\'s words under the ID of the field at fault when a value is refused (422)', async () => {

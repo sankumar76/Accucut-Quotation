@@ -186,7 +186,7 @@ describe('AC-b: when the limit fires, the tree is read again and the screen says
     await tick(TREE_CHANGE_LIMIT_MS);
     const after = state();
     expect(after.problem).toBeNull();
-    expect(after.announcement).toBe('Part 1.3 added');
+    expect(after.announcement).toBe('Added 1.3 Sub-part. Type a Description to name it.');
     expect(after.wantsFocus('n1')).toBe(true);
   });
 
@@ -206,7 +206,8 @@ describe('AC-b: when the limit fires, the tree is read again and the screen says
     await tick(TREE_CHANGE_LIMIT_MS);
     const after = state();
     expect(after.problem).toBeNull();
-    expect(after.announcement).toBe('Row deleted');
+    // 1.1 and 1.2 were Sub-parts of 1; with 1.1 gone the other (still 1.2 in this answer) is the only Part under it (AQP-446, ruling item 2).
+    expect(after.announcement).toBe('Row deleted. 1.2 is now a Part.');
   });
 
   it('does nothing to a screen that has gone: leaving the page aborts the request, and no Notice is drawn', async () => {
@@ -292,6 +293,36 @@ describe('AC-e: the answers that already gave feedback are unchanged', () => {
     expect(after.announcement).toBe('Part renumbered to 1.1');
     expect(after.busy).toBe(false);
     expect(calls.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('QLT-839-04: hands the form the revision from the answer to its own move for the moved row, and nothing before a move', async () => {
+    const { state } = await open();
+    expect(state().ownMove).toBeNull();
+    calls.move.mockResolvedValue(ok(MOVED));
+    state().moveTo('p1', 0);
+    await tick(0);
+    // The row was sent with revision 1 and the direct answer gave it 2.
+    expect(state().ownMove).toEqual({ id: 'p1', sent: 1, revision: 2 });
+  });
+
+  it('QLT-841-01 (b): a move whose answer was lost and which the tree read again shows to have landed hands the form nothing (the re-read does not say who changed the number)', async () => {
+    const { state } = await open(ok(MOVED));
+    calls.move.mockImplementation(neverAnswers);
+    state().moveTo('p1', 0);
+    await tick(TREE_CHANGE_LIMIT_MS);
+    await tick(0);
+    const after = state();
+    expect(after.nodes).toEqual(MOVED);
+    expect(after.announcement).toBe('Part renumbered to 1.1');
+    expect(after.ownMove).toBeNull();
+  });
+
+  it('QLT-839-04: a move that was refused hands the form nothing', async () => {
+    const { state } = await open();
+    calls.move.mockResolvedValue(refused(409, 'TREE_CHANGED', 'The parts were changed.', { tree: OTHER }));
+    state().moveTo('p1', 0);
+    await tick(0);
+    expect(state().ownMove).toBeNull();
   });
 
   it('shows the fresh tree with the usual notice for a 409 TREE_CHANGED', async () => {
@@ -464,5 +495,40 @@ describe('AQP-406 (CR-01 item 3D): moveTo, the one way a drop and Move up / Move
     expect(calls.move).toHaveBeenCalledTimes(1);
     answer.resolve(ok(MOVED));
     await tick(0);
+  });
+});
+
+describe('AQP-446 and AQP-447: the name of a row in the tree', () => {
+  it('takes the name when a field that names the row is left (NAME-4), and gives it back when it is cleared (NAME-5)', async () => {
+    const { state } = await open();
+    expect(state().nodes?.find((node) => node.id === 'p1')?.label).toBe('');
+    state().applyLabel('p1', 'Base frame');
+    expect(state().nodes?.find((node) => node.id === 'p1')?.label).toBe('Base frame');
+    expect(state().nodes?.find((node) => node.id === 's1')?.label).toBe('');
+    state().applyLabel('p1', '');
+    expect(state().nodes?.find((node) => node.id === 'p1')?.label).toBe('');
+  });
+
+  it('lists the rows under the row in the delete dialog, each by its number and its name (DEF-099)', async () => {
+    const { state } = await open();
+    state().askDelete('m1');
+    expect(state().deleting?.under).toEqual([
+      { slNo: '1.1', name: 'Sub-part' },
+      { slNo: '1.2', name: 'Sub-part' },
+    ]);
+    state().applyLabel('s1', 'Corner gusset');
+    state().askDelete('m1');
+    expect(state().deleting?.under[0]).toEqual({ slNo: '1.1', name: 'Corner gusset' });
+    state().askDelete('p1');
+    expect(state().deleting?.under).toEqual([]);
+  });
+
+  it('names the row in the delete dialog by its name, else by its kind', async () => {
+    const { state } = await open();
+    state().askDelete('p1');
+    expect(state().deleting?.name).toBe('Sub-part');
+    state().applyLabel('p1', 'Base frame');
+    state().askDelete('p1');
+    expect(state().deleting?.name).toBe('Base frame');
   });
 });

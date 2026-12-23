@@ -18,7 +18,7 @@ import type { ExportSummaryView } from '@/server/views/schemas/export';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 const LAST = { byName: 'Invented Lead', at: '2026-11-23T04:30:00.000Z' };
-const WHEN = '23 Nov 2026, 10:00 IST';
+const WHEN = '23/11/2026, 10:00 IST';
 const chip = (marker: DownloadChipData | 'unavailable', explain = false): string => renderToStaticMarkup(createElement(DownloadChip, { marker, explain }));
 
 describe('the chip', () => {

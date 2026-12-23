@@ -2,6 +2,7 @@ import { blockedSentence, type FieldUse } from './fields/uses';
 import { blockedSummary, CALCULATE_BLOCKED_CODE } from './estimate/calculate-words';
 import type { PartView } from './estimate/part-view';
 import type { BlockedPart } from './estimate/calculate-check';
+import type { ImportRefusal } from './masters/customer-import-preview';
 
 /**
  * Typed application errors. Throw one of these and let the single HTTP wrapper (`withRoute`, EPIC-01)
@@ -311,6 +312,16 @@ export class ExportBusyError extends AppError {
 
   constructor() {
     super('EXPORT_BUSY', 503, 'Other files are being built right now. Try again in a moment.');
+  }
+}
+
+/**
+ * A whole customer file is refused (STORY-14.02 AC-2, AC-3): not an `.xlsx` that can be opened, too many rows, no sheet "Customer Master", a heading missing or twice, a column with data and no heading, or no customer
+ * at all. 422, with the code of the cause and **the facts the screen shows, and never a cell value or the file's name** (`ImportRefusal`). Nothing was read into a customer and nothing was changed.
+ */
+export class ImportRefusedError extends AppError {
+  constructor(readonly refusal: ImportRefusal) {
+    super(refusal.code, 422, 'This file cannot be imported.');
   }
 }
 

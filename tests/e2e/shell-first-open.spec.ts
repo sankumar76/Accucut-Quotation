@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { PERSISTENT_MENU_MIN_WIDTH } from '../../src/lib/design-tokens';
 
@@ -14,6 +14,7 @@ import {
   watchLayoutShift,
 } from './support/lazy-load';
 import { PRODUCTION_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-10.13 (AQP-188), what happens while the code loads: a slow or failed first open (AC-8) and a tap made before the
@@ -204,7 +205,7 @@ test.describe('a tap before the page is interactive (AC-10, DEF-013)', () => {
   test('Enter on the account trigger is kept, and focus goes to the first enabled item', async ({ page }) => {
     const gate = new ScriptGate();
     await gate.install(page);
-    await paintWithScriptsHeld(page, gate, '/');
+    await paintWithScriptsHeld(page, gate, '/about');
     const trigger = page.locator('button[aria-label^="Account menu"]');
     await trigger.focus();
     await page.keyboard.press('Enter');
@@ -217,7 +218,7 @@ test.describe('a tap before the page is interactive (AC-10, DEF-013)', () => {
   test('Space on the account trigger is kept', async ({ page }) => {
     const gate = new ScriptGate();
     await gate.install(page);
-    await paintWithScriptsHeld(page, gate, '/');
+    await paintWithScriptsHeld(page, gate, '/about');
     const trigger = page.locator('button[aria-label^="Account menu"]');
     await trigger.focus();
     await page.keyboard.press('Space');

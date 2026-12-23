@@ -216,6 +216,12 @@ describe('AC-3: one test per event type (the wired events of the registry: six u
     'approval.price_removed': 'tests/integration/approval/remove-price.test.ts',
     // STORY-01.09: the Admin role handed over; the one test is the hand-over's own, which needs the one-Admin index, two people's rows and a second connection to watch the swap.
     'user.admin_handed_over': 'tests/integration/users/admin-handover.test.ts',
+    // CR-04 story 14.03 (AQP-617): the import's one summary entry, written in the confirm's own transaction; the test is the confirm's, against the real audit service and database.
+    'customer.import.confirmed': 'tests/integration/masters/customer-import-confirm.test.ts',
+    // CR-04 story 14.01 (AQP-590): a customer restored by the import; the import itself is story 14.04, so the one test writes the entry through the real audit service and reads it back.
+    'master.restored': 'tests/integration/masters/customer-details.test.ts',
+    // CR-04 story 14.04 (AQP-585): one entry per download of the customer list, written in the read's transaction; its one test reads the entry back from the audit table.
+    'customer.list.downloaded': 'tests/integration/masters/customer-download.test.ts',
     // CR-01 item 6: the customer of an estimate changed by a Lead or an Admin; the one test is the change's own, against the real estimate row lock.
     'estimate.customer_changed': 'tests/integration/estimates/customer.test.ts',
     // CR-01 item 7C (AQP-400): an approved estimate marked as quoted; the one test is the mark's own, against the real estimate row lock.
@@ -223,6 +229,13 @@ describe('AC-3: one test per event type (the wired events of the registry: six u
     // CR-01 item 7D (AQP-401): an estimate ignored with remarks, and restored; the one test is theirs, against the real estimate row lock.
     'estimate.ignored': 'tests/integration/estimates/ignore-restore.test.ts',
     'estimate.restored': 'tests/integration/estimates/ignore-restore.test.ts',
+    // CR-02 AQP-521: a Prepared estimate sent back to the Engineer with a reason; the one test is the send-back's own, against the real estimate row lock.
+    'estimate.returned': 'tests/integration/estimates/send-back.test.ts',
+    // DEF-131 stage 2 (FR-116): a Lead's or an Admin's change of a part's inputs or picture, and of the tree: each written in the write's own transaction, against the real estimate row lock.
+    'estimate.inputs_changed': 'tests/integration/estimates/input-audit.test.ts',
+    'estimate.part_added': 'tests/integration/estimates/input-audit.test.ts',
+    'estimate.part_moved': 'tests/integration/estimates/input-audit.test.ts',
+    'estimate.part_deleted': 'tests/integration/estimates/input-audit.test.ts',
     // STORY-04.07: a task given to another Engineer, a new deadline, or both; the one test is the reassign's own, against the real estimate and task row locks.
     'task.reassigned': 'tests/integration/tasks/reassign.test.ts',
     // STORY-08.02: a formula of the field registry changed; the one test is the save's own, against the real configuration table.

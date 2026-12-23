@@ -21,7 +21,7 @@ describe('the menu of each role, from the manifest as it is now', () => {
     // Users (STORY-01.04) and the Audit log (STORY-01.07) are the Admin's alone, under Administration, before the Review group:
     // a Lead and an Engineer are never shown them, not even disabled.
     // The Process master (STORY-02.01), Customers (STORY-02.02) and Materials and lists (STORY-02.03) are the Admin's alone, in the Masters group, which comes before Administration.
-    // Assign task (STORY-04.01) is the Lead's and the Admin's, in Work, between the queue and Home; an Engineer is never shown it.
+    // Assign task (STORY-04.01) is the Lead's and the Admin's, in Work, after the queue; an Engineer is never shown it.
     // Settings (STORY-02.09) is the Admin's alone, in Administration between Users and the Audit log.
     // Checkpoints (STORY-08.06) is the Admin's alone, in Configuration right after Fields and formulas.
     const admin = role === 'ADMIN' ? ['Process master', 'Customers', 'Materials and lists', 'Fields and formulas', 'Checkpoints', 'Users', 'Settings', 'Audit log'] : [];
@@ -29,11 +29,11 @@ describe('the menu of each role, from the manifest as it is now', () => {
     const formulas = role === 'LEAD' ? ['Fields and formulas (view only)'] : [];
     const assign = role === 'ENGINEER' ? [] : ['Assign task'];
     // About (STORY-01.08) is every role's, in Help, which comes after Administration and before the Review group.
-    expect(labels(role)).toEqual([role === 'ENGINEER' ? 'My tasks' : 'Task queue', ...assign, 'Home', ...admin, ...formulas, 'About', 'Design system']);
+    expect(labels(role)).toEqual([role === 'ENGINEER' ? 'My tasks' : 'Task queue', ...assign, ...admin, ...formulas, 'About', 'Design system']);
   });
 
   it('a production build does not list the design-system page', () => {
-    expect(labels('ADMIN', false)).toEqual(['Task queue', 'Assign task', 'Home', 'Process master', 'Customers', 'Materials and lists', 'Fields and formulas', 'Checkpoints', 'Users', 'Settings', 'Audit log', 'About']);
+    expect(labels('ADMIN', false)).toEqual(['Task queue', 'Assign task', 'Process master', 'Customers', 'Materials and lists', 'Fields and formulas', 'Checkpoints', 'Users', 'Settings', 'Audit log', 'About']);
   });
 
   it('every entry has a fixed address, a label and an icon, and an address that is a page of the manifest', () => {
@@ -67,9 +67,9 @@ describe('the menu once the planned pages exist (every row switched to implement
     }
   });
 
-  it('an Engineer sees their tasks, Home and About, and no Admin or Lead item, not even a disabled one (AC-6)', () => {
+  it('an Engineer sees their tasks and About, and no Admin or Lead item, not even a disabled one (AC-6)', () => {
     const engineer = labels('ENGINEER', false, everythingBuilt);
-    expect(engineer).toEqual(['My tasks', 'Home', 'About']);
+    expect(engineer).toEqual(['My tasks', 'About']);
   });
 });
 

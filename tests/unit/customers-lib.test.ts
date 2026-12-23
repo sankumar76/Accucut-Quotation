@@ -39,7 +39,22 @@ import type { CustomerRow } from '@/lib/masters/customers-client';
 
 const CUTTING: CustomerRate = { processItemId: '00000000-0000-4000-8000-000400000001', name: 'Cutting-Rate-per-Sec', unit: 'per second', defaultValue: '1.37', value: '1.37' };
 const OH_PROFIT: CustomerRate = { processItemId: '00000000-0000-4000-8000-000400000013', name: 'OH Profit %', unit: '%', defaultValue: '11.00', value: '11.00' };
-const CUSTOMER: CustomerRow = { id: 'c1', name: 'Invented Works', shortName: 'INVWORKS', phone: '+99 555 0142', email: null, address: null, rates: [CUTTING, OH_PROFIT] };
+const CUSTOMER: CustomerRow = {
+  id: 'c1',
+  name: 'Invented Works',
+  shortName: 'INVWORKS',
+  phone: '+99 555 0142',
+  email: null,
+  address: null,
+  customerType: null,
+  state: null,
+  pincode: null,
+  country: null,
+  gstin: null,
+  phones: ['+99 555 0142'],
+  warnings: [],
+  rates: [CUTTING, OH_PROFIT],
+};
 const VALUES = { name: 'Invented Works', shortName: 'INVWORKS', phone: '+99 555 0142', email: '', address: '' };
 
 describe('CR-01 item 6 (AQP-390), AC-14: the short name', () => {
@@ -147,7 +162,7 @@ describe('a rate (AC-2)', () => {
     expect(rateProblem(value)).toBeNull();
   });
 
-  it.each(['', '-1', '1.234', '1,5', 'abc', '1e3', '.5', '1.'])('refuses %j on a rate in rupees in the words of AC-2', (value) => {
+  it.each(['', '-1', '1.234', '1,5', 'abc', '1e3', '1.'])('refuses %j on a rate in rupees in the words of AC-2', (value) => {
     expect(rateProblem(value)).toBe('Enter a number, 0 or more, with up to 2 decimals.');
   });
 

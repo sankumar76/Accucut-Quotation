@@ -7,7 +7,7 @@ import { runClosedLoop, summariseLine, warmupRoundsFor, withinWindow, type LineS
 import type { LoadConfig } from './config';
 import { NFR_010_LINE_MS, OWN_PASSWORD_LINE_MS, type PhaseResult } from './judge';
 import { mapLimit, quantityFor } from './plan';
-import { changeOwnPassword, type EstimateWorld, type PartRef } from './seed-estimates';
+import { changeOwnPassword, writableParts, type EstimateWorld, type PartRef } from './seed-estimates';
 import type { MasterData } from './seed-masters';
 
 /**
@@ -67,7 +67,9 @@ function partOf(parts: ReadonlyArray<PartRef>, index: number): PartRef {
 
 /** The page-data reads of NFR-010 (AC-1): the queue, the tree, the part form and the cost details of one part, each as the page asks for it. */
 function readLines(ctx: WorldContext, sessions: ReadonlyArray<Session>): ReadonlyArray<LoadLine> {
-  const { estimateA, partsA } = ctx.world;
+  const { estimateA } = ctx.world;
+  // The cost details of a Part: an assembly row has no figures (CR-02 item 1).
+  const partsA = writableParts(ctx.world.partsA);
   const line = (name: string, path: (user: number, round: number) => string): LoadLine => ({
     name,
     expectedStatus: OK,
@@ -91,7 +93,8 @@ function saveLine(ctx: WorldContext, sessions: ReadonlyArray<Session>): LoadLine
     request: async (user, round): Promise<Reply> => {
       const target = saveTargets[user % saveTargets.length];
       if (target === undefined) throw new Error('there is no estimate to save into');
-      const part = partOf(target.parts, Math.floor(user / saveTargets.length));
+      // A Part or a Fastener, never an assembly row: it refuses a value (CR-02 item 1).
+      const part = partOf(writableParts(target.parts), Math.floor(user / saveTargets.length));
       const revision = ctx.revisions.get(part.id) ?? part.revision;
       const reply = await call(sessionOf(sessions, user), 'PATCH', `/api/v1/estimates/${target.estimateId}/nodes/${part.id}/inputs`, {
         json: { revision, values: { [quantityField]: quantityFor(user, round) } },

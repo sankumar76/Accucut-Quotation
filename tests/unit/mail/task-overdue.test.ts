@@ -32,7 +32,7 @@ describe('AC-7: the words of the message, in HTML and in plain text', () => {
     const { subject, html, text } = renderTaskOverdue(dto());
     expect(subject).toBe('Task overdue: Q-2026-0042');
     const lines = [
-      'This task is now overdue. It was due on 06 Nov 2026, 17:00 IST.',
+      'This task is now overdue. It was due on 06/11/2026, 17:00 IST.',
       'Q-2026-0042',
       'Hopper cover',
       'Invented Boss',
@@ -66,8 +66,8 @@ describe('AC-7: the words of the message, in HTML and in plain text', () => {
   it('reads a 23:30 IST deadline as 23:30 IST on the same day, though it is 18:00 UTC', () => {
     const deadlineAt = new Date('2026-11-06T18:00:00.000Z');
     const { html, text } = renderTaskOverdue(dto({ deadlineAt, now: new Date(deadlineAt.getTime() + 60_000) }));
-    expect(text).toContain('It was due on 06 Nov 2026, 23:30 IST.');
-    expect(html).toContain('It was due on 06 Nov 2026, 23:30 IST.');
+    expect(text).toContain('It was due on 06/11/2026, 23:30 IST.');
+    expect(html).toContain('It was due on 06/11/2026, 23:30 IST.');
   });
 
   it('leaves the title line out when the task has none, and the folder link out when the path has none, with the advice for a blocked link only when there is a link', () => {
@@ -79,6 +79,20 @@ describe('AC-7: the words of the message, in HTML and in plain text', () => {
     expect(noLink.text).not.toMatch(/copy the path/i);
     expect(renderTaskOverdue(dto()).text).toMatch(/copy the path/i);
   });
+
+  it.each(['D:\\Projects\\RFQ 123', 'https://example.test/sites/rfq?a=1&b=2', '<img src=x onerror=alert(1)>', 'javascript:alert("x")', '=HYPERLINK("https://example.test")'])(
+    'DEF-173: shows the folder "%s" as escaped plain text in the HTML and as it is in the text, with no link made from it',
+    (folderPath) => {
+      const { html, text } = renderTaskOverdue(dto({ folderPath, folderUrl: null }));
+      expect(text).toContain(`Folder: ${folderPath}`);
+      expect(html).toContain(`Folder: ${folderPath.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')}`);
+      expect(html).not.toContain('<img src=x');
+      expect(text).toContain('Copy it and paste it into File Explorer or your browser.');
+      expect(html).toContain('Copy it and paste it into File Explorer or your browser.');
+      expect(text).not.toContain('If the link does not open');
+      expect(html.match(/href="[^"]*"/g)).toEqual([`href="${dto().taskLink}"`]);
+    },
+  );
 
   it('has the logo by content ID and the portal footer, from the shared layout', () => {
     const { html, text } = renderTaskOverdue(dto());

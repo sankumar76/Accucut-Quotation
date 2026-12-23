@@ -23,7 +23,7 @@ import type { RecalculateWarningDialogProps } from './recalculate-warning-dialog
  * page is drawn again by the server (`router.refresh()`), so whatever the figures are, they reach the screen the way they always do, through the figure state.
  *
  * While the press and the refresh are under way the button is `aria-busy` (it stays enabled and keeps focus, as the pressed rule of UX section 7.3.1 asks), a polite line says so, and the tiles of the review
- * show their skeleton by CSS (`figure-tiles.tsx` finds the busy button with `:has()`). When the figures are current again this button is no longer drawn; focus goes to the "Calculated ..." line, so it is not lost.
+ * show their skeleton by CSS (`figure-tiles.tsx` finds its `data-recalculating` with `:has()`; only this button sets it, QLT-G8-01). When the figures are current again this button is no longer drawn; focus goes to the "Calculated ..." line, so it is not lost.
  */
 
 /** Fetched on the first press only (NFR-009). A fetch that fails is the same "no answer" as a network that fails, and the next press tries again. */
@@ -97,7 +97,7 @@ export function RecalculateButton({ id, estimateId, label, busyLine, failedLine 
   const busy = sending || refreshing;
   return (
     <>
-      <Button id={id} aria-busy={busy} onClick={() => void press()} className="w-full md:w-auto">
+      <Button id={id} aria-busy={busy} data-recalculating={busy} onClick={() => void press()} className="w-full md:w-auto">
         {label}
       </Button>
       <p aria-live="polite" className={busy ? 'text-label text-ink-2' : 'sr-only'}>

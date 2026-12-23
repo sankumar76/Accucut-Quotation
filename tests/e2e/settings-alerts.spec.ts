@@ -1,8 +1,9 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { seedFailedMail } from './support/mail-failures';
 import { ADMIN_STATE, DEVELOPMENT_URL, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-09.02 (AC-1, AC-3 to AC-6, AC-8, AC-9): SCR-15 "Settings", the e-mail alerts card, at 360x800, 768x1024 and 1366x768 on the development server, as the E2E Admin and the E2E Lead.

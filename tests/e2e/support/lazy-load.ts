@@ -65,7 +65,8 @@ export class ScriptGate {
   }
 }
 
-export const ROUTES = ['/', '/queue'] as const;
+/** `/about` is the light page; "/" only redirects to `/queue` (AQP-530). */
+export const ROUTES = ['/about', '/queue'] as const;
 
 /** Opens a signed-in route and waits until it is interactive and quiet, so what is measured next is the first open alone. */
 export async function openRouteAndSettle(page: Page, route: string): Promise<void> {

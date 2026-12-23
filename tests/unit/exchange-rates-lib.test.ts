@@ -31,7 +31,7 @@ describe('exchangeRateProblem (AC-2, AC-3)', () => {
     expect(exchangeRateProblem(value)).toBeNull();
   });
 
-  it.each(['', '  ', '-1', '-0', '+1', 'abc', '83.371', '1e2', '1,083', '.5', '5.', '1234567890123'])('refuses %j in the words of SCR-11', (value) => {
+  it.each(['', '  ', '-1', '-0', '+1', 'abc', '83.371', '1e2', '1,083', '5.', '1234567890123'])('refuses %j in the words of SCR-11', (value) => {
     expect(exchangeRateProblem(value)).toBe('Enter a number, 0 or more, with up to 2 decimals.');
   });
 

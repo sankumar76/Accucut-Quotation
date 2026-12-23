@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { saveCanaryQuantity, useFreshAddress } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
+import { test } from './support/test';
 
 /**
  * STORY-07.07 (AC-1, AC-3, AC-5, AC-6; FR-070; UX spec SCR-06 "Download opens SCR-10"), at 360x800, 768x1024 and 1366x768: on the estimate review of a calculated estimate **Download .xlsx is a link to SCR-10**,
@@ -33,7 +34,7 @@ async function openReview(page: Page, testInfo: TestInfo, role: 'LEAD' | 'ADMIN'
   await signInAsLead(page, testInfo, role);
   const response = await page.goto(`/estimates/${code}`);
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(code);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
   return { code, ownerId: owner.id };
 }
 
@@ -50,17 +51,25 @@ test.describe('AC-1, AC-5: the button on SCR-06 is on while the figures are curr
     await expect(page.getByText('The Excel download is not available yet.')).toHaveCount(0);
   });
 
-  test('it is the width of the bar buttons (full on a phone, automatic from 768 px), nothing scrolls sideways, and axe finds nothing', async ({ page }, testInfo) => {
+  test('it is the width of the bar buttons (filling its row on a phone, automatic from 768 px), nothing scrolls sideways, and axe finds nothing', async ({ page }, testInfo) => {
     await openReview(page, testInfo, 'LEAD');
 
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-    const barBox = await page.getByRole('group', { name: 'Actions' }).boundingBox();
+    const barBox = await page.getByRole('group', { name: 'Actions', exact: true }).boundingBox();
     const linkBox = await reviewDownload(page).boundingBox();
     expect(barBox).not.toBeNull();
     expect(linkBox).not.toBeNull();
     if (barBox !== null && linkBox !== null) {
-      if (isPhone(page)) expect(linkBox.width).toBeGreaterThan(barBox.width * 0.8);
-      else expect(linkBox.width).toBeLessThan(barBox.width * 0.5);
+      // On a phone the buttons of the bar fill their row (UX ruling of 16 Dec 2026, Amendment 2, A2.6 and TL-17; the mock-up's `.actionbar .btn { flex: 1 1 auto }`), and a row holds as many as fit: the link is no longer
+      // the whole bar, it shares its row. So the rule is the row's: the buttons on the link's row, with the 12 px between them, are as wide as the bar inside its 16 px of padding.
+      if (isPhone(page)) {
+        const row = await page.locator('#review-actions').evaluate((bar, top) => {
+          const boxes = [...bar.querySelectorAll('button, a')].map((element) => element.getBoundingClientRect()).filter((box) => Math.abs(box.top - top) <= 2);
+          return { count: boxes.length, width: boxes.reduce((sum, box) => sum + box.width, 0) + 12 * (boxes.length - 1) };
+        }, linkBox.y);
+        expect(row.count, 'the link is on a row of the bar').toBeGreaterThan(0);
+        expect(Math.abs(row.width - (barBox.width - 32)), `the buttons on the link's row (${row.count}) fill the bar's inner width`).toBeLessThanOrEqual(2);
+      } else expect(linkBox.width).toBeLessThan(barBox.width * 0.5);
     }
 
     await expectNoAxeViolations(page);

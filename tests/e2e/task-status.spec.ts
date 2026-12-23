@@ -1,10 +1,11 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_PASSWORD, expectOnQueue, signInThroughThePage, useFreshAddress } from './support/auth';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { seedQueueTask, type SeededQueueTask } from './support/queue';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-04.04 T7 (AC-1, AC-2, AC-3, AC-4, AC-5, AC-7): the status of a task, at 360x800, 768x1024 and 1366x768 on the development server. Each test of an Engineer signs in as a

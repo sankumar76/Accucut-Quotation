@@ -3,7 +3,20 @@ import ExcelJS from 'exceljs';
 import { columnLetterToIndex } from '../../lib/columns';
 import { dimensionsOf } from '../../lib/images/dimensions';
 
-import type { ExportCell, ExportModel, ExportPicture } from './export-model';
+import {
+  BODY_FONT,
+  FROZEN_HEADER_VIEW,
+  GRID_BORDER,
+  HEADER_ALIGNMENT,
+  HEADER_FILL,
+  HEADER_FONT,
+  STRIPE_FILL,
+  TOTAL_BORDER,
+  TOTAL_FONT,
+  headerHeightOf,
+  isStripedRow,
+} from './workbook-style';
+import type { ExportCell, ExportFormulaCell, ExportFormulaSheet, ExportModel, ExportPicture } from './export-model';
 
 /**
  * The one place that turns an `ExportModel` into an `.xlsx` (ADR-012; TD-01; STORY-07.01 AC-1, AC-4): **the only file that imports ExcelJS**, so the library can be replaced behind this function
@@ -15,6 +28,13 @@ import type { ExportCell, ExportModel, ExportPicture } from './export-model';
  * **Text is always text** (NFR-027, GitHub issue 394): a string goes into the cell as a plain string value, and the model has no formula cell, so nothing a person typed can become a live formula. A
  * value that starts with `=`, `+`, `-` or `@` is stored as the shared string it is, which Excel reads as text and never evaluates. A column that holds text is also formatted `@` by the registry.
  * A number that is not finite would corrupt the file, so it is refused here rather than written.
+ *
+ * **The tab of formulas** (AQP-518, CR-02 item 3): when the model has a `formulaSheet`, the workbook holds a second sheet after the first, written the same way (header, widths, formats, pictures, footer) with the
+ * same values, except that each cell the model names as a formula is a live formula with its stored figure as the cached result (an empty text for "no figure"). It is the only place a formula is written, and it
+ * takes the formula from `ExportFormulaCell`, never from a string cell.
+ *
+ * **The Accucut brand style** (ux-spec SCR-10; DL-529) is set on both tabs by `styleSheet`, after the values are written and from the shared frozen constants of `workbook-style.ts`: a red header that wraps, a frozen header
+ * row, thin quiet borders on every body cell, a stripe on every second sheet row, a bold total with a dark top rule. It sets style properties only, so no value, number format, width, picture or address changes.
  *
  * **A picture is embedded, never written as a value** (STORY-07.02 AC-4; FR-067): each distinct picture is added to the workbook once, and a row that has one anchors it in its own cell of the picture column,
  * scaled to fit the cell with its proportions kept (never above its own size) and centred in it. The row is made tall enough to see the picture. A picture whose size cannot be read fills the cell
@@ -76,8 +96,8 @@ function excelBufferOf(bytes: Uint8Array): ExcelJS.Buffer {
   return view;
 }
 
-/** Adds each distinct picture to the workbook once and anchors it in the picture column of every row that names it. */
-function embedPictures(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, model: ExportModel): void {
+/** Adds each distinct picture to the workbook once and anchors it in the picture column of every row that names it, on each of the sheets given. */
+function embedPictures(workbook: ExcelJS.Workbook, sheets: ReadonlyArray<ExcelJS.Worksheet>, model: ExportModel): void {
   const pictures = model.pictures ?? [];
   const added = new Map<number, number>();
   model.rows.forEach((row, rowIndex) => {
@@ -91,8 +111,10 @@ function embedPictures(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, mod
     }
     const rowNumber = HEADER_ROW + 1 + rowIndex;
     const columnIndex = columnLetterToIndex(model.pictureColumn);
-    sheet.getRow(rowNumber).height = PICTURE_ROW_HEIGHT_POINTS;
-    sheet.addImage(imageId, { ...placementOf(picture, columnIndex - 1, rowNumber - 1, sheet.getColumn(columnIndex).width ?? 0), editAs: 'oneCell' });
+    for (const sheet of sheets) {
+      sheet.getRow(rowNumber).height = PICTURE_ROW_HEIGHT_POINTS;
+      sheet.addImage(imageId, { ...placementOf(picture, columnIndex - 1, rowNumber - 1, sheet.getColumn(columnIndex).width ?? 0), editAs: 'oneCell' });
+    }
   });
 }
 
@@ -113,10 +135,59 @@ function writeFooter(sheet: ExcelJS.Worksheet, model: ExportModel): void {
   }
 }
 
-export async function buildWorkbook(model: ExportModel): Promise<Uint8Array<ArrayBuffer>> {
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(model.sheetName);
+/**
+ * The brand style of one sheet, set after its values are written and the same on both tabs. Every cell gets a reference to one shared frozen object (never a copy), so the cost of the style does not grow with the
+ * cells. The row between the last part and the footer is not touched, so it stays bare; a picture row keeps its height and the drawing sits over its styled cell.
+ */
+function styleSheet(sheet: ExcelJS.Worksheet, model: ExportModel): void {
+  sheet.views = [FROZEN_HEADER_VIEW];
+  // The column letters are turned into places once for the sheet, not once for each of its cells.
+  const columnIndexes = model.columns.map((column) => columnLetterToIndex(column.letter));
 
+  const header = sheet.getRow(HEADER_ROW);
+  header.height = headerHeightOf(model.columns);
+  for (const columnIndex of columnIndexes) {
+    const cell = header.getCell(columnIndex);
+    cell.font = HEADER_FONT;
+    cell.fill = HEADER_FILL;
+    cell.alignment = HEADER_ALIGNMENT;
+    cell.border = GRID_BORDER;
+  }
+
+  for (let rowIndex = 0; rowIndex < model.rows.length; rowIndex += 1) {
+    const rowNumber = HEADER_ROW + 1 + rowIndex;
+    const row = sheet.getRow(rowNumber);
+    const striped = isStripedRow(rowNumber);
+    for (const columnIndex of columnIndexes) {
+      const cell = row.getCell(columnIndex);
+      cell.font = BODY_FONT;
+      cell.border = GRID_BORDER;
+      if (striped) cell.fill = STRIPE_FILL;
+    }
+  }
+
+  const { footer } = model;
+  if (footer === undefined) return;
+  for (const column of model.columns) {
+    // Only the cells the footer holds (see `writeFooter`): a cell it leaves out is not created here.
+    if ((footer.cells[column.letter] ?? null) === null) continue;
+    const cell = sheet.getCell(footer.row, columnLetterToIndex(column.letter));
+    cell.font = TOTAL_FONT;
+    cell.border = TOTAL_BORDER;
+  }
+}
+
+/** A formula cell: the formula and the stored figure it shows until Excel recalculates it. "No figure" is the empty text, so the cell shows empty as the values tab's does. */
+function writeFormula(cell: ExcelJS.Cell, formula: ExportFormulaCell, where: string): void {
+  if (formula.result !== null && !Number.isFinite(formula.result)) throw new RangeError(`The cell at ${where} is not a finite number.`);
+  cell.value = { formula: formula.formula, result: formula.result ?? '' };
+}
+
+/**
+ * One sheet: the header row, the rows and the footer. `formulas` is the formula tab's entry for each row (the same length as the model's rows), or absent for the sheet of values; a cell named in it is written as a
+ * formula in place of the row's value.
+ */
+function writeSheet(sheet: ExcelJS.Worksheet, model: ExportModel, formulas: ExportFormulaSheet['rows'] | undefined): void {
   for (const column of model.columns) {
     const columnIndex = columnLetterToIndex(column.letter);
     sheet.getColumn(columnIndex).width = column.width;
@@ -129,17 +200,36 @@ export async function buildWorkbook(model: ExportModel): Promise<Uint8Array<Arra
 
   model.rows.forEach((row, rowIndex) => {
     const rowNumber = HEADER_ROW + 1 + rowIndex;
+    const formulaCells = formulas?.[rowIndex];
     for (const column of model.columns) {
       const cell = sheet.getCell(rowNumber, columnLetterToIndex(column.letter));
-      const value = writable(row.cells[column.letter] ?? null, `${column.letter}${rowNumber}`);
-      if (value !== null) cell.value = value;
+      const formula = formulaCells?.[column.letter];
+      if (formula !== undefined) {
+        writeFormula(cell, formula, `${column.letter}${rowNumber}`);
+      } else {
+        const value = writable(row.cells[column.letter] ?? null, `${column.letter}${rowNumber}`);
+        if (value !== null) cell.value = value;
+      }
       cell.numFmt = column.numFmt;
       cell.alignment = CENTRED;
     }
   });
 
   writeFooter(sheet, model);
-  embedPictures(workbook, sheet, model);
+  styleSheet(sheet, model);
+}
+
+export async function buildWorkbook(model: ExportModel): Promise<Uint8Array<ArrayBuffer>> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet(model.sheetName);
+  writeSheet(sheet, model, undefined);
+  const sheets = [sheet];
+  if (model.formulaSheet !== undefined) {
+    const formulaSheet = workbook.addWorksheet(model.formulaSheet.sheetName);
+    writeSheet(formulaSheet, model, model.formulaSheet.rows);
+    sheets.push(formulaSheet);
+  }
+  embedPictures(workbook, sheets, model);
 
   // `writeBuffer` answers a Node `Buffer`, which may sit on a pooled `ArrayBuffer`; a copy is a plain `Uint8Array` that owns its bytes, so it can be handed over a thread boundary and sent as it is.
   return new Uint8Array(await workbook.xlsx.writeBuffer());

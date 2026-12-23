@@ -3,7 +3,6 @@
 import { Image as ImageIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 
-import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { ColumnTag } from '@/components/shared/column-tag';
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
@@ -51,8 +50,8 @@ export interface PartPictureProps {
   readonly editable: boolean;
   /** Runs a change in turn with the part's saves of values, so no save is sent with a revision this change has just moved (`usePartValues.inTurn`). */
   readonly inTurn: <T>(job: () => Promise<T>) => Promise<T>;
-  /** A change went through: the part's new revision and how complete it is, for the tree and the form to keep in step. */
-  readonly onChanged: (answer: PartPictureAnswer) => void;
+  /** A change went through: the part's new revision and how complete it is, for the tree and the form to keep in step. `changed` is whether this request changed the picture: the server answers the same picture again with the part's current revision and no write. */
+  readonly onChanged: (answer: PartPictureAnswer, changed: boolean) => void;
   /** The server says the part is not as the person saw it: the tree is read again. */
   readonly onConflict: () => void;
   /** The server says the estimate was ignored while the person worked (409 `ESTIMATE_IGNORED`): the page turns read-only and says so in its one alert. */
@@ -123,11 +122,17 @@ function PictureControl({ field, estimateId, partId, held: initial, editable, in
   async function change(kind: Exclude<Busy, null>, run: () => Promise<PartPictureAnswer | string>, said: (answer: PartPictureAnswer) => string): Promise<void> {
     if (working.current) return;
     working.current = true;
+    const before = picture?.id ?? null;
     setBusy(kind);
     setProblem(null);
     // A file that cannot be read (taken away after it was chosen) is a failure like a lost connection, and never leaves the control stuck.
-    // In turn with the part's saves of values: the ones already asked for finish first, and the next is sent with the revision this change makes.
-    const result = await inTurn(run).catch(() => PICTURE_UPLOAD_FAILED_MESSAGE);
+    // In turn with the part's saves of values: the ones already asked for finish first, and the next is sent with the revision this change makes. The form is told inside the turn (QLT-839-03), so it has
+    // taken that revision before the next queued save starts: told after the turn, a save queued during the upload was sent with the revision from before it and refused 409 for nothing.
+    const result = await inTurn(async () => {
+      const answer = await run();
+      if (typeof answer !== 'string') onChanged(answer, (answer.picture?.id ?? null) !== before);
+      return answer;
+    }).catch(() => PICTURE_UPLOAD_FAILED_MESSAGE);
     working.current = false;
     setBusy(null);
     if (typeof result === 'string') {
@@ -137,7 +142,6 @@ function PictureControl({ field, estimateId, partId, held: initial, editable, in
     }
     setPicture(result.picture);
     setAnnouncement(said(result));
-    onChanged(result);
   }
 
   /** The words for a refusal or a failure: the server's own for a refusal of the picture, and the sentence for a part that changed under the person. */
@@ -244,9 +248,13 @@ function PictureControl({ field, estimateId, partId, held: initial, editable, in
           {picture === null ? (
             <span className="text-body text-ink-2">{editable ? null : NO_PICTURE}</span>
           ) : (
-            <span className={cn('text-body font-semibold text-ink', BREAK_LONG_NAMES)}>
-              {picture.fileName}
-              <span className="font-normal text-ink-2">{` ${sizeText(picture.sizeBytes)}`}</span>
+            // One line whatever the name (PF-22): the name is cut with an ellipsis, its size is kept, so the box keeps the height that the reserve of the form was measured with. The cut name carries the full one
+            // as its `title` for a mouse; the thumbnail's `alt` holds it for a screen reader.
+            <span className="flex min-w-0 items-baseline gap-s-1 text-body font-semibold text-ink">
+              <span className="min-w-0 truncate" title={picture.fileName}>
+                {picture.fileName}
+              </span>
+              <span className="shrink-0 font-normal text-ink-2">{sizeText(picture.sizeBytes)}</span>
             </span>
           )}
           {editable ? (

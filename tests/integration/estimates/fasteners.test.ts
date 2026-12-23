@@ -11,6 +11,7 @@ import { insertPersonAsOwner } from '../../support/audit-database';
 import { openAuthDatabase, type AuthDatabase } from '../../support/auth-database';
 import { defined } from '../../support/defined';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
+import { makePart } from '../../support/make-part';
 
 /**
  * STORY-05.05 AC-3, AC-4, AC-5 (FR-048; SPEC section 14.4; A-03) against real PostgreSQL in a throwaway database: the rule of Fasteners Qty (T) and Cost (U) is applied by the SERVER, in the
@@ -77,7 +78,7 @@ async function setUpPart(): Promise<string> {
     [arjunId, leadId, PATH],
   );
   estimateId = defined((await db.owner.query<{ id: string }>('INSERT INTO estimates (task_id) VALUES ($1::uuid) RETURNING id::text AS id', [defined(task.rows[0]).id])).rows[0]).id;
-  return (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId;
+  return makePart(db.owner, (await service.addPart(arjun, estimateId, { parentId: null, nodeKind: 'MAIN_ASSEMBLY' })).nodeId);
 }
 
 async function row(nodeId: string): Promise<{ readonly inputs: Record<string, unknown>; readonly revision: number }> {

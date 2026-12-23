@@ -62,7 +62,8 @@ export interface AssignedTask {
   readonly code: string;
   readonly engineer: EngineerRecord;
   readonly folderPath: string;
-  readonly folderUrl: string;
+  /** The `file:` link of a UNC path; null for a drive path or a web address (DEF-173), which the screens show as text. */
+  readonly folderUrl: string | null;
   readonly deadlineAt: Date;
   readonly title: string;
   readonly subject: string;
@@ -300,7 +301,6 @@ export function createTaskService({ tasks, transactions, clock, audit, mail }: T
       if (!checked.ok) throw new FieldValidationError(problemsOf(checked.errors));
       const { values } = checked;
       const folderUrl = folderUrlOf(values.folderPath);
-      if (folderUrl === null) throw new Error('A checked folder path has no link.');
       // Read before the transaction opens: the row is written, or not, by the switches as they are now (the alerts setting, and `FEATURE_EMAIL`, DEF-055); a setting turned off before the worker
       // claims the row skips it (STORY-09.01 AC-5).
       const queueing = mail !== undefined && (await mail.queueingEnabled());

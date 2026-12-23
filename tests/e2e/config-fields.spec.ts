@@ -1,7 +1,8 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations, horizontalOverflow, TABLET_MIN_WIDTH, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, SIGNED_IN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-08.01 T7 (AC-1, AC-2, AC-3, AC-4, AC-7, AC-8): SCR-17 "Fields and formulas" at 360x800, 768x1024 and 1366x768 on the development server, as the E2E Admin and the E2E
@@ -22,6 +23,19 @@ const ERROR_TITLE = 'We could not load the fields and formulas';
 function rowOf(page: Page, letter: string): Locator {
   return page.locator('[data-field-id]:visible').filter({ has: page.getByText(`Excel column ${letter}`, { exact: true }) });
 }
+
+/** What a person sees in an element: its text with every `.sr-only` part left out, trimmed (the hidden words are for assistive technology). */
+const textOutsideSrOnly = (element: Locator): Promise<string> =>
+  element.evaluate((root) => {
+    const seen: string[] = [];
+    const walk = (node: Node): void => {
+      if (node instanceof Element && node.classList.contains('sr-only')) return;
+      if (node.nodeType === Node.TEXT_NODE) seen.push(node.textContent ?? '');
+      node.childNodes.forEach(walk);
+    };
+    walk(root);
+    return seen.join('').trim();
+  });
 
 async function openFields(page: Page): Promise<void> {
   await page.goto('/config/fields');
@@ -56,7 +70,28 @@ test.describe('the Admin', () => {
     }
     await expect(rowOf(page, 'AL')).not.toContainText('System');
     await expect(rowOf(page, 'AL').getByRole('button', { name: /^Delete/ })).toBeVisible();
-    await expect(rowOf(page, 'F')).toContainText('No formula');
+    // AQP-473 (DEF-118; ux-expert, 2026-11-26): an auto field says where its value comes from, and any other auto field says "No formula".
+    await expect(rowOf(page, 'F')).toContainText('Material-Considered for E');
+    await expect(rowOf(page, 'A')).toContainText('From tree position');
+    await expect(rowOf(page, 'I')).toContainText('Material-Price-per-kg for E');
+
+    // The head of the page: the description of the mock-up, the Admin's two buttons and the note of the configuration, each as drawn.
+    const main = page.getByRole('main');
+    await expect(main).toContainText('The worksheet as a column list. Letters follow the column order and update when you insert or delete a field.');
+    await expect(main.getByRole('link', { name: 'Checkpoints', exact: true })).toHaveAttribute('href', '/config/checkpoints');
+    await expect(main.getByRole('link', { name: 'Insert field', exact: true })).toHaveAttribute('href', '/config/fields/new');
+    await expect(main.getByText(/^Configuration version \d+\. \d+ columns, A to [A-Z]+\.$/)).toBeVisible();
+    // The kind is a badge with its word; the section is its name only; the row actions are icon buttons that keep their names.
+    await expect(rowOf(page, 'B')).toContainText('Input');
+    if (isTabletOrWider(page) && (page.viewportSize()?.width ?? 0) >= 1024) await expect(rowOf(page, 'B')).toContainText('Part Details');
+    await expect(rowOf(page, 'B')).not.toContainText('Section 1:');
+    // B8 (UX ruling of 20 Dec 2026, 17.10): an input has no formula by design. Its formula cell shows nothing that is seen and says "No formula" to a screen reader; no formula cell of the list holds a dash.
+    const noFormulaWords = page.locator('[data-field-id]:visible .sr-only', { hasText: 'No formula' });
+    expect(await noFormulaWords.count(), 'the list has inputs').toBeGreaterThan(0);
+    await expect(rowOf(page, 'B').locator('.sr-only', { hasText: 'No formula' })).toHaveCount(1);
+    for (const words of await noFormulaWords.all()) expect(await textOutsideSrOnly(words.locator('xpath=..'))).toBe('');
+    await expect(page.locator('[data-field-id]:visible').filter({ hasText: '—' })).toHaveCount(0);
+    await expect(rowOf(page, 'AL').getByRole('link', { name: /^Insert after AL / })).toBeVisible();
 
     // BH and BI are outputs, not auto fields (UX-26).
     await expect(rowOf(page, 'BH')).toContainText('Output');

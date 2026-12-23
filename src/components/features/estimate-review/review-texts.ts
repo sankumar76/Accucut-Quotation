@@ -9,24 +9,24 @@ import type { EstimateStatus } from '@/lib/estimate/state-machine';
 /** What the customer's name field says on an estimate that has none (made before CR-01 item 6): the Change customer action sits beside it. */
 export const REVIEW_NO_CUSTOMER = 'Not set';
 
-/** The three tiles: the plain name, and the letter tag and file cell beside it. */
+/** The three tiles: the plain name, and the letter tag and file cell beside it (CR-02 item 5: the middle tile is the total Tool Cost, which has no column of its own). */
 export const TILES_LABEL = 'Totals';
 export const BL_NAME = 'Total Unit Production Price';
-export const BN_NAME = 'Price per Tool Cost';
-export const BN_HINT = (totalLetter: string): string => `${totalLetter} divided by the total Tool Cost`;
+export const TOOL_COST_NAME = 'Tool Cost';
 export const BO_NAME = 'Approved Quote Price';
 export const fileCell = (letter: string): string => `File cell ${letter}2`;
 
 /** What a tile or a row shows when it has no figure to show. */
 export const NOT_CALCULATED = 'Not calculated';
 export const CLEARED = 'Cleared';
+/** The word where a figure cannot be worked out (a `null`, never a real 0): a total, or a row's figure (UX ruling of 20 Dec 2026, 12.1). The same text is `NOT_AVAILABLE` of the cost details' texts, which may not import this file. */
+export const NOT_AVAILABLE = 'Not available';
 export const APPROVED_NOT_SET = 'Not set yet';
 export const APPROVED_NOT_SET_HINT = 'You set it when you approve.';
 export const APPROVED_NOT_SET_CLEARED_HINT = 'You set it when you approve, after Recalculate.';
-export const BN_CLEARED_HINT = 'Cleared with the total.';
+export const TOOL_COST_CLEARED_HINT = 'Cleared with the total.';
 /** The line under BL while the figures are cleared (ux-spec v0.29, "BL tile line when cleared", final words from STORY-06.04). */
 export const BL_CLEARED_HINT = 'An input changed, so every calculated figure is cleared. Press Recalculate to see them again.';
-export const noToolCost = (letter: string): string => `No Tool Cost entered on any part, so there is nothing to divide by. File cell ${letter}2 is left empty.`;
 
 /**
  * The notices of the two states without a figure (SCR-06 "Not calculated" and "Total cleared"); both are live regions (`role="status"`). The words are the final ones of ux-spec v0.29 "SCR-06 interim and final words"
@@ -39,20 +39,28 @@ export const CLEARED_NOTICE_BODY =
 
 /** The parts tree (UX-53, UX-29). */
 export const TREE_TITLE = 'Parts tree';
-export const TREE_PART_NAME = 'Part';
 export const COUNT_HIDDEN_LABEL = 'Count for the whole order';
 export const COUNT_UNIT = 'nos';
 export const TREE_CLEARED_LINE = 'Every calculated figure is cleared because an input changed. Press Recalculate to see them again.';
 export const TREE_EMPTY = 'No parts yet.';
+/** Under the figure sentence at the foot of the tree card while nothing is calculated (ux-spec 0.41, "Figure sentence: ruled", DEF-174). */
+export const TREE_NOT_CALCULATED_LINE = 'No figures yet. They appear after Calculate.';
 /** The link on each row to SCR-07 (STORY-06.03): its words, with the row named for a screen reader beside it. */
 export const COST_DETAILS_LINK = 'View cost details';
 export const treeLegend = (unitPriceLetter: string, countName: string): string =>
   `Each figure is that row's own ${unitPriceLetter}. The count for the whole order (${countName}) is shown beside it and is already included. The estimate total adds every row's ${unitPriceLetter}.`;
 export const COUNT_FIELD_NAME = 'QTY per Assy';
-export const rowCurrencies = (usd: string, eur: string): string => `In US dollars $ ${usd}, in euros € ${eur}`;
+/** The words a screen reader hears at the end of a figured row's link name while nothing is calculated (ux ruling of 20 Dec 2026, N-4; nothing is drawn in the figure's place). */
+export const NO_FIGURE_YET = 'No figure yet';
 
 /** "How the total is built" (AC-3, UX-02). */
-export const BUILD_TITLE = (unitPriceLetter: string): string => `How the total is built (the ${unitPriceLetter} of every row added up)`;
+export const BUILD_TITLE = 'How the total is built';
+/** The words on the line of the collapsible section, one for each state (AQP-468, DEF-112; ux-expert ruling 2026-11-28): "Show" while it is closed, "Hide" while it is open. */
+export const BUILD_SHOW = 'Show';
+export const BUILD_HIDE = 'Hide';
+/** The explanation at the top of the section (the mock-up's paragraph, up to the worked example), with the column letters of the calculation. */
+export const buildExplanation = (countName: string, countLetter: string, unitPriceLetter: string): string =>
+  `The Engineer types the count for the whole order on every row (${countName}, column ${countLetter}). Each row's cost (column ${unitPriceLetter}) already includes its own count, so the total is the ${unitPriceLetter} of every row added together. Nothing is multiplied by the rows above.`;
 export const BUILD_REGION_LABEL = 'How the total is built, scrollable';
 export const BUILD_CAPTION = 'One line for each row, with its count and its own figure, ending with the total';
 export const BUILD_HEAD_SL_NO = 'Sl. No';
@@ -71,7 +79,8 @@ export const APPROVE_LABEL = 'Approve and lock';
 export const DOWNLOAD_LABEL = 'Download .xlsx';
 /** What the control says while a press is under way (a polite live line, read by a screen reader), and when no usable answer came (STORY-06.04; UX spec SCR-06 "Loading" and "Error"). */
 export const CALCULATING_LINE = 'Calculating. This takes a moment.';
-export const CALCULATE_FAILED = 'We could not calculate this estimate. Nothing was changed. Try again.';
+/** The Error row of SCR-06 (ux-spec 0.30, DL-844 (6)). The press is a write, so it never says "Nothing was changed" (section 6.0). */
+export const CALCULATE_FAILED = 'We could not confirm the calculation. Reload the page to see the latest figures, then try again if you need to.';
 export const APPROVE_NOT_CALCULATED_REASON = 'Calculate first. Approving is available once the figures have been calculated.';
 export const APPROVE_CLEARED_REASON = 'Recalculate first. Approving is available once the figures have been calculated again.';
 /** A Draft with current figures (an estimate that was unlocked, STORY-06.08): the third of the reasons Approve and lock is off, ruled in ux-spec v0.31 (SCR-06, SCR-08 and SCR-16 words, ruling 3). The way on is Recalculate. */
@@ -82,6 +91,10 @@ export const APPROVE_FIRST_OPEN_FAILED = 'The approval window did not open. Chec
 export const UNLOCK_LABEL = 'Unlock';
 /** The line under the button when the dialog's code did not arrive (the shared first-open failure line, as the approval window's; assumption of STORY-06.08). */
 export const UNLOCK_FIRST_OPEN_FAILED = 'The unlock window did not open. Check your connection and try again.';
+
+/** Send back to Engineer (CR-02 AQP-521, DL-523): beside Approve on a Prepared estimate; it opens a dialog fetched on the first press, the unlock's code with the send-back's words. */
+export const SEND_BACK_LABEL = 'Send back to Engineer';
+export const SEND_BACK_FIRST_OPEN_FAILED = 'The send back window did not open. Check your connection and try again.';
 
 /**
  * Mark as quoted (CR-01 item 7C, AQP-400; UX spec SCR-06 "Mark as quoted" and "Quoted"). The primary button of a Lead and an Admin beside Unlock on an approved estimate opens the dialog of `estimate-quote` (fetched on the
@@ -107,7 +120,7 @@ export const quotedNoticeBody = (customerName: string | null): string =>
 export const approvedNoticeTitle = (time: string, name: string): string => `Approved and locked on ${time} by ${name}.`;
 export const APPROVED_NOTICE_TITLE_PLAIN = 'Approved and locked.';
 export const APPROVED_NOTICE_BODY = 'Locked. Values stay as approved even if rates change later. Only the Admin can cancel an approval.';
-/** The line under BO once approved: "Approved by Kiran Bose, 05 Nov 2026, 11:20 IST." (the tile adds "File cell BO2." itself). */
+/** The line under BO once approved: "Approved by Kiran Bose, 05/11/2026, 11:20 IST." (the tile adds "File cell BO2." itself). */
 export const approvedByLine = (name: string, time: string): string => `Approved by ${name}, ${time}.`;
 /**
  * The two lines BO adds for a price that differs from the calculated total (STORY-06.07 AC-3; UX spec SCR-06 "Content"): "₹ 29.99 lower than the calculated total (₹ 12,629.99)." and then "Reason given: …", or
@@ -170,3 +183,39 @@ export const PRICE_REMOVED_AUDIT_KEEPS = 'The audit log keeps it.';
 export const PRICE_REMOVED_APPROVE_AGAIN = 'Approve again, after a Recalculate, to set a price.';
 export const DOWNLOAD_NOT_CALCULATED_REASON ='Calculate or Recalculate first. There is no file until a calculation is current.';
 export const calculatedLine = (at: string, configurationNumber: number): string => `Calculated ${at} · configuration version ${configurationNumber}`;
+
+/**
+ * The block of one row's inputs under the tiles (AQP-488, DEF-131; UX ruling `lead-admin-edit-inputs-2026-11-27.md` 3.5 for the read-only words, 4.2 for the edit words). The words of its one notice by the estimate's
+ * status and the state of its figures, the Ignored layer first (it wins over the status everywhere on this page). A Draft or a Prepared estimate that is not ignored can be corrected by a Lead or an Admin
+ * (`canEditInputs`), so its notice says so; Approved, Quoted and ignored ones are read-only and say what to do to change an input.
+ */
+export const INPUTS_NOTICE_EDIT = 'You can correct inputs.';
+export const INPUTS_NOTICE_EDIT_CURRENT = ' Any change clears every calculated figure; press Recalculate to see them again.';
+export const INPUTS_NOTICE_EDIT_CLEARED = ' Every calculated figure is already cleared; press Recalculate when you have finished.';
+/** A Draft may still be worked on by its Engineer. */
+export const INPUTS_NOTICE_EDIT_DRAFT = ' The Engineer can change this estimate too.';
+export const INPUTS_NOTICE_APPROVED = 'Read-only while approved. Unlock the estimate to change an input or the parts tree.';
+export const INPUTS_NOTICE_QUOTED = 'Read-only while quoted. Unlock the estimate to change an input or the parts tree.';
+export const INPUTS_NOTICE_IGNORED = 'Read-only while this RFQ is ignored. Restore it to change an input or the parts tree.';
+/** The state of the figures the notice depends on: the costs view's own (`current`, `out-of-date` for cleared, `none` for never calculated). */
+export type InputsFigures = 'current' | 'out-of-date' | 'none';
+export const inputsNotice = (status: EstimateStatus, ignored: boolean, figures: InputsFigures): string => {
+  if (ignored) return INPUTS_NOTICE_IGNORED;
+  if (status === 'QUOTED') return INPUTS_NOTICE_QUOTED;
+  if (status === 'APPROVED') return INPUTS_NOTICE_APPROVED;
+  const state = figures === 'current' ? INPUTS_NOTICE_EDIT_CURRENT : figures === 'out-of-date' ? INPUTS_NOTICE_EDIT_CLEARED : '';
+  return `${INPUTS_NOTICE_EDIT}${state}${status === 'DRAFT' ? INPUTS_NOTICE_EDIT_DRAFT : ''}`;
+};
+/** Said once, politely, after a row is chosen (RO-2); an editable block does not say "Read-only". */
+export const showingInputs = (slNo: string, name: string, editable = false): string => `Showing the inputs of ${slNo} ${name}.${editable ? '' : ' Read-only.'}`;
+/**
+ * The words of the parts tree the Lead and the Admin edit (DEF-131 stage 2T; UX ruling `lead-admin-edit-inputs-2026-11-27.md` 4.7 (d)): the one polite status once the figures go from current to cleared by a change to the
+ * parts; the reason the tree's buttons wait while Recalculate runs; and what is said when the open row was removed by someone else and the block shows another row.
+ */
+export const TREE_CLEARED_STATUS = 'The parts changed. Every calculated figure is cleared. Press Recalculate to see them again.';
+export const TREE_CALCULATING = 'Calculating. This takes a moment.';
+export const removedElsewhereLine = (slNo: string, shownSlNo: string): string => `${slNo} was removed by someone else. Showing ${shownSlNo}.`;
+/** The row line under the form's title (3.3): the row's own figure and its count, the only Lead-only output beside the inputs. */
+export const ROW_LINE_PREFIX = 'This row:';
+export const rowLineFigures = (price: string, priceLetter: string, usd: string, eur: string): string => `${price} (${priceLetter}) · $ ${usd} · € ${eur}`;
+export const rowLineCount = (count: string): string => `count ${count} ${COUNT_UNIT}`;

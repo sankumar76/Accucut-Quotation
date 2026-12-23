@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 const MASTERS = join(__dirname, '..', '..', 'src', 'components', 'features', 'masters');
 const read = (file: string): string => readFileSync(join(MASTERS, file), 'utf8');
 
-const FILES = readdirSync(MASTERS).filter((file) => /^(customer-.*\.tsx?|use-customers\.ts|use-customer-edit\.ts)$/.test(file));
+const FILES = readdirSync(MASTERS).filter((file) => /^(customer-.*\.tsx?|use-customers\.ts|use-customer-page\.ts)$/.test(file));
 
 /** What a list body is made of, as it is written when a hook keeps its own: the state of the rows and of the status, the delayed skeleton and the newest-read counter. */
 const LIST_BODY_PIECES: ReadonlyArray<readonly [name: string, pattern: RegExp]> = [
@@ -46,11 +46,12 @@ describe('the Customers list is useMasterList, not a copy (DL-153)', () => {
     expect(FILES).toEqual(
       expect.arrayContaining([
         'use-customers.ts',
-        'use-customer-edit.ts',
+        'use-customer-page.ts',
         'customer-screen.tsx',
         'customer-list.tsx',
         'customer-results.tsx',
-        'customer-form-dialog.tsx',
+        'customer-page.tsx',
+        'customer-new-screen.tsx',
         'customer-reset-dialog.tsx',
         'customer-texts.ts',
       ]),

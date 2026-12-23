@@ -1,4 +1,5 @@
 import { ACCEPT_JSON, isRecord, JSON_HEADERS, sendJson, type Fetch, type Outcome } from '../api-client';
+import { isPartNameKey, type PartNameKey } from '../estimate/part-name-keys';
 import type { ShownRule } from '../fields/visible-when';
 
 import type { Completeness } from './tree-client';
@@ -36,9 +37,13 @@ export interface FormField {
   readonly defaultValue: string | null;
   readonly required: boolean;
   readonly editable: boolean;
+  /** Set on Description and on Part No., the fields that name a row of the parts tree (AQP-446): the screen builds the row's name from them when one is left. Absent on every other field. */
+  readonly nameKey?: PartNameKey;
   /** The field this one watches and the values that hide it (Fasteners Qty and Cost, STORY-05.05), or null for a field that always shows. Read by `isShownByRule`. */
   readonly visibleWhen: ShownRule | null;
   readonly rule: FormRule;
+  /** Set on the eight fields an Assembly keeps (CR-02 item 1): the form of a Main Assembly or a Sub-Assembly draws these and no other. */
+  readonly assembly?: true;
 }
 
 export interface FormSection {
@@ -126,7 +131,9 @@ function toField(value: unknown): FormField | null {
   if (!isNonEmptyText(id) || !isNonEmptyText(letter) || !isNonEmptyText(label) || (kind !== 'input' && kind !== 'auto') || rule === null || visibleWhen === undefined) return null;
   if ((unit !== null && !isText(unit)) || (hint !== null && !isText(hint)) || (defaultValue !== null && !isText(defaultValue))) return null;
   if (typeof required !== 'boolean' || typeof editable !== 'boolean') return null;
-  return { id, letter, label, kind, unit, hint, defaultValue, required, editable, visibleWhen, rule };
+  const nameKey = value['nameKey'];
+  if (nameKey !== undefined && !(typeof nameKey === 'string' && isPartNameKey(nameKey))) return null;
+  return { id, letter, label, kind, unit, hint, defaultValue, required, editable, ...(nameKey === undefined ? {} : { nameKey }), visibleWhen, rule, ...(value['assembly'] === true ? { assembly: true as const } : {}) };
 }
 
 function toSection(value: unknown): FormSection | null {
@@ -177,6 +184,9 @@ function toMaterials(body: unknown): ReadonlyArray<MaterialChoice> | null {
   return options.every((option) => option !== null) ? options : null;
 }
 
+/** The readers of the four answers, for a page that hands the same answers to the form as props (`part-form-seed.ts`). */
+export { toForm as parseForm, toPartInputs as parsePartInputs, toMaterials as parseMaterials };
+
 const base = (estimateId: string): string => `/api/v1/estimates/${encodeURIComponent(estimateId)}`;
 
 /** `GET /api/v1/estimates/{id}/form`: the sections and fields of the part form, and when a part was last written. */
@@ -196,9 +206,20 @@ export interface SaveInputsRequest {
   readonly values: Readonly<Record<string, string>>;
 }
 
-/** `PATCH /api/v1/estimates/{id}/nodes/{nodeId}/inputs`: the answer is the part as it is now. A refusal of a value carries the server's words under the field's ID. */
-export function savePartInputs(estimateId: string, nodeId: string, request: SaveInputsRequest, doFetch: Fetch = fetch): Promise<Outcome<PartInputs>> {
-  return sendJson(doFetch, `${base(estimateId)}/nodes/${encodeURIComponent(nodeId)}/inputs`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(request) }, toPartInputs);
+/**
+ * A browser refuses a `keepalive` request whose body is over 64 KiB (and all such requests in flight together share that limit): the call would fail before anything is sent. A save of one field is a few hundred
+ * bytes, so this is far above any real one; a body over it is sent as an ordinary request (it still goes when the tab is only hidden, and the warning on leaving still guards the text).
+ */
+const KEEPALIVE_BODY_LIMIT_BYTES = 60_000;
+
+/**
+ * `PATCH /api/v1/estimates/{id}/nodes/{nodeId}/inputs`: the answer is the part as it is now. A refusal of a value carries the server's words under the field's ID. `keepalive` is the save of a tab that is hidden or a
+ * page that is being left (STORY-05.10 AC-7a, AC-7b): the same request, with the browser asked to finish it even if the page goes away (it keeps the cookies and the `Origin` header of any same-origin request).
+ */
+export function savePartInputs(estimateId: string, nodeId: string, request: SaveInputsRequest, doFetch: Fetch = fetch, keepalive = false): Promise<Outcome<PartInputs>> {
+  const body = JSON.stringify(request);
+  const survives = keepalive && new TextEncoder().encode(body).length <= KEEPALIVE_BODY_LIMIT_BYTES;
+  return sendJson(doFetch, `${base(estimateId)}/nodes/${encodeURIComponent(nodeId)}/inputs`, { method: 'PATCH', headers: JSON_HEADERS, body, ...(survives ? { keepalive: true } : {}) }, toPartInputs);
 }
 
 /** `GET /api/v1/options/materials`: the materials to choose from, by name, with Material Considered. */

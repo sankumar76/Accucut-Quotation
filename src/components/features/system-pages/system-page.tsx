@@ -1,7 +1,7 @@
 import { Clock, Lock, Search, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { FocusMainHeading } from '@/components/shared/focus-main-heading';
+import { FocusMainHeading, SessionEndedGate } from '@/components/shared/focus-main-heading';
 import { Icon } from '@/components/shared/icon';
 import { Card } from '@/components/ui/card';
 import { assertNever } from '@/lib/assert-never';
@@ -44,6 +44,10 @@ export interface SystemPageCardProps {
   readonly reference?: string | undefined;
   /** The not-found card: whether the page has a menu to point at. The standalone frame has none. */
   readonly hasMenu?: boolean | undefined;
+  /**
+   * The session-ended card: where a tab that was never signed in goes instead of showing the card (DEF-172, `SessionEndedGate`, in the client module of `FocusMainHeading` so that no second client module is added: PRF-01).
+   */
+  readonly signInPath?: string | undefined;
 }
 
 function Words({ kind, reference, hasMenu }: Pick<SystemPageCardProps, 'kind' | 'reference' | 'hasMenu'>) {
@@ -93,12 +97,12 @@ function KindIcon({ kind }: Pick<SystemPageCardProps, 'kind'>) {
   }
 }
 
-export function SystemPageCard({ kind, action, reference, hasMenu }: SystemPageCardProps) {
-  return (
-    <Card>
+export function SystemPageCard({ kind, action, reference, hasMenu, signInPath }: SystemPageCardProps) {
+  const card = (
+    <Card className="system-card">
       <div className="flex flex-col items-center gap-s-3 px-s-5 py-s-7 text-center">
         {kind === 'session-ended' ? <FocusMainHeading /> : null}
-        <span aria-hidden="true" className="flex h-s-7 w-s-7 items-center justify-center rounded-full bg-surface-2 text-ink-2">
+        <span aria-hidden="true" className="flex size-s-7 items-center justify-center rounded-full bg-surface-2 text-ink-2">
           <KindIcon kind={kind} />
         </span>
         <h1 tabIndex={-1} className="text-sub font-semibold text-ink">
@@ -112,4 +116,5 @@ export function SystemPageCard({ kind, action, reference, hasMenu }: SystemPageC
       </div>
     </Card>
   );
+  return kind === 'session-ended' && signInPath !== undefined ? <SessionEndedGate signInPath={signInPath}>{card}</SessionEndedGate> : card;
 }

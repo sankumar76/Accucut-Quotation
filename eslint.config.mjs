@@ -145,6 +145,51 @@ const ENGINEER_VIEW_IMPORTS = [
   PRISMA_IMPORT,
 ];
 
+// A bare `<form>` submits by GET before hydration and puts its fields in the address (DEF-205, AQP-572, RISK-050, CWE-598). `GuardedForm` is the one place a form is drawn;
+// the line that draws it carries an `eslint-disable-next-line` that names this rule. `tests/unit/lint/form-rule.test.ts` plants each fault. The selectors are in `restrict()`, so every
+// file but the tests has them; a test may stand in a form for a component it replaces (a mock of the sign-in form), because a test's form is never served.
+const GUARDED_FORM_MESSAGE =
+  'Draw forms with GuardedForm (src/components/shared/guarded-form.tsx): a bare <form> is submitted by GET before hydration and puts its fields in the URL (DEF-205, RISK-050, CWE-598).';
+
+const SUBMIT_BUTTON_MESSAGE =
+  'Draw a submit button with SubmitButton (src/components/shared/submit-button.tsx): it is disabled until its form is hydrated, so a press before hydration cannot be submitted by the browser itself, by GET (DEF-205, RISK-050, CWE-598).';
+
+const FORM_SYNTAX = [
+  {
+    selector: "JSXOpeningElement[name.name='form']",
+    message: GUARDED_FORM_MESSAGE,
+  },
+  // QLT-02 (#1052): the other ways to draw a submit button, and the props that give a button a submission of its own.
+  {
+    selector: "JSXOpeningElement[name.name='button']:not(:has(JSXAttribute[name.name='type'][value.value='button']))",
+    message: `${SUBMIT_BUTTON_MESSAGE} A native <button> must say type="button"; a native <button> with another or no type is a submit button.`,
+  },
+  {
+    selector: "JSXOpeningElement[name.name='input']:has(JSXAttribute[name.name='type'][value.value=/^(submit|image)$/])",
+    message: SUBMIT_BUTTON_MESSAGE,
+  },
+  {
+    selector: "JSXOpeningElement[name.name='Button']:has(JSXAttribute[name.name='type'] > JSXExpressionContainer)",
+    message: `${SUBMIT_BUTTON_MESSAGE} The type of a Button must be a literal, so a submit button cannot be hidden in an expression.`,
+  },
+  {
+    selector: 'JSXAttribute[name.name=/^form(Action|Method|EncType|Target)$/]',
+    message: GUARDED_FORM_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='createElement'][arguments.0.value='form']",
+    message: GUARDED_FORM_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.name='createElement'][arguments.0.value='form']",
+    message: GUARDED_FORM_MESSAGE,
+  },
+  {
+    selector: "JSXOpeningElement[name.name='Button']:has(JSXAttribute[name.name='type'][value.value='submit'])",
+    message: SUBMIT_BUTTON_MESSAGE,
+  },
+];
+
 const BASE_SYNTAX = [
   {
     selector: "ImportExpression:not([source.type='Literal'])",
@@ -166,6 +211,13 @@ const NEXT_IMAGE_IMPORT = {
   message: 'Use a plain <img> with width, height and alt (architecture section 10)',
 };
 
+// `next/form` with a string `action` is a GET form by design: the browser encodes the fields into the address (DEF-205). Listed in every group, like `next/image`, for the same reason.
+const NEXT_FORM_IMPORT = {
+  group: ['next/form', 'next/form/**'],
+  regex: `^next${SLASH}form${END}`,
+  message: GUARDED_FORM_MESSAGE,
+};
+
 // Only the transaction runner makes a `Transaction` handle (STORY-10.18, architecture section 6). A service that could make one
 // could write an audit entry in a transaction of its own, which commits whether or not the change does. The rule names the
 // function, so the types and the other names of that file (`Transaction`, `TransactionRunner`, `clientFor`) can still be imported
@@ -185,7 +237,7 @@ const TRANSACTION_HANDLE_IMPORT = {
 
 /** The two rules for one file group: static imports by glob (by `staticRegex` where a glob cannot say it), literal `import()` by regular expression. */
 const restrict = (groupEntries) => {
-  const entries = [NEXT_IMAGE_IMPORT, TRANSACTION_HANDLE_IMPORT, ...groupEntries];
+  const entries = [NEXT_IMAGE_IMPORT, NEXT_FORM_IMPORT, TRANSACTION_HANDLE_IMPORT, ...groupEntries];
   return {
     'no-restricted-imports': [
       'error',
@@ -198,6 +250,7 @@ const restrict = (groupEntries) => {
     'no-restricted-syntax': [
       'error',
       ...BASE_SYNTAX,
+      ...FORM_SYNTAX,
       ...entries.map(({ regex, message }) => ({
         selector: `ImportExpression[source.value=/${regex}/]`,
         message: `${message} (also when loaded with import())`,
@@ -232,7 +285,15 @@ export default defineConfig([
       'no-new-func': 'error',
       'no-implied-eval': 'error',
       'no-restricted-syntax': ['error', ...BASE_SYNTAX],
-      'no-restricted-imports': ['error', { patterns: [{ group: NEXT_IMAGE_IMPORT.group, message: NEXT_IMAGE_IMPORT.message }] }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: NEXT_IMAGE_IMPORT.group, message: NEXT_IMAGE_IMPORT.message },
+            { group: NEXT_FORM_IMPORT.group, message: NEXT_FORM_IMPORT.message },
+          ],
+        },
+      ],
       // Off repo-wide: the plain `<img>` is the rule, and the rule that bans it is replaced by the `next/image` ban above
       // (architecture section 10; AQP-74 PRF-01).
       '@next/next/no-img-element': 'off',
@@ -276,5 +337,29 @@ export default defineConfig([
     name: 'accucut/engineer-views-have-no-cost-access',
     files: [`src/server/views/engineer-*.${CODE_EXTENSIONS}`],
     rules: restrict(ENGINEER_VIEW_IMPORTS),
+  },
+  {
+    // QLT-01 (#1052, DL-674): the Content Security Policy watch is in the `test` of tests/e2e/support/test.ts, so a spec that takes `test` from '@playwright/test' is a spec nobody watches.
+    // `expect` and the types still come from '@playwright/test'. This block repeats the `next/image` and `next/form` entries of the general block, because a block replaces the setting it names.
+    name: 'accucut/e2e-specs-use-the-watched-test',
+    files: ['tests/e2e/**/*.{spec,setup}.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message: "Import `test` from './support/test': it watches every page for Content Security Policy violations (QLT-01, DL-674). `expect` and the types still come from '@playwright/test'.",
+            },
+          ],
+          patterns: [
+            { group: NEXT_IMAGE_IMPORT.group, message: NEXT_IMAGE_IMPORT.message },
+            { group: NEXT_FORM_IMPORT.group, message: NEXT_FORM_IMPORT.message },
+          ],
+        },
+      ],
+    },
   },
 ]);

@@ -28,7 +28,9 @@ const WIRED_USER: ReadonlyArray<AuditEventName> = [
   'user.admin_handed_over',
 ];
 /** STORY-02.01: the three events of the Process Master. */
-const WIRED_MASTER: ReadonlyArray<AuditEventName> = ['master.created', 'master.edited', 'master.deleted'];
+const WIRED_MASTER: ReadonlyArray<AuditEventName> = ['master.created', 'master.edited', 'master.deleted', 'master.restored'];
+/** CR-04 story 14.03: one summary entry for each import that was applied. Registry order puts it after the restore. */
+const WIRED_CUSTOMER_IMPORT: ReadonlyArray<AuditEventName> = ['customer.import.confirmed'];
 /** STORY-05.12: a Calculate that went ahead past a warning. */
 const WIRED_CALCULATION: ReadonlyArray<AuditEventName> = ['calculation.warning_acknowledged'];
 /** STORY-06.06: an estimate approved and locked; STORY-06.07: a price that differs from the calculated total; STORY-06.08: an approved estimate unlocked; STORY-06.12: an approval cancelled; STORY-06.13: the price of a cancelled approval removed. Registry order puts them before the quantity warning. */
@@ -36,8 +38,12 @@ const WIRED_APPROVAL: ReadonlyArray<AuditEventName> = ['approval.approved', 'app
 /** STORY-08.02: a formula of the field registry changed. Registry order puts it after the approval events and before the calculation event. */
 const WIRED_CONFIG: ReadonlyArray<AuditEventName> = ['config.formula_changed', 'config.field_inserted', 'config.field_deleted', 'config.reverted'];
 /** CR-01 item 6: the customer of an estimate changed (registry order puts it before the reassign); STORY-04.07: a task given to another Engineer, a new deadline, or both. */
-const WIRED_TASK: ReadonlyArray<AuditEventName> = ['estimate.customer_changed', 'estimate.quoted', 'estimate.ignored', 'estimate.restored', 'task.reassigned'];
-const WIRED: ReadonlyArray<AuditEventName> = [...WIRED_USER, ...WIRED_MASTER, ...WIRED_APPROVAL, ...WIRED_CONFIG, ...WIRED_CALCULATION, ...WIRED_TASK];
+const WIRED_TASK: ReadonlyArray<AuditEventName> = ['estimate.customer_changed', 'estimate.quoted', 'estimate.ignored', 'estimate.restored', 'estimate.returned', 'task.reassigned'];
+/** DEF-131 stage 2: a Lead's or an Admin's change of inputs (and the Part Model picture) and of the tree. Registry order puts them last. */
+const WIRED_INPUT: ReadonlyArray<AuditEventName> = ['estimate.inputs_changed', 'estimate.part_added', 'estimate.part_moved', 'estimate.part_deleted'];
+/** STORY-14.04 (CR-04): the one entry of every download of the customer list. */
+const WIRED_DOWNLOAD: ReadonlyArray<AuditEventName> = ['customer.list.downloaded'];
+const WIRED: ReadonlyArray<AuditEventName> = [...WIRED_USER, ...WIRED_MASTER, ...WIRED_CUSTOMER_IMPORT, ...WIRED_APPROVAL, ...WIRED_CONFIG, ...WIRED_CALCULATION, ...WIRED_TASK, ...WIRED_INPUT, ...WIRED_DOWNLOAD];
 /** With STORY-06.13 no event is declared and left unwired. */
 const RESERVED: ReadonlyArray<AuditEventName> = [];
 
@@ -75,6 +81,10 @@ describe('AC-3: every event has a subject and a category the filter offers', () 
   it('puts the user events (the hand-over, AQP-356, too) under "User change" and the others each under their own', () => {
     expect(eventsInCategory('user_change')).toEqual(WIRED_USER);
     expect(eventsInCategory('master_data')).toEqual(WIRED_MASTER);
+    expect(eventsInCategory('customer_import')).toEqual(WIRED_CUSTOMER_IMPORT);
+    expect(auditCategoryLabel('customer_import')).toBe('Customer import');
+    expect(eventsInCategory('customer_download')).toEqual(WIRED_DOWNLOAD);
+    expect(auditCategoryLabel('customer_download')).toBe('Customer download');
     expect(eventsInCategory('price_override')).toEqual(['approval.price_overridden']);
     expect(eventsInCategory('approval_cancelled')).toEqual(['approval.cancelled']);
     expect(eventsInCategory('price_removed')).toEqual(['approval.price_removed']);
@@ -97,9 +107,12 @@ describe('AC-3: every event has a subject and a category the filter offers', () 
       'Price removed',
       'Quantity warning',
       'Master data edit',
+      'Customer import',
+      'Customer download',
       'User change',
       'Task change',
       'Configuration change',
+      'Input change',
     ]);
   });
 });
@@ -591,8 +604,8 @@ describe('STORY-04.07 AC-4 (SCR-16 "Task change"): the reassign event keeps the 
 
   it('says the two times in IST for a new deadline, as the spec gives them', () => {
     expect(event.describeStored({ engineer: ARJUN, deadlineAt: FIRST }, { engineer: ARJUN, deadlineAt: SECOND })).toEqual({
-      before: '03 Nov 2026, 17:00 IST',
-      after: '04 Nov 2026, 12:00 IST',
+      before: '03/11/2026, 17:00 IST',
+      after: '04/11/2026, 12:00 IST',
     });
   });
 
@@ -602,13 +615,13 @@ describe('STORY-04.07 AC-4 (SCR-16 "Task change"): the reassign event keeps the 
 
   it('says both for a change of both, the Engineer and then the deadline on each side', () => {
     expect(event.describeStored({ engineer: ARJUN, deadlineAt: FIRST }, { engineer: MEERA, deadlineAt: SECOND })).toEqual({
-      before: 'Arjun Rao, 03 Nov 2026, 17:00 IST',
-      after: 'Meera Nair, 04 Nov 2026, 12:00 IST',
+      before: 'Arjun Rao, 03/11/2026, 17:00 IST',
+      after: 'Meera Nair, 04/11/2026, 12:00 IST',
     });
   });
 
   it('writes a 23:30 IST deadline as 23:30 on that IST day, not as the next UTC day', () => {
-    expect(event.describeStored({ engineer: ARJUN, deadlineAt: FIRST }, { engineer: ARJUN, deadlineAt: '2026-11-09T18:00:00.000Z' })?.after).toBe('09 Nov 2026, 23:30 IST');
+    expect(event.describeStored({ engineer: ARJUN, deadlineAt: FIRST }, { engineer: ARJUN, deadlineAt: '2026-11-09T18:00:00.000Z' })?.after).toBe('09/11/2026, 23:30 IST');
   });
 
   it.each([
@@ -620,5 +633,29 @@ describe('STORY-04.07 AC-4 (SCR-16 "Task change"): the reassign event keeps the 
     ['an after that is null', { engineer: ARJUN, deadlineAt: FIRST }, null],
   ])('refuses %s', (_name, storedBefore, storedAfter) => {
     expect(event.describeStored(storedBefore, storedAfter)).toBeNull();
+  });
+});
+
+describe('CR-02 AQP-521: the send-back event keeps the status before and after and the Lead\'s reason, and nothing else', () => {
+  const returned = AUDIT_EVENTS['estimate.returned'];
+
+  it('is wired, about the estimate, under the "Task change" filter, and says so in words', () => {
+    expect(returned).toMatchObject({ status: 'wired', objectType: 'estimate', category: 'task_change' });
+    expect(returned.describeStored({ status: 'PREPARED' }, { status: 'DRAFT', reason: 'The length is wrong.' })).toEqual({ before: 'Prepared', after: 'Sent back to the Engineer. Reason: The length is wrong.' });
+  });
+
+  it.each([
+    ['a figure (a price has no place here)', { status: 'PREPARED' }, { status: 'DRAFT', reason: 'x', price: '1000.00' }],
+    ['an empty reason', { status: 'PREPARED' }, { status: 'DRAFT', reason: '' }],
+    ['a reason over 500 code points', { status: 'PREPARED' }, { status: 'DRAFT', reason: '😀'.repeat(501) }],
+    ['a status that is not PREPARED before', { status: 'APPROVED' }, { status: 'DRAFT', reason: 'x' }],
+    ['a status that is not DRAFT after', { status: 'PREPARED' }, { status: 'PREPARED', reason: 'x' }],
+  ])('refuses %s', (_name, storedBefore, storedAfter) => {
+    expect(returned.before.safeParse(storedBefore).success && returned.after.safeParse(storedAfter).success).toBe(false);
+    expect(returned.describeStored(storedBefore, storedAfter)).toBeNull();
+  });
+
+  it('keeps a reason of 500 code points', () => {
+    expect(returned.after.safeParse({ status: 'DRAFT', reason: '😀'.repeat(500) }).success).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import {
   DEFAULT_ROLES,
   NOT_FOUND_PROBE_PATH,
   NOT_FOUND_ROW,
+  REDIRECT_ONLY_PAGES,
   buildTargets,
   pageRoutesFromAppPaths,
   pageRoutesFromManifest,
@@ -114,6 +115,8 @@ describe('pageRoutesFromManifest (the route manifest of STORY-01.02)', () => {
       { pattern: '/forgot-password', roles: [] },
       { pattern: '/masters/customers', roles: ['ADMIN'] },
       { pattern: '/masters/customers/[id]', roles: ['ADMIN'] },
+      { pattern: '/masters/customers/import', roles: ['ADMIN'] },
+      { pattern: '/masters/customers/new', roles: ['ADMIN'] },
       { pattern: '/masters/materials', roles: ['ADMIN'] },
       { pattern: '/masters/process', roles: ['ADMIN'] },
       { pattern: '/queue', roles: ['ADMIN'] },
@@ -128,7 +131,7 @@ describe('pageRoutesFromManifest (the route manifest of STORY-01.02)', () => {
     const { routes, problems } = pageRoutesFromManifest(ROUTE_MANIFEST, () => false);
     // The public pages need no sign-in: the sign-in page and, from STORY-09.07, the two pages of the reset by link.
     expect(routes.map((route) => route.pattern)).toEqual(['/forgot-password', '/reset-password', '/sign-in']);
-    expect(problems).toHaveLength(20);
+    expect(problems).toHaveLength(22);
   });
 });
 
@@ -159,6 +162,15 @@ describe('buildTargets (AC-2)', () => {
     const targets = buildTargets(source, {}, hidden);
     expect(targets.find((target) => target.route === '/design-system')).toMatchObject({ kind: 'hidden', path: '/design-system' });
     expect(targets.find((target) => target.route === '/queue')).toMatchObject({ kind: 'page', path: '/queue' });
+  });
+
+  it('AQP-530: "/" is the one redirect-only page, expected to redirect to the landing page and not measured; every other page stays a page', () => {
+    expect(REDIRECT_ONLY_PAGES).toEqual({ '/': '/queue' });
+    const targets = buildTargets(source, {}, hidden);
+    expect(targets.find((target) => target.route === '/')).toMatchObject({ kind: 'redirect', path: '/', redirectTo: '/queue' });
+    expect(targets.filter((target) => target.kind === 'redirect').map((target) => target.route)).toEqual(['/']);
+    expect(targets.find((target) => target.route === '/queue')).toMatchObject({ kind: 'page' });
+    expect(buildTargets(source, {}, hidden, {}).find((target) => target.route === '/')).toMatchObject({ kind: 'page' });
   });
 
   it('fails a dynamic route that has no record made from invented data', () => {

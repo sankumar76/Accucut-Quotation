@@ -3,17 +3,21 @@ import { notFound } from 'next/navigation';
 import { ESTIMATE_META_DESCRIPTION, ESTIMATE_META_TITLE } from '@/components/features/estimate-workspace/estimate-texts';
 import { EngineerIgnoredNotice } from '@/components/features/estimate-ignore/engineer-ignored-notice';
 import { EstimateWorkspace } from '@/components/features/estimate-workspace/estimate-workspace';
+import { TaskCards } from '@/components/features/estimate-workspace/task-cards';
 import { assertNever } from '@/lib/assert-never';
 import { formatIst, systemClock } from '@/lib/time';
 import { getEstimateService } from '@/server/composition';
 import { authorizePage } from '@/server/http/page-access';
 import { pageMetadata } from '@/lib/page-metadata';
 
+
 /** No task code and no customer name in the tab title (architecture section 8, FR-089). */
 export const metadata = pageMetadata(ESTIMATE_META_TITLE, ESTIMATE_META_DESCRIPTION);
 
 interface PageProps {
   readonly params: Promise<{ readonly code: string }>;
+  /** `?row=<Sl. No>`: the row whose inputs the Lead's and the Admin's review shows (AQP-488). Only ever compared with the rows the server holds. */
+  readonly searchParams: Promise<{ readonly row?: string | ReadonlyArray<string> }>;
 }
 
 /**
@@ -25,7 +29,13 @@ interface PageProps {
  *
  * There is deliberately no `loading.tsx` beside this page: it would stream the response with status 200 before `forbidden()` and `notFound()` run (TD-06).
  */
-export default async function EstimatePage({ params }: PageProps) {
+/** The row named by `?row=`, as one text, or nothing (a repeated parameter or none). Read on the Lead's and the Admin's branch only. */
+async function rowOf(searchParams: PageProps['searchParams']): Promise<string | undefined> {
+  const { row } = await searchParams;
+  return typeof row === 'string' ? row : undefined;
+}
+
+export default async function EstimatePage({ params, searchParams }: PageProps) {
   const user = await authorizePage('/estimates/[code]');
   const { code } = await params;
   const workspace = await getEstimateService().getWorkspace({ id: user.id, role: user.role }, code);
@@ -48,9 +58,20 @@ export default async function EstimatePage({ params }: PageProps) {
   const ignored = workspace.ignored === null ? null : { at: workspace.ignored.at.toISOString(), byName: workspace.ignored.byName, remarks: workspace.ignored.remarks };
   // An allow-list by name, closed by `assertNever`: a fourth role added one day gets no branch here until someone decides (it fails to compile) and never the review's figures (NFR-002).
   switch (user.role) {
-    case 'ENGINEER':
+    case 'ENGINEER': {
+      // The Engineer's first wait keeps the placeholder it had: the form's ghost would need a read of the form's definition here, which this page does not make and which DEF-145 must not add (DL-471). Its second wait, while the part's values are read, is the ghost, drawn in the lazy chunk from the client's own read of the definition (`PartFields`); the first wait takes it from the page too once one read gives it.
       // The Engineer's notice of an ignored task is a server component with no script, handed in as an element: drawn at first paint, outside the client form (UX 12944 section 4).
-      return <EstimateWorkspace header={header} estimateId={workspace.estimateId} ignored={ignored !== null} notice={ignored === null ? undefined : <EngineerIgnoredNotice ignored={ignored} />} />;
+      return (
+        <EstimateWorkspace
+          header={header}
+          estimateId={workspace.estimateId}
+          userId={user.id}
+          ignored={ignored !== null}
+          notice={ignored === null ? undefined : <EngineerIgnoredNotice ignored={ignored} />}
+          cards={<TaskCards view={header} />}
+        />
+      );
+    }
     case 'LEAD':
     case 'ADMIN': {
       // SCR-06 is Restricted: it is loaded here, on the Lead's and the Admin's branch only, and never imported by this file (NFR-002).
@@ -64,6 +85,7 @@ export default async function EstimatePage({ params }: PageProps) {
         ignored,
         engineerName: workspace.engineerName,
         deadlinePassed: workspace.deadlineAt.getTime() < systemClock.now().getTime(),
+        row: await rowOf(searchParams),
       });
     }
     default:

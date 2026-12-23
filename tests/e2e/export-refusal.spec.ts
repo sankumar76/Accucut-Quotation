@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { saveCanaryQuantity, useFreshAddress } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAs, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-07.04 (AC-1 to AC-9; FR-070, FR-100, FR-101; D-28, D-37; NFR-002, NFR-016 to NFR-018; architecture section 4.6), at 360x800, 768x1024 and 1366x768: the Excel download is refused while no calculation is
@@ -117,7 +118,7 @@ test.describe('AC-2, AC-3, AC-5, AC-6, AC-7, AC-9: an estimate whose count chang
     await link.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/estimates/${code}$`));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(code);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
     await expect(page.locator('#review-calculate')).toHaveText('Recalculate');
     await expect(page.locator('#review-calculate')).toBeEnabled();
     await expect(page.locator('#review-download')).toBeDisabled();

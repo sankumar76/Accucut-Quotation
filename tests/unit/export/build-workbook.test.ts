@@ -59,7 +59,7 @@ describe('the header row (AC-1)', () => {
 
   it('centres every header cell horizontally and vertically', async () => {
     const sheet = await read(await buildWorkbook(headerOnlyModel(seedConfig)));
-    sheet.getRow(1).eachCell((cell) => expect(cell.alignment).toEqual({ horizontal: 'center', vertical: 'middle' }));
+    sheet.getRow(1).eachCell((cell) => expect(cell.alignment).toEqual({ horizontal: 'center', vertical: 'middle', wrapText: true }));
   });
 
   it('moves a column when the registry is re-lettered: letters come from position, never from a stored letter', () => {

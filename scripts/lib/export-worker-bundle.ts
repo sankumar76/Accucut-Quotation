@@ -31,6 +31,9 @@ export function bundleExportWorker(root: string = process.cwd(), outFile: string
       format: 'esm',
       target: 'node22',
       banner: { js: BANNER },
+      // GHSA-2756-j7rr-9464 (AQP-559, DL-644): unzipper 0.12.4, the first patched version, holds a literal `require('@aws-sdk/client-s3')` inside `Open.s3_v3`, an optional peer that is not installed.
+      // esbuild resolves every literal require, so without this the bundle fails to build. `Open.s3_v3` is never called: the export only writes (`writeBuffer`), so the require never runs.
+      external: ['@aws-sdk/client-s3'],
       // Silent: esbuild's messages are in the error thrown below (its first line), so a failure says why once, in the log of the caller, and not a second time on the error output.
       logLevel: 'silent',
     });

@@ -1,4 +1,4 @@
-import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, normaliseDecimalText, RUPEE } from './master-rules';
+import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, normaliseDecimalText, RUPEE, withLeadingZero } from './master-rules';
 
 /**
  * What the Process Master screen (SCR-11) and its routes share (STORY-02.01; SPEC section 4.1, architecture sections 5.1 and 6):
@@ -44,7 +44,7 @@ export const NAME_HINT = 'Used in formulas exactly as written. Names ending in %
 
 /** The message for the default value field, or null. Surrounding spaces are ignored. */
 export function defaultValueProblem(value: string): string | null {
-  return DECIMAL_TEXT_PATTERN.test(value.trim()) ? null : DECIMAL_TEXT_MESSAGE;
+  return DECIMAL_TEXT_PATTERN.test(withLeadingZero(value.trim())) ? null : DECIMAL_TEXT_MESSAGE;
 }
 
 /** A default value as the table shows it: the number, and a percentage sign for a rate whose unit is "%". */

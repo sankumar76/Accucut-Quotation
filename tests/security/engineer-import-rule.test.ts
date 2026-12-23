@@ -59,6 +59,11 @@ const REPOSITORIES = {
     // STORY-08.06 (NFR-002): the checkpoints of the configuration, for the Admin only; no Engineer view reads or writes them.
     'config-checkpoint-repository',
     'config-repository',
+    // STORY-14.02 (CR-04, NFR-002, NFR-041): one read of every customer's contact details for the import preview, for the Admin's planner only. No Engineer view reads it.
+    'customer-import-repository',
+    // STORY-14.04 (CR-04, NFR-002, NFR-041): one read of every active customer's contact details for the customer list's download, for the Admin's service only. No Engineer view reads it.
+    'customer-download-repository',
+    'customer-phone-repository',
     'customer-repository',
     // STORY-02.08 (NFR-002): the customers' rate values moved or listed when a Process Master default changes. Restricted; no Engineer view reads or writes them.
     'default-propagation-repository',
@@ -123,6 +128,15 @@ const SERVICES = {
     'config-structure-service',
     // STORY-06.03 (AC-8, NFR-002): the cost details of one row read the calculation record and answer with formulas, rate values and costs, for the Lead and the Admin only.
     'cost-details-service',
+    // STORY-14.02 (CR-04, NFR-040): the customer import reads an uploaded file and plans its changes to every customer, for the Admin only; its token key comes from `AUTH_SECRET`. No Engineer view imports either file.
+    // The planner of the same preview: the file's rows against every customer. Admin only.
+    'customer-import-planner',
+    // STORY-14.03 (AQP-614): the confirm of the same import: re-reads the file and writes the good rows in one transaction, for the Admin only.
+    'customer-import-confirm-service',
+    // STORY-14.04 (CR-04, NFR-040): the customer list's download reads every active customer and writes the audit entry, for the Admin only. No Engineer view imports it.
+    'customer-download-service',
+    'customer-import-service',
+    'customer-import-token',
     'customer-service',
     // STORY-02.08 (NFR-002): the changed default's reach into the customers' rates, for the Process Master's Admin routes only.
     'default-propagation-service',
@@ -141,6 +155,8 @@ const SERVICES = {
     'export-service',
     // STORY-05.07: the picture half of the estimate service (add, replace, remove, read). Built by the estimate service; no Engineer view has a use for it.
     'image-service',
+    // DEF-131 stage 2 (FR-116): builds the audit entries of a Lead's or an Admin's change of inputs, picture and tree (part names, numbers, the display text of the changed fields); built by the estimate service, called by no view.
+    'input-change-audit',
     'exchange-rate-service',
     'masters-service',
     'password-policy',

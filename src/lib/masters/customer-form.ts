@@ -59,6 +59,12 @@ export function customerEditProblems(values: CustomerValues, rates: ReadonlyArra
     const problem = customerFieldProblem(field, values[field]);
     if (problem !== null) found[field] = problem;
   }
+  return { ...found, ...rateEditProblems(rates, inputs) };
+}
+
+/** The messages for the typed rates only, by `rateErrorKey` (the customer page checks its details with `customer-record-form.ts`). */
+export function rateEditProblems(rates: ReadonlyArray<CustomerRate>, inputs: RateInputs): EditErrors {
+  const found: Record<string, string> = {};
   for (const rate of rates) {
     const typed = inputs[rate.processItemId] ?? '';
     const problem = isUnchanged(rate, typed) ? null : rateProblem(typed);

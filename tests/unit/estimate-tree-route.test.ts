@@ -329,6 +329,8 @@ describe('AC-8 (NFR-002): one strict shape for every role, with no figure', () =
 
   it('only the values of fields of the form leave, by field ID: a stored value that is not one (an unknown key, Material Rate / Kg) is dropped (review SQR-09, STORY-05.03)', async () => {
     const length = seedFieldAt('J').id;
+    // A Part: the row holds a Length, which a Main Assembly does not keep (CR-02 item 1).
+    defined(harness.estimateWorld.nodes[0]).nodeKind = 'PART';
     defined(harness.estimateWorld.nodes[0]).inputs = { [length]: '10.00', [seedFieldAt('I').id]: '917373.37', invented: 'typed text' };
     const response = await getNode(request('GET', `${base()}/nodes/${canary()}`), forNode(owned(), canary()));
     expect(response.status).toBe(200);
@@ -339,6 +341,7 @@ describe('AC-8 (NFR-002): one strict shape for every role, with no figure', () =
   });
 
   it('a stored value of a field of the form that is not text (a number in the JSON) is not sent either: only text leaves', async () => {
+    defined(harness.estimateWorld.nodes[0]).nodeKind = 'PART';
     defined(harness.estimateWorld.nodes[0]).inputs = { [seedFieldAt('J').id]: 12.5 };
     const response = await getNode(request('GET', `${base()}/nodes/${canary()}`), forNode(owned(), canary()));
     expect(response.status).toBe(200);

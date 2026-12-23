@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { createDisposableUser, E2E_ENGINEER, E2E_PASSWORD, expectOnQueue, signInThroughThePage, useFreshAddress, type E2eUser } from './support/auth';
@@ -10,6 +10,7 @@ import {
   TOUCH_TARGET,
   waitUntilAccountMenuIsLive,
 } from './support/design-system';
+import { test } from './support/test';
 
 /**
  * STORY-01.02, T7 (AC-4, AC-6, AC-7, AC-8, AC-9): role navigation and the system pages at 360x800, 768x1024 and
@@ -34,8 +35,8 @@ const LEAD_HOME_ACTION = 'Go to the task queue';
 const ENGINEER_HOME_ACTION = 'Go to my tasks';
 
 const ADMIN_AND_LEAD_ITEMS = ['Assign task', 'Process master', 'Customers', 'Materials and lists', 'Fields and formulas', 'Checkpoints', 'Users', 'Settings', 'Audit log'];
-// About (STORY-01.08) is every role's, in Help, after Home and before the Review group.
-const IMPLEMENTED_MENU = ['Home', 'About', 'Design system'];
+// About (STORY-01.08) is every role's, in Help, before the Review group. There is no "Home" item: "/" redirects to the first item (AQP-530, ux-spec section 4).
+const IMPLEMENTED_MENU = ['About', 'Design system'];
 
 const meSchema = z.strictObject({
   name: z.string(),
@@ -81,7 +82,7 @@ test.describe('the Lead (saved browser state)', () => {
     const menu = await openMenu(page, testInfo);
     // "Assign task" (STORY-04.01) is the Lead's and the Admin's first working page, so it is in the Lead's menu now, under Work, after the queue.
     // STORY-08.01: Fields and formulas is the Lead's too, under Configuration, and its label says the page is view only (AC-4).
-    expect(await menuLabels(menu)).toEqual(['Task queue', 'Assign task', 'Home', 'Fields and formulas (view only)', 'About', 'Design system']);
+    expect(await menuLabels(menu)).toEqual(['Task queue', 'Assign task', 'Fields and formulas (view only)', 'About', 'Design system']);
     await expect(menu.getByText('Work', { exact: true })).toBeVisible();
     await expect(menu.getByText('Review', { exact: true })).toBeVisible();
     for (const hidden of ADMIN_AND_LEAD_ITEMS.filter((item) => item !== 'Assign task' && item !== 'Fields and formulas')) await expect(menu.getByRole('link', { name: hidden })).toHaveCount(0);
@@ -226,6 +227,30 @@ test.describe('the Engineer (signs in through the page)', () => {
     await expect(action).toHaveAttribute('href', '/queue');
     await expect(page.getByRole('main').getByRole('link')).toHaveCount(1);
     await expectNoAxeViolations(page);
+  });
+
+  // AQP-644 (C-04): the "no access" page of a page inside the portal is the card in the portal's frame: the menu stays, and the card is the narrow page of the design (SCR-26: 760 px less the page's padding,
+  // 696 px at 1366), centred, not the whole width. The menu is checked last, as it opens a drawer below 1024 px.
+  test('AQP-644 C-04: the no-access page of an Engineer keeps the menu and a card no wider than the narrow page of the design', async ({ page }, testInfo) => {
+    await signInAs(page, E2E_ENGINEER, 'My tasks');
+    const response = await page.goto('/masters/materials');
+    expect(response?.status()).toBe(403);
+    await expect(page.getByRole('heading', { level: 1, name: NO_ACCESS_TITLE })).toBeVisible();
+    // The card is measured first: below 1024 px the menu is a modal drawer, and while it is open the rest of the page (the main region too) is hidden from the roles, so `getByRole('main')` finds nothing.
+    const card = page.getByRole('main').locator('[data-slot="card"]');
+    const main = page.getByRole('main');
+    const box = await card.boundingBox();
+    expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(728);
+    if (isDesktopProject(testInfo.project.name)) {
+      const mainBox = await main.boundingBox();
+      expect(box?.width).toBe(696);
+      // Centred in the page: the same room on both sides of the card.
+      const left = (box?.x ?? 0) - (mainBox?.x ?? 0);
+      const right = (mainBox?.x ?? 0) + (mainBox?.width ?? 0) - ((box?.x ?? 0) + (box?.width ?? 0));
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+    }
+    const menu = await openMenu(page, testInfo);
+    expect(await menuLabels(menu)).toEqual(['My tasks', ...IMPLEMENTED_MENU]);
   });
 
   test('AC-8, UX-22: the card is the same for two different addresses, so it cannot show whether an address exists', async ({ page }) => {

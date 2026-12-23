@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { formatFigure, formatRupees } from '../../src/lib/money';
 import { loadWorkbook } from '../support/xlsx-parts';
@@ -9,6 +9,7 @@ import { useFreshAddress } from './support/auth';
 import { calculateWithoutThePage, engineerWithEstimate, signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow } from './support/design-system';
 import { withExportTurn } from './support/export-slot';
+import { test } from './support/test';
 
 /**
  * STORY-07.03 AC-1, AC-3, AC-6, AC-9 (FR-069; D-05, D-16; SPEC section 10; UX spec SCR-10), at 360x800, 768x1024 and 1366x768: a Lead opens the Excel export of a calculated estimate and reads the cards of the

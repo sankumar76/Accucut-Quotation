@@ -1,18 +1,19 @@
 import { z } from 'zod';
 
+import { canonicalPhoneList, customerDetailProblem, PHONES_LIMIT_MESSAGE, PHONES_MAX_COUNT, phoneEntryProblem, phonesProblem, type LIMITED_DETAIL_FIELDS } from '../../../lib/masters/customer-details';
 import {
   addressProblem,
   canonicalCustomerName,
   CUSTOMER_NAME_MAX_LENGTH,
+  customerNameControlProblem,
   CUSTOMER_NAME_REQUIRED_MESSAGE,
   emailProblem,
   NOTHING_TO_CHANGE_CUSTOMER_MESSAGE,
   SHORT_NAME_REQUIRED_MESSAGE,
-  phoneProblem,
   shortNameProblem,
   canonicalShortName,
 } from '../../../lib/masters/customers';
-import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, NAME_TOO_LONG_MESSAGE } from '../../../lib/masters/master-rules';
+import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, NAME_TOO_LONG_MESSAGE, withLeadingZero } from '../../../lib/masters/master-rules';
 
 /**
  * The contract of the Customer routes (STORY-02.02, architecture section 6 "Customers" and "Reset customer"). Every body, path parameter and answer is
@@ -28,6 +29,10 @@ import { DECIMAL_TEXT_MESSAGE, DECIMAL_TEXT_PATTERN, NAME_TOO_LONG_MESSAGE } fro
 /** The name in its stored (canonical) form, and the limits are checked on that form, as the screen and the service check them (QLT-04): one rule in one place. */
 const name = z
   .string({ error: CUSTOMER_NAME_REQUIRED_MESSAGE })
+  .superRefine((value, context) => {
+    const problem = customerNameControlProblem(value);
+    if (problem !== null) context.addIssue({ code: 'custom', message: problem });
+  })
   .transform(canonicalCustomerName)
   .pipe(z.string().min(1, CUSTOMER_NAME_REQUIRED_MESSAGE).max(CUSTOMER_NAME_MAX_LENGTH, NAME_TOO_LONG_MESSAGE));
 
@@ -54,14 +59,50 @@ function contactField(problemOf: (value: string) => string | null) {
     .nullable();
 }
 
-const phone = contactField(phoneProblem);
 const email = contactField(emailProblem);
 const address = contactField(addressProblem);
+
+/** One of the five new details (CR-04): a nullable string, judged by the one limit of the shared lib (never cut, never a `maxlength`). */
+function newDetail(field: Exclude<(typeof LIMITED_DETAIL_FIELDS)[number], 'address'>) {
+  return z
+    .string()
+    .superRefine((value, context) => {
+      const problem = customerDetailProblem(field, value);
+      if (problem !== null) context.addIssue({ code: 'custom', message: problem });
+    })
+    .nullable();
+}
+
+const customerType = newDetail('customerType');
+const state = newDetail('state');
+const pincode = newDetail('pincode');
+const country = newDetail('country');
+const gstin = newDetail('gstin');
+
+/**
+ * The phone list as the page holds it (CR-04, sizing 4.1): the full list, in order. It is read in its stored form (each entry trimmed, blanks and exact repeats dropped), and the limits are checked on that
+ * form: at most 10 numbers, each at most 30 characters. The legacy single `phone` is not a key of any body any more; the server writes it (the dual write).
+ */
+/** The page sends the rows it keeps, so a list a long way over the limit is a hand-made request: refused before it is read, with the limit's own sentence (SQR-15). Blank and repeated rows still count here, hence not exactly 10. */
+const MAX_PHONE_ROWS_PER_REQUEST = PHONES_MAX_COUNT * 10;
+
+const phones = z
+  .array(z.string())
+  .max(MAX_PHONE_ROWS_PER_REQUEST, PHONES_LIMIT_MESSAGE)
+  .transform(canonicalPhoneList)
+  .superRefine((list, context) => {
+    const tooMany = phonesProblem(list);
+    if (tooMany !== null) context.addIssue({ code: 'custom', message: tooMany });
+    list.forEach((number, index) => {
+      const problem = phoneEntryProblem(number);
+      if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: [index] });
+    });
+  });
 
 /** A rate to set (AC-2): the Process Master item and the value as decimal text, never a JSON number (coding standards section 10). */
 const rateChange = z.strictObject({
   processItemId: z.uuid('Not a rate ID.').transform((id) => id.toLowerCase()),
-  value: z.string({ error: DECIMAL_TEXT_MESSAGE }).trim().regex(DECIMAL_TEXT_PATTERN, DECIMAL_TEXT_MESSAGE),
+  value: z.string({ error: DECIMAL_TEXT_MESSAGE }).trim().transform(withLeadingZero).pipe(z.string().regex(DECIMAL_TEXT_PATTERN, DECIMAL_TEXT_MESSAGE)),
 });
 
 /** At most as many rates as there are Process Master items could ever be sent; 200 is far above that and keeps a body small. */
@@ -101,18 +142,45 @@ export const customerSchema = z.strictObject({
   phone: z.string().nullable(),
   email: z.string().nullable(),
   address: z.string().nullable(),
+  customerType: z.string().nullable(),
+  state: z.string().nullable(),
+  pincode: z.string().nullable(),
+  country: z.string().nullable(),
+  gstin: z.string().nullable(),
+  phones: z.array(z.string()).readonly(),
   rates: z.array(rateRow).readonly(),
 });
+
+/** A warning (W01 to W04) as a save answers it: the field and the code, and no value (BR-089: a warning never refuses). */
+const warning = z.strictObject({ field: z.enum(['gstin', 'pincode', 'country', 'phones']), code: z.enum(['W01', 'W02', 'W03', 'W04']) });
+
+/** What `POST` and `PATCH` answer: the customer as saved, and the warnings of what was saved. */
+export const savedCustomerSchema = customerSchema.extend({ warnings: z.array(warning).readonly() });
 
 /** `POST /api/v1/customers/{id}/reset-rates` (AC-3): the customer as it is now, and how many rates were replaced. */
 export const resetCustomerResponseSchema = z.strictObject({ customer: customerSchema, count: z.number().int().nonnegative() });
 
-/** `POST /api/v1/customers` (AC-1): the name and the short name are required; a contact field may be left out or null. */
-export const createCustomerBodySchema = z.strictObject({ name, shortName, phone: phone.optional(), email: email.optional(), address: address.optional() });
+/**
+ * `POST /api/v1/customers` (AC-1): the name and the short name are required; a contact field may be left out or null. `rates` (DL-754: the New customer page draws the rates card) are the same entries
+ * as an edit's and judged by the same rules; a rate left out starts at the current default.
+ */
+export const createCustomerBodySchema = z.strictObject({
+  name,
+  shortName,
+  email: email.optional(),
+  address: address.optional(),
+  customerType: customerType.optional(),
+  state: state.optional(),
+  pincode: pincode.optional(),
+  country: country.optional(),
+  gstin: gstin.optional(),
+  phones: phones.optional(),
+  rates: rates.optional(),
+});
 
 /** `PATCH /api/v1/customers/{id}` (AC-2): any of the details and the rates to set; at least one field. */
 export const updateCustomerBodySchema = z
-  .strictObject({ name, shortName, phone, email, address, rates })
+  .strictObject({ name, shortName, email, address, customerType, state, pincode, country, gstin, phones, rates })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: NOTHING_TO_CHANGE_CUSTOMER_MESSAGE });
 

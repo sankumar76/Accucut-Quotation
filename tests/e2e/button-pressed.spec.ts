@@ -1,6 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { PAGE, tokenColour } from './support/design-system';
+import { test } from './support/test';
 
 /**
  * DEF-008 (Jira AQP-183, UX spec section 7.3.1): the computed pressed look of every button variant, with the mouse

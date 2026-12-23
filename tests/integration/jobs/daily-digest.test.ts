@@ -54,7 +54,7 @@ import {
 /** 11:00 IST on 20 November 2026. */
 const AT_ELEVEN = new Date('2026-11-20T05:30:00.000Z');
 const ISO_DATE = '2026-11-20';
-const SUBJECT = 'Your overdue tasks, 20 Nov 2026';
+const SUBJECT = 'Your overdue tasks, 20/11/2026';
 const hoursBefore = (hours: number, from: Date = AT_ELEVEN): Date => new Date(from.getTime() - hours * MILLISECONDS_PER_HOUR);
 
 let deps: DailyDigestDependencies;
@@ -173,7 +173,7 @@ describe('AC-1, AC-2, AC-4: one row and one message per Engineer with an open ov
     const task = await seed({ deadline: new Date('2026-11-19T18:00:00.000Z') });
     await performDailyDigest(deps);
     await send();
-    expect((await mailsWith(task.code))[0]?.text).toContain('19 Nov 2026, 23:30 IST');
+    expect((await mailsWith(task.code))[0]?.text).toContain('19/11/2026, 23:30 IST');
   });
 
   it('finds none of the forbidden canary strings of the masters, the rate names or the formula markers in any captured message or outbox row', async () => {
@@ -328,7 +328,7 @@ describe('AC-6: no duplicates', () => {
     clock.set(new Date('2026-11-20T18:31:00.000Z'));
     await send();
     expect(await mailsWith(task.code)).toHaveLength(2);
-    expect((await capture.list()).filter((mail) => mail.text.includes(task.code)).map((mail) => mail.subject).sort()).toEqual(['Your overdue tasks, 20 Nov 2026', 'Your overdue tasks, 21 Nov 2026']);
+    expect((await capture.list()).filter((mail) => mail.text.includes(task.code)).map((mail) => mail.subject).sort()).toEqual(['Your overdue tasks, 20/11/2026', 'Your overdue tasks, 21/11/2026']);
   });
 });
 

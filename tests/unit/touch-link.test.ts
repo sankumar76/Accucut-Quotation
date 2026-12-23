@@ -68,7 +68,7 @@ describe('the task code and "Read all remarks" of the queue (SCR-03)', () => {
 
 describe('"View cost details" of the review (SCR-06)', () => {
   const letters: CostsView['letters'] = { count: 'H', unitPrice: 'BG', unitPriceUsd: 'BJ', unitPriceEur: 'BK', totalPrice: 'BL', pricePerToolCost: 'BN', approvedPrice: 'BO' };
-  const nodes: CostsView['nodes'] = [{ id: 'm1', parentId: null, slNo: '1', nodeKind: 'MAIN_ASSEMBLY', name: 'Hopper', count: '2', figures: { unitPrice: '12.50', unitPriceUsd: '0.15', unitPriceEur: '0.14' } }];
+  const nodes: CostsView['nodes'] = [{ id: 'm1', parentId: null, slNo: '1', nodeKind: 'PART', name: 'Hopper', count: '2', figures: { unitPrice: '12.50', unitPriceUsd: '0.15', unitPriceEur: '0.14' } }];
   const html = renderToStaticMarkup(createElement(ReviewTree, { code: 'Q-2026-0001', state: 'current', letters, nodes, warned: new Set<string>() }));
 
   it('gives the link the rule, and keeps its own words and its underline', () => {

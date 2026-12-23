@@ -113,15 +113,9 @@ const ROWS: ReadonlyArray<RouteRow> = [
     screen: 'SCR-03',
     nav: { group: 'Work', label: 'Task queue', order: 10, icon: 'list-checks', labelFor: { ENGINEER: 'My tasks' } },
   },
-  {
-    path: '/',
-    kind: 'page',
-    methods: ['GET'],
-    roles: ALL_ROLES,
-    status: 'implemented',
-    stage: 'R1',
-    nav: { group: 'Work', label: 'Home', order: 90, icon: 'house' },
-  },
+  // AQP-530 (DEF-164): "/" is not a page of its own. It checks the person, then redirects to their landing page (`HOME_PATH`). The row stays because `authorizePage('/')` needs it,
+  // and it carries no `nav`: the menu's first item (Task queue, My tasks) is the landing page, so a "Home" item would be a second link to the same page (ux-spec section 4).
+  { path: '/', kind: 'page', methods: ['GET'], roles: ALL_ROLES, status: 'implemented', stage: 'R1' },
   {
     path: '/design-system',
     kind: 'page',
@@ -218,10 +212,19 @@ const ROWS: ReadonlyArray<RouteRow> = [
     screen: 'SCR-12',
     nav: { group: 'Masters', label: 'Customers', order: 20, icon: 'users-round' },
   },
-  { path: '/masters/customers/[id]', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-12' },
+  // CR-04 story 14.01 (AQP-593, AQP-594): the customer page and the New customer page are SCR-27 (the page that replaces the Add customer dialog); the Admin only, refused before anything is read.
+  { path: '/masters/customers/[id]', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-27' },
+  { path: '/masters/customers/new', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-27' },
   { path: '/api/v1/customers', kind: 'api', methods: ['GET', 'POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/customers/[id]', kind: 'api', methods: ['PATCH', 'DELETE'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/customers/[id]/reset-rates', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
+  // STORY-14.02 (CR-04, SCR-28). The customer import's page and its preview route: the Admin only, and the route is refused before a byte of the body is read (BR-094, NFR-040). The confirm route is story 14.03's.
+  { path: '/masters/customers/import', kind: 'page', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1', screen: 'SCR-28' },
+  { path: '/api/v1/customers/import/preview', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
+  // STORY-14.03 (CR-04, AQP-613): the confirm. The Admin only, refused before a byte of the body is read; the password is the first part of the body and is checked with the shared step-up check before the rest is read (DL-739).
+  { path: '/api/v1/customers/import/confirm', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
+  // STORY-14.04 (CR-04, SCR-12, SCR-28). The customer list's download: the active customers in the import's columns, for the Admin only, refused before anything is read (BR-094, NFR-040); each download is one audit entry.
+  { path: '/api/v1/customers/export', kind: 'api', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/options/customers', kind: 'api', methods: ['GET'], roles: ALL_ROLES, status: 'implemented', stage: 'R1' },
   // STORY-04.01 (SCR-04). A Lead and an Admin assign (BR-004); an Engineer is refused on all three, with 403 for the routes and SCR-26 for the page (AC-5). The
   // options route is for the same two roles, so it is in no Engineer's list and the cost scan never calls it as an Engineer. Reassign (`PATCH /tasks/{id}`) is story 04.07's, below.
@@ -315,6 +318,9 @@ const ROWS: ReadonlyArray<RouteRow> = [
   // is refused 403 before the ID is looked at. The preview answers two version numbers and counts, the unlock a status and a time; neither is in any Engineer's list, so the cost scan calls both as routes an Engineer is refused (NFR-002).
   { path: '/api/v1/estimates/[id]/unlock-preview', kind: 'api', methods: ['GET'], roles: ADMIN_AND_LEAD, status: 'implemented', stage: 'R1' },
   { path: '/api/v1/estimates/[id]/unlock', kind: 'api', methods: ['POST'], roles: ADMIN_AND_LEAD, status: 'implemented', stage: 'R1' },
+  // CR-02 AQP-521 (SCR-06's Send back to Engineer; DL-523): a Lead or an Admin sends a PREPARED estimate back to the Engineer with a reason. Only the Lead and the Admin are listed, so an Engineer is refused 403 before the ID is
+  // looked at. The answer is the status DRAFT and nothing else, so no figure and no ID leave and the cost scan calls it as a route an Engineer is refused (NFR-002). No step-up, as Unlock has none.
+  { path: '/api/v1/estimates/[id]/send-back', kind: 'api', methods: ['POST'], roles: ADMIN_AND_LEAD, status: 'implemented', stage: 'R1' },
   // CR-01 item 7C (AQP-400; SCR-06's Mark as quoted; architecture section 4.12 c: A L, no step-up): a Lead or an Admin marks an APPROVED estimate as quoted once the quote has gone to the customer. Only the Lead and the Admin
   // are listed, so an Engineer is refused 403 before the ID is looked at. The answer is the status QUOTED and the marker (a time and a name), so no figure and no ID leave and the cost scan calls it as a route an Engineer is
   // refused (NFR-002). There is no route that un-marks a quote: the only way back is Unlock (A-CR01-3).

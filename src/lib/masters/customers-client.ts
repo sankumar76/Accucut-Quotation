@@ -1,5 +1,6 @@
 import { ACCEPT_JSON, isRecord, JSON_HEADERS, sendJson, type Fetch, type Outcome } from '../api-client';
 
+import { splitPhoneList } from './customer-details';
 import type { CustomerDetails, CustomerRate } from './customers';
 
 /**
@@ -14,9 +15,25 @@ export interface CustomerSummaryRow extends CustomerDetails {
   readonly differ: number;
 }
 
-/** A customer with every rate, as the edit page holds it. */
+/** A warning (W01 to W04) of what a save stored: the field and the code, and no value. They never refuse (BR-089). */
+export interface SavedWarning {
+  readonly field: 'gstin' | 'pincode' | 'country' | 'phones';
+  readonly code: 'W01' | 'W02' | 'W03' | 'W04';
+}
+
+/**
+ * A customer with every rate, as the customer page holds it: the details, the five CR-04 details (`null` when not given), the phone numbers in saved order, and the warnings of the save that answered
+ * with it (none for a read).
+ */
 export interface CustomerRow extends CustomerDetails {
   readonly id: string;
+  readonly customerType: string | null;
+  readonly state: string | null;
+  readonly pincode: string | null;
+  readonly country: string | null;
+  readonly gstin: string | null;
+  readonly phones: ReadonlyArray<string>;
+  readonly warnings: ReadonlyArray<SavedWarning>;
   readonly rates: ReadonlyArray<CustomerRate>;
 }
 
@@ -42,10 +59,43 @@ export interface CustomerChangesBody {
   readonly phone?: string | null | undefined;
   readonly email?: string | null | undefined;
   readonly address?: string | null | undefined;
+  readonly customerType?: string | null | undefined;
+  readonly state?: string | null | undefined;
+  readonly pincode?: string | null | undefined;
+  readonly country?: string | null | undefined;
+  readonly gstin?: string | null | undefined;
+  readonly phones?: ReadonlyArray<string> | undefined;
+  readonly rates?: ReadonlyArray<RateChange> | undefined;
+}
+
+/** The body of an add from the New customer page: the Code and the Name, the other details as text or `null`, and the numbers as a list. */
+export interface NewCustomerFullBody {
+  /** Never given: the numbers are `phones`. Declared so the two body types share one call. */
+  readonly phone?: undefined;
+  readonly name: string;
+  readonly shortName: string;
+  readonly email?: string | null | undefined;
+  readonly address?: string | null | undefined;
+  readonly customerType?: string | null | undefined;
+  readonly state?: string | null | undefined;
+  readonly pincode?: string | null | undefined;
+  readonly country?: string | null | undefined;
+  readonly gstin?: string | null | undefined;
+  readonly phones?: ReadonlyArray<string> | undefined;
+  /** The rates typed on the page that differ from the defaults (DL-754); a rate left out starts at the current default. */
   readonly rates?: ReadonlyArray<RateChange> | undefined;
 }
 
 const CUSTOMERS_PATH = '/api/v1/customers';
+
+/**
+ * The routes take the phone numbers as a list, `phones`, and no longer a single `phone` (CR-04, sizing 4.1). The screen that still holds one phone box (until the page of story 14.01 replaces it)
+ * sends what it typed as a list, through the one split, so "a, b" is two numbers; a cleared box is an empty list.
+ */
+function withPhoneList<T extends { readonly phone?: string | null | undefined }>(body: T): Omit<T, 'phone'> & { readonly phones?: ReadonlyArray<string> } {
+  const { phone, ...rest } = body;
+  return phone === undefined ? rest : { ...rest, phones: phone === null ? [] : splitPhoneList(phone) };
+}
 
 function textOrNull(value: unknown): string | null | undefined {
   if (value === null) return null;
@@ -83,7 +133,33 @@ export function toCustomerRow(value: unknown): CustomerRow | null {
   const rates = value['rates'].map(toRate);
   const { id } = value;
   if (details === null || typeof id !== 'string' || !rates.every((rate): rate is CustomerRate => rate !== null)) return null;
-  return { id, ...details, rates };
+  const phones = Array.isArray(value['phones']) ? value['phones'].filter((entry): entry is string => typeof entry === 'string') : [];
+  return {
+    id,
+    ...details,
+    customerType: textOrNull(value['customerType']) ?? null,
+    state: textOrNull(value['state']) ?? null,
+    pincode: textOrNull(value['pincode']) ?? null,
+    country: textOrNull(value['country']) ?? null,
+    gstin: textOrNull(value['gstin']) ?? null,
+    phones,
+    warnings: toWarnings(value['warnings']),
+    rates,
+  };
+}
+
+const isWarningField = (value: string): value is SavedWarning['field'] => value === 'gstin' || value === 'pincode' || value === 'country' || value === 'phones';
+const isWarningCode = (value: string): value is SavedWarning['code'] => value === 'W01' || value === 'W02' || value === 'W03' || value === 'W04';
+
+/** The warnings of a save's answer: only those of a field and a code the page knows; a read has none. */
+function toWarnings(value: unknown): ReadonlyArray<SavedWarning> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry): SavedWarning[] => {
+    if (!isRecord(entry) || typeof entry['field'] !== 'string' || typeof entry['code'] !== 'string') return [];
+    const { field, code } = entry;
+    if (!isWarningField(field) || !isWarningCode(code)) return [];
+    return [{ field, code }];
+  });
 }
 
 function toResetResult(value: unknown): ResetResult | null {
@@ -106,13 +182,13 @@ export function listCustomers(doFetch: Fetch = fetch): Promise<Outcome<ReadonlyA
 }
 
 /** `POST /api/v1/customers`: the answer is the new customer with every rate at its default. */
-export function createCustomer(input: NewCustomerBody, doFetch: Fetch = fetch): Promise<Outcome<CustomerRow>> {
-  return sendJson(doFetch, CUSTOMERS_PATH, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(input) }, toCustomerRow);
+export function createCustomer(input: NewCustomerBody | NewCustomerFullBody, doFetch: Fetch = fetch): Promise<Outcome<CustomerRow>> {
+  return sendJson(doFetch, CUSTOMERS_PATH, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(withPhoneList(input)) }, toCustomerRow);
 }
 
 /** `PATCH /api/v1/customers/{id}`: the details and rates that changed. */
 export function updateCustomer(id: string, changes: CustomerChangesBody, doFetch: Fetch = fetch): Promise<Outcome<CustomerRow>> {
-  return sendJson(doFetch, pathOf(id), { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(changes) }, toCustomerRow);
+  return sendJson(doFetch, pathOf(id), { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(withPhoneList(changes)) }, toCustomerRow);
 }
 
 /** The reading of an answer that has no body (a 204): there is nothing to read, and it worked. */

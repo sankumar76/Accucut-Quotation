@@ -74,17 +74,28 @@ async function withClient<T>(url: string, action: (client: Client) => Promise<T>
   }
 }
 
-export async function createMigratedScratchDatabase(): Promise<ScratchDatabase> {
+/**
+ * An EMPTY database: nothing applied, not even the role grants. For a test that runs a migration tool of its own
+ * against it (DEF-163: the real `prisma migrate deploy`). Drop it in `afterAll`.
+ */
+export async function createEmptyScratchDatabase(): Promise<ScratchDatabase> {
   const ownerBase = requiredUrl('MIGRATE_DATABASE_URL');
   const runtimeBase = requiredUrl('DATABASE_URL');
   const name = `aqp_scratch_${randomBytes(NAME_RANDOM_BYTES).toString('hex')}`;
   assertScratchName(name);
-  const ownerUrl = withDatabase(ownerBase, name);
-  const runtimeUrl = withDatabase(runtimeBase, name);
 
   await withClient(ownerBase, (client) => client.query(`CREATE DATABASE "${name}"`));
+  return {
+    ownerUrl: withDatabase(ownerBase, name),
+    runtimeUrl: withDatabase(runtimeBase, name),
+    drop: () => dropScratchDatabase(ownerBase, name),
+  };
+}
+
+export async function createMigratedScratchDatabase(): Promise<ScratchDatabase> {
+  const scratch = await createEmptyScratchDatabase();
   try {
-    await withClient(ownerUrl, async (client) => {
+    await withClient(scratch.ownerUrl, async (client) => {
       // What the role script sets up in the main database: the runtime role may use the schema and
       // reads and writes what the owner creates; a migration then takes rights away per table.
       await client.query(`GRANT USAGE ON SCHEMA public TO ${RUNTIME_ROLE}`);
@@ -94,15 +105,10 @@ export async function createMigratedScratchDatabase(): Promise<ScratchDatabase> 
       for (const script of migrationScripts()) await client.query(script);
     });
   } catch (error) {
-    await withClient(ownerBase, (client) => client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`));
+    await scratch.drop();
     throw error;
   }
-
-  return {
-    ownerUrl,
-    runtimeUrl,
-    drop: () => dropScratchDatabase(ownerBase, name),
-  };
+  return scratch;
 }
 
 /** PostgreSQL's code for "permission denied" (insufficient_privilege). */

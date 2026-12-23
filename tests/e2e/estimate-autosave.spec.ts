@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { useFreshAddress } from './support/auth';
 import { horizontalOverflow } from './support/design-system';
 import { control, expectFormAccessible, isPatchOfInputs, nextSave, NUMBER_RULE, openForm, partForm, waitForForm } from './support/part-form';
+import { test } from './support/test';
 
 /**
  * STORY-05.10 (AC-1 to AC-5, AC-9): the 30-second save, for an Engineer, at 360x800, 768x1024 and 1366x768. Time is Playwright's clock (`page.clock`), installed before the page opens so the page's one

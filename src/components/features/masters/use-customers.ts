@@ -1,17 +1,15 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
-import { listCustomers, type CustomerRow, type CustomerSummaryRow } from '@/lib/masters/customers-client';
+import { listCustomers, type CustomerSummaryRow } from '@/lib/masters/customers-client';
 
-import type { CustomerFormDialogProps } from './customer-form-dialog';
-import { customerAddedNotice, customerDeletedNotice, customerGoneNotice } from './customer-texts';
+import { customerDeletedNotice, customerGoneNotice } from './customer-texts';
 import { focusOpener, type Opener } from './master-opener';
 import type { PageNotice } from './master-texts';
-import { remember, useMasterDelete } from './use-master-delete';
-import { useDialogOpener } from './use-dialog-opener';
+import { useMasterDelete } from './use-master-delete';
 import { useMasterList } from './use-master-list';
+import { usePendingOpen } from './use-pending-open';
 import { useReadAgain } from './use-read-again';
 
 /**
@@ -21,11 +19,9 @@ import { useReadAgain } from './use-read-again';
  * the dialog's code is fetched the first time the button is pressed (NFR-009), and a change reads the list again so what is on screen is the server's.
  *
  * Opening a customer to edit it is a navigation to its page (`/masters/customers/{id}`), not a dialog, so it has no opener to return to: the list is read
- * again when the person comes back, because the page that lists is rendered fresh.
+ * again when the person comes back, because the page that lists is rendered fresh. The navigation is `usePendingOpen`'s, so the screen can show the customer page's Loading
+ * state in place of the list once 300 ms have passed without the page (SQR-08, AC-4); there is still no `loading.tsx` (TD-06).
  */
-
-/** The dialog's code: a bare `import()` that the loader can try again after a failure. */
-const loadDialog = () => import('./customer-form-dialog').then((module) => module.CustomerFormDialog);
 
 /** The delete dialogs' code, fetched the first time a Delete button is pressed (NFR-009). */
 const loadDeleteDialogs = () => import('./customer-delete-dialogs').then((module) => module.CustomerDeleteDialogs);
@@ -36,13 +32,6 @@ export function filterCustomersByName(items: ReadonlyArray<CustomerSummaryRow>, 
   return wanted === '' ? items : items.filter((item) => item.name.toLowerCase().includes(wanted));
 }
 
-/** Whether the Add dialog is open, and the first-open loader that fetches its code on the first press. */
-function useAddDialog() {
-  const [open, setOpen] = useState(false);
-  const { loader, pressed, opener, press } = useDialogOpener<CustomerFormDialogProps>({ id: 'customer-dialogs', load: loadDialog });
-  return { open, setOpen, loader, pressed, opener, press };
-}
-
 /**
  * The whole of SCR-12's list behaviour. The notice is replaced by the next one and cleared by the next press of a button. Two dialogs open from it, each with
  * its own lazily fetched code (the Add dialog here, the delete dialogs in `useMasterDelete`), so the button that opened one is kept in `returnTo`, where
@@ -50,29 +39,14 @@ function useAddDialog() {
  */
 export function useCustomers(initialItems: ReadonlyArray<CustomerSummaryRow>) {
   const list = useMasterList({ readList: listCustomers, initialItems, filter: filterCustomersByName });
-  const dialog = useAddDialog();
   const [notice, setNotice] = useState<PageNotice | null>(null);
   const returnTo = useRef<Opener | null>(null);
   const readAgain = useReadAgain({ status: list.status, result: list.items, opener: returnTo, refresh: list.refresh });
   const remove = useMasterDelete({ id: 'customer-delete-dialogs', load: loadDeleteDialogs, returnTo, setNotice, readAgain, deletedNotice: customerDeletedNotice, goneNotice: customerGoneNotice });
-  const router = useRouter();
+  /** `pending`: a row, a name or a pencil was pressed and the customer's page has not arrived after 300 ms. */
+  const { pending: opening, open: goTo } = usePendingOpen();
 
-  function onAdd(byKeyboard: boolean): void {
-    const from: Opener = { itemId: null, action: 'add' };
-    const opened = dialog.press(from, byKeyboard, () => dialog.setOpen(true));
-    if (!opened) return;
-    remember(returnTo, from);
-    setNotice(null);
-  }
-
-  /** The server added the customer: close, say so, read the list again. */
-  function onSaved(created: CustomerRow): void {
-    dialog.setOpen(false);
-    setNotice(customerAddedNotice(created.name));
-    void readAgain(true);
-  }
-
-  /** Radix returns focus only to a trigger, and this dialog has none: the opener is remembered here. A list in error keeps focus on its title. */
+  /** Radix returns focus only to a trigger, and the delete dialogs have none: the opener is remembered here. A list in error keeps focus on its title. */
   function onCloseAutoFocus(event: Event): void {
     event.preventDefault();
     focusOpener(returnTo.current, list.status === 'error');
@@ -80,14 +54,15 @@ export function useCustomers(initialItems: ReadonlyArray<CustomerSummaryRow>) {
 
   return {
     list,
-    dialog,
     remove,
     notice,
     readAgain,
-    onAdd,
-    onSaved,
     onCloseAutoFocus,
-    onEdit: (id: string): void => router.push(`/masters/customers/${encodeURIComponent(id)}`),
+    opening,
+    /** The pencil: the customer's page, already in edit mode (`?edit=1`, SCR-12 "Row"). */
+    onEdit: (id: string): void => goTo(`/masters/customers/${encodeURIComponent(id)}?edit=1`),
+    /** A click on the row or on the customer's name: the customer's page, read-only. */
+    onOpen: (id: string): void => goTo(`/masters/customers/${encodeURIComponent(id)}`),
   };
 }
 

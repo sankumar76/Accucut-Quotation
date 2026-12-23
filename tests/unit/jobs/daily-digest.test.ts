@@ -143,7 +143,7 @@ describe('AC-1: one outbox message per Engineer with an open overdue task', () =
     const outcome = await runDailyDigest(dependencies, AT_ELEVEN);
     expect(outcome).toEqual({ status: 'ok', istDate: ISO_DATE, queued: 2, failed: 0 });
     expect(store.calls.enqueued).toHaveLength(2);
-    expect(messageTo(ARJUN)).toMatchObject({ idempotencyKey: `digest:${ARJUN}:${ISO_DATE}`, event: 'daily-digest', toUserId: ARJUN, subject: 'Your overdue tasks, 20 Nov 2026' });
+    expect(messageTo(ARJUN)).toMatchObject({ idempotencyKey: `digest:${ARJUN}:${ISO_DATE}`, event: 'daily-digest', toUserId: ARJUN, subject: 'Your overdue tasks, 20/11/2026' });
     expect(messageTo(ARJUN).idempotencyKey).toBe(idempotencyKeys.dailyDigest(ARJUN, ISO_DATE));
     expect(messageTo(ARJUN).bodyText).toContain('Q-ARJUN-1');
     expect(messageTo(ARJUN).bodyText).toContain('Q-ARJUN-2');

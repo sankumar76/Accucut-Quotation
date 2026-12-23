@@ -30,7 +30,7 @@ export function changedKinds(counts: RateChangeCounts): string {
 
 /**
  * The first sentence under the notice's title: what changed and since when. `at` is the time of the calculation in view, written in IST (`formatIst`). The notice goes on with the link and
- * `RATES_CHANGED_AFTER_LINK`: "... changed since this was calculated at 05 Nov 2026, 10:42 IST. Recalculate to use them. Approving is not blocked."
+ * `RATES_CHANGED_AFTER_LINK`: "... changed since this was calculated at 05/11/2026, 10:42 IST. Recalculate to use them. Approving is not blocked."
  */
 export const ratesChangedSentence = (counts: RateChangeCounts, at: string): string => `${changedKinds(counts)} changed since this was calculated at ${at}.`;
 

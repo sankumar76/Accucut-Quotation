@@ -1,10 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { FIELD_ID_NAMESPACE, seedId } from '../../prisma/seed/config/seed-sections-and-stages';
 import { columnLetterToIndex } from '../../src/lib/columns';
 
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE } from './support/servers';
+import { test } from './support/test';
 
 /**
  * STORY-08.04 (AC-1 to AC-4, AC-10; FR-075, FR-076, FR-080; NFR-016 to NFR-018): the delete dialog of SCR-20 over SCR-17 at 360x800, 768x1024 and 1366x768 on the development server, as the E2E Admin (the saved browser

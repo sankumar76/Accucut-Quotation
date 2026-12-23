@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import { CUSTOMER_CANARIES } from '../support/customer-canary';
 import { shortNameOf } from '../support/customer-short-name';
@@ -9,6 +9,7 @@ import { createDisposableUser, E2E_PASSWORD, E2E_SECOND_CUSTOMER, ensureCanaryCu
 import { signInAsLead } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
+import { test } from './support/test';
 
 /**
  * CR-01 item 6 (AQP-390 AC-7 to AC-13; the old STORY-05.01 T7 rewritten): the customer of an estimate on SCR-05 for an Engineer (read-only: no picker, no notice, no change action, a 403 from the API) and on SCR-06 for a
@@ -84,10 +85,23 @@ test.describe('AC-9, AC-10, AC-11: SCR-05, the Engineer sees the customer and th
     const { code } = await openOwnWorkspace(page, testInfo);
 
     await expect(page.getByRole('heading', { level: 1, name: code })).toBeVisible();
-    const identity = page.getByRole('main').locator('dl').first();
-    await expect(identity.locator('dt', { hasText: 'Customer Name' }).locator('xpath=following-sibling::dd[1]')).toContainText(ALPHA);
-    await expect(identity.locator('dt', { hasText: 'Customer Short Name' }).locator('xpath=following-sibling::dd[1]')).toHaveText(ALPHA_SHORT_NAME);
-    await expect(identity.locator('dt', { hasText: 'Subject (project name)' }).locator('xpath=following-sibling::dd[1]')).toHaveText('Canary subject');
+    // AQP-452 (DEF-095; UX spec SCR-05, the mock-up): the head has a breadcrumb "My tasks / <code>", the h1 "Estimate <code>" with the status badge on its line, the title and the sentence of the form under it, and the due pill.
+    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await expect(crumbs.getByRole('link', { name: 'My tasks' })).toHaveAttribute('href', '/queue');
+    await expect(crumbs.locator('[aria-current="page"]')).toHaveText(code);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Estimate ${code}`);
+    await expect(page.getByRole('main')).toContainText('Every field is needed to Calculate. Enter 0 where a part needs nothing. Numbers allow up to 2 decimals.');
+    await expect(page.getByRole('main').getByText(/^Due /)).toBeVisible();
+    // AQP-453 (DEF-096; the mock-up): one compact card of three rows. The second row has the customer with its short name, the subject, and the line that says only a Lead or Admin can change it.
+    await expect(page.locator('[data-task-row]').first()).toContainText('Task folder');
+    const identity = page.locator('[data-task-row="customer"]');
+    await expect(identity).toContainText('Customer');
+    await expect(identity).toContainText(ALPHA);
+    await expect(identity).toContainText(`(${ALPHA_SHORT_NAME})`);
+    await expect(identity).toContainText('Subject');
+    await expect(identity).toContainText('Canary subject');
+    await expect(identity).toContainText('Only a Lead or Admin can change the customer.');
+    await expect(page.locator('[data-slot="card"]').filter({ has: page.locator('[data-task-row]') })).toHaveCount(1);
 
     // The old step is gone: no field, no notice, no control to change it (no button, no select) near the title.
     await expect(page.locator('#estimate-customer')).toHaveCount(0);
@@ -107,7 +121,7 @@ test.describe('AC-9, AC-10, AC-11: SCR-05, the Engineer sees the customer and th
 
   test('AC-11: an estimate made before this change has no customer: the header says so in one neutral sentence, the form still opens, and nothing is invented', async ({ page }, testInfo) => {
     await openOwnWorkspace(page, testInfo, false);
-    await expect(page.getByRole('main').locator('dd', { hasText: NO_CUSTOMER })).toBeVisible();
+    await expect(page.locator('[data-task-row="customer"]', { hasText: NO_CUSTOMER })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Parts and inputs' })).not.toHaveAttribute('inert', '');
     await expect(page.getByRole('button', { name: /Change customer|Set customer/ })).toHaveCount(0);
   });
@@ -126,7 +140,7 @@ test.describe('AC-9, AC-10, AC-11: SCR-05, the Engineer sees the customer and th
     expect(answers[1]).toEqual(answers[0]);
     expect(answers[2]).toEqual(answers[0]);
     await page.reload();
-    await expect(page.getByRole('main').locator('dd', { hasText: ALPHA })).toBeVisible();
+    await expect(page.locator('[data-task-row="customer"]', { hasText: ALPHA })).toBeVisible();
   });
 
   test('AC-5: another Engineer gets the same "not found" page as for a code that does not exist, with HTTP 404', async ({ page }, testInfo) => {
@@ -149,11 +163,12 @@ test.describe('AC-9, AC-10, AC-11: SCR-05, the Engineer sees the customer and th
   });
 });
 
+// AQP-452 (DEF-110): the customer is in the head's meta line (Subject: ... · customer (short name) Change customer · Entered by ...), in the head's description, no longer in a card of its own.
 test.describe('AC-12, AC-13: SCR-06, a Lead changes the customer', () => {
   test('AC-12: the header shows the customer, its short name and the subject with a "Change customer" action; the dialog names both customers, "Keep <current>" has the focus, and Keep and Escape send nothing', async ({ page }, testInfo) => {
     const puts = countPuts(page);
     await openAsLead(page, testInfo);
-    const identity = page.getByRole('main').locator('dl').first();
+    const identity = page.getByRole('main').locator('[data-page-head-description]', { hasText: 'Subject:' });
     await expect(identity).toContainText(ALPHA);
     await expect(identity).toContainText(ALPHA_SHORT_NAME);
     await expect(identity).toContainText('Canary subject');
@@ -200,12 +215,12 @@ test.describe('AC-12, AC-13: SCR-06, a Lead changes the customer', () => {
     await dialog.getByRole('button', { name: 'Change customer' }).focus();
     await page.keyboard.press('Enter');
     await expect(dialog).toHaveCount(0);
-    const identity = page.getByRole('main').locator('dl').first();
+    const identity = page.getByRole('main').locator('[data-page-head-description]', { hasText: 'Subject:' });
     await expect(identity).toContainText(E2E_SECOND_CUSTOMER);
     await expect(identity).toContainText(SECOND_SHORT_NAME);
     expect(puts.count()).toBe(1);
     await page.reload();
-    await expect(page.getByRole('main').locator('dl').first()).toContainText(E2E_SECOND_CUSTOMER);
+    await expect(page.getByRole('main').locator('[data-page-head-description]', { hasText: 'Subject:' })).toContainText(E2E_SECOND_CUSTOMER);
   });
 
   test('AC-12: a refusal of the server keeps the dialog open and says why under the field; a failure says it was not changed', async ({ page }, testInfo) => {
@@ -235,7 +250,8 @@ test.describe('AC-12, AC-13: SCR-06, a Lead changes the customer', () => {
   test('AC-18: the dialog fits a phone: its buttons are 44 px high and the page does not scroll sideways, with the action on the page 44 px high too', async ({ page }, testInfo) => {
     await openAsLead(page, testInfo);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-    expect((await changeButton(page).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
+    // In the head's meta line the action is 44 px high on a touch layout and 36 px with a mouse from 1024 px, as the rows of the tree are (NFR-017, DEF-081 ruling).
+    expect((await changeButton(page).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) >= 1024 ? 36 : TOUCH_TARGET);
     await changeButton(page).click();
     const dialog = dialogOf(page);
     await expect(dialog).toBeVisible();

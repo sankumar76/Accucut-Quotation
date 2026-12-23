@@ -200,14 +200,14 @@ describe('AC-3, AC-4: the warning only while the state is current', () => {
 });
 
 describe('AC-2 (A-24): the warning is in no cell and no sheet of the file', () => {
-  it('CE-9 A: the workbook has the same one sheet, the same parts and exactly the same cells as the same tree at H 1; only the values of the row with H 0 differ', async () => {
+  it('CE-9 A: the workbook has the same two sheets, the same parts and exactly the same cells as the same tree at H 1; only the values of the row with H 0 differ', async () => {
     const warnedId = await engineerWentAhead(CE9_A);
     const plainId = await calculated(CE9_A_AT_H1);
     const warned = await fileOf(warnedId);
     const plain = await fileOf(plainId);
 
-    // No extra sheet, no extra part of the zip (no comments, no notes, no second sheet), no extra cell.
-    expect(warned.workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Quotation']);
+    // No extra sheet beyond the two tabs of values and formulas, no extra part of the zip (no comments, no notes), no extra cell.
+    expect(warned.workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Quotation', 'With formulas']);
     expect([...readXlsxParts(warned.bytes).keys()].sort()).toEqual([...readXlsxParts(plain.bytes).keys()].sort());
     expect(filledAddresses(warned.sheet)).toEqual(filledAddresses(plain.sheet));
     expect(warned.sheet.rowCount).toBe(plain.sheet.rowCount);

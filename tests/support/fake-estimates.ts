@@ -82,7 +82,8 @@ export function shapeKindOf(rows: ReadonlyArray<{ id: string; parentId: string |
     up = parent.parentId;
     if (depth > rows.length) return 'PART';
   }
-  if (depth === 1) return 'MAIN_ASSEMBLY';
+  // A top-level row with nothing under it is a Part here (CR-02 item 1: a Main Assembly keeps only eight fields, so a lone row that a test types values into must be a Part). The migration itself still made it a Main Assembly.
+  if (depth === 1) return rows.some((candidate) => candidate.parentId === row.id) ? 'MAIN_ASSEMBLY' : 'PART';
   return depth === 2 && rows.some((candidate) => candidate.parentId === row.id) ? 'SUB_ASSEMBLY' : 'PART';
 }
 
