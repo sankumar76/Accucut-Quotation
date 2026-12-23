@@ -61,6 +61,12 @@ export interface MasterRevertRepository {
   /** Makes the five masters equal `target`, in the steps above, on the caller's transaction. `actorId` is the person recorded on an exchange rate. */
   applyMasterSnapshot(target: MasterSnapshot, actorId: string, tx: Transaction, options?: ApplyMasterSnapshotOptions): Promise<void>;
   /**
+   * Step 4 of the revert's statement order (ADR-022 Addendum 3 point 7f, #1203 review QLT-01): takes a row lock (`FOR UPDATE`, in ascending ID order, the order of every multi-material lock in the product) on every
+   * material the apply will remove, **after** the six table locks and **before** the open estimates that use them are counted. A part writer holds its material `FOR SHARE`, which the table locks do not conflict with, so
+   * this is what makes the revert wait for a part save in flight and count what it saved; one that starts later waits for the revert and then finds the material deleted. Does nothing for an empty list.
+   */
+  lockMaterialsForRemoval(materialIds: ReadonlyArray<string>, tx: Transaction): Promise<void>;
+  /**
    * For each of these materials, how many **open** estimates (Draft or Prepared, BR-053) use it, in one statement; a material nobody uses is not in the map. The reading is the delete guard's (`material-repository.ts`:
    * the material's ID as JSON text in a part's inputs), for the refusal "a material the revert removes is used by an open estimate". Counts only: no estimate code, no figure.
    */
@@ -104,6 +110,14 @@ export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepo
           JOIN estimates e ON e.id = n.estimate_id AND e.status IN ('DRAFT', 'PREPARED')
           GROUP BY m.id`;
         return new Map(OPEN_ESTIMATE_COUNT_ROWS.parse(rows).map((row) => [row.id, row.openEstimates]));
+      });
+    },
+
+    lockMaterialsForRemoval(materialIds, tx) {
+      if (materialIds.length === 0) return Promise.resolve();
+      return withDatabaseErrors(async () => {
+        // Parameterised: the IDs are one array. `ORDER BY id` makes the lock order the same for every transaction that locks several materials, so none can hold a higher ID while it waits for a lower one.
+        await clientFor(db, tx).$queryRaw`SELECT id FROM materials WHERE id = ANY(${[...materialIds]}::uuid[]) ORDER BY id FOR UPDATE`;
       });
     },
 

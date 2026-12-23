@@ -31,10 +31,11 @@ export function createTransactionHandle(): Transaction {
 
 /**
  * How a transaction is run. `isolation: 'repeatable-read'` gives every read in it **one snapshot** of the database (STORY-07.04 AC-4): a change another connection commits after the first read is not seen by the
- * later ones, so what the callback reads is one consistent moment. Without it the transaction is the database's default (read committed: each statement sees what was committed when it started).
+ * later ones, so what the callback reads is one consistent moment. `isolation: 'read-committed'` names the database's default, for a transaction that depends on it: each statement sees what was committed when it started (the
+ * revert counts open estimates after a row lock, ADR-022 Addendum 3 point 7f, DL-960 C14). Without either the transaction is the database's default.
  */
 export interface TransactionOptions {
-  readonly isolation?: 'repeatable-read';
+  readonly isolation?: 'repeatable-read' | 'read-committed';
   /** A budget of this one call, in place of the default 5 s to wait and 10 s to run (the customer import's confirm, STORY-14.03). */
   readonly budget?: TransactionBudget;
 }
@@ -111,6 +112,7 @@ export function createTransactionRunner(db: PrismaClient): TransactionRunner {
             maxWait: budget?.maxWaitMilliseconds ?? TRANSACTION_MAX_WAIT_MILLISECONDS,
             timeout: budget?.timeoutMilliseconds ?? TRANSACTION_TIMEOUT_MILLISECONDS,
             ...(options.isolation === 'repeatable-read' ? { isolationLevel: 'RepeatableRead' as const } : {}),
+            ...(options.isolation === 'read-committed' ? { isolationLevel: 'ReadCommitted' as const } : {}),
           },
         ),
       );

@@ -23,6 +23,7 @@ export function createFakeRevertMasters(): FakeRevertMasters {
         calls.applies += 1;
         return Promise.resolve();
       },
+      lockMaterialsForRemoval: () => Promise.resolve(),
       countOpenEstimatesByMaterial: () => Promise.resolve(new Map()),
       listHeldNames: () => Promise.resolve({ materials: [], treatments: [] }),
     },

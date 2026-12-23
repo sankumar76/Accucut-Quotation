@@ -222,6 +222,8 @@ export function createConfigCheckpointService({
     const targetMasters = withMasters ? await checkpoints.readStoredSnapshot(checkpoint.masterSnapshotId ?? '', tx) : null;
     const planCurrentMasters = withMasters ? currentMasters : null;
     const removed = planCurrentMasters !== null && targetMasters !== null ? removedMaterialIds(planCurrentMasters, targetMasters) : [];
+    // Step 4 (ADR-022 Addendum 3 point 7f): under the table locks and before the count, every material the apply will remove is row-locked, so a part save in flight is waited for and then counted.
+    if (tx !== undefined && removed.length > 0) await masterRevert.lockMaterialsForRemoval(removed, tx);
     const targetConfiguration: RevertTargetConfiguration = { id: target.id, number: target.number, snapshot: target.document, document: target.document };
     const plan = planMasterRevert({
       current: { id: current.id, number: current.number, snapshot: current.document },
@@ -357,7 +359,8 @@ export function createConfigCheckpointService({
       await stepUp.verifyStepUp(caller, request.password);
 
       try {
-        return await transactions.run((tx) => revertInTransaction(caller, checkpointId, request, tx));
+        // READ COMMITTED is pinned (DL-960 C14): the count after the row locks must take a fresh snapshot, and a manual save of the automatic name that commits meanwhile must be found, not raise 40001.
+        return await transactions.run((tx) => revertInTransaction(caller, checkpointId, request, tx), { isolation: 'read-committed' });
       } catch (error) {
         // A deadlock or a serialization failure met a concurrent change: the same answer as a base that moved, and nothing was written.
         if (isConcurrencyFailure(error)) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE, { cause: error });
