@@ -122,7 +122,7 @@ img { max-width: 100%; }
 .topbar { grid-column: 1 / -1; position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--s-4); min-height: var(--topbar-h); padding: 0 var(--s-5); background: #fff; border-bottom: 1px solid var(--border); }
 .app-side { background: var(--nav); color: var(--nav-ink); display: flex; flex-direction: column; position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h)); overflow-y: auto; }
 .app-main { min-width: 0; display: flex; flex-direction: column; }
-.page { width: 100%; max-width: 1320px; margin: 0 auto; padding: var(--s-6); display: flex; flex-direction: column; gap: var(--s-5); flex: 1 1 auto; }
+.page { width: 100%; max-width: 1600px; margin: 0 auto; padding: var(--s-6); display: flex; flex-direction: column; gap: var(--s-5); flex: 1 1 auto; }
 .page.is-narrow { max-width: 760px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
 .stack { display: flex; flex-direction: column; gap: var(--s-4); }
@@ -441,6 +441,9 @@ dialog.native::backdrop { background: rgba(23, 24, 28, .6); }
 dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: var(--s-2) var(--s-4); }
 dl.meta dd { overflow-wrap: anywhere; min-width: 0; }
 dl.meta dt { color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-body); font-weight: 600; }
+/* The formula editor's preview (SCR-18): operand names are regular and muted, "Result" is strong, as in the build (ruling scr06-no-dash-2026-12-20, 17.1; N-5 re-check M-3). */
+dl.meta.pv dt { font-weight: 400; }
+dl.meta.pv dt.pv-res { font-weight: 600; color: var(--ink); }
 
 /* ---------- States: skeleton, empty ---------- */
 .skeleton { display: block; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-2) 25%, #F7F7F8 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
@@ -586,9 +589,10 @@ html[data-state="mustchange"] .app { grid-template-columns: minmax(0, 1fr); }
 
 /* Cleared total (D-20, Q-37): every calculated figure on every row is cleared, so none is shown in italic as "out of date".
    The count for the whole order (H) is an input and stays. Before the first calculation a dash shows instead. */
-.tree-fig .fig-none { display: none; }
+/* No dash for a row with nothing calculated (ux-spec 0.73): the words are for a screen reader, in the row link. */
+.tree-item .fig-none { display: none; }
 html[data-state="draft"] .tree-fig .fig-val { display: none; }
-html[data-state="draft"] .tree-fig .fig-none { display: inline; }
+html[data-state="draft"] .tree-item .fig-none { display: inline; }
 .tree-fig .fig-clr { display: none; }
 html[data-state="cleared"] .tree-fig .fig-val, html[data-state="unlockedcleared"] .tree-fig .fig-val { display: none; }
 html[data-state="cleared"] .tree-fig .fig-clr, html[data-state="unlockedcleared"] .tree-fig .fig-clr { display: inline; font-style: italic; color: var(--ink-3); }
@@ -606,7 +610,7 @@ html[data-state="cleared"] .tree-fig .fig-clr, html[data-state="unlockedcleared"
 .dl-chip.is-done { border-color: var(--success-line); background: var(--success-soft); color: var(--success-ink); }
 .dl-chip.is-stale { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 
-/* CR-01 parts tree, in the manner of a CAD feature tree (customer sample, 17 Nov 2026): an arrow opens or closes a branch,
+/* CR-01 parts tree, in the manner of a CAD feature tree (customer sample, 17/11/2026): an arrow opens or closes a branch,
    an icon shows the kind (its name is a tooltip), thin guide lines show the levels. No text labels on the rows. */
 .kind-ic { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-sm); }
 .kind-ic .ic { stroke-width: 1.75; }
@@ -617,9 +621,24 @@ html[data-state="cleared"] .tree-fig .fig-clr, html[data-state="unlockedcleared"
 .name-k { display: inline-flex; align-items: center; gap: var(--s-2); }
 
 .tree-panel .tree { gap: 0; }
-.tree-row { --step: 20px; position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0; padding-left: calc(var(--lvl, 0) * var(--step)); }
-.tree-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--lvl, 0) * var(--step)); pointer-events: none;
+.tree-row { --step: 20px; --off: calc(var(--lvl, 0) * var(--step)); position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0; padding-left: var(--off); }
+.tree-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--off); pointer-events: none;
   background: repeating-linear-gradient(to right, transparent 0 11px, var(--border) 11px 12px, transparent 12px var(--step)); }
+/* Deep rows of the parts tree (ruling scr06-tree-look-2026-12-16, Amendment 5; DL-819; ux-spec 0.70). SCR-05, 06 and 07 share it.
+   Phones (below 768 px): flat after level 2 (levels 2, 3 and 4 start at the same place), so a long name keeps its room.
+   Touch from 1024 px: the "12 px mix": level 2 keeps its step, each level below it steps 5 px, name and figure in 12 px type.
+   A mouse from 1024 px and 768 px to 1023 px: unchanged. In every case a figure too wide for its room hangs to the left (it is
+   right-aligned in a no-wrap line), so no figure is ever cut. Level 3 and 4 rows are the ones with --lvl:2 and --lvl:3. */
+@media (max-width: 767px) {
+  .tree-row { --off: calc(min(var(--lvl, 0), 1) * var(--step)); }
+}
+@media (min-width: 1024px) and (not (pointer: fine)) {
+  .tree-row { --off: calc(min(var(--lvl, 0), 1) * var(--step) + max(var(--lvl, 0) - 1, 0) * 5px); }
+  .tree-row::before { background: linear-gradient(to right, transparent 0 11px, var(--border) 11px 12px, transparent 12px) left top / var(--step) 100% no-repeat,
+    repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 5px) right top / calc(100% - var(--step)) 100% no-repeat; }
+  .tree-row[style*="--lvl:2"] .tree-name, .tree-row[style*="--lvl:3"] .tree-name,
+  .tree-row[style*="--lvl:2"] .tree-fig, .tree-row[style*="--lvl:3"] .tree-fig { font-size: var(--fs-label); line-height: var(--lh-label); }
+}
 .tree-twist { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-2); cursor: pointer; padding: 0; }
 .tree-twist:hover { background: var(--surface-2); color: var(--ink); }
 .tree-twist .ic { transition: transform .15s; }
@@ -673,7 +692,7 @@ html[data-state="cleared"] .tree-fig .fig-clr, html[data-state="unlockedcleared"
 /* Drag to reorder: the row being moved fades; a red line shows where it will land (only among rows with the same parent) */
 .tree-row.is-dragging, html[data-overlay="drag"] .tree-row[data-dragging] { opacity: .45; }
 html[data-overlay="drag"] .tree-row[data-dragging] > .tree-item { outline: 1px dashed var(--border-strong); outline-offset: -1px; }
-.tree-row.drop-before::after, .tree-row.drop-after::after, html[data-overlay="drag"] .tree-row[data-drop-before]::after { content: ''; position: absolute; z-index: 3; left: calc(var(--lvl, 0) * var(--step)); right: 0; height: 3px; border-radius: 2px; background: var(--primary); pointer-events: none; }
+.tree-row.drop-before::after, .tree-row.drop-after::after, html[data-overlay="drag"] .tree-row[data-drop-before]::after { content: ''; position: absolute; z-index: 3; left: var(--off); right: 0; height: 3px; border-radius: 2px; background: var(--primary); pointer-events: none; }
 .tree-row.drop-before::after, html[data-overlay="drag"] .tree-row[data-drop-before]::after { top: -2px; }
 .tree-row.drop-after::after { bottom: -2px; }
 
@@ -709,3 +728,99 @@ html[data-overlay="drag"] .tree-row[data-dragging] > .tree-item { outline: 1px d
 .is-compact .grid-stats { gap: var(--s-3); }
 .is-compact .stat { padding: var(--s-3) var(--s-4); gap: var(--s-1); }
 .is-compact .fig-box { padding: var(--s-2) var(--s-3); }
+
+/* ==========================================================================
+   CR-04 (customer master, 2026-12-07; built from G8 with H1): the Customers list row link,
+   the customer page (SCR-27) and the Excel import (SCR-28). Tokens only; no new colour.
+   ========================================================================== */
+
+/* Whole-row link. The customer name is the one real link in the row; a click or tap anywhere else on the row follows it
+   (screens.js). Hover and focus-within fill the sticky Actions cell too, so nothing shows through it (ux-spec 6.0, part 2). */
+.table tbody tr.row-link { cursor: pointer; }
+.table tbody tr.row-link:focus-within > td { background: var(--surface-2); }
+@media (hover: hover) { .table tbody tr.row-link:hover > td { background: var(--surface-2); } }
+.task-card.row-link { cursor: pointer; }
+.task-card.row-link:focus-within { background: var(--surface-2); }
+@media (hover: hover) { .task-card.row-link:hover { background: var(--surface-2); } }
+.stack-xs { display: flex; flex-direction: column; gap: var(--s-1); }
+.cell-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+
+/* Customer page, view mode: label above, value below; an empty field says "Not entered" in words, never a dash. */
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s-4) var(--s-5); margin: 0; }
+.detail { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.detail dt { font: 600 var(--fs-label)/var(--lh-label) var(--font-sans); color: var(--ink-2); }
+.detail dd { margin: 0; overflow-wrap: anywhere; }
+.detail.is-wide { grid-column: 1 / -1; }
+.detail .is-empty { color: var(--ink-3); }
+.phone-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.phone-list > li { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.phone-edit { align-items: flex-end; }
+.phone-edit > .field { flex: 1 1 220px; max-width: 360px; }
+.phone-edit > .btn { flex: 0 0 auto; }
+.phone-removed { min-height: var(--control-h); padding: var(--s-2) var(--s-3); border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
+.pv-num { font-family: var(--font-mono); }
+
+/* Import (SCR-28). */
+.import-steps { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }
+.import-steps .step { cursor: default; }
+.import-steps .step:not(.is-current):hover { background: #fff; color: var(--ink); }
+.import-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-3); }
+.import-tiles .stat { padding: var(--s-4); }
+.dropzone.is-chosen { border-style: solid; background: var(--surface-2); }
+.dropzone .dz-text { display: flex; flex-direction: column; gap: var(--s-1); flex: 1 1 200px; min-width: 0; }
+.upd.has-clear { box-shadow: inset 4px 0 0 var(--accent); border-color: var(--accent-line); }
+.upd-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border); }
+.upd-body { padding: 0; }
+.val-old { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.row-note > td { border-top: 0; padding-top: 0; }
+.reason-list { margin: 0; padding-left: var(--s-4); list-style: disc; display: flex; flex-direction: column; gap: var(--s-1); }
+.import-rules { margin: 0; padding-left: var(--s-4); list-style: disc; display: flex; flex-direction: column; gap: var(--s-1); }
+.heading-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }
+.heading-chips li { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--s-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); font: 500 var(--fs-label)/var(--lh-label) var(--font-mono); }
+.heading-chips li.is-bad { border-color: var(--danger); background: var(--danger-soft); color: var(--danger-ink); }
+@media (max-width: 767px) { .phone-edit > .field { max-width: none; } }
+.field-hint .is-warn { display: inline-flex; align-items: flex-start; gap: var(--s-1); color: var(--accent-ink); font-weight: 500; }
+.field-hint .is-warn > .ic { margin-top: 1px; flex: 0 0 auto; }
+@media (max-width: 767px) {
+  /* The update table becomes stacked rows on a phone: field name, then each value under its own label (section 6.0, tables and cards). */
+  .upd .table-wrap { overflow-x: visible; }
+  .upd .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .upd .table, .upd .table tbody, .upd .table tr, .upd .table th, .upd .table td { display: block; width: 100%; white-space: normal; }
+  .upd .table tr { padding: var(--s-3) var(--s-4); border-top: 1px solid var(--border); }
+  .upd .table tbody tr:first-child { border-top: 0; }
+  .upd .table th, .upd .table td { padding: var(--s-1) 0; border: 0; overflow-wrap: anywhere; }
+  .upd .table td[data-label]::before { content: attr(data-label); display: block; font: 600 var(--fs-label)/var(--lh-label) var(--font-sans); color: var(--ink-2); }
+}
+.phone-removed > .ic { flex: 0 0 auto; }
+.phone-removed > span { flex: 1 1 180px; min-width: 0; }
+
+/* SCR-28: the polite status element of the download line (ux-spec 0.11.18 part 1). It is in the page before the button is pressed and is empty until the line arrives.
+   While it is empty it must add no gap to its flex parent, so the parent's gap (set as --dl-gap) is taken back; with the line in it, it sits one gap below the button. */
+.dl-status { margin-top: calc(-1 * var(--dl-gap, var(--s-4))); }
+.dl-status:has(> :not([hidden])) { margin-top: 0; }
+
+/* The failed-Recalculate message (A2.10, A2.13; M-3): the first, full-width row of the bar, above the buttons. 12 px on 16 px, padding 8 x 12, one sentence. */
+.actionbar > .bar-alert { order: -2; flex: 0 0 100%; min-width: 0; }
+.actionbar > .bar-alert .notice { padding: var(--s-2) var(--s-3); gap: var(--s-2); font-size: 12px; line-height: 16px; }
+.actionbar > .bar-alert .notice > .ic { width: 16px; height: 16px; margin-top: 0; }
+
+/* "How the total is built" (SCR-06), the table. The name cell keeps its indent by depth as a variable, the same length as before (16 px plus 20 px a level). */
+.table td.bt-name { padding-left: calc(var(--s-4) + var(--d, 0) * 20px); }
+/* On a phone (below 768 px) each row is a card, so the names keep their words whole and the BG is on screen with no sideways scroll (ruling scr06-no-dash-2026-12-20, section 16). Nothing here applies from 768 px, so tablet and desktop are as they were.
+   Line 1: Sl. No, then the name. Line 2: the count under its label at the left, the BG under its label at the right. An empty cell draws no label. The heading row is kept for screen readers only. */
+@media (width < 768px) {
+  .table.build-table { display: block; }
+  .table.build-table > thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .table.build-table > tbody { display: block; }
+  .table.build-table > tbody > tr:not([data-build-total]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'sl part part' 'count count price'; column-gap: var(--s-2); padding: var(--s-3) var(--s-2); border-bottom: 1px solid var(--border); }
+  .table.build-table > tbody > tr > td { min-width: 0; padding: 0; border: 0; text-align: left; font-weight: 400; }
+  .table.build-table > tbody > tr:not([data-build-total]) > td:nth-child(1) { grid-area: sl; max-width: 8rem; overflow-wrap: anywhere; }
+  .table.build-table > tbody > tr:not([data-build-total]) > td:nth-child(2) { grid-area: part; overflow-wrap: anywhere; }
+  .table.build-table > tbody > tr:not([data-build-total]) > td:nth-child(3) { grid-area: count; }
+  .table.build-table > tbody > tr:not([data-build-total]) > td:nth-child(4) { grid-area: price; text-align: right; white-space: nowrap; }
+  .table.build-table td[data-label]:not(:empty) { padding-top: var(--s-1); }
+  .table.build-table td[data-label]:not(:empty)::before { content: attr(data-label); content: attr(data-label) / ''; display: block; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--ink-2); }
+  .table.build-table > tbody > tr[data-build-total] { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-2); align-items: start; padding: var(--s-3) var(--s-2); background: var(--surface-2); }
+  .table.build-table > tbody > tr[data-build-total] > td { font-weight: 600; }
+  .table.build-table > tbody > tr[data-build-total] > td:last-child { text-align: right; white-space: nowrap; }
+}

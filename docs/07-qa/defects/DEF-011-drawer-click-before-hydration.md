@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P2 |
 | Type | Test (race) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #71 (`8be2b24b`, AQP-186 and AQP-187); Jira AQP-186 Done. The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-04 |
 | Build / commit | `db768eb` (PR #57, master merged in) |
 | Environment | Windows 11, Node v24.19.0, Chromium (Playwright 1.64.1); development server (port 3100) and production build (3101); throwaway Postgres `qa38` with the E2E users |

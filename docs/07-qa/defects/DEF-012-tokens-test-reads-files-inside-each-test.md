@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Test (load-sensitive timing) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #71 (`8be2b24b`, AQP-186 and AQP-187); Jira AQP-187 Done. The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-04 |
 | Build / commit | `db768eb` (PR #57) |
 | Environment | Windows 11, Node v24.19.0; `tsc`, `eslint` and `next build` looping in a second checkout (the DEF-003 record's load) |

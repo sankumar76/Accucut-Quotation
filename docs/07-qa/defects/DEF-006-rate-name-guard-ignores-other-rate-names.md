@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Product |
-| Status | Verified for Release 1 on `c262853` (PR #107); closes (Done) only after master's posted G7 decision, DL-098 and DL-110 |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): the rate-name guard shipped in #107 (`e466c3bc`, STORY-02.01 / AQP-113) and the G7 decision followed; Jira AQP-181 Done. The file said "Verified for Release 1 ... closes only after master's posted G7 decision".** Earlier: Verified for Release 1 on `c262853` (PR #107); closes (Done) only after master's posted G7 decision, DL-098 and DL-110 |
 | Found by / date | qa-engineer, 2026-11-03 |
 | Build / commit | `5c2326d` on `feat/AQP-106-formula-engine` (PR #45) |
 | Environment | Windows 11, Node v24.19.0; pure code, no database |

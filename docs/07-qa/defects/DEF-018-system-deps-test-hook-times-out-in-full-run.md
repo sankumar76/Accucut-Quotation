@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Test (load-sensitive timing; the DEF-003, DEF-007 and DEF-012 class, DL-057) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #704 (`fafd687a`, AQP-225, each scenario in its own `beforeAll`); Jira AQP-225 Done (project-state, 25 Nov). The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-08 |
 | Build / commit | `64a1678` on `feat/AQP-57-engineer-projection-scan` |
 | Environment | Windows 11, Node v24.19.0, Vitest 5.0.5, throwaway `postgres:17` with invented credentials; 177 Vitest workers on one machine |

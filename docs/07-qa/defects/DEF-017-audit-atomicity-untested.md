@@ -7,7 +7,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Test |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): audit atomicity cases added through #107 (`e466c3bc`) and the shared late-failure runner of #139 (`b438d2e7`); Jira AQP-224 Done. The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-06 (AQP-74 G7 attempt 1, QA-F1); master NO-GO on it alone (DL-107, Jira 11112) |
 | Build / commit | `7e0f287` (PR #97) |
 | Environment | Scratch `git archive` copy, throwaway local PostgreSQL 17, Vitest |

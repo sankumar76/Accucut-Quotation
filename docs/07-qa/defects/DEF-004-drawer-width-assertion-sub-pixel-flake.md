@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Test (flaky assertion; test plan section 7 treats a test that fails and then passes as a defect of type Test) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #57 (`bbb43096`, AQP-182); Jira AQP-179 Done. The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-03 |
 | Build / commit | `f903d48` on `feat/AQP-28-tokens-and-shell`; the test file is unchanged on the merged head `a4b94a0` |
 | Environment | Windows 11, Node v24.19.0, Chromium via Playwright 1.64.1, development server on a private port, two other QA runs sharing the machine |

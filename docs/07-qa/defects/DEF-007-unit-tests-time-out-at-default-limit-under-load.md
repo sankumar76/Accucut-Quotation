@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Test (load-sensitive timing; test plan section 7) |
-| Status | New |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by #57 (`bbb43096`, AQP-182); Jira AQP-182 Done. The file said New.** Earlier: New |
 | Found by / date | qa-engineer, 2026-11-04 |
 | Build / commit | master `83eb6de` (also seen on `5933605`) |
 | Environment | Windows 11, Node v24.19.0; throwaway Postgres 17 (Compose project `qa168`) |

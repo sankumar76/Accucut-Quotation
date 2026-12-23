@@ -6,7 +6,7 @@
 | Severity | Sev-3 Moderate |
 | Priority | P3 |
 | Type | Product |
-| Status | Reopened: rejected at G7 on 2026-11-04. Fixed for secondary, ghost and the icon buttons; not perceptible for primary and danger (DEF-010) |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): the pressed state for every button variant is in #56 (`89769974`, AQP-183, with DEF-010); Jira AQP-183 Done. The file said Reopened (G7 attempt 1, 4 Nov).** Earlier: Reopened: rejected at G7 on 2026-11-04. Fixed for secondary, ghost and the icon buttons; not perceptible for primary and danger (DEF-010) |
 | Found by / date | delivery lead at the AC-9 phone check (step B4), 2026-11-04; analysed by qa-engineer |
 | Build / commit | `e6053ce` on `feat/AQP-28-tokens-and-shell` (development server, `next dev -H 0.0.0.0`) |
 | Environment | iPhone 17 Pro Max, iOS 27.0.1, Google Chrome 155.0.8059.37, office Wi-Fi |

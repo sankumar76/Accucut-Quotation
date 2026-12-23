@@ -179,4 +179,4 @@ None. There are no Major findings, so no `tech-debt` issue is opened. SQR-01 to 
 
 ## Worktree created by this review
 
-- `C:\Users\sanku\AppData\Local\Temp\claude\859e50c63dd2e28b\f8facd72-e7cc-4f45-9a83-c1cba182f3b1\scratchpad\wt-aqp323` (detached at 9c530323, with a `node_modules` junction to the main checkout). No developer worktree was touched.
+- `<temp folder>\claude\859e50c63dd2e28b\f8facd72-e7cc-4f45-9a83-c1cba182f3b1\scratchpad\wt-aqp323` (detached at 9c530323, with a `node_modules` junction to the main checkout). No developer worktree was touched.

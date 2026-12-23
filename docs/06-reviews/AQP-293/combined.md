@@ -90,4 +90,4 @@ The one Major is about availability, not integrity. The master and configuration
 - **product-owner:** confirm A-2: the snapshot holds all customer rates, or only those the plan uses (SQR-05).
 - **developer (05.02):** share one text-length bound with this service (SQR-09).
 - **reviewer-standards / reviewer-performance (final review):** SQR-11 (`include` without `select`); the per-material read fan-out (SQR-01).
-- **orchestrator:** remove the scratch worktree after this review: `git worktree remove --force` on `C:\Users\sanku\AppData\Local\Temp\claude\859e50c63dd2e28b\f8facd72-e7cc-4f45-9a83-c1cba182f3b1\scratchpad\wt-aqp293`. Its `node_modules` and `src\generated` are junctions to the main checkout; remove them with `rmdir` first so the targets are not touched.
+- **orchestrator:** remove the scratch worktree after this review: `git worktree remove --force` on `<temp folder>\claude\859e50c63dd2e28b\f8facd72-e7cc-4f45-9a83-c1cba182f3b1\scratchpad\wt-aqp293`. Its `node_modules` and `src\generated` are junctions to the main checkout; remove them with `rmdir` first so the targets are not touched.

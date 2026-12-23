@@ -3,18 +3,2052 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## G8 DECISION: GO (2026-12-22, signed by the delivery lead; master, DL-939)
+
+**G8 is GO for Release 1 at N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368`.** The delivery lead, Santhosh, signed in writing on 22 Dec 2026: "G8: Yes to S1–S5 and S7–S20 (every row marked Pass was run by my tester; 2A step 5 and the tablet items were not). S6: (a). S15: keep." Master checked the source under DL-007 and ruled the outcome GO (DL-939; the G8 entry in `docs/00-governance/gate-log.md`).
+
+- **What this means:** DEF-152 is closed (S1). DEF-131 is closed for G8, accepted and not met by a pass (S6 (a)). The iPad items go to the first update's hand checks (RISK-062). DEF-171, DEF-238 and DEF-087 / DEF-163 / DEF-173 stay open Sev-2s on the delivery lead's word.
+- **S15 keep:** the delivery lead copies the package of record before 2027-01-04T06:39:30Z and checks its SHA-256 (RISK-058 stays open until then).
+- **Last records, not conditions:** QA closes DEF-152, DEF-131 and DEF-200 and reconciles Jira (C7). The product-manager commits the final release notes with DL-939 (5)'s three corrections and drops the draft labels.
+- **Risks:** RISK-060, RISK-003, RISK-007, RISK-008 and RISK-026 are closed.
+- **G8 approves the product only.** No agent deploys or releases anything. Hosting release H1 (the website), CR-04 and the first update are each a separate decision. The post-G8 steps are listed in the G8 entry (steps 1 to 10).
+- **CR-04 merges one story at a time (DL-940, 22 Dec):** #1100, then 14.01 #1101, then 14.02 #1106, 14.03 #1112 and 14.04 #1110 with the #1114 commit, each squash-merged on fully green CI with its delta review (DL-747); branches updated only by GitHub's update-branch. This replaces the "one release unit" merge rule: no H1 deployment until 14.02, 14.03, 14.04 and the #1114 commit are all on `master`. G8's head of record stays N-5 `543cb520`.
+- **Precondition on every persistent-database update (DL-941, tracked by the orchestrator):** before migration `20261222120000_customer_master_details` first reaches the hosted preview, the demo copy or H1, the delivery lead (preview and demo copy) or the H1 runbook step (H1) runs QA's read-only check (`docs/07-qa/dl941-pre-update-checks.md`). The three counts are posted on AQP-582, and QA grades them. The delivery lead does not sync the preview or update the demo copy until all of CR-04 is on `master`. The sheet goes to the coordinator then.
+- **CI Stage 7 (DL-942, 22 Dec):** a new advisory, GHSA-f763-mv98-7rv9 (mysql2 through prisma; not reachable), fails the audit on every PR. Fix PR #1190 pins prisma's mysql2 to 3.27.0 and must land before any CR-04 merge. Dev-only findings (vite, semver) are in #1191.
+
+## G8 recommendation (2026-12-22, master, DL-938) — superseded by the decision above
+
+**G8: master recommends CONDITIONAL GO on N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368`. Not decided: G8 is the delivery lead's approval.** The record is the G8 entry in `docs/00-governance/gate-log.md`. It becomes a GO when the delivery lead answers "yes" in writing to sign-off lines S1 to S20 and the release-notes lines of C5 are in. The hand checks of 22 Dec (`docs/07-qa/hand-checks-N5-543cb520-results.md`) are H-1 PASS (iPhone), H-2 PASS on A9 (1) to (3), H-6 PASS and H-7 PASS. The iPad items were not run (RISK-062, the delivery lead's choice S6). G8 approves the product only: it is not a deployment.
+
+## Daily update (2026-12-19, N-double-prime FROZEN, ready for hand checks, orchestrator)
+
+**Head of record: N-double-prime `9b230d3be87dae21fc12720f1d6b38171e57a89a`, frozen by master (DL-908).** It is #1157's squash, and origin/master is this commit. It supersedes N-prime `cc89d87b`, which is now an ancestor. The pause 27 resume point below is history.
+
+**Evidence of record:**
+- **Regression:** CI 50437507785, 3,006 passed, 176 skipped, 0 failed, flaky or retried.
+- **Package:** run 50437507775, `accucut-0.1.0-9b230d3-win-x64.zip`, SHA-256 `7ac341618089ba2e91de0b5c5f077518ba8f72a85d2c284742eef92a4d7ddb31`, artifact `accucut-windows-package` (id 17288969294), expires 2027-01-02T03:39:20Z, Pester 639/0. It is built and CI-proven, not installed (KG-12).
+- **Stage 11b:** `/estimates/[code]` 196,964 B.
+- **Nightlies:** 50437671855 (DEF-200 leg 1, 139 ms) and 50437727636 (PRF-D-02 and G8-C-DEF145CLS met), both counted (DL-900).
+
+**Conditions closed today:**
+- **C-N2-1:** met at all five looks (DL-904).
+- **M-3:** met (DL-908; the ux-expert's `b97c6078`).
+- **C-N2-2, the tree-width drag:** Major PRF-N2-08, and pre-existing. The baseline at N-prime was as slow, so A5.29 did not cause it. It is Major at 100 rows too. The cause is a whole-document restyle per frame.
+  - The delivery lead **waived it for G8 as a known limit** (DL-906 option (a), recorded in DL-907, #1170).
+  - Release-notes text: "Dragging the parts tree's width handle is slow on large estimates; use the width presets or arrow keys."
+  - The fix, SCR-05's measurement and the 10 and 30-row readings go to the first update.
+- **DEF-161 finding 2:** #1162's run 50442141824 read as P2, and T1 is established (DL-905). The delivery lead chose option A, so the product side is **DEF-237**, a Sev-3 known limit for the first update (AQP-664, #1171). #1162 stays a draft until after G8.
+
+**DL-312 list:** `docs/06-reviews/final-g8/dl-312-list.md`. Every line has a tech-debt issue (DL-909): #1163 to #1169 (orchestrator), #1172 to #1177 (master), and #1170 for the waived Major.
+
+**Hand checks:** the sheet `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-n2.md` v1.0 is ready for the delivery lead. The coordinator sent it on 2026-12-19.
+- It covers H-1, H-2, H-6 and H-7 on a hosted preview deployed from `9b230d3b`, or a later master commit that differs only under `docs/**` (DL-836).
+- Known limits are A1 to A10, B1 to B4, C1 (PRF-N2-08) and C2 (DEF-237).
+
+**Holding until the delivery lead reports the hand checks:**
+- AQP-643, 650, 652 and 654 move to Done after the hand looks.
+- DEF-200 leg 2 is the next scheduled master Nightly.
+- QA's tidy-up.
+- No src change goes to master; one would unfreeze the head (DL-908).
+- This records PR merges after the G8 GO, or earlier on a docs GO from master.
+
+**Housekeeping after G8:**
+- **Worktrees:** `ux-baseline-nprime` (unused; it has a node_modules junction, so the junction check comes before removal), `ux-nprime` (its `.next` is the cc89d87b build) and `test-aqp525-title-r2`. An empty untracked file `tmp-n4-patch.cjs` was left by mistake in the `records-u` root on 2026-12-20; its deletion by an agent was denied, so it goes when `records-u` is removed, or the delivery lead deletes it. Also `ux-n4` (eeec4222 build for the N-quadruple-prime re-check; its node_modules is a real copy, not a junction, because Turbopack rejects a junction), `def192-diag` (draft #1181) and `prf-n4-lead`.
+- **Branches:** `measure/prf-n2-lead` and `measure/prf-d02-nprime`, which the delivery lead may delete. `measure/prf-n3-lead` (`b7329648`, confirmed in DL-918 but never dispatched, because N-triple-prime was unfrozen by DL-919), which the delivery lead may delete now (coordinator, 2026-12-20). `measure/prf-n4-lead` (N-quadruple-prime `eeec4222`), after its Nightly has been read and graded.
+
+## Resume point (2026-12-18, pause 27, delivery lead's graceful pause, orchestrator)
+
+N-prime is NOT declared. Master is `ec9fb15b` (`d684624c` + #1144). At the pause no merge, dispatch or CI watch was in flight, and the agents were stopping at a clean point.
+
+**Merged since pause 26 (green CI, `/estimates/[code]` at or under 197,000 B):**
+
+| PR | Ticket | Merge | `/estimates/[code]` |
+|---|---|---|---|
+| #1138 | AQP-643, test only (fixture F-G) | `d684624c` | 196,963 B |
+| #1144 | AQP-650: DEF-223, DEF-225, DEF-227; touch floor 300 px; mouse minimum 248 px | `ec9fb15b` | 196,963 B |
+
+#1144 was QA-confirmed in PR comment 7826691673 on CI run 50195800493. It closed #1139, #1141 and #1143.
+
+**Decisions since pause 26** (all in `docs/00-governance/decision-log.md` on this branch):
+- **DL-820 to DL-824:**
+  - F-1 touch floor of 300 px (route iii).
+  - DL-822: the mouse minimum is **248 px**. Narrow stays 256 and the maximum 400. A stored 240 to 247 shows as 248 and is not rewritten.
+  - DL-823: a stored value outside 240 to 400 is ignored and 320 is used.
+  - DL-824: the resize hit area is by design.
+- **DL-825, DL-827, DL-828 (DEF-224, cost-details link overhang).**
+  - The delivery lead decided **"Accept for first update"**.
+  - The test exception covers the Lead's tree, mouse only, at 248 to 320 px, under these terms:
+    - at most 5 px;
+    - the only box past the edge (walking descendants) is a level-4 row's cost-details link;
+    - card, page and body read 0, and the clip check is empty;
+    - the message names DEF-224.
+  - The look-U test at 320 px stays strict.
+  - The cause is UNKNOWN: DL-825 (1) is withdrawn.
+  - It is a G8 known limit.
+- **DL-826:** ruling A5.24, re-based to CI's measurements and judged against every term (the main session's guard).
+- **DEF-226 icon exception (main session):**
+  - SCR-05, mouse, 248 to 255 px, at most 9 px.
+  - The only box past the edge is a level-4 `svg[data-completeness]`.
+  - Page, body and panel read 0, and the clip check is empty.
+  - 256 stays strict.
+- **DL-829:** DEF-226 (SCR-05 name wrapping) is re-graded **Sev-3** and fixed **before G8**, in its own PR.
+  - Measured on run 50195800493: at level 4 with a mouse the name column is 0 px at 248, 256 and 264 (one letter a line).
+  - The SCR-05 icon overhang is split out as **DEF-228**: AQP-655 / #1145, Sev-4.
+- **DL-830:** DEF-226 is fixed by **option 1, "Wrap the row"**.
+  - Below about 300 px with a mouse, the SCR-05 level-3 and level-4 rows put the name and status icon on a second line.
+  - 248 and Narrow 256 are kept. This closes DEF-228 too.
+  - Conditions (main session):
+    - test-first and CSS-only;
+    - the icon is NEVER alone on the second line. If CSS can't guarantee that, or the shared row markup (`TreeRowFace`, also the Lead's row; RISK-060 has 37 B of room) would change, STOP and ask the main session before any code;
+    - no change to the SCR-06, SCR-07, touch or phone looks (T11 changes only for SCR-05, mouse, below about 300);
+    - line counts asserted on SCR-05 at 248, 256, 264, 280, 292 and 320, with row heights fixed from CI (±2);
+    - at most 197,000 B;
+    - the icon test message renamed to DEF-228. If A5.25 shows the overhang becomes 0, ask the main session whether to remove the exception rather than rename it;
+    - N-prime only after this PR merges.
+
+**State of the DEF-226 work:**
+- The A5.25 options are at `c51ac53e`.
+- **A5.26 (`4d4b5086`) is COMPLETE**, finalising option 1. It is modelled from source; no browser and no CI.
+  - The SCR-05 row (mouse, from 1024) is a wrapping flex row.
+  - The tile and number stay on line 1. The name and the icon move together to line 2 when the name cannot have 36 px. The row decides from its own width; there is no container query.
+  - Level 4 wraps below T=300 and level 3 below T=265. Levels 1 and 2 never wrap.
+  - The icon cannot sit alone: the name has `padding-right: 26px` and the icon has `margin-left: -26px`. This needs no markup change, so there is no STOP and the Lead's row is untouched.
+  - Heights are modelled at 58/80/102 px wrapped and are to be fixed from CI (±2).
+  - It has a table of line-count maximums at 248 to 320.
+  - The DEF-228 exception can be REMOVED, because the icon is 0 px past the row from 248 to 400.
+  - Two points for the main session on resume:
+    - the main session asked for a RENAME, so removing the exception needs its word;
+    - levels 5 and deeper wrap too (level 5 below 335). Whether that is wanted is the delivery lead's word, but it does not block.
+  - A5.26 also notes a Sev-4: from level 5, the tile and number alone overflow below T=265. This is pre-existing, gets smaller with the fix, and goes to G8.
+- **Master's confirmation of A5.26 is NOT yet done.**
+- No fix branch or code exists yet.
+
+**Kept local, not pushed:** `f40fb787`, on local branch `fix/AQP-650-w2`, worktree `.claude/worktrees/fix-aqp650-w2`. It is a print-only commit that measures DEF-224's range, kept for the DEF-224 first-update work.
+
+**Worktrees** (all left in place):
+- `fix-aqp650-w3` has `node_modules` as a junction into `fix-aqp650-w2`. Do not remove w2 while w3 exists.
+- `fix-aqp650`, `fix-aqp650-w2`, `fix-aqp650-w3` and `test-aqp643-wrap` belong to merged PRs and can be removed after the junction check.
+
+**Next steps on resume:**
+1. Master confirms A5.26 against T1 to T11 (the DL-826 guard). The main session rules on removing versus renaming the DEF-228 exception, and on the wrap at level 5 and deeper.
+2. Developer: DEF-226 fix PR (fresh worktree from master), test-first and CSS-only. Then CI and QA confirm. Merge.
+3. N-prime at that merge head:
+   - regression of record (CI on master);
+   - Windows package and SHA-256 (option (a) if the runner reports low space);
+   - Stage 11b;
+   - DEF-200 Nightly (DL-813);
+   - G8-C-DEF145CLS;
+   - QA and reviewer delta reads.
+   Then master moves the G8 evidence.
+4. The ux-expert's measured N-prime re-check: both trees, SCR-07, the bar, TL-10, DEF-220 at SCR-23, at 320/360/768/1024/1366 with both pointers, levels 1 to 4.
+5. Evidence retake, then hand checks. Forecast is **Tue 22 Dec**, with little slack.
+6. Housekeeping:
+   - Jira comments on AQP-650, AQP-652 and AQP-654 (merged);
+   - worktree removals after the junction checks;
+   - the DEF-224 defect file needs the next records PR.
+
+## Resume point (2026-12-17, pause 26, delivery lead's graceful pause, orchestrator)
+
+Nothing is running: no agent, no project container, no project node process, and no CI watch. N-prime is NOT declared. Master is `41aa1e20` (N `eadb32e0` + #1129 + #1130 + #1131 + #1133 + #1137).
+
+**Merged this cycle, all with green CI and `/estimates/[code]` at or under 197,000 B:**
+
+| PR | Ticket | Merge | `/estimates/[code]` |
+|---|---|---|---|
+| #1130 | AQP-644, DEF-217 | `66ac0d69` | 196,964 B |
+| #1131 | AQP-643, DEF-216 | `43d8c661` | 196,964 B |
+| #1133 | AQP-646, DEF-219 action bar | `04764222` | 196,963 B |
+| #1137 | AQP-647, DEF-220 | `41aa1e20` | 196,963 B |
+
+**Decisions in force:**
+- **DL-819 (deep tree rows; both trees through the shared list):**
+  - Phones below 768: flat after level 2 (option A).
+  - Touch from 1024: the 12 px mix.
+  - Mouse from 1024, and 768 with either pointer: unchanged, with the hang.
+  - Rules are unlayered in `globals.css` and keyed through the shared list, not `[data-review-tree]` only.
+  - The fix PR is test-first, with `/estimates/[code]` at or under 197,000 B.
+- **Q1 and Q2 (main session):**
+  - Q1: "unchanged" with a mouse still uses the hang, which closes LV-3.
+  - Q2: SCR-07 follows SCR-06's rule; its tests are in the fix PR and the re-check.
+- **F-1 (the delivery lead, 2026-12-17): "Min 300 px on touch".**
+  - With a coarse pointer from 1024, the minimum tree width is 300 px.
+  - With a mouse it stays 240; the maximum stays 400.
+  - The fix PR tests both sides of 300 with touch and an unchanged 240 with a mouse.
+  - Not yet recorded by master; it goes into DL-820.
+- **Package low-space failure (the main session's ruling, 2026-12-17): option (a).**
+  - If the N-prime Windows package run fails with exactly the backup's low-space refusal and nothing else, the orchestrator dispatches `windows-package.yml` ONCE on master at the same head.
+  - Both runs are recorded, and the package and SHA-256 of record come from the green run.
+  - Any other failure, or a second failure, goes to the main session as option (b), a `.github` change, which is the delivery lead's decision.
+
+**Amendment 5** (`docs/03-ux/rulings/scr06-tree-look-2026-12-16.md`; commits `6a855121`, `9f4fbd29`):
+- **Checked figures:** arithmetic for SCR-06, SCR-05 and SCR-07, with the erratum A5.0 (18 px status icon, +2.0 px), the A5.6 toolbar, test values and the bytes statement.
+- **F-1 addendum (A5.12 to A5.15): PAUSED, incomplete.** Everything fits at 300 px with touch for SCR-06 and SCR-05.
+- **Still to do:**
+  - SCR-07 at 300 px.
+  - The DL-819 (9) mock-up and ux-spec update.
+  - The open route question: the minimum is the JS constant `TREE_WIDTH_MIN` in `src/lib/ui/tree-width.ts`, shared by SCR-05 and SCR-06. A pointer-dependent JS minimum is about 100 B gzip (estimated), more than RISK-060's 37 B room. A CSS floor costs 0 B of JS, but leaves the handle's `aria-valuemin`, Home key and "Narrow" preset (256) below 300 on touch. Owner: solution-architect with the developer, before code.
+
+**Master's re-check (DL-820): PAUSED before any write.** No entry and no commit. Its unrecorded reading at `41aa1e20`, reusable on resume:
+- Every A5.9 selector matches existing markup, and no new data attribute is needed.
+- Its width model reproduces every SCR-05 measured column.
+- A5.0 and A5.3 to A5.6 are confirmed.
+- T10 is at most 2 lines in A and in the mix.
+- At 300 px with touch every term holds: level 3/4 room 88.0/68.6, the 10-digit figure hangs 17.8 px at level 4, the count is on one line, and the level-4 name is 2 lines.
+- Notes to record:
+  - `review-tree-column.tsx` also uses `useTreeWidth`.
+  - The 6.4/7.4 px difference is the toolbar's border, not a margin.
+  - A5.8 sets no line limit for the longer invented name in the mix.
+- Working view: GO with conditions, not recorded.
+
+Still to do in the re-check:
+- Grade SE-1 and SE-2, the 360 px toolbar border and the 3-line level-3 name at 320.
+- Grade DEF-225 final.
+- Find the SCR-05 story key in Jira for DEF-225's link.
+- Check the gzip bytes.
+- Write the F-1 scope.
+- Write DL-820.
+
+**Defects:**
+- **DEF-223** (AQP-650, #1139): Sev-3. Tree levels 3 and 4 overflow.
+- **DEF-224** (AQP-651, #1140): Sev-4, first update.
+- **DEF-225** (AQP-652, #1141): Sev-3, interim. Linked to AQP-650; the link to the SCR-05 story is still missing.
+- One fix PR closes DEF-223 and DEF-225.
+- **SCR-05 measured run** (`docs/03-ux/scr05-tree-levels-3-4-04764222-2026-12-17.md`, `7980911a`):
+  - No Sev-2, and NFR-002 is clean.
+  - SE-1 (level-4 name) is Sev-3, the same cause as LV-5a.
+  - SE-2: the level-4 Draft toolbar at 320 is 134 px in a 130.6 px slot. Amendment 5 shows option A closes it, so it goes in the same PR. Master grades it, and QA decides whether it goes inside DEF-225 or into its own defect.
+  - 26 Sev-4 positions go to the first update.
+
+**Open PR #1138** (test-only, AQP-643, `test/AQP-643-wrap-plus-20`, head `1d4f6ac7`, worktree `test-aqp643-wrap`):
+- CI shows E2E shard 4 FAILED and the aggregate failed. Not read yet.
+- It merges only if it doesn't delay N-prime. Whichever of #1138 and the fix PR merges second updates from the other first.
+
+**Dry runs at `41aa1e20` (information only):**
+- CI 50034978715: green.
+- Windows package 50034978638: failed on runner disk. The backup refused with 29.80 GB free against the 20 % floor of 29.98 GB, after the workflow's disk step left a 0.4 GB margin, so the rollback test's expected text did not appear. It is not a code failure; every earlier package run passed.
+
+**Worktrees:**
+- Ours: `records-u` and `test-aqp643-wrap`.
+- Others to leave alone: aqp-507, cr04-*, def161.
+- Removed after junction checks: fix-aqp644-w2, fix-aqp647, fix-aqp647-w2, uxs05-04764222.
+- Leftover temp file from QA's denied rm: `def222-body.md` in the user temp folder. Not deleted.
+
+**Next steps on resume (target: fixes, N-prime and the ux re-check done by Sun 20 Dec; hand checks from Mon 21 Dec; a ceiling, not a pace):**
+1. Resume master to finish DL-820, reusing the reading above, recording F-1 and the package ruling as relayed decisions.
+2. Resume the ux-expert for SCR-07 at 300 px and the DL-819 (9) update.
+3. The solution-architect settles the JS-or-CSS route for the 300 px touch minimum.
+4. Read #1138's shard 4 failure.
+5. After master's GO: a new worktree from `origin/master`. The developer works test-first:
+   - CSS in `globals.css` through the shared list.
+   - The 300 px touch minimum.
+   - Tests for the three looks at 320, 360, 768, 1024 and 1366, mouse and touch, SCR-05, SCR-06 and SCR-07.
+   - Shards within ±1.
+   - Bytes at or under 197,000 B, with TreePanel and review-row chunk gzip before and after.
+6. Merge when CI is green.
+7. Then #1138 (update-branch, CI, merge) if it is quick.
+8. Declare N-prime at that head and retake the evidence:
+   - the regression of record and the package with its SHA-256, under option (a) above;
+   - Stage 11b;
+   - DEF-200 Nightly legs (DL-813);
+   - DEF145CLS;
+   - the QA and reviewer delta reads.
+9. The ux-expert's measured N-prime re-check: both trees at all widths and pointers, levels 1 to 4, the action bar against Amendment 2, the TL-10 values, DEF-220 at SCR-23, and loading and error states. Then "ready for hand checks".
+10. Housekeeping: Jira comments on AQP-643, AQP-644, AQP-646 and AQP-647 (not yet posted).
+
+## Resume point (2026-12-16, pause 25, delivery lead's graceful pause, orchestrator)
+
+No agent is running, there is no project container, and there are no project node processes. Master is still N = `eadb32e0` plus #1129 (AQP-645, merged as `b3483ecf`). Not merged during the pause:
+
+- **#1130, AQP-644 (DEF-217, widths):**
+  - Head `fc290554` on `fix/AQP-644-spacing-class-widths`. Worktree `.claude/worktrees/fix-aqp644-w2` (local branch `fix/AQP-644-w2`).
+  - The CI run on `fc290554` was still going at the pause.
+  - The previous head `059a38e8` was green, but read 197,010 B on `/estimates/[code]`, 10 B over the ceiling.
+  - `fc290554` recovers about 48 B on every route (estimate about 196,965 B). Its red/green test-first evidence and card widths are on PR comment 7793643427.
+  - The card is 328/712/696/696 px at 360/768/1024/1366, matching the mock-up.
+- **#1131, AQP-643 (DEF-216, C-02, C-05, tree):**
+  - Head `71a4e6cf` on `fix/AQP-643-review-tree-look`. Worktree `.claude/worktrees/fix-aqp643-w2` (local branch `fix/AQP-643-w2`).
+  - CI run 49963912347 was still going at the pause.
+  - TL-10's reason and the shard rebalance are on PR comment 7793453755.
+- **AQP-646 (DEF-219, action bar, C-06):** not started. It starts after #1131 merges.
+- **Leftover worktree:** `.claude/worktrees/fix-aqp645` belongs to the merged #1129. Remove it with `git worktree remove` after the junction check.
+
+**Next steps on resume:**
+1. Read #1130's CI on `fc290554`. If every check is green and Stage 11b shows `/estimates/[code]` at 197,000 B or less, squash-merge it. If it is still over, find and recover the bytes, or take the measured cause to the main session.
+2. Read #1131's CI on `71a4e6cf`. If it is green and within the ceiling, squash-merge it. If it is red, fix it in `fix-aqp643-w2`. Check that the measured rows match Amendment 1 to within 2 px; if not, the numbers go to the ux-expert.
+3. Run `gh pr update-branch` where a PR is behind. Any further fix uses the fresh-copy method (DL-811 (7)).
+4. Then do AQP-646. Its bar must be no taller than 76 px (ruling rule 6).
+5. Then freeze N-prime, take the evidence again (DL-810 (6)), and run the ux-expert re-check.
+
+**Held:** moving the Clock/Lock/Search icons out of `system-page.tsx` (another way to recover bytes) needs the main session's ruling first.
+
+**Re-check rules:** see the "Rules for the ux-expert's re-check at N-prime" bullet in the 2026-12-16 daily update below. In short: measured values (DOM box or pixel span) from both the build and the mock-up for every row; re-verify every C-10 to C-26 row touched; the SCR-26 card padding and the sentence wrap at about 440 px are on the list.
+
+## Daily update (2026-12-16, conformance fix set approved, orchestrator)
+
+- **What happened:** on the hosted preview, the delivery lead (as Test Lead) found stray dashes and a gap in SCR-06's parts tree. That is DEF-216 (AQP-643, #1128), graded Sev-3, P2. The G8 hand checks were paused.
+- **Conformance run:** the ux-expert's run at N listed 27 differences (`docs/03-ux/conformance-run-N-2026-12-16.md`). Master triaged them in DL-810.
+- **The delivery lead's answers (in chat, 2026-12-16, relayed by the main session; master records them in its next batch):**
+  - (a) DL-810 is **APPROVED** ("Approve (Recommended)").
+  - (b) C-08: **"Keep in first update (Recommended)"**. It stays Sev-4 in the first update, as in DL-417.
+- **Fix set before G8, and its Jira Bugs:**
+  - Tree: C-01, C-02, C-05. AQP-643 (DEF-216), after the ux-expert's tree-look ruling.
+  - Widths: C-03, C-04. AQP-644 (DEF-217).
+  - Queue folder path: C-09. AQP-645 (DEF-218).
+  - Action bar: C-06. AQP-646 (DEF-219), after the tree PR.
+- **Rules:**
+  - At most 3 agents.
+  - Gate: fully green CI, work test-first, squash-merged by the orchestrator.
+  - Every PR states its `/estimates/[code]` first-load JS bytes (RISK-060: 196,933 of 197,000 at N). A PR over the ceiling does not merge.
+  - If the ruling has to undo DL-409 (C) or change the Engineer's tree, one question goes to the delivery lead before the tree PR.
+- **C-04, partial deferral (main session's ruling, 2026-12-16, option C):** the unknown-address 404 (root `not-found`) and the 401 page (`unauthorized`) keep no side navigation. That item goes to the first update as Sev-4, so routing and auth stay unchanged at the freeze. The system card width is still fixed now. The in-portal 403/404 navigation is fixed now only if its cause is small, with no auth or routing change; otherwise it goes back to the main session. Master records this under DL-810 in its next batch and lists it among the G8 known limits.
+- **Fresh-copy method (the delivery lead's approval, in chat, 2026-12-16, "Allow fresh copy", option (c)):** applies to #1130, #1131 and any later fix PR in this G8 fix set that ends up in the same position. After `gh pr update-branch`, the PR's remote head is GitHub's merge of master. The orchestrator's `git merge --ff-only` was denied, so a fix continues in a new worktree under `.claude/worktrees/`: `git worktree add` at the PR's remote head, under a new local branch name. The fix is then pushed as a normal fast-forward of HEAD to the PR branch. No merge, rebase, force-push or reset. The old worktree is removed after the junction checks. Done for #1130: `fix-aqp644-w2` at 059a38e8; `fix-aqp644` removed. #1131 moves off the misplaced `.claude/.claude/worktrees/fix-aqp643` when it next needs a commit.
+- **#1130 size:** CI 49953157561 is green, but `/estimates/[code]` reads 197,010 B gzip, 10 B over 197,000. It is not merged. The bytes are recovered in the same PR with no behaviour change, or the measured cause goes to the main session after about half a day.
+- **RISK-060 noise (main session, 2026-12-16):** the route measures differently by about ±30 B between builds of the same code (196,931 to 197,010 across recent heads). This matters for the freeze reading at N-prime. Master adds it to RISK-060.
+- **Rules for the ux-expert's re-check at N-prime (main session's ruling, 2026-12-16):**
+  - The SCR-26 system card is 696/712/728 px at 1366+/768-1023/below 768, measured from the mock-up. The run's "about 330 px" was a misreading.
+  - The conformance run misread two things: the 330 px card, and "no side navigation" on the in-portal 403.
+  - So the re-check must back EVERY difference row with a measured value from both the build and the mock-up (a DOM box or a pixel span), not a reading by eye.
+  - It must re-verify every C-10 to C-26 row it touches.
+  - Added to the re-check list: the SCR-26 card's vertical padding, which is taller in the mock-up, and the sentence wrap (the mock-up's `.empty p` cap at about 440 px; the build runs it on one line).
+- **N's evidence stays untouched.** After the last fix: freeze N-prime, then take again the regression of record, the package of record and its SHA-256, Stage 11b and the DEF-200 legs (DL-806).
+- **Before any check sheet goes to the delivery lead:** the ux-expert re-checks N-prime hands-on at DL-810 (8) depth, including the empty and not-calculated states.
+
+## Resume point (2026-12-15, pause 24, delivery lead's graceful pause, orchestrator)
+
+Nothing is running: no agent, no project container, no CI watch. records-u head is this commit.
+
+- **Frozen head:** N = `eadb32e024554aa4d8ecf13b15314374f9d3a213` (DL-803). Regression of record CI 49601252772 is clean.
+- **Package of record:** `accucut-0.1.0-eadb32e-win-x64.zip` (run 49601252752), SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`. Its CI copy expires 2026-12-29T17:48Z (RISK-058).
+  - **RISK-058 fact for master's verdict batch (main session, 2026-12-15):** the delivery lead downloaded the `accucut-windows-package` artifact from run 49601252752 and holds a copy. The main session verified it. The artifact file's SHA-256 is `5aa4e5ed971009adb03034be9582eb9e09ed10dd4aab6f5c9a7f091cac523ee1`, which matches GitHub's artifact digest. The inner `accucut-0.1.0-eadb32e-win-x64.zip` is `97e804ce…bc124`, which matches the record. Mitigation: a copy is held. The "keep / let expire" choice is still made at sign-off.
+- **G8:** the draft is at the end of `docs/00-governance/gate-log.md` as of 3e57bf2a, still NOT DECIDED. It waits only on:
+  1. The delivery lead's hand checks H-1 (one iPhone or iPad), H-2, H-6 and H-7 on the hosted preview at 4ccfe42c or later (sheet: `docs/07-qa/dl-hand-checks-h1-h2-h6-h7-2026-12-15.md`).
+  2. QA grades them.
+  3. Master writes the verdict.
+
+  O2, O3 and O4 are done. G8-C-UX05 is open as a post-G8 follow-up (DL-808). RISK-039 and RISK-040 are at 8 (DL-808, DL-809).
+- **DEF-200:** **1 of 2** Nightlies. Nightly 49637919158 (schedule, 15 Dec 20:18Z, at N): cost view Wi-Fi TBT median 104.5 ms, CLS 0.000 in 10 of 10; QA commit 3e03e40c. This does not hold G8 (DL-806).
+  - **Main session's ruling (2026-12-15):** a DEF-200 leg counts on the pre-stated rule, the median of 5 (CI assertion, DL-652 (6), DEF-200 file). The brief's "every Wi-Fi run" wording was the coordinator's error, not a new criterion. Leg 1 of 2 counts.
+  - (1) The 226.0 ms single run and the median shift from 83 to 104.5 ms stay recorded in DEF-200 as an observation.
+  - (2) At leg 2, QA reports the per-run spread too. If a single Wi-Fi run is over 200 ms again, or the median is over 150 ms, QA flags it to the coordinator as a watch note, not a fail.
+  - Master records this ruling with a one-line note in its next batch (at the G8 verdict), quoting it as the main session's.
+- **Held until after G8:** #1124 and #1121 (DL-805).
+- **Post-G8 items:** #1126 (records-branch merge) and #1127 (G8-C-UX05 docs-only PR). After G8, CR-04 needs about 5 developer-days (range 3 to 7; `docs/05-backlog/cr04-status-2026-12-15.md`), then H1.
+- **Disk:** C: has about 18 GB free, below the 20 GB floor, so nothing heavy runs. The def200 worktree was removed. The `aqp-507` worktree has uncommitted work (PR #847 closed) and is kept for the delivery lead. Folders under `.claude/worktrees` that are not real worktrees are listed for the delivery lead.
+- **To resume:** read this section, then "Frozen head declared: N (2026-12-15, orchestrator)", then wait for the hand-check results.
+
 ## Summary
 
 | Field              | Value                    |
 |--------------------|--------------------------|
 | Project            | Accucut Quotation Portal |
-| Current phase      | Fast track (CLAUDE.md §9), hardening window. Start at "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
+| Current phase      | Fast track (CLAUDE.md §9), hardening window. **PAUSED 2026-12-16 (pause 25): start at "Resume point (2026-12-16, pause 25, delivery lead's graceful pause, orchestrator)" at the top, then the 2026-12-16 daily update.** *(Earlier: pause 24, 2026-12-15.)* **RESUMED 2026-12-15 after pause 23: start at "Daily update (2026-12-15, after the pause 23 resume, orchestrator)", then "Resume point (2026-12-15 ~12:00Z, pause 23, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-15, after the pause 22 resume, orchestrator)", then "Resume point (2026-12-15 ~03:40Z, pause 22, delivery lead's graceful pause, orchestrator)".** **FROZEN HEAD OF RECORD: N = eadb32e024554aa4d8ecf13b15314374f9d3a213, declared 2026-12-15 (DL-803; #1115 squash). Regression of record CI 49601252772 clean; package of record accucut-0.1.0-eadb32e-win-x64.zip (SHA-256 97e804ce…bc124, run 49601252752). G8 waits on the delivery lead's hand checks H-1, H-2, H-6, H-7 (DL-806). Start at "Frozen head declared: N (2026-12-15, orchestrator)".** *(Superseded: frozen head 4a9b59d3, declared 2026-12-10, voided by #1115's merge, DL-780.)* Start at "Daily update (2026-12-10, afternoon: regression of record clean, rehearsal ready, orchestrator)", then "Daily update (2026-12-10 later: the FROZEN HEAD is declared, orchestrator)", then "Daily update (2026-12-10, after the pause 21 resume, orchestrator)", then "Resume point (2026-12-10 ~02:15Z, pause 21, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~09:25Z, pause 20, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-07 later, orchestrator)", then "Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)", then "Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)", then "Resume point (2026-12-05 03:05Z, pause 16, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)", then "Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)", then "Daily update (2026-12-02, resumed after pause 13, orchestrator)", then "Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)", then "Daily update (2026-12-01, early, orchestrator)", then "Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)", then "Daily update (2026-11-30, CR-02 built and merged, orchestrator)", then "Resume point (2026-11-30, pause 12, orchestrator)", then "Daily update (2026-11-29, night, orchestrator)", then "Daily update (2026-11-29, orchestrator)", then "Resumed after pause 11 (2026-11-28, orchestrator)", then "Resume point (2026-11-28, pause 11, orchestrator)", then "Daily update (2026-11-28, later, orchestrator)", then "Daily update (2026-11-28, orchestrator)", then "Daily update (2026-11-27, orchestrator)", then "Daily update (2026-11-25, orchestrator)", then "Resume point (2026-11-24, pause 10, orchestrator)", then "Daily update (2026-11-24, after pause 9, orchestrator)", then "Resume point (2026-11-24, pause 9, orchestrator)", then "Daily update (2026-11-24, orchestrator)", then "Resume point (2026-11-23, pause 8, orchestrator)", then "Daily update (2026-11-23, later, orchestrator)", then "Daily update (2026-11-23, orchestrator, after pause 7)", then "Resume point (2026-11-23, pause 7, orchestrator)". Older: "Resume point (2026-11-17, pause)", "Resume point (2026-11-17, shutdown)", "Daily update (2026-11-16)", "Daily update (2026-11-15, later)", "Daily update (2026-11-15)", "Daily update (2026-11-14)" and the "Resume point (2026-11-13, session restart for the merge allow)" below |
 | Last gate passed   | G7 GO for AQP-275 (DL-195), merged as 8f66157 (push run 43256117830, 5 of 5, 3,200 / 5,564 / 822 / 24). Also: G6 GO AQP-142 (DL-184); G6 CONDITIONAL GO AQP-276 (DL-185) and AQP-81 (DL-191) |
 | Next gate          | G6 attempt 2 for AQP-81 and the AQP-142 F2 fix review, then G7 attempt 2 for AQP-142; AQP-276 measure (T6) after #297 merges (DL-180, DL-190) |
-| Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
+| Current sprint     | Sprint 1 ("AQP Sprint 1", Jira id 37); **25 Nov: G8 recommendation about Mon 7 Dec, range 6 to 9 Dec; merge cut-off end of Wed 2 Dec for every PR except #727 (Thu 3 Dec, DL-395); freeze from #727's push reading; final regression about 4 to 6 Dec (release plan 0.44).** Before: G8 recommendation target about 6 Dec 2026, range 5 to 8 Dec, freeze about 3 Dec, all agreed scope kept (DL-307, delivery lead, 2026-11-22; replaces DL-298's provisional 4 Dec). Date triggers: ~~28 Nov Q-18 (DL-309)~~ withdrawn (DL-378); freeze AC-8 (DL-310) and #476 (DL-308); G8 condition list DL-314** |
 | Overall health     | 🟡 Amber (RISK-023 at 8: AQP-142 median 5:57, AQP-81 median 6:02; RISK-027 at 9 (Gitleaks incident, closed by branch deletion, DL-188); RISK-028 at 8 (unwrapped user names: DEF-030 fixed, DEF-031 in F2, DEF-034 open Sev-2, guard #348); no date adopted) |
-| Last updated       | 2026-11-24 by master (DL-375 to DL-378: pre-G8 list); before that by orchestrator (pause 10 resume point) |
+| Last updated       | 2026-12-15 by orchestrator: frozen head N = eadb32e0 declared (DL-803; #1115 squashed; #1124 and the #1121 PR held until after G8, DL-805). Before: 2026-12-10 later by orchestrator: frozen head 4a9b59d3 declared (#1084, #1085, #1088, #1090, #1091, #1092 squashed). Before: 2026-12-10 by orchestrator, pause 21 resume point (master 88f44441; #1078, #1079, #1080, #1060, #1083 squashed; #1085 then #1084 open). Before: 2026-12-09 by orchestrator, pause 20 resume point (master 02b6422d; batches 1 and 2, #1070 and #1068 squashed; DEF-197, 198, 201 closed). Before: 2026-12-09 by orchestrator, pause 19 resume point (master bfcb4089; DEF-205 closed; CI capacity (b) merged). Before: 2026-12-08 by orchestrator, pause 18 resume point (master cbd917bf; #1013, #1014, #1015, #1019, #1021 open). Before: 2026-12-07 (master db578b35; #972, #975 and #938 open; DEF-177 provisional Sev-2; RISK-044 at 12); master's DL-396 to DL-598 in between |
 | Jira Intake issue  | [AQP-1](https://sankumar76.atlassian.net/browse/AQP-1) |
+
+**2026-12-13 (master, DL-758):** the delivery lead answered DL-756 with A, "Pin the fix (Recommended)" (a question-tool pick, 2026-12-14T01:15:27Z UTC). #1102 squashed as `92c7de1c` (unzipper 0.12.5 under exceljs only); Stage 7 green on the next `master` push. G8-C-AUDIT-UNZIPPER is closed on `master`; for the frozen head `4a9b59d3` (unchanged, package of record holds 0.12.4) it is known limit KG-11 for written acceptance at sign-off (decision 5). RISK-041 12 to 9. CR-04 drafts pass Stage 7 once they contain `92c7de1c`; the 14.02 rebase named in the pick was denied at the permission prompt and waits for the delivery lead (DL-758 (5)).
+
+**2026-12-13 (master, DL-757):** the delivery lead answered OQ-PM-32 with B, "Customer import first" (a question-tool pick, 2026-12-14T01:01:31Z UTC). After G8, CR-04 (14.01 to 14.05) is finished first, then H1, which is about 2 working days later (an estimate, re-dated from the count of CR-04 developer-days left at G8; no date adopted, DL-706). OQ-PM-32 is closed. Unchanged: CR-04 stays draft with no merge before G8 (DL-734), and its migration is re-stamped at merge (DL-746). Risks: RISK-042 9 to 4, RISK-043 12 to 9, RISK-046 stays 12 until the G8 count. The data-move rehearsal of record leaves H1's go-live path (DL-757 (4)). DL-755 S7's health line is corrected to S4. The frozen head `4a9b59d3` and the package of record are unchanged. The product-manager updates the release plan and the PRD (DL-757 (6)).
+
+## Frozen head declared: N (2026-12-15, orchestrator)
+
+**FROZEN HEAD: `eadb32e024554aa4d8ecf13b15314374f9d3a213`** (#1115's squash; one parent `4ccfe42c`; tree `7cc9d59e`, the same as `eeff1357`). Declared by the orchestrator under DL-707 (4) on master's DL-803 ruling. It replaces `4a9b59d3`; `b5136464` is void and never installed.
+
+- Regression of record: CI 49601252772, 2,931 passed, 98 skipped (all explained), 0 failed, 0 flaky; clean under DL-660 and DL-799.
+- Package of record: run 49601252752, `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`. It cannot be rebuilt byte-identical; its CI copy expires 2026-12-29T17:48Z (RISK-058). The delivery lead keeps the file.
+- Nightly reading: 49592047468 at `eeff1357` (same tree). Cost view TBT median 83 ms, CLS 0.000 in 10 of 10 reports.
+- DEF-200: fix merged, pass at the frozen head, 0 of 2 Nightlies. G8 does not wait for the two Nightlies (DL-806).
+- Held until after G8 sign-off: #1124 and the #1121 PR (DL-805). Docs-only merges continue; the G8 head is N by its full SHA.
+- G8-C-UX05: open, the delivery lead to decide (the coordinator is asking). The main checkout's uncommitted UX edits belong to the CR-01 UX session and are not touched.
+- After G8 sign-off (post-G8 item): the delivery lead merges `origin/master` into this records branch. Master then reads the file list: only docs, plus the requirements file if master rules it docs. `tsconfig.json` and any `deploy/` file go to master first, and any product-path change needs its own PR. The G8 record lives on this branch, like DL-381 onwards.
+- Next: the delivery lead's hand checks (H-1 on one device, H-2, H-6, H-7), then QA's read, then master's G8 record and recommendation.
+
+## Daily update (2026-12-15, after the pause 23 resume, orchestrator)
+
+Resumed from 02c78dbb with the same standing rules (three agents, one heavy process each, no local browser or build, throwaway containers only, one CI watch).
+
+- **DEF-213 blob on all four CR-04 branches.** `tests/e2e/customers.spec.ts` is blob `7d411628` on 14.01, 14.02, 14.03 and 14.04 (origin). #1112 pushed `2cb6d77c..a13a1096` (with `951ada05`, the SQR-584-15 2,000-row and lock-race tests); #1110 pushed `913e38b5..f8aaf306`. The shared token, planner and limits blobs still match between 14.02 and 14.03. CI on both heads is being watched.
+- **QA:** DEF-213 (AQP-640) reopened, High. The coordinator accepted the close rule: first-attempt passes of :677 and :699 at three widths on 14.03 and 14.04, then on the release unit's run (QA closes; master records it in its next decision-log batch). :426 goes to DEF-161 (AQP-525, #891). New DEF-214 (AQP-641, #1120, Sev-3): customer-import retry flakes. It blocks composition, not G8, and is queued with the 14.03 developer after the pooler run (trace first; product fault or test fault reported; byte-identical on 14.02 to 14.04). Both are merge conditions on #1114.
+- **#1115 (AQP-567, DEF-200):** pushed `353cdcdd..0a168346`. The boundary is now inside CostTree around PartsTreeList only, with no placeholder (SQR-567-09), plus SQR-567-01, 02, 03 and SRS-567-04, 05, 06, 09. PR body rewritten (SRS-567-07). The one Nightly dispatch is cleared for `0a168346` only, after its CI is green (DL-781). Standards delta: APPROVE WITH COMMENTS. SRS-567-16 goes in the next test-only hardening PR before G8 (#1121); SRS-567-17 goes after G8 (#1122). Quality delta running.
+- **AQP-585 delta-2:** APPROVE WITH COMMENTS, conditional on green CI at `f8aaf306`. SQR-585-20 (Info, the inline refresh check in customers.spec.ts) is queued with DEF-214, byte-identical on all four branches.
+- **Architecture 0.74 and test-strategy 0.50:** the SRS-567-13 as-built row (withdrawn if #1115 does not merge; on the G8 checklist) and the SQR-583-72 sentence (#1117).
+- **Still with the 14.03 developer:** SQR-584-16 to 19, the pooler run (C), DEF-214, SQR-585-20.
+- **Records hygiene:** three older mentions of another project's container name in this file were replaced with a neutral phrase (repo rule).
+
+## Resume point (2026-12-15 ~12:00Z, pause 23, delivery lead's graceful pause, orchestrator)
+
+All agents reached a safe point and stopped. No agent containers are left (`aqp584-review-pg` and `aqp584-fix-pg` were removed; `aqp584-fix-bouncer` was never started). Running and not ours, untouched: another project's database container and `accucut-demo-db`. No CI watch is running. The #1115 Nightly was NOT dispatched. Disk C: 24 GB free (floor 20). Memory 8.6 GB free.
+
+### Branch heads (master `4ccfe42c`)
+
+| Worktree | Branch | PR | Local | Origin | Unpushed (held) |
+|---|---|---|---|---|---|
+| def200 | fix/AQP-567-cost-tree-hydration | #1115 (ready, to master) | `a1a59494` | `353cdcdd` | `8c1aca16` (SQR-567-09 boundary inside CostTree, plus SRS-567-01, 02, 03, 08, 11), `a1a59494` (SQR-567-01 spriteShapes at module scope). Checks passed. Held because ruling (C) is one push after all findings. |
+| cr04-s1 | feat/AQP-582-customer-record-page | #1101 (draft) | `a79a1d72` | `a79a1d72` | none |
+| cr04-s2 | feat/AQP-583-customer-import-preview | #1106 (draft) | `67a5d54c` | `67a5d54c` | none |
+| cr04-s3 | feat/AQP-585-customer-list-download | #1110 (draft) | `913e38b5` | `913e38b5` | none |
+| cr04-s4 | feat/AQP-584-customer-import-confirm | #1112 (draft) | `951ada05` | `2cb6d77c` | `951ada05` (SQR-584-15 direct: 2,000 rows in 5,977 ms cold / 1,522 ms warm; lock order both ways; planted red). Checks passed. Held to push together with the `customers.spec.ts` fixed blob (see :677). |
+| cr04-adr | docs/AQP-586-cr04-adr-023 | #1100 | `4b49f4ae` | `4b49f4ae` | none |
+| records-u | docs/AQP-1-records-u | records | this commit | this commit | none |
+
+Other worktrees: aqp-507 (not ours). The temporary worktree cr04-s4-review was removed. The CR-04 rule is unchanged: no merge to master before G8 (DL-734); 14.02, 14.03 and 14.04 are one release unit (DL-735).
+
+### CI and Nightly state
+
+- **#1115 at `353cdcdd`:** CI 49525503483 was in progress at the pause; it is an early signal only. **On resume:** finish the findings below, push once, wait for CI green on the new head, then dispatch ONE Nightly on `fix/AQP-567-cost-tree-hydration` at that head (cleared by the coordinator). Re-dispatch once only if unread (benchmarkIndex below 1,946), and tell the coordinator. Post the run ID and head on #1115 and AQP-567. Any further head needs fresh clearance. The earlier Nightly 49520539684 (at `6b9fba34`) is superseded: TBT 88 ms cost view, 92.3 ms /masters/customers, benchmarkIndex 2,839, CLS 0.048 in 2 of 5 (PRF-567-01).
+- **#1112 at `2cb6d77c`:** CI 49521702402 is RED. `customers.spec.ts:677` failed both attempts at desktop. Windows package green. Nightly only "CI feedback time".
+- **#1110 at `913e38b5`:** CI green (SQR-585-15 step passes at three widths; flaky :677 mobile and :426 mobile). Windows green. Nightly only "CI feedback time". `/masters/customers/[id]` 199,760 B.
+- **#1106 at `67a5d54c`:** not read this session after the push.
+
+### #1115 (DEF-200) merge conditions (DL-780 (c) as kept by DL-781)
+
+1. Green CI on the exact head.
+2. Reviewer-performance check with no open Blocker, Critical or Major, including the code-level TBT argument. PRF-567-01 (Major, CLS) is addressed by `353cdcdd` and then `8c1aca16`; it needs the delta read on the new head's Nightly: CLS in 5 of 5 reports and TBT median at most 200 ms.
+3. The three Stage 11b figures read by hand (at `6b9fba34`: /estimates/[code] 196,933 B, 67 B under master's 197,000 B ceiling; costs/[slNo] 169,040; export 170,609).
+4. The dispatched Nightly on the head to be squashed: the cost view passes on a comparable runner.
+5. No other product-code merge to master before G8.
+
+Then master rules, the orchestrator squash-merges, and N is declared (DL-780 (b)).
+
+**Findings still to do on def200** (coordinator ruling (C), all in one head):
+- SQR-567-02 and SRS-567-06: SpriteIcon is aria-hidden by default; also check the STD-08 guard for a lowercase `<svg>`.
+- SQR-567-03 (a), (b) and (c): (a) compare the chevron with `ChevronDown`, because the cost tree's branches are open (the developer's note); (b) aria-controls must name an existing ul id; (c) QA's ReviewTree markup diff as a committed unit test (scratch reference in the session scratchpad `qa567`).
+- SRS-567-04: `import 'server-only'` in the two sprite files.
+- SRS-567-05: NodeKindIcon against NodeKindSpriteIcon test.
+- SRS-567-09: stray blank line in node-kind-icon.tsx.
+
+After the push: CI, then the Nightly, then the reviewer-performance and reviewer-quality deltas. The orchestrator rewrites the PR body (SRS-567-07). Reviews of record: docs/06-reviews/AQP-567/ (performance REQUEST CHANGES; quality and standards APPROVE WITH COMMENTS).
+
+### Open questions and defects
+
+- **:677 (DEF-213, AQP-640, #1109).** The cause is found: 14.03 and 14.04 still carry `customers.spec.ts` blob `ea6f8ba2` (before the DEF-213 fix), while 14.01 and 14.02 carry the fixed blob `7d41162802e3`. QA judges the server "aborted" and "stream errored" lines to be noise: they fall outside the test window, also appear in passing runs, and there is no panic. Sev-3, type Test, proposed P2 until fixed. **On resume:** apply blob `7d41162802e3` to 14.03 and 14.04 as plain commits, check the blob on all four branches, and push 14.03 with `951ada05`. QA still has to: create the DEF-213 file, reopen AQP-640 and #1109 with the evidence, and post the #1114 condition. If the fixed blob ever fails :677 or :699, it becomes a product defect under §9 (2).
+- **:426 (`estimate-tree-names.spec.ts`).** It matches DEF-161 finding 1 (AQP-525, #891): axe color-contrast on `.bg-danger` while the delete dialog fades in. QA proposes adding today's two occurrences to DEF-161 instead of opening DEF-214 (still free). Under DL-660 a pass-on-retry assertion-mode flake leaves N's regression clean; only failing both attempts would spoil it. **Open:** coordinator to choose DEF-214 or DEF-161; master to confirm in the N ruling that such a flake is clean, given DL-780 (a1)'s stricter wording; QA to finish part (b), whether #1115 makes :426 more or less likely. A test-only fix (wait for the fade-in before the axe scan) can land before or after N without moving it.
+- **Customer-import flakes** (`customer-import.spec.ts` :143, :200, :201, :602, pass on retry). Open: whether to log a defect (the DEF-214 candidate).
+- **SQR-584-15 pooler half:** ruling (C) is not yet run (see 14.03 below).
+
+### 14.03 (#1112) still to do
+
+SQR-584-16 to 19, optional 20 and 21. Then the pooler run under ruling (C): throwaway `aqp584-fix-pg` with `aqp584-fix-bouncer` (PgBouncer, transaction mode), removed afterwards, with the evidence in the PR body; fallback (B) is deferral in the PR body and #1114. Then the PR body combined-review table, then a short delta review of the new tests.
+
+### Queue and slot plan on resume (three agents)
+
+1. Developer, def200: the remaining #1115 findings, then one push.
+2. Developer, cr04-s4: the :677 blob onto 14.03, push with `951ada05`; then SQR-584-16 to 19 and the pooler run. A separate small developer task puts the same blob onto 14.04 (cr04-s3).
+3. QA: finish the DEF-213 records, the :426 part (b), and DEF-161 or DEF-214 per the coordinator.
+
+Next after those:
+- AQP-585 delta-2 (the SQR-585-15 step and its green CI at `913e38b5`).
+- Reviewer-performance and reviewer-quality deltas on the new #1115 head once its Nightly is in.
+- Master: the ruling on #1115 merge, the QA H-1 to H-3 reading, the :426 "clean" wording, and the G8 checklist item for SRS-567-13.
+- Solution-architect's next revision: SRS-567-13 (architecture.md as-built row for the sprite, before G8, docs-only); the SQR-583-72 sentence in test-strategy.
+
+### Coordinator's standing rulings of 2026-12-15 (all still in force)
+
+- **SQR-585-03:** option (b), deferred not waived, a merge condition for the release unit (#1114, DL-774).
+- **`/masters/customers/[id]` budget:** option B; a hard stop at composition in #1114; reduction after G8 in #1116.
+- **SQR-583-72:** review is the control; base-branch CI check after G8 (#1117).
+- **#1115:** DL-781 stands (pre-merge Nightly by dispatch); option (C), all quality findings fixed in one more head.
+- **SQR-584-15 pooler:** (C) one local PgBouncer run as evidence; fallback (B); CI pooler job after G8 (#1118).
+- **Flakes:** reopen DEF-213, fixed on the CR-04 branches with byte-identical blobs now, not at composition; :426 logged as Sev-3, checked against N's regression.
+- **SRS-567-13:** before G8, docs-only, on the G8 checklist.
+- **Key-pair sweep:** hardening (#1119).
+
+Issues opened today: #1113, #1114 (composition conditions), #1116, #1117, #1118, #1119.
+
+### For a person
+
+Nothing is needed before resume. Delivery lead housekeeping as usual: Dependabot PRs are left until after G8, and deleting the remote branch `fix/AQP-583-secret-scan-baseline-master` stays with the delivery lead.
+
+## Master's rulings, 2026-12-15 (DL-806): DEF-200's Nightlies and the earliest G8 recommendation
+
+- **DEF-200:** G8 is recommended with DEF-200 at "fix merged, pass at the frozen head, n of 2 Nightlies", with its closure condition written in the recommendation and the release notes. G8 does not wait for the two Nightlies. A later miss is a revert ground only if it shows a new regression caused by the fix (DL-781 (iv)), and the revert is always a new PR. A cost-view miss alone keeps DEF-200 open and goes to the delivery lead.
+- **Nightly schedule:** `cron: '17 1 * * *'` (01:17 UTC). There is no push trigger, so docs-only merges start nothing; they only change which commit the next scheduled run checks out. A run at a docs-only or test-only tip after N counts for DEF-200 if `git diff N..<head>` avoids DL-706 (2) (e)'s paths and the Nightly's own measuring files. In practice GitHub starts these runs 8.5 to 15 hours late, and the 15 Dec slot had not started by 18:12Z. Expected legs: 16 and 17 Dec (UTC).
+- **Earliest G8 recommendation:** the same day QA reads the hand checks (H-1 on one device, H-2, H-6, H-7), if they are clean. **Critical path:** the delivery lead's hand checks, then QA's read, then master's G8 record (about an hour).
+- **To finish before the hand checks come in:** the release notes miss sentence at `:102` (product-manager); master's rollback check (architecture 9.7.1) and the risk review; N's frozen-head declaration (orchestrator; the Summary still names `4a9b59d3`); the SRS-567-13 as-built row restated at N (solution-architect); rehearsal sheet section 2 (QA); G8-C-UX05 merged as docs-only, or listed as open.
+- **Records PR:** before it squashes, the orchestrator brings `master` into this branch so the PR's file list is docs only. The three-dot diff currently shows `tsconfig.json` and `deploy/windows/README.md`. **Ceiling:** RISK-058, the package of record's CI copy expires 2026-12-29T17:48:04Z.
+
+## Master's rulings, 2026-12-15 (DL-803 to DL-805): N is the frozen head of record
+
+- **N = `eadb32e024554aa4d8ecf13b15314374f9d3a213`** is the frozen head of record and the one G8 head (DL-803). Regression of record: CI 49601252772 (2,931 passed, 98 skipped, 0 failed, 0 flaky; clean). Package of record: run 49601252752, `accucut-0.1.0-eadb32e-win-x64.zip`, SHA-256 `97e804ce6e162432d5b41d2662fae714bdb9427ae8ce294d5bf7d19e881bc124`. `4a9b59d3` is replaced; `b5136464` is void and never installed. Stage 11b and Stage 7 green; G8-C-AUDIT-UNZIPPER and G8-C-NFR9 Met; H-2 not affected; H-12 closed; KG-11 drops. DEF-200: "fix merged, pass at the frozen head, 0 of 2 Nightlies".
+- **STD-F-03 is 200 on N**, not 196 (DL-804). The release notes (`:143`, `:215`) go to the product-manager.
+- **#1124 waits until after the G8 sign-off, and so does the PR for #1121** (DL-805): a new head would get a new zip name and SHA-256 (the package is not reproducible) and a changed test suite. Docs-only merges continue; the G8 head is N by SHA.
+- **RISK-058:** the package of record's CI copy expires on 29 Dec and cannot be rebuilt.
+- **Before the recommendation:** the orchestrator declares N (DL-707 (4)); release notes and release plan lines (product-manager); rollback statement and SRS-567-13 (solution-architect); test plan and DEF-200 (QA); the hand checks as DL-793 to DL-795 set them, with their results read by QA (delivery lead); the risk review and the G8 record (master).
+
+## Master's ruling, 2026-12-15 (DL-801, DL-802): #1115 merge GO
+
+- **Clearance:** the coordinator moved the Nightly clearance from `b10bd933` to `eeff1357` on the same terms (DL-801). `b10bd933` was red at `cost-details.spec.ts:261` (a reserved gutter is not in `clientWidth`); `eeff1357` tests the L7-3 relation with 320 px and 693 to 712 px guards (DL-792).
+- **GO for the squash of #1115 at `eeff1357`** (DL-802): CI 49586923961 green (0 flaky, 98 skipped); Nightly 49592047468 at `eeff1357`, cost view TBT 83 ms, every route at most 200 ms, CLS 0.000 in 10 of 10 (as relayed); `/estimates/[code]` 196,933 B; no open Blocker, Critical or Major in the eight AQP-567 reviews. Before the squash, the orchestrator refreshes the PR body and writes the squash body (no closing keyword); after it, N's tree must equal `eeff1357`'s.
+- **N** (the squash commit) is the measurement head and is frozen for product code; it becomes the head of record when master rules on QA's read. Test-only merges after it (#1124, the #1121 PR) do not move it.
+- **QA on N's push:** the regression of record (DL-660, DL-799, DL-798), the Windows package name and SHA-256, Stage 11b and Stage 7, the DL-793 cases, DEF-200 (this read plus two `master` Nightlies), H-12's 98 skips.
+- **Before G8:** master's N ruling; reviewer-standards reads `0a168346..eeff1357`; SRS-567-13; release notes and rollback statement (DL-800); hand checks per DL-793 to DL-795; the risk review and the G8 record.
+
+## Master's rulings, 2026-12-15 (DL-791 to DL-800; no gate)
+
+- **#1115:** the Nightly clearance is for `b10bd933` only, one dispatch once its CI is green (DL-791). L7-3 is measured after any reserved scrollbar (DL-792, ux `8dcf29ab`).
+- **Hand checks:** #1115 does not affect H-1 or H-2, so preview checks at `4ccfe42c` or later count for N. H-3 was waived by the delivery lead (DL-793). H-7 may use a preview download; H-8 goes with the deferred install test (DL-794). H-1 needs one device, iPhone or iPad (DL-795).
+- **Decision 5:** DEF-171 "first update after G8"; STD-F-03 196 functions, recounted on N; KG-2 in DL-755's wording; KG-12 added; KG-11 drops when N is ruled; PRF-811-04 removed. The release plan's KG table goes to the product-manager (DL-796).
+- **DEF-214:** close terms met; QA closes it Verified and drops `product-not-excluded` (DL-797).
+- **DEF-215** folds into DEF-085 (`estimate-calculate.spec.ts` joins narrowly). A DEF-085 head-of-shard time-out on N's push gets one re-run with a person's word; if that is clean, N reads clean and RISK-051 reopens at 9 without holding G8 (DL-798). An assertion-mode DEF-161 flake on N is clean (DL-799).
+- **G8 items:** release notes by the product-manager; rollback statement for the Windows install by the solution-architect; master checks both at the recommendation (DL-800).
+
+## Daily update (2026-12-15, after the pause 22 resume, orchestrator)
+
+**Way of working.** Accucut has priority; three agents run in parallel again, with one heavy local process per agent and no local browser (delivery lead, 2026-12-15). The coordinator checks that a worktree is fresh before each brief; developer briefs carry no fetch or merge steps (DL-779).
+
+**DEF-200 (AQP-567), fix before G8 (DL-776).** PR #1115 (Suspense around the cost tree; SVG sprite icons), head `6b9fba34`, is ready and targets `master`.
+- Master's ruling on the G8 record is DL-780. Merging #1115 voids the frozen head `4a9b59d3`, the regression of record and the package of record. The squash commit N becomes the new frozen head and measurement head, with a full regression, the Windows package, NFR-009 and Lighthouse all re-read on N.
+- The coordinator asked to move the Nightly read to after the merge. Master did not confirm that (DL-781): a Nightly dispatched on the PR branch measures #1115's own code, as DL-710 (3)(a) did before. The coordinator cleared one dispatch on `fix/AQP-567-cost-tree-hydration`, run after #1115's CI.
+- Conditions before the squash:
+  - green CI on the exact head;
+  - reviewer-performance's check, including a code-level argument that TBT drops;
+  - the three Stage 11b figures read by hand;
+  - the dispatched Nightly's cost view passing on a comparable runner;
+  - no other product-code merge to `master` before G8.
+
+**CR-04 drafts (no merge before G8, DL-734; one release unit, DL-735).**
+- **14.02 (#1106):** pushed `ebba3649`. Delta-8 is APPROVE WITH COMMENTS, with Minors SQR-583-67, 72, 73 and 74. On SQR-583-72 the coordinator ruled that review is the control and a base-branch CI check comes after G8 (#1117). The developer is on 67, 72 (comment), 73, 74 and the stale comments 69 (a) and 75.
+- **14.03 (#1112):** pushed `297fd9ba` (ADR-023 12.3.3). Delta-2 review is in progress.
+- **14.04 (#1110):** at `45e3f990` after the combined review response. SQR-585-03 is deferred, not waived (#1114, DL-774). `6b4b4c03` (comment only) waits for CI.
+- **ADR-023 (#1100):** decision 12.3 (DL-778).
+- `/masters/customers/[id]` first-load JS is 14.01's growth: 199,614 B on the 14.01 head, 187,224 B on master. The coordinator chose to keep it and guard it (`b61b77e0`). The hard stop at composition is in #1114, and the reduction for after G8 is #1116.
+
+**Records pushed today:** ux-spec 0.62 and 0.63; EPIC-14 Part B and AQP-585 AC-3; DL-759 to DL-781; RISK-056 widened; reviews AQP-585 combined, AQP-583 delta-7 and delta-8, AQP-584 delta-1.
+
+## Resume point (2026-12-15 ~03:40Z, pause 22, delivery lead's graceful pause, orchestrator)
+
+**Start here when resuming.** Paused on the delivery lead's instruction, relayed by the coordinator. The three running agents (the 14.03 developer, the 14.02 developer and the :501 developer) stopped at a safe point. None has a half-applied edit. No new agents or CI watches were started after the pause. Nothing merged.
+
+### Worktrees (all under `.claude/worktrees/`)
+
+| Worktree | Branch | HEAD | Pushed? | Uncommitted |
+|---|---|---|---|---|
+| cr04-s1 | `feat/AQP-582-customer-record-page` (14.01, #1101) | `1d090964` | yes | none |
+| cr04-s2 | `feat/AQP-583-customer-import-preview` (14.02, #1106) | `717c3bb5` | yes (after the pause; every local guard green) | `zz-size.mjs` (untracked, the delivery lead's clean-up item; leave it) |
+| cr04-s3 | `feat/AQP-585-customer-list-download` (14.04, #1110) | `18de274e` | yes | none (git-ignored `.next` left; `rm` was denied) |
+| cr04-s4 | `feat/AQP-584-customer-import-confirm` (14.03, no PR yet) | `b9135576` | **no, local only** (the guards were not run before the pause) | none |
+| records-u | `docs/AQP-1-records-u` | this commit | yes | `.claude/agent-memory/` (never committed) |
+| cr04-adr | `docs/AQP-586-cr04-adr-023` (#1100) | `c2889fcf` | yes | none |
+| aqp583-baseline | `fix/AQP-583-secret-scan-baseline-master` (#1108) | `85fc514a` | yes | none; remove this worktree after #1108 merges |
+
+**cr04-s4, the 14.03 local commits:**
+- `b8758810` (AQP-612): password-first body reader `readLeadingTextPart` in `src/server/http/upload.ts`, with 21 tests seen red first.
+- `b9135576` (AQP-616, the planner part): P11 changed-since-preview re-check, plus `src/lib/masters/customer-import-writes.ts`.
+  - The tests were not run red first. The evidence is a planted defect (4 failures), afterwards restored.
+- tsc, eslint and the targeted unit tests are green. The guards were **not** run, so run every guard (privacy-fixtures included) before the first push.
+
+### PRs
+
+| PR | Head | Last CI | Open |
+|---|---|---|---|
+| #1100 ADR-023 (draft, do-not-merge) | `c2889fcf` | only Stage 2 Gitleaks red, the known baseline cause | merge after G8 with CR-04; update-branch after #1108 merges |
+| #1101 14.01 (draft, do-not-merge) | `1d090964` | CI 49449707235: only Stage 2 red (known), all 5 E2E shards green, the DEF-213 probe passed at 3 widths; `:501` tablet flaky. Nightly: only "CI feedback time" red (allowed). Windows green | `:501` investigation (below); update-branch after #1108 merges; re-stamp and delta at merge (DL-746, DL-747) |
+| #1106 14.02 (draft, do-not-merge) | `717c3bb5` | CI 49455376200, Nightly 49455376270, Windows 49455376277 **in progress at the pause, not watched**. The previous head `7f4c3805` (run 49449433855) failed privacy-fixtures and E2E `:439`; `717c3bb5` fixes both (see below) | read all three workflows on `717c3bb5`; steps after line 461 of the preview E2E have never run in CI; the SQR-583-58 (b) to (f) and 59 round; the delivery lead's agreement on option A (issuecomment-7700985097) |
+| #1108 secret-scan baseline to master (ready, security-gate, awaiting-human-merge) | `85fc514a` | CI 49425331072 fully green | **human merge only**: the delivery lead agrees in their own words (issuecomment-7718178340) and merges; then `gh pr update-branch` #1101 and #1100 and report all workflows |
+| #1110 14.04 (draft, do-not-merge) | `18de274e` | CI 49454321382: **Stage 6 (unit tests) failed**, cause not yet read (the log wasn't available while the run was in progress; check privacy-fixtures first, because this developer did not run it); E2E shards were in progress. Nightly 49454321263 and Windows 49454321254 in progress | read all three workflows; the ux 0.59 change round; then the combined review |
+
+### What was decided or found this session (since the 2026-12-14 daily update)
+
+- **DEF-213 (AQP-640, #1109):** closed as a test race, Sev-3 (coordinator, 2026-12-14).
+  - The fix: `8781c3c4` (`saveAndAwaitRefresh`).
+  - The probe: `1d090964`, which holds the post-Save refresh and then does Edit, typing and Back. It passed at three widths and stays as a regression check.
+  - Reopen if `:677` or `:699` fails. The identical change goes on 14.02 as a plain commit, with no cherry-pick (still to do).
+- **`:501` flake** (`customers.spec.ts:501`, flaky on 14.01 tablet and on 14.02 desktop; fails at `:518`, "+99 555 0142" not found after `page.reload()`):
+  - Read-only diagnosis: the saved notice cannot come before the commit (Prisma's transaction resolves after COMMIT), there is no cache in the read path, and the keyboard and click Save paths are the same.
+  - Leading hypothesis, unproven: the reload opens the page in edit mode. The router's canonical URL may still hold `?edit=1` after the post-Save refresh.
+  - Provisional low severity, no data loss.
+  - Next: a probe phase in the existing `:501` test (no new test block), then either fix `use-customer-page.ts` test-first or use `saveAndAwaitRefresh`. Logs are in the scratchpad folder `def501/`.
+- **14.02 at `7f4c3805`** (review-2 fixes: SQR-583-43 to 52 and ux 0.58):
+  - Delta review 6: APPROVE WITH COMMENTS. 0 Blocker, 0 Critical, 0 Major, 5 Minor, 4 Info. Report `docs/06-reviews/AQP-583/delta-6.md` (`ba8351b8`).
+  - Open Minors: SQR-583-58 to 62. Info: SQR-583-63 to 66.
+  - `717c3bb5` fixes the CI failures:
+    - The phone numbers are now +99 555 0161/0162.
+    - `:439` saw 3, not 2, because the `getByText('Will be removed')` locator matched case-insensitive substrings. The design does render three, so the locator is now exact and a view test pins the count.
+- **14.04 success line:** delivery lead decision, 2026-12-14.
+  - Shown on the refusal page and in the file help as "It holds your N active customers. Use it as the template for your file." with singular "your 1 active customer".
+  - When there are no customers: "It holds the headings only. Use it as the template for your file." (confirmed by the delivery lead).
+  - Fallback with no count: "your active customers", with no digit.
+  - Built in `18de274e`.
+- **ux-spec 0.59** (`c58a2a03`, §0.11.18):
+  - The success line, written into the spec.
+  - A defect in 14.04: the success line never resets. Reset on five events.
+  - The persistent status wrapper.
+  - The 14.04 empty card changes to "Add the first customer, or import your customer list from Excel." with both buttons.
+  - The thousands comma.
+  - SQR-583-58: (a) the build is right; (b) to (f) the mock-up is right.
+  - SQR-583-59: below 768 px the tables become stacked lists.
+  - SQR-583-65: UXA-6 fixed.
+  - SQR-583-65 is verified in Jira AQP-583 AC-6.
+- **14.04 combined review:** the coordinator ruled 14.04 is §9.2-adjacent (an Admin export of all customer data), so it gets the full combined security-and-quality review before merge.
+- **14.03** is critical under §9.2.
+
+### Slot queue (agreed order; at most 3 agents)
+
+1. The 14.04 developer on ux 0.59, with failing tests first:
+   - the reset on five events;
+   - the persistent status wrapper, with no nested status;
+   - the empty card, with both buttons, the note and the header `aria-describedby`;
+   - the thousands comma;
+   - also fix whatever failed Stage 6 on `18de274e`;
+   - run every guard, privacy-fixtures included.
+2. The 14.04 combined security-and-quality review, plus the wording items.
+3. The product-owner:
+   - AQP-585 AC-8, for the success line and the zero-customer line;
+   - the epic Part B sync: AC-11, the widened AC-8, AC-6 0.58, 14.04 AC-8.
+4. The 14.02 round:
+   - SQR-583-58 (b) to (f) and 59 (stacked lists and their E2E assertions), plus the 64 (a) test;
+   - SQR-583-60 to 62;
+   - the DEF-213 plain commit on 14.02.
+5. The ux-expert generator run:
+   - `s6.cjs` 58 (a);
+   - SCR-16 dash and arrow;
+   - SCR-28 drawing the success line;
+   - mark the zero-customer line "confirmed 2026-12-14".
+6. master: the decision-log entries below.
+
+Alongside that queue:
+- **14.03 developer** (resume in cr04-s4), next steps:
+  - the transaction runner budget;
+  - `readAllForImport(tx, since)`;
+  - the writes repository;
+  - the confirm service;
+  - the route with step-up;
+  - audit and replay;
+  - the UI and result screen;
+  - the E2E.
+  - Its notes are in `.claude/agent-memory/developer/aqp584-confirm-pause.md`.
+  - The throwaway database recipe: `MSYS_NO_PATHCONV=1`, mounts `docker/postgres-init` and `deploy/db`, bound to 127.0.0.1.
+- **`:501` developer** (resume in cr04-s1), with the next step above.
+
+### Pending delivery-lead items
+
+**Rehearsal-PC clean-up complete (2026-12-15, reported by the delivery lead):** A6 done (the AccucutBackup profile was removed and the read-back printed nothing); the local `postgres` account is absent, so nothing needed removing; RISK-053 was already settled for this PC. Recorded by QA in docs/07-qa/rehearsal-step-sheet-reduced-2026-12-07.md section 7 part D (b5f9708c). No clean-up item is left open.
+
+**Update after the pause 22 resume (2026-12-15, coordinator relay):** the delivery lead ran the clean-up, and it completed. Removed: the scratchpad `aqp583-9ea81c7b` (junction first; the main checkout's node_modules is intact, 514 entries), the gitleaks files and reports, the `def213/` and `def501/` folders, `cr04-s2/zz-size.mjs` and `cr04-s3/.next`. These items are **struck** from the list below and from the worktree table above. Still open: #1108, the #1106 option A agreement, and the remaining scratchpad files (`run-*.log`, `r49449433855.log`, `j1404.log`, and the PR body `.md` files).
+
+
+- **#1108:** agree in your own words and merge it (a human merge).
+- **#1106:** agree to option A (issuecomment-7700985097).
+- **Scratchpad clean-up:**
+  - first remove the junction inside `aqp583-9ea81c7b`, then the folder;
+  - the gitleaks files, the `run-*.log` files and `r49449433855.log`;
+  - `pr1106-body.md`, `pr-baseline-body.md`, `pr1404-body.md` and `def213-body.md`;
+  - the `def501/` and `def213/` folders and `j1404.log`.
+- **`zz-size.mjs`** in cr04-s2: untracked, yours to remove.
+- **`.next` build output** in cr04-s3: git-ignored, yours to remove.
+- **Dependabot** PRs untouched until after G8.
+
+### Decisions to record in the decision log (master, one batch)
+
+- **The success line** (2026-12-14):
+  - the N, singular and no-digit fallback wording;
+  - a polite live region;
+  - the zero-customer line, confirmed.
+- **Option A on #1106**, once the delivery lead agrees, and the AQP-583 11-AC waiver.
+- **Coordinator decisions of 2026-12-14:**
+  - the test-strategy 10.5 tightening, then the guard's retirement (0.52);
+  - "CI feedback time" is the only other allowed red while §9(4) holds; it is a G8 known item;
+  - secret-scan option B (#1108, a human merge);
+  - AQP-609 item 3, option (b);
+  - the UX running-build check moves to after G8 (release plan step 4a);
+  - DEF-213 closed as a test race;
+  - 14.04 gets the full combined review.
+- **Corrections:** SQR-583-55's run list is wrong; run 49381459749 was not an occurrence.
+
+### Containers and processes
+
+A read-only `docker ps -a` at the pause lists only another project's database container and `accucut-demo-db`. Neither was touched.
+
+The throwaway containers this session were all removed by the agents that started them:
+- `cr04-s3-pg` (14.04);
+- `cr04-s4-pg-584` (14.03).
+
+No agent processes are left running. C: had 25 GB free.
+
+### How to resume
+
+1. Read this section, then the "Daily update (2026-12-14, CR-04 14.02 review rounds, orchestrator)" below it.
+2. Run `git worktree list` and check each HEAD against the table above.
+3. Read every workflow on #1106 `717c3bb5`, #1110 `18de274e` and #1101 `1d090964` with `gh run list --commit <sha>`, and report each one by name.
+4. Check #1108. If it merged, `gh pr update-branch` #1101 and #1100 and report all workflows.
+5. Start the slot queue in order: no more than 3 agents and one background CI watch. Every brief carries the standing rules:
+   - no local browser use of any kind;
+   - test-first;
+   - commits by path;
+   - no rm, merge, rebase or cherry-pick workarounds;
+   - no real customer data;
+   - kill only PIDs you started yourself;
+   - never suppress a destructive command's output;
+   - stop and report if a command is denied;
+   - throwaway containers only.
+6. CR-04 stays draft and do-not-merge until G8 (DL-734).
+
+## Daily update (2026-12-14, CR-04 14.02 review rounds, orchestrator)
+
+> Newer than everything below; it wins where they differ. CR-04 work is on DRAFT PRs labelled `do-not-merge`; nothing merges to `master` before G8 (DL-734).
+
+**14.02 (AQP-583, PR #1106), head `f535ad36`: green under test-strategy 0.51 section 10.5 on all workflows.**
+- CI run 49402823013: stages 1 to 11b green; changed-code coverage 97.1 %; import page 180,070 B gzip. E2E: the only failure is the planner guard (SQR-583-06), exactly once, at desktop.
+- Nightly run 49402822951: Sweep, Lighthouse and Capacity green. "CI feedback time" is red, which 0.51 allows.
+- Windows package run 49402823008: green.
+- Reviews: combined security and quality review, then delta reviews 1 to 5. Delta 5 is APPROVE WITH COMMENTS, with nothing open at Blocker, Critical or Major.
+- SQR-583-38, 40 and 42 are closed at `f535ad36` (CI run 49402823013; coordinator, no delta 6). SQR-583-38 and 40 are proven by the new E2E assertions. For 42, estimate-tree-width and the Lighthouse total blocking time did not recur, so no defect.
+- Still open: SQR-583-39 (Info, the drop-zone text column; post-G8 step 4a), SQR-583-41 (Info, a shared FieldError; follow-up after G8) and SQR-583-36 (Info, #1107).
+- Unbuilt, as the PR body says: the planner (14.03; the 501 placeholder and its red guard stay until it lands), row checks, preview tabs and "Download the current list" (14.04).
+
+**Rulings recorded today:**
+- ux-spec 0.53 to 0.56.
+- test-strategy 0.49 to 0.51 (section 10.5: the guard at one width; only the guard's own SQR-583-06 failure is allowed, exactly once; "CI feedback time" is the only other allowed red while CLAUDE.md section 9 (4) holds).
+- release plan 0.78 (step 4a: the ux-expert checks the running import screen against SCR-28 on the hosted preview after G8).
+- Follow-up #1107 (the shard-balance rule, after G8).
+
+**G8 known item (new):** the Nightly "CI feedback time" job is red on `master` in every scheduled run from 2026-12-10 to 2026-12-14 (latest 49324189426) and on every branch. It measures the CI-speed work frozen by CLAUDE.md section 9 (4); it is not a product check (coordinator, 2026-12-14; SQR-583-37; test-strategy 0.51).
+
+**Secret scan on other branches (open, in hand):**
+- The scan reads every branch on origin.
+- The option A baseline entry for 14.02's commit 169691217a is only on the 14.02 branch, so Stage 2 fails on every other branch: #1101 and #1100 since 2026-12-14 13:05Z.
+- The delivery lead chose B: a small PR to `master` with the byte-identical baseline change. The delivery lead merges it.
+- After it merges, #1101 and #1100 are updated from `master` with GitHub's update-branch.
+
+**14.01 (#1101), head `315c1ffe`:**
+- The Nightly Sweep is green after the SCR-12 row fix (SQR-583-37; the same one-row edit is on 14.02 as `771650fe`).
+- Stage 2 is red for the known cause above.
+
+**Process deviations (2026-12-14):**
+1. While ruling on SQR-583-34, the ux-expert opened a Chromium session through the Playwright browser tool. This broke the coordinator's "no local browser tests" limit. My brief had not repeated that limit.
+   - It was closed with the close tool, and a read-only process list then showed no Playwright browser processes. Nothing was killed.
+   - Every brief now says "no local browser use of any kind".
+   - Resuming that agent to close the browser briefly made 4 agents, against the limit of 3.
+2. My CI reports covered only the CI workflow. So the Nightly checks on #1106 and Stage 2 on #1100 were missed for several pushes. Every CI report now covers all workflows on the PR.
+3. For a short time two background CI watches ran, against the limit of one.
+
+**Delivery-lead clean-ups added:** reviewer and CI logs `run-*.log` and `pr1106-body.md` in the session scratchpad (no secret values).
+
+## Daily update (2026-12-10, afternoon: regression of record clean, rehearsal ready, orchestrator)
+
+> Newer than everything below; it wins where they differ.
+
+**Regression of record: CLEAN** (DL-722). Run 48483669879 on the frozen head 4a9b59d3: 7 of 7 jobs, 2,931 passed, 98 skipped by design, 0 flaky, 0 failed. `/estimates/[code]` is 196,900 B, 100 B under its ceiling, so any product change before G8 voids the frozen head. RISK-051 is closed.
+
+**Package of record:** `accucut-0.1.0-4a9b59d-win-x64.zip` (run 48483669794), SHA-256 `b51364649c3e49f563ada1234fb79d52424e3bc631e1c89752c2edb39dd181a5`.
+
+**Defects:**
+- DEF-211 is closed (AQP-579 Done, #1087 closed).
+- DEF-212's test fix #1098 squashed as `4f1be5cd`, test-only, after the freeze. Its master push 48488850247 is clean, so DEF-212 is at 1 of 2.
+
+**PRF-G8-01 / PRF-G8-05:**
+- PRF-G8-01 is closed after the artifact table and validity check (2873c7c2). #1096 is closed, and decision 4 did not fire, final.
+- PRF-G8-05 is Minor, final (DL-721): the delivery lead says estimates stay under about 250 rows. It is listed in the release notes as KG-10, and tech debt #1099 tracks it.
+- The delivery lead deleted the two measure branches by hand.
+
+**Rehearsal (DL-723 to DL-731):**
+- The delivery lead starts it later on Thu 10 Dec and may finish Fri 11 Dec.
+- The guide is `docs/07-qa/rehearsal-slot-guide-2026-12-10.md` (Quick card and first message, da84a669).
+- A separate admin Claude session, started by the delivery lead, runs the lane rows in default permission mode. Every hidden-prompt row runs in the delivery lead's own window.
+- R19's Pester checks are not run on the PC (the delivery lead chose C, DL-726).
+- R21 is seeded through a "Test Seeder" user with a lane-generated temporary password (DL-731).
+- G8 waits for the last row, Fri 11 Dec at the latest.
+
+**After-G8 clean-up adds:** `scratchpad\pkg-4a9b59d` (QA's package download, 99 MB).
+
+## Daily update (2026-12-10 later: the FROZEN HEAD is declared, orchestrator)
+
+> Newer than everything below; it wins where they differ.
+
+**FROZEN HEAD: `4a9b59d34002c73c13eff98a194b5afd3855b0c1`** (#1092's squash). Declared by the orchestrator under DL-707 (4), route (A) of DL-719 (8). The terms hold:
+- **The four final-review reports are in:** quality, standards, performance and QA (`docs/07-qa/final-review-g8.md`, c4169ab5).
+- **Every Blocker, Critical, Major and Sev-1/2 is fixed or ruled:**
+  - QLT-G8-01 was fixed by #1091.
+  - #1086 was fixed by #1092.
+  - PRF-G8-01 is FIXED on the gating medians (DL-719 (1)). #1096 closes after the artifact table, which does not hold the declaration.
+  - PRF-F-04 is ruled otherwise (DL-709 (4)).
+  - DEF-152, DEF-131, DEF-087 and DEF-163 are routed to the delivery lead's hand checks (DL-713, DL-714).
+  - DEF-171 is accepted in writing.
+- **No must-have PR is open.** #1098 (DEF-212, Sev-3 Test) is not one, and nothing waits for it.
+
+**Regression of record:** the master push CI of the frozen head, run 48483669879, plus QA's read under its §9 checklist. The release package is the Windows package run 48483669794 of the same head. QA refills section 2 of the reduced rehearsal sheet for that package.
+
+**H1 (`e441cb92`, #1091's squash) stands for the frozen head.** From H1 to 4a9b59d3 the only changes are tests, tests/support and eslint.config.mjs, none of DL-708's product paths. Railway runs e441cb92 (the delivery lead, DL-713 (1)(a)), so H-1 and H-2 are read there.
+
+**Squashes today, all on exact heads with fully green CI:**
+
+| PR | Squash commit | Change |
+|---|---|---|
+| #1084 | 28c69084 | |
+| #1085 | c16257db | |
+| #1088 | 20e0d6a4 | |
+| #1090 | cfa639c6 | |
+| #1091 | e441cb92 | H1 |
+| #1092 | 4a9b59d3 | the frozen head |
+
+**Defects and risks:**
+- DEF-210 and DEF-164 are closed.
+- DEF-211 is at 1 of 2; the frozen head's push can close it.
+- DEF-206 and DEF-204 are at tier 2, P3. Their triggers stand through the regression of record.
+- New DEF-212 (AQP-580, #1097): Sev-3 Test, fixed test-only in #1098.
+- RISK-051 is at 6.
+
+**PRF-G8-01 measurement (DL-709 to DL-712, DL-719):**
+- Runs: 48473325840 (7753cdff branch), 48479708495 (H1 branch) and 48479424231 (master Nightly at H1).
+- Decision 4 has not fired.
+- PRF-G8-05 (Minor, 500 rows) goes to decision 5's known limits and the release notes. product-manager looks for a stated estimate size first.
+- The artifact table is in performance.md (2873c7c2). The validity check passes on all 90 reports a head, and CLS is 0.000 on every Lead-page run. #1096 is closed (completed).
+- PRF-G8-05 is Minor, final (DL-721): the delivery lead says all estimates stay under about 250 rows. Known limit in decision 5; tech-debt issue #1099.
+- **The measure branches were deleted by the delivery lead by hand** on 2026-12-10: `measure/prf-g8-01-h1` and `measure/prf-g8-01-7753cdff`. The orchestrator ran `git push origin --delete` under DL-712 (3), the permission system refused it, and the orchestrator did not work around it. The branches are no longer on origin and are not on the after-G8 clean-up list.
+
+**Hand checks (DL-713 to DL-716):**
+- The delivery lead runs H-1 and H-2 on Railway.
+- H-3 and H-10 are waived.
+- H-6 has come back to the delivery lead.
+- The rehearsal (H-4, H-5, H-7, H-8, H-9 with e-mail ON) runs Option 1 on the frozen head's package. The sheet was amended at c86a3d18 and 9eea4b90.
+
+**After-G8 clean-up (the delivery lead's):**
+- the scratchpad folders `art-h1`, `art-7753` and `art-7753-dl` (Lighthouse artifacts, invented data);
+- Dependabot #1024 to #1029;
+- #632, #476 and #836, as ruled.
+
+## Daily update (2026-12-10, after the pause 21 resume, orchestrator)
+
+> Newer than the pause 21 resume point below; it wins where the two differ.
+
+**#1085's first run of record failed.**
+- Run 48451917440 (head 58dbb52e) failed only at `estimate-review-row-return.spec.ts:580` [mobile], on both attempts. That is the old QLT-811-02 case: the island opened row 1.1 after the case's own pushState.
+- Tablet and desktop passed it at attempt 1.
+- The CSP terms were met: lines came only from the three controls, and there was no "late" line.
+- Under DL-702, #1084 went first. DL-703 (master) records this run as evidence for DEF-210's diagnosis. It does not count toward the freeze, RISK-051, DEF-206 or DEF-209.
+
+**#1084 squashed as `28c69084`** (DL-703).
+- Run 48454198402 on head 0fc67f73: 7 of 7 green, and `:547` passed at attempt 1 at three widths.
+- On GitHub, the parent is 88f44441 and the tree 8404f79c matches the head's tree.
+- The first merge call was refused because the orchestrator passed a wrong full SHA. The head had not moved, and the retry used the real SHA.
+- DEF-210 is now Fixed. It is Verified after two clean master pushes and after MST-1084-01 merges.
+
+**MST-1084-01 (Minor, DL-703).** The case title and one comment sentence still name "the row's own link". A test-text-only follow-up PR is with dev938. The finding is mirrored on #1082 (issuecomment-7573890552).
+
+**#1085 now:**
+- update-branch took it to head `bbaec2d5`, a clean merge.
+- Identity holds: `git diff --numstat 28c69084 bbaec2d5` equals master's DL-702 read, 114 files with the same counts.
+- New run of record: **48464036693**. Master push 28c69084's CI is **48463994515**.
+
+**QA line (from docs/07-qa/test-plan.md 0.3.338, commit 3a029937): master 88f44441, CI 48449399058, success.**
+- One flaky line: `approve.spec.ts:319` [desktop], DEF-209's case. It failed attempt 1 in assertion mode, then passed. The total was read as empty after the toBeVisible wait.
+- QA opened it as **DEF-211** (AQP-579, GitHub #1087), citing DEF-209, which stays closed. Provisional grade: Sev-3, P2, Test; master grades it.
+- DEF-210's case passed attempt 1 at three widths.
+- DEF-206 rows were low-draw misses, so no change. DEF-177 had no skip line.
+- RISK-051's count (1 or 2 of 3) waits for master's ruling on whether 88f44441 counts.
+
+## Resume point (2026-12-10 ~02:15Z, pause 21, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Read it first, then the pause 20 resume point below, then the decision log for DL-693 to DL-702.
+
+**No squash was mid-call at the pause.** Nothing was squashed, updated or started after the pause order.
+
+**Master** = `88f44441` (#1083). Its push CI run **48449399058 is completed, success**. QA has **not yet read it**. On resume, QA reads it first: `:547` at three widths, DEF-206 tier-2 rows, RISK-051 count.
+
+**Squashes since pause 20 (PR → squash; each parent and tree verified on GitHub):**
+
+| PR | Squash | What |
+|----|--------|------|
+| #1078 | `2d51342f` | DEF-206 tier 1 |
+| #1079 | `0a3266f2` | DEF-177 print removal |
+| #1080 | `41a4741c` | DEF-209 print removal |
+| #1060 | `02242e95` | #1052 B |
+| #1083 | `88f44441` | DEF-210 step lines (`[AQP-578 steps]`) |
+
+Closed without merge: #1063 (superseded by #1085).
+
+**Open story PRs (both draft, both left exactly as they were):**
+
+| Order | PR | Branch | Head | Base | CI run | State at pause |
+|-------|----|--------|------|------|--------|----------------|
+| 1 | #1085 | `fix/1052-csp-fixture-a-r2` | `58dbb52e` | `88f44441` | **48451917440** (run of record) | in progress |
+| 2 | #1084 | `fix/AQP-578-row-return-547-case` | `0fc67f73` | before `88f44441` | 48454198402 (early run, **not** the run of record) | in progress |
+
+- **Queue order (DL-702):** #1085, then #1084. Exception: if `:547` fails on #1085's run of record, #1084 goes first.
+- **#1085 squash terms (DL-702):**
+  - all required checks green on `58dbb52e`;
+  - `:547` passes at attempt 1 at three widths;
+  - the three controls record their declared directives;
+  - no `[CSP-violations]` line from any other test and no "late, after the verdict" line. If either appears, it goes to master with QA's placing;
+  - squash with `--match-head-commit 58dbb52e`, then the parent and tree check.
+- **#1084 after #1085 squashes:**
+  1. `gh pr update-branch`;
+  2. master reads the final diff;
+  3. squash on DL-699 terms plus the CSP terms above.
+
+  If the leave guard intercepts the router entry, that is a finding for master.
+
+**Pending master questions:** none open.
+- DEF-206 `:426` [desktop] was confirmed dropped off (DL-699 (3)).
+- QLT-1060-01 was deferred to #1081 (DL-697 (3)).
+
+**Counts:**
+- **RISK-051:** score 9. **1 of 3** clean master pushes (02242e95, counted by QA); 88f44441 is not yet read.
+- **DEF-209:** CLOSED (DL-695). Clean pushes 1e7ddb09 and bf40bb4f. (b) tally: 4 on PR runs, 1 on master pushes; no (c).
+- **DEF-177:** CLOSED (DL-688). 3 clean pushes since (0a3266f2, 41a4741c, 02242e95) with no skip line.
+- **DEF-210 (AQP-578):**
+  - Sev-3, Test, P2.
+  - Fixed when #1084 squashes. Verified after **2 clean master pushes** with `:547` at attempt 1 at three widths.
+  - DL-697 rule stays until it closes: no squash touching estimate-review-row-return.spec.ts, review-tree-editor.tsx, review-tree-edit.ts, leave-guard.ts or leave-guard.tsx (the fix PR and #1085's import line are exempt). A second both-attempts `:547` failure on a master push freezes every squash except the fix.
+- **DEF-206:** P3. Tier-2 list: `:282` [tablet] [mobile] and `:426` [tablet] [mobile]. `:441` and `:426` [desktop] dropped off.
+- **DEF-207:** P3.
+
+**Hardening window:** #1081 (QLT-1060-01); #1086 (QLT-1085-01, -02, -04, -05; Major, before G8).
+
+**Final-review items added since pause 20:**
+- first.pending (DL-693): the action buttons' `aria-busy`.
+- The Back-race question (DL-699): reviewer-quality and ux-expert, at most Sev-4.
+- The browser context per test and the 2 s teardown Info (DL-702).
+
+**Agents** (all stopped or idle at the pause):
+
+| Agent | Id |
+|-------|----|
+| master | `a387b8d9187440ee3` |
+| qa-engineer | `a3070f1c5b9911ed0` |
+| dev938 (#1084) | `a2937a37696e5c678` |
+| recut developer (#1085) | `a1ab0ac2bc31125f1` |
+| reviewer-quality | `a666186c6be93c5c2` |
+| lane-def158 | `a191578b92e40d9f3` |
+| DEF-205 developer (not woken) | `a1fbeec0f082a1380` |
+| solution-architect | `a10c4f2f5d0587f00` |
+
+- dev938 confirmed: def174-3b is clean at `0fc67f73`; its own wait was stopped; no process of its own is running.
+- Orchestrator's background waits (master watch, #1085 run wait) were stopped by their own PIDs.
+- The two CI runs above were **not** cancelled and may finish on GitHub.
+
+**Worktrees in use:**
+
+| Worktree | Used by |
+|----------|---------|
+| def174-3b | dev938, #1084 |
+| rm-568 | #1085 |
+| def209-r2 | lane-def158 |
+| batch-1 | |
+
+No new worktrees, because C: is about 94 % full.
+
+**Delete after G8:**
+- Add these branches to the list: #1078, #1079, #1080, #1060, #1083 and #1063.
+- Leave untouched until after G8: Dependabot #1024 to #1029, and #894, #677, #676, #674, #632, #476.
+
+**Scratchpad leftovers for the delivery lead to delete** (agent deletes were refused and not worked around). All are under the session scratchpad folder:
+- head.tgz and head/ (about 33 MB);
+- head-e2e/, pr1085.diff, nonimport.diff, check.cjs, check.py, lazy.cjs, unwatched.cjs, review/;
+- job_148822124705/757/787/937/991.log.
+
+**On resume:**
+1. QA reads 88f44441's CI 48449399058.
+2. Read #1085's run of record 48451917440 against the DL-702 terms, then squash or take it to master.
+3. Then #1084: update-branch, master reads the final diff, then squash on DL-699 plus the CSP terms.
+
+## Resume point (2026-12-09 ~09:25Z, pause 20, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Read it first, then the pause 19 resume point below.
+
+**Master** = `02b6422d` (#1068). Its push CI run **48266190163 was in progress** at the pause. QA has not read it. It is **DEF-177's second Verified push** if clean (DL-681: tablet and desktop `[AQP-543 gap]` lines with 2 pointer-downs at or under 500 ms, mobile "no second press", no add). Nothing was mid-squash, and no batch-3 worktree or branch was built.
+
+**Squashes since pause 19 (PR → squash; each parent and tree verified on GitHub):**
+
+| PR | Squash | What |
+|---|---|---|
+| #1040 | 9016d8f9 | DEF-195 |
+| #1056 | adf1966a | DEF-208 |
+| #1041 | b7225cc6 | DEF-191 stamp removal |
+| #1043 | fa4e9a83 | DEF-194 shared write trace |
+| #1064 | 2d8ba7ec | DEF-195 stamp removal |
+| #1069 batch 1 | 33983d23 | #1045 DEF-199, #1049 DEF-202, #1058 DEF-193, #1062 DEF-198 (DL-674 (A)) |
+| #1072 batch 2 | 8245ceae | #1053 DEF-203, #1042 DEF-197, #1057 DEF-207, #1059 DEF-201, #1067 DEF-206 tier 1, #1071 DEF-188 (recut of #1061) |
+| #1070 | e2e6045e | DEF-177 busy wait, busy print and rule P2 gap print (DL-681 to DL-683) |
+| #1068 | 02b6422d | remove-price.spec joins the [AQP-561 writes] trace (DL-666 (4)) |
+
+Closed as superseded: #1045, #1049, #1058, #1062 (batch 1); #1053, #1042, #1057, #1059, #1067, #1071 (batch 2); #1061 (by #1071, DL-679); #1066 (by #1073, DL-684 (4)).
+
+**Open PRs at the pause (none touched after the pause message):**
+
+| PR | Head | CI on that head | State and next step |
+|---|---|---|---|
+| #1073 AQP-577 DEF-209 (recut of #1066) | add878ad (updated onto 02b6422d) | 48266216080 **in progress** | Squash next under DL-641 on DL-684 (4): fully green on the exact head, `:317` (was `:288`) attempt 1 at three widths. A "print failed" line does not hold it. DEF-209 Fixed at the squash. Draft: `gh pr ready` first. |
+| #1074 AQP-564 DEF-197 print removal | b2c5b94c (on e2e6045e) | 48265355002 **green** | Batch 3 (DL-685): cost-details.spec at attempt 1 at three widths, no `[AQP-564` line. Not yet checked from the log. |
+| #1075 AQP-565 DEF-198 reload print removal | 8e5c3ab2 (on e2e6045e) | 48265370591 **in progress** | Batch 3 (DL-685): all three estimate-tree-width cases incl. `:497` and `:519` at attempt 1 at three widths, no `[AQP-565` line. File equals 33983d23^. |
+| #1076 AQP-568 DEF-201 probe removal | daad285d (on 02b6422d) | 48268230428 **in progress** | Batch 3 (DL-687): estimate-review.spec at attempt 1 at three widths, no `[AQP-422` line. Rename to expectLinkTargetOnceSettled accepted. |
+| #1060 #1052 (B) guarded-form hardening | 499d4a5a | needs a fresh run | DL-673 (2): fresh run of record; `:288` [tablet] attempt 1; held-button-fade and pre-hydration-submit at attempt 1 at three widths; reviewer-quality's check of the cn() order and the Omit keys. update-branch first; if it conflicts, recut (DL-679). |
+| #1063 #1052 (A) CSP fixture | 5afaa3ef | old | LAST. Recut from master by the DEF-205 developer (DL-679, not a merge); reviewer-quality check; master reads the final diff and file identity; control counts. |
+
+**Queue order:** #1073 → batch 3 (#1074, #1075, #1076) → #1060 → #1063 (recut) last.
+- **Batch 3 procedure (DL-674 (A), DL-677):** each PR's own run meets its terms and the PR is marked ready. Build from the newest master in the existing worktree `.claude/worktrees/batch-1` (the allow rule names that path) on a new branch `batch/2026-12-09-3-test-only`. Merge each head SHA with the exact `git -C ".../batch-1" merge --no-ff --no-edit -m "batch 3: merge #<n> head <sha>" <sha>` form. Tree check. Push with `git push -u origin batch/...`. Open "batch 3: AQP-564 AQP-565 AQP-568", wait for a fully green run, squash with `--match-head-commit`, close the three as superseded, and comment on each Jira issue.
+- **Serial procedure (DL-641):** update-branch, a fully green run of the exact head, spec cases at attempt 1 at three widths from the job logs, the newest master push green, `gh pr ready`, squash with `--match-head-commit`, check parent and tree, Jira comment.
+
+**Master runs to read (QA):** `02b6422d` (48266190163): DEF-177's second Verified push; DEF-207 mobile; DEF-206 tier 1; DEF-188 and DEF-193 prints. Then every later master push.
+
+**Defects after today's rulings:**
+- **Closed:** DEF-197 and DEF-198 (DL-684), DEF-201 (DL-686).
+- **Fixed, awaiting Verified:** DEF-177 (one of two pushes done, e2e6045e; Test Sev-3 P2, not G8-blocking, DL-681). DEF-209 becomes Fixed at #1073's squash.
+- **Open:** DEF-207 back to Open, Sev-3, P3 (DL-686). Route: read the [AQP-574 phases] stamps on mark-quoted `:67` and `:308` [mobile], then cut the case set-up, keeping every assertion. Close term: two master pushes after the cut with every unit at or under 25 s projected. Not assigned yet; hardening window.
+- **Open:** DEF-188 and DEF-193 (prints in master, being read), DEF-203 (stamps in master).
+- **DEF-204:** tier 2, P3, no master ruling pending.
+- **DEF-206:** tier 1 empty since #1067's cut (DL-676, DL-686); P3. Units with `slow()` or a file-level `test.setTimeout` are judged against their own limit (DL-675 (4), DL-676 (1) and (3)). There is no pending master ruling on `slow()`.
+- **RISK-045:** 4, a watch to G8. **RISK-051:** 6, a watch.
+- **Final review item:** could a real touch device dispatch tap 2's pointerdown before tap 1's click arms the rule P2 guard (DL-681)? ux-expert also asks whether the tablet tiles paint after the heading, and answers with it the DL-692 (3) product question (at most Sev-4, not a DEF): the figure tiles hide for ANY busy element in the review root, not only the AC-9 recalculation button. DL-693 widens it to every width (now seen at desktop 1366 px): reviewer-quality reads what sets `first.pending` without a press (the review action buttons set aria-busy={first.pending}: approve-button.tsx:81, cancel-button.tsx:67, change-customer-button.tsx:53, ignore-button.tsx:73, restore-button.tsx:72, mark-quoted-button.tsx:70, plus recalculate-button.tsx:100 and download-button.tsx:58 while building), and ux-expert answers whether the hide selector should narrow to the recalculation button. A lead, not a finding; blocks nothing. DL-699 adds a second product question (reviewer-quality and ux-expert, at most Sev-4, not a DEF): can a Back pressed within about 100 ms of the island's own stateless writeRowAddress leave the address and the island on different rows, and does the next navigation put them back in step (DEF-210, row-return :547)?
+
+**Open DL items:** DL-664 (#1052 follow-up: #1060 and #1063 before G8); DL-673 (2) (#1060's terms); DL-679 (recut rule; #1063 recut); DL-681 and DL-683 (DEF-177 close terms); DL-684 (3) and DL-686 (1) (DEF-207 route and close term); DL-685 and DL-687 (batch 3 terms). Pre-framed delivery-lead question in DL-681 (4): sent only if a run shows a Fastener added with a gap at or under 500 ms, or a real device shows the unset-guard path.
+
+**Agents at the pause (all stopped; resume by SendMessage, do not spawn new ones):**
+- **master** (a387b8d9187440ee3): last ruling DL-687. Nothing pending.
+- **QA** (a3070f1c5b9911ed0): last commit f8057cea. Next: read 02b6422d's push run (48266190163).
+- **dev938** (a2937a37696e5c678): opened #1074, #1075 and #1076. Idle. Candidate for the DEF-207 cut.
+- **lane-def158** (a191578b92e40d9f3): recut #1073. Idle.
+- **DEF-205 developer** (a1fbeec0f082a1380): owns #1060 and the #1063 recut. Waking it has re-locked the session in the past (session isolation), so wake it only when #1060 or #1063 is next.
+- **solution-architect** (a10c4f2f5d0587f00): the QLT-10 docs PR before G8.
+
+**Uncommitted work (none for any branch):** dev938's worktrees `rm-564`, `rm-565` and `rm-568` each hold a `node_modules` symlink and a copied `src/generated`, used only to run eslint and tsc. They are not committed and must not be.
+
+**Background waits at the pause:** the orchestrator stopped its wait on #1073 and 02b6422d by its own PID. Four other harness shells, each in a `sleep 120` loop (parent PIDs 10095, 8208, 16620 and 17905), could not be tied to an orchestrator task id from their command lines, so they were not killed (DL-629). They only poll the GitHub API. The delivery lead may end them, or they stop when the session ends.
+
+**Delivery lead's delete list additions (after G8):**
+- Fix branches merged since pause 19: #1040, #1056, #1041, #1043, #1064, #1070 (fix/AQP-543-busy-wait), #1068 (fix/AQP-561-remove-price-writes).
+- Superseded PR branches: #1045, #1049, #1058, #1062, #1053, #1042, #1057, #1059, #1067, #1071 (fix/AQP-554-c3b-steps-r2), #1061 (fix/AQP-554-c3b-steps), #1066.
+- Batch branches `batch/2026-12-09-1-test-only` and `batch/2026-12-09-2-test-only`, and the worktree `.claude/worktrees/batch-1` (it holds the batch-2 branch now; reuse it for batch 3 first).
+- After batch 3 and #1073 squash: worktrees `rm-564`, `rm-565`, `rm-568` and `def209-r2` with their branches; worktree `def174-3b` (dev938, now on fix/AQP-543-busy-wait).
+- dev938's empty local branch `fix/AQP-573-estimate-picture`.
+
+## Resume point (2026-12-09 ~03:05Z, pause 19, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Read it first, then the pause 18 resume point below.
+
+**Master** = `bfcb4089` (#1054, CI capacity). Its push CI run **48215440531 was in progress** at the pause. It is the **first DL-666 measuring push**; the next master push is the second (DL-670 (2)). QA has not started reading it.
+
+**Squashes since pause 18 (PR → squash; each parent and tree verified):**
+
+| PR | Squash | What |
+|---|---|---|
+| #1021 | bfa0a3fd | DEF-158 stamps removed |
+| #1014 | 11173c74 | DEF-191 c1 split |
+| #1034 | 3c340817 | DEF-192 hook fix |
+| #1036 | 033b7f40 | DEF-201 edge-tap step lines |
+| #1037 | 827ef356 | DEF-187 stamps removed |
+| #1038 | 0a65d92b | AQP-555 stamps removed (DEF-189 closed) |
+| #1048 | 00a83fe6 | **DEF-205 security fix** (GuardedForm, CSP form-action 'none'). DEF-205 is **Verified and Closed** and RISK-050 is closed (DL-670). AQP-572 is Done and #1047 is closed. |
+| #1054 | bfcb4089 | **CI capacity, the delivery lead's option (b)** (DL-666): 3 workers per shard across 5 shards. Longest shard 26.3 min. |
+
+**Open PRs (none touched after the pause message):**
+
+| PR | Head | CI on that head | State and next step |
+|---|---|---|---|
+| #1040 DEF-195 | a2f00114 (updated onto bfcb4089) | 48215499980 **in progress** | Squash next under DL-641 when fully green. Meets DL-661 terms on its earlier run. Its squash push is the 2nd measuring push. |
+| #1056 DEF-208 | be78dee8 (QLT-01 test line; not yet updated from master) | 48216205172 queued (d202bca7 green on 48210488520) | Squash right after #1040 (DL-670 (3)). ux-expert CONFIRMED; reviewer-quality APPROVE WITH COMMENTS (3503d1aa). Run update-branch first. Then it needs a fully green run with the six held-button-fade cases AND the seven pre-hydration-submit cases at attempt 1 at three widths. DEF-208 is Verified only after two consecutive clean master pushes. |
+| #1041 DEF-191 stamp removal | b63a2d8a | 48093608872 green (old base) | Queue, DL-641. |
+| #1043 DEF-194 shared write trace (P1) | 607a3b30 | 48147825746 green (old base) | Queue, DL-641. After it squashes, lane-def158 adds remove-price.spec.ts to the trace (DL-666 (4)). |
+| #1045 DEF-199 set-up cut | a80200ee | 48143680214 green; meets the pass mark | Queue, DL-641. |
+| #1053 DEF-203 set-up cuts | cdc20916 | 48158658432 green; meets the pass mark | Queue, DL-641. |
+| #1049 DEF-202 set-up cut | cb69e6d2 | 48150974973 green | May squash (DL-666 (3)); its mobile hook counts neither way. |
+| #1042 DEF-197 cut + DL-668 probe | 3b66740f | 48198010911 green | NOT yet: the tablet hook projects 26.9 s (> 25 s). dev938 proposes splitting the AC-1 hook in two (Engineer side, then Admin side) under DL-634 (a). The probe showed the form stable: outcome (c), no (b). |
+| #1057 DEF-207 cause step (stamps) | 9f147b3e | 48216641212 queued | Draft. Read the [AQP-574 phases] stamps, then cut, or send to master as an NFR question (DL-665 (3)). |
+
+**Squash queue (DL-641):** #1040, #1056, #1041, #1043, #1045, #1053, #1049, then #1042 once every unit is at or under 25 s, then #1057's follow-on. Procedure for each: update-branch, a green run of the exact head, a green newest master push, `gh pr ready`, `--match-head-commit`, then check the parent and tree.
+
+**Dependabot and other PRs:** #1024 to #1029, #894, #677, #676, #674, #632 and #476 stay human, after G8. Do not touch them.
+
+**Agents at the pause (all stopped; resume by SendMessage):**
+- **master** (a387b8d9187440ee3): last ruling DL-670. Nothing pending.
+- **QA** (a3070f1c5b9911ed0): last commit e226005e. On resume it reads bfcb4089's push (run 48215440531) and the next master push as the two measuring pushes: DEF-204, DEF-206 and DEF-207 re-read; DEF-085, 193, 194, 198 and DEF-208 lines noted; RISK-051 re-read after the second.
+- **DEF-205 developer** (a1fbeec0f082a1380): #1056 (wait for its run), then #1057 / DEF-207 (read the stamps), then follow-up issue #1052 (QLT-02, 04, 05, the QLT-01 CSP fixture, and #1056's QLT-02), due before G8.
+- **dev938** (a2937a37696e5c678): #1042's tablet hook split (pending my word; it fits DL-634 (a) and DL-668), then DEF-193 (pre-approved route, DL-667), then DEF-201's wider step line (DL-667), then DEF-188, DEF-198 and DEF-204. Then the DEF-206 tier 1 items, unlock:262 first (DL-667 (2)(iv)).
+- **lane-def158** (a191578b92e40d9f3): idle. Next: remove-price.spec.ts into the write trace after #1043 squashes. Then the stamp-removal PRs as each DEF closes (DEF-195, 199, 202, 203).
+- **solution-architect** (a10c4f2f5d0587f00): later, the QLT-10 docs PR (ADR-024 and the design note to the fallback, architecture §9.2 and item 12 pointers to §10.5 item 13), together with ux-expert's rule-11 / F-5 wording. Due before G8.
+
+**Open DL items:** DL-664 follow-up #1052 and the CSP fixture (before G8); DL-665 Sev-2 line for DEF-194; DL-666 measuring pushes and RISK-051; DL-667 (DEF-201 line, DEF-193 route, W-RD69 watch, unlock:262 tier 1); DL-668 (#1042 squash bar); DL-669 (DEF-208 route, part-form watch retired); DL-670 (#1056 terms, DEF-208 verify rule).
+
+**Delivery lead's to-dos, in order:**
+1. **Railway log check for DEF-205:** search the Railway preview's request logs for `/sign-in?` or `password=`, and for customer field names in query strings. If any appear, reset the passwords named and clear or rotate those logs.
+   **Done, NOTHING FOUND** (delivery lead, 2026-12-09): the preview's HTTP request logs from before the sync were searched for `password`, `/sign-in?`, `/reset-password?`, `/account?`, `/forgot-password?` and customer-page query strings, as far back as Railway's log retention allowed (depth not reported). No password resets are needed. Recorded against DEF-205 (closed) and RISK-050 (closed).
+2. ~~Fork sync.~~ **Done** (delivery lead, 2026-12-09 after the resume): the Railway fork is synced to master bfcb4089, which includes the DEF-205 fix 00a83fe6.
+3. Settings to consider (master's recommendation): a `+refspec` push deny and force-push protection on `docs/AQP-1-records-u`.
+4. ~~Remove the stray file `/tmp/ao.ts`.~~ **Done** (delivery lead, 2026-12-09).
+
+**After the resume (2026-12-09):** #1040 squashed as `9016d8f9` (parent bfcb4089; tree = head a2f00114). Its push is the second DL-666 measuring push. #1056 is updated to head 2fb7a39e.
+
+**Delete list additions:** merged fix branches for #1021, #1014, #1034, #1036, #1037, #1038, #1048 and #1054.
+
+## Resume point (2026-12-08 ~03:50Z, pause 18, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Read it first, then "Daily update (2026-12-07 later, orchestrator)".
+
+**Master** = `cbd917bf8eebbb10d70065cb63352323b05d3978` (#1012). Its push CI run **47976224332 was still in progress** at the pause: shards 3 and 4 green, shards 1 and 2 pending. Its Windows package run 47976224359 succeeded. First job on resume: read this run (QA). It decides:
+- the RISK-031 count, now 0 of 2 (it becomes 1 of 2 if clean);
+- DEF-187's first reading of record ([AQP-553 phases]);
+- the DL-608 (5) pre-squash check;
+- the watch list, including estimate-treatments:380 [desktop], which read 26.3 s projected on #1012's PR run.
+
+**Merges this session (PR → squash, each parent and tree verified):**
+| PR | Squash | What |
+|---|---|---|
+| #994 | e20c4687 | DEF-191 u2 |
+| #1006 | 8df6cee7 | DEF-191 partial |
+| #1007 | ba5f586e | E2E shard limit 40 → 50 min until G8 (DL-633; GitHub #865 reverts after G8) |
+| #1017 | f12403c7 | AQP-559: unzipper 0.12.4 pinned under exceljs, GHSA-2756-j7rr-9464 (delivery lead's option A, DL-643 to DL-645); `@aws-sdk/client-s3` external in the export-thread bundle (DL-644) |
+| #1008 | 1e2b5adf | DEF-158; now **Closed** (AQP-514 Done, #869 closed) |
+| #1012 | cbd917bf | DEF-187; Fixed |
+
+**Open PRs at the pause (none touched after the pause message):**
+| PR | Branch | Head | CI on that head | State and next step |
+|---|---|---|---|---|
+| #1013 (AQP-555, DEF-189) | fix/AQP-555-cleared-assembly-hook | 2ed535176a4c3034ae09d82ef167461f71383d7b | 47976256762 **success** | Updated by the orchestrator. **Next to squash** once cbd917bf's push is green and the [mobile] case passes attempt 1 (check the log). If master has moved, update-branch first (DL-641). |
+| #1015 (AQP-558, DEF-192 step lines) | fix/AQP-558-approve-316-steps | 1033621833397e6fec36709b1299123b3d2c1231 | 47957710580 failure (Stage 7 only, pre-#1017; run of record per DL-646) | After #1013: update-branch, then a fully green run with every approve.spec.ts case passing attempt 1 at three widths (DL-646 (1)). A "locks the estimate" attempt-1 failure goes to master the same day. |
+| #1019 (AQP-550, DEF-184 stamp removal) | fix/AQP-550-remove-stamps | 4c48fcd1d6d4b25716afdbb9ff44573cc1b6f700 | 47973773131 success (8 estimate-cleared cases per width, attempt 1) | After #1015: update-branch, green run, squash. DEF-184 is already closed. |
+| #1021 (AQP-514, DEF-158 stamp removal) | fix/AQP-514-remove-stamps | 05aaa1f8f421313055ebb2c86f97ce578c9a6082 | 47977706554 **in progress, unread** | After #1019: read its run (estimate-warning cases, attempt 1, three widths), then update-branch, green run, squash. |
+| #1014 (AQP-557, DEF-191 c1) | fix/AQP-557-c1-hooks | d58f1566e1310dc92f67d05dfb693e138d56709a | 47881533853 success (pre-advisory) | Projections received at the pause (all at or under 25 s; see dev938 below). They go to master for its word. After that: update-branch, a green run, squash after #1021. |
+
+**Squash order (DL-645 / DL-641 / DL-642 (d)):** #1013 → #1015 → #1019 → #1021, then #1014 on master's word. For each one: `gh pr update-branch` just before, a green run of that exact head, the DL-608 (5) master-push check, `gh pr ready`, `gh pr merge --squash --match-head-commit <full sha>`, a parent and tree check, then a Jira comment.
+
+**Holds:** Dependabot #894, #677, #676, #674, #632 and #476 until after G8. #921 and #836 drafts, untouched.
+
+**Agents at the pause (all stopped at a safe point; nothing uncommitted except `.claude/agent-memory/`):**
+- **master** (a387b8d9187440ee3): idle. DL-643 to DL-650 recorded and pushed. Resumable.
+- **lane-def158** (a191578b92e40d9f3, developer): both worktrees clean. `.claude/worktrees/lane-def158` is on fix/AQP-514-remove-stamps, equal to #1021's head. `.claude/worktrees/lane-unzipper` is on fix/AQP-559-unzipper-override, equal to #1017's head and now merged. Local fix/AQP-553, fix/AQP-555 and fix/AQP-514-estimate-warning-budget are behind their remotes because the orchestrator ran update-branch; that is expected. Next: the **DEF-192 hook fix** (DL-646 (2)) after #1015 squashes, or the next free lane. Resumable.
+- **dev938** (a2937a37696e5c678, developer): worktree `.claude/worktrees/def174-3b`, branch fix/AQP-557-c1-hooks, local HEAD d58f1566 equals #1014's pushed head. Clean. **#1014's projections arrived at the pause** (run 47881533853, one reading; draws mobile 0.89, tablet 0.92, desktop 0.97). Every c1 hook and case is at or under 25 s projected:
+  - :238 [mobile]: hook 1 11.7 s, hook 2 15.4 s, case 11.6 s.
+  - :223 [mobile]: hook 1 15.9 s, hook 2 13.5 s, case 13.3 s.
+  - Tablet and desktop are lower.
+  - Worst unit: :997's u2 Prepared hook [mobile] at 20.9 s.
+  - u2 Draft case [mobile]: 20.3 s.
+  - Hook 1 is almost all Prepared set-up: 3.0 to 8.6 s raw, against 15.5 to 19.2 s in the single hook before.
+  
+  Not yet done:
+  - #1014's PR body still says "to be added". On resume dev938 adds the tables.
+  - The readings go to master for its word.
+  
+  Then #1014 joins the queue after #1021. Resumable.
+- **QA** (a3070f1c5b9911ed0): pause commit cc02b1a0. Not yet done: the cbd917bf read, and placing #1019's two flaky lines (estimate-review:645 [mobile] under DEF-079, estimate-tree-names:425 [mobile] under DEF-161 finding 1). The AQP-1 comment waits too. Resumable.
+- **Background waits dropped:** the orchestrator's wait on #1013 and cbd917bf (buzc8eeho, read-only gh polling); QA's monitors bnnno5cd7 and bse2r3xex (stopped by QA); lane-def158's #1021 wait (stopped).
+
+**Rulings this session:** DL-630 to DL-650. The main ones:
+- DL-633: job limit 50 min.
+- DL-641: the orchestrator updates branches.
+- DL-643 to DL-645: the unzipper advisory, option A. G8-C-AUDIT-UNZIPPER is **met** (Stage 7 green on f12403c7's push). RISK-041 is back to watch.
+- DL-646: DEF-192 re-typed Test budget, with the hook-fix route.
+- DL-647: ignore-restore joins DEF-085 narrowly; DEF-193; the remove-price:300 watch.
+- DL-648 and DL-649: RISK-031 strict count; DEF-184 closed; the away-from-head DEF-085 watch.
+- DL-650: DEF-188 stays Open Sev-3 with the step-line route; DEF-195; DEF-196.
+
+**Defects this session:**
+- Closed: DEF-158, DEF-184, DEF-190.
+- New: DEF-192 (AQP-558), DEF-193 (AQP-560, #1018), DEF-194 (AQP-561, #1020), DEF-195 (AQP-562, #1022), DEF-196 (AQP-563, #1023).
+- DEF-177: still not captured (11 pushes).
+
+**Open DL items waiting on master:**
+- QA's proposed DEF-079 trigger for estimate-review:645, to be sent with the placement.
+- #1014's projections (received, see dev938), for master's word.
+- The cbd917bf read results.
+
+**Delivery lead question queue** (unchanged, one at a time): DL-620 (8) H1 code before G8 (A recommended); DL-621 (5); DL-622 (9) with OQ-PM-32; DL-624 (7); Q-44; UXQ-1 and UXQ-2; Q-1 provider pair; DNS and mailbox requests by Fri 11 Dec; OQ-PM-30 and OQ-PM-31; Q-2 to Q-5; Q-45 to Q-50. Also still to relay: the recommended settings.json deny rule for kill-by-name commands.
+
+**Delete list adds:** throwaway/aqp-554-def188-probe and fix/AQP-556-ac2-hook-cut (#1009, closed unmerged). After the squashes: the merged fix/AQP-559-unzipper-override, fix/AQP-514-estimate-warning-budget and fix/AQP-553-treatments-budget, and the worktree `lane-unzipper`.
+
+**Follow-ups:** GitHub #1016 (leftover `buffers` licence entry). CR-04 import reader condition in `docs/04-architecture/cr04-customer-master-sizing.md` r4 (DL-645).
+
+**Standing rule (DL-629):** no agent runs taskkill, Stop-Process or a kill by image name; kill only by a PID that the agent started itself.
+
+## Daily update (2026-12-07 later, orchestrator)
+
+> This section wins over everything below for anything it names.
+
+- `master` = **202c3633** (#987). Push run 47780251687: attempt 1 red on `estimate-review-tree-area:616` [mobile] (DEF-189); attempt 2 (shard 1 only) green. Counts as green for the DL-608 pre-squash check (DL-618 (c)), not as a clean push. RISK-031 0 of 2; DEF-184 count unchanged.
+- **Merges this session (PR → squash):** #979 → 41f021d1; #978 → e2a2670e; #980 → e8c43255; #938 → 97869b2e (DEF-174 slice 3b; page-size ceiling 197,000 B until G8 per the delivery lead's answer A, DL-613); #987 → 202c3633.
+- **Holds:** Dependabot #894, #677, #676, #674, #632, #476 until after G8. #921 and #836 drafts, untouched. #981 to #986 and #989 closed throwaways.
+- **Open:** draft **#991** (AQP-555, DEF-189 `:616` test-only split; first run 47789012387 green, three of four cases still project over 25 s; iterating; one test file only, no `ci.yml`). Then the DL-619 focus probe (throwaway, `:312` at tablet, report by end of 2026-12-08; coordinator told in advance).
+- **Rulings:** DL-617 (DEF-188 trace), DL-618 (DEF-189 Sev-3 P2, test-only fix), DL-619 (DEF-188 stays Sev-3; probe allowed; E1/E2 go ahead now; DEF-174/AQP-540 closes after DEF-189's squash and the `:312` cause is settled, or master rules at end of 2026-12-08).
+- **DEF-152 E1/E2:** sheet `docs/07-qa/device-steps-DEF-152-E1-E2.md` ready (e19b2594). E1 step 1 PASSED earlier. The delivery lead is syncing the Railway fork from 728926b to master before the re-run.
+- **Release package:** READY (`docs/07-qa/rehearsal-step-sheet-reduced-2026-12-07.md`).
+- **DEF-177:** still not captured. If not captured by G8: one question, (a) safeguards (recommended), (b) waive, (c) hold.
+- **Delete list:** the delivery lead deleted these remote branches on 2026-12-07; cleared from the list: throwaway/aqp-540-size-drawer, -diag, -run-p, -run-q, throwaway/AQP-547-plant-red, throwaway/aqp-540-def149, throwaway/aqp-554-def188-trace. Its worktree `aqp547-plant` was clean and has been removed. Still to come: the DL-619 probe branch once it closes.
+- **Housekeeping for the delivery lead (not done by agents):** local branches of the deleted throwaways remain (throwaway/aqp-540-*, throwaway/AQP-547-plant-red, throwaway/aqp-554-def188-trace, plus older throwaway/AQP-216-evidence and -g6-evidence); a prunable scratchpad worktree (`merged-count`); many stale worktrees under `.claude/worktrees/`; uncommitted master memory files in records-u `.claude/agent-memory/`.
+
+## Resumed after pause 17 (2026-12-07 ~04:10Z, orchestrator)
+
+> This section wins over everything below for anything it names. The delivery lead shut the PC down at about 03:30Z; no pause 17 resume point was written by the previous orchestrator (a46e030fa3036b0e6, not resumable). State below was checked by the delivery lead at about 04:06Z and re-checked by the new orchestrator.
+
+- `master` = **def433de** (#975, the DEF-177 diagnostic). Push runs 47738873159 and 47738873076 green.
+- Merged since pause 16: #965, #940, #962, #966, #937, #956, #935, #941, #942, #970, #943, #972, #975.
+- records-u = 6738f73f, clean, in sync (DL-601 recorded).
+- **#979** (AQP-540, ux-spec 0.44, LT-6 phone drawer): master GO (DL-601); run 47739606938 green, attempt 1, 0 behind def433de.
+- **#978** (AQP-550, DEF-184 phase line, test-only, draft): run 47739282865 green on b574df36 (a check run, DL-599 note (5) (2)). Local unpushed `9ec46339` (the "Lead open" split into sign-in and page to heading) in worktree def184-phase.
+- **Order (DL-601 (3)):** #979 squashes first; #978 then merges `master` and pushes with `9ec46339` in one push; that run is its run of record.
+- **#938** (DEF-174 slice 3b, merges LAST): worktree def174-3b holds unpushed `36d825a9` plus uncommitted edits (leave-guard.tsx, row-press.ts, tree-column.tsx, estimate-review-tree-area.spec.ts, leave-guard-history.spec.ts, row-press.test.ts) and untracked `leave-asking.ts` and `tests/unit/leave-asking.test.ts`. A developer commits them; never discard. Last CI run 47733385685 failed "Stages 1 to 11". Waits on master's and the ux-expert's ruling on when the phone drawer closes during a slow row load (the drawer staying open breaks the leave-guard tests). Page size provisional 196,415 B against DL-584's 195,100 B (master 195,070 B); one size question to the delivery lead once measured on a green run.
+- Other open: #921 (AQP-507, draft), #836 (AQP-441, draft). Dependabot #894, #677, #676, #674, #632, #476 untouched until after G8.
+- DEF-177 provisional Sev-2 (if not captured by G8: one question (a) safeguards, recommended; (b) waive; (c) hold). DEF-186 (reduced-motion placeholder, Sev-3) blocks nothing. T8c end of Wed 9 Dec (RISK-044). G8 forecast about Mon 14 Dec (11 to 15).
+- With the delivery lead: confirm Railway's deployed commit (ac046b7f or later, then A1/A2/A3/A9 hand checks); DEF-152 E1/E2 step-level results per device; the install rehearsal (`docs/07-qa/rehearsal-step-sheet-2026-12-06.md`); customer point 2.
+
+## Daily update (2026-12-07 early, after the usage-limit stop, orchestrator)
+
+> This section wins over everything below for anything it names. The pause 16 resume point below still holds for anything this section does not name.
+
+**Master and merges (5 to 7 Dec):**
+- `master` = **db578b35** (#943, ux-spec 0.42, folder path or link words, DEF-173). Squashed 2026-12-06 20:44Z; parent f607cc73, tree equal to head 59053a29 (DL-596, DL-598 (1)).
+- Merged since the pause 16 records:
+  - #937 739ee091
+  - #956 bead53ce
+  - #935 11f813ef (DL-586)
+  - #941 728926b1 (DL-588)
+  - #942 ac046b7f (DEF-174 slice 3a, DL-590)
+  - #970 f607cc73 (DEF-183 partial fix, DL-595)
+  - #943 db578b35
+- Master push runs read clean:
+  - 47653500402 (bead53ce);
+  - 47656865066 (11f813ef). That is the CI run; 47656865037 is the Windows package run.
+  - 47661265777 (728926b1);
+  - 47665971424 (ac046b7f);
+  - 47699502096 (db578b35): attempt 1, zero flaky lines.
+- 47675249955 (f607cc73) was green, but W-915 fired on it (see DEF-177 below).
+- Page budget: `/estimates/[code]` 195,070 B against the DL-584 ceiling of 195,100 B (30 B left); `/queue` 194,791 B.
+- Railway: the delivery lead ran Part H ("Railway updated now and the changes looks good"). The deployed commit is bead53ce or later, not yet confirmed.
+
+**Open PRs, in merge order (DL-596, DL-598, DL-594 note (6)):**
+1. **#972** (docs/AQP-540-ux-f4-amendment, ux-spec 0.43: F4 amendment; LT-7 order, QLT-13 heights, "Even rows" (6) PF-21c, the LT-6 panel row-choice clause, the "Even rows" (2) wrap sentence).
+   - Master's ruling: CONDITIONAL GO (DL-596, note (1)). Conditions (a) and (b) are met; head 7c47ad46 has master merged in.
+   - Next: squash on a green attempt-1 run, check the parent and tree, then report the sha.
+2. **#975** (fix/AQP-543-w915-diagnostic): DEF-177's failure-only diagnostic, in `estimate-tree.spec.ts` only.
+   - Master accepted the diff (DL-598).
+   - Before the squash: correct the DL citation (local ea12066b) and merge master after #972, in one push; then a fresh attempt-1 green run.
+   - Due by the end of Mon 7 Dec (RISK-045). It is removed when DEF-177 closes.
+3. **#938** (DEF-174 slice 3b, the tree area). It merges LAST, under DL-593 and DL-594 with notes (1) to (6).
+   - Round 1: REQUEST CHANGES (6212010806). The fix push 7f9b2d23 went up.
+   - Round 2: REQUEST CHANGES (6212357929). Its check run 47681093325 is red, with 23 failures.
+   - Open findings:
+     - QLT-22, Blocker (test-only);
+     - QLT-20, Critical (phone drawer row press, LT-6);
+     - QLT-21, Critical (the title under the sticky bar after the tablet panel collapse; DL-594 (2b));
+     - QLT-04 and QLT-16, Major (local 7dd24bd2 covers them; round 3 checks).
+   - The ux-expert's views on QLT-21 and QLT-22 (2) went to the developer on 7 Dec.
+   - Next: the fixes, then one push that merges master after #975, then round 3, then the run of record (0 behind, attempt 1). Its 11b figure goes to master for the single page-size question.
+   - That question also carries information lines for the LT-6 first-paint fix (about 0.2 KB of inline HTML, 0 B against 11b) and the DEF-177 guards (about 56 to 90 B).
+
+**Defects and risks:**
+- **DEF-177** (AQP-543, GitHub #949), keyboard Delete then Enter opens no confirm, `estimate-tree.spec.ts:923` [tablet], W-915:
+  - It is now a **provisional Sev-2** (DL-597, note (1)), and it blocks master's G8 recommendation while it stays open.
+  - Cause undecided: paths A to D. There is no attempt-1 trace (trace mode is on-first-retry).
+  - RISK-045 (12): the diagnostic must merge by the end of Mon 7 Dec, and the first capture with it in place decides the fix.
+  - If nothing is captured by G8, one question goes to the delivery lead: (a) build the guards, which master recommends; (b) release as a known issue; (c) hold.
+- **DEF-183** (AQP-549, users axe scan) stays OPEN.
+  - Its closure term is now "a master push at or under 20 s at every width after projection to a 1.65 draw" (DL-597).
+  - #970 was a partial fix (DL-591, DL-595).
+- **DEF-184** (estimate-cleared :84 and :155 near budget): evidence added, and the trigger has not fired.
+- **DEF-057 AC-10**: the third PR attempt-1 failure did not meet the reopen trigger, because no refresh ran.
+- **LT-6 first-paint stored tree width** (SCR-05 and SCR-06): one Sev-3 UI defect to be filed by QA. It is fixed by its own hardening PR after #938, on DL-594 note (3) terms.
+- **RISK-044** (3b against T8c, end of Wed 9 Dec): **12** after round 2 (DL-598).
+- **RISK-031** (CI time-outs): unchanged.
+- **Next.js notice** (DL-598 (4), note (1)): next 16.4.5 has no advisories, and nothing built is affected. The delivery lead's housekeeping list gains: run `npm ci` in the main checkout and the stale worktrees, and in any local copy shown to the customer.
+
+**Hardening and after-G8 items added:**
+- QLT-08 (#973) and QLT-10 (#974), tech-debt, DL-594 note (4).
+- QLT-12/13/14, QLT-25/26/28/29/30, and the DL-581 note (6) clarity point.
+- QLT-10 Engineer held-picture test.
+- The DEF-183 full fix and DEF-184.
+- After G8: CI artifact upload (DL-580 (iv)); an optional move to Next.js 16.4.6 or 16.5.0.
+
+**G8 forecast:** about Mon 14 Dec, range Fri 11 to Tue 15 Dec (DL-548, DL-593). It depends on #938 and on DEF-177.
+
+**Standing items:**
+- Hand checks A1, A2, A3 and A9 need ac046b7f or later, plus the 3b touch check after the 3b merge.
+- DEF-152 E1/E2 device steps are with the delivery lead (`docs/07-qa/device-steps-DEF-152-E1-E2.md`).
+- Dependabot #894, #677, #676, #674, #632 and #476 stay untouched until after G8.
+
+## Resume point (2026-12-05 03:05Z / 22:05 PC clock Fri 4 Dec, pause 16, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. Pause 15 below still holds for anything this section does not name.
+
+**State at the pause:**
+- `master` = **7d256244** (#955, cross-spawn 7.1.1, DL-561).
+  - Push run 47466576165 green; Windows run 47466576185 green.
+  - But only through retries: `estimate-tree.spec.ts:484` [tablet] (DEF-176) and `:915` [tablet] (DEF-177) each failed on attempt 1 and passed on retry.
+  - Both were in shard job 145504767490, about 1.45 times slower than the other shards.
+- **The DL-551 freeze holds (DL-562).** It lifts only after #948 (or the #946 revert) has squashed and QA has read its master push.
+- G8-C-AUDIT-CROSS-SPAWN is **closed** on 7d256244 (QA 8c22c39d, DL-562 (2)).
+- No agent is running. heavy.lock is free, and nobody holds it.
+- Every worktree is committed. The only unpushed commit is #948's local `628cf6eb`, held back on purpose (see below).
+- CI runs in progress at the pause were left to finish by themselves; they are listed per PR below. The watcher is stopped.
+- Containers: only `accucut-demo-db` (the demo copy, not touched) and an unrelated another project's database container. No local builds or Playwright.
+- **Merging master since the restart:** developers use only the exact allowed forms, each as a single command on its own line:
+  1. `git fetch origin`
+  2. `git -C "<worktree>" config core.editor true` (once)
+  3. bare `git merge origin/master`, or `git -C "<worktree>" merge origin/master`
+
+  Any form with flags, or chained with other commands, is denied by the `git merge origin/master *` rule.
+
+**Merged since pause 15:** #955 (squash 7d256244, R-AUDIT).
+
+**Recorded since pause 15 (records-u):**
+- f40c4bfb: the #948 round 3 review. REQUEST CHANGES: QLT-13 Blocker, QLT-14 Major, QLT-15 Minor.
+- 8c22c39d: QA closed the audit condition and logged DEF-176 occurrence 2 on master and DEF-177 occurrence 4, the first on master.
+- 982c6043: **DL-562**, freeze status.
+- 20ae589c: the #952 combined review, IN PROGRESS, no verdict.
+  - Provisional counts: 0 Blocker, 0 Critical, 1 Major, 4 Minor, 2 Info.
+  - **QLT-01 Major:** while the guard is pending or stalled, in-portal link clicks (nav, bell, logo, "Change password") and browser Back still leave silently with an unsaved value. That is outside DL-555 (3)(A)'s listed ways out, but inside "no way out proceeds silently". Master to rule: (a) add a capture-phase link-click check to the fallback, with Back as a residual; or (b) both paths a residual with a follow-up.
+  - Minors QLT-02 to QLT-05: a double confirm during settle; the guard-failed notice is partly untrue (ux-expert); the grace constant is not tied to the guard's; no test of the guard arriving after typing, or of the failed path.
+
+**DL-562 terms (use these):**
+- **#948 time-box: 08:17Z Sat 5 Dec**: the later of #955's squash (02:16:55Z) plus 6 h, or 04:30Z. Earlier reports said 04:30Z; that was wrong.
+  - If it is missed, #946 (the revert, CLEAN at b98be951) takes the lane at once.
+  - One of the two must merge before G8.
+- Then #937, then #940, one at a time. Each needs a fresh run of record at 0 behind, plus master's ruling.
+- **`:484`** failing on a run of record after the fix or revert is on master: no re-run; it goes to master.
+- **`:915`:** one re-run of the failed jobs is allowed only if all of these hold:
+  - it is the sole failure;
+  - the shard ran more than 1.10 times the median of the other three;
+  - it fails at line 975 (the dialog not found);
+  - the PR touches no tree or delete code.
+
+  On a normal-speed shard (1.10 or less) it is DL-554's Sev-2 branch, with no re-run. **#942** keeps DL-554 (2): `:915` must pass on attempt 1 at all three widths.
+- DEF-177 stays Sev-3. A second `:915` failure on a master push, at any speed, goes to master the same day.
+- QA is to correct DEF-177's trigger wording to DL-554 (1), where both conditions must hold.
+
+**Per PR at the pause (heads all pushed unless noted):**
+1. **#948 DEF-176 fix B** (worktree rowactions-tabfocus):
+   - **Origin head `aa9661de`:**
+     - round 3 test fixes `4840c2bb`: QLT-13 reveal before (ii); QLT-14 a cheaper hold with `route.fallback()`; QLT-15 an `isClosed` guard;
+     - the TEMPORARY no-replay commit `4ddabe6b` (red proof only);
+     - the master merge.
+   - **Red-proof run 47467043501:** Stages 1 to 11b green, 11b = **192,910 B** (stand-in only). E2E shards unread at the pause.
+   - **Local, unpushed: `628cf6eb`.** It restores the DL-559 replay; its source is identical to 3966f992. It is held back so the push does not cancel the unread red-proof run.
+   - **Next:**
+     1. Read (i) to (iv) on 47467043501. (i) and (ii) must fail by assertion; (iii) and (iv) must pass. If (ii) times out again, report the failing step first.
+     2. Merge master again if it has moved, then push `628cf6eb`. That run is the run of record, about 30 to 40 min.
+     3. Read 11b against 193,500 B.
+     4. Reviewer round 4 must close QLT-13 before the merge.
+     5. Add "4ddabe6b is red proof only" to the PR body.
+   - **The 08:17Z time-box will likely pass during the pause.** On resume, either master re-bases the time-box for the pause, or #946 goes in.
+2. **#952 DEF-178 part A (Sev-1)** (worktree leave-guard-fix):
+   - Head `5f51252d`, 0 behind 7d256244, part A only.
+   - Part B moved to AQP-545, by the orchestrator within DL-560, because B as built showed the notice before the retry, against DL-555.
+   - Run of record **47469178977**, unread.
+   - Red proof: #953 run 47427005179, both A cases red at three widths by assertion.
+   - **Next:** master rules on QLT-01; read the run of record; the reviewer finishes round 1 (verdict, PR review, label, Jira); master's merge ruling.
+   - Deadline: end of Wed 9 Dec.
+3. **#956 DEF-179 / AQP-545** (same worktree, branch fix/AQP-545-autosave-retry-notice):
+   - Head `549b5c5f`. It adds a `gaveUp` state, so the notice shows only after the retry fails.
+   - Fix run 47469978127, unread.
+   - Red proof: draft **#957** (`9dab88e2`, run 47470087859), never to merge.
+   - The 4th mobile request is still unexplained; read it from #956's request log.
+   - It needs its own §9(2) combined review after #952's.
+   - `tests/e2e/support/chunk-gate.ts` is added by both #952 and #956: whichever merges second takes #956's superset.
+4. **#937 DEF-172, #940 DEF-173:** green and CLEAN on older bases. They wait for the freeze. Then each updates to master, takes its run of record and gets master's ruling. #943 (docs) goes in a gap.
+5. **DEF-174** (one developer, worktrees def174-card / -fix / -form):
+   - **#942 3a** `d9696a14`, 0 behind. Run of record 47467196676:
+     - Stages 1 to 11b green, which proves the capture fix against the verbatim master TreeNode;
+     - 11b **192,928 B**;
+     - shard 4 green, shards 1 to 3 unread; `:915` must pass on attempt 1.
+
+     PR body and Dev Record not yet written.
+   - **#935 slice 1** `45562c1f` (run 47467293653) and **#941 slice 2** `e5437f84` (run 47467366570): early signals only, unread.
+   - **#938 3b:** parked until 3a merges. Its ceiling question goes to the delivery lead once measured.
+
+**Order on resume:**
+1. Read the unread runs above.
+2. #948's run of record (or #946, per the time-box), then reviewer round 4, master's ruling, squash and QA's F3. The freeze lifts.
+3. #937.
+4. #940.
+5. #952, after QLT-01, its review and the ruling.
+6. #935 and #941.
+7. #942.
+8. #956.
+9. #943, in a gap.
+10. 3b, last.
+
+Close the throwaway drafts #953 and #957 once their red runs are cited in the merged PRs.
+
+**For the delivery lead:**
+1. **Clean-up:** agents were denied these deletions, and the orchestrator did not make them:
+   - two untracked temp files in worktree def174-card: `tests/unit/zz-capture-tmp.test.ts` and `src/components/features/estimate-workspace/tree-node-base-tmp.tsx`;
+   - `red-index.tmp` under `.git/worktrees/`, from the leave-guard-fix worktree.
+2. The #948 time-box against the pause (see PR 1 above).
+3. Dependabot PRs #894, #677, #676, #674, #632 and #476.
+4. Disk is at 95% (14 GB free).
+
+**G8 forecast:** about Mon 14 Dec (range Fri 11 to Tue 15 Dec), per DL-548. T8a (DEF-172 and DEF-173 squashed by end of Sat 5 Dec) still fits per DL-562 if the pause is short.
+
+## Resume point (2026-12-04, pause 15, delivery lead's graceful pause, orchestrator)
+
+> This section wins over everything below for anything it names. **On RESUME the three customer items come FIRST.**
+
+**State at the pause:**
+- `master` = **89b97fc0** (#930, DEF-170, squashed under DL-546).
+- No agent is running.
+- heavy.lock is free: the DEF-172 developer removed its own lock, and the DEF-174 developer never took one.
+- Every developer worktree is clean and pushed.
+- No local server or container was started this session.
+- CI runs already in progress were left to finish by themselves:
+  - master push 47314998119 on 89b97fc0;
+  - #931's checks.
+- The Railway preview still runs e4d7e6dd. Only the delivery lead touches it.
+
+**Merged since pause 14:**
+| PR | What | Master after |
+|---|---|---|
+| #926 | AQP-534, DEF-168 Send back focus | 7ae8dce1 (DL-541: 194,100 B ceiling until G8) |
+| #930 | AQP-536, DEF-170 Unlock focus | **89b97fc0** (DL-543 (5), DL-546; Stage 11b 194,035 B) |
+
+**Recorded since pause 14:**
+- DL-544, then DL-545: the delivery lead's "B: accept all three". DEF-171 lists A and B are G8 accepted known issues, fixed by Fri 11 Dec. The release-notes line is worded in DL-545 (4).
+- DL-546: GO on #930. QLT-01 Minor goes after G8 with #927 (comment on #927).
+- The AQP-536 narrow review is in `docs/06-reviews/AQP-536/combined.md`.
+
+### The 3 customer items (delivery lead, 4 Dec; brief at scratchpad `customer-fixes-2026-12-04.md`, copied below)
+
+The customer found them on the Railway preview (e4d7e6dd). **None is fixed on master 89b97fc0**; each developer checked the code.
+
+| Item | Defect / Jira / GH | Root cause | Branch, head, PR | State at pause | First step on RESUME |
+|---|---|---|---|---|---|
+| 1. Session ended screen: the notice only in the tab whose session ended; a new tab or browser gets plain sign-in | DEF-172 / AQP-538 / #932 | The session cookie outlives the 12 h token by 7 days (STORY-01.06 AC-3) and is shared by every tab. A new tab with the dead cookie gets SCR-26. A new browser already gets sign-in. | `fix/AQP-538-session-ended-tab`, **62ebc2a6**, worktree `def172-fix`. No PR. | A per-tab `sessionStorage` marker is set by the portal layout and the sign-in form. SCR-26 sends an unmarked tab to plain sign-in, failing open if storage or JS is blocked. CSP gets 2 hashes, no unsafe-inline. Expiry, cookie flags and server auth are untouched. 26 unit tests; 4 red with the fix reverted. E2E written for CI. tsc, lint and the full Vitest suite have NOT run. | Take the lock. Run tsc, lint and Vitest, fix, push. Open the DRAFT PR "AQP-538: DEF-172 session-ended notice only in the expired tab", Refs #932. |
+| 2. Assign task network folder accepts local, UNC and mapped-drive paths and URLs; shown as plain text | DEF-173 / AQP-539 / #933 | `pathProblem` accepts UNC only, form and server alike. **The DB CHECK `ck_tasks_folder_path_is_unc` (migration 20261113120000) also refuses it, so a new migration is needed** (BEGIN/COMMIT wrapped, with a rollback note). | `fix/AQP-539-network-folder-paths`, **52974ba0**, worktree `def173-fix`. No PR. | `isFolderPath` accepts UNC, drive and mapped paths and URLs (http, https, file, ftp, smb). It refuses control and bidi characters and anything over 500, and javascript:, data: and vbscript: are never stored. The display sites were mapped: queue, reassign, workspace card, SCR-06 head, emails (escaped). Excel doesn't export it (guard test). Audit doesn't hold it. Tests are written. **Nothing has run.** | Make `FolderPath` take a null url. Add the migration and its test. Run tsc, lint, the unit tests and the integration assign test under the lock. Open the DRAFT PR "AQP-539: DEF-173 …", Refs #933. Flag the SCR-04 message and hint wording to the ux-expert. |
+| 3. Lead or Admin on an Engineer's estimate gets the Engineer's screen (legends, completeness indicators, layout) plus their extras; NFR-002 kept | DEF-174 / AQP-540 / #934 (relates to AQP-488, DEF-131) | A design decision: ruling `lead-admin-edit-inputs-2026-11-27.md` §4.7(a) said "not drawn", and `review-tree-panel.test.ts:94-95` pins it. The SCR-06 mock-up draws the icons and both legends, so this is a "build must match design" defect. The data is already loaded (`getPartForm` tree). | `fix/AQP-540-lead-admin-engineer-screen`, local only at 89b97fc0, worktree `def174-fix`, nothing committed. | **Sizing** (from reading the code): slice 1, icons and Row status legend on both Lead trees, 4-5 h, expected 0 B first load; slice 2, editable-form parity (real surface-treatment control, hints, no "Not entered"), 4-6 h; 3a, card head with row count and form card, 3-4 h; 3b, the Engineer's drawer, tablet toggle and Tree width resize, 14-20 h, high risk to the 65 B of room. **Slice 1 was approved to build.** The design is in the developer's hand-off: a shared `CompletenessMark`, the id map in review-page.tsx, `StatusLegend` in both feet with the DL-465 reserve, and the row aria-label gaining the status words. | Write the red tests, push, open the DRAFT PR "AQP-540: DEF-174 slice 1, …", Refs #934. Slices 2, 3a and 3b wait for the delivery lead's answer (below). |
+
+**Master's freeze ruling: DL-547** (the delivery lead overrode the freeze for these three only; not a precedent).
+- **T1 to T9 merge terms:**
+  - red first, then the run of record green on attempt 1 at 0 behind;
+  - the new cases pass on attempt 1 at all three widths, and the test counts match;
+  - Stage 11b `/estimates/[code]` is read by hand against 194,100 B and the ceiling is NOT raised. If a fix doesn't fit, the `RowActions` trim (G8-C-FIRSTLOAD-194) may come forward as its own PR;
+  - the scope stays as ruled;
+  - "Refs #932", "Refs #933" and "Refs #934" in the PR bodies, with no closing keyword;
+  - master rules on each PR the same day, and each squash uses `--match-head-commit`;
+  - each defect closes on QA's reading of the first green master push after its squash.
+- **Order:**
+  - **#931 merges BEFORE any of the three takes its run of record**; otherwise that run is void.
+  - **DEF-174 merges last**, because it shares `review-head.tsx` with DEF-173.
+- **The §9 (2) combined review is needed for ALL THREE.** DEF-172 counts as sign-in (F2). Its scope excludes the expiry, the Auth.js options, the API 401 and the return-path rule; if the fix needs any of them, it stops and goes to master.
+- **DEF-173:**
+  - The `file:` link is **kept for UNC paths only**. Every other form, http and https included, is plain text with Copy path.
+  - Its migration triggers a **partial rehearsal repeat** after the last merge, from the release package: install as an update so the migration runs, both services start, one task with a drive path and one with a UNC path, and one backup and restore.
+- **DEF-172 and DEF-174:** no rehearsal repeat. After DEF-174's last slice, the hand check A1 and the DEF-131 ED-32 check are done. The review-page speed reading for decision 4 is taken on a Nightly at or after that head.
+- **The main rehearsal hasn't run yet.** It should run on a package rebuilt from current master; the prepared e2483eb package lacks #801's README row.
+- **Final regression:** not repeated in full. QA re-reads a scoped set of suites on each master push.
+- **G8 statement:** it lists every commit in `git log <rehearsed>..<release>`, each with its F3 class and evidence, plus both package hashes. This corrects DL-542 and DL-546.
+
+**Waiting on the delivery lead (one at a time, through the coordinator):**
+1. **DEF-174 scope, master's question (DL-547), replacing my A/B/C draft.** The coordinator had my draft at the pause; send master's wording on resume.
+   > The customer's third item is sized at four parts. Three of them (the legend and icons, the same editable form, the card look: about 11 to 15 hours) fit before G8, which moves to about Wed 9 Dec. The fourth (the side drawer, its toggle and resizing: about 14 to 20 hours) would move G8 to about Mon 14 Dec at best and would almost certainly need the page-size limit raised again.
+   > **A (recommended):** the first three parts before G8; the drawer in the first update after G8, accepted in writing for G8.
+   > **B:** all four before G8.
+
+   Under either answer, the ux-expert records the reversal of ruling §4.7(a) and ED-33 in the ux-spec on a fresh docs branch from master. The wording is ready as items A to D in its hand-off. Its open point (the figure sentence sits at the top of the tree panel while the mock-up puts it between the legends) goes to the ux-expert for slice 3a.
+2. ~~DEF-173 UNC link~~: settled by DL-547 (UNC link kept; all else plain text).
+3. As before: the iPhone steps (DEF-152) by Sat 5 Dec; hand checks A1, A2, A3 and A9 (ED-32); the customer's 17-item reply; G8 decisions 4 and 5.
+
+**Other open items:**
+- **#931** (docs, ux-spec 0.40 "Focus after Unlock"): updated to 89b97fc0, head **02e181bf**, CI running at the pause, not merged. On resume: if it's green and 0 behind, squash (docs-auto). Otherwise update and wait. It must merge before the G8 recommendation (DL-546).
+- **DEF-170 F3 (QA): NOT read.** DEF-170, AQP-536 and #928 stay open. On resume, QA reads master push run 47314998119:
+  - the 6 instances at `unlock.spec.ts` :304 and :319, on attempt 1;
+  - `estimate-send-back.spec.ts`, the SCR-06 axe scans and the watches W-915, DEF-158, DEF-144 and G8-C-DEF053;
+  - name the red run's approve.spec.ts:312, :349 and estimate-cleared.spec.ts:155 against DEF-144.
+  
+  Then QA closes, citing DL-543, DL-544 and DL-546. A red, flaky or retry on any of the 6 goes back to master the same day.
+- **Release plan 5.5:** the product-manager adds the DEF-171 known-issue line, worded as in DL-545 (4), with the G8 release notes.
+
+**Open defects that gate G8:**
+| Defect | Sev | Closes on |
+|---|---|---|
+| DEF-152 | 1 | the delivery lead's iPhone and iPad steps by Sat 5 Dec |
+| DEF-087 | 2 | rehearsal restore, P6 and P13 (rehearsal results not yet received) |
+| DEF-163 | 2 | rehearsal rows P3a, P4b and P4c |
+| DEF-131 | 2 | ED-32 by hand (Appendix A9) |
+| DEF-170 | 2 | F3 on run 47314998119 |
+| DEF-172, DEF-173, DEF-174 | 2 | their PRs (customer-reported, 4 Dec) |
+
+DEF-171 is a G8 accepted known issue (DL-545), so it doesn't gate.
+
+**G8 (DL-547):** about **Wed 9 Dec (range Tue 8 to Thu 10)**, moved from about Mon 7 Dec. It holds if:
+- DEF-172 and DEF-173 merge by the end of Sat 5 Dec; and
+- DEF-174 slices 1, 2 and 3a reach their runs of record by the end of Mon 7 Dec.
+
+If that slips, or a slice needs a server, route or step-up change, master reports to the delivery lead that day (T8). Slice 3b would put G8 at about Mon 14 Dec.
+
+**First steps on RESUME, in order:**
+1. Check heavy.lock, the worktrees and `master`.
+2. **#931 first:** squash if it's green and 0 behind; otherwise update it and wait. It must merge before any customer PR takes its run of record (DL-547).
+3. Ask the coordinator master's DEF-174 scope question (above), if it's still open.
+4. Resume the three customer developers in parallel, each in its own worktree, with one heavy process at a time:
+   - DEF-172: tsc, lint, Vitest, then the draft PR.
+   - DEF-173: `FolderPath` null, the migration and its test, the checks, then the draft PR. Keep the UNC link only.
+   - DEF-174: slice 1 red tests, then the draft PR. Slices 2 and 3a follow if the answer is A.
+5. QA: DEF-170 F3 on run 47314998119.
+6. On each customer PR:
+   - green CI;
+   - the §9 (2) combined review (all three);
+   - master's ruling the same day;
+   - squash, with DEF-174 last;
+   - report each open and each merge to the coordinator;
+   - QA's F3 on each master push.
+7. After the last merge: the partial rehearsal repeat for DEF-173, plus the main rehearsal on a package rebuilt from current master.
+
+## Resume point (2026-12-03 22:55 PC clock, pause 14, delivery lead's graceful pause, orchestrator)
+
+> Superseded by pause 15 above for anything it names.
+
+**State at the pause:**
+- No agent is running.
+- heavy.lock is free.
+- The only container is accucut-demo-db, left untouched.
+- Every worktree is clean and pushed.
+- `master` = **c06a4496** (after #801).
+- CI runs already in progress were left to finish by themselves.
+
+**Merged today, 3 Dec** (all under the DL-532 freeze rules):
+| PR | What | master after |
+|---|---|---|
+| #910 | DEF-164 "/" redirect | e2483eb6 |
+| #915 | send-back tests, QLT-G-01 | df8e94d9 |
+| #912 | DEF-165 harness | 8b7edb73 |
+| #916 | architecture v0.73, STD-G-05 | c4d01dd6 |
+| #801 | G-MD-1 install-guide row | c06a4496 |
+
+Also #899 (docs), #903, #904 (SCR-21), #905 and #907 (Excel styling), and #901 (DEF-163).
+
+**Open PRs, with the next step for each:**
+| PR | Branch / head | State at pause | Next step on RESUME |
+|---|---|---|---|
+| **#922** (AQP-533, DEF-167 plus DEF-131 ED-4/ED-9 cases) | fix/AQP-533-lead-enter-calculate, **ff0caa5b** | Master ruled GO (**DL-539**). Updated to c06a4496; Stages 1 to 11b green, E2E pending | Check DL-539 U1 to U5: attempt 1 fully green; E2E = master push + 12; both Vitest totals = master push + 8; Stage 11b `/estimates/[code]` at or under 194,000 B. Then squash with `--match-head-commit`. QA then does the scoped re-read on the first green master push; DEF-167 closes there. **Squash before #926.** |
+| **#919** (AQP-532: G8-C-UX05 / DEF-166 mock-ups, ux-spec 0.39, the SCR-02 wording, the Send back entry, the DEF-168 focus rule) | docs/AQP-532-scr05-mockup, **7d4725eb** | Docs only; 3 of 4 E2E shards green | Squash on green (docs-auto, F4). If it's behind, update and re-run. QA then repeats the DEF-166 searches on the merged master and closes DEF-166. |
+| **#926** (AQP-534, DEF-168 focus fix; **draft**) | fix/AQP-534-send-back-focus, **8df306fb** | Failing-first proof done (run 47247416489: the 4 new cases red at three widths). The fix run 47259439567 is **RED in Stages 1 to 11b**: `tests/security/quoted-restricted.test.ts` AC-8 counts 3 importers of `mark-quoted-ids`, expected 2, because unlock-button.tsx now imports it. No Stage 11b figure yet. | Resume the developer with **option (b)**: loosen NO security guard. Keep the five notice ids as literals in `unlock-ids.ts`, with a unit test holding them equal to the originals (the existing ACTIONS_BAR_ID pattern). Revert the importer-list edits in `estimate-review-architecture.test.ts`, except the estimate-review.tsx entry the fix needs. Run `tests/security` locally too. Then: (1) after #922 squashes, update with master; (2) CI green, and read the Stage 11b `/estimates/[code]` bytes by hand against **194,000 B** (the script prints 200,000; DL-468 is binding); (3) the §9 (2) combined review, which checks DL-537 note (11): row 5 is reached only when rows 1 to 4 are absent, and in the Part B case the cleared notice wins; (4) master's ruling; (5) squash. The delivery lead chose **fix before G8** (DL-538). |
+
+**Open defects that gate G8:**
+| Defect | Severity | Closes on |
+|---|---|---|
+| DEF-152 | Sev-1 | the delivery lead's iPhone/iPad steps E1, E2, c1 and c3 by Sat 5 Dec (DL-533) |
+| DEF-087 | Sev-2 | the rehearsal restore, P6 and P13 |
+| DEF-163 | Sev-2 | rehearsal rows P3a, P4b and P4c |
+| DEF-131 | Sev-2 | ED-4, ED-6 and ED-9 on #922's master push, plus **ED-32 by hand** (Appendix A9) |
+| DEF-168 | Sev-2 | #926 |
+
+**Closed today:** DEF-150 (G8-C-DEF150-PROD met via #921, which stays an evidence-only draft), DEF-164, DEF-165 (on master Nightly 47246088132; G8-C-NFR9 met) and QLT-G-01.
+
+**Fixed after G8, not gating:** DEF-166 (closes with #919), DEF-169, #906, #908, #920 (the architect agreed "invalidate on issue"), QLT-G-03, and CR-03.
+
+**Rehearsal, Fri 4 Dec.** Test plan 0.3.218, section 14.9, plus checklist Appendix A, covers:
+- rows P3a, P4b, P4c, P6, P8, P9 and P9a (mail per DL-534), P10 and P13;
+- the export reading for G8-C-NFR10 (b) and PRF-F-04 (#575);
+- the Excel desktop re-check.
+
+The rehearsal Admin uses the customer's **test mailbox**, typed at the PC only and never recorded.
+
+**Waiting on the delivery lead:**
+- the iPhone steps (DEF-152), by Sat 5 Dec;
+- the hand checks in Appendix A: A1 parts tree, A2 contrast, A3 touch-drag, A9 ED-32, A10 only if needed;
+- the customer's reply to the 17-item "Please confirm by Sat 5 Dec" list (OQ-PM-19; master rules on any correction);
+- G8 decisions 4 and 5 in `docs/00-governance/g8-readiness-decisions.md`:
+  - 4: the PRF-811 / NFR-9 review-page speed reading. Ask it when the reading arrives.
+  - 5: written acceptance of the known limits at sign-off.
+- Note: master's DL-536 says G8-C-DEF150-PROD was met by the CI route, which was the coordinator's call; the delivery lead may overrule it.
+
+**G8:** recommendation about Mon 7 Dec (range 6 to 9). It may slip up to a day for DEF-168 (DL-538).
+
+**First steps on RESUME:**
+1. Check heavy.lock and the worktrees.
+2. Read #922's run. If it meets U1 to U5, squash it.
+3. Merge #919 on green.
+4. Resume the #926 developer with option (b), then work through its steps.
+5. Start QA's scoped re-read after #922 and the DEF-166 searches after #919.
+
+**Standing rules:**
+- No agent touches the Railway project, the sanprojects76 fork or the demo copy.
+- No local Playwright runs; the permission system denied them, and CI is the route.
+- One heavy process at a time: take your own lock and remove only your own.
+- Use the gh CLI for GitHub writes; the MCP token can't write issues.
+
+## Daily update (2026-12-02, resumed after pause 13, orchestrator)
+
+> This section wins over everything below for anything it names.
+
+**Merged today, all fully green and before the DL-528 / DL-529 C6 deadline:**
+- #904 AQP-528, the SCR-21 same-version notice: `master` 48b4dc0d. AQP-528 is Done.
+- #905, the SCR-10 Excel styling spec (docs): 611e22a7.
+- #907 AQP-529, the Excel brand styling: **371cf89e**. AQP-529 is Done. The files are the C2 list, only the two allowed assertions changed, and C5 perf is met (DL-529 note (5)).
+
+**Open now:** no open agent PRs. Dependabot PRs stay with the delivery lead.
+
+**DL-529 C5 PASSED (2 Dec).** The delivery lead opened a real download in Excel desktop and replied "Excel OK": no repair prompt, and the checklist was met. No revert is needed (DL-529 note (6)). QA still repeats the check in the final regression. Any styling change the customer asks for after the delivery lead's review is a new item, not a defect.
+- **Local demo copy:** rebuilt by the coordinator from `master` 371cf89e in the main session, with data kept, a backup taken, no migrations, all three build steps OK, and the heavy lock released.
+- **Railway preview:** still on e4d7e6dd. Only the delivery lead touches it.
+
+**Recorded today:**
+- **DL-530**, the CR-03 answers OQ-PM-20 to OQ-PM-29.
+- **DL-531**, two more answers:
+  - A-CR3-1 is closed: the Treatment / Color list is in a checkpoint.
+  - The CR-03 release installs as soon as it is ready, before the R1 sign-off. That was not the recommendation.
+- **PRD 0.71** and **release plan 0.62**.
+- **Risks:** RISK-042 is 6 (new trigger). RISK-043 is new, at 12, for a sign-off on a portal whose checkpoint meaning has changed. RISK-036 is restated at 12: H1 fix 2 is now required.
+- **DL-531 conditions, all after G8:**
+
+  | # | Owner | Change |
+  |---|---|---|
+  | C1 | product-manager | CR-03 release notes |
+  | C2 | QA | customer acceptance step |
+  | C3 | solution-architect | add-only migration, R1-over-CR-03 test and the way back, before CR-03 merges |
+  | C4 | QA and product-manager | R1 acceptance pack and KG-9 line, always included |
+  | C5 | **orchestrator** | **after G8, ask the delivery lead whether the sign-off that opens H1 includes the CR-03 step** |
+
+**Railway preview check** (the delivery lead allowed it; the coordinator ran GET /api/health only):
+- The client address there is the edge proxy's and it rotates, so the per-address sign-in limit is weak there. This was added to H1 issue #660 as a comment.
+- The worker is not running on the preview (/api/health returns 503). This is new issue #908. Linked follow-up: #906 (expired alerts dropped silently).
+- R1 is not affected. No URL or IP address went into any record.
+
+**Demo:** no local PC demo. The customer tests on the Railway preview, so no DEMO HOLD is coming. The preview takes **made-up data only**, and the delivery lead has been told.
+
+## Resume point (2026-12-01 22:28 PC clock, pause 13, PC reboot, orchestrator)
+
+> This section wins over everything below for anything it names. It was written because the delivery lead reboots the PC. **Nothing merges until RESUME, even if green.**
+
+**State at the pause.**
+- No agent is running. The heavy lock is free, and no agent container or dev server is running.
+- `accucut-demo-db` and the demo copy (port 3200, server and worker) are left as they are.
+- Every worktree is clean, and every branch is pushed.
+- `master` = **620037ac** (#903).
+
+**Open PRs. Merge order after RESUME: #904 and #905 (independent), then #907 (with or after #905).** Each merge puts the others behind (strict protection), so `gh pr update-branch` each one, wait for a fresh green run, then squash with `--match-head-commit`.
+
+| PR | Branch | Head (pushed) | CI at pause | Next step |
+|---|---|---|---|---|
+| #904 AQP-528 SCR-21 same-version notice (DL-528) | `feat/AQP-528-checkpoint-same-version-notice` | 090a3dbf98e54860dfe1b5fd6c39fb2a2d5d17ee, pushed | Stages 1 to 11b green; E2E shards 3 and 4 green, 1 and 2 pending (run 46800365923) | When fully green: check the files are the 5 in DL-528 C2, then squash. Earlier red: the confidentiality guard went 51 to 52; fixed in 814a19bf (no allow-list edit). |
+| #905 SCR-10 Excel styling spec, docs only (DL-529 C4) | `docs/AQP-1-excel-style-spec` | b1fafbf6c143871c932e4244aa3d984193f4dda9, pushed | **All green, CLEAN** at 22:26 | Squash on RESUME (docs-auto), if still 0 behind; otherwise update and re-run. |
+| #907 AQP-529 Excel brand styling, code (DL-529) | `feat/AQP-1-excel-brand-style` | 661c4b4c747c01d8aeb8f3fad7fc9e11f2fd3312 (the orchestrator's update-branch on top of 1c0c7426), pushed | Stages 1 to 11b green; E2E 4 shards pending | When fully green, and #905 is merged or merging: squash. C5 is met (DL-529 note (5)); the PR body carries the figures and "both perf files PASSED". Files: C2 list, 5 files. |
+
+**Deadline: DL-529 C6 and DL-528 C6.** #904, #905 and #907 must be squashed by the **end of Wed 2 Dec (PC clock)**. If one misses, it waits until after G8, with no date moved. Neither is a G8 condition.
+
+**After #907 merges:** the coordinator asks the delivery lead to open one real download in **Excel desktop** (DL-529 C5). A repair prompt, or a changed value, format or formula, is Sev-2, and the remedy is an immediate revert PR. QA repeats the check in the final regression.
+
+**Merged today (1 Dec):**
+- #895 (cross-spawn, 58a81e5c)
+- #882 (QLT-18, a6464f2b)
+- #897 (Railway guide, e4d7e6dd)
+- #901 (DEF-163 / AQP-527, be8d37f1; replaced #900 after the Gitleaks false positive, with the old branch deleted by the delivery lead)
+- #899 (migration-transactions note, ce4a6f57)
+- #903 (README P3009 step 0, 620037ac; closes #902)
+
+AQP-527 is Done.
+
+**Waiting for the delivery lead (none blocks G8):** CR-03 open questions **OQ-PM-20 to OQ-PM-29** (OQ-PM-24 closed). They are in PRD 0.69 section 12 and were sent to the coordinator. CR-03 is DL-527: after G8, sized at 43 to 64 h (`docs/04-architecture/cr03-checkpoint-master-data-sizing.md`).
+
+**Follow-ups logged, not in this window:**
+- GitHub **#906**: an expired (never-sent) alert is dropped silently, with no Admin notice; for the PM and BA, after G8.
+- DL-529 C7: a PM note on FR-066 and NFR-027, and a BA line in SPEC section 10, before G8.
+
+**Rehearsal (Fri 4 Dec):** test plan 0.3.210, section 14.9 rows P3a, P4b and P4c (deploy lock, foreign-owned root, interrupted update), plus the AQP-355 mail check (DL-522).
+
+**Standing rules:**
+- No agent touches the Railway project or the fork `sanprojects76/Accucut-Quotation`, or the demo copy.
+- One heavy local process at a time (`heavy.lock`). Never run without your own lock, and never remove another's.
+- Every push gets a local Gitleaks scan of the branch range first (binary in the scratchpad `gl/`).
+
+## Daily update (2026-12-01, early, orchestrator)
+
+- **#895 merged** at 01:4x PC time as `master` 58a81e5c. It raises cross-spawn from 7.0.6 to 7.1.0 (GHSA-ghv9-86vm-4v8m). The delivery lead approved this one bump explicitly; DL-526 (5). Diff checked before the squash: `package-lock.json` only, the cross-spawn entry's version, resolved URL and integrity. All required checks were green on head 3a7808a9. Shard 4 passed on its single R21-895 re-run. The demo stays on 22f92ce0; the fix goes into the next rebuild (G8-C-AUDIT-CROSS-SPAWN).
+- **DEF-162** (AQP-526, #896): the cause step passed 5 of 5, and the demo advice is lifted (DL-526 (8)). QA's records are committed (test plan 0.3.206). It stays Sev-3, provisional, on watch. Hardening: upload traces on failure and log requests in the CI web server.
+- **Railway temporary preview guide** (the delivery lead's request; not H1; the delivery lead does every step, agents deploy nothing): docs PR #897, `docs/04-architecture/railway-preview-guide.md`. Written by the solution-architect. Pinned to 58a81e5c, the first `master` commit with #895. Code blockers: none if the guide is followed. One conditional item: client address behind Railway's edge (RISK-036, H1 fix 2), settled by the guide's smoke check. #897 merges on green (docs-auto).
+- **#882** has been updated with `master` (head 4dc46ee6) and merges on green.
+- Waiting for: DEMO HOLD (the demo is today; its time is not yet given). After the demo: lane 3's steps 3 and 4.
+
+## Daily update (2026-11-30, night, quick fixes and demo rebuild, orchestrator)
+
+> This section wins over everything below for anything it names. Rulings DL-523 to DL-525 (with notes) are in the decision log.
+
+**Demo rebuild SHA: master = 22f92ce0** (sent to the coordinator at 23:48 ET). The customer demo is on Tue 1 Dec. No app-code merges until the coordinator replies "REBUILT". "DEMO HOLD" stops all heavy local work.
+
+**Merged after CR-02.** Each landed on a green run of record; every product PR also passed a quick review with 0 Blocker, 0 Critical and 0 Major:
+
+| PR | What | Jira | Commit |
+|---|---|---|---|
+| #884 | CC2-01: the Cost-details page crashed on a new-record assembly; it now answers 404 and the tree shows the row unlinked | AQP-516 | 588d0274 |
+| #889 | Demo finding: the export page crashed because the summary read the blank BM of a new-record assembly; a blank cell now means "no figure" (the download itself was never broken) | AQP-516 | 9f5083bc |
+| #888 | ".5" is accepted as 0.5 on client and server; "5." is still refused | AQP-523, DL-525 | dd72fcad |
+| #887 | Own deadline time field: AM/PM defaults to AM, 44 px controls | AQP-524, DL-525 | ebaca009 |
+| #890 | Send back to Engineer: PREPARED to DRAFT, with a reason, figures cleared and an audit entry; the six DL-523 points pass, and QLT-29 added a real-database audit scenario | AQP-521, DL-523 | e8e579f6 |
+| #886 | DEF-160 test half: the locator is scoped to the Actions group (R21-886 shard re-run) | AQP-522 | 410da6ff |
+| #877 | The "Actions" locators use exact names (review-download, keyboard-flows sweep) | — | 6c0917d1 |
+| #880 | README step 7 wording and a test title (QLT-09, QLT-10) | AQP-519 | c40ce860 |
+| #881 | The perf tests build the formula tab; the load script seeds Parts (QLT-13) | AQP-518 | 8b3f52fb |
+| #885 | Indent rows deeper than level 5; the Sub-Assembly "+" hint (QLT-03, QLT-04) | AQP-517 | 22f92ce0 |
+
+**Held:** #882 (QLT-18, the real-shape canary scan). The fix is pushed as 82093a7a and is in CI. It merges after "REBUILT".
+
+**Defects:**
+- DEF-159 closed (budget, fixed by #875).
+- DEF-160: the test half is fixed; the a11y half is open.
+- DEF-161 filed (AQP-525): the contrast half is a test-timing issue (the ux-expert computed AA passes); the titles half is open.
+- DEF-088 reopened.
+- DEF-156: only `:219` is open.
+- RISK-031 is at 0 or 1 of 2, scored 12.
+
+**Records:**
+- PRD 0.68 has FR-117 to FR-122.
+- Catalogue 1.15 has BR-070 to BR-075.
+- ux-spec 0.36 has the mock-ups aligned to CR-02.
+- Release plan 0.59 has the rehearsal checklist with the mail check (DL-522).
+- The CR-02 consistency check is in docs/05-backlog.
+
+**Known-issues list:** sent to the coordinator at about 03:30 UTC on 1 Dec. The dates at risk:
+- the freeze (~3 Dec): the `:219` split and the permanent versions of AQP-521, AQP-523 and AQP-524;
+- the RISK-031 close-out;
+- the rehearsal (#801 is overdue, plus DEF-087 and the mail check);
+- G8 (the DEF-131 ED sign-off, §14.35, and the customer confirming A1 to A5b);
+- first-load headroom of about 59 B.
+
+**PC queue (lane 3), paused until after the demo:**
+- step 3: #875's two-engine pass;
+- step 4: the `estimate-cleared:82` cause step.
+
+## Daily update (2026-11-30, CR-02 built and merged, orchestrator)
+
+> This section wins over everything below for anything it names. The rulings are DL-519 to DL-522, including DL-520's notes (7) to (9).
+
+**CR-02 (customer feedback from the 30 Nov review) is COMPLETE. master = ea14f694.**
+
+The delivery lead decided (DL-520) to hold all other work and build the five items the same day. Testing was minimal: no new E2E suites, plus one combined high-level review (reviewer-quality, covering security and NFR-002). The decision overrides §9.1 and §9.2 for CR-02 only. RISK-040 records the minimal testing.
+
+| Item | Change | PR | Master commit | Jira |
+|---|---|---|---|---|
+| 1 | Main and Sub-Assembly keep only the eight fields (A1/A1b). No migration and nothing deleted. Rows from older or approved calculations are unchanged in the review and in both Excel tabs. | #879 | ea14f694 | AQP-516 |
+| 2 | A Sub-Assembly can hold Sub-Assemblies. Depth cap 10, refused with TREE_TOO_DEEP (A2b). Qty / Assy stays the whole-order count (DL-521). | #873 | 7c27e81d | AQP-517 |
+| 3 | Excel download has a values tab plus a "With formulas" tab: row formulas, with rates, materials and FX as values (option A, DL-520 (7)). | #878 | 1509f45b | AQP-518 |
+| 4 | Every printed date is dd/mm/yyyy. Pickers stay native. Install guide step 7 sets the PC region (DL-520 (9)). | #876 | 78d900de | AQP-519 |
+| 5 | The Lead/Admin "Tool Cost" tile replaces "Price per Tool Cost". The Engineer view and Excel BN are unchanged. | #874 | 1787e3ac | AQP-520 |
+
+Each PR merged on a green run of record with 0 Blocker, 0 Critical and 0 Major findings. The review record is `docs/06-reviews/cr02/combined.md`.
+
+**First load.** `/estimates/[code]` is 193,942 B, against a 194,000 B ceiling: **58 B of headroom**.
+
+**Also merged on 30 Nov:**
+- #875, the test-only split of row-return `:219`/`:239`/`:248` and estimate-review `:298` (DL-518, Q2 = A): fb5125e9.
+- #877, the "Actions" exact-name locator fix for review-download and the keyboard-flows sweep, is updated and merges on green.
+
+**Decisions on 30 Nov:**
+- DL-519: push 13 is red. RISK-031 is re-scored to 12, at 0 of 2. DEF-159 is widened. keyboard-flows `:154` is a test defect.
+- DL-520: the CR-02 build decision.
+- DL-521: Qty is the whole-order count, with a depth cap.
+- DL-522: Q-18b mail settings are returned. The real mail check (AQP-355) runs at the Fri 4 Dec install rehearsal. A pass turns FEATURE_EMAIL ON at go-live. It is in release plan 0.57's rehearsal checklist.
+
+**Customer-confirmation list (the delivery lead confirms with the customer):**
+- A1: assemblies keep only Sl No, Part Number, Part Model, Description, Material in Drawing, Material Considered, Treatment/Color and Qty / Assy.
+- A1b: existing estimates are unchanged until recalculated; on recalculation an assembly row's own figures go.
+- A2: Qty / Assy is the whole-order count, and nothing multiplies down the chain.
+- A2b: the depth cap is 10.
+- A3: the values tab plus a row-formula tab.
+- A4: numeric dd/mm/yyyy.
+- A4b: PC region setting for the pickers.
+- A5: the Tool Cost tile shows the total tool cost.
+- A5b: Excel BN is unchanged.
+- QLT-11: file names use hyphens.
+- QLT-14: tab 2 shows rates, FX and material numbers to anyone the file is forwarded to, and an Excel recalc on an exact boundary may differ.
+- QLT-19: old files keep the assembly figures until recalculated.
+
+**Hardening backlog added by CR-02:**
+- QLT-03, -04, -09, -10, -13 and -18; QLT-05, -08 and -22.
+- The perf load script seeds assembly inputs, which are now refused.
+- The ux-spec and mock-up text ("06 Nov 2026" dates, "Price per Tool Cost", the second Excel tab).
+
+**Still on hold (DL-520), now released after CR-02:**
+- DEF-159 traced step.
+- #868 two-engine pass.
+- `estimate-cleared:82` cause step.
+- #875 two-engine pass.
+- QLT-18 E2E.
+
+**Demo:** rebuilt by the main session on 78d900de (items 2, 4 and 5). Rebuild it on ea14f694 if the delivery lead wants items 1 and 3.
+
+## Resume point (2026-11-30, pause 12, orchestrator)
+
+> Read this first on resume. The delivery lead is rebooting the PC. Then read "Daily update (2026-11-29, night)" below.
+
+**master = 037f82b2** (#868 last). Its push runs (CI 46350165391 and Windows 46350165414) were in progress at the pause. QA reads them as push 13 for RISK-031 (1 of 2 after push 12, ff7837d5). If push 13 is clean, RISK-031 closes.
+
+**Merged on 29/30 Nov** (all squash, `gh pr merge --match-head-commit`):
+
+| PR | Master commit | Change |
+|---|---|---|
+| #866 | 8ef4d5d3 | |
+| #861 | f9c9fc08 | Q-18c Gmail |
+| #864 | 38656824 | |
+| #860 | 6da36170 | |
+| #863 | d1128d99 | |
+| #870 | 3bc0b36f | |
+| **#811** | **ff7837d5** | AQP-488 DEF-131 stage 2T, Lead and Admin tree edit |
+| #868 | 037f82b2 | |
+
+**Open work:**
+
+| Item | Branch | Head | CI | Next step |
+|---|---|---|---|---|
+| #871 split (DL-518) | `fix/AQP-488-row-return-split`, worktree `.claude/worktrees/aqp-871` | pushed d9eec3a1 (d3e27344 + master 037f82b2); no PR yet, body ready in session scratchpad pr871-body.md | none yet | Lane 2 pushes and opens a draft PR (ai-delivery, tech-debt; links #871 and DEF-159). It merges on a green CI run of record. A lane 3 two-engine pass follows the merge. Owed before the final regression. |
+| Open drafts not in this run's lanes | #836 (AQP-441), #801 (docs), #794 (AQP-383) | | | Unchanged |
+| Dependabot #674, #676, #677, #678, #476 and #632 | | | | Human only; do not merge |
+
+**Owed on the PC after the demo, one heavy process at a time** (CLAUDE.md §9.5; a cold `next dev` start takes about 15 GB). Lane 3's rig is in worktree `ffwk845-5e07cae3` with uncommitted rig files; keep them uncommitted. Use a 300 s server-start timeout.
+1. #868's u5 cases in Firefox 1366 and WebKit 360, on master (DL-516).
+2. `estimate-cleared:82` cause step: mobile 360 x5 traced, then 4x CPU x2, on master (DL-517 (2)).
+3. `row-return:239` traced run: mobile 360 x5 on master. This decides DEF-159's type (DL-518 (2)).
+4. The #871 split's two-engine pass, after it merges.
+5. QA's hands-on production build for DEF-131 Row E at 360/768/1366, plus DEF-150 case C (test plan 0.3.196).
+
+**Defects and Jira keys in flight:**
+
+| Defect | Jira | GitHub | State |
+|---|---|---|---|
+| DEF-131 | AQP-488 | | Row E verification at the final regression |
+| DEF-140 | AQP-497 | | The pair plus `approve-override:189` |
+| DEF-156 | AQP-512 | | u5 cases and `:219` |
+| DEF-157 | AQP-513 | #867 | |
+| DEF-158 | AQP-514 | #869 | |
+| DEF-159 | AQP-515 | #872 | Provisional Sev-3 |
+| tech-debt | | #871 | |
+| follow-up | | #865 | Revert the E2E job limit to 30 after G8 |
+
+**Residuals for G8:** G8-C-PRF811-PRESS53 (DL-515), PRF-811-04 (TBT) and the SPEC §14.35 gap.
+
+**Lanes at the pause:**
+- **Lane 1** (`aqp-506-lane1`, container aqp506-db stopped) is idle. Optional hardening items: DEF-157 and QLT-811-13.
+- **Lane 2** (`aqp-871`, aqp488-db stopped) is on the #871 split. It owes a post-G8 profile.
+- **Lane 3** is stopped.
+- **QA** is idle; it reads push 13 next.
+- The master and reviewer agents are idle.
+- accucut-demo-db and `<user folder>\Documents\accucut-demo` were not touched.
+
+**Open questions waiting on the delivery lead:** none.
+
+**Rulings this period:** DL-505 to DL-518. All records are committed and pushed on `docs/AQP-1-records-u`.
+
+## Daily update (2026-11-29, night, orchestrator)
+
+> This section wins over everything below for anything it names. Rulings DL-505 to DL-516 are in the decision log.
+
+**#811 MERGED** (AQP-488, DEF-131 stage 2T, the Lead and Admin tree edit): squash of b2ccaeb1 → **master ff7837d5**, via `gh pr merge --squash --match-head-commit` (DL-361).
+- **Run of record:** CI 46336314952. Every job was green on attempt 1 with 0 flaky. Stage 11b `/estimates/[code]` 193,906 B (ceiling 194,000, DL-507).
+- **Review:** round 7 APPROVE WITH COMMENTS (review 6105685907), with 0 Blocker, 0 Critical and 0 Major. New findings: QLT-811-13 (Minor) and QLT-811-14 (Info). tech-debt #871 is open for the island cases over 25 s.
+- **DEF-150:** stays Sev-3 (QA, DL-513 (2)(d)).
+- **Lane 3 on 21cf08cd:** Firefox 1366 60/60 and WebKit 360 59/60. The one red, `:219`, passed 4/4 against master's 3/3 in DL-514's comparison, so it joins DEF-156.
+- **DL-463 reading (DL-515):** met. The 53-row first press is +29 ms, named as G8-C-PRF811-PRESS53. Lane 2 owns a post-G8 profile. TBT is indicative only, and PRF-811-04 stays open to G8.
+- **Owed:** QA verifies Row E (the ED checks) and records the push.
+
+**Other merges since the day's first update:**
+
+| PR | Master commit | Change |
+|---|---|---|
+| #866 | 8ef4d5d3 | E2E job limit 40 min until G8 (DL-504; revert is #865) |
+| #861 | f9c9fc08 | Q-18c Gmail mail-settings request |
+| #864 | 38656824 | AQP-509 title focus off the first load; Stage 11b 193,358 B |
+| #860 | 6da36170 | c3b split (DL-509) |
+| #863 | d1128d99 | DEF-156 Prepared serial groups; shard-2 re-run under R21-863 (DL-511) |
+| #870 | 3bc0b36f | DEF-140 approve-override :230/:314 split (DL-512) |
+
+**Rulings:**
+- **RISK-031:** open at 9 and 0 of 2 (DL-505, DL-508, DL-512). Pushes 6, 8 and 9 were not clean. The G8 acceptance line stays.
+- **The estimate-cleared pair:** fired on push 8. The #864 A/B read as load, and #864 is cleared (DL-508 to DL-510).
+- **New defects:**
+  - DEF-157 (AQP-513, #867), estimate-picture:439.
+  - DEF-158 (AQP-514, #869), the estimate-warning tablet load cluster.
+- **DEF-156:** now also covers the u5 cases and `:219`.
+- **R21:** extended to the final regression's run of record, on narrow terms (DL-512 (3)).
+
+**PC rule (delivery lead's coordinator, 29 Nov night; CLAUDE.md §9.5):** free RAM fell to 7 GB. A cold `next dev` start takes about 15 GB, and the customer demo runs on this PC on Mon 30 Nov. So, from now on:
+- No local browser or dev-server runs tonight.
+- At most one heavy local process at a time after that. Heavy checks run in CI.
+- accucut-demo-db and the demo copy are not touched.
+- The idle watcher is not restarted.
+- Lane 3's rig is stopped (0 processes; free RAM 15.8 GB at 21:12).
+
+**Lanes now:**
+- **Lane 1:** merging master into #868 (DEF-156 u5 splits). It merges on its CI run of record (DL-516). The two-engine pass follows after the demo, before the final regression.
+- **Lane 2:** idle. It owns the post-G8 profile of G8-C-PRF811-PRESS53.
+- **Lane 3:** stopped. #868's pass runs after the demo, one heavy process at a time.
+- **QA:** reading master pushes 10 and 11 (3bc0b36f and ff7837d5), DEF-156 `:219`, and the Row E plan.
+
+## Daily update (2026-11-29, orchestrator)
+
+> This section wins over everything below for anything it names. Rulings DL-489 to DL-495 (with notes) are in the decision log.
+
+**#845 MERGED** (AQP-506 Done): squash of 59709088 → **master e67ec7ee** at 02:47Z 29 Nov, via `gh pr merge --squash --match-head-commit` (DL-361; the GitHub MCP merge returned 403). Merge conditions DL-487 to DL-495 confirmed by master (DL-495 note 11).
+- **Run of record:** CI 46160745002, green on every job, `leave-guard-history` 45/45 on attempt 1 at three widths.
+- **Combined review:** 14 rounds; round 14 APPROVE WITH COMMENTS (review 6101091573, `review:quality-approved`).
+- **Lane 3's Firefox/WebKit proof on 59709088:**
+  - Firefox 1366 whole spec x3: 138/138;
+  - Firefox c2 and Draft u5a x10: 23/23;
+  - WebKit 360 delta x3: 27/27;
+  - WebKit 1366 delta x1: 11/11;
+  - WebKit 360 c2 and u6a x10: 23/23;
+  - 0 fallback lines anywhere.
+  - Results: `<user folder>\Documents\ffwk845-results-2026-11-28.md`.
+- **Fixed in the final head, against round 4:** QLT-845-19, -24, -25, -29 and -32 (data-loss and wrong-landing paths), -23 (ReviewForm refresh vs Leave), -34, -35, -36 and -37.
+- **Rulings along the way:** DL-489 (no timer releases the hold), DL-490/492 ("Reload the page" loads the in-flight row), DL-491 (refresh vs Leave), DL-493/494/495 (runs of record, the `estimate-cleared:82` A/B, which stalled on master too under 4x CPU, so it became a master item under DEF-140).
+- **Master push runs:** CI 46217381270 and Windows 46217381250, in progress.
+- **Owed after the merge:**
+  - QA closes DEF-149 on the first qualifying master push;
+  - DEF-152 stays open until G8-C-DEF152-IOS;
+  - post-merge watches: `estimate-cleared:82`/`:153` as a pair, `:795`, DL-479 (12)(f);
+  - follow-ups #849, #852, and the QLT-845-04 and QLT-845-36 residual candidates;
+  - not merge conditions: lane 3's Chromium confirmation run (DL-493 (7)), the Back-during-hold evidence and the traced (viii) pair.
+- **Incidents on 28 Nov:**
+  - Docker was compacted in the morning; C: is now about 32 GB free.
+  - The run went silent after 12:47, so no agent was driving.
+  - The PC hung at about 20:04 and rebooted at 21:19. Nothing was lost: lane 3's logs had finished at 13:19.
+  - Lesson: write each step's result to disk as it finishes, and keep a heartbeat monitor live.
+
+**Later on 29 Nov:** merged #854 (first-load trim, ccea28ba, Stage 11b 193,448 B), #855 (GitHub #853 input refusal, 57362a08; Firefox/WebKit green) and #857 (AQP-510 DEF-154 sign-in column 440 px centred, d5b2f8fc). RISK-031 closed again at 2 of 2 (DL-497 note 6; its G8 acceptance line falls away). DEF-153 (AQP-509) graded Sev-3 accessibility, hardening. #811 at 46019d67 approved (round 5), DEF-150 fixed on its head, case C explained (DL-496 notes 12-13), QLT-811-11 Minor (hardening); final head = master d5b2f8fc merged in, then lane 3 Firefox/WebKit and DL-463 re-measure, merge by end Wed 2 Dec. **Demo for Monday:** clean DB on master d5b2f8fc (3 logins, field registry, migration structural rows only; 0 business rows); checks passed in a throwaway pass then restored; backups in accucut-demo-backup incl. demo-before-clean-2026-11-29.dump; mail worker off.
+
+**Lanes now:**
+- **Lane 2:** a new developer resumes **#811** (AQP-488, DEF-131 stage 2T, tree edit) on master e67ec7ee: fix the island guard reds, then the combined review. QA re-grades DEF-150 on its head. DL-480 (5) is due at the end of Tue 1 Dec.
+- **Lane 1:** idle; worktree `aqp-506-lane1` and container `aqp506-db` are kept for now.
+- **Lane 3:** running the Chromium confirmation run.
+- **QA:** reading the master push.
+- **Demo:** rebuild today (Sun 29 Nov) from the new master, with the export worker build (DEF-130); then QA's Excel download and timed Lead approval check.
+
+## Resumed after pause 11 (2026-11-28, orchestrator)
+
+> This section wins over the pause 11 resume point below for anything it names. Jira AQP-1 comment 13649; briefs on AQP-506 comment 13650.
+
+**master = 51502650**, unchanged. C: 20 GB free. **#845 head 9598c101: CI 46127541282 success** (shard 4 [desktop] passed after the pause). DEF-131's view (#800) and inputs edit (#806) are on master, so the Sunday 29 Nov demo rebuild at latest master carries them.
+- **Lane 1** (developer): resumed DL-488 from WIP cfe350fd in `aqp-506-lane1` (13 of 129 unit failures to diagnose, readonly/aria hold, E2E u2/u3/u4, PR body, one squashed push).
+- **Round 4** (reviewer-quality): **posted** on 9598c101 (review 6097036884, COMMENT, 5 inline; Jira AQP-506 comment 13651), at the delivery lead's word instead of waiting for the DL-488 head. REQUEST CHANGES: QLT-845-19 Blocker (re-probed on 9598c101: typed text lost after an overtaken row link; CI does not reach it), QLT-845-23 Major provisional (WebKit RSC fallback, cause open: tree links already `prefetch={false}` since #800), QLT-845-20/-21/-22 Minor. Label `review:quality-changes-requested` kept. Run 46127541282 has `approve-override:314` [desktop] flaky (attempt 1 red), so DL-479 (5) is not met on it; master reads that on the DL-488 head's run of record. The DL-488 head becomes **round 5** (delta from 9598c101 plus `8b07927d..head`).
+- **Lane 3** (developer): `ffwk845-db` restarted; the rig moves to 9598c101 to check the WebKit RSC fallback and the reviewer's `prefetch={false}` hypothesis before lane 1's head arrives.
+- Lane 2, QA and master hold as in the resume point. Dependabot #674/#676/#677/#678, #476 and #632 stay human.
+
+## Resume point (2026-11-28, pause 11, orchestrator)
+
+> PC reboot by the delivery lead. This section wins over everything below. Rulings DL-481 to DL-488 are in the decision log.
+
+**master = 51502650** (unchanged all day). C: about 8.8 GB free.
+
+**#845 (AQP-506, DEF-149, leave guard; lane 1; critical story).** Branch `fix/AQP-506-leave-guard-history`, worktree `.claude/worktrees/aqp-506-lane1` (its `node_modules` is a junction to `aqp-398/node_modules`; the old folder is `node_modules.old-caches`, never `git add`; rmdir the junction before ever removing the worktree). Pushed head **9598c101** (option C plus the armed-c2 fix), CI run 46127541282 (result: see lane 1 line below). Local DL-488 work: see lane 1 line below.
+- History today: option A (bounce) withdrawn after Chromium/Chrome/Edge run window popstate listeners in registration order (DL-487). Option C at 5e07cae3 was red: c2 (two quick row links, no dialog, text unguarded) in Firefox and Chromium desktop; (viii) Save-draft in Firefox; WebKit 360 (10 red) and 1366 (8 red), most preceded by "Failed to fetch RSC payload … Falling back to browser navigation", which never appears on master. Round 4 early Blocker QLT-845-19 (unarmed superseded link leaves the guard unarmed; reproduced red first in lane 1's model, 14 of 49).
+- **DL-488 (current ruling):** F's floor (an owed router write never blocks arming; tryArm on step end and every traversal) plus M's link handling (the guard drives every same-path link while a write is owed); "clean" = nothing unsaved in the row on screen; fields `readonly` + `aria-readonly` (never `disabled`/`inert`) while a row write or repair step is in flight, `aria-busy` on the form region only, no visible change before 300 ms, one polite line ("Saving the row. You can type again in a moment.") only if 300 ms or more (ux-expert, AQP-506 comment 13645). Lane 1 adds, with orchestrator's agreement: no step-off while a write is owed; at most one router write in flight; no guard fragment `replaceState` while a router write is owed (hypothesis: the R1 skip-link `replaceState` triggers WebKit's RSC fetch failure in (xi)). Proof list in DL-488 (2), including E2E u2/u3/u4 at three widths.
+- **Time box (DL-488 (3)):** green in Chromium CI by **12:00 Tue 1 Dec** (delivery lead's local time); otherwise the orchestrator prepares DL-487's question that evening: **(A)** merge the text-safe path with DEF-149's row-link way-out open as Sev-2 at G8, or **(B)** hold G8, with QA's master c2/u2 results and master's recommendation. Firefox/WebKit by end of Tue 1 Dec; merge by end of **Wed 2 Dec**.
+- **QA's master evidence (AQP-506 comment 13646):** master keeps typed text in c2 and u2 in Chromium (x3), Firefox (x3) and WebKit 360 (x1), so (A) counts as text-safe (DL-488 (4)). Master's WebKit control shows DEF-149's known landing on `?row=1.1` (Sev-2). No RSC-fallback line on master.
+- Reviews: round 3 6096696582 (QLT-845-18 resolved by DL-487; -12/-13/-17 carried to C); round 4 in progress (see reviewer line below).
+
+**Other PRs:** #811 (AQP-488) draft, waits for #845 (DL-480); DL-480 (5) question to the delivery lead if no #811 fix in sight by **end of Tue 1 Dec** (A ship R1 without tree edit, B hold G8). #836 post-G8 (DL-485), head 817fbd3f, draft, "do not merge before G8". #847 and #850 closed unmerged (DL-486); DEF-150 is #811's island only, Sev-3 provisional, re-graded on #811's head once #845 is in. Follow-ups opened today: #849 (QLT-845-03), #851 (refresh-timer design, QLT-04).
+
+**Defects:** DEF-152 (AQP-508, #848) Sev-1 on #845's branch only, not on master. DEF-150 as above.
+
+**Demo:** the coordinator rebuilds the demo on **Sun 29 Nov evening** at latest master; then QA runs one Excel download and one timed Lead approval (two node scripts, no browser). No agent touches `accucut-demo` before that. Demo warning basis: master keeps typed text in c2/u2 in three engines.
+
+**G8 items added today:** G8-C-DEF152-IOS (real iPhone/iPad Safari, DEF-152 steps E1/E2 plus c1/c3); G8-C-DEF150-PROD (case C once at 360 and once at 1366 px on a production build); RISK-031 open for written acceptance and DEF-085 named (DL-485); UX-DEV-1 (SCR-05 loading cards vs R1's three bars); PF-25 line removed. RISK-039 realised in Chromium and re-scoped to C's timing (DL-487).
+
+**Lanes at pause:**
+- Lane 1 (#845): worktree `aqp-506-lane1`, branch `fix/AQP-506-leave-guard-history`. Pushed head 9598c101; **local WIP commit cfe350fd** ("wip(leave-guard): DL-488 F+M in progress, do not push"), NOT pushed; only `node_modules.old-caches/` untracked. In the WIP: guard rewritten (F floor, M links, row-on-screen clean, tryArm on step end and every traversal, guard-entry mark for Forward), model with the DL-488 oracle and 13 writers, plus (a) no step-off while a write is owed, (c) one router write in flight, (d) no guard fragment `replaceState` while a write is owed; `inert` renamed `inputHeld`. Still to do: model green under all writers and both orders, the readonly/aria wiring (300 ms rule), E2E u2/u3/u4 and the repair keystroke stream, reviewer's prefetch test (`prefetch={false}` on guarded tree links, WebKit 360), tsc and unit, then push and send the SHA to lane 3 and the reviewer. **Lane 1's pause reply (confirmed):** local branch `fix/AQP-506-lane1` pushes to origin `fix/AQP-506-leave-guard-history`; WIP cfe350fd holds `leave-guard.ts`, `leave-guard-writers.test.ts` and a one-line spec fix; tsc clean on the WIP tree. **Unit state on the WIP: 13 of 129 FAILED** (the 399- and 182-sequence walks in all 4 variants, plus u2, u4, c2-Firefox, Forward-before-write, and one obsolete `leave-guard.test.ts` case), not yet diagnosed. **Exact next step:** run `node_modules/.bin/vitest run tests/unit/leave-guard-writers.test.ts`, read u2's first failure, make the model's `flush()` loop until no write is left, add per-entry history state (guard marks dropped by router writes) and the two invariants, then work down the 13. Then the obsolete tests, the readonly/aria hold in the form (`onInputHeld`, `rowDirty`), E2E u2/u3/u4, the PR body, and one push (the WIP is squashed with `git reset --soft 9598c101` before that push; local only). CI 46127541282 shard 4 [desktop] result not read.
+- Lane 2: idle. Worktree `aqp-507`, branch `fix/AQP-507-refresh-vs-navigation`, head b365eedd (= origin); uncommitted refresh-timer work kept only until DEF-150's re-grade on #811 (DL-486). Resume: #811 after #845 merges.
+- Lane 3 (Firefox/WebKit proof for #845): worktree `.claude/worktrees/ffwk845-5e07cae3`, detached at 5e07cae3 (uncommitted: local Turbopack root in `next.config.ts`, untracked `playwright.ffwk845.config.ts`; `node_modules` junction to aqp-398; Prisma client in its own `src/generated/prisma`). `ffwk845-db` stopped (data kept). Scripts, history wrapper (`history-trace-init.js`), `make-trace-spec.cjs`, engine-order json and attempt-1 logs in the session scratchpad `ffwk845`. Resume: `docker start ffwk845-db`; `git checkout --detach <lane 1 new head>`; prisma generate only if the schema changed; build the trace spec; run c2 (Firefox 1366 x3), then u2/u3/c2 on Firefox 1366 and WebKit 360/1366 with `--trace on` and the timestamped logs, then the traced (viii) Save-draft and its Leave twin. Junction tip: `MSYS_NO_PATHCONV=1 cmd /c <file>.cmd`.
+- QA (new): done. `qa152m-db` stopped (not removed); scratch files in `qa-u2`. Resume only for a rerun or clean-up.
+- QA (original): master watch stopped for the pause; holding G8-C-DEF150-PROD, G8-C-DEF152-IOS and the post-rebuild demo check. Nothing uncommitted; last push 2dd53699 (test plan 0.3.174). Waiting for: the #845 squash push (read `:230`, `:312`, `:314` [desktop] for DEF-140/DEF-144; RISK-031 and DEF-085 counts), #811's head with #845 in (DEF-150 re-grade), and the go for the two G8 items and the demo check.
+- Round 4 reviewer: round 4 NOT posted (no review, label or Jira). Draft section "Round 4 — DRAFT, NOT POSTED" in `docs/06-reviews/final-cr01/pr-845-combined.md` (committed with this resume point): QLT-845-19 Blocker (stuck `pending`, class (a) to (e), open at 9598c101), QLT-845-20/-21/-22 Minor, -12/-13/-17 closed, the DL-487 checklist, and draft QLT-845-23 Major (RSC fallback). Reviewer's reading of the RSC fallback: the guard already takes armed clicks in the document capture phase; the in-flight fetch is most likely Next's **prefetch**, killed by the step-off in WebKit (test with `prefetch={false}` on guarded tree links, or a trace, on WebKit 360). After a fallback, text is safe: Next uses `location.replace` and `beforeunload` asks; Playwright auto-dismisses that prompt, which explains the "stays on the estimate" reds, so DEF-149-class, not Sev-1. CI at pause: 46125984043 (5e07cae3) cancelled, desktop c2 red; 46127541282 (9598c101) stages 1 to 11b and shards 1 to 3 succeeded, shard 4 still running. Left: review the DL-488 head, read its run of record, check the (a)/(c) invariants, fold in lane 3's reruns, then post the COMMENT review, label, record and Jira hand-off.
+- Master: idle; watches the 12:00 Tue 1 Dec time box.
+
+**Clean-up awaiting the delivery lead's approval:** `qa152m-db` and QA's qa152m files in `qa-u2`, scratchpad `qa152m` (after the Jira comments no longer need its file names); `tests/e2e-qa/def150-c.spec.ts` in `qa-u2`; QA's scratch `repro148` (2.1 GB), `tz`, `def151-tr`, `tz-test`, `ew10`, log folders, and the `def149.env`/`def151.env` files (permission-denied for QA); `aqp-507/.next`; lane 2's scratch logs and `aqp507-e2e-env.sh` after G8; after #845's proof: lane 3's worktree `ffwk845-*` (rmdir junction first), `ffwk845-db`, scratch `ffwk845`, and the Playwright firefox/webkit browsers; `aqp-506-lane1/node_modules.old-caches`. Docker's disk file holds about 9.5 GB freed inside Docker; compacting it needs Docker/WSL stopped (delivery lead's decision, after the demo rebuild).
+
+**Resume order:** (1) relaunch the orchestrator; (2) read this section; (3) lane 1 resumes DL-488 from its WIP; (4) lane 3 moves to lane 1's new head and runs u2/u3/c2 on Firefox 1366 and WebKit 360/1366 with timestamped requestfailed/console/history logs, then the traced (viii) and its twin; (5) round 4 review completes on the new head; (6) master rules; (7) watch the 12:00 Tue 1 Dec time box.
+
+## Daily update (2026-11-28, later, orchestrator)
+
+> This section wins over the earlier 28 Nov update below for anything it names. Rulings DL-481 (amended) and DL-482 are in the decision log; RISK-039 in the risk register.
+
+**Disk:** C: was full this morning (all lanes held). The coordinator removed the finished `prof-*` worktrees and `aqp-505` (junctions unlinked first) and ran `git worktree prune`; C: about 8 GB free. `docker builder prune` freed about 9.5 GB inside Docker but not on C: (Docker's disk file does not shrink); compacting it is for the delivery lead, after the Sunday demo rebuild. **`aqp-398` must stay while `aqp-506` and `aqp-506-lane1` junction their `node_modules` to it** (rmdir each junction before removing its worktree). Coordinator rules: lean builds, at most about 3 build worktrees, delete a worktree only after its PR merges and with the coordinator's OK. GitHub MCP comments get 403; PR comments go through `gh` (no 403 so far).
+
+**master = 51502650**, unchanged.
+
+**Open code PRs:**
+- **#845** (AQP-506, DEF-149; lane 1, worktree `aqp-506-lane1`): head 38859d2b, CI 46117009843 red (17 failures, all `leave-guard-history.spec.ts`). Round 2 combined review: REQUEST CHANGES, **QLT-845-08 Blocker** (stale page entry: Back renders the old row and the new row's typed text is lost; branch only, since b804c6f2), QLT-845-09/-10 Major (test), -11 Minor; follow-up #849 for QLT-845-03. **DL-482:** fix with option A (capture-phase bounce) plus a mandatory listener-order fail-safe to master's text-safe path; Firefox and WebKit local proof before merge by end of Tue 1 Dec (NFR-019); **switch to C** if the order check fails, a non-Chromium run is red for a product reason, or A's Chromium run of record is not green by **end of Mon 30 Nov**. Local: tsc and the Playwright-listing unit tests pass; `sweep-summary.test.ts` times out locally (outside the diff; CI green): hardening follow-up.
+- **#847** (AQP-507, DEF-150; lane 2): combined review REQUEST CHANGES (QLT-01 Blocker, -02/-03 Major). **On hold (DL-482)**: no push, no `leave-guard.ts` change. Lane 2 runs a tests-only do-not-merge probe PR from master by **end of Mon 30 Nov**: red resumes #847, green closes it and returns DEF-150 to #811's island.
+- **#811** (AQP-488; lane 2): body refreshed; waits for #845. **Merge order now #845, then #811 (DL-482).** DL-480 (5) question still stands for end of Tue 1 Dec.
+- **#836** (AQP-441; lane 3): **post-G8 (DL-485).** The timed proof missed DL-469 (d) and DL-483: first working row press at 53 rows +475 ms over base (6.16 s against 5.68 s), and TBT above base at 1, 53 and 201 rows; the cause is the seed's shape (498 KB page against 53 KB). Head 817fbd3f (the DL-484 route change) stays on the PR, marked "do not merge before G8"; no CI before G8. First-update item: a redesigned Engineer seed that meets DL-469 (d). DL-484 falls away; #811 proceeds alone.
+
+**G8 list changes (DL-485):** add **RISK-031** (open, for the delivery lead's written acceptance beside DEF-053) and **DEF-085** (Sev-3, named in the G8 recommendation) under DL-469 (3). **Remove the PF-25 early-press line** from the R1 list (PF-25 is not on master). The Engineer's first-wait ghost is not in R1; the ux-expert found the spec and screens do not show it (AQP-1 comment 13638), so it is not a deviation. **Named deviation (DL-416), UX-DEV-1:** SCR-05's loading state (three skeleton cards, `SCR-05.html:187`) differs in R1: the Engineer's first wait is three bare bars (`part-form.tsx:105-112`); the form-shaped ghost is post-G8 (DL-485). Shown at G8, fixed in the first update. The ruling `docs/03-ux/rulings/partform-placeholder-shape-2026-11-28.md` gets a post-G8 status line; the ux-spec gets a version line once the CR-01 session's edits are committed.
+
+**Defects:** **DEF-152** (AQP-508, GitHub #848) logged then corrected: Sev-1 on #845's branch only, not reproduced on master (QA, 2 variants, desktop), must-fix inside #845, off the G8 blocking list. **DEF-150** not reproduced on master (19 runs, AQP-507 comment 13625): Sev-3 provisional, its master widening, Sev-1 route, Wed 2 Dec deadline and G8 question suspended (DL-482).
+
+**Pre-G8 list adds:** **G8-C-DEF152-IOS** (real iPhone or iPad check of the leave guard after a row link and Back); **G8-C-DEF150-PROD** (DEF-150 cases on a production build, three widths). Steps written by QA in the test plan.
+
+**Demo:** rebuilt only by the coordinator on Sun 29 Nov evening at latest master; then QA runs one Excel download and one timed Lead approval. No agent touches `accucut-demo` before that.
+
+**Housekeeping pending (permission-denied for QA; coordinator to run):** `docker stop qa150-db && docker rm -v qa150-db`; QA's `def150-*` scratch specs, `playwright.qa150.config.ts` and `qa-out/def150/` in `qa-u2` (keep `def150-c.spec.ts` until lane 2 has copied it, and the four older untracked files); scratchpad `qa150` after a junction check. Also later: `aqp-506-lane1/node_modules.old-caches`; lane 2's stopped `aqp507-db`.
+
+**Records:** combined reviews in `docs/06-reviews/AQP-507/combined.md` and `docs/06-reviews/final-cr01/pr-845-combined.md` (round 2). The A/B/C design-point text for #847 was lost before it was posted; not reconstructed.
+
+## Daily update (2026-11-28, orchestrator)
+
+> This section wins over the 27 Nov update below for anything it names. Rulings DL-476 notes 6 to 8, DL-477 to DL-480 are in the decision log.
+
+**`master` = 51502650** (#843 PF-22). Merged since 27 Nov: **#839** (AQP-505, DEF-148 Sev-1 fix, e64cc034; DEF-148 closed by QA on that push), **#841** (#840 follow-ups QLT-839-03/-04/-08, 43b02a11), **#843** (G8-C-PICNAME control part, 51502650). Master push 51502650 was red on `approve-override:314` [desktop] both attempts: ruled slow CI runners, not product (DL-479 notes 9 to 12; QA A/B and shard read). DEF-140 and DEF-144 reopened as Sev-3 Test (load); they close on two qualifying master pushes or master accepts them at G8. DEF-145 closed. RISK-031 open at 9, 0 of 2.
+
+**Open code PRs (merge cut-off end of Wed 2 Dec):**
+- **#845** (AQP-506, DEF-149 leave-guard fix, Sev-2 on master since #806; lane 1, taken over from lane 2): DL-476 notes 6 to 8, R1 (fragment links take no history entry), row links `replace` on editable pages only (PF-23), PF-24. Head e2bf0dab plus local 70f72820; combined review in progress.
+- **#836** (AQP-441, Engineer tree seed and ghost; lane 3): 4ae54c5f fully green, 193,291 B (+148 B). Review round 3 APPROVE WITH COMMENTS; architect conforms (note v1.4). Local fix commit (SEC-836-04, ARC-836-05 to -07, QLT-836-13) to push; timed proof running now.
+- **#811** (AQP-488, DEF-131 stage 2T, the Lead's tree edit; the inputs edit is #806, already on master; lane 2): DL-477 option A failed (TBT +17.5 % at 1 row, +25.0 % at 53 rows), so **DL-478 B applies** (the delivery lead's written acceptance). Red at 0aa7cc65 in its own island guard cases: data-loss shape, a #811 merge blocker; fix built on a head that has merged #845. **Pre-written delivery-lead question if no fix in sight by end of Tue 1 Dec (DL-480 (5)):** A ship R1 without the tree edit (recommended), B hold G8.
+
+**Fresh numbers for the delivery lead (information, not a question, DL-480 (1)):** five quiet interleaved pairs on #811's lever head 2bb92dec against master: TBT median +17.5 % at Prepared 1 row (777 / 913 ms) and +25.0 % at 53 rows (1,102 / 1,377 ms); longest task not shorter (627 / 741 ms); the first action still faster than master. Master treats the 53-row figure as covered by the B acceptance.
+
+**Pre-G8 list adds:**
+- **G8-C-PRF811-NFR9** (DL-478, active): reviewer-performance reads the Lead's review page (Prepared, 1 and 53 rows) on the NFR-009 reference profile at the release head, median of 5; TBT over 200 ms or LCP over 2 s goes back to the delivery lead before the G8 recommendation.
+- **G8-C-831** (DL-478, active): #831 first named item after G8, dated by the product-manager; order against G8-C-FIRSTLOAD-194 proposed by the PM.
+- **G8-C-PICNAME:** control part met (#843); Lead-page 8 px part closes on #811's run of record.
+- **DEF-140, DEF-144:** Sev-3 Test (load), close on DL-460 re-read or master's written acceptance at G8.
+- **Post-G8 items:** Lead first paint shows values (G8-C-LEADVALUES); harmonise row links on Approved/Quoted/Ignored reviews (PF-23); Engineer tree rows pressed before hydration (PF-25, figure to be measured); follow-ups #842 (PRF-811-05/-06).
+- **User notes line (for the product-manager):** "Back leaves the review page; it does not step back through the rows you looked at."
+
+**Interim rule R21 (DL-479 note 12):** one checked re-run of a PR shard whose only red is `approve-override:230`/`:314` or `approve:312` with the post-approve stall signature at draw 1.3 or more; master pushes never re-run.
+
+**Housekeeping for the delivery lead:** `npm ci` in the main checkout (its `next` is 16.4.3 against the lockfile's 16.4.5, dev server only; G8-C-NEXTADV no action); idle container `aqp448-db`; QA's scratch `repro148` and `def149.env`; branch `fix/AQP-505-followups-840`; lane 3's `prof836-*` worktrees after its proof (junctioned, unlink before removing).
+
+## Daily update (2026-11-27, orchestrator)
+
+> This section wins over the 25 Nov update below for anything it names. Decisions DL-448 to DL-475 since 25 Nov are in the decision log; this is the summary.
+
+**`master` = 46490f27** (#833, AQP-502 Done, DEF-145 placeholder; squashed at head a60b6bbd on PR run 46046676608, fully green attempt 1, 0 behind). Master push run 46080843592 and Windows 46080843595: success attempt 1. QA reading (test plan 0.3.151): shard 2 a ruled wave, so **not clean for RISK-031 (0 of 2)**; DEF-085 0 misses; `estimate-warning:63` attempt 1 at three widths (desktop 18.5 s, above the ten-push top of 15.3 s, on watch). Stage 11b `/estimates/[code]` 193,080 B against the 194,000 B limit (DL-468, last rise; trim G8-C-FIRSTLOAD-194, lane 1, by Fri 11 Dec).
+
+**Open code PRs (merge cut-off end of Wed 2 Dec):**
+- **#811** (AQP-488, lane 2, Lead tree island): b8934a57 fully green (run 46086931928), 193,611 B. The ux-expert passed PF-18 to PF-21 (ruling section 9). Local, to push after the DL-463 proof: the QLT-836-01 guard (lane 3's form), the Back-with-unsaved-changes case, ARC-811-01 (`formSeedOf`), ARC-811-02 comments, and the two ux harness and assertion items. Still to do: the proof report, then the combined review.
+- **#836** (AQP-441, lane 3, Engineer form seed and ghost): 484f55f2 has the review fixes for QLT-836-01 (Major), SEC-836-01 and QLT-836-03 to -09. CI and the review's round 2 are in progress. Still to do: the tree seed on #811's `treeBody()` (fallback after end of Mon 30 Nov), the timed proof after lane 2's, and the delta review. Stage 11b 193,122 B at fcab064f.
+- **DEF-148 fix** (AQP-505, #838, lane 3, new branch `fix/AQP-505-part-form-revision`, DL-472): red cases by end of Sat 28 Nov, PR by end of Mon 30 Nov, merged by end of Wed 2 Dec, with a combined review.
+
+**Byte budget under 194,000 B:** master 193,080; #811 share up to 193,850 on its own head; #836 +42. Whichever PR merges second must measure under 194,000 B on its merged head.
+
+**RISK-035:** #811, #836 and the DEF-148 fix all touch `use-part-form.ts`. They keep one guard, `parsed !== null && (!editable || parsed.revision === part.revision)` (DL-475), plus both PRs' seeded-read tests. The orchestrator checks the merged file before each later squash.
+
+**New today:**
+- **DEF-148** (AQP-505, #838): Sev-2, worked at Sev-1 priority; on the blocking list (DL-472).
+- **Architect note** `lead-page-server-props` v1.3 (records-u 8e09ad10): rule 8 on seed revisions, §5b to §5d.
+- **Ux rulings** PF-18 to PF-22, sections 9 and 10.
+- **DEF-145 close terms (DL-473):** close on the second clean `rates-changed:263` master push. The CLS readings go to the final review (G8-C-DEF145CLS).
+
+**Pre-G8 list adds (DL-474):**
+- G8-C-LEADVALUES: the Lead's first paint shows values. Post-G8; the product-manager adds a release-plan line by the G8 records pass.
+- G8-C-PICNAME: PF-22 is ruled. Lane 2 builds it in #811 or a small PR by end of Wed 2 Dec; if it misses, it goes to G8 open, not blocking.
+- G8-C-ENGGHOST: met if #836 merges by end of Wed 2 Dec.
+- G8-C-NEXTADV: reviewer-standards reads the Next.js advisories by end of Sun 29 Nov; no upgrade during the freeze.
+- G8-C-DEF145CLS: reviewer-performance, with the final review.
+**Blocking list adds:** DEF-148.
+
+**Possible delivery-lead decisions (asked only if triggered):**
+- If the DEF-148 fix misses Wed 2 Dec: (A) G8 waits for it, which master recommends; or (B) release with written acceptance and a one-editor-per-estimate rule.
+- If a Next.js advisory applies to production: (A) ship with written acceptance and upgrade after G8; (B) upgrade before the last merge; or (C) upgrade during the freeze and rerun the final regression.
+
+## Daily update (2026-11-25, orchestrator)
+
+> Resumed after pause 10 (24 Nov evening). This section wins over the pause 10 resume point below for anything it names.
+
+**`master` = 54c85e43** (#719). **Merged since the resume (12, squash via `gh pr merge --squash --match-head-commit`, DL-361):** #705 Q-18b (06543ae6); #704 DEF-018 (fafd687a, AQP-225 Done); #701 DEF-080 timing code removal (3637ec7f); #709 STD-C-03 (1b16269c, #692); #713 DEF-082 loader lock (a7dc6af4); #714 records PR (f2f19f76, DL-383 tsconfig `docs` exclude; #627); #717 QLT-F-08 (b50d4547, #690); #707 DEF-081 (e20aa039, AQP-424 Done, #706); #721 AQP-426 resizable tree (0c201e65) — **reverted by #724 (5b673b45, DL-388)**; #722 QLT-F-04 (01cf56f0, #686); #715 AQP-428 emergency Admin password command + DEF-083 (810da064, combined review APPROVE WITH COMMENTS, #712); #719 DEF-084 split (54c85e43).
+
+**`master` push runs (CI; Windows package green on all):** 06543ae6 success (DEF-080 proof 2 of 2); fafd687a success with DEF-053 attempt-1 fail (found late, DL-384); 3637ec7f, 1b16269c success; a7dc6af4 **red** DEF-053 (DL-384); f2f19f76 **red** DEF-053 + cancel-approval:130 (DL-385, DEF-084); b50d4547, e20aa039 success (RISK-031 close-out, then reopened); 0c201e65 **red** shard 4 (DL-388, DEF-085, #721 reverted); 01cf56f0 success, 2 flaky (:329, tree-width:449); 5b673b45, 810da064 success, fast draws (RISK-031 **closed**, DL-392); 54c85e43 in progress (QA reads; DEF-084 proof reading 2).
+
+**Closed:** DEF-080 (AQP-423), DEF-082 (AQP-425, #708), DEF-081 (AQP-424, #706), DEF-083 (AQP-427, #712), RISK-031 (DL-392). **New:** DEF-084 (AQP-440, #718, Sev-3 Test, fix merged, proof 1 of 3); DEF-085 (AQP-441, #725, Sev-3 Product, accepted for G8 by the delivery lead's B, KG-6); DEF-086 (AQP-442, #726, Sev-3 Product, sweep focus ring, fixed in #727); RISK-037 (8, to 2 after the AQP-428 rehearsal run).
+
+**Delivery lead decisions today (relayed):** DEF-081 items 8 keep build, 10 match design, 15 build before freeze (DL-377), Tree width button required; mock-up changes for items 8, 10, 14 to the CR-01 UX session (option A; G8-C-UX05); go-live mailbox option C (e-mail off, AQP-355 `deferred` label, DL-374/378); Q-18 cross-reference line; Deferred convention = To Do + `deferred` label; G-1 option B (emergency Admin command, DL-380, delivered in #715); DL-394 option B (#727 merges Thu 3 Dec, final regression a day later, a DEF-085 both-attempts failure comes to them that day, DL-395).
+
+**Rulings:** DL-373 to DL-395 (records-u). Key: DL-378 G8-C-MAILOFF; DL-386 person-count statement; DL-388 revert and freeze; DL-389/391/393 re-land design and proof; DL-394 warm-up refused; DL-395 one-PR exception and Thu/Fri order. PRD 0.54 (FR-112, FR-113; /estimates/[code] first-load ceiling 191,608 B), release plan 0.44, architecture 0.71c, test plan 0.3.59.
+
+**Open PRs:** #727 AQP-426 re-land (lane 1, draft; C4/C8 trims; squash Thu 3 Dec on DL-395 (3) conditions); #723 STD-C-04 (lane 2, updating; merges by end of Wed 2 Dec); Dependabot #674–#678, #476, #632 (not ours).
+
+**Final regression list (QA):** parts tree hand reading (3 widths, legends 100/200 %), tint/tile contrast, AQP-426 touch-drag on the workshop tablet, AQP-428 AC-13 rehearsal (incl. one non-elevated window), CR-01 UX mock-up update (G8-C-UX05).
+
+**Follow-ups:** #710 (G-1, closes with the rehearsal), #711 (two stale comments, with the next change), #716 (request-form browser test), #720 (SCR-06 tree reuse).
+
+**Process note:** I missed reading the fafd687a push run to its end (DL-384); every `master` push is now read by QA and me.
 
 ## Resume point (2026-11-24, pause 10, orchestrator)
 
@@ -248,7 +2282,7 @@
 
 **Lanes:** lane 1 (aqp-403): #643's branch `fix/AQP-413-treatments-reload`. Lane 2 (aqp-398): detached at 06d5d56a, free (used for the DEF-069 code-facts read). Lane 3 (aqp-402): #632's branch at f0d99902, behind origin by 2 (no local work; pull before use). **Held until the customer answers (Monday 23 Nov review):** 3D AQP-406 (A-CR01-5), 7C AQP-400 (A-CR01-3), 7D AQP-401 (A-CR01-2). Do not start them without the answers. **Watch:** `/queue` first-load headroom (7C and 7D must keep code out of its first load).
 
-**Worktrees (4 + main + demo):** records-u (`docs/AQP-1-records-u`), aqp-398 (detached 06d5d56a), aqp-402 (`chore/AQP-1-next-16.4.6-vitest-5.1`), aqp-403 (`fix/AQP-413-treatments-reload`), all clean. The main checkout belongs to the CR-01 UX session: never touch it. The demo copy (`C:\Users\sanku\Documents\accucut-demo`, 6d85f555) is run by the main session. **Leftover folders, not registered worktrees (git falls through to the main checkout), for the delivery lead:** `.claude/worktrees/aqp-383`, `aqp-384`, `aqp-387`, `aqp-390`, `aqp-410`, `aqp-adv`, `records-t`. C: about 19 GB free at the start of this run.
+**Worktrees (4 + main + demo):** records-u (`docs/AQP-1-records-u`), aqp-398 (detached 06d5d56a), aqp-402 (`chore/AQP-1-next-16.4.6-vitest-5.1`), aqp-403 (`fix/AQP-413-treatments-reload`), all clean. The main checkout belongs to the CR-01 UX session: never touch it. The demo copy (`<user folder>\Documents\accucut-demo`, 6d85f555) is run by the main session. **Leftover folders, not registered worktrees (git falls through to the main checkout), for the delivery lead:** `.claude/worktrees/aqp-383`, `aqp-384`, `aqp-387`, `aqp-390`, `aqp-410`, `aqp-adv`, `records-t`. C: about 19 GB free at the start of this run.
 
 **Lessons this run (for agents):** a GitHub update-branch on a PR that was branched from another PR's branch, before that PR was squash-merged, can duplicate the other PR's lines without a conflict (#636: duplicate helpers, type-check red). Before any update-branch, trial-merge with `git merge-tree --write-tree origin/master origin/<branch>` and check the net diff; if it is wrong, hand-merge (as done for #632).
 
@@ -289,7 +2323,7 @@
 1. Monday 23 Nov customer review: A-CR01-1, 2, 3, 5 and A-CR01-8; how often Leads send work back (OQ-PM-15 follow-up; B becomes a new scope question if often).
 2. Housekeeping:
    - Memory notes written into the **main checkout** by agents this run: `.claude/agent-memory/master/project_gate_recurring_patterns.md` (lesson added) and `.claude/agent-memory/developer/aqp1-513-next-16-4-6.md`.
-   - The stray empty `C:\Users\sanku\AppData\Local\ap.cjs`.
+   - The stray empty `<user folder>\AppData\Local\ap.cjs`.
    - Scratch folders `pr633`, `pr633b` and `review.js` in this session's scratchpad.
    - Merged branches to delete: `feat/AQP-402-download-marker`, `test/AQP-397-remove-probe`, `feat/AQP-405-tree-row-actions`, `feat/AQP-399-status-machine`, `fix/AQP-1-513-picture-treatments-timing`.
 3. Commands denied, not worked around: QA's `git merge origin/master` and `rm` in records-u; a developer's compound `cd … && git merge` (the approved `git -C` form was used); the GitHub MCP review, update-branch and comment tools return 403 (`gh` used).
@@ -316,21 +2350,24 @@
 | ID | Date | Condition | Status |
 |---|---|---|---|
 | T1 | ~~28 Nov, end of day~~ | ~~Q-18 (mail details). No answer → AQP-355 Deferred (DL-309)~~ | **Withdrawn (DL-378, master, 24 Nov):** the delivery lead chose DL-371 option C (DL-374): AQP-355 Deferred now, e-mail off at go-live. No 29 Nov post. Replaced by G8-C-MAILOFF below; the real send becomes the step before switching e-mail on after go-live (DL-378 (3)) |
-| T2 | Freeze, about 3 Dec | G8-C-AC8: no PASS → a go-live condition named in the delivery lead's G8 sign-off; a FAIL is not covered (DL-310) | Open |
+| T2 | Freeze, about 3 Dec | G8-C-AC8: no PASS → a go-live condition named in the delivery lead's G8 sign-off; a FAIL is not covered (DL-310) | **Lapsed (master, 26 Nov, on DL-362):** the AC-8 kit failed and the delivery lead chose the full-administrator fallback; AC-8 is no longer needed, A-35 is not met, and RISK-018 (10) is accepted in writing at G8 instead. OQ-ARCH-15 closed (DL-402 (5)) |
 | T3 | Freeze, about 3 Dec, before the final regression | #632 (replaces #476) merges after #633 and DEF-038's test fix, on DL-320 M1 to M7 and DL-323 (4); otherwise the release ships on 16.4.5 with #632 and #513 post-G8 (DL-321 (4), DL-323 (5)) | **Decided (DL-344, 23 Nov): fallback taken — the release ships on Next 16.4.5 / Vitest 5.0.5; #632 and #513 post-G8; #476 stays open.** One way back before the freeze only if DEF-074's cause is version-independent and its fix has merged |
 | T4 | 26 Nov | DEF-057 re-ruling (see above) | Open |
 
 **Open conditions, owner and evidence:**
 | ID | Owner | Status |
 |---|---|---|
+| G8-C-DEF087 (DL-398, 25 Nov) | solution-architect (cause step by end Thu 26 Nov), developer (fix, next free lane), reviewer (§9 item 2 combined review), qa-engineer (DEF-087, Stage 13 readings, rehearsal restore), delivery lead (only if not met) | Open. DEF-087, provisional Sev-2, product not excluded: Stage 13 `Restore.Tests.ps1:973` (R3) failed on `master` push a761ca9d (Windows 45605853197) at the restore's swap: `pg_terminate_backend` as `accucut_restore` refused on a superuser or role-less backend (hypothesis: an autovacuum worker on the new database, PostgreSQL 17). Failed safely (portal back on the old database). Met when fixed by the freeze (Stage 13 green on the fix PR and the first two `master` pushes; the rehearsal restore succeeds), or when the cause step regrades it to Sev-3 Test. Otherwise options to the delivery lead before the G8 recommendation. |
+| G8-C-DEF085 (DL-388, 25 Nov; restated by DL-389, DL-395, DL-397) | orchestrator (revert of #721, freeze until it squashes), developer (lane 1, cause step and re-land), qa-engineer (DEF-085, proof), delivery lead (only through DL-373 (5)) | Open. #721 (AQP-426) is reverted; nothing else squashes until the revert does. DEF-085 (provisional Sev-2, product not excluded: the part form missing for 15 s at desktop; the `users.spec` tail time-outs) binds the re-land: cause step first, then proof on the re-land PR's run of record and the first `master` push (0 failed part-form waits; `users.spec.ts:292` and `:329` and every tree-width case attempt 1 under 25 s). Re-land merged by the end of Wed 2 Dec, otherwise DL-373 (5) (the delivery lead decides). **DL-389:** DEF-085 is now Sev-3, type Test (cause step met). New DEF-086 (Sev-3, Product: the separator's focus ring fails the Nightly sweep rule) also binds the re-land. Re-land design accepted with conditions (a 24 × 48 separator that draws its own ring, AC-9 amended; one shared person in a serial spec `estimate-tree-width.spec.ts` before `users.spec.ts`, net +1; `:449` trimmed; the sweep keyboard-flows spec green locally and on the first Nightly). The freeze lifts at #724's squash. **DL-395 (delivery lead chose B):** #727 squashes on **Thu 3 Dec** (one-PR exception to DL-370 (E)) under DL-395 (4), with R15 for its PR runs; the freeze starts once its `master` push reading is on record; the final regression starts **Fri 4 Dec** on the frozen head. DEF-085 is accepted for G8 by their selection (shard-head misses waived). Any other failure on #727's push goes to master and the delivery lead that day (revert to KG-5, or freeze as is). In the final regression, a DEF-085 miss passed on retry is an occurrence; a DEF-085 failure on both attempts goes to the delivery lead the same day for the release decision. **DL-397 (delivery lead chose A, merge now):** #727 merged 25 Nov as 0244e930; the Thu 3 Dec exception lapses and every PR has the end-of-Wed-2-Dec cut-off (DL-370 (E)); R16 (PR runs, once per head, DEF-085 and/or R10 signature) until G8. **Take-out trigger until end Wed 2 Dec:** a `master` push red with a DEF-085 case failing both attempts, or DEF-085 attempt-1 misses on two `master` pushes in one UTC day: the delivery lead is asked that day (revert to KG-5, master recommends; or keep). DL-395 (5) and (6) stand. |
+| G8-C-DEF084 (DL-385, 25 Nov) | developer (lane 3, test-only split), qa-engineer (proof), orchestrator (R14 records, re-ask trigger), delivery lead (only if the trigger fires) | Open. DEF-084 (`cancel-approval.spec.ts:130`, Sev-3 Test) closes on its proof by the freeze: each new case passes attempt 1 under 25 s at three widths on the fix PR's run of record and on the first two `master` pushes after the squash. If the fix PR is not open by the end of Fri 27 Nov, not merged by the end of Wed 2 Dec, or the case fails both attempts on another `master` push first, the orchestrator asks the delivery lead DL-385 (6)'s question at once. Until then a DEF-084 failure in the final regression is outside DL-369's branch and goes to the delivery lead the same day. |
 | G8-C-MAILOFF (DL-378, 24 Nov; replaces T1 and the real-send condition; (f) owner corrected and (h) added by DL-379) | scrum-master (a), product-manager (b), solution-architect (c), developer in the records-u PR (f, DL-379 (3)), qa-engineer (d, e), delivery lead (g, h) | Open. **DL-379:** (c) met by architecture v0.70 §4.7 (records-u 93d88e29); (f) is pasted word for word from §4.7 into `deploy/windows/README.md` by a developer in the records-u PR, on `master` before the rehearsal; **(h), restated by DL-380: the delivery lead chose option B** (an emergency command on the server, with G-2 in the same PR; STD-C-04 #693 gives way). Met when B is merged by the end of Wed 2 Dec with its combined review and has run once in the rehearsal under (e). If B is not open by the end of Mon 30 Nov, or not merged by the cut-off, option A applies without a second question, and (h) is met by KG-2a, the README note and the sign-off under (g) naming G-1 accepted. Earlier text: **(h) G-1 (the Admin's own forgotten password, GitHub #710) decided by the delivery lead and on record: under option B the break-glass command merged by the cut-off with its combined review and run once in the rehearsal under (e); under A or C, KG-2 and the README carry the gap and its mitigation and the sign-off under (g) names G-1 accepted.** (a) AQP-355 Deferred, reason DL-374; (b) release notes KG-2 firm (e-mail off, Admin resets a forgotten password, how e-mail is switched on later); (c) architecture 09.07 D-1 confirms the reset route with e-mail off; (d) the e-mail-off suites named in DL-378 (1) pass in the final regression; (e) rehearsal install: no `FEATURE_EMAIL=on` on web or worker, worker log "mail jobs are off", sign-in shows the Release 1 text, an Admin reset works; (f) install-check list: go-live row "`FEATURE_EMAIL` off", row 6 (real send, then switch on) moved to after go-live; (g) G8 sign-off names KG-2 |
-| G8-C-UX05 (DL-377 (3), DL-378 (7), 24 Nov) | ux-expert (the CR-01 UX session, option A) | Open, by the freeze: SCR-05 mock-up and ux-spec updated for DEF-081 items 8, 10, 11, 14 and 15 to the change list in `docs/03-ux/rulings/parts-tree-vs-scr05-2026-11-24.md`; master checks the merged docs at G8 |
-| G8-C-NFR10 | (a) delivery lead: D1 / OQ-PM-05, needed by 26 Nov; (b) qa-engineer on the rehearsal machine after the freeze (DL-311) | Open |
+| G8-C-UX05 (DL-377 (3), DL-378 (7), 24 Nov; DL-402) | ux-expert (the CR-01 UX session, option A) | Open, by the freeze: SCR-05 mock-up and ux-spec updated for DEF-081 items 8, 10, 11, 14 and 15 to the change list in `docs/03-ux/rulings/parts-tree-vs-scr05-2026-11-24.md`; master checks the merged docs at G8 **DL-402 (delivery lead, option A, 25 Nov):** the delivery lead hands both change lists (AQP-424 comment 13176; ruling 4d70dbbf for SCR-02) to the CR-01 UX session now, due by the freeze; the orchestrator checks the committed result against both lists before G8; master reads the merged docs at G8. |
+| G8-C-NFR10 | (a) delivery lead: D1 / OQ-PM-05, needed by 26 Nov; (b) qa-engineer on the rehearsal machine after the freeze (DL-311) | **(a) MET (DL-407, 26 Nov):** 10 s target kept up to 50 parts with 50 pictures; up to about a minute accepted for 500 parts / 500 pictures (measured 14 to 67 s on the delivery PC); a 500-node reading over 67 s, a failed export or a time-out comes to master. (b) open: **install rehearsal on the delivery PC Fri 4 Dec from about 09:30, fall-back Sat 5 Dec (DL-408)**, on the frozen head's Windows package, test plan §14.9 P1 to P13; it also reads G8-C-MAILOFF (e) and (h), NFR-013 and DEF-087's restore. **Freeze confirmed Thu 3 Dec (DL-407 (3)).** |
 | G8-C-OQ15 | product-manager: release plan KG-1 wording, (a) to (c) of DL-318 (4); due before master's G8 recommendation | Open. Product-manager's PRD v0.40 / release plan v0.31 is on records-u; master's check not yet recorded |
 | G8-C-NFR9 | as DL-251 | Unchanged |
 | G8-C-581 | as DL-292 | Unchanged |
 | G8-C-CI | delivery lead's written acceptance at sign-off (DL-286) | Unchanged |
-| G8-C-FR064 | product-manager | **Closed (MET, DL-315)** |
+| G8-C-FR064 (restated by DL-435, 26 Nov; was met by DL-315 on DL-306's waiver, now lifted by DL-432 and DL-434) | developer (lane 3 view; lane 2 server audit and edit), qa-engineer (proofs), product-manager (KG-1 only on the delivery lead's word), delivery lead (only through the release plan 5.9 question) | **Open.** Met when all of these are on record before the G8 recommendation: (a) FR-115 (view) on `master` with its proof, with no gap option (for Monday's demo, by the end of Sun 29 Nov); (b) the RISK-038 server audit on `master` (by Sat 28 Nov, at the latest the end of Sun 29 Nov), whatever happens to (c); (c) FR-116 (edit, inputs and the parts tree) on `master` with its proof by the end of Wed 2 Dec, or the delivery lead's explicit choice through the release plan 5.9 question to release without all or part of it (then KG-1 is published and the missing part goes to the first update). |
 | G8-C-DEF069 (DL-327 (7), amended DL-329) | developer / reviewer-quality / qa-engineer | By the freeze (about 3 Dec): DEF-069 closed on its proof, **or** a C1 release from the combined review together with the step reading (the tablet failing attempt already gives it). Otherwise → master, and the delivery lead with options before the G8 recommendation. **MET (DL-335, 23 Nov: C1 plus the step reading)** |
 
 **At G8:** the DL-312 Minor list, with every line holding an issue; STD-F-03 listed as a waived Major (DL-298 (6)); RISK-034 and RISK-035 reviewed (RISK-035 score unchanged, DL-323); RISK-031 reviewed (**closed 24 Nov, DL-376**; reopen triggers DL-268 and DL-367 (4) apply until G8); the install-check list (DL-311 (4)). QA test plan §7.1: if #632 merges, the final regression runs on a 16.4.6 head and reads one export download end to end (DL-321 (5)).
@@ -358,9 +2395,9 @@
 
 **Watch:** `/queue` first-load headroom about 8.7 to 9.2 KB (under the 10,000 B line) — 7C and 7D must keep code out of its first load.
 
-**Worktrees (5 of 7):** records-u, aqp-403 (3C branch), aqp-398 (7B branch), aqp-402 (7E), aqp-397b (probe removal). **Junction warning:** `C:\Users\sanku\AppData\Local\Temp\claude\859e50c63dd2e28b\8cbadfbd-eb52-4717-ac94-93bcd491fd2f\scratchpad\aqp403-mut\node_modules` is a junction into `aqp-403\node_modules`: unlink it non-recursively before removing either folder.
+**Worktrees (5 of 7):** records-u, aqp-403 (3C branch), aqp-398 (7B branch), aqp-402 (7E), aqp-397b (probe removal). **Junction warning:** `<temp folder>\claude\859e50c63dd2e28b\8cbadfbd-eb52-4717-ac94-93bcd491fd2f\scratchpad\aqp403-mut\node_modules` is a junction into `aqp-403\node_modules`: unlink it non-recursively before removing either folder.
 
-**For the delivery lead:** (1) OQ-PM-14 (AQP-1 12730): (a) build a Lead/Admin edit entry on SCR-06 before G8, or (b) waive the Lead-edit part of FR-064 until after G8. (2) Accept the new G8 forecast: recommendation about 6 Dec (5 to 8 Dec), freeze about 3 Dec (option (a) adds 1 to 2 days). (3) Monday 23 Nov customer review: A-CR01-1, 2, 3, 5, A-CR01-8 (Ignored refusals incl. download and reassign), no kind column in Excel. (4) D2, D3, D4, D6, D7; #476. (5) QLT-08: short-name backfill on a demo copy before the demo runs CR-01 code. (6) Denied commands, not worked around: scratch-copy cleanup (`aqp403-mut`, junction first), temp logs `aqp398-*`/`aqp399-*` under `C:\Users\sanku\Documents\`, the full :224 rate-count script, a Monitor re-arm, `git merge --ff-only` on records-u, compound `cd … && git merge` (approved `git -C` form used instead). (7) Stale Jira link AQP-395 → AQP-303.
+**For the delivery lead:** (1) OQ-PM-14 (AQP-1 12730): (a) build a Lead/Admin edit entry on SCR-06 before G8, or (b) waive the Lead-edit part of FR-064 until after G8. (2) Accept the new G8 forecast: recommendation about 6 Dec (5 to 8 Dec), freeze about 3 Dec (option (a) adds 1 to 2 days). (3) Monday 23 Nov customer review: A-CR01-1, 2, 3, 5, A-CR01-8 (Ignored refusals incl. download and reassign), no kind column in Excel. (4) D2, D3, D4, D6, D7; #476. (5) QLT-08: short-name backfill on a demo copy before the demo runs CR-01 code. (6) Denied commands, not worked around: scratch-copy cleanup (`aqp403-mut`, junction first), temp logs `aqp398-*`/`aqp399-*` under `<user folder>\Documents\`, the full :224 rate-count script, a Monitor re-arm, `git merge --ff-only` on records-u, compound `cd … && git merge` (approved `git -C` form used instead). (7) Stale Jira link AQP-395 → AQP-303.
 
 ## Daily update (2026-11-22, evening, orchestrator)
 
@@ -846,12 +2883,12 @@ Jira **Done**: AQP-320, 321, 311, 331, 322, 293, 323, 327 (all checked 2026-11-1
 **For the delivery lead:**
 - **Dependabot:** five new PRs, #451 to #455 (`lucide-react`, `react-hook-form`, `typescript-eslint`, `@types/node` 22 to 25, `@lhci/cli`). Only you act on these. `@types/node` 25 is a major jump; the runtime is Node 22 LTS.
 - **Merged branches to delete:** `feat/AQP-320-cost-details`, `feat/AQP-321-recalculate`, `feat/AQP-311-backups`, `feat/AQP-331-worksheet-download`, `feat/AQP-322-approval-blocked`, `feat/AQP-322-approval-blocked-2`, `fix/AQP-293-snapshot-referenced-rates`, `feat/AQP-323-approve-and-lock`, `feat/AQP-327-lead-quantity-warning`, plus the 2026-11-15 lists below. Check that each exists with `git ls-remote --heads origin` first: a bare `--delete` of a missing branch fails the whole command.
-- **Finished worktrees (all clean apart from agent memory and scratch tsconfig files).** Under `.claude/worktrees`: `agent-a188f19b23200d394` (310), `agent-a21bf19c74da91dfc` (304), `agent-a29d40af7c3259451` (314), `agent-a2b410ff6aba81457` (296), `agent-a344dd18f77012006` (297), `agent-a4272b55d7f340113` (321), `agent-a486200e388cf60a2` (302), `agent-a49f93fae324c2f73` (298), `agent-a566dd4e9b85f35a0` (315), `agent-a58020df90ed88fba` (327), `agent-a5978ee47b3cddc7d` (295), `agent-a5f97afa325a29a54` (303), `agent-a7d64835134a21382` (81), `agent-a950feb2b7cb6fa3c` (317), `agent-aa8df85c937dd5f7f` (289), `agent-ab1019c8b9dce3f6d` (306), `agent-ab9dbb50583f08c97` (293), `agent-aba29c02684ff3c95` (319), `agent-abc17bed8159f68c7` (323, detached), `agent-ad0b4f6f15805c9ed` (293 fix), `agent-ad93e490559305c26` (337), `agent-ae4c4621b99a4029e` (305), `agent-ae9bb823fe981514f` (331), `agent-aed4d5ffbe0f6c603` (318), `agent-aeff6b41b13272928` (307), `agent-af03117903bccf489` (313), `agent-af7953c02cf194dc9` (339), `agent-af9452910f4c87dd4` (299), and `aqp-311-backups`. Outside the project: `C:\Users\sanku\Documents\Accucut-AQP-183-phone` (detached). Some are locked: unlock them first. **Keep** `agent-aa1f064f6080db977` (AQP-324) and `agent-ad018d01ac3784f70` (AQP-325, uncommitted work). Ready commands, from the project folder in Git Bash (copy agent memory you want to keep first):
+- **Finished worktrees (all clean apart from agent memory and scratch tsconfig files).** Under `.claude/worktrees`: `agent-a188f19b23200d394` (310), `agent-a21bf19c74da91dfc` (304), `agent-a29d40af7c3259451` (314), `agent-a2b410ff6aba81457` (296), `agent-a344dd18f77012006` (297), `agent-a4272b55d7f340113` (321), `agent-a486200e388cf60a2` (302), `agent-a49f93fae324c2f73` (298), `agent-a566dd4e9b85f35a0` (315), `agent-a58020df90ed88fba` (327), `agent-a5978ee47b3cddc7d` (295), `agent-a5f97afa325a29a54` (303), `agent-a7d64835134a21382` (81), `agent-a950feb2b7cb6fa3c` (317), `agent-aa8df85c937dd5f7f` (289), `agent-ab1019c8b9dce3f6d` (306), `agent-ab9dbb50583f08c97` (293), `agent-aba29c02684ff3c95` (319), `agent-abc17bed8159f68c7` (323, detached), `agent-ad0b4f6f15805c9ed` (293 fix), `agent-ad93e490559305c26` (337), `agent-ae4c4621b99a4029e` (305), `agent-ae9bb823fe981514f` (331), `agent-aed4d5ffbe0f6c603` (318), `agent-aeff6b41b13272928` (307), `agent-af03117903bccf489` (313), `agent-af7953c02cf194dc9` (339), `agent-af9452910f4c87dd4` (299), and `aqp-311-backups`. Outside the project: `<project folder>-AQP-183-phone` (detached). Some are locked: unlock them first. **Keep** `agent-aa1f064f6080db977` (AQP-324) and `agent-ad018d01ac3784f70` (AQP-325, uncommitted work). Ready commands, from the project folder in Git Bash (copy agent memory you want to keep first):
   ```
   for w in agent-a188f19b23200d394 agent-a21bf19c74da91dfc agent-a29d40af7c3259451 agent-a2b410ff6aba81457 agent-a344dd18f77012006 agent-a4272b55d7f340113 agent-a486200e388cf60a2 agent-a49f93fae324c2f73 agent-a566dd4e9b85f35a0 agent-a58020df90ed88fba agent-a5978ee47b3cddc7d agent-a5f97afa325a29a54 agent-a7d64835134a21382 agent-a950feb2b7cb6fa3c agent-aa8df85c937dd5f7f agent-ab1019c8b9dce3f6d agent-ab9dbb50583f08c97 agent-aba29c02684ff3c95 agent-abc17bed8159f68c7 agent-ad0b4f6f15805c9ed agent-ad93e490559305c26 agent-ae4c4621b99a4029e agent-ae9bb823fe981514f agent-aed4d5ffbe0f6c603 agent-aeff6b41b13272928 agent-af03117903bccf489 agent-af7953c02cf194dc9 agent-af9452910f4c87dd4 aqp-311-backups; do git worktree unlock ".claude/worktrees/$w" 2>/dev/null; git worktree remove --force ".claude/worktrees/$w"; done
   git worktree prune
   ```
-- **Scratchpad review and QA worktrees** (detached or `control/*`, all clean), in two old session scratchpads under `C:\Users\sanku\AppData\Local\Temp\claude\859e50c63dd2e28b\`: `ca57e222-…\scratchpad\` (`qa81-ctl`, `qa81-report`, `qlt289-ctl`, `qlt289-h2`, `qlt81`, `qlt81-ctl`, `wt-control`, `wt-control-q12`, `wt-report`) and `f8facd72-…\scratchpad\` (`pr381`, `pr381b`, `wt-445`, `wt-aqp293`, `wt-aqp322`, `wt-aqp323`, `wt437`). Any that hold a `node_modules` junction: run `cmd /c rmdir <path>\node_modules` first (never a recursive delete), then `git worktree remove --force <path>`. The AQP-324 reviewer's `wt-450` is in use now; it is listed in the next update.
+- **Scratchpad review and QA worktrees** (detached or `control/*`, all clean), in two old session scratchpads under `<temp folder>\claude\859e50c63dd2e28b\`: `ca57e222-…\scratchpad\` (`qa81-ctl`, `qa81-report`, `qlt289-ctl`, `qlt289-h2`, `qlt81`, `qlt81-ctl`, `wt-control`, `wt-control-q12`, `wt-report`) and `f8facd72-…\scratchpad\` (`pr381`, `pr381b`, `wt-445`, `wt-aqp293`, `wt-aqp322`, `wt-aqp323`, `wt437`). Any that hold a `node_modules` junction: run `cmd /c rmdir <path>\node_modules` first (never a recursive delete), then `git worktree remove --force <path>`. The AQP-324 reviewer's `wt-450` is in use now; it is listed in the next update.
 
 ## Daily update (2026-11-15, later, orchestrator)
 
@@ -974,7 +3011,7 @@ Jira **Done** today (15): AQP-291, 292, 294, 148, 300, 301, 298, 293, 299, 295, 
 
 **Follow-ups (hardening window / after G8):** #382 (AQP-293 SQR-01 Major, due in 05.09 at the latest; SQR-02, SQR-08 with it; flaky `account-password.test.ts` "two changes at once cannot both win"). AQP-300 SQR-02 to SQR-05 (Minor); product-owner: SQR-01 AC-3 "consecutive" wording, SQR-03 empty-password answer. AQP-298 SQR-01 to SQR-03 (Minor, role-matrix oracle and runtime method check). AQP-293 SQR-03, 04, 06, 07; product-owner: A-2 (SQR-05). AQP-294: add `test:perf` to the nightly set (frozen by §9 item 4) and re-point the timing test at `calculation-service` after 05.09. Earlier list unchanged (DEF-033, DEF-034, DEF-036, #369, #346, #348, #225, #319, #326, #328, #59).
 
-**Clean-up for the delivery lead (agents cannot delete):** in addition to the list below: merged branches `feat/AQP-300-step-up-2`, `feat/AQP-301-open-task`, `feat/AQP-298-task-queues`, `feat/AQP-293-calculation-record` (the AQP-294, 148, 291, 292 and old AQP-300 branches were deleted on 2026-11-14); scratch worktrees under this session's scratchpad `pr377`, `pr381`, `pr381b`, `wt-aqp293` (unlink their `node_modules` / `src\generated` junctions with `rmdir` first, never delete recursively); the untracked `tsconfig.scoped.json` in worktree `agent-ab9dbb50583f08c97` and its line in `.git/info/exclude`; worktree `agent-ab9dbb50583f08c97` (AQP-294, merged, locked); `agent-a7d64835134a21382` (AQP-81-2) and `agent-aa8df85c937dd5f7f` (AQP-289) still listed; `C:\Users\sanku\Documents\Accucut-AQP-183-phone` (detached); the nine scratch worktrees under the earlier session's scratchpad.
+**Clean-up for the delivery lead (agents cannot delete):** in addition to the list below: merged branches `feat/AQP-300-step-up-2`, `feat/AQP-301-open-task`, `feat/AQP-298-task-queues`, `feat/AQP-293-calculation-record` (the AQP-294, 148, 291, 292 and old AQP-300 branches were deleted on 2026-11-14); scratch worktrees under this session's scratchpad `pr377`, `pr381`, `pr381b`, `wt-aqp293` (unlink their `node_modules` / `src\generated` junctions with `rmdir` first, never delete recursively); the untracked `tsconfig.scoped.json` in worktree `agent-ab9dbb50583f08c97` and its line in `.git/info/exclude`; worktree `agent-ab9dbb50583f08c97` (AQP-294, merged, locked); `agent-a7d64835134a21382` (AQP-81-2) and `agent-aa8df85c937dd5f7f` (AQP-289) still listed; `<project folder>-AQP-183-phone` (detached); the nine scratch worktrees under the earlier session's scratchpad.
 
 ## Resume point (2026-11-13, session restart for the merge allow)
 
@@ -1146,7 +3183,7 @@ Jira **Done** today (15): AQP-291, 292, 294, 148, 300, 301, 298, 293, 299, 295, 
 | G2 Product Definition   | ⚠️ CONDITIONAL GO (attempt 2; attempt 1 NO-GO) | 2026-11-01 | docs/00-governance/gate-log.md § G2 – Product Definition — 2026-11-01 (attempt 2) |
 | G3 Solution Design      | ⚠️ CONDITIONAL GO (attempt 1; APPROVED AQP-1 10491; override DL-010) | 2026-11-01 | docs/00-governance/gate-log.md § G3 – Solution Design — 2026-11-01 |
 | G4 Backlog Ready        | ⚠️ CONDITIONAL GO (attempt 2; attempt 1 NO-GO) | 2026-11-02 | docs/00-governance/gate-log.md § G4 – Backlog Ready — 2026-11-02 (attempt 2) |
-| G8 Release Readiness    | ⏳ Pending | | |
+| G8 Release Readiness    | ✅ GO (attempt 1; master recommended CONDITIONAL GO, DL-938; APPROVED by the delivery lead in writing, DL-939) | 2026-12-22 | docs/00-governance/gate-log.md § G8 – Release Readiness — Release 1 at N-5 |
 
 ## Story Board (current sprint)
 

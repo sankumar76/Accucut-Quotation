@@ -100,6 +100,6 @@ None. No issue was created.
 
 ## 7. Things created by this review
 
-- A detached worktree at 7486868c: `C:\Users\sanku\AppData\Local\Temp\claude\859e50c63dd2e28b\f8facd72-e7cc-4f45-9a83-c1cba182f3b1\scratchpad\wt-445`, with a `node_modules` junction to the main checkout. The two mutations were reverted (`git checkout -- src`). The worktree can be removed with `git worktree remove --force <path>`.
+- A detached worktree at 7486868c: `<temp folder>\claude\859e50c63dd2e28b\f8facd72-e7cc-4f45-9a83-c1cba182f3b1\scratchpad\wt-445`, with a `node_modules` junction to the main checkout. The two mutations were reverted (`git checkout -- src`). The worktree can be removed with `git worktree remove --force <path>`.
 - The local ref `refs/remotes/origin/pr-445`.
 - This file (not committed).

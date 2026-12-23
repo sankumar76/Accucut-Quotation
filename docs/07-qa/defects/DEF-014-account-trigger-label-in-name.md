@@ -7,7 +7,7 @@
 | Severity | **Sev-2 Major** (master's ruling at AQP-48 G7, DL-094; raised from Sev-3) |
 | Priority | P2 |
 | Type | Product (accessibility) + Test (tag set) |
-| Status | Open |
+| Status | **Closed (reconciled 2026-12-03, qa-engineer): fixed by PR #85 (AQP-198); master's G7 decision "GO; DEF-014 closed, DL-094 UI hold lifted" is in the decision log (2026-11-05); Jira AQP-198 Done. The file said Open.** Earlier: Open |
 | Found by / date | qa-engineer, 2026-11-05 |
 | Build / commit | `561f48e` (PR #79). `src/components/shared/account-trigger.tsx` is not changed by that PR |
 | Environment | Production build (`next start`), Chromium (Playwright 1.64.1), @axe-core/playwright; invented users |
