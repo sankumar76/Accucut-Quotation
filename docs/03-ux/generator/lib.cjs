@@ -47,6 +47,7 @@ const P = {
   arrowup: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   arrowdown: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   arrowright: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  arrowlr: '<path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/>',
   send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
@@ -233,10 +234,10 @@ const CUSTOMERS = { 'Brightwater Controls': 'BWC', 'Marlow Agro Systems': 'MAS',
 /* Customer, Title and Subject (the project name) are all set by the Lead or Admin on Assign task (CR-01 Q11, Q13). */
 const TASKS = [
   { id: 'Q-2026-0311', title: 'Switchgear door set', subj: 'TS-9 panel line', eng: 'Arjun Rao', cust: 'Tamarind Switchgear', by: 'Kiran Bose', due: '03/11/2026, 17:00', over: '1 d 18 h', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-027' },
-  { id: 'Q-2026-0314', title: 'Pump skid frame', subj: 'Skid upgrade 2027', eng: 'Divya Shah', cust: 'Ridgeline Pumps', by: 'Sunita Pillai', due: '04/11/2026, 12:00', over: '23 h', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-029' },
+  { id: 'Q-2026-0314', title: 'Pump skid frame', subj: 'Skid upgrade 2027', eng: 'Divya Shah', cust: 'Ridgeline Pumps', by: 'Sunita Pillai', due: '04/11/2026, 12:00', over: '23 h', st: 'Draft', path: 'https://example.test/rfq/RFQ-2026-029' },
   { id: 'Q-2026-0318', title: 'Control cabinet CC-40', subj: 'CC-40 cabinet', eng: 'Priya Nair', cust: 'Brightwater Controls', by: 'Kiran Bose', due: '06/11/2026, 17:00', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-031' },
   { id: 'Q-2026-0320', title: 'Hopper cover', subj: 'Feed hopper', eng: 'Arjun Rao', cust: 'Marlow Agro Systems', by: 'Kiran Bose', due: '09/11/2026, 10:00', st: 'Draft', path: '\\\\fileserver\\rfq\\RFQ-2026-033' },
-  { id: 'Q-2026-0322', title: 'Rail bracket family', subj: 'Platform brackets', eng: 'Priya Nair', cust: 'Orchid Rail Works', by: 'Kiran Bose', due: '12/11/2026, 15:30', st: 'Prepared', path: '\\\\fileserver\\rfq\\RFQ-2026-034' },
+  { id: 'Q-2026-0322', title: 'Rail bracket family', subj: 'Platform brackets', eng: 'Priya Nair', cust: 'Orchid Rail Works', by: 'Kiran Bose', due: '12/11/2026, 15:30', st: 'Prepared', path: 'D:\\RFQ\\2026\\RFQ-2026-034' },
 ];
 /* Closed and Ignored tabs (CR-01 Q7 to Q10). dl = the download marker: how many times, last by whom and when; stale = the
    estimate was approved again after the last download, so the file on someone's disk is out of date. */
@@ -422,8 +423,9 @@ function selectField({ id, label, col, options, value, hint = '', error = '', wi
   const desc = [hid, eid].filter(Boolean).join(' ');
   return `<div class="field${wide ? ' field-wide' : ''}"><label class="field-label" for="${id}">${label}${tag}</label><select class="select${error ? ' is-error' : ''}" id="${id}" name="${id}"${required ? ' required' : ''}${desc ? ` aria-describedby="${desc}"` : ''}${error ? ' aria-invalid="true"' : ''}>${options.map((o) => `<option${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>${hint ? `<span class="field-hint" id="${hid}">${hint}</span>` : ''}${error ? `<span class="field-error" id="${eid}">${icon('alertc', 14)}<span>${error}</span></span>` : ''}</div>`;
 }
+/* The four status words are the build's (STORY-05.11 AC-4; DEF-081 item 14): the row speaks them and the legend at the foot of the tree writes them. */
 function stIcon(st) {
-  const m = { done: ['checkc', 'st-done', 'Complete'], part: ['half', 'st-part', 'In progress'], todo: ['circle', 'st-todo', 'Not started'], miss: ['alert', 'st-miss', 'Missing data'] };
+  const m = { done: ['checkc', 'st-done', 'All inputs entered'], part: ['half', 'st-part', 'Some inputs entered'], todo: ['circle', 'st-todo', 'No inputs yet'], miss: ['alert', 'st-miss', 'Missing inputs'] };
   const x = m[st];
   return `<span class="st ${x[1]}" role="img" aria-label="${x[2]}">${icon(x[0], 18)}</span>`;
 }
@@ -441,6 +443,9 @@ function pathLink(path, small = false) {
   return `<span class="row" style="gap:var(--s-2)"><a class="mono" href="${esc(href)}">${esc(path)}</a><span class="tip"><button class="btn btn-secondary${small ? '' : ''}" type="button" data-copy="${esc(path)}" aria-describedby="tip-copy" style="height:36px">${icon('copy', 16)}<span class="copy-label">Copy path</span></button></span></span>`;
 }
 const TIP_COPY = 'Your browser may block links to network folders. If nothing opens, choose Copy path and paste it into File Explorer.';
+/* DEF-173 (AQP-539, DL-547 (3)): only a network (UNC) path keeps a link. A drive path, a mapped drive or a web address is plain text with Copy path. */
+const TIP_NOLINK = 'This is not a link. Choose Copy path, then paste it into File Explorer or your browser.';
+const isUnc = (path) => /^\\\\/.test(path);
 
 
 /* Password rule (their answer, AQP-1 10490, D-19): 10 to 128 characters, at least one number and one symbol,
@@ -457,4 +462,4 @@ const PW = {
   sameUser: "The password cannot be the same as the user's e-mail address.",
 };
 
-module.exports = { PW, SIG, ARR, OUT, fs, icon, P, PEOPLE, RATES, MAT, FX, TREAT, TCOL, NODES, isAssy, ASSY_LETTERS, MAX_DEPTH, TOO_DEEP, ITEMS, BL, TOOL, BN, sigma, descendants, children, APPROVED, OVERRIDE_REASON, shown, roundCase, isParent, get, calc, fmt, inr, usd, eur, TASKS, CLOSED, IGNORED, CUSTOMERS, KIND_NAME, KIND_SHORT, CHILD_KINDS, kindKey, kindName, kindTag, kindIcon, KIND_ICON, parentNo, dlChip, NOW, esc, page, badge, STATUS, notice, crumbs, pageHead, field, selectField, stIcon, skeletonRows, emptyState, reviewNote, pathLink, TIP_COPY, sidebar, topbar, FO_TEXT };
+module.exports = { PW, SIG, ARR, OUT, fs, icon, P, PEOPLE, RATES, MAT, FX, TREAT, TCOL, NODES, isAssy, ASSY_LETTERS, MAX_DEPTH, TOO_DEEP, ITEMS, BL, TOOL, BN, sigma, descendants, children, APPROVED, OVERRIDE_REASON, shown, roundCase, isParent, get, calc, fmt, inr, usd, eur, TASKS, CLOSED, IGNORED, CUSTOMERS, KIND_NAME, KIND_SHORT, CHILD_KINDS, kindKey, kindName, kindTag, kindIcon, KIND_ICON, parentNo, dlChip, NOW, esc, page, badge, STATUS, notice, crumbs, pageHead, field, selectField, stIcon, skeletonRows, emptyState, reviewNote, pathLink, TIP_COPY, TIP_NOLINK, isUnc, sidebar, topbar, FO_TEXT };

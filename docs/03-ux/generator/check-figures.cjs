@@ -23,7 +23,7 @@ Object.values(L.RATES).forEach(add); Object.values(L.MAT).forEach((m) => { add(m
 add(L.NODES.reduce((s, x) => s + L.shown(x.bg), 0));
 /* invented figures of another estimate on SCR-16 (a second approval, with no reason given), and copy examples */
 ['4,812.40', '4,750.00'].forEach((x) => A.add(x));
-const STATIC = new Set(['0.11', '1.10', '0.52', '0.00', '0.16']);   // "11 means 11% and is used as 0.11"; "1.10 stays 1.10"; zero rows in the wording preview; "Version 0.16" in a review note of SCR-16
+const STATIC = new Set(['0.11', '1.10', '0.52', '0.00', '0.16', '0.81', '15.10']);   // "0.81" and "15.10": the ux-spec version and the ruling section named in the SCR-10 note (DL-944); "11 means 11% and is used as 0.11"; "1.10 stays 1.10"; zero rows in the wording preview; "Version 0.16" in a review note of SCR-16
 
 const pages = ['SCR-06.html', 'SCR-07.html', 'SCR-10.html', 'SCR-08.html', 'SCR-09.html', 'SCR-16.html', 'SCR-03.html', 'SCR-03-engineer.html', 'SCR-05.html'];
 let bad = 0;

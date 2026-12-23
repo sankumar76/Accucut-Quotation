@@ -191,29 +191,58 @@
     });
   }
 
-  /* ---- Resizable tree panel (desktop) ---- */
+  /* ---- Resizable tree panel (desktop, 1024 px and wider; AQP-426, UX-AC-15.x) ----
+     The separator is a div (a button may not take that role). 320 px by default, 248 to 400 with a mouse, 300 to 400 on touch (DL-822; ruling A5.12). Left and Right change it by 16 px, Shift 64 px,
+     Home the minimum, End 400, Enter and a double-click reset to 320; Escape during a drag restores the width the drag began with. No animation.
+     The "Tree width" button opens three choices (Narrow 256, Standard 320, Wide 400) for a pointer that does not drag (WCAG 2.2 SC 2.5.7). */
   function initResize() {
     var handle = doc.querySelector('.tree-handle');
     var ws = doc.querySelector('.ws');
     if (!handle || !ws) return;
-    var max = 400;
+    var max = 400, std = 320;
+    function width() { return ws.querySelector('.ws-tree').getBoundingClientRect().width; }
     /* The minimum is 300 px on touch from 1024 px (the test of the "12 px mix": ruling Amendment 5, A5.12), 248 px with a mouse (DL-822; it was 240). */
     function minWidth() { return doc.defaultView.matchMedia('(min-width: 1024px) and (not (pointer: fine))').matches ? 300 : 248; }
-    function set(w) { var min = minWidth(); w = Math.max(min, Math.min(max, w)); ws.style.setProperty('--tree-w', w + 'px'); handle.setAttribute('aria-valuemin', min); handle.setAttribute('aria-valuenow', Math.round(w)); }
+    function set(w) {
+      var min = minWidth(); w = Math.round(Math.max(min, Math.min(max, w)));
+      ws.style.setProperty('--tree-w', w + 'px');
+      handle.setAttribute('aria-valuemin', min); handle.setAttribute('aria-valuenow', w);
+      handle.setAttribute('aria-valuetext', 'Parts tree ' + w + ' pixels wide');
+      doc.querySelectorAll('input[name="tree-width"]').forEach(function (r) { r.checked = Number(r.value) === w; });
+    }
     handle.setAttribute('aria-valuemin', minWidth());
-    handle.addEventListener('pointerdown', function (e) {
+    var hit = handle.parentNode;
+    hit.addEventListener('pointerdown', function (e) {
       e.preventDefault();
-      var startX = e.clientX, startW = ws.querySelector('.ws-tree').getBoundingClientRect().width;
+      handle.focus();
+      var startX = e.clientX, startW = width();
       function move(ev) { set(startW + ev.clientX - startX); }
-      function up() { doc.removeEventListener('pointermove', move); doc.removeEventListener('pointerup', up); }
-      doc.addEventListener('pointermove', move); doc.addEventListener('pointerup', up);
+      function up() { doc.removeEventListener('pointermove', move); doc.removeEventListener('pointerup', up); doc.removeEventListener('keydown', esc); }
+      function esc(ev) { if (ev.key === 'Escape') { set(startW); up(); } }
+      doc.addEventListener('pointermove', move); doc.addEventListener('pointerup', up); doc.addEventListener('keydown', esc);
     });
+    hit.addEventListener('dblclick', function () { set(std); });
     handle.addEventListener('keydown', function (e) {
-      var w = ws.querySelector('.ws-tree').getBoundingClientRect().width;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); set(w - 16); }
-      if (e.key === 'ArrowRight') { e.preventDefault(); set(w + 16); }
-      if (e.key === 'Home') { e.preventDefault(); set(0); }
+      var w = width(), step = e.shiftKey ? 64 : 16;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); set(w - step); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); set(w + step); }
+      else if (e.key === 'Home') { e.preventDefault(); set(minWidth()); }
+      else if (e.key === 'End') { e.preventDefault(); set(max); }
+      else if (e.key === 'Enter') { e.preventDefault(); set(std); }
     });
+    var btn = doc.querySelector('.tree-width-btn');
+    var pop = doc.getElementById('tree-width-pop');
+    if (btn && pop) {
+      function close(back) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); }
+      btn.addEventListener('click', function () {
+        var open = pop.hidden;
+        pop.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      pop.addEventListener('change', function (e) { if (e.target && e.target.name === 'tree-width') set(Number(e.target.value)); });
+      doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) close(true); });
+      doc.addEventListener('click', function (e) { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false); });
+    }
   }
 
   /* ---- Surface treatment multi-select (FR-049) ---- */
