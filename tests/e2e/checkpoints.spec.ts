@@ -118,13 +118,15 @@ test.describe('the Admin', () => {
     await expect(revertButton(page, 'Before AY insert')).toBeVisible();
     await expect(revertButton(page, 'Original configuration')).toBeVisible();
     await expect(page.locator('[data-item-id]:visible').getByText('Current', { exact: true })).toBeVisible();
-    // The seed checkpoint has no person, says it was made when the portal was installed, and is always kept. There is no "What it holds" column.
+    // The seed checkpoint (the server's `protected` flag) has no person: the mock-up (ux-spec 0.88) shows "Made when the portal was installed" with its date under it (after a comma on a card), no "by" line and no hidden words about a person. It is always kept. There is no "What it holds" column.
     const seed = page.locator('[data-item-id]:visible').filter({ hasText: 'Original configuration' });
-    await expect(seed).toContainText('No person');
-    await expect(seed).toContainText('Made when the portal was installed');
+    await expect(seed).toContainText(/Made when the portal was installed,?\s*20\/10\/2026, 10:00 IST/);
+    await expect(seed).not.toContainText('No person');
+    await expect(seed).not.toContainText(/\bby\b/);
     await expect(seed.getByText('Always kept')).toBeVisible();
     await expect(page.getByText('What it holds')).toHaveCount(0);
-    await expect(page.getByText('Configuration version 7').first()).toBeVisible();
+    // Scoped to the rows that are drawn: the table and the cards both hold the line, and the one that is hidden at this width is not visible.
+    await expect(page.locator('[data-item-id]:visible').getByText('Configuration version 7')).toBeVisible();
 
     const wide = (testInfo.project.use.viewport?.width ?? 0) >= 768;
     if (wide) await expect(page.getByRole('region', { name: 'Saved checkpoints, scrollable' })).toHaveAttribute('tabindex', '0');
