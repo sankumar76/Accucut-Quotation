@@ -355,10 +355,12 @@ export function getConfigCheckpointService(): ConfigCheckpointService {
  * step, and a service that cannot reach the name lookup cannot make one.
  */
 export function getDeletedCheckpointService(): DeletedCheckpointService {
+  // The service reads today's master data to judge "Current" and must never reach `upsertMasterSnapshot`: it is handed the read port alone, not the repository (DL-957 C7, QLT-03 of the review of AQP-678).
+  const masterSnapshots = createMasterSnapshotRepository(runtimeClient());
   deletedCheckpointService ??= createDeletedCheckpointService({
     deleted: createDeletedCheckpointRepository(runtimeClient()),
     configurations: createConfigRepository(runtimeClient()),
-    snapshots: createMasterSnapshotRepository(runtimeClient()),
+    snapshots: { readMasterSnapshot: (tx) => masterSnapshots.readMasterSnapshot(tx) },
     stepUp: getStepUpService(),
     transactions: createTransactionRunner(runtimeClient()),
     audit: getAuditService(),

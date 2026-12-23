@@ -132,8 +132,9 @@ export function createDeletedCheckpointService({ deleted, configurations, snapsh
      *   1. the role;
      *   2. the checkpoint among the **deleted** ones: unknown, listed or gone is 404 `CHECKPOINT_NOT_FOUND`;
      *   3. **the password** on the shared `stepup` key: five wrong tries across every password action lock all of them (NFR-004);
-     *   4. one transaction: the row is locked `NOWAIT` (busy is 409 `CHECKPOINT_BUSY`, gone is 404), the `config.checkpoint_restored` entry is written, **then** the one-row un-hide, whose count must be exactly 1, and the
-     *      answer (the main list's row) is built from the same transaction, so a fault at any point leaves no entry and no restore.
+     *   4. today's master data is read (no transaction) to judge "Current" for the answer;
+     *   5. one transaction that holds the lock, the entry and the un-hide and nothing else: the row is locked `NOWAIT` (busy is 409 `CHECKPOINT_BUSY`, gone is 404), the `config.checkpoint_restored` entry is written,
+     *      **then** the one-row un-hide, whose count must be exactly 1, so a fault at any point leaves no entry and no restore.
      */
     async restoreCheckpoint(caller, checkpointId, request) {
       assertMayEditConfiguration(caller.user);
@@ -141,6 +142,12 @@ export function createDeletedCheckpointService({ deleted, configurations, snapsh
       if (found === null) throw notFound();
 
       await stepUp.verifyStepUp(caller, request.password);
+
+      // "Current" is judged here, after the password and before the transaction, as the list judges it: the builder opens its own consistent snapshot, the full master read does not run while the row is locked
+      // (which would widen the window of a spurious 409 for a second restore or a permanent delete), and a fault in a read that changes nothing cannot undo a restore that was otherwise good (QLT-02). The
+      // un-hide changes neither the version nor the master data, so the value is the same as one judged after it.
+      const latest = await configurations.findLatestRef();
+      const todayHash = hashMasterSnapshot(await snapshots.readMasterSnapshot());
 
       return await transactions.run(async (tx) => {
         const lock = await deleted.lockDeletedForRestore(checkpointId, tx);
@@ -159,9 +166,7 @@ export function createDeletedCheckpointService({ deleted, configurations, snapsh
         const changed = await deleted.restoreCheckpoint(locked.id, tx);
         // Never an entry without its restore, or a restore without its entry: any other count rolls the entry back, and is a fault of ours (500), not a refusal.
         if (changed !== 1) throw new Error(`A checkpoint restore changed ${String(changed)} rows; it must change exactly one.`);
-        // The checkpoint is immutable but for this one change, so the row read before the password is the row that was restored; only "Current" depends on now.
-        const latest = await configurations.findLatestRef(tx);
-        const todayHash = hashMasterSnapshot(await snapshots.readMasterSnapshot(tx));
+        // The checkpoint is immutable but for this one change, so the row read before the password is the row that was restored.
         return { checkpoint: checkpointView(found, latest !== null && isCurrentCheckpoint(found, latest.id, todayHash)) };
       });
     },

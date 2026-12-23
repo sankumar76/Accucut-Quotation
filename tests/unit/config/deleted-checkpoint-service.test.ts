@@ -36,6 +36,8 @@ interface World {
   readonly passwords: string[];
   /** The order in which the effects of a Restore or a permanent delete happened: `entry`, `unhide`, `purge`. */
   readonly effects: string[];
+  /** Every step of a Restore in the order it ran: `password`, `read` (today's master data, with no transaction), `read-in-transaction`, `lock`, `entry`, `unhide`. */
+  readonly sequence: string[];
   /** The options each transaction was started with: a permanent delete's must name no isolation, so it is READ COMMITTED (DL-957 C12). */
   readonly runOptions: Array<TransactionOptions | undefined>;
   /** The next password check fails with this error. */
@@ -49,23 +51,32 @@ function world(): World {
   const deleted = createFakeDeletedCheckpointRepository(checkpoints);
   const audit = createFakeAuditWorld();
   const effects: string[] = [];
+  const sequence: string[] = [];
   const passwords: string[] = [];
   const runOptions: Array<TransactionOptions | undefined> = [];
   const auditRepository: AuditRepository = {
     ...audit.audit,
     append: (row, tx) => {
       effects.push('entry');
+      sequence.push('entry');
       return audit.audit.append(row, tx);
     },
     appendMany: (rows, tx) => {
       effects.push('entry');
+      sequence.push('entry');
       return audit.audit.appendMany(rows, tx);
     },
   };
   const unhide = deleted.restoreCheckpoint;
   deleted.restoreCheckpoint = (id, tx) => {
     effects.push('unhide');
+    sequence.push('unhide');
     return unhide(id, tx);
+  };
+  const lock = deleted.lockDeletedForRestore;
+  deleted.lockDeletedForRestore = (id, tx) => {
+    sequence.push('lock');
+    return lock(id, tx);
   };
   const purge = deleted.purgeCheckpoint;
   deleted.purgeCheckpoint = (id, tx) => {
@@ -77,10 +88,16 @@ function world(): World {
     service: createDeletedCheckpointService({
       deleted,
       configurations,
-      snapshots: { readMasterSnapshot: (tx) => snapshots.readMasterSnapshot(tx) },
+      snapshots: {
+        readMasterSnapshot: (tx) => {
+          sequence.push(tx === undefined ? 'read' : 'read-in-transaction');
+          return snapshots.readMasterSnapshot(tx);
+        },
+      },
       stepUp: {
         verifyStepUp: (_caller, password) => {
           passwords.push(password);
+          sequence.push('password');
           const failure = state.stepUpFailure;
           return failure === null ? Promise.resolve() : Promise.reject(failure);
         },
@@ -99,6 +116,7 @@ function world(): World {
     audit,
     passwords,
     effects,
+    sequence,
     runOptions,
     get stepUpFailure() {
       return state.stepUpFailure;
@@ -325,15 +343,26 @@ describe('AC-C38-2 and AC-C38-4: what a Restore writes, in what order, all or no
     expect(w.audit.audit.committed).toEqual([]);
   });
 
-  it('a fault after both leaves no entry: the answer is built inside the transaction', async () => {
+  it('reads today\'s master data after the password and before the transaction, with no transaction handle, so the row is never locked while the builder reads (QLT-02)', async () => {
     const w = world();
-    const row = await add(w, 'Invented fault after');
+    const row = await add(w, 'Invented read before');
+    w.deleted.deleteForTest(row.id);
+    await w.service.restoreCheckpoint(ADMIN, row.id, { password: RIGHT });
+    expect(w.sequence).toEqual(['password', 'read', 'lock', 'entry', 'unhide']);
+    expect(w.sequence).not.toContain('read-in-transaction');
+  });
+
+  it('a fault in the read of today\'s master data comes before the lock: nothing is locked and nothing is written, and the checkpoint stays deleted', async () => {
+    const w = world();
+    const row = await add(w, 'Invented fault before');
     w.deleted.deleteForTest(row.id);
     const read = w.snapshots.readMasterSnapshot;
     w.snapshots.readMasterSnapshot = () => Promise.reject(new Error('invented read fault'));
     expect(await rejection(w.service.restoreCheckpoint(ADMIN, row.id, { password: RIGHT }))).toMatchObject({ message: 'invented read fault' });
+    expect(w.sequence).toEqual(['password', 'read']);
     expect(w.audit.audit.committed).toEqual([]);
     w.snapshots.readMasterSnapshot = read;
+    expect((await w.service.listDeletedCheckpoints(ADMIN)).checkpoints.map((each) => each.id)).toEqual([row.id]);
   });
 });
 

@@ -66,6 +66,20 @@ describe('the one writer of master_snapshots', () => {
     expect(importers.sort()).toEqual(['src/server/composition.ts', 'src/server/services/config-checkpoint-service.ts', 'src/server/services/deleted-checkpoint-service.ts']);
   });
 
+  // QLT-03 of the review of AQP-678: the importer list above says the Deleted checkpoints service is a reader, so the rest of the rule is held here and not by review alone.
+  it('the Deleted checkpoints service imports the repository as a type only, and its dependency is the read port and nothing wider', () => {
+    const service = files.find((file) => file.path === 'src/server/services/deleted-checkpoint-service.ts')?.text ?? '';
+    expect(service).toMatch(/^import type \{ MasterSnapshotRepository \} from '[^']*master-snapshot-repository';$/m);
+    expect(service).not.toMatch(/^import (?!type\b)[^;]*master-snapshot-repository/m);
+    expect(service).toMatch(/readonly snapshots: Pick<MasterSnapshotRepository, 'readMasterSnapshot'>;/);
+    expect(service).not.toContain('upsertMasterSnapshot');
+  });
+
+  it('calls upsertMasterSnapshot in the checkpoint service only (the revert\'s automatic checkpoint joins it when it lands): the callers are bounded, not only the INSERT', () => {
+    const callers = files.filter((file) => /\.upsertMasterSnapshot\s*\(/.test(file.text)).map((file) => file.path);
+    expect(callers).toEqual(['src/server/services/config-checkpoint-service.ts']);
+  });
+
   it('would fail on a third writer (the patterns match what they are meant to)', () => {
     for (const text of ['INSERT INTO master_snapshots (content_hash)', 'insert\n  into "master_snapshots"', 'INSERT INTO public.master_snapshots']) {
       expect(text.match(INSERT_INTO_SNAPSHOTS)).not.toBeNull();

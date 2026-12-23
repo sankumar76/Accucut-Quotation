@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import type { DeletedCheckpointRow } from '../../src/lib/config/deleted-checkpoints-client';
+import { STEP_UP_LOCKED_MESSAGE } from '../../src/lib/auth/step-up';
+
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, SIGNED_IN_STATE } from './support/servers';
 import { test } from './support/test';
@@ -24,9 +27,9 @@ const id = (n: number): string => `00000000-0000-4000-8000-0eee${String(n).padSt
 
 const ROWS = [
   { id: id(3), name: 'Before price review', versionNumber: 9, savedAt: '2026-11-02T06:00:00.000Z', savedBy: 'Meera Iyer', deletedAt: '2026-11-05T10:25:00.000Z', deletedBy: 'Meera Iyer', kind: 'MANUAL', scope: 'configuration-and-masters', matchesCurrent: true },
-  { id: id(2), name: 'Before revert to version 7', versionNumber: 8, savedAt: '2026-11-01T11:30:00.000Z', savedBy: 'Meera Iyer', deletedAt: '2026-11-04T09:00:00.000Z', deletedBy: 'Meera Iyer', kind: 'AUTOMATIC', scope: 'configuration-and-masters', matchesCurrent: false },
+  { id: id(2), name: "Before revert to 'Original configuration', 04/11/2026, 14:30 IST", versionNumber: 8, savedAt: '2026-11-01T11:30:00.000Z', savedBy: 'Meera Iyer', deletedAt: '2026-11-04T09:00:00.000Z', deletedBy: 'Meera Iyer', kind: 'AUTO_BEFORE_REVERT', scope: 'configuration-and-masters', matchesCurrent: false },
   { id: id(1), name: 'Quote batch 12', versionNumber: 7, savedAt: '2026-10-20T04:30:00.000Z', savedBy: 'Meera Iyer', deletedAt: '2026-11-03T08:00:00.000Z', deletedBy: 'Meera Iyer', kind: 'MANUAL', scope: 'configuration-only', matchesCurrent: false },
-] as const;
+] as const satisfies ReadonlyArray<DeletedCheckpointRow>;
 const RESTORED_ROW = { id: id(3), name: 'Before price review', versionId: '00000000-0000-4000-8000-0ccc00000009', versionNumber: 9, savedAt: '2026-11-02T06:00:00.000Z', savedBy: 'Meera Iyer', kind: 'MANUAL', scope: 'configuration-and-masters', protected: false, current: false };
 
 interface Answer {
@@ -36,19 +39,24 @@ interface Answer {
 
 const problem = (status: number, code: string, title: string): Answer => ({ status, body: { type: 'about:blank', title, status, code, requestId: 'req-00000000' } });
 const WRONG_PASSWORD = problem(422, 'STEP_UP_FAILED', 'That password is not correct.');
-const LOCKED = problem(429, 'STEP_UP_LOCKED', 'Too many wrong passwords. Wait 15 minutes, then try again.');
+// The server's own sentence (the step-up service's constant), so the locked dialog is checked against the words the portal really sends.
+const LOCKED = problem(429, 'STEP_UP_LOCKED', STEP_UP_LOCKED_MESSAGE);
 const BUSY = problem(409, 'CHECKPOINT_BUSY', 'This checkpoint is in use by another change. Try again.');
 const RESTORED: Answer = { status: 200, body: { checkpoint: RESTORED_ROW } };
 
 const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answer) =>
   route.fulfill({ status: answer.status, contentType: answer.status < 300 ? 'application/json' : 'application/problem+json', body: JSON.stringify(answer.body) });
 
-/** Answers `GET /config/checkpoints/deleted` in turn, the last answer repeating; `delayMs` holds each back. */
-async function answerList(page: Page, answers: ReadonlyArray<Answer>, delayMs = 0): Promise<{ readonly reads: { count: number } }> {
-  const reads = { count: 0 };
+/**
+ * Answers `GET /config/checkpoints/deleted` in turn, the last answer repeating; `delayMs` holds each back. While `reads.failing` is true every read gets a server error (the dev server reads twice on mount, so "the
+ * first read fails" would not hold).
+ */
+async function answerList(page: Page, answers: ReadonlyArray<Answer>, delayMs = 0): Promise<{ readonly reads: { count: number; failing: boolean } }> {
+  const reads = { count: 0, failing: false };
   await page.route('**/api/v1/config/checkpoints/deleted', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     reads.count += 1;
+    if (reads.failing) return fulfil(route, { status: 500, body: {} });
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
     return fulfil(route, answers[Math.min(reads.count, answers.length) - 1] ?? { status: 500, body: {} });
   });
@@ -107,7 +115,7 @@ test.describe('the Admin', () => {
     await openDeleted(page);
     await expect(rows(page)).toHaveCount(3);
     await expect(rows(page).nth(0)).toContainText('Before price review');
-    await expect(rows(page).nth(1)).toContainText('Before revert to version 7');
+    await expect(rows(page).nth(1)).toContainText("Before revert to 'Original configuration', 04/11/2026, 14:30 IST");
     await expect(rows(page).nth(2)).toContainText('Quote batch 12');
     await expect(rows(page).nth(0)).toContainText('Manual');
     await expect(rows(page).nth(1)).toContainText('Automatic');
@@ -136,14 +144,17 @@ test.describe('the Admin', () => {
   });
 
   test('Error says it could not load, changes nothing, and "Try again" reads the list again', async ({ page }) => {
-    const { reads } = await answerList(page, [{ status: 500, body: {} }, LIST]);
+    const { reads } = await answerList(page, [LIST]);
+    reads.failing = true;
     await page.goto('/config/checkpoints/deleted');
     await expect(page.getByText('We could not load the deleted checkpoints')).toBeVisible();
     await expect(page.getByText('Try again. Nothing was changed.')).toBeVisible();
-    // The dev server may read twice on mount; the second answer is the list, which is no error, so the count is read after the press.
-    if (await page.getByRole('button', { name: 'Try again' }).count()) await page.getByRole('button', { name: 'Try again' }).click();
+    // The press is compulsory: the list is served again only after it, so the case cannot pass without the retry.
+    reads.failing = false;
+    const readsBefore = reads.count;
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(rows(page).first()).toBeVisible();
-    expect(reads.count).toBeGreaterThanOrEqual(2);
+    expect(reads.count).toBeGreaterThan(readsBefore);
   });
 
   test('Restore opens a dialog that says what happens, with a labelled password and a hint; the safe button holds focus and Restore is disabled until a password is typed; axe 0', async ({ page }) => {
@@ -239,7 +250,8 @@ test.describe('the Admin', () => {
     await dialog.getByRole('button', { name: 'Restore checkpoint', exact: true }).click();
     const alert = dialog.getByRole('alert').filter({ hasText: 'The checkpoint is still in Deleted checkpoints.' });
     await expect(alert).toBeVisible();
-    await expect(alert).toContainText('Too many wrong passwords');
+    // The whole line of ux-spec 11.2: the server's sentence, that the checkpoint is still deleted, and the shared sentence.
+    await expect(alert).toContainText('Too many wrong passwords. Try again in 15 minutes. The checkpoint is still in Deleted checkpoints. Other actions that ask for your password are paused for that time too.');
     // Focus is on the wrapper of the alert (it has tabindex -1), which holds it.
     await expect(dialog.locator('#restore-alert')).toBeFocused();
     await expect(dialog.getByLabel('Your password')).toBeDisabled();
