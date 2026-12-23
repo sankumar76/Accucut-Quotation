@@ -39,7 +39,7 @@ describe('the shape of the migration file (AC-C31-1)', () => {
     expect(statements()).not.toMatch(/\bINSERT\s+INTO\b/i);
   });
 
-  it('drops no table, and builds no index (the name rule is the index R2 made, ADR-022 Addendum 3)', () => {
+  it('drops no table, and builds or drops no name index (the name rule is the index R2 made, ADR-022 Addendum 3)', () => {
     expect(statements()).not.toMatch(/\bDROP\s+TABLE\b/i);
     expect(statements()).not.toMatch(/\b(CREATE|DROP)\s+(UNIQUE\s+)?INDEX\b\s+"uq_config_checkpoints/i);
     expect(statements()).not.toContain('uq_config_checkpoints_visible_name_lower');

@@ -128,7 +128,7 @@ describe('the rollbacks (AC-C31-7)', { timeout: 240_000 }, () => {
       const columns = (await db.owner.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'config_checkpoints'")).rows.map((row) => row.column_name);
       expect(columns.sort()).toEqual(['config_version_id', 'created_at', 'created_by', 'id', 'name']);
       expect((await db.owner.query("SELECT to_regclass('public.master_snapshots') AS present")).rows).toEqual([{ present: null }]);
-      const functions = (await db.owner.query<{ proname: string }>("SELECT proname FROM pg_proc WHERE proname IN ('config_checkpoints_guard_update', 'one_row_per_statement', 'purge_hidden_checkpoint')")).rows;
+      const functions = (await db.owner.query<{ proname: string }>("SELECT proname FROM pg_proc WHERE proname IN ('config_checkpoints_guard_delete', 'config_checkpoints_guard_update', 'one_row_per_statement', 'purge_hidden_checkpoint')")).rows;
       expect(functions).toEqual([]);
       expect((await db.owner.query('SELECT count(*)::int AS n FROM config_checkpoints')).rows).toEqual([{ n: 2 }]);
     });
@@ -161,6 +161,7 @@ describe('the rollbacks (AC-C31-7)', { timeout: 240_000 }, () => {
     let version: string;
     let purgedId: string;
     let hiddenId: string;
+    let purgedNameSavedAgain: string;
 
     beforeAll(async () => {
       db = await openCheckpointGuardDatabase();
@@ -172,6 +173,10 @@ describe('the rollbacks (AC-C31-7)', { timeout: 240_000 }, () => {
       purgedId = await db.checkpoint({ name: 'Invented purged name', versionId: version, createdBy: admin });
       await db.audit({ event: HIDDEN_EVENT, checkpointId: purgedId, actorId: admin });
       await db.runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [purgedId, admin]);
+      // The purge and the new save are set-up, not a test, so every test below means the same alone (`-t`) as in order.
+      await db.audit({ event: DELETED_EVENT, checkpointId: purgedId, actorId: admin });
+      await db.runtime.query('SELECT public.purge_hidden_checkpoint($1::uuid)', [purgedId]);
+      purgedNameSavedAgain = await db.checkpoint({ name: 'invented PURGED name', versionId: version, createdBy: admin });
     });
     afterAll(() => db.close());
 
@@ -183,11 +188,9 @@ describe('the rollbacks (AC-C31-7)', { timeout: 240_000 }, () => {
       }
     });
 
-    it('a purged checkpoint\'s name is free again, and its new row is a different checkpoint', async () => {
-      await db.audit({ event: DELETED_EVENT, checkpointId: purgedId, actorId: admin });
-      await db.runtime.query('SELECT public.purge_hidden_checkpoint($1::uuid)', [purgedId]);
-      const again = await db.checkpoint({ name: 'invented PURGED name', versionId: version, createdBy: admin });
-      expect(again).not.toBe(purgedId);
+    it('a purged checkpoint\'s name was free again: its new row is a different checkpoint, and the purged row is gone', async () => {
+      expect(purgedNameSavedAgain).not.toBe(purgedId);
+      expect((await db.owner.query('SELECT 1 FROM config_checkpoints WHERE id = $1::uuid', [purgedId])).rowCount).toBe(0);
     });
 
     it('the schema rollback, run as written, succeeds: the hidden row is listed again, the purged name\'s new row stays, and the full index is still there', async () => {

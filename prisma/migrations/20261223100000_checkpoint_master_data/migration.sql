@@ -85,7 +85,8 @@ ALTER TABLE "master_snapshots" ADD CONSTRAINT "ck_master_snapshots_content_hash"
 ALTER TABLE "master_snapshots" ADD CONSTRAINT "ck_master_snapshots_snapshot_is_object" CHECK (jsonb_typeof("snapshot") = 'object');
 ALTER TABLE "master_snapshots" ADD CONSTRAINT "fk_master_snapshots_created_by" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
 
--- Immutable like `config_versions`: the runtime role keeps SELECT and INSERT (the default privileges) and loses the rest, and the shared trigger function refuses every change for every role.
+-- Immutable like `config_versions`: the runtime role keeps SELECT and INSERT (the default privileges) and loses the rest. UPDATE and TRUNCATE are refused to every role by the shared trigger function below; a DELETE is
+-- not (see the comment after it): it is bound by the foreign key and the one-row trigger, and only `purge_hidden_checkpoint` makes one.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "master_snapshots" FROM "accucut_app";
 
 -- UPDATE is refused to every role by the shared function. DELETE is NOT refused by a trigger: the one function below removes a snapshot that no checkpoint names (point 8 of the header), and two things guard it for every
