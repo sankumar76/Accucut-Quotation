@@ -160,12 +160,6 @@ async function disturb(run: number): Promise<void> {
   await db.owner.query("UPDATE exchange_rates SET inr_value = '91.0000' WHERE currency = 'EUR'");
 }
 
-/** The snapshot without the materials added after the baseline: they stay listed as deleted, by design, and are not in the baseline. */
-function withoutLateMaterials(snapshot: MasterSnapshot): MasterSnapshot {
-  const known = new Set(baselineMasters.materials.map((row) => row.id));
-  return { ...snapshot, materials: snapshot.materials.filter((row) => known.has(row.id)) };
-}
-
 beforeAll(async () => {
   db = await openCalculationDatabase();
   const hasher = createPasswordHasher();
@@ -225,7 +219,7 @@ describe('NFR-033: a revert to a checkpoint with master data at the NFR-011 volu
       expect(masters.materials.removed).toBe(1);
       expect(masters.materials.added).toBe(1);
       expect(masters.treatments.removed).toBe(1);
-      expect(hashMasterSnapshot(withoutLateMaterials(await readMasters()))).toBe(wanted);
+      expect(hashMasterSnapshot(await readMasters())).toBe(wanted);
     }
     const summary = summarise(durations);
     process.stdout.write(`\n${formatReport(`NFR-033 revert at ${String(CUSTOMERS)} customers x ${String(ITEMS)} items, ${String(MATERIALS)} materials, ${String(TREATMENTS)} treatments, 35 estimates of ${String(TREE500_NODE_COUNT)} parts, production hash cost`, summary)}  durations (ms): ${durations.map((each) => each.toFixed(0)).join(', ')}\n  limit: p95 ${String(P95_LIMIT_MS)} ms\n`);

@@ -243,9 +243,8 @@ describe('AC-C33a-2 to AC-C33a-8: the revert of configuration and masters, in on
     state.undoCheckpointId = answer.undoCheckpointId;
   });
 
-  it('brings the masters back to the baseline: every list equal, but for the material added after, which stays listed as deleted', async () => {
-    const now = await readMasters();
-    expect(hashMasterSnapshot({ ...now, materials: now.materials.filter((row) => row.id !== state.lateEstimate.materialId) })).toBe(hashMasterSnapshot(state.baselineMasters));
+  it('brings the masters back to the baseline exactly: the hash is the baseline\'s, the material added after is soft-deleted in the table and no longer in the snapshot (ADR-022 Addendum 4: live materials only)', async () => {
+    expect(await masterStateNow()).toBe(hashMasterSnapshot(state.baselineMasters));
     const { rows } = await db().owner.query<{ deleted: boolean }>('SELECT deleted_at IS NOT NULL AS deleted FROM materials WHERE id = $1::uuid', [state.lateEstimate.materialId]);
     expect(rows).toEqual([{ deleted: true }]);
     expect(await versionSnapshot(3)).toEqual(await versionSnapshot(1));
@@ -709,6 +708,25 @@ describe('DL-961 C22 (ADR-022 Addendum 4): a name held by a deleted material is 
     expect(defined(refusal.refusals).nameCollisions.rows).toEqual([{ list: 'materials', name: 'Invented C22 name X' }]);
     expect(asked.count).toBe(0);
     expect(await fingerprint()).toEqual(before);
+  });
+
+  it('the developer\'s case (C21): a revert soft-deletes a material added after T, and then T is Current in the list and a save is warned (409 CHECKPOINT_SAME_STATE naming T)', async () => {
+    const target = await masterCheckpoint('Invented C21 Target');
+    const material = defined(
+      (
+        await db().owner.query<{ id: string }>(
+          "INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate) VALUES ('Invented C21 late material', 'Invented considered', '3.0000', '7.8000', '5.0000') RETURNING id::text AS id",
+        )
+      ).rows[0],
+    ).id;
+    expect(await currentOf(target)).toBe(false);
+    const answer = await checkpoints.revertToCheckpoint(admin, target, await requestOf());
+    expect(defined(answer.masters).materials).toEqual({ changed: 0, added: 0, removed: 1 });
+    expect((await db().owner.query('SELECT 1 FROM materials WHERE id = $1::uuid AND deleted_at IS NOT NULL', [material])).rowCount).toBe(1);
+    expect(await currentOf(target)).toBe(true);
+    await expect(checkpoints.saveCheckpoint(admin, { name: 'Invented C21 Save' })).rejects.toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_SAME_STATE' });
+    // And a revert to it again is nothing to revert, in both directions of the rule.
+    await expect(checkpoints.revertToCheckpoint(admin, target, await requestOf())).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
   });
 
   it('Current implies nothing to revert: a checkpoint saved on today\'s state is Current, and a revert to it is 409 NOTHING_TO_REVERT', async () => {

@@ -84,11 +84,19 @@ export interface MasterRevertRepository {
 /** The order the six tables are locked in. Every other writer locks one of them, so any order is safe against them; two reverts need the same order, which this is. */
 export const MASTER_LOCK_ORDER = ['process_items', 'materials', 'treatments', 'exchange_rates', 'customers', 'customer_rates'] as const;
 
-/** One (customer, item, value) cell, flat, so the whole customer-rate list is one parameter. */
-function rateCells(target: MasterSnapshot): string {
-  const cells: Array<{ customerId: string; itemId: string; value: string }> = [];
-  for (const { customerId, rates } of target.customerRates) for (const [itemId, value] of Object.entries(rates)) cells.push({ customerId, itemId, value });
-  return JSON.stringify(cells);
+/** The target's customer-rate cells as three parallel arrays (customer, item, value as text), so the whole list is three parameters and the statements read it with `unnest`, not by parsing a JSON document each time. */
+function rateCells(target: MasterSnapshot): { readonly customers: string[]; readonly items: string[]; readonly values: string[] } {
+  const customers: string[] = [];
+  const items: string[] = [];
+  const values: string[] = [];
+  for (const { customerId, rates } of target.customerRates) {
+    for (const [itemId, value] of Object.entries(rates)) {
+      customers.push(customerId);
+      items.push(itemId);
+      values.push(value);
+    }
+  }
+  return { customers, items, values };
 }
 
 type ApplyClient = ReturnType<typeof clientFor>;
@@ -123,21 +131,27 @@ async function applyProcessItems(client: ApplyClient, target: MasterSnapshot, do
  * list, taken from today's state before any step ran, because step 1 has already removed the cells of a removed item and a customer whose every cell was one of those has no row left to find them by).
  */
 async function applyCustomerRates(client: ApplyClient, target: MasterSnapshot, customersToDefault: ReadonlyArray<string>, done: StepDone): Promise<void> {
-  const cells = rateCells(target);
+  const { customers, items, values } = rateCells(target);
   await client.$executeRaw`
-    WITH t AS (SELECT * FROM jsonb_to_recordset(${cells}::jsonb) AS x("customerId" uuid, "itemId" uuid, value text))
+    WITH t AS (SELECT * FROM unnest(${customers}::uuid[], ${items}::uuid[]) AS x(customer_id, item_id))
     DELETE FROM customer_rates cr
-    WHERE cr.customer_id IN (SELECT "customerId" FROM t)
-      AND NOT EXISTS (SELECT 1 FROM t WHERE t."customerId" = cr.customer_id AND t."itemId" = cr.process_item_id)`;
+    WHERE cr.customer_id IN (SELECT customer_id FROM t)
+      AND NOT EXISTS (SELECT 1 FROM t WHERE t.customer_id = cr.customer_id AND t.item_id = cr.process_item_id)`;
   await done('customer-rates-trim');
 
-  // A customer that no longer exists has no rows to restore: the join leaves its cells out.
+  // Only the cells that differ are written, as one join (not one index probe per cell): an UPDATE of the rows whose value changes, then an INSERT of the cells the customer lacks. A customer that no longer exists has no
+  // rows to restore: the join to `customers` leaves its cells out.
   await client.$executeRaw`
-    WITH t AS (SELECT * FROM jsonb_to_recordset(${cells}::jsonb) AS x("customerId" uuid, "itemId" uuid, value text))
+    UPDATE customer_rates cr SET value = t.value::numeric, updated_at = now()
+    FROM unnest(${customers}::uuid[], ${items}::uuid[], ${values}::text[]) AS t(customer_id, item_id, value)
+    WHERE cr.customer_id = t.customer_id AND cr.process_item_id = t.item_id AND cr.value IS DISTINCT FROM t.value::numeric`;
+  await client.$executeRaw`
     INSERT INTO customer_rates (customer_id, process_item_id, value)
-    SELECT t."customerId", t."itemId", t.value::numeric FROM t JOIN customers c ON c.id = t."customerId"
-    ON CONFLICT (customer_id, process_item_id) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
-    WHERE customer_rates.value IS DISTINCT FROM EXCLUDED.value`;
+    SELECT t.customer_id, t.item_id, t.value::numeric
+    FROM unnest(${customers}::uuid[], ${items}::uuid[], ${values}::text[]) AS t(customer_id, item_id, value)
+    JOIN customers c ON c.id = t.customer_id
+    WHERE NOT EXISTS (SELECT 1 FROM customer_rates cr WHERE cr.customer_id = t.customer_id AND cr.process_item_id = t.item_id)
+    ON CONFLICT (customer_id, process_item_id) DO NOTHING`;
   await done('customer-rates-write');
 
   // A customer the target does not hold keeps its values and gets the item's (restored) default for a cell it lacks, which is an item that came back.
@@ -234,11 +248,17 @@ export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepo
       if (materialIds.length === 0) return Promise.resolve(new Map());
       return withDatabaseErrors(async () => {
         // The IDs as one JSON parameter; `position` finds each one's quoted, lower-case text in a part's inputs, the form PostgreSQL prints a JSON string in (a UUID holds nothing special to the search).
+        // One pass: the parts of the open estimates are read and turned into lower-case text once each (not once for every material asked about), and every material is looked for in that text.
         const rows = await clientFor(db, tx).$queryRaw`
-          SELECT m.id AS "id", count(DISTINCT e.id)::int AS "openEstimates"
+          WITH parts AS MATERIALIZED (
+            SELECT n.estimate_id AS estimate_id, lower(n.inputs::text) AS text
+            FROM estimates e
+            JOIN estimate_nodes n ON n.estimate_id = e.id
+            WHERE e.status IN ('DRAFT', 'PREPARED')
+          )
+          SELECT m.id AS "id", count(DISTINCT p.estimate_id)::int AS "openEstimates"
           FROM jsonb_array_elements_text(${JSON.stringify(materialIds.map((id) => id.toLowerCase()))}::jsonb) AS m(id)
-          JOIN estimate_nodes n ON position('"' || m.id || '"' IN lower(n.inputs::text)) > 0
-          JOIN estimates e ON e.id = n.estimate_id AND e.status IN ('DRAFT', 'PREPARED')
+          JOIN parts p ON position('"' || m.id || '"' IN p.text) > 0
           GROUP BY m.id`;
         return new Map(OPEN_ESTIMATE_COUNT_ROWS.parse(rows).map((row) => [row.id, row.openEstimates]));
       });

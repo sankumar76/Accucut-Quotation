@@ -84,7 +84,6 @@ describe('NFR-011: the revert at the planning volume, its correctness and a regr
   });
 
   it(`${String(RUNS)} reverts each put back every cell and every default and remove a material added after (regression bound ${String(REGRESSION_LIMIT_MS / 1000)} s; the NFR-033 verdict is in tests/perf), and each leaves today's masters equal to the checkpoint's`, async () => {
-    const known = new Set((await readMasters()).materials.map((row) => row.id));
     const durations: number[] = [];
     for (let run = 1; run <= RUNS; run += 1) {
       await db.owner.query("UPDATE customer_rates SET value = '9.0000'");
@@ -99,9 +98,8 @@ describe('NFR-011: the revert at the planning volume, its correctness and a regr
       durations.push(performance.now() - started);
       expect(defined(answer.masters).customerRates.changed).toBeGreaterThanOrEqual(CUSTOMERS);
       expect(defined(answer.masters).materials.removed).toBe(1);
-      // The material added after the checkpoint stays listed as deleted, by design; every other list is the checkpoint's.
-      const now = await readMasters();
-      expect(hashMasterSnapshot({ ...now, materials: now.materials.filter((row) => known.has(row.id)) })).toBe(baselineHash);
+      // A snapshot holds live materials only (ADR-022 Addendum 4): the one added after is soft-deleted, and today's state is the checkpoint's exactly.
+      expect(hashMasterSnapshot(await readMasters())).toBe(baselineHash);
     }
     const sorted = [...durations].sort((a, b) => a - b);
     const p95 = defined(sorted[Math.ceil(0.95 * sorted.length) - 1]);
