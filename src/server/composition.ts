@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { NextAuthOptions } from 'next-auth';
 
+import { automaticCheckpointName } from '../lib/config/auto-checkpoint-name';
 import { loadAppEnv, loadEmailFeature, loadExportEnv, loadOriginEnv } from '../lib/env';
 import { MILLISECONDS_PER_SECOND, systemClock } from '../lib/time';
 
@@ -26,6 +27,8 @@ import { createEmailOutboxRepository } from './repositories/email-outbox-reposit
 import { createPasswordResetRepository } from './repositories/password-reset-repository';
 import { createSettingsRepository } from './repositories/settings-repository';
 import { createMasterRepository } from './repositories/master-repository';
+import { createMasterRevertRepository } from './repositories/master-revert-repository';
+import { createMasterSnapshotRepository } from './repositories/master-snapshot-repository';
 import { getPrismaClient } from './repositories/prisma-client';
 import { createTaskRepository } from './repositories/task-repository';
 import { createThrottleRepository } from './repositories/throttle-repository';
@@ -329,7 +332,7 @@ export function getConfigStructureService(): ConfigStructureService {
 }
 
 /**
- * Checkpoints and revert (STORY-08.06): the list and the save of a checkpoint, and the revert to an earlier version with the Admin's password (FR-078, FR-080). Restricted (ADR-008): the routes that call it are in the
+ * Checkpoints and revert (STORY-08.06): the list and the save of a checkpoint, and the revert to a checkpoint, with its master data, with the Admin's password (FR-078, FR-080; CR-03). Restricted (ADR-008): the routes that call it are in the
  * manifest for the Admin alone. It shares the runtime-role client, the step-up check and the audit service, so the new version and its entry are one transaction.
  */
 export function getConfigCheckpointService(): ConfigCheckpointService {
@@ -337,6 +340,9 @@ export function getConfigCheckpointService(): ConfigCheckpointService {
     configurations: createConfigRepository(runtimeClient()),
     checkpoints: createConfigCheckpointRepository(runtimeClient()),
     masters: createMasterRepository(runtimeClient()),
+    masterRevert: createMasterRevertRepository(runtimeClient()),
+    snapshots: createMasterSnapshotRepository(runtimeClient()),
+    nameAutomaticCheckpoint: automaticCheckpointName,
     stepUp: getStepUpService(),
     transactions: createTransactionRunner(runtimeClient()),
     audit: getAuditService(),

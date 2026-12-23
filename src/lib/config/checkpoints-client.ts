@@ -6,7 +6,7 @@ import { ACCEPT_JSON, isRecord, JSON_HEADERS, sendJson, type Fetch, type Outcome
  * password: the revert takes it as an argument, puts it in the body of the one request, and the caller drops it after the answer.
  */
 
-/** A checkpoint as the screen lists it. */
+/** A checkpoint as the screen lists it. `current` and `protected` are the server's: the screen compares and decides nothing (CR-03, AQP-670). */
 export interface CheckpointRow {
   readonly id: string;
   readonly name: string;
@@ -15,6 +15,14 @@ export interface CheckpointRow {
   readonly savedAt: string;
   /** `null` for the seed checkpoint, which no person saved. */
   readonly savedBy: string | null;
+  /** `AUTO_BEFORE_REVERT` for a checkpoint the portal made before a revert; the screen tags it "Automatic". */
+  readonly kind: 'MANUAL' | 'AUTO_BEFORE_REVERT';
+  /** What it holds. A configuration only checkpoint is never `current`. */
+  readonly scope: 'configuration-and-masters' | 'configuration-only';
+  /** The server's own answer: this checkpoint holds the configuration and the master data as they are now. It has no Revert. */
+  readonly current: boolean;
+  /** True for the original checkpoint, which no person saved and which is always kept. */
+  readonly protected: boolean;
 }
 
 /** The current version line (`GET /api/v1/config/current`). */
@@ -48,9 +56,14 @@ const isWholeNumber = (value: unknown): value is number => typeof value === 'num
 
 function readRow(value: unknown): CheckpointRow | null {
   if (!isRecord(value)) return null;
-  const { id, name, versionNumber, savedAt, savedBy } = value;
+  const { id, name, versionNumber, savedAt, savedBy, kind, scope } = value;
+  const current = value['current'];
+  const isProtected = value['protected'];
   if (!isText(id) || !isText(name) || !isWholeNumber(versionNumber) || !isText(savedAt) || !(savedBy === null || isText(savedBy))) return null;
-  return { id, name, versionNumber, savedAt, savedBy };
+  if (kind !== 'MANUAL' && kind !== 'AUTO_BEFORE_REVERT') return null;
+  if (scope !== 'configuration-and-masters' && scope !== 'configuration-only') return null;
+  if (typeof current !== 'boolean' || typeof isProtected !== 'boolean') return null;
+  return { id, name, versionNumber, savedAt, savedBy, kind, scope, current, protected: isProtected };
 }
 
 function readRows(body: unknown): ReadonlyArray<CheckpointRow> | null {
@@ -84,9 +97,12 @@ export function readCurrentVersion(doFetch: Fetch = fetch): Promise<Outcome<Curr
   return sendJson(doFetch, CURRENT_PATH, { method: 'GET', headers: ACCEPT_JSON }, readCurrent);
 }
 
-/** `POST /api/v1/config/checkpoints`: a name for the current latest version. A name that is empty, too long or taken arrives as a refusal with the server's sentence. */
-export function saveCheckpoint(name: string, doFetch: Fetch = fetch): Promise<Outcome<CheckpointRow>> {
-  return sendJson(doFetch, CHECKPOINTS_PATH, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name }) }, readRow);
+/**
+ * `POST /api/v1/config/checkpoints`: a name for the configuration and the master data as they are now. A name that is empty, too long or taken arrives as a refusal with the server's sentence, and so does a state that a
+ * checkpoint holds already (409 `CHECKPOINT_SAME_STATE`, with `sameAs`); `confirmSameState` sends it again on purpose.
+ */
+export function saveCheckpoint(name: string, confirmSameState = false, doFetch: Fetch = fetch): Promise<Outcome<CheckpointRow>> {
+  return sendJson(doFetch, CHECKPOINTS_PATH, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name, confirmSameState }) }, readRow);
 }
 
 /**

@@ -172,7 +172,6 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
     asked.count = 0;
     const saved = await checkpoints.saveCheckpoint(admin, { name: '  Invented   Original ' });
     expect(saved).toMatchObject({ name: 'Invented Original', versionNumber: 1, savedBy: 'Invented Checkpoint Admin' });
-    expect(saved.versionId).toBe((await versionRow(1)).id);
     expect(await versionNumbers()).toEqual(versions);
     expect((await db.owner.query<{ count: string }>('SELECT count(*) FROM audit_log')).rows).toEqual(entries.rows);
     expect(asked.count).toBe(0);
@@ -185,7 +184,7 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
   });
 
   it('two saves of one name at once store one row and refuse the other', async () => {
-    const results = await Promise.allSettled([checkpoints.saveCheckpoint(admin, { name: 'Invented Race' }), checkpoints.saveCheckpoint(admin, { name: 'invented race' })]);
+    const results = await Promise.allSettled([checkpoints.saveCheckpoint(admin, { name: 'Invented Race', confirmSameState: true }), checkpoints.saveCheckpoint(admin, { name: 'invented race', confirmSameState: true })]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect((results.find((result) => result.status === 'rejected') as PromiseRejectedResult).reason).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN' });
   });
@@ -193,7 +192,7 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
   it('lists newest first with no snapshot', async () => {
     const { checkpoints: listed } = await checkpoints.listCheckpoints(admin);
     expect(listed.map((row) => row.name).slice(0, 2)).toEqual(['Invented Race', 'Invented Original']);
-    for (const row of listed) expect(Object.keys(row).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    for (const row of listed) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
   });
 });
 
@@ -205,10 +204,9 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
 
   it('builds the chain: an input inserted (2), a checkpoint on it, a formula edit (3)', async () => {
     await structure.insertFields(admin, { spec: inputAfterAx({ label: 'Invented Chain Input' }), baseVersion: await latestNumber() });
-    const named = await checkpoints.saveCheckpoint(admin, { name: 'Before AY edit' });
-    versionTwoId = named.versionId;
-    checkpointTwoId = named.id;
-    expect(named.versionNumber).toBe(2);
+    // A configuration only checkpoint, as one made before CR-03: the masters are `checkpoint-revert-masters.test.ts`.
+    checkpointTwoId = defined((await db.owner.query<{ id: string }>("INSERT INTO config_checkpoints (name, config_version_id) SELECT 'Before AY edit', id FROM config_versions WHERE number = 2 RETURNING id::text AS id")).rows[0]).id;
+    versionTwoId = (await versionRow(2)).id;
     await edit.saveFormula(admin, AL.id, { text: 'P * Cutting-Rate-per-Sec * 2', password: RIGHT, baseVersion: await latestNumber() });
     afterEdit = await latestNumber();
     expect(afterEdit).toBe(3);

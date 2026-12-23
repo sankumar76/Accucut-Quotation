@@ -14,6 +14,7 @@ import { createConfigVersionCache } from '@/server/services/config-service';
 
 import { createFakeAuditWorld } from '../../support/fake-audit';
 import { createFakeCheckpointRepository, type FakeCheckpointRepository } from '../../support/fake-checkpoints';
+import { createFakeMasterSnapshotRepository, type FakeMasterSnapshotRepository } from '../../support/fake-master-snapshots';
 import { createFakeRevertMasters, type FakeRevertMasters } from '../../support/fake-revert-masters';
 import { defined } from '../../support/defined';
 import { inputAfterAx } from '../../support/insert-specs';
@@ -47,6 +48,7 @@ interface World {
   readonly service: ConfigCheckpointService;
   readonly versions: ConfigVersionRecord[];
   readonly checkpoints: FakeCheckpointRepository;
+  readonly snapshots: FakeMasterSnapshotRepository;
   readonly inserts: Array<{ baseNumber: number; snapshot: unknown; reason: string; createdBy: string }>;
   readonly reads: { latest: number; byId: number; checkpointInserts: number; checkpointLists: number };
   readonly passwords: string[];
@@ -66,6 +68,10 @@ const seeded = (): CheckpointRecord[] =>
     versionNumber: number,
     createdAt: new Date(`2026-11-0${String(number)}T00:00:00.000Z`),
     createdByName: number === 1 ? null : 'Invented Admin',
+    createdBy: number === 1 ? null : '00000000-0000-4000-8000-0aaa00000001',
+    kind: 'MANUAL' as const,
+    masterSnapshotId: null,
+    contentHash: null,
   }));
 
 /** Two versions (the seed, and the seed with an input inserted) unless a test gives its own; `whenPasswordChecked` runs at the moment the password is checked. */
@@ -95,7 +101,8 @@ function world(options: { readonly seedCheckpoints?: boolean; readonly versions?
     },
     readVersionUse: () => Promise.resolve({ savedByName: null, estimatesInUse: 0 }),
   };
-  const fake = createFakeCheckpointRepository(configurations, options.seedCheckpoints === true ? seeded() : []);
+  const snapshots = createFakeMasterSnapshotRepository();
+  const fake = createFakeCheckpointRepository(configurations, options.seedCheckpoints === true ? seeded() : [], snapshots.hashOf);
   const checkpoints: FakeCheckpointRepository = {
     ...fake,
     insertCheckpoint: (checkpoint) => {
@@ -113,7 +120,8 @@ function world(options: { readonly seedCheckpoints?: boolean; readonly versions?
     configurations,
     checkpoints,
     masters: { listProcessItems: () => Promise.resolve(options.rates ?? RATES) },
-    ...revertMasters,
+    masterRevert: revertMasters.masterRevert,
+    snapshots,
     nameAutomaticCheckpoint: automaticCheckpointName,
     stepUp: {
       verifyStepUp(_caller, password) {
@@ -128,7 +136,7 @@ function world(options: { readonly seedCheckpoints?: boolean; readonly versions?
     audit: createAuditService({ audit: audit.audit }),
     cache: createConfigVersionCache(),
   });
-  return { service, versions, checkpoints: fake, inserts, reads, passwords, audit, masters: revertMasters };
+  return { service, versions, checkpoints: fake, snapshots, inserts, reads, passwords, audit, masters: revertMasters };
 }
 
 type Refusal = Error & { code?: string; httpStatus?: number; currentVersion?: number; fields?: ReadonlyArray<{ field: string; message: string }> };
@@ -162,9 +170,9 @@ describe('AC-2: save a checkpoint', () => {
   it('names the current latest version with the trimmed name and answers the row: no version, no password, no audit entry (D-1)', async () => {
     const w = world();
     const saved = await w.service.saveCheckpoint(ADMIN, { name: '  Before   AY insert ' });
-    expect(saved).toMatchObject({ name: 'Before AY insert', versionId: idOf(2), versionNumber: 2, savedBy: 'Invented Admin' });
+    expect(saved).toMatchObject({ name: 'Before AY insert', versionNumber: 2, savedBy: 'Invented Admin' });
     expect(saved.savedAt).toBe('2026-11-06T10:00:00.000Z');
-    expect(Object.keys(saved).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    expect(Object.keys(saved).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
     expect(w.versions).toHaveLength(2);
     expect(w.inserts).toEqual([]);
     expect(w.passwords).toEqual([]);
@@ -196,7 +204,7 @@ describe('AC-2: save a checkpoint', () => {
   it('two checkpoints saved with no change between them both name the same version', async () => {
     const w = world();
     await w.service.saveCheckpoint(ADMIN, { name: 'First' });
-    await w.service.saveCheckpoint(ADMIN, { name: 'Second' });
+    await w.service.saveCheckpoint(ADMIN, { name: 'Second', confirmSameState: true });
     expect(w.checkpoints.rows.map((row) => row.versionId)).toEqual([idOf(2), idOf(2)]);
   });
 });
@@ -205,18 +213,18 @@ describe('AC-3: the list', () => {
   it('answers each checkpoint newest first with its version, time and person, and no snapshot', async () => {
     const w = world();
     await w.service.saveCheckpoint(ADMIN, { name: 'Older' });
-    await w.service.saveCheckpoint(ADMIN, { name: 'Newer' });
+    await w.service.saveCheckpoint(ADMIN, { name: 'Newer', confirmSameState: true });
     const { checkpoints } = await w.service.listCheckpoints(ADMIN);
     expect(checkpoints.map((row) => row.name)).toEqual(['Newer', 'Older']);
-    for (const row of checkpoints) expect(Object.keys(row).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    for (const row of checkpoints) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
   });
 
   it('shows the seed checkpoint with no person', async () => {
-    const seed: CheckpointRecord = { id: '00000000-0000-4000-8000-0ddd00000000', name: 'Original configuration', versionId: idOf(1), versionNumber: 1, createdAt: new Date('2026-11-01T00:00:00.000Z'), createdByName: null };
+    const seed: CheckpointRecord = { id: '00000000-0000-4000-8000-0ddd00000000', name: 'Original configuration', versionId: idOf(1), versionNumber: 1, createdAt: new Date('2026-11-01T00:00:00.000Z'), createdByName: null, createdBy: null, kind: 'MANUAL', masterSnapshotId: null, contentHash: null };
     const w = world();
     const checkpoints = createFakeCheckpointRepository({ findLatestRef: () => Promise.resolve({ id: idOf(2), number: 2 }) }, [seed]);
     const service = createConfigCheckpointService({ ...depsOf(w), checkpoints });
-    expect((await service.listCheckpoints(ADMIN)).checkpoints).toEqual([{ id: seed.id, name: 'Original configuration', versionId: idOf(1), versionNumber: 1, savedAt: '2026-11-01T00:00:00.000Z', savedBy: null }]);
+    expect((await service.listCheckpoints(ADMIN)).checkpoints).toEqual([{ id: seed.id, name: 'Original configuration', versionNumber: 1, savedAt: '2026-11-01T00:00:00.000Z', savedBy: null, kind: 'MANUAL', scope: 'configuration-only', current: false, protected: true }]);
   });
 });
 
@@ -229,7 +237,7 @@ function depsOf(w: World): Parameters<typeof createConfigCheckpointService>[0] {
     findById: (id) => Promise.resolve(w.versions.find((each) => each.id === id) ?? null),
     readVersionUse: () => Promise.resolve({ savedByName: null, estimatesInUse: 0 }),
   };
-  return { configurations, checkpoints: w.checkpoints, masters: { listProcessItems: () => Promise.resolve(RATES) }, ...createFakeRevertMasters(), nameAutomaticCheckpoint: automaticCheckpointName, stepUp: { verifyStepUp: () => Promise.resolve() }, transactions: w.audit.transactions, audit: createAuditService({ audit: w.audit.audit }), cache: createConfigVersionCache() };
+  return { configurations, checkpoints: w.checkpoints, masters: { listProcessItems: () => Promise.resolve(RATES) }, masterRevert: createFakeRevertMasters().masterRevert, snapshots: w.snapshots, nameAutomaticCheckpoint: automaticCheckpointName, stepUp: { verifyStepUp: () => Promise.resolve() }, transactions: w.audit.transactions, audit: createAuditService({ audit: w.audit.audit }), cache: createConfigVersionCache() };
 }
 
 const BASE = { baseMasterState: null } as const;
@@ -263,7 +271,8 @@ describe('AC-C33a-1: the order of the checks, so a refusal costs nothing', () =>
     expect(await rejection(same.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 3, ...BASE }))).toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'This checkpoint is the same as the current configuration.' });
     expect(same.passwords).toEqual([]);
     expect(same.inserts).toEqual([]);
-    expect(same.masters.calls).toEqual({ locks: 0, applies: 0, upserts: 0, reads: 0 });
+    expect(same.masters.calls).toEqual({ locks: 0, applies: 0 });
+    expect(same.snapshots.calls.upserts).toBe(0);
   });
 
   it('answers 422 REVERT_REFUSED with the field\'s letter and label (names only, no rate name) for a configuration only target that reads a rate the Process master no longer has, and asks no password', async () => {
@@ -283,7 +292,7 @@ describe('AC-C33a-1: the order of the checks, so a refusal costs nothing', () =>
     expect(await rejection(wrong.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: 'not-it', baseVersion: 2, ...BASE }))).toBeInstanceOf(StepUpFailed);
     expect(wrong.inserts).toEqual([]);
     expect(wrong.audit.audit.committed).toEqual([]);
-    expect(wrong.masters.calls.locks + wrong.masters.calls.upserts + wrong.masters.calls.applies).toBe(0);
+    expect(wrong.masters.calls.locks + wrong.snapshots.calls.upserts + wrong.masters.calls.applies).toBe(0);
 
     const locked = world({
       seedCheckpoints: true,
@@ -316,7 +325,8 @@ describe('AC-C33a-8: the revert of a configuration only checkpoint: one version 
     expect(documentsEqual(defined(w.versions[2]).snapshot, defined(w.versions[0]).snapshot)).toBe(true);
     expect(parseConfigDocument(defined(w.versions[2]).snapshot)).toEqual(seedConfig);
     // Even a configuration only revert stores today's master data first, and touches no master.
-    expect(w.masters.calls).toMatchObject({ locks: 1, upserts: 1, applies: 0 });
+    expect(w.masters.calls).toEqual({ locks: 1, applies: 0 });
+    expect(w.snapshots.calls.upserts).toBe(1);
   });
 
   it('the story\'s chain: the revert, and the undo through the automatic checkpoint, each snapshot deep-equal to its source', async () => {
@@ -372,6 +382,7 @@ describe('AC-C33a-1: the races', () => {
     const refusal = await rejection(w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE }));
     expect(refusal).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
     expect(w.inserts).toEqual([]);
-    expect(w.masters.calls).toMatchObject({ upserts: 0, applies: 0 });
+    expect(w.masters.calls).toMatchObject({ applies: 0 });
+    expect(w.snapshots.calls.upserts).toBe(0);
   });
 });

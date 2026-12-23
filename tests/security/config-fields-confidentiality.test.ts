@@ -125,8 +125,8 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/components/features/config/use-formula-check.ts',
     'src/components/features/config/use-save-formula.ts',
     'src/server/composition.ts',
-    // CR-03 (AQP-671): the server files that read the types of a checkpoint's master data and of the revert's plan (`lib/config/master-snapshot*`, `revert-plan*`). The three repositories are blocked for every Engineer
-    // view (`engineer-import-rule.test.ts`), and `problem.ts` carries the 422 `refusals` member as a type only: names and counts of what blocks a revert, never a rate, a price or a snapshot.
+    // CR-03 (AQP-669, AQP-670, AQP-671): the server files that read the types of a checkpoint's master data and of the revert's plan (`lib/config/master-snapshot*`, `revert-plan*`, `checkpoint.ts`). The three repositories are blocked
+    // for every Engineer view (`engineer-import-rule.test.ts`), and `problem.ts` carries the 422 `refusals` member as a type only: names and counts of what blocks a revert, never a rate, a price or a snapshot.
     'src/server/http/problem.ts',
     'src/server/repositories/config-checkpoint-repository.ts',
     'src/server/repositories/master-revert-repository.ts',
