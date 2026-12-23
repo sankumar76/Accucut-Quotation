@@ -14,6 +14,7 @@ import { createAuditRepository } from './repositories/audit-repository';
 import { createCalculationRepository } from './repositories/calculation-repository';
 import { createConfigCheckpointRepository } from './repositories/config-checkpoint-repository';
 import { createConfigRepository } from './repositories/config-repository';
+import { createCustomerDownloadMethods } from './repositories/customer-download-repository';
 import { createCustomerImportMethods } from './repositories/customer-import-repository';
 import { createDownloadRepository } from './repositories/download-repository';
 import { createEstimateNodeRepository } from './repositories/estimate-node-repository';
@@ -52,6 +53,7 @@ import { createMailTransport } from './mail/transport';
 import { createDownloadMarkerService, type DownloadMarkerService } from './services/download-marker-service';
 import { createPreviewPlanner } from './services/customer-import-planner';
 import { createCustomerImportConfirmer, type CustomerImportConfirmer } from './services/customer-import-confirm-service';
+import { createCustomerDownloadService, type CustomerDownloadService } from './services/customer-download-service';
 import { createCustomerImportService, type CustomerImportService } from './services/customer-import-service';
 import { createExportService, type ExportService } from './services/export-service';
 import { createMastersService, type MastersService } from './services/masters-service';
@@ -100,6 +102,7 @@ let exportService: ExportService | undefined;
 let exportBuilder: ExportBuilder | undefined;
 let customerImportService: CustomerImportService | undefined;
 let customerImportConfirmer: CustomerImportConfirmer | undefined;
+let customerDownloadService: CustomerDownloadService | undefined;
 let downloadMarkerService: DownloadMarkerService | undefined;
 let settingsService: SettingsService | undefined;
 let mailService: MailService | undefined;
@@ -577,6 +580,23 @@ export function getCustomerImportConfirmer(): CustomerImportConfirmer {
     clock: systemClock,
   });
   return customerImportConfirmer;
+}
+
+/**
+ * The customer list's download (STORY-14.04, AQP-585): one read of the active customers, the file built in the export thread (the same two places as an export and the import's reader), and the audit entry written in
+ * the transaction of the read it describes, which commits before the file is returned (ADR-023 decision 12.3.1; architecture section 6). That transaction stays open while the thread builds; a failure of the entry or of the
+ * commit is 503 with no entry and no file. Admin only: the route's manifest row refuses every other role before this is reached.
+ */
+export function getCustomerDownloadService(): CustomerDownloadService {
+  customerDownloadService ??= createCustomerDownloadService({
+    customers: createCustomerDownloadMethods(runtimeClient()),
+    builder: getExportBuilder(),
+    audit: getAuditService(),
+    transactions: createTransactionRunner(runtimeClient()),
+    clock: systemClock,
+    newId: randomUUID,
+  });
+  return customerDownloadService;
 }
 
 /**

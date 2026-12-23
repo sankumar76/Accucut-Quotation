@@ -15,6 +15,7 @@ export const AUDIT_CATEGORIES = [
   { id: 'quantity_warning', label: 'Quantity warning' },
   { id: 'master_data', label: 'Master data edit' },
   { id: 'customer_import', label: 'Customer import' },
+  { id: 'customer_download', label: 'Customer download' },
   { id: 'user_change', label: 'User change' },
   { id: 'task_change', label: 'Task change' },
   { id: 'config_change', label: 'Configuration change' },

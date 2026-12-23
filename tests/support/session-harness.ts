@@ -34,6 +34,7 @@ import type { ExportRepository } from '../../src/server/repositories/export-repo
 import { createDownloadMarkerService, type DownloadMarkerService } from '../../src/server/services/download-marker-service';
 import { createPreviewPlanner } from '../../src/server/services/customer-import-planner';
 import { createCustomerImportConfirmer, type CustomerImportConfirmer } from '../../src/server/services/customer-import-confirm-service';
+import { createCustomerDownloadService, type CustomerDownloadService } from '../../src/server/services/customer-download-service';
 import { createCustomerImportService, type CustomerImportService } from '../../src/server/services/customer-import-service';
 import { createExportService, type ExportService } from '../../src/server/services/export-service';
 import { createTaskService, type TaskService } from '../../src/server/services/task-service';
@@ -183,6 +184,8 @@ export interface SessionHarness {
   readonly customerImportService: CustomerImportService;
   /** The confirm of the same import (STORY-14.03): the real checks before the database, and a database that is never reached (a call that reaches it throws). */
   readonly customerImportConfirmer: CustomerImportConfirmer;
+  /** The customer list's download (STORY-14.04) over the same in-process places, a portal with no customer and the harness's own audit world (`getCustomerDownloadService` in the composition mock). */
+  readonly customerDownloadService: CustomerDownloadService;
   /** The download marker (STORY-CR01.7E) over a log that holds no download, for the Lead's review and the Closed tab (`getDownloadMarkerService` in the composition mock). */
   readonly downloadMarkerService: DownloadMarkerService;
   /** The log behind both: a test spies on `insertDownload` to see a file recorded or to make the write fail (STORY-CR01.7E AC-2). */
@@ -446,12 +449,22 @@ export function createSessionHarness(): SessionHarness {
     clock: { now: () => new Date('2026-11-14T12:00:00.000Z') },
   });
 
+  const customerDownloadService = createCustomerDownloadService({
+    customers: { readActiveForDownload: () => Promise.resolve([]) },
+    builder: inProcessBuilder(buildWorkbook),
+    audit: auditService,
+    transactions: auditWorld.transactions,
+    clock: { now: () => new Date('2026-11-14T12:00:00.000Z') },
+    newId: () => '00000000-0000-4000-8000-000000000002',
+  });
+
   return {
     estimateReviewService,
     costDetailsService,
     exportService,
     customerImportService,
     customerImportConfirmer,
+    customerDownloadService,
     downloadMarkerService,
     exportDownloads: downloads,
     exportReads,

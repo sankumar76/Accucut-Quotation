@@ -46,7 +46,7 @@ const TOTALS: ImportPreviewTotals = {
 function fakePlace(read: ExportPlace['read']): { builder: ExportBuilder; released: () => number; admitted: () => number } {
   let released = 0;
   let admitted = 0;
-  const place: ExportPlace = { build: () => Promise.reject(new Error('not used')), read, release: () => void (released += 1) };
+  const place: ExportPlace = { build: () => Promise.reject(new Error('not used')), buildCustomerList: () => Promise.reject(new Error('not used')), read, release: () => void (released += 1) };
   return { builder: { admit: () => (admitted += 1, place) }, released: () => released, admitted: () => admitted };
 }
 
