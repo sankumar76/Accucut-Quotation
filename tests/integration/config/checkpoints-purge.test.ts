@@ -678,6 +678,52 @@ describe('AC-C39-6 (j) and (k): the snapshot lock, against a save, a held writer
   });
 });
 
+describe('AC-C39-7 (NFR-011): a permanent delete at the volume of the target, 100 deleted checkpoints that share one copy, p95 of 1 s or less', () => {
+  const P95_LIMIT_MS = 1_000;
+  const SAMPLES = 20;
+  const p95 = (milliseconds: number[]): number => [...milliseconds].sort((a, b) => a - b)[Math.ceil(0.95 * milliseconds.length) - 1] ?? Number.POSITIVE_INFINITY;
+
+  it('lists 100 deleted checkpoints and deletes 20 of them permanently, the shared copy staying until the last, each call within the budget', async () => {
+    await changeMasterData();
+    const first = await save(uniqueName('volume first'));
+    const snapshotId = await snapshotOf(first);
+    // 99 more rows on the same stored copy (the owner inserts them: the runtime role may insert only five columns, and this is volume, not behaviour), then all 100 are hidden as the Admin's delete does.
+    const ids = [first];
+    for (let index = 1; index < 100; index += 1) {
+      ids.push(
+        defined(
+          (await db.owner.query<{ id: string }>('INSERT INTO config_checkpoints (name, config_version_id, created_by, master_snapshot_id) VALUES ($1, $2::uuid, $3::uuid, $4::uuid) RETURNING id::text', [uniqueName('volume'), db.configVersionId, admin.user.id, snapshotId]))
+            .rows[0],
+        ).id,
+      );
+    }
+    for (const id of ids) await hide(id);
+    expect((await service.listDeletedCheckpoints(admin)).checkpoints.length).toBeGreaterThanOrEqual(100);
+
+    const listing: number[] = [];
+    for (let sample = 0; sample < SAMPLES; sample += 1) {
+      const started = performance.now();
+      await service.listDeletedCheckpoints(admin);
+      listing.push(performance.now() - started);
+    }
+    const purging: number[] = [];
+    for (const id of ids.slice(0, SAMPLES)) {
+      const started = performance.now();
+      await service.purgeCheckpoint(admin, id, { password: RIGHT });
+      purging.push(performance.now() - started);
+    }
+    // 80 rows still use the copy, so it is there; the 20 that were deleted are gone.
+    expect(await exists('master_snapshots', snapshotId)).toBe(true);
+    for (const id of ids.slice(0, SAMPLES)) expect(await exists('config_checkpoints', id)).toBe(false);
+    expect(p95(listing)).toBeLessThanOrEqual(P95_LIMIT_MS);
+    expect(p95(purging)).toBeLessThanOrEqual(P95_LIMIT_MS);
+
+    // The last 80 go too, and with the last the copy goes (no checkpoint, listed or deleted, still uses it).
+    for (const id of ids.slice(SAMPLES)) await service.purgeCheckpoint(admin, id, { password: RIGHT });
+    expect(await exists('master_snapshots', snapshotId)).toBe(false);
+  }, 180_000);
+});
+
 describe('AC-C39-4: five wrong passwords in a row lock the step-up, and nothing is deleted permanently', () => {
   it('answers 429 STEP_UP_LOCKED from the sixth try, even with the right password, and deletes nothing', async () => {
     const { id } = await savedAndDeleted('lock out');
