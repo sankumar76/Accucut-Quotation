@@ -154,5 +154,6 @@ describe('a file of 2,000 rows (NFR-037)', () => {
     process.stdout.write(`\n${JSON.stringify({ route: '/api/v1/customers/import/preview', rows: 2_000, ms })}\n`);
     // The agreed budget is 30 s (AC-10, test strategy): the measured time is in the message, and a slow runner is not a false red below it.
     expect(ms, `2,000 rows against 2,000 customers took ${ms} ms`).toBeLessThan(30_000);
-  });
+    // The test's own limit (SQR-584-33): it builds and reads a 2,000-row workbook and seeds 2,000 customers, so the 5 s default of Vitest is not meant for it. The 30 s above is the budget it checks; this is the room for a slow runner.
+  }, 120_000);
 });
