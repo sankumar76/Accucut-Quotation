@@ -2,8 +2,7 @@
 
 import { useRef, useState } from 'react';
 
-import type { RevertedCheckpoint } from '@/lib/config/checkpoints-client';
-import type { CheckpointRow } from '@/lib/config/checkpoints-client';
+import type { CheckpointRow, RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 
 import { focusOpener, type Opener } from '../masters/master-opener';
 import { useDialogOpener } from '../masters/use-dialog-opener';
@@ -12,15 +11,18 @@ import type { RevertDialogProps } from './revert-dialog';
 import type { RevertTarget } from './use-revert';
 
 /**
- * What SCR-21 holds around the revert dialog (STORY-08.06 AC-4, AC-7, AC-10), apart from how it looks: which version's dialog is open and on which base, the notice after a revert with its undo, and where focus goes
+ * What SCR-21 holds around the revert dialog (STORY-08.06 AC-4, AC-7, AC-10; CR-03 AQP-674), apart from how it looks: which checkpoint's dialog is open, the notice after a revert with its undo, and where focus goes
  * when the dialog closes. The dialog's own code is **not** in the first load of the page (NFR-009, ADR-016): a bare `import()` on the first press of a Revert button, through the shared first-open loader
  * (`useDialogOpener`, architecture section 10); the type of its props is imported as a type only.
  *
- * **The undo.** After a revert the notice offers "Revert to the version from before": a revert like any other, to the automatic checkpoint the revert made (the ID the server answered), asked for with the password again.
- * Its base is the version the revert made, which the answer carries, so it is right at once and does not wait for the lists to be read again.
+ * **The base is the dialog's.** The dialog asks the portal what the revert would change and sends the revert on the base that answer showed (the configuration number and the opaque identity of the master data),
+ * so the screen passes no base and compares nothing.
  *
- * **Focus.** The button that was pressed gets focus back when the dialog closes without a revert. After a revert the button may be gone (the row that names the current version has none), so focus falls back to the page
- * heading, once the lists are read again.
+ * **The undo.** After a revert the notice offers "Undo this revert": a revert like any other, to the automatic checkpoint the revert made (the ID the server answered), with the preview and the password again. The
+ * checkpoint's name is read from the list when it is there; the dialog names it from the check's answer otherwise.
+ *
+ * **Focus.** The button that was pressed gets focus back when the dialog closes without a revert. After a revert the button may be gone (a Current row has none), so focus goes to the success notice (the screen
+ * places it), and falls back to the page heading when the lists could not be read.
  */
 
 const loadDialog = () => import('./revert-dialog').then((module) => module.RevertDialog);
@@ -34,12 +36,11 @@ const LOADER_ID = 'checkpoints-revert-dialog';
 const REVERT_ACTION = 'revert';
 const UNDO_ACTION = 'undo';
 
-/** The notice after a revert: what it copied, what it made, and the version the undo goes back to. */
+/** The notice after a revert: the checkpoint it went to, the configuration version the dialog showed as current, and the revert's own answer (its counts, its configuration version and the automatic checkpoint that undoes it). */
 export interface RevertedNotice {
-  /** `null` when the revert changed master data only: no version was made, and `version` is the one that stayed. */
-  readonly copiedFrom: number | null;
-  readonly version: number;
-  readonly undo: RevertTarget;
+  readonly name: string;
+  readonly baseVersion: number;
+  readonly result: RevertedCheckpoint;
 }
 
 export interface CheckpointsRevertInputs {
@@ -47,52 +48,44 @@ export interface CheckpointsRevertInputs {
   readonly readAgain: () => Promise<void>;
   /** The lists could not be read again: their error owns focus (it takes it on mount), so closing the dialog must not take it away (DEF-020). */
   readonly listFailed: boolean;
-  /** The number of the version the screen shows as current; `null` before the first read. */
-  readonly currentNumber: number | null;
+  /** The checkpoints as listed, to name the automatic checkpoint of an undo. */
+  readonly rows: ReadonlyArray<CheckpointRow> | null;
 }
 
-interface Opened {
-  readonly target: RevertTarget;
-  readonly base: number;
-}
-
-export function useCheckpointsRevert({ readAgain, listFailed, currentNumber }: CheckpointsRevertInputs) {
+export function useCheckpointsRevert({ readAgain, listFailed, rows }: CheckpointsRevertInputs) {
   const [open, setOpen] = useState(false);
-  const [opened, setOpened] = useState<Opened | null>(null);
+  const [opened, setOpened] = useState<RevertTarget | null>(null);
   const [notice, setNotice] = useState<RevertedNotice | null>(null);
   const returnToRef = useRef<Opener | null>(null);
   const { loader, pressed, opener, press } = useDialogOpener<RevertDialogProps>({ id: LOADER_ID, load: loadDialog });
 
-  function openFor(from: Opener, target: RevertTarget, base: number, byKeyboard: boolean): void {
+  function openFor(from: Opener, target: RevertTarget, byKeyboard: boolean): void {
     const started = press(from, byKeyboard, () => {
-      setOpened({ target, base });
+      setOpened(target);
       setOpen(true);
     });
     if (!started) return;
     remember(returnToRef, from);
-    setNotice(null);
   }
 
-  /** A Revert button of a row was pressed: open the dialog for that checkpoint's version, on the version the screen shows as current. */
+  /** A Revert button of a row was pressed: open the dialog for that checkpoint. The dialog checks what the revert would change; the notice of an earlier revert stays until a revert is made. */
   function onRevert(row: CheckpointRow, byKeyboard: boolean): void {
-    if (currentNumber === null) return;
-    openFor({ itemId: row.id, action: REVERT_ACTION }, { checkpointId: row.id, versionNumber: row.versionNumber, name: row.name }, currentNumber, byKeyboard);
+    openFor({ itemId: row.id, action: REVERT_ACTION }, { checkpointId: row.id, name: row.name, undo: false }, byKeyboard);
   }
 
-  /** "Revert to the version from before" was pressed: the same dialog, for the version that was latest before the revert, on the version the revert made. */
+  /** "Undo this revert" was pressed: the same dialog, for the automatic checkpoint the revert made. */
   function onUndo(byKeyboard: boolean): void {
     if (notice === null) return;
-    openFor({ itemId: null, action: UNDO_ACTION }, notice.undo, notice.version, byKeyboard);
+    const id = notice.result.undoCheckpointId;
+    openFor({ itemId: null, action: UNDO_ACTION }, { checkpointId: id, name: rows?.find((row) => row.id === id)?.name ?? null, undo: true }, byKeyboard);
   }
 
-  /** The revert worked: close, say so above the list with its undo, read the lists again. The button that opened the dialog may be gone, so focus falls back to the heading. */
-  function onReverted(result: RevertedCheckpoint): void {
-    const before = opened?.base ?? null;
+  /** The revert worked: close, say so above the list with its undo, read the lists again. The button that opened the dialog may be gone, so focus goes to the notice. */
+  function onReverted(result: RevertedCheckpoint, name: string, baseVersion: number): void {
     remember(returnToRef, null);
     remember(opener, null);
     setOpen(false);
-    // The version the revert made, or, when it made none, the one that stayed (the base).
-    if (before !== null) setNotice({ copiedFrom: result.configuration?.copiedFrom ?? null, version: result.configuration?.version ?? before, undo: { checkpointId: result.undoCheckpointId, versionNumber: before, name: null } });
+    setNotice({ name, baseVersion, result });
     void readAgain();
   }
 
@@ -103,16 +96,16 @@ export function useCheckpointsRevert({ readAgain, listFailed, currentNumber }: C
   }
 
   function onCloseAutoFocus(event: Event): void {
-    // Radix has no trigger to return focus to, so it is placed here: the button that opened the dialog, or the heading when that button is gone.
+    // Radix has no trigger to return focus to, so it is placed here: the button that opened the dialog; after a revert the notice takes focus itself.
     event.preventDefault();
+    if (returnToRef.current === null && notice !== null) return;
     focusOpener(returnToRef.current, listFailed);
   }
 
   return {
     open,
     setOpen,
-    target: opened?.target ?? null,
-    base: opened?.base ?? 0,
+    target: opened,
     notice,
     loader,
     pressedRowId: loader.pending && pressed?.action === REVERT_ACTION ? pressed.itemId : null,

@@ -17,7 +17,9 @@ export type RevertPhase =
   | { readonly kind: 'saving' }
   /** The step-up is blocked (429): the sentence; the Admin may try again later. */
   | { readonly kind: 'locked'; readonly message: string }
-  /** A refusal that a repeat cannot cure: the server's sentence (a version that moved on, nothing to revert, a target that cannot be used, a version that is gone). */
+  /** The revert was refused because the configuration or the master data moved since the preview (409 `REVERT_BASE_CHANGED`): the dialog shows its own fixed words and one way out; nothing was changed (ux-spec 0.88 SCR-21 item 3). */
+  | { readonly kind: 'changed' }
+  /** A refusal that a repeat cannot cure: the server's sentence (nothing to revert, a target that cannot be used, a checkpoint that is gone). */
   | { readonly kind: 'stopped'; readonly message: string }
   | { readonly kind: 'unconfirmed' };
 
@@ -47,8 +49,8 @@ export function phaseAfterSave(outcome: Outcome<CheckpointRow>): SaveChange {
 
 export type RevertChange = { readonly reverted: RevertedCheckpoint } | { readonly phase: RevertPhase; readonly passwordError: string | null; readonly stale: boolean };
 
-/** The refusals after which the configuration is not what the screen showed: the screen reads the current version and the lists again. */
-const NOT_WHAT_THE_SCREEN_SHOWED = new Set<string>([REVERT_BASE_CHANGED_CODE, 'NOTHING_TO_REVERT']);
+/** The refusals after which the lists behind the dialog are out of date: the screen reads them again. A base that changed is not one: the dialog does not reload the list by itself (AC-C35-3). */
+const NOT_WHAT_THE_SCREEN_SHOWED = new Set<string>(['NOTHING_TO_REVERT']);
 
 /** After `POST /config/checkpoints/{id}/revert`. */
 export function phaseAfterRevert(outcome: Outcome<RevertedCheckpoint>): RevertChange {
@@ -56,6 +58,7 @@ export function phaseAfterRevert(outcome: Outcome<RevertedCheckpoint>): RevertCh
   if (outcome.status === 'failed') return { phase: { kind: 'unconfirmed' }, passwordError: null, stale: true };
   if (outcome.code === STEP_UP_FAILED_CODE) return { phase: { kind: 'confirm' }, passwordError: stepUpFailedLine(outcome.title), stale: false };
   if (outcome.code === STEP_UP_LOCKED_CODE) return { phase: { kind: 'locked', message: stepUpLockedLine(outcome.title) }, passwordError: null, stale: false };
+  if (outcome.code === REVERT_BASE_CHANGED_CODE) return { phase: { kind: 'changed' }, passwordError: null, stale: false };
   // A 422 for a target that cannot be used names each field in its own sentence (`errors`); the title of that error type is a generic "Check the values", so the sentences are what is shown. Any other refusal is the server's one title.
   const sentences = Object.values(outcome.fields);
   const message = outcome.httpStatus === 422 && sentences.length > 0 ? sentences.join(' ') : outcome.title;

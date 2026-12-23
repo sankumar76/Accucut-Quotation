@@ -16,11 +16,9 @@ import {
   ALWAYS_KEPT_TITLE,
   AUTOMATIC_TAG,
   CARDS_LABEL,
-  configurationVersionLine,
   CURRENT_VERSION_TAG,
   REVERT_ROW_LABEL,
   SEED_MADE,
-  SEED_SAVED_BY,
   TABLE_CAPTION,
   TABLE_REGION_LABEL,
 } from './checkpoints-texts';
@@ -67,10 +65,10 @@ function Tags({ row }: { readonly row: CheckpointRow }) {
   );
 }
 
-/** The saver, or, for the original checkpoint, which no person saved, words for a screen reader alone (the visible text says it was made when the portal was installed). */
+/** Who saved it, or, for the original checkpoint, which no person saved, that it was made when the portal was installed. The screen branches on the server's `protected` flag, never on the saver being empty (ADR-022 Addendum 1 point 6). */
 function SavedBy({ row }: { readonly row: CheckpointRow }) {
-  if (row.savedBy !== null) return <>by {row.savedBy}</>;
-  return <span className="sr-only">No person, {SEED_SAVED_BY.toLowerCase()}</span>;
+  if (row.protected) return <>{SEED_MADE}</>;
+  return row.savedBy === null ? null : <>by {row.savedBy}</>;
 }
 
 function RevertButton({ row, onRevert, pressed }: { readonly row: CheckpointRow; readonly onRevert: CheckpointsTableProps['onRevert']; readonly pressed: boolean }) {
@@ -115,9 +113,10 @@ function CheckpointsTable(props: CheckpointsTableProps) {
               <Tags row={row} />
             </TableCell>
             <TableCell className={cn('align-top', BREAK_LONG_NAMES)}>
-              <span>{row.protected ? SEED_MADE : formatIst(new Date(row.savedAt))}</span>
-              <div className="text-label text-ink-2">{row.protected ? formatIst(new Date(row.savedAt)) : <SavedBy row={row} />}</div>
-              <div className="text-label text-ink-2">{configurationVersionLine(row.versionNumber)}</div>
+              <span>{formatIst(new Date(row.savedAt))}</span>
+              <div className="text-label text-ink-2">
+                <SavedBy row={row} />
+              </div>
             </TableCell>
             <TableCell className="align-top">
               <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} />
@@ -129,7 +128,7 @@ function CheckpointsTable(props: CheckpointsTableProps) {
   );
 }
 
-/** A card for each checkpoint below 768 px: the name, its tags, when and by whom, the configuration version, then Revert. */
+/** A card for each checkpoint below 768 px: the name, its tags, when and by whom (or that it was made when the portal was installed), then Revert. */
 function CheckpointCards(props: CheckpointsTableProps) {
   return (
     <ul aria-label={CARDS_LABEL} className="flex flex-col">
@@ -138,10 +137,8 @@ function CheckpointCards(props: CheckpointsTableProps) {
           <span className={cn('min-w-0 font-semibold text-ink', BREAK_LONG_NAMES)}>{row.name}</span>
           <Tags row={row} />
           <p className={cn('text-label text-ink-2', BREAK_LONG_NAMES)}>
-            Saved {row.protected ? `${SEED_MADE}, ` : ''}
-            {formatIst(new Date(row.savedAt))} <SavedBy row={row} />
+            Saved {formatIst(new Date(row.savedAt))} · <SavedBy row={row} />
           </p>
-          <p className="text-label text-ink-2">{configurationVersionLine(row.versionNumber)}</p>
           <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} />
         </li>
       ))}

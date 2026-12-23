@@ -1,5 +1,7 @@
 import { ACCEPT_JSON, isRecord, JSON_HEADERS, sendJson, type Fetch, type Outcome } from '../api-client';
 
+import { readEstimateCounts, readMasterCounts, type CheckpointScope, type RevertEstimateCounts, type RevertMasterCounts } from './revert-preview-client';
+
 /**
  * The browser's side of the checkpoint routes (SCR-21; STORY-08.06): the list, the current version line, the save of a name and the revert (by the checkpoint's ID). Nothing here decides anything: who may call, whether a name is free, whether
  * the target can be used, whether the password is right and what the new version is are the server's, and this file only turns its answers into values the screen can show. It has no zod (NFR-009), and it keeps no
@@ -40,11 +42,15 @@ export interface RevertedConfiguration {
 }
 
 /**
- * What a revert answered (CR-03): whether it covered the configuration only or the master data too, what it did to the configuration, and the automatic checkpoint that undoes it. The counts per master list and
- * the estimates it touched are the preview's business (C3-3b) and are not read here: this file keeps what the notice above the list says and what the undo needs.
+ * What a revert answered (CR-03; ADR-022 Addendum 1 point 1): what it covered, what it did to the configuration, the counts it made (the revert's own, counted again inside it, so they can differ from the preview's
+ * estimate counts by a Calculate made in between) and the automatic checkpoint that undoes it. Counts and one ID only: no value of a master (NFR-002). `masters` is null for a configuration only checkpoint, and
+ * `estimates` for one too (and while the revert does not count them).
  */
 export interface RevertedCheckpoint {
+  readonly scope: CheckpointScope;
   readonly configuration: RevertedConfiguration | null;
+  readonly masters: RevertMasterCounts | null;
+  readonly estimates: RevertEstimateCounts | null;
   readonly undoCheckpointId: string;
 }
 
@@ -81,10 +87,15 @@ function readCurrent(body: unknown): CurrentVersion | null {
 
 function readReverted(body: unknown): RevertedCheckpoint | null {
   if (!isRecord(body) || !isText(body['undoCheckpointId'])) return null;
+  const scope = body['scope'];
+  if (scope !== 'configuration-and-masters' && scope !== 'configuration-only') return null;
+  const masters = body['masters'] === null || body['masters'] === undefined ? null : readMasterCounts(body['masters']);
+  const estimates = body['estimates'] === null || body['estimates'] === undefined ? null : readEstimateCounts(body['estimates']);
+  if ((body['masters'] != null && masters === null) || (body['estimates'] != null && estimates === null)) return null;
   const configuration = body['configuration'];
-  if (configuration === null) return { configuration: null, undoCheckpointId: body['undoCheckpointId'] };
+  if (configuration === null) return { scope, configuration: null, masters, estimates, undoCheckpointId: body['undoCheckpointId'] };
   if (!isRecord(configuration) || !isWholeNumber(configuration['copiedFrom']) || !isWholeNumber(configuration['version'])) return null;
-  return { configuration: { copiedFrom: configuration['copiedFrom'], version: configuration['version'] }, undoCheckpointId: body['undoCheckpointId'] };
+  return { scope, configuration: { copiedFrom: configuration['copiedFrom'], version: configuration['version'] }, masters, estimates, undoCheckpointId: body['undoCheckpointId'] };
 }
 
 /** `GET /api/v1/config/checkpoints`: every checkpoint, newest first. */
@@ -106,8 +117,8 @@ export function saveCheckpoint(name: string, confirmSameState = false, doFetch: 
 }
 
 /**
- * `POST /api/v1/config/checkpoints/{id}/revert` with the Admin's password, the number of the version the screen showed as current and the identity of the master data it showed (`null` for a configuration only
- * checkpoint, and until the preview of C3-3b supplies one). A wrong password (422 `STEP_UP_FAILED`), a block (429 `STEP_UP_LOCKED`), a window that is out of date (409 `REVERT_BASE_CHANGED`), a checkpoint that is
+ * `POST /api/v1/config/checkpoints/{id}/revert` with the Admin's password and the base the preview showed: the number of the configuration version and the opaque identity of the master data (`null` for a configuration
+ * only checkpoint). A wrong password (422 `STEP_UP_FAILED`), a block (429 `STEP_UP_LOCKED`), a window that is out of date (409 `REVERT_BASE_CHANGED`), a checkpoint that is
  * the current state (409 `NOTHING_TO_REVERT`), one that is gone (404 `CHECKPOINT_NOT_FOUND`) and one that cannot be used as it is (422 `REVERT_REFUSED`) arrive as refusals with the server's sentence.
  */
 export function revertToCheckpoint(checkpointId: string, password: string, baseVersion: number, baseMasterState: string | null, doFetch: Fetch = fetch): Promise<Outcome<RevertedCheckpoint>> {

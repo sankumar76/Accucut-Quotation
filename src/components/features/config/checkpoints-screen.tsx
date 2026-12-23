@@ -17,6 +17,7 @@ import { CHECKPOINT_NAME_MAX_LENGTH } from '@/lib/config/checkpoint';
 import { formatIst } from '@/lib/time';
 
 import { CheckpointsList } from './checkpoints-table';
+import { RevertedNoticeView } from './revert-result-notice';
 import {
   CHECKPOINTS_DESCRIPTION,
   CHECKPOINTS_TITLE,
@@ -34,7 +35,6 @@ import {
   LEGEND_KEPT,
   LIST_TITLE,
   LOADING_LABEL,
-  REVERTED_TITLE,
   SAME_STATE_TITLE,
   sameStateSentence,
   SAVE_ANYWAY,
@@ -45,13 +45,11 @@ import {
   SAVED_TITLE,
   SAVING_BUTTON,
   SEED_SAVED_BY,
-  UNDO_LABEL,
   VERSION_HELP,
 } from './checkpoints-texts';
 import { useCheckpointData, type CheckpointData } from './use-checkpoint-data';
 import { useCheckpointsRevert, type CheckpointsRevert } from './use-checkpoints-revert';
 import { useSaveCheckpoint, type SaveCheckpoint } from './use-save-checkpoint';
-import { revertedMessage } from '@/lib/config/checkpoint';
 import { GuardedForm } from '@/components/shared/guarded-form';
 import { SubmitButton } from '@/components/shared/submit-button';
 
@@ -179,15 +177,7 @@ function Notices({ save, revert }: { readonly save: SaveCheckpoint; readonly rev
           {save.notice.text}
         </Notice>
       )}
-      {notice === null ? null : (
-        <Notice tone="success" title={REVERTED_TITLE}>
-          <span className="block">{revertedMessage(notice.copiedFrom, notice.version)}</span>
-          <Button variant="secondary" className="mt-s-2" data-action="undo" aria-haspopup="dialog" {...(revert.undoPressed ? ({ 'aria-busy': true } as const) : {})} onClick={(event) => revert.onUndo(event.detail === 0)}>
-            <Icon icon={History} />
-            {UNDO_LABEL}
-          </Button>
-        </Notice>
-      )}
+      {notice === null ? null : <RevertedNoticeView name={notice.name} baseVersion={notice.baseVersion} result={notice.result} onUndo={revert.onUndo} undoPressed={revert.undoPressed} />}
       {revert.loader.failed ? <Notice tone="danger">{DIALOG_FAILED_LINE}</Notice> : null}
     </>
   );
@@ -197,7 +187,7 @@ function Notices({ save, revert }: { readonly save: SaveCheckpoint; readonly rev
 function RevertDialogHost({ revert }: { readonly revert: CheckpointsRevert }) {
   const Dialog = revert.loader.Overlay;
   if (Dialog === null || revert.target === null) return null;
-  return <Dialog open={revert.open} onOpenChange={revert.setOpen} target={revert.target} baseVersion={revert.base} onReverted={revert.onReverted} onStale={revert.onStale} onCloseAutoFocus={revert.onCloseAutoFocus} />;
+  return <Dialog open={revert.open} onOpenChange={revert.setOpen} target={revert.target} onReverted={revert.onReverted} onStale={revert.onStale} onCloseAutoFocus={revert.onCloseAutoFocus} />;
 }
 
 /** What the list card shows: the error with "Try again", the skeleton, the empty state, or the rows. */
@@ -232,7 +222,7 @@ export function CheckpointsScreen() {
   const data = useCheckpointData();
   const { read } = data;
   const save = useSaveCheckpoint({ onChanged: () => void data.refresh() });
-  const revert = useCheckpointsRevert({ readAgain: data.refresh, listFailed: data.status === 'error', currentNumber: data.current?.number ?? null });
+  const revert = useCheckpointsRevert({ readAgain: data.refresh, listFailed: data.status === 'error', rows: data.rows });
 
   // The first read starts when the screen opens: the status is `loading` already, so nothing is set first.
   useEffect(() => {

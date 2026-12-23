@@ -5,13 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { CheckpointsList } from '@/components/features/config/checkpoints-table';
 import {
   DO_NOT_SAVE,
-  KEEP_LABEL,
-  PASSWORD_HINT,
-  PASSWORD_LABEL,
-  REVERT_EFFECTS,
-  REVERT_LABEL,
-  revertLead,
-  revertTitle,
   SAME_STATE_TITLE,
   sameStateSentence,
   SAVE_ANYWAY,
@@ -19,12 +12,11 @@ import {
   VERSION_HELP,
 } from '@/components/features/config/checkpoints-texts';
 import type { CheckpointRow } from '@/lib/config/checkpoints-client';
-import { revertedMessage } from '@/lib/config/checkpoint';
 
 /**
- * STORY-08.06 AC-3 and AC-10 without a browser: what SCR-21 draws from the rows the server sends (the columns, the Revert on every row but the current one, the seed checkpoint with no person, the table in its own named
- * region and a card for each row) and the revert dialog's states (what a revert does, the password, the notices). The words are written out here from the UX spec and the story, not imported from the product, so a
- * changed sentence fails a test. The layouts at 360, 768 and 1366 px, axe, focus and the keyboard are `tests/e2e/checkpoints.spec.ts`. Every name is invented.
+ * STORY-08.06 AC-3 and AC-10 and AQP-674 AC-C35-5 without a browser: what SCR-21 draws from the rows the server sends (the columns, the marks, the Revert on every row but the Current one, the original checkpoint with no person,
+ * the table in its own named region and a card for each row). The revert dialog's states and the notice after a revert are `config-revert-dialog.test.ts`. The words are written out here from the UX spec and the story, not
+ * imported from the product, so a changed sentence fails a test. The layouts at 375, 768 and 1280 px, axe, focus and the keyboard are `tests/e2e/checkpoints.spec.ts`. Every name is invented.
  */
 
 const row = (overrides: Partial<CheckpointRow> = {}): CheckpointRow => ({
@@ -61,27 +53,28 @@ describe('AC-3: the table (mock-up SCR-21)', () => {
     expect(html).toContain('tabindex="0"');
   });
 
-  it('shows each row with its name, time in IST, person and configuration version', () => {
+  it('shows each row with its name, time in IST and person, and no "Configuration version" line (0.87: the version stays in the dialog, the notice and the audit log)', () => {
     const html = render();
     expect(html).toContain('Invented Before Insert');
     expect(html).toContain('01/11/2026, 17:00 IST');
     expect(html).toContain('by Invented Admin');
-    expect(html).toContain('Configuration version 7');
+    expect(html).not.toContain('Configuration version');
   });
 
-  it('shows the original checkpoint as made when the portal was installed, with no person, announced to a screen reader as "No person, original configuration"', () => {
+  it('shows the original checkpoint with its time and "Made when the portal was installed" in place of "by <name>", decided by the server\'s protected flag and not by an empty saver', () => {
     const html = render();
-    expect(html).toContain('Made when the portal was installed');
     expect(html).toContain('20/10/2026, 10:00 IST');
-    expect(html).toContain('No person, original configuration');
+    expect(html.match(/Made when the portal was installed/g)).toHaveLength(2);
     expect(html).not.toContain('—');
+    const flagOnly = render({ rows: [row({ savedBy: null, protected: false })] });
+    expect(flagOnly).not.toContain('Made when the portal was installed');
   });
 
   it('also draws a card for each checkpoint, for a phone, with the same words', () => {
     const html = render();
     expect(html).toContain('<ul aria-label="Saved checkpoints"');
     expect(html.match(/<li /g)).toHaveLength(ROWS.length);
-    expect(html).toContain('Saved Made when the portal was installed, 20/10/2026, 10:00 IST');
+    expect(html).toContain('Saved 20/10/2026, 10:00 IST · Made when the portal was installed');
   });
 });
 
@@ -135,35 +128,5 @@ describe('AC-C32-4: the words of the same-state warning (the screen is drawn in 
       "A new version is made only when a formula is changed, a field is added or deleted, or you revert. A checkpoint also holds the master data: process rates, materials, exchange rates, the Treatment / Color list and each customer's own rates. A change to master data does not make a new version.",
     );
     expect(SAVE_HINT).toBe('A checkpoint saves the configuration and the master data as they are now. It never changes an estimate.');
-  });
-});
-
-describe('AC-10: the words of the revert dialog (its states, focus and keys are tests/e2e/checkpoints.spec.ts: the dialog is a portal, which static markup does not draw)', () => {
-  it('titles the dialog with the name of the checkpoint, or with the version when it has none (the undo)', () => {
-    expect(revertTitle('Invented Before Insert', 7)).toBe('Revert to "Invented Before Insert"?');
-    expect(revertTitle(null, 8)).toBe('Revert to version 8?');
-  });
-
-  it('says that it makes a new version that is a copy of the target', () => {
-    expect(revertLead(7, 10)).toBe('This makes a new configuration version (version 10) that is a copy of version 7.');
-  });
-
-  it('says what a revert does, in four sentences: estimate data untouched, approved estimates keep theirs, a draft uses the new layout, it can be undone', () => {
-    expect(REVERT_EFFECTS).toEqual([
-      'Estimate data is not touched.',
-      'Approved estimates keep the layout and values they were approved with.',
-      'A draft estimate uses the reverted layout from its next calculation.',
-      'You can undo it: the version you are on now stays in the history.',
-    ]);
-  });
-
-  it('labels the password, hints what it is, and offers the safe choice first', () => {
-    expect([PASSWORD_LABEL, PASSWORD_HINT, KEEP_LABEL, REVERT_LABEL]).toEqual(['Your password', 'The password you sign in with. A revert is checked with it each time.', 'Keep the current version', 'Revert']);
-  });
-});
-
-describe('AC-7: the success words', () => {
-  it('reads "Reverted to version 7. This is now configuration version 9."', () => {
-    expect(revertedMessage(7, 9)).toBe('Reverted to version 7. This is now configuration version 9.');
   });
 });
