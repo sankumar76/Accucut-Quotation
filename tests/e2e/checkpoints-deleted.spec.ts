@@ -9,7 +9,7 @@ import { test } from './support/test';
 
 /**
  * CR-03 C3-8 (AQP-678; FR-142; ux-spec SCR-21 items 11 and 12): "Deleted checkpoints" and its Restore dialog at 360x800, 768x1024 and 1366x768 on the development server, as the E2E Admin (the saved browser state of the
- * set-up project). The words are the UX spec's, written out here and not imported. Each case opens one page and scans axe at most once.
+ * set-up project). The words are the UX spec's, written out here and not imported; the only two imports are the type of a row of the list and the server's own lock sentence (`STEP_UP_LOCKED_MESSAGE`, which the server owns and the page shows as it is). Each case opens one page and scans axe at most once.
  *
  * What is checked: the way in from the Checkpoints screen; the list (newest deleted first, Manual and Automatic, "Matches the current state", a Restore button named for the checkpoint, the table in its own named
  * focusable region from 768 px and cards below it, no sideways scroll, axe 0); Empty; Error with "Try again"; the Restore dialog (what a restore does, a labelled password with a hint, the safe button holding focus, Restore
