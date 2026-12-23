@@ -10,6 +10,8 @@ import {
   invented,
   openCheckpointGuardDatabase,
   refusalOf,
+  UNIQUE_VIOLATION,
+  untilQueuedOnSnapshots,
 } from '../../support/checkpoint-guard-database';
 
 /**
@@ -102,8 +104,13 @@ describe('permanent delete: the function, the guard, the snapshot count (AC-C31-
       const id = await readyToPurge(await snapshot());
       await db.runtime.query('BEGIN');
       try {
+        // A decoy with the same ID in the caller's own schema: a function that named the table without its schema would delete this one and leave the real row.
         await db.runtime.query('CREATE TEMP TABLE config_checkpoints (id uuid, hidden_at timestamptz, created_by uuid, master_snapshot_id uuid)');
+        await db.runtime.query('INSERT INTO pg_temp.config_checkpoints VALUES ($1::uuid, now(), $2::uuid, NULL)', [id, admin]);
         await db.runtime.query(PURGE, [id]);
+        // Asked inside the transaction, before the ROLLBACK undoes it: the real row is the one that went, and the decoy is untouched (QLT-05).
+        expect((await db.runtime.query('SELECT 1 FROM public.config_checkpoints WHERE id = $1::uuid', [id])).rowCount).toBe(0);
+        expect((await db.runtime.query('SELECT 1 FROM pg_temp.config_checkpoints WHERE id = $1::uuid', [id])).rowCount).toBe(1);
       } finally {
         await db.runtime.query('ROLLBACK');
       }
@@ -210,6 +217,21 @@ describe('permanent delete: the function, the guard, the snapshot count (AC-C31-
     });
   });
 
+  describe('the name of a purged checkpoint (A-CR3-19, ADR-022 Addendum 3 point 7)', () => {
+    it('is taken while its row exists, listed or hidden, in any letter case, and free again the moment the purge commits', async () => {
+      const id = await readyToPurge();
+      const name = (await db.owner.query<{ name: string }>('SELECT name FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]?.name ?? '';
+      const refusal = await refusalOf(() => db.checkpoint({ name: name.toUpperCase(), versionId: version, createdBy: admin }));
+      expect(refusal.code).toBe(UNIQUE_VIOLATION);
+      expect(refusal.constraint).toBe('uq_config_checkpoints_name_lower');
+
+      await db.runtime.query(PURGE, [id]);
+      const again = await db.checkpoint({ name: name.toUpperCase(), versionId: version, createdBy: admin });
+      expect(again).not.toBe(id);
+      expect(await exists('config_checkpoints', again)).toBe(true);
+    });
+  });
+
   describe('what the function refuses, as the runtime role, and leaves untouched', () => {
     it('a listed checkpoint, even with a deleted entry written', async () => {
       const snapshotId = await snapshot();
@@ -233,6 +255,19 @@ describe('permanent delete: the function, the guard, the snapshot count (AC-C31-
       expect((await refusalOf(() => db.runtime.query(PURGE, [id]))).code).toBe(INTEGRITY_VIOLATION);
       expect(await exists('config_checkpoints', id)).toBe(true);
       expect(await exists('master_snapshots', snapshotId)).toBe(true);
+    });
+
+    it('a hidden seed with its deleted entry written (stored hidden by the owner): the owner\'s DELETE is refused by the row guard (23000) and the purge finds no row (P0002), whatever its entries say (QLT-03 b)', async () => {
+      const stored = await db.owner.query<{ id: string }>(
+        "INSERT INTO config_checkpoints (name, config_version_id, created_by, hidden_at, hidden_by) VALUES ('Invented purge hidden seed', $1::uuid, NULL, now(), $2::uuid) RETURNING id::text AS id",
+        [version, admin],
+      );
+      const seed = stored.rows[0]?.id ?? '';
+      await db.audit({ event: HIDDEN_EVENT, checkpointId: seed, actorId: admin });
+      await db.audit({ event: DELETED_EVENT, checkpointId: seed, actorId: admin });
+      expect((await refusalOf(() => db.owner.query('DELETE FROM config_checkpoints WHERE id = $1::uuid', [seed]))).code).toBe(INTEGRITY_VIOLATION);
+      expect((await refusalOf(() => db.runtime.query(PURGE, [seed]))).code).toBe(NO_DATA_FOUND);
+      expect(await exists('config_checkpoints', seed)).toBe(true);
     });
 
     it('an ID that names no checkpoint', async () => {
@@ -281,16 +316,6 @@ describe('permanent delete: the function, the guard, the snapshot count (AC-C31-
       await Promise.all([writer.end(), purger.end()]);
     });
 
-    /** Waits until some session is queued for a lock on `master_snapshots`. */
-    async function untilQueued(): Promise<void> {
-      for (let attempt = 0; attempt < 200; attempt += 1) {
-        const queued = await db.owner.query("SELECT 1 FROM pg_locks WHERE NOT granted AND relation = 'public.master_snapshots'::regclass");
-        if (queued.rowCount !== null && queued.rowCount > 0) return;
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      throw new Error('No session queued for the snapshot table lock.');
-    }
-
     /** The writer's rule (Addendum 2 point 2): upsert by hash, then name the row in a new checkpoint, in one transaction. It holds ROW EXCLUSIVE until it commits. */
     async function writerUpsertsAndNames(hash: string): Promise<string> {
       await writer.query('BEGIN');
@@ -311,7 +336,7 @@ describe('permanent delete: the function, the guard, the snapshot count (AC-C31-
       expect(named).toBe(snapshotId);
       await purger.query('BEGIN');
       const purge = purger.query(PURGE, [id]);
-      await untilQueued();
+      await untilQueuedOnSnapshots(db);
       await writer.query('COMMIT');
       await purge;
       await purger.query('COMMIT');
@@ -351,7 +376,7 @@ describe('permanent delete: the function, the guard, the snapshot count (AC-C31-
       await purger.query(PURGE, [id]);
       await writer.query('BEGIN');
       const upsert = writer.query<{ id: string }>("INSERT INTO master_snapshots (content_hash, snapshot, created_by) VALUES ($1, '{\"invented\": true}'::jsonb, $2::uuid) ON CONFLICT (content_hash) DO NOTHING RETURNING id::text AS id", [hash, admin]);
-      await untilQueued();
+      await untilQueuedOnSnapshots(db);
       await purger.query('COMMIT');
       const stored = (await upsert).rows[0]?.id;
       await writer.query('COMMIT');
