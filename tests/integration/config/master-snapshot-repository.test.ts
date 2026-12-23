@@ -21,9 +21,7 @@ let snapshots: MasterSnapshotRepository;
 let transactions: TransactionRunner;
 let adminId: string;
 
-const UTC_MICROSECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 const DELETED_AT_INPUT = '2026-12-01 10:00:00.123456+00';
-const DELETED_AT_TEXT = '2026-12-01T10:00:00.123456Z';
 
 const compareCodeUnits = (left: string, right: string): number => (left === right ? 0 : left < right ? -1 : 1);
 
@@ -61,15 +59,15 @@ async function expectedFromTables(): Promise<MasterSnapshot> {
       customerId,
       rates: Object.fromEntries(rates.rows.filter((row) => row.customer_id === customerId).map((row) => [row.process_item_id, row.value])),
     })),
-    materials: byId(materials.rows.filter((row) => !row.is_system && !row.is_hidden)).map((row) => ({
+    materials: byId(materials.rows.filter((row) => !row.is_system && !row.is_hidden && row.deleted_at === null)).map((row) => ({
       id: row.id,
       materialInDrawing: row.material_in_drawing,
       materialConsidered: row.material_considered,
       pricePerKg: row.price_per_kg,
       specificGravity: row.specific_gravity,
       scrapRate: row.scrap_rate,
-      // The one soft-deleted fixture has a known instant; `pg` would cut its microseconds to milliseconds, so the test names the text.
-      deletedAt: row.deleted_at === null ? null : DELETED_AT_TEXT,
+      // Live rows only (ADR-022 Addendum 4 point 1), so the member is always null.
+      deletedAt: null,
     })),
     treatments: byId(treatments.rows.filter((row) => !row.is_system)).map((row) => ({ id: row.id, name: row.name })),
     exchangeRates: [...exchange.rows].sort((left, right) => compareCodeUnits(left.currency, right.currency)).map((row) => ({ currency: row.currency, inrValue: row.inr_value })),
@@ -121,7 +119,7 @@ describe('C3-1b: the snapshot equals the tables', () => {
     const snapshot = await snapshots.readMasterSnapshot();
     expect(snapshot.processItems.length).toBeGreaterThanOrEqual(2);
     expect(snapshot.customerRates).toHaveLength(2);
-    expect(snapshot.materials).toHaveLength(2);
+    expect(snapshot.materials).toHaveLength(1);
     expect(snapshot.treatments.length).toBeGreaterThanOrEqual(1);
     expect(snapshot.exchangeRates).toHaveLength(2);
   });
@@ -147,14 +145,13 @@ describe('C3-1b: the snapshot equals the tables', () => {
     for (const row of [...systemMaterials, ...systemTreatments]) expect(heldIds.has(row.id)).toBe(false);
   });
 
-  it('holds a soft-deleted material with its time in UTC to the microsecond, and a live one with null', async () => {
+  it('holds live materials only (ADR-022 Addendum 4 point 1): a soft-deleted material is absent, which the table still holds, and a live one has a null deletedAt', async () => {
+    const { rows } = await db.owner.query<{ n: number }>("SELECT count(*)::int AS n FROM materials WHERE material_in_drawing = 'Invented removed material' AND deleted_at IS NOT NULL");
+    expect(rows[0]?.n).toBe(1);
     const snapshot = await snapshots.readMasterSnapshot();
-    const removed = snapshot.materials.find((material) => material.materialInDrawing === 'Invented removed material');
-    const live = snapshot.materials.find((material) => material.materialInDrawing === 'Invented snapshot material');
-    expect(removed?.deletedAt).toMatch(UTC_MICROSECONDS);
-    expect(removed?.deletedAt).toBe(DELETED_AT_TEXT);
-    expect(removed?.materialConsidered).toBe('Invented removed grade');
-    expect(live?.deletedAt).toBeNull();
+    expect(snapshot.materials.find((material) => material.materialInDrawing === 'Invented removed material')).toBeUndefined();
+    expect(snapshot.materials.every((material) => material.deletedAt === null)).toBe(true);
+    expect(snapshot.materials.find((material) => material.materialInDrawing === 'Invented snapshot material')?.deletedAt).toBeNull();
   });
 
   it('names a customer by its ID alone: no name, phone, e-mail, address or stamp reaches the snapshot, and a removed customer keeps its rates', async () => {
@@ -192,6 +189,17 @@ describe('C3-1b: one state, one hash', () => {
     const changed = hashMasterSnapshot(await snapshots.readMasterSnapshot());
     expect(changed).not.toBe(before);
     await db.owner.query('UPDATE customer_rates SET value = 2.25 WHERE customer_id = $1 AND process_item_id = $2', [liveCustomerId, firstItemId]);
+    expect(hashMasterSnapshot(await snapshots.readMasterSnapshot())).toBe(before);
+  });
+});
+
+describe('ADR-022 Addendum 4 point 1: a deleted material leaves no trace in the hash', () => {
+  it('gives the hash it had before a material was added, once that material is deleted (save T, add, delete: T is Current again)', async () => {
+    const before = hashMasterSnapshot(await snapshots.readMasterSnapshot());
+    await db.owner.query("INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate) VALUES ('Invented added then deleted', 'Invented grade', 5, 7.2, 0.4)");
+    const added = hashMasterSnapshot(await snapshots.readMasterSnapshot());
+    expect(added).not.toBe(before);
+    await db.owner.query("UPDATE materials SET deleted_at = now() WHERE material_in_drawing = 'Invented added then deleted'");
     expect(hashMasterSnapshot(await snapshots.readMasterSnapshot())).toBe(before);
   });
 });

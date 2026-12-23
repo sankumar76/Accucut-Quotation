@@ -149,6 +149,18 @@ describe('AC-C32-4: the same-state warning, over real hashes', () => {
     await db.owner.query("UPDATE exchange_rates SET inr_value = inr_value - 1 WHERE currency = 'EUR'");
     await expect(service.saveCheckpoint(admin, { name: uniqueName('rate back') })).rejects.toMatchObject({ code: 'CHECKPOINT_SAME_STATE', sameAs: { id: original.id } });
   });
+
+  it('still knows a state after a material was added and deleted since (ADR-022 Addendum 4 point 1): T is Current in the list, and a save is 409 CHECKPOINT_SAME_STATE naming T', async () => {
+    const saved = await service.saveCheckpoint(admin, { name: uniqueName('before material'), confirmSameState: true });
+    counter += 1;
+    const materialName = `Invented added then deleted ${String(counter)}`;
+    await db.owner.query('INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate) VALUES ($1, $1, 5, 7.2, 0.4)', [materialName]);
+    // While the material is live the state is another one: T is not Current.
+    expect((await service.listCheckpoints(admin)).checkpoints.find((row) => row.id === saved.id)).toMatchObject({ current: false });
+    await db.owner.query('UPDATE materials SET deleted_at = now() WHERE material_in_drawing = $1', [materialName]);
+    expect((await service.listCheckpoints(admin)).checkpoints.find((row) => row.id === saved.id)).toMatchObject({ current: true });
+    await expect(service.saveCheckpoint(admin, { name: uniqueName('after the deleted material') })).rejects.toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_SAME_STATE', sameAs: { id: saved.id, name: saved.name } });
+  });
 });
 
 describe('AC-C32-2: the list, with the server\'s Current and protected', () => {

@@ -14,7 +14,8 @@ import { clientFor, createTransactionRunner, type Transaction } from './transact
  * What the snapshot holds is the explicit column list of `lib/config/master-snapshot.ts`; this file names each column once, so a column added to a master later is not in a snapshot until someone adds it
  * here and to that shape. A row that comes back with a key the shape does not know is refused (strict schemas below), not passed on.
  *   - `process_items`: all rows. `customer_rates`: every row, grouped by customer ID: the customer's name and contact details are never read (the snapshot names a customer by its ID alone).
- *   - `materials`: not the system rows and not the hidden "Not applicable" row, soft-deleted ones included with their `deleted_at` (UTC, microseconds).
+ *   - `materials`: live rows only (ADR-022 Addendum 4 point 1): not the system rows, not the hidden "Not applicable" row, and not the soft-deleted ones. A deleted material is not master data the Admin sees or can choose, and
+ *     only a revert brings one back, from a checkpoint that holds its own values. With it left out, "save T, add a material, delete it" gives T's hash again, so T is Current. `deletedAt` stays in the shape and is always `null` here.
  *   - `treatments`: not the system rows ("Other", "Not applicable"). `exchange_rates`: the rows there are (none to two).
  *   - Every list is sorted by its ID (the currency for the exchange rates) in the database: the lower-case hexadecimal text of a UUID sorts the same as its bytes, so the order is the one the hash expects.
  *   - A decimal is read with `::text`, the form PostgreSQL stores for a `Decimal(18,4)` ("2.2500"), and never becomes a JavaScript number.
@@ -105,7 +106,7 @@ export function createMasterSnapshotRepository(db: PrismaClient): MasterSnapshot
              price_per_kg::text AS "pricePerKg", specific_gravity::text AS "specificGravity", scrap_rate::text AS "scrapRate",
              to_char(deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "deletedAt"
       FROM materials
-      WHERE NOT is_system AND NOT is_hidden
+      WHERE NOT is_system AND NOT is_hidden AND deleted_at IS NULL
       ORDER BY id`;
     const treatments = await client.$queryRaw`
       SELECT id::text AS "id", name AS "name"
