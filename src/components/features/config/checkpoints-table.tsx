@@ -20,7 +20,6 @@ import {
   CURRENT_VERSION_TAG,
   REVERT_ROW_LABEL,
   SEED_MADE,
-  SEED_SAVED_BY,
   TABLE_CAPTION,
   TABLE_REGION_LABEL,
 } from './checkpoints-texts';
@@ -30,7 +29,8 @@ import { DELETE_ROW_LABEL, DELETE_ROW_SR } from './delete-checkpoint-texts';
  * The rows of SCR-21 (STORY-08.06 AC-3, AC-10; CR-03 AQP-670; mock-up SCR-21): a table from 768 px, where it scrolls inside its own named, focusable region and never the page, and a card for each checkpoint below it. It
  * draws the rows it is given and decides nothing: **Current** is the server's flag (`row.current`: the checkpoint holds the configuration and the master data as they are now), and there is no Revert on that row. **Automatic** tags a
  * checkpoint the portal made before a revert, and **Always kept** the original one. Revert opens the dialog of the screen and is named for the checkpoint it reverts to ("Revert to Before AY insert"). The original
- * checkpoint has no person: its text says it was made when the portal was installed, and a screen reader is told "No person, original configuration".
+ * checkpoint has no person: the time column says it was made when the portal was installed and gives its date under that, as the mock-up draws it (ux-spec 0.88); no "by" line and no hidden words are drawn for it. The screen
+ * branches on the server's `protected` flag and never on whether a name is there.
  */
 
 const ICON_BUTTON = 'fine-wide:size-(--control-h-row)';
@@ -74,10 +74,10 @@ function Tags({ row }: { readonly row: CheckpointRow }) {
   );
 }
 
-/** The saver, or, for the original checkpoint, which no person saved, words for a screen reader alone (the visible text says it was made when the portal was installed). */
+/** "by <name>" for a checkpoint a person saved. The original checkpoint (the server's `protected` flag) has no such line: its time column says it was made when the portal was installed. */
 function SavedBy({ row }: { readonly row: CheckpointRow }) {
-  if (row.savedBy !== null) return <>by {row.savedBy}</>;
-  return <span className="sr-only">No person, {SEED_SAVED_BY.toLowerCase()}</span>;
+  if (row.protected || row.savedBy === null) return null;
+  return <>by {row.savedBy}</>;
 }
 
 function RevertButton({ row, onRevert, pressed }: { readonly row: CheckpointRow; readonly onRevert: CheckpointsTableProps['onRevert']; readonly pressed: boolean }) {
@@ -184,7 +184,9 @@ function CheckpointCards(props: CheckpointsTableProps) {
           <Tags row={row} />
           <p className={cn('text-label text-ink-2', BREAK_LONG_NAMES)}>
             Saved {row.protected ? `${SEED_MADE}, ` : ''}
-            {formatIst(new Date(row.savedAt))} <SavedBy row={row} />
+            {formatIst(new Date(row.savedAt))}
+            {row.protected ? null : ' '}
+            <SavedBy row={row} />
           </p>
           <p className="text-label text-ink-2">{configurationVersionLine(row.versionNumber)}</p>
           <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} onDelete={props.onDelete} pressedDeleteId={props.pressedDeleteId} withWord />
