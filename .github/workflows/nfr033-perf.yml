@@ -23,8 +23,11 @@
 #     shims, the sampler, irq and softirq time. If the cgroup cannot be made, that is a set-up error and the job gives no reading. The listed
 #     processes of every sample are in the artifact (nfr033-excluded.csv).
 #   - Self-check probe (DL-962 answer notes 8 and 9), run by every start: d1 burns one core outside the test cgroup, d2 runs short burners inside it
-#     that end in the middle of intervals. Their tolerances are constants of the helper, printed at the start of the summary. Without a passed
-#     probe neither verdict is a reading.
+#     that end in the middle of intervals. Their tolerances are constants of the helper, printed at the start of the summary. The probe is judged
+#     before the verdicts: if it fails or is missing the verdicts are NOT STARTED ("not started: probe failed", a set-up error that counts toward
+#     the stall rule as a void does) and no vitest file runs.
+#   - Every sample's outside value is floored at 0 when it goes into a mean; the raw signed value is kept (nfr033-outside.csv). A run whose raw
+#     signed outside mean is below -2.0 % is VOID (over-subtraction).
 #   - (B) is a guard before each verdict: the whole-machine mean of the 60 s before the start is 15 % or less, counted only from the moment the
 #     previous test tree (or the probe) had fully exited, so each verdict is its own attempt with its own (B). The job waits up to 5 minutes for
 #     it. If it is still over, the result is "not started": no verdict runs, it is listed, and it is not a void.
@@ -294,8 +297,33 @@ jobs:
             exit 1
           fi
           sudo mkdir /sys/fs/cgroup/nfr033-test
-          if ! [[ -r /sys/fs/cgroup/nfr033-test/cpu.stat && -w /sys/fs/cgroup/nfr033-test/cgroup.procs ]]; then
-            echo "::error::Set-up error: the test cgroup was made but cpu.stat or cgroup.procs is not usable."
+          # The directory is root's, so cgroup.procs is written through sudo, as the job does it later. The check does the same thing for real: a throwaway
+          # sleep of this step is moved in, must be listed, and after it is killed the cgroup must be empty. cpu.stat is read here as the runner user, as
+          # the sampler (not run with sudo) reads it; cgroupfs files are world-readable.
+          if ! sudo test -w /sys/fs/cgroup/nfr033-test/cgroup.procs; then
+            echo "::error::Set-up error: cgroup.procs of the test cgroup is not writable, even with sudo."
+            exit 1
+          fi
+          if ! grep -q '^usage_usec ' /sys/fs/cgroup/nfr033-test/cpu.stat; then
+            echo "::error::Set-up error: the runner user cannot read usage_usec from the test cgroup's cpu.stat."
+            exit 1
+          fi
+          sleep 120 &
+          probe_pid="$!"
+          echo "${probe_pid}" | sudo tee /sys/fs/cgroup/nfr033-test/cgroup.procs > /dev/null
+          if ! grep -qx "${probe_pid}" /sys/fs/cgroup/nfr033-test/cgroup.procs; then
+            kill "${probe_pid}" 2>/dev/null || true
+            echo "::error::Set-up error: a process moved into the test cgroup is not listed in its cgroup.procs."
+            exit 1
+          fi
+          kill "${probe_pid}"
+          wait "${probe_pid}" 2>/dev/null || true
+          for _ in $(seq 1 50); do
+            [[ -z "$(cat /sys/fs/cgroup/nfr033-test/cgroup.procs)" ]] && break
+            sleep 0.1
+          done
+          if [[ -n "$(cat /sys/fs/cgroup/nfr033-test/cgroup.procs)" ]]; then
+            echo "::error::Set-up error: the test cgroup is not empty after the throwaway process ended."
             exit 1
           fi
           ls -ld /sys/fs/cgroup/nfr033-test
@@ -328,6 +356,11 @@ jobs:
           node "${NFR033_TOOL}" probe --kind inside --label d2 --out "${NFR033_OUT}"
           node "${NFR033_TOOL}" quiesce --cgroup-dir /sys/fs/cgroup/nfr033-test --keep "$$" --stamp-file "${NFR033_OUT}/nfr033-after-revert.txt"
 
+      # The probe is judged before any verdict starts. A failed or missing probe stops the job here: the verdicts are "not started: probe failed",
+      # which is a set-up error, no vitest file runs and no duration is produced.
+      - name: Judge the probe, the verdicts do not start unless it passes
+        run: node "${NFR033_TOOL}" probe-judge --out "${NFR033_OUT}" --cpus "$(nproc)" | tee -a "${GITHUB_STEP_SUMMARY}"
+
       # One step, so the test command has one cgroup and one root: this step's shell, moved into the test cgroup before anything starts. The two
       # files run one after the other, never together. After each file the step waits for two samples after its last run's end, and for the whole
       # tree to exit; the next file's (B) window begins at that moment.
@@ -339,6 +372,8 @@ jobs:
         run: |
           set -uo pipefail
           unset STAGING_DB_HOST
+          # Refuse to start unless the probe result passed (the step above has already stopped the job if it did not).
+          node "${GITHUB_WORKSPACE}/${NFR033_TOOL}" probe-passed --out "${NFR033_OUT}" || exit 1
           echo "$$" | sudo tee /sys/fs/cgroup/nfr033-test/cgroup.procs > /dev/null
           run_verdict() {
             local key="$1" file="$2" next="$3" code=0

@@ -34,7 +34,7 @@ interface Verdict {
   readonly p95Ms: number | null;
   readonly beforeSamples: number;
   readonly samplesAfterLastRun: number;
-  readonly runs: ReadonlyArray<{ readonly run: number; readonly samples: number; readonly outsidePercent: number | null; readonly stealPercent: number | null; readonly interruptPercent: number | null; readonly testTreePoints: number | null }>;
+  readonly runs: ReadonlyArray<{ readonly run: number; readonly samples: number; readonly outsidePercent: number | null; readonly outsideRawPercent: number | null; readonly stealPercent: number | null; readonly interruptPercent: number | null; readonly testTreePoints: number | null }>;
 }
 
 interface Probe {
@@ -75,6 +75,8 @@ interface Scenario {
   readonly noListing?: boolean;
   /** Seconds whose cgroup rows are blank, as when the sampler could not read cpu.stat. */
   readonly blankCgroupAt?: ReadonlyArray<number>;
+  /** No verdict log, exit code or JSON, as when the job did not start the verdicts. */
+  readonly noLogs?: boolean;
 }
 
 const stamp = (milliseconds: number): string => new Date(milliseconds).toISOString();
@@ -124,9 +126,13 @@ function judge(scenario: Scenario): { readonly revert: Verdict; readonly preview
   if (scenario.noD2 !== true) writeFileSync(`${dir}/nfr033-probe-d2.log`, `probe d2: start ${stamp(T0 + D2.start * 1000)}, end ${stamp(T0 + D2.end * 1000)}\n`);
   if (scenario.noAfter !== true) for (const key of ['revert', 'preview']) writeFileSync(`${dir}/nfr033-after-${key}.txt`, `${stamp(T0 + AFTER * 1000)}\n`);
   const durations = scenario.durationMs ?? (() => 1000);
-  writeFileSync(`${dir}/nfr033-revert.log`, logFor(runs, durations, scenario.revertExtra));
-  writeFileSync(`${dir}/nfr033-revert.exit`, `${scenario.revertExit ?? '0'}\n`);
-  if (scenario.noPreview === true) {
+  if (scenario.noLogs !== true) {
+    writeFileSync(`${dir}/nfr033-revert.log`, logFor(runs, durations, scenario.revertExtra));
+    writeFileSync(`${dir}/nfr033-revert.exit`, `${scenario.revertExit ?? '0'}\n`);
+  }
+  if (scenario.noLogs === true) {
+    // Nothing else of the verdicts exists.
+  } else if (scenario.noPreview === true) {
     writeFileSync(`${dir}/nfr033-not-started.txt`, '(B) was over 15 % for 5 minutes before the preview verdict. Not started. This is not a void.\n');
   } else {
     writeFileSync(`${dir}/nfr033-preview.log`, logFor(20, () => 500));
@@ -135,7 +141,9 @@ function judge(scenario: Scenario): { readonly revert: Verdict; readonly preview
   const seed = scenario.seed ?? 'passed';
   const timed = { title: '20 reverts, each putting back every cell', status: 'passed' };
   const seedTest = { title: 'holds the volume of NFR-011: 500 customers, 50 items, a cell for each pair', status: seed };
-  if (seed === 'unreadable') writeFileSync(`${dir}/nfr033-revert.json`, '{ not json');
+  if (scenario.noLogs === true) {
+    // No JSON either.
+  } else if (seed === 'unreadable') writeFileSync(`${dir}/nfr033-revert.json`, '{ not json');
   else if (seed !== 'missing') writeFileSync(`${dir}/nfr033-revert.json`, JSON.stringify({ testResults: [{ assertionResults: seed === 'absent' ? [timed] : [seedTest, timed] }] }));
   if (scenario.previewJsonFailsSeedTitle === true && scenario.noPreview !== true) writeFileSync(`${dir}/nfr033-preview.json`, JSON.stringify({ testResults: [{ assertionResults: [{ title: 'holds the volume of NFR-011', status: 'failed' }] }] }));
   writeFileSync(`${dir}/nfr033-class.txt`, 'OF RECORD (the head named in C15)\n');
@@ -365,10 +373,12 @@ describe('AQP-683 note 8 (d) and note 9: the self-check probe, with its toleranc
     expect(revert.word).toBe('READING');
   });
 
-  it('puts the d1 limits at 0.8 and 1.3 times one core (20 and 32.5 % on 4 processors) and fails outside them', () => {
-    expect(judge({ total: quiet(5), d1Outside: 20.5 }).probe.d1.passed).toBe(true);
+  it('puts the d1 limits at 0.9 and 1.3 times one core (22.5 and 32.5 % on 4 processors) and fails outside them', () => {
+    expect(judge({ total: quiet(5), d1Outside: 23 }).probe.d1.passed).toBe(true);
     expect(judge({ total: quiet(5), d1Outside: 32 }).probe.d1.passed).toBe(true);
-    expect(judge({ total: quiet(5), d1Outside: 19.5 }).probe.d1.passed).toBe(false);
+    // 0.85 of one core (21.25 %) was inside the first dry run's limit of 0.8 and is not inside the limit of note 10.
+    expect(judge({ total: quiet(5), d1Outside: 21.25 }).probe.d1.passed).toBe(false);
+    expect(judge({ total: quiet(5), d1Outside: 22 }).probe.d1.passed).toBe(false);
     expect(judge({ total: quiet(5), d1Outside: 33 }).probe.d1.passed).toBe(false);
   });
 
@@ -420,15 +430,20 @@ describe('AQP-683 note 8 (d) and note 9: the self-check probe, with its toleranc
     expect(tolerances).toBeGreaterThan(-1);
     expect(tolerances).toBeLessThan(d1);
     expect(d1).toBeLessThan(summary.indexOf('### Revert (NFR-033 a)'));
-    expect(summary).toContain('within 20.0 to 32.5 %');
-    expect(summary).toContain('at most 5.0 %, no sample is over 10.0 %, and the test side shows at least 15.0 %');
-    expect(summary).toContain('| Run | Start (UTC) | End (UTC) | Duration ms | Samples | Outside mean % | of which irq + softirq % |');
+    expect(summary).toContain('within 22.5 to 32.5 %');
+    expect(summary).toContain('at most 5.0 %, no sample is over 10.0 %, the raw signed outside mean is at least -2.0 %, and the test side shows at least 15.0 %');
+    expect(summary).toContain('| Run | Start (UTC) | End (UTC) | Duration ms | Samples | Outside mean % (floored) | Outside mean % (raw signed) | of which irq + softirq % |');
   });
 
   it('prints the same tolerances from the limits command, which the job runs before any probe', () => {
     const text = execFileSync(process.execPath, [SCRIPT, 'limits', '--cpus', String(CPUS)], { encoding: 'utf8' });
     expect(text).toContain('one busy core is 25.0 % of this machine with 4 logical processors');
-    expect(text).toContain('d1, one core burned for 10 s outside the excluded set: the outside mean over the samples inside its window is within 20.0 to 32.5 %');
+    expect(text).toContain('d1, one core burned for 10 s outside the excluded set: the outside mean over the samples inside its window is within 22.5 to 32.5 %');
+    expect(text).toContain('the raw signed outside mean is at least -2.0 %');
+    expect(text).toContain('the verdicts are not started ("not started: probe failed")');
+    expect(text).toContain('counts toward the stall rule as a void does');
+    expect(text).toContain("floored at 0 before it goes into any mean");
+    expect(text).toContain('a verdict run whose raw signed outside mean is below -2.0 % is VOID (over-subtraction)');
     expect(text).toContain('d2, 12 burners of 700 ms in the test cgroup');
     expect(text).toContain('at most 5.0 %, no sample is over 10.0 %');
     expect(text).toContain('at least 6 samples');
@@ -437,7 +452,7 @@ describe('AQP-683 note 8 (d) and note 9: the self-check probe, with its toleranc
   it('records the tolerances in the record, and no argument of the judge changes them', () => {
     const { dir } = judge({ total: quiet(5) });
     const record = JSON.parse(readFileSync(`${dir}/nfr033-record.json`, 'utf8')) as { probeTolerances: Record<string, number> };
-    expect(record.probeTolerances).toEqual({ outsideSeconds: 10, insideBursts: 12, insideBurstMs: 700, minSamples: 6, d1Low: 0.8, d1High: 1.3, d2OutsideMeanMax: 5, d2OutsideSampleMax: 10, d2TreeMin: 0.6 });
+    expect(record.probeTolerances).toEqual({ outsideSeconds: 10, insideBursts: 12, insideBurstMs: 700, minSamples: 6, d1Low: 0.9, d1High: 1.3, d2OutsideMeanMax: 5, d2OutsideSampleMax: 10, d2RawMeanMin: -2, d2TreeMin: 0.6 });
   });
 });
 
@@ -530,5 +545,120 @@ describe('AQP-683 notes 8 (a) and (b): settle, quiesce and the (B) gate run on i
     const result = run('gate', '--out', dir, '--after-file', `${dir}/nfr033-after-revert.txt`, '--wait', '0');
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('NOT STARTED');
+  });
+});
+
+describe('AQP-683 note 10: floor at 0 in every mean, over-subtraction, and a failed probe leaves the verdicts not started', () => {
+  const run = (...args: string[]) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  /** Run 7's samples (the seconds 80, 81 and 82 after T0) with an outside value of `raw` percent, and every other run clean. */
+  const run7At = (raw: number) => (_second: number, runNumber: number | null): number => (runNumber === null ? 5 : runNumber === 7 ? EXCLUDED_POINTS + raw : EXCLUDED_POINTS + 5);
+
+  it('floors every sample at 0 when it goes into a run\'s mean: a negative sample cannot lower the mean and hide load', () => {
+    // Run 5 is overlapped by the samples ending at 75, 76 and 77: +30, -30, +30 outside. Raw mean 10 %, floored mean 20 %.
+    const total = (second: number, runNumber: number | null): number => (runNumber === 5 ? EXCLUDED_POINTS + ([75, 77].includes(second) ? 30 : -30) : runNumber === null ? 5 : EXCLUDED_POINTS + 5);
+    const { revert } = judge({ total });
+    expect(revert.runs[4]?.outsideRawPercent).toBeCloseTo(10, 1);
+    expect(revert.runs[4]?.outsidePercent).toBeCloseTo(20, 1);
+    expect(revert.word).toBe('VOID');
+    expect(revert.cause).toContain('(C)');
+    expect(revert.cause).toContain('run 5');
+  });
+
+  it('keeps the raw signed value of every sample in nfr033-outside.csv beside the floored one', () => {
+    const total = (second: number, runNumber: number | null): number => (runNumber === 5 ? EXCLUDED_POINTS + ([75, 77].includes(second) ? 30 : -30) : runNumber === null ? 5 : EXCLUDED_POINTS + 5);
+    const { dir } = judge({ total });
+    const lines = readFileSync(`${dir}/nfr033-outside.csv`, 'utf8').split('\n');
+    expect(lines[0]).toBe('utc,total,test_cgroup,service_cgroup,outside_raw,outside_floored');
+    const at = new Date(T0 + 76_000).toISOString();
+    expect(lines.find((line) => line.startsWith(at))).toBe(`${at},-7.50,12.50,10.00,-30.00,0.00`);
+  });
+
+  it('is VOID, over-subtraction, when a run\'s raw signed outside mean is below -2.0 %, and a reading at -1.9 %', () => {
+    const under = judge({ total: run7At(-2.1) });
+    expect(under.revert.word).toBe('VOID');
+    expect(under.revert.cause).toContain('over-subtraction');
+    expect(under.revert.cause).toContain('run 7');
+    expect(under.revert.runs[6]?.outsidePercent).toBe(0);
+    expect(under.revert.runs[6]?.outsideRawPercent).toBe(-2.1);
+    expect(judge({ total: run7At(-1.9) }).revert.word).toBe('READING');
+  });
+
+  it('puts over-subtraction after no-sample and (C), and before the seed rule and the miss rules', () => {
+    // No sample for run 3 comes first.
+    expect(judge({ total: run7At(-2.1), skipSeconds: [69, 70, 71] }).revert.cause).toContain('no sample overlaps run 3');
+    // (C) in run 3 comes before over-subtraction in run 7.
+    const both = (second: number, runNumber: number | null): number => (runNumber === 3 ? EXCLUDED_POINTS + 40 : run7At(-2.1)(second, runNumber));
+    expect(judge({ total: both }).revert.cause).toContain('(C)');
+    // The seed rule and a slow p95 come after it.
+    expect(judge({ total: run7At(-2.1), seed: 'failed' }).revert.cause).toContain('over-subtraction');
+    expect(judge({ total: run7At(-2.1), durationMs: () => 9000, runs: 12 }).revert.cause).toContain('over-subtraction');
+  });
+
+  it('floors the samples of d2 before its means: +10 and -10 in turn pass the raw tests and fail the floored mean of 5.6 %', () => {
+    const { probe } = judge({ total: quiet(5), d2Outside: (second) => (second % 2 === 1 ? 10 : -10) });
+    expect(probe.d2.passed).toBe(false);
+    expect(probe.d2.text).toContain('outside mean (floored at 0) 5.6 %');
+    expect(probe.d2.text).toContain('raw signed mean 1.1 %');
+    expect(judge({ total: quiet(5), d2Outside: (second) => (second % 2 === 1 ? 8 : -8) }).probe.d2.passed).toBe(true);
+  });
+
+  it('fails d2 when the raw signed outside mean is below -2.0 % (2.1 below fails, 1.9 below passes), though the floored mean is 0', () => {
+    const low = judge({ total: quiet(5), d2Outside: () => -2.1 });
+    expect(low.probe.d2.passed).toBe(false);
+    expect(low.probe.d2.text).toContain('raw signed mean -2.1 %');
+    expect(judge({ total: quiet(5), d2Outside: () => -1.9 }).probe.d2.passed).toBe(true);
+  });
+
+  it('records the over-subtraction limit in the record, beside the probe tolerances', () => {
+    const { dir } = judge({ total: quiet(5) });
+    expect((JSON.parse(readFileSync(`${dir}/nfr033-record.json`, 'utf8')) as { overSubtractionPercent: number }).overSubtractionPercent).toBe(-2);
+  });
+
+  it('lists the verdicts as NOT STARTED, probe failed, when the probe failed and no verdict ran, with no duration and a word for the stall rule', () => {
+    const { revert, preview } = judge({ total: quiet(5), d1Outside: 3, noLogs: true });
+    for (const verdict of [revert, preview]) {
+      expect(verdict.word).toBe('NOT STARTED');
+      expect(verdict.cause).toContain('not started: probe failed');
+      expect(verdict.cause).toContain('counts toward the stall rule as a void does');
+      expect(verdict.runs).toEqual([]);
+      expect(verdict.p95Ms).toBeUndefined();
+    }
+  });
+
+  it('keeps a missing verdict log a VOID set-up error when the probe passed', () => {
+    const { revert } = judge({ total: quiet(5), noLogs: true });
+    expect(revert.word).toBe('VOID');
+    expect(revert.cause).toContain('did not start');
+  });
+
+  it('probe-judge passes a clean probe, writes the result, and probe-passed then exits 0', () => {
+    const { dir } = judge({ total: quiet(5), noLogs: true });
+    const result = run('probe-judge', '--out', dir, '--cpus', String(CPUS));
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('d1 (outside burner): PASSED');
+    expect(result.stdout).toContain('Self-check probe tolerances');
+    expect(JSON.parse(readFileSync(`${dir}/nfr033-probe.json`, 'utf8')) as { probe: { passed: boolean } }).toMatchObject({ probe: { passed: true } });
+    expect(run('probe-passed', '--out', dir).status).toBe(0);
+  });
+
+  it('probe-judge fails a failed probe, says NOT STARTED, records the cause for the judge, and probe-passed then exits 1', () => {
+    const { dir } = judge({ total: quiet(5), d1Outside: 3, noLogs: true });
+    const result = run('probe-judge', '--out', dir, '--cpus', String(CPUS));
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('NOT STARTED: probe failed');
+    expect(readFileSync(`${dir}/nfr033-not-started.txt`, 'utf8')).toContain('not started: probe failed');
+    expect(run('probe-passed', '--out', dir).status).toBe(1);
+  });
+
+  it('probe-passed refuses to pass when there is no probe result at all', () => {
+    const dir = mkdtempSync(`${tmpdir()}/nfr033-nopr-`);
+    const result = run('probe-passed', '--out', dir);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('the verdicts are not started');
+  });
+
+  it('probe-judge treats a probe that did not run as failed', () => {
+    const { dir } = judge({ total: quiet(5), noD2: true, noLogs: true });
+    expect(run('probe-judge', '--out', dir, '--cpus', String(CPUS)).status).toBe(1);
   });
 });

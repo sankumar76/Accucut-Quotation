@@ -12,8 +12,10 @@
 //   settle      Waits until two samples are stamped after the last timed run's end (read from the verdict log), so the last run is measured.
 //   quiesce     Waits until nothing but the step's own shell is left in the test cgroup, and writes the time it saw that.
 //   probe       The self-check burners: d1 outside the excluded set, d2 inside the test cgroup (answer note 8 (d)).
-//   limits      Prints the probe tolerances, which are constants of this file.
-//   judge       The probe, (C) per run and the record: writes nfr033-summary.md, nfr033-record.json and nfr033-excluded.csv.
+//   probe-judge Judges the probe before any verdict starts and writes nfr033-probe.json; a failed probe is "not started: probe failed" (note 10).
+//   probe-passed  Exits 1 unless nfr033-probe.json says the probe passed: the verdict step runs it first and never starts the tests without it.
+//   limits      Prints the probe tolerances and the over-subtraction rule, which are constants of this file.
+//   judge       The probe, (C) per run and the record: writes nfr033-summary.md, nfr033-record.json, nfr033-excluded.csv and nfr033-outside.csv.
 //
 // The formula is master's, DL-962 answer notes 6, 8 and 9. All times are UTC.
 //   - Machine total = busy time from /proc/stat: user + nice + system + irq + softirq (guest is already inside user). Idle, iowait and steal are
@@ -27,7 +29,10 @@
 //     a process first runs: a process that is reparented stays in its cgroup.
 //   - A sample stands for the 1 s interval ending at its time stamp and counts for a run when that interval overlaps the run's start-to-end
 //     window (answer note 3 (1)). A run's outside mean is the mean of those samples.
-//   - A run whose outside mean is over 15 % voids the attempt, and so does a run with no sample. Steal is never a void cause.
+//   - Each sample's outside value is floored at 0 when it goes into a mean (a run's, d1's, d2's), so a negative sample cannot lower a mean and hide
+//     load. The raw signed value stays in nfr033-outside.csv and in the summary (note 10).
+//   - A run whose outside mean is over 15 % voids the attempt, and so does a run with no sample, and a run whose raw signed mean is below -2.0 %
+//     (over-subtraction). Steal is never a void cause.
 //   - The one source above is fixed in this file. No option, input or variable of the job chooses another.
 
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -41,23 +46,27 @@ const WINDOW_SECONDS = 60;
 const EXPECTED_RUNS = 20;
 // The last timed run needs this many samples stamped after its end before the sampler may be stopped (answer note 8 (a)).
 const SAMPLES_AFTER_LAST_RUN = 2;
+// A run whose raw signed outside mean is below this is VOID (over-subtraction: the excluded side was larger than the machine's busy time).
+const RAW_MEAN_MIN_PERCENT = -2;
 // The self-check probe (answer notes 8 (d) and 9). The tolerances are constants: no input, option or variable changes them.
 //   E = the share one busy core has on this machine, in percent of the machine = 100 / number of logical processors.
 //   d1, a burner outside the excluded set, one core for outsideSeconds: the mean outside load over the samples inside its window must be within
 //       [d1Low x E, d1High x E].
 //   d2, burners inside the test cgroup that end in the middle of intervals: the outside mean over the samples that overlap the window must be at
-//       most d2OutsideMeanMax, no single sample over d2OutsideSampleMax, and the test side must show at least d2TreeMin x E (so the burners were
-//       seen, in the cgroup).
+//       most d2OutsideMeanMax, no single sample over d2OutsideSampleMax, the raw signed outside mean at least d2RawMeanMin, and the test side must
+//       show at least d2TreeMin x E (so the burners were seen, in the cgroup).
+//   Every outside value in these means is floored at 0 first; the raw signed value is shown beside it.
 //   Each needs minSamples samples to count at all.
 const PROBE = Object.freeze({
   outsideSeconds: 10,
   insideBursts: 12,
   insideBurstMs: 700,
   minSamples: 6,
-  d1Low: 0.8,
+  d1Low: 0.9,
   d1High: 1.3,
   d2OutsideMeanMax: 5,
   d2OutsideSampleMax: 10,
+  d2RawMeanMin: -2,
   d2TreeMin: 0.6,
 });
 const VERDICTS = [
@@ -115,8 +124,10 @@ function limitLines(cpus) {
   return [
     `Self-check probe tolerances (constants of the helper, no input changes them; one busy core is ${show(share)} % of this machine with ${String(cpus)} logical processors):`,
     `- d1, one core burned for ${String(PROBE.outsideSeconds)} s outside the excluded set: the outside mean over the samples inside its window is within ${show(PROBE.d1Low * share)} to ${show(PROBE.d1High * share)} % (${show(PROBE.d1Low, 2)} x to ${show(PROBE.d1High, 2)} x one core)`,
-    `- d2, ${String(PROBE.insideBursts)} burners of ${String(PROBE.insideBurstMs)} ms in the test cgroup, each ending in the middle of an interval: the outside mean over the samples that overlap the window is at most ${show(PROBE.d2OutsideMeanMax)} %, no sample is over ${show(PROBE.d2OutsideSampleMax)} %, and the test side shows at least ${show(PROBE.d2TreeMin * share)} % (${show(PROBE.d2TreeMin, 2)} x one core)`,
-    `- each needs at least ${String(PROBE.minSamples)} samples; without a passed probe neither verdict is a reading`,
+    `- d2, ${String(PROBE.insideBursts)} burners of ${String(PROBE.insideBurstMs)} ms in the test cgroup, each ending in the middle of an interval: the outside mean over the samples that overlap the window is at most ${show(PROBE.d2OutsideMeanMax)} %, no sample is over ${show(PROBE.d2OutsideSampleMax)} %, the raw signed outside mean is at least ${show(PROBE.d2RawMeanMin)} %, and the test side shows at least ${show(PROBE.d2TreeMin * share)} % (${show(PROBE.d2TreeMin, 2)} x one core)`,
+    `- each needs at least ${String(PROBE.minSamples)} samples; if the probe fails or did not run, the verdicts are not started ("not started: probe failed"), which is a set-up error and counts toward the stall rule as a void does`,
+    `- every sample's outside value is floored at 0 before it goes into any mean (a run's, d1's or d2's); the raw signed value is kept in nfr033-outside.csv and shown per run`,
+    `- a verdict run whose raw signed outside mean is below ${show(RAW_MEAN_MIN_PERCENT)} % is VOID (over-subtraction)`,
   ];
 }
 
@@ -369,7 +380,9 @@ function withOutsideLoad(samples, reasonOf, cpus) {
     }
     const treePoints = sample.valid ? sample.testCgroup / cpus : Number.NaN;
     const servicePoints = sample.valid ? sample.serviceCgroup / cpus : Number.NaN;
-    return { ...sample, start: sample.end - 1000, treePoints, servicePoints, outside: sample.total - treePoints - servicePoints, excluded };
+    // The raw signed value is kept; every mean takes it floored at 0, so a negative sample cannot lower a mean and hide load.
+    const outsideRaw = sample.total - treePoints - servicePoints;
+    return { ...sample, start: sample.end - 1000, treePoints, servicePoints, outsideRaw, outside: Math.max(0, outsideRaw), excluded };
   });
 }
 
@@ -439,19 +452,22 @@ async function settleCommand(args) {
     process.stdout.write('No timed run was printed: nothing to wait for.\n');
     return;
   }
-  const end = Date.parse(lastRun.end);
+  const { count, reached } = await waitForSamplesAfter(out, Date.parse(lastRun.end), SAMPLES_AFTER_LAST_RUN, waitSeconds);
+  if (reached) {
+    process.stdout.write(`${String(count)} samples are stamped after run ${String(lastRun.run)} ended at ${lastRun.end}: the sampler may stop.\n`);
+  } else {
+    process.stdout.write(`Only ${String(count)} samples are stamped after run ${String(lastRun.run)} ended at ${lastRun.end} after ${String(waitSeconds)} s: the sampler is not writing.\n`);
+    process.exitCode = 1;
+  }
+}
+
+/** Waits, on the sampler's file and not by a fixed sleep, until `needed` samples are stamped after `end`. */
+async function waitForSamplesAfter(out, end, needed, waitSeconds) {
   const deadline = Date.now() + waitSeconds * 1000;
   for (;;) {
-    const after = readSamples(`${out}/nfr033-cpu.csv`).filter((sample) => sample.end > end).length;
-    if (after >= SAMPLES_AFTER_LAST_RUN) {
-      process.stdout.write(`${String(after)} samples are stamped after run ${String(lastRun.run)} ended at ${lastRun.end}: the sampler may stop.\n`);
-      return;
-    }
-    if (Date.now() >= deadline) {
-      process.stdout.write(`Only ${String(after)} samples are stamped after run ${String(lastRun.run)} ended at ${lastRun.end} after ${String(waitSeconds)} s: the sampler is not writing.\n`);
-      process.exitCode = 1;
-      return;
-    }
+    const count = readSamples(`${out}/nfr033-cpu.csv`).filter((sample) => sample.end > end).length;
+    if (count >= needed) return { count, reached: true };
+    if (Date.now() >= deadline) return { count, reached: false };
     await sleep(200);
   }
 }
@@ -508,6 +524,39 @@ function probeCommand(args) {
   process.stdout.write(`${line}\n`);
 }
 
+/** Judges the probe before any verdict starts (note 10): the verdict step does not start unless the result passes. */
+async function probeJudgeCommand(args) {
+  const out = argument(args, 'out');
+  const cpus = Number(argument(args, 'cpus', String(availableParallelism())));
+  // The samples that overlap the end of d2 must have been written, so wait for two stamped after the later of the two probe ends.
+  const ends = ['d1', 'd2'].map((label) => (existsSync(`${out}/nfr033-probe-${label}.log`) ? Date.parse(/end (\S+)/.exec(readFileSync(`${out}/nfr033-probe-${label}.log`, 'utf8'))?.[1] ?? '') : Number.NaN)).filter((end) => Number.isFinite(end));
+  if (ends.length > 0) await waitForSamplesAfter(out, Math.max(...ends), SAMPLES_AFTER_LAST_RUN, 30);
+  const probe = judgeProbe(out, withOutsideLoad(readSamples(`${out}/nfr033-cpu.csv`), readMembership(`${out}/nfr033-parents.csv`), cpus), cpus);
+  writeFileSync(`${out}/nfr033-probe.json`, `${JSON.stringify({ generatedUtc: new Date().toISOString(), cpus, tolerances: PROBE, probe }, null, 2)}\n`);
+  process.stdout.write(`${limitLines(cpus).join('\n')}\n\n- d1 (outside burner): ${probe.d1.passed ? 'PASSED' : 'NOT PASSED'}: ${probe.d1.text}\n- d2 (burners inside the test cgroup that end mid-interval): ${probe.d2.passed ? 'PASSED' : 'NOT PASSED'}: ${probe.d2.text}\n`);
+  if (!probe.passed) {
+    appendFileSync(`${out}/nfr033-not-started.txt`, `${probeFailedCause(probe)}\n`);
+    process.stdout.write('NOT STARTED: probe failed. No verdict file runs, so no duration is produced.\n');
+    process.exitCode = 1;
+  }
+}
+
+const probeFailedCause = (probe) => `not started: probe failed (d1: ${probe.d1.passed ? 'passed' : 'not passed'}; d2: ${probe.d2.passed ? 'passed' : 'not passed'}). A probe failure is a set-up error: it counts toward the stall rule as a void does.`;
+
+function probePassedCommand(args) {
+  const path = `${argument(args, 'out')}/nfr033-probe.json`;
+  let passed = false;
+  try {
+    passed = JSON.parse(readFileSync(path, 'utf8')).probe.passed === true;
+  } catch {
+    // Missing or unreadable: not passed.
+  }
+  if (!passed) {
+    process.stdout.write('The probe result is missing or not passed: the verdicts are not started.\n');
+    process.exitCode = 1;
+  }
+}
+
 function limitsCommand(args) {
   process.stdout.write(`${limitLines(Number(argument(args, 'cpus', String(availableParallelism())))).join('\n')}\n`);
 }
@@ -545,7 +594,8 @@ function judgeProbe(out, samples, cpus) {
     d1.samples = used.length;
     d1.outsideMean = round(outside);
     d1.passed = used.length >= PROBE.minSamples && outside >= low && outside <= high;
-    d1.text = `${d1Window.startText} to ${d1Window.endText}, ${String(used.length)} samples inside the window, outside mean ${show(outside)} %, expected ${show(low)} to ${show(high)} %`;
+    d1.outsideRawMean = round(mean(used.map((sample) => sample.outsideRaw)));
+    d1.text = `${d1Window.startText} to ${d1Window.endText}, ${String(used.length)} samples inside the window, outside mean (floored at 0) ${show(outside)} % (raw signed mean ${show(d1.outsideRawMean)} %), expected ${show(low)} to ${show(high)} %`;
   }
   const d2 = { ran: d2Window !== null, passed: false, text: 'did not run (no probe log)' };
   if (d2Window !== null) {
@@ -555,11 +605,13 @@ function judgeProbe(out, samples, cpus) {
     const highest = used.length === 0 ? Number.NaN : Math.max(...used.map((sample) => sample.outside));
     const tree = mean(whole.map((sample) => sample.treePoints));
     d2.samples = used.length;
+    const raw = mean(used.map((sample) => sample.outsideRaw));
     d2.outsideMean = round(outside);
+    d2.outsideRawMean = round(raw);
     d2.outsideMax = round(highest);
     d2.treeMean = round(tree);
-    d2.passed = used.length >= PROBE.minSamples && whole.length >= PROBE.minSamples && outside <= PROBE.d2OutsideMeanMax && highest <= PROBE.d2OutsideSampleMax && tree >= PROBE.d2TreeMin * share;
-    d2.text = `${d2Window.startText} to ${d2Window.endText}, ${String(used.length)} samples overlap the window, outside mean ${show(outside)} % (at most ${show(PROBE.d2OutsideMeanMax)}), highest sample ${show(highest)} % (at most ${show(PROBE.d2OutsideSampleMax)}), test side ${show(tree)} % (at least ${show(PROBE.d2TreeMin * share)})`;
+    d2.passed = used.length >= PROBE.minSamples && whole.length >= PROBE.minSamples && outside <= PROBE.d2OutsideMeanMax && highest <= PROBE.d2OutsideSampleMax && raw >= PROBE.d2RawMeanMin && tree >= PROBE.d2TreeMin * share;
+    d2.text = `${d2Window.startText} to ${d2Window.endText}, ${String(used.length)} samples overlap the window, outside mean (floored at 0) ${show(outside)} % (at most ${show(PROBE.d2OutsideMeanMax)}), raw signed mean ${show(raw)} % (at least ${show(PROBE.d2RawMeanMin)}), highest sample ${show(highest)} % (at most ${show(PROBE.d2OutsideSampleMax)}), test side ${show(tree)} % (at least ${show(PROBE.d2TreeMin * share)})`;
   }
   return { passed: d1.passed && d2.passed, d1, d2 };
 }
@@ -603,6 +655,7 @@ function judgeVerdict(verdict, log, samples, testExit, seedRule, probe, windowAf
       ms: run.ms,
       samples: over.length,
       outsidePercent: round(mean(over.map((sample) => sample.outside))),
+      outsideRawPercent: round(mean(over.map((sample) => sample.outsideRaw))),
       stealPercent: round(mean(over.map((sample) => sample.steal)), 2),
       interruptPercent: round(mean(over.map((sample) => sample.interrupts ?? Number.NaN))),
       testTreePoints: round(mean(over.map((sample) => sample.treePoints))),
@@ -625,10 +678,12 @@ function judgeVerdict(verdict, log, samples, testExit, seedRule, probe, windowAf
   };
   // DL-962 answer note 7: the file is decided in this order, from numbers and from vitest's own per-test result, never from free log text.
   // The sampler decides first and the durations last, so the durations cannot select an attempt (test strategy 8.3). The probe (note 8 (d)) is
-  // checked before any run: without a passed probe nothing is a reading.
+  // checked before any run: without a passed probe nothing is a reading. (The job does not start the verdicts after a failed probe; this rule only
+  // guards a log that exists anyway.) Over-subtraction (note 10) follows (C).
   const n = runs.length;
   const noSample = runs.filter((run) => run.samples === 0).map((run) => run.run);
   const overCeiling = runs.filter((run) => run.outsidePercent !== null && run.outsidePercent > CEILING_PERCENT).map((run) => run.run);
+  const overSubtracted = runs.filter((run) => run.outsideRawPercent !== null && run.outsideRawPercent < RAW_MEAN_MIN_PERCENT).map((run) => run.run);
   let word;
   let cause;
   if (!probe.passed) {
@@ -649,6 +704,10 @@ function judgeVerdict(verdict, log, samples, testExit, seedRule, probe, windowAf
   } else if (overCeiling.length > 0) {
     word = 'VOID';
     cause = `(C): the outside mean is over ${String(CEILING_PERCENT)} % in run ${overCeiling.join(', ')}`;
+  } else if (overSubtracted.length > 0) {
+    // After (C) and before the seed rule: the excluded side was larger than the machine's busy time, so the outside mean cannot be trusted.
+    word = 'VOID';
+    cause = `over-subtraction: the raw signed outside mean is below ${show(RAW_MEAN_MIN_PERCENT)} % in run ${overSubtracted.join(', ')}`;
   } else if (seedRule.state === 'failed') {
     word = 'VOID';
     cause = `lighter seed, not of record (C27): ${seedRule.text}`;
@@ -688,13 +747,19 @@ function judgeCommand(args) {
   const probe = judgeProbe(out, samples, cpus);
   const verdicts = VERDICTS.map((verdict) => {
     const judged = judgeVerdict(verdict, parseLog(`${out}/nfr033-${verdict.key}.log`), samples, exitCode(`${out}/nfr033-${verdict.key}.exit`), readSeedRule(verdict, `${out}/nfr033-${verdict.key}.json`), probe, readStamp(`${out}/nfr033-after-${verdict.key}.txt`));
-    return notStarted.length > 0 && !judged.logPresent ? { ...judged, word: 'NOT STARTED', cause: notStarted.join(' ') } : judged;
+    if (judged.logPresent) return judged;
+    // A verdict that did not start because the probe failed is NOT STARTED, with that cause; so is one that (B) did not let start.
+    if (!probe.passed) return { ...judged, word: 'NOT STARTED', cause: probeFailedCause(probe) };
+    return notStarted.length > 0 ? { ...judged, word: 'NOT STARTED', cause: notStarted.join(' ') } : judged;
   });
 
   // The listed processes of every sample, for the artifact. The excluded share itself is the two cgroups' (nfr033-cpu.csv, _cgroup_test and _cgroup_service).
   writeFileSync(`${out}/nfr033-excluded.csv`, `utc,pid,name,reason,cpu\n${samples.flatMap((sample) => sample.excluded.map((row) => `${new Date(sample.end).toISOString()},${String(row.pid)},${row.name},${row.reason},${row.cpu.toFixed(2)}`)).join('\n')}\n`);
 
-  const record = { generatedUtc: new Date().toISOString(), class: attemptClass, cpus, ceilingPercent: CEILING_PERCENT, probeTolerances: PROBE, probe, heads, environment, verdicts: verdicts.map(({ ...verdict }) => verdict) };
+  // Every sample's raw signed outside value and the floored one used in the means, in percent of the machine.
+  writeFileSync(`${out}/nfr033-outside.csv`, `utc,total,test_cgroup,service_cgroup,outside_raw,outside_floored\n${samples.filter((sample) => sample.valid).map((sample) => `${new Date(sample.end).toISOString()},${sample.total.toFixed(2)},${sample.treePoints.toFixed(2)},${sample.servicePoints.toFixed(2)},${sample.outsideRaw.toFixed(2)},${sample.outside.toFixed(2)}`).join('\n')}\n`);
+
+  const record = { generatedUtc: new Date().toISOString(), class: attemptClass, cpus, ceilingPercent: CEILING_PERCENT, overSubtractionPercent: RAW_MEAN_MIN_PERCENT, probeTolerances: PROBE, probe, heads, environment, verdicts: verdicts.map(({ ...verdict }) => verdict) };
   writeFileSync(`${out}/nfr033-record.json`, `${JSON.stringify(record, null, 2)}\n`);
 
   const wordOf = (verdict) => (verdict.word === 'READING' ? (attemptClass.startsWith('OF RECORD') ? 'reading of record' : `reading, not of record (${attemptClass})`) : verdict.word);
@@ -708,7 +773,7 @@ function judgeCommand(args) {
     ...heads.map((line) => `- ${line}`),
     ...environment.map((line) => `- ${line}`),
     '',
-    'How the outside load is computed (DL-962 answer notes 6, 8 and 9): the machine total is the busy time from /proc/stat, user + nice + system + irq + softirq (guest is inside user; idle, iowait and steal are left out, and steal is shown in its own column). Excluded: the test command\'s cgroup (the job step\'s shell is moved into it before anything starts) and the PostgreSQL service container\'s cgroup, each by the change of usage_usec in its cpu.stat over the interval divided by the number of logical processors; that counts every process that ran in it, including those that began or ended inside the interval. Counted as outside load: everything else, including the runner agent, dockerd, containerd and its shims, the sampler itself, and irq and softirq time. A run\'s mean is the mean of the 1 s samples whose interval overlaps the run, in UTC. A run over 15 % voids the attempt; a run with no sample voids it; steal never does; a time limit is a miss. The listed processes of every sample are in nfr033-excluded.csv.',
+    'How the outside load is computed (DL-962 answer notes 6, 8 and 9): the machine total is the busy time from /proc/stat, user + nice + system + irq + softirq (guest is inside user; idle, iowait and steal are left out, and steal is shown in its own column). Excluded: the test command\'s cgroup (the job step\'s shell is moved into it before anything starts) and the PostgreSQL service container\'s cgroup, each by the change of usage_usec in its cpu.stat over the interval divided by the number of logical processors; that counts every process that ran in it, including those that began or ended inside the interval. Counted as outside load: everything else, including the runner agent, dockerd, containerd and its shims, the sampler itself, and irq and softirq time. A run\'s mean is the mean of the 1 s samples whose interval overlaps the run, in UTC, each sample floored at 0 first (the raw signed means are shown beside it and in nfr033-outside.csv). A run over 15 % voids the attempt; a run with no sample voids it; a run whose raw signed mean is below -2.0 % voids it (over-subtraction, ranked after (C)); steal never does; a time limit is a miss. The listed processes of every sample are in nfr033-excluded.csv.',
     '',
     'A person records any runner loss, cancel or posted incident before the next start (VOID); the job\'s own timeout is a MISS.',
     '',
@@ -735,9 +800,9 @@ function judgeCommand(args) {
       `- p95 (nearest rank): ${show(verdict.p95Ms, 0)} ms, median: ${show(verdict.medianMs, 1)} ms, max: ${show(verdict.maxMs, 0)} ms, limit ${String(verdict.limitMs)} ms`,
       `- Test command exit code: ${verdict.testExit}`,
       '',
-      '| Run | Start (UTC) | End (UTC) | Duration ms | Samples | Outside mean % | of which irq + softirq % | Steal mean % | Test cgroup (points) | PostgreSQL cgroup (points) | Longest span s |',
-      '|---|---|---|---|---|---|---|---|---|---|---|',
-      ...verdict.runs.map((run) => `| ${String(run.run)} | ${run.start} | ${run.end} | ${String(run.ms)} | ${String(run.samples)} | ${show(run.outsidePercent)}${run.outsidePercent !== null && run.outsidePercent > CEILING_PERCENT ? ' (over)' : ''} | ${show(run.interruptPercent)} | ${show(run.stealPercent, 2)} | ${show(run.testTreePoints)} | ${show(run.postgresPoints)} | ${show(run.longestSpanSeconds, 3)} |`),
+      '| Run | Start (UTC) | End (UTC) | Duration ms | Samples | Outside mean % (floored) | Outside mean % (raw signed) | of which irq + softirq % | Steal mean % | Test cgroup (points) | PostgreSQL cgroup (points) | Longest span s |',
+      '|---|---|---|---|---|---|---|---|---|---|---|---|',
+      ...verdict.runs.map((run) => `| ${String(run.run)} | ${run.start} | ${run.end} | ${String(run.ms)} | ${String(run.samples)} | ${show(run.outsidePercent)}${run.outsidePercent !== null && run.outsidePercent > CEILING_PERCENT ? ' (over)' : ''} | ${show(run.outsideRawPercent)}${run.outsideRawPercent !== null && run.outsideRawPercent < RAW_MEAN_MIN_PERCENT ? ' (under)' : ''} | ${show(run.interruptPercent)} | ${show(run.stealPercent, 2)} | ${show(run.testTreePoints)} | ${show(run.postgresPoints)} | ${show(run.longestSpanSeconds, 3)} |`),
       '',
       `- (C) highest per-run outside mean: ${show(Math.max(...verdict.runs.map((run) => run.outsidePercent ?? 0)))} %, runs with no sample: ${String(verdict.runs.filter((run) => run.samples === 0).length)}`,
       '',
@@ -766,9 +831,9 @@ function concludeCommand(args) {
 // ---------------------------------------------------------------- entry
 
 const [command, ...rest] = process.argv.slice(2);
-const commands = { sample: sampleCommand, gate: gateCommand, settle: settleCommand, quiesce: quiesceCommand, probe: probeCommand, limits: limitsCommand, judge: judgeCommand, conclude: concludeCommand };
+const commands = { sample: sampleCommand, gate: gateCommand, settle: settleCommand, quiesce: quiesceCommand, probe: probeCommand, 'probe-judge': probeJudgeCommand, 'probe-passed': probePassedCommand, limits: limitsCommand, judge: judgeCommand, conclude: concludeCommand };
 if (commands[command] === undefined) {
-  process.stderr.write('Use: nfr033-load.mjs sample|gate|settle|quiesce|probe|limits|judge|conclude --out <folder>\n');
+  process.stderr.write('Use: nfr033-load.mjs sample|gate|settle|quiesce|probe|probe-judge|probe-passed|limits|judge|conclude --out <folder>\n');
   process.exitCode = 2;
 } else {
   await commands[command](rest);

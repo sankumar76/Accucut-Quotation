@@ -292,6 +292,21 @@ describe('AQP-683 notes 8 and 9: the excluded side is two cgroups, the probe run
     expect(at('Make the test cgroup')).toBeLessThan(at('Start the load sampler'));
   });
 
+  it('proves the cgroup works the way the job uses it: sudo for the write, a real move of a throwaway process, an empty cgroup after, cpu.stat read as the runner user', () => {
+    const make = step('Make the test cgroup');
+    // The write is tested with sudo (the directory is root's); no plain `-w` test as the runner user stands in for it.
+    expect(make).toContain('sudo test -w /sys/fs/cgroup/nfr033-test/cgroup.procs');
+    expect(make).not.toMatch(/\[\[[^\n]*-w \/sys\/fs\/cgroup/);
+    expect(make).toContain("grep -q '^usage_usec ' /sys/fs/cgroup/nfr033-test/cpu.stat");
+    expect(make).toMatch(/sleep 120 &\n\s+probe_pid="\$!"\n\s+echo "\$\{probe_pid\}" \| sudo tee \/sys\/fs\/cgroup\/nfr033-test\/cgroup\.procs/);
+    expect(make).toContain('grep -qx "${probe_pid}" /sys/fs/cgroup/nfr033-test/cgroup.procs');
+    // Only the process this step started is killed, by its own PID, and the cgroup must then be empty.
+    expect(make).toContain('kill "${probe_pid}"');
+    expect(make).toMatch(/if \[\[ -n "\$\(cat \/sys\/fs\/cgroup\/nfr033-test\/cgroup\.procs\)" \]\]; then\n\s+echo "::error::Set-up error[^\n]*\n\s+exit 1/);
+    expect(make.indexOf('sudo mkdir')).toBeLessThan(make.indexOf('sudo test -w'));
+    expect(make.indexOf('probe_pid="$!"')).toBeLessThan(make.indexOf('limits --cpus'));
+  });
+
   it('prints the probe tolerances into the summary before the sampler or any probe exists', () => {
     const make = step('Make the test cgroup');
     expect(make).toMatch(/node "\$\{NFR033_TOOL\}" limits --cpus "\$\(nproc\)" \| tee -a "\$\{GITHUB_STEP_SUMMARY\}"/);
@@ -329,7 +344,7 @@ describe('AQP-683 notes 8 and 9: the excluded side is two cgroups, the probe run
   });
 
   it('uses sudo only to make the test cgroup and to move a step shell into it', () => {
-    const sudoLines = CODE.split('\n').filter((line) => /\bsudo\b/.test(line));
+    const sudoLines = CODE.split('\n').filter((line) => /\bsudo\b/.test(line) && !line.includes('::error::'));
     expect(sudoLines.length).toBeGreaterThan(0);
     for (const line of sudoLines) expect(line).toMatch(/\/sys\/fs\/cgroup\/nfr033-test/);
   });
@@ -354,8 +369,33 @@ describe('AQP-683 notes 8 and 9: the excluded side is two cgroups, the probe run
     expect(HELPER).toContain('const SAMPLES_AFTER_LAST_RUN = 2;');
   });
 
+  it('judges the probe before the verdict step, which refuses to start without a passed result, and a failed probe stops the job there', () => {
+    const judgeStep = step('Judge the probe');
+    expect(judgeStep).toContain('probe-judge --out "${NFR033_OUT}" --cpus "$(nproc)"');
+    // The step has no condition that lets later steps run after it failed, and no continue-on-error.
+    expect(judgeStep).not.toMatch(/continue-on-error|if:/);
+    expect(step('Run the two verdicts')).not.toMatch(/continue-on-error/);
+    expect(at('Self-check probe d2')).toBeLessThan(at('Judge the probe'));
+    expect(at('Judge the probe')).toBeLessThan(at('Run the two verdicts'));
+    const verdicts = step('Run the two verdicts');
+    expect(verdicts).toContain('probe-passed --out "${NFR033_OUT}" || exit 1');
+    expect(verdicts.indexOf('probe-passed')).toBeLessThan(verdicts.indexOf('run_verdict()'));
+    expect(verdicts.indexOf('probe-passed')).toBeLessThan(verdicts.indexOf('npx vitest'));
+    // Nothing that starts a vitest file stands before the probe is judged.
+    expect(LINES.slice(0, at('Judge the probe')).join('\n')).not.toContain('npx vitest');
+  });
+
+  it('fixes the floor and the over-subtraction rule in the helper, with no argument that changes them', () => {
+    expect(HELPER).toContain('const RAW_MEAN_MIN_PERCENT = -2;');
+    expect(HELPER).toContain('outside: Math.max(0, outsideRaw)');
+    expect(HELPER).toMatch(/\} else if \(overSubtracted\.length > 0\) \{\n\s+\/\/[^\n]*\n\s+word = 'VOID';/);
+    expect(HELPER.indexOf('else if (overCeiling.length > 0)')).toBeLessThan(HELPER.indexOf('else if (overSubtracted.length > 0)'));
+    expect(HELPER.indexOf('else if (overSubtracted.length > 0)')).toBeLessThan(HELPER.indexOf("else if (seedRule.state === 'failed')"));
+    expect(HELPER).not.toMatch(/argument\(args, '(?:floor|over-subtraction|raw)/);
+  });
+
   it('keeps the probe tolerances as constants in the helper, with no argument or variable that sets them', () => {
-    expect(HELPER).toMatch(/const PROBE = Object\.freeze\(\{\n(?: {2}\w+: [\d.]+,\n)+\}\);/);
+    expect(HELPER).toMatch(/const PROBE = Object\.freeze\(\{\n(?: {2}\w+: -?[\d.]+,\n)+\}\);/);
     expect(HELPER).not.toMatch(/argument\(args, '(?:d1|d2|probe|tolerance|min-samples|burn)/);
     expect(HELPER).not.toMatch(/--skip-probe|--no-probe|SKIP_PROBE/i);
   });
