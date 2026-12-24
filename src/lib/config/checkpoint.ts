@@ -1,3 +1,4 @@
+import { withSharedLockSentence } from '../auth/step-up';
 import { TEXT_CHARACTERS_MESSAGE, validateTextInput } from '../estimate/validation';
 
 /**
@@ -54,7 +55,7 @@ export function revertedMessage(copiedFrom: number, version: number): string {
 export const stepUpFailedLine = (serverSentence: string): string => `${serverSentence} Try again.`;
 
 /** The server's sentence for a block is "Too many wrong passwords. Try again in 15 minutes."; SCR-21 adds that nothing was changed (AC-4, proposed words). */
-export const stepUpLockedLine = (serverSentence: string): string => `${serverSentence} The configuration is not changed.`;
+export const stepUpLockedLine = (serverSentence: string): string => withSharedLockSentence(`${serverSentence} The configuration is not changed.`);
 
 /** How a checkpoint came about: named by the Admin, or made by the portal before a revert (CR-03, ADR-022). */
 export type CheckpointKind = 'MANUAL' | 'AUTO_BEFORE_REVERT';

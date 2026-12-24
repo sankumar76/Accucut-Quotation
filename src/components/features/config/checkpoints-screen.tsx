@@ -52,8 +52,10 @@ import {
   UNDO_LABEL,
   VERSION_HELP,
 } from './checkpoints-texts';
+import { DELETE_DIALOG_FAILED_LINE, DELETED_LINE, deletedTitle, GONE_LINE, goneTitle } from './delete-checkpoint-texts';
 import { OPEN_BUTTON } from './deleted-checkpoints-texts';
 import { useCheckpointData, type CheckpointData } from './use-checkpoint-data';
+import { DELETE_NOTICE_ID, useCheckpointsDelete, type CheckpointsDelete } from './use-checkpoints-delete';
 import { useCheckpointsRevert, type CheckpointsRevert } from './use-checkpoints-revert';
 import { useSaveCheckpoint, type SaveCheckpoint } from './use-save-checkpoint';
 import { revertedMessage } from '@/lib/config/checkpoint';
@@ -187,8 +189,11 @@ export function SaveForm({ save }: { readonly save: SaveCheckpoint }) {
   );
 }
 
-/** What stands above the cards: a saved or unconfirmed save (polite or alert), the success of a revert with its undo (AC-7), and the line for a dialog whose code did not arrive. */
-function Notices({ save, revert }: { readonly save: SaveCheckpoint; readonly revert: CheckpointsRevert }) {
+/**
+ * What stands above the cards: a saved or unconfirmed save (polite or alert), the success of a revert with its undo (AC-7), the notice after a delete (CR-03 C3-7: the checkpoint moved to Deleted checkpoints, with the link
+ * to it, or was not in the list any more) and the line for a dialog whose code did not arrive.
+ */
+function Notices({ save, revert, removal }: { readonly save: SaveCheckpoint; readonly revert: CheckpointsRevert; readonly removal: CheckpointsDelete }) {
   const { notice } = revert;
   return (
     <>
@@ -206,7 +211,22 @@ function Notices({ save, revert }: { readonly save: SaveCheckpoint; readonly rev
           </Button>
         </Notice>
       )}
+      {removal.notice === null ? null : removal.notice.kind === 'deleted' ? (
+        <Notice tone="success" title={deletedTitle(removal.notice.name)} focusId={DELETE_NOTICE_ID}>
+          <span className="block">{DELETED_LINE}</span>
+          <span className="block">
+            <Link href={DELETED_CHECKPOINTS_PATH} className="font-semibold text-primary-ink underline underline-offset-2">
+              {DELETED_CHECKPOINTS_LINK}
+            </Link>
+          </span>
+        </Notice>
+      ) : (
+        <Notice tone="warn" role="alert" title={goneTitle(removal.notice.name)} focusId={DELETE_NOTICE_ID}>
+          {GONE_LINE}
+        </Notice>
+      )}
       {revert.loader.failed ? <Notice tone="danger">{DIALOG_FAILED_LINE}</Notice> : null}
+      {removal.loader.failed ? <Notice tone="danger">{DELETE_DIALOG_FAILED_LINE}</Notice> : null}
     </>
   );
 }
@@ -218,8 +238,15 @@ function RevertDialogHost({ revert }: { readonly revert: CheckpointsRevert }) {
   return <Dialog open={revert.open} onOpenChange={revert.setOpen} target={revert.target} baseVersion={revert.base} onReverted={revert.onReverted} onStale={revert.onStale} onCloseAutoFocus={revert.onCloseAutoFocus} />;
 }
 
+/** The delete dialog, once its code is here (not in the first load, NFR-009). The checkpoint it is about stays set after it closes, so its text does not change while the panel fades out. */
+function DeleteDialogHost({ removal }: { readonly removal: CheckpointsDelete }) {
+  const Dialog = removal.loader.Overlay;
+  if (Dialog === null || removal.target === null) return null;
+  return <Dialog open={removal.open} onOpenChange={removal.setOpen} target={removal.target} onDeleted={removal.onDeleted} onGone={removal.onGone} onStale={removal.onStale} onCloseAutoFocus={removal.onCloseAutoFocus} />;
+}
+
 /** What the list card shows: the error with "Try again", the skeleton, the empty state, or the rows. */
-function ListBody({ data, revert }: { readonly data: CheckpointData; readonly revert: CheckpointsRevert }) {
+function ListBody({ data, revert, removal }: { readonly data: CheckpointData; readonly revert: CheckpointsRevert; readonly removal: CheckpointsDelete }) {
   if (data.status === 'error' && data.rows === null) {
     return (
       <ErrorState
@@ -238,7 +265,7 @@ function ListBody({ data, revert }: { readonly data: CheckpointData; readonly re
   if (data.rows.length === 0) return <EmptyState icon={<Icon icon={History} size="state" />} title={EMPTY_TITLE} description={EMPTY_DESCRIPTION} />;
   return (
     <>
-      <CheckpointsList rows={data.rows} onRevert={revert.onRevert} pressedRowId={revert.pressedRowId} />
+      <CheckpointsList rows={data.rows} onRevert={revert.onRevert} pressedRowId={revert.pressedRowId} onDelete={removal.onDelete} pressedDeleteId={removal.pressedId} />
       <p className="px-s-5 pb-s-4 pt-s-3 text-label text-ink-2">
         <strong>Current</strong> {LEGEND_CURRENT} <strong>Automatic</strong> {LEGEND_AUTOMATIC} {LEGEND_KEPT}
       </p>
@@ -251,6 +278,7 @@ export function CheckpointsScreen() {
   const { read } = data;
   const save = useSaveCheckpoint({ onChanged: () => void data.refresh() });
   const revert = useCheckpointsRevert({ readAgain: data.refresh, listFailed: data.status === 'error', currentNumber: data.current?.number ?? null });
+  const removal = useCheckpointsDelete({ readAgain: data.refresh, listFailed: data.status === 'error' });
 
   // The first read starts when the screen opens: the status is `loading` already, so nothing is set first.
   useEffect(() => {
@@ -260,7 +288,7 @@ export function CheckpointsScreen() {
   return (
     <>
       <PageHeader title={CHECKPOINTS_TITLE} description={CHECKPOINTS_DESCRIPTION} />
-      <Notices save={save} revert={revert} />
+      <Notices save={save} revert={revert} removal={removal} />
       <div className="flex flex-col gap-s-4 lg:flex-row lg:items-start">
         <div className="flex flex-col gap-s-4 lg:w-[22rem] lg:shrink-0">
           <CurrentCard current={data.current} />
@@ -280,10 +308,11 @@ export function CheckpointsScreen() {
               </Link>
             </Button>
           </CardHeader>
-          <ListBody data={data} revert={revert} />
+          <ListBody data={data} revert={revert} removal={removal} />
         </Card>
       </div>
       <RevertDialogHost revert={revert} />
+      <DeleteDialogHost removal={removal} />
     </>
   );
 }

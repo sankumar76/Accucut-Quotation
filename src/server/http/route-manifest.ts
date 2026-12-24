@@ -378,6 +378,8 @@ const ROWS: ReadonlyArray<RouteRow> = [
   // none of the three routes is in any Engineer's list, so the cost scan calls all of them as routes an Engineer is refused (NFR-002). The page is a menu entry of the Configuration group.
   { path: '/api/v1/config/checkpoints', kind: 'api', methods: ['GET', 'POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
   { path: '/api/v1/config/versions/[id]/revert', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
+  // CR-03 C3-7 (AQP-675; ADR-022 Decision 4, FR-141): the delete of a checkpoint, which hides it, with the Admin's password. The Admin alone, and in no Engineer's list, like the rows above. The answer is 204 with no body.
+  { path: '/api/v1/config/checkpoints/[id]', kind: 'api', methods: ['DELETE'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
   // CR-03 C3-8 (AQP-678; FR-142; ADR-022 Addendum 2): the Deleted checkpoints view and Restore, for the Admin alone, like every checkpoint route (a Lead and an Engineer: the fixed 403, a signed-out caller 401, before
   // anything is looked up; the page: SCR-26 with HTTP 403). The answers hold a checkpoint's name, numbers, times and people's names, never a snapshot, a hash or a formula, and neither route is in any Engineer's list
   // (NFR-002). The page is reached from the Checkpoints screen and from a delete's notice, not from the menu.

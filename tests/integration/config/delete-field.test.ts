@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { fieldUses } from '@/lib/config/field-delete';
+import { STEP_UP_LOCKED_MESSAGE } from '@/lib/auth/step-up';
 import { StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { fieldLetter, findFieldByKey, referenceContext } from '@/lib/fields/registry';
 import { parseConfigDocument } from '@/lib/fields/schema';
@@ -9,6 +10,7 @@ import { systemClock } from '@/lib/time';
 import { exportColumnsOf } from '@/server/export/export-columns';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import { createAuditService } from '@/server/services/audit-service';
+import { createCancelApprovalService } from '@/server/services/cancel-approval-service';
 import { createConfigEditService, type ConfigEditCaller } from '@/server/services/config-edit-service';
 import { createConfigStructureService, type ConfigStructureService } from '@/server/services/config-structure-service';
 import { createConfigVersionCache } from '@/server/services/config-service';
@@ -291,5 +293,41 @@ describe('AC-4: five wrong passwords in a row lock the step-up, and the field is
     for (let attempt = 0; attempt < 5; attempt += 1) await expect(service.deleteField(admin, target.id, { password: WRONG })).rejects.toBeInstanceOf(StepUpFailed);
     await expect(service.deleteField(admin, target.id, { password: RIGHT })).rejects.toBeInstanceOf(StepUpLocked);
     expect(await latestNumber()).toBe(base);
+  });
+
+  /** The one lock row of the `stepup` key (there is one row for the Admin), with its end time. */
+  const lockRows = async () => (await db.owner.query<{ blocked_until: Date | null }>('SELECT blocked_until FROM login_throttles WHERE blocked_until IS NOT NULL ORDER BY key_hash')).rows;
+
+  it('is one lock for every action: a lock begun on a field delete refuses the right password on Cancel approval with the same message and the same end time, and costs no further try (AC-CR3-37, AC-C37-9)', async () => {
+    // The throttle is cleared first, so this case does not depend on the one before it.
+    await db.owner.query('DELETE FROM login_throttles');
+    const target = await addFreeInput('Invented Locked Elsewhere');
+    for (let attempt = 0; attempt < 5; attempt += 1) await expect(service.deleteField(admin, target.id, { password: WRONG })).rejects.toBeInstanceOf(StepUpFailed);
+    const onDelete = await service.deleteField(admin, target.id, { password: RIGHT }).catch((caught: unknown) => caught);
+    expect(onDelete).toBeInstanceOf(StepUpLocked);
+    const begun = await lockRows();
+    expect(begun).toHaveLength(1);
+
+    // Cancel approval, with the same real step-up and the same real throttle. The lock refuses it before anything is read or locked, so nothing else of the service is reached.
+    const unreachable = <T extends object>(): T =>
+      new Proxy({}, {
+        get: () => {
+          throw new Error('The cancel went past the password step.');
+        },
+      }) as T;
+    const cancelling = createCancelApprovalService({ estimates: unreachable(), approvals: unreachable(), transactions: unreachable(), stepUp: stepUp(), workflow: unreachable() });
+    const onCancel = await cancelling
+      .cancel({ id: admin.user.id, role: 'ADMIN' }, '00000000-0000-4000-8000-00000000e5e5', {
+        approvalId: '00000000-0000-4000-8000-00000000a9a9',
+        reason: 'Invented reason for the lock case.',
+        password: RIGHT,
+        audit: { actorId: admin.user.id, actorLabel: admin.user.name, requestId: 'req-0000e5e5' },
+      })
+      .catch((caught: unknown) => caught);
+    expect(onCancel).toBeInstanceOf(StepUpLocked);
+    expect((onCancel as Error).message).toBe((onDelete as Error).message);
+    expect((onCancel as Error).message).toBe(STEP_UP_LOCKED_MESSAGE);
+    // The same lock, not a new one: one row, and its end time did not move.
+    expect(await lockRows()).toEqual(begun);
   });
 });

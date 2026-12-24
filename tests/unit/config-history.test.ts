@@ -73,6 +73,13 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     kind: 'Checkpoint revert',
     words: { before: 'Version 8', after: 'Version 9 (from version 7)' },
   },
+  'config.checkpoint_hidden': {
+    before: { kind: 'MANUAL', scope: 'configuration-and-masters', listed: true },
+    after: { listed: false },
+    object: 'Checkpoint "Before AY insert"',
+    kind: 'Checkpoint delete',
+    words: { before: 'Listed', after: 'Deleted: moved to Deleted checkpoints, record kept. A manual checkpoint' },
+  },
   'config.checkpoint_restored': {
     before: { kind: 'MANUAL', deletedAt: '2026-11-02T10:25:00.000Z' },
     after: { listed: true },
@@ -92,8 +99,8 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
 const CONFIG_EVENTS = eventsInCategory('config_change');
 
 describe('AC-1: every configuration event shows who, when, the object, the old and the new', () => {
-  it('knows the six kinds of change: the formula, the insert, the delete, the revert, the checkpoint restore and the checkpoint permanent delete', () => {
-    expect([...CONFIG_EVENTS]).toEqual(['config.formula_changed', 'config.field_inserted', 'config.field_deleted', 'config.reverted', 'config.checkpoint_restored', 'config.checkpoint_deleted']);
+  it('knows the seven kinds of change: the formula, the insert, the delete, the revert, the checkpoint delete, the checkpoint restore and the checkpoint permanent delete', () => {
+    expect([...CONFIG_EVENTS]).toEqual(['config.formula_changed', 'config.field_inserted', 'config.field_deleted', 'config.reverted', 'config.checkpoint_hidden', 'config.checkpoint_restored', 'config.checkpoint_deleted']);
     expect(auditCategoryLabel('config_change')).toBe('Configuration change');
   });
 

@@ -1,4 +1,6 @@
-import { CheckpointNameTakenError, CheckpointSameStateError, ConfigVersionChangedError, ConflictError, DatabaseBusyError, FieldValidationError, NOTHING_TO_REVERT_CODE, NotFoundError, type CheckpointNamePlace } from '../../lib/errors';
+import { CheckpointNameTakenError, CheckpointSameStateError, ConfigVersionChangedError, CHECKPOINT_BUSY_CODE, CHECKPOINT_NOT_FOUND_CODE, CHECKPOINT_PROTECTED_CODE, ConflictError, DatabaseBusyError, FieldValidationError, NOTHING_TO_REVERT_CODE, NotFoundError, type CheckpointNamePlace } from '../../lib/errors';
+import { CHECKPOINT_HIDDEN_EVENT } from '../../lib/config/checkpoint-audit-events';
+import { CHECKPOINT_BUSY_MESSAGE, CHECKPOINT_NOT_FOUND_MESSAGE, CHECKPOINT_PROTECTED_MESSAGE, checkpointAuditLabel } from '../../lib/config/checkpoint-delete';
 import {
   checkCheckpointName,
   CHECKPOINT_NAME_IN_DELETED_MESSAGE,
@@ -93,11 +95,21 @@ export interface RevertResult {
   readonly undoVersionId: string;
 }
 
+/** `DELETE /config/checkpoints/{id}`: the person's own password, in the body and nowhere else. */
+export interface DeleteCheckpointRequest {
+  readonly password: string;
+}
+
 export interface ConfigCheckpointService {
   /** `GET /config/checkpoints`: every visible checkpoint, newest first, with the server's own "Current". */
   listCheckpoints(caller: ConfigEditCaller): Promise<CheckpointsView>;
   /** `POST /config/checkpoints`: a name for the latest version and the master data as they are now. No new version, no password, no audit entry. */
   saveCheckpoint(caller: ConfigEditCaller, request: SaveCheckpointRequest): Promise<CheckpointView>;
+  /**
+   * `DELETE /config/checkpoints/{id}` (CR-03, AQP-675; FR-141): hides one checkpoint, after the role, 404, 409 `CHECKPOINT_PROTECTED` for the original configuration and the password. One transaction: the row lock
+   * (`NOWAIT`, 409 `CHECKPOINT_BUSY`), the one `config.checkpoint_hidden` entry, then the one-row hide. Answers nothing.
+   */
+  deleteCheckpoint(caller: ConfigEditCaller, checkpointId: string, request: DeleteCheckpointRequest): Promise<void>;
   /** `POST /config/versions/{id}/revert`: one new version equal to the target's snapshot, and its audit entry, after the checks and the password. */
   revert(caller: ConfigEditCaller, versionId: string, request: RevertRequest): Promise<RevertResult>;
 }
@@ -201,6 +213,47 @@ export function createConfigCheckpointService({ configurations, checkpoints, mas
           if (attempt >= SAVE_ATTEMPTS) throw new DatabaseBusyError({ cause: error });
         }
       }
+    },
+
+    /**
+     * **A delete, in this order** (ADR-022 Decision 4 and Addendum 2 point 1; AC-CR3-20, AC-CR3-24; a refusal that can be known first costs no password try):
+     *   1. the role (above);
+     *   2. the **listed** checkpoint by ID: unknown or deleted is 404 `CHECKPOINT_NOT_FOUND`, one answer for both;
+     *   3. the original configuration (`created_by IS NULL`): 409 `CHECKPOINT_PROTECTED`, before the password (OQ-PM-38 A);
+     *   4. **the password** on the same `stepup` key as a revert and every other password action: five wrong tries across all of them lock all of them (NFR-004);
+     *   5. one transaction: the row lock `FOR NO KEY UPDATE NOWAIT` (a revert to it holds `FOR SHARE`, another delete holds this lock: 409 `CHECKPOINT_BUSY` at once, nothing waited for; a row hidden meanwhile is 404),
+     *      **the audit entry, then the hide**: the database refuses a hide whose `config.checkpoint_hidden` entry is not written yet (the guard of C3-1), so the entry comes first, and the hide must change exactly one row.
+     * A fault anywhere rolls back both. It reads no snapshot, takes no master lock and writes no version, estimate, calculation, approval or other checkpoint (rule x item 4). The entry holds the checkpoint's name in its
+     * label, its kind and what it held as a word, and no value (NFR-042).
+     */
+    async deleteCheckpoint(caller, checkpointId, request) {
+      assertMayEditConfiguration(caller.user);
+      const found = await checkpoints.findListedForDelete(checkpointId);
+      if (found === null) throw new NotFoundError(CHECKPOINT_NOT_FOUND_MESSAGE, { code: CHECKPOINT_NOT_FOUND_CODE });
+      if (found.isOriginal) throw new ConflictError(CHECKPOINT_PROTECTED_MESSAGE, { code: CHECKPOINT_PROTECTED_CODE });
+
+      await stepUp.verifyStepUp(caller, request.password);
+
+      await transactions.run(async (tx) => {
+        const lock = await checkpoints.lockListedForHide(checkpointId, tx);
+        if (lock.status === 'busy') throw new ConflictError(CHECKPOINT_BUSY_MESSAGE, { code: CHECKPOINT_BUSY_CODE });
+        if (lock.status === 'gone') throw new NotFoundError(CHECKPOINT_NOT_FOUND_MESSAGE, { code: CHECKPOINT_NOT_FOUND_CODE });
+        const locked = lock.checkpoint;
+        // The row cannot become the original, but the lock read it, and the rule is the same one line.
+        if (locked.isOriginal) throw new ConflictError(CHECKPOINT_PROTECTED_MESSAGE, { code: CHECKPOINT_PROTECTED_CODE });
+        await audit.record(tx, {
+          event: CHECKPOINT_HIDDEN_EVENT,
+          actorId: caller.user.id,
+          actorLabel: caller.user.name,
+          requestId: caller.requestId,
+          object: { id: locked.id, label: checkpointAuditLabel(locked.name) },
+          before: { kind: locked.kind, scope: locked.scope, listed: true },
+          after: { listed: false },
+        });
+        const changed = await checkpoints.hideCheckpoint({ id: locked.id, hiddenBy: caller.user.id }, tx);
+        // Never a hidden checkpoint without its entry, or an entry without its hide: any other count rolls the entry back, and is a fault of ours (500), not a refusal.
+        if (changed !== 1) throw new Error(`A checkpoint hide changed ${String(changed)} rows; it must change exactly one.`);
+      });
     },
 
     async revert(caller, versionId, request) {
