@@ -269,8 +269,9 @@ describe('AC-C39-1: a permanent delete removes the record, and the stored copy o
     // Nothing finds it: not the list, not Deleted checkpoints, not a restore, not another permanent delete.
     expect((await checkpoints.listCheckpoints(admin)).checkpoints.map((row) => row.id)).not.toContain(id);
     expect((await service.listDeletedCheckpoints(admin)).checkpoints.map((row) => row.id)).not.toContain(id);
-    for (const attempt of [service.restoreCheckpoint(admin, id, { password: RIGHT }), service.purgeCheckpoint(admin, id, { password: RIGHT })]) {
-      expect(await rejection(attempt)).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    // One after the other: two promises made together would leave the second rejected while the first is awaited, which the runner reports as unhandled.
+    for (const attempt of [() => service.restoreCheckpoint(admin, id, { password: RIGHT }), () => service.purgeCheckpoint(admin, id, { password: RIGHT })]) {
+      expect(await rejection(attempt())).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
     }
     // The entry names the checkpoint by its name and stays readable after it is gone.
     expect(defined((await db.owner.query<{ object_label: string }>("SELECT object_label FROM audit_log WHERE event = 'config.checkpoint_deleted' AND object_id = $1::uuid", [id])).rows[0]).object_label).toBe(`Checkpoint "${name}"`);

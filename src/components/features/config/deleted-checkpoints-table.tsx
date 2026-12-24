@@ -83,7 +83,7 @@ function PurgeButton({ row, onPurge, pressed }: { readonly row: DeletedCheckpoin
   return (
     <Button
       variant="secondary"
-      className="h-9 self-start"
+      className="h-(--control-h-row) self-start"
       data-action="purge"
       aria-haspopup="dialog"
       aria-label={purgeRowAriaLabel(row.name)}
