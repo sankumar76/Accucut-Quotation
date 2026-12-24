@@ -78,6 +78,9 @@ export const deletedCheckpointIdParamsSchema = z.strictObject({ id: z.uuid() });
 /** `POST /api/v1/config/checkpoints/deleted/{id}/restore`: the person's own password (the step-up) and nothing else. */
 export const restoreCheckpointBodySchema = z.strictObject({ password: stepUpPasswordSchema });
 
+/** `DELETE /api/v1/config/checkpoints/deleted/{id}` (CR-03, AQP-679): the person's own password (the step-up) and nothing else. The answer is 204 with no body. */
+export const purgeCheckpointBodySchema = z.strictObject({ password: stepUpPasswordSchema });
+
 /** `POST /api/v1/config/checkpoints/deleted/{id}/restore`: the checkpoint as the main list shows it, listed again. */
 export const restoreCheckpointAnswerSchema = z.strictObject({ checkpoint: checkpointSchema });
 

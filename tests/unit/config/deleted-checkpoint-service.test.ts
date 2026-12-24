@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { StepUpFailed, StepUpLocked } from '@/lib/errors';
 import type { AuditRepository } from '@/server/repositories/audit-repository';
-import { createTransactionHandle } from '@/server/repositories/transaction';
+import { createTransactionHandle, type TransactionOptions } from '@/server/repositories/transaction';
 import { createAuditService } from '@/server/services/audit-service';
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
 import { createDeletedCheckpointService, type DeletedCheckpointService } from '@/server/services/deleted-checkpoint-service';
@@ -34,10 +34,12 @@ interface World {
   readonly snapshots: FakeMasterSnapshotRepository;
   readonly audit: ReturnType<typeof createFakeAuditWorld>;
   readonly passwords: string[];
-  /** The order in which the effects of a Restore happened: `entry`, `unhide`. */
+  /** The order in which the effects of a Restore or a permanent delete happened: `entry`, `unhide`, `purge`. */
   readonly effects: string[];
   /** Every step of a Restore in the order it ran: `password`, `read` (today's master data, with no transaction), `read-in-transaction`, `lock`, `entry`, `unhide`. */
   readonly sequence: string[];
+  /** The options each transaction was started with: a permanent delete's must name no isolation, so it is READ COMMITTED (DL-957 C12). */
+  readonly runOptions: Array<TransactionOptions | undefined>;
   /** The next password check fails with this error. */
   stepUpFailure: Error | null;
 }
@@ -51,6 +53,7 @@ function world(): World {
   const effects: string[] = [];
   const sequence: string[] = [];
   const passwords: string[] = [];
+  const runOptions: Array<TransactionOptions | undefined> = [];
   const auditRepository: AuditRepository = {
     ...audit.audit,
     append: (row, tx) => {
@@ -75,6 +78,11 @@ function world(): World {
     sequence.push('lock');
     return lock(id, tx);
   };
+  const purge = deleted.purgeCheckpoint;
+  deleted.purgeCheckpoint = (id, tx) => {
+    effects.push('purge');
+    return purge(id, tx);
+  };
   const state = { stepUpFailure: null as Error | null };
   const w: World = {
     service: createDeletedCheckpointService({
@@ -94,7 +102,12 @@ function world(): World {
           return failure === null ? Promise.resolve() : Promise.reject(failure);
         },
       },
-      transactions: audit.transactions,
+      transactions: {
+        run: (work, options) => {
+          runOptions.push(options);
+          return audit.transactions.run(work, options);
+        },
+      },
       audit: createAuditService({ audit: auditRepository }),
     }),
     checkpoints,
@@ -104,6 +117,7 @@ function world(): World {
     passwords,
     effects,
     sequence,
+    runOptions,
     get stepUpFailure() {
       return state.stepUpFailure;
     },
@@ -141,7 +155,7 @@ describe('AC-C38-1: the Deleted checkpoints list', () => {
   it('refuses a Lead and an Engineer 403 before it reads anything', async () => {
     const w = world();
     for (const caller of [LEAD, ENGINEER]) expect(await rejection(w.service.listDeletedCheckpoints(caller))).toMatchObject({ httpStatus: 403 });
-    expect(w.deleted.calls).toEqual({ lists: 0, finds: 0, locks: 0, restores: 0 });
+    expect(w.deleted.calls).toEqual({ lists: 0, finds: 0, locks: 0, restores: 0, purgeLocks: 0, purges: 0 });
     expect(w.snapshots.calls.reads).toBe(0);
   });
 
@@ -183,7 +197,7 @@ describe('AC-C38-3: the order of a Restore, and no name step', () => {
     const row = await add(w, 'Invented deleted');
     w.deleted.deleteForTest(row.id);
     for (const caller of [LEAD, ENGINEER]) expect(await rejection(w.service.restoreCheckpoint(caller, row.id, { password: RIGHT }))).toMatchObject({ httpStatus: 403 });
-    expect(w.deleted.calls).toEqual({ lists: 0, finds: 0, locks: 0, restores: 0 });
+    expect(w.deleted.calls).toEqual({ lists: 0, finds: 0, locks: 0, restores: 0, purgeLocks: 0, purges: 0 });
     expect(w.passwords).toEqual([]);
   });
 
@@ -349,5 +363,169 @@ describe('AC-C38-2 and AC-C38-4: what a Restore writes, in what order, all or no
     expect(w.audit.audit.committed).toEqual([]);
     w.snapshots.readMasterSnapshot = read;
     expect((await w.service.listDeletedCheckpoints(ADMIN)).checkpoints.map((each) => each.id)).toEqual([row.id]);
+  });
+});
+
+describe('AC-C39-2: the order of a permanent delete, refusals before the password', () => {
+  it('refuses a Lead and an Engineer 403 before it reads anything or asks for a password', async () => {
+    const w = world();
+    const row = await add(w, 'Invented deleted');
+    w.deleted.deleteForTest(row.id);
+    for (const caller of [LEAD, ENGINEER]) expect(await rejection(w.service.purgeCheckpoint(caller, row.id, { password: RIGHT }))).toMatchObject({ httpStatus: 403 });
+    expect(w.deleted.calls).toEqual({ lists: 0, finds: 0, locks: 0, restores: 0, purgeLocks: 0, purges: 0 });
+    expect(w.passwords).toEqual([]);
+  });
+
+  it('answers 404 CHECKPOINT_NOT_FOUND for an unknown ID, a listed checkpoint, the original configuration and one already purged, with no password try and no entry', async () => {
+    const w = world();
+    const listed = await add(w, 'Invented listed');
+    const seed = await add(w, 'Original configuration', { by: '' });
+    const purged = await add(w, 'Invented purged earlier');
+    w.deleted.deleteForTest(purged.id);
+    await w.service.purgeCheckpoint(ADMIN, purged.id, { password: RIGHT });
+    w.passwords.length = 0;
+    const entriesBefore = w.audit.audit.committed.length;
+    for (const id of ['00000000-0000-4000-8000-0ddd0000ffff', listed.id, seed.id, purged.id]) {
+      expect(await rejection(w.service.purgeCheckpoint(ADMIN, id, { password: RIGHT })), id).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    }
+    expect(w.passwords).toEqual([]);
+    expect(w.deleted.calls.purgeLocks).toBe(1);
+    expect(w.audit.audit.committed).toHaveLength(entriesBefore);
+  });
+
+  it('asks for the password after the checkpoint is found; a wrong or a locked password changes nothing and writes nothing', async () => {
+    const w = world();
+    const row = await add(w, 'Invented deleted');
+    w.deleted.deleteForTest(row.id);
+    for (const failure of [new StepUpFailed('Invented wrong sentence.'), new StepUpLocked('Invented locked sentence.')]) {
+      w.stepUpFailure = failure;
+      expect(await rejection(w.service.purgeCheckpoint(ADMIN, row.id, { password: 'Invented-wrong-1' }))).toBe(failure);
+    }
+    expect(w.passwords).toEqual(['Invented-wrong-1', 'Invented-wrong-1']);
+    expect(w.deleted.calls.purgeLocks).toBe(0);
+    expect(w.deleted.calls.purges).toBe(0);
+    expect(w.audit.audit.committed).toEqual([]);
+    expect((await w.service.listDeletedCheckpoints(ADMIN)).checkpoints.map((each) => each.id)).toEqual([row.id]);
+  });
+});
+
+describe('AC-C39-1 and AC-C39-3: what a permanent delete writes, in what order, all or nothing', () => {
+  it('writes exactly one config.checkpoint_deleted entry, before the function, with the kind and both dates and no value, and answers nothing', async () => {
+    const w = world();
+    const row = await add(w, 'Invented deleted', { kind: 'AUTO_BEFORE_REVERT' });
+    const saved = w.checkpoints.rows.find((each) => each.id === row.id)?.createdAt;
+    const deletedAt = w.deleted.deleteForTest(row.id, 'Invented Deleter');
+    expect(await w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT })).toBeUndefined();
+    expect(w.effects).toEqual(['entry', 'purge']);
+    const entries = w.audit.audit.committed;
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      event: 'config.checkpoint_deleted',
+      actorId: ADMIN.user.id,
+      objectType: 'config_checkpoint',
+      objectId: row.id,
+      objectLabel: 'Checkpoint "Invented deleted"',
+      before: { kind: 'AUTO_BEFORE_REVERT', savedAt: saved?.toISOString(), deletedAt: deletedAt.toISOString() },
+      after: { erased: true },
+    });
+    expect(Object.keys(entries[0]?.before as object).sort()).toEqual(['deletedAt', 'kind', 'savedAt']);
+    expect(w.passwords).toEqual([RIGHT]);
+  });
+
+  it('removes the checkpoint from the list of the deleted ones and from every read, and leaves the name free', async () => {
+    const w = world();
+    const row = await add(w, 'Before audit');
+    w.deleted.deleteForTest(row.id);
+    await w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT });
+    expect((await w.service.listDeletedCheckpoints(ADMIN)).checkpoints).toEqual([]);
+    expect(await w.checkpoints.findNameHolder('before AUDIT')).toBeNull();
+    expect(await w.deleted.findDeleted(row.id)).toBeNull();
+  });
+
+  it('runs in one transaction that names no isolation, so it is READ COMMITTED (DL-957 C12)', async () => {
+    const w = world();
+    const row = await add(w, 'Invented isolation');
+    w.deleted.deleteForTest(row.id);
+    w.runOptions.length = 0;
+    await w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT });
+    expect(w.runOptions).toHaveLength(1);
+    expect(w.runOptions[0]?.isolation).toBeUndefined();
+  });
+
+  it('answers 409 CHECKPOINT_BUSY when another change holds the row, after the password, and writes nothing', async () => {
+    const w = world();
+    const row = await add(w, 'Invented held');
+    w.deleted.deleteForTest(row.id);
+    w.deleted.hold(row.id);
+    expect(await rejection(w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT }))).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_BUSY', message: 'This checkpoint is in use by another change. Try again.' });
+    expect(w.passwords).toEqual([RIGHT]);
+    expect(w.effects).toEqual([]);
+    expect(w.audit.audit.committed).toEqual([]);
+  });
+
+  it('answers 409 CHECKPOINT_BUSY when the function could not take its table lock in time, and the entry goes with it: nothing is written', async () => {
+    const w = world();
+    const row = await add(w, 'Invented queued');
+    w.deleted.deleteForTest(row.id);
+    w.deleted.purgeAnswers = 'busy';
+    expect(await rejection(w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT }))).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_BUSY' });
+    expect(w.effects).toEqual(['entry', 'purge']);
+    expect(w.audit.audit.committed).toEqual([]);
+    expect((await w.service.listDeletedCheckpoints(ADMIN)).checkpoints.map((each) => each.id)).toEqual([row.id]);
+  });
+
+  it('answers 404 when the function finds no hidden checkpoint (gone since the lock), and the entry goes with it', async () => {
+    const w = world();
+    const row = await add(w, 'Invented gone');
+    w.deleted.deleteForTest(row.id);
+    w.deleted.purgeAnswers = 'gone';
+    expect(await rejection(w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT }))).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    expect(w.audit.audit.committed).toEqual([]);
+  });
+
+  it('answers 404 when the row was restored or removed between the look-up and the lock, and writes nothing', async () => {
+    const w = world();
+    const row = await add(w, 'Invented gone meanwhile');
+    w.deleted.deleteForTest(row.id);
+    const find = w.deleted.findDeleted;
+    w.deleted.findDeleted = async (id, tx) => {
+      const found = await find(id, tx);
+      await w.deleted.restoreCheckpoint(id, createTransactionHandle());
+      w.effects.length = 0;
+      return found;
+    };
+    expect(await rejection(w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT }))).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    expect(w.effects).toEqual([]);
+    expect(w.audit.audit.committed).toEqual([]);
+  });
+
+  it('a fault inside the function leaves no entry and the checkpoint still deleted', async () => {
+    const w = world();
+    const row = await add(w, 'Invented fault inside');
+    w.deleted.deleteForTest(row.id);
+    w.deleted.failPurgeWith = new Error('invented fault');
+    expect(await rejection(w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT }))).toMatchObject({ message: 'invented fault' });
+    expect(w.audit.audit.committed).toEqual([]);
+    expect((await w.service.listDeletedCheckpoints(ADMIN)).checkpoints.map((each) => each.id)).toEqual([row.id]);
+  });
+
+  it('an entry that cannot be written stops the function from being called', async () => {
+    const w = world();
+    const row = await add(w, 'Invented entry fault');
+    w.deleted.deleteForTest(row.id);
+    w.audit.audit.append = () => Promise.reject(new Error('invented audit fault'));
+    expect(await rejection(w.service.purgeCheckpoint(ADMIN, row.id, { password: RIGHT }))).toMatchObject({ message: 'invented audit fault' });
+    expect(w.deleted.calls.purges).toBe(0);
+  });
+});
+
+describe('the code of a permanent delete', () => {
+  it('has no name step, no DELETE statement and no table lock of its own: the one function does the removing', () => {
+    for (const file of ['src/server/services/deleted-checkpoint-service.ts', 'src/server/repositories/deleted-checkpoint-repository.ts']) {
+      const source = readFileSync(file, 'utf8');
+      expect(source, file).not.toMatch(/\bDELETE\s+FROM\b/i);
+      expect(source, file).not.toMatch(/\bLOCK\s+TABLE\b/i);
+    }
+    expect(readFileSync('src/server/repositories/deleted-checkpoint-repository.ts', 'utf8')).toContain('public.purge_hidden_checkpoint(');
   });
 });

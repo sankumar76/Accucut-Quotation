@@ -38,6 +38,7 @@ vi.mock('@/server/composition', async () => {
 const ORIGIN = 'https://portal.example.test';
 const listRoute = await import('@/app/api/v1/config/checkpoints/deleted/route');
 const restoreRoute = await import('@/app/api/v1/config/checkpoints/deleted/[id]/restore/route');
+const purgeRoute = await import('@/app/api/v1/config/checkpoints/deleted/[id]/route');
 const checkpointsRoute = await import('@/app/api/v1/config/checkpoints/route');
 
 const WRONG = 'Not-the-right-1!';
@@ -49,6 +50,8 @@ const headers = { origin: ORIGIN, 'content-type': 'application/json' };
 const list = (): Promise<Response> => listRoute.GET(new Request(`${ORIGIN}/api/v1/config/checkpoints/deleted`, { method: 'GET', headers: { origin: ORIGIN } }));
 const restore = (id: string, body: unknown, over: Record<string, string> = {}): Promise<Response> =>
   restoreRoute.POST(new Request(`${ORIGIN}/api/v1/config/checkpoints/deleted/${id}/restore`, { method: 'POST', headers: { ...headers, ...over }, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+const purge = (id: string, body: unknown, over: Record<string, string> = {}): Promise<Response> =>
+  purgeRoute.DELETE(new Request(`${ORIGIN}/api/v1/config/checkpoints/deleted/${id}`, { method: 'DELETE', headers: { ...headers, ...over }, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
 const save = (name: string): Promise<Response> => checkpointsRoute.POST(new Request(`${ORIGIN}/api/v1/config/checkpoints`, { method: 'POST', headers, body: JSON.stringify({ name, confirmSameState: true }) }));
 const idsOf = (rows: unknown): ReadonlyArray<string> => z.array(record).parse(rows).map((row) => z.string().parse(row['id']));
 /** The IDs in the main list, and in Deleted checkpoints. The harness keeps its checkpoints from one test to the next, so a test looks for its own ID and counts nothing. */
@@ -77,6 +80,7 @@ describe('AC-C38-5: the Admin alone', () => {
   const calls: ReadonlyArray<readonly [string, () => Promise<Response>, number]> = [
     ['GET /api/v1/config/checkpoints/deleted', () => list(), 200],
     ['POST /api/v1/config/checkpoints/deleted/{id}/restore', () => restore(NO_SUCH_ID, { password: HARNESS_PASSWORD }), 404],
+    ['DELETE /api/v1/config/checkpoints/deleted/{id}', () => purge(NO_SUCH_ID, { password: HARNESS_PASSWORD }), 404],
   ];
 
   it.each(calls)('%s answers the Admin %s', async (_name, call, status) => {
@@ -100,6 +104,7 @@ describe('AC-C38-5: the Admin alone', () => {
   it('has only the method the story names on each route', () => {
     expect(Object.keys(listRoute).sort()).toEqual(['GET']);
     expect(Object.keys(restoreRoute).sort()).toEqual(['POST']);
+    expect(Object.keys(purgeRoute).sort()).toEqual(['DELETE']);
   });
 });
 
@@ -215,6 +220,107 @@ describe('AC-C38-3: five wrong passwords in a row lock the step-up, and nothing 
     // Two wrong tries at the step-up that every other password action calls, then three at the restore: the sixth try is locked.
     for (let attempt = 0; attempt < 2; attempt += 1) await expect(harness.stepUpService.verifyStepUp(caller, WRONG)).rejects.toMatchObject({ code: 'STEP_UP_FAILED' });
     for (let attempt = 0; attempt < 3; attempt += 1) expect((await restore(id, { password: WRONG })).status).toBe(422);
+    expect((await restore(id, { password: HARNESS_PASSWORD })).status).toBe(429);
+    expect(await deletedIds()).toContain(id);
+  });
+});
+
+describe('AC-C39-1 to AC-C39-3 and AC-C39-7: the permanent delete', () => {
+  // The lock of the block above must not carry over: each test of this block starts from a clean throttle.
+  beforeEach(() => harness.throttles.rows.clear());
+
+  it('answers 204 with no body, writes one entry that names the checkpoint, and the checkpoint is in no list afterwards', async () => {
+    const id = await deletedCheckpoint('Invented Purge ME');
+    const entries = harness.auditWorld.audit.committed.length;
+    const response = await purge(id, { password: HARNESS_PASSWORD });
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe('');
+    expect(harness.auditWorld.audit.committed).toHaveLength(entries + 1);
+    expect(defined(harness.auditWorld.audit.committed.at(-1))).toMatchObject({
+      event: 'config.checkpoint_deleted',
+      objectType: 'config_checkpoint',
+      objectId: id,
+      objectLabel: 'Checkpoint "Invented Purge ME"',
+      after: { erased: true },
+    });
+    expect(await listedIds()).not.toContain(id);
+    expect(await deletedIds()).not.toContain(id);
+  });
+
+  it('frees the name: the same name, in other capitals, can be saved again once the checkpoint is purged', async () => {
+    const id = await deletedCheckpoint('Before AUDIT');
+    expect((await save('before audit')).status).toBe(409);
+    expect((await purge(id, { password: HARNESS_PASSWORD })).status).toBe(204);
+    const again = await save('before audit');
+    expect(again.status).toBe(201);
+    expect(z.string().parse((await asJson(again))['id'])).not.toBe(id);
+  });
+
+  it('answers 404 CHECKPOINT_NOT_FOUND for an unknown ID, a listed checkpoint and one already purged, with no password try spent', async () => {
+    const listed = z.string().parse((await asJson(await save('Invented still listed here')))['id']);
+    const purged = await deletedCheckpoint('Invented purged once');
+    expect((await purge(purged, { password: HARNESS_PASSWORD })).status).toBe(204);
+    const tries = triesSpent();
+    const entries = harness.auditWorld.audit.committed.length;
+    for (const id of [NO_SUCH_ID, listed, purged]) {
+      const response = await purge(id, { password: WRONG });
+      expect(response.status).toBe(404);
+      expect(await asJson(response)).toMatchObject({ code: 'CHECKPOINT_NOT_FOUND' });
+    }
+    expect(triesSpent()).toBe(tries);
+    expect(harness.auditWorld.audit.committed).toHaveLength(entries);
+  });
+
+  it('refuses a body that is not exactly { password } 422 before anything is looked up, and an ID that is not a UUID', async () => {
+    const id = await deletedCheckpoint('Invented strict purge body');
+    for (const body of [{}, { password: HARNESS_PASSWORD, extra: 1 }, { password: '' }, { passwrd: HARNESS_PASSWORD }]) expect((await purge(id, body)).status).toBe(422);
+    expect((await purge('not-an-id', { password: HARNESS_PASSWORD })).status).toBe(422);
+    expect(await deletedIds()).toContain(id);
+  });
+
+  it('answers a wrong password 422 STEP_UP_FAILED, writes nothing, leaves the checkpoint deleted and holds no password anywhere', async () => {
+    const id = await deletedCheckpoint('Invented wrong purge password');
+    const entries = harness.auditWorld.audit.committed.length;
+    const response = await purge(id, { password: WRONG });
+    expect(response.status).toBe(422);
+    const text = await response.text();
+    expect(JSON.parse(text)).toMatchObject({ code: 'STEP_UP_FAILED', title: 'That password is not correct.' });
+    expect(text).not.toContain(WRONG);
+    expect(harness.auditWorld.audit.committed).toHaveLength(entries);
+    expect(JSON.stringify(Object.values(logged).map((fn) => fn.mock.calls))).not.toContain(WRONG);
+    expect(await deletedIds()).toContain(id);
+  });
+
+  it('answers 409 CHECKPOINT_BUSY with the fixed sentence when another change holds the row, after the password, and writes nothing', async () => {
+    const id = await deletedCheckpoint('Invented purge busy');
+    harness.deletedCheckpointRepository.hold(id);
+    const entries = harness.auditWorld.audit.committed.length;
+    const response = await purge(id, { password: HARNESS_PASSWORD });
+    expect(response.status).toBe(409);
+    expect(await asJson(response)).toMatchObject({ code: 'CHECKPOINT_BUSY', title: 'This checkpoint is in use by another change. Try again.' });
+    expect(harness.auditWorld.audit.committed).toHaveLength(entries);
+    harness.deletedCheckpointRepository.release(id);
+    expect((await purge(id, { password: HARNESS_PASSWORD })).status).toBe(204);
+  });
+
+  it('keeps the password out of the answer, the audit entry and every log line', async () => {
+    const id = await deletedCheckpoint('Invented purge no password');
+    const response = await purge(id, { password: HARNESS_PASSWORD });
+    expect(await response.text()).not.toContain(HARNESS_PASSWORD);
+    expect(JSON.stringify(harness.auditWorld.audit.committed)).not.toMatch(new RegExp(`${HARNESS_PASSWORD}|snapshot|rate|formula`, 'i'));
+    expect(JSON.stringify(Object.values(logged).map((fn) => fn.mock.calls))).not.toContain(HARNESS_PASSWORD);
+  });
+});
+
+describe('AC-C39-4: five wrong passwords in a row lock the step-up, and nothing is deleted permanently', () => {
+  beforeEach(() => harness.throttles.rows.clear());
+
+  it('answers 429 STEP_UP_LOCKED from the sixth try, even with the right password, and deletes nothing; a restore is locked too (one shared lock)', async () => {
+    const id = await deletedCheckpoint('Invented purge locked out');
+    for (let attempt = 0; attempt < 5; attempt += 1) expect((await purge(id, { password: WRONG })).status).toBe(422);
+    const locked = await purge(id, { password: HARNESS_PASSWORD });
+    expect(locked.status).toBe(429);
+    expect(await asJson(locked)).toMatchObject({ code: 'STEP_UP_LOCKED', title: 'Too many wrong passwords. Try again in 15 minutes.' });
     expect((await restore(id, { password: HARNESS_PASSWORD })).status).toBe(429);
     expect(await deletedIds()).toContain(id);
   });

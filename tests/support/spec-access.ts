@@ -59,6 +59,7 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   // The Deleted checkpoints list and the Restore (CR-03 C3-8, FR-142): the Admin alone.
   '/api/v1/config/checkpoints/deleted': ['ADMIN'],
   '/api/v1/config/checkpoints/deleted/[id]/restore': ['ADMIN'],
+  '/api/v1/config/checkpoints/deleted/[id]': ['ADMIN'], // Delete permanently (CR-03 C3-9)
   '/api/v1/config/versions/[id]/revert': ['ADMIN'],
   // The API behind the Process master screen (SPEC section 9: masters are the Admin's, BR-004; architecture section 6 row "Process items", CR-33).
   '/api/v1/process-items': ['ADMIN'],

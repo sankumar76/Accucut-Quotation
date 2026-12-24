@@ -6,6 +6,7 @@ import { CUSTOMER_LIST_FILE_NAME } from '../../lib/export/customer-list-file-nam
 import { describeDeleteAfter, describeDeleteBefore } from '../../lib/config/field-delete-audit';
 import { describeInsertAudit, describeInsertBefore } from '../../lib/config/field-insert-audit';
 import { CHECKPOINT_KINDS, CHECKPOINT_SCOPES, describeCheckpointHide } from '../../lib/config/checkpoint-delete';
+import { describeCheckpointPurge } from '../../lib/config/checkpoint-purge';
 import { describeCheckpointRestore } from '../../lib/config/checkpoint-restore';
 import { describeRevertBefore } from '../../lib/config/revert';
 import { describeRevertEntryAfter } from '../../lib/config/revert-audit';
@@ -574,6 +575,13 @@ const checkpointHiddenAfterState = z.strictObject({ listed: z.literal(false) });
 const checkpointRestoredBeforeState = z.strictObject({ kind: z.enum(['MANUAL', 'AUTO_BEFORE_REVERT']), deletedAt: z.iso.datetime() });
 const checkpointRestoredAfterState = z.strictObject({ listed: z.literal(true) });
 
+/**
+ * CR-03 C3-9 (AQP-679), `config.checkpoint_deleted`: what a permanent delete keeps. Before is the kind of checkpoint and the two dates (when it was saved and when it was deleted); after is only that it is erased from the
+ * portal. The object is the checkpoint, so its name is in the label. The entry outlives the checkpoint (no foreign key), and no key exists for a rate, a formula, a price or a snapshot (NFR-042).
+ */
+const checkpointDeletedBeforeState = z.strictObject({ kind: z.enum(['MANUAL', 'AUTO_BEFORE_REVERT']), savedAt: z.iso.datetime(), deletedAt: z.iso.datetime() });
+const checkpointDeletedAfterState = z.strictObject({ erased: z.literal(true) });
+
 export const AUDIT_EVENTS = {
   // ---- Wired in this story: the six user events of the Users screen (STORY-01.04) -----------------------------------------
   'user.created': defineEvent({
@@ -839,6 +847,19 @@ export const AUDIT_EVENTS = {
     before: checkpointRestoredBeforeState,
     after: checkpointRestoredAfterState,
     describe: (before) => describeCheckpointRestore(before),
+  }),
+
+  // ---- Wired in CR-03 C3-9 (AQP-679): a checkpoint deleted permanently ---------------------------------------------------------
+  // One entry per permanent delete, written **before** the call of `purge_hidden_checkpoint(uuid)`, in the same transaction: the delete guard of the database refuses the row's removal unless this entry for the
+  // checkpoint exists (ADR-022 Addendum 2 point 2). The key is the text of `CHECKPOINT_DELETED_EVENT`, which `tests/unit/config/checkpoint-purge-audit.test.ts` pins. The entry stays when the checkpoint is gone.
+  'config.checkpoint_deleted': defineEvent({
+    objectType: 'config_checkpoint',
+    category: 'config_change',
+    kindLabel: 'Checkpoint permanent delete',
+    status: 'wired',
+    before: checkpointDeletedBeforeState,
+    after: checkpointDeletedAfterState,
+    describe: (before) => describeCheckpointPurge(before),
   }),
 
   // ---- Declared for later stories: each adds the call, the shapes, the words and the test --------------------------------

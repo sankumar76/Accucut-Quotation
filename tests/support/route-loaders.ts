@@ -33,6 +33,7 @@ export const API_LOADERS: Readonly<Record<string, Loader>> = {
   '/api/v1/config/checkpoints/[id]': () => import('@/app/api/v1/config/checkpoints/[id]/route'),
   '/api/v1/config/checkpoints/deleted': () => import('@/app/api/v1/config/checkpoints/deleted/route'),
   '/api/v1/config/checkpoints/deleted/[id]/restore': () => import('@/app/api/v1/config/checkpoints/deleted/[id]/restore/route'),
+  '/api/v1/config/checkpoints/deleted/[id]': () => import('@/app/api/v1/config/checkpoints/deleted/[id]/route'),
   '/api/v1/config/versions/[id]/revert': () => import('@/app/api/v1/config/versions/[id]/revert/route'),
   '/api/v1/settings': () => import('@/app/api/v1/settings/route'),
   '/api/v1/settings/test-email': () => import('@/app/api/v1/settings/test-email/route'),

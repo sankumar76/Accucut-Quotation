@@ -2,7 +2,7 @@ import type { Outcome } from '../api-client';
 import { CHECKPOINT_BUSY_CODE, CHECKPOINT_NOT_FOUND_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
 
 import { stepUpFailedLine } from './checkpoint';
-import type { RestoredCheckpoint } from './deleted-checkpoints-client';
+import type { Purged, RestoredCheckpoint } from './deleted-checkpoints-client';
 import { restoreLockedLine } from './checkpoint-restore';
 
 /**
@@ -23,11 +23,29 @@ export type RestorePhase =
   | { readonly kind: 'stopped'; readonly message: string }
   | { readonly kind: 'unconfirmed' };
 
-export type RestoreChange = { readonly restored: RestoredCheckpoint } | { readonly phase: RestorePhase; readonly passwordError: string | null; readonly stale: boolean };
+/** What the dialog shows when the call did not work: the same for a Restore and for a permanent delete, whose refusals are the same codes (CR-03, AQP-679: "exactly as Restore"). */
+export interface Unchanged {
+  readonly phase: RestorePhase;
+  readonly passwordError: string | null;
+  readonly stale: boolean;
+}
+
+export type RestoreChange = { readonly restored: RestoredCheckpoint } | Unchanged;
+export type PurgeChange = { readonly purged: Purged } | Unchanged;
 
 /** After `POST /config/checkpoints/deleted/{id}/restore`. */
 export function phaseAfterRestore(outcome: Outcome<RestoredCheckpoint>): RestoreChange {
   if (outcome.status === 'ok') return { restored: outcome.value };
+  return unchangedAfter(outcome);
+}
+
+/** After `DELETE /config/checkpoints/deleted/{id}`. */
+export function phaseAfterPurge(outcome: Outcome<Purged>): PurgeChange {
+  if (outcome.status === 'ok') return { purged: outcome.value };
+  return unchangedAfter(outcome);
+}
+
+function unchangedAfter(outcome: Exclude<Outcome<unknown>, { readonly status: 'ok' }>): Unchanged {
   if (outcome.status === 'failed') return { phase: { kind: 'unconfirmed' }, passwordError: null, stale: true };
   if (outcome.code === STEP_UP_FAILED_CODE) return { phase: { kind: 'confirm' }, passwordError: stepUpFailedLine(outcome.title), stale: false };
   if (outcome.code === STEP_UP_LOCKED_CODE) return { phase: { kind: 'locked', message: restoreLockedLine(outcome.title) }, passwordError: null, stale: false };

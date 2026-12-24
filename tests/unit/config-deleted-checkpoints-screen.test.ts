@@ -117,7 +117,7 @@ describe('AC-C38-2: what the Restore dialog shows after each answer', () => {
 });
 
 const table = (props: Partial<Parameters<typeof DeletedCheckpointsList>[0]> = {}): string =>
-  renderToStaticMarkup(createElement(DeletedCheckpointsList, { rows: ROWS, onRestore: () => undefined, pressedRowId: null, ...props }));
+  renderToStaticMarkup(createElement(DeletedCheckpointsList, { rows: ROWS, onRestore: () => undefined, onPurge: () => undefined, pressedRowId: null, pressedPurgeRowId: null, ...props }));
 
 describe('AC-C38-1: the table and the cards (mock-up SCR-21, state bin)', () => {
   it('has the four columns, a caption, and sits in its own named, focusable region', () => {
@@ -149,16 +149,39 @@ describe('AC-C38-1: the table and the cards (mock-up SCR-21, state bin)', () => 
     expect(html).toContain('Saved 29/10/2026, 17:20 IST<');
   });
 
-  it('names each Restore for its checkpoint, in the table and in the card, and has no Delete permanently yet', () => {
+  it('names each Restore for its checkpoint, in the table and in the card, and each Delete permanently by its visible words first (AC-C39-8)', () => {
     const html = table();
-    for (const row of ROWS) expect(html.match(new RegExp(`aria-label="Restore checkpoint ${row.name.replaceAll("'", '&#x27;')}"`, 'g'))).toHaveLength(2);
+    for (const row of ROWS) {
+      const name = row.name.replaceAll("'", '&#x27;');
+      expect(html.match(new RegExp(`aria-label="Restore checkpoint ${name}"`, 'g'))).toHaveLength(2);
+      expect(html.match(new RegExp(`aria-label="Delete permanently: ${name}"`, 'g'))).toHaveLength(2);
+    }
     expect(html).toContain('data-action="restore"');
-    expect(html).not.toMatch(/Delete permanently/i);
+    expect(html).toContain('data-action="purge"');
+    expect(html.match(/data-action="purge"/g)).toHaveLength(ROWS.length * 2);
+  });
+
+  it('draws Restore above Delete permanently, both 36 px high, in each row of the table and of the cards', () => {
+    const html = table();
+    expect(html.match(/<div class="flex flex-col items-start gap-s-2">/g)).toHaveLength(ROWS.length * 2);
+    for (const group of html.split('<div class="flex flex-col items-start gap-s-2">').slice(1)) {
+      expect(group.indexOf('data-action="restore"')).toBeGreaterThanOrEqual(0);
+      expect(group.indexOf('data-action="restore"')).toBeLessThan(group.indexOf('data-action="purge"'));
+      // 36 px: the row control token (the bare h-9 draws nothing in this theme)
+      expect(group.match(/class="[^"]*\bh-\(--control-h-row\)[^"]*"/g)?.length).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('shows the busy look on the Restore whose dialog is still loading, and on no other', () => {
     const html = table({ pressedRowId: ID });
     expect(html.match(/aria-busy="true"/g)).toHaveLength(2);
+    expect(html).toMatch(/aria-busy="true"[^>]*data-action="restore"|data-action="restore"[^>]*aria-busy="true"/);
+  });
+
+  it('shows the busy look on the Delete permanently whose dialog is still loading, and on no other', () => {
+    const html = table({ pressedPurgeRowId: ID });
+    expect(html.match(/aria-busy="true"/g)).toHaveLength(2);
+    expect(html).toMatch(/aria-busy="true"[^>]*data-action="purge"|data-action="purge"[^>]*aria-busy="true"/);
   });
 
   it('draws a card for each row below 768 px', () => {
