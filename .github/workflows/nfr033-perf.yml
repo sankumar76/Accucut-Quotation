@@ -5,7 +5,7 @@
 #   tests/perf/checkpoint-revert-preview-500x50.test.ts   the revert preview, p95 2,000 ms or less (NFR-033 b)
 # Each file seeds the full 7e volume, runs 20 times with a VACUUM (ANALYZE) before each run, outside the timer, at the production hash cost.
 # The files are those of the ref that is started, so the reading of record is taken by starting the job on the head of #1203 (or on a head
-# whose tree is byte for byte the same as it).
+# whose tree is byte for byte the same as it). The person who starts it names that head in the record_head input, at run time.
 #
 # What it will measure: a branch of this repository, or a commit that is the tip of or reachable from one. A pull request ref (refs/pull/...)
 # or any ref outside the branches is refused, so a head from a fork cannot reach the runner. The job uses no cache of any kind (no npm cache,
@@ -28,8 +28,14 @@
 #     or guard error.
 #
 # Dry run (AC-9): the dry_run input is declared before anything starts and printed first in the job summary. A head is OF RECORD only if it
-# is the head named in C15 or its tree (git rev-parse <head>^{tree}) is identical to that head's tree. Any other head is "ANOTHER HEAD (not of
-# record)". A dry run is refused on an of-record head: a run there is of record or void and is never relabelled.
+# is the commit given in record_head (the full commit of #1203's head at run time) or its tree (git rev-parse <head>^{tree}) is identical to the
+# tree of that commit. Any other head is "ANOTHER HEAD (not of record)". Both commits and both trees are printed in the summary and the record.
+# A dry run is refused on an of-record head: a run there is of record or void and is never relabelled.
+#
+# The verdict of each file (answer note 7): no timed run is VOID; a run with no sample, or over 15 % outside, is VOID; a failed 7e seed-count
+# test (read from vitest's JSON result, never from log text) is VOID; fewer than 20 runs, a p95 over the limit, or a failing exit with all 20
+# runs within the limit is a MISS; otherwise it is a reading. What a person decides (a lost runner, a cancel by a person, a posted incident) is
+# not coded: it is written down before the next start.
 #
 # Rules kept as in nightly.yml:
 #   - Every third-party action is pinned to a commit SHA.
@@ -43,6 +49,10 @@ on:
     inputs:
       ref:
         description: A branch of this repository or a full 40-digit commit on one. The reading of record is taken on the head of #1203, given here as the full commit.
+        required: true
+        type: string
+      record_head:
+        description: The full 40-digit commit of #1203's head at the time of the run (C15). The run is of record only on that commit or on one with an identical tree.
         required: true
         type: string
       dry_run:
@@ -60,9 +70,6 @@ env:
   # Pinned tool versions, the same as ci.yml. Change them in a reviewed change, together.
   NODE_VERSION: '22'
   NPM_VERSION: '11.17.0'
-  # The head of #1203 that C15 and answer note 5 name. A run on it, or on a head whose tree is identical to its tree, is of record or void.
-  # If #1203's head moves, this changes in a reviewed change before the reading of record.
-  RECORD_HEAD: f59a835071a71d063bc0a32da62e22fecb71f7b1
   NFR033_TOOL: tooling/.github/scripts/nfr033-load.mjs
 
 jobs:
@@ -93,8 +100,13 @@ jobs:
       - name: Declare the run before it starts
         env:
           INPUT_REF: ${{ inputs.ref }}
+          INPUT_RECORD_HEAD: ${{ inputs.record_head }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          if ! [[ "${INPUT_RECORD_HEAD}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::record_head must be the full 40-digit commit."
+            exit 1
+          fi
           # A branch name or a full commit only. A pull request ref or any ref outside the branches (refs/..., pull/...) is refused.
           if [[ "${INPUT_REF}" =~ ^(refs/|pull/) ]]; then
             echo "::error::Refs outside this repository's branches, such as refs/... and pull/..., are refused."
@@ -113,6 +125,7 @@ jobs:
             echo
             echo "- Declared dry run: **${INPUT_DRY_RUN}**"
             echo "- Ref asked for: \`${INPUT_REF}\`"
+            echo "- Record head (#1203, as given): \`${INPUT_RECORD_HEAD}\`"
             echo "- Started (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "- Workflow commit: \`${GITHUB_SHA}\`"
             echo
@@ -139,6 +152,7 @@ jobs:
         working-directory: repo
         env:
           INPUT_REF: ${{ inputs.ref }}
+          INPUT_RECORD_HEAD: ${{ inputs.record_head }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -158,13 +172,21 @@ jobs:
             exit 1
           fi
           echo "Branches that contain the head: $(echo "${branches}" | tr -d ' ' | tr '\n' ' ')"
-          # The head named in C15, fetched the same way, only to compare it with the head under test.
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags origin "${RECORD_HEAD}"
-          # Of record only for that head itself or a byte-identical tree. A difference of any kind, in any file, makes it another head.
-          if [[ "${head}" == "${RECORD_HEAD}" ]]; then
-            class="OF RECORD (the head named in C15)"; of_record=yes
-          elif [[ "$(git rev-parse "${head}^{tree}")" == "$(git rev-parse "${RECORD_HEAD}^{tree}")" ]]; then
-            class="OF RECORD (the tree is identical to the tree of the head named in C15)"; of_record=yes
+          # The record head, fetched the same way, only to compare it with the head under test.
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags origin "${INPUT_RECORD_HEAD}"
+          head_tree="$(git rev-parse "${head}^{tree}")"
+          record_tree="$(git rev-parse "${INPUT_RECORD_HEAD}^{tree}")"
+          {
+            echo "head_commit=${head}"
+            echo "head_tree=${head_tree}"
+            echo "record_head_commit=${INPUT_RECORD_HEAD}"
+            echo "record_head_tree=${record_tree}"
+          } > "${NFR033_OUT}/nfr033-heads.txt"
+          # Of record only for that commit itself or a byte-identical tree. A difference of any kind, in any file, makes it another head.
+          if [[ "${head}" == "${INPUT_RECORD_HEAD}" ]]; then
+            class="OF RECORD (the record head itself)"; of_record=yes
+          elif [[ "${head_tree}" == "${record_tree}" ]]; then
+            class="OF RECORD (the tree is identical to the tree of the record head)"; of_record=yes
           elif [[ "${INPUT_DRY_RUN}" == "true" ]]; then
             class="ANOTHER HEAD (not of record; declared dry run)"; of_record=no
           else
@@ -176,7 +198,8 @@ jobs:
           fi
           echo "${class}" > "${NFR033_OUT}/nfr033-class.txt"
           {
-            echo "- Head under test: \`${head}\`"
+            echo "- Head under test: commit \`${head}\`, tree \`${head_tree}\`"
+            echo "- Record head: commit \`${INPUT_RECORD_HEAD}\`, tree \`${record_tree}\`"
             echo "- Class: **${class}**"
             echo
           } >> "${GITHUB_STEP_SUMMARY}"
@@ -269,7 +292,8 @@ jobs:
               return 1
             fi
             echo "started $(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" > "${NFR033_OUT}/nfr033-${key}.log"
-            npx vitest run --config vitest.perf.config.ts "${file}" >> "${NFR033_OUT}/nfr033-${key}.log" 2>&1
+            # The default reporter's output stays in the log; the JSON reporter writes vitest's own per-test result, which the judge reads.
+            npx vitest run --config vitest.perf.config.ts "${file}" --reporter=default --reporter=json --outputFile.json="${NFR033_OUT}/nfr033-${key}.json" >> "${NFR033_OUT}/nfr033-${key}.log" 2>&1
             echo "$?" > "${NFR033_OUT}/nfr033-${key}.exit"
           }
           run_verdict revert tests/perf/checkpoint-revert-volume.test.ts || exit 1

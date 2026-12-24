@@ -32,14 +32,13 @@ const WINDOW_SECONDS = 60;
 // A (C) breach voids the attempt (DL-962 answer note 6 (1)). There is no switch for it, on purpose.
 const EXPECTED_RUNS = 20;
 const VERDICTS = [
-  { key: 'revert', title: 'Revert (NFR-033 a)', limitMs: 5000 },
-  { key: 'preview', title: 'Revert preview (NFR-033 b)', limitMs: 2000 },
+  // seedTitle: the test of the verdict file that asserts the 7e seed counts (C27), found in vitest's JSON result by the start of its title.
+  // The preview file has no such test: its fixed 'verdict' seed is built in beforeAll, and a failure there leaves no timed run.
+  { key: 'revert', title: 'Revert (NFR-033 a)', limitMs: 5000, seedTitle: 'holds the volume of NFR-011' },
+  { key: 'preview', title: 'Revert preview (NFR-033 b)', limitMs: 2000, seedTitle: null },
 ];
 const CPU_HEADER = 'utc,span,instance,pid,cpu,steal';
 const PARENTS_HEADER = 'seen,pid,parent,name,service';
-// A verdict file that stops early for a time limit is a miss (C36 (i), answer note 5 (a)): the test's own limit, a statement or transaction
-// limit (SQLSTATE 57014), a pool or connection wait or a lock wait.
-const TIME_LIMIT = /timed out|timeout|57014|statement_timeout|canceling statement|lock timeout|deadlock timeout/i;
 
 // ---------------------------------------------------------------- shared helpers
 
@@ -294,16 +293,35 @@ async function gateCommand(args) {
 // ---------------------------------------------------------------- judge: (C) per run and the record
 
 function parseLog(path) {
-  if (!existsSync(path)) return { present: false, started: null, seed: null, runs: [], text: '' };
+  if (!existsSync(path)) return { present: false, started: null, seed: null, runs: [] };
   const text = readFileSync(path, 'utf8');
   const started = /^started (\S+)/m.exec(text);
   const seed = /^Seed: (.+)$/m.exec(text);
   const runs = [...text.matchAll(/run (\d+): start (\S+), end (\S+), (\d+) ms/g)].map((match) => ({ run: Number(match[1]), start: match[2], end: match[3], ms: Number(match[4]) }));
-  return { present: true, started: started === null ? null : started[1], seed: seed === null ? null : seed[1], runs, text };
+  return { present: true, started: started === null ? null : started[1], seed: seed === null ? null : seed[1], runs };
 }
 
-function judgeVerdict(verdict, log, samples, testExit) {
-  const base = { ...verdict, testExit, logPresent: log.present, started: log.started, seed: log.seed };
+/**
+ * The seed rule (answer note 7 (iv)), read from vitest's JSON per-test result and never from log text. A test that did not pass is "failed" (a
+ * skipped seed test means the counts were not checked). A missing or unreadable file, or no test with that title, is "unchecked": the seed
+ * rule is then not applied and the file is decided by the other rules, which makes it a MISS when runs were printed and a VOID when none were.
+ */
+function readSeedRule(verdict, path) {
+  if (verdict.seedTitle === null) return { state: 'not applicable', text: 'not applicable: this file has no seed test (its fixed verdict seed is built in beforeAll; a failure there leaves no timed run, which is VOID)' };
+  if (!existsSync(path)) return { state: 'unchecked', text: 'the per-test result (JSON) is missing, so the seed test could not be checked' };
+  let tests;
+  try {
+    tests = JSON.parse(readFileSync(path, 'utf8')).testResults.flatMap((file) => file.assertionResults);
+  } catch {
+    return { state: 'unchecked', text: 'the per-test result (JSON) could not be read, so the seed test could not be checked' };
+  }
+  const seed = tests.find((test) => typeof test.title === 'string' && test.title.startsWith(verdict.seedTitle));
+  if (seed === undefined) return { state: 'unchecked', text: `the seed test ("${verdict.seedTitle}...") was not found in the per-test result, so it could not be checked` };
+  return seed.status === 'passed' ? { state: 'passed', text: 'the 7e-count test passed' } : { state: 'failed', text: `the 7e-count test did not pass (${String(seed.status)})` };
+}
+
+function judgeVerdict(verdict, log, samples, testExit, seedRule) {
+  const base = { ...verdict, testExit, logPresent: log.present, started: log.started, seed: log.seed, seedRule: seedRule.text };
   if (!log.present) return { ...base, runs: [], word: 'VOID', cause: 'set-up or guard error: the verdict did not start' };
   const startedAt = log.started === null ? Number.NaN : Date.parse(log.started);
   const before = samples.filter((sample) => sample.end > startedAt - WINDOW_SECONDS * 1000 && sample.end <= startedAt);
@@ -334,31 +352,34 @@ function judgeVerdict(verdict, log, samples, testExit) {
     medianMs: durations.length === 0 ? null : median(durations),
     maxMs: durations.length === 0 ? null : Math.max(...durations),
   };
-  // The word is decided by the sampler first and by the durations last, so the durations cannot select an attempt (test strategy 8.3).
+  // DL-962 answer note 7: the file is decided in this order, from numbers and from vitest's own per-test result, never from free log text.
+  // The sampler decides first and the durations last, so the durations cannot select an attempt (test strategy 8.3).
+  const n = runs.length;
   const noSample = runs.filter((run) => run.samples === 0).map((run) => run.run);
   const overCeiling = runs.filter((run) => run.outsidePercent !== null && run.outsidePercent > CEILING_PERCENT).map((run) => run.run);
   let word;
-  let cause = '';
-  if (runs.length !== EXPECTED_RUNS) {
-    if (TIME_LIMIT.test(log.text)) {
-      word = 'MISS';
-      cause = `a time limit ended the verdict file after ${String(runs.length)} of ${String(EXPECTED_RUNS)} runs (a time limit is a miss, never a void)`;
-    } else {
-      word = 'VOID';
-      cause = `set-up or guard error: ${String(runs.length)} runs were printed, not ${String(EXPECTED_RUNS)}, and no time limit is named in the log`;
-    }
+  let cause;
+  if (n === 0) {
+    word = 'VOID';
+    cause = 'set-up: no timed run';
   } else if (noSample.length > 0) {
     word = 'VOID';
     cause = `no sample overlaps run ${noSample.join(', ')} (answer note 3 (1))`;
   } else if (overCeiling.length > 0) {
     word = 'VOID';
     cause = `(C): the outside mean is over ${String(CEILING_PERCENT)} % in run ${overCeiling.join(', ')}`;
+  } else if (seedRule.state === 'failed') {
+    word = 'VOID';
+    cause = `lighter seed, not of record (C27): ${seedRule.text}`;
+  } else if (n < EXPECTED_RUNS) {
+    word = 'MISS';
+    cause = `${String(n)} of ${String(EXPECTED_RUNS)} runs were printed (the file stopped early)`;
   } else if (stats.p95Ms > verdict.limitMs) {
     word = 'MISS';
     cause = `p95 ${String(stats.p95Ms)} ms is over the limit of ${String(verdict.limitMs)} ms`;
   } else if (testExit !== '0') {
-    word = 'VOID';
-    cause = `set-up or guard error: the test command ended with exit code ${testExit} although all ${String(EXPECTED_RUNS)} runs were within the limit; read the log`;
+    word = 'MISS';
+    cause = `the test command ended with exit code ${testExit} although all ${String(EXPECTED_RUNS)} runs were printed and the p95 of ${String(stats.p95Ms)} ms is within the limit`;
   } else {
     word = 'READING';
     cause = `p95 ${String(stats.p95Ms)} ms is within the limit of ${String(verdict.limitMs)} ms`;
@@ -383,15 +404,17 @@ function judgeCommand(args) {
   const environment = readLines(`${out}/nfr033-environment.txt`);
   const notStarted = readLines(`${out}/nfr033-not-started.txt`);
   const attemptClass = readLines(`${out}/nfr033-class.txt`)[0] ?? 'class not recorded';
+  // The commits and trees compared to decide "of record" (the head under test and the record head, each with its tree).
+  const heads = readLines(`${out}/nfr033-heads.txt`);
   const verdicts = VERDICTS.map((verdict) => {
-    const judged = judgeVerdict(verdict, parseLog(`${out}/nfr033-${verdict.key}.log`), samples, exitCode(`${out}/nfr033-${verdict.key}.exit`));
+    const judged = judgeVerdict(verdict, parseLog(`${out}/nfr033-${verdict.key}.log`), samples, exitCode(`${out}/nfr033-${verdict.key}.exit`), readSeedRule(verdict, `${out}/nfr033-${verdict.key}.json`));
     return notStarted.length > 0 && !judged.logPresent ? { ...judged, word: 'NOT STARTED', cause: notStarted.join(' ') } : judged;
   });
 
   // The excluded process IDs of every sample, for the artifact.
   writeFileSync(`${out}/nfr033-excluded.csv`, `utc,pid,name,reason,cpu\n${samples.flatMap((sample) => sample.excluded.map((row) => `${new Date(sample.end).toISOString()},${String(row.pid)},${row.name},${row.reason},${row.cpu.toFixed(2)}`)).join('\n')}\n`);
 
-  const record = { generatedUtc: new Date().toISOString(), class: attemptClass, cpus, ceilingPercent: CEILING_PERCENT, environment, verdicts: verdicts.map(({ ...verdict }) => verdict) };
+  const record = { generatedUtc: new Date().toISOString(), class: attemptClass, cpus, ceilingPercent: CEILING_PERCENT, heads, environment, verdicts: verdicts.map(({ ...verdict }) => verdict) };
   writeFileSync(`${out}/nfr033-record.json`, `${JSON.stringify(record, null, 2)}\n`);
 
   const wordOf = (verdict) => (verdict.word === 'READING' ? (attemptClass.startsWith('OF RECORD') ? 'reading of record' : `reading, not of record (${attemptClass})`) : verdict.word);
@@ -402,9 +425,12 @@ function judgeCommand(args) {
     '',
     ...verdicts.map((verdict) => `**${verdict.title}: ${wordOf(verdict)}**${verdict.cause === '' ? '' : `, ${verdict.cause}`}`),
     '',
+    ...heads.map((line) => `- ${line}`),
     ...environment.map((line) => `- ${line}`),
     '',
     'How the outside load is computed (DL-962 answer note 6): the machine total is the busy time from /proc/stat, user + nice + system + irq + softirq (guest is inside user; idle, iowait and steal are left out, and steal is shown in its own column). Excluded: the test\'s process tree, from the job step\'s shell down, and every process in the PostgreSQL service container\'s cgroup. Counted as outside load: everything else, including the runner agent, dockerd, containerd and its shims, and the sampler itself. A process\'s share is the change of utime + stime from /proc/<pid>/stat over the interval, divided by the number of logical processors. A run\'s mean is the mean of the 1 s samples whose interval overlaps the run, in UTC. A run over 15 % voids the attempt; a run with no sample voids it; steal never does; a time limit is a miss. The excluded process IDs of every sample are in nfr033-excluded.csv.',
+    '',
+    'A person records any runner loss, cancel or posted incident before the next start (VOID); the job\'s own timeout is a MISS.',
     '',
   ];
   for (const verdict of verdicts) {
@@ -415,6 +441,7 @@ function judgeCommand(args) {
     }
     lines.push(
       `- Seed: ${verdict.seed ?? 'not printed'}`,
+      `- Seed rule: ${verdict.seedRule}`,
       `- Started (UTC): ${verdict.started ?? 'not printed'}`,
       `- (B) whole-machine mean over the 60 s before the start: ${show(verdict.beforeMeanPercent)} % (${String(verdict.beforeSamples)} samples), ceiling ${String(CEILING_PERCENT)} %`,
       `- p95 (nearest rank): ${show(verdict.p95Ms, 0)} ms, median: ${show(verdict.medianMs, 1)} ms, max: ${show(verdict.maxMs, 0)} ms, limit ${String(verdict.limitMs)} ms`,

@@ -121,7 +121,8 @@ describe('AQP-683 AC-10: pinned actions, and the ref input never inside a script
   it('hands both inputs to the shell through env variables only', () => {
     expect(CODE).toMatch(/^\s+INPUT_REF: \$\{\{ inputs\.ref \}\}$/m);
     expect(CODE).toMatch(/^\s+INPUT_DRY_RUN: \$\{\{ inputs\.dry_run \}\}$/m);
-    const outsideEnv = LINES.filter((line) => /inputs\./.test(line) && !line.trimStart().startsWith('#') && !/^\s+INPUT_(REF|DRY_RUN): /.test(line));
+    expect(CODE).toMatch(/^\s+INPUT_RECORD_HEAD: \$\{\{ inputs\.record_head \}\}$/m);
+    const outsideEnv = LINES.filter((line) => /inputs\./.test(line) && !line.trimStart().startsWith('#') && !/^\s+INPUT_(REF|RECORD_HEAD|DRY_RUN): /.test(line));
     // The one other place the ref may appear is the `ref:` of the check-out step: it is a git ref for the action, not shell text.
     expect(outsideEnv.every((line) => /^\s+ref: \$\{\{ inputs\.ref \}\}$/.test(line))).toBe(true);
   });
@@ -147,7 +148,7 @@ describe('AQP-683 AC-11: no switch turns voiding on (C) into "report only"', () 
 
   it('has exactly two inputs, the ref and the dry run, and neither is passed to the helper', () => {
     const names = [...onBlock().matchAll(/^ {6}(\w+):$/gm)].map((match) => match[1]);
-    expect(names).toEqual(['ref', 'dry_run']);
+    expect(names).toEqual(['ref', 'record_head', 'dry_run']);
     expect(runBlocks().filter((block) => block.includes('NFR033_TOOL') && /INPUT_|inputs/.test(block))).toEqual([]);
   });
 
@@ -182,7 +183,7 @@ describe('AQP-683 review: no cache, only branches of this repository, an exact h
 
   it('checks out the whole history and stops with a set-up error unless the head is the tip of, or reachable from, an origin branch', () => {
     expect(CODE).toMatch(/path: repo\n(?:\s+#.*\n)*\s+fetch-depth: 0\n/);
-    const naming = runBlocks().find((block) => block.includes('RECORD_HEAD')) ?? '';
+    const naming = runBlocks().find((block) => block.includes('git branch -r --contains')) ?? '';
     expect(naming).toContain("fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'");
     expect(naming).toMatch(/branches="\$\(git branch -r --contains "\$\{head\}"/);
     expect(naming).toMatch(/if \[\[ -z "\$\{branches\}" \]\]; then\n\s+echo "::error::Set-up error[^\n]*\n\s+exit 1/);
@@ -193,12 +194,46 @@ describe('AQP-683 review: no cache, only branches of this repository, an exact h
   it('calls a head of record only for the named head or an identical tree, with no diff of selected folders', () => {
     expect(CODE).not.toMatch(/git diff/);
     expect(CODE).not.toMatch(/--\s+src\b|prisma tests\/perf/);
-    const naming = runBlocks().find((block) => block.includes('RECORD_HEAD')) ?? '';
-    expect(naming).toContain('[[ "${head}" == "${RECORD_HEAD}" ]]');
+    const naming = runBlocks().find((block) => block.includes('git branch -r --contains')) ?? '';
+    expect(naming).toContain('[[ "${head}" == "${INPUT_RECORD_HEAD}" ]]');
+    expect(naming).toContain('[[ "${head_tree}" == "${record_tree}" ]]');
     expect(naming).toContain('git rev-parse "${head}^{tree}"');
-    expect(naming).toContain('git rev-parse "${RECORD_HEAD}^{tree}"');
+    expect(naming).toContain('git rev-parse "${INPUT_RECORD_HEAD}^{tree}"');
     expect(naming).toContain('class="ANOTHER HEAD (not of record)"');
     // A dry run is refused on an of-record head and nowhere else.
     expect(naming).toMatch(/if \[\[ "\$\{of_record\}" == "yes" && "\$\{INPUT_DRY_RUN\}" == "true" \]\]; then\n\s+echo "::error::[^\n]*\n\s+exit 1/);
+  });
+});
+
+describe('AQP-683 note 7: the record head is an input, and the verdict result is read from the JSON result of vitest', () => {
+  it('has a required record_head input, validated as 40 hex digits and passed to the shell only as an env variable', () => {
+    expect(onBlock()).toMatch(/^ {6}record_head:\n(?: {8}.*\n)*? {8}required: true\n(?: {8}.*\n)*? {8}type: string\n/m);
+    const declare = runBlocks().find((block) => block.includes('INPUT_REF')) ?? '';
+    expect(declare).toContain('"${INPUT_RECORD_HEAD}" =~ ^[0-9a-f]{40}$');
+  });
+
+  it('has no fixed 40-digit commit anywhere but in the pins of the actions, and no RECORD_HEAD constant', () => {
+    expect(CODE).not.toMatch(/\bRECORD_HEAD:/);
+    const fixed = CODE.split('\n').filter((line) => /\b[0-9a-f]{40}\b/.test(line) && !/^\s*(?:- )?uses: /.test(line));
+    expect(fixed).toEqual([]);
+    expect(CODE).not.toMatch(/\$\{RECORD_HEAD\}/);
+  });
+
+  it('prints both commits and both trees, and writes them for the record', () => {
+    const naming = runBlocks().find((block) => block.includes('git branch -r --contains')) ?? '';
+    for (const key of ['head_commit=', 'head_tree=', 'record_head_commit=', 'record_head_tree=']) expect(naming).toContain(key);
+    expect(naming).toContain('Head under test: commit');
+    expect(naming).toContain('Record head: commit');
+  });
+
+  it('decides a verdict file from numbers and the JSON result, with no matching of free log text such as a time-limit wording', () => {
+    const helper = read('.github/scripts/nfr033-load.mjs');
+    expect(helper).not.toMatch(/TIME_LIMIT|log\.text|timed out|57014|statement timeout/i);
+    expect(helper).toContain("testResults.flatMap((file) => file.assertionResults)");
+  });
+
+  it('runs each verdict file with the default and the JSON reporter, so the judge reads the per-test result of vitest itself', () => {
+    const verdicts = runBlocks().find((block) => block.includes('run_verdict()')) ?? '';
+    expect(verdicts).toContain('--reporter=default --reporter=json --outputFile.json="${NFR033_OUT}/nfr033-${key}.json"');
   });
 });

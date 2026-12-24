@@ -22,6 +22,7 @@ interface Verdict {
   readonly key: string;
   readonly word: string;
   readonly cause: string;
+  readonly seedRule: string;
   readonly p95Ms: number | null;
   readonly runs: ReadonlyArray<{ readonly run: number; readonly samples: number; readonly outsidePercent: number | null; readonly stealPercent: number | null }>;
 }
@@ -38,6 +39,10 @@ interface Scenario {
   readonly revertExtra?: string;
   readonly revertExit?: string;
   readonly noPreview?: boolean;
+  /** The seed test in vitest's JSON result of the revert file: 'passed' (the default), 'failed', 'skipped', no test of that title ('absent'), no file ('missing') or a file that is not JSON ('unreadable'). */
+  readonly seed?: 'passed' | 'failed' | 'skipped' | 'absent' | 'missing' | 'unreadable';
+  /** The preview file's JSON, which the judge must ignore: a failed test with the seed title. */
+  readonly previewJsonFailsSeedTitle?: boolean;
 }
 
 const stamp = (milliseconds: number): string => new Date(milliseconds).toISOString();
@@ -80,6 +85,12 @@ function judge(scenario: Scenario): { readonly revert: Verdict; readonly preview
     writeFileSync(`${dir}/nfr033-preview.log`, logFor(20, () => 500));
     writeFileSync(`${dir}/nfr033-preview.exit`, '0\n');
   }
+  const seed = scenario.seed ?? 'passed';
+  const timed = { title: '20 reverts, each putting back every cell', status: 'passed' };
+  const seedTest = { title: 'holds the volume of NFR-011: 500 customers, 50 items, a cell for each pair', status: seed };
+  if (seed === 'unreadable') writeFileSync(`${dir}/nfr033-revert.json`, '{ not json');
+  else if (seed !== 'missing') writeFileSync(`${dir}/nfr033-revert.json`, JSON.stringify({ testResults: [{ assertionResults: seed === 'absent' ? [timed] : [seedTest, timed] }] }));
+  if (scenario.previewJsonFailsSeedTitle === true && scenario.noPreview !== true) writeFileSync(`${dir}/nfr033-preview.json`, JSON.stringify({ testResults: [{ assertionResults: [{ title: 'holds the volume of NFR-011', status: 'failed' }] }] }));
   writeFileSync(`${dir}/nfr033-class.txt`, 'OF RECORD (the head named in C15)\n');
   execFileSync(process.execPath, [SCRIPT, 'judge', '--out', dir, '--cpus', String(CPUS), '--runner-pid', '100'], { stdio: 'pipe' });
   const record = JSON.parse(readFileSync(`${dir}/nfr033-record.json`, 'utf8')) as { verdicts: Verdict[] };
@@ -151,12 +162,71 @@ describe('AQP-683 AC-4: the durations decide a miss only after the sampler has d
     expect(revert.word).toBe('VOID');
   });
 
-  it('is a MISS for a time limit that stops the file early, and a void for an early stop with no time limit named', () => {
-    expect(judge({ total: quiet(5), runs: 12, revertExit: '1', revertExtra: 'Error: Test timed out in 900000ms.\n' }).revert.word).toBe('MISS');
-    expect(judge({ total: quiet(5), runs: 12, revertExit: '1', revertExtra: 'Error: the wrong database was refused.\n' }).revert.word).toBe('VOID');
-    expect(judge({ total: quiet(5), runs: 12, revertExit: '1', revertExtra: 'error: canceling statement due to statement timeout (57014)\n' }).revert.word).toBe('MISS');
+  it('is a MISS when fewer than 20 runs were printed, whatever the log says about why, with no text matching', () => {
+    expect(judge({ total: quiet(5), runs: 12, revertExit: '1', revertExtra: 'Error: the wrong database was refused.\n' }).revert.word).toBe('MISS');
+    expect(judge({ total: quiet(5), runs: 12, revertExit: '1', revertExtra: 'Error: Test timed out in 900000ms. 57014 statement timeout\n' }).revert.word).toBe('MISS');
+    expect(judge({ total: quiet(5), runs: 12, revertExit: '1' }).revert.cause).toContain('12 of 20');
   });
 
+  it('is VOID, set-up, when no timed run was printed', () => {
+    const { revert } = judge({ total: quiet(5), runs: 0, revertExit: '1', revertExtra: 'Error: Test timed out in 900000ms.\n' });
+    expect(revert.word).toBe('VOID');
+    expect(revert.cause).toBe('set-up: no timed run');
+  });
+
+  it('is a MISS when all 20 runs are within the limit and the test command still exits non-zero', () => {
+    const { revert } = judge({ total: quiet(5), revertExit: '1' });
+    expect(revert.word).toBe('MISS');
+    expect(revert.cause).toContain('exit code 1');
+  });
+
+  it('decides the sampler before the durations before the exit code: a void beats a miss, a miss beats a non-zero exit', () => {
+    expect(judge({ total: quiet(30), runs: 12, revertExit: '1' }).revert.word).toBe('VOID');
+    expect(judge({ total: quiet(5), durationMs: () => 6000, revertExit: '1' }).revert.cause).toContain('over the limit');
+  });
+});
+
+describe('AQP-683 note 7 (iv): a failed seed-count test is VOID, read from the JSON result and never from log text', () => {
+  it('is VOID, lighter seed, when the seed test did not pass, even though all 20 runs are printed and clean', () => {
+    const { revert, preview } = judge({ total: quiet(5), seed: 'failed' });
+    expect(revert.word).toBe('VOID');
+    expect(revert.cause).toContain('lighter seed, not of record');
+    expect(preview.word).toBe('READING');
+  });
+
+  it('treats a seed test that was skipped as not checked, so not passed, and VOID', () => {
+    expect(judge({ total: quiet(5), seed: 'skipped' }).revert.word).toBe('VOID');
+  });
+
+  it('is not moved by the log: a log that names the seed test and a failure is a reading while the JSON says passed', () => {
+    const { revert } = judge({ total: quiet(5), seed: 'passed', revertExtra: 'FAIL holds the volume of NFR-011 AssertionError: expected 12 to be 50\n' });
+    expect(revert.word).toBe('READING');
+  });
+
+  it('puts (iv) after the sampler rules and before the miss rules', () => {
+    expect(judge({ total: quiet(30), seed: 'failed' }).revert.cause).toContain('(C)');
+    expect(judge({ total: quiet(5), seed: 'failed', durationMs: () => 9000 }).revert.word).toBe('VOID');
+    expect(judge({ total: quiet(5), seed: 'failed', runs: 12 }).revert.word).toBe('VOID');
+  });
+
+  it('cannot check the seed when the JSON is missing, unreadable or has no such test: a MISS if runs were printed, a VOID if none', () => {
+    for (const seed of ['missing', 'unreadable', 'absent'] as const) {
+      const clean = judge({ total: quiet(5), seed });
+      expect(clean.revert.word, seed).toBe('READING');
+      expect(clean.revert.seedRule, seed).toMatch(/could not be checked/);
+      expect(judge({ total: quiet(5), seed, runs: 12 }).revert.word, seed).toBe('MISS');
+      expect(judge({ total: quiet(5), seed, runs: 0 }).revert.word, seed).toBe('VOID');
+    }
+  });
+
+  it('applies no seed rule to the preview file, which has no seed test, and says so', () => {
+    const { preview } = judge({ total: quiet(5), previewJsonFailsSeedTitle: true });
+    expect(preview.word).toBe('READING');
+    expect(preview.seedRule).toContain('not applicable');
+  });
+});
+
+describe('AQP-683 AC-4: verdicts that did not start', () => {
   it('lists a verdict that did not start as NOT STARTED, which is not a void', () => {
     const { revert, preview } = judge({ total: quiet(5), noPreview: true });
     expect(revert.word).toBe('READING');
