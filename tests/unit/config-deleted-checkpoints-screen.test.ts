@@ -167,7 +167,8 @@ describe('AC-C38-1: the table and the cards (mock-up SCR-21, state bin)', () => 
     for (const group of html.split('<div class="flex flex-col items-start gap-s-2">').slice(1)) {
       expect(group.indexOf('data-action="restore"')).toBeGreaterThanOrEqual(0);
       expect(group.indexOf('data-action="restore"')).toBeLessThan(group.indexOf('data-action="purge"'));
-      expect(group.match(/class="[^"]*\bh-9\b[^"]*"/g)?.length).toBeGreaterThanOrEqual(2);
+      // 36 px: the row control token (the bare h-9 draws nothing in this theme)
+      expect(group.match(/class="[^"]*\bh-\(--control-h-row\)[^"]*"/g)?.length).toBeGreaterThanOrEqual(2);
     }
   });
 

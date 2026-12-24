@@ -273,7 +273,7 @@ export function CheckpointsScreen() {
         <Card className="min-w-0 flex-1" aria-busy={data.status === 'loading' || undefined}>
           <CardHeader>
             <CardTitle>{LIST_TITLE}</CardTitle>
-            <Button asChild variant="secondary" className="ml-auto h-9">
+            <Button asChild variant="secondary" className="ml-auto h-(--control-h-row)">
               <Link href={DELETED_CHECKPOINTS_PATH}>
                 <Icon icon={Trash2} />
                 {OPEN_BUTTON}
