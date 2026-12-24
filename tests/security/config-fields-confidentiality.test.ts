@@ -121,6 +121,20 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/components/features/config/use-revert.ts',
     'src/components/features/config/use-save-checkpoint.ts',
     'src/server/services/config-checkpoint-service.ts',
+    // CR-03 C3-8 (AQP-678): the Deleted checkpoints page and its error boundary, its two routes, the table, the Restore dialog and the hooks that import the client module, the repository and the service. The page and the
+    // routes are the Admin's alone (the manifest), the repository and the service are on the Engineer import block list (`engineer-import-rule.test.ts`), and the answers hold a checkpoint's name, its numbers, two
+    // times and two people's names, never a snapshot, a hash or a formula.
+    'src/app/(portal)/config/checkpoints/deleted/error.tsx',
+    'src/app/(portal)/config/checkpoints/deleted/page.tsx',
+    'src/app/api/v1/config/checkpoints/deleted/[id]/restore/route.ts',
+    'src/app/api/v1/config/checkpoints/deleted/route.ts',
+    'src/components/features/config/deleted-checkpoints-table.tsx',
+    'src/components/features/config/restore-checkpoint-dialog.tsx',
+    'src/components/features/config/use-checkpoint-restore.ts',
+    'src/components/features/config/use-deleted-checkpoints.ts',
+    'src/components/features/config/use-restore.ts',
+    'src/server/repositories/deleted-checkpoint-repository.ts',
+    'src/server/services/deleted-checkpoint-service.ts',
     'src/components/features/config/fields-screen.tsx',
     'src/components/features/config/fields-table.tsx',
     'src/components/features/config/formula-editor-screen.tsx',

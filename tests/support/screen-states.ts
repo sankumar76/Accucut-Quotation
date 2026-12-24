@@ -223,6 +223,17 @@ export const DATA_SCREENS: ReadonlyArray<DataScreen> = [
     },
   },
   {
+    page: '/config/checkpoints/deleted',
+    screen: 'SCR-21',
+    states: {
+      loading: proof(`${FEATURES}config/deleted-checkpoints-screen.tsx`, 'SkeletonBlock'),
+      empty: proof(`${FEATURES}config/deleted-checkpoints-screen.tsx`, 'EmptyState'),
+      noMatch: na(NO_SEARCH),
+      errorLoad: proof(`${FEATURES}config/deleted-checkpoints-screen.tsx`, 'ErrorState'),
+      saved: proof(`${FEATURES}config/deleted-checkpoints-screen.tsx`, 'restoredTitle('),
+    },
+  },
+  {
     page: '/users',
     screen: 'SCR-14',
     states: {

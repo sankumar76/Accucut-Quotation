@@ -26,6 +26,11 @@ export function checkpointCall(method: HttpMethod, path: string): ValidCall | un
       return { id: FIRST_VERSION_ID, status: 200 };
     case 'POST /api/v1/config/checkpoints':
       return { id: FIRST_VERSION_ID, body: { name: '' }, status: 422 };
+    // CR-03 C3-8: the list of the deleted checkpoints is a read, 200; a restore of an ID that is no deleted checkpoint is refused 404 before the password is asked for, so it repeats as often as the scan needs.
+    case 'GET /api/v1/config/checkpoints/deleted':
+      return { id: FIRST_VERSION_ID, status: 200 };
+    case 'POST /api/v1/config/checkpoints/deleted/[id]/restore':
+      return { id: FIRST_VERSION_ID, body: { password: HARNESS_PASSWORD }, status: 404 };
     case 'POST /api/v1/config/versions/[id]/revert':
       return { id: FIRST_VERSION_ID, body: { password: HARNESS_PASSWORD, baseVersion: STALE_BASE }, status: 409 };
     case 'DELETE /api/v1/config/checkpoints/[id]':

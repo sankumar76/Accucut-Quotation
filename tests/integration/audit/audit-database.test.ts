@@ -248,6 +248,8 @@ describe('AC-3: one test per event type (the wired events of the registry: six u
     'config.reverted': 'tests/integration/config/checkpoints-revert.test.ts',
     // CR-03 C3-7: a checkpoint deleted (hidden); the one test is the delete's own, against the real checkpoint table and its guard.
     'config.checkpoint_hidden': 'tests/integration/config/checkpoints-delete.test.ts',
+    // CR-03 C3-8: a checkpoint restored; the one test is the restore's own, against the real checkpoint table and its guard.
+    'config.checkpoint_restored': 'tests/integration/config/checkpoints-restore.test.ts',
   };
 
   it('has a scenario for every event the registry wires, and for no other', () => {

@@ -51,6 +51,36 @@ export const checkpointSchema = z.strictObject({
 /** `GET /api/v1/config/checkpoints`: every checkpoint that has not been deleted, newest first. */
 export const checkpointsSchema = z.strictObject({ checkpoints: z.array(checkpointSchema).readonly() });
 
+/**
+ * `GET /api/v1/config/checkpoints/deleted` (CR-03, AQP-678): one deleted checkpoint. The same facts as a listed one, when it was deleted (an ISO 8601 instant in UTC) and by whom, and `matchesCurrent`, the server's
+ * answer to "does it hold the state the portal is in now". There is no key for a name clash (a name is unique across the list and Deleted checkpoints together, DL-959), none for a snapshot, a hash or a rate (NFR-002),
+ * and no `protected` (the original configuration is never deleted).
+ */
+export const deletedCheckpointSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().min(1),
+  versionNumber: z.number().int().min(1),
+  savedAt: z.iso.datetime(),
+  savedBy: z.string().min(1).nullable(),
+  deletedAt: z.iso.datetime(),
+  deletedBy: z.string().min(1),
+  kind: z.enum(['MANUAL', 'AUTO_BEFORE_REVERT']),
+  scope: z.enum(['configuration-and-masters', 'configuration-only']),
+  matchesCurrent: z.boolean(),
+});
+
+/** `GET /api/v1/config/checkpoints/deleted`: every deleted checkpoint, newest deleted first. */
+export const deletedCheckpointsSchema = z.strictObject({ checkpoints: z.array(deletedCheckpointSchema).readonly() });
+
+/** The path parameter of `POST /api/v1/config/checkpoints/deleted/{id}/restore`: a checkpoint's ID, which is a UUID. */
+export const deletedCheckpointIdParamsSchema = z.strictObject({ id: z.uuid() });
+
+/** `POST /api/v1/config/checkpoints/deleted/{id}/restore`: the person's own password (the step-up) and nothing else. */
+export const restoreCheckpointBodySchema = z.strictObject({ password: stepUpPasswordSchema });
+
+/** `POST /api/v1/config/checkpoints/deleted/{id}/restore`: the checkpoint as the main list shows it, listed again. */
+export const restoreCheckpointAnswerSchema = z.strictObject({ checkpoint: checkpointSchema });
+
 /** `POST /api/v1/config/versions/{id}/revert`: the number of the version the revert made, the number it copied and the ID of the version that was latest before it (the target of the undo). */
 export const revertAnswerSchema = z.strictObject({
   version: z.number().int().min(1),
