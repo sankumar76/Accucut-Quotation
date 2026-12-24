@@ -348,6 +348,9 @@ test.describe('the Admin', () => {
     await expect(password).toHaveAttribute('aria-describedby', /revert-password-hint/);
     await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
     await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toBeDisabled();
+    // The polite line says how the check ended, and the state of the check chooses it (not the password's phase).
+    const checkDone = dialog.getByRole('status');
+    await expect(checkDone).toHaveText('The check is done. What this revert changes is below.');
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
 
@@ -357,6 +360,7 @@ test.describe('the Admin', () => {
     await expect(dialog.getByText('That password is not correct. Try again.')).toBeVisible();
     await expect(password).toBeFocused();
     await expect(password).toHaveValue('');
+    await expect(checkDone).toHaveText('The check is done. What this revert changes is below.');
     expect(sent.map((request) => request.body)).toEqual([{ password: WRONG, baseVersion: 9, baseMasterState: MASTER_STATE }]);
     expect(sent[0]?.path).toBe(`/api/v1/config/checkpoints/${id(2)}/revert`);
 
@@ -411,6 +415,7 @@ test.describe('the Admin', () => {
     const dialog = dialogOf(page);
     await expect(dialog.getByRole('heading', { name: 'Cannot revert to "Before AY insert" yet' })).toBeVisible();
     await expect(dialog).toContainText('The revert has not started, and your password was not asked for. Fix the points below, then try again.');
+    await expect(dialog.getByRole('status')).toHaveText('The check is done. Cannot revert yet. The points to fix are below.');
     await expect(dialog.getByRole('heading', { name: 'A material that this checkpoint does not have is in use' })).toBeVisible();
     await expect(dialog).toContainText('Brushed grey sheet: used by 2 open estimates');
     await expect(dialog).toContainText('and 4 more. Fix these first, then try again to see the rest.');
@@ -438,6 +443,7 @@ test.describe('the Admin', () => {
     // The title of the notice and its sentence are two elements (the mock-up draws them so), so each is read on its own.
     await expect(dialog).toContainText('Nothing to revert.');
     await expect(dialog).toContainText('A revert to this checkpoint would change nothing.');
+    await expect(dialog.getByRole('status')).toHaveText('The check is done. Nothing to revert.');
     await expect(dialog.getByLabel('Your password')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Back to the list' }).click();
     await expect(dialog).toHaveCount(0);

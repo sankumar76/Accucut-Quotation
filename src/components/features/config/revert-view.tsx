@@ -16,7 +16,7 @@ import { dialogShape, dialogState, focusTargetAfterAnswer, retryKeepingFocus, ti
 import { RevertDetails, RevertLead } from './revert-body';
 import {
   BACK_TO_LIST,
-  CHECK_DONE_LINE,
+  checkDoneLine,
   CLOSE_LABEL,
   KEEP_LABEL,
   NOTHING_TITLE,
@@ -117,7 +117,7 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
       </AlertDialogHeader>
       {state === 'checking' ? <Placeholders /> : null}
       <p role="status" className="sr-only">
-        {answered !== null && phase.kind === 'confirm' ? CHECK_DONE_LINE : ''}
+        {checkDoneLine(state)}
       </p>
       <RevertDetails state={state} preview={answered} />
       {locked === null ? null : <Notice tone="danger">{locked}</Notice>}

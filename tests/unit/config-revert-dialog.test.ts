@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RevertDetails, RevertLead } from '@/components/features/config/revert-body';
 import { RevertedNoticeBody } from '@/components/features/config/revert-result-notice';
+import { checkDoneLine } from '@/components/features/config/revert-texts';
 import type { RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 import type { RevertPhase } from '@/lib/config/checkpoints-phase';
 import { dialogShape, dialogState, focusTargetAfterAnswer, movesFocusToSafeButton, phaseAfterPreview, readyShape, retryKeepingFocus, titleKind, type DialogState, type PreviewPhase } from '@/lib/config/revert-dialog-model';
@@ -405,5 +406,32 @@ describe('AC-10 (QLT-02, QLT-04): where focus goes in the dialog', () => {
   it('focus moves to the one button the dialog still offers when a state arrives that removes the password field and Revert (something changed, a refusal after the password, no answer)', () => {
     const states: readonly DialogState[] = ['checking', 'check-failed', 'ready', 'nothing-to-revert', 'refused', 'changed', 'stopped', 'gone', 'undo-deleted'];
     expect(states.filter(movesFocusToSafeButton)).toEqual(['changed', 'stopped']);
+  });
+});
+
+describe('AC-C35-1 (QLT-03, the delivery lead\'s words of 2026-12-24): the polite status line is chosen from the state of the check', () => {
+  const READY = 'The check is done. What this revert changes is below.';
+  const NOTHING = 'The check is done. Nothing to revert.';
+  const REFUSED = 'The check is done. Cannot revert yet. The points to fix are below.';
+
+  const lineFor = (value: PreviewPhase, revert: RevertPhase = CONFIRM): string => checkDoneLine(dialogState(value, revert, false));
+
+  it('says each answer in its own words, and nothing in every other state', () => {
+    expect(lineFor(answered(preview()))).toBe(READY);
+    expect(lineFor(answered(preview({ checkpoint: { id: ID, name: 'Original configuration', scope: 'configuration-only' }, configuration: { copiedFrom: 1, newVersion: 10 }, masters: null, estimates: null })))).toBe(READY);
+    expect(lineFor(answered(preview({ outcome: 'nothing-to-revert', configuration: null, masters: null, estimates: null })))).toBe(NOTHING);
+    expect(lineFor(answered(preview({ outcome: 'refused', configuration: null, masters: null, estimates: null, refusals: { materialsInUse: { total: 0, rows: [] }, nameCollisions: { total: 0, rows: [] }, fieldsWithoutRate: { total: 1, rows: [{ letter: 'AW', label: 'Foam Cost' }] } } })))).toBe(REFUSED);
+    expect(lineFor({ kind: 'checking' })).toBe('');
+    expect(lineFor({ kind: 'check-failed' })).toBe('');
+    expect(lineFor({ kind: 'gone', httpStatus: 404, message: 'That checkpoint is not in the list.' })).toBe('');
+    expect(lineFor(answered(preview()), { kind: 'changed' })).toBe('');
+    expect(lineFor(answered(preview()), { kind: 'stopped', message: 'x' })).toBe('');
+    expect(lineFor(answered(preview()), { kind: 'unconfirmed' })).toBe('');
+  });
+
+  it('stays the same through saving, a wrong password and a lockout, so it is not announced again', () => {
+    const value = answered(preview());
+    const phases: readonly RevertPhase[] = [CONFIRM, { kind: 'saving' }, CONFIRM, { kind: 'saving' }, { kind: 'locked', message: 'x' }];
+    expect(phases.map((phase) => lineFor(value, phase))).toEqual([READY, READY, READY, READY, READY]);
   });
 });

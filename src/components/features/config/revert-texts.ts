@@ -1,3 +1,4 @@
+import type { DialogState } from '@/lib/config/revert-dialog-model';
 import type { ListCounts, RevertEstimateCounts, RevertMasterCounts } from '@/lib/config/revert-preview-client';
 
 /**
@@ -25,6 +26,19 @@ export const OPEN_DELETED = 'Open Deleted checkpoints';
 /** Checking, and the failed check. The check only reads: "nothing was changed" is certain, and the password was not asked for. */
 export const CHECKING_LINE = 'Checking what this revert would change. This check does not change anything.';
 export const CHECK_DONE_LINE = 'The check is done. What this revert changes is below.';
+export const CHECK_DONE_NOTHING_LINE = 'The check is done. Nothing to revert.';
+export const CHECK_DONE_REFUSED_LINE = 'The check is done. Cannot revert yet. The points to fix are below.';
+
+/**
+ * The polite line that tells a screen reader how the check ended (the delivery lead's words, 2026-12-24; the region is on the page, empty, from the first render). It is chosen from the state of the check and
+ * not from the phase of the password, so it is the same through saving, a wrong password and a lockout and is announced once; a new check (Try again, or the dialog opened again) announces it again.
+ */
+export function checkDoneLine(state: DialogState): string {
+  if (state === 'ready') return CHECK_DONE_LINE;
+  if (state === 'nothing-to-revert') return CHECK_DONE_NOTHING_LINE;
+  if (state === 'refused') return CHECK_DONE_REFUSED_LINE;
+  return '';
+}
 export const CHECK_FAILED_TITLE = 'We could not check what this revert would change.';
 export const CHECK_FAILED_LINE = 'The portal is busy or did not answer. This was only a check: nothing was changed, and your password was not asked for. Try again.';
 
