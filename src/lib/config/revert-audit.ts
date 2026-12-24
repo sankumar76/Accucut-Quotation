@@ -4,7 +4,7 @@ import { describeRevertAfter, type RevertAuditAfter } from './revert';
  * What the audit entry of a revert keeps and says about master data (CR-03, AQP-673 C3-4; ADR-022 Decision 3 "Audit"; ux-spec SCR-21 for CR-03, part 6, and the SCR-16 mock-up). Pure: no database, no clock.
  *
  * **Counts only.** A revert entry holds, per list, how many rows changed, were added and were removed, and whether the target held master data at all. It has no key for a rate, a price, a name or a formula (NFR-002, NFR-042):
- * the values go in the `master.*` entries, one per changed row, which the Admin reads in the same history. The shapes below are the stored JSON; `audit-events.ts` holds the matching schemas. They are the same five lists and the
+ * the values go in the `master.*` entries, one per changed master record, which the Admin reads in the same history. The shapes below are the stored JSON; `audit-events.ts` holds the matching schemas. They are the same five lists and the
  * same three counts as the revert's plan (`RevertMasterCounts` in `revert-plan-types.ts`), so the plan's counts are handed to the entry as they are.
  */
 
@@ -44,7 +44,10 @@ export interface RevertAuditAfterWithMasters {
 /** The two stored forms an entry can have. The log is immutable, so the older one stays readable for good. */
 export type RevertAuditAfterStored = RevertAuditAfter | RevertAuditAfterWithMasters;
 
-/** How many master rows a revert changed in all: the number of `master.*` entries it writes besides its own (AC-C34-2). */
+/**
+ * How many master cells and currencies a revert changed in all: the total the notice and the counts of the entry give. It is **not** the number of `master.*` entries: the revert writes one entry per master **record**
+ * changed (AC-C34-2; ADR-022 Addendum 4 point 2 (b)), so a customer with two changed rates is one entry and the pair of exchange rates is one entry, however many of their cells and currencies this counts.
+ */
 export function changedRowTotal(counts: RevertAuditCounts): number {
   return REVERT_AUDIT_LISTS.reduce((sum, list) => sum + counts[list].changed + counts[list].added + counts[list].removed, 0);
 }

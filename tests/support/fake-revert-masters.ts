@@ -33,6 +33,7 @@ export function createFakeRevertMasters(): FakeRevertMasters {
       lockMaterialsForRemoval: () => Promise.resolve(),
       countOpenEstimatesByMaterial: () => Promise.resolve(new Map()),
       listHeldNames: () => Promise.resolve({ materials: [], treatments: [] }),
+      listCustomerLabels: () => Promise.resolve(new Map()),
     },
   };
 }
