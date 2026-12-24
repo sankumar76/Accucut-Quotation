@@ -36,6 +36,7 @@ vi.mock('@/server/composition', async () => {
     getUserService: () => shared.userService,
     getConfigReadService: () => shared.configReadService,
     getConfigCheckpointService: () => shared.configCheckpointService,
+    getDeletedCheckpointService: () => shared.deletedCheckpointService,
   };
 });
 

@@ -101,7 +101,7 @@ describe('STORY-10.07 AC-4: Try again asks the server again', () => {
 });
 
 describe('STORY-10.07 AC-7: no copy of the shared parts', () => {
-  it.each(['assign', 'config/checkpoints', 'estimates/[code]', 'estimates/[code]/costs/[slNo]', 'estimates/[code]/export'])('%s/error.tsx draws the shared RouteLoadError and nothing of its own', (folder) => {
+  it.each(['assign', 'config/checkpoints', 'config/checkpoints/deleted', 'estimates/[code]', 'estimates/[code]/costs/[slNo]', 'estimates/[code]/export'])('%s/error.tsx draws the shared RouteLoadError and nothing of its own', (folder) => {
     const source = readFileSync(`src/app/(portal)/${folder}/error.tsx`, 'utf8');
     expect(source).toContain('RouteLoadError');
     expect(source).not.toMatch(/ErrorState|<Button|<Card|PageHeader/);

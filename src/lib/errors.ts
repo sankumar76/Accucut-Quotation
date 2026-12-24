@@ -221,6 +221,12 @@ export class RevertRefusedError extends AppError {
   }
 }
 
+/** The `code` of the 409 of the "Original configuration" checkpoint, which is never deleted (CR-03, AQP-675; OQ-PM-38 A). No password was asked for. */
+export const CHECKPOINT_PROTECTED_CODE = 'CHECKPOINT_PROTECTED';
+
+/** The `code` of the 409 of a checkpoint another change holds: a revert to it, or another delete of it, is running (CR-03, AQP-675; ADR-022 Decision 4 step 5.1). The refused call did not wait. */
+export const CHECKPOINT_BUSY_CODE = 'CHECKPOINT_BUSY';
+
 /** A password that does not meet the rule (STORY-01.05 AC-2, FR-098): the 422 names the part that failed, under the field it belongs to. */
 export const PASSWORD_RULE_CODE = 'PASSWORD_RULE';
 

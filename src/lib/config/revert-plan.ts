@@ -87,7 +87,7 @@ function planConfigurationOnly(input: PlanMasterRevertInput, configurationEqual:
 }
 
 /**
- * The customers the apply gives the restored default to (#1203 review QLT-04): those today holds a cell for that the target does not hold at all, i.e. a customer added after the checkpoint. The same set `planCustomerRates`
+ * The customers the apply gives the restored default to (QLT-04 of the review of PR 1203): those today holds a cell for that the target does not hold at all, i.e. a customer added after the checkpoint. The same set `planCustomerRates`
  * counts `added` for, taken from today's state before any write, so the writes cannot disagree with the counts (a customer whose every cell belonged to a removed item has no row left to find once the apply has removed it).
  */
 export function customersToDefault(current: MasterSnapshot, target: MasterSnapshot): ReadonlyArray<string> {

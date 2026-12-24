@@ -10,8 +10,10 @@ import { createSettingsService, type SettingsService } from '../../src/server/se
 import { createConfigEditService, type ConfigEditService } from '../../src/server/services/config-edit-service';
 import { automaticCheckpointName } from '../../src/lib/config/auto-checkpoint-name';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '../../src/server/services/config-checkpoint-service';
+import { createDeletedCheckpointService, type DeletedCheckpointService } from '../../src/server/services/deleted-checkpoint-service';
 import { createConfigStructureService, type ConfigStructureService } from '../../src/server/services/config-structure-service';
 import { createFakeCheckpointRepository, type FakeCheckpointRepository } from './fake-checkpoints';
+import { createFakeDeletedCheckpointRepository, type FakeDeletedCheckpointRepository } from './fake-deleted-checkpoints';
 import { createFakeMasterSnapshotRepository, type FakeMasterSnapshotRepository } from './fake-master-snapshots';
 import { createFakeRevertMasters } from './fake-revert-masters';
 import { createConfigReadService, type ConfigReadService } from '../../src/server/services/config-read-service';
@@ -134,6 +136,10 @@ export interface SessionHarness {
   readonly configCheckpointService: ConfigCheckpointService;
   /** The checkpoints behind it: its members are plain functions, so a test can spy on each one. */
   readonly checkpointRepository: FakeCheckpointRepository;
+  /** Deleted checkpoints and Restore (CR-03, AQP-678) over the same checkpoints, the real step-up check and the audit world (`getDeletedCheckpointService` in the composition mock). */
+  readonly deletedCheckpointService: DeletedCheckpointService;
+  /** The deleted checkpoints behind it: its members are plain functions, so a test can spy on each one. */
+  readonly deletedCheckpointRepository: FakeDeletedCheckpointRepository;
   readonly masterSnapshots: FakeMasterSnapshotRepository;
   /** The in-memory configuration versions behind `configReadService`: its members are plain functions, so a test can spy on each one. */
   readonly configRepository: ConfigRepository;
@@ -252,6 +258,7 @@ export function createSessionHarness(): SessionHarness {
   const configRepository = createFakeConfigRepository();
   const masterSnapshots = createFakeMasterSnapshotRepository();
   const checkpointRepository = createFakeCheckpointRepository(configRepository, [], masterSnapshots.hashOf);
+  const deletedCheckpointRepository = createFakeDeletedCheckpointRepository(checkpointRepository);
   // The `job_runs` of STORY-02.09: one good backup two days before the held clock and a daily reading of 62 % free, whose `result` also holds a path and a volume name that no answer may carry.
   const jobRuns = createFakeJobRunRepository([
     { job: 'backup', finishedAt: new Date(SESSION_NOW.getTime() - 2 * MILLISECONDS_PER_DAY), result: { status: 'ok', sizeBytes: 1_000, freeBytes: 620, totalBytes: 1_000, path: JOB_RUN_CANARY_PATH } },
@@ -526,6 +533,8 @@ export function createSessionHarness(): SessionHarness {
       cache: createConfigVersionCache(),
     }),
     checkpointRepository,
+    deletedCheckpointService: createDeletedCheckpointService({ deleted: deletedCheckpointRepository, configurations: configRepository, snapshots: masterSnapshots, stepUp: stepUpService, transactions: auditWorld.transactions, audit: auditService }),
+    deletedCheckpointRepository,
     masterSnapshots,
     mastersService: createMastersService({
       masters,

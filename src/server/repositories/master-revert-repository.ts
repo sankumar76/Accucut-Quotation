@@ -58,7 +58,7 @@ export interface ApplyMasterSnapshotOptions {
    * a row that does not exist is refused before anything is written.
    */
   readonly snapshotId: string;
-  /** The customers the target does not hold, from the plan (`customersToDefault` in `revert-plan.ts`): each gets the restored default for a cell it lacks (#1203 review QLT-04). */
+  /** The customers the target does not hold, from the plan (`customersToDefault` in `revert-plan.ts`): each gets the restored default for a cell it lacks (QLT-04 of the review of PR 1203). */
   readonly customersToDefault: ReadonlyArray<string>;
   /** Runs after each step, inside the transaction. For the fault-injection tests only; production passes nothing. */
   readonly afterStep?: (step: MasterApplyStep) => void | Promise<void>;
@@ -70,7 +70,7 @@ export interface MasterRevertRepository {
   /** Makes the five masters equal `target`, in the steps above, on the caller's transaction. `actorId` is the person recorded on an exchange rate. */
   applyMasterSnapshot(target: MasterSnapshot, actorId: string, tx: Transaction, options: ApplyMasterSnapshotOptions): Promise<void>;
   /**
-   * Step 4 of the revert's statement order (ADR-022 Addendum 3 point 7f, #1203 review QLT-01): takes a row lock (`FOR UPDATE`, in ascending ID order, the order of every multi-material lock in the product) on every
+   * Step 4 of the revert's statement order (ADR-022 Addendum 3 point 7f, QLT-01 of the review of PR 1203): takes a row lock (`FOR UPDATE`, in ascending ID order, the order of every multi-material lock in the product) on every
    * material the apply will remove, **after** the six table locks and **before** the open estimates that use them are counted. A part writer holds its material `FOR SHARE`, which the table locks do not conflict with, so
    * this is what makes the revert wait for a part save in flight and count what it saved; one that starts later waits for the revert and then finds the material deleted. Does nothing for an empty list.
    */

@@ -75,11 +75,14 @@ describe('AC-3: the table (mock-up SCR-21)', () => {
     expect(html).toContain('Configuration version 7');
   });
 
-  it('shows the original checkpoint as made when the portal was installed, with no person, announced to a screen reader as "No person, original configuration"', () => {
+  it('shows the original checkpoint as made when the portal was installed, with its date under it, and no "by" line and no hidden words about a person (ux-spec 0.88)', () => {
     const html = render();
     expect(html).toContain('Made when the portal was installed');
     expect(html).toContain('20/10/2026, 10:00 IST');
-    expect(html).toContain('No person, original configuration');
+    expect(html).not.toContain('No person');
+    // The card's line ends with the time: nothing follows it for this row, and the table cell holds the time under the words.
+    expect(html).toContain('Saved Made when the portal was installed, 20/10/2026, 10:00 IST</p>');
+    expect(html).toMatch(/<span>Made when the portal was installed<\/span><div class="[^"]*">20\/10\/2026, 10:00 IST<\/div>/);
     expect(html).not.toContain('—');
   });
 
