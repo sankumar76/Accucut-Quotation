@@ -271,3 +271,132 @@ describe('AQP-683 (A): the service image is proved by its digest, not by the tag
     expect(env[0]).toBe(service[0]);
   });
 });
+
+describe('AQP-683 notes 8 and 9: the excluded side is two cgroups, the probe runs first, the sampler stops last, each verdict has its own (B)', () => {
+  const HELPER = read('.github/scripts/nfr033-load.mjs');
+  /** The text of one step, from its `- name:` line to the next. */
+  const step = (title: string): string => {
+    const start = LINES.findIndex((line) => /^\s*- name:/.test(line) && line.includes(title));
+    if (start === -1) throw new Error(`No step named ${title}`);
+    const next = LINES.slice(start + 1).findIndex((line) => /^\s*- name:/.test(line));
+    return LINES.slice(start, next === -1 ? undefined : start + 1 + next).join('\n');
+  };
+  const at = (title: string): number => LINES.findIndex((line) => /^\s*- name:/.test(line) && line.includes(title));
+
+  it('makes the test cgroup before the sampler starts, needs cgroup v2 and sudo, and a failure is a set-up error with no reading', () => {
+    const make = step('Make the test cgroup');
+    expect(make).toContain('stat -fc %T /sys/fs/cgroup');
+    expect(make).toContain('cgroup2fs');
+    expect(make).toContain('sudo mkdir /sys/fs/cgroup/nfr033-test');
+    expect(make).toMatch(/::error::Set-up error[^\n]*\n\s+exit 1/);
+    expect(at('Make the test cgroup')).toBeLessThan(at('Start the load sampler'));
+  });
+
+  it('proves the cgroup works the way the job uses it: sudo for the write, a real move of a throwaway process, an empty cgroup after, cpu.stat read as the runner user', () => {
+    const make = step('Make the test cgroup');
+    // The write is tested with sudo (the directory is root's); no plain `-w` test as the runner user stands in for it.
+    expect(make).toContain('sudo test -w /sys/fs/cgroup/nfr033-test/cgroup.procs');
+    expect(make).not.toMatch(/\[\[[^\n]*-w \/sys\/fs\/cgroup/);
+    expect(make).toContain("grep -q '^usage_usec ' /sys/fs/cgroup/nfr033-test/cpu.stat");
+    expect(make).toMatch(/sleep 120 &\n\s+probe_pid="\$!"\n\s+echo "\$\{probe_pid\}" \| sudo tee \/sys\/fs\/cgroup\/nfr033-test\/cgroup\.procs/);
+    expect(make).toContain('grep -qx "${probe_pid}" /sys/fs/cgroup/nfr033-test/cgroup.procs');
+    // Only the process this step started is killed, by its own PID, and the cgroup must then be empty.
+    expect(make).toContain('kill "${probe_pid}"');
+    expect(make).toMatch(/if \[\[ -n "\$\(cat \/sys\/fs\/cgroup\/nfr033-test\/cgroup\.procs\)" \]\]; then\n\s+echo "::error::Set-up error[^\n]*\n\s+exit 1/);
+    expect(make.indexOf('sudo mkdir')).toBeLessThan(make.indexOf('sudo test -w'));
+    expect(make.indexOf('probe_pid="$!"')).toBeLessThan(make.indexOf('limits --cpus'));
+  });
+
+  it('prints the probe tolerances into the summary before the sampler or any probe exists', () => {
+    const make = step('Make the test cgroup');
+    expect(make).toMatch(/node "\$\{NFR033_TOOL\}" limits --cpus "\$\(nproc\)" \| tee -a "\$\{GITHUB_STEP_SUMMARY\}"/);
+    expect(at('Make the test cgroup')).toBeLessThan(at('Self-check probe d1'));
+  });
+
+  it('gives the sampler the test cgroup and no other source: no /proc or cgroup root, no process-tree root', () => {
+    const start = step('Start the load sampler');
+    expect(start).toContain('--test-cgroup nfr033-test');
+    expect(start).toContain('--service-container-id "${NFR033_SERVICE_ID}"');
+    expect(CODE).not.toMatch(/--proc-root|--cgroup-root|runner-pid/);
+    expect(start).toMatch(/kill -0 "\$\{pid\}"[^\n]*\n\s+echo "::error::Set-up error[^\n]*\n\s+exit 1/);
+  });
+
+  it('measures the excluded side from usage_usec of the two cgroups, with no per-process fallback and no child-time arithmetic', () => {
+    expect(HELPER).toContain('usage_usec');
+    expect(HELPER).toContain("'_cgroup_test'");
+    expect(HELPER).toContain("'_cgroup_service'");
+    expect(HELPER).not.toMatch(/cutime|cstime|runnerPid|--runner-pid/);
+    // The excluded share of a sample is the two cgroup readings; the listed processes take no part in the sum.
+    expect(HELPER).toMatch(/const treePoints = sample\.valid \? sample\.testCgroup \/ cpus : Number\.NaN;/);
+    expect(HELPER).toMatch(/const servicePoints = sample\.valid \? sample\.serviceCgroup \/ cpus : Number\.NaN;/);
+  });
+
+  it('runs the outside burner d1 from a step whose shell is not in the test cgroup, and the inside burner d2 from one that is', () => {
+    const d1 = step('Self-check probe d1');
+    expect(d1).toContain('probe --kind outside --label d1');
+    expect(d1).not.toMatch(/cgroup\.procs|sudo/);
+    const d2 = step('Self-check probe d2');
+    expect(d2).toContain('echo "$$" | sudo tee /sys/fs/cgroup/nfr033-test/cgroup.procs');
+    expect(d2.indexOf('cgroup.procs')).toBeLessThan(d2.indexOf('probe --kind inside --label d2'));
+    expect(d2).toMatch(/quiesce --cgroup-dir \/sys\/fs\/cgroup\/nfr033-test --keep "\$\$" --stamp-file "\$\{NFR033_OUT\}\/nfr033-after-revert\.txt"/);
+    expect(at('Self-check probe d1')).toBeLessThan(at('Self-check probe d2'));
+    expect(at('Self-check probe d2')).toBeLessThan(at('Run the two verdicts'));
+  });
+
+  it('uses sudo only to make the test cgroup and to move a step shell into it', () => {
+    const sudoLines = CODE.split('\n').filter((line) => /\bsudo\b/.test(line) && !line.includes('::error::'));
+    expect(sudoLines.length).toBeGreaterThan(0);
+    for (const line of sudoLines) expect(line).toMatch(/\/sys\/fs\/cgroup\/nfr033-test/);
+  });
+
+  it('moves the verdict step\'s shell into the test cgroup before the first verdict, and starts each (B) window from the previous tree\'s exit', () => {
+    const verdicts = step('Run the two verdicts');
+    expect(verdicts.indexOf('cgroup.procs')).toBeGreaterThan(-1);
+    expect(verdicts.indexOf('cgroup.procs')).toBeLessThan(verdicts.indexOf('run_verdict()'));
+    expect(verdicts).toContain('gate --out "${NFR033_OUT}" --after-file "${NFR033_OUT}/nfr033-after-${key}.txt"');
+    expect(verdicts).toContain('quiesce --cgroup-dir /sys/fs/cgroup/nfr033-test --keep "$$" --stamp-file "${NFR033_OUT}/nfr033-after-${next}.txt"');
+    expect(verdicts).toContain('run_verdict revert tests/perf/checkpoint-revert-volume.test.ts preview');
+    expect(verdicts).toContain('run_verdict preview tests/perf/checkpoint-revert-preview-500x50.test.ts ""');
+  });
+
+  it('waits for two samples after the last run of each file, read from the sampler\'s file, before the sampler can be stopped', () => {
+    const verdicts = step('Run the two verdicts');
+    expect(verdicts).toContain('settle --out "${NFR033_OUT}" --log "${NFR033_OUT}/nfr033-${key}.log" || return 1');
+    // After vitest's exit code is written, before the function ends, and nowhere a fixed sleep stands in for it.
+    expect(verdicts.indexOf('nfr033-${key}.exit')).toBeLessThan(verdicts.indexOf('settle --out'));
+    expect(verdicts.split('\n').filter((line) => !line.trimStart().startsWith('#')).join('\n')).not.toMatch(/\bsleep\b/);
+    expect(at('Run the two verdicts')).toBeLessThan(at('Stop the load sampler'));
+    expect(HELPER).toContain('const SAMPLES_AFTER_LAST_RUN = 2;');
+  });
+
+  it('judges the probe before the verdict step, which refuses to start without a passed result, and a failed probe stops the job there', () => {
+    const judgeStep = step('Judge the probe');
+    expect(judgeStep).toContain('probe-judge --out "${NFR033_OUT}" --cpus "$(nproc)"');
+    // The step has no condition that lets later steps run after it failed, and no continue-on-error.
+    expect(judgeStep).not.toMatch(/continue-on-error|if:/);
+    expect(step('Run the two verdicts')).not.toMatch(/continue-on-error/);
+    expect(at('Self-check probe d2')).toBeLessThan(at('Judge the probe'));
+    expect(at('Judge the probe')).toBeLessThan(at('Run the two verdicts'));
+    const verdicts = step('Run the two verdicts');
+    expect(verdicts).toContain('probe-passed --out "${NFR033_OUT}" || exit 1');
+    expect(verdicts.indexOf('probe-passed')).toBeLessThan(verdicts.indexOf('run_verdict()'));
+    expect(verdicts.indexOf('probe-passed')).toBeLessThan(verdicts.indexOf('npx vitest'));
+    // Nothing that starts a vitest file stands before the probe is judged.
+    expect(LINES.slice(0, at('Judge the probe')).join('\n')).not.toContain('npx vitest');
+  });
+
+  it('fixes the floor and the over-subtraction rule in the helper, with no argument that changes them', () => {
+    expect(HELPER).toContain('const RAW_MEAN_MIN_PERCENT = -2;');
+    expect(HELPER).toContain('outside: Math.max(0, outsideRaw)');
+    expect(HELPER).toMatch(/\} else if \(overSubtracted\.length > 0\) \{\n\s+\/\/[^\n]*\n\s+word = 'VOID';/);
+    expect(HELPER.indexOf('else if (overCeiling.length > 0)')).toBeLessThan(HELPER.indexOf('else if (overSubtracted.length > 0)'));
+    expect(HELPER.indexOf('else if (overSubtracted.length > 0)')).toBeLessThan(HELPER.indexOf("else if (seedRule.state === 'failed')"));
+    expect(HELPER).not.toMatch(/argument\(args, '(?:floor|over-subtraction|raw)/);
+  });
+
+  it('keeps the probe tolerances as constants in the helper, with no argument or variable that sets them', () => {
+    expect(HELPER).toMatch(/const PROBE = Object\.freeze\(\{\n(?: {2}\w+: -?[\d.]+,\n)+\}\);/);
+    expect(HELPER).not.toMatch(/argument\(args, '(?:d1|d2|probe|tolerance|min-samples|burn)/);
+    expect(HELPER).not.toMatch(/--skip-probe|--no-probe|SKIP_PROBE/i);
+  });
+});
