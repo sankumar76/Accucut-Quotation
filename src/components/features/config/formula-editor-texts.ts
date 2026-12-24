@@ -3,6 +3,8 @@
  * under `text`; what is here is the screen's own: its labels, the preview, the password step and the states. A letter or a field name is never typed here: it is passed in from the registry.
  */
 
+import { withSharedLockSentence } from '@/lib/auth/step-up';
+
 /** The tab title and the description of the page: no formula, no column and no rate name (architecture section 8). */
 export const FORMULA_EDITOR_TITLE = 'Edit formula';
 export const FORMULA_EDITOR_META_DESCRIPTION = 'Change how one field of the quotation is calculated, check it and try it on a sample row.';
@@ -37,8 +39,8 @@ export const PASSWORD_DESCRIPTION = 'Saving a formula changes every price calcul
 export const PASSWORD_FIELD_LABEL = 'Your password';
 /** The server's sentence for a wrong password is "That password is not correct."; SCR-18 adds what to do. */
 export const stepUpFailedLine = (serverSentence: string): string => `${serverSentence} Try again.`;
-/** The server's sentence for a block is "Too many wrong passwords. Try again in 15 minutes."; SCR-18 adds that nothing was lost. */
-export const stepUpLockedLine = (serverSentence: string): string => `${serverSentence} Your formula is kept.`;
+/** The server's sentence for a block is "Too many wrong passwords. Try again in 15 minutes."; SCR-18 adds that nothing was lost, and the shared sentence that the lock pauses every password action (AC-CR3-37). */
+export const stepUpLockedLine = (serverSentence: string): string => withSharedLockSentence(`${serverSentence} Your formula is kept.`);
 export const SAVE_UNCONFIRMED = 'The portal did not answer, so it is not known whether the formula was saved. Check Fields and formulas before you try again.';
 
 export const STALE_TITLE = 'The fields and formulas changed while you were editing';

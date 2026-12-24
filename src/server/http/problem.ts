@@ -5,10 +5,13 @@ import { z } from 'zod';
 import { SESSION_ENDED_CODE } from '../../lib/auth/session-ended';
 import { STEP_UP_FAILED_MESSAGE, STEP_UP_LOCKED_MESSAGE } from '../../lib/auth/step-up';
 import { plainUse, type FieldUse } from '../../lib/fields/uses';
+import type { RevertRefusals } from '../../lib/config/revert-plan-types';
 import { MALFORMED_UPLOAD_CODE, type ImportRefusal } from '../../lib/masters/customer-import-preview';
 
 import {
   ActiveAdminExistsError,
+  CheckpointNameTakenError,
+  CheckpointSameStateError,
   ConfigVersionChangedError,
   CalculateBlockedError,
   AppError,
@@ -20,6 +23,7 @@ import {
   ImportRefusedError,
   MasterInUseError,
   ProcessItemInUseError,
+  RevertRefusedError,
   StepUpFailed,
   StepUpLocked,
   TreeChangedError,
@@ -75,6 +79,10 @@ export interface Problem {
   readonly currentAdmin?: { readonly id: string; readonly name: string };
   /** Extension member of the 409 of a configuration edit made from an older version (STORY-08.02 AC-9): the number of the latest version. */
   readonly currentVersion?: number;
+  /** Extension member of the 409 `CHECKPOINT_SAME_STATE` (CR-03 AC-C32-4): the ID and name of the checkpoint that holds the current state already. */
+  readonly sameAs?: { readonly id: string; readonly name: string };
+  /** Extension member of the 409 `CHECKPOINT_NAME_TAKEN` (DL-959): whether the checkpoint that holds the name is in the list or in Deleted checkpoints. It names no checkpoint. */
+  readonly where?: 'listed' | 'deleted';
   /** Extension member of the refusal to delete a rate a formula uses (STORY-02.01 AC-4): each formula's column letter and label. */
   readonly usedBy?: ReadonlyArray<FormulaUse>;
   /** Extension member of the refusal to delete a field something uses (STORY-08.04 AC-2): every use, a formula with its text in display form. Admin only (NFR-002). */
@@ -91,6 +99,8 @@ export interface Problem {
   readonly estimateTotal?: number;
   /** Extension member of the refusal of a whole customer file (STORY-14.02): the cause and the headings or sheet names it concerns. Never a cell value or the file's name. */
   readonly refusal?: ImportRefusal;
+  /** Extension member of the 422 `REVERT_REFUSED` (CR-03): three groups of names and counts, built key by key. Admin only (NFR-002). */
+  readonly refusals?: RevertRefusals;
 }
 
 /** Fixed words for the refusals, so a role refusal reads the same for every route and every ID asked for (CR-33). */
@@ -117,6 +127,15 @@ const STATUS_UNAUTHORIZED = 401;
 
 export function problem(status: number, code: string, title: string, requestId: string, errors?: ReadonlyArray<ProblemDetail>): Problem {
   return { type: 'about:blank', title, status, code, requestId, ...(errors === undefined ? {} : { errors }) };
+}
+
+/** The three refusal groups of a revert, built key by key, so a group can never carry more than the names and counts of the contract even if the service one day hands over a richer record (NFR-002). */
+function plainRefusals({ materialsInUse, nameCollisions, fieldsWithoutRate }: RevertRefusals): RevertRefusals {
+  return {
+    materialsInUse: { total: materialsInUse.total, rows: materialsInUse.rows.map(({ name, openEstimates }) => ({ name, openEstimates })) },
+    nameCollisions: { total: nameCollisions.total, rows: nameCollisions.rows.map(({ list, name }) => ({ list, name })) },
+    fieldsWithoutRate: { total: fieldsWithoutRate.total, rows: fieldsWithoutRate.rows.map(({ letter, label }) => ({ letter, label })) },
+  };
 }
 
 /** The 403 of a role that the manifest does not list: the same body for every route, apart from the request ID. */
@@ -171,6 +190,10 @@ export function problemFromAppError(error: AppError, requestId: string): Problem
     const base = problem(error.httpStatus, error.code, error.message, requestId);
     return error.currentAdmin === null ? base : { ...base, currentAdmin: error.currentAdmin };
   }
+  if (error instanceof RevertRefusedError) return { ...problem(error.httpStatus, error.code, error.message, requestId), refusals: plainRefusals(error.refusals) };
+  // Built key by key: the ID and the name of the checkpoint, which the list shows already, and nothing more.
+  if (error instanceof CheckpointNameTakenError) return { ...problem(error.httpStatus, error.code, error.message, requestId), where: error.where };
+  if (error instanceof CheckpointSameStateError) return { ...problem(error.httpStatus, error.code, error.message, requestId), sameAs: { id: error.sameAs.id, name: error.sameAs.name } };
   if (error instanceof ConfigVersionChangedError) return { ...problem(error.httpStatus, error.code, error.message, requestId), currentVersion: error.currentVersion };
   if (error instanceof ProcessItemInUseError) {
     return { ...problem(error.httpStatus, error.code, error.message, requestId), usedBy: error.usedBy.map(({ letter, label }) => ({ letter, label })) };

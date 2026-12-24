@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { NextAuthOptions } from 'next-auth';
 
+import { automaticCheckpointName } from '../lib/config/auto-checkpoint-name';
 import { loadAppEnv, loadEmailFeature, loadExportEnv, loadOriginEnv } from '../lib/env';
 import { MILLISECONDS_PER_SECOND, systemClock } from '../lib/time';
 
@@ -15,6 +16,7 @@ import { createCalculationRepository } from './repositories/calculation-reposito
 import { createConfigCheckpointRepository } from './repositories/config-checkpoint-repository';
 import { createConfigRepository } from './repositories/config-repository';
 import { createCustomerDownloadMethods } from './repositories/customer-download-repository';
+import { createDeletedCheckpointRepository } from './repositories/deleted-checkpoint-repository';
 import { createCustomerImportMethods } from './repositories/customer-import-repository';
 import { createDownloadRepository } from './repositories/download-repository';
 import { createEstimateNodeRepository } from './repositories/estimate-node-repository';
@@ -26,6 +28,8 @@ import { createEmailOutboxRepository } from './repositories/email-outbox-reposit
 import { createPasswordResetRepository } from './repositories/password-reset-repository';
 import { createSettingsRepository } from './repositories/settings-repository';
 import { createMasterRepository } from './repositories/master-repository';
+import { createMasterRevertRepository } from './repositories/master-revert-repository';
+import { createMasterSnapshotRepository } from './repositories/master-snapshot-repository';
 import { getPrismaClient } from './repositories/prisma-client';
 import { createTaskRepository } from './repositories/task-repository';
 import { createThrottleRepository } from './repositories/throttle-repository';
@@ -42,6 +46,7 @@ import { createConfigEditService, type ConfigEditService } from './services/conf
 import { createConfigReadService, type ConfigReadService } from './services/config-read-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from './services/config-checkpoint-service';
 import { createConfigStructureService, type ConfigStructureService } from './services/config-structure-service';
+import { createDeletedCheckpointService, type DeletedCheckpointService } from './services/deleted-checkpoint-service';
 import { getCurrentVersion, getVersionById } from './services/config-service';
 import { createCostDetailsService, type CostDetailsService } from './services/cost-details-service';
 import { createEstimateReviewService, type EstimateReviewService } from './services/estimate-review-service';
@@ -65,6 +70,8 @@ import { createTaskMail } from './services/task-mail';
 import { createTaskService, type TaskService } from './services/task-service';
 import { createUnlockService, type UnlockService } from './services/unlock-service';
 import { createUserService, type UserService } from './services/user-service';
+import { createRevertPreviewRepository } from './repositories/revert-preview-repository';
+import { createConfigRevertPreviewService, type ConfigRevertPreviewService } from './services/config-revert-preview-service';
 
 /**
  * Where the pieces are put together for the web process (a composition root). Services and repositories take
@@ -90,6 +97,7 @@ let estimateService: EstimateService | undefined;
 let configReadService: ConfigReadService | undefined;
 let configStructureService: ConfigStructureService | undefined;
 let configCheckpointService: ConfigCheckpointService | undefined;
+let deletedCheckpointService: DeletedCheckpointService | undefined;
 let calculationService: CalculationService | undefined;
 let estimateReviewService: EstimateReviewService | undefined;
 let approvalService: ApprovalService | undefined;
@@ -329,7 +337,7 @@ export function getConfigStructureService(): ConfigStructureService {
 }
 
 /**
- * Checkpoints and revert (STORY-08.06): the list and the save of a checkpoint, and the revert to an earlier version with the Admin's password (FR-078, FR-080). Restricted (ADR-008): the routes that call it are in the
+ * Checkpoints and revert (STORY-08.06): the list and the save of a checkpoint, and the revert to a checkpoint, with its master data, with the Admin's password (FR-078, FR-080; CR-03). Restricted (ADR-008): the routes that call it are in the
  * manifest for the Admin alone. It shares the runtime-role client, the step-up check and the audit service, so the new version and its entry are one transaction.
  */
 export function getConfigCheckpointService(): ConfigCheckpointService {
@@ -337,11 +345,36 @@ export function getConfigCheckpointService(): ConfigCheckpointService {
     configurations: createConfigRepository(runtimeClient()),
     checkpoints: createConfigCheckpointRepository(runtimeClient()),
     masters: createMasterRepository(runtimeClient()),
+    masterRevert: createMasterRevertRepository(runtimeClient()),
+    snapshots: createMasterSnapshotRepository(runtimeClient()),
+    nameAutomaticCheckpoint: automaticCheckpointName,
     stepUp: getStepUpService(),
     transactions: createTransactionRunner(runtimeClient()),
     audit: getAuditService(),
   });
   return configCheckpointService;
+}
+
+/**
+ * Deleted checkpoints and Restore (CR-03, AQP-678): the list of the deleted checkpoints and the restore of one with the Admin's password (FR-142, FR-080). Restricted (ADR-008): the routes that call it are in the manifest for
+ * the Admin alone. It shares the runtime-role client, the step-up check and the audit service, so the audit entry and the un-hide are one transaction. It is not given the checkpoint repository: a Restore has no name
+ * step, and a service that cannot reach the name lookup cannot make one.
+ */
+export function getDeletedCheckpointService(): DeletedCheckpointService {
+  // Built once, with the repository it needs: the lookup of the snapshot repository stays inside the guard (QLT-10 of the review of AQP-678), so a later call builds nothing.
+  if (deletedCheckpointService === undefined) {
+    // The service reads today's master data to judge "Current" and must never reach `upsertMasterSnapshot`: it is handed the read port alone, not the repository (DL-957 C7, QLT-03 of the review of AQP-678).
+    const masterSnapshots = createMasterSnapshotRepository(runtimeClient());
+    deletedCheckpointService = createDeletedCheckpointService({
+      deleted: createDeletedCheckpointRepository(runtimeClient()),
+      configurations: createConfigRepository(runtimeClient()),
+      snapshots: { readMasterSnapshot: (tx) => masterSnapshots.readMasterSnapshot(tx) },
+      stepUp: getStepUpService(),
+      transactions: createTransactionRunner(runtimeClient()),
+      audit: getAuditService(),
+    });
+  }
+  return deletedCheckpointService;
 }
 
 /**
@@ -637,4 +670,23 @@ export function getMailService(): MailService {
     clock: systemClock,
   });
   return mailService;
+}
+
+let configRevertPreviewService: ConfigRevertPreviewService | undefined;
+
+/**
+ * The revert preview (CR-03, AQP-672 C3-3b): what a revert to a checkpoint would change, read only, for the Admin alone (Restricted, ADR-008). It asks no password and writes nothing, so it takes no step-up service and no audit
+ * service: its transaction is `REPEATABLE READ READ ONLY`, on the runtime-role client.
+ */
+export function getConfigRevertPreviewService(): ConfigRevertPreviewService {
+  configRevertPreviewService ??= createConfigRevertPreviewService({
+    configurations: createConfigRepository(runtimeClient()),
+    checkpoints: createConfigCheckpointRepository(runtimeClient()),
+    masters: createMasterRepository(runtimeClient()),
+    masterRevert: createMasterRevertRepository(runtimeClient()),
+    masterSnapshots: createMasterSnapshotRepository(runtimeClient()),
+    previews: createRevertPreviewRepository(runtimeClient()),
+    transactions: createTransactionRunner(runtimeClient()),
+  });
+  return configRevertPreviewService;
 }

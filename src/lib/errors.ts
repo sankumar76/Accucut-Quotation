@@ -3,6 +3,7 @@ import { blockedSummary, CALCULATE_BLOCKED_CODE } from './estimate/calculate-wor
 import type { PartView } from './estimate/part-view';
 import type { BlockedPart } from './estimate/calculate-check';
 import type { ImportRefusal } from './masters/customer-import-preview';
+import type { RevertRefusals } from './config/revert-plan-types';
 
 /**
  * Typed application errors. Throw one of these and let the single HTTP wrapper (`withRoute`, EPIC-01)
@@ -152,8 +153,79 @@ export class ConfigVersionChangedError extends ConflictError {
 /** The `code` of the 409 of a checkpoint name that another checkpoint has, in any letter case (STORY-08.06 AC-2). The screen shows the sentence under the name field. */
 export const CHECKPOINT_NAME_TAKEN_CODE = 'CHECKPOINT_NAME_TAKEN';
 
+/** Where the checkpoint that holds a name is: in the list, or in Deleted checkpoints (DL-959: one name across both). */
+export type CheckpointNamePlace = 'listed' | 'deleted';
+
+/**
+ * 409 `CHECKPOINT_NAME_TAKEN` (STORY-08.06 AC-2; DL-959): nothing was written. `where` says whether the checkpoint that holds the name is listed or deleted, so the screen can offer the way to Deleted checkpoints
+ * without reading the sentence. It names no checkpoint: the sentence is the whole answer.
+ */
+export class CheckpointNameTakenError extends ConflictError {
+  constructor(
+    readonly where: CheckpointNamePlace,
+    message: string,
+  ) {
+    super(message, { code: CHECKPOINT_NAME_TAKEN_CODE });
+  }
+}
+
+/** The `code` of the 409 of a save whose state (configuration and master data) a checkpoint holds already (CR-03 AC-C32-4). The screen asks the Admin to confirm; the problem body names the checkpoint (`sameAs`). */
+export const CHECKPOINT_SAME_STATE_CODE = 'CHECKPOINT_SAME_STATE';
+
+/** The checkpoint a save of the current state would repeat: its ID and name, which the Admin already sees in the list. Nothing else of it. */
+export interface CheckpointSameAs {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** 409 `CHECKPOINT_SAME_STATE` (CR-03 AC-C32-4): nothing was written. The same state saved on purpose is sent again with `confirmSameState: true`. */
+export class CheckpointSameStateError extends ConflictError {
+  constructor(
+    readonly sameAs: CheckpointSameAs,
+    message: string,
+  ) {
+    super(message, { code: CHECKPOINT_SAME_STATE_CODE });
+  }
+}
+
 /** The `code` of the 409 of a revert to a version whose content is the current configuration already (STORY-08.06 AC-4): nothing would change, and no password was asked for. */
 export const NOTHING_TO_REVERT_CODE = 'NOTHING_TO_REVERT';
+
+/** The `code` of the 404 of a checkpoint that does not exist or is not in the list (hidden): the same answer for both, so a hidden one is not revealed (AC-CR3-19). */
+export const CHECKPOINT_NOT_FOUND_CODE = 'CHECKPOINT_NOT_FOUND';
+
+/**
+ * The `code` of the 409 of a revert whose base moved (CR-03, AQP-671; ADR-022 Addendum 1 point 1): the configuration version or the master data is not what the window was opened on, or a concurrent change was
+ * met under the master locks (a deadlock or a serialization failure). One code and one sentence for all of them. Nothing was written, no password attempt was used, and the sentence holds no number and no value.
+ */
+export const REVERT_BASE_CHANGED_CODE = 'REVERT_BASE_CHANGED';
+
+export class RevertBaseChangedError extends ConflictError {
+  constructor(message: string, options: { readonly cause?: unknown } = {}) {
+    super(message, { code: REVERT_BASE_CHANGED_CODE, ...options });
+  }
+}
+
+/** The `code` of the 422 of a revert that is refused before the password (ADR-022 Addendum 1 point 5). */
+export const REVERT_REFUSED_CODE = 'REVERT_REFUSED';
+
+/**
+ * A revert refused for a reason the Admin can act on, named in three groups of at most ten names with a total each (`RevertRefusals`): names and counts only, never a value (NFR-002). It costs no password attempt.
+ */
+export class RevertRefusedError extends AppError {
+  constructor(
+    readonly refusals: RevertRefusals,
+    message: string,
+  ) {
+    super(REVERT_REFUSED_CODE, 422, message);
+  }
+}
+
+/** The `code` of the 409 of the "Original configuration" checkpoint, which is never deleted (CR-03, AQP-675; OQ-PM-38 A). No password was asked for. */
+export const CHECKPOINT_PROTECTED_CODE = 'CHECKPOINT_PROTECTED';
+
+/** The `code` of the 409 of a checkpoint another change holds: a revert to it, or another delete of it, is running (CR-03, AQP-675; ADR-022 Decision 4 step 5.1). The refused call did not wait. */
+export const CHECKPOINT_BUSY_CODE = 'CHECKPOINT_BUSY';
 
 /** A password that does not meet the rule (STORY-01.05 AC-2, FR-098): the 422 names the part that failed, under the field it belongs to. */
 export const PASSWORD_RULE_CODE = 'PASSWORD_RULE';

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
-import { revertToVersion, type RevertedVersion } from '@/lib/config/checkpoints-client';
+import { revertToCheckpoint, type RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 import { phaseAfterRevert, type RevertPhase } from '@/lib/config/checkpoints-phase';
 
 /**
@@ -15,10 +15,10 @@ import { phaseAfterRevert, type RevertPhase } from '@/lib/config/checkpoints-pha
  */
 
 export interface RevertTarget {
-  /** The version to copy. The revert is by this ID, so the undo of a revert, which has no checkpoint, works. */
-  readonly versionId: string;
+  /** The checkpoint to revert to. The revert is by this ID; the undo of a revert is the automatic checkpoint that revert made. */
+  readonly checkpointId: string;
   readonly versionNumber: number;
-  /** The checkpoint's name, or `null` for a version with none (an undo). */
+  /** The checkpoint's name, or `null` for the automatic checkpoint of an undo (the dialog then names the version). */
   readonly name: string | null;
 }
 
@@ -26,15 +26,20 @@ export interface RevertInputs {
   readonly target: RevertTarget;
   /** The number of the version the screen shows as current: the revert is made only if it still is. */
   readonly baseVersion: number;
+  /**
+   * The identity of the master data the screen showed (the preview's `base.masterState`, opaque), or `null`. The preview that supplies it is C3-3b's: until then a checkpoint with master data is refused with 409
+   * `REVERT_BASE_CHANGED` and the screen reads the lists again, and a configuration only checkpoint reverts as before.
+   */
+  readonly baseMasterState?: string | null;
   /** The revert worked: the screen closes the dialog and says so. */
-  readonly onReverted: (result: RevertedVersion) => void;
+  readonly onReverted: (result: RevertedCheckpoint) => void;
   /** The lists are out of date, or no usable answer came: read them again so the page tells the truth. The dialog stays open with its sentence. */
   readonly onStale: () => void;
   /** True while the revert is under way. A ref, not state: a second press must not send a second request, and the dialog's shell reads it so the dialog cannot be dismissed meanwhile. */
   readonly inFlightRef: RefObject<boolean>;
 }
 
-export function useRevert({ target, baseVersion, onReverted, onStale, inFlightRef }: RevertInputs) {
+export function useRevert({ target, baseVersion, baseMasterState = null, onReverted, onStale, inFlightRef }: RevertInputs) {
   const [phase, setPhase] = useState<RevertPhase>({ kind: 'confirm' });
   const [passwordError, setPasswordError] = useState<string | null>(null);
   // The screen's callbacks are read when an answer comes, not when the dialog was opened.
@@ -48,7 +53,7 @@ export function useRevert({ target, baseVersion, onReverted, onStale, inFlightRe
     inFlightRef.current = true;
     setPasswordError(null);
     setPhase({ kind: 'saving' });
-    const change = phaseAfterRevert(await revertToVersion(target.versionId, password, baseVersion));
+    const change = phaseAfterRevert(await revertToCheckpoint(target.checkpointId, password, baseVersion, baseMasterState));
     inFlightRef.current = false;
     if ('reverted' in change) return callbacks.current.onReverted(change.reverted);
     setPasswordError(change.passwordError);

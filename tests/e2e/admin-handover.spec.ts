@@ -211,6 +211,30 @@ test.describe('AC-2: a wrong password', () => {
   });
 });
 
+test.describe('AC-C37-9 (CR-03, ux-spec 0.88): the lock the password step shares with every other action', () => {
+  test('the server\'s 429 turns the password field and Hand over off, keeps Cancel on, says the Admin role was not handed over and that other actions are paused too, and the choice is kept', async ({ page }) => {
+    const before = await adminState();
+    await openUsers(page);
+    // The lock is stubbed: a real one would pause the password step of every other spec (one Admin, one lock).
+    await page.route(HANDOVER_ROUTE, (route) => route.fulfill({ status: 429, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Too many wrong passwords. Try again in 15 minutes.', status: 429, code: 'STEP_UP_LOCKED' }) }));
+    const dialog = await openDialog(page);
+    await choose(page, dialog, `${E2E_LEAD.name} (Lead)`);
+    await passwordOf(dialog).fill(WRONG_PASSWORD);
+    await submitOf(dialog).click();
+
+    await expect(dialog.getByRole('alert')).toContainText('Too many wrong passwords. Try again in 15 minutes. The Admin role was not handed over. Other actions that ask for your password are paused for that time too.');
+    await expect(passwordOf(dialog)).toBeDisabled();
+    await expect(submitOf(dialog)).toBeDisabled();
+    await expect(cancelOf(dialog)).toBeEnabled();
+    await expect(choiceOf(dialog)).toContainText(`${E2E_LEAD.name} (Lead)`);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+    await cancelOf(dialog).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await adminState()).toEqual(before);
+  });
+});
+
 test.describe('AC-5: the real server refuses a person who is no longer a choice, after the password passed', () => {
   test('a person deactivated while the dialog was open: 409 under the choice, the list is read again and the choice emptied, and nothing changes', async ({ page }, testInfo) => {
     const person = await createDisposableUser('managed', testInfo);

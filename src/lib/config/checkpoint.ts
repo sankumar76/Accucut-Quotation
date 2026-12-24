@@ -1,3 +1,4 @@
+import { withSharedLockSentence } from '../auth/step-up';
 import { TEXT_CHARACTERS_MESSAGE, validateTextInput } from '../estimate/validation';
 
 /**
@@ -14,8 +15,13 @@ export const CHECKPOINT_NAME_MAX_LENGTH = 100;
 
 export const CHECKPOINT_NAME_REQUIRED_MESSAGE = 'Enter a name for this checkpoint.';
 export const CHECKPOINT_NAME_TOO_LONG_MESSAGE = `Use ${String(CHECKPOINT_NAME_MAX_LENGTH)} characters or fewer.`;
-/** The 409 `CHECKPOINT_NAME_TAKEN` (the masters' pattern, AC-2). */
+/** The 409 `CHECKPOINT_NAME_TAKEN` for a name that a listed checkpoint has (the masters' pattern, AC-2). */
 export const CHECKPOINT_NAME_TAKEN_MESSAGE = 'A checkpoint with this name already exists. Names must be unique.';
+/** The 409 `CHECKPOINT_NAME_TAKEN` for a name that a deleted checkpoint has (DL-959; the delivery lead's words, with the full stop). It names no checkpoint. */
+export const CHECKPOINT_NAME_IN_DELETED_MESSAGE = 'A checkpoint with this name is in Deleted checkpoints.';
+
+/** The address of the Deleted checkpoints view (ux-spec SCR-21 item 11; the API's own family is `/api/v1/config/checkpoints/deleted`). The refused name's link goes here. */
+export const DELETED_CHECKPOINTS_PATH = '/config/checkpoints/deleted';
 
 /** The one form in which a name is stored and compared: compatibility forms folded, surrounding spaces removed and every run of white space one space. */
 export function canonicalCheckpointName(value: string): string {
@@ -32,16 +38,19 @@ export function checkCheckpointName(typed: string): CheckpointNameCheck {
   return checked.value === null ? { ok: false, message: CHECKPOINT_NAME_REQUIRED_MESSAGE } : { ok: true, name: checked.value };
 }
 
-/** 409 `NOTHING_TO_REVERT` (AC-4): the checkpoint holds the same configuration as the current one. No password was asked for. */
-export const NOTHING_TO_REVERT_MESSAGE = 'This checkpoint is the same as the current configuration.';
+/** 409 `NOTHING_TO_REVERT` (AC-4; ux-spec 0.88 words): a revert to this checkpoint would change neither the configuration nor the master data. Not "the same as now": a customer or an exchange rate added after the checkpoint is not undone, and is not the same. No password was asked for. */
+export const NOTHING_TO_REVERT_MESSAGE = 'A revert to this checkpoint would change nothing.';
 
 /** 409 `CONFIG_VERSION_CHANGED` for a revert: another save came first (AC-4). Nothing was reverted and nothing was overwritten. */
 export function revertVersionChangedMessage(currentVersion: number): string {
   return `The configuration was changed while you were reverting. It is now at configuration version ${String(currentVersion)}. Nothing was reverted; check the list and try again.`;
 }
 
-/** `Reverted to version 7. This is now configuration version 9.` (AC-7, proposed words). */
-export function revertedMessage(copiedFrom: number, version: number): string {
+/**
+ * `Reverted to version 7. This is now configuration version 9.` (AC-7, proposed words). A revert that changed master data only (CR-03: the configuration was already the same) made no version: the proposed words say so.
+ */
+export function revertedMessage(copiedFrom: number | null, version: number): string {
+  if (copiedFrom === null) return `Master data restored. The configuration stays at version ${String(version)}.`;
   return `Reverted to version ${String(copiedFrom)}. This is now configuration version ${String(version)}.`;
 }
 
@@ -49,4 +58,13 @@ export function revertedMessage(copiedFrom: number, version: number): string {
 export const stepUpFailedLine = (serverSentence: string): string => `${serverSentence} Try again.`;
 
 /** The server's sentence for a block is "Too many wrong passwords. Try again in 15 minutes."; SCR-21 adds that nothing was changed (AC-4, proposed words). */
-export const stepUpLockedLine = (serverSentence: string): string => `${serverSentence} The configuration is not changed.`;
+export const stepUpLockedLine = (serverSentence: string): string => withSharedLockSentence(`${serverSentence} The configuration is not changed.`);
+
+/** How a checkpoint came about: named by the Admin, or made by the portal before a revert (CR-03, ADR-022). */
+export type CheckpointKind = 'MANUAL' | 'AUTO_BEFORE_REVERT';
+
+/** What a checkpoint holds: the configuration and the master data, or the configuration alone (every checkpoint saved before CR-03, and the original one). */
+export type CheckpointScope = 'configuration-and-masters' | 'configuration-only';
+
+/** 409 `CHECKPOINT_SAME_STATE` (CR-03, AC-C32-4): a checkpoint already holds the configuration and the master data as they are now. The Admin may save another anyway; nothing was written. */
+export const CHECKPOINT_SAME_STATE_MESSAGE = 'This state already has a checkpoint.';

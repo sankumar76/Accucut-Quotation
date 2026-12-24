@@ -3,7 +3,7 @@
 import { useRef, type RefObject } from 'react';
 
 import { AlertDialog, AlertDialogContent } from '@/components/ui/alert-dialog';
-import type { RevertedVersion } from '@/lib/config/checkpoints-client';
+import type { RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 
 import { RevertPanel } from './revert-view';
 import { useRevert, type RevertTarget } from './use-revert';
@@ -24,7 +24,7 @@ export interface RevertDialogProps {
   readonly target: RevertTarget;
   /** The number of the version the screen shows as current. */
   readonly baseVersion: number;
-  readonly onReverted: (result: RevertedVersion) => void;
+  readonly onReverted: (result: RevertedCheckpoint) => void;
   readonly onStale: () => void;
   readonly onCloseAutoFocus: (event: Event) => void;
 }

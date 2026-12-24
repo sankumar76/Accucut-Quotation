@@ -54,7 +54,7 @@ export interface ProcessItemChanges {
 
 export interface MasterRepository extends CustomerMethods, CustomerPhoneMethods, ExchangeRateMethods, MaterialMethods, PropagationMethods, TreatmentMethods {
   /** Every rate, in the order of SPEC section 4.1 (the seed items) and then in the order they were added. */
-  listProcessItems(): Promise<ReadonlyArray<ProcessItemRecord>>;
+  listProcessItems(tx?: Transaction): Promise<ReadonlyArray<ProcessItemRecord>>;
   /**
    * Takes the lock that serialises changes to the rates until the transaction ends (`SHARE ROW EXCLUSIVE`): two changes to the
    * set of names cannot overlap, so the check that a new name cannot be read as a formula (it looks at every other name) judges
@@ -114,9 +114,9 @@ export function createMasterRepository(db: PrismaClient): MasterRepository {
     ...createExchangeRateMethods(db),
     ...createTreatmentMethods(db),
 
-    listProcessItems() {
+    listProcessItems(tx) {
       return withDatabaseErrors(async () => {
-        const rows = await db.processItem.findMany({ select: SELECT, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+        const rows = await clientFor(db, tx).processItem.findMany({ select: SELECT, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
         return rows.map(toRecord);
       });
     },

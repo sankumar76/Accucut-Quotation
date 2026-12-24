@@ -5,6 +5,7 @@
  */
 
 import { assertNever } from '@/lib/assert-never';
+import { withSharedLockSentence } from '@/lib/auth/step-up';
 import type { EstimateStatus } from '@/lib/estimate/state-machine';
 
 /** The status the estimate is in when the dialog opens: what the dialog promises depends on it (AC-10). */
@@ -47,3 +48,6 @@ export const CANCELLING_LABEL = 'Cancelling';
  */
 export const CANCEL_UNCONFIRMED =
   'We could not confirm the cancel. It may have gone through, and the page is being updated to show it. If this window stays open, press Cancel approval again. An approval can only be cancelled once, so pressing again cannot cancel it twice.';
+
+/** The lock (429) as the dialog says it (ux-spec 0.88 item 12): the server's sentence, that the approval was not cancelled, then the shared sentence. The lock is checked before the action starts, so the words are true in every case they appear. */
+export const cancelLockedMessage = (serverSentence: string): string => withSharedLockSentence(`${serverSentence} The approval was not cancelled.`);

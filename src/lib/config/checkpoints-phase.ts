@@ -1,8 +1,9 @@
 import type { Outcome } from '../api-client';
-import { CONFIG_VERSION_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
+import { isRecord } from '../api-client';
+import { CHECKPOINT_NAME_TAKEN_CODE, CHECKPOINT_SAME_STATE_CODE, REVERT_BASE_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
 
 import { stepUpFailedLine, stepUpLockedLine } from './checkpoint';
-import type { CheckpointRow, RevertedVersion } from './checkpoints-client';
+import type { CheckpointRow, RevertedCheckpoint } from './checkpoints-client';
 
 /**
  * What SCR-21 shows after each answer of the server (STORY-08.06 AC-2, AC-4, AC-7), as pure rules so they can be tested without a browser. A save answers the saved checkpoint, or the sentence for the name field; a
@@ -20,22 +21,40 @@ export type RevertPhase =
   | { readonly kind: 'stopped'; readonly message: string }
   | { readonly kind: 'unconfirmed' };
 
-export type SaveChange = { readonly saved: CheckpointRow } | { readonly nameError: string } | { readonly unconfirmed: true };
+export type SaveChange =
+  | { readonly saved: CheckpointRow }
+  /** The sentence for the name field. `inDeleted` is true only when the server said (`where: 'deleted'`) that a deleted checkpoint holds the name: the screen then offers the way to Deleted checkpoints. */
+  | { readonly nameError: string; readonly inDeleted?: true }
+  /** A checkpoint holds this state already (409 `CHECKPOINT_SAME_STATE`): the warning names it, and the Admin saves anyway or does not. Nothing was written. */
+  | { readonly sameState: { readonly name: string } }
+  | { readonly unconfirmed: true };
 
-/** After `POST /config/checkpoints`. A refusal of any kind is said under the name field, in the server's words. */
+/** The name of the checkpoint the 409 `sameAs` member names, or `null` when the answer does not name one. */
+function sameAsName(body: Readonly<Record<string, unknown>>): string | null {
+  const sameAs = body['sameAs'];
+  return isRecord(sameAs) && typeof sameAs['name'] === 'string' && sameAs['name'] !== '' ? sameAs['name'] : null;
+}
+
+/** After `POST /config/checkpoints`. A same-state refusal is the warning; any other refusal is said under the name field, in the server's words, and a name in Deleted checkpoints also says so by its `where` member (DL-959), never by its words. */
 export function phaseAfterSave(outcome: Outcome<CheckpointRow>): SaveChange {
   if (outcome.status === 'ok') return { saved: outcome.value };
   if (outcome.status === 'failed') return { unconfirmed: true };
-  return { nameError: outcome.fields['name'] ?? outcome.title };
+  if (outcome.code === CHECKPOINT_SAME_STATE_CODE) {
+    const name = sameAsName(outcome.body);
+    if (name !== null) return { sameState: { name } };
+  }
+  const nameError = outcome.fields['name'] ?? outcome.title;
+  if (outcome.code === CHECKPOINT_NAME_TAKEN_CODE && outcome.body['where'] === 'deleted') return { nameError, inDeleted: true };
+  return { nameError };
 }
 
-export type RevertChange = { readonly reverted: RevertedVersion } | { readonly phase: RevertPhase; readonly passwordError: string | null; readonly stale: boolean };
+export type RevertChange = { readonly reverted: RevertedCheckpoint } | { readonly phase: RevertPhase; readonly passwordError: string | null; readonly stale: boolean };
 
 /** The refusals after which the configuration is not what the screen showed: the screen reads the current version and the lists again. */
-const NOT_WHAT_THE_SCREEN_SHOWED = new Set<string>([CONFIG_VERSION_CHANGED_CODE, 'NOTHING_TO_REVERT']);
+const NOT_WHAT_THE_SCREEN_SHOWED = new Set<string>([REVERT_BASE_CHANGED_CODE, 'NOTHING_TO_REVERT']);
 
-/** After `POST /config/versions/{id}/revert`. */
-export function phaseAfterRevert(outcome: Outcome<RevertedVersion>): RevertChange {
+/** After `POST /config/checkpoints/{id}/revert`. */
+export function phaseAfterRevert(outcome: Outcome<RevertedCheckpoint>): RevertChange {
   if (outcome.status === 'ok') return { reverted: outcome.value };
   if (outcome.status === 'failed') return { phase: { kind: 'unconfirmed' }, passwordError: null, stale: true };
   if (outcome.code === STEP_UP_FAILED_CODE) return { phase: { kind: 'confirm' }, passwordError: stepUpFailedLine(outcome.title), stale: false };

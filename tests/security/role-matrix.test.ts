@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { revertPreviewWorldOf } from '../support/fake-revert-preview';
 import { z } from 'zod';
 
 import { HOME_PATH } from '@/lib/auth/return-path';
@@ -51,6 +52,8 @@ vi.mock('@/server/composition', async () => {
     getConfigEditService: () => shared.configEditService,
     getConfigStructureService: () => shared.configStructureService,
     getConfigCheckpointService: () => shared.configCheckpointService,
+    getConfigRevertPreviewService: () => revertPreviewWorldOf(shared).service,
+    getDeletedCheckpointService: () => shared.deletedCheckpointService,
     getSettingsService: () => shared.settingsService,
     getCalculationService: () => shared.calculationService,
     getEstimateReviewService: () => shared.estimateReviewService,
@@ -120,6 +123,7 @@ const RETURN_AFTER_STALE_SESSION: Readonly<Record<string, string>> = {
   '/config/fields/[id]/formula': 'redirect:/sign-in?callbackUrl=%2Fconfig%2Ffields%2F%5Bid%5D%2Fformula',
   '/config/fields/new': 'redirect:/sign-in?callbackUrl=%2Fconfig%2Ffields%2Fnew',
   '/config/checkpoints': 'redirect:/sign-in?callbackUrl=%2Fconfig%2Fcheckpoints',
+  '/config/checkpoints/deleted': 'redirect:/sign-in?callbackUrl=%2Fconfig%2Fcheckpoints%2Fdeleted',
   '/account': 'redirect:/sign-in?callbackUrl=%2Faccount',
   '/masters/process': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fprocess',
   '/masters/materials': 'redirect:/sign-in?callbackUrl=%2Fmasters%2Fmaterials',

@@ -8,7 +8,7 @@
 
     app\        the Next.js standalone server (server.js, its node_modules, .next\static, public) and bootstrap-admin.mjs
     worker\     main.mjs, the worker bundled into one file
-    migrate\    prisma\ (schema and migrations), prisma.config.mjs, ensure-seed-version.mjs, and node_modules\ holding only the Prisma CLI and what it needs
+    migrate\    prisma\ (schema and migrations), prisma.config.mjs, migrate-preflight.mjs (ADR-025), ensure-seed-version.mjs, and node_modules\ holding only the Prisma CLI and what it needs
     sql\        create-roles.psql, the one SQL source of the three database roles, and create-restore-role.psql (the restore role, Windows only)
     bin\        winsw.exe (WinSW 2.12.0), age.exe, age-keygen.exe, SHA256SUMS.txt, the licences
     services\   the WinSW service files
@@ -212,6 +212,8 @@ function New-AccucutPackage {
     [System.IO.File]::WriteAllText((Join-Path $migrate 'prisma.config.mjs'), $config, (New-Object System.Text.UTF8Encoding($false)))
     $closure = Copy-PackageClosure -RepositoryRoot $repo -Name @('prisma') -Destination $migrate
     Write-Host "Package: migrate\node_modules holds $closure packages"
+    # The pre-flight that runs before `migrate deploy` (ADR-025, DEF-239): it reads the sessions that hold locks, and names the one in the way.
+    New-EsbuildBundle -Entry 'scripts/migrate-preflight.ts' -OutFile (Join-Path $migrate 'migrate-preflight.mjs')
     New-EsbuildBundle -Entry 'scripts/ensure-seed-version.ts' -OutFile (Join-Path $migrate 'ensure-seed-version.mjs')
 
     # sql
