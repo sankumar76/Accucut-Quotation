@@ -1,7 +1,8 @@
 'use client';
 
 import { CircleAlert, History, RotateCcw } from 'lucide-react';
-import { useEffect } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 
 import { FormField } from '@/components/shared/form-field';
 import { FIELD_BOX, HINT_TEXT } from '@/components/shared/form-layout';
@@ -13,31 +14,39 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { CurrentVersion } from '@/lib/config/checkpoints-client';
-import { CHECKPOINT_NAME_MAX_LENGTH } from '@/lib/config/checkpoint';
+import { CHECKPOINT_NAME_MAX_LENGTH, DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
 import { formatIst } from '@/lib/time';
 
-import { sameVersionCheckpoint, type SameVersion } from './checkpoints-same-version';
 import { CheckpointsList } from './checkpoints-table';
 import {
   CHECKPOINTS_DESCRIPTION,
   CHECKPOINTS_TITLE,
+  CHOOSE_ANOTHER_NAME,
   CURRENT_LOADING_LABEL,
   CURRENT_TITLE,
+  DELETED_CHECKPOINTS_LINK,
   DIALOG_FAILED_LINE,
+  DO_NOT_SAVE,
   EMPTY_DESCRIPTION,
   EMPTY_TITLE,
   ERROR_RETRY,
   ERROR_TITLE,
   estimatesInUseLine,
+  LEGEND_AUTOMATIC,
+  LEGEND_CURRENT,
+  LEGEND_KEPT,
   LIST_TITLE,
   LOADING_LABEL,
+  NOTHING_SAVED,
   REVERTED_TITLE,
+  SAME_STATE_TITLE,
+  sameStateSentence,
+  SAVE_ANYWAY,
   SAVE_BUTTON,
   SAVE_HINT,
   SAVE_LABEL,
   SAVE_PLACEHOLDER,
   SAVED_TITLE,
-  sameVersionNotice,
   SAVING_BUTTON,
   SEED_SAVED_BY,
   UNDO_LABEL,
@@ -62,6 +71,7 @@ const CURRENT_SKELETON_ROWS = 3;
 const NAME_ID = 'checkpoint-name';
 const HELP_ID = `${NAME_ID}-help`;
 const ERROR_ID = `${NAME_ID}-error`;
+const SAME_STATE_NOTICE_ID = 'checkpoint-same-state';
 
 /** The current configuration card (AC-3): the version, who saved it and when (IST), and how many estimates use it. */
 function CurrentCard({ current }: { readonly current: CurrentVersion | null }) {
@@ -92,11 +102,19 @@ function CurrentCard({ current }: { readonly current: CurrentVersion | null }) {
 }
 
 /**
- * The form that saves a checkpoint (AC-2): one labelled name field, the hint, the help line on what makes a version, the sentence when the name is refused, the same-version notice when there is one (AQP-528,
- * DL-528), and one button. The notice never blocks: Save stays enabled and the request is the same. The help line and the error are drawn here, not by `FormField`, because the spec puts the help line between the hint
- * and the error; the field names its hint, the help line and the error, in that order.
+ * The form that saves a checkpoint (AC-2; CR-03 AQP-670): one labelled name field, the hint, the help line on what makes a version, the sentence when the name is refused (with the danger notice "Choose a different name."
+ * above the form, and, when the server says the name is in Deleted checkpoints, the link to it: DL-959, ux-spec 0.87), the same-state warning when the portal says a
+ * checkpoint holds this state already, and the buttons. The warning is the server's answer to Save (409 `CHECKPOINT_SAME_STATE`, naming the checkpoint): the screen compares nothing. While it shows, Save checkpoint is
+ * replaced by **Save anyway** and **Do not save**, and focus is on the warning. The help line and the error are drawn here, not by `FormField`, because the spec puts the help line between the hint and the error; the
+ * field names its hint, the help line and the error, in that order.
  */
-export function SaveForm({ save, sameVersion }: { readonly save: SaveCheckpoint; readonly sameVersion: SameVersion | null }) {
+export function SaveForm({ save }: { readonly save: SaveCheckpoint }) {
+  const warningRef = useRef<HTMLDivElement>(null);
+  const warned = save.sameState !== null;
+  // The warning is an alert that takes focus when it appears, so it is read before anything is pressed.
+  useEffect(() => {
+    if (warned) warningRef.current?.focus();
+  }, [warned]);
   return (
     <GuardedForm
       noValidate
@@ -106,6 +124,18 @@ export function SaveForm({ save, sameVersion }: { readonly save: SaveCheckpoint;
         void save.submit();
       }}
     >
+      {save.nameRefusal === null ? null : (
+        <Notice tone="danger" title={CHOOSE_ANOTHER_NAME}>
+          <span className="block">{NOTHING_SAVED}</span>
+          {save.nameRefusal.inDeleted ? (
+            <span className="block">
+              <Link href={DELETED_CHECKPOINTS_PATH} className="font-semibold text-primary-ink underline underline-offset-2">
+                {DELETED_CHECKPOINTS_LINK}
+              </Link>
+            </span>
+          ) : null}
+        </Notice>
+      )}
       <div className={FIELD_BOX}>
         <FormField id={NAME_ID} label={SAVE_LABEL} hint={SAVE_HINT}>
           {(control) => (
@@ -133,14 +163,25 @@ export function SaveForm({ save, sameVersion }: { readonly save: SaveCheckpoint;
           </p>
         )}
       </div>
-      {sameVersion === null ? null : (
-        <Notice tone="info" role="status">
-          {sameVersionNotice(sameVersion.name, sameVersion.number)}
-        </Notice>
+      {save.sameState === null ? null : (
+        <div ref={warningRef} id={SAME_STATE_NOTICE_ID} role="alert" tabIndex={-1} className="outline-none">
+          <Notice tone="warn" title={SAME_STATE_TITLE} role="none">
+            {sameStateSentence(save.sameState.earlierName, save.sameState.newName)}
+          </Notice>
+        </div>
       )}
-      <SubmitButton className="self-start" loading={save.saving}>
-        {save.saving ? SAVING_BUTTON : SAVE_BUTTON}
-      </SubmitButton>
+      {save.sameState === null ? (
+        <SubmitButton className="self-start" loading={save.saving}>
+          {save.saving ? SAVING_BUTTON : SAVE_BUTTON}
+        </SubmitButton>
+      ) : (
+        <div className="flex flex-wrap gap-s-2">
+          <SubmitButton loading={save.saving}>{save.saving ? SAVING_BUTTON : SAVE_ANYWAY}</SubmitButton>
+          <Button type="button" variant="secondary" disabled={save.saving} onClick={save.dismissSameState}>
+            {DO_NOT_SAVE}
+          </Button>
+        </div>
+      )}
     </GuardedForm>
   );
 }
@@ -194,7 +235,14 @@ function ListBody({ data, revert }: { readonly data: CheckpointData; readonly re
   }
   if (data.rows === null || data.current === null) return <SkeletonBlock rows={SKELETON_ROWS} label={LOADING_LABEL} />;
   if (data.rows.length === 0) return <EmptyState icon={<Icon icon={History} size="state" />} title={EMPTY_TITLE} description={EMPTY_DESCRIPTION} />;
-  return <CheckpointsList rows={data.rows} currentNumber={data.current.number} onRevert={revert.onRevert} pressedRowId={revert.pressedRowId} />;
+  return (
+    <>
+      <CheckpointsList rows={data.rows} onRevert={revert.onRevert} pressedRowId={revert.pressedRowId} />
+      <p className="px-s-5 pb-s-4 pt-s-3 text-label text-ink-2">
+        <strong>Current</strong> {LEGEND_CURRENT} <strong>Automatic</strong> {LEGEND_AUTOMATIC} {LEGEND_KEPT}
+      </p>
+    </>
+  );
 }
 
 export function CheckpointsScreen() {
@@ -217,7 +265,7 @@ export function CheckpointsScreen() {
           <CurrentCard current={data.current} />
           <Card>
             <CardContent>
-              <SaveForm save={save} sameVersion={sameVersionCheckpoint(data)} />
+              <SaveForm save={save} />
             </CardContent>
           </Card>
         </div>

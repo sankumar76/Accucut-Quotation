@@ -4,6 +4,7 @@ import { documentsEqual } from '@/lib/config/revert';
 import { StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
+import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import { createAuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
@@ -69,6 +70,7 @@ function buildCheckpoints(over: { audit?: typeof db.audit; gate?: () => Promise<
   return createConfigCheckpointService({
     configurations: configurations(),
     checkpoints: createConfigCheckpointRepository(db.prisma),
+    snapshots: createMasterSnapshotRepository(db.prisma),
     masters: db.masterRepository,
     stepUp: stepUp(over.gate),
     transactions: db.transactions,
@@ -168,7 +170,7 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
   });
 
   it('two saves of one name at once store one row and refuse the other', async () => {
-    const results = await Promise.allSettled([checkpoints.saveCheckpoint(admin, { name: 'Invented Race' }), checkpoints.saveCheckpoint(admin, { name: 'invented race' })]);
+    const results = await Promise.allSettled([checkpoints.saveCheckpoint(admin, { name: 'Invented Race', confirmSameState: true }), checkpoints.saveCheckpoint(admin, { name: 'invented race', confirmSameState: true })]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect((results.find((result) => result.status === 'rejected') as PromiseRejectedResult).reason).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN' });
   });
@@ -176,7 +178,7 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
   it('lists newest first with no snapshot', async () => {
     const { checkpoints: listed } = await checkpoints.listCheckpoints(admin);
     expect(listed.map((row) => row.name).slice(0, 2)).toEqual(['Invented Race', 'Invented Original']);
-    for (const row of listed) expect(Object.keys(row).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    for (const row of listed) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
   });
 });
 

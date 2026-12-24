@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StepUpFailed } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
+import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import type { AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
@@ -65,6 +66,7 @@ function services(audit: AuditService): { edit: ConfigEditService; structure: Co
     checkpoints: createConfigCheckpointService({
       configurations: configurations(),
       checkpoints: createConfigCheckpointRepository(db.prisma),
+      snapshots: createMasterSnapshotRepository(db.prisma),
       masters: db.masterRepository,
       stepUp,
       transactions: db.transactions,

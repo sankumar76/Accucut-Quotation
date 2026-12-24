@@ -4,38 +4,63 @@ import type { ConfigRepository } from '../../src/server/repositories/config-repo
 import { canonicalCheckpointName } from '../../src/lib/config/checkpoint';
 
 /**
- * An in-memory `ConfigCheckpointRepository` for the tests that run the real service or the real routes without a database (STORY-08.06). It behaves as the table does: a checkpoint names the version that is the latest when
- * it is saved, a name is unique ignoring letter case, rows are only added, and the list is newest first. Every member is a plain function, so a security test can spy on each one. Every name is invented.
+ * An in-memory `ConfigCheckpointRepository` for the tests that run the real service or the real routes without a database (STORY-08.06, CR-03 AQP-670). It behaves as the table does: a checkpoint names the version it is
+ * given, a name is unique ignoring letter case **across every row, the hidden ones included** (DL-959: the full unique index), rows are only added (a hide is `hide`, the one change a row takes), and the list is newest first and leaves a hidden row out.
+ * `hashOf` stands for the join to `master_snapshots`. Every member is a plain function, so a security test can spy on each one. Every name is invented.
  */
 
 export interface FakeCheckpointRepository extends ConfigCheckpointRepository {
-  /** The rows as stored, oldest first. */
+  /** The rows as stored, oldest first, hidden ones included. */
   readonly rows: CheckpointRecord[];
+  /** Hides the row with this ID (it moves to "Deleted checkpoints"); `restore` brings it back. */
+  hide(id: string): void;
+  restore(id: string): void;
 }
 
 const SAVED_AT = new Date('2026-11-06T10:00:00.000Z');
 
-/** `configurations` is the repository of the same fake world: the latest version it holds is the one a new checkpoint names. */
-export function createFakeCheckpointRepository(configurations: Pick<ConfigRepository, 'findLatestRef'>, seed: ReadonlyArray<CheckpointRecord> = []): FakeCheckpointRepository {
+/**
+ * `configurations` is the repository of the same fake world: it tells the number of the latest version, which a save names. `hashOf` turns a snapshot ID into its hash, as the join does; without it every
+ * row reads as configuration only.
+ */
+export function createFakeCheckpointRepository(
+  configurations: Pick<ConfigRepository, 'findLatestRef'>,
+  seed: ReadonlyArray<CheckpointRecord> = [],
+  hashOf: (snapshotId: string) => string | null = () => null,
+): FakeCheckpointRepository {
   const rows: CheckpointRecord[] = [...seed];
+  const hidden = new Set<string>();
+  const visible = (): CheckpointRecord[] => rows.filter((row) => !hidden.has(row.id));
+  const sameName = (left: string, right: string): boolean => canonicalCheckpointName(left).toLowerCase() === canonicalCheckpointName(right).toLowerCase();
   return {
     rows,
-    async insertCheckpoint({ name, createdBy }) {
+    hide: (id) => void hidden.add(id),
+    restore: (id) => void hidden.delete(id),
+    async insertCheckpoint({ name, createdBy, versionId, masterSnapshotId, kind = 'MANUAL' }) {
+      if (rows.some((row) => sameName(row.name, name))) return null;
       const latest = await configurations.findLatestRef();
-      if (latest === null) return null;
-      if (rows.some((row) => canonicalCheckpointName(row.name).toLowerCase() === name.toLowerCase())) return null;
       const row: CheckpointRecord = {
         id: `00000000-0000-4000-8000-0ddd${String(rows.length + 1).padStart(8, '0')}`,
         name,
-        versionId: latest.id,
-        versionNumber: latest.number,
+        versionId,
+        versionNumber: latest?.id === versionId ? latest.number : 1,
         createdAt: new Date(SAVED_AT.getTime() + rows.length * 60_000),
         createdByName: createdBy === '' ? null : 'Invented Admin',
+        createdBy: createdBy === '' ? null : createdBy,
+        kind,
+        masterSnapshotId,
+        contentHash: masterSnapshotId === null ? null : hashOf(masterSnapshotId),
       };
       rows.push(row);
       return row;
     },
-    listCheckpoints: () => Promise.resolve([...rows].reverse()),
-    findNameOfVersion: (versionId) => Promise.resolve([...rows].reverse().find((row) => row.versionId === versionId)?.name ?? null),
+    listCheckpoints: () => Promise.resolve([...visible()].reverse()),
+    findNameHolder: (name) => {
+      const holders = rows.filter((row) => sameName(row.name, name));
+      // A listed row first, as the real lookup orders them (only the transitional partial index can hold two).
+      if (holders.some((row) => !hidden.has(row.id))) return Promise.resolve('listed');
+      return Promise.resolve(holders.length > 0 ? 'deleted' : null);
+    },
+    findNameOfVersion: (versionId) => Promise.resolve([...visible()].reverse().find((row) => row.versionId === versionId)?.name ?? null),
   };
 }

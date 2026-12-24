@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { STEP_UP_FAILED_MESSAGE, STEP_UP_LOCKED_MESSAGE } from '@/lib/auth/step-up';
 import {
   ActiveAdminExistsError,
+  CheckpointNameTakenError,
+  CheckpointSameStateError,
   ConfigurationError,
   ConflictError,
   CUSTOMER_IN_USE_CODE,
@@ -149,6 +151,22 @@ describe('the problem of an application error', () => {
 
   it('a second Admin whose current Admin could not be read back names nobody and omits the member', () => {
     expect(problemFromAppError(new ActiveAdminExistsError(null), ID)).not.toHaveProperty('currentAdmin');
+  });
+
+  it('AQP-670 AC-C32-4: the same-state refusal is a 409 whose sameAs holds the ID and the name of the checkpoint and nothing else, even if the error carries more', () => {
+    const error = new CheckpointSameStateError(Object.assign({ id: '00000000-0000-4000-8000-0ddd00000001', name: 'Invented earlier' }, { hash: 'secret-looking-value' }), 'This state already has a checkpoint.');
+    const body = problemFromAppError(error, ID);
+    expect(body).toMatchObject({ status: 409, code: 'CHECKPOINT_SAME_STATE', title: 'This state already has a checkpoint.', sameAs: { id: '00000000-0000-4000-8000-0ddd00000001', name: 'Invented earlier' } });
+    expect(JSON.stringify(body)).not.toContain('secret-looking-value');
+  });
+
+  it.each([
+    ['listed', 'A checkpoint with this name already exists. Names must be unique.'],
+    ['deleted', 'A checkpoint with this name is in Deleted checkpoints.'],
+  ] as const)('AQP-670 DL-959: the name refusal is the 409 CHECKPOINT_NAME_TAKEN whose where member says %s, and nothing else the error carries reaches the body', (where, sentence) => {
+    const body = problemFromAppError(Object.assign(new CheckpointNameTakenError(where, sentence), { holder: { id: 'x', name: 'secret-looking-value' } }), ID);
+    expect(body).toMatchObject({ status: 409, code: 'CHECKPOINT_NAME_TAKEN', title: sentence, where });
+    expect(JSON.stringify(body)).not.toContain('secret-looking-value');
   });
 
   it('STORY-02.07 AC-2, AC-3: the refusal to delete a customer or a material an open estimate uses is a 409 that names the estimates and counts them, and carries nothing else', () => {

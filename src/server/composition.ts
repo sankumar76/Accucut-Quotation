@@ -26,6 +26,7 @@ import { createEmailOutboxRepository } from './repositories/email-outbox-reposit
 import { createPasswordResetRepository } from './repositories/password-reset-repository';
 import { createSettingsRepository } from './repositories/settings-repository';
 import { createMasterRepository } from './repositories/master-repository';
+import { createMasterSnapshotRepository } from './repositories/master-snapshot-repository';
 import { getPrismaClient } from './repositories/prisma-client';
 import { createTaskRepository } from './repositories/task-repository';
 import { createThrottleRepository } from './repositories/throttle-repository';
@@ -337,6 +338,7 @@ export function getConfigCheckpointService(): ConfigCheckpointService {
     configurations: createConfigRepository(runtimeClient()),
     checkpoints: createConfigCheckpointRepository(runtimeClient()),
     masters: createMasterRepository(runtimeClient()),
+    snapshots: createMasterSnapshotRepository(runtimeClient()),
     stepUp: getStepUpService(),
     transactions: createTransactionRunner(runtimeClient()),
     audit: getAuditService(),
