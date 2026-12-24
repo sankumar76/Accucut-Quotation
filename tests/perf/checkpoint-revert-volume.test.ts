@@ -40,11 +40,15 @@ import { INVENTED_EXCHANGE_RATES, INVENTED_MATERIAL, INVENTED_RATE, customerName
  * rename); one treatment added after (it is deleted); both exchange rates changed.
  *
  * **The measure.** The clock covers the whole call: the two reads and plans, the password at the **production hash cost** (argon2id, `createPasswordHasher()`), the target and table locks, the material row locks and the
- * count, today's snapshot stored by its hash, the automatic checkpoint, the set-based apply and the audit entry. `RUNS` of 5 or more; the p95 is the nearest rank, `ceil(0.95 x n)`, which is the maximum at 5 runs.
+ * count, today's snapshot stored by its hash, the automatic checkpoint, the set-based apply and the audit entry. `RUNS` is 20 (from the head after the fixes of #1203, DL-962 (5) (iii): set before that head's first sample, never used to re-read readings 1 and 2); the p95 is the nearest rank, `ceil(0.95 x n)`, the 19th of 20, and the median is reported.
  *
  * **The reading rule (C16), set before the first sample.** The first complete run on the head is the reading of record. A re-run counts only for a cause that is not the timing (a set-up error, the wrong-database
  * guard), written in the record before the re-run. The record gives the commit, the machine, every duration and the p95. A miss is a finding against NFR-033 and is fixed in the apply, never in the bound, the volume
  * or the number of runs.
+ *
+ * **Run hygiene** (DL-962 (5) (iv), test strategy 8.3): `VACUUM (ANALYZE)` of every table the disturbance and the revert write runs before every run, outside the timer, so run n does not carry the dead rows of runs 1 to n-1 (production
+ * has autovacuum between reverts). **Load** (DL-962 (5) (ii)): this file never samples, reads or judges the machine's load (DL-057). A sampler outside it writes to the run log beside this output, and the person taking the
+ * reading applies the load ceiling from that log. So that its samples can be matched to the runs, each run prints its start and end instants (UTC, ISO 8601) and the seed counts are printed once, by the first test.
  */
 
 const CUSTOMERS = 500;
@@ -55,7 +59,7 @@ const DRAFT_ESTIMATES = 13;
 const PREPARED_ESTIMATES = 12;
 const APPROVED_ESTIMATES = 5;
 const QUOTED_ESTIMATES = 5;
-const RUNS = 5;
+const RUNS = 20;
 const P95_LIMIT_MS = 5_000;
 const RIGHT = 'Tn4#vLm8@Qz-perf';
 
@@ -184,7 +188,7 @@ afterAll(async () => {
   await db.close();
 });
 
-describe('NFR-033: a revert to a checkpoint with master data at the NFR-011 volume has a p95 of 5 s or less (5 runs, production hash cost)', { timeout: 900_000 }, () => {
+describe('NFR-033: a revert to a checkpoint with master data at the NFR-011 volume has a p95 of 5 s or less (20 runs, production hash cost)', { timeout: 900_000 }, () => {
   it('holds the volume of NFR-011: 500 customers, 50 items, a cell for each pair, 200 materials, 50 treatments, 35 estimates of 500 parts', async () => {
     const { rows } = await db.owner.query<{ customers: number; items: number; cells: number; materials: number; treatments: number; estimates: number; nodes: number; open: number }>(
       `SELECT (SELECT count(*) FROM customers)::int AS customers, (SELECT count(*) FROM process_items)::int AS items, (SELECT count(*) FROM customer_rates)::int AS cells,
@@ -192,6 +196,9 @@ describe('NFR-033: a revert to a checkpoint with master data at the NFR-011 volu
               (SELECT count(*) FROM estimates)::int AS estimates, (SELECT count(*) FROM estimate_nodes)::int AS nodes, (SELECT count(*) FROM estimates WHERE status IN ('DRAFT', 'PREPARED'))::int AS open`,
     );
     const volume = defined(rows[0]);
+    const approvedAndQuoted = defined((await db.owner.query<{ approved: number; quoted: number }>("SELECT count(*) FILTER (WHERE status = 'APPROVED')::int AS approved, count(*) FILTER (WHERE status = 'QUOTED')::int AS quoted FROM estimates")).rows[0]);
+    // The seed counts of the reading (C27), printed once so the record can state them beside the durations.
+    process.stdout.write(`\nSeed: ${String(volume.customers)} customers, ${String(volume.items)} process items, ${String(volume.cells)} customer rate rows, ${String(volume.materials)} materials, ${String(volume.treatments)} treatments, ${String(volume.open)} open estimates, ${String(approvedAndQuoted.approved)} Approved, ${String(approvedAndQuoted.quoted)} Quoted, ${String(volume.nodes)} estimate_nodes rows\n`);
     expect(volume.customers).toBeGreaterThanOrEqual(CUSTOMERS);
     expect(volume.items).toBe(ITEMS);
     expect(volume.cells).toBeGreaterThanOrEqual(CUSTOMERS * ITEMS);
@@ -209,11 +216,15 @@ describe('NFR-033: a revert to a checkpoint with master data at the NFR-011 volu
     const durations: number[] = [];
     for (let run = 1; run <= RUNS; run += 1) {
       await disturb(run);
+      // Outside the timer and any transaction, before the base read (test strategy 8.3): the tables the disturbance and the revert write.
+      await db.owner.query('VACUUM (ANALYZE) process_items, customer_rates, materials, treatments, exchange_rates, config_versions, config_checkpoints, master_snapshots, audit_log');
       const base = await db.owner.query<{ number: number }>('SELECT max(number)::int AS number FROM config_versions');
       const request = { password: RIGHT, baseVersion: defined(base.rows[0]).number, baseMasterState: hashMasterSnapshot(await readMasters()) };
+      const startedAt = new Date().toISOString();
       const started = performance.now();
       const answer = await checkpoints.revertToCheckpoint(admin, baseline, request);
       durations.push(performance.now() - started);
+      process.stdout.write(`  run ${String(run)}: start ${startedAt}, end ${new Date().toISOString()}, ${defined(durations.at(-1)).toFixed(0)} ms\n`);
       const masters = defined(answer.masters);
       expect(masters.customerRates.changed).toBeGreaterThanOrEqual(CUSTOMERS);
       expect(masters.materials.removed).toBe(1);
