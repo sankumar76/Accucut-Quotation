@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 
-import type { RevertedVersion } from '@/lib/config/checkpoints-client';
+import type { RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 import type { CheckpointRow } from '@/lib/config/checkpoints-client';
 
 import { focusOpener, type Opener } from '../masters/master-opener';
@@ -16,7 +16,7 @@ import type { RevertTarget } from './use-revert';
  * when the dialog closes. The dialog's own code is **not** in the first load of the page (NFR-009, ADR-016): a bare `import()` on the first press of a Revert button, through the shared first-open loader
  * (`useDialogOpener`, architecture section 10); the type of its props is imported as a type only.
  *
- * **The undo.** After a revert the notice offers "Revert to the version from before": a revert like any other, to the version that was latest just before (the ID the server answered), asked for with the password again.
+ * **The undo.** After a revert the notice offers "Revert to the version from before": a revert like any other, to the automatic checkpoint the revert made (the ID the server answered), asked for with the password again.
  * Its base is the version the revert made, which the answer carries, so it is right at once and does not wait for the lists to be read again.
  *
  * **Focus.** The button that was pressed gets focus back when the dialog closes without a revert. After a revert the button may be gone (the row that names the current version has none), so focus falls back to the page
@@ -36,7 +36,8 @@ const UNDO_ACTION = 'undo';
 
 /** The notice after a revert: what it copied, what it made, and the version the undo goes back to. */
 export interface RevertedNotice {
-  readonly copiedFrom: number;
+  /** `null` when the revert changed master data only: no version was made, and `version` is the one that stayed. */
+  readonly copiedFrom: number | null;
   readonly version: number;
   readonly undo: RevertTarget;
 }
@@ -75,7 +76,7 @@ export function useCheckpointsRevert({ readAgain, listFailed, currentNumber }: C
   /** A Revert button of a row was pressed: open the dialog for that checkpoint's version, on the version the screen shows as current. */
   function onRevert(row: CheckpointRow, byKeyboard: boolean): void {
     if (currentNumber === null) return;
-    openFor({ itemId: row.id, action: REVERT_ACTION }, { versionId: row.versionId, versionNumber: row.versionNumber, name: row.name }, currentNumber, byKeyboard);
+    openFor({ itemId: row.id, action: REVERT_ACTION }, { checkpointId: row.id, versionNumber: row.versionNumber, name: row.name }, currentNumber, byKeyboard);
   }
 
   /** "Revert to the version from before" was pressed: the same dialog, for the version that was latest before the revert, on the version the revert made. */
@@ -85,12 +86,13 @@ export function useCheckpointsRevert({ readAgain, listFailed, currentNumber }: C
   }
 
   /** The revert worked: close, say so above the list with its undo, read the lists again. The button that opened the dialog may be gone, so focus falls back to the heading. */
-  function onReverted(result: RevertedVersion): void {
+  function onReverted(result: RevertedCheckpoint): void {
     const before = opened?.base ?? null;
     remember(returnToRef, null);
     remember(opener, null);
     setOpen(false);
-    if (before !== null) setNotice({ copiedFrom: result.copiedFrom, version: result.version, undo: { versionId: result.undoVersionId, versionNumber: before, name: null } });
+    // The version the revert made, or, when it made none, the one that stayed (the base).
+    if (before !== null) setNotice({ copiedFrom: result.configuration?.copiedFrom ?? null, version: result.configuration?.version ?? before, undo: { checkpointId: result.undoCheckpointId, versionNumber: before, name: null } });
     void readAgain();
   }
 

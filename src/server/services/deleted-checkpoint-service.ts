@@ -93,7 +93,6 @@ function checkpointView(row: CheckpointRecord, current: boolean): CheckpointView
   return {
     id: row.id,
     name: row.name,
-    versionId: row.versionId,
     versionNumber: row.versionNumber,
     savedAt: row.createdAt.toISOString(),
     savedBy: row.createdByName,

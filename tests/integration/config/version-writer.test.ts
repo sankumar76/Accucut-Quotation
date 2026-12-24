@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StepUpFailed } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
-import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import type { AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
@@ -16,6 +15,7 @@ import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher, insertUser } from '../../support/builders/user';
 import { type CalculationDatabase, openCalculationDatabase } from '../../support/calculation-database';
 import { defined } from '../../support/defined';
+import { revertDependenciesOver } from '../../support/revert-dependencies';
 import { inputAfterAx, pairAfterAx } from '../../support/insert-specs';
 import { seedConfig, seedFieldAt } from '../../support/seed-config';
 
@@ -50,8 +50,11 @@ async function versionNumbers(): Promise<number[]> {
   return rows.map((row) => row.number);
 }
 const latestNumber = async (): Promise<number> => defined((await versionNumbers()).at(-1));
-async function versionIdOf(number: number): Promise<string> {
-  const { rows } = await db.owner.query<{ id: string }>('SELECT id::text AS id FROM config_versions WHERE number = $1', [number]);
+/** The ID of a checkpoint on version `number`: the first call stores one (a revert is by a checkpoint's ID, CR-03), later calls find it. */
+async function checkpointOn(number: number): Promise<string> {
+  const name = `Invented Writer Version ${String(number)}`;
+  await db.owner.query('INSERT INTO config_checkpoints (name, config_version_id) SELECT $1::text, id FROM config_versions WHERE number = $2 ON CONFLICT DO NOTHING', [name, number]);
+  const { rows } = await db.owner.query<{ id: string }>('SELECT id::text AS id FROM config_checkpoints WHERE name = $1', [name]);
   return defined(rows[0]).id;
 }
 
@@ -66,8 +69,8 @@ function services(audit: AuditService): { edit: ConfigEditService; structure: Co
     checkpoints: createConfigCheckpointService({
       configurations: configurations(),
       checkpoints: createConfigCheckpointRepository(db.prisma),
-      snapshots: createMasterSnapshotRepository(db.prisma),
       masters: db.masterRepository,
+      ...revertDependenciesOver(db.prisma),
       stepUp,
       transactions: db.transactions,
       audit,
@@ -118,12 +121,12 @@ const ROWS: ReadonlyArray<Row> = [
   // STORY-08.06: a checkpoint names a version and stores none; a revert stores one (a copy of the target) or none. The seed (version 1) differs from the current content here, so a revert to it is a change.
   { name: 'saveCheckpoint: a name for the latest version (stores a checkpoint, no version)', outcome: 'no-op', run: () => checkpoints.saveCheckpoint(admin, { name: 'Invented Writer Checkpoint' }) },
   { name: 'saveCheckpoint: a name that is taken', outcome: 'refused', run: () => checkpoints.saveCheckpoint(admin, { name: 'INVENTED writer checkpoint' }) },
-  { name: 'revert: a version that does not exist', outcome: 'refused', run: async () => checkpoints.revert(admin, UNKNOWN_FIELD, { password: RIGHT, baseVersion: await latestNumber() }) },
-  { name: 'revert: a stale base version', outcome: 'refused', run: async () => checkpoints.revert(admin, await versionIdOf(1), { password: RIGHT, baseVersion: (await latestNumber()) - 1 }) },
-  { name: 'revert: a wrong password', outcome: 'refused', run: async () => checkpoints.revert(admin, await versionIdOf(1), { password: WRONG, baseVersion: await latestNumber() }) },
-  { name: 'revert: the audit entry fails part-way', outcome: 'refused', run: async () => failingCheckpoints.revert(admin, await versionIdOf(1), { password: RIGHT, baseVersion: await latestNumber() }) },
-  { name: 'revert: to an earlier version', outcome: 'stored', run: async () => checkpoints.revert(admin, await versionIdOf(1), { password: RIGHT, baseVersion: await latestNumber() }) },
-  { name: 'revert: to a version whose content is the current one (nothing to revert)', outcome: 'refused', run: async () => checkpoints.revert(admin, await versionIdOf(1), { password: RIGHT, baseVersion: await latestNumber() }) },
+  { name: 'revert: a checkpoint that does not exist', outcome: 'refused', run: async () => checkpoints.revertToCheckpoint(admin, UNKNOWN_FIELD, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: null }) },
+  { name: 'revert: a stale base version', outcome: 'refused', run: async () => checkpoints.revertToCheckpoint(admin, await checkpointOn(1), { password: RIGHT, baseVersion: (await latestNumber()) - 1, baseMasterState: null }) },
+  { name: 'revert: a wrong password', outcome: 'refused', run: async () => checkpoints.revertToCheckpoint(admin, await checkpointOn(1), { password: WRONG, baseVersion: await latestNumber(), baseMasterState: null }) },
+  { name: 'revert: the audit entry fails part-way', outcome: 'refused', run: async () => failingCheckpoints.revertToCheckpoint(admin, await checkpointOn(1), { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: null }) },
+  { name: 'revert: to a checkpoint on an earlier version', outcome: 'stored', run: async () => checkpoints.revertToCheckpoint(admin, await checkpointOn(1), { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: null }) },
+  { name: 'revert: to a checkpoint whose content is the current one (nothing to revert)', outcome: 'refused', run: async () => checkpoints.revertToCheckpoint(admin, await checkpointOn(1), { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: null }) },
 ];
 
 describe('AC-1 (FR-077): every method that changes the configuration stores exactly one version per success and none per refusal or no-op', () => {

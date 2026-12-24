@@ -31,10 +31,11 @@ export function createTransactionHandle(): Transaction {
 
 /**
  * How a transaction is run. `isolation: 'repeatable-read'` gives every read in it **one snapshot** of the database (STORY-07.04 AC-4): a change another connection commits after the first read is not seen by the
- * later ones, so what the callback reads is one consistent moment. Without it the transaction is the database's default (read committed: each statement sees what was committed when it started).
+ * later ones, so what the callback reads is one consistent moment. `isolation: 'read-committed'` names the database's default, for a transaction that depends on it: each statement sees what was committed when it started (the
+ * revert counts open estimates after a row lock, ADR-022 Addendum 3 point 7f, DL-960 C14). Without either the transaction is the database's default.
  */
 export interface TransactionOptions {
-  readonly isolation?: 'repeatable-read';
+  readonly isolation?: 'repeatable-read' | 'read-committed';
   /** A budget of this one call, in place of the default 5 s to wait and 10 s to run (the customer import's confirm, STORY-14.03). */
   readonly budget?: TransactionBudget;
 }
@@ -54,6 +55,23 @@ export const IMPORT_TRANSACTION_BUDGET: TransactionBudget = {
   maxWaitMilliseconds: 5_000,
   timeoutMilliseconds: 30_000,
   statementTimeoutMilliseconds: 30_000,
+};
+
+/**
+ * The revert of the configuration and the master data (CR-03, AQP-671; ADR-022 Addendum 5 point 3). At the NFR-011 volume (500 customers x 50 items, 25,000 rate cells) it is a legitimately long transaction, as the import's
+ * confirm is: it takes the table locks, reads and plans, checks the password (one argon2id) and writes the five masters, and about 3 to 4.5 s is normal on the development machine. The 10 s default of the runner was set for short
+ * transactions (ruling R4). 20 s to run is four times NFR-033's whole call and leaves room under the 15 s regression bound of the pull-request path; 10 s per statement is the pool's own limit, set here again so the budget says
+ * it. This is a product limit and not a test timeout, and it is not a remedy for NFR-033. The wait for a connection stays 5 s as for every call.
+ *
+ * What the longer transaction costs, and why 20 s is the most it may be: the revert holds the six master table locks (SHARE ROW EXCLUSIVE) from the first statement to the commit, so every master write waits that long at most, and
+ * a revert is rare and Admin only. It must stay below both 30 s limits: the pool's idle-in-transaction limit (`POOL_SETTINGS.app.idleInTransactionTimeoutMillis`, 30 s), so a pause between two statements cannot end the session
+ * first, and the import's own 30 s (`CUSTOMER_IMPORT_CHANGE_MARGIN_MS`): the margin of the import preview's change check covers every writer of a customer row, and the revert writes customer rate cells, never a customer, so
+ * it does not have to raise that margin; a revert that ever wrote a customer row would have to stay below it.
+ */
+export const REVERT_TRANSACTION_BUDGET: TransactionBudget = {
+  maxWaitMilliseconds: 5_000,
+  timeoutMilliseconds: 20_000,
+  statementTimeoutMilliseconds: 10_000,
 };
 
 /**
@@ -111,6 +129,7 @@ export function createTransactionRunner(db: PrismaClient): TransactionRunner {
             maxWait: budget?.maxWaitMilliseconds ?? TRANSACTION_MAX_WAIT_MILLISECONDS,
             timeout: budget?.timeoutMilliseconds ?? TRANSACTION_TIMEOUT_MILLISECONDS,
             ...(options.isolation === 'repeatable-read' ? { isolationLevel: 'RepeatableRead' as const } : {}),
+            ...(options.isolation === 'read-committed' ? { isolationLevel: 'ReadCommitted' as const } : {}),
           },
         ),
       );

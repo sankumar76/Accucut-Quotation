@@ -10,7 +10,6 @@ import { systemClock } from '@/lib/time';
 import { createPasswordHasher } from '@/server/auth/password-hasher';
 import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
-import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createAuditService, type AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import { createConfigEditService, type ConfigEditCaller, type ConfigEditService } from '@/server/services/config-edit-service';
@@ -21,6 +20,7 @@ import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher, insertUser } from '../../support/builders/user';
 import { type CalculationDatabase, openCalculationDatabase } from '../../support/calculation-database';
 import { defined } from '../../support/defined';
+import { revertDependenciesOver } from '../../support/revert-dependencies';
 import { seedFieldAt } from '../../support/seed-config';
 
 /**
@@ -73,7 +73,7 @@ function build(over: { checkpoints?: ConfigCheckpointRepository; audit?: AuditSe
     configurations: configurations(),
     checkpoints: over.checkpoints ?? realCheckpoints(),
     masters: db.masterRepository,
-    snapshots: createMasterSnapshotRepository(db.prisma),
+    ...revertDependenciesOver(db.prisma),
     stepUp: stepUp(over.hasher),
     transactions: db.transactions,
     audit: over.audit ?? db.audit,
@@ -588,7 +588,8 @@ describe('AC-C37-2 and AC-CR3-19: a deleted checkpoint leaves every list', () =>
     // Before the delete it is Current, the second save of the same state is warned about it, and the revert lookup names it (the newest checkpoint of its version).
     expect(await rowOf()).toMatchObject({ current: true });
     expect(await refusal(service.saveCheckpoint(admin, { name: 'Invented Second Of Same State' }))).toMatchObject({ httpStatus: 409, code: CHECKPOINT_SAME_STATE_CODE, sameAs: { id: saved.id, name } });
-    expect(await realCheckpoints().findNameOfVersion(saved.versionId)).toBe(name);
+    const versionId = defined((await db.owner.query<{ id: string }>('SELECT id::text AS id FROM config_versions WHERE number = $1', [saved.versionNumber])).rows[0]).id;
+    expect(await realCheckpoints().findNameOfVersion(versionId)).toBe(name);
 
     await service.deleteCheckpoint(admin, saved.id, { password: RIGHT });
 
@@ -598,7 +599,7 @@ describe('AC-C37-2 and AC-CR3-19: a deleted checkpoint leaves every list', () =>
     // The same state is no longer held by a listed checkpoint, so a save of it is not warned about the deleted one: it is stored, and is Current.
     const again = await service.saveCheckpoint(admin, { name: 'Invented Saved After The Delete' });
     expect(again).toMatchObject({ current: true });
-    expect(await realCheckpoints().findNameOfVersion(saved.versionId)).toBe('Invented Saved After The Delete');
+    expect(await realCheckpoints().findNameOfVersion(versionId)).toBe('Invented Saved After The Delete');
     // The deleted row is still in the table, with its name taken (rule xi), and no listed row holds it.
     expect((await db.owner.query('SELECT 1 FROM config_checkpoints WHERE id = $1::uuid AND hidden_at IS NOT NULL', [saved.id])).rowCount).toBe(1);
   });

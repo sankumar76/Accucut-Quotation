@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
 import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
 import { isCurrentCheckpoint, createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import { createMasterRevertRepository } from '@/server/repositories/master-revert-repository';
 import { createMasterSnapshotRepository, type MasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
@@ -84,7 +86,9 @@ beforeAll(async () => {
   service = createConfigCheckpointService({
     configurations: createConfigRepository(db.prisma),
     checkpoints: checkpointRepository,
+    masterRevert: createMasterRevertRepository(db.prisma),
     snapshots: snapshotRepository,
+    nameAutomaticCheckpoint: automaticCheckpointName,
     masters: db.masterRepository,
     stepUp: { verifyStepUp: () => Promise.resolve() },
     transactions: db.transactions,
@@ -115,7 +119,7 @@ describe('AC-C32-1 and AC-C32-3: a save holds the configuration and the master d
     const today = await snapshotRepository.readMasterSnapshot();
     expect(stored.content_hash).toBe(hashMasterSnapshot(today));
     expect(stored.created_by).toBe(admin.user.id);
-    expect(saved).toMatchObject({ kind: 'MANUAL', scope: 'configuration-and-masters', current: true, protected: false, versionNumber: 1, versionId: latestVersionId });
+    expect(saved).toMatchObject({ kind: 'MANUAL', scope: 'configuration-and-masters', current: true, protected: false, versionNumber: 1 });
     expect(await count('config_versions')).toBe(versions);
     expect(await count('audit_log')).toBe(entries);
     const row = (await db.owner.query<{ snapshot: unknown }>('SELECT snapshot FROM master_snapshots WHERE id = $1::uuid', [defined(stored.master_snapshot_id)])).rows[0];
@@ -251,6 +255,15 @@ describe('AC-C32-5: a hidden checkpoint is in no read but the name check, one te
     expect(await checkpointRepository.findNameHolder(uniqueName('holder nobody'))).toBeNull();
   });
 
+  it('findHeldNamePositions answers for a whole list in one statement: the positions of the names a checkpoint holds, listed or deleted, in any letter case, and none for a list nobody holds (AQP-671 A1)', async () => {
+    const listedName = uniqueName('held positions listed');
+    await service.saveCheckpoint(admin, { name: listedName, confirmSameState: true });
+    const names = [uniqueName('held positions free one'), hiddenName.toUpperCase(), uniqueName('held positions free two'), listedName.toLowerCase(), `  ${listedName}  `.trim()];
+    expect(await db.transactions.run((tx) => checkpointRepository.findHeldNamePositions(names, tx))).toEqual([1, 3, 4]);
+    expect(await db.transactions.run((tx) => checkpointRepository.findHeldNamePositions([uniqueName('held positions nobody')], tx))).toEqual([]);
+    expect(await db.transactions.run((tx) => checkpointRepository.findHeldNamePositions([], tx))).toEqual([]);
+  });
+
   it('a hidden row\'s hidden_by is never in a row the repository returns', async () => {
     for (const row of await checkpointRepository.listCheckpoints()) expect(Object.keys(row)).not.toContain('hiddenBy');
   });
@@ -297,7 +310,9 @@ describe('AC-C32-6 and DL-959: a name is unique across listed and deleted rows u
     const blind = createConfigCheckpointService({
       configurations: createConfigRepository(db.prisma),
       checkpoints: { ...checkpointRepository, findNameHolder: () => Promise.resolve(null), listCheckpoints: () => Promise.resolve([]) },
+      masterRevert: createMasterRevertRepository(db.prisma),
       snapshots: snapshotRepository,
+      nameAutomaticCheckpoint: automaticCheckpointName,
       masters: db.masterRepository,
       stepUp: { verifyStepUp: () => Promise.resolve() },
       transactions: db.transactions,

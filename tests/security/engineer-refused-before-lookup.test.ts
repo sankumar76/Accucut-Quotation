@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { revertPreviewWorldOf } from '../support/fake-revert-preview';
 import { z } from 'zod';
 
 import type { RoleName } from '@/lib/auth/roles';
@@ -49,6 +50,7 @@ vi.mock('@/server/composition', async () => {
     getConfigEditService: () => shared.configEditService,
     getConfigStructureService: () => shared.configStructureService,
     getConfigCheckpointService: () => shared.configCheckpointService,
+    getConfigRevertPreviewService: () => revertPreviewWorldOf(shared).service,
     getDeletedCheckpointService: () => shared.deletedCheckpointService,
     getSettingsService: () => shared.settingsService,
     getCalculationService: () => shared.calculationService,

@@ -177,7 +177,6 @@ describe('the other states of the dialog (mock-up SCR-21)', () => {
 const row = (overrides: Partial<CheckpointRow> = {}): CheckpointRow => ({
   id: '00000000-0000-4000-8000-0ddd00000002',
   name: 'Invented Before Insert',
-  versionId: '00000000-0000-4000-8000-0ccc00000007',
   versionNumber: 7,
   savedAt: '2026-11-01T11:30:00.000Z',
   savedBy: 'Invented Admin',

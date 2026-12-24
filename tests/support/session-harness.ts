@@ -8,12 +8,14 @@ import { type AuditService, createAuditService } from '../../src/server/services
 import { MILLISECONDS_PER_DAY, MILLISECONDS_PER_HOUR, systemClock } from '../../src/lib/time';
 import { createSettingsService, type SettingsService } from '../../src/server/services/settings-service';
 import { createConfigEditService, type ConfigEditService } from '../../src/server/services/config-edit-service';
+import { automaticCheckpointName } from '../../src/lib/config/auto-checkpoint-name';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '../../src/server/services/config-checkpoint-service';
 import { createDeletedCheckpointService, type DeletedCheckpointService } from '../../src/server/services/deleted-checkpoint-service';
 import { createConfigStructureService, type ConfigStructureService } from '../../src/server/services/config-structure-service';
 import { createFakeCheckpointRepository, type FakeCheckpointRepository } from './fake-checkpoints';
 import { createFakeDeletedCheckpointRepository, type FakeDeletedCheckpointRepository } from './fake-deleted-checkpoints';
 import { createFakeMasterSnapshotRepository, type FakeMasterSnapshotRepository } from './fake-master-snapshots';
+import { createFakeRevertMasters } from './fake-revert-masters';
 import { createConfigReadService, type ConfigReadService } from '../../src/server/services/config-read-service';
 import { createConfigVersionCache } from '../../src/server/services/config-service';
 import { createMastersService, type MastersService } from '../../src/server/services/masters-service';
@@ -518,7 +520,18 @@ export function createSessionHarness(): SessionHarness {
       cache: createConfigVersionCache(),
     }),
     configStructureService: createConfigStructureService({ configurations: configRepository, masters, stepUp: stepUpService, transactions: auditWorld.transactions, audit: auditService, cache: createConfigVersionCache() }),
-    configCheckpointService: createConfigCheckpointService({ configurations: configRepository, checkpoints: checkpointRepository, masters, snapshots: masterSnapshots, stepUp: stepUpService, transactions: auditWorld.transactions, audit: auditService, cache: createConfigVersionCache() }),
+    configCheckpointService: createConfigCheckpointService({
+      configurations: configRepository,
+      checkpoints: checkpointRepository,
+      masters,
+      masterRevert: createFakeRevertMasters().masterRevert,
+      snapshots: masterSnapshots,
+      nameAutomaticCheckpoint: automaticCheckpointName,
+      stepUp: stepUpService,
+      transactions: auditWorld.transactions,
+      audit: auditService,
+      cache: createConfigVersionCache(),
+    }),
     checkpointRepository,
     deletedCheckpointService: createDeletedCheckpointService({ deleted: deletedCheckpointRepository, configurations: configRepository, snapshots: masterSnapshots, stepUp: stepUpService, transactions: auditWorld.transactions, audit: auditService }),
     deletedCheckpointRepository,

@@ -20,6 +20,7 @@ import { createTestHasher, insertUser } from '../../support/builders/user';
 import { type CalculationDatabase, openCalculationDatabase } from '../../support/calculation-database';
 import { untilQueuedOnSnapshots } from '../../support/checkpoint-guard-database';
 import { defined } from '../../support/defined';
+import { revertDependenciesOver } from '../../support/revert-dependencies';
 
 /**
  * CR-03 C3-9 (AQP-679), AC-C39-1 to AC-C39-3, AC-C39-5 to AC-C39-7 against real PostgreSQL in a throwaway database, as the runtime role, through the real services and repositories, with the real step-up service and its
@@ -79,6 +80,7 @@ function buildCheckpoints(over: { snapshots?: MasterSnapshotRepository } = {}): 
   return createConfigCheckpointService({
     configurations: configurations(),
     checkpoints: createConfigCheckpointRepository(db.prisma),
+    ...revertDependenciesOver(db.prisma),
     snapshots: over.snapshots ?? snapshots,
     masters: db.masterRepository,
     stepUp: stepUp(),

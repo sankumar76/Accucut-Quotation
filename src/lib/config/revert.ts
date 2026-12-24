@@ -79,10 +79,10 @@ export interface RevertAuditBefore {
   readonly version: number;
 }
 
-/** What it keeps as after: the version the revert made and the one it copied. */
+/** What it keeps as after: the version the revert made and the one it copied; `copiedFrom` is `null` when the revert changed master data only (no version was made). */
 export interface RevertAuditAfter {
   readonly version: number;
-  readonly copiedFrom: number;
+  readonly copiedFrom: number | null;
 }
 
 /** `Version 8` (UX-19). */
@@ -92,7 +92,7 @@ export function describeRevertBefore(before: RevertAuditBefore): string {
 
 /** `Version 9 (from version 7)` (UX-19). */
 export function describeRevertAfter(after: RevertAuditAfter): string {
-  return `Version ${String(after.version)} (from version ${String(after.copiedFrom)})`;
+  return after.copiedFrom === null ? `Version ${String(after.version)} (unchanged, master data restored)` : `Version ${String(after.version)} (from version ${String(after.copiedFrom)})`;
 }
 
 /** The `reason` line of the new version, which the history of story 08.07 shows. */

@@ -140,7 +140,7 @@ describe('AC-C38-2 and AC-C38-3: the restore', () => {
     const body = await asJson(response);
     expect(Object.keys(body)).toEqual(['checkpoint']);
     const row = record.parse(body['checkpoint']);
-    expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
+    expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
     expect(row).toMatchObject({ id, name: 'Invented Restore ME', protected: false });
     expect(harness.auditWorld.audit.committed).toHaveLength(entries + 1);
     expect(defined(harness.auditWorld.audit.committed.at(-1))).toMatchObject({ event: 'config.checkpoint_restored', objectType: 'config_checkpoint', objectId: id, objectLabel: 'Checkpoint "Invented Restore ME"' });

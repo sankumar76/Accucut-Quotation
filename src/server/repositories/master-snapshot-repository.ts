@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { MASTER_SNAPSHOT_FORMAT_VERSION, type MasterSnapshot, type SnapshotCustomerRates } from '../../lib/config/master-snapshot';
-import { hashMasterSnapshot } from '../../lib/config/master-snapshot-hash';
+import { digestMasterSnapshot } from '../../lib/config/master-snapshot-hash';
 
 import { withDatabaseErrors } from './database-errors';
 import type { PrismaClient } from './prisma-client';
@@ -72,8 +72,8 @@ const SNAPSHOT_ID_ROW = z.strictObject({ id: z.uuid() });
 /** The one writer of `master_snapshots` in application code. */
 async function upsertMasterSnapshot(db: PrismaClient, tx: Transaction, snapshot: MasterSnapshot, createdBy: string): Promise<{ readonly id: string }> {
   const client = clientFor(db, tx);
-  const contentHash = hashMasterSnapshot(snapshot);
-  const content = JSON.stringify(snapshot);
+  // The text the hash was made from, once per snapshot object (A3): what is stored is what was hashed, and the text is not built a second time. `jsonb` normalises key order, so the stored value does not depend on it.
+  const { hash: contentHash, canonical: content } = digestMasterSnapshot(snapshot);
   const inserted = z.array(SNAPSHOT_ID_ROW).parse(
     await client.$queryRaw`
       INSERT INTO master_snapshots (content_hash, snapshot, created_by)

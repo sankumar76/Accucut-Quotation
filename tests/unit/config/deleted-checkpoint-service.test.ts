@@ -297,7 +297,7 @@ describe('AC-C38-2 and AC-C38-4: what a Restore writes, in what order, all or no
     const row = await add(w, 'Invented current again');
     w.deleted.deleteForTest(row.id);
     const result = await w.service.restoreCheckpoint(ADMIN, row.id, { password: RIGHT });
-    expect(Object.keys(result.checkpoint).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
+    expect(Object.keys(result.checkpoint).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
     expect(result.checkpoint).toMatchObject({ id: row.id, name: 'Invented current again', current: true, protected: false, scope: 'configuration-and-masters', kind: 'MANUAL', versionNumber: 1, savedBy: 'Invented Admin' });
     expect((await w.service.listDeletedCheckpoints(ADMIN)).checkpoints).toEqual([]);
     expect((await w.checkpoints.listCheckpoints()).map((each) => each.id)).toEqual([row.id]);

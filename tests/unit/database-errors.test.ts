@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DatabaseBusyError, isAppError } from '@/lib/errors';
-import { isForeignKeyViolationOf, isLockNotAvailable, isSerializationFailure, translateDatabaseError, uniqueViolationOf, withDatabaseErrors } from '@/server/repositories/database-errors';
+import { isConcurrencyFailure, isForeignKeyViolationOf, isLockNotAvailable, isSerializationFailure, isTransactionClosed, translateDatabaseError, uniqueViolationOf, withDatabaseErrors } from '@/server/repositories/database-errors';
 
 /**
  * Architecture ruling R4 (PRF-01): a pool timeout or a statement cancelled by PostgreSQL becomes a typed
@@ -141,6 +141,33 @@ function prismaRaw(originalCode: string, kind: string, constraint?: { index: str
   });
 }
 
+/** The ways PostgreSQL's refusal of a lost race reaches the service: Prisma's own code, the raw-query shape with the driver's cause, and the same one level down. */
+const LOST_RACE_SHAPES: ReadonlyArray<readonly [string, unknown]> = [
+  ['a top-level 40P01', Object.assign(new Error('deadlock detected'), { code: '40P01' })],
+  ['a top-level 40001', Object.assign(new Error('could not serialize access'), { code: '40001' })],
+  ['Prisma P2034', Object.assign(new Error('Transaction failed due to a write conflict or a deadlock'), { code: 'P2034' })],
+  ['the P2010 raw shape with a 40P01 cause', Object.assign(new Error('Raw query failed.'), { code: 'P2010', meta: { driverAdapterError: { name: 'DriverAdapterError', cause: { originalCode: '40P01', kind: 'TransactionWriteConflict' } } } })],
+  ['the P2010 raw shape with a 40001 cause', Object.assign(new Error('Raw query failed.'), { code: 'P2010', meta: { driverAdapterError: { name: 'DriverAdapterError', cause: { originalCode: '40001', kind: 'TransactionWriteConflict' } } } })],
+  ['a wrapper whose cause is a deadlock', new Error('wrapper', { cause: Object.assign(new Error('deadlock detected'), { code: '40P01' }) })],
+];
+
+describe('isConcurrencyFailure (#1203 review QLT-05: the revert answers a lost race as REVERT_BASE_CHANGED)', () => {
+  it.each(LOST_RACE_SHAPES)('knows %s', (_name, error) => {
+    expect(isConcurrencyFailure(error)).toBe(true);
+  });
+
+  it.each([
+    ['an ordinary error', new Error('boom')],
+    ['a lock timeout (55P03), which is not a lost race', Object.assign(new Error('x'), { code: '55P03' })],
+    ['a raw 55P03', Object.assign(new Error('Raw query failed.'), { code: 'P2010', meta: { driverAdapterError: { cause: { originalCode: '55P03' } } } })],
+    ['a unique violation', Object.assign(new Error('x'), { code: '23505' })],
+    ['a string', '40P01'],
+    ['null', null],
+  ])('does not take %s for a lost race', (_name, error) => {
+    expect(isConcurrencyFailure(error)).toBe(false);
+  });
+});
+
 describe('isSerializationFailure and isForeignKeyViolationOf (AQP-670: the retry of a checkpoint save)', () => {
   it('knows a serialization failure (40001) as Prisma raises it, directly from the driver, and one level down', () => {
     expect(isSerializationFailure(prismaRaw('40001', 'TransactionWriteConflict'))).toBe(true);
@@ -166,5 +193,21 @@ describe('isSerializationFailure and isForeignKeyViolationOf (AQP-670: the retry
     expect(isForeignKeyViolationOf(prismaRaw('23503', 'ForeignKeyConstraintViolation'), 'fk_a')).toBe(false);
     expect(isForeignKeyViolationOf(prismaRaw('23505', 'UniqueConstraintViolation', { index: 'fk_a' }), 'fk_a')).toBe(false);
     expect(isForeignKeyViolationOf('text', 'fk_a')).toBe(false);
+  });
+});
+
+describe('isTransactionClosed (#1203 review SQ-01: a transaction Prisma ended past its budget is busy, not broken)', () => {
+  it('knows Prisma P2028, top level and inside a cause chain', () => {
+    expect(isTransactionClosed(Object.assign(new Error('Transaction already closed'), { code: 'P2028' }))).toBe(true);
+    expect(isTransactionClosed(new Error('wrapper', { cause: Object.assign(new Error('Transaction already closed'), { code: 'P2028' }) }))).toBe(true);
+  });
+
+  it.each([
+    ['an ordinary error', new Error('boom')],
+    ['a deadlock', Object.assign(new Error('deadlock detected'), { code: '40P01' })],
+    ['another Prisma code', Object.assign(new Error('x'), { code: 'P2002' })],
+    ['null', null],
+  ])('does not take %s for a closed transaction', (_name, error) => {
+    expect(isTransactionClosed(error)).toBe(false);
   });
 });

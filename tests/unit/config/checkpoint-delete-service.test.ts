@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
 import { CHECKPOINT_BUSY_MESSAGE, CHECKPOINT_NOT_FOUND_MESSAGE, CHECKPOINT_PROTECTED_MESSAGE } from '@/lib/config/checkpoint-delete';
 import { CHECKPOINT_BUSY_CODE, CHECKPOINT_NOT_FOUND_CODE, CHECKPOINT_PROTECTED_CODE, ConflictError, ForbiddenError, isAppError, NotFoundError, StepUpFailed, StepUpLocked } from '@/lib/errors';
 import type { CheckpointRecord } from '@/server/repositories/config-checkpoint-repository';
@@ -104,6 +105,9 @@ function world(options: { readonly auditFails?: boolean } = {}): World {
     checkpoints: logging,
     masters: counting('masters'),
     snapshots: counting('snapshots'),
+    // A delete takes no master lock and reads no master: the revert's repository is the same trap as the masters.
+    masterRevert: counting('masters'),
+    nameAutomaticCheckpoint: automaticCheckpointName,
     stepUp: {
       verifyStepUp(_caller, password) {
         order.push('password');

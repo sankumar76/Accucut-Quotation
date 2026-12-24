@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
 import { CHECKPOINT_SAME_STATE_CODE, DatabaseBusyError } from '@/lib/errors';
 import type { ConfigRepository } from '@/server/repositories/config-repository';
 import { createTransactionHandle } from '@/server/repositories/transaction';
@@ -12,6 +13,7 @@ import { createFakeAuditWorld } from '../../support/fake-audit';
 import { createFakeCheckpointRepository, type FakeCheckpointRepository } from '../../support/fake-checkpoints';
 import { createFakeConfigRepository, FAKE_CONFIG_VERSION_ID } from '../../support/fake-config';
 import { createFakeMasterSnapshotRepository, inventedMasterState, type FakeMasterSnapshotRepository } from '../../support/fake-master-snapshots';
+import { createFakeRevertMasters } from '../../support/fake-revert-masters';
 
 /**
  * AQP-670 (CR-03 C3-2), AC-C32-1 to AC-C32-5 and AC-C32-7 at the rules, with no database: what a save stores (the checkpoint and its master snapshot, through `upsertMasterSnapshot`), the order of its refusals (role, name
@@ -49,6 +51,8 @@ function world(options: { readonly failUpsert?: (attempt: number) => Error | nul
     configurations,
     checkpoints,
     masters: { listProcessItems: () => Promise.resolve([]) },
+    masterRevert: createFakeRevertMasters().masterRevert,
+    nameAutomaticCheckpoint: automaticCheckpointName,
     snapshots: {
       readMasterSnapshot: snapshots.readMasterSnapshot,
       upsertMasterSnapshot: (tx, snapshot, createdBy) => {
@@ -90,7 +94,7 @@ describe('AC-C32-1: a save holds the configuration and the master data', () => {
     const row = w.checkpoints.rows[0];
     expect(row?.masterSnapshotId).toBe([...w.snapshots.stored.values()][0]?.id);
     expect(row?.createdBy).toBe(ADMIN.user.id);
-    expect(saved).toMatchObject({ name: 'Invented first', versionId: FAKE_CONFIG_VERSION_ID, versionNumber: 1, kind: 'MANUAL', scope: 'configuration-and-masters', current: true, protected: false, savedBy: 'Invented Admin' });
+    expect(saved).toMatchObject({ name: 'Invented first', versionNumber: 1, kind: 'MANUAL', scope: 'configuration-and-masters', current: true, protected: false, savedBy: 'Invented Admin' });
     expect(w.runs.transactions).toBe(1);
   });
 });
@@ -213,7 +217,7 @@ describe('AC-C32-2: the list, with the server\'s own Current and protected', () 
       ['Invented b', true],
       ['Invented a', false],
     ]);
-    for (const row of checkpoints) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
+    for (const row of checkpoints) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
   });
 
   it('never marks a configuration only checkpoint Current, even when it names the latest version', async () => {
@@ -264,8 +268,8 @@ describe('AC-C32-2: the list, with the server\'s own Current and protected', () 
 
   it('carries the kind of an automatic checkpoint', async () => {
     const w = world();
-    const first = await w.service.saveCheckpoint(ADMIN, { name: 'Invented manual' });
-    const automatic = await w.checkpoints.insertCheckpoint({ name: "Before revert to 'Invented manual'", createdBy: ADMIN.user.id, versionId: first.versionId, masterSnapshotId: null, kind: 'AUTO_BEFORE_REVERT' });
+    await w.service.saveCheckpoint(ADMIN, { name: 'Invented manual' });
+    const automatic = await w.checkpoints.insertCheckpoint({ name: "Before revert to 'Invented manual'", createdBy: ADMIN.user.id, versionId: (await w.configurations.findLatestRef())?.id ?? '', masterSnapshotId: null, kind: 'AUTO_BEFORE_REVERT' });
     expect(automatic).not.toBeNull();
     const { checkpoints } = await w.service.listCheckpoints(ADMIN);
     expect(checkpoints.map((row) => row.kind)).toEqual(['AUTO_BEFORE_REVERT', 'MANUAL']);

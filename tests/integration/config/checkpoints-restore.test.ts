@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
 import { documentsEqual } from '@/lib/config/revert';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
@@ -21,6 +22,7 @@ import { createTestHasher, insertUser } from '../../support/builders/user';
 import { type CalculationDatabase, openCalculationDatabase } from '../../support/calculation-database';
 import { defined } from '../../support/defined';
 import { inputAfterAx } from '../../support/insert-specs';
+import { revertDependenciesOver } from '../../support/revert-dependencies';
 import { seedFieldAt } from '../../support/seed-config';
 
 /**
@@ -140,6 +142,7 @@ beforeAll(async () => {
   checkpoints = createConfigCheckpointService({
     configurations: configurations(),
     checkpoints: createConfigCheckpointRepository(db.prisma),
+    ...revertDependenciesOver(db.prisma),
     snapshots,
     masters: db.masterRepository,
     stepUp: stepUp(),
@@ -309,14 +312,15 @@ describe('AC-C38-2: a revert to a restored checkpoint equals a revert to a twin 
     for (const target of [twin, other]) {
       await editing.saveFormula(admin, AL.id, { text: `P * Cutting-Rate-per-Sec * ${String(3 + reasons.length)}`, password: RIGHT, baseVersion: await latest() });
       const base = await latest();
-      const made = await checkpoints.revert(admin, target.versionId, { password: RIGHT, baseVersion: base });
-      expect(made.copiedFrom).toBe(2);
-      const row = defined((await db.owner.query<{ snapshot: unknown; reason: string }>('SELECT snapshot, reason FROM config_versions WHERE number = $1', [made.version])).rows[0]);
+      const made = await checkpoints.revertToCheckpoint(admin, target.id, { password: RIGHT, baseVersion: base, baseMasterState: hashMasterSnapshot(await snapshots.readMasterSnapshot()) });
+      const configuration = defined(made.configuration);
+      expect(configuration.copiedFrom).toBe(2);
+      const row = defined((await db.owner.query<{ snapshot: unknown; reason: string }>('SELECT snapshot, reason FROM config_versions WHERE number = $1', [configuration.version])).rows[0]);
       expect(documentsEqual(row.snapshot, versionTwo)).toBe(true);
       reasons.push(row.reason);
     }
-    // The newest checkpoint of the version gives its name to the revert; the restored one is the newest, so it is named, and the sentence is the same shape for a twin.
-    expect(reasons[0]).toMatch(/^Reverted to checkpoint ".*" \(version 2\)$/);
+    // A revert is by the checkpoint's own ID (CR-03), so each revert is named for its own target, and the sentence is the same shape for a twin and a restored one.
+    expect(reasons[0]).toBe(`Reverted to checkpoint "${twinName}" (version 2)`);
     expect(reasons[1]).toBe(`Reverted to checkpoint "${restoredName}" (version 2)`);
   });
 });

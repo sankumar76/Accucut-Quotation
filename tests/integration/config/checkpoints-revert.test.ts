@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
 import { documentsEqual } from '@/lib/config/revert';
 import { StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
-import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createAuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import { createConfigEditService, type ConfigEditCaller, type ConfigEditService } from '@/server/services/config-edit-service';
@@ -17,6 +18,7 @@ import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher, insertUser } from '../../support/builders/user';
 import { type CalculationDatabase, openCalculationDatabase } from '../../support/calculation-database';
 import { defined } from '../../support/defined';
+import { revertDependenciesOver } from '../../support/revert-dependencies';
 import { inputAfterAx } from '../../support/insert-specs';
 import { seedFieldAt } from '../../support/seed-config';
 
@@ -43,7 +45,7 @@ const WRONG = 'Not-the-right-1!';
 const AL = seedFieldAt('AL');
 const configurations = () => createConfigRepository(db.prisma);
 
-/** A gate that holds each caller at the password step until every party has arrived, so a race is a race on any machine (the version is read before the password step). */
+/** A gate that holds each caller at the password step until every party has arrived, so a race is a race on any machine. */
 function gateOf(parties: number): () => Promise<void> {
   let arrived = 0;
   const waiting: Array<() => void> = [];
@@ -70,14 +72,27 @@ function buildCheckpoints(over: { audit?: typeof db.audit; gate?: () => Promise<
   return createConfigCheckpointService({
     configurations: configurations(),
     checkpoints: createConfigCheckpointRepository(db.prisma),
-    snapshots: createMasterSnapshotRepository(db.prisma),
     masters: db.masterRepository,
+    ...revertDependenciesOver(db.prisma),
     stepUp: stepUp(over.gate),
     transactions: db.transactions,
     audit: over.audit ?? db.audit,
     cache: createConfigVersionCache(),
   });
 }
+
+/** The ID of a checkpoint on version `number`: the first call stores one (a revert is by a checkpoint's ID, CR-03), later calls find it. */
+async function checkpointOn(number: number): Promise<string> {
+  const name = `Invented Revert Version ${String(number)}`;
+  await db.owner.query('INSERT INTO config_checkpoints (name, config_version_id) SELECT $1::text, id FROM config_versions WHERE number = $2 ON CONFLICT DO NOTHING', [name, number]);
+  const { rows } = await db.owner.query<{ id: string }>('SELECT id::text AS id FROM config_checkpoints WHERE name = $1', [name]);
+  return defined(rows[0]).id;
+}
+
+/** The identity of today's master data, as the preview shows it (`base.masterState`): the hash of the snapshot. A checkpoint that holds master data is reverted to on this base. */
+const masterStateNow = async (): Promise<string> => hashMasterSnapshot(await createMasterSnapshotRepository(db.prisma).readMasterSnapshot());
+
+const countOf = async (table: 'config_checkpoints' | 'master_snapshots' | 'audit_log'): Promise<number> => Number(defined((await db.owner.query<{ count: string }>(`SELECT count(*) FROM ${table}`)).rows[0]).count);
 
 async function versionNumbers(): Promise<number[]> {
   const { rows } = await db.owner.query<{ number: number }>('SELECT number FROM config_versions ORDER BY number');
@@ -157,7 +172,6 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
     asked.count = 0;
     const saved = await checkpoints.saveCheckpoint(admin, { name: '  Invented   Original ' });
     expect(saved).toMatchObject({ name: 'Invented Original', versionNumber: 1, savedBy: 'Invented Checkpoint Admin' });
-    expect(saved.versionId).toBe((await versionRow(1)).id);
     expect(await versionNumbers()).toEqual(versions);
     expect((await db.owner.query<{ count: string }>('SELECT count(*) FROM audit_log')).rows).toEqual(entries.rows);
     expect(asked.count).toBe(0);
@@ -178,29 +192,33 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
   it('lists newest first with no snapshot', async () => {
     const { checkpoints: listed } = await checkpoints.listCheckpoints(admin);
     expect(listed.map((row) => row.name).slice(0, 2)).toEqual(['Invented Race', 'Invented Original']);
-    for (const row of listed) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionId', 'versionNumber']);
+    for (const row of listed) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
   });
 });
 
-describe('AC-4, AC-7 and AC-8: the story\'s chain, each snapshot deep-equal to its source', () => {
+describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', () => {
   let versionTwoId: string;
+  let checkpointTwoId: string;
   let afterEdit: number;
+  let undoCheckpointId: string;
 
   it('builds the chain: an input inserted (2), a checkpoint on it, a formula edit (3)', async () => {
     await structure.insertFields(admin, { spec: inputAfterAx({ label: 'Invented Chain Input' }), baseVersion: await latestNumber() });
-    const named = await checkpoints.saveCheckpoint(admin, { name: 'Before AY edit' });
-    versionTwoId = named.versionId;
-    expect(named.versionNumber).toBe(2);
+    // A configuration only checkpoint, as one made before CR-03: the masters are `checkpoint-revert-masters.test.ts`.
+    checkpointTwoId = defined((await db.owner.query<{ id: string }>("INSERT INTO config_checkpoints (name, config_version_id) SELECT 'Before AY edit', id FROM config_versions WHERE number = 2 RETURNING id::text AS id")).rows[0]).id;
+    versionTwoId = (await versionRow(2)).id;
     await edit.saveFormula(admin, AL.id, { text: 'P * Cutting-Rate-per-Sec * 2', password: RIGHT, baseVersion: await latestNumber() });
     afterEdit = await latestNumber();
     expect(afterEdit).toBe(3);
   });
 
-  it('reverts to the checkpoint\'s version: one new version (4) whose snapshot equals version 2\'s exactly, with the password asked once', async () => {
+  it('reverts to the checkpoint: one new version (4) whose snapshot equals the content of version 2 exactly, the automatic checkpoint of version 3 first, and the password asked once', async () => {
     const versions = await versionNumbers();
+    const checkpointsBefore = await countOf('config_checkpoints');
     asked.count = 0;
-    const answer = await checkpoints.revert(admin, versionTwoId, { password: RIGHT, baseVersion: afterEdit });
-    expect(answer).toEqual({ version: 4, copiedFrom: 2, undoVersionId: (await versionRow(3)).id });
+    const answer = await checkpoints.revertToCheckpoint(admin, checkpointTwoId, { password: RIGHT, baseVersion: afterEdit, baseMasterState: null });
+    expect(answer).toEqual({ scope: 'configuration-only', configuration: { copiedFrom: 2, version: 4 }, masters: null, estimates: null, undoCheckpointId: expect.any(String) });
+    undoCheckpointId = answer.undoCheckpointId;
     expect(asked.count).toBe(1);
     expect(await versionNumbers()).toEqual([...versions, 4]);
     const [two, four] = [await versionRow(2), await versionRow(4)];
@@ -210,91 +228,114 @@ describe('AC-4, AC-7 and AC-8: the story\'s chain, each snapshot deep-equal to i
     expect(four.reason).toBe('Reverted to checkpoint "Before AY edit" (version 2)');
     // The earlier versions are untouched: nothing is edited or deleted.
     expect(await versionRow(3)).toMatchObject({ reason: expect.stringContaining('Formula of AL') });
+    // The automatic checkpoint: one row, on the version that was latest (3), kind AUTO_BEFORE_REVERT, by the Admin, naming a master snapshot that holds today's masters.
+    expect(await countOf('config_checkpoints')).toBe(checkpointsBefore + 1);
+    const { rows } = await db.owner.query<{ name: string; version: number; kind: string; created_by: string; has_snapshot: boolean }>(
+      'SELECT c.name, v.number AS version, c.kind, c.created_by::text, c.master_snapshot_id IS NOT NULL AS has_snapshot FROM config_checkpoints c JOIN config_versions v ON v.id = c.config_version_id WHERE c.id = $1::uuid',
+      [undoCheckpointId],
+    );
+    expect(rows).toEqual([{ name: expect.stringMatching(/^Before revert to 'Before AY edit', \d\d\/\d\d\/\d{4}, \d\d:\d\d IST$/), version: 3, kind: 'AUTO_BEFORE_REVERT', created_by: admin.user.id, has_snapshot: true }]);
   });
 
-  it('writes one config.reverted entry in the same transaction: the checkpoint as the Object, version 3 before, version 4 made from 2, and no password or formula', async () => {
+  it('writes one config.reverted entry in the same transaction: the checkpoint as the Object, version 3 before, version 4 made from 2, the undo checkpoint, and no password or formula', async () => {
     const entries = await auditEntries();
     expect(entries).toHaveLength(1);
     const entry = defined(entries[0]);
     expect(entry).toMatchObject({ actor_id: admin.user.id, object_type: 'config_version', object_id: versionTwoId, object_label: 'Checkpoint "Before AY edit"' });
     expect(entry.before).toEqual({ version: 3 });
-    expect(entry.after).toEqual({ version: 4, copiedFrom: 2 });
+    expect(entry.after).toEqual({ version: 4, copiedFrom: 2, masters: false, counts: null });
     expect(JSON.stringify(entry)).not.toContain(RIGHT);
     expect(JSON.stringify(entry)).not.toMatch(/password|formula/i);
   });
 
-  it('refuses the same revert again: version 4 has version 2\'s content, so 409 NOTHING_TO_REVERT, and the password is not asked for', async () => {
+  it('refuses the same revert again: version 4 has the content of version 2, so 409 NOTHING_TO_REVERT, and the password is not asked for', async () => {
     asked.count = 0;
     const versions = await versionNumbers();
-    await expect(checkpoints.revert(admin, versionTwoId, { password: RIGHT, baseVersion: 4 })).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'This checkpoint is the same as the current configuration.' });
+    const checkpointsBefore = await countOf('config_checkpoints');
+    await expect(checkpoints.revertToCheckpoint(admin, checkpointTwoId, { password: RIGHT, baseVersion: 4, baseMasterState: null })).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'A revert to this checkpoint would change nothing.' });
     expect(asked.count).toBe(0);
     expect(await versionNumbers()).toEqual(versions);
+    expect(await countOf('config_checkpoints')).toBe(checkpointsBefore);
   });
 
-  it('undoes it: a revert to the version that was latest before (3), which has no checkpoint, is version 5 equal to version 3, and the entry names the version', async () => {
-    const undoTarget = (await versionRow(3)).id;
-    const answer = await checkpoints.revert(admin, undoTarget, { password: RIGHT, baseVersion: 4 });
-    expect(answer).toEqual({ version: 5, copiedFrom: 3, undoVersionId: (await versionRow(4)).id });
+  it('undoes it: a revert to the automatic checkpoint is version 5 equal to version 3, and makes its own automatic checkpoint, ', async () => {
+    // The automatic checkpoint holds master data, so the revert to it is on the identity of today's masters (the revert of version 2 changed none).
+    const answer = await checkpoints.revertToCheckpoint(admin, undoCheckpointId, { password: RIGHT, baseVersion: 4, baseMasterState: await masterStateNow() });
+    expect(answer).toMatchObject({ configuration: { copiedFrom: 3, version: 5 } });
     expect((await versionRow(5)).snapshot).toEqual((await versionRow(3)).snapshot);
     expect((await versionRow(5)).reason).toBe('Reverted to version 3');
     const entries = await auditEntries();
     expect(entries).toHaveLength(2);
-    expect(entries[1]).toMatchObject({ object_label: 'Version 3', before: { version: 4 }, after: { version: 5, copiedFrom: 3 } });
+    expect(entries[1]).toMatchObject({ object_label: expect.stringMatching(/^Checkpoint "Before revert to 'Before AY edit', /), before: { version: 4 }, after: { version: 5, copiedFrom: 3, masters: true, counts: expect.any(Object) } });
   });
 });
 
-describe('AC-4: the order of the checks, so a refusal costs nothing', () => {
-  it('a stale base version is 409 CONFIG_VERSION_CHANGED with the current number, before any password', async () => {
+describe('AC-C33a-1: the order of the checks, so a refusal costs nothing', () => {
+  it('a stale base version, or a master state the target does not have, is 409 REVERT_BASE_CHANGED with no number in it, before any password', async () => {
     asked.count = 0;
     const versions = await versionNumbers();
-    const target = (await versionRow(2)).id;
-    await expect(checkpoints.revert(admin, target, { password: RIGHT, baseVersion: defined(versions.at(-1)) - 1 })).rejects.toMatchObject({ httpStatus: 409, code: 'CONFIG_VERSION_CHANGED', currentVersion: versions.at(-1) });
+    const target = await checkpointOn(2);
+    const checkpointsBefore = await countOf('config_checkpoints');
+    const refusal = await checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: defined(versions.at(-1)) - 1, baseMasterState: null }).catch((error: unknown) => error);
+    expect(refusal).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect((refusal as Error).message).not.toMatch(/\d/);
+    await expect(checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: defined(versions.at(-1)), baseMasterState: 'a'.repeat(64) })).rejects.toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
     expect(asked.count).toBe(0);
     expect(await versionNumbers()).toEqual(versions);
+    expect(await countOf('config_checkpoints')).toBe(checkpointsBefore);
   });
 
-  it('a version that does not exist is 404, and a Lead and an Engineer are 403, before anything is read or asked', async () => {
+  it('a checkpoint that does not exist is 404 CHECKPOINT_NOT_FOUND, and a Lead and an Engineer are 403, before anything is read or asked', async () => {
     asked.count = 0;
-    await expect(checkpoints.revert(admin, '00000000-0000-4000-8000-00000000dead', { password: RIGHT, baseVersion: await latestNumber() })).rejects.toMatchObject({ httpStatus: 404 });
-    const target = (await versionRow(2)).id;
+    await expect(checkpoints.revertToCheckpoint(admin, '00000000-0000-4000-8000-00000000dead', { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: null })).rejects.toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    const target = await checkpointOn(2);
     for (const role of ['LEAD', 'ENGINEER'] as const) {
-      await expect(checkpoints.revert({ ...admin, user: { ...admin.user, role } }, target, { password: RIGHT, baseVersion: await latestNumber() })).rejects.toMatchObject({ httpStatus: 403 });
+      await expect(checkpoints.revertToCheckpoint({ ...admin, user: { ...admin.user, role } }, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: null })).rejects.toMatchObject({ httpStatus: 403 });
       await expect(checkpoints.saveCheckpoint({ ...admin, user: { ...admin.user, role } }, { name: 'Invented Refused' })).rejects.toMatchObject({ httpStatus: 403 });
     }
     expect(asked.count).toBe(0);
   });
 
-  it('a wrong password stores nothing and writes no entry', async () => {
+  it('a wrong password stores nothing: no version, no entry, no automatic checkpoint and no master snapshot', async () => {
     const versions = await versionNumbers();
     const entries = await auditEntries();
-    // Version 4 differs from the current version 5 only if the undo had not been made; version 2 differs from it (the input is gone from 5).
-    await expect(checkpoints.revert(admin, (await versionRow(2)).id, { password: WRONG, baseVersion: await latestNumber() })).rejects.toBeInstanceOf(StepUpFailed);
+    const target = await checkpointOn(2);
+    const [checkpointsBefore, snapshotsBefore] = [await countOf('config_checkpoints'), await countOf('master_snapshots')];
+    await expect(checkpoints.revertToCheckpoint(admin, target, { password: WRONG, baseVersion: await latestNumber(), baseMasterState: null })).rejects.toBeInstanceOf(StepUpFailed);
     expect(await versionNumbers()).toEqual(versions);
     expect(await auditEntries()).toEqual(entries);
+    expect([await countOf('config_checkpoints'), await countOf('master_snapshots')]).toEqual([checkpointsBefore, snapshotsBefore]);
   });
 
-  it('takes the version back when the audit entry cannot be written: no version, no entry', async () => {
+  it('takes everything back when the audit entry cannot be written: no version, no entry, no automatic checkpoint, no master snapshot (one transaction)', async () => {
     const failing = buildCheckpoints({ audit: createAuditService({ audit: { ...db.auditRepository, append: () => Promise.reject(new Error('The audit table is not available.')) } }) });
     const versions = await versionNumbers();
     const entries = await auditEntries();
-    await expect(failing.revert(admin, (await versionRow(2)).id, { password: RIGHT, baseVersion: await latestNumber() })).rejects.toThrow('The audit table is not available.');
+    const target = await checkpointOn(2);
+    const [checkpointsBefore, snapshotsBefore] = [await countOf('config_checkpoints'), await countOf('master_snapshots')];
+    await expect(failing.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: null })).rejects.toThrow('The audit table is not available.');
     expect(await versionNumbers()).toEqual(versions);
     expect(await auditEntries()).toEqual(entries);
+    expect([await countOf('config_checkpoints'), await countOf('master_snapshots')]).toEqual([checkpointsBefore, snapshotsBefore]);
   });
 });
 
-describe('AC-4: the races', () => {
-  it('two reverts from the same base at once: exactly one version is stored, the other is 409 CONFIG_VERSION_CHANGED', async () => {
-    const gate = gateOf(2);
-    const first = buildCheckpoints({ gate });
-    const second = buildCheckpoints({ gate });
+describe('AC-C33a-7: the races', () => {
+  it('two reverts from the same base at once: exactly one version and one automatic checkpoint are stored, the other is 409 REVERT_BASE_CHANGED (they queue on the table locks, so no gate is needed to make it a race)', async () => {
+    const first = buildCheckpoints();
+    const second = buildCheckpoints();
     const base = await latestNumber();
-    const target = (await versionRow(2)).id;
-    const outcomes = await Promise.allSettled([first.revert(admin, target, { password: RIGHT, baseVersion: base }), second.revert(admin, target, { password: RIGHT, baseVersion: base })]);
+    const target = await checkpointOn(2);
+    const checkpointsBefore = await countOf('config_checkpoints');
+    const outcomes = await Promise.allSettled([
+      first.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: base, baseMasterState: null }),
+      second.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: base, baseMasterState: null }),
+    ]);
     expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
     const loser = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
-    expect(loser?.reason).toMatchObject({ httpStatus: 409, code: 'CONFIG_VERSION_CHANGED' });
+    expect(loser?.reason).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
     expect(await latestNumber()).toBe(base + 1);
+    expect(await countOf('config_checkpoints')).toBe(checkpointsBefore + 1);
   });
 
   it('a revert and a formula save from the same base at once: exactly one wins, and the stored versions stay gapless', async () => {
@@ -304,18 +345,18 @@ describe('AC-4: the races', () => {
     const base = await latestNumber();
     // Version 1 is the seed: it differs from the current content, so the revert is a change; the save changes the formula of AL.
     const outcomes = await Promise.allSettled([
-      reverting.revert(admin, (await versionRow(1)).id, { password: RIGHT, baseVersion: base }),
+      reverting.revertToCheckpoint(admin, await checkpointOn(1), { password: RIGHT, baseVersion: base, baseMasterState: null }),
       saving.saveFormula(admin, AL.id, { text: 'P * Cutting-Rate-per-Sec * 5', password: RIGHT, baseVersion: base }),
     ]);
     expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
-    expect((outcomes.find((outcome) => outcome.status === 'rejected') as PromiseRejectedResult).reason).toMatchObject({ httpStatus: 409, code: 'CONFIG_VERSION_CHANGED' });
+    expect((outcomes.find((outcome) => outcome.status === 'rejected') as PromiseRejectedResult).reason).toMatchObject({ httpStatus: 409, code: expect.stringMatching(/^(CONFIG_VERSION_CHANGED|REVERT_BASE_CHANGED)$/) });
     const numbers = await versionNumbers();
     expect(numbers).toEqual(Array.from({ length: numbers.length }, (_unused, index) => index + 1));
   });
 });
 
-describe('AC-5: a target that can no longer be used', () => {
-  it('is 422 naming the field, with no rate name, asks no password and stores nothing, when a rate of the target was removed from the Process master', async () => {
+describe('AC-C33a-1: a target that can no longer be used', () => {
+  it('is 422 REVERT_REFUSED naming the field (letter and label, no rate name), asks no password and stores nothing, when a rate of the target was removed from the Process master', async () => {
     // A later version that does not read the rate (the formula of AL changed), so removing the rate breaks only the old targets.
     await edit.saveFormula(admin, AL.id, { text: 'P * 2', password: RIGHT, baseVersion: await latestNumber() });
     plainVersion = await latestNumber();
@@ -324,26 +365,30 @@ describe('AC-5: a target that can no longer be used', () => {
     await db.owner.query("DELETE FROM process_items WHERE name = 'Cutting-Rate-per-Sec'");
     asked.count = 0;
     const versions = await versionNumbers();
-    const refusal = await checkpoints.revert(admin, (await versionRow(1)).id, { password: RIGHT, baseVersion: plainVersion }).catch((error: unknown) => error);
-    expect(refusal).toMatchObject({ httpStatus: 422 });
-    const message = (refusal as Error).message;
-    expect(message).toContain('uses a rate that is no longer in the Process master.');
-    expect(message).toMatch(/AL /);
-    expect(message).not.toContain('Cutting-Rate-per-Sec');
+    const checkpointsBefore = await countOf('config_checkpoints');
+    const refusal = (await checkpoints.revertToCheckpoint(admin, await checkpointOn(1), { password: RIGHT, baseVersion: plainVersion, baseMasterState: null }).catch((error: unknown) => error)) as Error & { refusals?: { fieldsWithoutRate: { total: number; rows: ReadonlyArray<{ letter: string; label: string }> } } };
+    expect(refusal).toMatchObject({ httpStatus: 422, code: 'REVERT_REFUSED' });
+    const group = defined(refusal.refusals).fieldsWithoutRate;
+    expect(group.total).toBeGreaterThan(0);
+    expect(group.rows.map((row) => row.letter)).toContain('AL');
+    expect(JSON.stringify(refusal.refusals)).not.toContain('Cutting-Rate-per-Sec');
     expect(asked.count).toBe(0);
     expect(await versionNumbers()).toEqual(versions);
+    expect(await countOf('config_checkpoints')).toBe(checkpointsBefore);
   });
 });
 
-describe('AC-4: five wrong passwords in a row lock the step-up, and nothing is reverted', () => {
+describe('AC-C33a-6: five wrong passwords in a row lock the step-up, and nothing is reverted', () => {
   it('answers 429 STEP_UP_LOCKED from the sixth try, even with the right password, and stores nothing', async () => {
     // A usable target that differs from the current content: the version that does not read the removed rate, with a later formula saved after it.
     await edit.saveFormula(admin, AL.id, { text: 'P * 4', password: RIGHT, baseVersion: await latestNumber() });
-    const target = (await versionRow(plainVersion)).id;
+    const target = await checkpointOn(plainVersion);
     const versions = await versionNumbers();
     const base = defined(versions.at(-1));
-    for (let attempt = 0; attempt < 5; attempt += 1) await expect(checkpoints.revert(admin, target, { password: WRONG, baseVersion: base })).rejects.toBeInstanceOf(StepUpFailed);
-    await expect(checkpoints.revert(admin, target, { password: RIGHT, baseVersion: base })).rejects.toBeInstanceOf(StepUpLocked);
+    const checkpointsBefore = await countOf('config_checkpoints');
+    for (let attempt = 0; attempt < 5; attempt += 1) await expect(checkpoints.revertToCheckpoint(admin, target, { password: WRONG, baseVersion: base, baseMasterState: null })).rejects.toBeInstanceOf(StepUpFailed);
+    await expect(checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: base, baseMasterState: null })).rejects.toBeInstanceOf(StepUpLocked);
     expect(await versionNumbers()).toEqual(versions);
+    expect(await countOf('config_checkpoints')).toBe(checkpointsBefore);
   });
 });

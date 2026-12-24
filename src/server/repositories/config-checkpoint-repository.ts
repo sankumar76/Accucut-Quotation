@@ -2,9 +2,11 @@ import { z } from 'zod';
 
 import { CHECKPOINT_KINDS, CHECKPOINT_SCOPES } from '../../lib/config/checkpoint-delete';
 import type { CheckpointKind, CheckpointScope } from '../../lib/config/checkpoint';
+import type { MasterSnapshot } from '../../lib/config/master-snapshot';
+import { parseStoredMasterSnapshot } from '../../lib/config/master-snapshot-schema';
 import type { CheckpointNamePlace } from '../../lib/errors';
 
-import { isForeignKeyViolationOf, isLockNotAvailable, isSerializationFailure, withDatabaseErrors } from './database-errors';
+import { isConcurrencyFailure, isForeignKeyViolationOf, isLockNotAvailable, isSerializationFailure, withDatabaseErrors } from './database-errors';
 import type { PrismaClient } from './prisma-client';
 import { clientFor, type Transaction } from './transaction';
 
@@ -110,6 +112,36 @@ export function isRetryableSaveConflict(error: unknown): boolean {
   return isSerializationFailure(error) || isForeignKeyViolationOf(error, SNAPSHOT_FOREIGN_KEY);
 }
 
+/** The checkpoint a revert goes to, as the revert reads it: which version and which stored master snapshot it names, and its kind. No name of a person, no value. */
+export interface CheckpointTarget {
+  readonly id: string;
+  readonly name: string;
+  readonly versionId: string;
+  readonly versionNumber: number;
+  /** `null` for a configuration only checkpoint (made before CR-03, or the seed). */
+  readonly masterSnapshotId: string | null;
+  readonly kind: CheckpointKind;
+}
+
+export interface NewAutomaticCheckpoint {
+  /** The name to store (the name function's, 1 to 100 code points). */
+  readonly name: string;
+  readonly createdBy: string;
+  /** The configuration version that is current when the revert starts. */
+  readonly versionId: string;
+  /** The stored snapshot of today's master data: the ID `upsertMasterSnapshot` returned in the same transaction (the only runtime writer of `master_snapshots`, DL-957 C7). */
+  readonly masterSnapshotId: string;
+}
+
+const TARGET_ROW = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  versionId: z.uuid(),
+  versionNumber: z.number().int(),
+  masterSnapshotId: z.uuid().nullable(),
+  kind: z.enum(['MANUAL', 'AUTO_BEFORE_REVERT']),
+});
+
 const CHECKPOINT_ROW = z.strictObject({
   id: z.uuid(),
   name: z.string(),
@@ -138,6 +170,28 @@ export interface ConfigCheckpointRepository {
   listCheckpoints(tx?: Transaction): Promise<ReadonlyArray<CheckpointRecord>>;
   /** The name of the newest visible checkpoint that names this version, or `null` when it has none (an undo has no checkpoint). Pass `tx` to read inside the caller's transaction. */
   findNameOfVersion(versionId: string, tx?: Transaction): Promise<string | null>;
+  /** The listed (not hidden) checkpoint with this ID, or `null` for an unknown or a hidden one: the same answer for both (AC-CR3-19). Takes no lock; the revert preview uses it (the revert itself reads the row with `lockVisibleTarget`). */
+  findVisibleTarget(id: string, tx?: Transaction): Promise<CheckpointTarget | null>;
+  /**
+   * The same read, as the **first statement of the revert's transaction**, with `FOR SHARE` on the row (DL-952 C2, C3): a permanent delete or a hide of this checkpoint waits for the revert (or the revert for it), and a
+   * checkpoint hidden meanwhile gives `null` (404) and writes nothing. A serialization failure or a deadlock here is the same `null`, never a 500.
+   */
+  lockVisibleTarget(id: string, tx: Transaction): Promise<CheckpointTarget | null>;
+  /** The master snapshot a checkpoint holds, validated (`parseStoredMasterSnapshot`): a stored value that is not a valid snapshot throws. */
+  readStoredSnapshot(masterSnapshotId: string, tx?: Transaction): Promise<MasterSnapshot>;
+  /**
+   * The automatic "Before revert" checkpoint (kind `AUTO_BEFORE_REVERT`) in the revert's transaction: the row that names an already stored snapshot. It does not write `master_snapshots` (`upsertMasterSnapshot` does, DL-957 C7).
+   * Returns the new checkpoint's ID, or `null` when the name is held by any checkpoint, listed or deleted, in any letter case (the caller tries the next name).
+   */
+  insertAutomaticCheckpoint(checkpoint: NewAutomaticCheckpoint, tx: Transaction): Promise<string | null>;
+  /**
+   * Which of these names a checkpoint holds, listed or deleted, in any letter case: the positions (from 0, ascending) in `names` of the ones that are held. One statement for the whole list (`unnest ... WITH ORDINALITY`), on
+   * the unique index's own expression `lower(name)`, so the answer and the index cannot disagree. It tells nothing of the row. The automatic checkpoint's name search asks it once for every candidate name after the first
+   * (AQP-671 A1); the insert's `ON CONFLICT DO NOTHING` still decides, because another request may store a name between this lookup and that insert.
+   */
+  findHeldNamePositions(names: ReadonlyArray<string>, tx: Transaction): Promise<ReadonlyArray<number>>;
+  /** The transaction's own time (`now()`, the same instant `created_at` takes), read once: the time in the automatic checkpoint's name and in the delete warning's "the revert of dd/mm/yyyy hh:mm" agree. */
+  readTransactionTime(tx: Transaction): Promise<Date>;
   /**
    * A **listed** checkpoint by ID, with no lock (CR-03, AQP-675): the pre-check of a delete, which refuses what is known before the password asks for one. `null` for an ID that is none or is deleted already, which are
    * one answer on purpose. The delete's own locking read is `lockListedForHide`.
@@ -229,6 +283,73 @@ export function createConfigCheckpointRepository(db: PrismaClient): ConfigCheckp
             contentHash: row.masterSnapshot?.contentHash ?? null,
           }),
         );
+      });
+    },
+
+    findVisibleTarget(id, tx) {
+      return withDatabaseErrors(async () => {
+        const rows = await clientFor(db, tx).$queryRaw`
+          SELECT c.id::text AS "id", c.name AS "name", c.config_version_id::text AS "versionId", v.number AS "versionNumber", c.master_snapshot_id::text AS "masterSnapshotId", c.kind AS "kind"
+          FROM config_checkpoints c JOIN config_versions v ON v.id = c.config_version_id
+          WHERE c.id = ${id}::uuid AND c.hidden_at IS NULL`;
+        return z.array(TARGET_ROW).parse(rows)[0] ?? null;
+      });
+    },
+
+    lockVisibleTarget(id, tx) {
+      return withDatabaseErrors(async () => {
+        try {
+          const rows = await clientFor(db, tx).$queryRaw`
+            SELECT c.id::text AS "id", c.name AS "name", c.config_version_id::text AS "versionId", v.number AS "versionNumber", c.master_snapshot_id::text AS "masterSnapshotId", c.kind AS "kind"
+            FROM config_checkpoints c JOIN config_versions v ON v.id = c.config_version_id
+            WHERE c.id = ${id}::uuid AND c.hidden_at IS NULL
+            FOR SHARE OF c`;
+          return z.array(TARGET_ROW).parse(rows)[0] ?? null;
+        } catch (error) {
+          if (isConcurrencyFailure(error)) return null;
+          throw error;
+        }
+      });
+    },
+
+    readStoredSnapshot(masterSnapshotId, tx) {
+      return withDatabaseErrors(async () => {
+        const rows = await clientFor(db, tx).$queryRaw`SELECT snapshot FROM master_snapshots WHERE id = ${masterSnapshotId}::uuid`;
+        const row = z.array(z.object({ snapshot: z.unknown() })).parse(rows)[0];
+        if (row === undefined) throw new Error('The stored master snapshot of a checkpoint is missing.');
+        return parseStoredMasterSnapshot(row.snapshot);
+      });
+    },
+
+    insertAutomaticCheckpoint({ name, createdBy, versionId, masterSnapshotId }, tx) {
+      return withDatabaseErrors(async () => {
+        const rows = await clientFor(db, tx).$queryRaw`
+          INSERT INTO config_checkpoints (name, config_version_id, created_by, master_snapshot_id, kind)
+          VALUES (${name}::text, ${versionId}::uuid, ${createdBy}::uuid, ${masterSnapshotId}::uuid, 'AUTO_BEFORE_REVERT')
+          ON CONFLICT DO NOTHING
+          RETURNING id::text AS "id"`;
+        return z.array(z.strictObject({ id: z.uuid() })).parse(rows)[0]?.id ?? null;
+      });
+    },
+
+    findHeldNamePositions(names, tx) {
+      return withDatabaseErrors(async () => {
+        const rows = await clientFor(db, tx).$queryRaw`
+          SELECT (c.position - 1)::int AS "position"
+          FROM unnest(${[...names]}::text[]) WITH ORDINALITY AS c(name, position)
+          WHERE EXISTS (SELECT 1 FROM config_checkpoints k WHERE lower(k.name) = lower(c.name))
+          ORDER BY c.position`;
+        return z.array(z.strictObject({ position: z.number().int().nonnegative() })).parse(rows).map((row) => row.position);
+      });
+    },
+
+    readTransactionTime(tx) {
+      return withDatabaseErrors(async () => {
+        const rows = await clientFor(db, tx).$queryRaw`SELECT now() AS "at"`;
+        const row = z.array(z.strictObject({ at: z.coerce.date() })).parse(rows)[0];
+        // `SELECT now()` always answers one row; a client-side clock would be a different time from the database's, so there is no fallback.
+        if (row === undefined) throw new Error('The database did not answer its transaction time.');
+        return row.at;
       });
     },
 

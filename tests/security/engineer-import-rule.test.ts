@@ -89,11 +89,15 @@ const REPOSITORIES = {
     'job-run-repository',
     'master-constraints',
     'master-repository',
+    // CR-03 (AQP-671, NFR-002): the revert's writes to the five masters (the set-based apply and the table locks) take a whole snapshot of rates and prices. For the Admin's revert service only.
+    'master-revert-repository',
     // CR-03 (AQP-669, NFR-002): the builder of the master snapshot reads every master's rates and prices in one read, for the Admin's checkpoint and revert services only. No Engineer view reads it.
     'master-snapshot-repository',
     'material-repository',
     // STORY-09.04 and 09.05: the overdue scan's candidate read and the daily digest's read (task code, title, folder, deadline, the Engineer's ID, the assigner's ID and name, never an address) and their stores. No Engineer view imports it.
     'overdue-repository',
+    // CR-03 (AQP-672, NFR-002): the revert preview's read-only mark and its two estimate-count statements read calculations' stored master values and the parts of estimates. For the Admin's preview service only.
+    'revert-preview-repository',
     'prisma-client',
     // STORY-09.02: the one `settings` row (the alerts switch and the sender mailbox), for the Admin's Settings page. No cost data and no credential, but nothing an Engineer's view has a use for, so it stays blocked.
     'settings-repository',
@@ -124,6 +128,8 @@ const SERVICES = {
     'cancel-approval-service',
     // STORY-08.06 (NFR-002): checkpoints and revert read whole configuration snapshots and save a version with the Admin's password. Admin only; no Engineer view imports it.
     'config-checkpoint-service',
+    // CR-03 (AQP-672, NFR-002): the revert preview reads today's master data and a checkpoint's stored copy (every rate and price) and counts estimates by their calculations. Admin only; no Engineer view imports it.
+    'config-revert-preview-service',
     // CR-03 C3-8 (NFR-002): the Deleted checkpoints list and the Restore with the Admin's password, for the Admin only; no Engineer view reads or writes them.
     'deleted-checkpoint-service',
     // STORY-08.02 (NFR-002): the formula editor reads formulas, rate names and a stored calculation, and saves a version with the Admin's password. Admin only; no Engineer view imports it.

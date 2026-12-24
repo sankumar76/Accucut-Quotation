@@ -1,4 +1,4 @@
-import type { CheckpointForDelete, CheckpointRecord, ConfigCheckpointRepository } from '../../src/server/repositories/config-checkpoint-repository';
+import type { CheckpointForDelete, CheckpointRecord, CheckpointTarget, ConfigCheckpointRepository } from '../../src/server/repositories/config-checkpoint-repository';
 import type { ConfigRepository } from '../../src/server/repositories/config-repository';
 
 import { canonicalCheckpointName, type CheckpointKind, type CheckpointScope } from '../../src/lib/config/checkpoint';
@@ -56,6 +56,11 @@ export function createFakeCheckpointRepository(
   // A counter, not the length of the list: a removed row's ID and saved time are never given to a later row (a checkpoint ID is a random UUID that never returns).
   let stored = rows.length;
   const visible = (): CheckpointRecord[] => rows.filter((row) => !hidden.has(row.id));
+  // Every fake row is a configuration only checkpoint (the in-memory world holds no master data), the revert's own automatic one included: the revert's target is read from the visible rows only.
+  const targetOf = (id: string): CheckpointTarget | null => {
+    const row = visible().find((each) => each.id === id);
+    return row === undefined ? null : { id: row.id, name: row.name, versionId: row.versionId, versionNumber: row.versionNumber, masterSnapshotId: null, kind: row.kind };
+  };
   const sameName = (left: string, right: string): boolean => canonicalCheckpointName(left).toLowerCase() === canonicalCheckpointName(right).toLowerCase();
   const fake: FakeCheckpointRepository = {
     rows,
@@ -91,6 +96,35 @@ export function createFakeCheckpointRepository(
       return row;
     },
     listCheckpoints: () => Promise.resolve([...visible()].reverse()),
+    findVisibleTarget: (id) => Promise.resolve(targetOf(id)),
+    lockVisibleTarget: (id) => Promise.resolve(targetOf(id)),
+    readStoredSnapshot: () => Promise.reject(new Error('The fake checkpoint repository holds no master snapshot.')),
+    async insertAutomaticCheckpoint({ name, createdBy, versionId }) {
+      // Every row holds its name, the hidden ones too (the full unique index).
+      if (rows.some((row) => sameName(row.name, name))) return null;
+      const latest = await configurations.findLatestRef();
+      const known = rows.find((row) => row.versionId === versionId);
+      const id = `00000000-0000-4000-8000-0ddd${String(rows.length + 1).padStart(8, '0')}`;
+      rows.push({
+        id,
+        name,
+        versionId,
+        versionNumber: latest?.id === versionId ? latest.number : (known?.versionNumber ?? 1),
+        createdAt: new Date(SAVED_AT.getTime() + rows.length * 60_000),
+        createdByName: 'Invented Admin',
+        createdBy,
+        kind: 'AUTO_BEFORE_REVERT',
+        masterSnapshotId: null,
+        contentHash: null,
+      });
+      return id;
+    },
+    findHeldNamePositions: (names) => {
+      // One set for the whole call, as the database does one lookup: the list is up to 999 names and the table up to as many rows.
+      const held = new Set(rows.map((row) => canonicalCheckpointName(row.name).toLowerCase()));
+      return Promise.resolve(names.flatMap((name, position) => (held.has(canonicalCheckpointName(name).toLowerCase()) ? [position] : [])));
+    },
+    readTransactionTime: () => Promise.resolve(SAVED_AT),
     findNameHolder: (name) => {
       const holders = rows.filter((row) => sameName(row.name, name));
       // The full unique index lets one row hold a name, listed or hidden (DL-959), so the first holder tells the place.
