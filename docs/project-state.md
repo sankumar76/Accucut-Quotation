@@ -3,6 +3,30 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-24, later: every CR-03 code story merged, C3-6a found CLS-01, orchestrator)
+
+- **Merged since the entry below:**
+  - Records PR #1210 as `08cf234c`, after the one re-run the coordinator cleared. Its single E2E failure was on master's own code. It is logged as DEF-240 (AQP-684, #1212), Sev-3, for the hardening window.
+  - **C3-5 AQP-674 #1211 as `c082a749`.** One focused security-and-quality review found 0 Blocker or Critical and two Majors (QLT-01, QLT-02), both fixed and rechecked.
+    - CI then found five real failures: the stale shared lock-sentence test and four E2E asserts. They were fixed so that the code and tests match the approved SCR-21 mock-up. The approved lock sentence is unchanged on every password dialog.
+    - The DL chose the QLT-03 screen-reader words (DL-963).
+  - AQP-672 is set to Done: its code merged inside #1203. **Every CR-03 code story is now on `master`.**
+- **C3-6a AQP-676, the closure audit by an independent reviewer (comment 15963):**
+  - **CLS-01 Critical: a revert writes no per-record `master.*` audit entries** (AC-C34-2). `revertMasterEntries` is called only by tests.
+    - Under DL-964's exception it went to the DL, who cleared `feat/AQP-682-revert-master-audit` (DL-966).
+    - AQP-682 is widened and critical. It needs test-first Postgres cases, one focused review that also re-checks #1203's fixes (CLS-02), and its own declared NFR-033 reading of record. A developer is on it.
+  - **CLS-03:** the reviewer re-ran the suites of passes 0, 1, 3 and 5 on `c082a749`, with the CI roles. All are green: 15, 123, 85 and 100 tests (comment 15965). Pass 2 is re-run after the AQP-682 merge.
+  - **CLS-06:** #1199, #1206 and #1213 are now labelled `tech-debt`.
+  - AC-C36a-6 (the NFR-033 readings) is met.
+- **This PR (docs only, DL-965):** C3-6b AQP-677 as built (architecture 0.87, ADR-022, data-move 0.3, and the README rollback note in both README files, prose only), ux-spec 0.89, DL-963 to DL-966, and this note.
+- **Open:** follow-up #1213 (QLT-05, QLT-06, and the server estimate counts, `estimates: null`).
+- **Disk:** about 23 GB free on C:. Worktrees `aqp674` removed after merge.
+- **Next:**
+  - AQP-682: fix, review, NFR-033 reading, merge, then the pass 2 re-run and the close of AQP-676.
+  - Merge this PR on master's GO.
+  - AQP-680, the QA restore rehearsal.
+  - AQP-681 goes to the DL when ready.
+
 ## Daily update (2026-12-24, CR-03 revert merged with its NFR-033 reading of record, orchestrator)
 
 - **CR-03 on `master`:**
