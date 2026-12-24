@@ -58,9 +58,10 @@ export const IMPORT_TRANSACTION_BUDGET: TransactionBudget = {
 };
 
 /**
- * The revert of the configuration and the master data (CR-03, AQP-671; ADR-022 Addendum 3 point 7f). Its p95 target is 5 s at the planning volume (NFR-033: 500 customers x 50 items, 25,000 rate cells), so the 10 s default of
- * the runner left a revert on a loaded server no more than twice its own target before Prisma ended the transaction in the middle of the apply. 20 s to run is four times the target; 10 s per statement is the pool's own limit, set here
- * again so the budget says it. The wait for a connection stays 5 s as for every call.
+ * The revert of the configuration and the master data (CR-03, AQP-671; ADR-022 Addendum 5 point 3). At the NFR-011 volume (500 customers x 50 items, 25,000 rate cells) it is a legitimately long transaction, as the import's
+ * confirm is: it takes the table locks, reads and plans, checks the password (one argon2id) and writes the five masters, and about 3 to 4.5 s is normal on the development machine. The 10 s default of the runner was set for short
+ * transactions (ruling R4). 20 s to run is four times NFR-033's whole call and leaves room under the 15 s regression bound of the pull-request path; 10 s per statement is the pool's own limit, set here again so the budget says
+ * it. This is a product limit and not a test timeout, and it is not a remedy for NFR-033. The wait for a connection stays 5 s as for every call.
  *
  * What the longer transaction costs, and why 20 s is the most it may be: the revert holds the six master table locks (SHARE ROW EXCLUSIVE) from the first statement to the commit, so every master write waits that long at most, and
  * a revert is rare and Admin only. It must stay below both 30 s limits: the pool's idle-in-transaction limit (`POOL_SETTINGS.app.idleInTransactionTimeoutMillis`, 30 s), so a pause between two statements cannot end the session

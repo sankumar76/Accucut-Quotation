@@ -45,7 +45,7 @@ const WRONG = 'Not-the-right-1!';
 const AL = seedFieldAt('AL');
 const configurations = () => createConfigRepository(db.prisma);
 
-/** A gate that holds each caller at the password step until every party has arrived, so a race is a race on any machine (the version is read before the password step). */
+/** A gate that holds each caller at the password step until every party has arrived, so a race is a race on any machine. */
 function gateOf(parties: number): () => Promise<void> {
   let arrived = 0;
   const waiting: Array<() => void> = [];
@@ -321,10 +321,9 @@ describe('AC-C33a-1: the order of the checks, so a refusal costs nothing', () =>
 });
 
 describe('AC-C33a-7: the races', () => {
-  it('two reverts from the same base at once: exactly one version and one automatic checkpoint are stored, the other is 409 REVERT_BASE_CHANGED', async () => {
-    const gate = gateOf(2);
-    const first = buildCheckpoints({ gate });
-    const second = buildCheckpoints({ gate });
+  it('two reverts from the same base at once: exactly one version and one automatic checkpoint are stored, the other is 409 REVERT_BASE_CHANGED (they queue on the table locks, so no gate is needed to make it a race)', async () => {
+    const first = buildCheckpoints();
+    const second = buildCheckpoints();
     const base = await latestNumber();
     const target = await checkpointOn(2);
     const checkpointsBefore = await countOf('config_checkpoints');

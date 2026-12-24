@@ -10,7 +10,7 @@ import { REVERT_TRANSACTION_BUDGET, type TransactionOptions, type TransactionRun
 import { createAuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
-import { REVERT_BASE_CHANGED_CODE } from '@/lib/errors';
+import { REVERT_BASE_CHANGED_CODE, StepUpFailed, StepUpLocked, UnauthorizedError } from '@/lib/errors';
 import { createConfigVersionCache } from '@/server/services/config-service';
 
 import { defined } from '../../support/defined';
@@ -59,15 +59,17 @@ interface Recorded {
   readonly isolations: Array<TransactionOptions['isolation'] | undefined>;
   readonly budgets: Array<TransactionOptions['budget'] | undefined>;
   readonly locked: Array<ReadonlyArray<string>>;
-  /** The IDs of the stored snapshots read, in order (the early read and, when it cannot be reused, the read under the locks). */
+  /** The IDs of the stored snapshots read, in order: one read, under the locks (Addendum 5 point 1). */
   readonly storedReads: string[];
+  /** The number of arguments of every `verifyStepUp` call: the caller and the password, never a transaction (C30 (g)). */
+  readonly stepUpArguments: number[];
   /** The options of every apply: the apply reads the customer cells from the stored snapshot it is told (A4), so that ID must be the locked checkpoint's. */
   readonly applied: Array<Parameters<MasterRevertRepository['applyMasterSnapshot']>[3]>;
 }
 
 /** The service over spies: a target that holds master data (`target`), today's masters (`today`), and every call of the revert's statements logged in order. */
-function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown, options: { readonly lockedSnapshotId?: string } = {}) {
-  const recorded: Recorded = { events: [], isolations: [], budgets: [], locked: [], storedReads: [], applied: [] };
+function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown, options: { readonly stepUpFails?: Error; readonly targetHidden?: boolean } = {}) {
+  const recorded: Recorded = { events: [], isolations: [], budgets: [], locked: [], storedReads: [], stepUpArguments: [], applied: [] };
   const versions: ConfigVersionRecord[] = [{ id: VERSION_ID, number: 1, snapshot: seedConfig, createdBy: null, reason: 'Invented', createdAt: new Date('2026-11-05T09:00:00.000Z') }];
   const configurations: ConfigRepository = {
     insertSeedVersionIfNone: () => Promise.resolve(false),
@@ -85,7 +87,8 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
     findVisibleTarget: () => Promise.resolve({ id: TARGET_ID, name: 'Invented Unit Target', versionId: VERSION_ID, versionNumber: 1, masterSnapshotId: TARGET_SNAPSHOT_ID, kind: 'MANUAL' as const }),
     lockVisibleTarget: () => {
       recorded.events.push('lock-target');
-      return Promise.resolve({ id: TARGET_ID, name: 'Invented Unit Target', versionId: VERSION_ID, versionNumber: 1, masterSnapshotId: options.lockedSnapshotId ?? TARGET_SNAPSHOT_ID, kind: 'MANUAL' as const });
+      if (options.targetHidden === true) return Promise.resolve(null);
+      return Promise.resolve({ id: TARGET_ID, name: 'Invented Unit Target', versionId: VERSION_ID, versionNumber: 1, masterSnapshotId: TARGET_SNAPSHOT_ID, kind: 'MANUAL' as const });
     },
     readStoredSnapshot: (snapshotId: string) => {
       recorded.storedReads.push(snapshotId);
@@ -130,9 +133,10 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
     snapshots,
     nameAutomaticCheckpoint: automaticCheckpointName,
     stepUp: {
-      verifyStepUp: () => {
+      verifyStepUp: (...given: unknown[]) => {
         recorded.events.push('password');
-        return Promise.resolve();
+        recorded.stepUpArguments.push(given.length);
+        return options.stepUpFails === undefined ? Promise.resolve() : Promise.reject(options.stepUpFails);
       },
     },
     transactions,
@@ -152,10 +156,10 @@ describe('QLT-01: the revert locks the materials it will remove, after the table
     expect([...removedMaterialIds(today, target)].sort()).toEqual([ADDED_LATER, DELETED_THEN].sort());
   });
 
-  it('runs the target lock, the six table locks, the row locks on exactly those materials, then the count under the locks, then the apply; the early count (before the password) takes no lock', async () => {
+  it('runs the target lock, the six table locks, the row locks on exactly those materials, the count under the locks, then the password, then the apply (Addendum 5 point 1: no early read, no count before the locks)', async () => {
     const w = world(today, target);
     await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
-    expect(w.recorded.events).toEqual(['count-early', 'password', 'lock-target', 'lock-masters', 'lock-materials', 'count-under-locks', 'apply']);
+    expect(w.recorded.events).toEqual(['lock-target', 'lock-masters', 'lock-materials', 'count-under-locks', 'password', 'apply']);
     expect([...defined(w.recorded.locked[0])].sort()).toEqual([ADDED_LATER, DELETED_THEN].sort());
   });
 
@@ -176,7 +180,7 @@ describe('QLT-01: the revert locks the materials it will remove, after the table
 });
 
 describe('AQP-671 (architect analysis, transaction budget): the revert transaction has its own budget', () => {
-  it('runs with REVERT_TRANSACTION_BUDGET (5 s to wait, 20 s to run, 10 s per statement), so a loaded machine does not end it at the pool\'s default 10 s', async () => {
+  it('runs with REVERT_TRANSACTION_BUDGET (5 s to wait, 20 s to run, 10 s per statement): at the NFR-011 volume the revert is a legitimately long transaction, as the import\'s confirm is, and the runner\'s 10 s default was set for short ones (DL-962 C33)', async () => {
     const w = world(withMaterials([material(KEPT), material(ADDED_LATER)]), withMaterials([material(KEPT)]));
     await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
     expect(w.recorded.budgets).toEqual([REVERT_TRANSACTION_BUDGET]);
@@ -192,21 +196,61 @@ describe('AQP-671 A4 (architect analysis): the apply reads the customer cells fr
   });
 });
 
-describe('AQP-671 A2 (architect analysis): the target\'s stored snapshot is read once', () => {
+describe('Addendum 5 point 1 (DL-962 C30, C32): one read under the locks, the password after the plan', () => {
   const today = withMaterials([material(KEPT), material(ADDED_LATER)]);
   const target = withMaterials([material(KEPT)]);
 
-  it('reads it in the early checks and reuses it under the locks when the locked checkpoint still names the same snapshot (a stored snapshot never changes)', async () => {
+  it('reads the target\'s stored snapshot once, under the locks: no early read, so the interim reuse of the snapshot (A2) is gone', async () => {
     const w = world(today, target);
     await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
     expect(w.recorded.storedReads).toEqual([TARGET_SNAPSHOT_ID]);
   });
 
-  it('reads the snapshot again under the locks when the locked checkpoint names another one', async () => {
-    const other = '00000000-0000-4000-8000-0eee0000ff02';
-    const w = world(today, target, undefined, { lockedSnapshotId: other });
+  it('(g) calls verifyStepUp once, without a transaction (two arguments: the caller and the password), after the plan and before any write', async () => {
+    const w = world(today, target);
     await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
-    expect(w.recorded.storedReads).toEqual([TARGET_SNAPSHOT_ID, other]);
+    expect(w.recorded.stepUpArguments).toEqual([2]);
+    const events = w.recorded.events;
+    expect(events.indexOf('password')).toBeGreaterThan(events.indexOf('count-under-locks'));
+    expect(events.indexOf('password')).toBeLessThan(events.indexOf('apply'));
+  });
+
+  it('a checkpoint that is none or hidden is 404 at the first statement: no table lock, no read, no password', async () => {
+    const w = world(today, target, undefined, { targetHidden: true });
+    await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request)).rejects.toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    expect(w.recorded.events).toEqual(['lock-target']);
+    expect(w.recorded.storedReads).toEqual([]);
+  });
+
+  it('a base that moved is 409 REVERT_BASE_CHANGED after the locks and before the password is asked', async () => {
+    const w = world(today, target);
+    await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, { ...w.request, baseVersion: 2 })).rejects.toMatchObject({ httpStatus: 409, code: REVERT_BASE_CHANGED_CODE });
+    expect(w.recorded.events).toEqual(['lock-target', 'lock-masters']);
+    expect(w.recorded.stepUpArguments).toEqual([]);
+  });
+
+  it('a target equal to today is 409 NOTHING_TO_REVERT, and one that cannot be used is 422 REVERT_REFUSED: neither asks for the password, and neither applies', async () => {
+    const same = world(today, today);
+    await expect(same.service.revertToCheckpoint(ADMIN, TARGET_ID, same.request)).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
+    expect(same.recorded.stepUpArguments).toEqual([]);
+    expect(same.recorded.events).not.toContain('apply');
+  });
+
+  const STEP_UP_ERRORS: ReadonlyArray<readonly [string, Error, number]> = [
+    ['StepUpFailed', new StepUpFailed('That password is not correct.'), 422],
+    ['StepUpLocked', new StepUpLocked('Too many wrong passwords.'), 429],
+    ['UnauthorizedError (the person is no longer active)', new UnauthorizedError(), 401],
+  ];
+
+  it.each(STEP_UP_ERRORS)('(e) %s raised inside the transaction reaches the route as itself, never as REVERT_BASE_CHANGED, and nothing is applied', async (_name, error, status) => {
+    const w = world(today, target, undefined, { stepUpFails: error });
+    const failure = await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(failure).toBe(error);
+    expect(failure).toHaveProperty('httpStatus', status);
+    expect(w.recorded.events).not.toContain('apply');
   });
 });
 

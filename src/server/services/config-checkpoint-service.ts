@@ -58,15 +58,19 @@ import type { StepUpService } from './step-up-service';
  * **Saving a checkpoint** names the version that is the latest when the insert runs, in one statement. It stores **no version**, asks **no password** (FR-080 lists only revert) and writes **no audit entry**: nothing in
  * the configuration changed, and the checkpoint row itself records who and when, immutably (decision D-1 of the story).
  *
- * **A revert, in this order** (ADR-022 Addendum 3 point 7f; a refusal costs nothing, and a target that cannot be reverted to never asks for a password). The early part reads and takes no lock:
- *   1. the role (above), then the target: 404 `CHECKPOINT_NOT_FOUND` for a checkpoint that is none or is hidden. An undo is a checkpoint like any other (the automatic one);
- *   2. the base: 409 `REVERT_BASE_CHANGED` when the screen was opened on a version or a master state that is no longer today's;
- *   3. the plan: 409 `NOTHING_TO_REVERT` when the target equals today, 422 `REVERT_REFUSED` naming what blocks it (a material in use by an open estimate, a name collision, a field without a rate);
- *   4. **the password**, through `verifyStepUp` on its own throttle key: 422 `STEP_UP_FAILED`, 429 `STEP_UP_LOCKED`.
- * Then **one transaction** (`READ COMMITTED`, DL-960 C14), in this order: the target checkpoint `FOR SHARE` (a hide or a permanent delete that got there first makes this a 404, and one that comes later waits); the six
- * master tables `SHARE ROW EXCLUSIVE`; the re-read and re-plan under those locks (the early answers are not trusted); a row lock on every material the apply will remove, in ID order, and only then the count of open
- * estimates that use them (QLT-01); today's state stored as the automatic checkpoint; **a copy of the target's snapshot** as the new version through `insertVersionAfter` (only if the version the plan read is still the
- * latest: 409 `REVERT_BASE_CHANGED` otherwise); the set-based apply of the five masters; and the audit entry `config.reverted`. A failure anywhere rolls back all of it.
+ * **A revert** (ADR-022 Addendum 5 point 1, which replaces Addendum 3 point 7f's order) is **one transaction** (`READ COMMITTED`, DL-960 C14; its own time budget, `REVERT_TRANSACTION_BUDGET`), and nothing is read before it: after
+ * the role (above) its statements run in this order, and a refusal at any step rolls the whole back and has asked no password.
+ *   1. the target checkpoint `FOR SHARE`: 404 `CHECKPOINT_NOT_FOUND` for a checkpoint that is none or is hidden (an undo is a checkpoint like any other); a hide or a permanent delete that got there first makes this a
+ *      404, and one that comes later waits for the revert;
+ *   2. the six master tables `SHARE ROW EXCLUSIVE`;
+ *   3. the one read, under those locks: the versions, today's master data and its hash, and the target's stored snapshot. 409 `REVERT_BASE_CHANGED` when the screen was opened on a version or a master state that is no longer today's;
+ *   4. a row lock on every material the apply will remove, in ID order (only when there is one), and only then
+ *   5. the count of the open estimates that use them (QLT-01);
+ *   6. the plan: 409 `NOTHING_TO_REVERT` when the target equals today, 422 `REVERT_REFUSED` naming what blocks it (a material in use by an open estimate, a name collision, a field without a rate);
+ *   7. **the password**, through `verifyStepUp` on its own throttle key and its own connection: 422 `STEP_UP_FAILED`, 429 `STEP_UP_LOCKED`, 401 for a person no longer active. The check does not take part in the transaction, so the attempt it
+ *      reserves stays counted when the revert rolls back, and a right password clears the failures whatever happens next;
+ *   8. today's state stored as the automatic checkpoint; 9. **a copy of the target's snapshot** as the new version through `insertVersionAfter` (409 `REVERT_BASE_CHANGED` if the latest version is no longer the one the plan
+ *      read); 10. the set-based apply of the five masters; 11. the audit entry `config.reverted`; commit. A failure anywhere rolls back all of it.
  * A revert never edits or deletes a version, and touches no estimate, calculation, approval or image: a calculation names the version it was made with (NFR-026), so an approved estimate keeps its figures and
  * layout (AC-6), and a Draft uses the reverted layout from its next calculation. It does write the masters (a checkpoint with master data) and a material it removes is soft-deleted, never erased. The password reaches
  * `verifyStepUp` and nowhere else.
@@ -155,17 +159,12 @@ export const REVERT_BASE_CHANGED_MESSAGE = 'The configuration or the master data
 /** The sentence of the 422 `REVERT_REFUSED`. The groups carry the names. */
 const REVERT_REFUSED_MESSAGE = 'This checkpoint cannot be restored as it is.';
 
-/** The state a revert reads, in one place, so the check before the password and the one under the locks are the same code. */
-/** The target's stored snapshot as the early read took it, and the ID of the row it came from. */
-interface EarlyTargetSnapshot {
-  readonly snapshotId: string;
-  readonly masters: MasterSnapshot;
-}
-
+/** What a revert reads under the master locks, and the plan made from it. */
 interface RevertState {
   readonly current: ConfigVersion;
   readonly target: ConfigVersion;
-  readonly currentMasters: MasterSnapshot | null;
+  /** Today's master data, always read: the automatic checkpoint stores it, whatever the target holds. */
+  readonly currentMasters: MasterSnapshot;
   readonly targetMasters: MasterSnapshot | null;
   /** The hash of today's master data for a target with master data; `null` for a configuration only target. */
   readonly masterState: string | null;
@@ -220,24 +219,23 @@ export function createConfigCheckpointService({
   cache,
 }: ConfigCheckpointDependencies): ConfigCheckpointService {
   /**
-   * Reads what a revert to `checkpoint` needs and plans it. `tx` is given under the master locks (and then today's master data is always read, because the automatic checkpoint stores it); without it the read is the
-   * early one, before the password, and its target snapshot is handed on as `early` for the read under the locks. A base that is not the request's is the 409 here, whichever of the two reads found it.
+   * Steps 3 to 6 of the revert (ADR-022 Addendum 5 point 1), the one and only read: under the master locks, in the revert's own transaction, it reads the versions and today's master data, checks the base (409
+   * `REVERT_BASE_CHANGED`), reads the target's stored snapshot, row-locks the materials the apply will remove, counts the open estimates that use them and plans.
    */
-  async function readAndPlan(checkpoint: CheckpointTarget, request: RevertRequest, tx: Transaction | undefined, early?: EarlyTargetSnapshot): Promise<RevertState> {
+  async function readAndPlan(checkpoint: CheckpointTarget, request: RevertRequest, tx: Transaction): Promise<RevertState> {
     const snapshotId = checkpoint.masterSnapshotId;
     const withMasters = snapshotId !== null;
     const current = await getCurrentVersion(configurations, cache, tx);
     const target = await versionOrNotFound(configurations, checkpoint.versionId, cache, tx);
-    const currentMasters = withMasters || tx !== undefined ? await snapshots.readMasterSnapshot(tx) : null;
-    const masterState = withMasters && currentMasters !== null ? hashMasterSnapshot(currentMasters) : null;
+    const currentMasters = await snapshots.readMasterSnapshot(tx);
+    const masterState = withMasters ? hashMasterSnapshot(currentMasters) : null;
     if (request.baseVersion !== current.number || request.baseMasterState !== masterState) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE);
 
-    // A stored snapshot never changes, so the one the early read took is the same state under the locks as long as the locked checkpoint names the same snapshot row (AQP-671 A2); another row is read.
-    const targetMasters = snapshotId === null ? null : early !== undefined && early.snapshotId === snapshotId ? early.masters : await checkpoints.readStoredSnapshot(snapshotId, tx);
+    const targetMasters = snapshotId === null ? null : await checkpoints.readStoredSnapshot(snapshotId, tx);
     const planCurrentMasters = withMasters ? currentMasters : null;
     const removed = planCurrentMasters !== null && targetMasters !== null ? removedMaterialIds(planCurrentMasters, targetMasters) : [];
-    // Step 4 (ADR-022 Addendum 3 point 7f): under the table locks and before the count, every material the apply will remove is row-locked, so a part save in flight is waited for and then counted.
-    if (tx !== undefined && removed.length > 0) await masterRevert.lockMaterialsForRemoval(removed, tx);
+    // Step 4: under the table locks and before the count, every material the apply will remove is row-locked, so a part save in flight is waited for and then counted.
+    if (removed.length > 0) await masterRevert.lockMaterialsForRemoval(removed, tx);
     const targetConfiguration: RevertTargetConfiguration = { id: target.id, number: target.number, snapshot: target.document, document: target.document };
     const plan = planMasterRevert({
       current: { id: current.id, number: current.number, snapshot: current.document },
@@ -296,17 +294,22 @@ export function createConfigCheckpointService({
     throw new Error('No free name was found for the automatic checkpoint.');
   }
 
-  async function revertInTransaction(caller: ConfigEditCaller, checkpointId: string, request: RevertRequest, early: EarlyTargetSnapshot | null, tx: Transaction): Promise<RevertResult> {
-    // The first statement: the visible checkpoint, `FOR SHARE`. A permanent delete or a hide waits for this transaction, and one that got there first makes this a 404 that writes nothing (DL-952 C2, C3).
+  async function revertInTransaction(caller: ConfigEditCaller, checkpointId: string, request: RevertRequest, tx: Transaction): Promise<RevertResult> {
+    // Step 1, the first statement: the visible checkpoint, `FOR SHARE`. A permanent delete or a hide waits for this transaction, and one that got there first makes this a 404 that writes nothing (DL-952 C2, C3).
     const checkpoint = await checkpoints.lockVisibleTarget(checkpointId, tx);
     if (checkpoint === null) throw notFound();
+    // Step 2: the six master tables.
     await masterRevert.lockMasters(tx);
-    const state = await readAndPlan(checkpoint, request, tx, early ?? undefined);
+    // Steps 3 to 6: the one read and the plan. A base that moved is 409 `REVERT_BASE_CHANGED`, a target equal to today is 409 `NOTHING_TO_REVERT`, one that cannot be used is 422 `REVERT_REFUSED`: each rolls back and no password was asked.
+    const state = await readAndPlan(checkpoint, request, tx);
     assertReady(state.plan);
     const { current, target, currentMasters, targetMasters, plan } = state;
-    if (currentMasters === null) throw new Error('The revert did not read today\'s master data.');
 
-    // Before any change: today's state as the automatic checkpoint (always with master data, even for a configuration only target).
+    // Step 7: the password, only now that the revert is known to be possible. `verifyStepUp` is called without `tx`: it uses its own pooled connection, so the attempt it reserves (and, on a right password, the failures it clears)
+    // is committed whatever the revert does next, and a wrong password still costs an attempt after the rollback. 422 `STEP_UP_FAILED` and 429 `STEP_UP_LOCKED` leave the transaction as themselves and release every lock.
+    await stepUp.verifyStepUp(caller, request.password);
+
+    // Step 8: before any change, today's state as the automatic checkpoint (always with master data, even for a configuration only target).
     const undoCheckpointId = await saveUndoCheckpoint(caller, checkpoint.name, current.id, currentMasters, tx);
 
     const version = plan.configuration === null ? current.number : await insertRevertedVersion(caller, checkpoint, current, target, tx);
@@ -389,21 +392,10 @@ export function createConfigCheckpointService({
 
     async revertToCheckpoint(caller, checkpointId, request) {
       assertMayEditConfiguration(caller.user);
-      const checkpoint = await checkpoints.findVisibleTarget(checkpointId);
-      if (checkpoint === null) throw notFound();
-
-      // The checks that cost nothing, before the password: the base, nothing to revert, the refusals.
-      const early = await readAndPlan(checkpoint, request, undefined);
-      assertReady(early.plan);
-
-      // The password, after every check that can fail on the target and before anything is written: a wrong password costs one of five attempts, a target that cannot be used costs none.
-      await stepUp.verifyStepUp(caller, request.password);
-
       try {
         // READ COMMITTED is pinned (DL-960 C14): the count after the row locks must take a fresh snapshot, and a manual save of the automatic name that commits meanwhile must be found, not raise 40001.
-        // The budget is the revert's own (NFR-033: p95 5 s; 20 s to run, not the default 10 s that a loaded server can reach).
-        const reuse = checkpoint.masterSnapshotId !== null && early.targetMasters !== null ? { snapshotId: checkpoint.masterSnapshotId, masters: early.targetMasters } : null;
-        return await transactions.run((tx) => revertInTransaction(caller, checkpointId, request, reuse, tx), { isolation: 'read-committed', budget: REVERT_TRANSACTION_BUDGET });
+        // The budget is the revert's own: a legitimately long transaction at the NFR-011 volume, as the import's confirm is (see `REVERT_TRANSACTION_BUDGET`).
+        return await transactions.run((tx) => revertInTransaction(caller, checkpointId, request, tx), { isolation: 'read-committed', budget: REVERT_TRANSACTION_BUDGET });
       } catch (error) {
         // A deadlock or a serialization failure met a concurrent change: the same answer as a base that moved, and nothing was written.
         if (isConcurrencyFailure(error)) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE, { cause: error });

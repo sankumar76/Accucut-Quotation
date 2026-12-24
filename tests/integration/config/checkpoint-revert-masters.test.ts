@@ -6,8 +6,9 @@ import type { MasterSnapshot } from '@/lib/config/master-snapshot';
 import type { AutomaticCheckpointNamer } from '@/lib/config/revert-plan-types';
 import { UNLOCK_MATERIAL_DELETED_MESSAGE } from '@/lib/estimate/unlock-words';
 import { MATERIAL_DELETED_CODE } from '@/lib/estimate/calculate-words';
-import { StepUpFailed } from '@/lib/errors';
+import { StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
+import { stepUpThrottleKey } from '@/server/auth/throttle-key';
 import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import type { TransactionRunner } from '@/server/repositories/transaction';
@@ -67,8 +68,8 @@ function stepUp() {
   };
 }
 
-/** The checkpoint service over the real repositories, with the audit service and a gate that holds each caller at the password step until every party has arrived. */
-function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void>; namer?: AutomaticCheckpointNamer; transactions?: TransactionRunner; at?: Date; checkpoints?: ConfigCheckpointRepository } = {}): ConfigCheckpointService {
+/** The checkpoint service over the real repositories, with the real step-up and the audit service. */
+function buildCheckpoints(over: { audit?: AuditService; namer?: AutomaticCheckpointNamer; transactions?: TransactionRunner; at?: Date; checkpoints?: ConfigCheckpointRepository } = {}): ConfigCheckpointService {
   const real = stepUp();
   return createConfigCheckpointService({
     configurations: configurations(),
@@ -78,27 +79,11 @@ function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<voi
     ...(over.namer === undefined ? {} : { nameAutomaticCheckpoint: over.namer }),
     // `at` pins the time in the automatic name, so a test can plant the names the revert will try (the real name reads the transaction's own minute).
     ...(over.at === undefined ? {} : { nameAutomaticCheckpoint: ({ targetName, attempt }: { targetName: string; attempt: number }) => automaticCheckpointName({ targetName, at: defined(over.at), attempt }) }),
-    stepUp: {
-      verifyStepUp: async (caller, password) => {
-        await over.gate?.();
-        return real.verifyStepUp(caller, password);
-      },
-    },
+    stepUp: real,
     transactions: over.transactions ?? db().transactions,
     audit: over.audit ?? db().audit,
     cache: createConfigVersionCache(),
   });
-}
-
-function gateOf(parties: number): () => Promise<void> {
-  let arrived = 0;
-  const waiting: Array<() => void> = [];
-  return () =>
-    new Promise<void>((resolve) => {
-      arrived += 1;
-      waiting.push(resolve);
-      if (arrived >= parties) for (const release of waiting) release();
-    });
 }
 
 /** An audit service whose `record` (the last statement of the revert) stops until `release` is called, so the revert's transaction stays open with every lock it holds. */
@@ -344,9 +329,8 @@ describe('AC-C33a-7: the whole is one transaction, and two writers leave one win
     expect(await fingerprint()).toEqual(before);
   });
 
-  it('two reverts from the same base at once: one wins, the other is 409 REVERT_BASE_CHANGED, and one automatic checkpoint is stored', async () => {
-    const gate = gateOf(2);
-    const [first, second] = [buildCheckpoints({ gate }), buildCheckpoints({ gate })];
+  it('two reverts from the same base at once: one wins, the other is 409 REVERT_BASE_CHANGED, and one automatic checkpoint is stored (they queue on the table locks, so no gate is needed to make it a race)', async () => {
+    const [first, second] = [buildCheckpoints(), buildCheckpoints()];
     const request = { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() };
     const automatic = await countOf('config_checkpoints');
     const outcomes = await Promise.allSettled([first.revertToCheckpoint(admin, target, request), second.revertToCheckpoint(admin, target, request)]);
@@ -890,5 +874,132 @@ describe('AC-CR3-29 (DL-959, ADR-022 Addendum 3 point 7a): a revert is never sto
     expect(one.name).toMatch(/^Before revert to 'Invented Name Clock', \d\d\/\d\d\/\d{4}, \d\d:\d\d IST( \(2\))?$/);
     expect(two.name).not.toBe(one.name);
     expect(two.name.startsWith("Before revert to 'Invented Name Clock', ")).toBe(true);
+  });
+});
+
+describe('ADR-022 Addendum 5 point 1 (DL-962 C30): the password is checked inside the revert transaction, after the plan, on its own connection', () => {
+  const throttleKey = (): string => stepUpThrottleKey(KEY_SECRET, admin.user.id);
+  const failures = async (): Promise<number> => (await db().owner.query<{ failures: number }>('SELECT failures FROM login_throttles WHERE key_hash = $1', [throttleKey()])).rows[0]?.failures ?? 0;
+  const clearThrottle = async (): Promise<void> => void (await db().owner.query('DELETE FROM login_throttles WHERE key_hash = $1', [throttleKey()]));
+  const failingAudit = (): AuditService => ({ ...db().audit, record: () => Promise.reject(new Error('Invented audit failure.')) });
+  let counter = 0;
+  let target = '';
+
+  /** A checkpoint on today's masters, then a master changed to a value no other test uses, so a revert to the checkpoint has something to undo; the step-up count starts at nothing. */
+  async function prepare(): Promise<void> {
+    counter += 1;
+    target = await masterCheckpoint(`Invented Addendum Five ${String(counter)}`);
+    await db().owner.query("UPDATE exchange_rates SET inr_value = $1 WHERE currency = 'USD'", [`${String(90 + counter)}.2468`]);
+    await clearThrottle();
+    asked.count = 0;
+  }
+
+  const requestWith = async (password: string) => ({ password, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() });
+
+  /** True when a write to a master table commits at once, as the runtime role: a lock the revert still held would refuse it within the 200 ms lock timeout (55P03). */
+  async function aMasterWriteCommitsAtOnce(): Promise<boolean> {
+    await db().runtime.query("SET lock_timeout = '200ms'");
+    try {
+      await db().runtime.query("UPDATE exchange_rates SET inr_value = inr_value WHERE currency = 'USD'");
+      return true;
+    } catch (error) {
+      if ((error as { code?: string }).code === LOCK_NOT_AVAILABLE) return false;
+      throw error;
+    } finally {
+      await db().runtime.query('RESET lock_timeout');
+    }
+  }
+
+  const rejectionOf = (promise: Promise<unknown>): Promise<unknown> =>
+    promise.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+  it('(a) a wrong password inside the transaction is 422 StepUpFailed, leaves the failure counted and the locks released (a master write right after it commits without waiting), and writes nothing', async () => {
+    await prepare();
+    const before = await fingerprint();
+    const failure = await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(WRONG)));
+    expect(failure).toBeInstanceOf(StepUpFailed);
+    expect(failure).toMatchObject({ httpStatus: 422 });
+    expect(asked.count).toBe(1);
+    expect(await failures()).toBe(1);
+    expect(await aMasterWriteCommitsAtOnce()).toBe(true);
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('(b) and (d) the sixth try is 429 StepUpLocked, even with the right password, and rolls back the same way: every lock released, the count kept, nothing written', async () => {
+    await prepare();
+    for (let attempt = 0; attempt < 5; attempt += 1) expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(WRONG)))).toBeInstanceOf(StepUpFailed);
+    expect(await failures()).toBe(5);
+    const before = await fingerprint();
+    const failure = await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(RIGHT)));
+    expect(failure).toBeInstanceOf(StepUpLocked);
+    expect(failure).toMatchObject({ httpStatus: 429 });
+    expect(await failures()).toBeGreaterThanOrEqual(5);
+    expect(await aMasterWriteCommitsAtOnce()).toBe(true);
+    expect(await fingerprint()).toEqual(before);
+    await clearThrottle();
+  });
+
+  it('(c) a base that changed before the revert read it is 409 REVERT_BASE_CHANGED with the throttle untouched, and so is a target equal to today (409 NOTHING_TO_REVERT)', async () => {
+    await prepare();
+    // A checkpoint on the disturbed state: reverting to it is nothing to revert.
+    const same = await masterCheckpoint(`Invented Addendum Five same ${String(counter)}`);
+    const before = await fingerprint();
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, { password: WRONG, baseVersion: await latestNumber(), baseMasterState: 'a'.repeat(64) }))).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, { password: WRONG, baseVersion: (await latestNumber()) + 1, baseMasterState: await masterStateNow() }))).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, same, await requestWith(WRONG)))).toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
+    expect(asked.count).toBe(0);
+    expect(await failures()).toBe(0);
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('(f) a right password followed by a failure later in the transaction leaves the throttle cleared and nothing of the revert written', async () => {
+    await prepare();
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(WRONG)))).toBeInstanceOf(StepUpFailed);
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(WRONG)))).toBeInstanceOf(StepUpFailed);
+    expect(await failures()).toBe(2);
+    const before = await fingerprint();
+    const failing = buildCheckpoints({ audit: failingAudit() });
+    await expect(failing.revertToCheckpoint(admin, target, await requestWith(RIGHT))).rejects.toThrow('Invented audit failure.');
+    expect(await failures()).toBe(0);
+    expect(await fingerprint()).toEqual(before);
+    expect(await aMasterWriteCommitsAtOnce()).toBe(true);
+  });
+
+  it('while a master writer holds its lock the revert waits for it before it asks for the password: the writer rolled back, the revert goes on to the password; the writer committed, it is 409 and no password was asked (DL-952 C3)', async () => {
+    await prepare();
+    // Rolled back: the revert gets its locks, sees today as the request showed it, and asks for the password (wrong here, so nothing changes).
+    const request = await requestWith(WRONG);
+    await db().owner.query('BEGIN');
+    let outcome: Promise<unknown>;
+    try {
+      await db().owner.query("UPDATE exchange_rates SET inr_value = '71.7100' WHERE currency = 'USD'");
+      outcome = rejectionOf(checkpoints.revertToCheckpoint(admin, target, request));
+      await untilALockWaits(db());
+      expect(asked.count).toBe(0);
+    } finally {
+      await db().owner.query('ROLLBACK');
+    }
+    expect(await outcome).toBeInstanceOf(StepUpFailed);
+    expect(asked.count).toBe(1);
+
+    // Committed: the revert's base is not today's any more.
+    await clearThrottle();
+    asked.count = 0;
+    const second = await requestWith(WRONG);
+    await db().owner.query('BEGIN');
+    let committed: Promise<unknown>;
+    try {
+      await db().owner.query("UPDATE exchange_rates SET inr_value = '72.7200' WHERE currency = 'USD'");
+      committed = rejectionOf(checkpoints.revertToCheckpoint(admin, target, second));
+      await untilALockWaits(db());
+    } finally {
+      await db().owner.query('COMMIT');
+    }
+    expect(await committed).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect(asked.count).toBe(0);
+    expect(await failures()).toBe(0);
   });
 });

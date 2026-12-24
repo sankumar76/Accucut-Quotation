@@ -283,7 +283,8 @@ describe('AC-C33a-1: the order of the checks, so a refusal costs nothing', () =>
     expect(await rejection(same.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 3, ...BASE }))).toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'A revert to this checkpoint would change nothing.' });
     expect(same.passwords).toEqual([]);
     expect(same.inserts).toEqual([]);
-    expect(same.masters.calls).toEqual({ locks: 0, applies: 0 });
+    // The refusal is found under the table locks (Addendum 5 point 1: one read, no early one), which the rollback releases.
+    expect(same.masters.calls).toEqual({ locks: 1, applies: 0 });
     expect(same.snapshots.calls.upserts).toBe(0);
   });
 
@@ -299,12 +300,13 @@ describe('AC-C33a-1: the order of the checks, so a refusal costs nothing', () =>
     expect(w.inserts).toEqual([]);
   });
 
-  it('lets a wrong password (422) and a blocked step-up (429) through and stores nothing, takes no lock and writes no snapshot', async () => {
+  it('lets a wrong password (422) and a blocked step-up (429) through and stores nothing: the locks it took are rolled back, no snapshot is written, nothing is applied', async () => {
     const wrong = world({ seedCheckpoints: true });
     expect(await rejection(wrong.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: 'not-it', baseVersion: 2, ...BASE }))).toBeInstanceOf(StepUpFailed);
     expect(wrong.inserts).toEqual([]);
     expect(wrong.audit.audit.committed).toEqual([]);
-    expect(wrong.masters.calls.locks + wrong.snapshots.calls.upserts + wrong.masters.calls.applies).toBe(0);
+    expect(wrong.masters.calls).toEqual({ locks: 1, applies: 0 });
+    expect(wrong.snapshots.calls.upserts).toBe(0);
 
     const locked = world({
       seedCheckpoints: true,
@@ -389,12 +391,14 @@ describe('AC-C33a-1: the races', () => {
     expect(w.audit.audit.committed).toEqual([]);
   });
 
-  it('answers 404 and writes nothing when the checkpoint is gone by the time the transaction starts (hidden meanwhile)', async () => {
-    const w = world({ seedCheckpoints: true, whenPasswordChecked: () => w.checkpoints.rows.splice(0, w.checkpoints.rows.length) });
+  it('answers 404 and writes nothing when the checkpoint is gone by the time the transaction starts (hidden meanwhile): no lock on the master tables, no password asked', async () => {
+    const w = world({ seedCheckpoints: true });
+    w.checkpoints.rows.splice(0, w.checkpoints.rows.length);
     const refusal = await rejection(w.service.revertToCheckpoint(ADMIN, checkpointIdOf(1), { password: RIGHT, baseVersion: 2, ...BASE }));
     expect(refusal).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    expect(w.passwords).toEqual([]);
     expect(w.inserts).toEqual([]);
-    expect(w.masters.calls).toMatchObject({ applies: 0 });
+    expect(w.masters.calls).toEqual({ locks: 0, applies: 0 });
     expect(w.snapshots.calls.upserts).toBe(0);
   });
 });

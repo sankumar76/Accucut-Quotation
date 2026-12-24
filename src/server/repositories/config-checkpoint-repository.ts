@@ -143,7 +143,7 @@ export interface ConfigCheckpointRepository {
   listCheckpoints(tx?: Transaction): Promise<ReadonlyArray<CheckpointRecord>>;
   /** The name of the newest visible checkpoint that names this version, or `null` when it has none (an undo has no checkpoint). Pass `tx` to read inside the caller's transaction. */
   findNameOfVersion(versionId: string, tx?: Transaction): Promise<string | null>;
-  /** The listed (not hidden) checkpoint with this ID, or `null` for an unknown or a hidden one: the same answer for both (AC-CR3-19). Takes no lock; the preview and the revert's early checks use it. */
+  /** The listed (not hidden) checkpoint with this ID, or `null` for an unknown or a hidden one: the same answer for both (AC-CR3-19). Takes no lock; the revert preview uses it (the revert itself reads the row with `lockVisibleTarget`). */
   findVisibleTarget(id: string, tx?: Transaction): Promise<CheckpointTarget | null>;
   /**
    * The same read, as the **first statement of the revert's transaction**, with `FOR SHARE` on the row (DL-952 C2, C3): a permanent delete or a hide of this checkpoint waits for the revert (or the revert for it), and a
