@@ -15,6 +15,8 @@ export interface FakeCheckpointRepository extends ConfigCheckpointRepository {
   /** Hides the row with this ID (it moves to "Deleted checkpoints"); `restore` brings it back. */
   hide(id: string): void;
   restore(id: string): void;
+  /** Removes the row with this ID, as a permanent delete does: the name is free again, and a later row never takes the removed row's ID. */
+  remove(id: string): void;
 }
 
 const SAVED_AT = new Date('2026-11-06T10:00:00.000Z');
@@ -29,6 +31,8 @@ export function createFakeCheckpointRepository(
   hashOf: (snapshotId: string) => string | null = () => null,
 ): FakeCheckpointRepository {
   const rows: CheckpointRecord[] = [...seed];
+  // A counter, not the length of the list: a removed row's ID and saved time are never given to a later row (a checkpoint ID is a random UUID that never returns).
+  let stored = rows.length;
   const hidden = new Set<string>();
   const visible = (): CheckpointRecord[] => rows.filter((row) => !hidden.has(row.id));
   const sameName = (left: string, right: string): boolean => canonicalCheckpointName(left).toLowerCase() === canonicalCheckpointName(right).toLowerCase();
@@ -36,15 +40,21 @@ export function createFakeCheckpointRepository(
     rows,
     hide: (id) => void hidden.add(id),
     restore: (id) => void hidden.delete(id),
+    remove(id) {
+      const at = rows.findIndex((row) => row.id === id);
+      if (at >= 0) rows.splice(at, 1);
+      hidden.delete(id);
+    },
     async insertCheckpoint({ name, createdBy, versionId, masterSnapshotId, kind = 'MANUAL' }) {
       if (rows.some((row) => sameName(row.name, name))) return null;
       const latest = await configurations.findLatestRef();
+      stored += 1;
       const row: CheckpointRecord = {
-        id: `00000000-0000-4000-8000-0ddd${String(rows.length + 1).padStart(8, '0')}`,
+        id: `00000000-0000-4000-8000-0ddd${String(stored).padStart(8, '0')}`,
         name,
         versionId,
         versionNumber: latest?.id === versionId ? latest.number : 1,
-        createdAt: new Date(SAVED_AT.getTime() + rows.length * 60_000),
+        createdAt: new Date(SAVED_AT.getTime() + (stored - 1) * 60_000),
         createdByName: createdBy === '' ? null : 'Invented Admin',
         createdBy: createdBy === '' ? null : createdBy,
         kind,

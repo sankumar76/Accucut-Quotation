@@ -28,14 +28,15 @@ export interface CheckpointRestoreAuditBefore {
   readonly deletedAt: string;
 }
 
-const KIND_WORDS: Readonly<Record<CheckpointKind, string>> = { MANUAL: 'A manual checkpoint', AUTO_BEFORE_REVERT: 'An automatic "Before revert" checkpoint' };
+/** The kind of a checkpoint in the words of SCR-16: the restore's entry and the permanent delete's entry say it the same way. */
+export const CHECKPOINT_KIND_WORDS: Readonly<Record<CheckpointKind, string>> = { MANUAL: 'A manual checkpoint', AUTO_BEFORE_REVERT: 'An automatic "Before revert" checkpoint' };
 
 /**
  * The two columns of SCR-16 for a Restore (ux-spec SCR-21 part 6, 0.86): `Deleted` and `Listed: put back in the list as it was saved. A manual checkpoint, deleted 02/11/2026, 15:55 IST`. It says what happened, the kind
  * and when it was deleted, and never what the checkpoint held (rule xii).
  */
 export function describeCheckpointRestore(before: CheckpointRestoreAuditBefore): { readonly before: string; readonly after: string } {
-  return { before: 'Deleted', after: `Listed: put back in the list as it was saved. ${KIND_WORDS[before.kind]}, deleted ${formatIst(new Date(before.deletedAt))}` };
+  return { before: 'Deleted', after: `Listed: put back in the list as it was saved. ${CHECKPOINT_KIND_WORDS[before.kind]}, deleted ${formatIst(new Date(before.deletedAt))}` };
 }
 
 /** The sentence of a block under the password field: the server's own, then that the checkpoint is still deleted, then the shared sentence (DL-955 (3)). */

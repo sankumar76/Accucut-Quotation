@@ -1,7 +1,9 @@
 /**
  * The words of the Deleted checkpoints view and its Restore dialog (CR-03, AQP-678; ux-spec SCR-21 items 11 and 12, mock-up SCR-21 states `bin`, `binempty`, `binloading`, `binerror`, `restore` and its variants), written once so
- * the page, its error boundary, the dialog and the tests say the same sentence. A restore never says "erased" or "permanently": nothing is lost by it, and the other way out of this list is its own story (C3-9).
+ * the page, its error boundary, the dialogs and the tests say the same sentence. A restore never says "erased" or "permanently": nothing is lost by it. The permanent delete (CR-03, AQP-679; ux-spec 11.3) never says
+ * "erased everywhere": backup copies made before it still hold the checkpoint, and the words say so (ADR-022 Addendum 2 point 2).
  */
+
 
 export const DELETED_TITLE = 'Deleted checkpoints';
 export const DELETED_META_DESCRIPTION = 'Restore a deleted checkpoint of the worksheet configuration and master data.';
@@ -29,6 +31,9 @@ export const AUTOMATIC_TAG = 'Automatic';
 export const MATCHES_CURRENT_TAG = 'Matches the current state';
 export const RESTORE_ROW_LABEL = 'Restore';
 export const restoreRowAriaLabel = (name: string): string => `Restore checkpoint ${name}`;
+export const PURGE_ROW_LABEL = 'Delete permanently';
+/** The name of the row's button starts with its visible words (WCAG 2.5.3): `Delete permanently: <name>`, as the mock-up draws it. */
+export const purgeRowAriaLabel = (name: string): string => `${PURGE_ROW_LABEL}: ${name}`;
 
 export const FOOTNOTE =
   'A checkpoint stays here until you restore it or delete it permanently. The portal never empties this list by itself, and there is no way to delete them all at once.';
@@ -60,6 +65,13 @@ export const BUSY_LINE = 'Wait a moment, then try again.';
 export const RESTORE_UNCONFIRMED =
   'The portal did not answer, so it is not known whether the checkpoint was restored. Look at the list before you try again.';
 export const DIALOG_FAILED_LINE = 'The restore window did not open. Check your connection and try again.';
+
+// ---- The Delete permanently dialog: its words are in `purge-checkpoint-texts.ts`, so they travel with the dialog and not with the page (NFR-009) ----
+export const PURGE_DIALOG_FAILED_LINE = 'The delete window did not open. Check your connection and try again.';
+
+// ---- After a permanent delete ----------------------------------------------------------------------------------------------------------------------------
+export const purgedTitle = (name: string): string => `Checkpoint "${name}" deleted permanently.`;
+export const PURGED_LINE = 'It is removed from the live database, so it can no longer be restored in the portal. Backup copies made before now still hold it.';
 
 // ---- After a restore ----------------------------------------------------------------------------------------------------------------------------------
 export const restoredTitle = (name: string): string => `Checkpoint "${name}" restored.`;

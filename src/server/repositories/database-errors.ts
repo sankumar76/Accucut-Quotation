@@ -121,6 +121,18 @@ export function isLockNotAvailable(error: unknown, depth = 0): boolean {
   return isLockNotAvailable(error['cause'], depth + 1);
 }
 
+/** PostgreSQL's error code for `no_data_found`, which `purge_hidden_checkpoint(uuid)` raises when no hidden checkpoint has the ID it was given (CR-03, AQP-679). */
+const NO_DATA_FOUND = 'P0002';
+
+/** Is this (or an error it wraps) `no_data_found`? Read as `isLockNotAvailable` reads a code: the driver's own, or inside the adapter error Prisma 7 wraps it in. */
+export function isNoDataFound(error: unknown, depth = 0): boolean {
+  if (!isRecord(error) || depth > MAX_CAUSE_DEPTH) return false;
+  if (error['code'] === NO_DATA_FOUND) return true;
+  const driverCause = driverCauseOf(error);
+  if (driverCause !== undefined && (driverCause['originalCode'] === NO_DATA_FOUND || driverCause['code'] === NO_DATA_FOUND)) return true;
+  return isNoDataFound(error['cause'], depth + 1);
+}
+
 /** Prisma's code for an update or delete of a row that is not there. */
 const RECORD_NOT_FOUND = 'P2025';
 

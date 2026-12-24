@@ -383,6 +383,7 @@ const ROWS: ReadonlyArray<RouteRow> = [
   // (NFR-002). The page is reached from the Checkpoints screen and from a delete's notice, not from the menu.
   { path: '/api/v1/config/checkpoints/deleted', kind: 'api', methods: ['GET'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
   { path: '/api/v1/config/checkpoints/deleted/[id]/restore', kind: 'api', methods: ['POST'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
+  { path: '/api/v1/config/checkpoints/deleted/[id]', kind: 'api', methods: ['DELETE'], roles: ADMIN_ONLY, status: 'implemented', stage: 'R2' },
   {
     path: '/config/checkpoints',
     kind: 'page',
