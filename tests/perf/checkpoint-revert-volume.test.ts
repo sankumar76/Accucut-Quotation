@@ -39,8 +39,8 @@ import { INVENTED_EXCHANGE_RATES, INVENTED_MATERIAL, INVENTED_RATE, customerName
  * scan runs over every node, finds nothing, and the soft-delete runs); one material deleted since (it is undeleted); a two-name swap in the materials, in the treatments and in the Process Master (the two-phase
  * rename); one treatment added after (it is deleted); both exchange rates changed.
  *
- * **The measure.** The clock covers the whole call: the two reads and plans, the password at the **production hash cost** (argon2id, `createPasswordHasher()`), the target and table locks, the material row locks and the
- * count, today's snapshot stored by its hash, the automatic checkpoint, the set-based apply and the audit entry. `RUNS` is 20 (from the head after the fixes of #1203, DL-962 (5) (iii): set before that head's first sample, never used to re-read readings 1 and 2); the p95 is the nearest rank, `ceil(0.95 x n)`, the 19th of 20, and the median is reported.
+ * **The measure.** The clock covers the whole call: the target and table locks, the one read and plan under them, the material row locks and the count, the password at the **production hash cost** (argon2id, `createPasswordHasher()`),
+ * today's snapshot stored by its hash, the automatic checkpoint, the set-based apply and the audit entry. `RUNS` is 20 (from the head after the fixes of #1203, DL-962 (5) (iii): set before that head's first sample, never used to re-read readings 1 and 2); the p95 is the nearest rank, `ceil(0.95 x n)`, the 19th of 20, and the median is reported.
  *
  * **The reading rule (C16), set before the first sample.** The first complete run on the head is the reading of record. A re-run counts only for a cause that is not the timing (a set-up error, the wrong-database
  * guard), written in the record before the re-run. The record gives the commit, the machine, every duration and the p95. A miss is a finding against NFR-033 and is fixed in the apply, never in the bound, the volume

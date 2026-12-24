@@ -68,7 +68,7 @@ interface Recorded {
 }
 
 /** The service over spies: a target that holds master data (`target`), today's masters (`today`), and every call of the revert's statements logged in order. */
-function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown, options: { readonly stepUpFails?: Error; readonly targetHidden?: boolean } = {}) {
+function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown, options: { readonly stepUpFails?: Error; readonly targetHidden?: boolean; readonly openEstimatesByMaterial?: ReadonlyMap<string, number> } = {}) {
   const recorded: Recorded = { events: [], isolations: [], budgets: [], locked: [], storedReads: [], stepUpArguments: [], applied: [] };
   const versions: ConfigVersionRecord[] = [{ id: VERSION_ID, number: 1, snapshot: seedConfig, createdBy: null, reason: 'Invented', createdAt: new Date('2026-11-05T09:00:00.000Z') }];
   const configurations: ConfigRepository = {
@@ -107,7 +107,7 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
     },
     countOpenEstimatesByMaterial: (_ids, tx) => {
       recorded.events.push(tx === undefined ? 'count-early' : 'count-under-locks');
-      return Promise.resolve(new Map());
+      return Promise.resolve(options.openEstimatesByMaterial ?? new Map());
     },
     listHeldNames: () => Promise.resolve({ materials: [], treatments: [] }),
     applyMasterSnapshot: (_target, _actor, _tx, applyOptions) => {
@@ -229,11 +229,18 @@ describe('Addendum 5 point 1 (DL-962 C30, C32): one read under the locks, the pa
     expect(w.recorded.stepUpArguments).toEqual([]);
   });
 
-  it('a target equal to today is 409 NOTHING_TO_REVERT, and one that cannot be used is 422 REVERT_REFUSED: neither asks for the password, and neither applies', async () => {
+  it('a target equal to today is 409 NOTHING_TO_REVERT: the password is not asked, and nothing is applied', async () => {
     const same = world(today, today);
     await expect(same.service.revertToCheckpoint(ADMIN, TARGET_ID, same.request)).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
     expect(same.recorded.stepUpArguments).toEqual([]);
     expect(same.recorded.events).not.toContain('apply');
+  });
+
+  it('a target that cannot be used is 422 REVERT_REFUSED at the count, under the locks: the password is not asked, and nothing is applied (#1203 review SQ-04)', async () => {
+    const refused = world(today, target, undefined, { openEstimatesByMaterial: new Map([[ADDED_LATER, 1]]) });
+    await expect(refused.service.revertToCheckpoint(ADMIN, TARGET_ID, refused.request)).rejects.toMatchObject({ httpStatus: 422, code: 'REVERT_REFUSED' });
+    expect(refused.recorded.stepUpArguments).toEqual([]);
+    expect(refused.recorded.events).toEqual(['lock-target', 'lock-masters', 'lock-materials', 'count-under-locks']);
   });
 
   const STEP_UP_ERRORS: ReadonlyArray<readonly [string, Error, number]> = [
@@ -273,6 +280,37 @@ describe('QLT-05: a lost race inside the revert transaction is REVERT_BASE_CHANG
   it('lets any other error through unchanged', async () => {
     const error = Object.assign(new Error('boom'), { code: '23505' });
     const w = world(today, target, error);
+    await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request)).rejects.toBe(error);
+  });
+});
+
+describe('#1203 review SQ-01 and SQ-02: a busy database is 503, never a generic 500 and never REVERT_BASE_CHANGED', () => {
+  const today = withMaterials([material(KEPT), material(ADDED_LATER)]);
+  const target = withMaterials([material(KEPT)]);
+
+  it.each([
+    ['Prisma P2028 (the transaction ran past its budget)', Object.assign(new Error('Transaction already closed'), { code: 'P2028' })],
+    ['a wrapper whose cause is P2028', new Error('wrapper', { cause: Object.assign(new Error('Transaction already closed'), { code: 'P2028' }) })],
+  ])('SQ-01: %s from the revert transaction is 503 DATABASE_BUSY', async (_name, error) => {
+    const w = world(today, target, error);
+    await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request)).rejects.toMatchObject({ httpStatus: 503, code: 'DATABASE_BUSY', cause: error });
+  });
+
+  it.each([
+    ['a deadlock (40P01)', Object.assign(new Error('deadlock detected'), { code: '40P01' })],
+    ['a serialization failure (40001)', Object.assign(new Error('could not serialize access'), { code: '40001' })],
+    ['a transaction Prisma ended (P2028)', Object.assign(new Error('Transaction already closed'), { code: 'P2028' })],
+    ['a statement PostgreSQL cancelled (57014)', Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' })],
+    ['a pool that did not give a connection in time', new Error('timeout exceeded when trying to connect')],
+  ])('SQ-02: %s raised by the password check is 503 DATABASE_BUSY, not REVERT_BASE_CHANGED, and nothing is applied', async (_name, error) => {
+    const w = world(today, target, undefined, { stepUpFails: error });
+    await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request)).rejects.toMatchObject({ httpStatus: 503, code: 'DATABASE_BUSY', cause: error });
+    expect(w.recorded.events).not.toContain('apply');
+  });
+
+  it('SQ-02: an error of the password check that is none of those passes through unchanged', async () => {
+    const error = new Error('boom');
+    const w = world(today, target, undefined, { stepUpFails: error });
     await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request)).rejects.toBe(error);
   });
 });

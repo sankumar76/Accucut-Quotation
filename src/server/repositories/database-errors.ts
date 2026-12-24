@@ -129,6 +129,16 @@ export function isConcurrencyFailure(error: unknown, depth = 0): boolean {
   return isConcurrencyFailure(error['cause'], depth + 1);
 }
 
+/** Prisma's code for an interactive transaction that is no longer open: it ran past its `timeout` (or its start waited past `maxWait`), so Prisma ended it. Nothing the transaction wrote is kept. */
+const TRANSACTION_CLOSED = 'P2028';
+
+/** Did Prisma end this transaction because its time budget ran out (P2028)? Looks through the cause chain. The caller may answer "busy, try again": nothing was committed. */
+export function isTransactionClosed(error: unknown, depth = 0): boolean {
+  if (!isRecord(error) || depth > MAX_CAUSE_DEPTH) return false;
+  if (error['code'] === TRANSACTION_CLOSED) return true;
+  return isTransactionClosed(error['cause'], depth + 1);
+}
+
 /** `DatabaseBusyError` (with the original as its cause) for a timeout; the same value for anything else. */
 export function translateDatabaseError(error: unknown): unknown {
   return isBusyError(error) ? new DatabaseBusyError({ cause: error }) : error;

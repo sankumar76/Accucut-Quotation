@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DatabaseBusyError, isAppError } from '@/lib/errors';
-import { isConcurrencyFailure, isForeignKeyViolationOf, isSerializationFailure, translateDatabaseError, uniqueViolationOf, withDatabaseErrors } from '@/server/repositories/database-errors';
+import { isConcurrencyFailure, isForeignKeyViolationOf, isSerializationFailure, isTransactionClosed, translateDatabaseError, uniqueViolationOf, withDatabaseErrors } from '@/server/repositories/database-errors';
 
 /**
  * Architecture ruling R4 (PRF-01): a pool timeout or a statement cancelled by PostgreSQL becomes a typed
@@ -160,5 +160,21 @@ describe('isSerializationFailure and isForeignKeyViolationOf (AQP-670: the retry
     expect(isForeignKeyViolationOf(prismaRaw('23503', 'ForeignKeyConstraintViolation'), 'fk_a')).toBe(false);
     expect(isForeignKeyViolationOf(prismaRaw('23505', 'UniqueConstraintViolation', { index: 'fk_a' }), 'fk_a')).toBe(false);
     expect(isForeignKeyViolationOf('text', 'fk_a')).toBe(false);
+  });
+});
+
+describe('isTransactionClosed (#1203 review SQ-01: a transaction Prisma ended past its budget is busy, not broken)', () => {
+  it('knows Prisma P2028, top level and inside a cause chain', () => {
+    expect(isTransactionClosed(Object.assign(new Error('Transaction already closed'), { code: 'P2028' }))).toBe(true);
+    expect(isTransactionClosed(new Error('wrapper', { cause: Object.assign(new Error('Transaction already closed'), { code: 'P2028' }) }))).toBe(true);
+  });
+
+  it.each([
+    ['an ordinary error', new Error('boom')],
+    ['a deadlock', Object.assign(new Error('deadlock detected'), { code: '40P01' })],
+    ['another Prisma code', Object.assign(new Error('x'), { code: 'P2002' })],
+    ['null', null],
+  ])('does not take %s for a closed transaction', (_name, error) => {
+    expect(isTransactionClosed(error)).toBe(false);
   });
 });

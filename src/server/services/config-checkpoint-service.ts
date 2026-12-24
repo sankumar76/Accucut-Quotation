@@ -35,7 +35,7 @@ import {
   type CheckpointTarget,
   type ConfigCheckpointRepository,
 } from '../repositories/config-checkpoint-repository';
-import { isConcurrencyFailure } from '../repositories/database-errors';
+import { isConcurrencyFailure, isTransactionClosed, translateDatabaseError } from '../repositories/database-errors';
 import type { ConfigRepository } from '../repositories/config-repository';
 import type { MasterRepository } from '../repositories/master-repository';
 import type { MasterRevertRepository } from '../repositories/master-revert-repository';
@@ -294,6 +294,19 @@ export function createConfigCheckpointService({
     throw new Error('No free name was found for the automatic checkpoint.');
   }
 
+  /**
+   * Step 7 on its own connection. A database error of that connection (a deadlock or serialization failure of the throttle write, a statement or pool timeout, a transaction Prisma ended) is "busy, try again", not "the base moved": it
+   * must not reach the revert's concurrency branch, which answers 409 `REVERT_BASE_CHANGED` for this transaction's own statements. `StepUpFailed`, `StepUpLocked`, `UnauthorizedError` and any other error pass through unchanged.
+   */
+  async function verifyStepUpOrBusy(caller: ConfigEditCaller, password: string): Promise<void> {
+    try {
+      await stepUp.verifyStepUp(caller, password);
+    } catch (error) {
+      if (isConcurrencyFailure(error) || isTransactionClosed(error)) throw new DatabaseBusyError({ cause: error });
+      throw translateDatabaseError(error);
+    }
+  }
+
   async function revertInTransaction(caller: ConfigEditCaller, checkpointId: string, request: RevertRequest, tx: Transaction): Promise<RevertResult> {
     // Step 1, the first statement: the visible checkpoint, `FOR SHARE`. A permanent delete or a hide waits for this transaction, and one that got there first makes this a 404 that writes nothing (DL-952 C2, C3).
     const checkpoint = await checkpoints.lockVisibleTarget(checkpointId, tx);
@@ -307,7 +320,7 @@ export function createConfigCheckpointService({
 
     // Step 7: the password, only now that the revert is known to be possible. `verifyStepUp` is called without `tx`: it uses its own pooled connection, so the attempt it reserves (and, on a right password, the failures it clears)
     // is committed whatever the revert does next, and a wrong password still costs an attempt after the rollback. 422 `STEP_UP_FAILED` and 429 `STEP_UP_LOCKED` leave the transaction as themselves and release every lock.
-    await stepUp.verifyStepUp(caller, request.password);
+    await verifyStepUpOrBusy(caller, request.password);
 
     // Step 8: before any change, today's state as the automatic checkpoint (always with master data, even for a configuration only target).
     const undoCheckpointId = await saveUndoCheckpoint(caller, checkpoint.name, current.id, currentMasters, tx);
@@ -397,7 +410,11 @@ export function createConfigCheckpointService({
         // The budget is the revert's own: a legitimately long transaction at the NFR-011 volume, as the import's confirm is (see `REVERT_TRANSACTION_BUDGET`).
         return await transactions.run((tx) => revertInTransaction(caller, checkpointId, request, tx), { isolation: 'read-committed', budget: REVERT_TRANSACTION_BUDGET });
       } catch (error) {
-        // A deadlock or a serialization failure met a concurrent change: the same answer as a base that moved, and nothing was written.
+        // Busy already (step 7's connection): its cause chain may hold a deadlock code, which must not be read as a moved base below.
+        if (error instanceof DatabaseBusyError) throw error;
+        // The transaction ran past its budget (Prisma ends it with P2028, for example when step 7 waited for a pooled connection while the locks were held): busy, the same answer as a lock wait that timed out. Nothing was written.
+        if (isTransactionClosed(error)) throw new DatabaseBusyError({ cause: error });
+        // A deadlock or a serialization failure met a concurrent change: the same answer as a base that moved, and nothing was written. Step 7's own database errors never get here as such (see `verifyStepUpOrBusy`).
         if (isConcurrencyFailure(error)) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE, { cause: error });
         throw error;
       }
