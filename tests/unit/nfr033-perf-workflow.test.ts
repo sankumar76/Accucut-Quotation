@@ -237,3 +237,37 @@ describe('AQP-683 note 7: the record head is an input, and the verdict result is
     expect(verdicts).toContain('--reporter=default --reporter=json --outputFile.json="${NFR033_OUT}/nfr033-${key}.json"');
   });
 });
+
+describe('AQP-683 (A): the service image is proved by its digest, not by the tag that docker ps shows', () => {
+  const containers = (): string => runBlocks().find((block) => block.includes('nfr033-containers.txt')) ?? '';
+
+  it('no longer asks docker ps for a digest, which it prints without (the first dispatch stopped there)', () => {
+    expect(CODE).not.toContain("docker ps --format '{{.Image}}' | grep -q '^postgres:17@sha256:'");
+    expect(CODE).not.toMatch(/docker ps[^\n]*\| grep -q '\^postgres:/);
+  });
+
+  it('keeps exactly one running container, then reads the image ID of that container and its RepoDigests', () => {
+    const block = containers();
+    expect(block).toContain('"$(docker ps -q | wc -l)" != "1"');
+    expect(block).toContain("docker inspect --format '{{.Image}}'");
+    expect(block).toContain("docker image inspect --format '{{join .RepoDigests \" \"}}'");
+    expect(block).toContain('postgres@sha256:${POSTGRES_IMAGE_DIGEST}');
+    expect(block).toMatch(/\[\[ "\$\{repo_digests\}" == \*"postgres@sha256:\$\{POSTGRES_IMAGE_DIGEST\}"\* \]\]/);
+    // The full container ID, from .Id, is still what the sampler gets.
+    expect(block).toContain("docker inspect --format '{{.Id}}'");
+  });
+
+  it('prints the RepoDigests line into the container list and the environment record', () => {
+    const block = containers();
+    expect(block).toMatch(/echo "image_repo_digests=\$\{repo_digests\}" >> "\$\{NFR033_OUT\}\/nfr033-containers\.txt"/);
+    expect(block).toContain('service_image_repo_digests=${repo_digests}');
+  });
+
+  it('has the one digest in the service image and in POSTGRES_IMAGE_DIGEST, and they are equal (services.*.image cannot read env)', () => {
+    const service = [...WORKFLOW.matchAll(/^\s+image: postgres:17@sha256:([0-9a-f]{64})$/gm)].map((match) => match[1]);
+    const env = [...WORKFLOW.matchAll(/^ {2}POSTGRES_IMAGE_DIGEST: ([0-9a-f]{64})$/gm)].map((match) => match[1]);
+    expect(service).toHaveLength(1);
+    expect(env).toHaveLength(1);
+    expect(env[0]).toBe(service[0]);
+  });
+});

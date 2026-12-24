@@ -71,6 +71,9 @@ env:
   NODE_VERSION: '22'
   NPM_VERSION: '11.17.0'
   NFR033_TOOL: tooling/.github/scripts/nfr033-load.mjs
+  # The digest of the PostgreSQL service image below, for the check that proves it is the container that runs. `services.*.image` cannot read an
+  # environment value, so the two are written twice and tests/unit/nfr033-perf-workflow.test.ts requires them to be equal: change both together.
+  POSTGRES_IMAGE_DIGEST: 3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
 
 jobs:
   nfr033:
@@ -238,15 +241,26 @@ jobs:
           MIGRATE_DATABASE_URL="postgresql://accucut_owner:${owner}@localhost:5432/accucut" npx prisma migrate deploy
 
       # (A) is met by construction: a fresh runner and only the PostgreSQL service. This step lists the containers and stops the job if any other runs.
+      # `docker ps` shows the image as the tag it was created from ("postgres:17"), never with its digest, so the pin is proved from the image that
+      # the container runs: its image ID, then that image's RepoDigests, which must hold the digest of the service image above.
       - name: Record the machine and the containers (A)
         run: |
           docker ps --format '{{.ID}} {{.Image}} {{.Names}} {{.Status}}' > "${NFR033_OUT}/nfr033-containers.txt"
           cat "${NFR033_OUT}/nfr033-containers.txt"
-          if [[ "$(docker ps -q | wc -l)" != "1" ]] || ! docker ps --format '{{.Image}}' | grep -q '^postgres:17@sha256:'; then
+          if [[ "$(docker ps -q | wc -l)" != "1" ]]; then
             echo "::error::(A) failed: the PostgreSQL service must be the only container."
             exit 1
           fi
-          service_id="$(docker inspect --format '{{.Id}}' "$(docker ps -q)")"
+          container="$(docker ps -q)"
+          image_id="$(docker inspect --format '{{.Image}}' "${container}")"
+          repo_digests="$(docker image inspect --format '{{join .RepoDigests " "}}' "${image_id}")"
+          echo "image_repo_digests=${repo_digests}" >> "${NFR033_OUT}/nfr033-containers.txt"
+          cat "${NFR033_OUT}/nfr033-containers.txt"
+          if ! [[ "${repo_digests}" == *"postgres@sha256:${POSTGRES_IMAGE_DIGEST}"* ]]; then
+            echo "::error::(A) failed: the service container does not run the pinned image (RepoDigests: ${repo_digests})."
+            exit 1
+          fi
+          service_id="$(docker inspect --format '{{.Id}}' "${container}")"
           echo "NFR033_SERVICE_ID=${service_id}" >> "${GITHUB_ENV}"
           {
             echo "head_sha=${HEAD_SHA}"
@@ -258,6 +272,7 @@ jobs:
             echo "memory_mb=$(awk '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo)"
             echo "node=$(node --version) npm=$(npm --version)"
             echo "containers=$(docker ps --format '{{.Image}}' | tr '\n' ' ')"
+            echo "service_image_repo_digests=${repo_digests}"
             echo "preinstalled_postgresql_service=$(systemctl is-active postgresql 2>/dev/null || true)"
           } > "${NFR033_OUT}/nfr033-environment.txt"
           cat "${NFR033_OUT}/nfr033-environment.txt"
