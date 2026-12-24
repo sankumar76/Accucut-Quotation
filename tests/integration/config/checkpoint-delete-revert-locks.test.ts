@@ -115,7 +115,7 @@ const isHidden = async (id: string): Promise<boolean> => defined((await db.owner
 const entries = async (event: string): Promise<number> => Number(defined((await db.owner.query<{ n: string }>('SELECT count(*) AS n FROM audit_log WHERE event = $1', [event])).rows[0]).n);
 
 /** What a revert would change if it ran: the versions, the checkpoints (the automatic one included), the stored master states and the revert's and the hide's audit entries. */
-async function counts(): Promise<Record<string, number>> {
+async function counts(): Promise<{ readonly versions: number; readonly checkpoints: number; readonly snapshots: number; readonly reverted: number }> {
   const one = async (sql: string): Promise<number> => Number(defined((await db.owner.query<{ n: string }>(sql)).rows[0]).n);
   return {
     versions: await one('SELECT count(*) AS n FROM config_versions'),
