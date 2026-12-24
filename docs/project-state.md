@@ -3,6 +3,31 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-24, CR-03 revert merged with its NFR-033 reading of record, orchestrator)
+
+- **CR-03 on `master`:**
+  - Merged earlier in this window, each squashed on green CI: C3-1 AQP-667, C3-2 AQP-669 (`b893089f`), C3-4 AQP-670 (`432ff82b`), C3-7 AQP-675 (`560a386e`), C3-8 AQP-678 (`f37a3667`) and C3-9 AQP-679 (`e0a6981d`).
+  - Merged today: **C3-3a+3b AQP-671 #1203 is squash-merged as `61380bb5`**. The master tree is `562c199d`, the same tree that was measured.
+  - The focused security-and-quality review (C29) is met: 0 Blocker, Critical or Major, and SQ-05 is resolved.
+- **NFR-033 reading of record (C15):** taken by the manually started CI job AQP-683, which replaces the PC for C15, C17 and C19 under DL-962-Q2 answer A and answer note 5. The figures for every attempt are in #1203's description.
+  - **On the squash head `b26f607b` (tree `562c199d`), Actions run 51577414845:** revert p95 849 ms (limit 5,000), preview p95 243 ms (limit 2,000). The self-check probe passed.
+  - **The first reading, on `f59a8350` (tree `e365e2a0`), also passed:** 616 ms and 200 ms. The branch then had to be updated to master, which changed its tree, so a new reading was declared (answer note 11, option A).
+  - **The runner figures say nothing about the hosting machine.** The G8 judged reading stays there (DL-962-Q1, open until H1), and RISK-067 stays open.
+- **AQP-683 (the CI job)** went in as #1207 (`589272e7`), #1208 (`67e6aafa`) and #1209 (`eb1d447e`).
+  - Three declared dry runs, none of record, found two faults in the job itself: the image-digest check, and the load measurement losing the CPU of processes that end inside a sample.
+  - Both were fixed before any reading counted. The excluded side now comes from cgroup v2 usage, a self-check probe runs first, and each sample is floored at 0 with the raw value kept.
+  - Master's rulings are DL-962 answer notes 6 to 11, and the scrum-master corrected AC-4, AC-5, AC-9 and AC-10 and added AC-11 and AC-12.
+  - It also fixed two MEDIUM findings from an automated security review: npm cache poisoning, and an of-record check narrower than what the job runs. A run is now of record only on an identical tree.
+- **Disk:** five merged worktrees were removed with `git worktree remove`, after the junction check, with no unmerged work. C: is back above the 20 GB floor.
+- **Process (coordinator):** conflict fix-ups are done by a developer using plumbing, not by the orchestrator.
+- **Next:**
+  - C3-5 AQP-674: a developer merges master in, then its PR opens.
+  - This records PR.
+  - C3-6a, the combined review of the whole of CR-03.
+  - C3-6b (AQP-677), docs as built.
+  - AQP-680, the QA restore rehearsal.
+  - AQP-681 goes to the delivery lead when it is ready.
+
 ## Daily update (2026-12-23, CR-04 complete, records PR #1194 merged, CR-03 starting, orchestrator)
 
 - **CR-04 is complete on `master`.** The four stories went in one at a time (DL-940): 14.01 #1101 (`5a9f32f1`), 14.02 #1106 (`e5bee5ff`), 14.03 #1112 (`fb3d4c33`), and 14.04 #1110 with the #1114 commit (`bf9b3a34`). Each was squashed on green CI after a delta review at merge with no Blocker, Critical or Major finding. Jira AQP-582 to AQP-585 are Done and #1114 is closed. The Minor follow-ups are in #1193. `/masters/customers/[id]` first-load JS is 199,641 of 200,000 B, so the headroom is thin.
