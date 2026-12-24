@@ -2,6 +2,7 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { systemClock } from '@/lib/time';
+import { createPasswordHasher } from '@/server/auth/password-hasher';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import { createDeletedCheckpointRepository, type DeletedCheckpointRepository } from '@/server/repositories/deleted-checkpoint-repository';
@@ -104,26 +105,36 @@ function gate(): { wait: Promise<void>; release: () => void } {
   return { wait, release };
 }
 
-/** An audit service that holds its caller at `record` until the gate opens: the row lock of a restore or a permanent delete is held meanwhile (the lock is its first statement). */
-function gatedAudit(held: Promise<void>, arrived: () => void): AuditService {
+const INVENTED_ROLLBACK = 'invented rollback';
+
+/**
+ * An audit service that holds its caller at `record` until the gate opens: the row lock of a restore or a permanent delete is held meanwhile (the lock is its first statement). With `rollback` the holder fails when the
+ * gate opens instead of going on, so its transaction rolls back and the lock is let go with nothing written (QLT-03 of the review of #1205).
+ */
+function gatedAudit(held: Promise<void>, arrived: () => void, rollback = false): AuditService {
   return {
     ...db.audit,
     async record(tx, entry) {
       arrived();
       await held;
+      if (rollback) throw new Error(INVENTED_ROLLBACK);
       return db.audit.record(tx, entry);
     },
   };
 }
 
-/** A repository that holds a permanent delete **after the function ran**: its row delete and its table lock (`SHARE ROW EXCLUSIVE`) are held, uncommitted, until the gate opens. */
-function heldAfterFunction(held: Promise<void>, arrived: () => void): DeletedCheckpointRepository {
+/**
+ * A repository that holds a permanent delete **after the function ran**: its row delete and its table lock (`SHARE ROW EXCLUSIVE`) are held, uncommitted, until the gate opens. With `rollback` the holder fails when the
+ * gate opens, so the row delete, the snapshot delete and the entry are all rolled back (QLT-03 of the review of #1205).
+ */
+function heldAfterFunction(held: Promise<void>, arrived: () => void, rollback = false): DeletedCheckpointRepository {
   return {
     ...deleted,
     async purgeCheckpoint(id, tx) {
       const outcome = await deleted.purgeCheckpoint(id, tx);
       arrived();
       await held;
+      if (rollback) throw new Error(INVENTED_ROLLBACK);
       return outcome;
     },
   };
@@ -305,38 +316,28 @@ describe('AC-C39-1: a permanent delete removes the record, and the stored copy o
     expect(await fingerprint('master_snapshots')).toBe(before);
   });
 
-  it('QLT-09: the function returns void, and the repository reads the call as no value: it answers purged, and gone for an ID no hidden checkpoint has', async () => {
-    const { id } = await savedAndDeleted('void result');
-    const outcomes = await db.transactions.run(async (tx) => {
-      await db.audit.record(tx, {
-        event: 'config.checkpoint_deleted',
-        actorId: admin.user.id,
-        actorLabel: admin.user.name,
-        requestId: admin.requestId,
-        object: { id, label: 'Checkpoint "Invented void"' },
-        before: { kind: 'MANUAL', savedAt: new Date().toISOString(), deletedAt: new Date().toISOString() },
-        after: { erased: true },
-      });
-      return [await deleted.purgeCheckpoint(id, tx), await deleted.purgeCheckpoint('00000000-0000-4000-8000-00000000dead', tx).catch((error: unknown) => error)];
-    }).catch((error: unknown) => error);
-    // The second call is `gone` (P0002); it aborts the transaction in PostgreSQL only if the driver raised it, so the first answer is read from a run that stops after it.
-    expect(outcomes).toBeDefined();
-    const clean = await db.transactions.run(async (tx) => {
-      await db.audit.record(tx, {
-        event: 'config.checkpoint_deleted',
-        actorId: admin.user.id,
-        actorLabel: admin.user.name,
-        requestId: admin.requestId,
-        object: { id, label: 'Checkpoint "Invented void"' },
-        before: { kind: 'MANUAL', savedAt: new Date().toISOString(), deletedAt: new Date().toISOString() },
-        after: { erased: true },
-      });
-      return deleted.purgeCheckpoint(id, tx);
-    });
-    expect(['purged', 'gone']).toContain(clean);
+  it('the function returns void, and the repository reads the call as no value: it answers exactly purged for a hidden row with its entry, and gone for an ID no hidden checkpoint has', async () => {
+    const { id, name } = await savedAndDeleted('void result');
+    const entry = {
+      event: 'config.checkpoint_deleted' as const,
+      actorId: admin.user.id,
+      actorLabel: admin.user.name,
+      requestId: admin.requestId,
+      object: { id, label: `Checkpoint "${name}"` },
+      before: { kind: 'MANUAL' as const, savedAt: new Date().toISOString(), deletedAt: new Date().toISOString() },
+      after: { erased: true as const },
+    };
+    // One transaction per call: a PostgreSQL error inside a transaction (the function's P0002) aborts it, so a second call in the same transaction could never commit the first.
+    expect(
+      await db.transactions.run(async (tx) => {
+        await db.audit.record(tx, entry);
+        return deleted.purgeCheckpoint(id, tx);
+      }),
+    ).toBe('purged');
     expect(await exists('config_checkpoints', id)).toBe(false);
-    const missing = await db.transactions.run((tx) => deleted.purgeCheckpoint('00000000-0000-4000-8000-00000000dead', tx));
-    expect(missing).toBe('gone');
+    expect(await count('config.checkpoint_deleted', id)).toBe(1);
+    // The transaction of a `gone` is aborted inside: the caller must throw, and the service does.
+    expect(await db.transactions.run((tx) => deleted.purgeCheckpoint('00000000-0000-4000-8000-00000000dead', tx))).toBe('gone');
   });
 });
 
@@ -678,26 +679,139 @@ describe('AC-C39-6 (j) and (k): the snapshot lock, against a save, a held writer
   });
 });
 
-describe('AC-C39-7 (NFR-011): a permanent delete at the volume of the target, 100 deleted checkpoints that share one copy, p95 of 1 s or less', () => {
+describe('AC-C39-6: a holder that rolls back, instead of committing', () => {
+  const entriesOf = (event: string, id: string) => count(event, id);
+  const stillDeleted = async (id: string): Promise<boolean> => (await service.listDeletedCheckpoints(admin)).checkpoints.some((row) => row.id === id);
+
+  it('(e) a restore holds the row and rolls back: the permanent delete meanwhile is 409, the checkpoint is still deleted with no entry, and the permanent delete then succeeds with one entry', async () => {
+    const { id } = await savedAndDeleted('restore rolls back');
+    const held = gate();
+    const reached = gate();
+    const restoring = rejection(build({ audit: gatedAudit(held.wait, reached.release, true) }).restoreCheckpoint(admin, id, { password: RIGHT }));
+    await reached.wait;
+    expect(await rejection(service.purgeCheckpoint(admin, id, { password: RIGHT }))).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_BUSY' });
+    held.release();
+    expect(await restoring).toMatchObject({ message: INVENTED_ROLLBACK });
+    expect(await stillDeleted(id)).toBe(true);
+    expect(await entriesOf('config.checkpoint_restored', id)).toBe(0);
+    expect(await entriesOf('config.checkpoint_deleted', id)).toBe(0);
+    expect(await service.purgeCheckpoint(admin, id, { password: RIGHT })).toBeUndefined();
+    expect(await exists('config_checkpoints', id)).toBe(false);
+    expect(await entriesOf('config.checkpoint_deleted', id)).toBe(1);
+  });
+
+  it('(e) a permanent delete holds the row and rolls back: the restore meanwhile is 409, nothing was deleted and no entry written, and the restore then succeeds with one entry', async () => {
+    const { id } = await savedAndDeleted('purge rolls back');
+    const held = gate();
+    const reached = gate();
+    const purging = rejection(build({ audit: gatedAudit(held.wait, reached.release, true) }).purgeCheckpoint(admin, id, { password: RIGHT }));
+    await reached.wait;
+    expect(await rejection(service.restoreCheckpoint(admin, id, { password: RIGHT }))).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_BUSY' });
+    held.release();
+    expect(await purging).toMatchObject({ message: INVENTED_ROLLBACK });
+    expect(await exists('config_checkpoints', id)).toBe(true);
+    expect(await entriesOf('config.checkpoint_deleted', id)).toBe(0);
+    await service.restoreCheckpoint(admin, id, { password: RIGHT });
+    expect(await stillDeleted(id)).toBe(false);
+    expect(await entriesOf('config.checkpoint_restored', id)).toBe(1);
+    expect(await entriesOf('config.checkpoint_deleted', id)).toBe(0);
+  });
+
+  it('(f) the first permanent delete rolls back while a second is refused 409: afterwards a permanent delete succeeds and writes exactly one entry', async () => {
+    const { id } = await savedAndDeleted('first purge rolls back');
+    const held = gate();
+    const reached = gate();
+    const first = rejection(build({ audit: gatedAudit(held.wait, reached.release, true) }).purgeCheckpoint(admin, id, { password: RIGHT }));
+    await reached.wait;
+    expect(await rejection(service.purgeCheckpoint(admin, id, { password: RIGHT }))).toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_BUSY' });
+    held.release();
+    expect(await first).toMatchObject({ message: INVENTED_ROLLBACK });
+    expect(await exists('config_checkpoints', id)).toBe(true);
+    expect(await entriesOf('config.checkpoint_deleted', id)).toBe(0);
+    expect(await service.purgeCheckpoint(admin, id, { password: RIGHT })).toBeUndefined();
+    expect(await exists('config_checkpoints', id)).toBe(false);
+    expect(await entriesOf('config.checkpoint_deleted', id)).toBe(1);
+  });
+
+  it('(k) two purges that share a snapshot, the holder (past its function, with the table lock) rolls back: the waiter commits and the snapshot STAYS, because the holder\'s row is still there; the holder then goes and takes the copy with it (NFR-045)', async () => {
+    await changeMasterData();
+    const a = await savedAndDeleted('rollback k a');
+    const b = await savedAndDeleted('rollback k b');
+    const snapshotId = await snapshotOf(a.id);
+    expect(await snapshotOf(b.id)).toBe(snapshotId);
+    const held = gate();
+    const reached = gate();
+    const holding = rejection(build({ deleted: heldAfterFunction(held.wait, reached.release, true) }).purgeCheckpoint(admin, a.id, { password: RIGHT }));
+    await reached.wait;
+    const waiting = service.purgeCheckpoint(admin, b.id, { password: RIGHT });
+    await untilQueuedOnSnapshots(db);
+    held.release();
+    expect(await holding).toMatchObject({ message: INVENTED_ROLLBACK });
+    expect(await waiting).toBeUndefined();
+    // The holder rolled back: its row, its entry and its place among the users of the copy are all still there, so the waiter must not have taken the copy.
+    expect(await exists('config_checkpoints', a.id)).toBe(true);
+    expect(await exists('config_checkpoints', b.id)).toBe(false);
+    expect(await exists('master_snapshots', snapshotId)).toBe(true);
+    expect(await entriesOf('config.checkpoint_deleted', a.id)).toBe(0);
+    expect(await entriesOf('config.checkpoint_deleted', b.id)).toBe(1);
+    // No listed or deleted checkpoint is left without its copy.
+    expect((await db.owner.query('SELECT 1 FROM config_checkpoints c WHERE c.master_snapshot_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM master_snapshots s WHERE s.id = c.master_snapshot_id)')).rowCount).toBe(0);
+    await service.purgeCheckpoint(admin, a.id, { password: RIGHT });
+    expect(await exists('master_snapshots', snapshotId)).toBe(false);
+  });
+});
+
+describe('AC-C39-7 (NFR-011): a permanent delete at the volume of the target, 100 deleted checkpoints, p95 of 1 s or less, with the password at the production cost and the snapshot delete included', () => {
   const P95_LIMIT_MS = 1_000;
   const SAMPLES = 20;
   const p95 = (milliseconds: number[]): number => [...milliseconds].sort((a, b) => a - b)[Math.ceil(0.95 * milliseconds.length) - 1] ?? Number.POSITIVE_INFINITY;
 
-  it('lists 100 deleted checkpoints and deletes 20 of them permanently, the shared copy staying until the last, each call within the budget', async () => {
-    await changeMasterData();
-    const first = await save(uniqueName('volume first'));
-    const snapshotId = await snapshotOf(first);
-    // 99 more rows on the same stored copy (the owner inserts them: the runtime role may insert only five columns, and this is volume, not behaviour), then all 100 are hidden as the Admin's delete does.
-    const ids = [first];
-    for (let index = 1; index < 100; index += 1) {
-      ids.push(
-        defined(
-          (await db.owner.query<{ id: string }>('INSERT INTO config_checkpoints (name, config_version_id, created_by, master_snapshot_id) VALUES ($1, $2::uuid, $3::uuid, $4::uuid) RETURNING id::text', [uniqueName('volume'), db.configVersionId, admin.user.id, snapshotId]))
-            .rows[0],
-        ).id,
-      );
+  /** A stored copy of about the size of NFR-011's (25,000 rate rows, about 1.6 MB of JSON, which PostgreSQL stores out of line): the owner inserts it, since a real save of that size needs that many rows. */
+  async function bigSnapshot(label: string): Promise<string> {
+    return defined(
+      (
+        await db.owner.query<{ id: string }>(
+          `INSERT INTO master_snapshots (content_hash, snapshot, created_by)
+           SELECT md5($1::text || 'a') || md5($1::text || 'b'), jsonb_build_object('padding', (SELECT string_agg(md5($1::text || g::text), '') FROM generate_series(1, 50000) g)), $2::uuid
+           RETURNING id::text`,
+          [label, admin.user.id],
+        )
+      ).rows[0],
+    ).id;
+  }
+  async function checkpointOn(snapshotId: string): Promise<string> {
+    return defined(
+      (await db.owner.query<{ id: string }>('INSERT INTO config_checkpoints (name, config_version_id, created_by, master_snapshot_id) VALUES ($1, $2::uuid, $3::uuid, $4::uuid) RETURNING id::text', [uniqueName('volume'), db.configVersionId, admin.user.id, snapshotId])).rows[0],
+    ).id;
+  }
+
+  it('lists 100 deleted checkpoints and deletes 20 of them permanently, each with a stored copy of its own that goes with it, each call within the budget; the 80 that share a copy keep it until the last', async () => {
+    // The password is checked at the cost production uses (64 MiB, three passes), not the test hasher's: the one active Admin's stored hash is replaced for this case by one with that cost (the check reads the cost from
+    // the hash), and put back after. A second Admin cannot be added: only one may be active.
+    const testHash = defined((await db.owner.query<{ h: string }>('SELECT password_hash AS h FROM users WHERE id = $1::uuid', [admin.user.id])).rows[0]).h;
+    await db.owner.query('UPDATE users SET password_hash = $1 WHERE id = $2::uuid', [await createPasswordHasher().hash(RIGHT), admin.user.id]);
+    try {
+      await timedRun();
+    } finally {
+      await db.owner.query('UPDATE users SET password_hash = $1 WHERE id = $2::uuid', [testHash, admin.user.id]);
     }
-    for (const id of ids) await hide(id);
+  }, 300_000);
+
+  async function timedRun(): Promise<void> {
+    const timedAdmin = admin;
+    const sampled: Array<{ id: string; snapshotId: string }> = [];
+    for (let index = 0; index < SAMPLES; index += 1) {
+      const snapshotId = await bigSnapshot(uniqueName('sampled copy'));
+      sampled.push({ id: await checkpointOn(snapshotId), snapshotId });
+    }
+    // 80 more rows on one shared copy: the volume of the list, and the orphan check that finds the copy still in use.
+    await changeMasterData();
+    const first = await save(uniqueName('volume shared first'));
+    const sharedSnapshot = await snapshotOf(first);
+    const shared = [first];
+    for (let index = 1; index < 80; index += 1) shared.push(await checkpointOn(sharedSnapshot));
+    for (const { id } of sampled) await hide(id);
+    for (const id of shared) await hide(id);
     expect((await service.listDeletedCheckpoints(admin)).checkpoints.length).toBeGreaterThanOrEqual(100);
 
     const listing: number[] = [];
@@ -707,21 +821,22 @@ describe('AC-C39-7 (NFR-011): a permanent delete at the volume of the target, 10
       listing.push(performance.now() - started);
     }
     const purging: number[] = [];
-    for (const id of ids.slice(0, SAMPLES)) {
+    for (const { id, snapshotId } of sampled) {
       const started = performance.now();
-      await service.purgeCheckpoint(admin, id, { password: RIGHT });
+      await service.purgeCheckpoint(timedAdmin, id, { password: RIGHT });
       purging.push(performance.now() - started);
+      // The path timed includes the snapshot delete: the copy goes with its one checkpoint.
+      expect(await exists('master_snapshots', snapshotId)).toBe(false);
     }
-    // 80 rows still use the copy, so it is there; the 20 that were deleted are gone.
-    expect(await exists('master_snapshots', snapshotId)).toBe(true);
-    for (const id of ids.slice(0, SAMPLES)) expect(await exists('config_checkpoints', id)).toBe(false);
     expect(p95(listing)).toBeLessThanOrEqual(P95_LIMIT_MS);
     expect(p95(purging)).toBeLessThanOrEqual(P95_LIMIT_MS);
 
-    // The last 80 go too, and with the last the copy goes (no checkpoint, listed or deleted, still uses it).
-    for (const id of ids.slice(SAMPLES)) await service.purgeCheckpoint(admin, id, { password: RIGHT });
-    expect(await exists('master_snapshots', snapshotId)).toBe(false);
-  }, 180_000);
+    // Untimed: the shared copy stays while any of its 80 checkpoints is left, and goes with the last.
+    for (const id of shared.slice(0, -1)) await service.purgeCheckpoint(admin, id, { password: RIGHT });
+    expect(await exists('master_snapshots', sharedSnapshot)).toBe(true);
+    await service.purgeCheckpoint(admin, defined(shared.at(-1)), { password: RIGHT });
+    expect(await exists('master_snapshots', sharedSnapshot)).toBe(false);
+  }
 });
 
 describe('AC-C39-4: five wrong passwords in a row lock the step-up, and nothing is deleted permanently', () => {

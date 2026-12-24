@@ -54,23 +54,35 @@ const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answ
       : { status: answer.status, contentType: answer.status < 300 ? 'application/json' : 'application/problem+json', body: JSON.stringify(answer.body) },
   );
 
-/** Answers `GET /config/checkpoints/deleted` in turn, the last answer repeating. */
-async function answerList(page: Page, answers: ReadonlyArray<Answer>): Promise<void> {
-  let reads = 0;
-  await page.route('**/api/v1/config/checkpoints/deleted', (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    reads += 1;
-    return fulfil(route, answers[Math.min(reads, answers.length) - 1] ?? { status: 500, body: {} });
-  });
+/** What the test's server has done so far: the list is the full one until a permanent delete has been answered with a 204, and the shorter one after it. */
+interface World {
+  purged: boolean;
 }
 
-/** Answers the permanent delete (`DELETE /config/checkpoints/deleted/{id}`) in turn, the last answer repeating. Returns the method, path and body of each request. */
-async function answerPurge(page: Page, answers: ReadonlyArray<Answer>): Promise<{ readonly sent: Array<{ readonly method: string; readonly path: string; readonly body: unknown }> }> {
+/**
+ * Answers `GET /config/checkpoints/deleted` from the state of the world and never from a count of reads: the development server reads the list more than once on mount, so a switch on the second read
+ * would take the row away before the test presses it (QLT-01 of the review of #1205).
+ */
+async function answerList(page: Page, world: World = { purged: false }): Promise<World> {
+  await page.route('**/api/v1/config/checkpoints/deleted', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return fulfil(route, world.purged ? AFTER_PURGE : LIST);
+  });
+  return world;
+}
+
+/**
+ * Answers the permanent delete (`DELETE /config/checkpoints/deleted/{id}`) in turn, the last answer repeating, and marks the world purged **before** it answers a 204, so the list the page reads after the answer is
+ * the shorter one. Returns the method, path and body of each request.
+ */
+async function answerPurge(page: Page, answers: ReadonlyArray<Answer>, world: World = { purged: false }): Promise<{ readonly sent: Array<{ readonly method: string; readonly path: string; readonly body: unknown }> }> {
   const sent: Array<{ method: string; path: string; body: unknown }> = [];
   await page.route('**/api/v1/config/checkpoints/deleted/*', (route) => {
     if (route.request().method() !== 'DELETE') return route.fallback();
     sent.push({ method: route.request().method(), path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
-    return fulfil(route, answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} });
+    const answer = answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} };
+    if (answer.status === 204) world.purged = true;
+    return fulfil(route, answer);
   });
   return { sent };
 }
@@ -100,7 +112,7 @@ test.describe('the Admin', () => {
   test.use({ storageState: ADMIN_STATE });
 
   test('every row has Restore and, below it, Delete permanently, named by the visible words and the checkpoint, both 36 px high; no sideways scroll, axe 0', async ({ page }) => {
-    await answerList(page, [LIST]);
+    await answerList(page);
     await openDeleted(page);
     await expect(rows(page)).toHaveCount(ROWS.length);
     for (const row of ROWS) {
@@ -119,7 +131,7 @@ test.describe('the Admin', () => {
   });
 
   test('Delete permanently opens an alertdialog that says what happens in the honest words, with a labelled password and a hint; the safe button holds focus and the danger button is disabled until a password is typed; axe 0', async ({ page }) => {
-    await answerList(page, [LIST]);
+    await answerList(page);
     await openDeleted(page);
     const dialog = await openPurge(page, 'Before price review');
     await expect(dialog).toContainText('This deletes the checkpoint permanently. It can no longer be restored in the portal.');
@@ -143,7 +155,7 @@ test.describe('the Admin', () => {
   });
 
   test('a checkpoint that matches the current state, and an automatic one, each show the delivery lead\'s sentence above the text; a row that is both shows both, the current-state one first', async ({ page }) => {
-    await answerList(page, [LIST]);
+    await answerList(page);
     await openDeleted(page);
 
     const current = await openPurge(page, 'Quote batch 12');
@@ -169,7 +181,7 @@ test.describe('the Admin', () => {
   });
 
   test('"Keep it in Deleted checkpoints" and Escape close the dialog, send nothing and give focus back to the Delete permanently button', async ({ page }) => {
-    await answerList(page, [LIST]);
+    await answerList(page);
     const { sent } = await answerPurge(page, [DELETED]);
     await openDeleted(page);
     const dialog = await openPurge(page, 'Quote batch 12');
@@ -184,7 +196,7 @@ test.describe('the Admin', () => {
   });
 
   test('a wrong password is the server\'s sentence under the field with "Try again.", the field is emptied and has focus, and the dialog stays; the request is a DELETE of that checkpoint with the password in its body', async ({ page }) => {
-    await answerList(page, [LIST]);
+    await answerList(page);
     const { sent } = await answerPurge(page, [WRONG_PASSWORD]);
     await openDeleted(page);
     const dialog = await openPurge(page, 'Before price review');
@@ -199,8 +211,8 @@ test.describe('the Admin', () => {
   });
 
   test('the right password, sent with Enter, closes the dialog, takes the row out of the list, and the notice says what is true, has focus and is a status; Restore of that row is gone with it', async ({ page }) => {
-    await answerList(page, [LIST, AFTER_PURGE]);
-    const { sent } = await answerPurge(page, [DELETED]);
+    const world = await answerList(page);
+    const { sent } = await answerPurge(page, [DELETED], world);
     await openDeleted(page);
     const dialog = await openPurge(page, 'Before price review');
     await dialog.getByLabel('Your password').fill(RIGHT);
@@ -220,7 +232,7 @@ test.describe('the Admin', () => {
   });
 
   test('Busy says the checkpoint is being used by another change, asks to wait, and keeps the dialog and the row', async ({ page }) => {
-    await answerList(page, [LIST]);
+    await answerList(page);
     await answerPurge(page, [BUSY]);
     await openDeleted(page);
     const dialog = await openPurge(page, 'Before price review');
@@ -234,7 +246,7 @@ test.describe('the Admin', () => {
   });
 
   test('Locked is an alert that takes focus and says the checkpoint is still in Deleted checkpoints, with the server\'s sentence and the shared one; the field and the danger button are disabled', async ({ page }) => {
-    await answerList(page, [LIST]);
+    await answerList(page);
     await answerPurge(page, [LOCKED]);
     await openDeleted(page);
     const dialog = await openPurge(page, 'Before price review');

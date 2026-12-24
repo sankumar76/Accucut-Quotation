@@ -34,9 +34,11 @@ export interface CheckpointRestoreInputs {
   readonly readAgain: () => Promise<void>;
   /** The list could not be read again: its error owns focus (it takes it on mount), so closing the dialog must not take it away (DEF-020). */
   readonly listFailed: boolean;
+  /** True while the other dialog's code (Delete permanently) is still loading: a press is ignored then, so two modal dialogs are never open on top of each other (QLT-06 of the review of #1205). Read when the button is pressed. */
+  readonly otherPending: () => boolean;
 }
 
-export function useCheckpointRestore({ readAgain, listFailed }: CheckpointRestoreInputs) {
+export function useCheckpointRestore({ readAgain, listFailed, otherPending }: CheckpointRestoreInputs) {
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<RestoreTarget | null>(null);
   const [restored, setRestored] = useState<RestoredCheckpoint | null>(null);
@@ -45,6 +47,7 @@ export function useCheckpointRestore({ readAgain, listFailed }: CheckpointRestor
 
   /** A Restore button of a row was pressed: open the dialog for that checkpoint. */
   function onRestore(row: DeletedCheckpointRow, byKeyboard: boolean): void {
+    if (otherPending()) return;
     const from: Opener = { itemId: row.id, action: RESTORE_ACTION };
     const started = press(from, byKeyboard, () => {
       setTarget({ id: row.id, name: row.name });

@@ -34,9 +34,11 @@ export interface CheckpointPurgeInputs {
   readonly readAgain: () => Promise<void>;
   /** The list could not be read again: its error owns focus (it takes it on mount), so closing the dialog must not take it away (DEF-020). */
   readonly listFailed: boolean;
+  /** True while the other dialog's code (Restore) is still loading: a press is ignored then, so two modal dialogs are never open on top of each other (QLT-06 of the review of #1205). Read when the button is pressed. */
+  readonly otherPending: () => boolean;
 }
 
-export function useCheckpointPurge({ readAgain, listFailed }: CheckpointPurgeInputs) {
+export function useCheckpointPurge({ readAgain, listFailed, otherPending }: CheckpointPurgeInputs) {
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<PurgeTarget | null>(null);
   /** The name of the checkpoint that was deleted permanently, for the notice above the list. */
@@ -46,6 +48,7 @@ export function useCheckpointPurge({ readAgain, listFailed }: CheckpointPurgeInp
 
   /** A Delete permanently button of a row was pressed: open the dialog for that checkpoint. */
   function onPurge(row: DeletedCheckpointRow, byKeyboard: boolean): void {
+    if (otherPending()) return;
     const from: Opener = { itemId: row.id, action: PURGE_ACTION };
     const started = press(from, byKeyboard, () => {
       setTarget({ id: row.id, name: row.name, matchesCurrent: row.matchesCurrent, automatic: row.kind === 'AUTO_BEFORE_REVERT', savedAt: row.savedAt });

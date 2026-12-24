@@ -110,8 +110,9 @@ function ListBody({ data, restore, purge }: { readonly data: DeletedCheckpointsD
 export function DeletedCheckpointsScreen() {
   const data = useDeletedCheckpoints();
   const { read } = data;
-  const restore = useCheckpointRestore({ readAgain: data.refresh, listFailed: data.status === 'error' });
-  const purge = useCheckpointPurge({ readAgain: data.refresh, listFailed: data.status === 'error' });
+  // Each hook ignores a press while the other's dialog code is loading, read when the button is pressed (the later `const` is initialised by then).
+  const restore = useCheckpointRestore({ readAgain: data.refresh, listFailed: data.status === 'error', otherPending: () => purge.loader.pending });
+  const purge = useCheckpointPurge({ readAgain: data.refresh, listFailed: data.status === 'error', otherPending: () => restore.loader.pending });
   const restored = restore.restored;
   const purged = purge.purged;
 
