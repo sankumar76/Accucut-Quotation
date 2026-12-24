@@ -22,7 +22,7 @@ import type { RevertTarget } from './use-revert';
  * checkpoint's name is read from the list when it is there; the dialog names it from the check's answer otherwise.
  *
  * **Focus.** The button that was pressed gets focus back when the dialog closes without a revert. After a revert the button may be gone (a Current row has none), so focus goes to the success notice (the screen
- * places it), and falls back to the page heading when the lists could not be read.
+ * places it); while a notice is showing, nothing else takes focus, and a list error that appears later takes it itself.
  */
 
 const loadDialog = () => import('./revert-dialog').then((module) => module.RevertDialog);

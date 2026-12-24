@@ -496,6 +496,27 @@ test.describe('the Admin', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('AC-C35-4 (QLT-07): "Undo this revert" that is not deleted opens the dialog for the automatic checkpoint, asks for the password again, and sends the undo to that checkpoint on the base of its own check', async ({ page }) => {
+    const UNDO_NAME = 'Before revert to Before AY insert';
+    await answerReads(page);
+    await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')], [id(9)]: [READY(id(9), UNDO_NAME)] });
+    const { sent } = await answerRevert(page, [REVERTED, REVERTED]);
+    await openCheckpoints(page);
+    await revertButton(page, 'Before AY insert').click();
+    await dialogOf(page).getByLabel('Your password').fill(RIGHT);
+    await dialogOf(page).getByRole('button', { name: 'Revert', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo this revert' }).click();
+    const dialog = dialogOf(page);
+    await expect(dialog.getByRole('heading', { name: `Revert to "${UNDO_NAME}"?` })).toBeVisible();
+    await expect(dialog.getByLabel('Your password')).toHaveValue('');
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.path).toBe(`/api/v1/config/checkpoints/${id(9)}/revert`);
+    expect(sent[1]?.body).toEqual({ password: RIGHT, baseVersion: 9, baseMasterState: MASTER_STATE });
+  });
+
   test('AC-C35-5: the list marks Current, Automatic, Always kept and "Made when the portal was installed" come from the server\'s flags, there is no Revert on the Current row and no "What it holds" anywhere, and nothing scrolls sideways', async ({ page }) => {
     await answerReads(page, { list: { status: 200, body: { checkpoints: [{ ...ROWS[0] }, { ...ROWS[1], id: id(4), name: `Before revert to 'Before AY insert', 02/11/2026, 11:30 IST`, kind: 'AUTO_BEFORE_REVERT' }, ROWS[1], ROWS[2]] } } });
     await openCheckpoints(page);

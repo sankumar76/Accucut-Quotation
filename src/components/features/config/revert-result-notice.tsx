@@ -38,6 +38,7 @@ export interface RevertedNoticeViewProps {
 export function RevertedNoticeBody({ name, baseVersion, result, onUndo, undoPressed }: RevertedNoticeViewProps) {
   const madeVersion = result.configuration !== null;
   const { masters, estimates } = result;
+  // The revert's answer may carry no estimate counts (the server wires them later): the constant sentence is true for every revert of a checkpoint with master data, the count sentences follow only when they are known.
   const sentences = estimates === null ? [] : resultEstimateSentences(estimates);
   return (
     <Notice tone="success" title={revertedTitle(name, result.configuration?.version ?? baseVersion, madeVersion)}>
@@ -49,7 +50,7 @@ export function RevertedNoticeBody({ name, baseVersion, result, onUndo, undoPres
               <li key={key}>{countsLine(label, masters[key])}</li>
             ))}
           </ul>
-          {estimates === null ? null : <span className="block">{[ESTIMATES_UNCHANGED, ...sentences].join(' ')}</span>}
+          <span className="block">{[ESTIMATES_UNCHANGED, ...sentences].join(' ')}</span>
         </>
       )}
       <span className="mt-s-2 block">

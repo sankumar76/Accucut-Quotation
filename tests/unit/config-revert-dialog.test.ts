@@ -6,7 +6,7 @@ import { RevertDetails, RevertLead } from '@/components/features/config/revert-b
 import { RevertedNoticeBody } from '@/components/features/config/revert-result-notice';
 import type { RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 import type { RevertPhase } from '@/lib/config/checkpoints-phase';
-import { dialogShape, dialogState, phaseAfterPreview, readyShape, titleKind, type DialogState, type PreviewPhase } from '@/lib/config/revert-dialog-model';
+import { dialogShape, dialogState, movesFocusToSafeButton, phaseAfterPreview, readyShape, retryKeepingFocus, titleKind, type DialogState, type PreviewPhase } from '@/lib/config/revert-dialog-model';
 import { readRevertPreview, type RevertPreview } from '@/lib/config/revert-preview-client';
 import { STEP_UP_SHARED_LOCK_SENTENCE } from '@/lib/auth/step-up';
 
@@ -345,6 +345,15 @@ describe('AC-C35-3 and AC-C35-4: the notice after a revert', () => {
     expect(notice(result({ estimates: { draft: 0, prepared: 0, lockedBlocked: 0 } }))).toContain('Estimates are unchanged.');
   });
 
+  it('QLT-01: the server answer to a revert carries no estimate counts, and the notice still says the estimates are unchanged, and nothing more about them', () => {
+    const words = notice(result({ estimates: null }));
+    expect(words).toContain('Master data restored, as counts:');
+    expect(words).toContain('Estimates are unchanged.');
+    expect(words).not.toContain('Draft');
+    expect(words).not.toContain('Prepared estimate');
+    expect(words).not.toContain('Approved or Quoted');
+  });
+
   it('a configuration only revert has no counts and no estimate lines', () => {
     const words = notice(result({ scope: 'configuration-only', masters: null, estimates: null }));
     expect(words).toContain('Reverted to "Invented Before Insert". The configuration is now version 10.');
@@ -364,5 +373,25 @@ describe('AC-C35-3 and AC-C35-4: the notice after a revert', () => {
   it('is a polite status', () => {
     const html = renderToStaticMarkup(createElement(RevertedNoticeBody, { name: 'x', baseVersion: 9, result: result(), onUndo: () => undefined, undoPressed: false }));
     expect(html).toContain('role="status"');
+  });
+});
+
+describe('AC-10 (QLT-02, QLT-04): where focus goes in the dialog', () => {
+  it('Try again moves focus to Keep the current state before the check starts again, because the Try again button is gone as soon as the phase changes', () => {
+    const calls: string[] = [];
+    const keep = { focus: () => calls.push('focus keep') };
+    retryKeepingFocus(keep, () => calls.push('retry'));
+    expect(calls).toEqual(['focus keep', 'retry']);
+  });
+
+  it('Try again still retries when the safe button is not there', () => {
+    const calls: string[] = [];
+    retryKeepingFocus(null, () => calls.push('retry'));
+    expect(calls).toEqual(['retry']);
+  });
+
+  it('focus moves to the one button the dialog still offers when a state arrives that removes the password field and Revert (something changed, a refusal after the password, no answer)', () => {
+    const states: readonly DialogState[] = ['checking', 'check-failed', 'ready', 'nothing-to-revert', 'refused', 'changed', 'stopped', 'gone', 'undo-deleted'];
+    expect(states.filter(movesFocusToSafeButton)).toEqual(['changed', 'stopped']);
   });
 });

@@ -21,8 +21,6 @@ export const CLOSE_LABEL = 'Close';
 export const REVERT_LABEL = 'Revert';
 export const REVERTING_LABEL = 'Reverting';
 export const OPEN_DELETED = 'Open Deleted checkpoints';
-/** The page address of Deleted checkpoints (ux-spec 0.88 item 11; its own page, so Back and a reload work). */
-export const DELETED_CHECKPOINTS_PATH = '/config/checkpoints/deleted';
 
 /** Checking, and the failed check. The check only reads: "nothing was changed" is certain, and the password was not asked for. */
 export const CHECKING_LINE = 'Checking what this revert would change. This check does not change anything.';

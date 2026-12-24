@@ -10,14 +10,14 @@ import { SubmitButton } from '@/components/shared/submit-button';
 import { AlertDialogCancel, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { dialogShape, dialogState, titleKind, type CancelKind, type PreviewPhase } from '@/lib/config/revert-dialog-model';
+import { DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
+import { dialogShape, dialogState, movesFocusToSafeButton, retryKeepingFocus, titleKind, type CancelKind, type PreviewPhase } from '@/lib/config/revert-dialog-model';
 
 import { RevertDetails, RevertLead } from './revert-body';
 import {
   BACK_TO_LIST,
   CHECK_DONE_LINE,
   CLOSE_LABEL,
-  DELETED_CHECKPOINTS_PATH,
   KEEP_LABEL,
   NOTHING_TITLE,
   OPEN_DELETED,
@@ -81,6 +81,7 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
   const [password, setPassword] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const alert = useRef<HTMLDivElement>(null);
+  const safeButton = useRef<HTMLButtonElement>(null);
   const state = dialogState(preview, phase, target.undo);
   const shape = dialogShape(state, phase);
   const answered = preview.kind === 'answered' ? preview.preview : null;
@@ -95,6 +96,12 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
     if (locked !== null) alert.current?.focus();
     else if (passwordError !== null) field.current?.focus();
   }, [pending, passwordError, locked]);
+
+  // A state that removes the password field and Revert (something changed, a refusal after the password, no answer) leaves one button: focus goes to it, not to the dialog.
+  const leavesOnlySafeButton = movesFocusToSafeButton(state);
+  useEffect(() => {
+    if (leavesOnlySafeButton) safeButton.current?.focus();
+  }, [leavesOnlySafeButton]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -132,14 +139,14 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
         </FormField>
       ) : null}
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={pending}>{CANCEL_LABELS[shape.cancel]}</AlertDialogCancel>
+        <AlertDialogCancel ref={safeButton} disabled={pending}>{CANCEL_LABELS[shape.cancel]}</AlertDialogCancel>
         {shape.primary === 'revert' || shape.primary === 'revert-disabled' ? (
           <SubmitButton variant="danger" loading={pending} disabled={shape.primary === 'revert-disabled' || password === ''}>
             {pending ? REVERTING_LABEL : REVERT_LABEL}
           </SubmitButton>
         ) : null}
         {shape.primary === 'try-again' ? (
-          <Button type="button" onClick={onRetry}>
+          <Button type="button" onClick={() => retryKeepingFocus(safeButton.current, onRetry)}>
             {TRY_AGAIN}
           </Button>
         ) : null}

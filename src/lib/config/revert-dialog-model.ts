@@ -69,6 +69,17 @@ export function titleKind(state: DialogState): TitleKind {
   return 'revert';
 }
 
+/** A state that takes away the password field and Revert, so the button that had focus is gone: focus moves to the one button the dialog still offers (Back to the list, or Close). */
+export function movesFocusToSafeButton(state: DialogState): boolean {
+  return state === 'changed' || state === 'stopped';
+}
+
+/** Try again unmounts as soon as the check starts again, so focus is placed on the safe button first (ux-spec 0.88 items 3 and 8: focus stays on Keep the current state). */
+export function retryKeepingFocus(safeButton: { focus: () => void } | null, retry: () => void): void {
+  safeButton?.focus();
+  retry();
+}
+
 /** The safe button: "Keep the current state" while a password may still be asked for, "Back to the list" when the dialog only informs, "Close" after a refusal of the revert itself. */
 export type CancelKind = 'keep' | 'back' | 'close';
 
