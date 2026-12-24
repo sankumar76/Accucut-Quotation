@@ -13,7 +13,8 @@ import { forEachSpec, listPlaywrightSuites, type ListedSuite } from '../support/
  * N is read from the workflow's matrix, so changing the shard count is covered without editing this test.
  *
  * AQP-227 AC-2 adds three checks of the balance between shards: `fullyParallel` is on (the cause), the shards differ by at most
- * one width test (the effect), and each is within 10 % of the mean (a backstop for a gross imbalance).
+ * 1 + 2 x (G - 1) width tests, G being the largest group Playwright keeps whole (the effect; test strategy 10.5 item 2, v0.57), and
+ * each is within 10 % of the mean (a backstop for a gross imbalance).
  *
  * The listings are slow, so they are made once in `beforeAll`, under the shared hook limit (vitest.config.ts, DL-057), and
  * the tests read them. A listing that fails reports Playwright's stderr (tests/support/playwright-list.ts, QLT-86).
@@ -28,6 +29,19 @@ const WIDTHS = ['mobile', 'tablet', 'desktop'];
 
 /** How far a shard's width-test count may be from the mean over the shards: 10 % (AQP-227 AC-2). */
 const BALANCE_TOLERANCE = 0.1;
+
+/**
+ * G in check 2: the most width tests, in one project, that Playwright 1.65.0 keeps together in one shard, for the largest
+ * multi-test group the suite has today, at CI's 3 workers (test strategy 10.5 item 2, v0.57, AQP-675). It is 12: the twelve
+ * tests of `tests/e2e/estimate-tree-width.spec.ts`, one serial group because line 40 is a file-level
+ * `test.describe.configure({ mode: 'serial' })`. Every listed test of that file is a width test in each of the three projects.
+ * The next largest is a chunk of 10 (`assign-task.spec.ts`: 28 tests under its file-level `beforeAll`, ceil(28 / 3) per
+ * chunk); the largest serial describe after the tree-width file has 5. It is a pinned number, not read from the specs here:
+ * where a describe sits and the chunk size (which depends on the worker count) make a parse fragile, and `--list` does not
+ * show groups. A group larger than G can fail check 2. That is the signal to ask the solution-architect, and G is raised
+ * only by a ruling in test strategy 10.5 item 2.
+ */
+const MAX_GROUP_WIDTH_TESTS = 12;
 
 /**
  * One entry per test and project: `project | file:line | describe titles > title`. The describe titles are part of the key
@@ -93,24 +107,32 @@ describe('AQP-208 AC-3: the shards together run every E2E test once, in near-equ
   // tests, not time; the time spread between shards is reported in the pull request and is not a pass line.
   //
   // 1. The cause. With `fullyParallel`, `--shard` divides the tests themselves, in groups of near-equal count. Without it
-  //    Playwright divides by file. On today's suite that split is 163 / 156 / 148 width tests, only 4.9 % from the mean, so
-  //    check 3 alone passes a switch to per-file splitting (QLT-01). Check 2 fails it too; this one names the cause. It also
+  //    Playwright divides by file. On today's suite, at the five shards of the workflow matrix, that split is
+  //    692 / 665 / 680 / 687 / 666 width tests, at most 2.1 % from the mean, so check 3 alone passes a switch to per-file
+  //    splitting (QLT-01). Check 2 fails it too (a spread of 27 against a bound of 23); this one names the cause. It also
   //    refuses a project-level `fullyParallel: false`.
   it('fullyParallel stays on, so --shard divides the tests and not the files', () => {
     expect(CONFIG).toMatch(/^ {2}fullyParallel: true,$/m);
     expect(CONFIG).not.toMatch(/fullyParallel:\s*false/);
   });
 
-  // 2. The effect. Playwright deals the listed tests into groups that differ by at most one test (156 / 156 / 155 today).
-  //    A looser bound would still pass a per-file split of this suite, so the bound is one. A `test.describe.serial` group
-  //    is one unit for the split and would break this bound: that is a deliberate signal to ask the solution-architect.
-  it('the shards differ by at most one mobile, tablet and desktop test', () => {
+  // 2. The effect. Playwright 1.65.0 never splits a test group: `filterForShard` gives the whole group to the shard where its
+  //    first test falls. A group is a serial describe (or a file-level `configure` to serial), or a chunk of ceil(n / workers)
+  //    tests that share a `beforeAll` or `afterAll` outside one. Every other test is a group of its own. So the shards are
+  //    not within one test of each other: each is its target (the targets differ by at most one), plus at most G - 1 tests
+  //    spilled forward from its own last group, less at most G - 1 spilled into it by the shard before. The bound is
+  //    1 + 2 x (G - 1) (`MAX_GROUP_WIDTH_TESTS`). AQP-675 shows it: 678 / 678 / 678 / 680 / 676, because the 4/5 boundary fell on
+  //    the first test of a 3-test serial group. Switching `fullyParallel` off still fails it: a per-file split at five shards
+  //    is 692 / 665 / 680 / 687 / 666, a spread of 27 against a bound of 23 (a local `--list` with `fullyParallel: false`, not
+  //    committed). A group larger than G can fail this check on its own: that is the signal to ask the solution-architect.
+  const MAX_SHARD_SPREAD = 1 + 2 * (MAX_GROUP_WIDTH_TESTS - 1);
+  it(`the shards differ by at most ${MAX_SHARD_SPREAD} mobile, tablet and desktop tests (1 + 2 x (G - 1), G = ${MAX_GROUP_WIDTH_TESTS})`, () => {
     const counts = shards.map((shard) => widthTests(shard).length);
-    expect(Math.max(...counts) - Math.min(...counts), `tests per shard: ${counts.join(' / ')}`).toBeLessThanOrEqual(1);
+    expect(Math.max(...counts) - Math.min(...counts), `tests per shard: ${counts.join(' / ')}`).toBeLessThanOrEqual(MAX_SHARD_SPREAD);
   });
 
   // 3. A backstop, as AC-2 asks: each shard within 10 % of the mean. It catches a gross imbalance (one very large serial
-  //    group, say), which check 2 also catches; it does NOT detect `fullyParallel: false` on today's suite (4.9 %).
+  //    group, say), which check 2 also catches; it does NOT detect `fullyParallel: false` on today's suite (2.1 % at five shards).
   it('each shard holds a number of mobile, tablet and desktop tests within 10 % of the mean over the shards', () => {
     const counts = shards.map((shard) => widthTests(shard).length);
     const mean = counts.reduce((sum, count) => sum + count, 0) / counts.length;

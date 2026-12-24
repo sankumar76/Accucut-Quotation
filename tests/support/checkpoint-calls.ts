@@ -9,6 +9,7 @@ import type { ValidCall } from './route-calls';
  *   - `GET /config/checkpoints` is a read, 200;
  *   - `POST /config/checkpoints` with an empty name is refused 422 "Enter a name for this checkpoint." by content before anything is stored, so the call repeats as often as the scan needs;
  *   - `POST /config/checkpoints/{id}/revert` names a checkpoint that does not exist: 404 `CHECKPOINT_NOT_FOUND` before any base is compared, any password is asked for or anything stored (CR-03).
+ *   - `DELETE /config/checkpoints/{id}` names a checkpoint that is none: 404 `CHECKPOINT_NOT_FOUND` before any password is asked for, so nothing is hidden and the call repeats at every state of the harness (CR-03 C3-7).
  * A save that really writes, the password step and the other refusals are `config-checkpoint-routes.test.ts`'s and `tests/integration/config/checkpoints-revert.test.ts`'s. The answers name checkpoints and
  * versions: Admin only, and the scan reads the refusals.
  */
@@ -36,6 +37,8 @@ export function checkpointCall(method: HttpMethod, path: string): ValidCall | un
       return { id: UNKNOWN_CHECKPOINT_ID, body: { password: HARNESS_PASSWORD, baseVersion: 1, baseMasterState: null }, status: 404 };
     case 'GET /api/v1/config/checkpoints/[id]/revert-preview':
       return { id: UNKNOWN_CHECKPOINT_ID, status: 404 };
+    case 'DELETE /api/v1/config/checkpoints/[id]':
+      return { id: UNKNOWN_CHECKPOINT_ID, body: { password: HARNESS_PASSWORD }, status: 404 };
     default:
       return undefined;
   }

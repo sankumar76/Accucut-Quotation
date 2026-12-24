@@ -134,7 +134,7 @@ describe('AC-4 and AC-7: what the revert dialog shows after the answer', () => {
 
   it('a block (429) is its own state with the sentence that says the configuration is not changed', async () => {
     expect(await revert(problem(429, STEP_UP_LOCKED_CODE, 'Too many wrong passwords. Try again in 15 minutes.'))).toEqual({
-      phase: { kind: 'locked', message: 'Too many wrong passwords. Try again in 15 minutes. The configuration is not changed.' },
+      phase: { kind: 'locked', message: 'Too many wrong passwords. Try again in 15 minutes. The configuration is not changed. Other actions that ask for your password are paused for that time too.' },
       passwordError: null,
       stale: false,
     });

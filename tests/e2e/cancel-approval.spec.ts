@@ -254,6 +254,30 @@ test.describe('AC-4: a wrong password', () => {
   });
 });
 
+test.describe('AC-C37-9 (CR-03, ux-spec 0.88): the lock the password step shares with every other action', () => {
+  test('the server\'s 429 turns the password field and Cancel approval off, says the approval was not cancelled and that other actions are paused too, and "Keep the approval" holds focus and still closes the dialog', async ({ page }, testInfo) => {
+    const { code, owner } = await openedAsAdmin(page, testInfo);
+    // The lock is stubbed: a real one would pause the password step of every other spec (one Admin, one lock).
+    await page.route(CANCEL_ROUTE, (route) => route.fulfill({ status: 429, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Too many wrong passwords. Try again in 15 minutes.', status: 429, code: 'STEP_UP_LOCKED' }) }));
+    const dialog = await openDialog(page, code);
+    await reasonOf(dialog).fill(REASON);
+    await passwordOf(dialog).fill(E2E_PASSWORD);
+    await submitOf(dialog).click();
+
+    await expect(dialog.locator('#cancel-alert')).toContainText('Too many wrong passwords. Try again in 15 minutes. The approval was not cancelled. Other actions that ask for your password are paused for that time too.');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(passwordOf(dialog)).toBeDisabled();
+    await expect(submitOf(dialog)).toBeDisabled();
+    await expect(keepOf(dialog)).toBeEnabled();
+    await expect(keepOf(dialog)).toBeFocused();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+    await keepOf(dialog).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await readEstimateState(owner.id)).toEqual({ status: 'APPROVED', calculations: 1 });
+  });
+});
+
 test.describe('AC-10: an approval kept through an unlock', () => {
   test('the Admin cancels it on a Draft: the dialog and the notice say the Draft stays a Draft and its task does not change, and the status stays DRAFT', async ({ page }, testInfo) => {
     const { code, owner, admin } = await openedAsAdmin(page, testInfo, async (approved) => {

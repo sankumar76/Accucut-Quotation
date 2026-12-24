@@ -5,6 +5,8 @@
  * (`src/lib/users/hand-over.ts`, `src/lib/auth/step-up.ts`) and is not repeated here.
  */
 
+import { withSharedLockSentence } from '@/lib/auth/step-up';
+
 export const HAND_OVER_TITLE = 'Hand over the Admin role?';
 
 /** What the person must know before they confirm: who the role goes to, what they become, and that they are signed out now. */
@@ -28,3 +30,6 @@ export const CONFIRMING_LABEL = 'Handing over';
  * in again.
  */
 export const HAND_OVER_UNCONFIRMED = 'We could not confirm the hand-over. Check your connection and try again. If it went through, you will be asked to sign in again.';
+
+/** The lock (429) as the dialog says it (ux-spec 0.88 item 12): the server's sentence, that the Admin role was not handed over, then the shared sentence. The lock is checked before the action starts, so the words are true in every case they appear. */
+export const handOverLockedMessage = (serverSentence: string): string => withSharedLockSentence(`${serverSentence} The Admin role was not handed over.`);

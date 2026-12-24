@@ -22,6 +22,7 @@ import {
   HAND_OVER_TITLE,
   HAND_OVER_UNCONFIRMED,
   HAND_OVER_WARNING,
+  handOverLockedMessage,
   NO_ONE_TO_CHOOSE_HINT,
   PASSWORD_HINT,
   PASSWORD_LABEL,
@@ -57,12 +58,15 @@ export interface HandOverDialogProps {
 type Phase =
   | { readonly kind: 'editing' }
   | { readonly kind: 'saving' }
-  /** Any refusal that is not about a field: the step-up is blocked (429), the caller is no longer the Admin (403), or no usable answer came. */
+  /** The step-up is blocked (429): the server's sentence, what was not done, and the shared sentence (ux-spec 0.88). The password field and the main button are off. */
+  | { readonly kind: 'locked'; readonly message: string }
+  /** Any other refusal that is not about a field: the caller is no longer the Admin (403), or no usable answer came. */
   | { readonly kind: 'refused'; readonly message: string };
 
 const EDITING: Phase = { kind: 'editing' };
 const STEP_UP_FAILED_CODE = 'STEP_UP_FAILED';
 const UNPROCESSABLE = 422;
+const TOO_MANY = 429;
 const NOT_FOUND = 404;
 const CONFLICT = 409;
 
@@ -93,7 +97,9 @@ function useHandOver(props: HandOverDialogProps, inFlightRef: RefObject<boolean>
       setPasswordError(outcome.fields['password']);
       return setPhase(EDITING);
     }
-    // The block (429), an Admin who is no longer the Admin (403) and anything else: the server's own sentence.
+    // The block (429): the server's sentence with what was not done and the shared sentence. The lock is checked before the hand-over starts, so nothing was done.
+    if (outcome.httpStatus === TOO_MANY) return setPhase({ kind: 'locked', message: handOverLockedMessage(outcome.title) });
+    // An Admin who is no longer the Admin (403) and anything else: the server's own sentence.
     setPhase({ kind: 'refused', message: outcome.title });
   }
 
@@ -138,20 +144,22 @@ function useHandOver(props: HandOverDialogProps, inFlightRef: RefObject<boolean>
 
 type HandingOver = ReturnType<typeof useHandOver>;
 
-function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyArray<UserRow>; readonly handing: HandingOver }) {
+/** The form of the dialog. Exported so a test can draw each of its states. */
+export function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyArray<UserRow>; readonly handing: HandingOver }) {
   const { phase, chosenId, chosenError, password, passwordError } = handing;
   const passwordField = useRef<HTMLInputElement>(null);
   const alert = useRef<HTMLDivElement>(null);
   const saving = phase.kind === 'saving';
   const refusedMessage = phase.kind === 'refused' ? phase.message : null;
+  const lockedMessage = phase.kind === 'locked' ? phase.message : null;
 
   // A password that was refused takes focus back to its field; a refusal that stops the hand-over is read out by its role and takes focus.
   useEffect(() => {
     if (passwordError !== null) passwordField.current?.focus();
   }, [passwordError]);
   useEffect(() => {
-    if (refusedMessage !== null) alert.current?.focus();
-  }, [refusedMessage]);
+    if (refusedMessage !== null || lockedMessage !== null) alert.current?.focus();
+  }, [refusedMessage, lockedMessage]);
   const { dropChoice } = handing;
   useEffect(() => {
     if (chosenId !== '' && !candidates.some((person) => person.id === chosenId)) dropChoice();
@@ -197,15 +205,20 @@ function HandOverForm({ candidates, handing }: { readonly candidates: ReadonlyAr
             name="password"
             required
             autoComplete="current-password"
-            disabled={saving}
+            disabled={saving || lockedMessage !== null}
             value={password}
             onChange={(event) => handing.typePassword(event.target.value)}
           />
         )}
       </FormField>
+      {lockedMessage === null ? null : (
+        <div ref={alert} tabIndex={-1} className="rounded-md">
+          <Notice tone="danger">{lockedMessage}</Notice>
+        </div>
+      )}
       <AlertDialogFooter>
         <AlertDialogCancel disabled={saving}>{CANCEL_LABEL}</AlertDialogCancel>
-        <SubmitButton variant="danger" loading={saving} disabled={candidates.length === 0}>
+        <SubmitButton variant="danger" loading={saving} disabled={candidates.length === 0 || lockedMessage !== null}>
           {saving ? CONFIRMING_LABEL : CONFIRM_LABEL}
         </SubmitButton>
       </AlertDialogFooter>

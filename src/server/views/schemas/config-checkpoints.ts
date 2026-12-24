@@ -18,8 +18,11 @@ const MAX_TYPED_NAME_LENGTH = 1_000;
 /** `confirmSameState` is true only when the Admin was shown the 409 `CHECKPOINT_SAME_STATE` and chose to save anyway (CR-03 AC-C32-4); it is false when it is left out. */
 export const checkpointBodySchema = z.strictObject({ name: z.string().max(MAX_TYPED_NAME_LENGTH), confirmSameState: z.boolean().default(false) });
 
-/** The path parameter of `POST /api/v1/config/checkpoints/{id}/revert`: a checkpoint's ID, which is a UUID. */
+/** The path parameter of `POST /api/v1/config/checkpoints/{id}/revert`, of its preview and of `DELETE /api/v1/config/checkpoints/{id}` (CR-03, AQP-671, AQP-672, AQP-675): a checkpoint's ID, which is a UUID. */
 export const checkpointIdParamsSchema = z.strictObject({ id: z.uuid() });
+
+/** `DELETE /api/v1/config/checkpoints/{id}`: the person's own password and nothing else. It reaches `verifyStepUp` and is in no answer, log line or audit entry. The answer is 204 with no body. */
+export const deleteCheckpointBodySchema = z.strictObject({ password: stepUpPasswordSchema });
 
 /**
  * `POST /api/v1/config/checkpoints/{id}/revert` (CR-03; ADR-022 Addendum 1 point 1): the person's own password (the step-up), the number of the version the screen showed as current, and the opaque identity of the master

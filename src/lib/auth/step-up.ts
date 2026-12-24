@@ -11,8 +11,8 @@ export const STEP_UP_LOCKED_MESSAGE = `Too many wrong passwords. Try again in ${
 
 /**
  * The sentence every password dialog adds when it tells the person that password checks are paused (CR-03, AQP-675, AC-CR3-37; DL-955 (3)). One lock, on the `stepup` key, is shared by every action that asks for the
- * password (formula save, field delete, a revert and its undo, a delete, a restore and a permanent delete; NFR-004), so a pause started on one action pauses the others. SCR-18, SCR-20 and every SCR-21 dialog import
- * this one text; a dialog that is added later adds it with `withSharedLockSentence`.
+ * password (formula save, field delete, a revert and its undo, a delete, a restore and a permanent delete, and the three actions of the estimate and user screens: Cancel approval, Remove price and the Admin hand-over; NFR-004), so a
+ * pause started on one action pauses the others. SCR-18, SCR-20, every SCR-21 dialog, and the SCR-06 and SCR-14 dialogs of those three actions use this one text; a dialog that is added later adds it with `withSharedLockSentence`.
  */
 export const STEP_UP_SHARED_LOCK_SENTENCE = 'Other actions that ask for your password are paused for that time too.';
 

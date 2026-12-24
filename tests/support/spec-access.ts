@@ -57,6 +57,7 @@ export const SPEC_ACCESS: Readonly<Record<string, ReadonlyArray<RoleName>>> = {
   '/api/v1/config/checkpoints': ['ADMIN'],
   '/api/v1/config/checkpoints/[id]/revert': ['ADMIN'],
   '/api/v1/config/checkpoints/[id]/revert-preview': ['ADMIN'],
+  '/api/v1/config/checkpoints/[id]': ['ADMIN'], // the delete of a checkpoint, with the Admin's password (CR-03 C3-7, FR-141)
   // The Deleted checkpoints list and the Restore (CR-03 C3-8, FR-142): the Admin alone.
   '/api/v1/config/checkpoints/deleted': ['ADMIN'],
   '/api/v1/config/checkpoints/deleted/[id]/restore': ['ADMIN'],
