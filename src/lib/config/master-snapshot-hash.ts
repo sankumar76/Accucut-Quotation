@@ -41,7 +41,30 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(canonicalValue(value));
 }
 
+/** The canonical text of a snapshot and its SHA-256 (64 lower-case hexadecimal characters): the identity of a master state. */
+export interface MasterSnapshotDigest {
+  readonly canonical: string;
+  readonly hash: string;
+}
+
+/**
+ * One digest per snapshot **object** (AQP-671, architect analysis A3): at the planning volume the text of one snapshot is 25,000 rate cells and takes about 0.2 s to build and hash, and a revert handled the same object three times
+ * (the plan, the stored row of the undo point, the answer). The digest is kept in a `WeakMap` keyed on the object, so it goes with the object. This holds only while a snapshot is not changed after it was first hashed: a snapshot is
+ * read-only by type (`MasterSnapshot` and its members are `readonly`), the reader builds a new one for every read, and a test or a caller that wants a changed state builds a new object.
+ */
+const digests = new WeakMap<MasterSnapshot, MasterSnapshotDigest>();
+
+/** The canonical text and the hash of a snapshot, worked out once per object. It computes the hash itself: no caller can hand one in. */
+export function digestMasterSnapshot(snapshot: MasterSnapshot): MasterSnapshotDigest {
+  const known = digests.get(snapshot);
+  if (known !== undefined) return known;
+  const canonical = canonicalJson(snapshot);
+  const digest: MasterSnapshotDigest = { canonical, hash: createHash('sha256').update(canonical, 'utf8').digest('hex') };
+  digests.set(snapshot, digest);
+  return digest;
+}
+
 /** The SHA-256 (64 lower-case hexadecimal characters) of the canonical text of a snapshot: the identity of a master state. */
 export function hashMasterSnapshot(snapshot: MasterSnapshot): string {
-  return createHash('sha256').update(canonicalJson(snapshot), 'utf8').digest('hex');
+  return digestMasterSnapshot(snapshot).hash;
 }

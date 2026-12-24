@@ -36,6 +36,7 @@ vi.mock('@/server/composition', async () => {
     getUserService: () => shared.userService,
     getConfigReadService: () => shared.configReadService,
     getConfigCheckpointService: () => shared.configCheckpointService,
+    getDeletedCheckpointService: () => shared.deletedCheckpointService,
   };
 });
 
@@ -113,8 +114,8 @@ describe('AC-2: the save', () => {
     const response = await save({ name: '  Invented   First ' });
     expect(response.status).toBe(201);
     const body = await asJson(response);
-    expect(Object.keys(body).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
-    expect(body).toMatchObject({ name: 'Invented First', versionNumber: 1, savedBy: 'Invented Admin' });
+    expect(Object.keys(body).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
+    expect(body).toMatchObject({ name: 'Invented First', versionNumber: 1, savedBy: 'Invented Admin', kind: 'MANUAL', scope: 'configuration-and-masters', current: true, protected: false });
     expect(harness.auditWorld.audit.committed).toHaveLength(entries);
     expect(await currentVersion()).toBe(1);
   });
@@ -133,6 +134,7 @@ describe('AC-2: the save', () => {
     ['no name', {}],
     ['a name that is not a string', { name: 12 }],
     ['an unknown key beside the name', { name: 'Invented Strict', versionId: 'x' }],
+    ['a confirmation that is not a boolean', { name: 'Invented Strict', confirmSameState: 'yes' }],
   ])('refuses %s as a form error', async (_what, body) => {
     expect((await save(body)).status).toBe(422);
   });
@@ -146,12 +148,12 @@ describe('AC-2: the save', () => {
 
 describe('AC-3: the list', () => {
   it('answers the checkpoints newest first as a strict object, with no snapshot', async () => {
-    await save({ name: 'Invented Second' });
+    await save({ name: 'Invented Second', confirmSameState: true });
     const body = await asJson(await list());
     expect(Object.keys(body)).toEqual(['checkpoints']);
     const rows = z.array(record).parse(body['checkpoints']);
     expect(rows.map((row) => row['name'])).toEqual(['Invented Second', 'Invented First']);
-    for (const row of rows) expect(Object.keys(row).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    for (const row of rows) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
   });
 });
 
@@ -185,7 +187,7 @@ describe('AC-C33a-1 and AC-C33a-8: the revert, by the checkpoint ID', () => {
     expect((await revert(firstCheckpointId, { password: WRONG, baseVersion: 1, baseMasterState: 'a'.repeat(64) })).status).toBe(409);
     const same = await revert(firstCheckpointId, { password: WRONG, baseVersion: 1, ...NO_MASTERS });
     expect(same.status).toBe(409);
-    expect(await asJson(same)).toMatchObject({ code: 'NOTHING_TO_REVERT', title: 'This checkpoint is the same as the current configuration.' });
+    expect(await asJson(same)).toMatchObject({ code: 'NOTHING_TO_REVERT', title: 'A revert to this checkpoint would change nothing.' });
     expect(await currentVersion()).toBe(1);
   });
 
@@ -223,7 +225,7 @@ describe('AC-C33a-1 and AC-C33a-8: the revert, by the checkpoint ID', () => {
       actorId: harness.idOf.ADMIN,
       objectType: 'config_version',
       objectLabel: 'Checkpoint "Invented First"',
-      after: { version: 3, copiedFrom: 1, undoCheckpointId },
+      after: { version: 3, copiedFrom: 1, masters: false, counts: null },
     });
     expect(JSON.stringify(entries)).not.toContain(HARNESS_PASSWORD);
     expect(JSON.stringify(Object.values(logged).map((fn) => fn.mock.calls))).not.toContain(HARNESS_PASSWORD);
@@ -269,5 +271,48 @@ describe('AC-C33a-1: a target that can no longer be used, as the route answers i
     expect(text).not.toContain('Cutting-Rate-per-Sec');
     expect(text).not.toContain(WRONG);
     expect(await currentVersion()).toBe(4);
+  });
+});
+
+describe('AC-C32-4: the same-state warning, as the route answers it', () => {
+  it('answers 409 CHECKPOINT_SAME_STATE with the checkpoint it repeats in sameAs, writes nothing, and saves when the body confirms', async () => {
+    // The last describe of the file: the configuration is at version 4 after the reverts above, and no checkpoint names it yet.
+    expect((await save({ name: 'Invented Fourth' })).status).toBe(201);
+    const rows = harness.checkpointRepository.rows.length;
+    const refusal = await save({ name: 'Invented Fifth' });
+    expect(refusal.status).toBe(409);
+    const body = await asJson(refusal);
+    expect(body).toMatchObject({ code: 'CHECKPOINT_SAME_STATE', title: 'This state already has a checkpoint.', sameAs: { name: 'Invented Fourth' } });
+    expect(Object.keys(z.record(z.string(), z.unknown()).parse(body['sameAs'])).sort()).toEqual(['id', 'name']);
+    expect(harness.checkpointRepository.rows).toHaveLength(rows);
+    const confirmed = await save({ name: 'Invented Fifth', confirmSameState: true });
+    expect(confirmed.status).toBe(201);
+    expect(await asJson(confirmed)).toMatchObject({ name: 'Invented Fifth', current: true });
+  });
+
+  it('is answered after the name check: a taken name is 409 CHECKPOINT_NAME_TAKEN even for the same state', async () => {
+    expect(await asJson(await save({ name: 'invented fifth' }))).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN', where: 'listed' });
+  });
+});
+
+describe('DL-959: one name across listed and deleted checkpoints, as the route answers it', () => {
+  it('answers 409 CHECKPOINT_NAME_TAKEN with where listed and the masters\' sentence for a name in the list', async () => {
+    const refusal = await save({ name: 'INVENTED FIFTH' });
+    expect(refusal.status).toBe(409);
+    expect(await asJson(refusal)).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN', where: 'listed', title: 'A checkpoint with this name already exists. Names must be unique.' });
+  });
+
+  it('answers 409 CHECKPOINT_NAME_TAKEN with where deleted and the delivery lead\'s sentence for the name of a deleted checkpoint, and stores nothing', async () => {
+    const fifth = harness.checkpointRepository.rows.find((row) => row.name === 'Invented Fifth');
+    expect(fifth).toBeDefined();
+    harness.checkpointRepository.hide(fifth?.id ?? '');
+    const rows = harness.checkpointRepository.rows.length;
+    const refusal = await save({ name: 'invented   fifth', confirmSameState: true });
+    expect(refusal.status).toBe(409);
+    const body = await asJson(refusal);
+    expect(body).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN', where: 'deleted', title: 'A checkpoint with this name is in Deleted checkpoints.' });
+    // The body names no checkpoint: the sentence is the whole answer (ux-spec 0.87).
+    expect(Object.keys(body).sort()).toEqual(['code', 'requestId', 'status', 'title', 'type', 'where']);
+    expect(harness.checkpointRepository.rows).toHaveLength(rows);
   });
 });

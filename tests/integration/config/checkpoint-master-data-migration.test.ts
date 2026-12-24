@@ -15,7 +15,7 @@ import {
 /**
  * CR-03 C3-1 (AQP-669), AC-C31-1, AC-C31-4 and AC-C31-7 (ADR-022 Decision 1 points 1 to 8; the sizing note v4 section 2): the one migration of CR-03. Its shape (the transaction wrap and the ADR-025 line), the
  * immutable `master_snapshots` table, the new columns and their constraints, the grants as the runtime role sees them, the old rows left alone, and the two rollbacks, proved on an invented copy.
- * The hide guard is `checkpoint-hide-guard.test.ts`; the guard of a delete and the purge are `checkpoint-purge.test.ts`. Real PostgreSQL in a throwaway database; every value is invented.
+ * The two rollbacks are `checkpoint-master-data-rollback.test.ts`. The hide guard is `checkpoint-hide-guard.test.ts`; the guard of a delete and the purge are `checkpoint-purge.test.ts`. Real PostgreSQL in a throwaway database; every value is invented.
  */
 
 const FOLDER = '20261223100000_checkpoint_master_data';
@@ -39,16 +39,19 @@ describe('the shape of the migration file (AC-C31-1)', () => {
     expect(statements()).not.toMatch(/\bINSERT\s+INTO\b/i);
   });
 
-  it('is the only CR-03 migration folder after the frozen ones, and no earlier file is named by an ALTER of its own', () => {
+  it('drops no table, and builds or drops no name index (the name rule is the index R2 made, ADR-022 Addendum 3)', () => {
     expect(statements()).not.toMatch(/\bDROP\s+TABLE\b/i);
+    expect(statements()).not.toMatch(/\b(CREATE|DROP)\s+(UNIQUE\s+)?INDEX\b\s+"uq_config_checkpoints/i);
+    expect(statements()).not.toContain('uq_config_checkpoints_visible_name_lower');
   });
 
-  it('carries the rollback note: the image rollback, the schema rollback, and the release backup after a reused name (AC-C31-7 c)', () => {
+  it('carries the rollback note: the image rollback, the schema rollback, and the release backup for a purged checkpoint (AC-C31-7 c); it names no reused name, because no name can be reused (DL-959)', () => {
     const header = readMigrationScript(FOLDER).split(/^BEGIN;/m)[0] ?? '';
     expect(header).toMatch(/image rollback/i);
     expect(header).toMatch(/schema rollback/i);
     expect(header).toMatch(/release backup/i);
-    expect(header).toMatch(/hidden name has been reused|name has been reused|reused name/i);
+    expect(header).not.toMatch(/has been reused|reused name|two rows may show one name|only while no hidden name/i);
+    expect(header).toContain('uq_config_checkpoints_name_lower');
   });
 });
 
@@ -220,15 +223,29 @@ describe('config_checkpoints after the migration (AC-C31-1, AC-C31-2)', { timeou
 
   it('keeps the shared trigger on TRUNCATE and has split the old row trigger in two and a guard, with the statement trigger that bounds a change to one row (DL-952 C1)', async () => {
     const triggers = (await db.owner.query<{ tgname: string }>("SELECT tgname FROM pg_trigger WHERE tgrelid = 'public.config_checkpoints'::regclass AND NOT tgisinternal ORDER BY tgname")).rows.map((row) => row.tgname);
-    expect(triggers).toContain('trg_config_checkpoints_forbid_truncate');
-    expect(triggers).toContain('trg_config_checkpoints_guard_update');
-    expect(triggers).toContain('trg_config_checkpoints_one_row_update');
-    expect(triggers).not.toContain('trg_config_checkpoints_forbid_change');
+    expect(triggers).toEqual([
+      'trg_config_checkpoints_forbid_truncate',
+      'trg_config_checkpoints_guard_delete',
+      'trg_config_checkpoints_guard_update',
+      'trg_config_checkpoints_one_row_delete',
+      'trg_config_checkpoints_one_row_update',
+    ]);
+  });
+
+  it('master_snapshots has its three triggers: UPDATE and TRUNCATE are refused, and a DELETE is bound to one row', async () => {
+    const triggers = (await db.owner.query<{ tgname: string }>("SELECT tgname FROM pg_trigger WHERE tgrelid = 'public.master_snapshots'::regclass AND NOT tgisinternal ORDER BY tgname")).rows.map((row) => row.tgname);
+    expect(triggers).toEqual(['trg_master_snapshots_forbid_truncate', 'trg_master_snapshots_forbid_update', 'trg_master_snapshots_one_row_delete']);
+  });
+
+  it('keeps the full name index of R2 and builds no other index on lower(name): one name across listed and deleted checkpoints (DL-959)', async () => {
+    const indexes = (await db.owner.query<{ indexname: string }>("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'config_checkpoints' AND indexdef LIKE '%lower(%'")).rows;
+    expect(indexes).toEqual([{ indexname: 'uq_config_checkpoints_name_lower' }]);
   });
 
   it('the guard function pins its search_path (a trigger function that names its tables in full, as the other guards do)', async () => {
-    const settings = (await db.owner.query<{ proname: string; proconfig: string[] | null }>("SELECT proname, proconfig FROM pg_proc WHERE proname IN ('config_checkpoints_guard_update', 'one_row_per_statement') ORDER BY proname")).rows;
+    const settings = (await db.owner.query<{ proname: string; proconfig: string[] | null }>("SELECT proname, proconfig FROM pg_proc WHERE proname IN ('config_checkpoints_guard_delete', 'config_checkpoints_guard_update', 'one_row_per_statement') ORDER BY proname")).rows;
     expect(settings).toEqual([
+      { proname: 'config_checkpoints_guard_delete', proconfig: ['search_path=pg_catalog'] },
       { proname: 'config_checkpoints_guard_update', proconfig: ['search_path=pg_catalog'] },
       { proname: 'one_row_per_statement', proconfig: ['search_path=pg_catalog'] },
     ]);
@@ -273,149 +290,5 @@ describe('checkpoints saved before CR-03 stay configuration only (AC-C31-4)', { 
     await db.audit({ event: HIDDEN_EVENT, checkpointId: seed, actorId: admin });
     const refusal = await refusalOf(() => db.runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [seed, admin]));
     expect(refusal.code).toBe(INTEGRITY_VIOLATION);
-  });
-});
-
-/**
- * AC-C31-7 (R-C3-9, R-C3-10, RISK-064 and RISK-065; ADR-022 Decision 1 point 8; DL-952 C4, the proof part): the two ways back, run on an invented copy.
- */
-describe('the rollbacks (AC-C31-7)', { timeout: 240_000 }, () => {
-  /** The statements of the schema rollback, from the migration's own header: the lines between the two markers, without their comment dash. */
-  function rollbackStatements(): string[] {
-    const lines = readMigrationScript(FOLDER).split(/\r?\n/);
-    const start = lines.findIndex((line) => line.includes('SCHEMA ROLLBACK SQL BEGIN'));
-    const end = lines.findIndex((line) => line.includes('SCHEMA ROLLBACK SQL END'));
-    if (start < 0 || end < start) throw new Error('The migration header holds no schema rollback block.');
-    return lines
-      .slice(start + 1, end)
-      .map((line) => line.replace(/^--\s{0,3}/, ''))
-      .join('\n')
-      .split(/;\s*(?:\n|$)/)
-      .map((statement) => statement.trim())
-      .filter((statement) => statement !== '' && !/_prisma_migrations/.test(statement));
-  }
-
-  async function runRollback(db: CheckpointGuardDatabase): Promise<void> {
-    await db.owner.query(`BEGIN; ${rollbackStatements().map((statement) => `${statement};`).join('\n')} COMMIT;`);
-  }
-
-  it('the header holds a schema rollback block that the file itself does not run', () => {
-    expect(rollbackStatements().length).toBeGreaterThan(5);
-    expect(statements()).not.toContain('SCHEMA ROLLBACK');
-  });
-
-  describe('image rollback: the previous release keeps working against the migrated schema, with no schema change (a)', () => {
-    let db: CheckpointGuardDatabase;
-    let admin: string;
-    let version: string;
-
-    beforeAll(async () => {
-      db = await openCheckpointGuardDatabase();
-      admin = await db.user('Image Admin');
-      version = await db.version(1);
-    });
-    afterAll(() => db.close());
-
-    it('R2 saves a checkpoint with its own statement (ON CONFLICT DO NOTHING, no new column named) and lists it with its own query', async () => {
-      const saved = await db.runtime.query(
-        `WITH latest AS (SELECT id, number FROM config_versions ORDER BY number DESC LIMIT 1),
-         inserted AS (
-           INSERT INTO config_checkpoints (name, config_version_id, created_by)
-           SELECT $1::text, latest.id, $2::uuid FROM latest
-           ON CONFLICT DO NOTHING
-           RETURNING id, name, config_version_id, created_by, created_at
-         )
-         SELECT inserted.id::text AS "id", inserted.name AS "name", latest.number AS "versionNumber" FROM inserted CROSS JOIN latest`,
-        ['Invented R2 save', admin],
-      );
-      expect(saved.rows).toHaveLength(1);
-      const listed = await db.runtime.query('SELECT c.id::text AS id, c.name, c.config_version_id::text AS version_id, c.created_at, v.number FROM config_checkpoints c JOIN config_versions v ON v.id = c.config_version_id ORDER BY c.created_at DESC, c.id DESC');
-      expect(listed.rows.map((row: { name: string }) => row.name)).toContain('Invented R2 save');
-      const name = await db.runtime.query('SELECT name FROM config_checkpoints WHERE config_version_id = $1::uuid ORDER BY created_at DESC, id DESC LIMIT 1', [version]);
-      expect(name.rows).toHaveLength(1);
-    });
-
-    it('R2 stores its seed (version 1 and its checkpoint) with the statements it already had', async () => {
-      const seed = await db.owner.query("INSERT INTO config_checkpoints (name, config_version_id, created_by) VALUES ('Invented seed', $1::uuid, NULL) RETURNING kind, master_snapshot_id", [version]);
-      expect(seed.rows).toEqual([{ kind: 'MANUAL', master_snapshot_id: null }]);
-    });
-
-    it('a hidden checkpoint is listed again by R2 (it ignores the column), which the release notes say (ADR-022 Decision 1 point 8)', async () => {
-      const id = await db.checkpoint({ name: 'Invented hidden for R2', versionId: version, createdBy: admin });
-      await db.audit({ event: HIDDEN_EVENT, checkpointId: id, actorId: admin });
-      await db.runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [id, admin]);
-      const listed = await db.runtime.query('SELECT name FROM config_checkpoints c JOIN config_versions v ON v.id = c.config_version_id');
-      expect(listed.rows.map((row: { name: string }) => row.name)).toContain('Invented hidden for R2');
-    });
-  });
-
-  describe('schema rollback while no hidden name has been reused works, and puts back the old table (b)', () => {
-    let db: CheckpointGuardDatabase;
-
-    beforeAll(async () => {
-      db = await openCheckpointGuardDatabase();
-      const admin = await db.user('Schema Admin');
-      const version = await db.version(1);
-      const id = await db.checkpoint({ name: 'Invented kept name', versionId: version, createdBy: admin });
-      await db.checkpoint({ name: 'Invented other name', versionId: version, createdBy: admin });
-      await db.audit({ event: HIDDEN_EVENT, checkpointId: id, actorId: admin });
-      await db.runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [id, admin]);
-      await runRollback(db);
-    });
-    afterAll(() => db.close());
-
-    it('drops the four columns, the table and the new functions, and keeps every checkpoint row', async () => {
-      const columns = (await db.owner.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'config_checkpoints'")).rows.map((row) => row.column_name);
-      expect(columns.sort()).toEqual(['config_version_id', 'created_at', 'created_by', 'id', 'name']);
-      expect((await db.owner.query("SELECT to_regclass('public.master_snapshots') AS present")).rows).toEqual([{ present: null }]);
-      const functions = (await db.owner.query<{ proname: string }>("SELECT proname FROM pg_proc WHERE proname IN ('config_checkpoints_guard_update', 'one_row_per_statement', 'purge_hidden_checkpoint')")).rows;
-      expect(functions).toEqual([]);
-      expect((await db.owner.query('SELECT count(*)::int AS n FROM config_checkpoints')).rows).toEqual([{ n: 2 }]);
-    });
-
-    it('restores the full unique index on lower(name), under its old name, and the old row trigger, which refuses every UPDATE and DELETE again', async () => {
-      const indexes = (await db.owner.query<{ indexname: string; indexdef: string }>("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'config_checkpoints' AND indexdef LIKE '%lower(%'")).rows;
-      expect(indexes).toHaveLength(1);
-      expect(indexes[0]?.indexname).toBe('uq_config_checkpoints_name_lower');
-      expect(indexes[0]?.indexdef).not.toContain('WHERE');
-      const triggers = (await db.owner.query<{ tgname: string }>("SELECT tgname FROM pg_trigger WHERE tgrelid = 'public.config_checkpoints'::regclass AND NOT tgisinternal ORDER BY tgname")).rows.map((row) => row.tgname);
-      expect(triggers).toEqual(['trg_config_checkpoints_forbid_change', 'trg_config_checkpoints_forbid_truncate']);
-      expect((await refusalOf(() => db.owner.query("UPDATE config_checkpoints SET name = 'x'"))).code).toBe(INTEGRITY_VIOLATION);
-      expect((await refusalOf(() => db.owner.query('DELETE FROM config_checkpoints'))).code).toBe(INTEGRITY_VIOLATION);
-    });
-
-    it('takes the runtime role back to SELECT and INSERT on the table, as it was', async () => {
-      const privileges = (
-        await db.runtime.query<Record<string, boolean>>(
-          `SELECT has_table_privilege(current_user, 'public.config_checkpoints', 'SELECT') AS "select", has_table_privilege(current_user, 'public.config_checkpoints', 'INSERT') AS "insert",
-                  has_table_privilege(current_user, 'public.config_checkpoints', 'UPDATE') AS "update", has_column_privilege(current_user, 'public.config_checkpoints', 'name', 'UPDATE') AS "update_name"`,
-        )
-      ).rows[0];
-      expect(privileges).toEqual({ select: true, insert: true, update: false, update_name: false });
-    });
-  });
-
-  describe('after a hidden name is reused, the full unique index cannot be rebuilt: the way back is the release backup (c)', () => {
-    let db: CheckpointGuardDatabase;
-
-    beforeAll(async () => {
-      db = await openCheckpointGuardDatabase();
-      const admin = await db.user('Reuse Admin');
-      const version = await db.version(1);
-      const id = await db.checkpoint({ name: 'Invented reused name', versionId: version, createdBy: admin });
-      await db.audit({ event: HIDDEN_EVENT, checkpointId: id, actorId: admin });
-      await db.runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [id, admin]);
-      await db.checkpoint({ name: 'Invented reused name', versionId: version, createdBy: admin });
-    });
-    afterAll(() => db.close());
-
-    it('the rollback fails on the unique index (23505) and, being one transaction, changes nothing', async () => {
-      const refusal = await refusalOf(() => runRollback(db));
-      expect(refusal.code).toBe(UNIQUE_VIOLATION);
-      await db.owner.query('ROLLBACK');
-      const columns = (await db.owner.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'config_checkpoints' AND column_name = 'hidden_at'")).rows;
-      expect(columns).toHaveLength(1);
-      expect((await db.owner.query("SELECT to_regclass('public.master_snapshots') IS NOT NULL AS present")).rows).toEqual([{ present: true }]);
-    });
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalCheckpointName,
   CHECKPOINT_NAME_MAX_LENGTH,
+  CHECKPOINT_NAME_IN_DELETED_MESSAGE,
   CHECKPOINT_NAME_REQUIRED_MESSAGE,
   CHECKPOINT_NAME_TAKEN_MESSAGE,
   CHECKPOINT_NAME_TOO_LONG_MESSAGE,
@@ -49,5 +50,9 @@ describe('AC-2: the name of a checkpoint', () => {
 
   it('has the masters\' sentence for a name that is taken', () => {
     expect(CHECKPOINT_NAME_TAKEN_MESSAGE).toBe('A checkpoint with this name already exists. Names must be unique.');
+  });
+
+  it("has the delivery lead's words, with the full stop, for a name that is in Deleted checkpoints (DL-959)", () => {
+    expect(CHECKPOINT_NAME_IN_DELETED_MESSAGE).toBe('A checkpoint with this name is in Deleted checkpoints.');
   });
 });

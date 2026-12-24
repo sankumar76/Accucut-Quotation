@@ -1,4 +1,4 @@
-import { createTransactionRunner, type Transaction, type TransactionRunner } from '../../src/server/repositories/transaction';
+import { createTransactionRunner, type Transaction, type TransactionOptions, type TransactionRunner } from '../../src/server/repositories/transaction';
 import type { MastersService } from '../../src/server/services/masters-service';
 
 import type { AuditDatabase } from './audit-database';
@@ -11,19 +11,21 @@ import type { AuditDatabase } from './audit-database';
  * This is not a late-failure runner: the transaction commits normally once released, and a transaction opened inside it is a real, separate one. It lives here
  * and not in `tests/integration/masters` because that folder may not define a runner of its own (`tests/unit/late-failure-runner-use.test.ts`).
  *
- * @param hold resolved by the test to let the first transaction commit.
+ * The options of the call (its isolation level) reach the real runner, so a held REPEATABLE READ save is held in REPEATABLE READ. A `hold` that is **rejected** rolls the transaction back, and the call rejects with its reason.
+ *
+ * @param hold resolved by the test to let the first transaction commit (rejected, to roll it back).
  * @param onHolding called once the first transaction's work is done and it is waiting.
  */
 export function createHoldingRunner(db: AuditDatabase, hold: Promise<void>, onHolding: () => void): TransactionRunner {
   const real = createTransactionRunner(db.prisma);
   return {
-    run<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+    run<T>(work: (tx: Transaction) => Promise<T>, options?: TransactionOptions): Promise<T> {
       return real.run(async (tx) => {
         const result = await work(tx);
         onHolding();
         await hold;
         return result;
-      });
+      }, options);
     },
   };
 }

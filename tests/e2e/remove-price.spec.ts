@@ -309,6 +309,29 @@ test.describe('AC-4: a wrong password', () => {
   });
 });
 
+test.describe('AC-C37-9 (CR-03, ux-spec 0.88): the lock the password step shares with every other action', () => {
+  test('the server\'s 429 turns the password field and Remove price off, says the price was not removed and that other actions are paused too, and "Keep the price" holds focus and still closes the dialog', async ({ page }, testInfo) => {
+    const { owner } = await openedAsAdmin(page, testInfo);
+    // The lock is stubbed: a real one would pause the password step of every other spec (one Admin, one lock).
+    await page.route(REMOVE_ROUTE, (route) => route.fulfill({ status: 429, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Too many wrong passwords. Try again in 15 minutes.', status: 429, code: 'STEP_UP_LOCKED' }) }));
+    const dialog = await openDialog(page);
+    await passwordOf(dialog).fill(E2E_PASSWORD);
+    await submitOf(dialog).click();
+
+    await expect(dialog.locator('#remove-price-alert')).toContainText('Too many wrong passwords. Try again in 15 minutes. The price was not removed. Other actions that ask for your password are paused for that time too.');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(passwordOf(dialog)).toBeDisabled();
+    await expect(submitOf(dialog)).toBeDisabled();
+    await expect(keepOf(dialog)).toBeEnabled();
+    await expect(keepOf(dialog)).toBeFocused();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+    await keepOf(dialog).click();
+    await expect(dialog).toHaveCount(0);
+    expect((await readRemoval(owner.id))?.removedBy).toBeNull();
+  });
+});
+
 /**
  * DEF-202 (AQP-569, DL-640 (a), DL-637 (1)): this case ran 14.2 to 18.2 s raw (29.0 s projected at [mobile] at a low draw, 28.7 s at [tablet] at draw 1.000). The stamps put 62 to 69 percent of it (9.6 to 12.4 s) in the set-up (the estimate approved,
  * the Admin signed in and the approval cancelled, the page opened and its script live) and 2.0 to 3.4 s between the second press and the notice. The set-up is the hook of a serial group of this one case, on one page, as the groups of

@@ -45,7 +45,7 @@ const WRONG = 'Not-the-right-1!';
 const AL = seedFieldAt('AL');
 const configurations = () => createConfigRepository(db.prisma);
 
-/** A gate that holds each caller at the password step until every party has arrived, so a race is a race on any machine (the version is read before the password step). */
+/** A gate that holds each caller at the password step until every party has arrived, so a race is a race on any machine. */
 function gateOf(parties: number): () => Promise<void> {
   let arrived = 0;
   const waiting: Array<() => void> = [];
@@ -133,7 +133,7 @@ describe('AC-1: the table', () => {
   it('refuses a name that differs only by letter case, in the table itself (unique index on lower(name))', async () => {
     const version = await versionRow(1);
     await db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('Invented Case', $1::uuid)", [version.id]);
-    await expect(db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('INVENTED case', $1::uuid)", [version.id])).rejects.toMatchObject({ code: '23505', constraint: 'uq_config_checkpoints_visible_name_lower' });
+    await expect(db.owner.query("INSERT INTO config_checkpoints (name, config_version_id) VALUES ('INVENTED case', $1::uuid)", [version.id])).rejects.toMatchObject({ code: '23505', constraint: 'uq_config_checkpoints_name_lower' });
   });
 
   it('refuses an empty name and a 101-character name in the table itself (CHECK), and accepts 100 counted in code points', async () => {
@@ -172,7 +172,6 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
     asked.count = 0;
     const saved = await checkpoints.saveCheckpoint(admin, { name: '  Invented   Original ' });
     expect(saved).toMatchObject({ name: 'Invented Original', versionNumber: 1, savedBy: 'Invented Checkpoint Admin' });
-    expect(saved.versionId).toBe((await versionRow(1)).id);
     expect(await versionNumbers()).toEqual(versions);
     expect((await db.owner.query<{ count: string }>('SELECT count(*) FROM audit_log')).rows).toEqual(entries.rows);
     expect(asked.count).toBe(0);
@@ -185,7 +184,7 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
   });
 
   it('two saves of one name at once store one row and refuse the other', async () => {
-    const results = await Promise.allSettled([checkpoints.saveCheckpoint(admin, { name: 'Invented Race' }), checkpoints.saveCheckpoint(admin, { name: 'invented race' })]);
+    const results = await Promise.allSettled([checkpoints.saveCheckpoint(admin, { name: 'Invented Race', confirmSameState: true }), checkpoints.saveCheckpoint(admin, { name: 'invented race', confirmSameState: true })]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect((results.find((result) => result.status === 'rejected') as PromiseRejectedResult).reason).toMatchObject({ code: 'CHECKPOINT_NAME_TAKEN' });
   });
@@ -193,7 +192,7 @@ describe('AC-2: a checkpoint names the current latest version and stores no vers
   it('lists newest first with no snapshot', async () => {
     const { checkpoints: listed } = await checkpoints.listCheckpoints(admin);
     expect(listed.map((row) => row.name).slice(0, 2)).toEqual(['Invented Race', 'Invented Original']);
-    for (const row of listed) expect(Object.keys(row).sort()).toEqual(['id', 'name', 'savedAt', 'savedBy', 'versionId', 'versionNumber']);
+    for (const row of listed) expect(Object.keys(row).sort()).toEqual(['current', 'id', 'kind', 'name', 'protected', 'savedAt', 'savedBy', 'scope', 'versionNumber']);
   });
 });
 
@@ -205,10 +204,9 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
 
   it('builds the chain: an input inserted (2), a checkpoint on it, a formula edit (3)', async () => {
     await structure.insertFields(admin, { spec: inputAfterAx({ label: 'Invented Chain Input' }), baseVersion: await latestNumber() });
-    const named = await checkpoints.saveCheckpoint(admin, { name: 'Before AY edit' });
-    versionTwoId = named.versionId;
-    checkpointTwoId = named.id;
-    expect(named.versionNumber).toBe(2);
+    // A configuration only checkpoint, as one made before CR-03: the masters are `checkpoint-revert-masters.test.ts`.
+    checkpointTwoId = defined((await db.owner.query<{ id: string }>("INSERT INTO config_checkpoints (name, config_version_id) SELECT 'Before AY edit', id FROM config_versions WHERE number = 2 RETURNING id::text AS id")).rows[0]).id;
+    versionTwoId = (await versionRow(2)).id;
     await edit.saveFormula(admin, AL.id, { text: 'P * Cutting-Rate-per-Sec * 2', password: RIGHT, baseVersion: await latestNumber() });
     afterEdit = await latestNumber();
     expect(afterEdit).toBe(3);
@@ -245,7 +243,7 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
     const entry = defined(entries[0]);
     expect(entry).toMatchObject({ actor_id: admin.user.id, object_type: 'config_version', object_id: versionTwoId, object_label: 'Checkpoint "Before AY edit"' });
     expect(entry.before).toEqual({ version: 3 });
-    expect(entry.after).toEqual({ version: 4, copiedFrom: 2, masters: null, undoCheckpointId });
+    expect(entry.after).toEqual({ version: 4, copiedFrom: 2, masters: false, counts: null });
     expect(JSON.stringify(entry)).not.toContain(RIGHT);
     expect(JSON.stringify(entry)).not.toMatch(/password|formula/i);
   });
@@ -254,7 +252,7 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
     asked.count = 0;
     const versions = await versionNumbers();
     const checkpointsBefore = await countOf('config_checkpoints');
-    await expect(checkpoints.revertToCheckpoint(admin, checkpointTwoId, { password: RIGHT, baseVersion: 4, baseMasterState: null })).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'This checkpoint is the same as the current configuration.' });
+    await expect(checkpoints.revertToCheckpoint(admin, checkpointTwoId, { password: RIGHT, baseVersion: 4, baseMasterState: null })).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT', message: 'A revert to this checkpoint would change nothing.' });
     expect(asked.count).toBe(0);
     expect(await versionNumbers()).toEqual(versions);
     expect(await countOf('config_checkpoints')).toBe(checkpointsBefore);
@@ -268,7 +266,7 @@ describe('AC-C33a-8: the story chain, each snapshot deep-equal to its source', (
     expect((await versionRow(5)).reason).toBe('Reverted to version 3');
     const entries = await auditEntries();
     expect(entries).toHaveLength(2);
-    expect(entries[1]).toMatchObject({ object_label: expect.stringMatching(/^Checkpoint "Before revert to 'Before AY edit', /), before: { version: 4 }, after: { version: 5, copiedFrom: 3, undoCheckpointId: answer.undoCheckpointId } });
+    expect(entries[1]).toMatchObject({ object_label: expect.stringMatching(/^Checkpoint "Before revert to 'Before AY edit', /), before: { version: 4 }, after: { version: 5, copiedFrom: 3, masters: true, counts: expect.any(Object) } });
   });
 });
 
@@ -323,10 +321,9 @@ describe('AC-C33a-1: the order of the checks, so a refusal costs nothing', () =>
 });
 
 describe('AC-C33a-7: the races', () => {
-  it('two reverts from the same base at once: exactly one version and one automatic checkpoint are stored, the other is 409 REVERT_BASE_CHANGED', async () => {
-    const gate = gateOf(2);
-    const first = buildCheckpoints({ gate });
-    const second = buildCheckpoints({ gate });
+  it('two reverts from the same base at once: exactly one version and one automatic checkpoint are stored, the other is 409 REVERT_BASE_CHANGED (they queue on the table locks, so no gate is needed to make it a race)', async () => {
+    const first = buildCheckpoints();
+    const second = buildCheckpoints();
     const base = await latestNumber();
     const target = await checkpointOn(2);
     const checkpointsBefore = await countOf('config_checkpoints');

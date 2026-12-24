@@ -109,8 +109,8 @@ export function readCurrentVersion(doFetch: Fetch = fetch): Promise<Outcome<Curr
 }
 
 /**
- * `POST /api/v1/config/checkpoints`: a name for the configuration and the master data as they are now. A name that is empty, too long or taken arrives as a refusal with the server's sentence, and so does a state that a
- * checkpoint holds already (409 `CHECKPOINT_SAME_STATE`, with `sameAs`); `confirmSameState` sends it again on purpose.
+ * `POST /api/v1/config/checkpoints`: a name for the configuration and the master data as they are now. A name that is empty, too long or taken arrives as a refusal with the server's sentence (a name that a deleted checkpoint holds is 409 `CHECKPOINT_NAME_TAKEN` with `where: 'deleted'`, which the screen reads, not the
+ * words), and so does a state that a checkpoint holds already (409 `CHECKPOINT_SAME_STATE`, with `sameAs`); `confirmSameState` sends it again on purpose.
  */
 export function saveCheckpoint(name: string, confirmSameState = false, doFetch: Fetch = fetch): Promise<Outcome<CheckpointRow>> {
   return sendJson(doFetch, CHECKPOINTS_PATH, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name, confirmSameState }) }, readRow);

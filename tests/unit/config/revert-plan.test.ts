@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MASTER_SNAPSHOT_FORMAT_VERSION, type MasterSnapshot, type SnapshotMaterial } from '@/lib/config/master-snapshot';
-import { planMasterRevert, RevertSnapshotIntegrityError, type PlanMasterRevertInput } from '@/lib/config/revert-plan';
+import { customersToDefault, planMasterRevert, RevertSnapshotIntegrityError, type PlanMasterRevertInput } from '@/lib/config/revert-plan';
 import { REFUSAL_ROWS_LIMIT } from '@/lib/config/revert-plan-types';
 import { withFormula } from '@/lib/config/formula-edit';
 import { parseConfigDocument } from '@/lib/fields/schema';
@@ -296,5 +296,27 @@ describe('rule (vii): a checkpoint with master data is checked against its own P
     const error = thrown as RevertSnapshotIntegrityError;
     expect(error.fields.length).toBeGreaterThan(0);
     expect(error.message).not.toMatch(/\d\.\d{4}/);
+  });
+});
+
+describe('customersToDefault (#1203 review QLT-04)', () => {
+  const cust = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+  it('names every customer today holds a cell for that the target holds none for, and no customer the target holds', () => {
+    const today = masters({ customerRates: [{ customerId: cust(1), rates: { [A.id]: '1.0000' } }, { customerId: cust(2), rates: { [B.id]: '2.0000' } }] });
+    const target = masters({ customerRates: [{ customerId: cust(1), rates: { [A.id]: '1.0000' } }] });
+    expect(customersToDefault(today, target)).toEqual([cust(2)]);
+  });
+
+  it('is the set the plan counts added cells for: a customer whose every cell belongs to a removed item is named', () => {
+    const today = masters({ processItems: [B], customerRates: [{ customerId: cust(3), rates: { [B.id]: '2.0000' } }] });
+    const target = masters({ processItems: [A], customerRates: [] });
+    expect(customersToDefault(today, target)).toEqual([cust(3)]);
+  });
+
+  it('is empty when the target holds every customer, and for a state with no cells', () => {
+    const both = masters({ customerRates: [{ customerId: cust(1), rates: { [A.id]: '1.0000' } }] });
+    expect(customersToDefault(both, both)).toEqual([]);
+    expect(customersToDefault(masters({ customerRates: [] }), both)).toEqual([]);
   });
 });

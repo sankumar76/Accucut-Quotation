@@ -1,13 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
 import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
 import type { MasterSnapshot } from '@/lib/config/master-snapshot';
+import type { AutomaticCheckpointNamer } from '@/lib/config/revert-plan-types';
 import { UNLOCK_MATERIAL_DELETED_MESSAGE } from '@/lib/estimate/unlock-words';
 import { MATERIAL_DELETED_CODE } from '@/lib/estimate/calculate-words';
-import { StepUpFailed } from '@/lib/errors';
+import { StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
-import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
+import { stepUpThrottleKey } from '@/server/auth/throttle-key';
+import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import type { TransactionRunner } from '@/server/repositories/transaction';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import type { AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
@@ -22,6 +26,7 @@ import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher } from '../../support/builders/user';
 import { defined } from '../../support/defined';
 import { inputAfterAx } from '../../support/insert-specs';
+import { createHoldingRunner } from '../../support/hold-before-commit';
 import { revertDependenciesOver, saveMasterCheckpointByHand } from '../../support/revert-dependencies';
 
 /**
@@ -33,7 +38,7 @@ import { revertDependenciesOver, saveMasterCheckpointByHand } from '../../suppor
  * test (DL-957 C6 case 5) in both orders. Every name and password is invented, and every figure is a placeholder (ADR-014).
  *
  * A revert takes the six table locks before it reads anything, so it does not meet the `40001` that `upsertMasterSnapshot` can raise under REPEATABLE READ when C3-2's save races another writer: the revert's own
- * conflicts are `40P01` and `55P03`, which the service answers as 409 `REVERT_BASE_CHANGED`.
+ * conflicts are `40P01` (answered as 409 `REVERT_BASE_CHANGED`) and `55P03` (a lock not granted within a lock timeout: not in `isConcurrencyFailure`, so it is not answered as 409; only a test role with a `lock_timeout` raises it).
  */
 
 let world: ApprovedWorld;
@@ -63,35 +68,22 @@ function stepUp() {
   };
 }
 
-/** The checkpoint service over the real repositories, with the audit service and a gate that holds each caller at the password step until every party has arrived. */
-function buildCheckpoints(over: { audit?: AuditService; gate?: () => Promise<void> } = {}): ConfigCheckpointService {
+/** The checkpoint service over the real repositories, with the real step-up and the audit service. */
+function buildCheckpoints(over: { audit?: AuditService; namer?: AutomaticCheckpointNamer; transactions?: TransactionRunner; at?: Date; checkpoints?: ConfigCheckpointRepository } = {}): ConfigCheckpointService {
   const real = stepUp();
   return createConfigCheckpointService({
     configurations: configurations(),
-    checkpoints: createConfigCheckpointRepository(db().prisma),
+    checkpoints: over.checkpoints ?? createConfigCheckpointRepository(db().prisma),
     masters: db().masterRepository,
     ...revertDependenciesOver(db().prisma),
-    stepUp: {
-      verifyStepUp: async (caller, password) => {
-        await over.gate?.();
-        return real.verifyStepUp(caller, password);
-      },
-    },
-    transactions: db().transactions,
+    ...(over.namer === undefined ? {} : { nameAutomaticCheckpoint: over.namer }),
+    // `at` pins the time in the automatic name, so a test can plant the names the revert will try (the real name reads the transaction's own minute).
+    ...(over.at === undefined ? {} : { nameAutomaticCheckpoint: ({ targetName, attempt }: { targetName: string; attempt: number }) => automaticCheckpointName({ targetName, at: defined(over.at), attempt }) }),
+    stepUp: real,
+    transactions: over.transactions ?? db().transactions,
     audit: over.audit ?? db().audit,
     cache: createConfigVersionCache(),
   });
-}
-
-function gateOf(parties: number): () => Promise<void> {
-  let arrived = 0;
-  const waiting: Array<() => void> = [];
-  return () =>
-    new Promise<void>((resolve) => {
-      arrived += 1;
-      waiting.push(resolve);
-      if (arrived >= parties) for (const release of waiting) release();
-    });
 }
 
 /** An audit service whose `record` (the last statement of the revert) stops until `release` is called, so the revert's transaction stays open with every lock it holds. */
@@ -239,9 +231,8 @@ describe('AC-C33a-2 to AC-C33a-8: the revert of configuration and masters, in on
     state.undoCheckpointId = answer.undoCheckpointId;
   });
 
-  it('brings the masters back to the baseline: every list equal, but for the material added after, which stays listed as deleted', async () => {
-    const now = await readMasters();
-    expect(hashMasterSnapshot({ ...now, materials: now.materials.filter((row) => row.id !== state.lateEstimate.materialId) })).toBe(hashMasterSnapshot(state.baselineMasters));
+  it('brings the masters back to the baseline exactly: the hash is the baseline\'s, the material added after is soft-deleted in the table and no longer in the snapshot (ADR-022 Addendum 4: live materials only)', async () => {
+    expect(await masterStateNow()).toBe(hashMasterSnapshot(state.baselineMasters));
     const { rows } = await db().owner.query<{ deleted: boolean }>('SELECT deleted_at IS NOT NULL AS deleted FROM materials WHERE id = $1::uuid', [state.lateEstimate.materialId]);
     expect(rows).toEqual([{ deleted: true }]);
     expect(await versionSnapshot(3)).toEqual(await versionSnapshot(1));
@@ -259,7 +250,7 @@ describe('AC-C33a-2 to AC-C33a-8: the revert of configuration and masters, in on
   it('wrote one config.reverted entry with the counts and the undo checkpoint, and no price, rate, formula or password', async () => {
     const entry = defined((await revertEntries()).at(-1));
     expect(entry.before).toEqual({ version: 2 });
-    expect(entry.after).toEqual({ version: 3, copiedFrom: 1, masters: answer.masters, undoCheckpointId: state.undoCheckpointId });
+    expect(entry.after).toEqual({ version: 3, copiedFrom: 1, masters: true, counts: answer.masters });
     expect(JSON.stringify(entry)).not.toMatch(/password|formula|price/i);
     expect(JSON.stringify(entry)).not.toContain(RIGHT);
   });
@@ -307,7 +298,7 @@ describe('AC-C33a-8: a revert that changes the masters only, and the same again'
     expect(answer).toMatchObject({ scope: 'configuration-and-masters', configuration: null });
     expect(defined(answer.masters).exchangeRates).toEqual({ changed: 1, added: 0, removed: 0 });
     expect(await countOf('config_versions')).toBe(versions);
-    expect(defined((await revertEntries()).at(-1)).after).toMatchObject({ version: 4, copiedFrom: null, undoCheckpointId: answer.undoCheckpointId });
+    expect(defined((await revertEntries()).at(-1)).after).toMatchObject({ version: 4, copiedFrom: null, masters: true });
   });
 
   it('the same revert again is 409 NOTHING_TO_REVERT, asks no password and stores nothing', async () => {
@@ -338,9 +329,8 @@ describe('AC-C33a-7: the whole is one transaction, and two writers leave one win
     expect(await fingerprint()).toEqual(before);
   });
 
-  it('two reverts from the same base at once: one wins, the other is 409 REVERT_BASE_CHANGED, and one automatic checkpoint is stored', async () => {
-    const gate = gateOf(2);
-    const [first, second] = [buildCheckpoints({ gate }), buildCheckpoints({ gate })];
+  it('two reverts from the same base at once: one wins, the other is 409 REVERT_BASE_CHANGED, and one automatic checkpoint is stored (they queue on the table locks, so no gate is needed to make it a race)', async () => {
+    const [first, second] = [buildCheckpoints(), buildCheckpoints()];
     const request = { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() };
     const automatic = await countOf('config_checkpoints');
     const outcomes = await Promise.allSettled([first.revertToCheckpoint(admin, target, request), second.revertToCheckpoint(admin, target, request)]);
@@ -376,7 +366,7 @@ describe('AC-C33a-7: the whole is one transaction, and two writers leave one win
   }
 });
 
-describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint, against the hide and the permanent delete', () => {
+describe('DL-952 C3 and DL-957 C6 (j): a revert that holds its checkpoint, against the hide and the permanent delete', () => {
   const PURGE = 'SELECT public.purge_hidden_checkpoint($1::uuid)';
   let counter = 0;
 
@@ -434,7 +424,7 @@ describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint
     expect(await fingerprint()).toEqual(before);
   });
 
-  it('(j) 5a: the revert has stored its automatic checkpoint first: the permanent delete of a hidden checkpoint on the same state cannot take the table lock (55P03), the snapshot stays, and the revert commits referring to it', async () => {
+  it('(j) revert first: the revert has stored its automatic checkpoint first: the permanent delete of a hidden checkpoint on the same state cannot take the table lock (55P03), the snapshot stays, and the revert commits referring to it', async () => {
     const target = await masterCheckpoint('Invented Purge Race Target');
     // Today's state is then the one the hidden checkpoint holds (a rate no other checkpoint has), so the revert's automatic checkpoint names that same snapshot row.
     const hidden = await hiddenCheckpointOnToday();
@@ -460,7 +450,7 @@ describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint
     expect(await exists('master_snapshots', hidden.snapshotId)).toBe(true);
   });
 
-  it('(j) 5b: the permanent delete committed first: the revert stores the snapshot again under the same hash, and commits', async () => {
+  it('(j) purge first: the permanent delete committed first: the revert stores the snapshot again under the same hash, and commits', async () => {
     const target = await masterCheckpoint('Invented Purge First Target');
     const hidden = await hiddenCheckpointOnToday();
     await auditEntry('config.checkpoint_deleted', hidden.id);
@@ -470,5 +460,546 @@ describe('DL-952 C3 and DL-957 C6 (j) case 5: a revert that holds its checkpoint
     const answer = await checkpoints.revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: today });
     const { rows } = await db().owner.query<{ hash: string }>('SELECT s.content_hash AS hash FROM config_checkpoints c JOIN master_snapshots s ON s.id = c.master_snapshot_id WHERE c.id = $1::uuid', [answer.undoCheckpointId]);
     expect(rows).toEqual([{ hash: today }]);
+  });
+
+  /** The state of every table a revert writes but the checkpoints (a hide changes those), as digests. */
+  async function stableFingerprint(): Promise<Record<string, string>> {
+    return Object.fromEntries(Object.entries(await fingerprint()).filter(([table]) => table !== 'config_checkpoints'));
+  }
+
+  it('(b) a hide holds its row lock and the revert waits at FOR SHARE: once the hide commits the revert is 404 CHECKPOINT_NOT_FOUND from the locking read, and writes nothing (DL-952 C2)', async () => {
+    const target = await visibleTarget('Invented Hide Held Target');
+    await auditEntry('config.checkpoint_hidden', target);
+    const request = { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() };
+    const before = await stableFingerprint();
+    const automatic = await countOf('config_checkpoints');
+    let reverting: Promise<unknown> = Promise.resolve();
+    await db().runtime.query('BEGIN');
+    try {
+      await db().runtime.query('UPDATE config_checkpoints SET hidden_at = now(), hidden_by = $2::uuid WHERE id = $1::uuid', [target, admin.user.id]);
+      // The pre-password read still sees the checkpoint as listed (the hide is not committed); only the locking read can find it hidden.
+      reverting = checkpoints.revertToCheckpoint(admin, target, request).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      await untilALockWaits(db());
+      await db().runtime.query('COMMIT');
+    } finally {
+      await db().runtime.query('ROLLBACK').catch(() => undefined);
+    }
+    expect(await reverting).toMatchObject({ httpStatus: 404, code: 'CHECKPOINT_NOT_FOUND' });
+    expect(await stableFingerprint()).toEqual(before);
+    expect(await countOf('config_checkpoints')).toBe(automatic);
+  });
+
+  /** How many lock requests of this database wait now (the purge, and a save queued behind it). */
+  async function waiterCount(): Promise<number> {
+    const { rows } = await db().owner.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM pg_locks l WHERE NOT l.granted AND l.pid IN (SELECT pid FROM pg_stat_activity WHERE datname = current_database())',
+    );
+    return defined(rows[0]).n;
+  }
+
+  /** The service's permanent delete, as one transaction on the runtime connection: the entry, then the function; a refusal rolls the entry back. Answers 'deleted' or the error's SQLSTATE. */
+  async function purgeInTransaction(checkpointId: string): Promise<string> {
+    await db().runtime.query('BEGIN');
+    try {
+      await auditEntry('config.checkpoint_deleted', checkpointId);
+      await db().runtime.query(PURGE, [checkpointId]);
+      await db().runtime.query('COMMIT');
+      return 'deleted';
+    } catch (error) {
+      await db().runtime.query('ROLLBACK');
+      return String((error as { code?: unknown }).code);
+    }
+  }
+
+  const deletedEntries = async (checkpointId: string): Promise<number> =>
+    (await db().owner.query("SELECT 1 FROM audit_log WHERE event = 'config.checkpoint_deleted' AND object_id = $1::uuid", [checkpointId])).rowCount ?? 0;
+
+  /** A revert held open after its automatic checkpoint (ROW EXCLUSIVE on master_snapshots, held to commit), and the permanent delete of a hidden checkpoint on the same state queued behind it. */
+  async function revertHeldWithPurgeQueued(label: string) {
+    const target = await masterCheckpoint(`Invented ${label} Target`);
+    const hidden = await hiddenCheckpointOnToday();
+    // A first save pays the cold costs (connection, plans) so the one that races the purge reaches its lock well inside the function's 200 ms, also on a loaded machine.
+    await checkpoints.saveCheckpoint(admin, { name: `Invented ${label} Warm-up`, confirmSameState: true });
+    const holding = holdingAudit();
+    const reverting = buildCheckpoints({ audit: holding.audit })
+      .revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
+      .then(
+        (answer) => answer,
+        (error: unknown) => error,
+      );
+    await holding.reached;
+    let purging = purgeInTransaction(hidden.id);
+    await untilALockWaits(db());
+    const startedSave = performance.now();
+    let saveSettled = false;
+    const saving = checkpoints.saveCheckpoint(admin, { name: `Invented ${label} Save`, confirmSameState: true }).then(
+      (view) => ({ view, waitedMilliseconds: performance.now() - startedSave }),
+      (error: unknown) => ({ error }),
+    );
+    void saving.then(() => {
+      saveSettled = true;
+    });
+    // The save has to reach its lock while a purge request is still queued, and the function's own 200 ms limit (DL-957 C6) is shorter than the save's reads take on a loaded machine. So a purge that was refused before the
+    // save got there is asked again, until both wait: the purge for the revert's ROW EXCLUSIVE, the save behind the purge's queued request. Every refused attempt is asserted to be the 55P03 of a revert that holds the lock.
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      if ((await waiterCount()) >= 2) break;
+      if (saveSettled) throw new Error('The save finished before it queued behind a purge request: the race was missed (a machine too loaded for the 200 ms window).');
+      if (Date.now() > deadline) throw new Error('The purge and the save did not queue together.');
+      const state = await Promise.race([purging, new Promise<string>((resolve) => setTimeout(() => resolve('pending'), 5))]);
+      if (state !== 'pending') {
+        expect(state).toBe(LOCK_NOT_AVAILABLE);
+        purging = purgeInTransaction(hidden.id);
+      }
+    }
+    return { hidden, holding, reverting, purging, saving };
+  }
+
+  const SAVE_MARGIN_MILLISECONDS = 1_500;
+  const PURGE_LOCK_TIMEOUT_MILLISECONDS = 200;
+
+  it('(j) case 5a, the revert stays open past 200 ms: the purge is refused (55P03, nothing written, the checkpoint stays deleted), the queued save completes while the revert is still open within the lock timeout and a margin, and the revert commits; no 40P01', async () => {
+    const { hidden, holding, reverting, purging, saving } = await revertHeldWithPurgeQueued('Case5a');
+    expect(await purging).toBe(LOCK_NOT_AVAILABLE);
+    const saved = await saving;
+    expect(saved, 'the save was refused or failed').toHaveProperty('view');
+    expect(('waitedMilliseconds' in saved ? saved.waitedMilliseconds : Number.POSITIVE_INFINITY)).toBeLessThan(PURGE_LOCK_TIMEOUT_MILLISECONDS + SAVE_MARGIN_MILLISECONDS);
+    // The save finished while the revert still holds its transaction open: the revert has not answered.
+    const stillOpen = await Promise.race([reverting.then(() => 'answered'), Promise.resolve('open')]);
+    expect(stillOpen).toBe('open');
+    expect(await exists('config_checkpoints', hidden.id)).toBe(true);
+    expect(await deletedEntries(hidden.id)).toBe(0);
+    holding.release();
+    const answer = (await reverting) as { undoCheckpointId?: string };
+    expect(answer.undoCheckpointId, 'the revert did not commit').toEqual(expect.any(String));
+    expect(await exists('master_snapshots', hidden.snapshotId)).toBe(true);
+  });
+
+  it('(j) case 5b, the revert commits inside 200 ms: the purge then commits (its snapshot stays, the revert\'s automatic checkpoint names it), and the queued save completes; no 40P01', async () => {
+    // The purge function waits 200 ms for its lock (DL-957 C6): on a machine so loaded that the revert cannot commit inside it, the purge is refused and the scenario did not happen. That is asked again, twice at most;
+    // the last attempt must hold.
+    const ATTEMPTS = 3;
+    let scenario = await revertHeldWithPurgeQueued('Case5b-1');
+    let answer: { undoCheckpointId?: string } = {};
+    for (let attempt = 1; ; attempt += 1) {
+      scenario.holding.release();
+      answer = (await scenario.reverting) as { undoCheckpointId?: string };
+      expect(answer.undoCheckpointId, 'the revert did not commit').toEqual(expect.any(String));
+      const outcome = await scenario.purging;
+      if (outcome === 'deleted' || attempt >= ATTEMPTS) {
+        expect(outcome, 'the purge did not get its lock: the revert was slower than the purge lock timeout').toBe('deleted');
+        break;
+      }
+      expect(await scenario.saving, 'the save was refused or failed').toHaveProperty('view');
+      scenario = await revertHeldWithPurgeQueued(`Case5b-${String(attempt + 1)}`);
+    }
+    const { hidden, saving } = scenario;
+    const saved = await saving;
+    expect(saved, 'the save was refused or failed').toHaveProperty('view');
+    expect(await exists('config_checkpoints', hidden.id)).toBe(false);
+    expect(await deletedEntries(hidden.id)).toBe(1);
+    expect(await exists('master_snapshots', hidden.snapshotId)).toBe(true);
+    const { rows } = await db().owner.query<{ snapshotId: string }>('SELECT master_snapshot_id::text AS "snapshotId" FROM config_checkpoints WHERE id = $1::uuid', [answer.undoCheckpointId]);
+    expect(rows).toEqual([{ snapshotId: hidden.snapshotId }]);
+  });
+});
+
+describe('DL-960 C14 (AC-CR3-29): a manual save of the exact automatic name, held open, while the revert stores its automatic checkpoint', () => {
+  let round = 0;
+
+  /** A target, then a changed state with a checkpoint stored on it (so neither the held save nor the revert waits for the other's snapshot row), and the automatic name the revert will try first. */
+  async function setUp(): Promise<{ target: string; name: string; namer: AutomaticCheckpointNamer }> {
+    round += 1;
+    const target = await masterCheckpoint(`Invented C14 Target ${String(round)}`);
+    await db().owner.query("UPDATE exchange_rates SET inr_value = $1 WHERE currency = 'USD'", [`${String(40 + round)}.7777`]);
+    await masterCheckpoint(`Invented C14 Today ${String(round)}`);
+    const name = `Invented Held Automatic Name ${String(round)}`;
+    return { target, name, namer: ({ attempt }) => (attempt === 1 ? name : `${name} (${String(attempt)})`) };
+  }
+
+  const nameOf = async (checkpointId: string): Promise<{ name: string; kind: string }> =>
+    defined((await db().owner.query<{ name: string; kind: string }>('SELECT name, kind FROM config_checkpoints WHERE id = $1::uuid', [checkpointId])).rows[0]);
+
+  it.each([
+    { how: 'commits', commits: true },
+    { how: 'rolls back', commits: false },
+  ])('the holder $how: the revert waits for the name, then names its undo point (2) or the base name, and is never stopped by a name or a 40001 (READ COMMITTED)', async ({ commits }) => {
+    const { target, name, namer } = await setUp();
+    let release: () => void = () => undefined;
+    let abandon: (error: Error) => void = () => undefined;
+    const hold = new Promise<void>((resolve, reject) => {
+      release = resolve;
+      abandon = reject;
+    });
+    let reached: () => void = () => undefined;
+    const isHolding = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    // A real REPEATABLE READ save of the exact name, with its work done and its transaction open.
+    const holder = buildCheckpoints({ transactions: createHoldingRunner(db(), hold, reached) })
+      .saveCheckpoint(admin, { name, confirmSameState: true })
+      .then(
+        () => 'saved',
+        () => 'rolled back',
+      );
+    await Promise.race([isHolding, holder]);
+
+    const reverting = buildCheckpoints({ namer })
+      .revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
+      .then(
+        (answer) => answer,
+        (error: unknown) => error,
+      );
+    // The revert's insert of the same name waits for the holder's uncommitted row.
+    await untilALockWaits(db());
+    if (commits) release();
+    else abandon(new Error('Invented rollback of the held save.'));
+    expect(await holder).toBe(commits ? 'saved' : 'rolled back');
+    const answer = (await reverting) as { undoCheckpointId?: string };
+    expect(answer.undoCheckpointId, 'the revert was stopped').toEqual(expect.any(String));
+    expect(await nameOf(defined(answer.undoCheckpointId))).toEqual({ name: commits ? `${name} (2)` : name, kind: 'AUTO_BEFORE_REVERT' });
+    const manual = await db().owner.query("SELECT 1 FROM config_checkpoints WHERE name = $1 AND kind = 'MANUAL'", [name]);
+    expect(manual.rowCount).toBe(commits ? 1 : 0);
+  });
+});
+
+describe('DL-961 C22 (ADR-022 Addendum 4): a name held by a deleted material is refusal (b), and "Current" implies nothing to revert, not the reverse', () => {
+  const requestOf = async (password = RIGHT) => ({ password, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() });
+  const currentOf = async (id: string): Promise<boolean> => defined((await checkpoints.listCheckpoints(admin)).checkpoints.find((row) => row.id === id)).current;
+
+  it('M1 is "X" at T and later renamed "Y", M2 takes "X" and is deleted: the revert is 422 REVERT_REFUSED naming "X" in nameCollisions, changes nothing, and is not a 500', async () => {
+    const insert = async (name: string): Promise<string> =>
+      defined(
+        (
+          await db().owner.query<{ id: string }>(
+            "INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate) VALUES ($1, 'Invented considered', '3.0000', '7.8000', '5.0000') RETURNING id::text AS id",
+            [name],
+          )
+        ).rows[0],
+      ).id;
+    const m1 = await insert('Invented C22 name X');
+    const target = await masterCheckpoint('Invented C22 Name Target');
+    await db().owner.query("UPDATE materials SET material_in_drawing = 'Invented C22 name Y' WHERE id = $1::uuid", [m1]);
+    const m2 = await insert('Invented C22 name X');
+    await db().owner.query('UPDATE materials SET deleted_at = now() WHERE id = $1::uuid', [m2]);
+
+    const before = await fingerprint();
+    asked.count = 0;
+    const refusal = (await checkpoints.revertToCheckpoint(admin, target, await requestOf()).catch((error: unknown) => error)) as Error & {
+      refusals?: { nameCollisions: { total: number; rows: Array<{ list: string; name: string }> } };
+    };
+    expect(refusal).toMatchObject({ httpStatus: 422, code: 'REVERT_REFUSED' });
+    expect(defined(refusal.refusals).nameCollisions.rows).toEqual([{ list: 'materials', name: 'Invented C22 name X' }]);
+    expect(asked.count).toBe(0);
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('the developer\'s case (C21): a revert soft-deletes a material added after T, and then T is Current in the list and a save is warned (409 CHECKPOINT_SAME_STATE naming T)', async () => {
+    const target = await masterCheckpoint('Invented C21 Target');
+    const material = defined(
+      (
+        await db().owner.query<{ id: string }>(
+          "INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate) VALUES ('Invented C21 late material', 'Invented considered', '3.0000', '7.8000', '5.0000') RETURNING id::text AS id",
+        )
+      ).rows[0],
+    ).id;
+    expect(await currentOf(target)).toBe(false);
+    const answer = await checkpoints.revertToCheckpoint(admin, target, await requestOf());
+    expect(defined(answer.masters).materials).toEqual({ changed: 0, added: 0, removed: 1 });
+    expect((await db().owner.query('SELECT 1 FROM materials WHERE id = $1::uuid AND deleted_at IS NOT NULL', [material])).rowCount).toBe(1);
+    expect(await currentOf(target)).toBe(true);
+    await expect(checkpoints.saveCheckpoint(admin, { name: 'Invented C21 Save' })).rejects.toMatchObject({ httpStatus: 409, code: 'CHECKPOINT_SAME_STATE' });
+    // And a revert to it again is nothing to revert, in both directions of the rule.
+    await expect(checkpoints.revertToCheckpoint(admin, target, await requestOf())).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
+  });
+
+  it('Current implies nothing to revert: a checkpoint saved on today\'s state is Current, and a revert to it is 409 NOTHING_TO_REVERT', async () => {
+    const target = await masterCheckpoint('Invented C22 Current');
+    expect(await currentOf(target)).toBe(true);
+    await expect(checkpoints.revertToCheckpoint(admin, target, await requestOf())).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
+  });
+
+  it('not the reverse: a customer added after T (with its rates) and an exchange rate set after T make T not Current, and a revert to T is still 409 NOTHING_TO_REVERT', async () => {
+    const eur = defined((await db().owner.query<{ inr_value: string }>("SELECT inr_value::text AS inr_value FROM exchange_rates WHERE currency = 'EUR'")).rows[0]).inr_value;
+    await db().owner.query("DELETE FROM exchange_rates WHERE currency = 'EUR'");
+    const target = await masterCheckpoint('Invented C22 Not The Reverse');
+    expect(await currentOf(target)).toBe(true);
+
+    const customer = defined(
+      (await db().owner.query<{ id: string }>("INSERT INTO customers (name, short_name) VALUES ('Invented C22 customer', 'C22C') RETURNING id::text AS id")).rows[0],
+    ).id;
+    await db().owner.query('INSERT INTO customer_rates (customer_id, process_item_id, value) SELECT $1::uuid, p.id, p.default_value FROM process_items p', [customer]);
+    await db().owner.query("INSERT INTO exchange_rates (currency, inr_value, updated_by) VALUES ('EUR', $1, $2::uuid)", [eur, admin.user.id]);
+
+    expect(await currentOf(target)).toBe(false);
+    await expect(checkpoints.revertToCheckpoint(admin, target, await requestOf())).rejects.toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
+  });
+});
+
+describe('AC-CR3-29 (DL-959, ADR-022 Addendum 3 point 7a): a revert is never stopped by the name of its automatic checkpoint', () => {
+  const PURGE = 'SELECT public.purge_hidden_checkpoint($1::uuid)';
+  const AT = new Date('2026-12-23T08:30:00.000Z');
+  /** The two cases that walk the whole run of 1000 names make one insert for each, one after the other, so they get more than the default 5 s. */
+  const LONG = 60_000;
+  let counter = 0;
+
+  /** The name the revert to `target` tries on its `attempt`-th try, for the pinned time. */
+  const triedName = (target: string, attempt: number): string => automaticCheckpointName({ targetName: target, at: AT, attempt });
+
+  /** A checkpoint on today's masters, then a master changed to a value no other test uses, so a revert to the checkpoint has something to undo. Returns the checkpoint's ID. */
+  async function target(name: string): Promise<string> {
+    const id = await masterCheckpoint(name);
+    counter += 1;
+    await db().owner.query("UPDATE exchange_rates SET inr_value = $1 WHERE currency = 'USD'", [`${String(70 + counter)}.4321`]);
+    return id;
+  }
+
+  /** Rows that hold the names, in one statement: listed ones, or deleted ones (hidden by the Admin) when `deleted` is true. A name is held by a deleted row exactly as by a listed one: the index covers every row. */
+  async function hold(names: ReadonlyArray<string>, deleted: boolean): Promise<void> {
+    await db().owner.query(
+      `INSERT INTO config_checkpoints (name, config_version_id, created_by, hidden_at, hidden_by)
+       SELECT n, (SELECT id FROM config_versions ORDER BY number DESC LIMIT 1), $2::uuid, CASE WHEN $3::boolean THEN now() END, CASE WHEN $3::boolean THEN $2::uuid END
+       FROM unnest($1::text[]) AS n`,
+      [names, admin.user.id, deleted],
+    );
+  }
+
+  const revert = async (checkpointId: string, over: { at?: Date; checkpoints?: ConfigCheckpointRepository } = { at: AT }) =>
+    buildCheckpoints(over).revertToCheckpoint(admin, checkpointId, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() });
+
+  const undoRow = async (id: string) => defined((await db().owner.query<{ name: string; kind: string; hidden: boolean }>('SELECT name, kind, hidden_at IS NOT NULL AS hidden FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]);
+  const rowsNamed = async (name: string) => (await db().owner.query<{ hidden: boolean }>('SELECT hidden_at IS NOT NULL AS hidden FROM config_checkpoints WHERE lower(name) = lower($1) ORDER BY hidden_at NULLS FIRST', [name])).rows;
+
+  it('a deleted checkpoint holds the name the revert would use: the revert still stores its undo point, with (2), and the deleted checkpoint is unchanged', async () => {
+    const name = 'Invented Name Deleted';
+    const id = await target(name);
+    await hold([triedName(name, 1)], true);
+    const answer = await revert(id);
+    expect(await undoRow(answer.undoCheckpointId)).toEqual({ name: triedName(name, 2), kind: 'AUTO_BEFORE_REVERT', hidden: false });
+    expect(await rowsNamed(triedName(name, 1))).toEqual([{ hidden: true }]);
+  });
+
+  it('listed and deleted checkpoints hold the first three names: the undo point is named with (4)', async () => {
+    const name = 'Invented Name Mixed';
+    const id = await target(name);
+    await hold([triedName(name, 1), triedName(name, 3)], false);
+    await hold([triedName(name, 2)], true);
+    const answer = await revert(id);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 4));
+    for (const attempt of [1, 2, 3]) expect(await rowsNamed(triedName(name, attempt))).toHaveLength(1);
+  });
+
+  it('a deleted name in another letter case counts too (the index folds case)', async () => {
+    const name = 'Invented Name Case';
+    const id = await target(name);
+    await hold([triedName(name, 1).toUpperCase()], true);
+    const answer = await revert(id);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 2));
+  });
+
+  it('a purged name is free again: a deleted checkpoint is deleted permanently, and the next revert takes that very name, with no counter', async () => {
+    const name = 'Invented Name Purged';
+    const id = await target(name);
+    await hold([triedName(name, 1)], true);
+    const held = defined((await db().owner.query<{ id: string }>('SELECT id::text AS id FROM config_checkpoints WHERE name = $1', [triedName(name, 1)])).rows[0]).id;
+    await db().runtime.query(
+      `INSERT INTO audit_log (actor_id, actor_label, event, object_type, object_id, object_label, request_id)
+       VALUES ($1::uuid, 'Invented Admin', 'config.checkpoint_deleted', 'config_checkpoint', $2::uuid, 'Checkpoint "Invented"', 'req-0a0b0c0d')`,
+      [admin.user.id, held],
+    );
+    await db().runtime.query(PURGE, [held]);
+    expect(await rowsNamed(triedName(name, 1))).toEqual([]);
+    const answer = await revert(id);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 1));
+  });
+
+  it('999 names held, listed and deleted: the undo point takes the last try, (1000), and the revert commits', async () => {
+    const name = 'Invented Name Last Try';
+    const id = await target(name);
+    const names = Array.from({ length: 999 }, (_, index) => triedName(name, index + 1));
+    await hold(names.filter((_, index) => index % 2 === 0), false);
+    await hold(names.filter((_, index) => index % 2 === 1), true);
+    const answer = await revert(id);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 1000));
+  }, LONG);
+
+  it('999 names held: three round trips for the name, not a thousand (AQP-671 A1): the first insert is refused, one lookup shows which names are held, the insert of the free one commits', async () => {
+    const name = 'Invented Name Three Trips';
+    const id = await target(name);
+    await hold(Array.from({ length: 999 }, (_, index) => triedName(name, index + 1)), false);
+    const real = createConfigCheckpointRepository(db().prisma);
+    const tried: string[] = [];
+    let lookups = 0;
+    const counting: ConfigCheckpointRepository = {
+      ...real,
+      insertAutomaticCheckpoint: (checkpoint, tx) => {
+        tried.push(checkpoint.name);
+        return real.insertAutomaticCheckpoint(checkpoint, tx);
+      },
+      findHeldNamePositions: (names, tx) => {
+        lookups += 1;
+        return real.findHeldNamePositions(names, tx);
+      },
+    };
+    const answer = await revert(id, { at: AT, checkpoints: counting });
+    expect(tried).toEqual([triedName(name, 1), triedName(name, 1000)]);
+    expect(lookups).toBe(1);
+    expect((await undoRow(answer.undoCheckpointId)).name).toBe(triedName(name, 1000));
+  });
+
+  it('all 1000 names held (only a defect can cause it): an integrity error, not a refusal for a name, and everything is taken back', async () => {
+    const name = 'Invented Name Backstop';
+    const id = await target(name);
+    await hold(Array.from({ length: 1000 }, (_, index) => triedName(name, index + 1)), true);
+    const before = await fingerprint();
+    const failure = await revert(id).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toHaveProperty('httpStatus');
+    expect(await fingerprint()).toEqual(before);
+  }, LONG);
+
+  it('with the real clock the same holds: the names of the minute the revert runs in are tried, whatever the minute', async () => {
+    const name = 'Invented Name Clock';
+    const id = await target(name);
+    const first = await revert(id, {});
+    await db().owner.query("UPDATE exchange_rates SET inr_value = '88.8888' WHERE currency = 'USD'");
+    const second = await revert(id, {});
+    const [one, two] = [await undoRow(first.undoCheckpointId), await undoRow(second.undoCheckpointId)];
+    expect(one.name).toMatch(/^Before revert to 'Invented Name Clock', \d\d\/\d\d\/\d{4}, \d\d:\d\d IST( \(2\))?$/);
+    expect(two.name).not.toBe(one.name);
+    expect(two.name.startsWith("Before revert to 'Invented Name Clock', ")).toBe(true);
+  });
+});
+
+describe('ADR-022 Addendum 5 point 1 (DL-962 C30): the password is checked inside the revert transaction, after the plan, on its own connection', () => {
+  const throttleKey = (): string => stepUpThrottleKey(KEY_SECRET, admin.user.id);
+  const failures = async (): Promise<number> => (await db().owner.query<{ failures: number }>('SELECT failures FROM login_throttles WHERE key_hash = $1', [throttleKey()])).rows[0]?.failures ?? 0;
+  const clearThrottle = async (): Promise<void> => void (await db().owner.query('DELETE FROM login_throttles WHERE key_hash = $1', [throttleKey()]));
+  const failingAudit = (): AuditService => ({ ...db().audit, record: () => Promise.reject(new Error('Invented audit failure.')) });
+  let counter = 0;
+  let target = '';
+
+  /** A checkpoint on today's masters, then a master changed to a value no other test uses, so a revert to the checkpoint has something to undo; the step-up count starts at nothing. */
+  async function prepare(): Promise<void> {
+    counter += 1;
+    target = await masterCheckpoint(`Invented Addendum Five ${String(counter)}`);
+    await db().owner.query("UPDATE exchange_rates SET inr_value = $1 WHERE currency = 'USD'", [`${String(90 + counter)}.2468`]);
+    await clearThrottle();
+    asked.count = 0;
+  }
+
+  const requestWith = async (password: string) => ({ password, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() });
+
+  /** True when a write to a master table commits at once, as the runtime role: a lock the revert still held would refuse it within the 200 ms lock timeout (55P03). */
+  async function aMasterWriteCommitsAtOnce(): Promise<boolean> {
+    await db().runtime.query("SET lock_timeout = '200ms'");
+    try {
+      await db().runtime.query("UPDATE exchange_rates SET inr_value = inr_value WHERE currency = 'USD'");
+      return true;
+    } catch (error) {
+      if ((error as { code?: string }).code === LOCK_NOT_AVAILABLE) return false;
+      throw error;
+    } finally {
+      await db().runtime.query('RESET lock_timeout');
+    }
+  }
+
+  const rejectionOf = (promise: Promise<unknown>): Promise<unknown> =>
+    promise.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+  it('(a) a wrong password inside the transaction is 422 StepUpFailed, leaves the failure counted and the locks released (a master write right after it commits without waiting), and writes nothing', async () => {
+    await prepare();
+    const before = await fingerprint();
+    const failure = await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(WRONG)));
+    expect(failure).toBeInstanceOf(StepUpFailed);
+    expect(failure).toMatchObject({ httpStatus: 422 });
+    expect(asked.count).toBe(1);
+    expect(await failures()).toBe(1);
+    expect(await aMasterWriteCommitsAtOnce()).toBe(true);
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('(b) and (d) the sixth try is 429 StepUpLocked, even with the right password, and rolls back the same way: every lock released, the count kept, nothing written', async () => {
+    await prepare();
+    for (let attempt = 0; attempt < 5; attempt += 1) expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(WRONG)))).toBeInstanceOf(StepUpFailed);
+    expect(await failures()).toBe(5);
+    const before = await fingerprint();
+    const failure = await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(RIGHT)));
+    expect(failure).toBeInstanceOf(StepUpLocked);
+    expect(failure).toMatchObject({ httpStatus: 429 });
+    expect(await failures()).toBeGreaterThanOrEqual(5);
+    expect(await aMasterWriteCommitsAtOnce()).toBe(true);
+    expect(await fingerprint()).toEqual(before);
+    await clearThrottle();
+  });
+
+  it('(c) a base that changed before the revert read it is 409 REVERT_BASE_CHANGED with the throttle untouched, and so is a target equal to today (409 NOTHING_TO_REVERT)', async () => {
+    await prepare();
+    // A checkpoint on the disturbed state: reverting to it is nothing to revert.
+    const same = await masterCheckpoint(`Invented Addendum Five same ${String(counter)}`);
+    const before = await fingerprint();
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, { password: WRONG, baseVersion: await latestNumber(), baseMasterState: 'a'.repeat(64) }))).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, { password: WRONG, baseVersion: (await latestNumber()) + 1, baseMasterState: await masterStateNow() }))).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, same, await requestWith(WRONG)))).toMatchObject({ httpStatus: 409, code: 'NOTHING_TO_REVERT' });
+    expect(asked.count).toBe(0);
+    expect(await failures()).toBe(0);
+    expect(await fingerprint()).toEqual(before);
+  });
+
+  it('(f) a right password followed by a failure later in the transaction leaves the throttle cleared and nothing of the revert written', async () => {
+    await prepare();
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(WRONG)))).toBeInstanceOf(StepUpFailed);
+    expect(await rejectionOf(checkpoints.revertToCheckpoint(admin, target, await requestWith(WRONG)))).toBeInstanceOf(StepUpFailed);
+    expect(await failures()).toBe(2);
+    const before = await fingerprint();
+    const failing = buildCheckpoints({ audit: failingAudit() });
+    await expect(failing.revertToCheckpoint(admin, target, await requestWith(RIGHT))).rejects.toThrow('Invented audit failure.');
+    expect(await failures()).toBe(0);
+    expect(await fingerprint()).toEqual(before);
+    expect(await aMasterWriteCommitsAtOnce()).toBe(true);
+  });
+
+  it('while a master writer holds its lock the revert waits for it before it asks for the password: the writer rolled back, the revert goes on to the password; the writer committed, it is 409 and no password was asked (DL-952 C3)', async () => {
+    await prepare();
+    // Rolled back: the revert gets its locks, sees today as the request showed it, and asks for the password (wrong here, so nothing changes).
+    const request = await requestWith(WRONG);
+    await db().owner.query('BEGIN');
+    let outcome: Promise<unknown>;
+    try {
+      await db().owner.query("UPDATE exchange_rates SET inr_value = '71.7100' WHERE currency = 'USD'");
+      outcome = rejectionOf(checkpoints.revertToCheckpoint(admin, target, request));
+      await untilALockWaits(db());
+      expect(asked.count).toBe(0);
+    } finally {
+      await db().owner.query('ROLLBACK');
+    }
+    expect(await outcome).toBeInstanceOf(StepUpFailed);
+    expect(asked.count).toBe(1);
+
+    // Committed: the revert's base is not today's any more.
+    await clearThrottle();
+    asked.count = 0;
+    const second = await requestWith(WRONG);
+    await db().owner.query('BEGIN');
+    let committed: Promise<unknown>;
+    try {
+      await db().owner.query("UPDATE exchange_rates SET inr_value = '72.7200' WHERE currency = 'USD'");
+      committed = rejectionOf(checkpoints.revertToCheckpoint(admin, target, second));
+      await untilALockWaits(db());
+    } finally {
+      await db().owner.query('COMMIT');
+    }
+    expect(await committed).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
+    expect(asked.count).toBe(0);
+    expect(await failures()).toBe(0);
   });
 });

@@ -1,8 +1,10 @@
 /**
  * The words of the Remove price dialog (STORY-06.13 AC-2; UX spec SCR-06 "Remove price (Admin)"), written in the one place the dialog is built from. They are fetched with the dialog, on the first press of the button, and
  * are **not** in the first load of `/estimates/[code]` (NFR-009, ADR-016): nothing in the review's first-load files imports this file. The one figure is the price the Admin is looking at on the page, handed in already written
- * (`formatRupees`), so this file imports nothing. A sentence of the server's (the 409s and the step-up's 422 and 429) is written once in `lib/estimate/*-words.ts` and `lib/auth/step-up.ts` and is not repeated here.
+ * (`formatRupees`), so this file imports only the shared lock sentence (a few bytes of words). A sentence of the server's (the 409s and the step-up's 422 and 429) is written once in `lib/estimate/*-words.ts` and `lib/auth/step-up.ts` and is not repeated here.
  */
+
+import { withSharedLockSentence } from '@/lib/auth/step-up';
 
 export const removeTitle = 'Remove the approved price?';
 
@@ -22,3 +24,6 @@ export const REMOVING_LABEL = 'Removing';
  */
 export const REMOVE_UNCONFIRMED =
   'We could not confirm the removal. It may have gone through, and the page is being updated to show it. If this window stays open, press Remove price again. A price can only be removed once, so pressing again cannot remove it twice.';
+
+/** The lock (429) as the dialog says it (ux-spec 0.88 item 12): the server's sentence, that the price was not removed, then the shared sentence. The lock is checked before the action starts, so the words are true in every case they appear. */
+export const removeLockedMessage = (serverSentence: string): string => withSharedLockSentence(`${serverSentence} The price was not removed.`);

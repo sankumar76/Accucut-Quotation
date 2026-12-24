@@ -104,7 +104,7 @@ export function createConfigRevertPreviewService({ configurations, checkpoints, 
             targetMasters,
             rates: withMasters ? [] : (await masters.listProcessItemNames(tx)).map(({ id, name }) => ({ id, name })),
             openEstimatesByMaterial: used.openByMaterial,
-            heldNames: withMasters ? await masterRevert.listHeldNames(tx) : { materials: [], treatments: [] },
+            heldNames: targetMasters !== null ? await masterRevert.listHeldNames(targetMasters.materials.map((row) => row.id), tx) : { materials: [], treatments: [] },
           });
 
           const base: RevertBase = { version: current.number, masterState: currentMasters === null ? null : hashMasterSnapshot(currentMasters) };

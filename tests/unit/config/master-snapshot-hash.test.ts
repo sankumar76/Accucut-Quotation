@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { canonicalJson, hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { canonicalJson, digestMasterSnapshot, hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
 import type { MasterSnapshot } from '@/lib/config/master-snapshot';
 
 /**
@@ -114,5 +114,46 @@ describe('AC-C31-5: the hash of a master snapshot', () => {
     expect(hashMasterSnapshot(deleted)).not.toBe(base);
     const renamed = snapshot({ processItems: [{ id: ITEM_ONE, name: 'Invented item uno', unit: 'per piece', defaultValue: '1.5000' }, { id: ITEM_TWO, name: 'Invented item two', unit: 'percent', defaultValue: '0.0000' }] });
     expect(hashMasterSnapshot(renamed)).not.toBe(base);
+  });
+});
+
+describe('AQP-671 A3 (architect analysis): the canonical text and the hash are worked out once for one snapshot object', () => {
+  it('gives the canonical text and the hash together, the same as the two functions on their own', () => {
+    const state = snapshot();
+    const digest = digestMasterSnapshot(state);
+    expect(digest.canonical).toBe(canonicalJson(state));
+    expect(digest.hash).toBe(hashMasterSnapshot(state));
+    expect(digest.hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('returns the one digest for the one object, and works the text out once (the hash of 25,000 cells is 0.2 s a time)', () => {
+    const state = snapshot();
+    const stringify = vi.spyOn(JSON, 'stringify');
+    try {
+      const first = digestMasterSnapshot(state);
+      const second = digestMasterSnapshot(state);
+      const third = digestMasterSnapshot(state);
+      expect(second).toBe(first);
+      expect(third).toBe(first);
+      expect(hashMasterSnapshot(state)).toBe(first.hash);
+      expect(stringify).toHaveBeenCalledTimes(1);
+    } finally {
+      stringify.mockRestore();
+    }
+  });
+
+  it('keys on the object and not on what it holds: an equal copy has its own digest with the same text and hash, and a changed copy has another hash', () => {
+    const state = snapshot();
+    const copy = structuredClone(state);
+    const changed = snapshot({ treatments: [{ id: '00000000-0000-4000-8000-0000000000b1', name: 'Invented treatment two' }] });
+    expect(digestMasterSnapshot(copy)).not.toBe(digestMasterSnapshot(state));
+    expect(digestMasterSnapshot(copy)).toEqual(digestMasterSnapshot(state));
+    expect(digestMasterSnapshot(changed).hash).not.toBe(digestMasterSnapshot(state).hash);
+  });
+
+  it('does not keep a digest for a snapshot that fails: an undefined member throws every time', () => {
+    const bad = { ...snapshot(), exchangeRates: [{ currency: 'EUR', inrValue: undefined }] } as unknown as MasterSnapshot;
+    expect(() => digestMasterSnapshot(bad)).toThrow(/undefined/);
+    expect(() => digestMasterSnapshot(bad)).toThrow(/undefined/);
   });
 });

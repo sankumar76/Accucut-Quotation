@@ -5,7 +5,11 @@ import { roleLabel } from '../../lib/auth/roles';
 import { CUSTOMER_LIST_FILE_NAME } from '../../lib/export/customer-list-file-name';
 import { describeDeleteAfter, describeDeleteBefore } from '../../lib/config/field-delete-audit';
 import { describeInsertAudit, describeInsertBefore } from '../../lib/config/field-insert-audit';
-import { describeRevertAfter, describeRevertBefore } from '../../lib/config/revert';
+import { CHECKPOINT_KINDS, CHECKPOINT_SCOPES, describeCheckpointHide } from '../../lib/config/checkpoint-delete';
+import { describeCheckpointPurge } from '../../lib/config/checkpoint-purge';
+import { describeCheckpointRestore } from '../../lib/config/checkpoint-restore';
+import { describeRevertBefore } from '../../lib/config/revert';
+import { describeRevertEntryAfter } from '../../lib/config/revert-audit';
 import { MAX_REASON_LENGTH } from '../../lib/estimate/approve-price';
 import { IGNORE_REMARKS_MAX_LENGTH } from '../../lib/estimate/ignore-words';
 import { MAX_ENTRY_FIELDS } from '../../lib/estimate/input-change';
@@ -533,18 +537,50 @@ const deletedAfterState = z.strictObject({
 
 /** STORY-08.06: what a revert keeps (`config.reverted`). Before is the version that was current; after is the version the revert made and the one it copied. Numbers only. */
 const revertedBeforeState = z.strictObject({ version: z.number().int().positive() });
-/** One list's counts of what a revert changed (CR-03): numbers only. */
-const revertedListCounts = z.strictObject({ changed: z.number().int().nonnegative(), added: z.number().int().nonnegative(), removed: z.number().int().nonnegative() });
+/** The `after` of an entry written before CR-03, and of the R2 revert until C3-3a replaces it: the version made and the one copied. It stays valid for good, because the log is immutable and those entries stay readable. */
+const revertedAfterLegacy = z.strictObject({ version: z.number().int().positive(), copiedFrom: z.number().int().positive() });
+/** Most rows one list can change: far above NFR-011's ceiling of 25,000 rate rows, so a corrupt count is refused and a real one never is. */
+const REVERT_COUNT_MAX = 1_000_000;
+const revertCount = z.number().int().min(0).max(REVERT_COUNT_MAX);
+const revertListCounts = z.strictObject({ changed: revertCount, added: revertCount, removed: revertCount });
+/** An exchange rate is never added or removed by a revert (a rate the checkpoint had as "not set" is kept), so those two counts can only be 0. */
+const revertExchangeCounts = z.strictObject({ changed: revertCount, added: z.literal(0), removed: z.literal(0) });
 /**
- * CR-03 (AQP-671): `copiedFrom` is `null` when the revert changed master data only (the configuration was the same, so no version was made and `version` is the one that stayed). `masters` and `undoCheckpointId` are
- * absent from an entry made before CR-03, so they default to `null` on read, and are `null` / present for one made now: the counts per list, and the ID of the automatic checkpoint that undoes the revert.
+ * CR-03 (AQP-673, C3-4; ADR-022 Decision 3 "Audit"): what a revert with master data keeps in `after`. Counts per list and whether the target held master data: no key for a rate, a price, a name or a formula (NFR-002, NFR-042).
+ * `copiedFrom` is null when the set-up did not change, so no new version was made. `masters` and `counts` go together: `counts` is present exactly for a target that holds master data.
  */
-const revertedAfterState = z.strictObject({
-  version: z.number().int().positive(),
-  copiedFrom: z.number().int().positive().nullable(),
-  masters: z.strictObject({ processRates: revertedListCounts, customerRates: revertedListCounts, materials: revertedListCounts, treatments: revertedListCounts, exchangeRates: revertedListCounts }).nullable().default(null),
-  undoCheckpointId: z.uuid().nullable().default(null),
-});
+const revertedAfterWithMasters = z
+  .strictObject({
+    version: z.number().int().positive(),
+    copiedFrom: z.number().int().positive().nullable(),
+    masters: z.boolean(),
+    counts: z
+      .strictObject({ processRates: revertListCounts, customerRates: revertListCounts, materials: revertListCounts, treatments: revertListCounts, exchangeRates: revertExchangeCounts })
+      .nullable(),
+  })
+  .refine((after) => after.masters === (after.counts !== null), { message: 'counts are present exactly when the target holds master data' });
+const revertedAfterState = z.union([revertedAfterLegacy, revertedAfterWithMasters]);
+
+/**
+ * CR-03 C3-7 (AQP-675), `config.checkpoint_hidden`: what a Delete of a checkpoint keeps. Before is the kind of checkpoint, what it held as a word (never a value) and that it was listed; after is that it is not. The
+ * object is the checkpoint, so its name is in the label and its ID is the entry's own object ID. No key exists for a rate, a formula, a price or a snapshot (NFR-042).
+ */
+const checkpointHiddenBeforeState = z.strictObject({ kind: z.enum(CHECKPOINT_KINDS), scope: z.enum(CHECKPOINT_SCOPES), listed: z.literal(true) });
+const checkpointHiddenAfterState = z.strictObject({ listed: z.literal(false) });
+
+/**
+ * CR-03 C3-8 (AQP-678), `config.checkpoint_restored`: what a Restore keeps. Before is the kind of checkpoint and when it was deleted; after is that it is listed again. The object is the checkpoint, so its name is in the
+ * label and its ID is the entry's own object ID. No key exists for a rate, a formula, a price or a snapshot (NFR-042).
+ */
+const checkpointRestoredBeforeState = z.strictObject({ kind: z.enum(['MANUAL', 'AUTO_BEFORE_REVERT']), deletedAt: z.iso.datetime() });
+const checkpointRestoredAfterState = z.strictObject({ listed: z.literal(true) });
+
+/**
+ * CR-03 C3-9 (AQP-679), `config.checkpoint_deleted`: what a permanent delete keeps. Before is the kind of checkpoint and the two dates (when it was saved and when it was deleted); after is only that it is erased from the
+ * portal. The object is the checkpoint, so its name is in the label. The entry outlives the checkpoint (no foreign key), and no key exists for a rate, a formula, a price or a snapshot (NFR-042).
+ */
+const checkpointDeletedBeforeState = z.strictObject({ kind: z.enum(['MANUAL', 'AUTO_BEFORE_REVERT']), savedAt: z.iso.datetime(), deletedAt: z.iso.datetime() });
+const checkpointDeletedAfterState = z.strictObject({ erased: z.literal(true) });
 
 export const AUDIT_EVENTS = {
   // ---- Wired in this story: the six user events of the Users screen (STORY-01.04) -----------------------------------------
@@ -783,7 +819,47 @@ export const AUDIT_EVENTS = {
     status: 'wired',
     before: revertedBeforeState,
     after: revertedAfterState,
-    describe: (before, after) => ({ before: describeRevertBefore(before), after: describeRevertAfter(after) }),
+    describe: (before, after) => ({ before: describeRevertBefore(before), after: describeRevertEntryAfter(after) }),
+  }),
+
+  // ---- Wired in CR-03 C3-7 (AQP-675): a checkpoint deleted (hidden) --------------------------------------------------------------
+  // One entry per Delete, written **before** the one-row `UPDATE` that hides the checkpoint, in the same transaction: the database refuses a hide that has no such entry (ADR-022 Addendum 2 point 1.3, `config_checkpoints_guard_update`).
+  // The object is the checkpoint (`Checkpoint "Before AY insert"`), whose ID the guard counts the entries by. The key is the text of `CHECKPOINT_HIDDEN_EVENT`, which `tests/unit/config/checkpoint-hide-audit.test.ts` pins.
+  'config.checkpoint_hidden': defineEvent({
+    objectType: 'config_checkpoint',
+    category: 'config_change',
+    kindLabel: 'Checkpoint delete',
+    status: 'wired',
+    before: checkpointHiddenBeforeState,
+    after: checkpointHiddenAfterState,
+    describe: describeCheckpointHide,
+  }),
+
+  // ---- Wired in CR-03 C3-8 (AQP-678): a checkpoint restored (put back in the list) ---------------------------------------------
+  // One entry per Restore, written **before** the one-row `UPDATE` that shows the checkpoint again, in the same transaction: the database refuses a restore whose `config.checkpoint_restored` entry is not written yet
+  // (ADR-022 Addendum 2 point 1.3, `config_checkpoints_guard_update`). The object is the checkpoint (`Checkpoint "Before AY insert"`). The key is the text of `CHECKPOINT_RESTORED_EVENT`, which
+  // `tests/unit/config/checkpoint-restore-audit.test.ts` pins.
+  'config.checkpoint_restored': defineEvent({
+    objectType: 'config_checkpoint',
+    category: 'config_change',
+    kindLabel: 'Checkpoint restore',
+    status: 'wired',
+    before: checkpointRestoredBeforeState,
+    after: checkpointRestoredAfterState,
+    describe: (before) => describeCheckpointRestore(before),
+  }),
+
+  // ---- Wired in CR-03 C3-9 (AQP-679): a checkpoint deleted permanently ---------------------------------------------------------
+  // One entry per permanent delete, written **before** the call of `purge_hidden_checkpoint(uuid)`, in the same transaction: the delete guard of the database refuses the row's removal unless this entry for the
+  // checkpoint exists (ADR-022 Addendum 2 point 2). The key is the text of `CHECKPOINT_DELETED_EVENT`, which `tests/unit/config/checkpoint-purge-audit.test.ts` pins. The entry stays when the checkpoint is gone.
+  'config.checkpoint_deleted': defineEvent({
+    objectType: 'config_checkpoint',
+    category: 'config_change',
+    kindLabel: 'Checkpoint permanent delete',
+    status: 'wired',
+    before: checkpointDeletedBeforeState,
+    after: checkpointDeletedAfterState,
+    describe: (before) => describeCheckpointPurge(before),
   }),
 
   // ---- Declared for later stories: each adds the call, the shapes, the words and the test --------------------------------

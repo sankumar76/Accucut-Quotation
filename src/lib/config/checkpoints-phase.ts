@@ -1,6 +1,6 @@
 import type { Outcome } from '../api-client';
 import { isRecord } from '../api-client';
-import { CHECKPOINT_SAME_STATE_CODE, REVERT_BASE_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
+import { CHECKPOINT_NAME_TAKEN_CODE, CHECKPOINT_SAME_STATE_CODE, REVERT_BASE_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
 
 import { stepUpFailedLine, stepUpLockedLine } from './checkpoint';
 import type { CheckpointRow, RevertedCheckpoint } from './checkpoints-client';
@@ -25,7 +25,8 @@ export type RevertPhase =
 
 export type SaveChange =
   | { readonly saved: CheckpointRow }
-  | { readonly nameError: string }
+  /** The sentence for the name field. `inDeleted` is true only when the server said (`where: 'deleted'`) that a deleted checkpoint holds the name: the screen then offers the way to Deleted checkpoints. */
+  | { readonly nameError: string; readonly inDeleted?: true }
   /** A checkpoint holds this state already (409 `CHECKPOINT_SAME_STATE`): the warning names it, and the Admin saves anyway or does not. Nothing was written. */
   | { readonly sameState: { readonly name: string } }
   | { readonly unconfirmed: true };
@@ -36,7 +37,7 @@ function sameAsName(body: Readonly<Record<string, unknown>>): string | null {
   return isRecord(sameAs) && typeof sameAs['name'] === 'string' && sameAs['name'] !== '' ? sameAs['name'] : null;
 }
 
-/** After `POST /config/checkpoints`. A same-state refusal is the warning; any other refusal is said under the name field, in the server's words. */
+/** After `POST /config/checkpoints`. A same-state refusal is the warning; any other refusal is said under the name field, in the server's words, and a name in Deleted checkpoints also says so by its `where` member (DL-959), never by its words. */
 export function phaseAfterSave(outcome: Outcome<CheckpointRow>): SaveChange {
   if (outcome.status === 'ok') return { saved: outcome.value };
   if (outcome.status === 'failed') return { unconfirmed: true };
@@ -44,7 +45,9 @@ export function phaseAfterSave(outcome: Outcome<CheckpointRow>): SaveChange {
     const name = sameAsName(outcome.body);
     if (name !== null) return { sameState: { name } };
   }
-  return { nameError: outcome.fields['name'] ?? outcome.title };
+  const nameError = outcome.fields['name'] ?? outcome.title;
+  if (outcome.code === CHECKPOINT_NAME_TAKEN_CODE && outcome.body['where'] === 'deleted') return { nameError, inDeleted: true };
+  return { nameError };
 }
 
 export type RevertChange = { readonly reverted: RevertedCheckpoint } | { readonly phase: RevertPhase; readonly passwordError: string | null; readonly stale: boolean };

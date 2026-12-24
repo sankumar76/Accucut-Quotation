@@ -41,9 +41,10 @@ interface Answer {
   readonly body: unknown;
 }
 
-const problem = (status: number, code: string, title: string): Answer => ({ status, body: { type: 'about:blank', title, status, code, requestId: 'req-00000000' } });
+const problem = (status: number, code: string, title: string, extra: Record<string, unknown> = {}): Answer => ({ status, body: { type: 'about:blank', title, status, code, requestId: 'req-00000000', ...extra } });
 const WRONG_PASSWORD = problem(422, 'STEP_UP_FAILED', 'That password is not correct.');
-const NAME_TAKEN = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name already exists. Names must be unique.');
+const NAME_TAKEN = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name already exists. Names must be unique.', { where: 'listed' });
+const NAME_IN_DELETED = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name is in Deleted checkpoints.', { where: 'deleted' });
 const COUNTS = (changed: number, added: number, removed: number) => ({ changed, added, removed });
 const MASTER_COUNTS = { processRates: COUNTS(2, 0, 0), customerRates: COUNTS(0, 0, 0), materials: COUNTS(1, 1, 1), treatments: COUNTS(0, 2, 0), exchangeRates: COUNTS(3, 0, 0) };
 const ESTIMATE_COUNTS = { draft: 2, prepared: 1, lockedBlocked: 2 };
@@ -157,7 +158,8 @@ test.describe('the Admin', () => {
     await openCheckpoints(page);
     await expect(page.getByRole('heading', { name: 'Current configuration' })).toBeVisible();
     await expect(page.getByRole('term').filter({ hasText: 'Version' })).toBeVisible();
-    await expect(page.getByText('02/11/2026, 11:30 IST by Meera Iyer')).toBeVisible();
+    // Exact: a card for the row of version 9 says "Saved 02/11/2026, 11:30 IST by Meera Iyer", which a part-text match would also find (strict mode).
+    await expect(page.getByText('02/11/2026, 11:30 IST by Meera Iyer', { exact: true })).toBeVisible();
     await expect(page.getByText('3 estimates')).toBeVisible();
 
     // Newest first; the row that names version 9 has the tag "Current" and no Revert, the others have a Revert named for the checkpoint.
@@ -167,10 +169,11 @@ test.describe('the Admin', () => {
     await expect(revertButton(page, 'Before AY insert')).toBeVisible();
     await expect(revertButton(page, 'Original configuration')).toBeVisible();
     await expect(page.locator('[data-item-id]:visible').getByText('Current', { exact: true })).toBeVisible();
-    // The seed checkpoint has no person, says it was made when the portal was installed, and is always kept. There is no "What it holds" column.
+    // The seed checkpoint (the server's `protected` flag) has no person: the mock-up (ux-spec 0.88) shows "Made when the portal was installed" with its date under it (after a comma on a card), no "by" line and no hidden words about a person. It is always kept. There is no "What it holds" column.
     const seed = page.locator('[data-item-id]:visible').filter({ hasText: 'Original configuration' });
-    await expect(seed).toContainText('No person');
-    await expect(seed).toContainText('Made when the portal was installed');
+    await expect(seed).toContainText(/Made when the portal was installed,?\s*20\/10\/2026, 10:00 IST/);
+    await expect(seed).not.toContainText('No person');
+    await expect(seed).not.toContainText(/\bby\b/);
     await expect(seed.getByText('Always kept')).toBeVisible();
     await expect(page.getByText('What it holds')).toHaveCount(0);
     await expect(page.getByText('Configuration version 7')).toHaveCount(0);
@@ -268,6 +271,9 @@ test.describe('the Admin', () => {
     await expect(page.getByText('Enter a name for this checkpoint.')).toBeVisible();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(field).toBeFocused();
+    // Name missing is drawn like the other refusals of the name: the notice above the form, and no link.
+    await expect(page.getByRole('alert').filter({ hasText: 'Choose a different name.' })).toContainText('Nothing was saved.');
+    await expect(page.getByRole('link', { name: 'Open Deleted checkpoints' })).toHaveCount(0);
     expect(sent).toEqual([]);
   });
 
@@ -280,6 +286,9 @@ test.describe('the Admin', () => {
     await page.getByRole('button', { name: 'Save checkpoint' }).click();
     await expect(page.getByText('A checkpoint with this name already exists. Names must be unique.')).toBeVisible();
     await expect(field).toBeFocused();
+    // The danger notice of ux-spec 0.87 stands above the form, and a name in the list has no link (DL-959).
+    await expect(page.getByRole('alert').filter({ hasText: 'Choose a different name.' })).toContainText('Nothing was saved.');
+    await expect(page.getByRole('link', { name: 'Open Deleted checkpoints' })).toHaveCount(0);
     // The name is sent trimmed and with single spaces, so the server compares what will be stored.
     expect(sent).toEqual([{ name: 'after rework column', confirmSameState: false }]);
 
@@ -291,6 +300,27 @@ test.describe('the Admin', () => {
       { name: 'after rework column', confirmSameState: false },
       { name: 'After rework column 2', confirmSameState: false },
     ]);
+  });
+
+  test('DL-959: a name that is in Deleted checkpoints is the delivery lead\'s sentence under the field and a notice with the link Open Deleted checkpoints (to the Deleted checkpoints address), which typing another name takes away', async ({ page }) => {
+    await answerReads(page);
+    const { sent } = await answerSave(page, [NAME_IN_DELETED]);
+    await openCheckpoints(page);
+    const field = page.getByLabel('Save as a checkpoint');
+    await field.fill('Before AY insert');
+    await page.getByRole('button', { name: 'Save checkpoint' }).click();
+    await expect(page.getByText('A checkpoint with this name is in Deleted checkpoints.')).toBeVisible();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    const notice = page.getByRole('alert').filter({ hasText: 'Choose a different name.' });
+    await expect(notice).toContainText('Nothing was saved.');
+    const link = notice.getByRole('link', { name: 'Open Deleted checkpoints' });
+    await expect(link).toHaveAttribute('href', '/config/checkpoints/deleted');
+    expect(sent).toEqual([{ name: 'Before AY insert', confirmSameState: false }]);
+    // Typing another name takes the refusal away, the notice and the link with it.
+    await field.fill('Before AY insert 2');
+    await expect(page.getByRole('link', { name: 'Open Deleted checkpoints' })).toHaveCount(0);
+    await expect(page.getByText('Choose a different name.')).toHaveCount(0);
   });
 
   test('AC-C35-1, AC-C35-3, AC-C35-7: Revert opens at once and checks; the counts come before the password; a wrong password is announced under the field and emptied; the right one is sent on the base the check showed, closes the dialog and moves focus to the success notice with its counts and "Undo this revert"; axe 0', async ({ page }) => {

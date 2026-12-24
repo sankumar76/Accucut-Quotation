@@ -15,8 +15,13 @@ export const CHECKPOINT_NAME_MAX_LENGTH = 100;
 
 export const CHECKPOINT_NAME_REQUIRED_MESSAGE = 'Enter a name for this checkpoint.';
 export const CHECKPOINT_NAME_TOO_LONG_MESSAGE = `Use ${String(CHECKPOINT_NAME_MAX_LENGTH)} characters or fewer.`;
-/** The 409 `CHECKPOINT_NAME_TAKEN` (the masters' pattern, AC-2). */
+/** The 409 `CHECKPOINT_NAME_TAKEN` for a name that a listed checkpoint has (the masters' pattern, AC-2). */
 export const CHECKPOINT_NAME_TAKEN_MESSAGE = 'A checkpoint with this name already exists. Names must be unique.';
+/** The 409 `CHECKPOINT_NAME_TAKEN` for a name that a deleted checkpoint has (DL-959; the delivery lead's words, with the full stop). It names no checkpoint. */
+export const CHECKPOINT_NAME_IN_DELETED_MESSAGE = 'A checkpoint with this name is in Deleted checkpoints.';
+
+/** The address of the Deleted checkpoints view (ux-spec SCR-21 item 11; the API's own family is `/api/v1/config/checkpoints/deleted`). The refused name's link goes here. */
+export const DELETED_CHECKPOINTS_PATH = '/config/checkpoints/deleted';
 
 /** The one form in which a name is stored and compared: compatibility forms folded, surrounding spaces removed and every run of white space one space. */
 export function canonicalCheckpointName(value: string): string {
@@ -33,8 +38,8 @@ export function checkCheckpointName(typed: string): CheckpointNameCheck {
   return checked.value === null ? { ok: false, message: CHECKPOINT_NAME_REQUIRED_MESSAGE } : { ok: true, name: checked.value };
 }
 
-/** 409 `NOTHING_TO_REVERT` (AC-4): the checkpoint holds the same configuration as the current one. No password was asked for. */
-export const NOTHING_TO_REVERT_MESSAGE = 'This checkpoint is the same as the current configuration.';
+/** 409 `NOTHING_TO_REVERT` (AC-4; ux-spec 0.88 words): a revert to this checkpoint would change neither the configuration nor the master data. Not "the same as now": a customer or an exchange rate added after the checkpoint is not undone, and is not the same. No password was asked for. */
+export const NOTHING_TO_REVERT_MESSAGE = 'A revert to this checkpoint would change nothing.';
 
 /** 409 `CONFIG_VERSION_CHANGED` for a revert: another save came first (AC-4). Nothing was reverted and nothing was overwritten. */
 export function revertVersionChangedMessage(currentVersion: number): string {

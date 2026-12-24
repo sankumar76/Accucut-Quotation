@@ -37,6 +37,10 @@ export const sameStateSentence = (earlierName: string, newName: string): string 
   `The fields, formulas and master data are the same as in checkpoint "${earlierName}". Save "${newName}" anyway?`;
 export const SAVE_ANYWAY = 'Save anyway';
 export const DO_NOT_SAVE = 'Do not save';
+/** A refused name: the notice above the form (ux-spec 0.87, states Name missing, Name already used and Name in Deleted checkpoints) and the link of the last. The sentence under the field is the server's. */
+export const CHOOSE_ANOTHER_NAME = 'Choose a different name.';
+export const NOTHING_SAVED = 'Nothing was saved.';
+export const DELETED_CHECKPOINTS_LINK = 'Open Deleted checkpoints';
 export const SAVE_UNCONFIRMED = 'The portal did not answer, so it is not known whether the checkpoint was saved. Look at the list before you try again.';
 
 /** The list. */

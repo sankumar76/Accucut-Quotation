@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { customersToDefault } from '@/lib/config/revert-plan';
 import type { MasterSnapshot } from '@/lib/config/master-snapshot';
 import { createMasterRevertRepository, MASTER_APPLY_STEPS, MASTER_LOCK_ORDER, type MasterApplyStep } from '@/server/repositories/master-revert-repository';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
@@ -122,7 +123,10 @@ async function disturb(world: World): Promise<{ readonly lateCustomer: string; r
 async function apply(target: MasterSnapshot, afterStep?: (step: MasterApplyStep) => void): Promise<void> {
   await db.transactions.run(async (tx) => {
     await repository().lockMasters(tx);
-    await repository().applyMasterSnapshot(target, admin, tx, afterStep === undefined ? {} : { afterStep });
+    const today = await builder().readMasterSnapshot(tx);
+    // The apply reads the customer cells from the stored row (AQP-671 A4), so the target is stored first, as the revert's own target is.
+    const { id: snapshotId } = await builder().upsertMasterSnapshot(tx, target, admin);
+    await repository().applyMasterSnapshot(target, admin, tx, { snapshotId, customersToDefault: customersToDefault(today, target), ...(afterStep === undefined ? {} : { afterStep }) });
   });
 }
 
@@ -155,8 +159,9 @@ describe('AC-C33a-2: an apply makes the five masters equal the target', () => {
     const after = await read();
     expect(hashMasterSnapshot(withoutLate(after, late))).toBe(hashMasterSnapshot(withoutLate(target, late)));
     expect(withoutLate(after, late)).toEqual(withoutLate(target, late));
-    // The material added after is still listed, now deleted: the state is not the target's byte for byte, and a plan against the target sees nothing left to do.
-    expect(after.materials.find((row) => row.id === lateMaterial)?.deletedAt).not.toBeNull();
+    // The material added after is soft-deleted in the table (read from the table: a snapshot that no longer lists the row would answer undefined, and undefined passes not.toBeNull(); ADR-022 Addendum 4, DL-961 C22).
+    const late_ = await one<{ deleted: boolean }>('SELECT deleted_at IS NOT NULL AS deleted FROM materials WHERE id = $1::uuid', [lateMaterial]);
+    expect(late_.deleted).toBe(true);
   });
 
   it('process items come back with their original IDs, and the item added after goes with its customer rates', async () => {
@@ -240,6 +245,37 @@ describe('AC-C33a-2: an apply makes the five masters equal the target', () => {
     const target = await read();
     const before = await fingerprint();
     await apply(target);
+    expect(await fingerprint()).toEqual(before);
+  });
+});
+
+describe('AQP-671 A4 (architect analysis): the customer cells are read from the stored snapshot, not sent again', () => {
+  it('restores the cells of the stored row by its ID even when the call carries no cells of its own: a changed cell is put back, a cell added after is removed', async () => {
+    const world = await buildWorld();
+    const target = await read();
+    await db.owner.query("UPDATE customer_rates SET value = '6.5000' WHERE customer_id = $1::uuid AND process_item_id = $2::uuid", [world.customers.second, world.items.two]);
+    const lateItem = await addItem(`Invented ${world.tag} process cell late`, '4.0000');
+    await db.transactions.run(async (tx) => {
+      await repository().lockMasters(tx);
+      const { id: snapshotId } = await builder().upsertMasterSnapshot(tx, target, admin);
+      await repository().applyMasterSnapshot({ ...target, customerRates: [] }, admin, tx, { snapshotId, customersToDefault: [] });
+    });
+    const cell = async (customer: string, item: string): Promise<string | undefined> => (await db.owner.query<{ value: string }>('SELECT value::text AS value FROM customer_rates WHERE customer_id = $1::uuid AND process_item_id = $2::uuid', [customer, item])).rows[0]?.value;
+    expect(await cell(world.customers.second, world.items.two)).toBe(defined(target.customerRates.find((row) => row.customerId === world.customers.second)).rates[world.items.two]);
+    // The item added after is not in the stored row, so its cells go with its removal (step 1), not with the cells step.
+    expect(await cell(world.customers.second, lateItem)).toBeUndefined();
+  });
+
+  it('refuses an ID that names no stored snapshot, before it writes anything', async () => {
+    await buildWorld();
+    const target = await read();
+    const before = await fingerprint();
+    await expect(
+      db.transactions.run(async (tx) => {
+        await repository().lockMasters(tx);
+        await repository().applyMasterSnapshot(target, admin, tx, { snapshotId: '00000000-0000-4000-8000-00000000dead', customersToDefault: [] });
+      }),
+    ).rejects.toThrow(/snapshot/i);
     expect(await fingerprint()).toEqual(before);
   });
 });
@@ -350,10 +386,22 @@ describe('AC-C33a-1: the reads the refusal needs', () => {
     await db.owner.query("INSERT INTO treatments (name, is_system) VALUES ($1, true)", [`Invented ${tag} system treatment`]);
     await db.owner.query("INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate, is_hidden) VALUES ($1, 'Invented considered', '1.0000', '7.8000', '5.0000', true)", [`Invented ${tag} hidden material`]);
     const ordinary = await addTreatment(`Invented ${tag} ordinary treatment`);
-    const held = await repository().listHeldNames();
+    const held = await repository().listHeldNames([]);
     expect(held.treatments).toContain(`Invented ${tag} system treatment`);
     expect(held.materials).toContain(`Invented ${tag} hidden material`);
     expect(held.treatments).not.toContain(`Invented ${tag} ordinary treatment`);
     expect(ordinary).toEqual(expect.any(String));
+  });
+
+  it('ADR-022 Addendum 4 point 5: also the names of soft-deleted materials the target does not hold, and not one the target holds (it comes back as itself)', async () => {
+    const tag = `D${String((tagNumber += 1))}`;
+    const gone = await addMaterial(`Invented ${tag} deleted and not held`, '1.0000', true);
+    const comesBack = await addMaterial(`Invented ${tag} deleted and held`, '1.0000', true);
+    const live = await addMaterial(`Invented ${tag} live`, '1.0000');
+    const held = await repository().listHeldNames([comesBack, live]);
+    expect(held.materials).toContain(`Invented ${tag} deleted and not held`);
+    expect(held.materials).not.toContain(`Invented ${tag} deleted and held`);
+    expect(held.materials).not.toContain(`Invented ${tag} live`);
+    expect(gone).toEqual(expect.any(String));
   });
 });
