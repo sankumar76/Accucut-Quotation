@@ -49,6 +49,7 @@ vi.mock('@/server/composition', async () => {
     getConfigEditService: () => shared.configEditService,
     getConfigStructureService: () => shared.configStructureService,
     getConfigCheckpointService: () => shared.configCheckpointService,
+    getDeletedCheckpointService: () => shared.deletedCheckpointService,
     getSettingsService: () => shared.settingsService,
     getCalculationService: () => shared.calculationService,
     getEstimateReviewService: () => shared.estimateReviewService,

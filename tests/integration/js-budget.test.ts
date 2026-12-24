@@ -34,8 +34,8 @@ import {
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const APP_PATHS = ['/(portal)/page', '/(portal)/about/page', '/(portal)/account/page', '/(portal)/queue/page', '/(portal)/design-system/page', '/(portal)/users/page', '/(portal)/audit/page', '/(portal)/config/fields/page', '/(portal)/settings/page','/(portal)/masters/materials/page', '/(portal)/masters/process/page', '/(public)/sign-in/page', '/_not-found/page', '/api/auth/[...nextauth]/route'];
-// The rows the check writes: one per page of the route manifest (25) and the `not-found` row. A new page changes this number, and then it is changed here on purpose (tests/unit/js-budget-routes.test.ts pins the pages).
-const ROWS = 26;
+// The rows the check writes: one per page of the route manifest (26) and the `not-found` row. A new page changes this number, and then it is changed here on purpose (tests/unit/js-budget-routes.test.ts pins the pages).
+const ROWS = 27;
 const OVERRUN_BYTES = 210_000;
 const LIMIT = 200_000;
 
@@ -62,6 +62,8 @@ const healthyPages = (): Record<string, StubPage> => ({
   '/config/fields/new': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   // STORY-08.06: SCR-21 has no dynamic segment either, so it is measured at its own address and needs no record.
   '/config/checkpoints': { signedIn: { status: 200, html: pageNaming('shell.js') } },
+  // CR-03 C3-8: Deleted checkpoints has no dynamic segment either, so it is measured at its own address and needs no record.
+  '/config/checkpoints/deleted': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   '/masters/customers': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   '/masters/customers/new': { signedIn: { status: 200, html: pageNaming('shell.js') } },
   [`/masters/customers/${STUB_CUSTOMER_ID}`]: { signedIn: { status: 200, html: pageNaming('shell.js') } },
@@ -252,7 +254,7 @@ describe('the entry point scripts/check-js-budget.ts', () => {
     expect(passing.code).toBe(0);
     expect(passing.summary).toContain('### JS budget (NFR-009)');
     expect(passing.summary).toContain('| Route | Result | Viewer | Files | Raw bytes | Gzip bytes | Limit | Headroom | Note |');
-    for (const route of ['/', '/about', '/account', '/assign', '/audit', '/config/checkpoints', '/config/fields', '/config/fields/[id]/formula', '/config/fields/new', '/design-system', '/estimates/[code]', '/estimates/[code]/costs/[slNo]', '/estimates/[code]/export', '/forgot-password', '/masters/customers', '/masters/customers/[id]', '/masters/customers/new', '/masters/materials', '/masters/process', '/queue', '/reset-password', '/settings', '/sign-in', '/users', 'not-found']) expect(passing.summary).toContain(`| ${route} | pass |`);
+    for (const route of ['/', '/about', '/account', '/assign', '/audit', '/config/checkpoints', '/config/checkpoints/deleted', '/config/fields', '/config/fields/[id]/formula', '/config/fields/new', '/design-system', '/estimates/[code]', '/estimates/[code]/costs/[slNo]', '/estimates/[code]/export', '/forgot-password', '/masters/customers', '/masters/customers/[id]', '/masters/customers/new', '/masters/materials', '/masters/process', '/queue', '/reset-password', '/settings', '/sign-in', '/users', 'not-found']) expect(passing.summary).toContain(`| ${route} | pass |`);
     expect(passing.summary).toContain(`all ${ROWS} rows are within their limit`);
   });
 

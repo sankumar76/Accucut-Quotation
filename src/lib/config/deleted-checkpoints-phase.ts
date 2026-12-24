@@ -1,0 +1,37 @@
+import type { Outcome } from '../api-client';
+import { CHECKPOINT_BUSY_CODE, CHECKPOINT_NOT_FOUND_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
+
+import { stepUpFailedLine } from './checkpoint';
+import type { RestoredCheckpoint } from './deleted-checkpoints-client';
+import { restoreLockedLine } from './checkpoint-restore';
+
+/**
+ * What the Restore dialog of Deleted checkpoints shows after each answer of the server (CR-03, AQP-678; mock-up SCR-21 states `restorepwerr`, `restorelocked`, `restorebusy`), as pure rules so they can be tested
+ * without a browser. Nothing here decides anything the server has not: it only chooses what to show for what the server said. `stale` is true when the list behind the dialog is out of date or the restore may have
+ * gone through, so the screen reads it again.
+ */
+
+export type RestorePhase =
+  /** The password is asked for. */
+  | { readonly kind: 'confirm' }
+  | { readonly kind: 'saving' }
+  /** The step-up is blocked (429): the sentence; the Admin may try again later. The field and the button are off. */
+  | { readonly kind: 'locked'; readonly message: string }
+  /** Another change holds the checkpoint (409): the dialog stays open and the Admin tries again in a moment. */
+  | { readonly kind: 'busy' }
+  /** A refusal that a repeat cannot cure (the checkpoint is no longer deleted, or any other refusal): the server's sentence. */
+  | { readonly kind: 'stopped'; readonly message: string }
+  | { readonly kind: 'unconfirmed' };
+
+export type RestoreChange = { readonly restored: RestoredCheckpoint } | { readonly phase: RestorePhase; readonly passwordError: string | null; readonly stale: boolean };
+
+/** After `POST /config/checkpoints/deleted/{id}/restore`. */
+export function phaseAfterRestore(outcome: Outcome<RestoredCheckpoint>): RestoreChange {
+  if (outcome.status === 'ok') return { restored: outcome.value };
+  if (outcome.status === 'failed') return { phase: { kind: 'unconfirmed' }, passwordError: null, stale: true };
+  if (outcome.code === STEP_UP_FAILED_CODE) return { phase: { kind: 'confirm' }, passwordError: stepUpFailedLine(outcome.title), stale: false };
+  if (outcome.code === STEP_UP_LOCKED_CODE) return { phase: { kind: 'locked', message: restoreLockedLine(outcome.title) }, passwordError: null, stale: false };
+  if (outcome.code === CHECKPOINT_BUSY_CODE) return { phase: { kind: 'busy' }, passwordError: null, stale: false };
+  // A checkpoint that is gone from Deleted checkpoints (restored or removed in another window): the list is out of date.
+  return { phase: { kind: 'stopped', message: outcome.title }, passwordError: null, stale: outcome.code === CHECKPOINT_NOT_FOUND_CODE || outcome.httpStatus === 404 };
+}
