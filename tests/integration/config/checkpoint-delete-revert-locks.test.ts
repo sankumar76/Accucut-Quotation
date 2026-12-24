@@ -11,6 +11,7 @@ import { createConfigEditService, type ConfigEditCaller, type ConfigEditService 
 import { createConfigVersionCache } from '@/server/services/config-service';
 import { createStepUpService } from '@/server/services/step-up-service';
 
+import { untilALockWaits } from '../../support/approval-helpers';
 import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher, insertUser } from '../../support/builders/user';
 import { type CalculationDatabase, openCalculationDatabase } from '../../support/calculation-database';
@@ -87,18 +88,6 @@ function latch(): { readonly promise: Promise<void>; readonly open: () => void }
   });
   return { promise, open };
 }
-
-async function until(condition: () => Promise<boolean>, what: string): Promise<void> {
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    if (await condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-  throw new Error(`Gave up waiting for ${what}.`);
-}
-
-/** True while some session waits for a lock another transaction holds. Nothing else runs on this server, so a waiter is the one the test started. */
-const someoneIsWaiting = async (): Promise<boolean> => Number(defined((await db.owner.query<{ n: string }>("SELECT count(*) AS n FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')")).rows[0]).n) > 0;
 
 async function refusal(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -215,7 +204,7 @@ describe('AC-C37-7 (a) and (b) with the real revert (DL-952 C3)', () => {
     const before = await counts();
     asked.count = 0;
     const reverting = refusal(build().revertToCheckpoint(admin, made.id, made.request));
-    await until(someoneIsWaiting, 'the revert to wait for the delete');
+    await untilALockWaits(db);
     // The revert is parked at its first statement: nothing of it is written, and it has not asked for the password.
     expect(await counts()).toEqual(before);
     expect(asked.count).toBe(0);
