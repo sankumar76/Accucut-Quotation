@@ -139,6 +139,7 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/components/features/config/use-restore.ts',
     'src/server/repositories/deleted-checkpoint-repository.ts',
     'src/server/services/deleted-checkpoint-service.ts',
+    'src/server/services/revert-row-changes.ts',
     'src/components/features/config/fields-screen.tsx',
     'src/components/features/config/fields-table.tsx',
     'src/components/features/config/formula-editor-screen.tsx',

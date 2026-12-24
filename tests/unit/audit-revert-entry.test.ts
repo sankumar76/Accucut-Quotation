@@ -148,9 +148,32 @@ describe('AC-C34-2 and AC-C34-3: one master entry per changed row, written toget
     expect(page.total).toBe(3);
   });
 
-  it('writes as many entries as the counts say, with the revert\'s own entry beside them', async () => {
+  it('with no customer and no exchange-rate change, writes as many entries as the records changed, and the counts agree (AC-F3)', () => {
     const counts = { processRates: { changed: 1, added: 0, removed: 0 }, customerRates: NONE, materials: { changed: 0, added: 0, removed: 1 }, treatments: { changed: 0, added: 1, removed: 0 }, exchangeRates: NONE };
-    expect(revertMasterEntries(CONTEXT, changes)).toHaveLength(changedRowTotal(counts));
+    expect(revertMasterEntries(CONTEXT, changes)).toHaveLength(changes.length);
+    expect(changedRowTotal(counts)).toBe(changes.length);
+  });
+
+  it('counts records, not cells or currencies: a customer with two changed rates and both exchange rates are two entries, while the notice counts four (AC-F2)', () => {
+    const customer = { name: 'Invented customer', shortName: 'INVCUST' };
+    const rateOne = { processItemId: ITEM_ONE, name: 'Invented item one', unit: 'per piece', value: '2.2500' };
+    const rateTwo = { processItemId: ITEM_TWO, name: 'Invented item two', unit: 'percent', value: '10.0000' };
+    const states = changedRatesStates(customer, [rateOne, rateTwo], [{ ...rateOne, value: '3.2500' }, { ...rateTwo, value: '11.0000' }]);
+    if (states === null) throw new Error('Two rates changed, so there are states.');
+    const customerRow: RevertRowChange = { masterType: 'customer', kind: 'changed', id: '00000000-0000-4000-8000-0000000000c1', label: customer.name, ...states };
+    const pairRow: RevertRowChange = {
+      masterType: 'exchange_rate',
+      kind: 'changed',
+      id: '00000000-0000-4000-8000-000600000001',
+      label: 'Exchange rates',
+      before: { usd: '80.0000', eur: '90.0000' },
+      after: { usd: '81.0000', eur: '91.0000' },
+    };
+    const counts = { processRates: NONE, customerRates: { changed: 2, added: 0, removed: 0 }, materials: NONE, treatments: NONE, exchangeRates: { changed: 2, added: 0, removed: 0 } };
+    expect(revertMasterEntries(CONTEXT, [customerRow, pairRow])).toHaveLength(2);
+    expect(changedRowTotal(counts)).toBe(4);
+    // With the other three masters, the entries are the items, materials and treatments touched, plus one customer, plus one for the pair.
+    expect(revertMasterEntries(CONTEXT, [itemChanged, customerRow, materialRemoved, treatmentAdded, pairRow])).toHaveLength(5);
   });
 
   it('refuses the whole batch when one state fits no master shape, writing nothing (a revert then rolls back)', async () => {

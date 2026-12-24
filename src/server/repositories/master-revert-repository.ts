@@ -86,6 +86,11 @@ export interface MasterRevertRepository {
    * left out: it comes back as itself. Today's snapshot lists live materials only, so these names are not in it. Names only.
    */
   listHeldNames(targetMaterialIds: ReadonlyArray<string>, tx?: Transaction): Promise<HeldNames>;
+  /**
+   * The name and Code of each of these customers that exists (a customer deleted since is still a row), in one statement, for the label of the `master.*` entry the revert writes for it (AQP-682, CLS-01): a snapshot names a
+   * customer by ID only. A customer that is no row is not in the map. Names only: no contact detail, no rate.
+   */
+  listCustomerLabels(customerIds: ReadonlyArray<string>, tx: Transaction): Promise<ReadonlyMap<string, { readonly name: string; readonly shortName: string }>>;
 }
 
 /** The order the six tables are locked in. Every other writer locks one of them, so any order is safe against them; two reverts need the same order, which this is. */
@@ -237,6 +242,8 @@ async function applyExchangeRates(client: ApplyClient, target: MasterSnapshot, a
   await done('exchange-rates-write');
 }
 
+const CUSTOMER_LABEL_ROWS = z.array(z.strictObject({ id: z.uuid(), name: z.string(), shortName: z.string() }));
+
 const OPEN_ESTIMATE_COUNT_ROWS = z.array(z.strictObject({ id: z.uuid(), openEstimates: z.number().int().positive() }));
 
 export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepository {
@@ -250,6 +257,15 @@ export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepo
         const treatments = await client.$queryRaw`SELECT name AS "name" FROM treatments WHERE is_system`;
         const names = z.array(z.strictObject({ name: z.string() }));
         return { materials: names.parse(materials).map((row) => row.name), treatments: names.parse(treatments).map((row) => row.name) };
+      });
+    },
+
+    listCustomerLabels(customerIds, tx) {
+      if (customerIds.length === 0) return Promise.resolve(new Map());
+      return withDatabaseErrors(async () => {
+        const rows = await clientFor(db, tx).$queryRaw`
+          SELECT id::text AS "id", name AS "name", short_name AS "shortName" FROM customers WHERE id = ANY(${[...customerIds]}::uuid[])`;
+        return new Map(CUSTOMER_LABEL_ROWS.parse(rows).map((row) => [row.id, { name: row.name, shortName: row.shortName }]));
       });
     },
 

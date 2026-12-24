@@ -9,8 +9,9 @@ import type { MASTER_SHAPES } from './audit-events';
  * The values are the only values the log keeps of a revert, and they sit in these entries, in the shapes the writer checks: a state that fits no master shape, or holds a key the shape does not know, is refused by
  * `recordMany` and rolls the revert back (NFR-007). Nothing here is logged; the entries go to the Admin-only history (NFR-002).
  *
- * How a row maps to an event: `added` is `master.created` (the row is new to the master, or comes back), `changed` is `master.edited`, `removed` is `master.deleted`. These are the three counts the revert reports for a list,
- * so the number of entries equals the number of rows the counts add up to (`changedRowTotal`), except where one entry covers a pair (see `RevertRowChange`).
+ * How a row maps to an event: `added` is `master.created` (the row is new to the master, or comes back), `changed` is `master.edited`, `removed` is `master.deleted`. These are the three counts the revert reports for a list.
+ * The entries are one per master **record**, which is not the notice's total (`changedRowTotal` counts a customer's changed rates and the changed currencies one by one): a customer is one entry however many of its rates changed, and
+ * the pair of exchange rates is one entry (see `RevertRowChange`). `revert-row-changes.ts` builds the rows; `config-checkpoint-service.ts` writes the entries inside the revert's transaction (AQP-682).
  */
 
 /** The master a row belongs to: the `object_type` of its entry, one of the keys of `MASTER_SHAPES`. */

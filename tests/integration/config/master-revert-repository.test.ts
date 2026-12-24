@@ -405,3 +405,20 @@ describe('AC-C33a-1: the reads the refusal needs', () => {
     expect(gone).toEqual(expect.any(String));
   });
 });
+
+describe('AQP-682: the labels of the customers a revert writes entries for', () => {
+  it('reads the name and Code of each customer that exists in one statement, names only, and leaves out an ID that is no row', async () => {
+    const tag = `L${String((tagNumber += 1))}`;
+    const first = await addCustomer(`Invented ${tag} customer one`);
+    const second = await addCustomer(`Invented ${tag} customer two`);
+    const unknown = '00000000-0000-4000-8000-0000000000ff';
+    const labels = await db.transactions.run((tx) => repository().listCustomerLabels([first, second, unknown], tx));
+    expect([...labels.keys()].sort()).toEqual([first, second].sort());
+    expect(labels.get(first)).toEqual({ name: `Invented ${tag} customer one`, shortName: expect.any(String) });
+    expect(Object.keys(defined(labels.get(second))).sort()).toEqual(['name', 'shortName']);
+  });
+
+  it('sends no query for an empty list', async () => {
+    expect(await db.transactions.run((tx) => repository().listCustomerLabels([], tx))).toEqual(new Map());
+  });
+});

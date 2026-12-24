@@ -181,6 +181,8 @@ const SERVICES = {
     'remove-price-service',
     // CR-03 (AQP-673, NFR-002): the `master.*` entries of a revert hold the rates and prices of the rows it changed, written for the Admin's revert only. No Engineer view imports it.
     'revert-audit-entries',
+    // CR-03 (AQP-682, NFR-002): reads today's master data and a checkpoint's (every rate and price) to say which records a revert changed, for the Admin's revert only. No Engineer view imports it.
+    'revert-row-changes',
     // STORY-02.09: the Admin's Settings page (the last good backup and the server disk). It holds no cost data, but it is Admin only and no Engineer view imports it.
     'settings-service',
     // STORY-06.14: the password step-up check holds no cost data, but it is the guard of Admin-only actions (cancel an approval, remove a

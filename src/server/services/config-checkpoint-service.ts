@@ -48,6 +48,8 @@ import { REVERT_TRANSACTION_BUDGET, type Transaction, type TransactionRunner } f
 
 import type { AuditService } from './audit-service';
 import { assertMayEditConfiguration, type ConfigEditCaller } from './config-edit-service';
+import { revertMasterEntries } from './revert-audit-entries';
+import { customerRateChanges, revertRowChanges } from './revert-row-changes';
 import { ConfigVersionMissingError, getCurrentVersion, getVersionById, type ConfigVersion, type ConfigVersionCache } from './config-service';
 import type { StepUpService } from './step-up-service';
 
@@ -74,7 +76,7 @@ import type { StepUpService } from './step-up-service';
  *   7. **the password**, through `verifyStepUp` on its own throttle key and its own connection: 422 `STEP_UP_FAILED`, 429 `STEP_UP_LOCKED`, 401 for a person no longer active. The check does not take part in the transaction, so the attempt it
  *      reserves stays counted when the revert rolls back, and a right password clears the failures whatever happens next;
  *   8. today's state stored as the automatic checkpoint; 9. **a copy of the target's snapshot** as the new version through `insertVersionAfter` (409 `REVERT_BASE_CHANGED` if the latest version is no longer the one the plan
- *      read); 10. the set-based apply of the five masters; 11. the audit entry `config.reverted`; commit. A failure anywhere rolls back all of it.
+ *      read); 10. the set-based apply of the five masters, then one `master.*` audit entry for each master record it changed (AQP-682, one batched insert; none for a target without master data); 11. the audit entry `config.reverted`; commit. A failure anywhere rolls back all of it.
  * A revert never edits or deletes a version, and touches no estimate, calculation, approval or image: a calculation names the version it was made with (NFR-026), so an approved estimate keeps its figures and
  * layout (AC-6), and a Draft uses the reverted layout from its next calculation. It does write the masters (a checkpoint with master data) and a material it removes is soft-deleted, never erased. The password reaches
  * `verifyStepUp` and nowhere else.
@@ -271,6 +273,19 @@ export function createConfigCheckpointService({
     return counts === null ? null : { ...counts, exchangeRates: { changed: counts.exchangeRates.changed, added: 0 as const, removed: 0 as const } };
   }
 
+  /**
+   * The `master.*` entries of the revert, one for each master record it changed (AQP-682, CLS-01; AC-C34-2, AC-F5), written in the revert's own transaction with one batched `recordMany`: if any entry is refused or cannot be
+   * written the whole revert rolls back (AC-F8). The rows come from today's state (read under the master locks, before the apply) and the target's, by the same rules as the apply; a customer's name and Code are read here, as a
+   * snapshot names a customer by ID only. A revert that changes no master record, and a target without master data, write none (AC-F6, AC-F7).
+   */
+  async function recordMasterEntries(caller: ConfigEditCaller, currentMasters: MasterSnapshot, targetMasters: MasterSnapshot, tx: Transaction): Promise<void> {
+    const customers = customerRateChanges(currentMasters, targetMasters);
+    const labels = await masterRevert.listCustomerLabels(customers.map((change) => change.customerId), tx);
+    const rows = revertRowChanges(currentMasters, targetMasters, customers, labels);
+    if (rows.length === 0) return;
+    await audit.recordMany(tx, revertMasterEntries({ actorId: caller.user.id, actorLabel: caller.user.name, requestId: caller.requestId }, rows));
+  }
+
   /** The new version, a copy of the target's snapshot, only if the version the plan read is still the latest (two reverts, or a revert and a save, cannot both win). Its number. */
   async function insertRevertedVersion(caller: ConfigEditCaller, checkpoint: CheckpointTarget, current: { readonly number: number }, target: { readonly number: number; readonly document: ConfigDocument }, tx: Transaction): Promise<number> {
     const reason = revertReason(checkpoint.kind === 'AUTO_BEFORE_REVERT' ? null : checkpoint.name, target.number);
@@ -340,6 +355,8 @@ export function createConfigCheckpointService({
     // The customer cells are read by the database from the stored snapshot row, not sent again (AQP-671 A4): that row is the one the locked checkpoint names, which is the state `targetMasters` was read from.
     if (plan.masters !== null && targetMasters !== null && checkpoint.masterSnapshotId !== null) {
       await masterRevert.applyMasterSnapshot(targetMasters, caller.user.id, tx, { snapshotId: checkpoint.masterSnapshotId, customersToDefault: customersToDefault(currentMasters, targetMasters) });
+      // One `master.*` entry for each record the apply changed, before the revert's own entry (AQP-682).
+      await recordMasterEntries(caller, currentMasters, targetMasters, tx);
     }
 
     await audit.record(tx, {
