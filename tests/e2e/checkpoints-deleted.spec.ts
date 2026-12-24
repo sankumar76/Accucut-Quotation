@@ -49,15 +49,17 @@ const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answ
 
 /**
  * Answers `GET /config/checkpoints/deleted` in turn, the last answer repeating; `delayMs` holds each back. While `reads.failing` is true every read gets a server error (the dev server reads twice on mount, so "the
- * first read fails" would not hold).
+ * first read fails" would not hold). For the same reason the list is never switched on a count of reads: a case that needs the list after a restore sets `reads.after`, and `answerRestore` does that when it answers
+ * the restore, so the row is still there when the test presses its button.
  */
-async function answerList(page: Page, answers: ReadonlyArray<Answer>, delayMs = 0): Promise<{ readonly reads: { count: number; failing: boolean } }> {
-  const reads = { count: 0, failing: false };
+async function answerList(page: Page, answers: ReadonlyArray<Answer>, delayMs = 0): Promise<{ readonly reads: { count: number; failing: boolean; after: Answer | null } }> {
+  const reads: { count: number; failing: boolean; after: Answer | null } = { count: 0, failing: false, after: null };
   await page.route('**/api/v1/config/checkpoints/deleted', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     reads.count += 1;
     if (reads.failing) return fulfil(route, { status: 500, body: {} });
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (reads.after !== null) return fulfil(route, reads.after);
     return fulfil(route, answers[Math.min(reads.count, answers.length) - 1] ?? { status: 500, body: {} });
   });
   return { reads };
@@ -65,12 +67,17 @@ async function answerList(page: Page, answers: ReadonlyArray<Answer>, delayMs = 
 const LIST: Answer = { status: 200, body: { checkpoints: ROWS } };
 const AFTER_RESTORE: Answer = { status: 200, body: { checkpoints: ROWS.slice(1) } };
 
-/** Answers the restore (`POST /config/checkpoints/deleted/{id}/restore`) in turn, the last answer repeating. Returns the path and body of each request. */
-async function answerRestore(page: Page, answers: ReadonlyArray<Answer>): Promise<{ readonly sent: Array<{ readonly path: string; readonly body: unknown }> }> {
+/**
+ * Answers the restore (`POST /config/checkpoints/deleted/{id}/restore`) in turn, the last answer repeating. Returns the path and body of each request. `whenRestored` runs as a restore that succeeded is answered (the list
+ * then changes: see `answerList`), never before the press.
+ */
+async function answerRestore(page: Page, answers: ReadonlyArray<Answer>, whenRestored?: () => void): Promise<{ readonly sent: Array<{ readonly path: string; readonly body: unknown }> }> {
   const sent: Array<{ path: string; body: unknown }> = [];
   await page.route('**/api/v1/config/checkpoints/deleted/*/restore', (route) => {
     sent.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
-    return fulfil(route, answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} });
+    const answer = answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} };
+    if (answer.status < 300) whenRestored?.();
+    return fulfil(route, answer);
   });
   return { sent };
 }
@@ -208,8 +215,10 @@ test.describe('the Admin', () => {
   });
 
   test('the right password, sent with Enter, closes the dialog, takes the row out of the list, and the notice names the checkpoint, has focus and links to the checkpoints list', async ({ page }) => {
-    await answerList(page, [LIST, AFTER_RESTORE]);
-    const { sent } = await answerRestore(page, [RESTORED]);
+    const { reads } = await answerList(page, [LIST]);
+    const { sent } = await answerRestore(page, [RESTORED], () => {
+      reads.after = AFTER_RESTORE;
+    });
     await openDeleted(page);
     const dialog = await openRestore(page, 'Before price review');
     await dialog.getByLabel('Your password').fill(RIGHT);
