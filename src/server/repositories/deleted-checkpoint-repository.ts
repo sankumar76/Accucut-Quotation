@@ -69,7 +69,7 @@ export interface DeletedCheckpointRepository {
    * a hide that holds the row is refused at once as `busy` and never waited for, and a row that is not deleted any more is `gone`. Needs the transaction: a lock lives only as long as one.
    *
    * **`busy` leaves the transaction unusable.** PostgreSQL raised `55P03` inside it, so every later statement is refused and a COMMIT is a silent ROLLBACK. The caller must throw (the service does), so the
-   * transaction ends as a refusal and not as a success that wrote nothing (QLT-05 of the review of #1205). `gone` raises nothing, but no row means there is nothing to purge, and the caller throws too.
+   * transaction ends as a refusal and not as a success that wrote nothing (QLT-05 of the review of PR 1205). `gone` raises nothing, but no row means there is nothing to purge, and the caller throws too.
    */
   lockDeletedForPurge(id: string, tx: Transaction): Promise<PurgeLock>;
   /**
@@ -77,7 +77,7 @@ export interface DeletedCheckpointRepository {
    * `config.checkpoint_deleted` entry for this checkpoint is written already in the same transaction, so the entry comes first. The function returns nothing, and so does this: a `55P03` from its table lock
    * (its own `lock_timeout` is 200 ms) is `busy`, `no_data_found` is `gone`, and every other error passes through (an integrity error the service rolls back as a fault of ours).
    *
-   * **`busy` and `gone` leave the transaction unusable** (QLT-05 of the review of #1205): the error was raised inside it, so a later statement is refused and a COMMIT is a silent ROLLBACK, with the audit entry gone
+   * **`busy` and `gone` leave the transaction unusable** (QLT-05 of the review of PR 1205): the error was raised inside it, so a later statement is refused and a COMMIT is a silent ROLLBACK, with the audit entry gone
    * too. The caller must throw on either (the service does, and a unit test pins it), never return normally after one of them.
    */
   purgeCheckpoint(id: string, tx: Transaction): Promise<PurgeOutcome>;

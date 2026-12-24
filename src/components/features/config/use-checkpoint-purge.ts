@@ -34,7 +34,7 @@ export interface CheckpointPurgeInputs {
   readonly readAgain: () => Promise<void>;
   /** The list could not be read again: its error owns focus (it takes it on mount), so closing the dialog must not take it away (DEF-020). */
   readonly listFailed: boolean;
-  /** True while the other dialog's code (Restore) is still loading: a press is ignored then, so two modal dialogs are never open on top of each other (QLT-06 of the review of #1205). Read when the button is pressed. */
+  /** True while the other dialog's code (Restore) is still loading: a press is ignored then, so two modal dialogs are never open on top of each other (QLT-06 of the review of PR 1205). Read when the button is pressed. */
   readonly otherPending: () => boolean;
 }
 
