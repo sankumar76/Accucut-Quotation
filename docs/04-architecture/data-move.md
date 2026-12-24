@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Version | 0.2 (2026-12-13, CR-04: section 5 gains the expected grants of `customer_phones`, [ADR-023](adr/ADR-023-customer-import-stateless-preview-and-confirm.md); story 14.05 AC-1). Earlier: 0.1 (2026-11-23) |
+| Version | 0.3 (2026-12-24, CR-03 as built, C3-6b, AQP-677: section 5 gains the expected line for `master_snapshots`, the column-level grants of `config_checkpoints` read from `information_schema.role_column_grants` (its table-level line loses `I`), and the `EXECUTE` grant of `purge_hidden_checkpoint(uuid)`; [ADR-022](adr/ADR-022-checkpoints-include-master-data.md) Addendum 2 point 2 and Addendum 3 point 7c). Earlier: 0.2 (2026-12-13, CR-04: section 5 gains the expected grants of `customer_phones`, [ADR-023](adr/ADR-023-customer-import-stateless-preview-and-confirm.md); story 14.05 AC-1). Earlier: 0.1 (2026-11-23) |
 | Owner | solution-architect |
 | Status | Design for Hosting release H1 (DL-350, PRD H1-N3). The tooling is H1 row 12 ([hosting-h1-dual-target.md](hosting-h1-dual-target.md)). Rehearsed in both directions before H1 ships |
 | Decision | [ADR-021](adr/ADR-021-deployment-targets.md): one codebase, two set-ups; data moves by database export and import |
@@ -76,11 +76,23 @@ Run by Accucut IT or the delivery lead, with the Admin for the key. "Source" and
 - The `task_sequences` rows, so the next estimate code continues without a gap or a repeat.
 - The migration head in `_prisma_migrations`, and `prisma migrate status` from the target's release, which reports "up to date".
 - Table privileges per role (`information_schema.role_table_grants`) and the **"no foreign grants" query**, which returns no rows.
+- **Column privileges per role** (`information_schema.role_column_grants`, v0.3), equal between source and target. Run it as the owner (`accucut_owner`): the view lists only grants where the grantor or the grantee is a role the session has enabled. A table-level grant shows here on every column for `SELECT`, `INSERT`, `UPDATE` and `REFERENCES`. So the grants made on columns only are the rows that `role_table_grants` does not hold for the same table and privilege.
+- **Function privileges and settings (v0.3)** of every function in `public`: `information_schema.role_routine_grants` for `EXECUTE`, and, from `pg_proc`, the owner, `prosecdef` (security definer) and `proconfig` (its pinned settings), equal between source and target.
 - **Expected grants of tables added after this note was written.** The manifest already covers every table in `public` (row count, ordered MD5, privileges, triggers), so a new table needs no change to the method, only its expected line here. The H1 tooling (section 9) asserts these lines on both ends, in addition to comparing source and target:
 
   | Table | Role | Expected privileges | Added by |
   |-------|------|---------------------|----------|
   | `customer_phones` | `accucut_app` | **S/I/U/D**: `SELECT`, `INSERT`, `UPDATE`, `DELETE`; **no `TRUNCATE`** | CR-04, story 14.01's migration ([ADR-023](adr/ADR-023-customer-import-stateless-preview-and-confirm.md); architecture section 5.1). DELETE is needed because the Mobile cell replaces all of a customer's numbers |
+  | `master_snapshots` | `accucut_app` | **S/I**: `SELECT`, `INSERT`; **no `UPDATE`, `DELETE` or `TRUNCATE`** (revoked). Triggers `trg_master_snapshots_forbid_update`, `trg_master_snapshots_forbid_truncate` and `trg_master_snapshots_one_row_delete` | CR-03, migration `20261223100000_checkpoint_master_data` ([ADR-022](adr/ADR-022-checkpoints-include-master-data.md); architecture section 5.1). Its rows are compared by count and ordered MD5 like every table. A data move is not one of its writers at run time: it loads the whole database while the portal is stopped (ADR-022 Addendum 2 point 2) |
+  | `config_checkpoints` (table level) | `accucut_app` | **S** only: `SELECT`. ~~S/I~~: CR-03 revokes the table-level `INSERT` (R2 had already revoked `UPDATE`, `DELETE` and `TRUNCATE`) | CR-03, same migration (QLT-01; ADR-022 Addendum 3 point 7c) |
+  | `config_checkpoints` (columns, from `role_column_grants`) | `accucut_app` | `INSERT` on exactly `name`, `config_version_id`, `created_by`, `master_snapshot_id`, `kind`; `UPDATE` on exactly `hidden_at`, `hidden_by`; `SELECT` on every column (it comes from the table-level grant). No `INSERT` on `id`, `created_at`, `hidden_at` or `hidden_by` | CR-03, same migration. Triggers `trg_config_checkpoints_guard_update`, `trg_config_checkpoints_guard_delete`, `trg_config_checkpoints_one_row_update`, `trg_config_checkpoints_one_row_delete` and the R2 `trg_config_checkpoints_forbid_truncate`; no `trg_config_checkpoints_forbid_change` |
+
+  **Expected function lines (v0.3).** The manifest checks these in addition to the tables:
+
+  | Function | Expected | Added by |
+  |----------|----------|----------|
+  | `public.purge_hidden_checkpoint(uuid)` | Owner `accucut_owner`; `prosecdef` true; `proconfig` holds `search_path=pg_catalog, pg_temp` and `lock_timeout=200ms`; `EXECUTE` granted to `accucut_app` and to no other role but the owner, and **not** to `PUBLIC` (no entry with an empty grantee in `proacl`) | CR-03, migration `20261223100000_checkpoint_master_data` (ADR-022 Addendum 2 point 2; architecture section 8, TB-3) |
+  | `one_row_per_statement()`, `config_checkpoints_guard_update()`, `config_checkpoints_guard_delete()` | Present, not security definer, `proconfig` holds `search_path=pg_catalog` | CR-03, same migration |
 
   `customers` keeps its grants (the runtime role still has no DELETE on it); CR-04's five new columns and the index `idx_audit_log_object` change no privilege.
 - The trigger names on every table (the forbid-change, forbid-truncate and same-estimate triggers).
