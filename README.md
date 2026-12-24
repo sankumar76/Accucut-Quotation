@@ -165,6 +165,8 @@ rollback and the fixes, is [`deploy/windows/README.md`](deploy/windows/README.md
 To **update**: `cd C:\Accucut\current`, then `.\update.ps1 <the new zip> -Sha256 <the SHA-256 from the release page>`. It takes a release backup, migrates,
 switches releases and checks health; if the new release is not healthy it goes back to the previous one by itself and says "Call your IT person".
 
+**Going back from the CR-03 release (checkpoints with master data).** The normal way back is the image rollback (R-A): the previous release's image or zip, with no change to the database. While the previous version runs, deleted checkpoints are listed again, a checkpoint saved then holds the fields and formulas only, and the new audit kinds show on SCR-16 without a category or detail words. Names never block a rollback: the name rule of the previous version is kept. A schema rollback is possible but is not recommended. It removes every stored master state and every delete (deleted checkpoints are listed again for good), and it is only for removing the CR-03 schema itself. The release backup (R-B) is the way back to the database exactly as it was before the release. It loses every change made after that backup, and it brings back any checkpoint deleted permanently since. The steps, and the schema rollback statements if the delivery lead ever chooses them, are in architecture section 9.7.2, "CR-03 rollback runbook" ([architecture.md](docs/04-architecture/architecture.md)).
+
 The release zip is built by CI (`scripts/package-windows.ps1`, `.github/workflows/windows-package.yml`). Developers do not build it by hand.
 
 ## Adding a page or an API route (who may open it)
