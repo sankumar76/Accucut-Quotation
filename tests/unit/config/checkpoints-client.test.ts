@@ -14,6 +14,9 @@ const ROW = { id: '00000000-0000-4000-8000-0ddd00000001', name: 'Before AY inser
 
 const UNDO = '00000000-0000-4000-8000-0ddd00000008';
 const ANSWER = { scope: 'configuration-and-masters', configuration: { copiedFrom: 7, version: 9 }, masters: null, estimates: null, undoCheckpointId: UNDO };
+const COUNTS = { changed: 2, added: 0, removed: 1 };
+const MASTERS = { processRates: COUNTS, customerRates: COUNTS, materials: COUNTS, treatments: COUNTS, exchangeRates: { changed: 1, added: 0, removed: 0 } };
+const ESTIMATES = { draft: 2, prepared: 1, lockedBlocked: 3 };
 
 const answer = (status: number, body: unknown): typeof fetch => () => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } }));
 const problem = (status: number, code: string, title: string, extra: Record<string, unknown> = {}): typeof fetch => answer(status, { type: 'about:blank', title, status, code, ...extra });
@@ -62,7 +65,7 @@ describe('the three calls', () => {
       sent = { url: String(url), init };
       return answer(200, ANSWER)(url, init);
     };
-    expect(await revertToCheckpoint(ROW.id, 'Invented-pw-1', 8, null, doFetch)).toEqual({ status: 'ok', value: { configuration: { copiedFrom: 7, version: 9 }, undoCheckpointId: UNDO } });
+    expect(await revertToCheckpoint(ROW.id, 'Invented-pw-1', 8, null, doFetch)).toEqual({ status: 'ok', value: { scope: 'configuration-and-masters', configuration: { copiedFrom: 7, version: 9 }, masters: null, estimates: null, undoCheckpointId: UNDO } });
     expect(sent?.url).toBe(`/api/v1/config/checkpoints/${ROW.id}/revert`);
     expect(JSON.parse(String(sent?.init?.body))).toEqual({ password: 'Invented-pw-1', baseVersion: 8, baseMasterState: null });
     await revertToCheckpoint(ROW.id, 'Invented-pw-1', 8, 'a'.repeat(64), doFetch);
@@ -70,7 +73,15 @@ describe('the three calls', () => {
   });
 
   it('reads a master data only answer, which made no version (configuration null)', async () => {
-    expect(await revertToCheckpoint(ROW.id, 'x', 8, null, answer(200, { ...ANSWER, configuration: null }))).toEqual({ status: 'ok', value: { configuration: null, undoCheckpointId: UNDO } });
+    expect(await revertToCheckpoint(ROW.id, 'x', 8, null, answer(200, { ...ANSWER, configuration: null }))).toEqual({ status: 'ok', value: { scope: 'configuration-and-masters', configuration: null, masters: null, estimates: null, undoCheckpointId: UNDO } });
+  });
+
+  it('reads the revert\'s own counts per list and for the estimates (AC-C35-3), and refuses a count of the wrong shape', async () => {
+    const answered = await revertToCheckpoint(ROW.id, 'x', 8, null, answer(200, { ...ANSWER, masters: MASTERS, estimates: ESTIMATES }));
+    expect(answered).toEqual({ status: 'ok', value: { scope: 'configuration-and-masters', configuration: { copiedFrom: 7, version: 9 }, masters: MASTERS, estimates: ESTIMATES, undoCheckpointId: UNDO } });
+    expect(await revertToCheckpoint(ROW.id, 'x', 8, null, answer(200, { ...ANSWER, masters: { ...MASTERS, materials: { changed: -1, added: 0, removed: 0 } } }))).toEqual({ status: 'failed' });
+    expect(await revertToCheckpoint(ROW.id, 'x', 8, null, answer(200, { ...ANSWER, estimates: { draft: 1 } }))).toEqual({ status: 'failed' });
+    expect(await revertToCheckpoint(ROW.id, 'x', 8, null, answer(200, { ...ANSWER, scope: 'everything' }))).toEqual({ status: 'failed' });
   });
 
   it('says "failed" for an answer that is not the revert\'s', async () => {
@@ -121,7 +132,7 @@ describe('AC-4 and AC-7: what the revert dialog shows after the answer', () => {
   const revert = async (fetcher: typeof fetch): Promise<ReturnType<typeof phaseAfterRevert>> => phaseAfterRevert(await revertToCheckpoint(ROW.id, 'pw', 8, null, fetcher));
 
   it('success is the new version and the undo, and nothing else', async () => {
-    expect(await revert(answer(200, ANSWER))).toEqual({ reverted: { configuration: { copiedFrom: 7, version: 9 }, undoCheckpointId: UNDO } });
+    expect(await revert(answer(200, ANSWER))).toEqual({ reverted: { scope: 'configuration-and-masters', configuration: { copiedFrom: 7, version: 9 }, masters: null, estimates: null, undoCheckpointId: UNDO } });
   });
 
   it('a wrong password stays on the confirm state with the sentence and "Try again" under the field', async () => {
@@ -132,20 +143,19 @@ describe('AC-4 and AC-7: what the revert dialog shows after the answer', () => {
     });
   });
 
-  it('a block (429) is its own state with the sentence that says the configuration is not changed', async () => {
+  it('a block (429) is its own state with the sentence that says the state is unchanged, and the shared pause sentence last (AC-C35-3, AC-CR3-37)', async () => {
     expect(await revert(problem(429, STEP_UP_LOCKED_CODE, 'Too many wrong passwords. Try again in 15 minutes.'))).toEqual({
-      phase: { kind: 'locked', message: 'Too many wrong passwords. Try again in 15 minutes. The configuration is not changed. Other actions that ask for your password are paused for that time too.' },
+      phase: { kind: 'locked', message: 'Too many wrong passwords. Try again in 15 minutes. The state is unchanged. Other actions that ask for your password are paused for that time too.' },
       passwordError: null,
       stale: false,
     });
   });
 
-  it('a version that moved on, nothing to revert, an unusable target and a version that is gone are stopped with the server\'s sentence, and the lists are read again', async () => {
-    expect(await revert(problem(409, REVERT_BASE_CHANGED_CODE, 'The configuration was changed while you were reverting.'))).toEqual({
-      phase: { kind: 'stopped', message: 'The configuration was changed while you were reverting.' },
-      passwordError: null,
-      stale: true,
-    });
+  it('a base that changed is its own state, with no sentence of the server\'s, and the dialog does not read the lists again (AC-C35-3)', async () => {
+    expect(await revert(problem(409, REVERT_BASE_CHANGED_CODE, 'The configuration was changed while you were reverting.'))).toEqual({ phase: { kind: 'changed' }, passwordError: null, stale: false });
+  });
+
+  it('nothing to revert, an unusable target and a checkpoint that is gone are stopped with the server\'s sentence, and the lists are read again where they are out of date', async () => {
     expect(await revert(problem(409, 'NOTHING_TO_REVERT', 'A revert to this checkpoint would change nothing.'))).toMatchObject({ phase: { kind: 'stopped', message: 'A revert to this checkpoint would change nothing.' }, stale: true });
     // The server's title for this error type is generic; the sentences are in `errors`, one for each field, and the screen shows them all.
     expect(await revert(problem(422, 'VALIDATION_FAILED', 'Check the values and try again.', { errors: [{ field: 'AL Cutting Cost', message: 'AL Cutting Cost uses a rate that is no longer in the Process master.' }, { field: 'AM Notch Cost', message: 'AM Notch Cost uses a rate that is no longer in the Process master.' }] }))).toMatchObject({

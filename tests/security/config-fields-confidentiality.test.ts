@@ -158,6 +158,13 @@ describe('only the Configuration routes, page and composition import the Configu
     'src/server/repositories/revert-preview-repository.ts',
     'src/server/services/config-revert-preview-service.ts',
     'src/server/views/schemas/config-revert-preview.ts',
+    // CR-03 (AQP-674): the revert dialog's body, refusals, words, check hook and the notice after a revert read the preview's and the revert's counts and names (types and a reader of the answer: no rate, price, formula or snapshot value has a key).
+    'src/components/features/config/revert-body.tsx',
+    'src/components/features/config/revert-refusals.tsx',
+    'src/components/features/config/revert-result-notice.tsx',
+    'src/components/features/config/revert-texts.ts',
+    'src/components/features/config/revert-view.tsx',
+    'src/components/features/config/use-revert-preview.ts',
     'src/server/services/config-edit-service.ts',
     'src/server/services/config-read-service.ts',
     // The barrel re-exports every schema file for tests and server code; an `engineer-*` view may not import it (`engineer-import-rule.test.ts`).

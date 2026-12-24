@@ -45,7 +45,42 @@ const problem = (status: number, code: string, title: string, extra: Record<stri
 const WRONG_PASSWORD = problem(422, 'STEP_UP_FAILED', 'That password is not correct.');
 const NAME_TAKEN = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name already exists. Names must be unique.', { where: 'listed' });
 const NAME_IN_DELETED = problem(409, 'CHECKPOINT_NAME_TAKEN', 'A checkpoint with this name is in Deleted checkpoints.', { where: 'deleted' });
-const REVERTED: Answer = { status: 200, body: { scope: 'configuration-only', configuration: { copiedFrom: 7, version: 10 }, masters: null, estimates: null, undoCheckpointId: id(9) } };
+const COUNTS = (changed: number, added: number, removed: number) => ({ changed, added, removed });
+const MASTER_COUNTS = { processRates: COUNTS(2, 0, 0), customerRates: COUNTS(0, 0, 0), materials: COUNTS(1, 1, 1), treatments: COUNTS(0, 2, 0), exchangeRates: COUNTS(3, 0, 0) };
+const ESTIMATE_COUNTS = { draft: 2, prepared: 1, lockedBlocked: 2 };
+/** An opaque identity of the master data: the check answers it, and the revert sends it back as its base. All invented. */
+const MASTER_STATE = 'ab'.repeat(32);
+const REVERTED: Answer = { status: 200, body: { scope: 'configuration-and-masters', configuration: { copiedFrom: 7, version: 10 }, masters: MASTER_COUNTS, estimates: ESTIMATE_COUNTS, undoCheckpointId: id(9) } };
+const FAILED_CHECK = problem(503, 'DATABASE_BUSY', 'The portal is busy.');
+
+/** The revert preview's answers (CR-03, ADR-022 Addendum 1 point 1): counts, names and versions only, never a value. */
+const PREVIEW_BASE = { configuration: null, masters: null, estimates: null, refusals: null } as const;
+const READY = (checkpointId: string, name: string): Answer => ({
+  status: 200,
+  body: { checkpoint: { id: checkpointId, name, scope: 'configuration-and-masters' }, outcome: 'ready', base: { version: 9, masterState: MASTER_STATE }, ...PREVIEW_BASE, configuration: { copiedFrom: 7, newVersion: 10 }, masters: MASTER_COUNTS, estimates: ESTIMATE_COUNTS },
+});
+const READY_CONFIGURATION_ONLY = (checkpointId: string): Answer => ({
+  status: 200,
+  body: { checkpoint: { id: checkpointId, name: 'Original configuration', scope: 'configuration-only' }, outcome: 'ready', base: { version: 9, masterState: null }, ...PREVIEW_BASE, configuration: { copiedFrom: 1, newVersion: 10 } },
+});
+const NOTHING = (checkpointId: string, name: string): Answer => ({
+  status: 200,
+  body: { checkpoint: { id: checkpointId, name, scope: 'configuration-and-masters' }, outcome: 'nothing-to-revert', base: { version: 9, masterState: MASTER_STATE }, ...PREVIEW_BASE },
+});
+const REFUSED = (checkpointId: string, name: string): Answer => ({
+  status: 200,
+  body: {
+    checkpoint: { id: checkpointId, name, scope: 'configuration-and-masters' },
+    outcome: 'refused',
+    base: { version: 9, masterState: MASTER_STATE },
+    ...PREVIEW_BASE,
+    refusals: {
+      materialsInUse: { total: 14, rows: Array.from({ length: 10 }, (_, index) => ({ name: index === 0 ? 'Brushed grey sheet' : `Invented sheet ${String(index + 1)}`, openEstimates: 2 })) },
+      nameCollisions: { total: 1, rows: [{ list: 'treatments', name: 'Textured grey' }] },
+      fieldsWithoutRate: { total: 2, rows: [{ letter: 'AW', label: 'Foam Cost' }, { letter: 'AX', label: 'Soft Anodize Cost' }] },
+    },
+  },
+});
 
 const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answer) =>
   route.fulfill({ status: answer.status, contentType: answer.status < 300 ? 'application/json' : 'application/problem+json', body: JSON.stringify(answer.body) });
@@ -75,6 +110,24 @@ async function answerSave(page: Page, answers: ReadonlyArray<Answer>): Promise<{
     return fulfil(route, answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} });
   });
   return { sent };
+}
+
+/** Answers the check that opens the revert dialog (`GET /config/checkpoints/{id}/revert-preview`) for each checkpoint in turn, the last answer repeating; `delayMs` holds each answer back. Returns the paths asked. */
+/** `failing` answers every check with a server error until the test turns it off (the development server asks twice on mount, so "the first answer fails" would not hold). */
+async function answerPreview(page: Page, byId: Readonly<Record<string, ReadonlyArray<Answer>>>, delayMs = 0, control: { failing: boolean } = { failing: false }): Promise<{ readonly paths: string[] }> {
+  const paths: string[] = [];
+  const counts = new Map<string, number>();
+  await page.route('**/api/v1/config/checkpoints/*/revert-preview', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    paths.push(path);
+    const checkpoint = path.split('/').at(-2) ?? '';
+    const n = (counts.get(checkpoint) ?? 0) + 1;
+    counts.set(checkpoint, n);
+    const answers = byId[checkpoint] ?? [];
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    return fulfil(route, control.failing ? FAILED_CHECK : (answers[Math.min(n, answers.length) - 1] ?? { status: 500, body: {} }));
+  });
+  return { paths };
 }
 
 /** Answers the revert (`POST /config/checkpoints/{id}/revert`) in turn, the last answer repeating. Returns the path and body of each request. */
@@ -124,8 +177,7 @@ test.describe('the Admin', () => {
     await expect(seed).not.toContainText(/\bby\b/);
     await expect(seed.getByText('Always kept')).toBeVisible();
     await expect(page.getByText('What it holds')).toHaveCount(0);
-    // Scoped to the rows that are drawn: the table and the cards both hold the line, and the one that is hidden at this width is not visible.
-    await expect(page.locator('[data-item-id]:visible').getByText('Configuration version 7')).toBeVisible();
+    await expect(page.getByText('Configuration version 7')).toHaveCount(0);
 
     const wide = (testInfo.project.use.viewport?.width ?? 0) >= 768;
     if (wide) await expect(page.getByRole('region', { name: 'Saved checkpoints, scrollable' })).toHaveAttribute('tabindex', '0');
@@ -272,25 +324,35 @@ test.describe('the Admin', () => {
     await expect(page.getByText('Choose a different name.')).toHaveCount(0);
   });
 
-  test('AC-4, AC-7, AC-10: Revert opens an alertdialog that says what happens, with a labelled password; a wrong password is announced under the field, emptied, with focus back on it; the right one closes the dialog with the sentence, the undo and focus on the heading; axe 0', async ({ page }) => {
+  test('AC-C35-1, AC-C35-3, AC-C35-7: Revert opens at once and checks; the counts come before the password; a wrong password is announced under the field and emptied; the right one is sent on the base the check showed, closes the dialog and moves focus to the success notice with its counts and "Undo this revert"; axe 0', async ({ page }) => {
     await answerReads(page);
+    const checks = await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] });
     const { sent } = await answerRevert(page, [WRONG_PASSWORD, REVERTED]);
     await openCheckpoints(page);
     await revertButton(page, 'Before AY insert').click();
     const dialog = dialogOf(page);
     await expect(dialog.getByRole('heading', { name: 'Revert to "Before AY insert"?' })).toBeVisible();
-    await expect(dialog).toContainText('This makes a new configuration version (version 10) that is a copy of version 7.');
-    const effects = dialog.getByRole('list', { name: 'What a revert does' });
-    await expect(effects.getByRole('listitem')).toHaveText([
-      'Estimate data is not touched.',
-      'Approved estimates keep the layout and values they were approved with.',
-      'A draft estimate uses the reverted layout from its next calculation.',
-      'You can undo it: the version you are on now stays in the history.',
-    ]);
+    await expect(dialog).toContainText('The fields and formulas and the master data go back to the way they were when this checkpoint was saved.');
+    await expect(dialog).toContainText('Fields and formulas: version 7 is copied as a new version 10.');
+    const counts = dialog.getByRole('table', { name: 'Master data this revert changes, counts only' });
+    await expect(counts.getByRole('row')).toHaveCount(6);
+    // The row is a row header and one cell for each count: the cells carry no spacing between them, so they are read one by one.
+    await expect(counts.getByRole('row', { name: /^Materials/ }).getByRole('cell')).toHaveText(['1', '1', '1']);
+    await expect(dialog).toContainText('2 Draft estimates and 1 Prepared estimate use master data that changes.');
+    await expect(dialog).toContainText('2 estimates that are Approved or Quoted use a material that is removed.');
+    // No value is shown anywhere: counts and names only.
+    expect(await dialog.innerText()).not.toMatch(/[$€£₹]|\d+\.\d{2}/);
+    // The development server mounts an effect twice, so the check may be asked for twice: it is the same read of the same checkpoint.
+    expect([...new Set(checks.paths)]).toEqual([`/api/v1/config/checkpoints/${id(2)}/revert-preview`]);
     const password = dialog.getByLabel('Your password');
     await expect(password).toHaveAttribute('aria-describedby', /revert-password-hint/);
-    await expect(dialog.getByRole('button', { name: 'Keep the current version' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
     await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toBeDisabled();
+    // The polite line says how the check ended, and the state of the check chooses it (not the password's phase).
+    const checkDone = dialog.getByRole('status');
+    await expect(checkDone).toHaveText('The check is done. What this revert changes is below.');
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
 
     // A wrong password: the server's sentence and what to do, under the field, which is empty and has focus again; nothing changed and the dialog stays.
     await password.fill(WRONG);
@@ -298,49 +360,207 @@ test.describe('the Admin', () => {
     await expect(dialog.getByText('That password is not correct. Try again.')).toBeVisible();
     await expect(password).toBeFocused();
     await expect(password).toHaveValue('');
-    expect(sent.map((request) => request.body)).toEqual([{ password: WRONG, baseVersion: 9, baseMasterState: null }]);
+    await expect(checkDone).toHaveText('The check is done. What this revert changes is below.');
+    expect(sent.map((request) => request.body)).toEqual([{ password: WRONG, baseVersion: 9, baseMasterState: MASTER_STATE }]);
     expect(sent[0]?.path).toBe(`/api/v1/config/checkpoints/${id(2)}/revert`);
-    await expectNoAxeViolations(page);
 
-    // The right one, sent with Enter: the dialog closes, the success sentence and the undo show above the cards, and focus is on the page heading.
+    // The right one, sent with Enter: the dialog closes, the success notice shows the revert's own counts and the undo, and focus is on the notice.
     await password.fill(RIGHT);
     await page.keyboard.press('Enter');
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: 'Reverted to version 7. This is now configuration version 10.' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Revert to the version from before' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Checkpoints and versions' })).toBeFocused();
-    expect(sent.map((request) => request.body)).toEqual([{ password: WRONG, baseVersion: 9, baseMasterState: null }, { password: RIGHT, baseVersion: 9, baseMasterState: null }]);
+    const notice = page.getByRole('status').filter({ hasText: 'Reverted to "Before AY insert". The configuration is now version 10.' });
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText('Process rates: 2 changed, 0 added, 0 removed');
+    await expect(notice).toContainText('Estimates are unchanged. 2 Draft estimates and 1 Prepared estimate use the restored values from their next Calculate.');
+    await expect(page.getByRole('button', { name: 'Undo this revert' })).toBeVisible();
+    await expect(notice.locator('xpath=..')).toBeFocused();
+    expect(sent.map((request) => request.body)).toEqual([
+      { password: WRONG, baseVersion: 9, baseMasterState: MASTER_STATE },
+      { password: RIGHT, baseVersion: 9, baseMasterState: MASTER_STATE },
+    ]);
   });
 
-  test('AC-7: "Revert to the version from before" is a revert like any other: the dialog is for the version that was latest before, the password is asked again, and it is sent on the version the revert made', async ({ page }) => {
+  test('AC-C35-1: Checking draws a polite status, three placeholder lines and a disabled Revert with no password; a failed check says it was only a check and offers Try again, which returns to Checking with focus on Keep the current state', async ({ page }) => {
     await answerReads(page);
-    const { sent } = await answerRevert(page, [REVERTED, { status: 200, body: { scope: 'configuration-only', configuration: { copiedFrom: 9, version: 11 }, masters: null, estimates: null, undoCheckpointId: id(10) } }]);
+    const control = { failing: true };
+    const checks = await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] }, 600, control);
+    await openCheckpoints(page);
+    await revertButton(page, 'Before AY insert').click();
+    const dialog = dialogOf(page);
+    await expect(dialog.getByText('Checking what this revert would change. This check does not change anything.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toBeDisabled();
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+
+    const failed = dialog.getByRole('alert').filter({ hasText: 'We could not check what this revert would change.' });
+    await expect(failed).toContainText('This was only a check: nothing was changed, and your password was not asked for. Try again.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    control.failing = false;
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect(dialog.getByText('Checking what this revert would change.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
+    await expect(dialog.getByLabel('Your password')).toBeVisible();
+    // One check when the dialog opened (two on the development server, which mounts an effect twice) and one for Try again.
+    expect(checks.paths.length).toBeGreaterThanOrEqual(2);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('AC-C35-2: a refused answer shows the three groups with names, "and N more" when there are more, no password and no Revert, and only Back to the list', async ({ page }) => {
+    await answerReads(page);
+    await answerPreview(page, { [id(2)]: [REFUSED(id(2), 'Before AY insert')] });
+    const { sent } = await answerRevert(page, [REVERTED]);
+    await openCheckpoints(page);
+    await revertButton(page, 'Before AY insert').click();
+    const dialog = dialogOf(page);
+    await expect(dialog.getByRole('heading', { name: 'Cannot revert to "Before AY insert" yet' })).toBeVisible();
+    await expect(dialog).toContainText('The revert has not started, and your password was not asked for. Fix the points below, then try again.');
+    await expect(dialog.getByRole('status')).toHaveText('The check is done. Cannot revert yet. The points to fix are below.');
+    await expect(dialog.getByRole('heading', { name: 'A material that this checkpoint does not have is in use' })).toBeVisible();
+    await expect(dialog).toContainText('Brushed grey sheet: used by 2 open estimates');
+    await expect(dialog).toContainText('and 4 more. Fix these first, then try again to see the rest.');
+    await expect(dialog.getByRole('heading', { name: 'A name would be used twice' })).toBeVisible();
+    await expect(dialog).toContainText('Treatment "Textured grey": a treatment with this name was added since');
+    await expect(dialog.getByRole('heading', { name: 'A field reads a rate that the Process master no longer has' })).toBeVisible();
+    await expect(dialog).toContainText('AW Foam Cost');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Back to the list' })).toBeFocused();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Back to the list' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(sent).toEqual([]);
+  });
+
+  test('AC-C35-1, AC-C35-6: "Nothing to revert" says what the revert would do, with Back to the list and no password; a Configuration only checkpoint has the one note and no counts', async ({ page }) => {
+    await answerReads(page);
+    await answerPreview(page, { [id(2)]: [NOTHING(id(2), 'Before AY insert')], [id(1)]: [READY_CONFIGURATION_ONLY(id(1))] });
+    await openCheckpoints(page);
+    await revertButton(page, 'Before AY insert').click();
+    const dialog = dialogOf(page);
+    await expect(dialog.getByRole('heading', { name: 'Nothing to revert' })).toBeVisible();
+    // The title of the notice and its sentence are two elements (the mock-up draws them so), so each is read on its own.
+    await expect(dialog).toContainText('Nothing to revert.');
+    await expect(dialog).toContainText('A revert to this checkpoint would change nothing.');
+    await expect(dialog.getByRole('status')).toHaveText('The check is done. Nothing to revert.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Back to the list' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await revertButton(page, 'Original configuration').click();
+    await expect(dialog.getByRole('heading', { name: 'Revert to "Original configuration"?' })).toBeVisible();
+    await expect(dialog).toContainText('Configuration only: master data is not changed.');
+    await expect(dialog).toContainText('Only the fields and formulas go back; the rates, materials and lists stay as they are now.');
+    await expect(dialog.getByRole('table')).toHaveCount(0);
+    await expect(dialog.getByLabel('Your password')).toBeVisible();
+    // The note is said in the dialog and nowhere else on the screen.
+    await expect(page.locator('[data-item-id]:visible').getByText('Configuration only')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('AC-C35-3: a base that changed shows "Something changed since you opened this.", drops the password, offers Back to the list only, reads nothing again and writes nothing; a pause shows the lock sentence with the shared pause sentence and disables the field', async ({ page }) => {
+    const { reads } = await answerReads(page);
+    await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] });
+    const { sent } = await answerRevert(page, [problem(409, 'REVERT_BASE_CHANGED', 'The configuration or the master data changed.'), problem(429, 'STEP_UP_LOCKED', 'Too many wrong passwords. Try again in 15 minutes.')]);
+    await openCheckpoints(page);
+    const readsBefore = reads.count;
+    await revertButton(page, 'Before AY insert').click();
+    const dialog = dialogOf(page);
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
+    const changed = dialog.getByRole('alert').filter({ hasText: 'Something changed since you opened this.' });
+    await expect(changed).toContainText('Close this window and open Revert again to see the new counts. Nothing was changed.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toHaveCount(0);
+    await expect(dialog).not.toContainText('The configuration or the master data changed while this window was open.');
+    expect(reads.count).toBe(readsBefore);
+    await dialog.getByRole('button', { name: 'Back to the list' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // Opening again checks again; the next answer is the pause.
+    await revertButton(page, 'Before AY insert').click();
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
+    const locked = dialog.getByRole('alert').filter({ hasText: 'Too many wrong passwords.' });
+    await expect(locked).toHaveText('Too many wrong passwords. Try again in 15 minutes. The state is unchanged. Other actions that ask for your password are paused for that time too.');
+    // The alert is read out; Keep the current state holds focus (ux-spec 0.88 item 3: the field and Revert are disabled).
+    await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
+    await expect(dialog.getByLabel('Your password')).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toBeDisabled();
+    expect(sent).toHaveLength(2);
+    await expectNoAxeViolations(page);
+  });
+
+  test('AC-C35-4: "Undo this revert" opens the same dialog for the automatic checkpoint with the password asked again; when that checkpoint was deleted the check answers 404 and the page says "This undo point was deleted" with Back to the list and a link to Deleted checkpoints', async ({ page }) => {
+    await answerReads(page);
+    await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')], [id(9)]: [problem(404, 'CHECKPOINT_NOT_FOUND', 'That checkpoint is not in the list.')] });
+    await answerRevert(page, [REVERTED]);
     await openCheckpoints(page);
     await revertButton(page, 'Before AY insert').click();
     await dialogOf(page).getByLabel('Your password').fill(RIGHT);
     await dialogOf(page).getByRole('button', { name: 'Revert', exact: true }).click();
-    await page.getByRole('button', { name: 'Revert to the version from before' }).click();
+    await page.getByRole('button', { name: 'Undo this revert' }).click();
     const dialog = dialogOf(page);
-    await expect(dialog.getByRole('heading', { name: 'Revert to version 9?' })).toBeVisible();
-    await expect(dialog).toContainText('This makes a new configuration version (version 11) that is a copy of version 9.');
+    await expect(dialog.getByRole('heading', { name: 'This undo point was deleted' })).toBeVisible();
+    await expect(dialog.getByRole('alert')).toContainText('The checkpoint that would undo this revert was deleted.');
+    await expect(dialog).toContainText('Nothing was changed, and your password was not asked for.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Back to the list' })).toBeFocused();
+    await expect(dialog.getByRole('link', { name: 'Open Deleted checkpoints' })).toHaveAttribute('href', '/config/checkpoints/deleted');
+    await expectNoAxeViolations(page);
+  });
+
+  test('AC-C35-4 (QLT-07): "Undo this revert" that is not deleted opens the dialog for the automatic checkpoint, asks for the password again, and sends the undo to that checkpoint on the base of its own check', async ({ page }) => {
+    const UNDO_NAME = 'Before revert to Before AY insert';
+    await answerReads(page);
+    await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')], [id(9)]: [READY(id(9), UNDO_NAME)] });
+    const { sent } = await answerRevert(page, [REVERTED, REVERTED]);
+    await openCheckpoints(page);
+    await revertButton(page, 'Before AY insert').click();
+    await dialogOf(page).getByLabel('Your password').fill(RIGHT);
+    await dialogOf(page).getByRole('button', { name: 'Revert', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo this revert' }).click();
+    const dialog = dialogOf(page);
+    await expect(dialog.getByRole('heading', { name: `Revert to "${UNDO_NAME}"?` })).toBeVisible();
     await expect(dialog.getByLabel('Your password')).toHaveValue('');
     await dialog.getByLabel('Your password').fill(RIGHT);
     await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Reverted to version 9. This is now configuration version 11.' })).toBeVisible();
-    // The first revert was made on version 9 (the one the screen showed); the undo on 10 (the one the first revert made).
-    expect(sent.map((request) => request.body)).toEqual([{ password: RIGHT, baseVersion: 9, baseMasterState: null }, { password: RIGHT, baseVersion: 10, baseMasterState: null }]);
+    await expect(dialog).toHaveCount(0);
+    expect(sent).toHaveLength(2);
     expect(sent[1]?.path).toBe(`/api/v1/config/checkpoints/${id(9)}/revert`);
+    expect(sent[1]?.body).toEqual({ password: RIGHT, baseVersion: 9, baseMasterState: MASTER_STATE });
   });
 
-  test('AC-10: keyboard only: Revert opens with Enter, the safe button holds focus, and Escape closes with nothing sent and focus back on the Revert that opened it', async ({ page }) => {
+  test('AC-C35-5: the list marks Current, Automatic, Always kept and "Made when the portal was installed" come from the server\'s flags, there is no Revert on the Current row and no "What it holds" anywhere, and nothing scrolls sideways', async ({ page }) => {
+    await answerReads(page, { list: { status: 200, body: { checkpoints: [{ ...ROWS[0] }, { ...ROWS[1], id: id(4), name: `Before revert to 'Before AY insert', 02/11/2026, 11:30 IST`, kind: 'AUTO_BEFORE_REVERT' }, ROWS[1], ROWS[2]] } } });
+    await openCheckpoints(page);
+    const visible = page.locator('[data-item-id]:visible');
+    await expect(visible.filter({ hasText: 'After rework column' }).getByText('Current', { exact: true })).toBeVisible();
+    await expect(visible.filter({ hasText: 'After rework column' }).getByRole('button', { name: /^Revert/ })).toHaveCount(0);
+    await expect(visible.filter({ hasText: `Before revert to 'Before AY insert'` }).getByText('Automatic', { exact: true })).toBeVisible();
+    await expect(visible.filter({ hasText: 'Original configuration' }).getByText('Always kept', { exact: true })).toBeVisible();
+    await expect(visible.filter({ hasText: 'Original configuration' })).toContainText('Made when the portal was installed');
+    await expect(page.getByText('What it holds')).toHaveCount(0);
+    await expect(page.getByText('Configuration only')).toHaveCount(0);
+    await expect(page.getByText('Configuration version 7')).toHaveCount(0);
+    for (const button of await visible.getByRole('button', { name: /^Revert/ }).all()) expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(36);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('AC-C35-7: keyboard only: Revert opens with Enter, the safe button holds focus while the check answers and after it, and Escape closes with nothing sent and focus back on the Revert that opened it', async ({ page }) => {
     await answerReads(page);
+    await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] }, 300);
     const { sent } = await answerRevert(page, [REVERTED]);
     await openCheckpoints(page);
     const button = revertButton(page, 'Before AY insert');
     await button.focus();
     await page.keyboard.press('Enter');
     const dialog = dialogOf(page);
-    await expect(dialog.getByRole('button', { name: 'Keep the current version' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
+    await expect(dialog.getByLabel('Your password')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(button).toBeFocused();

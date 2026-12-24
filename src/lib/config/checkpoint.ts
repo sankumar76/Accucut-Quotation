@@ -46,19 +46,14 @@ export function revertVersionChangedMessage(currentVersion: number): string {
   return `The configuration was changed while you were reverting. It is now at configuration version ${String(currentVersion)}. Nothing was reverted; check the list and try again.`;
 }
 
-/**
- * `Reverted to version 7. This is now configuration version 9.` (AC-7, proposed words). A revert that changed master data only (CR-03: the configuration was already the same) made no version: the proposed words say so.
- */
-export function revertedMessage(copiedFrom: number | null, version: number): string {
-  if (copiedFrom === null) return `Master data restored. The configuration stays at version ${String(version)}.`;
-  return `Reverted to version ${String(copiedFrom)}. This is now configuration version ${String(version)}.`;
-}
-
 /** The server's sentence for a wrong password is "That password is not correct."; SCR-21 adds what to do (the pattern of SCR-18 and SCR-20). */
 export const stepUpFailedLine = (serverSentence: string): string => `${serverSentence} Try again.`;
 
-/** The server's sentence for a block is "Too many wrong passwords. Try again in 15 minutes."; SCR-21 adds that nothing was changed (AC-4, proposed words). */
-export const stepUpLockedLine = (serverSentence: string): string => withSharedLockSentence(`${serverSentence} The configuration is not changed.`);
+/**
+ * The server's sentence for a block is "Too many wrong passwords. Try again in 15 minutes."; the revert dialog adds that the state is unchanged (the lock is checked before the revert starts, so it is true in every case)
+ * and the shared pause sentence (AC-CR3-37; ux-spec 0.88 SCR-21 item 3).
+ */
+export const stepUpLockedLine = (serverSentence: string): string => withSharedLockSentence(`${serverSentence} The state is unchanged.`);
 
 /** How a checkpoint came about: named by the Admin, or made by the portal before a revert (CR-03, ADR-022). */
 export type CheckpointKind = 'MANUAL' | 'AUTO_BEFORE_REVERT';

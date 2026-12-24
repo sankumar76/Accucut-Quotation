@@ -61,29 +61,7 @@ export const AUTOMATIC_TAG = 'Automatic';
 export const ALWAYS_KEPT_TAG = 'Always kept';
 export const ALWAYS_KEPT_TITLE = 'The original configuration is always kept';
 export const SEED_MADE = 'Made when the portal was installed';
-export const configurationVersionLine = (versionNumber: number): string => `Configuration version ${String(versionNumber)}`;
 export const REVERT_ROW_LABEL = 'Revert';
 
-/** The success notice after a revert, and its undo (AC-7). */
-export const REVERTED_TITLE = 'Reverted';
-export const UNDO_LABEL = 'Revert to the version from before';
+/** A dialog whose code did not arrive. The words of the revert dialog and of the notice after a revert are `revert-texts.ts` (CR-03, AQP-674). */
 export const DIALOG_FAILED_LINE = 'The revert window did not open. Check your connection and try again.';
-
-/** The revert dialog (AC-10): what happens, in four sentences, and the password. */
-export const revertTitle = (name: string | null, versionNumber: number): string => (name === null ? `Revert to version ${String(versionNumber)}?` : `Revert to "${name}"?`);
-export const revertLead = (versionNumber: number, newNumber: number): string =>
-  `This makes a new configuration version (version ${String(newNumber)}) that is a copy of version ${String(versionNumber)}.`;
-export const REVERT_EFFECTS: ReadonlyArray<string> = [
-  'Estimate data is not touched.',
-  'Approved estimates keep the layout and values they were approved with.',
-  'A draft estimate uses the reverted layout from its next calculation.',
-  'You can undo it: the version you are on now stays in the history.',
-];
-export const REVERT_EFFECTS_LABEL = 'What a revert does';
-export const PASSWORD_LABEL = 'Your password';
-export const PASSWORD_HINT = 'The password you sign in with. A revert is checked with it each time.';
-export const KEEP_LABEL = 'Keep the current version';
-export const CLOSE_LABEL = 'Close';
-export const REVERT_LABEL = 'Revert';
-export const REVERTING_LABEL = 'Reverting';
-export const REVERT_UNCONFIRMED = 'The portal did not answer, so it is not known whether the revert went through. Look at the current configuration before you try again.';

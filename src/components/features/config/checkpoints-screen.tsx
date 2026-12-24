@@ -18,6 +18,7 @@ import { CHECKPOINT_NAME_MAX_LENGTH, DELETED_CHECKPOINTS_PATH } from '@/lib/conf
 import { formatIst } from '@/lib/time';
 
 import { CheckpointsList } from './checkpoints-table';
+import { RevertedNoticeView } from './revert-result-notice';
 import {
   CHECKPOINTS_DESCRIPTION,
   CHECKPOINTS_TITLE,
@@ -38,7 +39,6 @@ import {
   LIST_TITLE,
   LOADING_LABEL,
   NOTHING_SAVED,
-  REVERTED_TITLE,
   SAME_STATE_TITLE,
   sameStateSentence,
   SAVE_ANYWAY,
@@ -49,7 +49,6 @@ import {
   SAVED_TITLE,
   SAVING_BUTTON,
   SEED_SAVED_BY,
-  UNDO_LABEL,
   VERSION_HELP,
 } from './checkpoints-texts';
 import { DELETE_DIALOG_FAILED_LINE, DELETED_LINE, deletedTitle, GONE_LINE, goneTitle } from './delete-checkpoint-texts';
@@ -58,7 +57,6 @@ import { useCheckpointData, type CheckpointData } from './use-checkpoint-data';
 import { DELETE_NOTICE_ID, useCheckpointsDelete, type CheckpointsDelete } from './use-checkpoints-delete';
 import { useCheckpointsRevert, type CheckpointsRevert } from './use-checkpoints-revert';
 import { useSaveCheckpoint, type SaveCheckpoint } from './use-save-checkpoint';
-import { revertedMessage } from '@/lib/config/checkpoint';
 import { GuardedForm } from '@/components/shared/guarded-form';
 import { SubmitButton } from '@/components/shared/submit-button';
 
@@ -202,15 +200,7 @@ function Notices({ save, revert, removal }: { readonly save: SaveCheckpoint; rea
           {save.notice.text}
         </Notice>
       )}
-      {notice === null ? null : (
-        <Notice tone="success" title={REVERTED_TITLE}>
-          <span className="block">{revertedMessage(notice.copiedFrom, notice.version)}</span>
-          <Button variant="secondary" className="mt-s-2" data-action="undo" aria-haspopup="dialog" {...(revert.undoPressed ? ({ 'aria-busy': true } as const) : {})} onClick={(event) => revert.onUndo(event.detail === 0)}>
-            <Icon icon={History} />
-            {UNDO_LABEL}
-          </Button>
-        </Notice>
-      )}
+      {notice === null ? null : <RevertedNoticeView name={notice.name} baseVersion={notice.baseVersion} result={notice.result} onUndo={revert.onUndo} undoPressed={revert.undoPressed} />}
       {removal.notice === null ? null : removal.notice.kind === 'deleted' ? (
         <Notice tone="success" title={deletedTitle(removal.notice.name)} focusId={DELETE_NOTICE_ID}>
           <span className="block">{DELETED_LINE}</span>
@@ -235,7 +225,7 @@ function Notices({ save, revert, removal }: { readonly save: SaveCheckpoint; rea
 function RevertDialogHost({ revert }: { readonly revert: CheckpointsRevert }) {
   const Dialog = revert.loader.Overlay;
   if (Dialog === null || revert.target === null) return null;
-  return <Dialog open={revert.open} onOpenChange={revert.setOpen} target={revert.target} baseVersion={revert.base} onReverted={revert.onReverted} onStale={revert.onStale} onCloseAutoFocus={revert.onCloseAutoFocus} />;
+  return <Dialog open={revert.open} onOpenChange={revert.setOpen} target={revert.target} onReverted={revert.onReverted} onStale={revert.onStale} onCloseAutoFocus={revert.onCloseAutoFocus} />;
 }
 
 /** The delete dialog, once its code is here (not in the first load, NFR-009). The checkpoint it is about stays set after it closes, so its text does not change while the panel fades out. */
@@ -277,7 +267,7 @@ export function CheckpointsScreen() {
   const data = useCheckpointData();
   const { read } = data;
   const save = useSaveCheckpoint({ onChanged: () => void data.refresh() });
-  const revert = useCheckpointsRevert({ readAgain: data.refresh, listFailed: data.status === 'error', currentNumber: data.current?.number ?? null });
+  const revert = useCheckpointsRevert({ readAgain: data.refresh, listFailed: data.status === 'error', rows: data.rows });
   const removal = useCheckpointsDelete({ readAgain: data.refresh, listFailed: data.status === 'error' });
 
   // The first read starts when the screen opens: the status is `loading` already, so nothing is set first.

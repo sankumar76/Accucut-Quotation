@@ -16,7 +16,6 @@ import {
   ALWAYS_KEPT_TITLE,
   AUTOMATIC_TAG,
   CARDS_LABEL,
-  configurationVersionLine,
   CURRENT_VERSION_TAG,
   REVERT_ROW_LABEL,
   SEED_MADE,
@@ -162,7 +161,6 @@ function CheckpointsTable(props: CheckpointsTableProps) {
             <TableCell className={cn('align-top', BREAK_LONG_NAMES)}>
               <span>{row.protected ? SEED_MADE : formatIst(new Date(row.savedAt))}</span>
               <div className="text-label text-ink-2">{row.protected ? formatIst(new Date(row.savedAt)) : <SavedBy row={row} />}</div>
-              <div className="text-label text-ink-2">{configurationVersionLine(row.versionNumber)}</div>
             </TableCell>
             <TableCell className="align-top">
               <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} onDelete={props.onDelete} pressedDeleteId={props.pressedDeleteId} withWord={false} />
@@ -174,7 +172,7 @@ function CheckpointsTable(props: CheckpointsTableProps) {
   );
 }
 
-/** A card for each checkpoint below 768 px: the name, its tags, when and by whom, the configuration version, then Revert. */
+/** A card for each checkpoint below 768 px: the name, its tags, when and by whom (or that it was made when the portal was installed), then Revert. */
 function CheckpointCards(props: CheckpointsTableProps) {
   return (
     <ul aria-label={CARDS_LABEL} className="flex flex-col">
@@ -188,7 +186,6 @@ function CheckpointCards(props: CheckpointsTableProps) {
             {row.protected ? null : ' '}
             <SavedBy row={row} />
           </p>
-          <p className="text-label text-ink-2">{configurationVersionLine(row.versionNumber)}</p>
           <RowAction row={row} onRevert={props.onRevert} pressedRowId={props.pressedRowId} onDelete={props.onDelete} pressedDeleteId={props.pressedDeleteId} withWord />
         </li>
       ))}

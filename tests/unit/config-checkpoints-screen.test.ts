@@ -9,13 +9,6 @@ import {
   DELETED_CHECKPOINTS_LINK,
   DO_NOT_SAVE,
   NOTHING_SAVED,
-  KEEP_LABEL,
-  PASSWORD_HINT,
-  PASSWORD_LABEL,
-  REVERT_EFFECTS,
-  REVERT_LABEL,
-  revertLead,
-  revertTitle,
   SAME_STATE_TITLE,
   sameStateSentence,
   SAVE_ANYWAY,
@@ -25,12 +18,11 @@ import {
 import { DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
 import type { SaveCheckpoint } from '@/components/features/config/use-save-checkpoint';
 import type { CheckpointRow } from '@/lib/config/checkpoints-client';
-import { revertedMessage } from '@/lib/config/checkpoint';
 
 /**
- * STORY-08.06 AC-3 and AC-10 without a browser: what SCR-21 draws from the rows the server sends (the columns, the Revert on every row but the current one, the seed checkpoint with no person, the table in its own named
- * region and a card for each row) and the revert dialog's states (what a revert does, the password, the notices). The words are written out here from the UX spec and the story, not imported from the product, so a
- * changed sentence fails a test. The layouts at 360, 768 and 1366 px, axe, focus and the keyboard are `tests/e2e/checkpoints.spec.ts`. Every name is invented.
+ * STORY-08.06 AC-3 and AC-10 and AQP-674 AC-C35-5 without a browser: what SCR-21 draws from the rows the server sends (the columns, the marks, the Revert on every row but the Current one, the original checkpoint with no person,
+ * the table in its own named region and a card for each row). The revert dialog's states and the notice after a revert are `config-revert-dialog.test.ts`. The words are written out here from the UX spec and the story, not
+ * imported from the product, so a changed sentence fails a test. The layouts at 375, 768 and 1280 px, axe, focus and the keyboard are `tests/e2e/checkpoints.spec.ts`. Every name is invented.
  */
 
 const row = (overrides: Partial<CheckpointRow> = {}): CheckpointRow => ({
@@ -67,23 +59,24 @@ describe('AC-3: the table (mock-up SCR-21)', () => {
     expect(html).toContain('tabindex="0"');
   });
 
-  it('shows each row with its name, time in IST, person and configuration version', () => {
+  it('shows each row with its name, time in IST and person, and no "Configuration version" line (0.87: the version stays in the dialog, the notice and the audit log)', () => {
     const html = render();
     expect(html).toContain('Invented Before Insert');
     expect(html).toContain('01/11/2026, 17:00 IST');
     expect(html).toContain('by Invented Admin');
-    expect(html).toContain('Configuration version 7');
+    expect(html).not.toContain('Configuration version');
   });
 
   it('shows the original checkpoint as made when the portal was installed, with its date under it, and no "by" line and no hidden words about a person (ux-spec 0.88)', () => {
     const html = render();
-    expect(html).toContain('Made when the portal was installed');
     expect(html).toContain('20/10/2026, 10:00 IST');
     expect(html).not.toContain('No person');
     // The card's line ends with the time: nothing follows it for this row, and the table cell holds the time under the words.
     expect(html).toContain('Saved Made when the portal was installed, 20/10/2026, 10:00 IST</p>');
     expect(html).toMatch(/<span>Made when the portal was installed<\/span><div class="[^"]*">20\/10\/2026, 10:00 IST<\/div>/);
     expect(html).not.toContain('—');
+    const flagOnly = render({ rows: [row({ savedBy: null, protected: false })] });
+    expect(flagOnly).not.toContain('Made when the portal was installed');
   });
 
   it('also draws a card for each checkpoint, for a phone, with the same words', () => {
@@ -183,35 +176,5 @@ describe('DL-959: a refused name is a danger notice above the form, with the lin
 
   it('draws no link for the words of Deleted checkpoints when the server did not say deleted', () => {
     expect(form({ error: 'A checkpoint with this name is in Deleted checkpoints.', nameRefusal: { inDeleted: false } })).not.toContain('Open Deleted checkpoints');
-  });
-});
-
-describe('AC-10: the words of the revert dialog (its states, focus and keys are tests/e2e/checkpoints.spec.ts: the dialog is a portal, which static markup does not draw)', () => {
-  it('titles the dialog with the name of the checkpoint, or with the version when it has none (the undo)', () => {
-    expect(revertTitle('Invented Before Insert', 7)).toBe('Revert to "Invented Before Insert"?');
-    expect(revertTitle(null, 8)).toBe('Revert to version 8?');
-  });
-
-  it('says that it makes a new version that is a copy of the target', () => {
-    expect(revertLead(7, 10)).toBe('This makes a new configuration version (version 10) that is a copy of version 7.');
-  });
-
-  it('says what a revert does, in four sentences: estimate data untouched, approved estimates keep theirs, a draft uses the new layout, it can be undone', () => {
-    expect(REVERT_EFFECTS).toEqual([
-      'Estimate data is not touched.',
-      'Approved estimates keep the layout and values they were approved with.',
-      'A draft estimate uses the reverted layout from its next calculation.',
-      'You can undo it: the version you are on now stays in the history.',
-    ]);
-  });
-
-  it('labels the password, hints what it is, and offers the safe choice first', () => {
-    expect([PASSWORD_LABEL, PASSWORD_HINT, KEEP_LABEL, REVERT_LABEL]).toEqual(['Your password', 'The password you sign in with. A revert is checked with it each time.', 'Keep the current version', 'Revert']);
-  });
-});
-
-describe('AC-7: the success words', () => {
-  it('reads "Reverted to version 7. This is now configuration version 9."', () => {
-    expect(revertedMessage(7, 9)).toBe('Reverted to version 7. This is now configuration version 9.');
   });
 });
