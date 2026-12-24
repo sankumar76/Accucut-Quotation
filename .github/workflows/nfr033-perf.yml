@@ -1,0 +1,431 @@
+# The manually started NFR-033 speed check (AQP-683; DL-962-Q2 answer A, answer notes 4 to 6; test strategy 8.3 and 8.3.1; ADR-022 Addendum 5 C34).
+#
+# One job, started by hand, that runs only the two verdict files of the CR-03 revert on a fresh GitHub-hosted runner:
+#   tests/perf/checkpoint-revert-volume.test.ts           the revert, p95 5,000 ms or less (NFR-033 a)
+#   tests/perf/checkpoint-revert-preview-500x50.test.ts   the revert preview, p95 2,000 ms or less (NFR-033 b)
+# Each file seeds the full 7e volume, runs 20 times with a VACUUM (ANALYZE) before each run, outside the timer, at the production hash cost.
+# The files are those of the ref that is started, so the reading of record is taken by starting the job on the head of #1203 (or on a head
+# whose tree is byte for byte the same as it). The person who starts it names that head in the record_head input, at run time.
+#
+# What it will measure: a branch of this repository, or a commit that is the tip of or reachable from one. A pull request ref (refs/pull/...)
+# or any ref outside the branches is refused, so a head from a fork cannot reach the runner. The job uses no cache of any kind (no npm cache,
+# no actions/cache), so nothing it writes can reach another workflow's run and nothing from another run can reach it.
+#
+# What it is not: a required check; a job that runs on a push, a pull request or a schedule; anything that uses a secret. It reads the
+# repository with the run's read-only token and uses a PostgreSQL service container that lives only for the job, as nightly.yml does.
+#
+# The load reading (C34 on the runner, DL-962 answer note 6). .github/scripts/nfr033-load.mjs samples /proc once a second beside the tests:
+#   - Machine busy time is user + nice + system + irq + softirq from /proc/stat. Idle, iowait and steal are left out, and steal is its own column.
+#   - Excluded from outside load, exactly two things: the test command's cgroup (cgroup v2; the step that runs the verdicts moves its shell into it
+#     before anything starts, which needs sudo on the throwaway runner) and the PostgreSQL service container's cgroup. Each is measured by the
+#     change of usage_usec in its cpu.stat, which counts every process that ever ran in it, those that began or ended between two samples
+#     included, and a reparented process stays in its cgroup. Everything else counts as outside load: the runner agent, dockerd, containerd and its
+#     shims, the sampler, irq and softirq time. If the cgroup cannot be made, that is a set-up error and the job gives no reading. The listed
+#     processes of every sample are in the artifact (nfr033-excluded.csv).
+#   - Self-check probe (DL-962 answer notes 8 and 9), run by every start: d1 burns one core outside the test cgroup, d2 runs short burners inside it
+#     that end in the middle of intervals. Their tolerances are constants of the helper, printed at the start of the summary. The probe is judged
+#     before the verdicts: if it fails or is missing the verdicts are NOT STARTED ("not started: probe failed", a set-up error that counts toward
+#     the stall rule as a void does) and no vitest file runs.
+#   - Every sample's outside value is floored at 0 when it goes into a mean; the raw signed value is kept (nfr033-outside.csv). A run whose raw
+#     signed outside mean is below -2.0 % is VOID (over-subtraction).
+#   - (B) is a guard before each verdict: the whole-machine mean of the 60 s before the start is 15 % or less, counted only from the moment the
+#     previous test tree (or the probe) had fully exited, so each verdict is its own attempt with its own (B). The job waits up to 5 minutes for
+#     it. If it is still over, the result is "not started": no verdict runs, it is listed, and it is not a void.
+#   - The sampler is stopped only after two samples are stamped after the last timed run's end, checked on its file and not by a fixed sleep.
+#   - (C): a run whose outside mean is over 15 % voids the attempt, and so does a run that no sample overlaps. This is fixed in the helper's
+#     code, and no input or variable changes it (AQP-683 AC-11). Steal is recorded and is never a void cause.
+#   - A time limit, the test's own, a statement or transaction limit, or this job's, is a miss, never a void. The only other voids are a lost or
+#     cancelled runner (a cancel by a person is written down before the next start), a posted Actions incident in the run's window, and a set-up
+#     or guard error.
+#
+# Dry run (AC-9): the dry_run input is declared before anything starts and printed first in the job summary. A head is OF RECORD only if it
+# is the commit given in record_head (the full commit of #1203's head at run time) or its tree (git rev-parse <head>^{tree}) is identical to the
+# tree of that commit. Any other head is "ANOTHER HEAD (not of record)". Both commits and both trees are printed in the summary and the record.
+# A dry run is refused on an of-record head: a run there is of record or void and is never relabelled.
+#
+# The verdict of each file (answer note 7): no timed run is VOID; a run with no sample, or over 15 % outside, is VOID; a failed 7e seed-count
+# test (read from vitest's JSON result, never from log text) is VOID; fewer than 20 runs, a p95 over the limit, or a failing exit with all 20
+# runs within the limit is a MISS; otherwise it is a reading. What a person decides (a lost runner, a cancel by a person, a posted incident) is
+# not coded: it is written down before the next start.
+#
+# Rules kept as in nightly.yml:
+#   - Every third-party action is pinned to a commit SHA.
+#   - The ref input reaches a shell only through an environment variable, never as an expression inside `run:`.
+#   - The database exists only for the life of the job. Its passwords are generated inside the job and masked in the log.
+#   - The test logs, the sampler's files and the record are kept as an artefact. No trace and no browser content exists in this job.
+name: NFR-033 speed check (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: A branch of this repository or a full 40-digit commit on one. The reading of record is taken on the head of #1203, given here as the full commit.
+        required: true
+        type: string
+      record_head:
+        description: The full 40-digit commit of #1203's head at the time of the run (C15). The run is of record only on that commit or on one with an identical tree.
+        required: true
+        type: string
+      dry_run:
+        description: Declare this a dry run, before it starts. Refused on the head named in C15 and on a head with an identical tree.
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  PRISMA_HIDE_UPDATE_MESSAGE: '1'
+  # Pinned tool versions, the same as ci.yml. Change them in a reviewed change, together.
+  NODE_VERSION: '22'
+  NPM_VERSION: '11.17.0'
+  NFR033_TOOL: tooling/.github/scripts/nfr033-load.mjs
+  # The digest of the PostgreSQL service image below, for the check that proves it is the container that runs. `services.*.image` cannot read an
+  # environment value, so the two are written twice and tests/unit/nfr033-perf-workflow.test.ts requires them to be equal: change both together.
+  POSTGRES_IMAGE_DIGEST: 3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
+
+jobs:
+  nfr033:
+    name: NFR-033 revert and preview speed check
+    runs-on: ubuntu-24.04
+    # Set before the first run (AC-8): 20 runs of each verdict at the 15 s regression bound is 10 minutes, and set-up, two (B) waits of up to
+    # 5 minutes each, the seed and the summary fit in the rest. A job ended by this limit is a miss, never a void.
+    timeout-minutes: 40
+
+    services:
+      # The same PostgreSQL 17 image as the other jobs here, pinned by digest (change them together).
+      postgres:
+        image: postgres:17@sha256:3b0cda93be7c8dba2ed484d19393d93845dc3dafb88973e248ba8e6d99d784e1
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-bootstrap-only
+          POSTGRES_DB: accucut
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --host 127.0.0.1 --username postgres --dbname accucut"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    steps:
+      - name: Declare the run before it starts
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_RECORD_HEAD: ${{ inputs.record_head }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if ! [[ "${INPUT_RECORD_HEAD}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::record_head must be the full 40-digit commit."
+            exit 1
+          fi
+          # A branch name or a full commit only. A pull request ref or any ref outside the branches (refs/..., pull/...) is refused.
+          if [[ "${INPUT_REF}" =~ ^(refs/|pull/) ]]; then
+            echo "::error::Refs outside this repository's branches, such as refs/... and pull/..., are refused."
+            exit 1
+          fi
+          if ! [[ "${INPUT_REF}" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ ]]; then
+            echo "::error::The ref is not a plain branch name or a full commit."
+            exit 1
+          fi
+          case "${INPUT_DRY_RUN}" in true|false) ;; *) echo "::error::dry_run must be true or false."; exit 1 ;; esac
+          out="${RUNNER_TEMP}/nfr033-out"
+          mkdir -p "${out}"
+          echo "NFR033_OUT=${out}" >> "${GITHUB_ENV}"
+          {
+            echo "## NFR-033 speed check: declared before the start"
+            echo
+            echo "- Declared dry run: **${INPUT_DRY_RUN}**"
+            echo "- Ref asked for: \`${INPUT_REF}\`"
+            echo "- Record head (#1203, as given): \`${INPUT_RECORD_HEAD}\`"
+            echo "- Started (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- Workflow commit: \`${GITHUB_SHA}\`"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      # The helper is taken from the commit of this workflow, not from the ref under test: the ref under test may not have it.
+      - name: Check out the helper (this workflow's commit)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Check out the ref under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          path: repo
+          # The whole history of every branch, so that the head can be shown to belong to one of them.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Name the head and the class of this run
+        working-directory: repo
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_RECORD_HEAD: ${{ inputs.record_head }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          head="$(git rev-parse HEAD)"
+          if [[ "${INPUT_REF}" =~ ^[0-9a-f]{40}$ && "${INPUT_REF}" != "${head}" ]]; then
+            echo "::error::The checked-out commit ${head} is not the commit asked for."
+            exit 1
+          fi
+          # Origin's branch heads are fetched with the run's read-only token. The head under test must be the tip of one of them or reachable from one:
+          # a commit that is on no branch of this repository (a pull request from a fork, for example) is a set-up error.
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)"
+          echo "::add-mask::${auth}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+          branches="$(git branch -r --contains "${head}" | grep -v 'origin/HEAD' || true)"
+          if [[ -z "${branches}" ]]; then
+            echo "::error::Set-up error: the head ${head} is not the tip of, or reachable from, a branch of this repository."
+            exit 1
+          fi
+          echo "Branches that contain the head: $(echo "${branches}" | tr -d ' ' | tr '\n' ' ')"
+          # The record head, fetched the same way, only to compare it with the head under test.
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags origin "${INPUT_RECORD_HEAD}"
+          head_tree="$(git rev-parse "${head}^{tree}")"
+          record_tree="$(git rev-parse "${INPUT_RECORD_HEAD}^{tree}")"
+          {
+            echo "head_commit=${head}"
+            echo "head_tree=${head_tree}"
+            echo "record_head_commit=${INPUT_RECORD_HEAD}"
+            echo "record_head_tree=${record_tree}"
+          } > "${NFR033_OUT}/nfr033-heads.txt"
+          # Of record only for that commit itself or a byte-identical tree. A difference of any kind, in any file, makes it another head.
+          if [[ "${head}" == "${INPUT_RECORD_HEAD}" ]]; then
+            class="OF RECORD (the record head itself)"; of_record=yes
+          elif [[ "${head_tree}" == "${record_tree}" ]]; then
+            class="OF RECORD (the tree is identical to the tree of the record head)"; of_record=yes
+          elif [[ "${INPUT_DRY_RUN}" == "true" ]]; then
+            class="ANOTHER HEAD (not of record; declared dry run)"; of_record=no
+          else
+            class="ANOTHER HEAD (not of record)"; of_record=no
+          fi
+          if [[ "${of_record}" == "yes" && "${INPUT_DRY_RUN}" == "true" ]]; then
+            echo "::error::A dry run cannot be declared on an of-record head: it is of record or void and is never relabelled."
+            exit 1
+          fi
+          echo "${class}" > "${NFR033_OUT}/nfr033-class.txt"
+          {
+            echo "- Head under test: commit \`${head}\`, tree \`${head_tree}\`"
+            echo "- Record head: commit \`${INPUT_RECORD_HEAD}\`, tree \`${record_tree}\`"
+            echo "- Class: **${class}**"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+          echo "HEAD_SHA=${head}" >> "${GITHUB_ENV}"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Use the pinned npm
+        run: npm install --global "npm@${NPM_VERSION}"
+
+      - name: Install
+        working-directory: repo
+        run: |
+          npm ci
+          npx prisma generate
+
+      - name: Create the database roles and migrate (throwaway passwords)
+        working-directory: repo
+        run: |
+          owner="o$(openssl rand -hex 16)"
+          app="a$(openssl rand -hex 16)"
+          echo "::add-mask::${owner}"
+          echo "::add-mask::${app}"
+          {
+            echo "DB_OWNER_PASSWORD=${owner}"
+            echo "DB_APP_PASSWORD=${app}"
+            echo "MIGRATE_DATABASE_URL=postgresql://accucut_owner:${owner}@localhost:5432/accucut"
+            echo "DATABASE_URL=postgresql://accucut_app:${app}@localhost:5432/accucut"
+          } >> "${GITHUB_ENV}"
+          PGHOST=localhost PGPASSWORD=ci-bootstrap-only POSTGRES_USER=postgres POSTGRES_DB=accucut \
+            DB_OWNER_PASSWORD="${owner}" DB_APP_PASSWORD="${app}" \
+            bash docker/postgres-init/01-create-roles.sh
+          MIGRATE_DATABASE_URL="postgresql://accucut_owner:${owner}@localhost:5432/accucut" npx prisma migrate deploy
+
+      # (A) is met by construction: a fresh runner and only the PostgreSQL service. This step lists the containers and stops the job if any other runs.
+      # `docker ps` shows the image as the tag it was created from ("postgres:17"), never with its digest, so the pin is proved from the image that
+      # the container runs: its image ID, then that image's RepoDigests, which must hold the digest of the service image above.
+      - name: Record the machine and the containers (A)
+        run: |
+          docker ps --format '{{.ID}} {{.Image}} {{.Names}} {{.Status}}' > "${NFR033_OUT}/nfr033-containers.txt"
+          cat "${NFR033_OUT}/nfr033-containers.txt"
+          if [[ "$(docker ps -q | wc -l)" != "1" ]]; then
+            echo "::error::(A) failed: the PostgreSQL service must be the only container."
+            exit 1
+          fi
+          container="$(docker ps -q)"
+          image_id="$(docker inspect --format '{{.Image}}' "${container}")"
+          repo_digests="$(docker image inspect --format '{{join .RepoDigests " "}}' "${image_id}")"
+          echo "image_repo_digests=${repo_digests}" >> "${NFR033_OUT}/nfr033-containers.txt"
+          cat "${NFR033_OUT}/nfr033-containers.txt"
+          if ! [[ "${repo_digests}" == *"postgres@sha256:${POSTGRES_IMAGE_DIGEST}"* ]]; then
+            echo "::error::(A) failed: the service container does not run the pinned image (RepoDigests: ${repo_digests})."
+            exit 1
+          fi
+          service_id="$(docker inspect --format '{{.Id}}' "${container}")"
+          echo "NFR033_SERVICE_ID=${service_id}" >> "${GITHUB_ENV}"
+          {
+            echo "head_sha=${HEAD_SHA}"
+            echo "runner_image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            echo "os=$(. /etc/os-release && echo "${PRETTY_NAME}")"
+            echo "kernel=$(uname -r)"
+            echo "nproc=$(nproc)"
+            echo "processor_model=$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n 1)"
+            echo "memory_mb=$(awk '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo)"
+            echo "node=$(node --version) npm=$(npm --version)"
+            echo "containers=$(docker ps --format '{{.Image}}' | tr '\n' ' ')"
+            echo "service_image_repo_digests=${repo_digests}"
+            echo "preinstalled_postgresql_service=$(systemctl is-active postgresql 2>/dev/null || true)"
+          } > "${NFR033_OUT}/nfr033-environment.txt"
+          cat "${NFR033_OUT}/nfr033-environment.txt"
+
+      # The cgroup of the test command alone (answer note 8 (c)). Needs cgroup v2 and sudo, which a hosted runner has; if either is missing this step
+      # fails, which is a set-up error, and there is no reading. The probe tolerances are printed first, before any probe figure exists.
+      - name: Make the test cgroup and print the probe tolerances
+        run: |
+          if [[ "$(stat -fc %T /sys/fs/cgroup)" != "cgroup2fs" ]]; then
+            echo "::error::Set-up error: /sys/fs/cgroup is not cgroup v2."
+            exit 1
+          fi
+          sudo mkdir /sys/fs/cgroup/nfr033-test
+          # The directory is root's, so cgroup.procs is written through sudo, as the job does it later. The check does the same thing for real: a throwaway
+          # sleep of this step is moved in, must be listed, and after it is killed the cgroup must be empty. cpu.stat is read here as the runner user, as
+          # the sampler (not run with sudo) reads it; cgroupfs files are world-readable.
+          if ! sudo test -w /sys/fs/cgroup/nfr033-test/cgroup.procs; then
+            echo "::error::Set-up error: cgroup.procs of the test cgroup is not writable, even with sudo."
+            exit 1
+          fi
+          if ! grep -q '^usage_usec ' /sys/fs/cgroup/nfr033-test/cpu.stat; then
+            echo "::error::Set-up error: the runner user cannot read usage_usec from the test cgroup's cpu.stat."
+            exit 1
+          fi
+          sleep 120 &
+          probe_pid="$!"
+          echo "${probe_pid}" | sudo tee /sys/fs/cgroup/nfr033-test/cgroup.procs > /dev/null
+          if ! grep -qx "${probe_pid}" /sys/fs/cgroup/nfr033-test/cgroup.procs; then
+            kill "${probe_pid}" 2>/dev/null || true
+            echo "::error::Set-up error: a process moved into the test cgroup is not listed in its cgroup.procs."
+            exit 1
+          fi
+          kill "${probe_pid}"
+          wait "${probe_pid}" 2>/dev/null || true
+          for _ in $(seq 1 50); do
+            [[ -z "$(cat /sys/fs/cgroup/nfr033-test/cgroup.procs)" ]] && break
+            sleep 0.1
+          done
+          if [[ -n "$(cat /sys/fs/cgroup/nfr033-test/cgroup.procs)" ]]; then
+            echo "::error::Set-up error: the test cgroup is not empty after the throwaway process ended."
+            exit 1
+          fi
+          ls -ld /sys/fs/cgroup/nfr033-test
+          node "${NFR033_TOOL}" limits --cpus "$(nproc)" | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Start the load sampler
+        run: |
+          nohup node "${NFR033_TOOL}" sample --out "${NFR033_OUT}" --service-container-id "${NFR033_SERVICE_ID}" --test-cgroup nfr033-test > "${NFR033_OUT}/nfr033-sampler.log" 2>&1 &
+          pid="$!"
+          echo "${pid}" > "${NFR033_OUT}/nfr033-sampler.pid"
+          for _ in $(seq 1 30); do
+            if [[ "$(wc -l < "${NFR033_OUT}/nfr033-cpu.csv" 2>/dev/null || echo 0)" -gt 7 ]]; then break; fi
+            sleep 1
+          done
+          cat "${NFR033_OUT}/nfr033-sampler.log"
+          if ! kill -0 "${pid}" 2>/dev/null; then
+            echo "::error::Set-up error: the sampler is not running."
+            exit 1
+          fi
+
+      # d1: one core burned for 10 s by a process of this step, which is outside the test cgroup. It must show as outside load.
+      - name: Self-check probe d1, a burner outside the excluded set
+        run: node "${NFR033_TOOL}" probe --kind outside --label d1 --out "${NFR033_OUT}"
+
+      # d2: burners that end in the middle of intervals, inside the test cgroup. They must show as the test's, and as nothing outside. Then the
+      # step waits until nothing is left in the cgroup: that moment is where the revert verdict's (B) window may begin.
+      - name: Self-check probe d2, burners inside the test cgroup
+        run: |
+          echo "$$" | sudo tee /sys/fs/cgroup/nfr033-test/cgroup.procs > /dev/null
+          node "${NFR033_TOOL}" probe --kind inside --label d2 --out "${NFR033_OUT}"
+          node "${NFR033_TOOL}" quiesce --cgroup-dir /sys/fs/cgroup/nfr033-test --keep "$$" --stamp-file "${NFR033_OUT}/nfr033-after-revert.txt"
+
+      # The probe is judged before any verdict starts. A failed or missing probe stops the job here: the verdicts are "not started: probe failed",
+      # which is a set-up error, no vitest file runs and no duration is produced.
+      - name: Judge the probe, the verdicts do not start unless it passes
+        run: node "${NFR033_TOOL}" probe-judge --out "${NFR033_OUT}" --cpus "$(nproc)" | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      # One step, so the test command has one cgroup and one root: this step's shell, moved into the test cgroup before anything starts. The two
+      # files run one after the other, never together. After each file the step waits for two samples after its last run's end, and for the whole
+      # tree to exit; the next file's (B) window begins at that moment.
+      - name: Run the two verdicts, one after the other
+        working-directory: repo
+        env:
+          NODE_ENV: test
+          NO_COLOR: '1'
+        run: |
+          set -uo pipefail
+          unset STAGING_DB_HOST
+          # Refuse to start unless the probe result passed (the step above has already stopped the job if it did not).
+          node "${GITHUB_WORKSPACE}/${NFR033_TOOL}" probe-passed --out "${NFR033_OUT}" || exit 1
+          echo "$$" | sudo tee /sys/fs/cgroup/nfr033-test/cgroup.procs > /dev/null
+          run_verdict() {
+            local key="$1" file="$2" next="$3" code=0
+            node "${GITHUB_WORKSPACE}/${NFR033_TOOL}" gate --out "${NFR033_OUT}" --after-file "${NFR033_OUT}/nfr033-after-${key}.txt" || code=$?
+            if [[ "${code}" == "1" ]]; then
+              echo "(B) was over 15 % for 5 minutes before the ${key} verdict. Not started at $(date -u +%Y-%m-%dT%H:%M:%SZ). This is not a void." >> "${NFR033_OUT}/nfr033-not-started.txt"
+              return 1
+            elif [[ "${code}" != "0" ]]; then
+              return 1
+            fi
+            echo "started $(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" > "${NFR033_OUT}/nfr033-${key}.log"
+            # The default reporter's output stays in the log; the JSON reporter writes vitest's own per-test result, which the judge reads.
+            npx vitest run --config vitest.perf.config.ts "${file}" --reporter=default --reporter=json --outputFile.json="${NFR033_OUT}/nfr033-${key}.json" >> "${NFR033_OUT}/nfr033-${key}.log" 2>&1
+            echo "$?" > "${NFR033_OUT}/nfr033-${key}.exit"
+            # The sampler keeps running until two samples are stamped after the last run's end (read from its file, not a fixed sleep).
+            node "${GITHUB_WORKSPACE}/${NFR033_TOOL}" settle --out "${NFR033_OUT}" --log "${NFR033_OUT}/nfr033-${key}.log" || return 1
+            if [[ -n "${next}" ]]; then
+              node "${GITHUB_WORKSPACE}/${NFR033_TOOL}" quiesce --cgroup-dir /sys/fs/cgroup/nfr033-test --keep "$$" --stamp-file "${NFR033_OUT}/nfr033-after-${next}.txt" || return 1
+            fi
+          }
+          run_verdict revert tests/perf/checkpoint-revert-volume.test.ts preview || exit 1
+          run_verdict preview tests/perf/checkpoint-revert-preview-500x50.test.ts "" || exit 1
+
+      - name: Stop the load sampler
+        if: always()
+        run: |
+          pid="$(cat "${NFR033_OUT}/nfr033-sampler.pid" 2>/dev/null || true)"
+          if [[ -n "${pid}" ]]; then
+            kill "${pid}" 2>/dev/null || true
+            for _ in $(seq 1 10); do kill -0 "${pid}" 2>/dev/null || break; sleep 1; done
+          fi
+
+      - name: Judge the load and write the record
+        if: always()
+        run: |
+          node "${NFR033_TOOL}" judge --out "${NFR033_OUT}" --cpus "$(nproc)" | tee -a "${GITHUB_STEP_SUMMARY}"
+          for key in revert preview; do
+            echo "::group::Test output, ${key}"
+            cat "${NFR033_OUT}/nfr033-${key}.log" 2>/dev/null || echo "(no log)"
+            echo "::endgroup::"
+          done
+
+      - name: Keep the record, the logs and the sampler's files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nfr033-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/nfr033-out
+          retention-days: 90
+          if-no-files-found: error
+
+      # The job is red unless both verdicts are a reading. A miss, a void and "not started" are each said in the summary.
+      - name: End red unless both verdicts are a reading
+        if: always()
+        run: node "${NFR033_TOOL}" conclude --out "${NFR033_OUT}"
