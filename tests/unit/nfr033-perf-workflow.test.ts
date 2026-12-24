@@ -164,3 +164,41 @@ describe('AQP-683 AC-11: no switch turns voiding on (C) into "report only"', () 
     expect(HELPER).toMatch(/else if \(overCeiling\.length > 0\) \{\n\s+word = 'VOID';/);
   });
 });
+
+describe('AQP-683 review: no cache, only branches of this repository, an exact head or tree for "of record"', () => {
+  it('uses no cache of any kind: no setup-node cache, no cache key, no cache action', () => {
+    expect(CODE).not.toMatch(/^\s*cache(?:-dependency-path)?:/m);
+    expect(CODE).not.toMatch(/actions\/cache(?:\/\w+)?@/);
+    expect(CODE).not.toMatch(/\bcache-(?:key|to|from)\b|restore-keys/);
+  });
+
+  it('refuses pull request refs and every ref that is not a branch name or a full commit, before anything is checked out', () => {
+    const declare = runBlocks().find((block) => block.includes('INPUT_REF')) ?? '';
+    expect(declare).toContain('=~ ^(refs/|pull/)');
+    expect(declare.indexOf('^(refs/|pull/)')).toBeLessThan(declare.indexOf('A-Za-z0-9'));
+    const firstCheckout = LINES.findIndex((line) => /uses: actions\/checkout@/.test(line));
+    expect(LINES.findIndex((line) => line.includes('^(refs/|pull/)'))).toBeLessThan(firstCheckout);
+  });
+
+  it('checks out the whole history and stops with a set-up error unless the head is the tip of, or reachable from, an origin branch', () => {
+    expect(CODE).toMatch(/path: repo\n(?:\s+#.*\n)*\s+fetch-depth: 0\n/);
+    const naming = runBlocks().find((block) => block.includes('RECORD_HEAD')) ?? '';
+    expect(naming).toContain("fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'");
+    expect(naming).toMatch(/branches="\$\(git branch -r --contains "\$\{head\}"/);
+    expect(naming).toMatch(/if \[\[ -z "\$\{branches\}" \]\]; then\n\s+echo "::error::Set-up error[^\n]*\n\s+exit 1/);
+    // The reachability check comes before the class is decided.
+    expect(naming.indexOf('git branch -r --contains')).toBeLessThan(naming.indexOf('class="OF RECORD'));
+  });
+
+  it('calls a head of record only for the named head or an identical tree, with no diff of selected folders', () => {
+    expect(CODE).not.toMatch(/git diff/);
+    expect(CODE).not.toMatch(/--\s+src\b|prisma tests\/perf/);
+    const naming = runBlocks().find((block) => block.includes('RECORD_HEAD')) ?? '';
+    expect(naming).toContain('[[ "${head}" == "${RECORD_HEAD}" ]]');
+    expect(naming).toContain('git rev-parse "${head}^{tree}"');
+    expect(naming).toContain('git rev-parse "${RECORD_HEAD}^{tree}"');
+    expect(naming).toContain('class="ANOTHER HEAD (not of record)"');
+    // A dry run is refused on an of-record head and nowhere else.
+    expect(naming).toMatch(/if \[\[ "\$\{of_record\}" == "yes" && "\$\{INPUT_DRY_RUN\}" == "true" \]\]; then\n\s+echo "::error::[^\n]*\n\s+exit 1/);
+  });
+});

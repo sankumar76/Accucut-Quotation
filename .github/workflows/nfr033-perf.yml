@@ -5,7 +5,11 @@
 #   tests/perf/checkpoint-revert-preview-500x50.test.ts   the revert preview, p95 2,000 ms or less (NFR-033 b)
 # Each file seeds the full 7e volume, runs 20 times with a VACUUM (ANALYZE) before each run, outside the timer, at the production hash cost.
 # The files are those of the ref that is started, so the reading of record is taken by starting the job on the head of #1203 (or on a head
-# with an empty diff to it under src/, prisma/ and tests/perf/).
+# whose tree is byte for byte the same as it).
+#
+# What it will measure: a branch of this repository, or a commit that is the tip of or reachable from one. A pull request ref (refs/pull/...)
+# or any ref outside the branches is refused, so a head from a fork cannot reach the runner. The job uses no cache of any kind (no npm cache,
+# no actions/cache), so nothing it writes can reach another workflow's run and nothing from another run can reach it.
 #
 # What it is not: a required check; a job that runs on a push, a pull request or a schedule; anything that uses a secret. It reads the
 # repository with the run's read-only token and uses a PostgreSQL service container that lives only for the job, as nightly.yml does.
@@ -23,8 +27,9 @@
 #     cancelled runner (a cancel by a person is written down before the next start), a posted Actions incident in the run's window, and a set-up
 #     or guard error.
 #
-# Dry run (AC-9): the dry_run input is declared before anything starts and printed first in the job summary. It is refused on the head named
-# in C15 or on a head with an empty diff to it under src/, prisma/ and tests/perf/: a run there is of record or void and is never relabelled.
+# Dry run (AC-9): the dry_run input is declared before anything starts and printed first in the job summary. A head is OF RECORD only if it
+# is the head named in C15 or its tree (git rev-parse <head>^{tree}) is identical to that head's tree. Any other head is "ANOTHER HEAD (not of
+# record)". A dry run is refused on an of-record head: a run there is of record or void and is never relabelled.
 #
 # Rules kept as in nightly.yml:
 #   - Every third-party action is pinned to a commit SHA.
@@ -37,11 +42,11 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: The commit, branch or tag to measure. The reading of record is taken on the head of #1203, given here as the full commit.
+        description: A branch of this repository or a full 40-digit commit on one. The reading of record is taken on the head of #1203, given here as the full commit.
         required: true
         type: string
       dry_run:
-        description: Declare this a dry run, before it starts. Refused on the head named in C15 and on a head with an empty diff to it.
+        description: Declare this a dry run, before it starts. Refused on the head named in C15 and on a head with an identical tree.
         required: false
         type: boolean
         default: false
@@ -55,8 +60,8 @@ env:
   # Pinned tool versions, the same as ci.yml. Change them in a reviewed change, together.
   NODE_VERSION: '22'
   NPM_VERSION: '11.17.0'
-  # The head of #1203 that C15 and answer note 5 name. A run on it, or on a head with no difference to it under src/, prisma/ and tests/perf/,
-  # is of record or void. If #1203's head moves, this changes in a reviewed change before the reading of record.
+  # The head of #1203 that C15 and answer note 5 name. A run on it, or on a head whose tree is identical to its tree, is of record or void.
+  # If #1203's head moves, this changes in a reviewed change before the reading of record.
   RECORD_HEAD: f59a835071a71d063bc0a32da62e22fecb71f7b1
   NFR033_TOOL: tooling/.github/scripts/nfr033-load.mjs
 
@@ -90,8 +95,13 @@ jobs:
           INPUT_REF: ${{ inputs.ref }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          # A branch name or a full commit only. A pull request ref or any ref outside the branches (refs/..., pull/...) is refused.
+          if [[ "${INPUT_REF}" =~ ^(refs/|pull/) ]]; then
+            echo "::error::Refs outside this repository's branches, such as refs/... and pull/..., are refused."
+            exit 1
+          fi
           if ! [[ "${INPUT_REF}" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ ]]; then
-            echo "::error::The ref is not a plain commit, branch or tag name."
+            echo "::error::The ref is not a plain branch name or a full commit."
             exit 1
           fi
           case "${INPUT_DRY_RUN}" in true|false) ;; *) echo "::error::dry_run must be true or false."; exit 1 ;; esac
@@ -121,6 +131,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           path: repo
+          # The whole history of every branch, so that the head can be shown to belong to one of them.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Name the head and the class of this run
@@ -135,21 +147,31 @@ jobs:
             echo "::error::The checked-out commit ${head} is not the commit asked for."
             exit 1
           fi
-          # The head named in C15 is fetched with the run's read-only token, only to compare it with the head under test.
+          # Origin's branch heads are fetched with the run's read-only token. The head under test must be the tip of one of them or reachable from one:
+          # a commit that is on no branch of this repository (a pull request from a fork, for example) is a set-up error.
           auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)"
           echo "::add-mask::${auth}"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags --depth=1 origin "${RECORD_HEAD}"
-          if [[ "${head}" == "${RECORD_HEAD}" ]]; then
-            class="OF RECORD (the head named in C15)"; named=yes
-          elif git diff --quiet "${RECORD_HEAD}" "${head}" -- src prisma tests/perf; then
-            class="OF RECORD (no difference to the head named in C15 under src/, prisma/ and tests/perf/)"; named=yes
-          elif [[ "${INPUT_DRY_RUN}" == "true" ]]; then
-            class="DRY RUN (declared before the start; not a reading of record)"; named=no
-          else
-            class="ANOTHER HEAD (not a reading of record for the head named in C15)"; named=no
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+          branches="$(git branch -r --contains "${head}" | grep -v 'origin/HEAD' || true)"
+          if [[ -z "${branches}" ]]; then
+            echo "::error::Set-up error: the head ${head} is not the tip of, or reachable from, a branch of this repository."
+            exit 1
           fi
-          if [[ "${named}" == "yes" && "${INPUT_DRY_RUN}" == "true" ]]; then
-            echo "::error::A dry run cannot be declared on the head named in C15 or on a head with no difference to it: it is of record or void and is never relabelled."
+          echo "Branches that contain the head: $(echo "${branches}" | tr -d ' ' | tr '\n' ' ')"
+          # The head named in C15, fetched the same way, only to compare it with the head under test.
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags origin "${RECORD_HEAD}"
+          # Of record only for that head itself or a byte-identical tree. A difference of any kind, in any file, makes it another head.
+          if [[ "${head}" == "${RECORD_HEAD}" ]]; then
+            class="OF RECORD (the head named in C15)"; of_record=yes
+          elif [[ "$(git rev-parse "${head}^{tree}")" == "$(git rev-parse "${RECORD_HEAD}^{tree}")" ]]; then
+            class="OF RECORD (the tree is identical to the tree of the head named in C15)"; of_record=yes
+          elif [[ "${INPUT_DRY_RUN}" == "true" ]]; then
+            class="ANOTHER HEAD (not of record; declared dry run)"; of_record=no
+          else
+            class="ANOTHER HEAD (not of record)"; of_record=no
+          fi
+          if [[ "${of_record}" == "yes" && "${INPUT_DRY_RUN}" == "true" ]]; then
+            echo "::error::A dry run cannot be declared on an of-record head: it is of record or void and is never relabelled."
             exit 1
           fi
           echo "${class}" > "${NFR033_OUT}/nfr033-class.txt"
@@ -164,8 +186,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: repo/package-lock.json
 
       - name: Use the pinned npm
         run: npm install --global "npm@${NPM_VERSION}"
