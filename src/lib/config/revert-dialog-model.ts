@@ -74,6 +74,15 @@ export function movesFocusToSafeButton(state: DialogState): boolean {
   return state === 'changed' || state === 'stopped';
 }
 
+/** Where focus goes when an answer arrives: back to the password field after a refused password, or to the safe button when the field and Revert are gone or disabled (a pause, something changed, a stop). */
+export type FocusTarget = 'password' | 'safe-button' | null;
+
+export function focusTargetAfterAnswer(state: DialogState, revert: RevertPhase, passwordError: string | null): FocusTarget {
+  if (revert.kind === 'locked') return 'safe-button';
+  if (passwordError !== null) return 'password';
+  return movesFocusToSafeButton(state) ? 'safe-button' : null;
+}
+
 /** Try again unmounts as soon as the check starts again, so focus is placed on the safe button first (ux-spec 0.88 items 3 and 8: focus stays on Keep the current state). */
 export function retryKeepingFocus(safeButton: { focus: () => void } | null, retry: () => void): void {
   safeButton?.focus();

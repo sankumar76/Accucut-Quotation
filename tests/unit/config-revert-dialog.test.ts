@@ -6,7 +6,7 @@ import { RevertDetails, RevertLead } from '@/components/features/config/revert-b
 import { RevertedNoticeBody } from '@/components/features/config/revert-result-notice';
 import type { RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 import type { RevertPhase } from '@/lib/config/checkpoints-phase';
-import { dialogShape, dialogState, movesFocusToSafeButton, phaseAfterPreview, readyShape, retryKeepingFocus, titleKind, type DialogState, type PreviewPhase } from '@/lib/config/revert-dialog-model';
+import { dialogShape, dialogState, focusTargetAfterAnswer, movesFocusToSafeButton, phaseAfterPreview, readyShape, retryKeepingFocus, titleKind, type DialogState, type PreviewPhase } from '@/lib/config/revert-dialog-model';
 import { readRevertPreview, type RevertPreview } from '@/lib/config/revert-preview-client';
 import { STEP_UP_SHARED_LOCK_SENTENCE } from '@/lib/auth/step-up';
 
@@ -377,6 +377,18 @@ describe('AC-C35-3 and AC-C35-4: the notice after a revert', () => {
 });
 
 describe('AC-10 (QLT-02, QLT-04): where focus goes in the dialog', () => {
+  it('a pause leaves the safe button focused (the field and Revert are disabled; ux-spec 0.88 item 3 and the mock-up: Keep the current state holds focus); a refused password goes back to the field', () => {
+    expect(focusTargetAfterAnswer('ready', { kind: 'locked', message: 'x' }, null)).toBe('safe-button');
+    expect(focusTargetAfterAnswer('ready', CONFIRM, 'That password is not correct. Try again.')).toBe('password');
+  });
+
+  it('the states that take away the password field and Revert put focus on the one button left; the others move nothing', () => {
+    expect(focusTargetAfterAnswer('changed', { kind: 'changed' }, null)).toBe('safe-button');
+    expect(focusTargetAfterAnswer('stopped', { kind: 'stopped', message: 'x' }, null)).toBe('safe-button');
+    expect(focusTargetAfterAnswer('ready', CONFIRM, null)).toBeNull();
+    expect(focusTargetAfterAnswer('checking', CONFIRM, null)).toBeNull();
+  });
+
   it('Try again moves focus to Keep the current state before the check starts again, because the Try again button is gone as soon as the phase changes', () => {
     const calls: string[] = [];
     const keep = { focus: () => calls.push('focus keep') };

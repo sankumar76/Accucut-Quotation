@@ -23,7 +23,7 @@ describe('the shared sentence on every password dialog that says the checks are 
   it.each([
     ['SCR-18 (formula save)', formulaLockedLine, `${SERVER} Your formula is kept. ${SHARED}`],
     ['SCR-20 (field delete)', fieldDeleteLockedLine, `${SERVER} The field was not deleted. ${SHARED}`],
-    ['SCR-21 (revert and its undo)', revertLockedLine, `${SERVER} The configuration is not changed. ${SHARED}`],
+    ['SCR-21 (revert and its undo; the words of the approved mock-up and of ux-spec 0.88 item 3)', revertLockedLine, `${SERVER} The state is unchanged. ${SHARED}`],
     ['SCR-06 Cancel approval', cancelLockedMessage, `${SERVER} The approval was not cancelled. ${SHARED}`],
     ['SCR-06 Remove price', removeLockedMessage, `${SERVER} The price was not removed. ${SHARED}`],
     ['SCR-14 Admin hand-over', handOverLockedMessage, `${SERVER} The Admin role was not handed over. ${SHARED}`],

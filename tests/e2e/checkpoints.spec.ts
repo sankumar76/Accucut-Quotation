@@ -113,7 +113,8 @@ async function answerSave(page: Page, answers: ReadonlyArray<Answer>): Promise<{
 }
 
 /** Answers the check that opens the revert dialog (`GET /config/checkpoints/{id}/revert-preview`) for each checkpoint in turn, the last answer repeating; `delayMs` holds each answer back. Returns the paths asked. */
-async function answerPreview(page: Page, byId: Readonly<Record<string, ReadonlyArray<Answer>>>, delayMs = 0): Promise<{ readonly paths: string[] }> {
+/** `failing` answers every check with a server error until the test turns it off (the development server asks twice on mount, so "the first answer fails" would not hold). */
+async function answerPreview(page: Page, byId: Readonly<Record<string, ReadonlyArray<Answer>>>, delayMs = 0, control: { failing: boolean } = { failing: false }): Promise<{ readonly paths: string[] }> {
   const paths: string[] = [];
   const counts = new Map<string, number>();
   await page.route('**/api/v1/config/checkpoints/*/revert-preview', async (route) => {
@@ -124,7 +125,7 @@ async function answerPreview(page: Page, byId: Readonly<Record<string, ReadonlyA
     counts.set(checkpoint, n);
     const answers = byId[checkpoint] ?? [];
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
-    return fulfil(route, answers[Math.min(n, answers.length) - 1] ?? { status: 500, body: {} });
+    return fulfil(route, control.failing ? FAILED_CHECK : (answers[Math.min(n, answers.length) - 1] ?? { status: 500, body: {} }));
   });
   return { paths };
 }
@@ -335,12 +336,14 @@ test.describe('the Admin', () => {
     await expect(dialog).toContainText('Fields and formulas: version 7 is copied as a new version 10.');
     const counts = dialog.getByRole('table', { name: 'Master data this revert changes, counts only' });
     await expect(counts.getByRole('row')).toHaveCount(6);
-    await expect(counts.getByRole('row', { name: /^Materials/ })).toContainText('1 1 1');
+    // The row is a row header and one cell for each count: the cells carry no spacing between them, so they are read one by one.
+    await expect(counts.getByRole('row', { name: /^Materials/ }).getByRole('cell')).toHaveText(['1', '1', '1']);
     await expect(dialog).toContainText('2 Draft estimates and 1 Prepared estimate use master data that changes.');
     await expect(dialog).toContainText('2 estimates that are Approved or Quoted use a material that is removed.');
     // No value is shown anywhere: counts and names only.
     expect(await dialog.innerText()).not.toMatch(/[$€£₹]|\d+\.\d{2}/);
-    expect(checks.paths).toEqual([`/api/v1/config/checkpoints/${id(2)}/revert-preview`]);
+    // The development server mounts an effect twice, so the check may be asked for twice: it is the same read of the same checkpoint.
+    expect([...new Set(checks.paths)]).toEqual([`/api/v1/config/checkpoints/${id(2)}/revert-preview`]);
     const password = dialog.getByLabel('Your password');
     await expect(password).toHaveAttribute('aria-describedby', /revert-password-hint/);
     await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
@@ -375,7 +378,8 @@ test.describe('the Admin', () => {
 
   test('AC-C35-1: Checking draws a polite status, three placeholder lines and a disabled Revert with no password; a failed check says it was only a check and offers Try again, which returns to Checking with focus on Keep the current state', async ({ page }) => {
     await answerReads(page);
-    const checks = await answerPreview(page, { [id(2)]: [FAILED_CHECK, READY(id(2), 'Before AY insert')] }, 600);
+    const control = { failing: true };
+    const checks = await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] }, 600, control);
     await openCheckpoints(page);
     await revertButton(page, 'Before AY insert').click();
     const dialog = dialogOf(page);
@@ -387,11 +391,13 @@ test.describe('the Admin', () => {
     const failed = dialog.getByRole('alert').filter({ hasText: 'We could not check what this revert would change.' });
     await expect(failed).toContainText('This was only a check: nothing was changed, and your password was not asked for. Try again.');
     await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    control.failing = false;
     await dialog.getByRole('button', { name: 'Try again' }).click();
     await expect(dialog.getByText('Checking what this revert would change.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
     await expect(dialog.getByLabel('Your password')).toBeVisible();
-    expect(checks.paths).toHaveLength(2);
+    // One check when the dialog opened (two on the development server, which mounts an effect twice) and one for Try again.
+    expect(checks.paths.length).toBeGreaterThanOrEqual(2);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
   });
@@ -429,7 +435,9 @@ test.describe('the Admin', () => {
     await revertButton(page, 'Before AY insert').click();
     const dialog = dialogOf(page);
     await expect(dialog.getByRole('heading', { name: 'Nothing to revert' })).toBeVisible();
-    await expect(dialog).toContainText('Nothing to revert. A revert to this checkpoint would change nothing.');
+    // The title of the notice and its sentence are two elements (the mock-up draws them so), so each is read on its own.
+    await expect(dialog).toContainText('Nothing to revert.');
+    await expect(dialog).toContainText('A revert to this checkpoint would change nothing.');
     await expect(dialog.getByLabel('Your password')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Back to the list' }).click();
     await expect(dialog).toHaveCount(0);
@@ -470,7 +478,8 @@ test.describe('the Admin', () => {
     await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
     const locked = dialog.getByRole('alert').filter({ hasText: 'Too many wrong passwords.' });
     await expect(locked).toHaveText('Too many wrong passwords. Try again in 15 minutes. The state is unchanged. Other actions that ask for your password are paused for that time too.');
-    await expect(locked).toBeFocused();
+    // The alert is read out; Keep the current state holds focus (ux-spec 0.88 item 3: the field and Revert are disabled).
+    await expect(dialog.getByRole('button', { name: 'Keep the current state' })).toBeFocused();
     await expect(dialog.getByLabel('Your password')).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toBeDisabled();
     expect(sent).toHaveLength(2);

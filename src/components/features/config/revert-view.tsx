@@ -11,7 +11,7 @@ import { AlertDialogCancel, AlertDialogDescription, AlertDialogFooter, AlertDial
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
-import { dialogShape, dialogState, movesFocusToSafeButton, retryKeepingFocus, titleKind, type CancelKind, type PreviewPhase } from '@/lib/config/revert-dialog-model';
+import { dialogShape, dialogState, focusTargetAfterAnswer, retryKeepingFocus, titleKind, type CancelKind, type PreviewPhase } from '@/lib/config/revert-dialog-model';
 
 import { RevertDetails, RevertLead } from './revert-body';
 import {
@@ -39,12 +39,11 @@ import type { RevertState, RevertTarget } from './use-revert';
  *
  * **Focus and keys (AC-10).** The dialog is an `alertdialog`. One form and one footer hold every state, so the safe button (**Keep the current state**, or **Back to the list** when the dialog only informs) is the same
  * element through all of them: it takes focus when the dialog opens and keeps it when the answer arrives, so a keyboard user is not moved into the password field before reading the counts. A password the server
- * refused is emptied and takes focus back with its sentence under the field (which the field's `aria-describedby` reads out); a pause is a danger alert that holds focus. The password is held here and cleared as
- * soon as it is sent, whatever the answer is. The check is announced politely: a status line replaces the checking text with "The check is done".
+ * refused is emptied and takes focus back with its sentence under the field (which the field's `aria-describedby` reads out). A pause (the field and Revert are disabled) is an alert that is read out while **Keep the
+ * current state** holds focus (ux-spec 0.88 item 3), and so is a state that takes the field and Revert away. The password is held here and cleared as soon as it is sent, whatever the answer is. The check is announced politely: a status line replaces the checking text with "The check is done".
  */
 
 const PASSWORD_FIELD_ID = 'revert-password';
-const ALERT_ID = 'revert-alert';
 const PLACEHOLDER_LINES = 3;
 
 type RevertPanelState = Pick<RevertState, 'phase' | 'passwordError' | 'submit'>;
@@ -80,7 +79,6 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
   const { phase, passwordError } = revert;
   const [password, setPassword] = useState('');
   const field = useRef<HTMLInputElement>(null);
-  const alert = useRef<HTMLDivElement>(null);
   const safeButton = useRef<HTMLButtonElement>(null);
   const state = dialogState(preview, phase, target.undo);
   const shape = dialogShape(state, phase);
@@ -90,18 +88,14 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
   const message = phase.kind === 'stopped' ? phase.message : phase.kind === 'unconfirmed' ? REVERT_UNCONFIRMED : preview.kind === 'gone' ? preview.message : null;
   const name = answered?.checkpoint.name ?? target.name;
 
-  // A refused password takes focus back to the field, empty, ready to be typed again; a pause takes it to the alert, which says why.
+  // A refused password takes focus back to the field, empty, ready to be typed again. A pause, and a state that removes the password field and Revert (something changed, a refusal after the password, no answer),
+  // leave one button: focus goes to it and not to the dialog (the field that had it is disabled or gone).
+  const focusTarget = focusTargetAfterAnswer(state, phase, passwordError);
   useEffect(() => {
     if (pending) return;
-    if (locked !== null) alert.current?.focus();
-    else if (passwordError !== null) field.current?.focus();
-  }, [pending, passwordError, locked]);
-
-  // A state that removes the password field and Revert (something changed, a refusal after the password, no answer) leaves one button: focus goes to it, not to the dialog.
-  const leavesOnlySafeButton = movesFocusToSafeButton(state);
-  useEffect(() => {
-    if (leavesOnlySafeButton) safeButton.current?.focus();
-  }, [leavesOnlySafeButton]);
+    if (focusTarget === 'password') field.current?.focus();
+    else if (focusTarget === 'safe-button') safeButton.current?.focus();
+  }, [pending, focusTarget, passwordError, locked]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -126,11 +120,7 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
         {answered !== null && phase.kind === 'confirm' ? CHECK_DONE_LINE : ''}
       </p>
       <RevertDetails state={state} preview={answered} />
-      {locked === null ? null : (
-        <div id={ALERT_ID} ref={alert} tabIndex={-1} className="rounded-md">
-          <Notice tone="danger">{locked}</Notice>
-        </div>
-      )}
+      {locked === null ? null : <Notice tone="danger">{locked}</Notice>}
       {shape.password ? (
         <FormField id={PASSWORD_FIELD_ID} label={PASSWORD_LABEL} hint={PASSWORD_HINT} {...(passwordError === null ? {} : { error: passwordError })}>
           {(control) => (
