@@ -60,7 +60,7 @@ function RestoreButton({ row, onRestore, pressed }: { readonly row: DeletedCheck
   return (
     <Button
       variant="secondary"
-      className="h-9 self-start"
+      className="h-(--control-h-row) self-start"
       data-action="restore"
       aria-haspopup="dialog"
       aria-label={restoreRowAriaLabel(row.name)}
