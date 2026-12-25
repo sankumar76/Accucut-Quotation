@@ -20,6 +20,16 @@ import { defined } from '../../support/defined';
 let db: AuditDatabase;
 let admin: string;
 
+/** The revert's own order of reads and writes at the repository: the locks, the customer rows (read under them), the stored target, the apply. */
+async function applyRevertTo(target: MasterSnapshot): Promise<void> {
+  await db.transactions.run(async (tx) => {
+    const repository = createMasterRevertRepository(db.prisma);
+    await repository.lockMasters(tx);
+    const { id: snapshotId } = await createMasterSnapshotRepository(db.prisma).upsertMasterSnapshot(tx, target, admin);
+    await repository.applyMasterSnapshot(target, admin, tx, { snapshotId, customersToDefault: customersToDefault(await repository.listCustomerIds(tx), target) });
+  });
+}
+
 const read = (): Promise<MasterSnapshot> => createMasterSnapshotRepository(db.prisma).readMasterSnapshot();
 
 beforeAll(async () => {
@@ -42,16 +52,51 @@ describe('QLT-04: a customer whose every cell belongs to a removed item still ge
     // The target: item A (a different ID) and no customer rates at all (the customer was created after).
     const itemA = randomUUID();
     const target: MasterSnapshot = { ...today, processItems: [{ id: itemA, name: 'Invented defaults item A', unit: 'unit', defaultValue: '4.0000' }], customerRates: [] };
-    expect(customersToDefault(today, target)).toEqual([customer]);
+    expect(customersToDefault(await createMasterRevertRepository(db.prisma).listCustomerIds(), target)).toEqual([customer]);
 
-    await db.transactions.run(async (tx) => {
-      const repository = createMasterRevertRepository(db.prisma);
-      await repository.lockMasters(tx);
-      const { id: snapshotId } = await createMasterSnapshotRepository(db.prisma).upsertMasterSnapshot(tx, target, admin);
-      await repository.applyMasterSnapshot(target, admin, tx, { snapshotId, customersToDefault: customersToDefault(today, target) });
-    });
+    await applyRevertTo(target);
 
     const { rows } = await db.owner.query<{ item: string; value: string }>('SELECT process_item_id::text AS item, value::text AS value FROM customer_rates WHERE customer_id = $1::uuid ORDER BY process_item_id', [customer]);
     expect(rows).toEqual([{ item: itemA, value: '4.0000' }]);
+  });
+});
+
+describe('AQP-685 (QLT-03): a customer made while the Process Master was empty has no rate row, and still gets the restored defaults', () => {
+  it('the target holds items A and B, today holds none and a customer with no cell at all: after the apply the customer has one cell per restored item at its default, and a customer the target holds keeps the target\'s values', async () => {
+    await db.owner.query('DELETE FROM customer_rates');
+    await db.owner.query('DELETE FROM process_items');
+    const empty = defined((await db.owner.query<{ id: string }>("INSERT INTO customers (name, short_name) VALUES ('Invented defaults empty customer', 'DEFE') RETURNING id::text AS id")).rows[0]).id;
+    const held = defined((await db.owner.query<{ id: string }>("INSERT INTO customers (name, short_name) VALUES ('Invented defaults held customer', 'DEFH') RETURNING id::text AS id")).rows[0]).id;
+    const today = await read();
+    expect(today.customerRates).toEqual([]);
+
+    const itemA = randomUUID();
+    const itemB = randomUUID();
+    const target: MasterSnapshot = {
+      ...today,
+      processItems: [
+        { id: itemA, name: 'Invented empty item A', unit: 'unit', defaultValue: '4.0000' },
+        { id: itemB, name: 'Invented empty item B', unit: 'unit', defaultValue: '5.0000' },
+      ],
+      customerRates: [{ customerId: held, rates: { [itemA]: '9.0000', [itemB]: '8.0000' } }],
+    };
+    // Neither customer is in today's snapshot; the one the target holds is not defaulted, and the one it does not hold is, though no snapshot lists it.
+    // (The customer of the case above is a row too, and is defaulted with them.)
+    const defaulted = customersToDefault(await createMasterRevertRepository(db.prisma).listCustomerIds(), target);
+    expect(defaulted).toContain(empty);
+    expect(defaulted).not.toContain(held);
+
+    await applyRevertTo(target);
+
+    const cells = async (customer: string) =>
+      (await db.owner.query<{ item: string; value: string }>('SELECT process_item_id::text AS item, value::text AS value FROM customer_rates WHERE customer_id = $1::uuid ORDER BY value', [customer])).rows;
+    expect(await cells(empty)).toEqual([
+      { item: itemA, value: '4.0000' },
+      { item: itemB, value: '5.0000' },
+    ]);
+    expect(await cells(held)).toEqual([
+      { item: itemB, value: '8.0000' },
+      { item: itemA, value: '9.0000' },
+    ]);
   });
 });
