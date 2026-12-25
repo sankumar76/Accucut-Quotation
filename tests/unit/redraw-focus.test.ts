@@ -16,12 +16,15 @@ import { RemoveButton } from '@/components/features/estimate-remove-price/remove
  * the real one; the page is a stand-in `document` holding the ids that "are drawn".
  */
 
-type Slots = { slots: unknown[]; cursor: number; cleanups: Array<(() => void) | undefined> };
+type Effect = { deps: readonly unknown[] | undefined; cleanup: (() => void) | undefined };
+type Slots = { slots: unknown[]; cursor: number; effects: Effect[]; pending: boolean; rerender?: () => void };
 
 const harness = vi.hoisted(() => {
-  let frame: { slots: unknown[]; cursor: number; cleanups: Array<(() => void) | undefined> } = { slots: [], cursor: 0, cleanups: [] };
+  type Effect = { deps: readonly unknown[] | undefined; cleanup: (() => void) | undefined };
+  type Frame = { slots: unknown[]; cursor: number; effects: Effect[]; pending: boolean; rerender?: () => void };
+  let frame: Frame = { slots: [], cursor: 0, effects: [], pending: false };
   return {
-    use(next: { slots: unknown[]; cursor: number; cleanups: Array<(() => void) | undefined> }): void {
+    use(next: Frame): void {
       frame = next;
       frame.cursor = 0;
     },
@@ -43,17 +46,28 @@ const harness = vi.hoisted(() => {
       return mine.slots[at] as { current: unknown };
     },
     useTransition(): [boolean, (run: () => void) => void] {
-      return [false, (run) => run()];
+      const mine = frame;
+      // A refresh is under way from the moment it starts until the test settles it (`Mounted.settle`).
+      return [mine.pending, (run) => {
+        mine.pending = true;
+        run();
+        // A state change draws the component again, as React does: the draw that shows the refresh as pending.
+        mine.rerender?.();
+      }];
     },
-    useEffect(effect: () => (() => void) | void): void {
-      // The effect runs once, on the first draw; its cleanup is what the page's redraw runs when the button goes.
+    useEffect(effect: () => (() => void) | void, deps?: readonly unknown[]): void {
+      // An effect runs on the first draw and again when its dependencies changed (the previous run's cleanup first); the cleanups left over are what the page's redraw runs when the button goes.
       const mine = frame;
       const at = mine.cursor;
       mine.cursor += 1;
-      if (mine.slots.length <= at) {
-        mine.slots[at] = true;
-        mine.cleanups.push(effect() ?? undefined);
-      }
+      const slot = mine.slots[at] as Effect | undefined;
+      const changed = slot === undefined || deps === undefined || slot.deps === undefined || deps.some((dep, index) => !Object.is(dep, slot.deps?.[index]));
+      if (!changed) return;
+      slot?.cleanup?.();
+      const next: Effect = { deps, cleanup: undefined };
+      mine.slots[at] = next;
+      mine.effects[at] = next;
+      next.cleanup = effect() ?? undefined;
     },
   };
 });
@@ -100,11 +114,13 @@ type Props = Record<string, (...args: never[]) => unknown>;
 /** One mounted button: `props` are the dialog's callbacks, `leave()` is the page being drawn again without the button. */
 interface Mounted {
   readonly props: Props;
+  /** The refresh the press started is in, and the page was drawn again WITH the button still on it. */
+  settle(): void;
   leave(): void;
 }
 
 function mount(button: (props: never) => unknown, props: Record<string, unknown>): Mounted {
-  const frame: Slots = { slots: [], cursor: 0, cleanups: [] };
+  const frame: Slots = { slots: [], cursor: 0, effects: [], pending: false };
   const render = (): unknown => {
     harness.use(frame);
     return button(props as never);
@@ -120,6 +136,7 @@ function mount(button: (props: never) => unknown, props: Record<string, unknown>
     }
     return null;
   };
+  frame.rerender = () => void render();
   // First draw runs the effects; the dialog is "open" (fetched) from the first press, so the stand-in is drawn at once.
   render();
   const dialogProps = (): Props => {
@@ -131,7 +148,11 @@ function mount(button: (props: never) => unknown, props: Record<string, unknown>
     get props() {
       return dialogProps();
     },
-    leave: () => frame.cleanups.forEach((cleanup) => cleanup?.()),
+    settle: () => {
+      frame.pending = false;
+      render();
+    },
+    leave: () => frame.effects.forEach((effect) => effect.cleanup?.()),
   };
 }
 
@@ -300,6 +321,40 @@ describe('DEF-171: the button leaves with the redraw after a refused or unanswer
     drawn([IGNORED]);
     mounted.leave();
     expect(focused).toEqual([]);
+  });
+});
+
+describe('DEF-171 review QLT-01: a press that ended with the button still drawn leaves nothing behind for a later removal', () => {
+  it('Remove price, lost answer and the page drawn again with the button still there; then a Cancel approval goes through: Remove price moves focus nowhere', () => {
+    const removeButton = remove();
+    call(removeButton.props, 'onStale');
+    removeButton.settle();
+    drawn([CANCELLED]);
+    removeButton.leave();
+    expect(focused).toEqual([]);
+  });
+
+  it.each([
+    ['Cancel approval', cancel, 'onStale'],
+    ['Remove price', remove, 'onStale'],
+    ['Mark as quoted', quote, 'onStale'],
+    ['Approve and lock', approve, 'onUnconfirmed'],
+    ['Approve and lock, "Show the new figures"', approve, 'onShowFigures'],
+  ])('%s: after the page was drawn again with the button still there, a later removal moves focus nowhere', (_name, make, callback) => {
+    const mounted = make();
+    call(mounted.props, callback);
+    mounted.settle();
+    drawn([IGNORED, CALCULATED]);
+    mounted.leave();
+    expect(focused).toEqual([]);
+  });
+
+  it('while the page is still being drawn again, the button going still moves focus (the press is not over)', () => {
+    const mounted = cancel();
+    call(mounted.props, 'onStale');
+    drawn([IGNORED]);
+    mounted.leave();
+    expect(focused).toEqual([IGNORED]);
   });
 });
 
