@@ -4,10 +4,13 @@ import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import { createMasterRevertRepository } from '@/server/repositories/master-revert-repository';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
+import { createRevertPreviewRepository } from '@/server/repositories/revert-preview-repository';
 import type { AnyAuditEntryInput, AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
+import { createConfigRevertPreviewService } from '@/server/services/config-revert-preview-service';
 import { createConfigStructureService } from '@/server/services/config-structure-service';
 import { createConfigVersionCache } from '@/server/services/config-service';
 import { createStepUpService } from '@/server/services/step-up-service';
@@ -287,5 +290,55 @@ describe('AC-F8: an entry that cannot be written takes the whole revert back', (
     await expect(failing.revertToCheckpoint(revertCaller(), target, await requestNow())).rejects.toThrow('Invented audit failure.');
     expect(written).toBeGreaterThan(0);
     expect(await fingerprint()).toEqual(before);
+  });
+});
+
+describe('AQP-685 (QLT-03): a customer with no rate row at all gets the default for every restored item, and the preview, the result and the history all count it', () => {
+  it('reproduces the steps of the review: a customer made when the Process Master held none of the items has no rate row, and the revert gives it one cell per item at the checkpoint\'s default', async () => {
+    const masters = db().mastersService;
+    const item = defined((await masters.listProcessItems())[0]);
+    const target = await masterCheckpoint('Invented Audit Default Rates');
+    await masters.updateProcessItem(world.admin, item.id, { defaultValue: bumped(item.defaultValue) });
+    // The customer: a row in `customers` with no `customer_rates` row, as one made while the Process Master was empty has. It is in no snapshot, today's or the checkpoint's.
+    const created = await db().owner.query<{ id: string }>("INSERT INTO customers (name, short_name) VALUES ('Invented Audit Empty Customer', 'AUDEMPTY') RETURNING id::text AS id");
+    const customerId = defined(created.rows[0]).id;
+    const cellsOf = async () =>
+      (
+        await db().owner.query<{ item: string; value: string; fallback: string }>(
+          'SELECT cr.process_item_id::text AS item, cr.value::text AS value, p.default_value::text AS fallback FROM customer_rates cr JOIN process_items p ON p.id = cr.process_item_id WHERE cr.customer_id = $1::uuid',
+          [customerId],
+        )
+      ).rows;
+    expect(await cellsOf()).toEqual([]);
+    const items = (await readMasters()).processItems.length;
+
+    // The preview, before: it counts the customer's cells (it must not understate what the revert changes).
+    const prepared = createConfigRevertPreviewService({
+      configurations: createConfigRepository(db().prisma),
+      checkpoints: createConfigCheckpointRepository(db().prisma),
+      masters: db().masterRepository,
+      masterRevert: createMasterRevertRepository(db().prisma),
+      masterSnapshots: createMasterSnapshotRepository(db().prisma),
+      previews: createRevertPreviewRepository(db().prisma),
+      transactions: db().transactions,
+      cache: createConfigVersionCache(),
+    });
+    const preview = await prepared.previewRevert(admin, target);
+    expect(preview).toMatchObject({ outcome: 'ready' });
+    expect(defined(preview.masters).customerRates.added).toBe(items);
+
+    const caller = revertCaller();
+    const answer = await checkpoints.revertToCheckpoint(caller, target, await requestNow());
+    // The result is the preview's counts, and holds the customer's cells.
+    expect(answer.masters).toEqual(preview.masters);
+    // One cell per item, at the default the revert restored.
+    const cells = await cellsOf();
+    expect(cells).toHaveLength(items);
+    expect(cells.every((cell) => cell.value === cell.fallback)).toBe(true);
+    // And the history names the customer, with no rate before and every rate after.
+    const entry = defined((await masterEntriesOf(caller.requestId)).find((row) => row.object_id === customerId));
+    expect(entry).toMatchObject({ event: 'master.edited', object_type: 'customer', object_label: 'Invented Audit Empty Customer' });
+    expect((entry.before as { rates: unknown[] }).rates).toEqual([]);
+    expect((entry.after as { rates: unknown[] }).rates).toHaveLength(items);
   });
 });
