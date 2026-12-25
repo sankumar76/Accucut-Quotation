@@ -58,7 +58,7 @@ export interface ApplyMasterSnapshotOptions {
    * a row that does not exist is refused before anything is written.
    */
   readonly snapshotId: string;
-  /** The customers the target does not hold, from the plan (`customersToDefault` in `revert-plan.ts`): each gets the restored default for a cell it lacks (QLT-04 of the review of PR 1203). */
+  /** The customers the target does not hold, **every customer row** the revert read under its locks that no snapshot cell of the target names (`customersToDefault` in `revert-plan.ts`, from `listCustomerIds`): each gets the restored default for a cell it lacks, one with no rate row at all included (QLT-04 of the review of PR 1203; QLT-03 of the review of PR 1216, AQP-685). */
   readonly customersToDefault: ReadonlyArray<string>;
   /** Runs after each step, inside the transaction. For the fault-injection tests only; production passes nothing. */
   readonly afterStep?: (step: MasterApplyStep) => void | Promise<void>;
@@ -91,6 +91,11 @@ export interface MasterRevertRepository {
    * customer by ID only. A customer that is no row is not in the map. Names only: no contact detail, no rate.
    */
   listCustomerLabels(customerIds: ReadonlyArray<string>, tx: Transaction): Promise<ReadonlyMap<string, { readonly name: string; readonly shortName: string }>>;
+  /**
+   * The ID of every customer row, deleted ones included (a customer is never erased), in ID order, in one statement (AQP-685, QLT-03): the revert reads it **inside its transaction, under the table locks**, so a customer created while the
+   * Process Master was empty, which has no `customer_rates` row and so is in no snapshot, still gets the restored default for each item that comes back. IDs only: no name, no contact detail.
+   */
+  listCustomerIds(tx?: Transaction): Promise<ReadonlyArray<string>>;
 }
 
 /** The order the six tables are locked in. Every other writer locks one of them, so any order is safe against them; two reverts need the same order, which this is. */
@@ -242,6 +247,7 @@ async function applyExchangeRates(client: ApplyClient, target: MasterSnapshot, a
   await done('exchange-rates-write');
 }
 
+const CUSTOMER_ID_ROWS = z.array(z.strictObject({ id: z.uuid() }));
 const CUSTOMER_LABEL_ROWS = z.array(z.strictObject({ id: z.uuid(), name: z.string(), shortName: z.string() }));
 
 const OPEN_ESTIMATE_COUNT_ROWS = z.array(z.strictObject({ id: z.uuid(), openEstimates: z.number().int().positive() }));
@@ -257,6 +263,13 @@ export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepo
         const treatments = await client.$queryRaw`SELECT name AS "name" FROM treatments WHERE is_system`;
         const names = z.array(z.strictObject({ name: z.string() }));
         return { materials: names.parse(materials).map((row) => row.name), treatments: names.parse(treatments).map((row) => row.name) };
+      });
+    },
+
+    listCustomerIds(tx) {
+      return withDatabaseErrors(async () => {
+        const rows = await clientFor(db, tx).$queryRaw`SELECT id::text AS "id" FROM customers ORDER BY id`;
+        return CUSTOMER_ID_ROWS.parse(rows).map((row) => row.id);
       });
     },
 
