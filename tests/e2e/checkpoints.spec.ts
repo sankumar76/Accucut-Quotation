@@ -511,6 +511,28 @@ test.describe('the Admin', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('QLT-06 (#1213): the check answers 404 for a checkpoint that was deleted in another window: the dialog says so in the server\'s words, and the list is read again, so the row is gone', async ({ page }) => {
+    await answerReads(page);
+    // The checkpoint is deleted "elsewhere" at the moment the check asks for it: from then on the list is read without its row.
+    let deletedElsewhere = false;
+    await page.route('**/api/v1/config/checkpoints', (route) =>
+      route.request().method() === 'GET' && deletedElsewhere ? fulfil(route, { status: 200, body: { checkpoints: ROWS.filter((row) => row.id !== id(2)) } }) : route.fallback(),
+    );
+    await page.route('**/api/v1/config/checkpoints/*/revert-preview', (route) => {
+      deletedElsewhere = true;
+      return fulfil(route, problem(404, 'CHECKPOINT_NOT_FOUND', 'That checkpoint is not in the list.'));
+    });
+    await openCheckpoints(page);
+    await revertButton(page, 'Before AY insert').click();
+    const dialog = dialogOf(page);
+    await expect(dialog.getByRole('alert')).toContainText('That checkpoint is not in the list.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Back to the list' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(revertButton(page, 'Before AY insert')).toHaveCount(0);
+    await expect(revertButton(page, 'Original configuration')).toBeVisible();
+  });
+
   test('AC-C35-4 (QLT-07): "Undo this revert" that is not deleted opens the dialog for the automatic checkpoint, asks for the password again, and sends the undo to that checkpoint on the base of its own check', async ({ page }) => {
     const UNDO_NAME = 'Before revert to Before AY insert';
     await answerReads(page);

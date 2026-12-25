@@ -26,6 +26,14 @@ export function phaseAfterPreview(outcome: Outcome<RevertPreview>): PreviewPhase
   return { kind: 'gone', httpStatus: outcome.httpStatus, message: outcome.title };
 }
 
+/**
+ * The check answered 404 for a checkpoint that the list still shows (it was deleted in another window): the list is out of date, so the screen reads it again (QLT-06 of #1213). An undo point is not it: it has its own
+ * words ("This undo point was deleted"), and the notice that offers the undo stays as it is.
+ */
+export function listIsStaleAfterPreview(phase: PreviewPhase, undo: boolean): boolean {
+  return phase.kind === 'gone' && phase.httpStatus === 404 && !undo;
+}
+
 export type DialogState =
   | 'checking'
   | 'check-failed'

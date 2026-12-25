@@ -7,7 +7,7 @@ import { RevertedNoticeBody } from '@/components/features/config/revert-result-n
 import { checkDoneLine } from '@/components/features/config/revert-texts';
 import type { RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 import type { RevertPhase } from '@/lib/config/checkpoints-phase';
-import { dialogShape, dialogState, focusTargetAfterAnswer, movesFocusToSafeButton, phaseAfterPreview, readyShape, retryKeepingFocus, titleKind, type DialogState, type PreviewPhase } from '@/lib/config/revert-dialog-model';
+import { dialogShape, dialogState, focusTargetAfterAnswer, listIsStaleAfterPreview, movesFocusToSafeButton, phaseAfterPreview, readyShape, retryKeepingFocus, titleKind, type DialogState, type PreviewPhase } from '@/lib/config/revert-dialog-model';
 import { readRevertPreview, type RevertPreview } from '@/lib/config/revert-preview-client';
 import { STEP_UP_SHARED_LOCK_SENTENCE } from '@/lib/auth/step-up';
 
@@ -93,6 +93,18 @@ describe('AC-C35-1: which state the dialog is in, and what it offers', () => {
     // Any other refusal of the check for an undo is the server's sentence, not the undo words.
     const forbidden = phaseAfterPreview({ status: 'refused', httpStatus: 403, code: 'FORBIDDEN', title: 'No.', fields: {}, body: {} });
     expect(dialogState(forbidden, CONFIRM, true)).toBe('gone');
+  });
+
+  it('QLT-06 (#1213): a check that answers 404 for a checkpoint of the list means the list is out of date and is read again; an undo point, any other refusal and any other answer do not', () => {
+    const refusal = (httpStatus: number) => phaseAfterPreview({ status: 'refused', httpStatus, code: 'X', title: 'Invented sentence.', fields: {}, body: {} });
+    expect(listIsStaleAfterPreview(refusal(404), false)).toBe(true);
+    // The undo point has its own words, and the notice that offers it stays as it is.
+    expect(listIsStaleAfterPreview(refusal(404), true)).toBe(false);
+    expect(listIsStaleAfterPreview(refusal(403), false)).toBe(false);
+    expect(listIsStaleAfterPreview(refusal(409), false)).toBe(false);
+    expect(listIsStaleAfterPreview(phaseAfterPreview({ status: 'failed' }), false)).toBe(false);
+    expect(listIsStaleAfterPreview({ kind: 'checking' }, false)).toBe(false);
+    expect(listIsStaleAfterPreview(answered(preview()), false)).toBe(false);
   });
 
   it('the title is Revert to "<name>"? in every state except the refusal, nothing to revert and the deleted undo point', () => {

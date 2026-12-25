@@ -26,12 +26,14 @@ export interface RevertDialogProps {
   /** The revert worked: the revert's answer, the name of the checkpoint (as the check answered it) and the configuration version the check showed as current. */
   readonly onReverted: (result: RevertedCheckpoint, name: string, baseVersion: number) => void;
   readonly onStale: () => void;
+  /** The check answered 404 for a checkpoint of the list: it was deleted elsewhere, so the screen reads the list again (and keeps the notice of an earlier revert). */
+  readonly onGone: () => void;
   readonly onCloseAutoFocus: (event: Event) => void;
 }
 
 /** The state mounts when the dialog opens and goes when it closes, so every opening starts with a new check, an empty password and the confirm state, and an answer that comes late is dropped. */
-function RevertHost({ target, onReverted, onStale, inFlightRef }: Pick<RevertDialogProps, 'target' | 'onReverted' | 'onStale'> & { readonly inFlightRef: RefObject<boolean> }) {
-  const check = useRevertPreview(target.checkpointId);
+function RevertHost({ target, onReverted, onStale, onGone, inFlightRef }: Pick<RevertDialogProps, 'target' | 'onReverted' | 'onStale' | 'onGone'> & { readonly inFlightRef: RefObject<boolean> }) {
+  const check = useRevertPreview(target.checkpointId, target.undo, onGone);
   const answered = check.phase.kind === 'answered' ? check.phase.preview : null;
   const revert = useRevert({ target, base: answered?.base ?? null, onReverted: (result) => onReverted(result, answered?.checkpoint.name ?? target.name ?? '', answered?.base.version ?? 0), onStale, inFlightRef });
   return <RevertPanel target={target} preview={check.phase} onRetry={check.retry} revert={revert} />;
@@ -43,7 +45,7 @@ export function RevertDialog(props: RevertDialogProps) {
     // Escape and the way out do nothing while the revert is under way (it cannot be recalled).
     <AlertDialog open={props.open} onOpenChange={(next) => (next || !inFlightRef.current ? props.onOpenChange(next) : undefined)}>
       <AlertDialogContent onCloseAutoFocus={props.onCloseAutoFocus}>
-        <RevertHost target={props.target} onReverted={props.onReverted} onStale={props.onStale} inFlightRef={inFlightRef} />
+        <RevertHost target={props.target} onReverted={props.onReverted} onStale={props.onStale} onGone={props.onGone} inFlightRef={inFlightRef} />
       </AlertDialogContent>
     </AlertDialog>
   );
