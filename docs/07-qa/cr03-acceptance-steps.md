@@ -2,14 +2,14 @@
 
 **Status:** drafted, not run. Run these **after AQP-685 merges, on the release candidate**, on the hosted preview.
 
-**Who runs them:** the DL, with the customer. You need a computer, the Admin sign-in for the hosted preview, and about 45 minutes.
+**Who runs them:** the DL, with the customer. You need a computer, the Admin sign-in for the hosted preview, and about an hour.
 
 **What a checkpoint is:** a saved copy of how the portal is set up (the worksheet fields and formulas, and the master data: rates, materials and lists). You can go back to it later. It never changes an estimate.
 
 ## Before you start
 
 - **Ask everyone else not to change rates, materials, lists or fields while you run these steps.** Going back to a checkpoint puts all the master data back, including changes made by other people since it was saved.
-- Only go back to a checkpoint whose name starts with **AT**, or to the automatic one made during these steps.
+- Only go back to a checkpoint whose name starts with **AT**, or to the automatic one made during these steps. The one exception is step O3, which goes back to an older checkpoint and is undone in step O5. Do not stop between those two steps.
 - Use only the made-up names, numbers and addresses written here.
 - Type your password carefully. Five wrong passwords in a row lock every password box for 15 minutes. These steps ask you to type a wrong one three times, each time followed by the right one.
 - If something is not as described, mark **Fail**, write what you saw, and take a picture of the screen. If a step says it cannot go on, stop and send the notes to the DL.
@@ -18,6 +18,7 @@
 |---|---|
 | Date | |
 | Release candidate (QA fills this in) | |
+| Date this update reached the hosted preview (QA fills this in) | |
 
 ## Part A: saving
 
@@ -93,14 +94,14 @@ Result: [ ] Pass  [ ] Fail  [ ] Not run  Notes:
 You should see: it goes back to how things were before step 12: AT Test Steel costs **150** and AT Test Brass is there again. A second automatic checkpoint appears in the list.
 Result: [ ] Pass  [ ] Fail  Notes:
 
-**Step 17.** A checkpoint that holds no copy of the master data. On **Original configuration**, press **Revert**. **Do not go through with it.**
+**Step 17.** On **Original configuration**, press **Revert**. It holds the fields and formulas only, with no copy of the master data. **Do not go through with it.**
 You should see one of these two, and either is correct:
 - a note **Configuration only: master data is not changed.** (when fields or formulas have changed since the portal was installed). Press **Keep the current state**; or
 - **Nothing to revert** (when they have not). Press **Back to the list**.
 
 (If the window says **Cannot revert to ... yet** and lists a field, that is also correct behaviour: press **Back to the list** and write it down.)
 Which did you see? ______
-If the list holds older checkpoints saved before this release, do the same with one of them. You should see the same two possibilities. (If there are none, write "none".)
+Checkpoints saved before this update are tried in Part E.
 Result: [ ] Pass  [ ] Fail  Notes:
 
 ## Part C: deleting (added to the list AQP-681 asked for)
@@ -151,10 +152,47 @@ Result: [ ] Pass  [ ] Fail  Notes:
 You should see: it is accepted, because the name is free again. The only Delete permanently buttons are in Deleted checkpoints, not in this list.
 Result: [ ] Pass  [ ] Fail  Notes:
 
-## Part E: the record of what happened, and who can see it
+## Part E: checkpoints saved before this update
+
+The hosted preview already holds checkpoints that were saved before this update. They hold the **fields and formulas only**, with no copy of the rates, materials or lists. These steps do not use Original configuration.
+
+**Step O1.** In **Checkpoints**, find the ones saved before the date in "Run details". Write down their names and dates: ______
+You should see: they are still there, with the same names, dates and "by" names. No row says what a checkpoint holds, and there is no "Configuration only" label. None of them is marked **Current** or **Automatic**, even if nothing has changed since it was saved. Each has a **Revert** button and a delete button (the bin). If one was marked **Current** before the update, it no longer is; that is expected. Nor does saving warn that an older one holds the same state (step 2 saved AT Start with no warning).
+Result: [ ] Pass  [ ] Fail  Notes:
+
+**Step O2.** Press **Revert** on an older checkpoint, read the window and close it **without typing the password**. Do this for up to three of them.
+You should see one of these three:
+- (a) the title **Revert to "name"?** and a note **Configuration only: master data is not changed.** with the words "This checkpoint holds the fields and formulas only. Only the fields and formulas go back; the rates, materials and lists stay as they are now." Under it: the fields and formulas are copied as a new version; estimates are not touched; a draft estimate uses the reverted layout from its next calculation; and the portal saves an automatic checkpoint first. There is **no table of counts**. There is a password box. Press **Keep the current state**.
+- (b) **Nothing to revert**, saying the fields and formulas are the same as they are now and that there is no master data to restore. Press **Back to the list**.
+- (c) **Cannot revert to "name" yet**, under the heading "A field reads a rate that the Process master no longer has", with the field's letter and name. There is no password box. Press **Back to the list** and send the notes to the DL. Do not add a rate to try to clear it: QA has an open point on the advice this window gives.
+
+Write which you saw for each: ______
+Result: [ ] Pass  [ ] Fail  Notes:
+
+**Step O3.** Choose an older checkpoint that showed (a). (If none did, mark O3, O4 and O5 **Not run**.) First write down the price of AT Test Steel on the Materials page: ______. Then press **Revert** on the older checkpoint, type your password and press **Revert**.
+You should see: a green message, **Reverted to "name". The configuration is now version** a new number. It offers **Undo this revert** and shows **no counts** and no line about estimates. A new **Automatic** checkpoint, **Before revert to 'name'**, is in the list. No checkpoint is marked **Current**, the older one included. The price of AT Test Steel has **not** changed and AT Test Brass is still there.
+Result: [ ] Pass  [ ] Fail  [ ] Not run  Notes:
+
+**Step O4.** Press **Revert** on the same older checkpoint again.
+You should see: **Nothing to revert**, saying the fields and formulas are the same as they are now and that there is no master data to restore. Press **Back to the list**.
+Result: [ ] Pass  [ ] Fail  [ ] Not run  Notes:
+
+**Step O5.** Undo it. First change the price of AT Test Steel to **175**. Then, in **Checkpoints**, press **Revert** on the automatic checkpoint from step O3.
+You should see: the automatic checkpoint **does** hold the master data, unlike the older one. The window says the fields and formulas **and the master data** go back, and its counts show **Materials: Changed 1**. So undoing also puts back master data changed after step O3. Type your password and press **Revert**. The fields and formulas are as they were before step O3 (in a new version), and AT Test Steel costs **150** again.
+Result: [ ] Pass  [ ] Fail  [ ] Not run  Notes:
+
+**Step O6.** Delete an older checkpoint, then restore it: press its delete button, read the window, type your password and press **Delete checkpoint**. Open **Deleted checkpoints**, press **Restore** on it, type your password and press **Restore checkpoint**.
+You should see: the delete window has **no warning** at the top. In Deleted checkpoints the row says **Manual**, with who saved it and who deleted it. After the restore it is back in the list with the same name, date and time, it is not marked **Current**, and it has **Revert** and the bin again.
+Result: [ ] Pass  [ ] Fail  Notes:
+
+**Step O7 (optional).** Only for an older checkpoint you are happy to lose for good. Delete it, open **Deleted checkpoints** and press **Delete permanently**.
+You should see: the same window as in step 27. One of its lines speaks of a master-data copy saved with the checkpoint. An older checkpoint has none; this wording is on QA's list of open points. After your password: **Checkpoint "name" deleted permanently.** It is in neither list.
+Result: [ ] Pass  [ ] Fail  [ ] Not run  Notes:
+
+## Part F: the record of what happened, and who can see it
 
 **Step 29.** Open **Audit log** in the menu.
-You should see: entries for **Checkpoint revert**, **Checkpoint delete**, **Checkpoint restore** and **Checkpoint permanent delete**, each with who and when. The delete, restore and permanent delete entries show the checkpoint's name and no prices or rates. The entry for the permanently deleted one is still there. (Other entries about material changes do show old and new values. That is expected; only the Admin sees this page.)
+You should see: entries for **Checkpoint revert**, **Checkpoint delete**, **Checkpoint restore** and **Checkpoint permanent delete**, each with who and when. The delete, restore and permanent delete entries show the checkpoint's name and no prices or rates. The entry for the permanently deleted one is still there. (Other entries about material changes do show old and new values. That is expected; only the Admin sees this page.) The **Checkpoint revert** entry of step O3 shows version numbers only, with no "Master data restored" words; the entry for its undo in step O5 does have them.
 Result: [ ] Pass  [ ] Fail  Notes:
 
 **Step 30.** If you have a Lead sign-in, sign in with it.
@@ -210,14 +248,15 @@ Result: [ ] Pass  [ ] Fail  [ ] Not run  Device:
 | AC-CR3-9 (password) | 11, 12 |
 | AC-CR3-10 (audit) | 29 |
 | AC-CR3-11 (undo, automatic checkpoint) | 14, 16 |
-| AC-CR3-14 (no master-data copy) | 17 |
+| AC-CR3-14 (no master-data copy) | 17, O1 to O5 |
 | AC-CR3-15, 36 (Admin only) | 30 (menu only) |
 | **Added to the AQP-681 range:** AC-CR3-18, 20, 24, 25 (delete) | 18 to 22 |
 | AC-CR3-27 (the view), 28 (restore), 29 (names) | 23, 24, 25 |
-| AC-CR3-30, 31, 32, 33, 35 | 26, 27, 28, 29 |
+| AC-CR3-30, 31, 32, 33, 35 | 26, 27, 28, 29, O7 |
+| AC-CR3-18, 28 on an older checkpoint | O6 |
 
-**Not checked by hand:** AC-CR3-6 (all or nothing), 12 (open estimates), 13 (refusals; the message for a refusal after the password is a general one, issue #1213), 16, 17 (backups: AQP-680), 34 (two at once). A revert of fields or formulas is not exercised, so that the worksheet on the hosted preview is left alone. AC-CR3-37 (the lock) is not triggered.
+**Not checked by hand:** AC-CR3-6 (all or nothing), 12 (open estimates), 13 (refusals; the message for a refusal after the password is a general one, issue #1213), 16, 17 (backups: AQP-680), 34 (two at once). A revert of fields or formulas is exercised only with an older checkpoint (O3), and undone at once (O5); if none shows the note, it is not exercised by hand. AC-CR3-37 (the lock) is not triggered.
 
 **Known limit (#1213):** the message after a revert has no estimate counts. No step expects them or a particular refusal sentence.
 
-**Open question for the DL (QA-OQ-09):** does the hosted preview hold checkpoints saved before this release? Step 17 works either way.
+**QA-OQ-09 (closed):** the DL answered on 2026-12-24 that the hosted preview holds checkpoints saved before CR-03, made during the DL's testing. They have no master-data copy. Part E covers them.

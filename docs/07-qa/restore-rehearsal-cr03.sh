@@ -9,12 +9,15 @@
 #   restore <label>    load that copy into the scratch database aqp680_<label> and compare the checks
 #   compare <a> <b>    show what changed between two backups
 #   estimate           print the ID and current calculation ID of each calculated estimate (read-only)
+#   legacy <name>      save a checkpoint as the release before CR-03 did; only before CR-03's migration
+#   check <label>      print the read-only checks of the scratch database aqp680_<label>
 #   down               remove the container
 #
 # Needs: AQP680_DB_URL  (postgresql://postgres@127.0.0.1:5432 : the server as seen INSIDE the container, no database)
 #        AQP680_OUT     (folder for the copies and check files, outside the repository)
 #        PGPASSWORD     (the throwaway superuser password)
 #        up also:       DB_OWNER_PASSWORD, DB_APP_PASSWORD
+#        legacy also:   AQP680_ADMIN_EMAIL
 # Optional: AQP680_REPO (the release candidate's folder; default: the repository that holds this script)
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -154,6 +157,38 @@ SELECT e.id, e.current_calculation_id FROM estimates AS e WHERE e.current_calcul
 SQL
 }
 
+cmd_legacy() {
+  [[ "$1" =~ ^[A-Za-z0-9\ -]+$ ]] || fail 'an older checkpoint name is letters, digits, spaces and hyphens'
+  need AQP680_ADMIN_EMAIL
+  [[ "$AQP680_ADMIN_EMAIL" =~ ^[a-z0-9._-]+@example\.test$ ]] || fail 'AQP680_ADMIN_EMAIL must be an invented address at example.test'
+  ours
+  local upgraded made
+  upgraded="$(sql "$SOURCE_DB" "$READ_ONLY" <<'SQL'
+SELECT count(*) FROM information_schema.columns
+WHERE table_schema = 'public' AND table_name = 'config_checkpoints' AND column_name = 'master_snapshot_id';
+SQL
+)"
+  [ "$upgraded" = 0 ] || fail 'the CR-03 migration is already applied; older checkpoints are saved before it'
+  # The three columns the previous release wrote, as the runtime role.
+  made="$(sql "$SOURCE_DB" '-c timezone=UTC' <<SQL
+SET ROLE accucut_app;
+INSERT INTO config_checkpoints (name, config_version_id, created_by)
+SELECT '$1', v.id, u.id
+FROM users AS u, (SELECT id FROM config_versions ORDER BY number DESC LIMIT 1) AS v
+WHERE u.email = '$AQP680_ADMIN_EMAIL'
+RETURNING name;
+SQL
+)"
+  [ "$made" = "$1" ] || fail 'no older checkpoint was saved: the Admin and configuration version 1 must exist'
+  echo "older checkpoint saved: $1"
+}
+
+cmd_check() {
+  label_ok "$1"
+  ours
+  checks "aqp680_$1"
+}
+
 cmd_down() {
   ours
   docker rm -f -v "$CONTAINER" >/dev/null
@@ -166,6 +201,8 @@ case "${1:-}" in
   restore) cmd_restore "${2:?label}" ;;
   compare) cmd_compare "${2:?first label}" "${3:?second label}" ;;
   estimate) cmd_estimate ;;
+  legacy) cmd_legacy "${2:?name}" ;;
+  check) cmd_check "${2:?label}" ;;
   down) cmd_down ;;
-  *) fail 'use: up | backup <label> | restore <label> | compare <a> <b> | estimate | down' ;;
+  *) fail 'use: up | backup <label> | restore <label> | compare <a> <b> | estimate | legacy <name> | check <label> | down' ;;
 esac

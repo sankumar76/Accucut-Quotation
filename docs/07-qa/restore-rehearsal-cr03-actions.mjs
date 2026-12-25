@@ -5,6 +5,7 @@
 //   list                        listed checkpoints, then Deleted checkpoints
 //   audit                       the configuration entries of the audit log
 //   rate <value>                set the default value of the first Process master rate
+//   formula [letter]            add +0 to one formula, which makes a new configuration version
 //   save <name> [--confirm]     --confirm saves although the state already has a checkpoint
 //   revert <name|auto>          preview, then revert
 //   delete <name|auto>          move to Deleted checkpoints
@@ -88,13 +89,21 @@ const commands = {
     await call('PATCH', `/process-items/${item.id}`, { defaultValue: value });
     console.log(`  ${item.name}: default value set to ${value}`);
   },
+  async formula(letter) {
+    const { fields } = await call('GET', '/config/fields');
+    const current = await call('GET', '/config/current');
+    const field = letter ? fields.find((f) => f.letter === letter) : fields.findLast((f) => f.formula !== null && f.systemRole === null);
+    if (!field || field.formula === null) throw new Error('no formula field found; pass a column letter');
+    const answer = await call('PUT', `/config/fields/${field.id}/formula`, { text: `${field.formula}+0`, password: password(), baseVersion: current.number });
+    console.log(`  column ${field.letter}: configuration version ${answer.version}, changed=${answer.changed}`);
+  },
   async save(name, flag) {
     await call('POST', '/config/checkpoints', { name, confirmSameState: flag === '--confirm' });
   },
   async revert(name) {
     const target = pick(await listed(), name);
     const preview = await call('GET', `/config/checkpoints/${target.id}/revert-preview`);
-    console.log(`  preview: ${preview.outcome} ${JSON.stringify(preview.masters)}`);
+    console.log(`  preview: ${preview.outcome} scope=${preview.checkpoint.scope} ${JSON.stringify(preview.masters)}`);
     if (preview.outcome !== 'ready') throw new Error('the preview is not ready; nothing was reverted');
     const answer = await call('POST', `/config/checkpoints/${target.id}/revert`, { password: password(), baseVersion: preview.base.version, baseMasterState: preview.base.masterState });
     console.log(`  reverted: ${JSON.stringify(answer.masters)}`);
