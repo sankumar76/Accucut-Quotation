@@ -10,6 +10,9 @@ const LABEL = 'Deadline time';
 /** The hours box: the one the label's `for` names. */
 export const deadlineHours = (page: Page): Locator => page.getByRole('spinbutton', { name: `${LABEL}, hours` });
 
+/** The minutes box. */
+export const deadlineMinutes = (page: Page): Locator => page.getByRole('spinbutton', { name: `${LABEL}, minutes` });
+
 const two = (n: number): string => String(n).padStart(2, '0');
 
 /**
