@@ -110,6 +110,7 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
       return Promise.resolve(options.openEstimatesByMaterial ?? new Map());
     },
     listHeldNames: () => Promise.resolve({ materials: [], treatments: [] }),
+    listCustomerIds: () => Promise.resolve([]),
     listCustomerLabels: () => Promise.resolve(new Map()),
     applyMasterSnapshot: (_target, _actor, _tx, applyOptions) => {
       recorded.applied.push(applyOptions);
