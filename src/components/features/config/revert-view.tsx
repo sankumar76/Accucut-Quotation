@@ -119,7 +119,7 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
       <p role="status" className="sr-only">
         {checkDoneLine(state)}
       </p>
-      <RevertDetails state={state} preview={answered} />
+      <RevertDetails state={state} preview={answered} refusals={phase.kind === 'refused' ? phase.refusals : null} />
       {locked === null ? null : <Notice tone="danger">{locked}</Notice>}
       {shape.password ? (
         <FormField id={PASSWORD_FIELD_ID} label={PASSWORD_LABEL} hint={PASSWORD_HINT} {...(passwordError === null ? {} : { error: passwordError })}>

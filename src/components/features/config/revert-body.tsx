@@ -2,7 +2,7 @@ import { Notice } from '@/components/shared/notice';
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { cn } from '@/lib/cn';
 import { readyShape, type DialogState } from '@/lib/config/revert-dialog-model';
-import type { RevertMasterCounts, RevertPreview } from '@/lib/config/revert-preview-client';
+import type { RevertMasterCounts, RevertPreview, RevertRefusals } from '@/lib/config/revert-preview-client';
 
 import {
   CHANGED_LINE,
@@ -188,9 +188,13 @@ function MastersDetails({ preview }: { readonly preview: RevertPreview }) {
 }
 
 /** What follows the lead: the detail of a ready revert, or the refusal groups. Nothing in the other states. */
-export function RevertDetails({ state, preview }: Pick<RevertBodyProps, 'state' | 'preview'>) {
+export function RevertDetails({ state, preview, refusals = null }: Pick<RevertBodyProps, 'state' | 'preview'> & { readonly refusals?: RevertRefusals | null }) {
+  // The groups of a refusal after the password come with the revert's answer (`refusals`), those of a refusal at the check with the check's (QLT-05 of #1213).
+  if (state === 'refused') {
+    const groups = refusals ?? preview?.refusals ?? null;
+    return groups === null ? null : <RefusedDetails refusals={groups} />;
+  }
   if (preview === null) return null;
-  if (state === 'refused') return preview.refusals === null ? null : <RefusedDetails refusals={preview.refusals} />;
   if (state !== 'ready') return null;
   return readyShape(preview) === 'configuration-only' ? <ConfigurationOnlyDetails preview={preview} /> : <MastersDetails preview={preview} />;
 }

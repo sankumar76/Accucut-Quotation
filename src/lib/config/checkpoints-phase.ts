@@ -1,9 +1,11 @@
 import type { Outcome } from '../api-client';
 import { isRecord } from '../api-client';
-import { CHECKPOINT_NAME_TAKEN_CODE, CHECKPOINT_SAME_STATE_CODE, REVERT_BASE_CHANGED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
+import { CHECKPOINT_NAME_TAKEN_CODE, CHECKPOINT_SAME_STATE_CODE, REVERT_BASE_CHANGED_CODE, REVERT_REFUSED_CODE, STEP_UP_FAILED_CODE, STEP_UP_LOCKED_CODE } from '../errors';
 
 import { stepUpFailedLine, stepUpLockedLine } from './checkpoint';
 import type { CheckpointRow, RevertedCheckpoint } from './checkpoints-client';
+import { readRefusals } from './revert-preview-client';
+import type { RevertRefusals } from './revert-plan-types';
 
 /**
  * What SCR-21 shows after each answer of the server (STORY-08.06 AC-2, AC-4, AC-7), as pure rules so they can be tested without a browser. A save answers the saved checkpoint, or the sentence for the name field; a
@@ -21,6 +23,8 @@ export type RevertPhase =
   | { readonly kind: 'changed' }
   /** A refusal that a repeat cannot cure: the server's sentence (nothing to revert, a target that cannot be used, a checkpoint that is gone). */
   | { readonly kind: 'stopped'; readonly message: string }
+  /** The target cannot be used (422 `REVERT_REFUSED`) and the answer names why, as the check does: the groups of names, shown as the check's refusal is. The server judges this before it asks for the password (QLT-05 of #1213). */
+  | { readonly kind: 'refused'; readonly refusals: RevertRefusals }
   | { readonly kind: 'unconfirmed' };
 
 export type SaveChange =
@@ -62,6 +66,11 @@ export function phaseAfterRevert(outcome: Outcome<RevertedCheckpoint>): RevertCh
   if (outcome.code === STEP_UP_FAILED_CODE) return { phase: { kind: 'confirm' }, passwordError: stepUpFailedLine(outcome.title), stale: false };
   if (outcome.code === STEP_UP_LOCKED_CODE) return { phase: { kind: 'locked', message: stepUpLockedLine(outcome.title) }, passwordError: null, stale: false };
   if (outcome.code === REVERT_BASE_CHANGED_CODE) return { phase: { kind: 'changed' }, passwordError: null, stale: false };
+  // The refusal of a target that cannot be used carries the same three groups as the check (`refusals`): they are shown, not a generic sentence. Without them (or of another shape) the server's one title is shown.
+  if (outcome.code === REVERT_REFUSED_CODE) {
+    const refusals = readRefusals(outcome.body['refusals']);
+    if (refusals !== null) return { phase: { kind: 'refused', refusals }, passwordError: null, stale: false };
+  }
   // A 422 for a target that cannot be used names each field in its own sentence (`errors`); the title of that error type is a generic "Check the values", so the sentences are what is shown. Any other refusal is the server's one title.
   const sentences = Object.values(outcome.fields);
   const message = outcome.httpStatus === 422 && sentences.length > 0 ? sentences.join(' ') : outcome.title;

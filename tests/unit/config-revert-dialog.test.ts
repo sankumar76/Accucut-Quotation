@@ -271,6 +271,20 @@ describe('AC-C35-2: the refusals before the password', () => {
     expect(words).toContain('AX Soft Anodize Cost');
   });
 
+  it('QLT-05 (#1213): a refusal that comes after the password is the same state: the same words and the same groups, taken from the revert\'s answer, with no password field and Revert, and focus on the safe button', () => {
+    const late: RevertPhase = { kind: 'refused', refusals };
+    const state = dialogState(answered(preview()), late, false);
+    expect(state).toBe('refused');
+    expect(dialogShape(state, late)).toEqual({ cancel: 'back', primary: null, password: false });
+    expect(focusTargetAfterAnswer(state, late, null)).toBe('safe-button');
+    // The check had said "ready", so it holds no groups: they come from the answer of the revert.
+    const html = text(createElement(RevertDetails, { state, preview: preview(), refusals }));
+    expect(html).toContain('Invented Sheet 01: used by 1 open estimate');
+    expect(html).toContain('Treatment "Textured grey": a treatment with this name was added since');
+    expect(html).toContain('AW Foam Cost');
+    expect(text(createElement(RevertLead, { state, preview: preview(), message: null }))).toContain('The revert has not started, and your password was not asked for.');
+  });
+
   it('ends a group with "and N more" when the total is larger than the rows, and not otherwise', () => {
     const words = draw('refused', refused);
     expect(words).toContain('and 4 more. Fix these first, then try again to see the rest.');

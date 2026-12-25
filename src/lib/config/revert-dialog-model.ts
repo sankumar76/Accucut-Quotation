@@ -52,6 +52,7 @@ const NOT_FOUND = 404;
 
 export function dialogState(preview: PreviewPhase, revert: RevertPhase, undo: boolean): DialogState {
   if (revert.kind === 'changed') return 'changed';
+  if (revert.kind === 'refused') return 'refused';
   if (revert.kind === 'stopped' || revert.kind === 'unconfirmed') return 'stopped';
   if (preview.kind === 'checking') return 'checking';
   if (preview.kind === 'check-failed') return 'check-failed';
@@ -86,7 +87,8 @@ export function movesFocusToSafeButton(state: DialogState): boolean {
 export type FocusTarget = 'password' | 'safe-button' | null;
 
 export function focusTargetAfterAnswer(state: DialogState, revert: RevertPhase, passwordError: string | null): FocusTarget {
-  if (revert.kind === 'locked') return 'safe-button';
+  // A refusal after the password takes the field and Revert away, as a stop does: the one button left takes the focus.
+  if (revert.kind === 'locked' || revert.kind === 'refused') return 'safe-button';
   if (passwordError !== null) return 'password';
   return movesFocusToSafeButton(state) ? 'safe-button' : null;
 }

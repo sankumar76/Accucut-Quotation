@@ -511,6 +511,32 @@ test.describe('the Admin', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('QLT-05 (#1213): a refusal that comes after the password (a race) shows the same groups as the check, drops the password and Revert, writes nothing, and focus is on Back to the list', async ({ page }) => {
+    const { reads } = await answerReads(page);
+    await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] });
+    const groups = (REFUSED(id(2), 'Before AY insert').body as { readonly refusals: unknown }).refusals;
+    const { sent } = await answerRevert(page, [problem(422, 'REVERT_REFUSED', 'This checkpoint cannot be restored as it is.', { refusals: groups })]);
+    await openCheckpoints(page);
+    const readsBefore = reads.count;
+    await revertButton(page, 'Before AY insert').click();
+    const dialog = dialogOf(page);
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
+    await expect(dialog.getByRole('heading', { name: 'Cannot revert to "Before AY insert" yet' })).toBeVisible();
+    await expect(dialog).toContainText('The revert has not started, and your password was not asked for.');
+    await expect(dialog.getByRole('heading', { name: 'A material that this checkpoint does not have is in use' })).toBeVisible();
+    await expect(dialog).toContainText('Brushed grey sheet: used by 2 open estimates');
+    await expect(dialog).toContainText('Treatment "Textured grey": a treatment with this name was added since');
+    await expect(dialog).toContainText('AW Foam Cost');
+    await expect(dialog).not.toContainText('This checkpoint cannot be restored as it is.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Back to the list' })).toBeFocused();
+    expect(sent).toHaveLength(1);
+    expect(reads.count).toBe(readsBefore);
+    await expectNoAxeViolations(page);
+  });
+
   test('QLT-06 (#1213): the check answers 404 for a checkpoint that was deleted in another window: the dialog says so in the server\'s words, and the list is read again, so the row is gone', async ({ page }) => {
     await answerReads(page);
     // The checkpoint is deleted "elsewhere" at the moment the check asks for it: from then on the list is read without its row.
