@@ -119,7 +119,7 @@ export const nameCollisionRow = (list: keyof typeof COLLISION_KINDS, name: strin
   return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} "${name}": a ${kind} with this name was added since`;
 };
 export const FIELDS_WITHOUT_RATE_HEADING = "A field reads a rate that the Process master no longer has";
-export const FIELDS_WITHOUT_RATE_LINE = "This checkpoint holds the configuration only, so its fields are checked against today's Process master. Add the missing rate again, then try again.";
+export const FIELDS_WITHOUT_RATE_LINE = "This checkpoint holds the configuration only, so its fields are checked against today's Process master. Adding the rate again does not help, because the portal treats it as a new rate. First revert to a checkpoint saved with master data while the rate still existed, then to this one. The first revert changes the master data too. If neither the list nor Deleted checkpoints has such a checkpoint, this one cannot be reverted to.";
 export const fieldWithoutRateRow = (letter: string, label: string): string => `${letter} ${label}`;
 export const andMoreLine = (more: number): string => `and ${String(more)} more. Fix these first, then try again to see the rest.`;
 
@@ -157,3 +157,5 @@ export function resultEstimateSentences(estimates: RevertEstimateCounts): Readon
 export const UNDO_QUESTION = 'Changed your mind? ';
 export const UNDO_LINK = 'Undo this revert';
 export const UNDO_AFTER = '. It opens the revert dialog for the automatic checkpoint saved a moment ago.';
+/** After a configuration only revert (DEF-242, ux-spec 0.92): its undo checkpoint holds the master data as it was just before, so restoring it brings that back and drops later changes to it. */
+export const UNDO_AFTER_CONFIGURATION_ONLY = `${UNDO_AFTER} The undo also restores master data as it was just before this revert, so later changes to it can be lost.`;
