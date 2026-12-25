@@ -56,18 +56,18 @@ function ratesDiffer(before: ReadonlyArray<RevertCustomerRate>, after: ReadonlyA
 }
 
 /**
- * The customers whose rates the apply changes, from the two snapshots (the order of their IDs). The apply's rules (`applyCustomerRates`): a customer the target holds gets exactly the target's cells; a customer it does not
- * hold keeps the cells of the items that stay and gets the restored default for every item it lacks a cell of; the cells of an item the target does not hold go with the item. A customer only the target holds is included:
- * the apply writes its cells if the customer still exists, which `revertRowChanges` knows from its labels.
+ * The customers whose rates the apply changes, from the two snapshots and the customer rows there are (`customerIds`, read inside the revert's transaction: the order of their IDs). The apply's rules (`applyCustomerRates`): a
+ * customer the target holds gets exactly the target's cells; a customer it does not hold keeps the cells of the items that stay and gets the restored default for every item it lacks a cell of, including a customer that has
+ * no cell at all today and so is in neither snapshot (AQP-685, QLT-03); the cells of an item the target does not hold go with the item. A customer that is no row is not here: the apply writes nothing for it.
  */
-export function customerRateChanges(current: MasterSnapshot, target: MasterSnapshot): ReadonlyArray<CustomerRateChange> {
+export function customerRateChanges(current: MasterSnapshot, target: MasterSnapshot, customerIds: ReadonlyArray<string>): ReadonlyArray<CustomerRateChange> {
   const itemsNow = byId(current.processItems);
   const itemsThen = byId(target.processItems);
   const nowByCustomer = new Map(current.customerRates.map((entry) => [entry.customerId, entry.rates]));
   const thenByCustomer = new Map(target.customerRates.map((entry) => [entry.customerId, entry.rates]));
   const changes: CustomerRateChange[] = [];
 
-  for (const customerId of [...new Set([...nowByCustomer.keys(), ...thenByCustomer.keys()])].sort()) {
+  for (const customerId of [...new Set(customerIds)].sort()) {
     const now = nowByCustomer.get(customerId) ?? {};
     const then = thenByCustomer.get(customerId);
     const before = ratesOf(now, itemsNow, itemsThen);

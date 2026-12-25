@@ -66,7 +66,7 @@ export interface ConfigRevertPreviewDependencies {
   /** The Process Master's IDs and names, read on the preview's transaction: the rates a configuration only target's formulas may read. */
   readonly masters: Pick<MasterRepository, 'listProcessItemNames'>;
   /** The two plan inputs only the database knows: which removed materials an open estimate uses, and which names rows outside every snapshot hold. */
-  readonly masterRevert: Pick<MasterRevertRepository, 'listHeldNames'>;
+  readonly masterRevert: Pick<MasterRevertRepository, 'listHeldNames' | 'listCustomerIds'>;
   /** Today's master data (the C3-1b builder), read on the preview's transaction. */
   readonly masterSnapshots: Pick<MasterSnapshotRepository, 'readMasterSnapshot'>;
   /** The read-only mark and the two estimate-count statements. */
@@ -105,6 +105,8 @@ export function createConfigRevertPreviewService({ configurations, checkpoints, 
             rates: withMasters ? [] : (await masters.listProcessItemNames(tx)).map(({ id, name }) => ({ id, name })),
             openEstimatesByMaterial: used.openByMaterial,
             heldNames: targetMasters !== null ? await masterRevert.listHeldNames(targetMasters.materials.map((row) => row.id), tx) : { materials: [], treatments: [] },
+            // The same read as the revert's, so the preview counts the cells of a customer with no rate row (AQP-685, QLT-03).
+            customerIds: withMasters ? await masterRevert.listCustomerIds(tx) : [],
           });
 
           const base: RevertBase = { version: current.number, masterState: currentMasters === null ? null : hashMasterSnapshot(currentMasters) };

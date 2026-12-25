@@ -60,12 +60,12 @@ function masters(overrides: Partial<MasterSnapshot> = {}): MasterSnapshot {
 }
 
 /** The rows of the revert from `current` to `target`, the way the service builds them. */
-function rows(current: MasterSnapshot, target: MasterSnapshot, labels: ReadonlyMap<string, RevertCustomerLabel> = LABELS) {
-  return revertRowChanges(current, target, customerRateChanges(current, target), labels);
+function rows(current: MasterSnapshot, target: MasterSnapshot, labels: ReadonlyMap<string, RevertCustomerLabel> = LABELS, customerIds: ReadonlyArray<string> = [CUSTOMER_ONE, CUSTOMER_TWO]) {
+  return revertRowChanges(current, target, customerRateChanges(current, target, customerIds), labels);
 }
 
 /** The counts the notice shows, from the plan itself (the same function the preview and the revert run). */
-function countsOf(current: MasterSnapshot, target: MasterSnapshot) {
+function countsOf(current: MasterSnapshot, target: MasterSnapshot, customerIds: ReadonlyArray<string> = [CUSTOMER_ONE, CUSTOMER_TWO]) {
   const configuration = { id: 'cfg-3', number: 3, snapshot: structuredClone(seedConfig), document: parseConfigDocument(structuredClone(seedConfig)) };
   const plan = planMasterRevert({
     current: { id: 'cfg-3', number: 3, snapshot: structuredClone(seedConfig) },
@@ -75,6 +75,7 @@ function countsOf(current: MasterSnapshot, target: MasterSnapshot) {
     rates: ITEMS.map(({ id: itemId, name }) => ({ id: itemId, name })),
     openEstimatesByMaterial: new Map(),
     heldNames: { materials: [], treatments: [] },
+    customerIds,
   });
   if (plan.outcome !== 'ready') throw new Error(`Expected a ready plan, got ${plan.outcome}.`);
   return defined(plan.masters);
@@ -182,11 +183,11 @@ describe('AC-F5: what each kind of row holds', () => {
     const extra = { id: id(3), name: 'Invented Process C', unit: 'percent', defaultValue: '3.0000' };
     const current = masters({ customerRates: [{ customerId: CUSTOMER_TWO, rates: cells({ [A.id]: '1.5000', [B.id]: '2.0000' }) }] });
     const target = masters({ processItems: [...ITEMS, extra], customerRates: [] });
-    const changes = rows(current, target);
+    const changes = rows(current, target, LABELS, [CUSTOMER_TWO]);
     const customer = changes.find((row) => row.masterType === 'customer');
     expect(customer?.after).toMatchObject({ rates: [{ processItemId: extra.id, name: extra.name, unit: 'percent', value: '3.0000' }] });
     expect(customer?.before).toMatchObject({ rates: [] });
-    expect(changedRowTotal(countsOf(current, target))).toBe(2);
+    expect(changedRowTotal(countsOf(current, target, [CUSTOMER_TWO]))).toBe(2);
     expect(changes).toHaveLength(2);
   });
 
@@ -202,6 +203,31 @@ describe('AC-F5: what each kind of row holds', () => {
         after: { usd: '81.0000', eur: '90.0000' },
       },
     ]);
+  });
+});
+
+describe('AQP-685 (QLT-03): a customer row with no rate row at all gets a row of its own, and the rows agree with the counts', () => {
+  const NEW_CUSTOMER = id(900);
+  const NEW_LABELS: ReadonlyMap<string, RevertCustomerLabel> = new Map([...LABELS, [NEW_CUSTOMER, { name: 'Invented Customer Made Empty', shortName: 'INVEMPTY' }]]);
+
+  it('lists the customer with no cell today, with every restored item at its default on the after side and none before, and the counts say the same number of cells', () => {
+    const current = masters({ processItems: [], customerRates: [], materials: [], treatments: [] });
+    const target = masters({ customerRates: [], materials: [], treatments: [] });
+    const ids = [NEW_CUSTOMER];
+    const changes = rows(current, target, NEW_LABELS, ids);
+    const customer = defined(changes.find((row) => row.masterType === 'customer'));
+    expect(customer).toMatchObject({ kind: 'changed', id: NEW_CUSTOMER, label: 'Invented Customer Made Empty' });
+    expect(customer.before).toMatchObject({ rates: [] });
+    const after = (customer.after as { rates: Array<{ processItemId: string; value: string }> }).rates;
+    expect(after.map((rate) => rate.processItemId).sort()).toEqual(ITEMS.map((item) => item.id).sort());
+    expect(after.every((rate) => rate.value === '1.0000')).toBe(true);
+    expect(countsOf(current, target, ids).customerRates.added).toBe(after.length);
+  });
+
+  it('without that customer in the list there is no row for it (the list is what the service reads from the table)', () => {
+    const current = masters({ processItems: [], customerRates: [], materials: [], treatments: [] });
+    const target = masters({ customerRates: [], materials: [], treatments: [] });
+    expect(rows(current, target, NEW_LABELS, []).filter((row) => row.masterType === 'customer')).toEqual([]);
   });
 });
 
