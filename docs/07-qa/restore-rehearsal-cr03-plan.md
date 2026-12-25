@@ -44,6 +44,7 @@ A pass here is not evidence for any line of that table.
 | `MIGRATE_DATABASE_URL` | Role `accucut_owner`, host `127.0.0.1:55680`, database `accucut` |
 | `DATABASE_URL` | Role `accucut_app`, host `127.0.0.1:55680`, database `accucut` (changed in step 6.2 only) |
 | `AUTH_SECRET` | Invented, at least 32 characters |
+| `SMTP_AUTH_MODE`, `SMTP_HOST`, `SMTP_PORT` | `none`, `127.0.0.1`, `1025`. The app does not start without them; no mail server runs and mail is off |
 | `APP_ORIGIN`, `LHCI_BASE_URL`, `AQP680_APP_ORIGIN` | `http://localhost:3280` |
 | `MEASUREMENT_ADMIN_EMAIL`, `AQP680_ADMIN_EMAIL` | `rehearsal.admin@example.test` |
 | `MEASUREMENT_ADMIN_PASSWORD`, `AQP680_ADMIN_PASSWORD` | Invented; the same value in both |
