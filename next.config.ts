@@ -49,6 +49,9 @@ const LOGO_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800
  * - `experimental.proxyClientMaxBodySize`: the largest request body a route is given (`REQUEST_BODY_CAP_BYTES`).
  * - security headers (DEF-054, architecture section 8): `src/proxy.ts` puts the Content Security Policy and the other headers on every page and API answer; this file gives the three
  *   static ones to the files the proxy does not run for (`/_next/static` and the logo).
+ * - `htmlLimitedBots`: matches every user agent, so the page metadata is not streamed to anyone and the `<title>` is part of every answer (DEF-237, AQP-664). Streamed, the new title of a soft navigation (the parts tree's
+ *   row pick on SCR-06 changes `?row=`) arrives a few milliseconds after the page, the tab title is empty in between, and Next's route announcer reads the page heading as well. Streaming only helps a slow `generateMetadata`,
+ *   and the pages use the static `metadata` export. `tests/unit/blocking-metadata.test.ts` holds the setting, the pieces of Next it rests on and the absence of `generateMetadata`.
  * - `agentRules: false`: `next dev` would otherwise write an AGENTS.md into the working tree. This
  *   project's agent instructions are in CLAUDE.md.
  */
@@ -59,6 +62,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   allowedDevOrigins: ['192.168.*.*', '10.*.*.*', ...PRIVATE_172_ORIGINS],
   agentRules: false,
+  htmlLimitedBots: /./,
   experimental: { authInterrupts: true, proxyClientMaxBodySize: REQUEST_BODY_CAP_BYTES },
   headers: () => [
     { source: '/accucut-logo.jpg', headers: [{ key: 'Cache-Control', value: LOGO_CACHE_CONTROL }, ...STATIC_FILE_SECURITY_HEADERS] },
