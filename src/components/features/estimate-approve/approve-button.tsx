@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { CALCULATED_LINE_ID } from '@/components/features/estimate-recalculate/recalculate-ids';
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
+import { focusTargetAfterRemoval } from '@/components/shared/redraw-focus';
 import { useFirstOpen } from '@/components/shared/use-first-open';
 import { Button } from '@/components/ui/button';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
@@ -62,10 +63,10 @@ export function ApproveButton({ id, label, failedLine, estimateId, code, calcula
   // Where focus goes when the dialog is gone: the notice of the approved estimate after an approval, the "Calculated ..." line after "Show the new figures", the button otherwise.
   const focusAfter = useRef<string>(id);
 
-  // The button can leave the page with the page being drawn again (an approval, or figures now cleared), taking the dialog and focus with it: hand focus to the place the person is going to.
+  // The button can leave the page with the page being drawn again (an approval, or figures now cleared), taking the dialog and focus with it: hand focus to the place the person is going to, or if that is not drawn, the first notice of the order that says what is true now, else the heading (DEF-171).
   useEffect(
     () => () => {
-      if (focusAfter.current !== id) document.getElementById(focusAfter.current)?.focus();
+      if (focusAfter.current !== id) focusTargetAfterRemoval(focusAfter.current)?.focus();
     },
     [id],
   );

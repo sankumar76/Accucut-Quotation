@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
+import { focusTargetAfterRemoval } from '@/components/shared/redraw-focus';
 import { useFirstOpen } from '@/components/shared/use-first-open';
 import { Button } from '@/components/ui/button';
 import type { DownloadChipData } from '@/lib/export/download-marker-view';
@@ -51,10 +52,10 @@ export function MarkQuotedButton({ id, label, failedLine, estimateId, code, cust
   // The server refused the mark with a sentence: the page is out of date, and it is drawn again when the dialog is closed, so the sentence stays in view until then.
   const refused = useRef(false);
 
-  // The button leaves the page with the page being drawn again (a mark), taking the dialog and focus with it: hand focus to the place the person is going to.
+  // The button leaves the page with the page being drawn again (a mark), taking the dialog and focus with it: hand focus to the place the person is going to, or if that is not drawn, the first notice of the order that says what is true now, else the heading (DEF-171).
   useEffect(
     () => () => {
-      if (focusAfter.current !== id) document.getElementById(focusAfter.current)?.focus();
+      if (focusAfter.current !== id) focusTargetAfterRemoval(focusAfter.current)?.focus();
     },
     [id],
   );
@@ -83,7 +84,7 @@ export function MarkQuotedButton({ id, label, failedLine, estimateId, code, cust
             setOpen(next);
             if (!next && refused.current) {
               refused.current = false;
-              // The button is probably leaving the page with the redraw: focus goes to the action bar, which stays.
+              // The button is probably leaving the page with the redraw: focus goes to the action bar if the redraw still draws it, else (the estimate was ignored) to the Ignored notice, through the order (DEF-171).
               focusAfter.current = REVIEW_ACTIONS_ID;
               refresh();
             }

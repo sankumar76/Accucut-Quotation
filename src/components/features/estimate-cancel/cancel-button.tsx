@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
+import { focusTargetAfterRemoval } from '@/components/shared/redraw-focus';
 import { useFirstOpen } from '@/components/shared/use-first-open';
 import { Button } from '@/components/ui/button';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
@@ -47,10 +48,10 @@ export function CancelButton({ id, label, failedLine, estimateId, code, approval
   // Where focus goes when the dialog is gone: the notice of the cancelled approval after a cancel, the button otherwise.
   const focusAfter = useRef<string>(id);
 
-  // The button leaves the page with the page being drawn again (a cancel), taking the dialog and focus with it: hand focus to the place the person is going to.
+  // The button leaves the page with the page being drawn again (a cancel), taking the dialog and focus with it: hand focus to the place the person is going to, or if that is not drawn, the first notice of the order that says what is true now, else the heading (DEF-171).
   useEffect(
     () => () => {
-      if (focusAfter.current !== id) document.getElementById(focusAfter.current)?.focus();
+      if (focusAfter.current !== id) focusTargetAfterRemoval(focusAfter.current)?.focus();
     },
     [id],
   );
