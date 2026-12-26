@@ -28,15 +28,17 @@ export const CHECKING_LINE = 'Checking what this revert would change. This check
 export const CHECK_DONE_LINE = 'The check is done. What this revert changes is below.';
 export const CHECK_DONE_NOTHING_LINE = 'The check is done. Nothing to revert.';
 export const CHECK_DONE_REFUSED_LINE = 'The check is done. Cannot revert yet. The points to fix are below.';
+/** The line of a refusal that came after the password (the delivery lead's words, 2026-12-25). */
+export const LATE_REFUSED_DONE_LINE = 'The revert has not started. The points to fix are below.';
 
 /**
  * The polite line that tells a screen reader how the check ended (the delivery lead's words, 2026-12-24; the region is on the page, empty, from the first render). It is chosen from the state of the check and
- * not from the phase of the password, so it is the same through saving, a wrong password and a lockout and is announced once; a new check (Try again, or the dialog opened again) announces it again.
+ * not from the phase of the password, so it is the same through saving, a wrong password and a lockout and is announced once; a new check (Try again, or the dialog opened again) announces it again. The one change after a press of Revert is a refusal that names its points (`afterPassword`), which says its own line and does not speak of the check.
  */
-export function checkDoneLine(state: DialogState): string {
+export function checkDoneLine(state: DialogState, afterPassword: boolean): string {
   if (state === 'ready') return CHECK_DONE_LINE;
   if (state === 'nothing-to-revert') return CHECK_DONE_NOTHING_LINE;
-  if (state === 'refused') return CHECK_DONE_REFUSED_LINE;
+  if (state === 'refused') return afterPassword ? LATE_REFUSED_DONE_LINE : CHECK_DONE_REFUSED_LINE;
   return '';
 }
 export const CHECK_FAILED_TITLE = 'We could not check what this revert would change.';
@@ -67,9 +69,12 @@ export const copiedLine = (copiedFrom: number, newVersion: number): string => `F
 export const noConfigurationChangeLine = (version: number): string => `Fields and formulas: no change. The configuration stays at version ${String(version)}, and no new version is made.`;
 export const MASTER_COUNTS_LINE = 'Master data, as counts. No value is shown here.';
 export const COUNTS_CAPTION = 'Master data this revert changes, counts only';
-export const COUNTS_HEADINGS = { list: 'List', changed: 'Changed', added: 'Added', removed: 'Removed' } as const;
+/** The name of the region that scrolls the counts table sideways (SCR-21 mock-up). */
+export const COUNTS_REGION_LABEL = `${COUNTS_CAPTION}, scrollable`;
+export const COUNTS_HEADINGS = { list: 'Master list', changed: 'Changed', added: 'Added', removed: 'Removed' } as const;
 export const NOT_TOUCHED_LINE = 'Estimates, approvals and the audit log are not touched. Nothing is recalculated.';
 export const NOT_PART_LINE = 'Customer names and contact details, and the mail settings, are not part of a checkpoint and stay as they are.';
+export const UNDO_HEADING = 'Undo';
 export const UNDO_LINE = 'Before it changes anything, the portal saves the current state as an automatic checkpoint. Revert to that one to undo this revert.';
 
 /** A checkpoint that holds the fields and formulas only (the one "Configuration only" note). It says what the checkpoint holds, not when it was saved. */
@@ -106,8 +111,10 @@ export function lockedEstimatesLine(estimates: RevertEstimateCounts): string | n
     : `${String(count)} estimates that are Approved or Quoted use a material that is removed. They keep their figures, but they cannot be unlocked until that material is back.`;
 }
 
-/** Refusals, before the password. */
+/** Refusals. The server judges them before it checks the password, so none costs a try. */
 export const REFUSED_LEAD = 'The revert has not started, and your password was not asked for. Fix the points below, then try again.';
+/** The refusal that came after the password was typed and sent: it was not checked (the delivery lead's words, 2026-12-25). */
+export const LATE_REFUSED_LEAD = 'The revert has not started, and your password was not checked. Fix the points below, then try again.';
 export const MATERIALS_IN_USE_HEADING = 'A material that this checkpoint does not have is in use';
 export const MATERIALS_IN_USE_LINE = 'Open estimates (Draft or Prepared) still use it, so it cannot be removed.';
 export const materialInUseRow = (name: string, openEstimates: number): string => `${name}: used by ${plural(openEstimates, 'open estimate', 'open estimates')}`;
@@ -119,13 +126,13 @@ export const nameCollisionRow = (list: keyof typeof COLLISION_KINDS, name: strin
   return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} "${name}": a ${kind} with this name was added since`;
 };
 export const FIELDS_WITHOUT_RATE_HEADING = "A field reads a rate that the Process master no longer has";
-export const FIELDS_WITHOUT_RATE_LINE = "This checkpoint holds the configuration only, so its fields are checked against today's Process master. Add the missing rate again, then try again.";
+export const FIELDS_WITHOUT_RATE_LINE = "This checkpoint holds the configuration only, so its fields are checked against today's Process master. Adding the rate again does not help, because the portal treats it as a new rate. First revert to a checkpoint saved with master data while the rate still existed, then to this one. The first revert changes the master data too. If neither the list nor Deleted checkpoints has such a checkpoint, this one cannot be reverted to.";
 export const fieldWithoutRateRow = (letter: string, label: string): string => `${letter} ${label}`;
 export const andMoreLine = (more: number): string => `and ${String(more)} more. Fix these first, then try again to see the rest.`;
 
 /** The password step. */
 export const PASSWORD_LABEL = 'Your password';
-export const PASSWORD_HINT = 'The password you sign in with. A revert or a delete is checked with it each time.';
+export const PASSWORD_HINT = 'The password you sign in with. It is asked each time.';
 export const REVERT_UNCONFIRMED = 'The portal did not answer, so it is not known whether the revert went through. Look at the current configuration before you try again.';
 
 /** After a revert (the success notice, with the revert's own counts, which can differ from the dialog's estimate counts by a Calculate made in between). */
@@ -157,3 +164,5 @@ export function resultEstimateSentences(estimates: RevertEstimateCounts): Readon
 export const UNDO_QUESTION = 'Changed your mind? ';
 export const UNDO_LINK = 'Undo this revert';
 export const UNDO_AFTER = '. It opens the revert dialog for the automatic checkpoint saved a moment ago.';
+/** After a configuration only revert (DEF-242, ux-spec 0.92): its undo checkpoint holds the master data as it was just before, so restoring it brings that back and drops later changes to it. */
+export const UNDO_AFTER_CONFIGURATION_ONLY = `${UNDO_AFTER} The undo also restores master data as it was just before this revert, so later changes to it can be lost.`;
