@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { buildRefusalMessage, buildReportMessage } from '../../scripts/lib/migrate-preflight';
+
 /**
  * STORY-10.04 (AC-1, AC-5, AC-8, AC-9, AC-10): static guards on the Windows install files and on stage 13's workflow. They read text and run no PowerShell. The
  * behaviour is proved by Pester (`deploy/windows/tests`) and by stage 13 itself on a Windows runner; these tests keep the rules that a reviewer would
@@ -1433,5 +1435,38 @@ describe('no stray carriage return in the deploy texts (STORY-10.11, SQR-05)', (
     // The advisory-lock query stays.
     expect(step0).toContain('pg_locks');
     expect(step0).toContain('72707369');
+  });
+});
+
+describe('AQP-667: the migration pre-flight on Windows (ADR-025), static guards (AC-667-8)', () => {
+  /** The first line of a message, as the script builds it, so that the README cannot drift from what the operator reads. */
+  const headline = (message: string): string => message.split('\n')[0] ?? '';
+  const REFUSAL = buildRefusalMessage([{ pid: 1, virtualTransaction: '1/1', role: 'invented', applicationName: '', tables: ['invented'] }]);
+  const REPORT = buildReportMessage('<name>', []);
+  const HEADING = 'If an update stopped during the migrations (P3009)';
+
+  function section(): string {
+    const readme = read('deploy/windows/README.md');
+    const start = readme.indexOf(`\n### ${HEADING}\n`);
+    expect(start, 'the README section is missing').toBeGreaterThanOrEqual(0);
+    const next = readme.slice(start + 1).search(/\n##+ /);
+    return next === -1 ? readme.slice(start) : readme.slice(start, start + 1 + next);
+  }
+
+  it('the package carries the pre-flight under the name the module runs', () => {
+    expect(code('scripts/package-windows.ps1')).toContain("New-EsbuildBundle -Entry 'scripts/migrate-preflight.ts' -OutFile (Join-Path $migrate 'migrate-preflight.mjs')");
+    expect(functionBody(code('deploy/windows/AccucutOps.psm1'), 'Invoke-AccucutMigration')).toContain("Join-Path $migrate 'migrate-preflight.mjs'");
+  });
+
+  it('the README section holds the two texts the script prints, and the recovery of a timed-out CONCURRENTLY index', () => {
+    expect(section()).toContain(headline(REFUSAL));
+    expect(section()).toContain(headline(REPORT));
+    expect(section()).toContain('DROP INDEX CONCURRENTLY IF EXISTS');
+    expect(section()).toContain('migrate resolve');
+  });
+
+  it('the report sends the reader to a README section that exists, with its Way B', () => {
+    expect(REPORT).toContain(`README section "${HEADING}", Way B)`);
+    expect(section()).toContain('Way B');
   });
 });

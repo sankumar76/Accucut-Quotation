@@ -8,8 +8,8 @@
  *
  *   node --conditions=react-server --import tsx scripts/migrate-preflight.ts            exit 0: nothing is in the way. Exit 3: a session is in the way
  *                                                                                       (named, with what to do). Exit 1: the database could not be read.
- *   node --conditions=react-server --import tsx scripts/migrate-preflight.ts --report   after a failed `migrate deploy`: one reading, no wait; names the
- *                                                                                       unfinished migration and the sessions that hold locks now.
+ *   node --conditions=react-server --import tsx scripts/migrate-preflight.ts --report   after a failed `migrate deploy`: names the unfinished migration and the
+ *                                                                                       sessions that hold locks in two readings 1 s apart.
  *
  * It only reads. It does not end a session and does not run `migrate resolve`: both stay a person's decision. It prints no query text and no value.
  * It needs no privilege beyond connecting (`pg_locks` is readable by every role, and `pid`, the role and the application name of other roles' sessions are visible).

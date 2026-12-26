@@ -174,12 +174,24 @@ const CANNOT_REPORT_MESSAGE = [
   '',
 ].join('\n');
 
+/**
+ * The sessions the report lists: those in both of two readings, one interval apart (QLT-04). On the hosted target the old release serves during the
+ * step, so one reading can catch its own pool inside a short statement, and the report's advice is to end what it lists. An empty first reading ends
+ * it at once.
+ */
+async function sessionsHoldingNow(database: PreflightDatabase, sleep: PreflightDependencies['sleep']): Promise<HoldingSession[]> {
+  const first = sessionsOf(await database.sampleLocks());
+  if (first.length === 0) return first;
+  await sleep(SAMPLE_INTERVAL_MILLISECONDS);
+  return stillHolding(first, sessionsOf(await database.sampleLocks()));
+}
+
 /** The whole pre-flight. Returns the exit code; never throws for a database problem. */
 export async function runPreflight(options: PreflightOptions, dependencies: PreflightDependencies): Promise<number> {
   const { database, sleep, output } = dependencies;
   try {
     if (options.mode === 'report') {
-      const sessions = sessionsOf(await database.sampleLocks());
+      const sessions = await sessionsHoldingNow(database, sleep);
       output.out(buildReportMessage(await database.failedMigration(), sessions));
       return EXIT_PASSED;
     }
@@ -209,8 +221,8 @@ export type ParsedArguments =
   | { readonly ok: false; readonly message: string };
 
 /**
- * `--report` takes one sample without waiting (after a failed deploy). `--window-seconds=<1 to 60>` shortens or lengthens the wait; it is for the
- * tests, and the default (10) is what both targets run.
+ * `--report` takes two samples one interval apart (after a failed deploy) and lists the sessions that are in both.
+ * `--window-seconds=<1 to 60>` shortens or lengthens the check's wait; it is for the tests, and the default (10) is what both targets run.
  */
 export function parseArguments(argv: ReadonlyArray<string>): ParsedArguments {
   let mode: PreflightOptions['mode'] = 'check';
