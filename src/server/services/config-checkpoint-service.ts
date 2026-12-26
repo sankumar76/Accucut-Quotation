@@ -11,7 +11,7 @@ import {
   type CheckpointScope,
 } from '../../lib/config/checkpoint';
 import type { MasterSnapshot } from '../../lib/config/master-snapshot';
-import { hashMasterSnapshot } from '../../lib/config/master-snapshot-hash';
+import { hashMasterSnapshot, hashRevertBase } from '../../lib/config/master-snapshot-hash';
 import type { ConfigDocument } from '../../lib/fields/schema';
 import { customersToDefault, planMasterRevert, removedMaterialIds, type RevertTargetConfiguration } from '../../lib/config/revert-plan';
 import type { AutomaticCheckpointNamer, MasterRevertPlan, RevertMasterCounts, RevertResult as MasterRevertResult } from '../../lib/config/revert-plan-types';
@@ -179,7 +179,7 @@ interface RevertState {
   /** Today's master data, always read: the automatic checkpoint stores it, whatever the target holds. */
   readonly currentMasters: MasterSnapshot;
   readonly targetMasters: MasterSnapshot | null;
-  /** The hash of today's master data for a target with master data; `null` for a configuration only target. */
+  /** The identity of today's master data as the base holds it (`hashRevertBase`), for a target with master data; `null` for a configuration only target. */
   readonly masterState: string | null;
   /** Every customer row, read under the locks, for a target with master data (`[]` otherwise): the customers the apply gives the restored defaults to are among them, snapshot or not (AQP-685). */
   readonly customerIds: ReadonlyArray<string>;
@@ -243,7 +243,9 @@ export function createConfigCheckpointService({
     const current = await getCurrentVersion(configurations, cache, tx);
     const target = await versionOrNotFound(configurations, checkpoint.versionId, cache, tx);
     const currentMasters = await snapshots.readMasterSnapshot(tx);
-    const masterState = withMasters ? hashMasterSnapshot(currentMasters) : null;
+    // Every customer row, read here, under the six table locks and in this transaction, not taken from the snapshot: a customer with no rate row is in no snapshot (AQP-685, QLT-03). It is part of the base too.
+    const customerIds = withMasters ? await masterRevert.listCustomerIds(tx) : [];
+    const masterState = withMasters ? hashRevertBase(currentMasters, customerIds) : null;
     if (request.baseVersion !== current.number || request.baseMasterState !== masterState) throw new RevertBaseChangedError(REVERT_BASE_CHANGED_MESSAGE);
 
     const targetMasters = snapshotId === null ? null : await checkpoints.readStoredSnapshot(snapshotId, tx);
@@ -252,8 +254,6 @@ export function createConfigCheckpointService({
     // Step 4: under the table locks and before the count, every material the apply will remove is row-locked, so a part save in flight is waited for and then counted.
     if (removed.length > 0) await masterRevert.lockMaterialsForRemoval(removed, tx);
     const targetConfiguration: RevertTargetConfiguration = { id: target.id, number: target.number, snapshot: target.document, document: target.document };
-    // The customers to default are read here, under the six table locks and in this transaction, not taken from the snapshot: a customer with no rate row is in no snapshot (AQP-685, QLT-03).
-    const customerIds = withMasters ? await masterRevert.listCustomerIds(tx) : [];
     const plan = planMasterRevert({
       current: { id: current.id, number: current.number, snapshot: current.document },
       target: targetConfiguration,

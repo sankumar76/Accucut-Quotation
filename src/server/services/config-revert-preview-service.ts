@@ -1,4 +1,4 @@
-import { hashMasterSnapshot } from '../../lib/config/master-snapshot-hash';
+import { hashRevertBase } from '../../lib/config/master-snapshot-hash';
 import { planMasterRevert, removedMaterialIds, type RevertTargetConfiguration } from '../../lib/config/revert-plan';
 import type {
   CheckpointScope,
@@ -96,6 +96,8 @@ export function createConfigRevertPreviewService({ configurations, checkpoints, 
           const removed = currentMasters !== null && targetMasters !== null ? removedMaterialIds(currentMasters, targetMasters) : [];
           // One pass over the parts for the revert's refusal (a) and for `lockedBlocked`: the same materials, the ones the plan removes (`changedKeys.removedMaterials` is this list).
           const used = await previews.countEstimatesUsingMaterials(removed, tx);
+          // The same read as the revert's, so the preview counts the cells of a customer with no rate row (AQP-685, QLT-03) and the base it returns holds that customer.
+          const customerIds = withMasters ? await masterRevert.listCustomerIds(tx) : [];
           const targetConfiguration: RevertTargetConfiguration = { id: target.id, number: target.number, snapshot: target.document, document: target.document };
           const plan = planMasterRevert({
             current: { id: current.id, number: current.number, snapshot: current.document },
@@ -105,11 +107,10 @@ export function createConfigRevertPreviewService({ configurations, checkpoints, 
             rates: withMasters ? [] : (await masters.listProcessItemNames(tx)).map(({ id, name }) => ({ id, name })),
             openEstimatesByMaterial: used.openByMaterial,
             heldNames: targetMasters !== null ? await masterRevert.listHeldNames(targetMasters.materials.map((row) => row.id), tx) : { materials: [], treatments: [] },
-            // The same read as the revert's, so the preview counts the cells of a customer with no rate row (AQP-685, QLT-03).
-            customerIds: withMasters ? await masterRevert.listCustomerIds(tx) : [],
+            customerIds,
           });
 
-          const base: RevertBase = { version: current.number, masterState: currentMasters === null ? null : hashMasterSnapshot(currentMasters) };
+          const base: RevertBase = { version: current.number, masterState: currentMasters === null ? null : hashRevertBase(currentMasters, customerIds) };
           const scope: CheckpointScope = withMasters ? 'configuration-and-masters' : 'configuration-only';
           const identity = { id: checkpoint.id, name: checkpoint.name, scope };
           if (plan.outcome === 'nothing-to-revert') return { checkpoint: identity, outcome: plan.outcome, base, configuration: null, masters: null, estimates: null, refusals: null };

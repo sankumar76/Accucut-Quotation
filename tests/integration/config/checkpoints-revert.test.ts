@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { hashRevertBase } from '@/lib/config/master-snapshot-hash';
 import { documentsEqual } from '@/lib/config/revert';
 import { StepUpFailed, StepUpLocked } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import { createMasterRevertRepository } from '@/server/repositories/master-revert-repository';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createAuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
@@ -90,7 +91,8 @@ async function checkpointOn(number: number): Promise<string> {
 }
 
 /** The identity of today's master data, as the preview shows it (`base.masterState`): the hash of the snapshot. A checkpoint that holds master data is reverted to on this base. */
-const masterStateNow = async (): Promise<string> => hashMasterSnapshot(await createMasterSnapshotRepository(db.prisma).readMasterSnapshot());
+/** The base the preview would give for today's masters, by the product's own function: the snapshot's hash, plus any customer with no rate row. */
+const masterStateNow = async (): Promise<string> => hashRevertBase(await createMasterSnapshotRepository(db.prisma).readMasterSnapshot(), await createMasterRevertRepository(db.prisma).listCustomerIds());
 
 const countOf = async (table: 'config_checkpoints' | 'master_snapshots' | 'audit_log'): Promise<number> => Number(defined((await db.owner.query<{ count: string }>(`SELECT count(*) FROM ${table}`)).rows[0]).count);
 
