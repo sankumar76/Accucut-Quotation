@@ -19,7 +19,8 @@ const subscribeNever = (): (() => void) => () => {};
 /**
  * A second `<title>` with the page's own words, kept while the page is (DEF-237, AQP-664). A press on a parts-tree row is a soft navigation (`?row=`), and Next.js keys its head by the search as well as the path, so its
  * `<title>` is removed and a new one is mounted, which can arrive later: the tab title was empty in between and the route announcer read the page heading. The page itself is not keyed by the search, so this one stays,
- * and React puts Next's new one back in front of it. It is drawn in the browser only: the HTML the server sends holds one title.
+ * and the tab title is never empty. It is drawn in the browser only: the HTML the server sends holds one title. After hydration this one comes first, because React places each new `<title>` before the existing one;
+ * after a row pick Next's new one is first again. Both hold the same text, so the order never matters.
  */
 function KeptTabTitle({ title }: { readonly title: string }) {
   const inBrowser = useSyncExternalStore(subscribeNever, () => true, () => false);

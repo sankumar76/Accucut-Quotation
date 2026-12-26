@@ -32,6 +32,8 @@ interface TitleRecord {
   /** How many `<title>` elements the document held, and what a mutation did to them (`-title`, `+title`, with the parent), so a failure says why. */
   readonly titles: number;
   readonly moved: string;
+  /** The text of every `<title>` element of the head at that moment: each must be the page's own title, whichever of them the browser takes. */
+  readonly headTitles: readonly string[];
 }
 
 interface TitleWatch {
@@ -45,7 +47,7 @@ test.describe('DEF-237: the tab title on the production server', () => {
       const records: TitleRecord[] = [];
       let armed = false;
       const note = (why: TitleRecord['why'], moved = ''): void => {
-        if (armed) records.push({ at: Math.round(performance.now()), title: document.title, why, titles: document.getElementsByTagName('title').length, moved });
+        if (armed) records.push({ at: Math.round(performance.now()), title: document.title, why, titles: document.getElementsByTagName('title').length, moved, headTitles: [...document.querySelectorAll('head title')].map((element) => element.textContent ?? '') });
       };
       const titlesAmong = (nodes: NodeList, sign: string, parent: Node): string[] =>
         [...nodes].filter((node) => node.nodeName === 'TITLE').map(() => sign + 'title in ' + parent.nodeName.toLowerCase());
@@ -87,5 +89,6 @@ test.describe('DEF-237: the tab title on the production server', () => {
     expect(records.length, 'the recorder recorded something').toBeGreaterThan(0);
     expect(records.filter((record) => record.title === ''), 'every moment the title was empty').toEqual([]);
     expect([...new Set(records.map((record) => record.title))]).toEqual([PAGE_TITLE]);
+    expect(records.filter((record) => record.headTitles.some((text) => text !== PAGE_TITLE)), 'every moment a title element of the head held other words').toEqual([]);
   });
 });
