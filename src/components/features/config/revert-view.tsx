@@ -40,7 +40,7 @@ import type { RevertState, RevertTarget } from './use-revert';
  * **Focus and keys (AC-10).** The dialog is an `alertdialog`. One form and one footer hold every state, so the safe button (**Keep the current state**, or **Back to the list** when the dialog only informs) is the same
  * element through all of them: it takes focus when the dialog opens and keeps it when the answer arrives, so a keyboard user is not moved into the password field before reading the counts. A password the server
  * refused is emptied and takes focus back with its sentence under the field (which the field's `aria-describedby` reads out). A pause (the field and Revert are disabled) is an alert that is read out while **Keep the
- * current state** holds focus (ux-spec 0.88 item 3), and so is a state that takes the field and Revert away. The password is held here and cleared as soon as it is sent, whatever the answer is. The check is announced politely: a status line replaces the checking text with "The check is done".
+ * current state** holds focus (ux-spec 0.88 item 3), and so is a state that takes the field and Revert away. The password is held here and cleared as soon as it is sent, whatever the answer is. The check is announced politely: a status line replaces the checking text with "The check is done"; a refusal that comes after the password says its own line there.
  */
 
 const PASSWORD_FIELD_ID = 'revert-password';
@@ -84,6 +84,8 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
   const shape = dialogShape(state, phase);
   const answered = preview.kind === 'answered' ? preview.preview : null;
   const pending = phase.kind === 'saving';
+  // A refusal that names its points and came back from the revert itself, not from the check: the password had been typed.
+  const afterPassword = phase.kind === 'refused';
   const locked = phase.kind === 'locked' ? phase.message : null;
   const message = phase.kind === 'stopped' ? phase.message : phase.kind === 'unconfirmed' ? REVERT_UNCONFIRMED : preview.kind === 'gone' ? preview.message : null;
   const name = answered?.checkpoint.name ?? target.name;
@@ -111,13 +113,13 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
         <AlertDialogTitle className={BREAK_LONG_NAMES}>{titleFor(titleKind(state), name)}</AlertDialogTitle>
         <AlertDialogDescription asChild>
           <div {...(state === 'checking' ? { role: 'status', 'aria-busy': true } : {})}>
-            <RevertLead state={state} preview={answered} message={message} />
+            <RevertLead state={state} preview={answered} message={message} afterPassword={afterPassword} />
           </div>
         </AlertDialogDescription>
       </AlertDialogHeader>
       {state === 'checking' ? <Placeholders /> : null}
       <p role="status" className="sr-only">
-        {checkDoneLine(state)}
+        {checkDoneLine(state, afterPassword)}
       </p>
       <RevertDetails state={state} preview={answered} refusals={phase.kind === 'refused' ? phase.refusals : null} />
       {locked === null ? null : <Notice tone="danger">{locked}</Notice>}

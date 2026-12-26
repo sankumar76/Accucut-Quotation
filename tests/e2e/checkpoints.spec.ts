@@ -336,6 +336,7 @@ test.describe('the Admin', () => {
     await expect(dialog).toContainText('Fields and formulas: version 7 is copied as a new version 10.');
     const counts = dialog.getByRole('table', { name: 'Master data this revert changes, counts only' });
     await expect(counts.getByRole('row')).toHaveCount(6);
+    await expect(counts.getByRole('columnheader').first()).toHaveText('Master list');
     // The row is a row header and one cell for each count: the cells carry no spacing between them, so they are read one by one.
     await expect(counts.getByRole('row', { name: /^Materials/ }).getByRole('cell')).toHaveText(['1', '1', '1']);
     await expect(dialog).toContainText('2 Draft estimates and 1 Prepared estimate use master data that changes.');
@@ -422,7 +423,7 @@ test.describe('the Admin', () => {
     await expect(dialog.getByRole('heading', { name: 'A name would be used twice' })).toBeVisible();
     await expect(dialog).toContainText('Treatment "Textured grey": a treatment with this name was added since');
     await expect(dialog.getByRole('heading', { name: 'A field reads a rate that the Process master no longer has' })).toBeVisible();
-    await expect(dialog).toContainText('AW Foam Cost');
+    await expect(dialog).toContainText('Excel column AW Foam Cost');
     await expect(dialog.getByLabel('Your password')).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Back to the list' })).toBeFocused();
@@ -523,11 +524,12 @@ test.describe('the Admin', () => {
     await dialog.getByLabel('Your password').fill(RIGHT);
     await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
     await expect(dialog.getByRole('heading', { name: 'Cannot revert to "Before AY insert" yet' })).toBeVisible();
-    await expect(dialog).toContainText('The revert has not started, and your password was not asked for.');
+    await expect(dialog).toContainText('The revert has not started, and your password was not checked. Fix the points below, then try again.');
+    await expect(dialog.getByRole('status')).toHaveText('The revert has not started. The points to fix are below.');
     await expect(dialog.getByRole('heading', { name: 'A material that this checkpoint does not have is in use' })).toBeVisible();
     await expect(dialog).toContainText('Brushed grey sheet: used by 2 open estimates');
     await expect(dialog).toContainText('Treatment "Textured grey": a treatment with this name was added since');
-    await expect(dialog).toContainText('AW Foam Cost');
+    await expect(dialog).toContainText('Excel column AW Foam Cost');
     await expect(dialog).not.toContainText('This checkpoint cannot be restored as it is.');
     await expect(dialog.getByLabel('Your password')).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toHaveCount(0);

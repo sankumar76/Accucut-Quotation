@@ -18,6 +18,7 @@ import {
   copiedLine,
   COUNTS_CAPTION,
   COUNTS_HEADINGS,
+  LATE_REFUSED_LEAD,
   LEAD_FULL,
   LEAD_MASTERS_ONLY,
   LIST_LABELS,
@@ -50,10 +51,12 @@ export interface RevertBodyProps {
   readonly preview: RevertPreview | null;
   /** The server's sentence for a check that was refused, or the revert's own refusal. */
   readonly message: string | null;
+  /** True for a refusal that came after the password was sent: the words then say it was not checked. */
+  readonly afterPassword?: boolean;
 }
 
 /** The sentence, or the notice, that opens every state and is the dialog's description. */
-export function RevertLead({ state, preview, message }: RevertBodyProps) {
+export function RevertLead({ state, preview, message, afterPassword = false }: RevertBodyProps) {
   switch (state) {
     case 'checking':
       return <>{CHECKING_LINE}</>;
@@ -79,7 +82,7 @@ export function RevertLead({ state, preview, message }: RevertBodyProps) {
     case 'gone':
       return <Notice tone="danger">{message}</Notice>;
     case 'refused':
-      return <>{REFUSED_LEAD}</>;
+      return <>{afterPassword ? LATE_REFUSED_LEAD : REFUSED_LEAD}</>;
     case 'nothing-to-revert':
       return preview !== null && preview.checkpoint.scope === 'configuration-only' ? (
         <Notice tone="info" title={NOTHING_LEAD}>
@@ -109,7 +112,7 @@ const LIST_CLASSES = 'flex list-disc flex-col gap-s-1 pl-s-5 text-ink-2';
 export function CountsTable({ masters }: { readonly masters: RevertMasterCounts }) {
   return (
     <table className="w-full border-collapse text-left text-label">
-      <caption className="pb-s-1 text-left text-ink-2">{COUNTS_CAPTION}</caption>
+      <caption className="sr-only">{COUNTS_CAPTION}</caption>
       <thead>
         <tr className="border-b border-border text-ink-2">
           <th scope="col" className="py-s-1 pr-s-2 font-semibold">

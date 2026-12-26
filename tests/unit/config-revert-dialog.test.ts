@@ -187,6 +187,13 @@ describe('AC-C35-1: the words of each state before the password', () => {
     expect(html).toContain('<td class="px-s-2 py-s-1 text-right tabular-nums">0</td>');
   });
 
+  it('heads the first column "Master list" and keeps the caption for a screen reader only, as the SCR-21 mock-up does', () => {
+    const html = renderToStaticMarkup(createElement(RevertDetails, { state: 'ready', preview: preview() }));
+    expect(html).toContain('>Master list</th>');
+    expect(html).not.toContain('>List</th>');
+    expect(html).toContain('<caption class="sr-only">Master data this revert changes, counts only</caption>');
+  });
+
   it('draws the estimate lines in the singular, and only when their count is above 0', () => {
     expect(draw('ready', preview({ estimates: { draft: 1, prepared: 0, lockedBlocked: 1 } }))).toContain('1 Draft estimate uses master data that changes. It keeps its figures until its next Calculate, which uses the restored values.');
     expect(draw('ready', preview({ estimates: { draft: 0, prepared: 1, lockedBlocked: 0 } }))).toContain('1 Prepared estimate uses master data that changes. It keeps its figures until its next Calculate, which uses the restored values.');
@@ -271,6 +278,12 @@ describe('AC-C35-2: the refusals before the password', () => {
     expect(words).toContain('AX Soft Anodize Cost');
   });
 
+  it('shows the column letter of a field as the shared column tag, read as "Excel column AW", as the SCR-21 mock-up does', () => {
+    const html = renderToStaticMarkup(createElement(RevertDetails, { state: 'refused', preview: refused }));
+    expect(html).toMatch(/<li><span class="[^"]*bg-nav[^"]*"><span class="sr-only">Excel column <\/span>AW<\/span> Foam Cost<\/li>/);
+    expect(html).toMatch(/<li><span class="[^"]*bg-nav[^"]*"><span class="sr-only">Excel column <\/span>AX<\/span> Soft Anodize Cost<\/li>/);
+  });
+
   it('QLT-05 (#1213): a refusal that comes after the password is the same state: the same words and the same groups, taken from the revert\'s answer, with no password field and Revert, and focus on the safe button', () => {
     const late: RevertPhase = { kind: 'refused', refusals };
     const state = dialogState(answered(preview()), late, false);
@@ -282,7 +295,8 @@ describe('AC-C35-2: the refusals before the password', () => {
     expect(html).toContain('Invented Sheet 01: used by 1 open estimate');
     expect(html).toContain('Treatment "Textured grey": a treatment with this name was added since');
     expect(html).toContain('AW Foam Cost');
-    expect(text(createElement(RevertLead, { state, preview: preview(), message: null }))).toContain('The revert has not started, and your password was not asked for.');
+    // The password was typed this time, so the sentence says it was not checked (the delivery lead's words, 2026-12-25).
+    expect(text(createElement(RevertLead, { state, preview: preview(), message: null, afterPassword: true }))).toBe('The revert has not started, and your password was not checked. Fix the points below, then try again.');
   });
 
   it('ends a group with "and N more" when the total is larger than the rows, and not otherwise', () => {
@@ -440,7 +454,7 @@ describe('AC-C35-1 (QLT-03, the delivery lead\'s words of 2026-12-24): the polit
   const NOTHING = 'The check is done. Nothing to revert.';
   const REFUSED = 'The check is done. Cannot revert yet. The points to fix are below.';
 
-  const lineFor = (value: PreviewPhase, revert: RevertPhase = CONFIRM): string => checkDoneLine(dialogState(value, revert, false));
+  const lineFor = (value: PreviewPhase, revert: RevertPhase = CONFIRM): string => checkDoneLine(dialogState(value, revert, false), revert.kind === 'refused');
 
   it('says each answer in its own words, and nothing in every other state', () => {
     expect(lineFor(answered(preview()))).toBe(READY);
@@ -455,9 +469,9 @@ describe('AC-C35-1 (QLT-03, the delivery lead\'s words of 2026-12-24): the polit
     expect(lineFor(answered(preview()), { kind: 'unconfirmed' })).toBe('');
   });
 
-  it('QLT-05 (#1213): a refusal that comes after the password changes the line from the ready one to the refused one', () => {
+  it('QLT-05 (#1213): a refusal that comes after the password changes the ready line to the line of a late refusal, which does not speak of the check', () => {
     const refusals = { materialsInUse: { total: 1, rows: [{ name: 'Invented Sheet 01', openEstimates: 1 }] }, nameCollisions: { total: 0, rows: [] }, fieldsWithoutRate: { total: 0, rows: [] } };
-    expect(lineFor(answered(preview()), { kind: 'refused', refusals })).toBe(REFUSED);
+    expect(lineFor(answered(preview()), { kind: 'refused', refusals })).toBe('The revert has not started. The points to fix are below.');
   });
 
   it('stays the same through saving, a wrong password and a lockout, so it is not announced again', () => {
