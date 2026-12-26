@@ -234,18 +234,48 @@ describe('the check (AC-667-4, AC-667-5)', () => {
 });
 
 describe('--report (AC-667-6)', () => {
-  it('takes one reading without waiting, reads the failed migration, prints the report, and exits 0', async () => {
+  it('takes two readings 1 s apart, reads the failed migration, prints the sessions that are in both, and exits 0', async () => {
     const result = await run([[HOLDER]], { mode: 'report', failed: '20261230100000_invented_probe' });
     expect(result.code).toBe(EXIT_PASSED);
-    expect(result.sleeps).toEqual([]);
-    expect(result.samples).toBe(1);
+    expect(result.sleeps).toEqual([SAMPLE_INTERVAL_MILLISECONDS]);
+    expect(result.samples).toBe(2);
     expect(result.out).toBe(buildReportMessage('20261230100000_invented_probe', sessionsOf([HOLDER])));
     expect(result.error).toBe('');
   });
 
-  it('prints "none" when nothing holds a lock', async () => {
+  // QLT-04: on the hosted target the old release keeps serving while the report runs, so one reading can catch its pool in the middle of a short statement. The report must not tell a person to end that.
+  it('does not list a session seen once: one that left, one that came late, and one that started a new transaction', async () => {
+    const portal = { ...HOLDER, pid: 7001, virtualTransaction: '8/1', applicationName: 'accucut-app' };
+    const portalAgain = { ...portal, virtualTransaction: '8/2' };
+    const leaver = { ...HOLDER, pid: 7002, virtualTransaction: '9/1' };
+    const latecomer = { ...HOLDER, pid: 7003, virtualTransaction: '10/1' };
+    const result = await run([[HOLDER, portal, leaver], [HOLDER, portalAgain, latecomer]], { mode: 'report', failed: '20261230100000_invented_probe' });
+    expect(result.code).toBe(EXIT_PASSED);
+    expect(result.out).toBe(buildReportMessage('20261230100000_invented_probe', sessionsOf([HOLDER])));
+  });
+
+  it('says "none" when the only holder of the first reading is gone at the second', async () => {
+    const result = await run([[HOLDER], []], { mode: 'report', failed: '20261230100000_invented_probe' });
+    expect(result.out).toContain('Sessions holding locks now: none');
+  });
+
+  it('takes the same two readings whatever the window is (the window belongs to the check)', async () => {
+    const result = await run([[HOLDER]], { mode: 'report', windowSeconds: 60 });
+    expect(result.sleeps).toEqual([SAMPLE_INTERVAL_MILLISECONDS]);
+    expect(result.samples).toBe(2);
+  });
+
+  it('exits 1 when the second reading fails, and does not report on the strength of the first', async () => {
+    const result = await run([[HOLDER], new Error('terminating connection')], { mode: 'report' });
+    expect(result.code).toBe(EXIT_FAILED);
+    expect(result.out).toBe('');
+    expect(result.error).toContain('THE REPORT COULD NOT BE MADE');
+  });
+
+  it('prints "none" after one reading, with no wait, when nothing holds a lock', async () => {
     const result = await run([[]], { mode: 'report', failed: '20261230100000_invented_probe' });
     expect(result.out).toContain('Sessions holding locks now: none');
+    expect(result).toMatchObject({ sleeps: [], samples: 1 });
   });
 
   it('exits 1 with a plain message when it cannot read the database, without the driver text', async () => {

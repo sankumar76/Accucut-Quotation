@@ -425,7 +425,7 @@ pins this text). To see the real cause, run that `migration.sql` with `psql -v O
    role's session) ends it with `SELECT pg_terminate_backend(<pid>);`, with the pid from the text. Then run the update again. If the text says the pre-flight "could not connect to the
    database or read its sessions", check that PostgreSQL is running and that `MIGRATE_DATABASE_URL` in `migrate.env` is right; nothing was changed either.
 2. **"THE MIGRATIONS STOPPED at <name>."** comes after Prisma's own error, when `migrate deploy` itself failed. For a wrapped file Prisma's message is "current transaction is aborted,
-   commands ignored until end of transaction block" and hides the cause; this text lists the sessions that hold locks now, or "none". The file kept nothing. If a session is listed, end it as
+   commands ignored until end of transaction block" and hides the cause; this text lists the sessions that hold locks now, or "none" (it reads twice, one second apart, and lists only a session that is there both times). The file kept nothing. If a session is listed, end it as
    above, then clear the failed mark (Way B, step 4 below, `migrate resolve --rolled-back <name>`) and run the update again. If none is listed, a lock was held for a moment only, or the
    statement failed: find it on a **copy** of the database, as above. A lock taken in the seconds between the check and the statement ends in this text; it is rare.
 
