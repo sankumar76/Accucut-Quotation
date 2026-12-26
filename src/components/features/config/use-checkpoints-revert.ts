@@ -95,6 +95,11 @@ export function useCheckpointsRevert({ readAgain, listFailed, rows }: Checkpoint
     void readAgain();
   }
 
+  /** The check found the checkpoint gone (deleted in another window): read the lists again behind the dialog, which stays open with the server's sentence. The notice of an earlier revert stays. */
+  function onGone(): void {
+    void readAgain();
+  }
+
   function onCloseAutoFocus(event: Event): void {
     // Radix has no trigger to return focus to, so it is placed here: the button that opened the dialog; after a revert the notice takes focus itself.
     event.preventDefault();
@@ -114,6 +119,7 @@ export function useCheckpointsRevert({ readAgain, listFailed, rows }: Checkpoint
     onUndo,
     onReverted,
     onStale,
+    onGone,
     onCloseAutoFocus,
   };
 }
