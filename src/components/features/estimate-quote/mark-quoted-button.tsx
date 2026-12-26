@@ -1,10 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
 import { useFirstOpen } from '@/components/shared/use-first-open';
+import { useRedrawFocus } from '@/components/shared/use-redraw-focus';
 import { Button } from '@/components/ui/button';
 import type { DownloadChipData } from '@/lib/export/download-marker-view';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
@@ -44,20 +45,13 @@ export interface MarkQuotedButtonProps {
 export function MarkQuotedButton({ id, label, failedLine, estimateId, code, customerName, download }: MarkQuotedButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [, startRefresh] = useTransition();
+  const [pending, startRefresh] = useTransition();
   const first = useFirstOpen<MarkQuotedDialogProps>({ id, load: loadDialog, onOpen: () => setOpen(true) });
   // Where focus goes when the dialog is gone: the Quoted notice after a mark, the button otherwise.
-  const focusAfter = useRef<string>(id);
+  const focusAfterRef = useRedrawFocus(id, pending);
   // The server refused the mark with a sentence: the page is out of date, and it is drawn again when the dialog is closed, so the sentence stays in view until then.
   const refused = useRef(false);
 
-  // The button leaves the page with the page being drawn again (a mark), taking the dialog and focus with it: hand focus to the place the person is going to.
-  useEffect(
-    () => () => {
-      if (focusAfter.current !== id) document.getElementById(focusAfter.current)?.focus();
-    },
-    [id],
-  );
 
   const refresh = (): void => startRefresh(() => router.refresh());
   const Dialog = first.Overlay;
@@ -83,8 +77,8 @@ export function MarkQuotedButton({ id, label, failedLine, estimateId, code, cust
             setOpen(next);
             if (!next && refused.current) {
               refused.current = false;
-              // The button is probably leaving the page with the redraw: focus goes to the action bar, which stays.
-              focusAfter.current = REVIEW_ACTIONS_ID;
+              // The button is probably leaving the page with the redraw: focus goes to the action bar if the redraw still draws it, else (the estimate was ignored) to the Ignored notice, through the order (DEF-171).
+              focusAfterRef.current = REVIEW_ACTIONS_ID;
               refresh();
             }
           }}
@@ -93,13 +87,13 @@ export function MarkQuotedButton({ id, label, failedLine, estimateId, code, cust
           customerName={customerName}
           download={download}
           onMarked={() => {
-            focusAfter.current = QUOTED_NOTICE_ID;
+            focusAfterRef.current = QUOTED_NOTICE_ID;
             setOpen(false);
             refresh();
           }}
           onStale={() => {
             // The page is out of date, or no answer came and the mark may have gone through: it is drawn again, and if it did the button goes and focus goes to the notice. The dialog stays open with its sentence until then.
-            focusAfter.current = QUOTED_NOTICE_ID;
+            focusAfterRef.current = QUOTED_NOTICE_ID;
             refresh();
           }}
           onRefused={() => {
@@ -108,7 +102,7 @@ export function MarkQuotedButton({ id, label, failedLine, estimateId, code, cust
           onCloseAutoFocus={(event) => {
             // Radix has no trigger to return focus to, so it is placed here: where the person is going, or back on the button.
             event.preventDefault();
-            (document.getElementById(focusAfter.current) ?? document.getElementById(id))?.focus();
+            (document.getElementById(focusAfterRef.current) ?? document.getElementById(id))?.focus();
           }}
         />
       )}

@@ -1,11 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 
 import { CALCULATED_LINE_ID } from '@/components/features/estimate-recalculate/recalculate-ids';
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
 import { useFirstOpen } from '@/components/shared/use-first-open';
+import { useRedrawFocus } from '@/components/shared/use-redraw-focus';
 import { Button } from '@/components/ui/button';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
@@ -57,18 +58,11 @@ export interface ApproveButtonProps {
 export function ApproveButton({ id, label, failedLine, estimateId, code, calculationId, calculatedTotal, totalLetter, customerName, approvedLetter, warningRows, ratesLine, describedBy }: ApproveButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [, startRefresh] = useTransition();
+  const [pending, startRefresh] = useTransition();
   const first = useFirstOpen<ApproveDialogProps>({ id, load: loadDialog, onOpen: () => setOpen(true) });
   // Where focus goes when the dialog is gone: the notice of the approved estimate after an approval, the "Calculated ..." line after "Show the new figures", the button otherwise.
-  const focusAfter = useRef<string>(id);
+  const focusAfterRef = useRedrawFocus(id, pending);
 
-  // The button can leave the page with the page being drawn again (an approval, or figures now cleared), taking the dialog and focus with it: hand focus to the place the person is going to.
-  useEffect(
-    () => () => {
-      if (focusAfter.current !== id) document.getElementById(focusAfter.current)?.focus();
-    },
-    [id],
-  );
 
   const refresh = (): void => startRefresh(() => router.refresh());
   const Dialog = first.Overlay;
@@ -101,25 +95,25 @@ export function ApproveButton({ id, label, failedLine, estimateId, code, calcula
           warningRows={warningRows}
           ratesLine={ratesLine}
           onApproved={() => {
-            focusAfter.current = APPROVED_NOTICE_ID;
+            focusAfterRef.current = APPROVED_NOTICE_ID;
             setOpen(false);
             refresh();
           }}
           onShowFigures={() => {
             // The "Calculated ..." line is the target a good Recalculate already uses (STORY-06.04); once the page has been drawn again it holds the new time.
-            focusAfter.current = CALCULATED_LINE_ID;
+            focusAfterRef.current = CALCULATED_LINE_ID;
             setOpen(false);
             refresh();
           }}
           onUnconfirmed={() => {
             // The approval may have gone through: the page is drawn again, and if it did the button goes and focus goes to the notice. The dialog stays open with its sentence until then.
-            focusAfter.current = APPROVED_NOTICE_ID;
+            focusAfterRef.current = APPROVED_NOTICE_ID;
             refresh();
           }}
           onCloseAutoFocus={(event) => {
             // Radix has no trigger to return focus to, so it is placed here: where the person is going, or back on the button.
             event.preventDefault();
-            (document.getElementById(focusAfter.current) ?? document.getElementById(id))?.focus();
+            (document.getElementById(focusAfterRef.current) ?? document.getElementById(id))?.focus();
           }}
         />
       )}
