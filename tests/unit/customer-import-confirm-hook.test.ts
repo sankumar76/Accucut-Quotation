@@ -161,7 +161,7 @@ describe('Import and the password (AC-3)', () => {
 
   it('a lockout turns the box off with the 15-minute sentence', async () => {
     const hook = await pressImportWith(refused(429, 'STEP_UP_LOCKED'));
-    expect(hook.render().confirm).toMatchObject({ dialog: 'password', passwordError: 'Too many wrong passwords. Try again in 15 minutes.', locked: true });
+    expect(hook.render().confirm).toMatchObject({ dialog: 'password', passwordError: 'Too many wrong passwords. Try again in 15 minutes. Other actions that ask for your password are paused for that time too.', locked: true });
   });
 
   it('the dialog can be opened again after a wrong password and starts clean', async () => {
