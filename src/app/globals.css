@@ -325,6 +325,22 @@
     scroll-padding-bottom: var(--sticky-bottom, var(--s-2));
   }
 
+  /*
+   * A control inside a sticky bar is in view by the bar's own pinning (DEF-235, AQP-662). The page's scroll padding above is the height of the bars, so a focused control that is *in* a bar lies inside that padding, and the
+   * browser's scroll on focus took it for a hidden one and scrolled the page until it was clear of the bar, which it never can be: a Tab onto Calculate in the review bar moved the page 326 to 945 px with no press. The
+   * control's own scroll margin on the bar's side is the padding with its sign changed, so the padding does not count for it, and a control outside the bars keeps the padding as before (WCAG 2.4.11). The bar is a target
+   * too (the review bar takes the focus when the page puts it there). Written once for every bar that carries data-sticky-bar; tests/unit/sticky-bar-focus-scroll.test.ts holds each margin to its padding.
+   */
+  [data-sticky-bar='bottom'],
+  [data-sticky-bar='bottom'] :where(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-bottom: calc(-1 * var(--sticky-bottom, var(--s-2)));
+  }
+
+  [data-sticky-bar='top'],
+  [data-sticky-bar='top'] :where(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-top: calc(-1 * var(--sticky-top, calc(var(--topbar-h) + var(--s-2))));
+  }
+
   body {
     background: var(--bg);
     color: var(--ink);
