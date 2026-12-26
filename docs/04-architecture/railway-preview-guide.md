@@ -2,10 +2,10 @@
 
 | Field | Value |
 |-------|-------|
-| Version | 0.2 (2026-12-01; 0.2 adds "One deploy at a time" in section 4 and section 9, recovery from a failed pre-deploy, after DEF-163 / AQP-527 / #898) |
+| Version | 0.3 (2026-12-26; 0.3 sets the pre-deploy command in section 4 to the one from #1197 (AQP-667, ADR-025): a read-only migration pre-flight runs first. Section 4 also explains its two outcome messages, what to do for each, and why a deploy of an older commit fails harmlessly. Sections 2 and 7 correct "no backups": the portal's own backup does not run here, but the Postgres service may offer a manual backup. Earlier: 0.2 (2026-12-01) added "One deploy at a time" in section 4 and section 9, recovery from a failed pre-deploy, after DEF-163 / AQP-527 / #898) |
 | Owner | solution-architect. **The delivery lead does every click in their own Railway account. Agents deploy nothing** |
 | Status | A temporary preview for showing the portal. **It is not Hosting release H1**: H1's sign-off condition (ADR-021 entry criterion) is unchanged, and this guide does not move G8. Nothing here is a `web-host` target (ADR-021). It is today's code run as is |
-| Code read | `master` 22f92ce0. File:line references below are at that commit |
+| Code read | `master` 22f92ce0. File:line references below are at that commit. For the pre-flight in section 4 (v0.3): `master` at the #1197 merge `2060a915`: `scripts/migrate-preflight.ts`, `scripts/lib/migrate-preflight.ts` |
 
 **Placeholders only.** The repository is public. Write no password, secret, real rate, customer name or real address into this file, Jira, GitHub or chat. `<owner-password>`, `<app-password>`, `<auth-secret>` and `<domain>` stand for values that you create and keep to yourself.
 
@@ -27,7 +27,7 @@ Generate two passwords in hex, for example with `openssl rand -hex 24` in Git Ba
 | `DB_APP_PASSWORD` | `<app-password>` |
 | `POSTGRES_DB` | the database name: `railway` unless Railway shows another (`PGDATABASE`) |
 | `DB_OWNER_CREATEDB` | **Leave unset.** That is the production setting. `on` is only for `prisma migrate dev` (`:20-21, 27-28, 40-42`) |
-| `DB_BACKUP_PASSWORD` | **Leave unset.** `accucut_backup` is then NOLOGIN (`:18-19, 33-38`). The preview takes no backups |
+| `DB_BACKUP_PASSWORD` | **Leave unset.** `accucut_backup` is then NOLOGIN (`:18-19, 33-38`). The portal's own backup (`deploy/windows/backup.ps1`, Windows target only) does not run on the preview. The Postgres service may offer a manual backup on its Backups tab, depending on the plan: check the dashboard |
 
 **Way A: Railway's side.** Run `railway ssh` and choose the **Postgres** service. In that shell:
 `cat > /tmp/roles.psql`, then paste the file as it is at `58a81e5c` and press Ctrl-D.
@@ -70,8 +70,28 @@ The template `.env.example` could not be read by this agent (deny rule). `env.ts
 |---|---|
 | Install | Set by `RAILPACK_INSTALL_CMD` (above) |
 | Build | `npm run build`. This runs `prisma generate && next build && tsx scripts/build-export-worker.ts` (`package.json:11`) and makes `.next/export-worker.mjs` |
-| Pre-deploy | `sh -c 'npx prisma migrate deploy && node --conditions=react-server --import tsx scripts/ensure-seed-version.ts'`. These are the same two steps as CI (`ci.yml:279, 286`). It runs as the owner role, and if it fails the deploy stops |
+| Pre-deploy | The command in the box below (v0.3, from #1197; ADR-025). It runs the read-only migration pre-flight, then `prisma migrate deploy`, then `ensure-seed-version`. If `migrate deploy` fails, it runs the pre-flight again with `--report` and the step fails. The last two steps are the same as CI's (`ci.yml:280, 287`); CI has no pre-flight because it migrates empty databases. It runs as the owner role. If any step fails, the deploy stops and the old deployment keeps serving. It needs a commit that contains #1197 (merge `2060a915`) |
 | Start | `npx next start -p $PORT --keepAliveTimeout 65000`. The flag keeps Node's idle connection longer than Railway's 60 s, which avoids stray 502s. `next start` listens on 0.0.0.0 and also reads `PORT` itself, so if the log shows `$PORT` was not expanded, drop `-p $PORT`. There is no `start` script in `package.json:9-21`, so Railway cannot guess this command |
+
+**Pre-deploy command** (service Settings, deploy section; paste it as one line):
+
+```
+sh -c 'node --conditions=react-server --import tsx scripts/migrate-preflight.ts && { npx prisma migrate deploy || { node --conditions=react-server --import tsx scripts/migrate-preflight.ts --report; exit 1; }; } && node --conditions=react-server --import tsx scripts/ensure-seed-version.ts'
+```
+
+If the step passes, its log shows `migrate-preflight: no other session holds a table lock; the migrations may start.` before Prisma's own lines. If it fails, the log shows one of two messages (`scripts/lib/migrate-preflight.ts`):
+
+- **"MIGRATIONS NOT STARTED. Nothing was changed."** The pre-flight stopped the step before Prisma ran. No migration started, the database is as it was, and the old deployment keeps serving. Section 9 is **not** needed. The lines after it say which case it is:
+  - **A session is in the way** (exit 3). The message lists each session that kept a transaction open for at least 10 seconds while holding locks, with its pid, role, application and tables. Most often it is a web query screen or psql left inside a transaction (DEF-239), or a backup that is running. Ask whoever opened it to finish it (COMMIT or ROLLBACK, or close the tool). If no one owns it, end it with the `SELECT pg_terminate_backend(<pid>);` line that the message prints, run as the `postgres` superuser with psql as in section 2 (Way A or B). Then redeploy once ("One deploy at a time" below).
+  - **The database could not be read** (exit 1): the pre-flight could not connect, or `MIGRATE_DATABASE_URL` is missing or invalid. Check that variable (section 3) and that the Postgres service is running, then redeploy once.
+- **"THE MIGRATIONS STOPPED at `<name>`."** Prisma started the migration `<name>` and it failed. The `--report` run prints this after Prisma's own error, and the step fails, so the old deployment keeps serving. The report also lists the sessions that hold locks now. If Prisma's message is "current transaction is aborted, commands ignored until end of transaction block", the real cause is hidden (DEF-163). It is most often a lock wait longer than 5 seconds, or a statement that failed. What to do:
+  1. If a session is listed, end it as above.
+  2. Go to section 9 for `<name>` and do **not** redeploy first. A file written since DEF-163 runs in one transaction, so step 2 there should find nothing left; check anyway, then do steps 4 to 6.
+  3. If no session is listed, the statement itself failed, and the same commit will fail the same way. Find the failing statement on a copy with invented data before you redeploy.
+
+  If the message reads "THE MIGRATIONS STOPPED. No unfinished migration is recorded …" (no name), Prisma stopped before a file started, for example because it could not reach the database. Nothing needs rolling back. End a listed session if there is one, or fix the cause shown in the log above it, then redeploy once.
+
+**A deploy of an older commit fails harmlessly.** If the new command is saved while the service still runs a commit from before #1197 (such as the pin `58a81e5c` of section 1), the deploy that applies the setting uses that older commit. It has no `scripts/migrate-preflight.ts`, so the pre-deploy step stops at once with Node's "Cannot find module" error. The first `&&` stops the command before Prisma, so nothing touches the database, and the old deployment keeps serving. Deploy a commit that contains #1197 instead.
 
 **One deploy at a time (DEF-163).** Prisma 7.10.1 commits each statement of a migration file on its own. A pre-deploy step that is stopped partway therefore leaves the file half applied ([migration-transactions-note.md](migration-transactions-note.md) section 1). Railway's docs do not say what happens to a running pre-deploy step when a newer deploy starts. On 2026-12-01 one was cut off that way.
 - Keep automatic deployments **off**, and run `railway up` (or press Redeploy) **once**. Each `railway up` is a new deploy.
@@ -104,7 +124,8 @@ The template `.env.example` could not be read by this agent (deny rule). `env.ts
 ## 7. Warnings
 
 - **The URL is public.** Anyone who has it reaches the sign-in page. Share it only with the testers.
-- **Use invented data only.** No real rates, customer names, addresses or drawings. The portal holds Restricted cost data (NFR-002), and this preview has no backups, no worker and no H1 security review.
+- **Use invented data only.** No real rates, customer names, addresses or drawings. The portal holds Restricted cost data (NFR-002), and this preview has no worker, no portal backup (`backup.ps1` is Windows only) and no H1 security review.
+- **Backups.** The Postgres service may offer a manual backup on its Backups tab, depending on the plan: check the dashboard. If the tab is there, take one before a deploy that brings new migrations.
 - **E-mail is off.** Forgotten passwords are reset by the Admin on the Users screen.
 - **Delete the Railway project when H1 is live**, or sooner if the preview is no longer needed. Deleting removes the database too.
 - **Cost:** about $5 to $20 a month on the Hobby plan (app plus Postgres). Check usage in the Railway dashboard.
