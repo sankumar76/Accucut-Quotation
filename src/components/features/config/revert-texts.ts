@@ -164,3 +164,5 @@ export function resultEstimateSentences(estimates: RevertEstimateCounts): Readon
 export const UNDO_QUESTION = 'Changed your mind? ';
 export const UNDO_LINK = 'Undo this revert';
 export const UNDO_AFTER = '. It opens the revert dialog for the automatic checkpoint saved a moment ago.';
+/** After a configuration only revert (DEF-242, ux-spec 0.92): its undo checkpoint holds the master data as it was just before, so restoring it brings that back and drops later changes to it. */
+export const UNDO_AFTER_CONFIGURATION_ONLY = `${UNDO_AFTER} The undo also restores master data as it was just before this revert, so later changes to it can be lost.`;
