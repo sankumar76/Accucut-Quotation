@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { columnReady } from './support/review-tree';
 import { assignedTask, withParts } from './support/review-task';
@@ -67,5 +67,101 @@ test.describe('keyboard focus into the review action bar (DEF-235)', () => {
     await page.keyboard.press('Tab');
     await expect(page.locator('#review-calculate')).toBeFocused();
     expect(await settledScroll(page), 'Tab onto Calculate again: the page stays').toBe(before);
+  });
+});
+
+/** The links of the side navigation (from 1024 px). */
+const SIDE_LINKS = 'aside[data-on-dark] a';
+
+/**
+ * How far the first and the last link of the side navigation lie inside the page's scroll padding, in px (above 0 is the condition of DEF-236). Read from the measured offsets and not from the computed padding,
+ * which is nought while the focus is in the side navigation.
+ */
+function linksInsidePadding(page: Page): Promise<{ readonly first: number; readonly last: number }> {
+  return page.evaluate((selector) => {
+    const links = document.querySelectorAll<HTMLElement>(selector);
+    const offset = (name: string): number => Number.parseFloat(document.documentElement.style.getPropertyValue(name));
+    const first = links[0]?.getBoundingClientRect();
+    const last = links[links.length - 1]?.getBoundingClientRect();
+    return {
+      first: first === undefined ? -1 : offset('--sticky-top') - first.top,
+      last: last === undefined ? -1 : last.bottom - (window.innerHeight - offset('--sticky-bottom')),
+    };
+  }, SIDE_LINKS);
+}
+
+/** Puts the page in the middle of its room, so it could move either way, and answers where it came to rest. */
+async function scrolledHalfWay(page: Page): Promise<number> {
+  await page.evaluate(() => window.scrollTo(0, Math.round((document.documentElement.scrollHeight - window.innerHeight) / 2)));
+  const at = await settledScroll(page);
+  expect(at, 'the page is scrolled, so a jump up would show').toBeGreaterThan(ROOM_ABOVE);
+  return at;
+}
+
+/** Room the page needs above and below where it rests: the defect moved it 6 px at a time. */
+const ROOM_ABOVE = 40;
+
+const focusInPlace = (target: Locator): Promise<void> => target.evaluate((element: HTMLElement) => element.focus({ preventScroll: true }));
+
+const pageScrollPadding = (page: Page): Promise<string> => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop);
+
+/** Each project runs at a desktop width of its own, so the case runs three times and never skips: the side navigation is there from 1024 px. */
+const DESKTOP_SIZES: Readonly<Record<string, { readonly width: number; readonly height: number }>> = {
+  mobile: { width: 1024, height: 768 },
+  tablet: { width: 1280, height: 800 },
+  desktop: { width: 1366, height: 768 },
+};
+
+/** The action bar stops being pinned in a window of 520 px or less (globals.css), so the low window stays above that. */
+const LOWEST_PINNED_HEIGHT = 524;
+
+/**
+ * DEF-236 (AQP-663): from 1024 px, keyboard focus onto the first link of the side navigation scrolled the page 6 px at each visit. The link starts under the top bar, but the page's scroll padding also counts the
+ * section strip of the part form, which is over the `main` column only, so the link lay inside the padding and the browser scrolled for it in vain. The same holds at the other edge on a low window, for a link
+ * beside the action bar. The page now has no scroll padding while the focus is in the side navigation (globals.css).
+ */
+test.describe('keyboard focus into the side navigation (DEF-236)', () => {
+  test('Tab and Shift+Tab onto its links do not move the page, at the top or beside the action bar of a low window, and the padding is back when the focus leaves', async ({ page }, testInfo) => {
+    const size = DESKTOP_SIZES[testInfo.project.name] ?? { width: 1366, height: 768 };
+    await page.setViewportSize(size);
+    await openedFA(page, testInfo);
+    await expect(page.locator('[data-part-form] [data-section-strip]')).toBeVisible();
+    // The defect's condition. If a change of layout ends it, this case would pass on nothing: it has to be looked at again.
+    await expect.poll(async () => (await linksInsidePadding(page)).first, { message: 'the first link lies inside the top padding' }).toBeGreaterThan(0);
+    const links = page.locator(SIDE_LINKS);
+    let before = await scrolledHalfWay(page);
+
+    // Into the side navigation from the stop before it, the last control of the top bar.
+    await focusInPlace(page.locator("header[data-sticky-bar='top'] :is(a, button)").last());
+    await page.keyboard.press('Tab');
+    await expect(links.first()).toBeFocused();
+    expect(await settledScroll(page), 'Tab from the top bar onto the first link: the page stays').toBe(before);
+
+    await page.keyboard.press('Tab');
+    await expect(links.nth(1)).toBeFocused();
+    expect(await settledScroll(page), 'Tab onto the second link: the page stays').toBe(before);
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(links.first()).toBeFocused();
+    expect(await settledScroll(page), 'Shift+Tab back onto the first link: the page stays').toBe(before);
+    await expect(links.first()).toBeInViewport({ ratio: 1 });
+
+    // Outside the side navigation the page keeps a focused control clear of the bars again (WCAG 2.4.11).
+    expect(await pageScrollPadding(page), 'no padding while the focus is in the side navigation').toBe('0px');
+    await focusInPlace(page.locator('#review-calculate'));
+    const measured = await page.evaluate(() => document.documentElement.style.getPropertyValue('--sticky-top'));
+    expect(await pageScrollPadding(page), 'the padding is back').toBe(measured);
+
+    // The other edge: a window so low that the last link lies beside the action bar.
+    const lastBottom = await links.last().evaluate((element) => Math.ceil(element.getBoundingClientRect().bottom));
+    await page.setViewportSize({ width: size.width, height: Math.max(lastBottom + 16, LOWEST_PINNED_HEIGHT) });
+    await expect.poll(async () => (await linksInsidePadding(page)).last, { message: 'the last link lies inside the bottom padding' }).toBeGreaterThan(0);
+    before = await scrolledHalfWay(page);
+    const count = await links.count();
+    await focusInPlace(links.nth(count - 2));
+    await page.keyboard.press('Tab');
+    await expect(links.last()).toBeFocused();
+    expect(await settledScroll(page), 'Tab onto the last link: the page stays').toBe(before);
+    await expect(links.last()).toBeInViewport({ ratio: 1 });
   });
 });
