@@ -518,13 +518,15 @@ meant. That is how a planned rehearsal on a throwaway copy went to the demo data
    `Datasource "db": PostgreSQL database "<name>", schema "public" at "<host>:<port>"`. Check the database name, the host and the port. Its list of
    migrations "not yet applied" must be exactly the ones you expect.
 2. Take a backup of that database (`pg_dump -Fc`), and keep it outside the repository until the result is confirmed.
-3. Only then run `npx prisma migrate deploy`, in the same window and folder.
+3. In the same window and folder, run `node --env-file=.env --conditions=react-server --import tsx scripts/migrate-preflight.ts`. This pre-flight refuses,
+   changing nothing, if another session holds locks in an open transaction, so go on only when it passes.
+4. Only then run `npx prisma migrate deploy`, in the same window and folder.
 
 On the delivery PC this matters most: it holds the development `.env` and several Docker databases.
 
 **Rehearsing on a throwaway copy.** Restore the dump with its **original owners** (`pg_restore` without `--no-owner`, into a new database owned by the
 owner role). With `--no-owner`, `_prisma_migrations` belongs to `postgres`, and `migrate deploy` as the owner role fails with "migration persistence is not
-initialized" (seen in the DL-317 rehearsal, 22 Nov). Then run the three steps above against the copy. Step 1 must name the copy, not the original.
+initialized" (seen in the DL-317 rehearsal, 22 Nov). Then run the four steps above against the copy. Step 1 must name the copy, not the original.
 
 ## At install, before go-live (DL-311, DL-317)
 
