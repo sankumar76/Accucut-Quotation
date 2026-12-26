@@ -58,3 +58,32 @@ describe('a control inside a sticky bar is not scrolled for by the page\'s scrol
     expect(ruleWith(`[data-sticky-bar='top'] :where(`).body).not.toContain('scroll-margin-bottom');
   });
 });
+
+/**
+ * DEF-236 (AQP-663): from 1024 px, keyboard focus onto the first link of the side navigation scrolled the page 6 px at each visit.
+ *
+ * **Cause.** The same padding, met from outside every bar. The side navigation starts under the top bar, and no other bar is over it (the section strip and the action bars are in the `main` column), but
+ * `scroll-padding` holds for the whole width of the window. With the section strip the top padding is 126 px and the first link starts at 120 px, so the browser took it for a hidden control and scrolled the page,
+ * which cannot move a link of a pinned column.
+ *
+ * **Why the padding and not the link's margin.** The `aside` scrolls by itself on a low window, and a negative `scroll-margin` on a link would count in that scroll too and leave the link cut off. So the page's padding
+ * is nought while the focus is in the `aside`, and it is back before the browser scrolls for the next control outside it. The browser cases are in `tests/e2e/estimate-review-sticky-focus.spec.ts`.
+ */
+describe('the page\'s scroll padding does not count while the focus is in the side navigation (DEF-236)', () => {
+  const SIDE_NAV = 'html:has(aside[data-on-dark]:focus-within)';
+  const SHELL = readFileSync(fileURLToPath(new URL('../../src/components/shared/app-shell.tsx', import.meta.url)), 'utf8');
+
+  it.each(['scroll-padding-top', 'scroll-padding-bottom'])('has no %s then', (padding) => {
+    expect(valueOf(ruleWith(`${SIDE_NAV} {`).body, padding)).toBe('0');
+  });
+
+  it('names the side navigation that the app shell draws', () => {
+    expect(SHELL).toContain('<aside data-on-dark="" ');
+  });
+
+  it('gives no control of the side navigation a scroll margin, so the aside\'s own scroll still shows the whole of it', () => {
+    const selectorLists = [...CSS.matchAll(/([^{}]*)\{[^{}]*scroll-margin[^{}]*\}/g)].map((match) => match[1] ?? '');
+    expect(selectorLists.length, 'the rules that set a scroll margin are read').toBeGreaterThan(0);
+    for (const selectors of selectorLists) expect(selectors.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/aside/);
+  });
+});
