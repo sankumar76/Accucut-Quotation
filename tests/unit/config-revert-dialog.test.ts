@@ -255,6 +255,11 @@ describe('AC-C35-2: the refusals before the password', () => {
     expect(words).toContain('A name would be used twice');
     expect(words).toContain('Treatment "Textured grey": a treatment with this name was added since');
     expect(words).toContain('A field reads a rate that the Process master no longer has');
+    // DEF-242 (ux-spec 0.92): adding the rate again does not help, so the line says what does (the older checkpoint with master data, then this one).
+    expect(words).toContain(
+      "This checkpoint holds the configuration only, so its fields are checked against today's Process master. Adding the rate again does not help, because the portal treats it as a new rate. First revert to a checkpoint saved with master data while the rate still existed, then to this one. The first revert changes the master data too. If neither the list nor Deleted checkpoints has such a checkpoint, this one cannot be reverted to.",
+    );
+    expect(words).not.toContain('Add the missing rate again');
     expect(words).toContain('AW Foam Cost');
     expect(words).toContain('AX Soft Anodize Cost');
   });
@@ -362,8 +367,17 @@ describe('AC-C35-3 and AC-C35-4: the notice after a revert', () => {
     expect(words).not.toContain('Estimates are unchanged');
   });
 
+  it('DEF-242: a configuration only revert also says that its undo restores master data as it was just before, so later changes to it can be lost; a revert with master data does not say it', () => {
+    const words = notice(result({ scope: 'configuration-only', masters: null, estimates: null }));
+    expect(words).toContain(
+      'Changed your mind? Undo this revert. It opens the revert dialog for the automatic checkpoint saved a moment ago. The undo also restores master data as it was just before this revert, so later changes to it can be lost.',
+    );
+    expect(notice(result())).not.toContain('later changes to it can be lost');
+  });
+
   it('offers "Undo this revert" as the way back, which opens the dialog for the automatic checkpoint, and marks it busy while the dialog\'s code loads', () => {
     expect(notice(result())).toContain('Changed your mind? Undo this revert. It opens the revert dialog for the automatic checkpoint saved a moment ago.');
+    expect(notice(result())).not.toContain('The undo also restores master data');
     const html = renderToStaticMarkup(createElement(RevertedNoticeBody, { name: 'x', baseVersion: 9, result: result(), onUndo: () => undefined, undoPressed: true }));
     expect(html).toContain('data-action="undo"');
     expect(html).toContain('aria-haspopup="dialog"');
