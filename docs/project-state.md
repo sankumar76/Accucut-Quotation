@@ -3,6 +3,33 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-25, hardening window after the pause 29 resume, orchestrator)
+
+- **Merged since the entry below:**
+  - **AQP-682 #1216 as `45167604`:** a revert now writes the per-record `master.*` audit entries, which closes CLS-01.
+  - **AQP-685 #1218 as `4717eecc`:** a revert gives default rates to every customer. This was QLT-03 of the #1216 review, and the DL chose to fix it before G8. It had one focused review and the NFR-033 reading of record (revert p95 884 ms, preview p95 219 ms, run 51709974043). The as-built notes are in architecture 0.91 and ADR-022. The remaining follow-ups are in #1217. Condition C-676-2 still holds: the final review re-checks AQP-685 and #1217.
+  - **AQP-665 #1219 as `2528e6ac`:** DEF-238 is fixed (the deadline time field keeps the second digit on Assign and Reassign). It was merged on green during pause 29.
+- **Decisions in this records PR:** DL-967 to DL-973. They cover:
+  - master's CONDITIONAL GO to close AQP-676 (DL-967);
+  - fixing QLT-03 before G8 (DL-968);
+  - the branch clearances, including the standing one for hardening fix branches (DL-969, DL-970);
+  - the import lock sentence (DL-971, DEF-241);
+  - no CR-03 revert has run on the hosted preview yet (DL-972);
+  - the older-checkpoint words (DL-973, DEF-242).
+- **In CI, merged one at a time on green (strict mode):**
+  - #1224 (AQP-687, DEF-242): first, because the DL's AQP-681 steps follow it;
+  - #1222 (AQP-662, DEF-235), then DEF-236;
+  - #1223 (AQP-684, DEF-240);
+  - #1220 (AQP-686, DEF-241);
+  - #1221 (AQP-537, DEF-171): focused review, approve with comments.
+- **DEF-237 (AQP-664):** draft #1225 holds only the production-server title E2E, so that the red run can show CI reproduces the blank title (condition C1). The fix commit goes on top after the red run. If CI cannot reproduce it, the PR does not merge on green.
+- **Still working:**
+  - #1213 QLT-05: local checks, then a focused review.
+  - AQP-680 restore rehearsal: R8 item 4 is left. R7 waits for release notes.
+  - #1199, DEF-188 (c3b, not built) and DEF-236 follow.
+- **With the DL:** the AQP-681 acceptance steps after #1224, the release-ready note, and the pre-deploy command change.
+- **Disk:** about 21 GB free on C:, just above the 20 GB floor. All hardening worktrees are kept until the window ends.
+
 ## Daily update (2026-12-24, later: every CR-03 code story merged, C3-6a found CLS-01, orchestrator)
 
 - **Merged since the entry below:**
