@@ -26,6 +26,14 @@ export function phaseAfterPreview(outcome: Outcome<RevertPreview>): PreviewPhase
   return { kind: 'gone', httpStatus: outcome.httpStatus, message: outcome.title };
 }
 
+/**
+ * The check answered 404 for a checkpoint that the list still shows (it was deleted in another window): the list is out of date, so the screen reads it again (QLT-06 of issue 1213). An undo point is not it: it has its own
+ * words ("This undo point was deleted"), and the notice that offers the undo stays as it is.
+ */
+export function listIsStaleAfterPreview(phase: PreviewPhase, undo: boolean): boolean {
+  return phase.kind === 'gone' && phase.httpStatus === 404 && !undo;
+}
+
 export type DialogState =
   | 'checking'
   | 'check-failed'
@@ -44,6 +52,7 @@ const NOT_FOUND = 404;
 
 export function dialogState(preview: PreviewPhase, revert: RevertPhase, undo: boolean): DialogState {
   if (revert.kind === 'changed') return 'changed';
+  if (revert.kind === 'refused') return 'refused';
   if (revert.kind === 'stopped' || revert.kind === 'unconfirmed') return 'stopped';
   if (preview.kind === 'checking') return 'checking';
   if (preview.kind === 'check-failed') return 'check-failed';
@@ -78,7 +87,8 @@ export function movesFocusToSafeButton(state: DialogState): boolean {
 export type FocusTarget = 'password' | 'safe-button' | null;
 
 export function focusTargetAfterAnswer(state: DialogState, revert: RevertPhase, passwordError: string | null): FocusTarget {
-  if (revert.kind === 'locked') return 'safe-button';
+  // A refusal after the password takes the field and Revert away, as a stop does: the one button left takes the focus.
+  if (revert.kind === 'locked' || revert.kind === 'refused') return 'safe-button';
   if (passwordError !== null) return 'password';
   return movesFocusToSafeButton(state) ? 'safe-button' : null;
 }
@@ -89,7 +99,7 @@ export function retryKeepingFocus(safeButton: { focus: () => void } | null, retr
   retry();
 }
 
-/** The safe button: "Keep the current state" while a password may still be asked for, "Back to the list" when the dialog only informs, "Close" after a refusal of the revert itself. */
+/** The safe button: "Keep the current state" while a password may still be asked for, "Back to the list" when the dialog only informs (a refusal that names its points is one, whether the check or the revert answered it), "Close" after a revert that was stopped. */
 export type CancelKind = 'keep' | 'back' | 'close';
 
 /** The other button: Revert (disabled while the check runs, or while the password is blocked), Try again after a failed check, a link to Deleted checkpoints for a deleted undo point, or none. */

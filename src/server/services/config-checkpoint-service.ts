@@ -181,6 +181,8 @@ interface RevertState {
   readonly targetMasters: MasterSnapshot | null;
   /** The hash of today's master data for a target with master data; `null` for a configuration only target. */
   readonly masterState: string | null;
+  /** Every customer row, read under the locks, for a target with master data (`[]` otherwise): the customers the apply gives the restored defaults to are among them, snapshot or not (AQP-685). */
+  readonly customerIds: ReadonlyArray<string>;
   readonly plan: MasterRevertPlan;
 }
 
@@ -250,6 +252,8 @@ export function createConfigCheckpointService({
     // Step 4: under the table locks and before the count, every material the apply will remove is row-locked, so a part save in flight is waited for and then counted.
     if (removed.length > 0) await masterRevert.lockMaterialsForRemoval(removed, tx);
     const targetConfiguration: RevertTargetConfiguration = { id: target.id, number: target.number, snapshot: target.document, document: target.document };
+    // The customers to default are read here, under the six table locks and in this transaction, not taken from the snapshot: a customer with no rate row is in no snapshot (AQP-685, QLT-03).
+    const customerIds = withMasters ? await masterRevert.listCustomerIds(tx) : [];
     const plan = planMasterRevert({
       current: { id: current.id, number: current.number, snapshot: current.document },
       target: targetConfiguration,
@@ -258,8 +262,9 @@ export function createConfigCheckpointService({
       rates: withMasters ? [] : (await masters.listProcessItems(tx)).map(({ id, name }) => ({ id, name })),
       openEstimatesByMaterial: await masterRevert.countOpenEstimatesByMaterial(removed, tx),
       heldNames: targetMasters !== null ? await masterRevert.listHeldNames(targetMasters.materials.map((row) => row.id), tx) : { materials: [], treatments: [] },
+      customerIds,
     });
-    return { current, target, currentMasters, targetMasters, masterState, plan };
+    return { current, target, currentMasters, targetMasters, masterState, customerIds, plan };
   }
 
   /** A plan that is not `ready` is the answer of the revert: 409 for nothing to revert, 422 for a refusal. */
@@ -278,8 +283,8 @@ export function createConfigCheckpointService({
    * written the whole revert rolls back (AC-F8). The rows come from today's state (read under the master locks, before the apply) and the target's, by the same rules as the apply; a customer's name and Code are read here, as a
    * snapshot names a customer by ID only. A revert that changes no master record, and a target without master data, write none (AC-F6, AC-F7).
    */
-  async function recordMasterEntries(caller: ConfigEditCaller, currentMasters: MasterSnapshot, targetMasters: MasterSnapshot, tx: Transaction): Promise<void> {
-    const customers = customerRateChanges(currentMasters, targetMasters);
+  async function recordMasterEntries(caller: ConfigEditCaller, currentMasters: MasterSnapshot, targetMasters: MasterSnapshot, customerIds: ReadonlyArray<string>, tx: Transaction): Promise<void> {
+    const customers = customerRateChanges(currentMasters, targetMasters, customerIds);
     const labels = await masterRevert.listCustomerLabels(customers.map((change) => change.customerId), tx);
     const rows = revertRowChanges(currentMasters, targetMasters, customers, labels);
     if (rows.length === 0) return;
@@ -342,7 +347,7 @@ export function createConfigCheckpointService({
     // Steps 3 to 6: the one read and the plan. A base that moved is 409 `REVERT_BASE_CHANGED`, a target equal to today is 409 `NOTHING_TO_REVERT`, one that cannot be used is 422 `REVERT_REFUSED`: each rolls back and no password was asked.
     const state = await readAndPlan(checkpoint, request, tx);
     assertReady(state.plan);
-    const { current, target, currentMasters, targetMasters, plan } = state;
+    const { current, target, currentMasters, targetMasters, customerIds, plan } = state;
 
     // Step 7: the password, only now that the revert is known to be possible. `verifyStepUp` is called without `tx`: it uses its own pooled connection, so the attempt it reserves (and, on a right password, the failures it clears)
     // is committed whatever the revert does next, and a wrong password still costs an attempt after the rollback. 422 `STEP_UP_FAILED` and 429 `STEP_UP_LOCKED` leave the transaction as themselves and release every lock.
@@ -354,9 +359,9 @@ export function createConfigCheckpointService({
     const version = plan.configuration === null ? current.number : await insertRevertedVersion(caller, checkpoint, current, target, tx);
     // The customer cells are read by the database from the stored snapshot row, not sent again (AQP-671 A4): that row is the one the locked checkpoint names, which is the state `targetMasters` was read from.
     if (plan.masters !== null && targetMasters !== null && checkpoint.masterSnapshotId !== null) {
-      await masterRevert.applyMasterSnapshot(targetMasters, caller.user.id, tx, { snapshotId: checkpoint.masterSnapshotId, customersToDefault: customersToDefault(currentMasters, targetMasters) });
+      await masterRevert.applyMasterSnapshot(targetMasters, caller.user.id, tx, { snapshotId: checkpoint.masterSnapshotId, customersToDefault: customersToDefault(customerIds, targetMasters) });
       // One `master.*` entry for each record the apply changed, before the revert's own entry (AQP-682).
-      await recordMasterEntries(caller, currentMasters, targetMasters, tx);
+      await recordMasterEntries(caller, currentMasters, targetMasters, customerIds, tx);
     }
 
     await audit.record(tx, {

@@ -66,6 +66,24 @@ function countPatches(page: Page): { readonly sent: () => number } {
 }
 
 test.describe('the screen (AC-2, AC-10)', () => {
+  test('DEF-238: a time typed box by box is kept as typed (11:35, then 09:05), and the deadline saved is the one typed', async ({ page }, testInfo) => {
+    const { from } = await twoEngineers(testInfo);
+    const task = await seedQueueTask(from.id, OPEN_DEADLINE, 'PREPARED', 'E2E typed time');
+    await openEdit(page, task.id);
+
+    await page.getByLabel('Deadline date').fill('2100-01-01');
+    // Typing 09:05 gave 00:00 and typing 11:35 gave 11:03: the box that was completed gave the focus away before the page was drawn again, and its blur settled the digit before it.
+    await fillDeadlineTime(page, '09:05');
+    await expectDeadlineTime(page, '09:05');
+    await fillDeadlineTime(page, '11:35');
+    await expectDeadlineTime(page, '11:35');
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('status').filter({ hasText: 'due 01/01/2100, 11:35 IST.' })).toBeVisible();
+    // 11:35 IST on 1 January 2100 is 06:05 UTC.
+    expect((await stored(page, task.id)).deadlineAt).toBe('2100-01-01T06:05:00.000Z');
+  });
+
   test('AC-2, AC-10: only the Engineer and the deadline are editable, the rest says "Locked", the notice is the spec\'s; no sideways scroll, controls of 44 px, "IST" read with the time, axe 0 violations', async ({ page }, testInfo) => {
     const { from } = await twoEngineers(testInfo);
     const task = await seedQueueTask(from.id, OPEN_DEADLINE, 'DRAFT', 'E2E hopper cover');
