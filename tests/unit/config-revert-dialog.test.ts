@@ -1,13 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { RevertDetails, RevertLead } from '@/components/features/config/revert-body';
+import { LockedMessage, RevertActionButton, RevertDetails, RevertLead, TitleIcon } from '@/components/features/config/revert-body';
 import { RevertedNoticeBody } from '@/components/features/config/revert-result-notice';
-import { checkDoneLine } from '@/components/features/config/revert-texts';
+import { checkDoneLine, PASSWORD_HINT } from '@/components/features/config/revert-texts';
 import type { RevertedCheckpoint } from '@/lib/config/checkpoints-client';
 import type { RevertPhase } from '@/lib/config/checkpoints-phase';
-import { dialogShape, dialogState, focusTargetAfterAnswer, listIsStaleAfterPreview, movesFocusToSafeButton, phaseAfterPreview, readyShape, retryKeepingFocus, titleKind, type DialogState, type PreviewPhase } from '@/lib/config/revert-dialog-model';
+import { dialogShape, dialogState, focusTargetAfterAnswer, listIsStaleAfterPreview, movesFocusToSafeButton, phaseAfterPreview, readyShape, retryKeepingFocus, titleKind, type DialogState, type PreviewPhase, type PrimaryKind } from '@/lib/config/revert-dialog-model';
 import { readRevertPreview, type RevertPreview } from '@/lib/config/revert-preview-client';
 import { STEP_UP_SHARED_LOCK_SENTENCE } from '@/lib/auth/step-up';
 
@@ -184,7 +187,7 @@ describe('AC-C35-1: the words of each state before the password', () => {
     expect(html).toContain('>Added</th>');
     expect(html).toContain('>Removed</th>');
     expect(html.match(/<td /g)).toHaveLength(15);
-    expect(html).toContain('<td class="px-s-2 py-s-1 text-right tabular-nums">0</td>');
+    expect(html).toMatch(/<td data-slot="table-cell" class="[^"]*text-right[^"]*tabular-nums[^"]*">0<\/td>/);
   });
 
   it('heads the first column "Master list" and keeps the caption for a screen reader only, as the SCR-21 mock-up does', () => {
@@ -197,6 +200,34 @@ describe('AC-C35-1: the words of each state before the password', () => {
   it('puts the counts table in a named scrolling region that takes focus, as the SCR-21 mock-up does', () => {
     const html = renderToStaticMarkup(createElement(RevertDetails, { state: 'ready', preview: preview() }));
     expect(html).toMatch(/<div [^>]*role="region" aria-label="Master data this revert changes, counts only, scrollable" tabindex="0"[^>]*><table [^>]*><caption class="sr-only">/);
+  });
+
+  it('draws the counts table in the standard table style: the shared head and cell parts, numbers right, row names in body text', () => {
+    const html = renderToStaticMarkup(createElement(RevertDetails, { state: 'ready', preview: preview() }));
+    expect(html.match(/<th data-slot="table-head" scope="col"/g)).toHaveLength(4);
+    expect(html.match(/<th data-slot="table-head" scope="row" class="[^"]*normal-case[^"]*"/g)).toHaveLength(5);
+    expect(html.match(/<td data-slot="table-cell" class="px-s-4 py-s-3 [^"]*"/g)).toHaveLength(15);
+    expect(html).toMatch(/<table data-slot="table" class="w-full border-collapse text-body">/);
+    expect(html).toMatch(/scope="col" class="[^"]*uppercase[^"]*text-right[^"]*">Changed/);
+  });
+
+  it('heads the undo line "Undo" for a checkpoint with master data, and not for a configuration only one, whose undo line is the last point of its list', () => {
+    const undo = 'Before it changes anything, the portal saves the current state as an automatic checkpoint.';
+    for (const value of [preview(), preview({ configuration: null })]) expect(renderToStaticMarkup(createElement(RevertDetails, { state: 'ready', preview: value }))).toMatch(new RegExp('>Undo</h3><p class="text-ink">' + undo));
+    const only = preview({ checkpoint: { id: ID, name: 'Original configuration', scope: 'configuration-only' }, masters: null, estimates: null });
+    expect(renderToStaticMarkup(createElement(RevertDetails, { state: 'ready', preview: only }))).not.toContain('>Undo</h3>');
+  });
+
+  it('draws headings, lists and lines as the parts of one column, in ink, with no wrapping sections', () => {
+    const html = renderToStaticMarkup(createElement(RevertDetails, { state: 'ready', preview: preview() }));
+    expect(html).not.toContain('<section');
+    expect(html.match(/<ul class="flex list-disc flex-col gap-s-2 pl-s-5 text-ink[ "]/g)).toHaveLength(2);
+    // The column headings are muted in the standard table; the text around it is not.
+    expect(html).not.toMatch(/<(p|ul|li|h3) [^>]*text-ink-2/);
+  });
+
+  it('says the password hint of the SCR-21 mock-up', () => {
+    expect(PASSWORD_HINT).toBe('The password you sign in with. It is asked each time.');
   });
 
   it('draws the estimate lines in the singular, and only when their count is above 0', () => {
@@ -451,6 +482,65 @@ describe('AC-10 (QLT-02, QLT-04): where focus goes in the dialog', () => {
   it('focus moves to the one button the dialog still offers when a state arrives that removes the password field and Revert (something changed, a refusal after the password, no answer)', () => {
     const states: readonly DialogState[] = ['checking', 'check-failed', 'ready', 'nothing-to-revert', 'refused', 'changed', 'stopped', 'gone', 'undo-deleted'];
     expect(states.filter(movesFocusToSafeButton)).toEqual(['changed', 'stopped']);
+  });
+});
+
+describe('the parts of the SCR-21 mock-up around the words', () => {
+  const html = (node: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(node);
+  const noop = (): void => undefined;
+
+  it('puts the undo icon beside the title, a warning triangle for a refusal and a deleted undo point, and an information sign for nothing to revert', () => {
+    const icon = (kind: 'revert' | 'refused' | 'nothing' | 'undo-deleted'): string => html(createElement(TitleIcon, { kind }));
+    expect(icon('revert')).toContain('lucide-rotate-ccw');
+    expect(icon('refused')).toContain('lucide-triangle-alert');
+    expect(icon('undo-deleted')).toContain('lucide-triangle-alert');
+    expect(icon('nothing')).toContain('lucide-info');
+    expect(icon('revert')).toContain('aria-hidden="true"');
+  });
+
+  it('draws the warning notices (something changed, a deleted undo point) with the triangle, not the clock', () => {
+    for (const state of ['changed', 'undo-deleted'] as const) {
+      const markup = html(createElement(RevertLead, { state, preview: preview(), message: null }));
+      expect(markup).toContain('lucide-triangle-alert');
+      expect(markup).not.toContain('lucide-clock');
+      expect(markup).toContain('role="alert"');
+    }
+  });
+
+  it('draws Checking as a polite status line over four placeholder rows of three lines each', () => {
+    const markup = html(createElement(RevertLead, { state: 'checking', preview: null, message: null }));
+    expect(markup).toMatch(/^<p role="status">Checking what this revert would change\./);
+    expect(markup.match(/data-slot="skeleton"/g)).toHaveLength(12);
+    expect(markup.match(/border-b border-border p-s-4/g)).toHaveLength(4);
+  });
+
+  it('draws the pause as a red message of the password field that is read out, and does not mark the field as wrong', () => {
+    const markup = html(createElement(LockedMessage, { message: 'Too many wrong passwords.' }));
+    expect(markup).toMatch(/^<p role="alert" class="[^"]*text-danger[^"]*"><svg[\s\S]*<\/svg>Too many wrong passwords\.<\/p>$/);
+  });
+
+  it('draws Revert and Try again as primary buttons with the undo icon, Open Deleted checkpoints as a secondary link, and a spinner in place of the icon while reverting', () => {
+    const button = (kind: PrimaryKind, pending = false): string => html(createElement(RevertActionButton, { kind, pending, emptyPassword: false, onRetry: noop }));
+    for (const kind of ['revert', 'try-again'] as const) {
+      expect(button(kind)).toContain('bg-primary');
+      expect(button(kind)).not.toContain('bg-danger');
+      expect(button(kind)).toContain('lucide-rotate-ccw');
+    }
+    expect(button('revert')).toContain('type="submit"');
+    expect(button('revert')).not.toContain('disabled=""');
+    expect(button('revert-disabled')).toContain('disabled=""');
+    expect(html(createElement(RevertActionButton, { kind: 'revert', pending: false, emptyPassword: true, onRetry: noop }))).toContain('disabled=""');
+    expect(button('revert', true)).toContain('Reverting');
+    expect(button('revert', true)).not.toContain('lucide-rotate-ccw');
+    expect(button('open-deleted')).toMatch(/^<a [^>]*class="[^"]*border-border-strong[^"]*" [^>]*href="\/config\/checkpoints\/deleted"|^<a [^>]*href="\/config\/checkpoints\/deleted"/);
+    expect(button('open-deleted')).toContain('border-border-strong');
+    expect(button(null)).toBe('');
+  });
+
+  it('keeps one wide width, 720 px, as the mock-up\'s wide dialog does', () => {
+    const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8');
+    expect(read('src/app/globals.css')).toContain('--dialog-wide-w: 720px;');
+    expect(read('src/components/features/config/revert-dialog.tsx')).toContain('<AlertDialogContent className="max-w-(--dialog-wide-w)"');
   });
 });
 

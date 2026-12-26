@@ -1,34 +1,26 @@
-import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
 import { FormField } from '@/components/shared/form-field';
 import { GuardedForm } from '@/components/shared/guarded-form';
-import { Notice } from '@/components/shared/notice';
 import { PasswordInput } from '@/components/shared/password-input';
-import { SubmitButton } from '@/components/shared/submit-button';
 import { AlertDialogCancel, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
+import { FIELD_BOX } from '@/components/shared/form-layout';
+import { cn } from '@/lib/cn';
 import { dialogShape, dialogState, focusTargetAfterAnswer, retryKeepingFocus, titleKind, type CancelKind, type PreviewPhase } from '@/lib/config/revert-dialog-model';
 
-import { RevertDetails, RevertLead } from './revert-body';
+import { LockedMessage, RevertActionButton, RevertDetails, RevertLead, TitleIcon } from './revert-body';
 import {
   BACK_TO_LIST,
   checkDoneLine,
   CLOSE_LABEL,
   KEEP_LABEL,
   NOTHING_TITLE,
-  OPEN_DELETED,
   PASSWORD_HINT,
   PASSWORD_LABEL,
   refusedTitle,
-  REVERT_LABEL,
   REVERT_UNCONFIRMED,
-  REVERTING_LABEL,
   revertTitle,
-  TRY_AGAIN,
   UNDO_DELETED_TITLE,
 } from './revert-texts';
 import type { RevertState, RevertTarget } from './use-revert';
@@ -44,7 +36,6 @@ import type { RevertState, RevertTarget } from './use-revert';
  */
 
 const PASSWORD_FIELD_ID = 'revert-password';
-const PLACEHOLDER_LINES = 3;
 
 type RevertPanelState = Pick<RevertState, 'phase' | 'passwordError' | 'submit'>;
 
@@ -64,17 +55,6 @@ function titleFor(kind: ReturnType<typeof titleKind>, name: string | null): stri
   return revertTitle(name);
 }
 
-/** Three grey lines in place of the counts while the portal checks. */
-function Placeholders() {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-s-2">
-      {Array.from({ length: PLACEHOLDER_LINES }, (_, index) => (
-        <Skeleton key={index} className="h-s-4 w-full" />
-      ))}
-    </div>
-  );
-}
-
 export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelProps) {
   const { phase, passwordError } = revert;
   const [password, setPassword] = useState('');
@@ -89,6 +69,7 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
   const locked = phase.kind === 'locked' ? phase.message : null;
   const message = phase.kind === 'stopped' ? phase.message : phase.kind === 'unconfirmed' ? REVERT_UNCONFIRMED : preview.kind === 'gone' ? preview.message : null;
   const name = answered?.checkpoint.name ?? target.name;
+  const kind = titleKind(state);
 
   // A refused password takes focus back to the field, empty, ready to be typed again. A pause, and a state that removes the password field and Revert (something changed, a refusal after the password, no answer),
   // leave one button: focus goes to it and not to the dialog (the field that had it is disabled or gone).
@@ -110,43 +91,33 @@ export function RevertPanel({ target, preview, onRetry, revert }: RevertPanelPro
   return (
     <GuardedForm noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-s-4">
       <AlertDialogHeader>
-        <AlertDialogTitle className={BREAK_LONG_NAMES}>{titleFor(titleKind(state), name)}</AlertDialogTitle>
-        <AlertDialogDescription asChild>
-          <div {...(state === 'checking' ? { role: 'status', 'aria-busy': true } : {})}>
+        <div className="flex items-center gap-s-3 text-ink">
+          <TitleIcon kind={kind} />
+          <AlertDialogTitle className={cn('min-w-0', BREAK_LONG_NAMES)}>{titleFor(kind, name)}</AlertDialogTitle>
+        </div>
+        <AlertDialogDescription asChild className="text-ink">
+          <div {...(state === 'checking' ? { 'aria-busy': true } : {})}>
             <RevertLead state={state} preview={answered} message={message} afterPassword={afterPassword} />
           </div>
         </AlertDialogDescription>
       </AlertDialogHeader>
-      {state === 'checking' ? <Placeholders /> : null}
       <p role="status" className="sr-only">
         {checkDoneLine(state, afterPassword)}
       </p>
       <RevertDetails state={state} preview={answered} refusals={phase.kind === 'refused' ? phase.refusals : null} />
-      {locked === null ? null : <Notice tone="danger">{locked}</Notice>}
       {shape.password ? (
-        <FormField id={PASSWORD_FIELD_ID} label={PASSWORD_LABEL} hint={PASSWORD_HINT} {...(passwordError === null ? {} : { error: passwordError })}>
-          {(control) => (
-            <PasswordInput {...control} ref={field} name="password" autoComplete="current-password" required disabled={pending || locked !== null} value={password} onChange={(event) => setPassword(event.target.value)} />
-          )}
-        </FormField>
+        <div className={FIELD_BOX}>
+          <FormField id={PASSWORD_FIELD_ID} label={PASSWORD_LABEL} hint={PASSWORD_HINT} {...(passwordError === null ? {} : { error: passwordError })}>
+            {(control) => (
+              <PasswordInput {...control} ref={field} name="password" autoComplete="current-password" required disabled={pending || locked !== null} value={password} onChange={(event) => setPassword(event.target.value)} />
+            )}
+          </FormField>
+          {locked === null ? null : <LockedMessage message={locked} />}
+        </div>
       ) : null}
       <AlertDialogFooter>
         <AlertDialogCancel ref={safeButton} disabled={pending}>{CANCEL_LABELS[shape.cancel]}</AlertDialogCancel>
-        {shape.primary === 'revert' || shape.primary === 'revert-disabled' ? (
-          <SubmitButton variant="danger" loading={pending} disabled={shape.primary === 'revert-disabled' || password === ''}>
-            {pending ? REVERTING_LABEL : REVERT_LABEL}
-          </SubmitButton>
-        ) : null}
-        {shape.primary === 'try-again' ? (
-          <Button type="button" onClick={() => retryKeepingFocus(safeButton.current, onRetry)}>
-            {TRY_AGAIN}
-          </Button>
-        ) : null}
-        {shape.primary === 'open-deleted' ? (
-          <Button asChild>
-            <Link href={DELETED_CHECKPOINTS_PATH}>{OPEN_DELETED}</Link>
-          </Button>
-        ) : null}
+        <RevertActionButton kind={shape.primary} pending={pending} emptyPassword={password === ''} onRetry={() => retryKeepingFocus(safeButton.current, onRetry)} />
       </AlertDialogFooter>
     </GuardedForm>
   );

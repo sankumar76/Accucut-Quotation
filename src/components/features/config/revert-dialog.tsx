@@ -44,7 +44,7 @@ export function RevertDialog(props: RevertDialogProps) {
   return (
     // Escape and the way out do nothing while the revert is under way (it cannot be recalled).
     <AlertDialog open={props.open} onOpenChange={(next) => (next || !inFlightRef.current ? props.onOpenChange(next) : undefined)}>
-      <AlertDialogContent onCloseAutoFocus={props.onCloseAutoFocus}>
+      <AlertDialogContent className="max-w-(--dialog-wide-w)" onCloseAutoFocus={props.onCloseAutoFocus}>
         <RevertHost target={props.target} onReverted={props.onReverted} onStale={props.onStale} onGone={props.onGone} inFlightRef={inFlightRef} />
       </AlertDialogContent>
     </AlertDialog>

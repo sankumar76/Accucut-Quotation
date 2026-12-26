@@ -1,8 +1,14 @@
+import { CircleAlert, Info, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react';
+import Link from 'next/link';
+
+import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
-import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
-import { Table } from '@/components/ui/table';
-import { cn } from '@/lib/cn';
-import { readyShape, type DialogState } from '@/lib/config/revert-dialog-model';
+import { SubmitButton } from '@/components/shared/submit-button';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
+import { readyShape, type DialogState, type PrimaryKind, type TitleKind } from '@/lib/config/revert-dialog-model';
 import type { RevertMasterCounts, RevertPreview, RevertRefusals } from '@/lib/config/revert-preview-client';
 
 import {
@@ -32,18 +38,23 @@ import {
   NOTHING_LEAD,
   NOTHING_MASTERS,
   nothingConfigurationOnly,
+  OPEN_DELETED,
   openEstimatesLine,
   REFUSED_LEAD,
+  REVERT_LABEL,
+  REVERTING_LABEL,
+  TRY_AGAIN,
   UNCHANGED_LABEL,
   UNDO_DELETED_ALERT,
   UNDO_DELETED_LINE,
+  UNDO_HEADING,
   UNDO_LINE,
 } from './revert-texts';
 import { RefusedDetails } from './revert-refusals';
 
 /**
- * What the revert dialog of SCR-21 draws between its title and its password (CR-03, AQP-674 C3-5; ux-spec 0.88 item 3). Pure markup of the preview's answer: no hook, no Radix part, so each state is tested as static
- * markup. **Counts, names of lists and numbers of versions only**: the preview holds no rate, price, formula or snapshot value (NFR-002), and nothing here asks for one. `RevertLead` is the sentence (or the notice)
+ * What the revert dialog of SCR-21 draws apart from its frame (CR-03, AQP-674 C3-5; ux-spec 0.88 item 3; the SCR-21 mock-up): the icon beside the title, the words and table of each state, the message of a pause and the
+ * main button. No state of its own and no dialog part, so each state is tested as static markup. **Counts, names of lists and numbers of versions only**: the preview holds no rate, price, formula or snapshot value (NFR-002), and nothing here asks for one. `RevertLead` is the sentence (or the notice)
  * that the dialog names as its description; `RevertDetails` is what follows it.
  */
 
@@ -57,11 +68,36 @@ export interface RevertBodyProps {
   readonly afterPassword?: boolean;
 }
 
+const TITLE_ICONS: Readonly<Record<TitleKind, LucideIcon>> = { revert: RotateCcw, refused: TriangleAlert, nothing: Info, 'undo-deleted': TriangleAlert };
+
+/** The icon beside the title, as the mock-up draws it for each kind of title. The words say the same, so it is hidden from a screen reader. */
+export function TitleIcon({ kind }: { readonly kind: TitleKind }) {
+  return <Icon icon={TITLE_ICONS[kind]} size="large" className="shrink-0" />;
+}
+
+const PLACEHOLDER_ROWS = 4;
+
+/** While the portal checks: the status line over grey rows in place of the counts (the mock-up's four rows of three lines). The caller marks its box `aria-busy`. */
+function Checking() {
+  return (
+    <>
+      <p role="status">{CHECKING_LINE}</p>
+      {Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => (
+        <div key={index} aria-hidden="true" className="flex items-center gap-s-4 border-b border-border p-s-4">
+          <Skeleton className="h-s-4 flex-[2]" />
+          <Skeleton className="h-s-4 flex-1" />
+          <Skeleton className="h-s-4 flex-1" />
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** The sentence, or the notice, that opens every state and is the dialog's description. */
 export function RevertLead({ state, preview, message, afterPassword = false }: RevertBodyProps) {
   switch (state) {
     case 'checking':
-      return <>{CHECKING_LINE}</>;
+      return <Checking />;
     case 'check-failed':
       return (
         <Notice tone="danger" title={CHECK_FAILED_TITLE}>
@@ -70,13 +106,13 @@ export function RevertLead({ state, preview, message, afterPassword = false }: R
       );
     case 'changed':
       return (
-        <Notice tone="warn" role="alert" title={CHANGED_TITLE}>
+        <Notice tone="warn" icon={TriangleAlert} role="alert" title={CHANGED_TITLE}>
           {CHANGED_LINE}
         </Notice>
       );
     case 'undo-deleted':
       return (
-        <Notice tone="warn" role="alert" title={UNDO_DELETED_ALERT}>
+        <Notice tone="warn" icon={TriangleAlert} role="alert" title={UNDO_DELETED_ALERT}>
           {UNDO_DELETED_LINE}
         </Notice>
       );
@@ -108,40 +144,34 @@ export function RevertLead({ state, preview, message, afterPassword = false }: R
   }
 }
 
-const LIST_CLASSES = 'flex list-disc flex-col gap-s-1 pl-s-5 text-ink-2';
+const LIST_CLASSES = 'flex list-disc flex-col gap-s-2 pl-s-5 text-ink';
+const NUMBER_CELL = 'text-right whitespace-nowrap tabular-nums';
+const HEADING = 'font-semibold text-ink';
 
-/** The counts, one row per list. A real 0 is written 0; an exchange rate is never added or removed, so its two columns are 0 (the server's counts say so). */
+/** The counts, one row per list, in the standard table (the mock-up's `.table`). A real 0 is written 0; an exchange rate is never added or removed, so its two columns are 0 (the server's counts say so). */
 export function CountsTable({ masters }: { readonly masters: RevertMasterCounts }) {
   return (
-    <Table regionLabel={COUNTS_REGION_LABEL} caption={COUNTS_CAPTION} className="text-left text-label">
-      <thead>
-        <tr className="border-b border-border text-ink-2">
-          <th scope="col" className="py-s-1 pr-s-2 font-semibold">
-            {COUNTS_HEADINGS.list}
-          </th>
-          <th scope="col" className="px-s-2 py-s-1 text-right font-semibold">
-            {COUNTS_HEADINGS.changed}
-          </th>
-          <th scope="col" className="px-s-2 py-s-1 text-right font-semibold">
-            {COUNTS_HEADINGS.added}
-          </th>
-          <th scope="col" className="py-s-1 pl-s-2 text-right font-semibold">
-            {COUNTS_HEADINGS.removed}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table regionLabel={COUNTS_REGION_LABEL} caption={COUNTS_CAPTION}>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{COUNTS_HEADINGS.list}</TableHead>
+          <TableHead className="text-right">{COUNTS_HEADINGS.changed}</TableHead>
+          <TableHead className="text-right">{COUNTS_HEADINGS.added}</TableHead>
+          <TableHead className="text-right">{COUNTS_HEADINGS.removed}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {LIST_LABELS.map(([key, label]) => (
-          <tr key={key} className="border-b border-border last:border-b-0">
-            <th scope="row" className={cn('py-s-1 pr-s-2 font-normal text-ink', BREAK_LONG_NAMES)}>
+          <TableRow key={key}>
+            <TableHead scope="row" className="bg-transparent text-body tracking-normal text-ink normal-case">
               {label}
-            </th>
-            <td className="px-s-2 py-s-1 text-right tabular-nums">{masters[key].changed}</td>
-            <td className="px-s-2 py-s-1 text-right tabular-nums">{masters[key].added}</td>
-            <td className="py-s-1 pl-s-2 text-right tabular-nums">{masters[key].removed}</td>
-          </tr>
+            </TableHead>
+            <TableCell className={NUMBER_CELL}>{masters[key].changed}</TableCell>
+            <TableCell className={NUMBER_CELL}>{masters[key].added}</TableCell>
+            <TableCell className={NUMBER_CELL}>{masters[key].removed}</TableCell>
+          </TableRow>
         ))}
-      </tbody>
+      </TableBody>
     </Table>
   );
 }
@@ -169,24 +199,21 @@ function MastersDetails({ preview }: { readonly preview: RevertPreview }) {
   const locked = estimates === null ? null : lockedEstimatesLine(estimates);
   return (
     <>
-      <section className="flex flex-col gap-s-2">
-        <h3 className="font-semibold text-ink">{CHANGES_LABEL}</h3>
-        <ul className={LIST_CLASSES}>
-          <ConfigurationLine preview={preview} />
-          <li>{MASTER_COUNTS_LINE}</li>
-        </ul>
-        {masters === null ? null : <CountsTable masters={masters} />}
-      </section>
-      <section className="flex flex-col gap-s-2">
-        <h3 className="font-semibold text-ink">{UNCHANGED_LABEL}</h3>
-        <ul className={LIST_CLASSES}>
-          <li>{NOT_TOUCHED_LINE}</li>
-          {open === null ? null : <li>{open}</li>}
-          {locked === null ? null : <li>{locked}</li>}
-          <li>{NOT_PART_LINE}</li>
-        </ul>
-      </section>
-      <p className="text-ink-2">{UNDO_LINE}</p>
+      <h3 className={HEADING}>{CHANGES_LABEL}</h3>
+      <ul className={LIST_CLASSES}>
+        <ConfigurationLine preview={preview} />
+        <li>{MASTER_COUNTS_LINE}</li>
+      </ul>
+      {masters === null ? null : <CountsTable masters={masters} />}
+      <h3 className={HEADING}>{UNCHANGED_LABEL}</h3>
+      <ul className={LIST_CLASSES}>
+        <li>{NOT_TOUCHED_LINE}</li>
+        {open === null ? null : <li>{open}</li>}
+        {locked === null ? null : <li>{locked}</li>}
+        <li>{NOT_PART_LINE}</li>
+      </ul>
+      <h3 className={HEADING}>{UNDO_HEADING}</h3>
+      <p className="text-ink">{UNDO_LINE}</p>
     </>
   );
 }
@@ -201,4 +228,50 @@ export function RevertDetails({ state, preview, refusals = null }: Pick<RevertBo
   if (preview === null) return null;
   if (state !== 'ready') return null;
   return readyShape(preview) === 'configuration-only' ? <ConfigurationOnlyDetails preview={preview} /> : <MastersDetails preview={preview} />;
+}
+
+/** The pause after too many wrong passwords: a red message under the password field, read out at once. The field is not marked as wrong: nothing that was typed is at fault. */
+export function LockedMessage({ message }: { readonly message: string }) {
+  return (
+    <p role="alert" className="flex items-start gap-s-1 text-label font-semibold text-danger">
+      <Icon icon={CircleAlert} size="hint" className="mt-px shrink-0" />
+      {message}
+    </p>
+  );
+}
+
+export interface RevertActionButtonProps {
+  readonly kind: PrimaryKind;
+  /** The revert is under way. */
+  readonly pending: boolean;
+  readonly emptyPassword: boolean;
+  readonly onRetry: () => void;
+}
+
+/** The button beside the safe one: Revert, Try again, the link to Deleted checkpoints, or none. */
+export function RevertActionButton({ kind, pending, emptyPassword, onRetry }: RevertActionButtonProps) {
+  if (kind === 'revert' || kind === 'revert-disabled') {
+    return (
+      <SubmitButton loading={pending} disabled={kind === 'revert-disabled' || emptyPassword}>
+        {pending ? null : <Icon icon={RotateCcw} />}
+        {pending ? REVERTING_LABEL : REVERT_LABEL}
+      </SubmitButton>
+    );
+  }
+  if (kind === 'try-again') {
+    return (
+      <Button type="button" onClick={onRetry}>
+        <Icon icon={RotateCcw} />
+        {TRY_AGAIN}
+      </Button>
+    );
+  }
+  if (kind === 'open-deleted') {
+    return (
+      <Button asChild variant="secondary">
+        <Link href={DELETED_CHECKPOINTS_PATH}>{OPEN_DELETED}</Link>
+      </Button>
+    );
+  }
+  return null;
 }

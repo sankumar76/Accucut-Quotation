@@ -333,6 +333,8 @@ test.describe('the Admin', () => {
     const dialog = dialogOf(page);
     await expect(dialog.getByRole('heading', { name: 'Revert to "Before AY insert"?' })).toBeVisible();
     await expect(dialog).toContainText('The fields and formulas and the master data go back to the way they were when this checkpoint was saved.');
+    await expect(dialog).toHaveCSS('max-width', '720px');
+    await expect(dialog.getByRole('heading', { name: 'Undo', exact: true })).toBeVisible();
     await expect(dialog).toContainText('Fields and formulas: version 7 is copied as a new version 10.');
     const counts = dialog.getByRole('table', { name: 'Master data this revert changes, counts only' });
     await expect(counts.getByRole('row')).toHaveCount(6);
@@ -382,7 +384,7 @@ test.describe('the Admin', () => {
     ]);
   });
 
-  test('AC-C35-1: Checking draws a polite status, three placeholder lines and a disabled Revert with no password; a failed check says it was only a check and offers Try again, which returns to Checking with focus on Keep the current state', async ({ page }) => {
+  test('AC-C35-1: Checking draws a polite status, placeholder rows and a disabled Revert with no password; a failed check says it was only a check and offers Try again, which returns to Checking with focus on Keep the current state', async ({ page }) => {
     await answerReads(page);
     const control = { failing: true };
     const checks = await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] }, 600, control);

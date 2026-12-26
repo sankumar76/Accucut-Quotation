@@ -74,6 +74,7 @@ export const COUNTS_REGION_LABEL = `${COUNTS_CAPTION}, scrollable`;
 export const COUNTS_HEADINGS = { list: 'Master list', changed: 'Changed', added: 'Added', removed: 'Removed' } as const;
 export const NOT_TOUCHED_LINE = 'Estimates, approvals and the audit log are not touched. Nothing is recalculated.';
 export const NOT_PART_LINE = 'Customer names and contact details, and the mail settings, are not part of a checkpoint and stay as they are.';
+export const UNDO_HEADING = 'Undo';
 export const UNDO_LINE = 'Before it changes anything, the portal saves the current state as an automatic checkpoint. Revert to that one to undo this revert.';
 
 /** A checkpoint that holds the fields and formulas only (the one "Configuration only" note). It says what the checkpoint holds, not when it was saved. */
@@ -130,7 +131,7 @@ export const andMoreLine = (more: number): string => `and ${String(more)} more. 
 
 /** The password step. */
 export const PASSWORD_LABEL = 'Your password';
-export const PASSWORD_HINT = 'The password you sign in with. A revert or a delete is checked with it each time.';
+export const PASSWORD_HINT = 'The password you sign in with. It is asked each time.';
 export const REVERT_UNCONFIRMED = 'The portal did not answer, so it is not known whether the revert went through. Look at the current configuration before you try again.';
 
 /** After a revert (the success notice, with the revert's own counts, which can differ from the dialog's estimate counts by a Calculate made in between). */

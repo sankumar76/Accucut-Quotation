@@ -33,16 +33,16 @@ function Group({ heading, line, total, rows }: GroupProps) {
   if (total <= 0) return null;
   const more = total - rows.length;
   return (
-    <section className="flex flex-col gap-s-2">
+    <>
       <h3 className="font-semibold text-ink">{heading}</h3>
-      <p className="text-ink-2">{line}</p>
-      <ul className={cn('flex list-disc flex-col gap-s-1 pl-s-5 text-ink', BREAK_LONG_NAMES)}>
+      <p className="text-ink">{line}</p>
+      <ul className={cn('flex list-disc flex-col gap-s-2 pl-s-5 text-ink', BREAK_LONG_NAMES)}>
         {rows.map((row) => (
           <li key={row.key}>{row.content}</li>
         ))}
       </ul>
       {more > 0 ? <p className="text-ink-2">{andMoreLine(more)}</p> : null}
-    </section>
+    </>
   );
 }
 
