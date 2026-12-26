@@ -6,7 +6,7 @@ import { shortNameOf } from '../support/customer-short-name';
 import { defined } from '../support/defined';
 
 import { E2E_ENGINEER, ensureCanaryCustomers } from './support/auth';
-import { deadlineHours, fillDeadlineTime } from './support/deadline-time';
+import { deadlineHours, deadlineMinutes, expectDeadlineTime, fillDeadlineTime } from './support/deadline-time';
 import { expectNoAxeViolations, horizontalOverflow, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
@@ -224,6 +224,29 @@ test.describe('assigning a task (AC-1, AC-4)', () => {
   });
 });
 
+test.describe('the deadline time as typed (DEF-238, AQP-665)', () => {
+  test('DEF-238: a time typed box by box is kept as typed, with a minute of two digits, an hour with a leading 0 and PM, in the boxes and in the value the form sends, and the task is assigned with it', async ({ page }, testInfo) => {
+    const folderPath = pathFor(testInfo);
+    await openAssign(page);
+    await fillValid(page, folderPath);
+    // Typing 11:35 gave 11:03, and typing 09 left the hours empty: the box that was completed gave the focus away before the page was drawn again, and its blur settled the digit before it.
+    for (const [time, hours, minutes] of [
+      ['11:35', '11', '35'],
+      ['21:45', '9', '45'],
+      ['09:05', '9', '05'],
+    ] as const) {
+      await fillDeadlineTime(page, time);
+      await expect(deadlineHours(page)).toHaveValue(hours);
+      await expect(deadlineMinutes(page)).toHaveValue(minutes);
+      await expectDeadlineTime(page, time);
+    }
+    const sending = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v1/tasks'));
+    await page.getByRole('button', { name: 'Assign task' }).click();
+    expect(z.looseObject({ deadline: z.string() }).parse((await sending).postDataJSON()).deadline).toBe(`${FUTURE_DATE}T09:05`);
+    await expect(page.getByRole('status').filter({ hasText: `assigned to ${E2E_ENGINEER.name}.` })).toBeVisible();
+  });
+});
+
 test.describe('a form that cannot be assigned (AC-3)', () => {
   test('AC-3: an empty form is refused with an alert that links to each field, the messages under the fields, focus on the first, and nothing is sent', async ({ page }) => {
     let sent = 0;
@@ -270,6 +293,8 @@ test.describe('a form that cannot be assigned (AC-3)', () => {
     await page.getByLabel('Folder path or link').fill('javascript:alert(1)');
     await page.getByLabel('Deadline date').fill('2020-01-01');
     await fillDeadlineTime(page, '09:00');
+    // DEF-238: the time typed is kept (the refusal below would be given for an empty time too, so it does not show this).
+    await expectDeadlineTime(page, '09:00');
     await page.getByLabel('Title').fill('T'.repeat(121));
     await page.getByLabel('Notes').fill('N'.repeat(1_001));
     await page.getByRole('button', { name: 'Assign task' }).click();
