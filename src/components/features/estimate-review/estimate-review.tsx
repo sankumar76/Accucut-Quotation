@@ -20,12 +20,14 @@ import { cn } from '@/lib/cn';
 import { PICTURE_ZONE_RESERVE, PICTURE_ZONE_RESERVE_HELD } from '@/components/shared/form-layout';
 import type { DownloadChipData } from '@/lib/export/download-marker-view';
 import { formatIst } from '@/lib/time';
+import { renderedTitle } from '@/lib/page-metadata';
 import type { CostsView } from '@/server/views/schemas/costs';
 
 import { ReviewEditShell, ReviewLockedShell } from '../estimate-review-edit/review-edit-shell';
 import { PartHead } from '../estimate-workspace/part-head';
 import { ghostOf, pictureHeldOf } from '../estimate-workspace/part-form-ghost';
 import { PartForm } from '../estimate-workspace/part-form';
+import { ESTIMATE_META_TITLE } from '../estimate-workspace/estimate-texts';
 import type { WorkspaceHeaderView } from '../estimate-workspace/workspace-header';
 
 import { BuildTable } from './build-table';
@@ -107,6 +109,9 @@ export interface EstimateReviewProps {
   /** Each row's status by its ID (DEF-174), read by the server page from the tree it reads for the seed: an input fact, never a figure (NFR-002), joined to the costs view's rows here and kept out of `CostNode`. Absent when that read failed. */
   readonly completeness?: Readonly<Record<string, Completeness>> | undefined;
 }
+
+/** The page's own title as a tab shows it, for the shells to keep over a row press (DEF-237). */
+const TAB_TITLE = renderedTitle(ESTIMATE_META_TITLE);
 
 /** The approved notice of SCR-06 (STORY-06.06 AC-5): the approver and the time, and what approval means. It holds focus when an approval has just worked (`tabIndex` -1). */
 function ApprovedNotice({ approval }: { readonly approval: ApprovedTileView | null }) {
@@ -271,6 +276,7 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
           // A Draft or a Prepared estimate that can be corrected: the read-only columns below are what the first paint shows, and the thin shell swaps the editing island in once its code has arrived (a bare import(), so
           // none of it is in the first load). The first paint says what the island says, with no control, so nothing typed is lost to a form that cannot save.
           <ReviewEditShell
+            tabTitle={TAB_TITLE}
             estimateId={estimateId}
             code={header.code}
             status={header.status}
@@ -288,7 +294,7 @@ export function EstimateReview({ header, estimateId, customer, costs, calculated
           </ReviewEditShell>
         ) : (
           // Approved, Quoted or ignored: the read-only tree and form are the first paint, and the Engineer's column (panel, button or drawer by width, the Tree width resize) takes the tree's place once its code has arrived.
-          <ReviewLockedShell code={header.code} state={state} letters={letters} nodes={nodes} warned={[...warned]} selectedSlNo={selected === null ? null : selected.slNo} completeness={completeness} userId={userId} tree={treeColumn} form={inputsColumn} />
+          <ReviewLockedShell tabTitle={TAB_TITLE} code={header.code} state={state} letters={letters} nodes={nodes} warned={[...warned]} selectedSlNo={selected === null ? null : selected.slNo} completeness={completeness} userId={userId} tree={treeColumn} form={inputsColumn} />
         )}
       </div>
       {/* The action bar is not drawn while the estimate is ignored: Restore RFQ, in the notice, is the one action left (CR-01 item 7D). */}
