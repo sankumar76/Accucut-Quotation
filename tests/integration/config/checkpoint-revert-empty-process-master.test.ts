@@ -117,6 +117,8 @@ const written = async () => ({
   items: await count('SELECT count(*) AS n FROM process_items'),
   cells: await count('SELECT count(*) AS n FROM customer_rates'),
   reverted: await count("SELECT count(*) AS n FROM audit_log WHERE event = 'config.reverted'"),
+  // The record of password tries: a try that was checked, right or wrong, changes it.
+  passwordTries: (await db().owner.query('SELECT * FROM login_throttles ORDER BY key_hash')).rows,
 });
 
 const revertTo = (target: string, preview: RevertPreview, password = RIGHT) =>

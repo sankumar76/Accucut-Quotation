@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { hashMasterSnapshot, hashRevertBase } from '@/lib/config/master-snapshot-hash';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
@@ -42,7 +42,8 @@ const RIGHT = 'Tn4#vLm8@Qz-masterAudit';
 const db = () => world.db;
 const configurations = () => createConfigRepository(db().prisma);
 const readMasters = () => createMasterSnapshotRepository(db().prisma).readMasterSnapshot();
-const masterStateNow = async (): Promise<string> => hashMasterSnapshot(await readMasters());
+/** The base the preview would give for today's masters, by the product's own function: the snapshot's hash, plus any customer with no rate row. */
+const masterStateNow = async (): Promise<string> => hashRevertBase(await readMasters(), await createMasterRevertRepository(db().prisma).listCustomerIds());
 
 function buildCheckpoints(audit: AuditService = db().audit): ConfigCheckpointService {
   const real = createStepUpService({ users: db().users, throttles: db().throttles, hasher: createTestHasher(), clock: systemClock, keySecret: KEY_SECRET });

@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { hashRevertBase } from '@/lib/config/master-snapshot-hash';
 import { CHECKPOINT_BUSY_CODE, CHECKPOINT_NOT_FOUND_CODE } from '@/lib/errors';
 import { systemClock } from '@/lib/time';
 import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import { createMasterRevertRepository } from '@/server/repositories/master-revert-repository';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
 import { createConfigEditService, type ConfigEditCaller, type ConfigEditService } from '@/server/services/config-edit-service';
@@ -99,7 +100,8 @@ async function refusal(promise: Promise<unknown>): Promise<unknown> {
 }
 
 const latestVersion = async (): Promise<number> => Number(defined((await db.owner.query<{ n: number }>('SELECT max(number) AS n FROM config_versions')).rows[0]).n);
-const masterStateNow = async (): Promise<string> => hashMasterSnapshot(await createMasterSnapshotRepository(db.prisma).readMasterSnapshot());
+/** The base the preview would give for today's masters, by the product's own function: the snapshot's hash, plus any customer with no rate row. */
+const masterStateNow = async (): Promise<string> => hashRevertBase(await createMasterSnapshotRepository(db.prisma).readMasterSnapshot(), await createMasterRevertRepository(db.prisma).listCustomerIds());
 const isHidden = async (id: string): Promise<boolean> => defined((await db.owner.query<{ hidden: boolean }>('SELECT hidden_at IS NOT NULL AS hidden FROM config_checkpoints WHERE id = $1::uuid', [id])).rows[0]).hidden;
 const entries = async (event: string): Promise<number> => Number(defined((await db.owner.query<{ n: string }>('SELECT count(*) AS n FROM audit_log WHERE event = $1', [event])).rows[0]).n);
 
