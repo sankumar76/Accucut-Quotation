@@ -68,3 +68,16 @@ export function digestMasterSnapshot(snapshot: MasterSnapshot): MasterSnapshotDi
 export function hashMasterSnapshot(snapshot: MasterSnapshot): string {
   return digestMasterSnapshot(snapshot).hash;
 }
+
+/**
+ * The master half of a revert's base (`base.masterState`): what the Admin's preview showed, checked again before the revert. A snapshot names a customer only if it has a rate row, so its hash alone does not move when a customer is
+ * created while the Process Master is empty, and the revert would then count more than the preview showed (review of PR 1218, QLT-02). The customers without a rate row are therefore part of the base too; with the snapshot's own
+ * that is every customer row. When every customer has a rate row, the base is the snapshot's hash itself. An opaque identity: nothing stores it, and the checkpoint and "Current" hashes are not this.
+ */
+export function hashRevertBase(snapshot: MasterSnapshot, customerIds: ReadonlyArray<string>): string {
+  const masters = hashMasterSnapshot(snapshot);
+  const withRates = new Set(snapshot.customerRates.map((entry) => entry.customerId));
+  const withoutRates = customerIds.filter((customerId) => !withRates.has(customerId)).sort(compareCodeUnits);
+  if (withoutRates.length === 0) return masters;
+  return createHash('sha256').update(canonicalJson({ customersWithoutRates: withoutRates, masters }), 'utf8').digest('hex');
+}
