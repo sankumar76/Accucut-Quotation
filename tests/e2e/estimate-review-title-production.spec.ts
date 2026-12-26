@@ -12,7 +12,8 @@ import { test } from './support/test';
  *
  * An init script records `document.title` on every change to the page's tree (the `<title>` going and coming is a change to \`<head>\`) and on every animation frame, from the moment the page is at rest until the last pick
  * has been drawn. The case asserts that the title was never empty, that it was the page's own title every time it was read, and, after each pick, that the address names the row and the title is still the page's. It
- * also asserts that the recorder did record (an empty log would pass for the wrong reason). The Lead of the set-up project and a task of the case's own are used as they are (no person made); every name is invented.
+ * also asserts that the recorder did record (an empty log would pass for the wrong reason). Each record also holds the number of `<title>` elements and the titles that mutation removed or added: a failure shows
+ * whether Next.js took its title away and nothing stood in (the review keeps a second one with the same words while the page is, `review-edit-shell.tsx`). The Lead of the set-up project and a task of the case's own are used as they are (no person made); every name is invented.
  */
 
 test.use({ baseURL: PRODUCTION_URL, storageState: { cookies: [], origins: [] } });
@@ -28,6 +29,9 @@ interface TitleRecord {
   readonly at: number;
   readonly title: string;
   readonly why: 'mutation' | 'frame';
+  /** How many `<title>` elements the document held, and what a mutation did to them (`-title`, `+title`, with the parent), so a failure says why. */
+  readonly titles: number;
+  readonly moved: string;
 }
 
 interface TitleWatch {
@@ -40,11 +44,13 @@ test.describe('DEF-237: the tab title on the production server', () => {
     await page.addInitScript(() => {
       const records: TitleRecord[] = [];
       let armed = false;
-      const note = (why: TitleRecord['why']): void => {
-        if (armed) records.push({ at: Math.round(performance.now()), title: document.title, why });
+      const note = (why: TitleRecord['why'], moved = ''): void => {
+        if (armed) records.push({ at: Math.round(performance.now()), title: document.title, why, titles: document.getElementsByTagName('title').length, moved });
       };
+      const titlesAmong = (nodes: NodeList, sign: string, parent: Node): string[] =>
+        [...nodes].filter((node) => node.nodeName === 'TITLE').map(() => sign + 'title in ' + parent.nodeName.toLowerCase());
       // Every change to the page's tree: a `<title>` removed from the head and put back is two of these, and the title is read at each.
-      new MutationObserver(() => note('mutation')).observe(document, { subtree: true, childList: true, characterData: true });
+      new MutationObserver((list) => note('mutation', list.flatMap((change) => [...titlesAmong(change.removedNodes, '-', change.target), ...titlesAmong(change.addedNodes, '+', change.target)]).join(', '))).observe(document, { subtree: true, childList: true, characterData: true });
       const frame = (): void => {
         note('frame');
         requestAnimationFrame(frame);
