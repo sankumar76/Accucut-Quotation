@@ -9,7 +9,7 @@ import { readRevertPreview } from '@/lib/config/revert-preview-client';
  * The check that runs when the revert dialog opens (CR-03, AQP-674 C3-5; ux-spec 0.88 SCR-21 item 3): `GET .../revert-preview` for the checkpoint. It only reads: it asks no password, costs no try and writes nothing,
  * so a failed check can be repeated freely ("Try again" goes back to Checking). The dialog's state is mounted when the dialog opens and goes when it closes, so an answer that arrives after the dialog was closed is
  * dropped (the effect's cleanup), and so is the answer of an earlier try when a newer one has started. A 404 for a checkpoint of the list (deleted in another window) asks the screen to read the list again (`onGone`,
- * QLT-06 of #1213); the dialog stays open with the server's sentence.
+ * QLT-06 of issue 1213); the dialog stays open with the server's sentence.
  */
 export function useRevertPreview(checkpointId: string, undo: boolean, onGone: () => void) {
   const [phase, setPhase] = useState<PreviewPhase>({ kind: 'checking' });

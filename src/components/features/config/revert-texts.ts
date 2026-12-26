@@ -31,7 +31,7 @@ export const CHECK_DONE_REFUSED_LINE = 'The check is done. Cannot revert yet. Th
 
 /**
  * The polite line that tells a screen reader how the check ended (the delivery lead's words, 2026-12-24; the region is on the page, empty, from the first render). It is chosen from the state of the check and
- * not from the phase of the password, so it is the same through saving, a wrong password and a lockout and is announced once; a new check (Try again, or the dialog opened again) announces it again.
+ * not from the phase of the password, so it is the same through saving, a wrong password and a lockout and is announced once; a new check (Try again, or the dialog opened again) announces it again. The one change after a press of Revert is a refusal that names its points (the state is then `refused`), which says the refused line.
  */
 export function checkDoneLine(state: DialogState): string {
   if (state === 'ready') return CHECK_DONE_LINE;

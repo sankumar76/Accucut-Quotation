@@ -455,6 +455,11 @@ describe('AC-C35-1 (QLT-03, the delivery lead\'s words of 2026-12-24): the polit
     expect(lineFor(answered(preview()), { kind: 'unconfirmed' })).toBe('');
   });
 
+  it('QLT-05 (#1213): a refusal that comes after the password changes the line from the ready one to the refused one', () => {
+    const refusals = { materialsInUse: { total: 1, rows: [{ name: 'Invented Sheet 01', openEstimates: 1 }] }, nameCollisions: { total: 0, rows: [] }, fieldsWithoutRate: { total: 0, rows: [] } };
+    expect(lineFor(answered(preview()), { kind: 'refused', refusals })).toBe(REFUSED);
+  });
+
   it('stays the same through saving, a wrong password and a lockout, so it is not announced again', () => {
     const value = answered(preview());
     const phases: readonly RevertPhase[] = [CONFIRM, { kind: 'saving' }, CONFIRM, { kind: 'saving' }, { kind: 'locked', message: 'x' }];

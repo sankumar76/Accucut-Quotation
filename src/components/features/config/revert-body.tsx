@@ -189,7 +189,7 @@ function MastersDetails({ preview }: { readonly preview: RevertPreview }) {
 
 /** What follows the lead: the detail of a ready revert, or the refusal groups. Nothing in the other states. */
 export function RevertDetails({ state, preview, refusals = null }: Pick<RevertBodyProps, 'state' | 'preview'> & { readonly refusals?: RevertRefusals | null }) {
-  // The groups of a refusal after the password come with the revert's answer (`refusals`), those of a refusal at the check with the check's (QLT-05 of #1213).
+  // The groups of a refusal after the password come with the revert's answer (`refusals`), those of a refusal at the check with the check's (QLT-05 of issue 1213).
   if (state === 'refused') {
     const groups = refusals ?? preview?.refusals ?? null;
     return groups === null ? null : <RefusedDetails refusals={groups} />;

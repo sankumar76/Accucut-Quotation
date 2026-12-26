@@ -23,7 +23,7 @@ export type RevertPhase =
   | { readonly kind: 'changed' }
   /** A refusal that a repeat cannot cure: the server's sentence (nothing to revert, a target that cannot be used, a checkpoint that is gone). */
   | { readonly kind: 'stopped'; readonly message: string }
-  /** The target cannot be used (422 `REVERT_REFUSED`) and the answer names why, as the check does: the groups of names, shown as the check's refusal is. The server judges this before it asks for the password (QLT-05 of #1213). */
+  /** The target cannot be used (422 `REVERT_REFUSED`) and the answer names why, as the check does: the groups of names, shown as the check's refusal is. The server judges this before it asks for the password (QLT-05 of issue 1213). */
   | { readonly kind: 'refused'; readonly refusals: RevertRefusals }
   | { readonly kind: 'unconfirmed' };
 

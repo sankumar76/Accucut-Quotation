@@ -27,7 +27,7 @@ export function phaseAfterPreview(outcome: Outcome<RevertPreview>): PreviewPhase
 }
 
 /**
- * The check answered 404 for a checkpoint that the list still shows (it was deleted in another window): the list is out of date, so the screen reads it again (QLT-06 of #1213). An undo point is not it: it has its own
+ * The check answered 404 for a checkpoint that the list still shows (it was deleted in another window): the list is out of date, so the screen reads it again (QLT-06 of issue 1213). An undo point is not it: it has its own
  * words ("This undo point was deleted"), and the notice that offers the undo stays as it is.
  */
 export function listIsStaleAfterPreview(phase: PreviewPhase, undo: boolean): boolean {
@@ -99,7 +99,7 @@ export function retryKeepingFocus(safeButton: { focus: () => void } | null, retr
   retry();
 }
 
-/** The safe button: "Keep the current state" while a password may still be asked for, "Back to the list" when the dialog only informs, "Close" after a refusal of the revert itself. */
+/** The safe button: "Keep the current state" while a password may still be asked for, "Back to the list" when the dialog only informs (a refusal that names its points is one, whether the check or the revert answered it), "Close" after a revert that was stopped. */
 export type CancelKind = 'keep' | 'back' | 'close';
 
 /** The other button: Revert (disabled while the check runs, or while the password is blocked), Try again after a failed check, a link to Deleted checkpoints for a deleted undo point, or none. */

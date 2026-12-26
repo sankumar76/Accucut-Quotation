@@ -64,7 +64,7 @@ function readGroup<Row>(value: unknown, readRow: (row: unknown) => Row | null): 
   return rows.every((row): row is Row => row !== null) ? { total: value['total'], rows } : null;
 }
 
-/** The three refusal groups, or `null` when the value is not of that shape. Shared with the refusal of the revert itself, which carries the same groups (QLT-05 of #1213). */
+/** The three refusal groups, or `null` when the value is not of that shape. Shared with the refusal of the revert itself, which carries the same groups (QLT-05 of issue 1213). */
 export function readRefusals(value: unknown): RevertRefusals | null {
   if (!isRecord(value)) return null;
   const materialsInUse = readGroup(value['materialsInUse'], (row) => (isRecord(row) && isText(row['name']) && isCount(row['openEstimates']) ? { name: row['name'], openEstimates: row['openEstimates'] } : null));
