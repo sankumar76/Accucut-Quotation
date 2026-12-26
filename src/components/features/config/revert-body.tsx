@@ -1,5 +1,6 @@
 import { Notice } from '@/components/shared/notice';
 import { BREAK_LONG_NAMES } from '@/components/shared/break-long-names';
+import { Table } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import { readyShape, type DialogState } from '@/lib/config/revert-dialog-model';
 import type { RevertMasterCounts, RevertPreview, RevertRefusals } from '@/lib/config/revert-preview-client';
@@ -18,6 +19,7 @@ import {
   copiedLine,
   COUNTS_CAPTION,
   COUNTS_HEADINGS,
+  COUNTS_REGION_LABEL,
   LATE_REFUSED_LEAD,
   LEAD_FULL,
   LEAD_MASTERS_ONLY,
@@ -111,8 +113,7 @@ const LIST_CLASSES = 'flex list-disc flex-col gap-s-1 pl-s-5 text-ink-2';
 /** The counts, one row per list. A real 0 is written 0; an exchange rate is never added or removed, so its two columns are 0 (the server's counts say so). */
 export function CountsTable({ masters }: { readonly masters: RevertMasterCounts }) {
   return (
-    <table className="w-full border-collapse text-left text-label">
-      <caption className="sr-only">{COUNTS_CAPTION}</caption>
+    <Table regionLabel={COUNTS_REGION_LABEL} caption={COUNTS_CAPTION} className="text-left text-label">
       <thead>
         <tr className="border-b border-border text-ink-2">
           <th scope="col" className="py-s-1 pr-s-2 font-semibold">
@@ -141,7 +142,7 @@ export function CountsTable({ masters }: { readonly masters: RevertMasterCounts 
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
 

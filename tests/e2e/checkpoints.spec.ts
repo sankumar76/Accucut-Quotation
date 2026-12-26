@@ -337,6 +337,7 @@ test.describe('the Admin', () => {
     const counts = dialog.getByRole('table', { name: 'Master data this revert changes, counts only' });
     await expect(counts.getByRole('row')).toHaveCount(6);
     await expect(counts.getByRole('columnheader').first()).toHaveText('Master list');
+    await expect(dialog.getByRole('region', { name: 'Master data this revert changes, counts only, scrollable' })).toHaveAttribute('tabindex', '0');
     // The row is a row header and one cell for each count: the cells carry no spacing between them, so they are read one by one.
     await expect(counts.getByRole('row', { name: /^Materials/ }).getByRole('cell')).toHaveText(['1', '1', '1']);
     await expect(dialog).toContainText('2 Draft estimates and 1 Prepared estimate use master data that changes.');

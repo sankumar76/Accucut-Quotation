@@ -69,6 +69,8 @@ export const copiedLine = (copiedFrom: number, newVersion: number): string => `F
 export const noConfigurationChangeLine = (version: number): string => `Fields and formulas: no change. The configuration stays at version ${String(version)}, and no new version is made.`;
 export const MASTER_COUNTS_LINE = 'Master data, as counts. No value is shown here.';
 export const COUNTS_CAPTION = 'Master data this revert changes, counts only';
+/** The name of the region that scrolls the counts table sideways (SCR-21 mock-up). */
+export const COUNTS_REGION_LABEL = `${COUNTS_CAPTION}, scrollable`;
 export const COUNTS_HEADINGS = { list: 'Master list', changed: 'Changed', added: 'Added', removed: 'Removed' } as const;
 export const NOT_TOUCHED_LINE = 'Estimates, approvals and the audit log are not touched. Nothing is recalculated.';
 export const NOT_PART_LINE = 'Customer names and contact details, and the mail settings, are not part of a checkpoint and stay as they are.';

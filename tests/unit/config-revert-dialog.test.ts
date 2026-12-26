@@ -194,6 +194,11 @@ describe('AC-C35-1: the words of each state before the password', () => {
     expect(html).toContain('<caption class="sr-only">Master data this revert changes, counts only</caption>');
   });
 
+  it('puts the counts table in a named scrolling region that takes focus, as the SCR-21 mock-up does', () => {
+    const html = renderToStaticMarkup(createElement(RevertDetails, { state: 'ready', preview: preview() }));
+    expect(html).toMatch(/<div [^>]*role="region" aria-label="Master data this revert changes, counts only, scrollable" tabindex="0"[^>]*><table [^>]*><caption class="sr-only">/);
+  });
+
   it('draws the estimate lines in the singular, and only when their count is above 0', () => {
     expect(draw('ready', preview({ estimates: { draft: 1, prepared: 0, lockedBlocked: 1 } }))).toContain('1 Draft estimate uses master data that changes. It keeps its figures until its next Calculate, which uses the restored values.');
     expect(draw('ready', preview({ estimates: { draft: 0, prepared: 1, lockedBlocked: 0 } }))).toContain('1 Prepared estimate uses master data that changes. It keeps its figures until its next Calculate, which uses the restored values.');
