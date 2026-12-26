@@ -108,7 +108,7 @@ describe('AC-C39-3 and AC-C39-8: the Delete permanently dialog (mock-up states p
     expect(html).toContain('This deletes the checkpoint permanently. It can no longer be restored in the portal.');
     for (const line of [
       'The checkpoint is removed from the live database. Backup copies made before now still hold it, and restoring one of those backups brings it back.',
-      'The master-data copy saved with it is erased too, unless another checkpoint, in the list or in Deleted checkpoints, uses the same copy. A shared copy stays until the last checkpoint that uses it is deleted permanently.',
+      'Any master-data copy saved with it is erased too, unless another checkpoint, in the list or in Deleted checkpoints, uses the same copy. A shared copy stays until the last checkpoint that uses it is deleted permanently.',
       'The configuration, the master data and every estimate stay as they are.',
       'This is written to the audit log. Earlier entries about the checkpoint stay as they were written.',
     ]) {
