@@ -542,24 +542,40 @@ test.describe('the Admin', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('QLT-06 (#1213): the check answers 404 for a checkpoint that was deleted in another window: the dialog says so in the server\'s words, and the list is read again, so the row is gone', async ({ page }) => {
+  test('QLT-06 (#1213): the check answers 404 for a checkpoint that was deleted in another window: the dialog says so in the server\'s words, the list is read again so the row is gone, the notice of an earlier revert stays and focus goes to the page heading', async ({ page }) => {
     await answerReads(page);
-    // The checkpoint is deleted "elsewhere" at the moment the check asks for it: from then on the list is read without its row.
+    // The checkpoint is reverted to once. After that it is deleted "elsewhere" at the moment the check asks for it again: from then on the list is read without its row.
+    let reverted = false;
     let deletedElsewhere = false;
     await page.route('**/api/v1/config/checkpoints', (route) =>
       route.request().method() === 'GET' && deletedElsewhere ? fulfil(route, { status: 200, body: { checkpoints: ROWS.filter((row) => row.id !== id(2)) } }) : route.fallback(),
     );
     await page.route('**/api/v1/config/checkpoints/*/revert-preview', (route) => {
+      if (!reverted) return fulfil(route, READY(id(2), 'Before AY insert'));
       deletedElsewhere = true;
       return fulfil(route, problem(404, 'CHECKPOINT_NOT_FOUND', 'That checkpoint is not in the list.'));
     });
+    await answerRevert(page, [REVERTED]);
     await openCheckpoints(page);
     await revertButton(page, 'Before AY insert').click();
     const dialog = dialogOf(page);
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
+    const notice = page.getByRole('status').filter({ hasText: 'Reverted to "Before AY insert". The configuration is now version 10.' });
+    await expect(notice.locator('xpath=..')).toBeFocused();
+    await expect(dialog).toHaveCount(0);
+    reverted = true;
+
+    await revertButton(page, 'Before AY insert').click();
     await expect(dialog.getByRole('alert')).toContainText('That checkpoint is not in the list.');
     await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    // The list is read again behind the open dialog, where a role locator does not look. Wait for the row to leave the page: while it is there, "Back to the list" puts focus back on its Revert button.
+    await expect(page.locator(`main [data-item-id="${id(2)}"]`)).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Back to the list' }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Checkpoints and versions' })).toBeFocused();
+    await expect(notice).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo this revert' })).toBeVisible();
     await expect(revertButton(page, 'Before AY insert')).toHaveCount(0);
     await expect(revertButton(page, 'Original configuration')).toBeVisible();
   });
