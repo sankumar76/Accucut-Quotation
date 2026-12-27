@@ -68,7 +68,7 @@ export function describeRevertMasterCounts(counts: RevertAuditCounts): string | 
 
 /** The words that stand for a revert that made no new version (the fields and formulas did not change, so only master data did). */
 function describeKeptVersion(version: number): string {
-  return `Version ${String(version)} (no new version made)`;
+  return `Version ${String(version)} stays (the fields and formulas did not change)`;
 }
 
 function hasMasterKeys(after: RevertAuditAfterStored): after is RevertAuditAfterWithMasters {

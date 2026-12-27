@@ -123,10 +123,9 @@ async function disturb(world: World): Promise<{ readonly lateCustomer: string; r
 async function apply(target: MasterSnapshot, afterStep?: (step: MasterApplyStep) => void): Promise<void> {
   await db.transactions.run(async (tx) => {
     await repository().lockMasters(tx);
-    const today = await builder().readMasterSnapshot(tx);
     // The apply reads the customer cells from the stored row (AQP-671 A4), so the target is stored first, as the revert's own target is.
     const { id: snapshotId } = await builder().upsertMasterSnapshot(tx, target, admin);
-    await repository().applyMasterSnapshot(target, admin, tx, { snapshotId, customersToDefault: customersToDefault(today, target), ...(afterStep === undefined ? {} : { afterStep }) });
+    await repository().applyMasterSnapshot(target, admin, tx, { snapshotId, customersToDefault: customersToDefault(await repository().listCustomerIds(tx), target), ...(afterStep === undefined ? {} : { afterStep }) });
   });
 }
 

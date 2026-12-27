@@ -333,9 +333,13 @@ test.describe('the Admin', () => {
     const dialog = dialogOf(page);
     await expect(dialog.getByRole('heading', { name: 'Revert to "Before AY insert"?' })).toBeVisible();
     await expect(dialog).toContainText('The fields and formulas and the master data go back to the way they were when this checkpoint was saved.');
+    await expect(dialog).toHaveCSS('max-width', '720px');
+    await expect(dialog.getByRole('heading', { name: 'Undo', exact: true })).toBeVisible();
     await expect(dialog).toContainText('Fields and formulas: version 7 is copied as a new version 10.');
     const counts = dialog.getByRole('table', { name: 'Master data this revert changes, counts only' });
     await expect(counts.getByRole('row')).toHaveCount(6);
+    await expect(counts.getByRole('columnheader').first()).toHaveText('Master list');
+    await expect(dialog.getByRole('region', { name: 'Master data this revert changes, counts only, scrollable' })).toHaveAttribute('tabindex', '0');
     // The row is a row header and one cell for each count: the cells carry no spacing between them, so they are read one by one.
     await expect(counts.getByRole('row', { name: /^Materials/ }).getByRole('cell')).toHaveText(['1', '1', '1']);
     await expect(dialog).toContainText('2 Draft estimates and 1 Prepared estimate use master data that changes.');
@@ -380,7 +384,7 @@ test.describe('the Admin', () => {
     ]);
   });
 
-  test('AC-C35-1: Checking draws a polite status, three placeholder lines and a disabled Revert with no password; a failed check says it was only a check and offers Try again, which returns to Checking with focus on Keep the current state', async ({ page }) => {
+  test('AC-C35-1: Checking draws a polite status, placeholder rows and a disabled Revert with no password; a failed check says it was only a check and offers Try again, which returns to Checking with focus on Keep the current state', async ({ page }) => {
     await answerReads(page);
     const control = { failing: true };
     const checks = await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] }, 600, control);
@@ -422,7 +426,7 @@ test.describe('the Admin', () => {
     await expect(dialog.getByRole('heading', { name: 'A name would be used twice' })).toBeVisible();
     await expect(dialog).toContainText('Treatment "Textured grey": a treatment with this name was added since');
     await expect(dialog.getByRole('heading', { name: 'A field reads a rate that the Process master no longer has' })).toBeVisible();
-    await expect(dialog).toContainText('AW Foam Cost');
+    await expect(dialog).toContainText('Excel column AW Foam Cost');
     await expect(dialog.getByLabel('Your password')).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Back to the list' })).toBeFocused();
@@ -509,6 +513,55 @@ test.describe('the Admin', () => {
     await expect(dialog.getByRole('button', { name: 'Back to the list' })).toBeFocused();
     await expect(dialog.getByRole('link', { name: 'Open Deleted checkpoints' })).toHaveAttribute('href', '/config/checkpoints/deleted');
     await expectNoAxeViolations(page);
+  });
+
+  test('QLT-05 (#1213): a refusal that comes after the password (a race) shows the same groups as the check, drops the password and Revert, writes nothing, and focus is on Back to the list', async ({ page }) => {
+    const { reads } = await answerReads(page);
+    await answerPreview(page, { [id(2)]: [READY(id(2), 'Before AY insert')] });
+    const groups = (REFUSED(id(2), 'Before AY insert').body as { readonly refusals: unknown }).refusals;
+    const { sent } = await answerRevert(page, [problem(422, 'REVERT_REFUSED', 'This checkpoint cannot be restored as it is.', { refusals: groups })]);
+    await openCheckpoints(page);
+    const readsBefore = reads.count;
+    await revertButton(page, 'Before AY insert').click();
+    const dialog = dialogOf(page);
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Revert', exact: true }).click();
+    await expect(dialog.getByRole('heading', { name: 'Cannot revert to "Before AY insert" yet' })).toBeVisible();
+    await expect(dialog).toContainText('The revert has not started, and your password was not checked. Fix the points below, then try again.');
+    await expect(dialog.getByRole('status')).toHaveText('The revert has not started. The points to fix are below.');
+    await expect(dialog.getByRole('heading', { name: 'A material that this checkpoint does not have is in use' })).toBeVisible();
+    await expect(dialog).toContainText('Brushed grey sheet: used by 2 open estimates');
+    await expect(dialog).toContainText('Treatment "Textured grey": a treatment with this name was added since');
+    await expect(dialog).toContainText('Excel column AW Foam Cost');
+    await expect(dialog).not.toContainText('This checkpoint cannot be restored as it is.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Revert', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Back to the list' })).toBeFocused();
+    expect(sent).toHaveLength(1);
+    expect(reads.count).toBe(readsBefore);
+    await expectNoAxeViolations(page);
+  });
+
+  test('QLT-06 (#1213): the check answers 404 for a checkpoint that was deleted in another window: the dialog says so in the server\'s words, and the list is read again, so the row is gone', async ({ page }) => {
+    await answerReads(page);
+    // The checkpoint is deleted "elsewhere" at the moment the check asks for it: from then on the list is read without its row.
+    let deletedElsewhere = false;
+    await page.route('**/api/v1/config/checkpoints', (route) =>
+      route.request().method() === 'GET' && deletedElsewhere ? fulfil(route, { status: 200, body: { checkpoints: ROWS.filter((row) => row.id !== id(2)) } }) : route.fallback(),
+    );
+    await page.route('**/api/v1/config/checkpoints/*/revert-preview', (route) => {
+      deletedElsewhere = true;
+      return fulfil(route, problem(404, 'CHECKPOINT_NOT_FOUND', 'That checkpoint is not in the list.'));
+    });
+    await openCheckpoints(page);
+    await revertButton(page, 'Before AY insert').click();
+    const dialog = dialogOf(page);
+    await expect(dialog.getByRole('alert')).toContainText('That checkpoint is not in the list.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Back to the list' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(revertButton(page, 'Before AY insert')).toHaveCount(0);
+    await expect(revertButton(page, 'Original configuration')).toBeVisible();
   });
 
   test('AC-C35-4 (QLT-07): "Undo this revert" that is not deleted opens the dialog for the automatic checkpoint, asks for the password again, and sends the undo to that checkpoint on the base of its own check', async ({ page }) => {

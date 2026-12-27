@@ -167,6 +167,17 @@ describe('AC-4 and AC-7: what the revert dialog shows after the answer', () => {
     expect(await revert(problem(404, 'CHECKPOINT_NOT_FOUND', 'That checkpoint is not in the list.'))).toMatchObject({ phase: { kind: 'stopped' }, stale: true });
   });
 
+  it('QLT-05 (#1213): a refusal after the password that carries its groups shows them (the same groups as the check), and the lists are not out of date; a refusal whose groups are missing or of the wrong shape keeps the server\'s title', async () => {
+    const refusals = {
+      materialsInUse: { total: 1, rows: [{ name: 'Invented Sheet 01', openEstimates: 2 }] },
+      nameCollisions: { total: 1, rows: [{ list: 'treatments' as const, name: 'Textured grey' }] },
+      fieldsWithoutRate: { total: 1, rows: [{ letter: 'AW', label: 'Foam Cost' }] },
+    };
+    expect(await revert(problem(422, REVERT_REFUSED_CODE, 'This checkpoint cannot be restored as it is.', { refusals }))).toEqual({ phase: { kind: 'refused', refusals } satisfies RevertPhase, passwordError: null, stale: false });
+    const wrong = { ...refusals, nameCollisions: { total: 1, rows: [{ list: 'machines', name: 'Invented' }] } };
+    expect(await revert(problem(422, REVERT_REFUSED_CODE, 'This checkpoint cannot be restored as it is.', { refusals: wrong }))).toEqual({ phase: { kind: 'stopped', message: 'This checkpoint cannot be restored as it is.' }, passwordError: null, stale: false });
+  });
+
   it('a lost answer is "unconfirmed" and asks for the lists to be read again, because the revert may have gone through', () => {
     const lost: Outcome<never> = { status: 'failed' };
     expect(phaseAfterRevert(lost)).toEqual({ phase: { kind: 'unconfirmed' }, passwordError: null, stale: true });
