@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** 2026-12-23 by master's view DL-951, with conditions C1 to C3 on its story (Jira AQP-667). Proposed earlier the same day. **As built (2026-12-26): built in #1197 (AQP-667), merged as `2060a915`; the hosted preview guide's section 4 and hosting section 12.2 row 20 carry the pre-flight (architecture 0.92).** **2026-12-27: on the hosted target the pre-flight is suspended pending AQP-688 (DEF-243):** its first step exits 1 there, so the hosted pre-deploy uses the old command until the fix (architecture 0.95). DL-951 (4) (a): the NFR-012 driver below holds for the lock **wait** only; how long a file then holds a lock is set by that file's sizing (Decision 2) |
+| Status | **Accepted** 2026-12-23 by master's view DL-951, with conditions C1 to C3 on its story (Jira AQP-667). Proposed earlier the same day. **As built (2026-12-26): built in #1197 (AQP-667), merged as `2060a915`; the hosted preview guide's section 4 and hosting section 12.2 row 20 carry the pre-flight (architecture 0.92).** **2026-12-27: on the hosted target the pre-flight is suspended pending AQP-688 (DEF-243):** its first step exits 1 there, so the hosted pre-deploy uses the old command until the fix (architecture 0.95). The fix, #1235 (`f15a1c36`), waits for the connection and prints a `Diagnostic` line (note under Decision 3). The suspension stays **pending the hosted re-try (AQP-688)** (architecture 0.96). DL-951 (4) (a): the NFR-012 driver below holds for the lock **wait** only; how long a file then holds a lock is set by that file's sizing (Decision 2) |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); the delivery lead (scheduling) |
 | Related | DEF-239 (the incident, `docs/07-qa/defects/DEF-239-*.md`); DEF-163 (Jira AQP-527, GitHub #898) and the migration transaction rule (#901, `migration-transactions-note.md`); the deploy lock (#903, `Enter-AccucutDeployLock`); FR-091 (install and update); NFR-012 (availability), NFR-013 (recovery); ADR-015 (Windows runtime), ADR-021 (two deploy targets); `hosting-h1-dual-target.md` sections 12.2 and 13; `data-move.md`; architecture sections 3 (`db` row), 5.6, 9.7 and 9.9 |
@@ -101,6 +101,8 @@
      SELECT pg_terminate_backend(<pid>);
    Then run the update again. (ADR-025)
    ```
+
+   **Note (2026-12-27; AQP-688 / DEF-243, #1235 merged as `f15a1c36`; QLT-03 of its focused review).** If the connection fails on the network, the pre-flight retries it every second for about 12 s, 16 s at most, with a 5 s cap per attempt. Only transient network codes are retried. A wrong password, a TLS or certificate error, a missing database and `57P03` fail at once. The first lock reading is tried once more after a network failure. On a failure, one extra line, `Diagnostic: step connect | lock reading | migration history`, gives the error's class and code only, never its message, host or URL. On a pass after a retry, one extra stdout line says which attempt answered. The exit codes, the operator messages and the refuse-or-go rule are unchanged. On Windows (a local `127.0.0.1` install), a stopped PostgreSQL now fails after about 12 s instead of at once. The hosted suspension (Status) stays in force, **pending the hosted re-try (AQP-688)**. Once the DL's re-try confirms the fix, the old hosted command is no longer needed.
 
 4. **After a failed `migrate deploy`, the same script runs with `--report`.** It takes one sample, without waiting, and also reads the failed row of `_prisma_migrations`. Its output is printed after Prisma's:
 
