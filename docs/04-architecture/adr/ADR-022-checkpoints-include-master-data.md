@@ -251,6 +251,7 @@ ADR-022 did not name it, and PRD rule (i), AC-CR3-8 and AC-CR3-12 need it: the d
 ```
 
 - `base` is what the Admin consents to. `version` is the current configuration number. `masterState` is the SHA-256 hex of today's canonical master snapshot, **an opaque identity, not a value**: the screen never shows or parses it, and it is never logged. It is `null` for a configuration only target, whose revert touches no master. The revert sends both back (point 1, "Revert body").
+  - **Note (2026-12-27; comes with #1231, AQP-682, pending merge; QLT-01 of its review).** `masterState` is no longer the plain master-snapshot hash. It is `hashRevertBase` (`src/lib/config/master-snapshot-hash.ts`), which adds the customers that have no rate row, so a customer created between the preview and the confirm moves the base. It equals the plain hash when every customer has a rate row. It stays opaque, and neither the checkpoint hash nor "Current" uses it (architecture 0.95, section 4.5).
 - `configuration` is `null` when the target's configuration equals today's (a revert that changes master data only, which is the delivery lead's own case). Otherwise `newVersion` is today's number plus 1, which the revert writes unless the base has moved, and then the revert is a 409 anyway.
 - `masters` is `null` for a configuration only target. `exchangeRates.added` and `.removed` are always 0 (sizing step 5).
 - `estimates` counts estimates, never names or figures. It is `null` for a configuration only target, and when `outcome` is not `ready`:
