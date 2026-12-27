@@ -374,6 +374,7 @@ describe('the connection is waited for (DEF-243: the pre-flight is the first thi
     ['EAI_AGAIN', failure('EAI_AGAIN')],
     ['ECONNREFUSED', failure('ECONNREFUSED')],
     ['ECONNRESET', failure('ECONNRESET')],
+    ['EPIPE', failure('EPIPE')],
     ['ETIMEDOUT', failure('ETIMEDOUT')],
     ['ENETUNREACH', failure('ENETUNREACH')],
     ['EHOSTUNREACH', failure('EHOSTUNREACH')],
@@ -392,7 +393,9 @@ describe('the connection is waited for (DEF-243: the pre-flight is the first thi
     ['an untrusted certificate', failure('SELF_SIGNED_CERT_IN_CHAIN')],
     ['a database that does not exist', failure('3D000')],
     ['an error nobody knows', failure(undefined)],
-  ])('does not try again after %s: waiting cannot help', async (_name, error) => {
+    ['a database that is starting up', failure('57P03')],
+    ['a server without SSL, which has no code', failure(undefined, 'The server does not support SSL connections')],
+  ])('does not try again after %s: it is not a failure of the network', async (_name, error) => {
     const result = await run([[]], { connects: [error, null] });
     expect(result.code).toBe(EXIT_FAILED);
     expect(result.connects).toBe(1);
@@ -426,6 +429,36 @@ describe('the connection is waited for (DEF-243: the pre-flight is the first thi
     expect(never.code).toBe(EXIT_FAILED);
     expect(never.error).toContain('THE REPORT COULD NOT BE MADE');
     expect(never.error).toContain('Diagnostic: step connect, attempts 12; Error code=ENOTFOUND\n');
+  });
+});
+
+describe('the first reading of the locks is tried once more after a failure of the network (it only reads)', () => {
+  const unreachable = (): Error => prismaError({ kind: 'DatabaseNotReachable', host: 'db.invented.example', port: 5432 });
+  const AGAIN = 'migrate-preflight: the first reading of the locks was tried again after: PrismaClientKnownRequestError code=P2010; DriverAdapterError; kind=DatabaseNotReachable\n';
+
+  it('passes when the second attempt reads, and says that it tried again', async () => {
+    const result = await run([unreachable(), []]);
+    expect(result).toMatchObject({ code: EXIT_PASSED, error: '', samples: 2, sleeps: [CONNECT_RETRY_DELAY_MILLISECONDS] });
+    expect(result.out).toBe(`${AGAIN}${PASSED_MESSAGE}`);
+    expect(result.out).not.toMatch(NOT_PRINTED);
+  });
+
+  it.each([['ConnectionClosed'], ['SocketTimeout']])('tries again after the kind %s', async (kind) => {
+    const result = await run([prismaError({ kind }), []]);
+    expect(result).toMatchObject({ code: EXIT_PASSED, samples: 2 });
+  });
+
+  it('does so in the report too', async () => {
+    const result = await run([unreachable(), []], { mode: 'report' });
+    expect(result).toMatchObject({ code: EXIT_PASSED, samples: 2 });
+    expect(result.out).toContain('THE MIGRATIONS STOPPED');
+  });
+
+  it('gives up after the second failure, with the diagnostic of the lock reading', async () => {
+    const result = await run([unreachable()]);
+    expect(result).toMatchObject({ code: EXIT_FAILED, samples: 2, out: '' });
+    expect(result.error).toContain('Diagnostic: step lock reading; PrismaClientKnownRequestError code=P2010; DriverAdapterError; kind=DatabaseNotReachable\n');
+    expect(result.error).not.toMatch(NOT_PRINTED);
   });
 });
 

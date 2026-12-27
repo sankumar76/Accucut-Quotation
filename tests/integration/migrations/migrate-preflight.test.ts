@@ -380,7 +380,7 @@ describe('migrate-preflight cannot read the database (AC-667-6)', { timeout: TES
     try {
       const result = await runPreflight([], { MIGRATE_DATABASE_URL: late.url });
       expect(result.status, result.output).toBe(0);
-      expect(result.stdout).toMatch(/^migrate-preflight: the database answered on attempt 3, after about \d+ s\. The first attempt failed with code (ECONNRESET|CONNECTION_CLOSED)\.\n/);
+      expect(result.stdout).toMatch(/^migrate-preflight: the database answered on attempt 3, after about \d+ s\. The first attempt failed with code (ECONNRESET|EPIPE|CONNECTION_CLOSED)\.\n/);
       expect(result.stdout).toContain('the migrations may start');
       expect(result.stderr).toBe('');
     } finally {

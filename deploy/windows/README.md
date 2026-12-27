@@ -520,7 +520,7 @@ meant. That is how a planned rehearsal on a throwaway copy went to the demo data
    `Datasource "db": PostgreSQL database "<name>", schema "public" at "<host>:<port>"`. Check the database name, the host and the port. Its list of
    migrations "not yet applied" must be exactly the ones you expect.
 2. Take a backup of that database (`pg_dump -Fc`), and keep it outside the repository until the result is confirmed.
-3. In the same window and folder, run `node --env-file=.env --conditions=react-server --import tsx scripts/migrate-preflight.ts`. This pre-flight refuses,
+3. In the same window and folder, run `node --env-file-if-exists=.env --conditions=react-server --import tsx scripts/migrate-preflight.ts`. This pre-flight refuses,
    changing nothing, if another session holds locks in an open transaction, so go on only when it passes.
 4. Only then run `npx prisma migrate deploy`, in the same window and folder.
 

@@ -14,8 +14,8 @@
  * and so are all rows of `pg_locks`, so "the same transaction held its locks for the whole window" is read from what the owner may see.
  *
  * It waits for the connection (DEF-243). On the hosted target the pre-flight is the first thing to run in a fresh pre-deploy container, where the private
- * network may not answer yet. A failure of the network is tried again for a few seconds; any other failure is not. When it gives up, or a reading fails,
- * one more line names the step and the error's class and code, never its text.
+ * network may not answer yet. A failure of the network is tried again for a few seconds, and the first reading of the locks once more; any other failure is
+ * not. When it gives up, or a reading fails, one more line names the step and the error's class and code, never its text.
  *
  * It only reads. It never ends a session, never runs `migrate resolve`, and never prints query text or a value: only a pid, a role, an application
  * name and table names, each stripped of control characters (the application name is chosen by whoever connected).
@@ -186,12 +186,29 @@ const CANNOT_REPORT_MESSAGE = [
 ].join('\n');
 
 /**
+ * The first reading, taken again once, after one interval, when the network is what failed: the connection just answered, and a reading changes nothing
+ * (DEF-243, QLT-05).
+ */
+async function firstReading({ database, sleep, output }: PreflightDependencies): Promise<ReadonlyArray<LockRow>> {
+  try {
+    return await database.sampleLocks();
+  } catch (error) {
+    if (!isNetworkFailure(error)) throw error;
+    await sleep(CONNECT_RETRY_DELAY_MILLISECONDS);
+    const rows = await database.sampleLocks();
+    output.out(`migrate-preflight: the first reading of the locks was tried again after: ${describeFailure(error)}\n`);
+    return rows;
+  }
+}
+
+/**
  * The sessions the report lists: those in both of two readings, one interval apart (QLT-04). On the hosted target the old release serves during the
  * step, so one reading can catch its own pool inside a short statement, and the report's advice is to end what it lists. An empty first reading ends
  * it at once.
  */
-async function sessionsHoldingNow(database: PreflightDatabase, sleep: PreflightDependencies['sleep']): Promise<HoldingSession[]> {
-  const first = sessionsOf(await database.sampleLocks());
+async function sessionsHoldingNow(dependencies: PreflightDependencies): Promise<HoldingSession[]> {
+  const { database, sleep } = dependencies;
+  const first = sessionsOf(await firstReading(dependencies));
   if (first.length === 0) return first;
   await sleep(SAMPLE_INTERVAL_MILLISECONDS);
   return stillHolding(first, sessionsOf(await database.sampleLocks()));
@@ -203,6 +220,7 @@ const TRANSIENT_NETWORK_CODES: ReadonlySet<string> = new Set([
   'EAI_AGAIN',
   'ECONNREFUSED',
   'ECONNRESET',
+  'EPIPE',
   'ETIMEDOUT',
   'ENETUNREACH',
   'EHOSTUNREACH',
@@ -215,6 +233,9 @@ const PG_MESSAGE_CODES: ReadonlyMap<string, string> = new Map([
   ['Connection terminated due to connection timeout', 'CONNECT_TIMEOUT'],
   ['Connection terminated unexpectedly', 'CONNECTION_CLOSED'],
 ]);
+
+/** The same failures as Prisma's adapter names them: it replaces the Node code of a reading by its own kind. */
+const TRANSIENT_ADAPTER_KINDS: ReadonlySet<string> = new Set(['DatabaseNotReachable', 'ConnectionClosed', 'SocketTimeout']);
 
 /** What a part of an error may hold to be printed: a plain token, so that no sentence, host, URL or password phrase can pass. */
 const CLASS_NAME = /^[A-Z][A-Za-z0-9]{0,59}$/;
@@ -267,7 +288,11 @@ export function describeFailure(error: unknown): string {
 }
 
 function isNetworkFailure(error: unknown): boolean {
-  return factsOf(error).some(({ code }) => code !== undefined && (TRANSIENT_NETWORK_CODES.has(code) || code === 'CONNECT_TIMEOUT' || code === 'CONNECTION_CLOSED'));
+  return factsOf(error).some(
+    ({ code, kind }) =>
+      (code !== undefined && (TRANSIENT_NETWORK_CODES.has(code) || code === 'CONNECT_TIMEOUT' || code === 'CONNECTION_CLOSED')) ||
+      (kind !== undefined && TRANSIENT_ADAPTER_KINDS.has(kind)),
+  );
 }
 
 type Connection =
@@ -310,13 +335,13 @@ export async function runPreflight(options: PreflightOptions, dependencies: Pref
     }
 
     if (options.mode === 'report') {
-      const sessions = await sessionsHoldingNow(database, sleep);
+      const sessions = await sessionsHoldingNow(dependencies);
       step = 'migration history';
       output.out(buildReportMessage(await database.failedMigration(), sessions));
       return EXIT_PASSED;
     }
 
-    let candidates = sessionsOf(await database.sampleLocks());
+    let candidates = sessionsOf(await firstReading(dependencies));
     for (let second = 0; candidates.length > 0 && second < options.windowSeconds; second += 1) {
       await sleep(SAMPLE_INTERVAL_MILLISECONDS);
       candidates = stillHolding(candidates, sessionsOf(await database.sampleLocks()));
