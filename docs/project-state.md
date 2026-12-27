@@ -11,15 +11,21 @@
   - **AQP-688 #1235 as `f15a1c36`:** DEF-243. The pre-flight now waits for the connection and says why it failed. Its focused review was APPROVE WITH COMMENTS (DL-983).
 - **AQP-681 ACCEPTED** by the customer on `e3dcd43f`, with no comments. The result was 34 Pass, 0 Fail and 8 Not run. Jira AQP-681 is Done (DL-984). QA's residual risks R-1 to R-6 are in the G8 inputs below.
 - **AQP-688 stays open** until the hosted pre-deploy log confirms the fix, because the cause is unproven. The DL has the re-try steps. The re-try's sync moves the preview off `e3dcd43f`.
+- **Update, the same day: the AQP-688 hosted re-try PASSED (DL-985), and AQP-688 closes as fixed (master's ruling, DL-986).** It passed at the first attempt, so the cause stays unproven and is carried as RR-243 in the G8 inputs. The preview now runs app code `f15a1c36`, so it is off the RC `e3dcd43f` (QA's R-6). The architect's `8b1fc37f` puts the hosted pre-flight back in use.
 - **Clearances (DL-982):** `fix/AQP-688-preflight-hosted` and `docs/AQP-1-records-y` (#1236, docs only), both from the DL on 2026-12-27.
-- **Decisions in this records PR:** DL-981 to DL-984.
+- **Decisions in this records PR:** DL-981 to DL-986.
 
 ## CR-03 G8 inputs (master, 2026-12-27)
 
 Kept for the CR-03 G8 recommendation. Master recommends; the DL approves. This list holds evidence and residual risks, not a decision.
 
 - **Acceptance:** CR-03 is ACCEPTED by the customer on the RC `e3dcd43f` (AQP-681, DL-984). AQP-680, the restore rehearsal, is ACCEPT (Jira comment 16022, DL-978).
-- **Pending:** AQP-688 (DEF-243, Sev-2) waits for its hosted re-try (DL-983). If the re-try fails, the old pre-deploy command stays, and the Sev-2 is weighed at G8 under §9 (3).
+- **AQP-688 (DEF-243, Sev-2): closed as fixed (DL-986).** The hosted re-try passed on 2026-12-27 (DL-985). **Residual risk RR-243** (owner: orchestrator):
+  - (a) the G8 candidate's hosted pre-deploy log is read for the pre-flight line;
+  - (b) any pre-flight failure, on any route, opens a new defect linked to DEF-243, with its `Diagnostic` line, and the old command is the hosted fallback;
+  - (c) G8 lists the cause as unproven, because the check passed at its first attempt.
+  - The Windows question from DL-981 is part of RR-243.
+- **Preview commit:** app code `f15a1c36` (DL-985), after the RC `e3dcd43f`. The code difference is #1230 and #1235 only, the migration pre-flight and `probeConnection`, and R-6 covers it.
 - **Open hardening PRs (2026-12-27):**
   - #1225 (DEF-237);
   - #1232 (#1228);
