@@ -546,8 +546,7 @@ describe('the parts of the SCR-21 mock-up around the words', () => {
     expect(html(createElement(RevertActionButton, { kind: 'revert', pending: false, emptyPassword: true, onRetry: noop }))).toContain('disabled=""');
     expect(button('revert', true)).toContain('Reverting');
     expect(button('revert', true)).not.toContain('lucide-rotate-ccw');
-    expect(button('open-deleted')).toMatch(/^<a [^>]*class="[^"]*border-border-strong[^"]*" [^>]*href="\/config\/checkpoints\/deleted"|^<a [^>]*href="\/config\/checkpoints\/deleted"/);
-    expect(button('open-deleted')).toContain('border-border-strong');
+    expect(button('open-deleted')).toMatch(/^<a [^>]*class="[^"]*border-border-strong[^"]*" [^>]*href="\/config\/checkpoints\/deleted"/);
     expect(button(null)).toBe('');
   });
 
