@@ -3,22 +3,6 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
-## Daily update (2026-12-26 and 2026-12-27, pause 30 and its resume, CR-03 RC on the preview, master for the coordinator)
-
-- **Merged since the entry below:**
-  - **AQP-687 #1224 as `6ec756c8`:** DEF-242, the words for older checkpoints that hold the configuration only.
-  - **AQP-674 #1227 as `950da66a`:** the #1213 revert dialog follow-ups (QLT-05 words, DL-974) and SCR-21 matched to its mock-up.
-  - **AQP-662 #1222 as `e3dcd43f`:** DEF-235, a focused field is scrolled clear of the sticky bars.
-  - **Records-w #1226 as `26eee3fe`:** DL-967 to DL-973 and the docs batch, on master's CONDITIONAL GO.
-- **CR-03 RC = `e3dcd43f` (DL-978).** On 2026-12-27 the DL updated the hosted preview with the update sheet: Q1 1/0/0/6/5, Q2 0/0/true, Q3 after the deploy 1/0/6/6/t. All 6 checkpoints are untouched. The deploy ran with the old pre-deploy command, and the CR-03 migration applied without error. It replaces the earlier candidate `950da66a`.
-- **AQP-681:** the customer acceptance run started on the preview on 2026-12-27.
-- **AQP-680:** the restore rehearsal is ACCEPT (Jira comment 16022). It holds for the RC, as no migration, deploy or script file changed after its tree (DL-978). R7 waits for the CR-03 release notes.
-- **DEF-243 (AQP-688, Sev-2), DL-979:** the #1197 pre-deploy command failed on the preview at `migrate-preflight`. The DL restored the old command, so the preview is safe. The hosted pre-flight is suspended (`ba0849f3`). dev1 fixes it on `fix/AQP-688-preflight-hosted`. Master's notes: the branch needs the DL's DL-841 clearance (DEF-243 is not on the DL-970 list), and it is a §9 (2) story with one focused review.
-- **Released after the sync (DL-980):** #1230 (AQP-667), #1231 (AQP-682) and #1233 (AQP-663), merged one at a time on green.
-- **Still open:** #1220 (DEF-241), #1221 (DEF-171), #1223 (DEF-240), #1225 (DEF-237) and issue #1229 (the queue and filter title check).
-- **Decisions in this records PR:** DL-974 to DL-980.
-- **Disk:** about 22.4 GB free on C: after five old worktrees were removed (DL-976). The `ux-n4` folder is still on disk and needs the coordinator's follow-up.
-
 ## Daily update (2026-12-25, hardening window after the pause 29 resume, orchestrator)
 
 - **Merged since the entry below:**
